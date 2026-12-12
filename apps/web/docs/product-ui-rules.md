@@ -4,7 +4,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 
 ## Pages
 
-- Each page answers one question. Home is for status: this month's spending against the usual pace, the balance and what to do next. Reports (cash flow, categories, year tables) belong in Insights, bills in Recurring, account management and imports in Accounts.
+- Each page answers one question. Home is for status: this month's spending against the usual pace, the balance and what to do next. Reports (spending by category, cash flow) belong in Insights, bills in Recurring, account management and imports in Accounts.
 - Home is one fixed page; empty sections are left out. It greets by first name when one is set.
 - Home compares spending with usual only once this month has data, and dates an older balance. "Due by" counts only bills in the main currency.
 - When Home's figures cannot be shown, a message takes their place: adding data, data on its way, the currency question or a recalculation.
@@ -24,7 +24,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 
 ## Charts and periods
 
-- A page with a period picker (Insights) applies the one period to every figure on it, the rail included, and keeps it in the address; figures that describe the present rather than a span (bills a month) say so in their label.
+- Insights applies one month or year to every figure, kept in the address with the tab and comparison. A running period compares to the same day of earlier ones, never pro-rated. Whether a change shows depends on totals, never a fixed amount.
 - Absolute views over relative ones: even round ticks, bars from zero with headroom; a balance line fits its range unless near or below zero.
 - Every incomplete period (the running one, and one cut short by where history starts) is marked apart from complete ones and labelled "so far". Averages count complete periods only.
 - Weekly comparisons use the median of earlier full weeks, since one rent week inflates the mean.

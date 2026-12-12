@@ -58,12 +58,13 @@ export type BankTransactionSummary = {
 	/** Rows in the period left out of the totals. */
 	excluded: {missingBaseAmount: number};
 	daily: SpendingPaceDay[];
+	/** The months the usual pace averages (`UsualPace`); empty, with its figures null, while there are too few. */
 	baseline: {
 		months: string[];
 		daily: BaselineDay[];
 		/** Same-day average for the current month; whole-month average for a past month. */
 		spendingByThrough: string | null;
-		/** Same comparison period as spendingByThrough; null with fewer than two baseline months. */
+		/** Same comparison period as spendingByThrough. */
 		spendingRangeByThrough: {low: string; high: string} | null;
 		/** Same-day average for the current month; whole-month average for a past month. */
 		incomeByThrough: string | null;
@@ -183,6 +184,59 @@ export type BankTransactionBreakdown = {
 	periods: BankTransactionBreakdownPeriod[];
 };
 
+/** What a period's spending can be compared with: the usual period, the one before it, or a month's year before. */
+export const SPENDING_COMPARISONS = ['usual', 'previous', 'lastYear'] as const;
+export type SpendingComparison = (typeof SPENDING_COMPARISONS)[number];
+
+/** `GET /bank-transactions/period-spending` query. */
+export type PeriodSpendingQuery = {
+	interval: BreakdownInterval;
+	/** Any day in the period. */
+	period: string;
+	/** The client's local date, on or after the period's first day. */
+	asOf: string;
+};
+
+/**
+ * Spending in the period and in what it is compared with: whole periods once the period has ended, else each through
+ * the same date as `through`. A figure is null without that comparison, and always for a row whose earlier spending
+ * says nothing (refunds, uncategorized).
+ */
+export type ComparedSpending = {spending: string} & Record<SpendingComparison, string | null>;
+
+export type PeriodSpendingCategory = {
+	category: BankTransactionCategoryFilterValue;
+	count: number;
+	/** Nothing was spent on it before this period. */
+	isNew: boolean;
+} & ComparedSpending;
+
+/**
+ * `GET /bank-transactions/period-spending`: a month's or year's spending by category, against earlier periods. Only
+ * complete periods are compared with: ones the owner's data covers from the first day to the last.
+ */
+export type PeriodSpending = {
+	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
+	baseCurrency: string | null;
+	interval: BreakdownInterval;
+	start: string;
+	end: string;
+	/** The last day counted: the last covered day up to `asOf` while that is before `end`. Null with none in the period. */
+	through: string | null;
+	/** The owner's first transaction; null without any. */
+	firstDate: string | null;
+	/** The last day up to `asOf` that their data covers, also after `end`; null with none. */
+	lastCoveredDay: string | null;
+	/**
+	 * The first days of the periods each comparison averages, oldest first, and their whole spending. Usual is null under
+	 * `MIN_USUAL_PERIODS` complete periods, `lastYear` for a year, and all of them without a counted day.
+	 */
+	comparisons: Record<SpendingComparison, {periods: string[]; wholePeriod: string} | null>;
+	total: ComparedSpending;
+	/** Largest first, refunds last; they add up to the total. One that nets to zero is left out. */
+	categories: PeriodSpendingCategory[];
+};
+
 /** `GET /bank-transactions/review-counts`. */
 export type BankTransactionReviewCounts = {
 	needsReview: number;
@@ -237,6 +291,10 @@ export type HomeReadQuery = {
 export const USUAL_PACE_MONTHS = 6;
 /** The usual pace is left out while fewer complete months than this exist. */
 export const MIN_USUAL_PACE_MONTHS = 2;
+/** How many complete periods before it a period's usual spending averages, at most. */
+export const USUAL_PERIODS = {month: USUAL_PACE_MONTHS, year: 3} as const satisfies Record<BreakdownInterval, number>;
+/** A period's usual spending is left out while fewer complete periods than this exist. */
+export const MIN_USUAL_PERIODS = MIN_USUAL_PACE_MONTHS;
 
 /**
  * The usual pace: the average of the complete months before this one (the newest `USUAL_PACE_MONTHS` at most), each

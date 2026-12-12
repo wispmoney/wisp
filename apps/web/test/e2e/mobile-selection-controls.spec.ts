@@ -251,12 +251,16 @@ test('Insights period choices are finger-sized and select quietly', async ({page
   await mockSyntheticHome(page);
   await page.goto('/insights');
   const periods = page.getByRole('radiogroup', {name: 'Period'});
-  const sixMonths = periods.getByRole('radio', {name: '6 months', exact: true});
-  await expect(sixMonths).toBeVisible();
+  const year = periods.getByRole('radio', {name: 'Year', exact: true});
+  await expect(year).toBeVisible();
   for (const button of await periods.getByRole('radio').all())
     expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
-  await sixMonths.tap();
-  await expect(sixMonths).toHaveAttribute('aria-checked', 'true');
+  for (const name of ['Previous month', 'Next month']) {
+    const step = await boxOf(page.getByRole('button', {name}));
+    expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
+  }
+  await year.tap();
+  await expect(year).toHaveAttribute('aria-checked', 'true');
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
     [],
   );

@@ -10,7 +10,7 @@ export type TagColumn = {
   key: string;
   label: string;
   name: string;
-  /** The running month or year, or a year cut short by where history starts. */
+  /** The running month, or the one history starts in. */
   soFar: boolean;
   from: string;
   /** Never past today, as the totals are read through today. */
@@ -31,34 +31,16 @@ const earlier = (a: string, b: string) => (a < b ? a : b);
 export function tagColumns({
   from,
   to,
-  byYear,
   today,
   incomplete,
 }: {
   from: string;
   to: string;
-  byYear: boolean;
   today: string;
   incomplete: ReadonlySet<string>;
 }): TagColumn[] {
   const months: string[] = [];
   for (let month = from; month <= to; month = shiftMonth(month, 1)) months.push(month);
-  if (byYear) {
-    const start = `${from}-01`;
-    const end = earlier(monthDates(to).to, today);
-    return [...new Set(months.map((month) => month.slice(0, 4)))].map((year) => {
-      const first = `${year}-01-01`;
-      return {
-        key: year,
-        label: year,
-        name: year,
-        soFar:
-          start > first || months.some((month) => month.startsWith(year) && incomplete.has(month)),
-        from: first < start ? start : first,
-        to: earlier(`${year}-12-31`, end),
-      };
-    });
-  }
   return months.map((month) => ({
     key: month,
     label: formatMonth(month, 'MMM'),

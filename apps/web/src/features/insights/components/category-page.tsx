@@ -27,18 +27,24 @@ import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
 import {useInsightsHistory} from '../api/use-insights-history';
-import type {InsightsPeriodSearch} from '../types/insights-search';
+import type {InsightsSubPageSearch} from '../types/insights-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
-import {periodSearch} from '../utils/insights-links';
+import {insightsSearch, periodSearch} from '../utils/insights-links';
 import {formatPeriodSpan, periodMonths, periodOptions} from '../utils/insights-period';
 import {CategoryBars} from './category-bars';
 import {InsightsBackLink} from './insights-back-link';
-import {InsightsGate} from './insights-page';
+import {InsightsGate} from './insights-gate';
 import {PeriodPicker} from './period-picker';
 
 const TOP = 6;
 
-export function CategoryPage({category, search}: {category: string; search: InsightsPeriodSearch}) {
+export function CategoryPage({
+  category,
+  search,
+}: {
+  category: string;
+  search: InsightsSubPageSearch;
+}) {
   const title = <CategoryTitle category={category} search={search} />;
   return (
     // One provider for the page, so moving between figures shows the next tip without a new delay.
@@ -58,7 +64,7 @@ export function CategoryPage({category, search}: {category: string; search: Insi
               description='The address names a category that does not exist.'
             >
               <Button variant='outline' asChild>
-                <Link to='/insights' search={search}>
+                <Link to='/insights' search={insightsSearch(search)}>
                   Open Insights
                 </Link>
               </Button>
@@ -76,7 +82,7 @@ function CategoryTitle({
   span,
 }: {
   category: string;
-  search: InsightsPeriodSearch;
+  search: InsightsSubPageSearch;
   span?: string;
 }) {
   return (
@@ -97,7 +103,7 @@ function CategoryReport({
   search,
 }: {
   category: BankTransactionCategoryFilterValue;
-  search: InsightsPeriodSearch;
+  search: InsightsSubPageSearch;
 }) {
   const today = useLocalDate();
   const thisMonth = today.slice(0, 7);
@@ -107,8 +113,8 @@ function CategoryReport({
   const router = useRouter();
   const firstMonth = overview?.months[0]?.month ?? thisMonth;
   const {period, from, to} = periodMonths(search.period?.toString(), firstMonth, thisMonth);
-  const options = periodOptions(firstMonth, thisMonth);
-  const kept = periodSearch(period);
+  const options = periodOptions(firstMonth, thisMonth, period);
+  const kept = {...periodSearch(period), compare: search.compare};
   const end = monthDates(to).to;
   const range = {from: `${from}-01`, to: end < today ? end : today};
   const figures = breakdowns
@@ -119,7 +125,7 @@ function CategoryReport({
           router.buildLocation({
             to: '/insights/categories/$category',
             params: {category},
-            search: periodSearch(year),
+            search: {...kept, ...periodSearch(year)},
           }).href,
       })
     : null;
@@ -130,14 +136,14 @@ function CategoryReport({
         : {
             to: '/insights/categories/$category',
             params: {category},
-            search: periodSearch(bar.key),
+            search: {...kept, ...periodSearch(bar.key)},
           },
     );
   const setPeriod = (next: string) =>
     void navigate({
       to: '/insights/categories/$category',
       params: {category},
-      search: periodSearch(next),
+      search: {...periodSearch(next), compare: search.compare},
     });
   const span = overview ? formatPeriodSpan(from, to) : ' ';
   const currency = overview?.currency ?? null;
@@ -199,7 +205,9 @@ function CategoryReport({
           <CategoryMerchants
             category={category}
             range={overview ? range : null}
-            onSelect={(merchant) => void navigate({to: '/insights', search: {...kept, merchant}})}
+            onSelect={(merchant) =>
+              void navigate({to: '/insights', search: {...insightsSearch(kept), merchant}})
+            }
           />
         </aside>
       </div>
