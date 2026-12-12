@@ -109,7 +109,7 @@ function CategoryReport({
   const today = useLocalDate();
   const thisMonth = today.slice(0, 7);
   const history = useInsightsHistory(today);
-  const {overview, breakdowns} = history;
+  const {overview, categories} = history;
   const navigate = useNavigate();
   const router = useRouter();
   const firstMonth = overview?.months[0]?.month ?? thisMonth;
@@ -122,8 +122,8 @@ function CategoryReport({
   });
   const end = monthDates(to).to;
   const range = {from: `${from}-01`, to: end < today ? end : today};
-  const figures = breakdowns
-    ? categoryBars(breakdowns.categories, category, from, to, {
+  const figures = categories
+    ? categoryBars(categories, category, from, to, {
         monthHref: (month) =>
           router.buildLocation({to: '/insights', search: monthSearch(month)}).href,
         yearHref: (year) =>
@@ -153,7 +153,7 @@ function CategoryReport({
   const span = overview ? formatPeriodSpan(from, to) : ' ';
   const currency = overview?.currency ?? null;
 
-  if (history.isError || (!breakdowns && history.breakdownsError))
+  if (history.isError || (!categories && history.categoriesError))
     return (
       <>
         <CategoryTitle category={category} search={search} span={span} />
@@ -161,9 +161,9 @@ function CategoryReport({
           title={`Couldn't load ${categoryLabel(category).toLowerCase()}`}
           error={shownFailure([
             ...(history.isError ? [history.error] : []),
-            ...(breakdowns ? [] : [history.breakdownsError]),
+            ...(categories ? [] : [history.categoriesError]),
           ])}
-          onRetry={() => Promise.all([history.refetch(), history.refetchBreakdowns()])}
+          onRetry={() => Promise.all([history.refetch(), history.refetchCategories()])}
         />
       </>
     );

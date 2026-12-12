@@ -84,6 +84,10 @@ _Avoid_: link, merge, combine
 An owner's choice that one of their transactions counts in no total (spending, income, merchants, recurring payments, the AI assistant's reads), as own transfers and currency exchanges never do; the transaction stays in their list, marked as left out, and in their balances, because the money did move. Putting it back counts it again.
 _Avoid_: exclude, hide, ignore
 
+**Left over**:
+What came in during a period minus what went out, below zero when more went out. It counts what the spending and income totals count, so internal movements and what is left out of totals are not in it. Insights shows it for periods that have ended: while one runs, income that comes late in it would make it look like a shortfall. The usual left over is the average of the newest six complete months before, shown once three exist.
+_Avoid_: kept, saved, net, surplus
+
 **Main currency**:
 The one currency an owner's totals are shown in; amounts in other currencies are converted into it.
 _Avoid_: reporting currency (in the UI), base currency, currency for totals
