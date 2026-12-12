@@ -104,15 +104,29 @@ test.describe('Settings: two-factor authentication', () => {
       releaseSetup();
     }
     const qrCode = setup.getByRole('img', {name: 'QR code for your authenticator app'});
+    // A phone can't scan its own screen: it gets a link that opens the app and the key, and the QR code on request.
+    await expect(setup.getByRole('link', {name: 'Open authenticator app'})).toHaveAttribute(
+      'href',
+      /^otpauth:\/\/totp\//,
+    );
+    await expect(qrCode).toBeHidden();
+    await setup.getByRole('button', {name: 'Show QR code', exact: true}).click();
     await expect(qrCode).toBeVisible();
     // Authenticator apps find the code by its white quiet zone, which must hold in dark mode too.
     expect(await edgeColours(qrCode)).toEqual(Array(4).fill('rgb(255, 255, 255)'));
-    const key = setup.getByLabel("Can't scan it? Enter this key in the app", {exact: true});
-    await expect(key).toHaveValue(/^[A-Z2-7]{32}$/);
+    const key = setup.getByTestId('two-factor-secret');
+    await expect(key).toHaveText(/^[A-Z2-7]{32}$/);
     await expectAccessible(page);
     await expectNoHorizontalOverflow(page);
     expect(await scrollsSideways(setup)).toBe(false);
-    const secret = await key.inputValue();
+    const secret = (await key.textContent())!;
+    await setup.getByRole('button', {name: 'Hide QR code', exact: true}).click();
+    await expect(qrCode).toBeHidden();
+    // A wide window shows the code without asking, beside the key.
+    await page.setViewportSize({width: 1280, height: 800});
+    await expect(qrCode).toBeVisible();
+    await expect(key).toBeVisible();
+    await page.setViewportSize({width: 320, height: 800});
     await setup.getByRole('button', {name: 'Copy key', exact: true}).click();
     await expect(setup.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
     // Copying the key leaves the code untouched: no check runs until Turn on.

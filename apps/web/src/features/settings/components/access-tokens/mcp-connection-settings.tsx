@@ -11,6 +11,7 @@ import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {cn} from '@/utils/cn';
 
 import {TokenLifetime} from '../../types/create-personal-access-token.dto';
+import {Step, Steps} from '../steps';
 import {CodeBlock} from './code-block';
 import {useOpenCreateToken} from './use-open-create-token';
 
@@ -300,34 +301,14 @@ export function McpConnectionSettings() {
             ))}
           </ToggleGroup>
         </div>
-        <ol
-          aria-label='Connection steps'
-          className='divide-y divide-border/60 border-y border-border/60'
-        >
+        <Steps aria-label='Connection steps'>
           {steps.map((step, index) => (
             <Step key={`${tool}-${index}`} number={index + 1} title={step.title}>
               {step.body}
             </Step>
           ))}
-        </ol>
+        </Steps>
       </div>
     </section>
-  );
-}
-
-function Step({number, title, children}: {number: number; title: string; children: ReactNode}) {
-  return (
-    <li className='grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-4'>
-      <span
-        aria-hidden='true'
-        className='grid size-6 place-items-center rounded-full bg-muted numeric text-label'
-      >
-        {number}
-      </span>
-      <div className='min-w-0 text-body-small text-muted-foreground'>
-        <h3 className='mb-1 text-body font-medium text-foreground'>{title}</h3>
-        {children}
-      </div>
-    </li>
   );
 }

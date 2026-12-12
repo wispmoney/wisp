@@ -1,26 +1,30 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
-import {Check, CircleAlert, Copy, Download} from 'lucide-react';
+import {CircleAlert} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {type UseFormReturn, useForm} from 'react-hook-form';
 import {z} from 'zod';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
+import {TextAction} from '@/components/shared/text-action';
 import {AuthenticatorCodeInput} from '@/components/shared/two-factor-code-field';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 import {errorCode, wasToasted} from '@/utils/api';
+import {cn} from '@/utils/cn';
 import {TWO_FACTOR_INVALID_MESSAGE} from '@/utils/reauth';
 import {saveFile} from '@/utils/save-file';
 
 import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
-import {CopyField} from '../access-tokens/copy-field';
 import {useCopy} from '../access-tokens/use-copy';
 import {PasswordReauthForm} from '../password-reauth/password-reauth-form';
 import {usePasswordReauthForm} from '../password-reauth/use-password-reauth-form';
 import {SettingsFormActions} from '../settings-form';
+import {Step, Steps} from '../steps';
 import {useSettingsForm} from '../use-settings-form';
 
 const enableSchema = z.object({
@@ -148,63 +152,86 @@ function AuthenticatorStep({
   onSubmit: (values: EnableDto) => Promise<void>;
   onCancel: () => void;
 }) {
-  const first = useFocusOnMount<HTMLParagraphElement>();
+  const first = useFocusOnMount<HTMLHeadingElement>();
+  const isPhone = useIsMobile();
+  const [qrShown, setQrShown] = useState(false);
+  // Authenticator apps need a white quiet zone of 4 modules, in either theme.
+  const qrCode = (
+    <QRCodeSVG
+      value={setupData.otpauthUrl}
+      size={176}
+      marginSize={4}
+      title='QR code for your authenticator app'
+      className='block shrink-0 rounded-md'
+      data-testid='two-factor-qr-code'
+    />
+  );
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className='grid gap-4' noValidate>
-        <div className='max-w-md min-w-0 space-y-5'>
-          <p
-            ref={first}
-            tabIndex={-1}
-            className='text-body-small text-muted-foreground outline-none'
-          >
-            Scan the QR code with an authenticator app, then enter the 6-digit code it shows.
-          </p>
-          {/* Authenticator apps need a white quiet zone of 4 modules, in either theme. */}
-          <QRCodeSVG
-            value={setupData.otpauthUrl}
-            size={200}
-            marginSize={4}
-            title='QR code for your authenticator app'
-            className='block rounded-md'
-            data-testid='two-factor-qr-code'
-          />
-          <CopyField
-            id='two-factor-secret'
-            label="Can't scan it? Enter this key in the app"
-            value={setupData.secret}
-            copyLabel='Copy key'
-            errorMessage="Couldn't copy. Select the key and copy it."
-          />
-          <FormField
-            control={form.control}
-            name='code'
-            render={({field}) => (
-              <FormItem>
-                <FormLabel htmlFor='two-factor-enable-code'>6-digit code</FormLabel>
-                <FormControl>
-                  <AuthenticatorCodeInput
-                    {...field}
-                    id='two-factor-enable-code'
-                    disabled={enable.isPending}
-                    data-testid='two-factor-enable-code'
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
+        <Steps aria-label='Setup steps' className='border-t-0 [&>li:first-child]:pt-1'>
+          <Step number={1} title='Add Wisp to your authenticator app' titleRef={first}>
+            {isPhone ? (
+              // A phone can't scan its own screen, so the app is opened or given the key, and the code waits for
+              // an app on another device.
+              <div className='space-y-4 pt-2'>
+                <Button asChild variant='outline' className='w-full text-foreground'>
+                  <a href={setupData.otpauthUrl}>Open authenticator app</a>
+                </Button>
+                <SetupKey label='Or enter this key in the app' secret={setupData.secret}>
+                  <TextAction
+                    type='button'
+                    aria-expanded={qrShown}
+                    onClick={() => setQrShown(!qrShown)}
+                  >
+                    {qrShown ? 'Hide QR code' : 'Show QR code'}
+                  </TextAction>
+                </SetupKey>
+                {qrShown && qrCode}
+              </div>
+            ) : (
+              <div className='flex items-center gap-6 pt-2'>
+                {qrCode}
+                <div className='min-w-0 space-y-4'>
+                  <p>Scan the QR code with the app.</p>
+                  <SetupKey label="Can't scan it? Enter this key" secret={setupData.secret} />
+                </div>
+              </div>
             )}
-          />
-          {enable.isError && !isInvalidCode(enable.error) && !wasToasted(enable.error) && (
-            <Alert role='alert' variant='destructive'>
-              <CircleAlert aria-hidden='true' />
-              <AlertDescription>
-                {enable.error.status === 400
-                  ? enable.error.message
-                  : "Couldn't turn on two-factor authentication. Try again."}
-              </AlertDescription>
-            </Alert>
-          )}
-        </div>
+          </Step>
+          <Step number={2} title='Enter the 6-digit code it shows'>
+            <FormField
+              control={form.control}
+              name='code'
+              render={({field}) => (
+                <FormItem className='pt-2 text-foreground'>
+                  <FormLabel htmlFor='two-factor-enable-code' className='sr-only'>
+                    6-digit code
+                  </FormLabel>
+                  <FormControl>
+                    <AuthenticatorCodeInput
+                      {...field}
+                      id='two-factor-enable-code'
+                      disabled={enable.isPending}
+                      data-testid='two-factor-enable-code'
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </Step>
+        </Steps>
+        {enable.isError && !isInvalidCode(enable.error) && !wasToasted(enable.error) && (
+          <Alert role='alert' variant='destructive'>
+            <CircleAlert aria-hidden='true' />
+            <AlertDescription>
+              {enable.error.status === 400
+                ? enable.error.message
+                : "Couldn't turn on two-factor authentication. Try again."}
+            </AlertDescription>
+          </Alert>
+        )}
         <SettingsFormActions>
           <Button type='submit' disabled={enable.isPending} data-testid='two-factor-enable-submit'>
             {enable.isPending ? <PendingLabel>Turning on…</PendingLabel> : 'Turn on'}
@@ -218,6 +245,45 @@ function AuthenticatorStep({
   );
 }
 
+/** The secret in groups of four, easier to type; Copy gives it without the gaps. */
+function SetupKey({
+  label,
+  secret,
+  children,
+}: {
+  label: string;
+  secret: string;
+  /** More actions beside Copy. */
+  children?: ReactNode;
+}) {
+  const {copy, copied, failed} = useCopy(secret);
+  return (
+    <div role='group' aria-label='Setup key'>
+      <p>{label}</p>
+      <p
+        className='grid w-fit grid-cols-4 gap-x-2 pt-1 font-mono text-body text-foreground md:flex md:flex-wrap'
+        data-testid='two-factor-secret'
+      >
+        {secret.match(/.{1,4}/g)!.map((part, index) => (
+          <span key={index}>{part}</span>
+        ))}
+      </p>
+      <div className='-ml-2 flex flex-wrap'>
+        <TextAction type='button' onClick={() => void copy()}>
+          {copied ? 'Copied' : 'Copy key'}
+        </TextAction>
+        {children}
+      </div>
+      {failed && (
+        <Alert variant='destructive' role='alert'>
+          <CircleAlert aria-hidden='true' />
+          <AlertDescription>Couldn&apos;t copy. Select the key and copy it.</AlertDescription>
+        </Alert>
+      )}
+    </div>
+  );
+}
+
 function BackupCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
   const text = codes.join('\n');
   const {copy, copied, failed} = useCopy(text);
@@ -227,13 +293,13 @@ function BackupCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
     saveFile(new Blob([`${text}\n`], {type: 'text/plain'}), 'wisp-backup-codes.txt');
 
   return (
-    <section aria-labelledby='two-factor-backup-codes-title' className='grid max-w-md gap-4'>
+    <section aria-labelledby='two-factor-backup-codes-title' className='grid gap-4'>
       <div>
         <h4
           id='two-factor-backup-codes-title'
           ref={heading}
           tabIndex={-1}
-          className='text-body font-medium outline-none'
+          className='pb-1 text-body font-medium outline-none'
         >
           Save your backup codes
         </h4>
@@ -242,28 +308,29 @@ function BackupCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
           code logs you in once. You won&apos;t see them again.
         </StepDescription>
       </div>
-      <ul
-        className='grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border bg-background px-4 py-3 font-mono text-body'
-        aria-label='Backup codes'
-        data-testid='two-factor-backup-codes'
-      >
-        {codes.map((code) => (
-          <li key={code}>{code}</li>
-        ))}
-      </ul>
-      <div className='flex flex-wrap gap-2'>
-        <Button type='button' variant='outline' onClick={() => void copy()}>
-          {copied ? (
-            <Check className='size-4 text-success' aria-hidden='true' />
-          ) : (
-            <Copy className='size-4' aria-hidden='true' />
-          )}
-          {copied ? 'Copied' : 'Copy codes'}
-        </Button>
-        <Button type='button' variant='outline' onClick={download}>
-          <Download className='size-4' aria-hidden='true' />
-          Download
-        </Button>
+      <div>
+        <div className={GROUP_LINE}>
+          <p aria-hidden='true' className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
+            Backup codes
+          </p>
+          <div className='-my-1 -mr-2 flex max-sm:-my-3 pointer-coarse:-my-3'>
+            <TextAction type='button' onClick={() => void copy()}>
+              {copied ? 'Copied' : 'Copy codes'}
+            </TextAction>
+            <TextAction type='button' onClick={download}>
+              Download
+            </TextAction>
+          </div>
+        </div>
+        <ul
+          className='grid grid-cols-2 gap-x-6 gap-y-2 border-b border-border/60 py-4 font-mono text-body'
+          aria-label='Backup codes'
+          data-testid='two-factor-backup-codes'
+        >
+          {codes.map((code) => (
+            <li key={code}>{code}</li>
+          ))}
+        </ul>
       </div>
       {failed && (
         <Alert variant='destructive' role='alert'>
