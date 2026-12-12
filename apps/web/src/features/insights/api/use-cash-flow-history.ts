@@ -1,7 +1,7 @@
 import {useMemo} from 'react';
 
 import {useGetBankTransactionCashFlow} from '@/features/dashboard/api/use-get-bank-transaction-cash-flow';
-import {historyFrom} from '@/features/dashboard/utils/overview';
+import {historyFrom} from '@/features/dashboard/utils/history';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 
 import {cashFlowHistory} from '../utils/cash-flow-months';

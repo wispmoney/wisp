@@ -3,7 +3,7 @@ import type {BankTransactionCashFlow, PeriodSpending} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
-import {expect, test} from '../../fixtures';
+import {API_URL, expect, test} from '../../fixtures';
 import {boxOf, swipeDrawerDown} from '../../utils/layout';
 
 const intervalResponse = (page: Page, path: string, interval = 'month') =>
@@ -24,8 +24,10 @@ test.describe('Insights over the seeded history', () => {
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 1000});
-    const cashFlow = intervalResponse(page, '/bank-transactions/cash-flow');
     await page.goto('/insights?period=2026-08');
+    const cashFlow = intervalResponse(page, '/bank-transactions/cash-flow');
+    await page.getByRole('radio', {name: 'Cash flow'}).click();
+    await expect(page).toHaveURL('/insights?period=2026-08&tab=cash');
     const flow = (await (await cashFlow).json()) as BankTransactionCashFlow;
     const whole = (amount: number) =>
       new Intl.NumberFormat('en-US', {
@@ -37,8 +39,6 @@ test.describe('Insights over the seeded history', () => {
     const [income, spending] = [Number(august.income), Number(august.spending)];
     const leftOver = `${income < spending ? '−' : '+'}${whole(income - spending)}`;
 
-    await page.getByRole('radio', {name: 'Cash flow'}).click();
-    await expect(page).toHaveURL('/insights?period=2026-08&tab=cash');
     await expect(page.getByTestId('left-over-figure')).toContainText(
       `Left over in August 2026, up to 26 Aug${leftOver}`,
     );
@@ -56,15 +56,20 @@ test.describe('Insights over the seeded history', () => {
     ).toContainText(`Went out ${whole(spending)}`);
   });
 
-  test('a year’s spending equals what its transactions add up to, and a category’s page leads to its months and merchants', async ({
+  test('a year’s spending equals what its transactions add up to, and a category’s page opens a month from its bar', async ({
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 1000});
-    const cashFlow = intervalResponse(page, '/bank-transactions/cash-flow');
     const spendingRead = intervalResponse(page, '/bank-transactions/period-spending', 'year');
     await page.goto('/insights?period=2026');
-    const flow = (await (await cashFlow).json()) as BankTransactionCashFlow;
-    const spending = (await (await spendingRead).json()) as PeriodSpending;
+    const answer = await spendingRead;
+    const spending = (await answer.json()) as PeriodSpending;
+    const asOf = new URL(answer.url()).searchParams.get('asOf');
+    const flow = (await (
+      await page.request.get(
+        `${API_URL}/bank-transactions/cash-flow?interval=month&from=2026-01-01&to=${asOf}&asOf=${asOf}`,
+      )
+    ).json()) as BankTransactionCashFlow;
     const whole = (cents: number) =>
       new Intl.NumberFormat('en-US', {
         style: 'currency',
@@ -96,28 +101,16 @@ test.describe('Insights over the seeded history', () => {
     await expect(perMonth.getByRole('link', {name: /^September 2026:/})).toBeVisible();
     const caption = await boxOf(perMonth.getByText('Sep', {exact: true}));
     await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
-    await expect(page).toHaveURL('/insights/months/2026-09?period=2026');
-    await expect(page.getByRole('article', {name: 'September 2026'})).toBeVisible();
-    const previous = page.getByRole('button', {name: 'Previous month'});
-    const next = page.getByRole('button', {name: 'Next month'});
-    await previous.click();
-    await expect(page).toHaveURL('/insights/months/2026-08?period=2026');
-    await expect(page.getByRole('article', {name: 'August 2026'})).toBeVisible();
-    await expect(previous).toBeDisabled();
-    await next.click();
-    await next.click();
-    await expect(page).toHaveURL('/insights/months/2026-10?period=2026');
-    const october = page.getByRole('article', {name: 'October 2026'});
-    await expect(october.getByRole('region', {name: 'The month'})).toContainText('Kept so far');
-    await expect(next).toBeDisabled();
+    await expect(page).toHaveURL('/insights?period=2026-09');
+    await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
+    await page.getByRole('button', {name: 'Previous month'}).click();
+    await expect(page).toHaveURL('/insights?period=2026-08');
+    await expect(figure).toContainText('Spent in August 2026');
+    await page.goBack();
+    await page.goBack();
     await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
     await expect(page).toHaveURL('/insights?period=2026');
     await expect(figure).toContainText('Spent in 2026');
-
-    // A link to a month over Home opens the month's page.
-    await page.goto('/?month=2026-08');
-    await expect(page).toHaveURL('/insights/months/2026-08');
-    await expect(page.getByRole('article', {name: 'August 2026'})).toBeVisible();
   });
 
   for (const {width, details} of [

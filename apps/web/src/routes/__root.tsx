@@ -29,7 +29,7 @@ export const Route = createRootRouteWithContext<{
 /**
  * Links that open a merchant (`?merchants=open`, `?merchant=`) or a recurring series (`?recurring=open`, `?series=`)
  * over any page land on Insights or Recurring, with that merchant or series open. A month opened over Home or
- * Insights (`?month=YYYY-MM`) lands on its own page.
+ * Insights (`?month=YYYY-MM`) lands on Insights for that month.
  */
 function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
   const {recurring, series, merchants, merchant, month} = search as Record<string, unknown>;
@@ -39,7 +39,7 @@ function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
     typeof month === 'string' &&
     MONTH_PATTERN.test(month)
   )
-    throw redirect({to: '/insights/months/$month', params: {month}, replace: true});
+    throw redirect({to: '/insights', search: {period: month}, replace: true});
   if (page !== '/recurring' && (recurring === 'open' || typeof series === 'string'))
     throw redirect({
       to: '/recurring',

@@ -35,6 +35,7 @@ import {BankTransactionFxRate} from './bank-transaction-fx-rate.entity';
 import {BankTransaction} from './bank-transaction.entity';
 import {BankTransactionCategorizationModule} from './categorization/bank-transaction-categorization.module';
 import {MerchantLogoModule} from './merchant-logos/merchant-logo.module';
+import {RecurringChangesService} from './recurring/recurring-changes.service';
 import {RecurringContinuationUnlink} from './recurring/recurring-continuation-unlink.entity';
 import {RecurringSeriesHide} from './recurring/recurring-series-hide.entity';
 import {RecurringSeriesService} from './recurring/recurring-series.service';
@@ -140,6 +141,7 @@ import {TagService} from './tags/tag.service';
 		BankConnectionAlertService,
 		BankConnectionAlertProcessor,
 		PushAlertProcessor,
+		RecurringChangesService,
 		RecurringSeriesService,
 		ReportingCurrencyService,
 		StandsOutService,

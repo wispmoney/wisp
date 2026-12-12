@@ -1,15 +1,26 @@
 import type {Page} from '@playwright/test';
-import type {PeriodSpending, TagSpending, TagWithCount} from '@wisp/contracts';
+import type {
+  BankTransaction,
+  PeriodSpending,
+  RecurringChange,
+  TagSpending,
+  TagWithCount,
+} from '@wisp/contracts';
 
 import {
+  GYM_KEY,
+  PHONE_KEY,
   homeHistory,
+  mockPeriodLists,
   mockSyntheticHome,
+  oneOffPurchase,
   rankedMerchant,
   rankingPage,
+  seriesLine,
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
-import {boxOf, storeTheme} from '../../utils/layout';
+import {boxOf, expectLoaded, storeTheme} from '../../utils/layout';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -42,6 +53,57 @@ const TRIP: TagWithCount = {
   color: 'teal',
   transactionCount: 4,
 };
+const oneOffs = (page: Page) => page.getByRole('region', {name: 'One-off purchases'});
+const changes = (page: Page) => page.getByRole('region', {name: 'Recurring changes'});
+const FLIGHT = oneOffPurchase('a1', {
+  date: '2026-03-12',
+  displayDescription: 'Example Airline',
+  category: 'TRAVEL',
+  amountInBaseCurrency: '-1500.00',
+});
+// Its own amount is in dollars; the list shows what it cost in the main currency.
+const DESK = oneOffPurchase('a2', {
+  date: '2026-03-20',
+  displayDescription: 'Example Desk',
+  category: null,
+  amount: '-260.00',
+  currency: 'USD',
+  amountInBaseCurrency: '-240.40',
+});
+const MOBILE = seriesLine(PHONE_KEY, 'Example Mobile', '20.00');
+const GYM = seriesLine(GYM_KEY, 'Example Gym', '45.00');
+/** Bills that cost something else today than in March. */
+const MARCH_CHANGES: RecurringChange[] = [
+  {
+    kind: 'PRICE_CHANGE',
+    series: MOBILE,
+    priceChange: {amount: '2.50', since: '2026-03-14'},
+    amount: '15.00',
+  },
+  {
+    kind: 'PRICE_CHANGE',
+    series: seriesLine('a7'.repeat(16), 'Example Streaming and Television', '9.00'),
+    priceChange: {amount: '-3.00', since: '2026-03-02'},
+    amount: '9.00',
+  },
+  {kind: 'NEW_SERIES', series: GYM, firstDate: '2026-03-20', amount: '30.50'},
+];
+const purchasesOf = (interval: 'month' | 'year', period: string): BankTransaction[] => {
+  if (interval === 'year') return period === '2026-01-01' ? [FLIGHT] : [];
+  return period === '2026-03-01' ? [FLIGHT, DESK] : [];
+};
+const changesOf = (month: string) => (month === '2026-03' ? MARCH_CHANGES : []);
+/** The dates the Transactions page asks its rows for after `open`. */
+async function listedDates(page: Page, open: () => Promise<void>) {
+  const asked = page.waitForRequest(
+    (request) =>
+      new URL(request.url()).pathname.endsWith('/bank-transactions') &&
+      new URL(request.url()).searchParams.has('filter[date][from]'),
+  );
+  await open();
+  const query = new URL((await asked).url()).searchParams;
+  return [query.get('filter[date][from]'), query.get('filter[date][to]')];
+}
 const compareWith = (page: Page) => page.getByRole('combobox', {name: 'Compare with'});
 
 async function pickComparison(page: Page, name: string) {
@@ -258,6 +320,125 @@ test('a period outside the data says which days the data covers', async ({page})
   );
 });
 
+test('a month lists its one-off purchases and what changed in its bills, each opening its own details, and a year its purchases alone', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await mockSyntheticHome(page);
+  await mockPeriodLists(page, {purchases: purchasesOf, changes: changesOf});
+  for (const purchase of [FLIGHT, DESK])
+    await mockJson(page, `**/bank-transactions/${purchase.id}`, purchase);
+  await page.goto('/insights?period=2026-03');
+
+  await expect(oneOffs(page).getByRole('listitem')).toHaveText([
+    'Example Airline12 Mar · Travel€1,500.00',
+    'Example Desk20 Mar · Uncategorized€240.40',
+  ]);
+  // At March's prices: the phone went up again since, and the gym costs more now.
+  await expect(changes(page).getByRole('listitem')).toHaveText([
+    'Example Mobile went up €2.50€15.00 from 14 Mar',
+    'Example Streaming and Television went down €3.00€9.00 from 2 Mar',
+    'New recurring payment: Example Gym€30.50 · first on 20 Mar',
+  ]);
+  const split = await boxOf(categories(page));
+  for (const section of [oneOffs(page), changes(page)]) {
+    const {x, width} = await boxOf(section);
+    expect({x, width}).toEqual({x: split.x, width: split.width});
+  }
+
+  await oneOffs(page)
+    .getByRole('link', {name: /^Example Desk/})
+    .click();
+  await expect(page).toHaveURL(`/transactions?transactionId=${DESK.id}`);
+  await expect(
+    page.getByRole('complementary').getByRole('heading', {name: 'Example Desk'}),
+  ).toBeVisible();
+  await page.goBack();
+  await changes(page)
+    .getByRole('link', {name: /Example Gym/})
+    .click();
+  await expect(page).toHaveURL(`/recurring?series=${GYM_KEY}`);
+  await page.goBack();
+  await expect(oneOffs(page).getByRole('listitem')).toHaveCount(2);
+  const month = page.getByRole('link', {name: 'Every transaction in March'});
+  expect(await listedDates(page, () => month.click())).toEqual(['2026-03-01', '2026-03-31']);
+  await page.goBack();
+
+  await page.getByRole('radio', {name: 'Year'}).click();
+  await expect(page).toHaveURL('/insights?period=2026');
+  await expect(oneOffs(page).getByRole('listitem')).toHaveText([
+    'Example Airline12 Mar · Travel€1,500.00',
+  ]);
+  await expect(changes(page)).toHaveCount(0);
+  const year = page.getByRole('link', {name: 'Every transaction in 2026'});
+  expect(await listedDates(page, () => year.click())).toEqual(['2026-01-01', '2026-11-05']);
+});
+
+test('a month with no one-off purchase and no change in its bills shows neither section', async ({
+  page,
+}) => {
+  await mockSyntheticHome(page);
+  await mockPeriodLists(page, {purchases: purchasesOf, changes: changesOf});
+  const answered = Promise.all(
+    [/\/one-off-purchases\?.*period=2026-10-01/, /\/recurring-series\/changes\?month=2026-10/].map(
+      (read) => page.waitForResponse(read),
+    ),
+  );
+  await page.goto('/insights?period=2026-10');
+  await answered;
+  await expect(figure(page)).toContainText('€2,000');
+  await expectLoaded(page);
+  await expect(page.getByRole('link', {name: 'Every transaction in October'})).toBeVisible();
+  await expect(oneOffs(page)).toHaveCount(0);
+  await expect(changes(page)).toHaveCount(0);
+});
+
+for (const {name, read} of [
+  {name: 'one-off purchases', read: '**/bank-transactions/one-off-purchases?**'},
+  {name: 'recurring changes', read: '**/recurring-series/changes?**'},
+])
+  test(`${name} that fail to load say so beside the rest of the month, and Try again fills them in`, async ({
+    page,
+  }) => {
+    await mockSyntheticHome(page);
+    await mockPeriodLists(page, {purchases: purchasesOf, changes: changesOf});
+    let failing = true;
+    await page.route(read, (route) =>
+      failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
+    );
+    await page.goto('/insights?period=2026-03');
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText(`Couldn't load ${name}`);
+    await expect(figure(page)).toContainText('€3,500');
+    failing = false;
+    await page.getByRole('button', {name: 'Try again'}).click();
+    await expect(alert).toHaveCount(0);
+    await expect(oneOffs(page).getByRole('listitem')).toHaveCount(2);
+    await expect(changes(page).getByRole('listitem')).toHaveCount(3);
+  });
+
+for (const {address, opens, shows} of [
+  {
+    address: '/insights/months/2026-03',
+    opens: '/insights?period=2026-03',
+    shows: 'March 2026',
+  },
+  {
+    address: '/insights/months/2026-03?period=2026&compare=previous',
+    opens: '/insights?period=2026-03&compare=previous',
+    shows: 'March 2026',
+  },
+  {address: '/insights/months/2026-13', opens: '/insights', shows: 'November 2026'},
+  {address: '/insights?month=2026-03', opens: '/insights?period=2026-03', shows: 'March 2026'},
+  {address: '/?month=2026-03', opens: '/insights?period=2026-03', shows: 'March 2026'},
+])
+  test(`the old address ${address} opens Insights on ${shows}`, async ({page}) => {
+    await mockSyntheticHome(page);
+    await page.goto(address);
+    await expect(page).toHaveURL(opens);
+    await expect(figure(page)).toContainText(`Spent in ${shows}`);
+  });
+
 for (const {address, shows} of [
   {address: '?period=month', shows: 'November 2026'},
   {address: '?period=6m', shows: 'November 2026'},
@@ -284,6 +465,7 @@ for (const {width, by, count} of [
   }) => {
     await page.setViewportSize({width, height: 900});
     await mockSyntheticHome(page);
+    await mockPeriodLists(page, {purchases: purchasesOf, changes: changesOf});
     await page.route('**/merchants/ranking?**', (route) =>
       fulfillJson(route, rankingPage(SHOPS, new URL(route.request().url()).searchParams)),
     );
@@ -291,18 +473,27 @@ for (const {width, by, count} of [
     const list = grouped.getByRole('listitem');
     await page.goto(`/insights?period=2026-03&by=${by}`);
     await expect(list).toHaveCount(count);
-    const section = async () => {
-      const [heading, box] = await Promise.all([
-        boxOf(grouped.getByRole('heading')),
+    await expect(changes(page).getByRole('listitem')).toHaveCount(3);
+    const places = async () => {
+      const [list, heading, purchases, bills, all] = await Promise.all([
         boxOf(grouped),
+        boxOf(grouped.getByRole('heading')),
+        boxOf(oneOffs(page).getByRole('heading')),
+        boxOf(changes(page).getByRole('heading')),
+        boxOf(page.getByRole('link', {name: 'Every transaction in March'})),
       ]);
-      return {top: heading.y, height: box.height};
+      return {height: list.height, tops: [heading.y, purchases.y, bills.y, all.y]};
     };
-    const loaded = await section();
+    const loaded = await places();
 
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    for (const read of ['**/bank-transactions/period-spending?**', '**/merchants/ranking?**'])
+    for (const read of [
+      '**/bank-transactions/period-spending?**',
+      '**/merchants/ranking?**',
+      '**/bank-transactions/one-off-purchases?**',
+      '**/recurring-series/changes?**',
+    ])
       await page.route(read, async (route) => {
         await held;
         await route.fallback();
@@ -311,12 +502,12 @@ for (const {width, by, count} of [
       await page.reload();
       await expect(figure(page)).toHaveAttribute('aria-busy', 'true');
       await expect(figure(page)).toHaveText('Spent in March 2026');
-      expect(await section()).toEqual(loaded);
+      expect(await places()).toEqual(loaded);
     } finally {
       release();
     }
     await expect(list).toHaveCount(count);
-    expect(await section()).toEqual(loaded);
+    expect(await places()).toEqual(loaded);
   });
 
 test('spending that fails to load leaves the controls, and Try again fills it in', async ({
@@ -333,6 +524,32 @@ test('spending that fails to load leaves the controls, and Try again fills it in
   failing = false;
   await page.getByRole('button', {name: 'Try again'}).click();
   await expect(figure(page)).toContainText('€2,000');
+});
+
+test('a category whose spending is rate-limited while its history fails says how long to wait', async ({
+  page,
+}) => {
+  // The server error is retried before it counts as failed.
+  test.slow();
+  await mockSyntheticHome(page);
+  let serverErrorFinal!: () => void;
+  const serverErrorDone = new Promise<void>((resolve) => (serverErrorFinal = resolve));
+  let serverErrors = 0;
+  await page.route('**/bank-transactions/balance-trend?**', (route) => {
+    // The query client retries a server error three times, so the fourth answer is final.
+    if (++serverErrors === 4) serverErrorFinal();
+    return fulfillJson(route, {message: 'Synthetic server error'}, 500);
+  });
+  await page.route('**/bank-transactions/breakdown?**', async (route) => {
+    // Answered once the history has failed for good, so the page holds both failures.
+    await serverErrorDone;
+    return fulfillJson(route, {retryAfterSeconds: 30}, 429);
+  });
+  await page.goto('/insights/categories/GROCERIES');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    "Couldn't load groceriesToo many requests for now. Try again in about 30 seconds.",
+    {timeout: 15_000},
+  );
 });
 
 test('grouping by merchant stays in the address, lists every merchant in place and opens one beside the list', async ({

@@ -1,6 +1,6 @@
 import type {BankTransactionCategory} from './categories.js';
 import type {BreakdownInterval} from './dashboard.js';
-import type {RecurringPriceChange, RecurringSeries} from './recurring.js';
+import type {RecurringPriceChange, RecurringSeriesLine} from './recurring.js';
 import type {BankTransaction} from './transactions.js';
 
 export const ONE_OFF_PURCHASES_DEFAULT_LIMIT = 3;
@@ -44,24 +44,11 @@ export type CategoryStandsOut = {
 	through: string;
 };
 
-export type StandsOutSeries = Pick<
-	RecurringSeries,
-	| 'key'
-	| 'name'
-	| 'direction'
-	| 'currency'
-	| 'amountKind'
-	| 'typicalAmount'
-	| 'latestAmount'
-	| 'category'
-	| 'merchantLogoUrl'
->;
-
 export type StandsOutItem =
 	| CategoryStandsOut
-	| {kind: 'PRICE_RISE'; series: StandsOutSeries; priceChange: RecurringPriceChange}
+	| {kind: 'PRICE_RISE'; series: RecurringSeriesLine; priceChange: RecurringPriceChange}
 	/** `firstDate`: the series' first payment. */
-	| {kind: 'NEW_SERIES'; series: StandsOutSeries; firstDate: string}
+	| {kind: 'NEW_SERIES'; series: RecurringSeriesLine; firstDate: string}
 	| {kind: 'ONE_OFF'; transaction: BankTransaction};
 
 /** The most lines `GET /bank-transactions/stands-out` returns. */

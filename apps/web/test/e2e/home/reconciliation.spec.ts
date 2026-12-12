@@ -21,11 +21,12 @@ test('a real category total in a month reconciles with its transaction drill', a
     await page.request.get(`${API_URL}/bank-transactions/review-counts`)
   ).json()) as BankTransactionReviewCounts;
 
-  await page.goto('/insights/months/2026-08');
+  await page.goto('/insights?period=2026-08');
   const row = page
-    .getByRole('article', {name: 'August 2026'})
-    .getByRole('region', {name: 'Where it went'})
-    .getByRole('link', {name: /Uncategorized/});
+    .getByRole('region', {name: 'By category'})
+    .getByRole('listitem')
+    .filter({hasText: 'Uncategorized'})
+    .getByRole('link');
   await expect(row).toContainText(
     new Intl.NumberFormat(undefined, {
       style: 'currency',
@@ -34,6 +35,8 @@ test('a real category total in a month reconciles with its transaction drill', a
     }).format(Number(part.amount)),
   );
   await row.click();
+  await page.getByRole('link', {name: 'Open in Transactions'}).click();
+  await expect(page).toHaveURL(/\/transactions/);
   const search = new URL(page.url()).searchParams;
   expect(JSON.parse(search.get('categories')!)).toEqual(['UNCATEGORIZED']);
   // The link applies exactly the filters behind the total, so its list holds exactly the counted rows.
@@ -76,10 +79,9 @@ test('a real income source reconciles with its drill from its month', async ({pa
   const part = breakdown.periods[0]?.parts[0];
   if (!part) throw new Error('Missing seeded income');
 
-  await page.goto('/insights/months/2026-08');
+  await page.goto('/insights?tab=cash&period=2026-08');
   const source = page
-    .getByRole('article', {name: 'August 2026'})
-    .getByRole('region', {name: 'Where it came from'})
+    .getByRole('region', {name: /^Where the money went/})
     .getByRole('link', {name: new RegExp(part.label)});
   await expect(source).toContainText(
     new Intl.NumberFormat(undefined, {

@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {BankConnection} from '@wisp/contracts';
+import type {BankConnection, RecurringChanges} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
@@ -8,6 +8,7 @@ import {
   HOME_REVIEW_COUNTS,
   mockHomeHistory,
   monthTransactions,
+  oneOffPurchase,
 } from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {
@@ -34,11 +35,9 @@ const paceFigure = (page: Page) =>
   page.getByRole('region', {name: 'This month', exact: true}).getByTestId('pace-figure');
 const reviewBadge = (page: Page, count: number) =>
   page.getByRole('link', {name: `Transactions, ${count} uncategorized`}).first();
-const monthRows = (page: Page, title: string) =>
-  page
-    .getByRole('article', {name: title})
-    .getByRole('region', {name: 'Transactions'})
-    .getByRole('listitem');
+const spent = (page: Page) => page.getByTestId('spending-figure');
+const purchases = (page: Page) =>
+  page.getByRole('region', {name: 'One-off purchases'}).getByRole('listitem');
 const connection: BankConnection = {
   id: '00000000-0000-4000-8000-000000000001',
   provider: 'ENABLE_BANKING',
@@ -80,6 +79,21 @@ async function mockHome(page: Page, padding = 0) {
       uncategorized: state.refreshed ? 4 : 3,
     }),
   );
+  await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const start = query.get('period')!;
+    return fulfillJson(route, {
+      ...{baseCurrency: 'EUR', interval: query.get('interval'), start, end: start, through: start},
+      purchases: [oneOffPurchase('a1', {date: start, displayDescription: `Bought ${start}`})],
+      padding: 'x'.repeat(padding),
+    });
+  });
+  await page.route('**/recurring-series/changes?**', (route) =>
+    fulfillJson(route, {
+      month: new URL(route.request().url()).searchParams.get('month')!,
+      changes: [],
+    } satisfies RecurringChanges),
+  );
   await page.route(`${API_URL}/bank-transactions?**`, (route) => {
     const from = new URL(route.request().url()).searchParams.get('filter[date][from]');
     return fulfillJson(route, {
@@ -91,8 +105,8 @@ async function mockHome(page: Page, padding = 0) {
 }
 
 async function openSavedHome(page: Page) {
-  await page.goto('/insights/months/2026-09');
-  await expect(monthRows(page, 'September 2026')).toHaveCount(3);
+  await page.goto('/insights?period=2026-09');
+  await expect(purchases(page)).toContainText('Bought 2026-09-01');
   await page
     .getByRole('navigation', {name: 'Primary'})
     .getByRole('link', {name: 'Home', exact: true})
@@ -145,15 +159,17 @@ test.describe('saved Home', () => {
     await expect(paceFigure(page)).toHaveText('€1,200');
     await expect(reviewBadge(page, 3)).toBeVisible();
 
-    // A saved month reopens; one whose transactions were never loaded must not show another month's.
-    await page.goto('/insights/months/2026-09');
-    await expect(monthRows(page, 'September 2026')).toHaveCount(3);
+    // A saved month reopens; one that was never loaded must not show another month's figures.
+    await page.goto('/insights?period=2026-09');
+    await expect(purchases(page)).toContainText('Bought 2026-09-01');
     await page.getByRole('button', {name: 'Previous month'}).click();
-    await expect(page).toHaveURL(/\/insights\/months\/2026-08$/);
-    await expect(page.getByRole('article', {name: 'August 2026'})).toContainText('In€3,000');
-    await expect(monthRows(page, 'August 2026')).toHaveCount(0);
+    await expect(page).toHaveURL('/insights?period=2026-08');
+    await expect(spent(page)).toHaveText('Spent in August 2026');
+    await expect(page.getByText('Bought 2026-09-01')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
-    await expect(monthRows(page, 'September 2026')).toHaveCount(3);
+    await expect(spent(page)).toContainText('Spent in September 2026€2,000');
+    await expect(purchases(page)).toContainText('Bought 2026-09-01');
+    await page.goto('/insights/categories/HOUSING_AND_UTILITIES');
     const viewport = page.viewportSize()!;
     await page.setViewportSize({width: 390, height: 844});
     const phoneHeader = page.getByRole('banner');
@@ -161,17 +177,18 @@ test.describe('saved Home', () => {
     const phoneOffline = phoneHeader.getByRole('status').filter({hasText: /^Offline/});
     await expect(phoneOffline).toBeVisible();
     // The icon alone is 14px wide; the word makes it wider.
-    const next = await boxOf(page.getByRole('button', {name: 'Next month'}));
+    const title = phoneHeader.getByRole('heading', {name: 'Housing and utilities'});
+    const wide = await boxOf(title);
     const labelled = await boxOf(phoneOffline);
     expect(labelled.width).toBeGreaterThan(40);
-    expect(next.x + next.width).toBeLessThanOrEqual(labelled.x);
+    expect(wide.x + wide.width).toBeLessThanOrEqual(labelled.x);
     await page.setViewportSize({width: 320, height: 640});
-    const narrowNext = await boxOf(page.getByRole('button', {name: 'Next month'}));
+    const narrow = await boxOf(title);
     const icon = await boxOf(phoneOffline);
     expect(icon.width).toBeLessThan(20);
-    expect(narrowNext.x + narrowNext.width).toBeLessThanOrEqual(icon.x);
+    expect(narrow.x + narrow.width).toBeLessThanOrEqual(icon.x);
     await page.setViewportSize(viewport);
-    await page.goBack();
+    await page.goto('/');
     await expect(paceFigure(page)).toHaveText('€1,200');
 
     await page
@@ -194,25 +211,21 @@ test.describe('saved Home', () => {
   test('shares the recent-data budget with transaction views on every page', async ({page}) => {
     test.setTimeout(30000);
     await mockHome(page, 700_000);
-    await page.goto('/insights/months/2026-07');
-    await expect(monthRows(page, 'July 2026')).toHaveCount(3);
-    for (const [month, title] of [
-      ['2026-08', 'August 2026'],
-      ['2026-09', 'September 2026'],
-    ]) {
+    await page.goto('/insights?period=2026-07');
+    await expect(purchases(page)).toContainText('Bought 2026-07-01');
+    for (const month of ['2026-08', '2026-09']) {
       await page.getByRole('button', {name: 'Next month'}).click();
-      await expect(page).toHaveURL(new RegExp(`/insights/months/${month}$`));
-      await expect(monthRows(page, title)).toHaveCount(3);
+      await expect(page).toHaveURL(`/insights?period=${month}`);
+      await expect(purchases(page)).toContainText(`Bought ${month}-01`);
       await page.clock.runFor(1100);
     }
     const savedMonths = async () =>
       (await readCache(page))?.clientState.queries
-        .filter((query) => query.queryKey[1] === 'month-transactions')
-        .map((query) => String(query.queryKey[2]).slice(0, 7))
+        .filter((query) => query.queryKey[1] === 'one-off-purchases')
+        .map((query) => String(query.queryKey[3]).slice(0, 7))
         .sort();
     // On-screen September is exempt; both earlier months fit the shared budget.
     await expect.poll(savedMonths).toEqual(['2026-07', '2026-08', '2026-09']);
-    await page.keyboard.press('Escape');
     await page
       .getByRole('link', {name: /^Transactions/})
       .first()
@@ -230,7 +243,7 @@ test.describe('saved Home', () => {
     expect(
       queries.some(
         (query) =>
-          query.queryKey[0] === 'bank-dashboard' && query.queryKey[1] !== 'month-transactions',
+          query.queryKey[0] === 'bank-dashboard' && query.queryKey[1] !== 'one-off-purchases',
       ),
     ).toBe(true);
   });
@@ -267,7 +280,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   expect(await readCache(page)).toBe(null);
   expect(await rowCounts()).toEqual([]);
   await context.setOffline(true);
-  await page.goto('/insights/months/2026-09');
+  await page.goto('/insights?period=2026-09');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
-  await expect(page.getByRole('article')).toHaveCount(0);
+  await expect(spent(page)).toHaveCount(0);
 });

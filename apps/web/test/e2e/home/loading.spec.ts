@@ -1,12 +1,11 @@
 import type {Page} from '@playwright/test';
 
 import {
-  EMPLOYER_LOGO,
   HOME_REVIEW_COUNTS,
-  homeHistory,
+  PAYEE_LOGO,
   homeRecurring,
   homeStandsOut,
-  mockSourceLogo,
+  mockPayeeLogo,
   mockSyntheticHome,
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
@@ -74,13 +73,11 @@ const STAGGER: [string, number][] = [
   ['**/bank-transactions/cash-flow?**', 500],
   ['**/bank-transactions/breakdown?**', 800],
   ['**/bank-transactions/stands-out?**', 1250],
-  ['**/recurring-series/summary?**', 1100],
   ['**/recurring-series?**', 1100],
   ['**/bank-transactions/review-counts', 1400],
   ['**/bank-transactions?**', 1200],
   ['**/merchants/ranking?**', 1300],
-  ['**/bank-transactions/summary?**', 1350],
-  [`**${EMPLOYER_LOGO}/mask-v3`, 1700],
+  [`**${PAYEE_LOGO}/mask-v3`, 1700],
 ];
 
 async function staggerHome(page: Page, held: Promise<void> = Promise.resolve()) {
@@ -92,24 +89,17 @@ async function staggerHome(page: Page, held: Promise<void> = Promise.resolve()) 
     });
 }
 
-/** A Home with logos on the income source and the next payment, so their images load last. */
+/** A Home with logos on its bills, so their images load last. */
 async function mockLoadingHome(page: Page, reviewCounts = HOME_REVIEW_COUNTS) {
-  await mockSyntheticHome(page, {history: homeHistory({sourceLogos: true}), reviewCounts});
-  await mockSourceLogo(page);
+  await mockSyntheticHome(page, {reviewCounts});
+  await mockPayeeLogo(page);
   await mockJson(page, '**/bank-transactions/stands-out?**', homeStandsOut());
   const recurring = homeRecurring();
-  recurring.summary.upcoming = recurring.summary.upcoming.map((payment) => ({
-    ...payment,
-    merchantLogoUrl: EMPLOYER_LOGO,
-  }));
-  await page.route('**/recurring-series/summary?**', (route) =>
-    fulfillJson(route, recurring.summary),
-  );
-  recurring.lists.expenses.series = recurring.lists.expenses.series.map((series) => ({
+  recurring.expenses.series = recurring.expenses.series.map((series) => ({
     ...series,
-    merchantLogoUrl: EMPLOYER_LOGO,
+    merchantLogoUrl: PAYEE_LOGO,
   }));
-  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring.lists));
+  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
 }
 
 async function settledShifts(page: Page) {
@@ -181,28 +171,6 @@ for (const width of [1440, 390]) {
     const {shifts, total} = await settledShifts(page);
     expect(total, JSON.stringify(shifts)).toBeLessThanOrEqual(0.005);
   });
-
-  test(`at ${width}px, a month opened from a link loads in place`, async ({
-    page,
-    homePage,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'Layout shift entries are a Chromium API');
-    await page.setViewportSize({width, height: width > 500 ? 900 : 844});
-    await recordShifts(page);
-    await mockLoadingHome(page);
-    await staggerHome(page);
-
-    await page.goto('/insights/months/2026-10');
-    const dialog = homePage.monthPage('October 2026');
-    await expect(dialog.getByRole('region', {name: 'The month'})).toContainText('€3,000');
-    await expect(
-      dialog.getByRole('region', {name: 'Transactions'}).getByRole('listitem'),
-    ).not.toHaveCount(0);
-
-    const {shifts, total} = await settledShifts(page);
-    expect(total, JSON.stringify(shifts)).toBeLessThanOrEqual(0.02);
-  });
 }
 
 test('Home shows each section as soon as its own data arrives', async ({page, homePage}) => {
@@ -238,46 +206,6 @@ test('Home shows each section as soon as its own data arrives', async ({page, ho
   await expect(homePage.section('Stands out this month')).toContainText('Example Gym');
   await expect(homePage.section('Coming up')).toContainText('Example Mobile');
   await expect(homePage.section('Latest transactions')).toContainText('Example Shop 1');
-});
-
-test('the running month asks for its transactions once, up to today, while the rest of the month loads', async ({
-  page,
-  homePage,
-}) => {
-  await mockLoadingHome(page);
-  const asked: string[] = [];
-  await page.route('**/bank-transactions?**', async (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    if (params.has('filter[date][from]'))
-      asked.push(`${params.get('filter[date][from]')}..${params.get('filter[date][to]')}`);
-    await route.fallback();
-  });
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/bank-transactions/balance-trend?**', async (route) => {
-    await held;
-    await route.fallback();
-  });
-
-  try {
-    await page.goto('/insights/months/2026-11');
-    const dialog = homePage.monthPage('November 2026');
-    const transactions = dialog.getByRole('region', {name: 'Transactions'});
-    await expect(transactions.getByRole('listitem').first()).toBeVisible();
-    await expect(dialog.getByRole('region', {name: 'The month'})).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-  } finally {
-    release();
-  }
-  await expect(
-    homePage.monthPage('November 2026').getByRole('region', {name: 'The month'}),
-  ).toContainText('Kept so far');
-  await expect(
-    homePage.monthPage('November 2026').getByRole('region', {name: 'The month'}),
-  ).not.toHaveAttribute('aria-busy');
-  expect(asked).toEqual(['2026-11-01..2026-11-05']);
 });
 
 const SECTIONS = {

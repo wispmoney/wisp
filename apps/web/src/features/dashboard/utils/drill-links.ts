@@ -8,7 +8,7 @@ import {parse} from 'date-fns';
 
 import type {BankTransactionSearchParams} from '@/features/banking/types/bank-transaction';
 
-export type BankTransactionDrillSearch = Partial<BankTransactionSearchParams>;
+type BankTransactionDrillSearch = Partial<BankTransactionSearchParams>;
 
 /** A local-midnight date for a `YYYY-MM-DD` string, matching what the date filter produces. */
 export function parseCalendarDate(value: string) {

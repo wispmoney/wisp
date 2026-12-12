@@ -1,7 +1,7 @@
 import {useGetBankBalanceTrend} from '@/features/dashboard/api/use-get-bank-balance-trend';
+import {historyFrom} from '@/features/dashboard/utils/history';
 import {toCents} from '@/features/dashboard/utils/money';
 import {shiftMonth} from '@/features/dashboard/utils/month';
-import {historyFrom} from '@/features/dashboard/utils/overview';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 
 export type BalanceOverYear = {

@@ -1,6 +1,6 @@
 import type {BankBalanceTrend} from '@wisp/contracts';
 
-import type {BalancePoint} from '@/features/dashboard/utils/overview';
+import type {BalancePoint} from '@/features/dashboard/utils/history';
 
 /** One account's balance at each period end of `trend`, in its own currency and in cents, from its first one on. */
 export function accountBalancePoints(trend: BankBalanceTrend, accountId: string): BalancePoint[] {

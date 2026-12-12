@@ -27,10 +27,11 @@ import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
 import {useInsightsHistory} from '../api/use-insights-history';
-import type {InsightsSubPageSearch} from '../types/insights-search';
+import type {InsightsSearch, InsightsSubPageSearch} from '../types/insights-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
 import {insightsSearch, periodSearch} from '../utils/insights-links';
 import {formatPeriodSpan, periodMonths, periodOptions} from '../utils/insights-period';
+import {insightsPeriod} from '../utils/spending-period';
 import {CategoryBars} from './category-bars';
 import {InsightsBackLink} from './insights-back-link';
 import {InsightsGate} from './insights-gate';
@@ -107,20 +108,24 @@ function CategoryReport({
 }) {
   const today = useLocalDate();
   const thisMonth = today.slice(0, 7);
-  const history = useInsightsHistory(today);
-  const {overview, categories} = history;
+  const read = useInsightsHistory(today);
+  const {history, categories} = read;
   const navigate = useNavigate();
   const router = useRouter();
-  const firstMonth = overview?.months[0]?.month ?? thisMonth;
+  const firstMonth = history?.months[0] ?? thisMonth;
   const {period, from, to} = periodMonths(search.period?.toString(), firstMonth, thisMonth);
   const options = periodOptions(firstMonth, thisMonth, period);
   const kept = {...periodSearch(period), compare: search.compare};
+  const monthSearch = (month: string): InsightsSearch => ({
+    period: insightsPeriod(month, today),
+    compare: search.compare,
+  });
   const end = monthDates(to).to;
   const range = {from: `${from}-01`, to: end < today ? end : today};
   const figures = categories
     ? categoryBars(categories, category, from, to, {
         monthHref: (month) =>
-          router.buildLocation({to: '/insights/months/$month', params: {month}, search: kept}).href,
+          router.buildLocation({to: '/insights', search: monthSearch(month)}).href,
         yearHref: (year) =>
           router.buildLocation({
             to: '/insights/categories/$category',
@@ -132,7 +137,7 @@ function CategoryReport({
   const open = (bar: CategoryBar) =>
     void navigate(
       bar.unit === 'month'
-        ? {to: '/insights/months/$month', params: {month: bar.key}, search: kept}
+        ? {to: '/insights', search: monthSearch(bar.key)}
         : {
             to: '/insights/categories/$category',
             params: {category},
@@ -145,20 +150,20 @@ function CategoryReport({
       params: {category},
       search: {...periodSearch(next), compare: search.compare},
     });
-  const span = overview ? formatPeriodSpan(from, to) : ' ';
-  const currency = overview?.currency ?? null;
+  const span = history ? formatPeriodSpan(from, to) : ' ';
+  const currency = history?.currency ?? null;
 
-  if (history.isError || (!categories && history.categoriesError))
+  if (read.isError || (!categories && read.categoriesError))
     return (
       <>
         <CategoryTitle category={category} search={search} span={span} />
         <LoadErrorState
           title={`Couldn't load ${categoryLabel(category).toLowerCase()}`}
           error={shownFailure([
-            ...(history.isError ? [history.error] : []),
-            ...(categories ? [] : [history.categoriesError]),
+            ...(read.isError ? [read.error] : []),
+            ...(categories ? [] : [read.categoriesError]),
           ])}
-          onRetry={() => Promise.all([history.refetch(), history.refetchCategories()])}
+          onRetry={() => Promise.all([read.refetch(), read.refetchCategories()])}
         />
       </>
     );
@@ -199,12 +204,12 @@ function CategoryReport({
               <div aria-hidden='true' className='h-52 animate-pulse rounded-md bg-muted' />
             )}
           </Card>
-          <CategoryTransactions category={category} range={overview ? range : null} />
+          <CategoryTransactions category={category} range={history ? range : null} />
         </div>
         <aside aria-label='Category rail' className='grid min-w-0 gap-3'>
           <CategoryMerchants
             category={category}
-            range={overview ? range : null}
+            range={history ? range : null}
             onSelect={(merchant) =>
               void navigate({to: '/insights', search: {...insightsSearch(kept), merchant}})
             }

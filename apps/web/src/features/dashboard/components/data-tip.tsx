@@ -1,11 +1,10 @@
-import {type ReactElement, type ReactNode, useRef, useState} from 'react';
+import {type ReactNode, useRef, useState} from 'react';
 
 import {Tooltip, TooltipContent, TooltipPortal, TooltipTrigger} from '@/components/ui/tooltip';
 import {cn} from '@/utils/cn';
 
 /** Tips wrap rather than run off a phone screen, and sit above sticky table cells and dialogs. */
-const TIP_WIDTH = 'max-w-[min(--spacing(80),calc(100vw-(--spacing(8))))]';
-const TIP = cn(TIP_WIDTH, 'text-body-small');
+const TIP = 'max-w-[min(--spacing(80),calc(100vw-(--spacing(8))))] text-body-small';
 
 const READOUT =
   'grid min-w-48 grid-cols-1 gap-1 rounded-md border bg-card p-2.5 text-body-small text-card-foreground shadow-sm';
@@ -26,34 +25,6 @@ export function TruncatedText({children, className}: {children: string; classNam
       </TooltipTrigger>
       <TooltipPortal>
         <TooltipContent className={TIP}>{children}</TooltipContent>
-      </TooltipPortal>
-    </Tooltip>
-  );
-}
-
-export type ReadoutTip = {readout: ReactElement; label: string};
-
-/**
- * Shows `tip` on hover and on focus of its only child, which must take focus (a link, or `tabIndex={0}`); without a
- * tip, the child alone. A string is one short sentence; a {@link ReadoutTip} shows as a readout.
- */
-export function DataTip({tip, children}: {tip: string | ReadoutTip | false; children: ReactNode}) {
-  if (!tip) return children;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipPortal>
-        {typeof tip === 'string' ? (
-          <TooltipContent className={TIP}>{tip}</TooltipContent>
-        ) : (
-          <TooltipContent
-            data-slot='readout'
-            aria-label={tip.label}
-            className={cn(READOUT, TIP_WIDTH)}
-          >
-            {tip.readout}
-          </TooltipContent>
-        )}
       </TooltipPortal>
     </Tooltip>
   );
@@ -118,5 +89,3 @@ export function ReadoutRow({
     </p>
   );
 }
-
-export const TIP_FOCUS = 'focus-visible:outline-2 focus-visible:outline-ring';

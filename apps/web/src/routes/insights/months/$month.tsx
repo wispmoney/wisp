@@ -1,25 +1,12 @@
 import {createFileRoute, redirect} from '@tanstack/react-router';
 import {zodValidator} from '@tanstack/zod-adapter';
 
-import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
-import {MonthPage} from '@/features/insights/components/month-page';
-import {insightsSubPageSearchSchema} from '@/features/insights/types/insights-search';
-import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
-import {pageHead} from '@/utils/page-title';
+import {insightsSearchSchema} from '@/features/insights/types/insights-search';
 
+/** Old links and bookmarks to a month open Insights on it; Insights opens the running month for one that names none. */
 export const Route = createFileRoute('/insights/months/$month')({
-  head: pageHead('Insights'),
-  component: Month,
-  validateSearch: zodValidator(insightsSubPageSearchSchema),
-  beforeLoad: ({context, location, params, search}) => {
-    handleAuthenticatedRedirect(context, location);
-    // An address that names no month opens Insights over the same period.
-    if (!MONTH_PATTERN.test(params.month)) throw redirect({to: '/insights', search, replace: true});
+  validateSearch: zodValidator(insightsSearchSchema.pick({compare: true})),
+  beforeLoad: ({params: {month}, search}) => {
+    throw redirect({to: '/insights', search: {...search, period: month}, replace: true});
   },
 });
-
-function Month() {
-  const {month} = Route.useParams();
-  const search = Route.useSearch();
-  return <MonthPage month={month} search={search} />;
-}

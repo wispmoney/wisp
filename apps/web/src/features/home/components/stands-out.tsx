@@ -10,10 +10,10 @@ import {
 } from 'lucide-react';
 import {type ReactNode, useLayoutEffect, useRef} from 'react';
 
+import {NoteLine} from '@/components/shared/note-line';
 import {PageSection, SectionRows} from '@/components/shared/page-section';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
-import {cn} from '@/utils/cn';
 
 import {rememberSectionCounts} from '../utils/section-counts';
 import {standsOutWords} from '../utils/stands-out';
@@ -44,31 +44,22 @@ export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: 
   return (
     <PageSection title='Stands out this month'>
       <SectionRows ref={list}>
-        {items.map((item) => {
-          const {title, detail} = standsOutWords(item, baseCurrency, now);
-          const {icon: Icon, tone} = MARKS[item.kind];
-          return (
-            <li key={keyOf(item)} className='-mx-3'>
-              <ItemLink item={item}>
-                <Tile item={item} />
-                <span className='min-w-0 break-words'>
-                  <span className={cn('text-body', endsInName(item) ? 'line-clamp-3' : 'block')}>
-                    {title}
-                  </span>
-                  <span className='block text-body-small text-muted-foreground'>{detail}</span>
-                </span>
-                <Icon aria-hidden='true' className={cn('size-4', tone)} />
-              </ItemLink>
-            </li>
-          );
-        })}
+        {items.map((item) => (
+          <li key={keyOf(item)} className='-mx-3'>
+            <ItemLink item={item}>
+              <NoteLine
+                tile={<Tile item={item} />}
+                {...standsOutWords(item, baseCurrency, now)}
+                {...MARKS[item.kind]}
+                endsInName={item.kind === 'NEW_SERIES' || item.kind === 'ONE_OFF'}
+              />
+            </ItemLink>
+          </li>
+        ))}
       </SectionRows>
     </PageSection>
   );
 }
-
-/** A long name may be cut at the end of a title; the figure another title ends in may not. */
-const endsInName = ({kind}: StandsOutItem) => kind === 'NEW_SERIES' || kind === 'ONE_OFF';
 
 function keyOf(item: StandsOutItem) {
   if ('category' in item) return `${item.kind}-${item.category}`;
