@@ -33,7 +33,11 @@ describe('Leave out of totals', () => {
 		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update(
 			{id: owner.bankAccount.id},
-			{currentBalanceAmount: '1500.00', balanceUpdatedAt: new Date('2026-08-31T12:00:00Z')},
+			{
+				currentBalanceAmount: '1500.00',
+				balanceUpdatedAt: new Date('2026-08-31T12:00:00Z'),
+				transactionsFetchedThrough: AS_OF,
+			},
 		);
 		const gym = await fixtures.createTransactions(
 			owner.bankAccount,

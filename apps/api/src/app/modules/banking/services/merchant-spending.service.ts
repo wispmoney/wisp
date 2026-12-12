@@ -170,10 +170,7 @@ export class MerchantSpendingService {
 		return {baseCurrency, interval, periods};
 	}
 
-	/**
-	 * While the period runs, the earlier ones count through the same day of their period, like the summary's category
-	 * baselines.
-	 */
+	/** While the period runs, the earlier ones count through the same day of their period. */
 	async getRanking(
 		owner: ReportingOwner,
 		{interval, period, asOf, limit = MERCHANT_RANKING_DEFAULT_LIMIT}: MerchantRankingQuery,

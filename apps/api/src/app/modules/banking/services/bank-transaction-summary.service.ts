@@ -58,6 +58,7 @@ import {
 	averageSpending,
 	compareSpending,
 	comparisonPeriods,
+	countedThrough,
 	periodEnd,
 	sameDayIn,
 } from '../summary/spending-comparison';
@@ -164,9 +165,7 @@ export class BankTransactionSummaryService {
 			findFirstTransactionDate(this.bankTransactionRepository, owner.id),
 			this.findSpendingCategories(owner.id, addDays(start, -1)),
 		]);
-		const lastCoveredDay = coveredDays.at(-1)?.to ?? null;
-		const counted = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
-		const through = lastCoveredDay && start <= counted ? counted : null;
+		const through = countedThrough(start, end, coveredDays);
 		const periods = through ? comparisonPeriods(start, interval, coveredDays) : NO_COMPARISONS;
 		const earlier = [...new Set(SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []))].sort();
 		const ended = through === end && end < asOf;
@@ -200,7 +199,7 @@ export class BankTransactionSummaryService {
 			end,
 			through,
 			firstDate,
-			lastCoveredDay,
+			lastCoveredDay: coveredDays.at(-1)?.to ?? null,
 			comparisons: describeComparisons(periods, whole),
 			total: compareSpending(spending, periods, comparedTotal),
 			categories: [...categories.entries()]
@@ -219,6 +218,7 @@ export class BankTransactionSummaryService {
 		};
 	}
 
+	/** Counted and compared through the last covered day, like `getPeriodSpending`. */
 	async getSummary(
 		owner: ReportingOwner & CoverageOwner,
 		{month, asOf}: BankTransactionSummaryQueryDto,
@@ -229,15 +229,18 @@ export class BankTransactionSummaryService {
 		const monthStart = `${month}-01`;
 		const monthEnd = `${month}-${monthDays}`;
 		if (asOf < monthStart) throw new BadRequestException(BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH);
-		const through = asOf < monthEnd ? asOf : monthEnd;
-		const throughDay = Number(through.slice(8));
-		const isPastMonth = month < asOf.slice(0, 7);
+		const coveredDays = await this.dataCoverageService.findCoveredDays(owner, asOf);
+		const through = countedThrough(monthStart, monthEnd, coveredDays);
+		const throughDay = through ? Number(through.slice(8)) : 0;
+		const ended = through === monthEnd && monthEnd < asOf;
 
-		const completeMonths = usualPaceMonths(month, await this.dataCoverageService.findCoveredDays(owner, asOf));
+		const completeMonths = through ? usualPaceMonths(month, coveredDays) : [];
 		const baselineMonths = completeMonths.length < MIN_USUAL_PACE_MONTHS ? [] : completeMonths;
+		// Without a covered day the range ends before it starts and finds nothing.
+		const to = through ?? addDays(monthStart, -1);
 		const [flows, period] = await Promise.all([
-			this.findFlows(accountId, `${baselineMonths[0] ?? month}-01`, through),
-			this.findPeriodCounts(accountId, monthStart, through),
+			this.findFlows(accountId, `${baselineMonths[0] ?? month}-01`, to),
+			this.findPeriodCounts(accountId, monthStart, to),
 		]);
 
 		const daily = new Map<number, bigint>();
@@ -254,7 +257,7 @@ export class BankTransactionSummaryService {
 			const viewed = row.month === month;
 			if (row.flow === 'INCOME') {
 				if (viewed) income += cents;
-				else if (isPastMonth || row.day <= throughDay) addTo(baselineIncome, row.month, cents);
+				else if (ended || row.day <= throughDay) addTo(baselineIncome, row.month, cents);
 				continue;
 			}
 			const spending = -cents;
@@ -268,7 +271,7 @@ export class BankTransactionSummaryService {
 			// Months between the complete ones are read too.
 			if (!monthDaily) continue;
 			addTo(monthDaily, row.day, spending);
-			if (isPastMonth || row.day <= throughDay) {
+			if (ended || row.day <= throughDay) {
 				const byMonth = baselineCategories.get(row.category) ?? new Map<string, bigint>();
 				baselineCategories.set(row.category, addTo(byMonth, row.month, spending));
 			}
@@ -289,7 +292,7 @@ export class BankTransactionSummaryService {
 		const hasBaseline = baselineMonths.length > 0;
 		const usualSpending = () => {
 			if (!hasBaseline) return null;
-			if (!isPastMonth) return pace.baseline[throughDay - 1];
+			if (!ended) return pace.baseline[throughDay - 1];
 			return summarizeBaseline(
 				baselineMonths.map((baselineMonth) =>
 					[...baselineDaily.get(baselineMonth)!.values()].reduce((sum, value) => sum + value, 0n),

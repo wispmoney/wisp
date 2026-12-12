@@ -15,7 +15,7 @@ export const MAX_RANGE_PERIODS = {day: 92, week: 104, month: 240, year: 20} as c
 export type BankTransactionSummaryQuery = {
 	/** `YYYY-MM`. */
 	month: string;
-	/** The client's local date; the current month is summarized through this day. */
+	/** The client's local date; no day after it is counted. */
 	asOf: string;
 };
 
@@ -43,14 +43,18 @@ export type BankTransactionSummaryCategory = {
 	category: BankTransactionCategoryFilterValue;
 	spending: string;
 	count: number;
-	/** Same-day average for the current month; whole-month average for a past month. */
+	/** Through the same day as `through` in each month until this one has ended, then whole months. */
 	baselineAverage: string | null;
 };
 
 /** `GET /bank-transactions/summary`. Money fields are decimal strings with two places in the owner's base currency. */
 export type BankTransactionSummary = {
 	month: string;
-	through: string;
+	/**
+	 * The last day counted: the month's last, or the last covered day when the month's data stops before it. Null when no
+	 * data reaches the month, which leaves every total at zero and nothing compared.
+	 */
+	through: string | null;
 	daysInMonth: number;
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
 	baseCurrency: string | null;
@@ -62,11 +66,11 @@ export type BankTransactionSummary = {
 	baseline: {
 		months: string[];
 		daily: BaselineDay[];
-		/** Same-day average for the current month; whole-month average for a past month. */
+		/** Through the same day as `through` in each month until this one has ended, then whole months. */
 		spendingByThrough: string | null;
 		/** Same comparison period as spendingByThrough. */
 		spendingRangeByThrough: {low: string; high: string} | null;
-		/** Same-day average for the current month; whole-month average for a past month. */
+		/** Through the same day as `through` in each month until this one has ended, then whole months. */
 		incomeByThrough: string | null;
 	};
 	categories: BankTransactionSummaryCategory[];

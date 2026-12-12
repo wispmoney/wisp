@@ -225,6 +225,7 @@ describe('Hosted MCP', () => {
 			authorizationStateHash: 'a'.repeat(64),
 		});
 		const bankAccount = await fixtures.createBankAccount(connection, {
+			transactionsFetchedThrough: '2026-02-01',
 			currentBalanceAmount: '123.45',
 			currentBalanceType: 'AVAILABLE',
 			balanceUpdatedAt: new Date('2026-01-31T12:00:00Z'),
@@ -698,7 +699,15 @@ describe('Hosted MCP', () => {
 
 	it("defaults asOf to today in the token owner's time zone", async () => {
 		const app = getApp();
-		const zoned = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {owner: zoned, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		// Covered past today in every zone, so the month is counted through the asOf the tool fills in.
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{
+				syncCoveredFrom: '2026-01-01',
+				transactionsFetchedThrough: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
+			},
+		);
 		const zonedToken = (await app.get(PersonalAccessTokenService).create(zoned.id, 'Example zoned client', 30))
 			.token;
 		const accounts = app.get(DataSource).getRepository(Account);

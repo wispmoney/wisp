@@ -21,6 +21,16 @@ export function periodEnd(start: string, interval: BreakdownInterval): string {
 	return addDays(nextPeriodStart(start, interval), -1);
 }
 
+/**
+ * How far a period's data runs: its last day, or the last covered day when that falls inside it. Null when no data
+ * reaches the period.
+ */
+export function countedThrough(start: string, end: string, coveredDays: readonly DateRange[]): string | null {
+	const lastCoveredDay = coveredDays.at(-1)?.to;
+	if (!lastCoveredDay || lastCoveredDay < start) return null;
+	return lastCoveredDay < end ? lastCoveredDay : end;
+}
+
 const previousPeriodStart = (start: string, interval: BreakdownInterval) => periodStart(addDays(start, -1), interval);
 
 /**
