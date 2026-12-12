@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
+import heldReplies from './eslint-rules/held-replies.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
@@ -33,22 +34,16 @@ const NO_STILL_TEST_NAME = {
 };
 const TOASTS_COUNTED = {
   selector:
-    "CallExpression[callee.property.name='toHaveCount'][arguments.0.value=0] > MemberExpression > CallExpression > CallExpression[callee.property.name='locator'][arguments.0.value='[data-sonner-toast]']",
+    "CallExpression[callee.property.name='toHaveCount'] > MemberExpression > CallExpression[callee.name='expect'] CallExpression[callee.property.name='locator'][arguments.0.value='[data-sonner-toast]']",
   message:
-    'Use countAfterToasts (test/utils/toasts.ts): a retrying count can pass before a toast renders, or wait it out.',
+    'Use countAfterToasts (test/utils/toasts.ts): a retrying count can pass before another toast renders, or wait one out.',
 };
 const REAL_SCROLL = {
   selector: "CallExpression[callee.property.name='scrollIntoViewIfNeeded']",
   message:
     'Scroll with the mouse wheel or a touch swipe, as people do: this scrolls by script and passes where real scrolling is broken.',
 };
-const RELEASE_IN_FINALLY = {
-  // A test that ends in a releasing `finally` may release earlier too.
-  selector:
-    'ExpressionStatement > CallExpression[callee.type="Identifier"][callee.name=/^release/]:not(TryStatement[finalizer] CallExpression)',
-  message: 'Release a held reply in `finally`, so a failed assertion does not leave it hanging.',
-};
-const TEST_RULES = [NO_STILL_TEST_NAME, TOASTS_COUNTED, REAL_SCROLL, RELEASE_IN_FINALLY];
+const TEST_RULES = [NO_STILL_TEST_NAME, TOASTS_COUNTED, REAL_SCROLL];
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
 const THEME_MECHANISM_FILES = [
@@ -149,7 +144,9 @@ export default [
   },
   {
     files: ['test/**/*.{ts,tsx}'],
+    plugins: {'held-replies': heldReplies},
     rules: {
+      'held-replies/release-in-finally': 'error',
       'no-restricted-syntax': [
         'error',
         ...TEST_RULES,

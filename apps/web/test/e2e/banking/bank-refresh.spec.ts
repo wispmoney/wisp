@@ -97,8 +97,8 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
     await page.goto('/accounts');
     await expect.poll(() => requests).toBe(1);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
-    await expect(page.locator('[data-sonner-toast]')).toContainText("Can't reach Wisp");
+    await expect(page.getByText("Can't reach Wisp")).toBeVisible();
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
     unreachable = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -260,7 +260,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     );
     await page.goto('/accounts');
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
     await expect(page.locator('[data-sonner-toast]')).toContainText(
       'Try again in about 2 minutes.',
     );
@@ -304,7 +304,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       );
       await page.goto('/accounts');
       await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
       await expect(page.locator('[data-sonner-toast]')).toContainText(guidance);
     });
   }

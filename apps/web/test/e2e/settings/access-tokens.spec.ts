@@ -454,10 +454,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
     await page.keyboard.press('Escape');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Cancel', exact: true})).toBeDisabled();
-  } finally {
     release();
-  }
-  try {
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
     await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
     await expect(dialog.getByRole('alert')).toHaveText(
@@ -468,6 +465,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
     await dialog.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(dialog).toBeHidden();
   } finally {
+    release();
     releaseRefresh();
   }
   await trigger.click();

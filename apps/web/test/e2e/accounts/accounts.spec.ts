@@ -2068,10 +2068,13 @@ test.describe('account loading errors', () => {
     await expect(alert).toContainText(/503 · \d{2}:\d{2}/);
     expect(connectionRequests).toBe(1);
 
-    await alert.getByRole('button', {name: 'Try again'}).click();
-    await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
-    await expect.poll(() => connectionRequests).toBe(2);
-    answerRetry();
+    try {
+      await alert.getByRole('button', {name: 'Try again'}).click();
+      await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
+      await expect.poll(() => connectionRequests).toBe(2);
+    } finally {
+      answerRetry();
+    }
     await expect(alert.getByRole('button', {name: 'Try again'})).toBeEnabled();
     await expect(alert).toContainText(/503 · \d{2}:\d{2}/);
   });

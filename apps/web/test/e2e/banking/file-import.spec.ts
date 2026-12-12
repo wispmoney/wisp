@@ -708,8 +708,8 @@ test.describe('statement file import on Accounts', () => {
     );
 
     const toasts = page.locator('[data-sonner-toast]');
-    await expect(toasts.filter({hasText: "Couldn't add the transaction"})).toHaveCount(1);
-    await expect(toasts.filter({hasText: 'Too many requests'})).toHaveCount(1);
+    await expect(toasts.filter({hasText: "Couldn't add the transaction"})).toBeVisible();
+    await expect(toasts.filter({hasText: 'Too many requests'})).toBeVisible();
     await expect.poll(reads).toBe(2);
     expect(await countAfterToasts(page, toasts)).toBe(2);
     await expect(list.getByRole('alert')).toHaveCount(0);
@@ -1034,18 +1034,21 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       dialog.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
     ).toHaveCount(2);
-    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+    try {
+      await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-    const working = dialog.getByRole('status').filter({hasText: 'Working out the columns…'});
-    await expect(working).toBeVisible();
-    // The spinner sits on the text's line. It rotates, which grows its box around a fixed centre, so compare centres.
-    const [line, spinner] = [await boxOf(working), await boxOf(working.locator('svg'))];
-    expect(line.height).toBeLessThan(28);
-    expect(
-      Math.abs(spinner.y + spinner.height / 2 - (line.y + line.height / 2)),
-    ).toBeLessThanOrEqual(2);
-    await expect(dialog.getByRole('button', {name: 'Cancel'})).toBeEnabled();
-    answer();
+      const working = dialog.getByRole('status').filter({hasText: 'Working out the columns…'});
+      await expect(working).toBeVisible();
+      // The spinner sits on the text's line. It rotates, which grows its box around a fixed centre, so compare centres.
+      const [line, spinner] = [await boxOf(working), await boxOf(working.locator('svg'))];
+      expect(line.height).toBeLessThan(28);
+      expect(
+        Math.abs(spinner.y + spinner.height / 2 - (line.y + line.height / 2)),
+      ).toBeLessThanOrEqual(2);
+      await expect(dialog.getByRole('button', {name: 'Cancel'})).toBeEnabled();
+    } finally {
+      answer();
+    }
 
     await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
     expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);

@@ -793,7 +793,7 @@ for (const viewport of [
         const move = step.getByRole('button', {name: 'Move 2 to Travel', exact: true});
         await move.click();
         await expect(page.getByText(message, {exact: true})).toBeVisible();
-        await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+        expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
         await expect(food).not.toBeChecked();
         state.saveStatus = 200;
         await move.click();
