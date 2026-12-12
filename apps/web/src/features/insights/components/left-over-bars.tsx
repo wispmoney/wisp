@@ -52,6 +52,7 @@ export function LeftOverBars({
   const scale = leftOverScale(
     months.filter(isEnded).map(({leftOver}) => leftOver),
     usual,
+    months.find(({state}) => state === 'running')?.leftOver ?? null,
   );
   const withData = months.flatMap((month, at) => (month.state === 'empty' ? [] : [at]));
   const rest = withData.length - 1;
@@ -85,7 +86,11 @@ export function LeftOverBars({
       >
         <Bar month={month} scale={scale} chosen={isChosen(month.month)} />
       </span>
-      <MonthLabel month={month.month} chosen={isChosen(month.month)} />
+      <MonthLabel
+        month={month.month}
+        chosen={isChosen(month.month)}
+        empty={month.state === 'empty'}
+      />
       {link}
     </li>
   );
@@ -185,12 +190,22 @@ export function LeftOverBars({
   );
 }
 
-export function MonthLabel({month, chosen = false}: {month: string; chosen?: boolean}) {
+export function MonthLabel({
+  month,
+  chosen = false,
+  empty = false,
+}: {
+  month: string;
+  chosen?: boolean;
+  /** Before the data starts. */
+  empty?: boolean;
+}) {
   return (
     <span
       aria-hidden='true'
       className={cn(
-        '@container block pt-1.5 text-center text-caption text-muted-foreground',
+        '@container block pt-1.5 text-center text-caption',
+        empty ? 'text-faint' : 'text-muted-foreground',
         chosen && 'font-medium text-foreground',
       )}
     >
@@ -201,8 +216,7 @@ export function MonthLabel({month, chosen = false}: {month: string; chosen?: boo
 }
 
 function noteOf({state}: CashFlowMonth) {
-  if (state === 'running') return 'so far';
-  return state === 'part' ? 'part of the month' : undefined;
+  return state === 'running' || state === 'part' ? 'so far' : undefined;
 }
 
 function readingOf(month: CashFlowMonth, currency: string | null) {
@@ -245,15 +259,13 @@ function Bar({
 }) {
   if (state === 'empty') return null;
   const {top, bottom, reach} = scale;
-  const running = state === 'running';
-  // The scale can have room on one side of zero only.
-  const up = running && (top === 0 || bottom === 0) ? top > 0 : leftOver >= 0;
+  const up = leftOver >= 0;
   const zero = (top / (top - bottom)) * 100;
   const from = up ? {bottom: `${100 - zero}%`} : {top: `${zero}%`};
   const shape = 'absolute inset-x-0 mx-auto w-3/5 max-w-8';
   const outline = 'border border-dashed border-muted-foreground';
   // Before payday what is left over so far says little of how the month ends, so its outline stands for no amount.
-  if (running)
+  if (state === 'running')
     return (
       <span
         data-testid='left-over-bar'

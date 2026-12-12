@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef, useState} from 'react';
+import {type ComponentProps, useLayoutEffect, useRef, useState} from 'react';
 
 import {PageSection} from '@/components/shared/page-section';
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -17,6 +17,7 @@ const titled = (label: string) => `Where the money went · ${label}`;
 export function MoneyFlowSection({
   period,
   drawn,
+  failure,
   covered,
   compare,
   today,
@@ -24,12 +25,20 @@ export function MoneyFlowSection({
   period: SpendingPeriod;
   /** Undefined until the history says which period is complete, null when none is. */
   drawn: SpendingPeriod | null | undefined;
+  /** The history could not be read. */
+  failure: {error: Error | null; retry: () => unknown} | undefined;
   /** Whether the data reaches the period at all. */
   covered: boolean;
   compare: InsightsSearch['compare'];
   today: string;
 }) {
   const month = period.interval === 'month';
+  if (failure && drawn === undefined)
+    return (
+      <PageSection title='Where the money went'>
+        <FlowFailed error={failure.error} onRetry={failure.retry} />
+      </PageSection>
+    );
   const why = () => {
     if (period.running)
       return `${month ? formatMonth(period.at, 'MMMM') : period.at} shows once it ends.`;
@@ -52,6 +61,10 @@ export function MoneyFlowSection({
   );
 }
 
+function FlowFailed(failure: Pick<ComponentProps<typeof LoadErrorState>, 'error' | 'onRetry'>) {
+  return <LoadErrorState size='section' title="Couldn't load where the money went" {...failure} />;
+}
+
 function DrawnFlow({
   period,
   compare,
@@ -67,15 +80,7 @@ function DrawnFlow({
     if (flow && ref.current)
       rememberInsightsRows({moneyFlow: Math.round(ref.current.getBoundingClientRect().height)});
   }, [flow]);
-  if (isError)
-    return (
-      <LoadErrorState
-        size='section'
-        title="Couldn't load where the money went"
-        error={error}
-        onRetry={refetch}
-      />
-    );
+  if (isError) return <FlowFailed error={error} onRetry={refetch} />;
   if (flow === undefined) return <Loading />;
   if (flow === null)
     return (

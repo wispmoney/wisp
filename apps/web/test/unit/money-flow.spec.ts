@@ -45,7 +45,7 @@ test('the money flow runs from income sources to the five biggest categories, th
   expect([flow.income, flow.spending, flow.total]).toEqual([1_000_000, 715_000, 1_000_000]);
 });
 
-test('a sixth category keeps its own name rather than an Other of one', () => {
+test('six categories are each named', () => {
   const keys = [
     'HOUSING_AND_UTILITIES',
     'GROCERIES',

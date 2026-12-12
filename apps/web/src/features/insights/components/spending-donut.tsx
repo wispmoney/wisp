@@ -1,13 +1,13 @@
 import {type FocusEvent, type MouseEvent, type PointerEvent, useRef} from 'react';
 
-import {wholeCents} from '@/features/dashboard/utils/format';
+import {signed, wholeCents} from '@/features/dashboard/utils/format';
 import {cn} from '@/utils/cn';
 
 import {OTHER_SLICE, type SpendingSlice, shareLabel} from '../utils/spending-slices';
 import {SpendingChange} from './spending-change';
 
-const RADIUS = 42;
-const WIDTH = 11;
+export const RADIUS = 42;
+export const WIDTH = 11;
 const ACTIVE_WIDTH = 13;
 const AROUND = 2 * Math.PI * RADIUS;
 const GAP = 1.6;
@@ -69,6 +69,11 @@ export function SpendingDonut({
           />
         ))}
       </svg>
+      {biggest && (
+        <p className='sr-only'>
+          Biggest change: {biggest.label}, {signed(biggest.cents, currency)}
+        </p>
+      )}
       <div
         aria-hidden='true'
         data-testid='donut-centre'

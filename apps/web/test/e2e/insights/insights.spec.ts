@@ -40,7 +40,7 @@ test.describe('Insights over the seeded history', () => {
     const leftOver = `${income < spending ? '−' : '+'}${whole(income - spending)}`;
 
     await expect(page.getByTestId('left-over-figure')).toContainText(
-      `Left over in August 2026, up to 26 Aug${leftOver}`,
+      `Left over in August 2026 so far, to 26 Aug${leftOver}`,
     );
     await expect(
       page
@@ -80,7 +80,7 @@ test.describe('Insights over the seeded history', () => {
       .filter((period) => period.start >= '2026-01' && period.start < '2026-11')
       .reduce((sum, period) => sum + Math.round(Number(period.spending) * 100), 0);
     const figure = page.getByTestId('spending-figure');
-    await expect(figure).toContainText(`Spent in 2026, up to 26 Aug${whole(spent)}`);
+    await expect(figure).toContainText(`Spent in 2026 so far, to 26 Aug${whole(spent)}`);
 
     const categories = page.getByRole('region', {name: 'By category'});
     await expect(categories.getByRole('listitem')).toHaveCount(spending.categories.length);

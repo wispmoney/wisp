@@ -2,7 +2,7 @@ import {useNavigate, useRouter} from '@tanstack/react-router';
 import {type ReactNode, useState} from 'react';
 
 import {OTHER_SLICE, type SpendingSlice} from '../utils/spending-slices';
-import {SpendingDonut} from './spending-donut';
+import {RADIUS, SpendingDonut, WIDTH} from './spending-donut';
 import {
   SpendingList,
   SpendingListLoading,
@@ -88,7 +88,14 @@ export function SpendingSharesLoading({count, label}: {count: number; label: str
           viewBox='0 0 100 100'
           className='aspect-square w-full animate-pulse motion-reduce:animate-none'
         >
-          <circle cx='50' cy='50' r='42' fill='none' stroke='var(--color-muted)' strokeWidth='11' />
+          <circle
+            cx='50'
+            cy='50'
+            r={RADIUS}
+            fill='none'
+            stroke='var(--color-muted)'
+            strokeWidth={WIDTH}
+          />
         </svg>
       }
     >

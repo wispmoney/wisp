@@ -20,7 +20,7 @@ export const MERCHANT_LIST_MAX_LIMIT = 100;
 export const MERCHANT_SEARCH_MAX_LENGTH = 200;
 export const MERCHANT_RANKING_DEFAULT_LIMIT = 50;
 /** More than an owner pays in a year, so Insights reads them all at once. */
-export const MERCHANT_RANKING_MAX_LIMIT = 5000;
+export const MERCHANT_RANKING_MAX_LIMIT = 50_000;
 
 /**
  * Money with one merchant group in the owner's base currency, as decimal strings with two places. Own transfers and

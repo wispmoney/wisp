@@ -189,6 +189,7 @@ const pairs = (theme: Theme): Pair[] => {
       job: "Recurring's month bar (paid, late)",
     })),
     {fg: 'faint', on: ['card'], min: GRAPHIC, job: 'decorative icons beside text'},
+    {fg: 'faint', on: ['content'], min: GRAPHIC, job: 'months before the data starts'},
     ...['transaction-tile-foreground', ...CATEGORIES.map((category) => `category-${category}`)].map(
       (colour): Pair => ({
         fg: colour,

@@ -151,7 +151,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		[
 			'cash_flow',
 			'cashFlow',
-			"Read spending, income and net per week, month or year. covered says how much of each period the owner's data covers: whole, part or none. With none, zeros do not mean nothing was spent.",
+			"Read spending, income and what was left over per week, month or year. covered says how much of each period the owner's data covers: whole, part or none. With none, zeros do not mean nothing was spent.",
 		],
 		[
 			'balance_trend',
@@ -222,7 +222,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'transaction_totals',
 		{
-			description: `Read exact spending, income and net, as decimal strings, across ALL matching transactions. The reply also gives their count and missingBaseAmount, the number of matches left out because they have no base-currency amount. Totals are in the base currency, not a sum of one page. ${SPENDING_RULES} ${BANK_DATA_NOTICE}`,
+			description: `Read exact spending, income and what was left over, as decimal strings, across ALL matching transactions. The reply also gives their count and missingBaseAmount, the number of matches left out because they have no base-currency amount. Totals are in the base currency, not a sum of one page. ${SPENDING_RULES} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({filters: filtersSchema.optional()}),
 			annotations,
 		},

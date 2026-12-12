@@ -17,8 +17,8 @@ export type OneOffPurchasesQuery = {
 };
 
 /**
- * `GET /bank-transactions/one-off-purchases`: a month's or year's one-off purchases, biggest first. One has a category,
- * is in no recurring series and is among the biggest 5% of the owner's own purchases over the 12 months up to `through`; while
+ * `GET /bank-transactions/one-off-purchases`: a month's or year's one-off purchases, biggest first. One is in no
+ * recurring series and is among the biggest 5% of the owner's own purchases over the 12 months up to `through`; while
  * those months hold too few purchases to tell, the period's biggest are listed.
  */
 export type OneOffPurchases = {

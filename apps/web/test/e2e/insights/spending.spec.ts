@@ -72,6 +72,20 @@ const DESK = oneOffPurchase('a2', {
   currency: 'USD',
   amountInBaseCurrency: '-240.40',
 });
+const WATCH = oneOffPurchase('a3', {
+  date: '2026-03-22',
+  displayDescription: 'Example Watch',
+  category: 'NEEDS_REVIEW',
+  amountInBaseCurrency: '-200.00',
+});
+// Waits to be categorized, so it asks nothing of the owner.
+const LAMP = oneOffPurchase('a4', {
+  date: '2026-03-24',
+  displayDescription: 'Example Lamp',
+  category: null,
+  categoryStatus: 'PENDING',
+  amountInBaseCurrency: '-150.00',
+});
 const MOBILE = seriesLine(PHONE_KEY, 'Example Mobile', '20.00');
 const GYM = seriesLine(GYM_KEY, 'Example Gym', '45.00');
 /** Bills that cost something else today than in March. */
@@ -92,7 +106,7 @@ const MARCH_CHANGES: RecurringChange[] = [
 ];
 const purchasesOf = (interval: 'month' | 'year', period: string): BankTransaction[] => {
   if (interval === 'year') return period === '2026-01-01' ? [FLIGHT] : [];
-  return period === '2026-03-01' ? [FLIGHT, DESK] : [];
+  return period === '2026-03-01' ? [FLIGHT, DESK, WATCH, LAMP] : [];
 };
 const changesOf = (month: string) => (month === '2026-03' ? MARCH_CHANGES : []);
 /** The dates the Transactions page asks its rows for after `open`. */
@@ -123,7 +137,7 @@ test('stepping to a month, changing the comparison and opening a category each s
   // November has only its rent so far, the same as every month's by the 5th.
   await expect(page.getByRole('radio', {name: 'Spending'})).toBeChecked();
   await expect(figure(page)).toHaveText(
-    'Spent in November 2026, up to 5 Nov€1,200About the same as usual by 5 Nov',
+    'Spent in November 2026 so far, to 5 Nov€1,200About the same as usual by 5 Nov',
   );
   await expect(page.getByRole('button', {name: 'Next month'})).toBeDisabled();
 
@@ -248,6 +262,7 @@ test('a category with nothing spent is in no list, and the donut names it when i
   await page.goto('/insights?period=2026-10');
 
   await expect(page.getByTestId('donut-centre')).toHaveText('Biggest changeGroceries−€500');
+  await expect(page.getByText('Biggest change: Groceries, −€500')).toHaveCount(1);
   await expect(rows(page)).toHaveText([/^Housing and utilities/, /^Shopping/]);
 });
 
@@ -289,13 +304,13 @@ test('a year adds up its months, compares through the same day, and opens its ca
   await expect(page).toHaveURL('/insights?period=2026&compare=lastYear');
   // Only 2025 is whole, and one year is not a usual one.
   await expect(figure(page)).toHaveText(
-    'Spent in 2026, up to 5 Nov€22,700Not enough history to compare with usual',
+    'Spent in 2026 so far, to 5 Nov€22,700Not enough history to compare with usual',
   );
   await compareWith(page).click();
   await expect(page.getByRole('option')).toHaveText(['Usual year', 'Previous year']);
   await page.getByRole('option', {name: 'Previous year'}).click();
   await expect(figure(page)).toHaveText(
-    'Spent in 2026, up to 5 Nov€22,700€1,500 more than 2025 by 5 Nov',
+    'Spent in 2026 so far, to 5 Nov€22,700€1,500 more than 2025 by 5 Nov',
   );
   await rows(page).filter({hasText: 'Travel'}).getByRole('link').click();
   await expect(page).toHaveURL('/insights/categories/TRAVEL?period=2026&compare=previous');
@@ -361,7 +376,12 @@ test('a month lists its one-off purchases and what changed in its bills, each op
   await expect(oneOffs(page).getByRole('listitem')).toHaveText([
     'Example Airline12 Mar · Travel€1,500.00',
     'Example Desk20 Mar · Shopping€240.40',
+    'Example Watch22 Mar · Uncategorized€200.00',
+    'Example Lamp24 Mar · Uncategorized€150.00',
   ]);
+  const uncategorized = oneOffs(page).getByText('Uncategorized', {exact: true});
+  await expect(uncategorized).toHaveClass(/text-warning/);
+  await expect(uncategorized).toHaveCount(1);
   // At March's prices: the phone went up again since, and the gym costs more now.
   await expect(changes(page).getByRole('listitem')).toHaveText([
     'Example Mobile went up €2.50€15.00 from 14 Mar',
@@ -390,7 +410,7 @@ test('a month lists its one-off purchases and what changed in its bills, each op
   ).toBeVisible();
   await expect(page).toHaveURL(`/recurring?series=${GYM_KEY}`);
   await page.goBack();
-  await expect(oneOffs(page).getByRole('listitem')).toHaveCount(2);
+  await expect(oneOffs(page).getByRole('listitem')).toHaveCount(4);
   const month = page.getByRole('link', {name: 'Every transaction in March'});
   expect(await listedDates(page, () => month.click())).toEqual(['2026-03-01', '2026-03-31']);
   await page.goBack();
@@ -445,7 +465,7 @@ for (const {name, read} of [
     failing = false;
     await page.getByRole('button', {name: 'Try again'}).click();
     await expect(alert).toHaveCount(0);
-    await expect(oneOffs(page).getByRole('listitem')).toHaveCount(2);
+    await expect(oneOffs(page).getByRole('listitem')).toHaveCount(4);
     await expect(changes(page).getByRole('listitem')).toHaveCount(3);
   });
 

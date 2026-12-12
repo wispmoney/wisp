@@ -115,6 +115,9 @@ export function lastCompletePeriod(
 export const hasData = (history: CashFlowHistory, {at}: Pick<SpendingPeriod, 'at'>) =>
   monthsOf(history, at).some(({state}) => state !== 'empty');
 
+/** The share of the plot a running month's outline needs. */
+const RUNNING_ROOM = 0.15;
+
 export type LeftOverScale = {
   /** The biggest amount drawn whole, in cents; a bar past it is cut. */
   reach: number;
@@ -125,14 +128,25 @@ export type LeftOverScale = {
 
 /**
  * A scale around zero that holds every bar, except one month that would flatten the others. A usual past it, which such
- * a month can make, is drawn at the edge: every bar still ends on its true side of it.
+ * a month can make, is drawn at the edge: every bar still ends on its true side of it. A running month has no height
+ * of its own, only room for its outline on its side of zero.
  */
-export function leftOverScale(amounts: readonly number[], usual: number | null): LeftOverScale {
+export function leftOverScale(
+  amounts: readonly number[],
+  usual: number | null,
+  running: number | null,
+): LeftOverScale {
   const [first = 0, second = 0] = amounts.map(Math.abs).sort((left, right) => right - left);
   const extreme = second > 0 && first > second * EXTREME;
   const reach = extreme ? second * ABOVE_NEXT : Math.max(1, first, Math.abs(usual ?? 0));
   const drawn = [...amounts, usual ?? 0];
-  const top = Math.min(reach, Math.max(0, ...drawn));
-  const bottom = Math.max(-reach, Math.min(0, ...drawn));
-  return top === bottom ? {reach, top: reach, bottom} : {reach, top, bottom};
+  const above = Math.min(reach, Math.max(0, ...drawn));
+  const below = Math.max(-reach, Math.min(0, ...drawn));
+  if (above === below && running === null) return {reach, top: reach, bottom: below};
+  const room = Math.max(above - below, 1) * RUNNING_ROOM;
+  return {
+    reach,
+    top: running !== null && running >= 0 ? Math.max(above, room) : above,
+    bottom: running !== null && running < 0 ? Math.min(below, -room) : below,
+  };
 }

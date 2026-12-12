@@ -47,7 +47,7 @@ export function MerchantSpending({
     period.start,
     today,
   );
-  const count = ranking?.merchants.length ?? 0;
+  const count = ranking?.total ?? 0;
   useEffect(() => {
     if (count > 0) rememberInsightsRows({merchants: count});
   }, [count]);

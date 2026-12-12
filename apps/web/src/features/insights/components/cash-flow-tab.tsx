@@ -28,7 +28,7 @@ export function CashFlowTab({
   if (history?.size === 0)
     return (
       <BandMessage title='No history yet'>
-        Your cash flow appears here once the first transactions have synced.
+        Your cash flow appears here once the first transactions arrive.
       </BandMessage>
     );
   const last = lastMonthOf(period, today);
@@ -53,15 +53,14 @@ export function CashFlowTab({
         compare={compare}
         today={today}
       />
-      {(drawn !== undefined || !cashFlow.isError) && (
-        <MoneyFlowSection
-          period={period}
-          drawn={drawn}
-          covered={!history || hasData(history, period)}
-          compare={compare}
-          today={today}
-        />
-      )}
+      <MoneyFlowSection
+        period={period}
+        drawn={drawn}
+        failure={cashFlow.isError ? {error: cashFlow.error, retry: cashFlow.refetch} : undefined}
+        covered={!history || hasData(history, period)}
+        compare={compare}
+        today={today}
+      />
     </>
   );
 }

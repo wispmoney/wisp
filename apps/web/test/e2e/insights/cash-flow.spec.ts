@@ -22,6 +22,7 @@ const balance = (page: Page) => page.getByTestId('balance-figure');
 const chart = (page: Page) => page.getByRole('region', {name: 'Left over each month'});
 const months = (page: Page) => chart(page).getByTestId('left-over-month');
 const reading = (page: Page) => chart(page).getByTestId('left-over-reading');
+const balanceRegion = (page: Page) => page.getByRole('region', {name: 'Balance', exact: true});
 const moneyFlow = (page: Page) => page.getByRole('region', {name: /^Where the money went/});
 
 const open = async (page: Page, address = '', options: HomeHistoryOptions = {}) => {
@@ -36,7 +37,7 @@ test('a running month shows what it spent so far and the last complete month’s
   await open(page);
 
   await expect(page.getByTestId('spending-figure')).toHaveText(
-    'Spent in November 2026, up to 5 Nov€1,200About the same as usual by 5 Nov',
+    'Spent in November 2026 so far, to 5 Nov€1,200About the same as usual by 5 Nov',
   );
   await expect(balance(page)).toHaveText('Balance€24,300+€9,300 since 31 Oct 2025');
 
@@ -130,7 +131,7 @@ test('a month opened from the chart becomes the period, compared as chosen, and 
 
   await page.getByRole('radio', {name: 'Year'}).click();
   await expect(page).toHaveURL('/insights?tab=cash&period=2026&compare=lastYear');
-  await expect(page.getByTestId('spending-figure')).toContainText('Spent in 2026, up to 5 Nov');
+  await expect(page.getByTestId('spending-figure')).toContainText('Spent in 2026 so far, to 5 Nov');
   await expect(moneyFlow(page).getByRole('heading')).toHaveText('Where the money went · 2025');
   await expect(moneyFlow(page)).toContainText('2026 shows once it ends.');
   await expect(months(page).last()).toContainText('Nov');
@@ -168,12 +169,19 @@ test('a new owner sees empty slots before the data starts, no usual and no balan
   ).toEqual([...Array<string>(9).fill('empty'), 'part', 'whole', 'running']);
   await expect(chart(page).getByRole('link')).toHaveCount(3);
   await expect(chart(page).getByRole('link', {name: /^September 2026/})).toHaveAccessibleName(
-    'September 2026, part of the month: +€1,000 left over, €3,000 in, €2,000 out',
+    'September 2026, so far: +€1,000 left over, €3,000 in, €2,000 out',
   );
-  // Spending came before this month's income, and no month that ended was short: the outline stays over the labels.
+  // Spending came before this month's income, and no month that ended was short: the outline has room under zero.
+  const october = await boxOf(months(page).nth(10).getByTestId('left-over-bar'));
   const running = await boxOf(months(page).last().getByTestId('left-over-bar'));
   const label = await boxOf(months(page).last().getByText('Nov'));
+  expect(running.y).toBeGreaterThanOrEqual(october.y + october.height - 1);
   expect(running.y + running.height).toBeLessThanOrEqual(label.y);
+  const colourOf = (month: string) =>
+    chart(page)
+      .getByText(month, {exact: true})
+      .evaluate((text) => getComputedStyle(text).color);
+  expect(await colourOf('Aug')).not.toBe(await colourOf('Sep'));
   await expect(chart(page).getByTestId('usual-line')).toHaveCount(0);
   await expect(balance(page)).toHaveText('Balance€800');
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
@@ -451,12 +459,17 @@ for (const width of [1440, 390])
   });
 
 for (const {part, path, says, other} of [
-  {part: 'the months', path: 'cash-flow', says: "Couldn't load your cash flow", other: moneyFlow},
-  {part: 'the balance', path: 'balance-trend', says: "Couldn't load your balance", other: chart},
+  {
+    part: 'the history',
+    path: 'cash-flow',
+    says: ["Couldn't load your cash flow", "Couldn't load where the money went"],
+    other: balanceRegion,
+  },
+  {part: 'the balance', path: 'balance-trend', says: ["Couldn't load your balance"], other: chart},
   {
     part: 'the money flow',
     path: 'breakdown',
-    says: "Couldn't load where the money went",
+    says: ["Couldn't load where the money went"],
     other: chart,
   },
 ])
@@ -467,13 +480,13 @@ for (const {part, path, says, other} of [
       failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
     );
     await page.goto('/insights?tab=cash&period=2026-03');
-    const alert = page.getByRole('alert');
-    await expect(alert).toContainText(says);
-    expect(await countAfterToasts(page, page.getByText(says))).toBe(1);
+    const alerts = page.getByRole('alert');
+    await expect(alerts).toHaveText(says.map((text) => new RegExp(`^${text}`)));
+    for (const text of says) expect(await countAfterToasts(page, page.getByText(text))).toBe(1);
     await expect(other(page).locator('[aria-busy="true"]')).toHaveCount(0);
     failing = false;
-    await alert.getByRole('button', {name: 'Try again'}).click();
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await alerts.last().getByRole('button', {name: 'Try again'}).click();
+    await expect(alerts).toHaveCount(0);
     await expect(leftOver(page)).toContainText('−€500');
     await expect(balance(page)).toContainText('€18,500');
     await expect(moneyFlow(page).getByTestId('money-flow-target')).toHaveCount(6);
@@ -487,7 +500,7 @@ test('past midnight into a new month, no figure of the month before stands under
   await page.clock.setSystemTime(new Date('2026-11-30T23:59:30+01:00'));
   await page.goto('/insights?tab=cash');
   await expect(balance(page)).toContainText('€24,300');
-  const balanceSection = page.getByRole('region', {name: 'Balance', exact: true});
+  const balanceSection = balanceRegion(page);
 
   const held: (() => void)[] = [];
   await page.route('**/bank-transactions/balance-trend?**', async (route) => {

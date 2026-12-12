@@ -27,7 +27,7 @@ export function PeriodFigure({
     >
       <p className='text-body-small text-muted-foreground'>
         {name}
-        {counted && `, up to ${counted}`}
+        {counted && ` so far, to ${counted}`}
       </p>
       <p className='mt-1 numeric text-3xl leading-9 font-semibold tracking-tight @max-[15rem]:text-2xl'>
         {figure ?? <TextBone className='w-[3.5em]' />}
