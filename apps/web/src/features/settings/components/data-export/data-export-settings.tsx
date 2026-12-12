@@ -7,7 +7,6 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
-import {cn} from '@/utils/cn';
 
 import {useDownloadDataExport, useLatestDataExport} from '../../api/use-data-export';
 import {DataExportDialog} from './data-export-dialog';
@@ -47,7 +46,7 @@ function LatestExport({latest}: {latest: DataExport}) {
       <span role='status' className='min-w-0 flex-1'>
         <span className='block text-body'>Your file is ready</span>
         <span className='block text-body-small text-muted-foreground'>
-          Download it until {until(latest.expiresAt!)}. After that, it&apos;s deleted.
+          Available until {until(latest.expiresAt!)}.
         </span>
       </span>
       <Button
@@ -79,7 +78,7 @@ export function DataExportSettings() {
       {!isError && !isPending && (
         <>
           {latest && <LatestExport latest={latest} />}
-          <div className={cn(ROW, 'items-start')}>
+          <div className={ROW}>
             <p className='min-w-0 flex-1 text-body-small text-muted-foreground'>
               A copy of everything in your account, to keep or to take elsewhere.
             </p>
