@@ -105,9 +105,9 @@ const firstLineTop = (dialog: Locator) =>
       const range = document.createRange();
       range.selectNodeContents(node);
       const box = range.getBoundingClientRect();
-      if (box.height) return Math.round(box.top - header.getBoundingClientRect().bottom);
+      if (box.height) return box.top - header.getBoundingClientRect().bottom;
     }
-    return null;
+    return Number.NaN;
   });
 
 const settingsDialog = (page: Page) => page.getByRole('dialog', {name: 'Settings'});
@@ -160,7 +160,7 @@ test.describe('Settings navigation', () => {
     expect(dialogBox.y + dialogBox.height - (logOutBox.y + logOutBox.height)).toBeLessThan(24);
 
     // Every section's first line sits at one height, so switching sections moves nothing.
-    const firstLines = new Set<number | null>();
+    const firstLines: number[] = [];
     for (const section of [...SECTIONS].reverse()) {
       await nav.getByRole('link', {name: section.label, exact: true}).click();
       await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
@@ -169,9 +169,10 @@ test.describe('Settings navigation', () => {
       ).toBeVisible();
       await expect(section.shows(page)).toBeVisible();
       expect(await currentLabels(nav)).toEqual([section.label]);
-      firstLines.add(await firstLineTop(dialog));
+      firstLines.push(await firstLineTop(dialog));
     }
-    expect([...firstLines]).toHaveLength(1);
+    // Text of different sizes centres within half a pixel of each other.
+    expect(Math.max(...firstLines) - Math.min(...firstLines)).toBeLessThan(1);
 
     // Switching sections replaced the address each time, so one Back closes Settings.
     await page.goBack();

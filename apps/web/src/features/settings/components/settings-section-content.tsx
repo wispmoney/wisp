@@ -122,7 +122,7 @@ function CategoriesSettings() {
     <div style={{'--pinned-top': `${pinnedTop}px`} as CSSProperties}>
       <div
         ref={pinned}
-        className='sticky top-14 z-5 bg-card max-md:top-12 [@media(max-height:30rem)]:static'
+        className='sticky top-14 z-5 -mt-2 bg-card pt-2 max-md:top-12 [@media(max-height:30rem)]:static'
       >
         <AiCategorizationSetting />
         <div className={cn(GROUP_LINE, 'mt-8')}>

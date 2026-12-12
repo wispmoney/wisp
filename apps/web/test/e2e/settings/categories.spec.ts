@@ -3,6 +3,7 @@ import {BANK_TRANSACTION_CATEGORIES, type BankTransactionBreakdown} from '@wisp/
 import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {layoutShifts} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -72,16 +73,11 @@ test('Categories lists every category under its group with the transactions the 
       .evaluateAll((lists) => lists.map((el) => el.getAttribute('aria-label'))),
   ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
   await expect(list.getByText('Money in', {exact: true})).toBeVisible();
-  // Scrolled to the end, the AI switch and the list's heading stay under the dialog's header.
-  const header = page.getByTestId('settings-dialog').locator('header');
+  // Scrolled to the end, the AI switch and the list's heading stay where they started, under the dialog's header.
   const aiRow = page.getByTestId('ai-categorization-row');
+  const before = await aiRow.boundingBox();
   await list.getByRole('listitem').last().scrollIntoViewIfNeeded();
-  await expect
-    .poll(async () => {
-      const headerBox = (await header.boundingBox())!;
-      return Math.round((await aiRow.boundingBox())!.y - (headerBox.y + headerBox.height));
-    })
-    .toBe(0);
+  await expect.poll(async () => layoutShifts(before, await aiRow.boundingBox())).toEqual([]);
   await expect(page.getByRole('heading', {name: 'Transactions per category'})).toBeInViewport();
 
   const [params] = requests;
