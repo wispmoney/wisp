@@ -32,7 +32,6 @@ export function MerchantLogoStyleSwitcher() {
   const [style, setStyle] = useMerchantLogoStyle();
 
   return (
-    // On a phone the options and their swatches need the row's whole width, so the label goes above them.
     <PropertyRow label='Merchant logos' stackOnPhone>
       <ToggleGroup
         type='single'

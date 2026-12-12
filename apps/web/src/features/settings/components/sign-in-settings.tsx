@@ -1,10 +1,10 @@
 import {format, parseISO} from 'date-fns';
-import {type MouseEvent, useRef, useState} from 'react';
+import {useRef, useState} from 'react';
 
-import {PropertyList, PropertyRow} from '@/components/shared/property-list';
-import {TextAction} from '@/components/shared/text-action';
+import {PropertyList} from '@/components/shared/property-list';
 import {useCurrentAccount, useTwoFactorEnabled} from '@/hooks/use-current-account';
 
+import {ChangeRow} from './change-row';
 import {PasswordChangeForm} from './password-change/password-change-form';
 import {TwoFactorDisableDialog} from './two-factor/two-factor-disable-dialog';
 import {TwoFactorSetupForm} from './two-factor/two-factor-setup-form';
@@ -26,61 +26,46 @@ export function SignInSettings() {
   return (
     <>
       <PropertyList>
-        <PropertyRow id='setting-password' label='Password'>
-          <div className='flex min-w-0 items-baseline justify-between gap-2'>
-            {passwordChangedAt ? (
-              <span className='truncate'>
-                Last changed {format(parseISO(passwordChangedAt), 'd MMM yyyy')}
-              </span>
-            ) : (
-              <span
-                aria-hidden='true'
-                className='overflow-hidden tracking-widest whitespace-nowrap text-muted-foreground'
-              >
-                ••••••••
-              </span>
-            )}
-            <TextAction
-              className='-mr-2 shrink-0'
-              aria-label='Change password'
-              data-testid='change-password-button'
-              onClick={(event: MouseEvent<HTMLButtonElement>) =>
-                form.open(
-                  {title: 'Change password', content: <PasswordChangeForm />},
-                  event.currentTarget,
-                )
-              }
-            >
-              Change
-            </TextAction>
-          </div>
-        </PropertyRow>
-        <PropertyRow id='setting-two-factor' label='Two-factor'>
-          <div className='flex min-w-0 items-baseline justify-between gap-2'>
-            <span className='truncate' data-testid='two-factor-state'>
-              {twoFactorEnabled ? 'On' : 'Off'}
+        <ChangeRow
+          id='setting-password'
+          label='Password'
+          data-testid='change-password-button'
+          onChange={(event) =>
+            form.open(
+              {title: 'Change password', content: <PasswordChangeForm />},
+              event.currentTarget,
+            )
+          }
+        >
+          {passwordChangedAt ? (
+            `Last changed ${format(parseISO(passwordChangedAt), 'd MMM yyyy')}`
+          ) : (
+            <span aria-hidden='true' className='tracking-widest text-muted-foreground'>
+              ••••••••
             </span>
-            <TextAction
-              ref={twoFactorButton}
-              className='-mr-2 shrink-0'
-              aria-label={`${twoFactorEnabled ? 'Turn off' : 'Turn on'} two-factor authentication`}
-              data-testid='two-factor-button'
-              onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                if (twoFactorEnabled) {
-                  setOpening((count) => count + 1);
-                  setDisabling(true);
-                } else {
-                  form.open(
-                    {title: 'Two-factor setup', content: <TwoFactorSetupForm />},
-                    event.currentTarget,
-                  );
-                }
-              }}
-            >
-              {twoFactorEnabled ? 'Turn off' : 'Turn on'}
-            </TextAction>
-          </div>
-        </PropertyRow>
+          )}
+        </ChangeRow>
+        <ChangeRow
+          id='setting-two-factor'
+          label='Two-factor'
+          action={twoFactorEnabled ? 'Turn off' : 'Turn on'}
+          actionLabel={`${twoFactorEnabled ? 'Turn off' : 'Turn on'} two-factor authentication`}
+          actionRef={twoFactorButton}
+          data-testid='two-factor-button'
+          onChange={(event) => {
+            if (twoFactorEnabled) {
+              setOpening((count) => count + 1);
+              setDisabling(true);
+            } else {
+              form.open(
+                {title: 'Two-factor setup', content: <TwoFactorSetupForm />},
+                event.currentTarget,
+              );
+            }
+          }}
+        >
+          <span data-testid='two-factor-state'>{twoFactorEnabled ? 'On' : 'Off'}</span>
+        </ChangeRow>
       </PropertyList>
       <TwoFactorDisableDialog key={opening} open={disabling} onOpenChange={changeDisabling} />
     </>

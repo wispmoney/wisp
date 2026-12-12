@@ -838,6 +838,9 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await page.goto('/transactions');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
+  // Offline before the replies are staged: one landing as the connection drops makes the page read everything again.
+  await context.setOffline(true);
+  await expect(savedStatus(page)).toBeVisible();
   let releaseAccount!: () => void;
   const accountReleased = new Promise<void>((resolve) => (releaseAccount = resolve));
   let markAccountHeld!: (request: Request) => void;
@@ -854,8 +857,6 @@ test('a session check started before a real 401 cannot restore saved data', asyn
     await accountHeld;
     await fulfillJson(route, {message: 'Unauthorized'}, 401);
   });
-  await context.setOffline(true);
-  await expect(savedStatus(page)).toBeVisible();
   await context.setOffline(false);
   await expect(page).toHaveURL(/\/login$/);
   await expect.poll(() => readCache(page)).toBe(null);

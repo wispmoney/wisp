@@ -1,12 +1,11 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {CircleAlert} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
-import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {
   Form,
@@ -155,10 +154,7 @@ export function CreateTokenForm({
           />
         )}
         {create.isError && !wasToasted(create.error) && !reauthRefused && (
-          <Alert role='alert' variant='destructive'>
-            <CircleAlert aria-hidden='true' />
-            <AlertDescription>Couldn&apos;t create your token. Try again.</AlertDescription>
-          </Alert>
+          <FailureAlert>Couldn&apos;t create your token. Try again.</FailureAlert>
         )}
         <SettingsFormActions>
           <Button type='submit' disabled={create.isPending}>

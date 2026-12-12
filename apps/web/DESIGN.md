@@ -234,7 +234,7 @@ Details lead with a `PropertyHeader`
 sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
 each row. A field in a row is `muted` (`fieldVariants`), borderless on grey; an uncategorized row's category takes a `warning`
 edge with "Uncategorized" under it. A setting is a `flush` `SwitchRow`
-(`src/components/shared/switch-row.tsx`), one line with no status. Sections below are flat
+(`src/components/shared/switch-row.tsx`), any status under it. Sections below are flat
 under `text-label` headings, lists and charts under `text-card-title`; a pinned Close sits on the panel's fill.
 
 ### Badges

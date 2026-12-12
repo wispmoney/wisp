@@ -172,7 +172,6 @@ test.use({storageState: {cookies: [], origins: []}});
 
 test.beforeEach(async ({page}) => {
   await page.route('**/accounts/me', (route) => route.fulfill({json: account}));
-  // Log out sits in Security, beside the session list.
   await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
 });
 

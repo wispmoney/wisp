@@ -111,7 +111,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
           event.preventDefault();
           if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
         }}
-        // Phones never click outside a full-screen Settings; desktop closes on it.
         className={cn(
           // Loaded as the page, Settings is there at once; it zooms in only over a page already shown.
           withPage && 'data-[state=open]:animate-none',
