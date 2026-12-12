@@ -341,6 +341,37 @@ test('when the data stops, later months are empty, the last whole month is drawn
   );
 });
 
+test('beside an account imported long ago, the balance is dated by that one and its change covers the 12 months to today', async ({
+  page,
+}) => {
+  await mockSyntheticHome(page, {
+    connections: [
+      HOME_CONNECTION,
+      {
+        ...HOME_CONNECTION,
+        id: '00000000-0000-4000-8000-0000000000c2',
+        provider: 'file',
+        lastSyncedAt: null,
+        lastSuccessfulSyncAt: null,
+        nextSyncAt: null,
+        bankAccounts: HOME_CONNECTION.bankAccounts.map((account) => ({
+          ...account,
+          id: '00000000-0000-4000-8000-0000000000a2',
+          balanceUpdatedAt: '2026-04-12T00:00:00.000Z',
+        })),
+      },
+    ],
+  });
+  await page.goto('/insights?tab=cash');
+  await expect(balance(page)).toHaveText('Balance on 12 Apr 2026€24,300+€9,300 since 31 Oct 2025');
+  await expect(
+    balanceRegion(page)
+      .getByRole('table', {name: 'Balance at the end of each month'})
+      .getByRole('row')
+      .last(),
+  ).toContainText('€24,300');
+});
+
 test('hidden accounts count in no balance, and a month none is known for shows none', async ({
   page,
 }) => {

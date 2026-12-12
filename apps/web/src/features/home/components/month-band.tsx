@@ -11,7 +11,7 @@ import {formatMonth} from '@/features/dashboard/utils/month';
 import {isNotableAgainst} from '@/features/insights/utils/spending-changes';
 import {useBankSync} from '@/hooks/use-current-account';
 
-import {balanceDay} from '../utils/balance-day';
+import {balanceDays} from '../utils/balance-day';
 import {dueUntil} from '../utils/due-soon';
 import {BandFigure} from './band-figure';
 import {PaceLine} from './pace-line';
@@ -122,7 +122,7 @@ function Balance({
 }: Pick<Parameters<typeof MonthBand>[0], 'today' | 'now' | 'connections' | 'due'>) {
   const bankSync = useBankSync();
   const total = connections && groupAccounts(connections, now, bankSync).total;
-  const day = connections && balanceDay(connections);
+  const day = connections && balanceDays(connections)?.oldest;
   return (
     <BandFigure
       testId='balance'

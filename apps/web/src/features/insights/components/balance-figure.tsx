@@ -3,7 +3,7 @@ import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-
 import {ChartTable} from '@/features/dashboard/components/chart-table';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {signed, wholeCents} from '@/features/dashboard/utils/format';
-import {balanceDay} from '@/features/home/utils/balance-day';
+import {balanceDays} from '@/features/home/utils/balance-day';
 
 import {useBalanceOverYear} from '../api/use-balance-over-year';
 import {formatDay} from '../utils/spending-period';
@@ -13,8 +13,12 @@ const DAY = 'd MMM yyyy';
 /** The combined balance at the end of a month with its change over the 12 months before. */
 export function BalanceFigure({month, today}: {month: string; today: string}) {
   const {bankConnections} = useGetAllBankConnections();
-  const known = bankConnections ? balanceDay(bankConnections) : null;
-  const {balance, isError, error, refetch} = useBalanceOverYear(month, today, known);
+  const known = bankConnections ? balanceDays(bankConnections) : null;
+  const {balance, isError, error, refetch} = useBalanceOverYear(
+    month,
+    today,
+    known?.newest ?? null,
+  );
   if (isError)
     return (
       <LoadErrorState
@@ -26,7 +30,7 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
     );
   const {latest, yearBefore, currency, points} = balance ?? {};
   // An older balance is carried forward, so it is dated by the day it was known for.
-  const day = latest && known && known < latest.end ? known : latest?.end;
+  const day = latest && known && known.oldest < latest.end ? known.oldest : latest?.end;
   const change = latest?.cents != null && yearBefore ? latest.cents - yearBefore.cents : null;
   return (
     <section

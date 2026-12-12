@@ -5,10 +5,12 @@ import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {localDate} from '@/features/dashboard/utils/month';
 
 /**
- * The day every shown balance was known for: the oldest of theirs, so a total that holds an old balance says so. A synced account's is its bank's last full sync, since a bank may
- * report when the balance last changed; an imported account's is the day its file states, kept as midnight UTC.
+ * The days the shown balances were known for, null without any: the oldest dates their total, so one that holds an old
+ * balance says so, and the newest is as far as the total moved. A synced account's is its bank's last full sync, since
+ * a bank may report when the balance last changed; an imported account's is the day its file states, kept as midnight
+ * UTC.
  */
-export function balanceDay(connections: readonly BankConnection[]) {
+export function balanceDays(connections: readonly BankConnection[]) {
   const days = connections.flatMap((connection) => {
     const shown = connection.bankAccounts.filter(
       (account) => !account.isHidden && accountBalance(account),
@@ -20,5 +22,7 @@ export function balanceDay(connections: readonly BankConnection[]) {
       ? [localDate(new Date(connection.lastSuccessfulSyncAt))]
       : [];
   });
-  return days.length === 0 ? null : days.reduce((a, b) => (a < b ? a : b));
+  if (days.length === 0) return null;
+  days.sort();
+  return {oldest: days[0], newest: days[days.length - 1]};
 }

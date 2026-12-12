@@ -8,15 +8,15 @@ export type BalanceOverYear = {
   currency: string | null;
   /** The month's end, or today while it runs, with its balance, null when unknown; null for a month not read. */
   latest: {end: string; cents: number | null} | null;
-  /** The last month end at least 12 months before the balance's day; null without a balance then. */
+  /** The last month end at least 12 months before the newest day it is known for; null without one. */
   yearBefore: {end: string; cents: number} | null;
-  /** The known month ends from then up to the balance's day, oldest first. */
+  /** The known month ends from then up to that day, oldest first. */
   points: {end: string; cents: number}[];
 };
 
 /**
- * The combined balance at the end of `month`, or today while it runs, and over the 12 months up to it, or up to `known`
- * when the balance was last known before then; `balance` is undefined while it loads.
+ * The combined balance at the end of `month`, or today while it runs, and over the 12 months up to it, or up to `known`,
+ * the newest day an account's balance is known for, when that comes first; `balance` is undefined while it loads.
  */
 export function useBalanceOverYear(month: string, today: string, known: string | null) {
   const {balanceTrend, isPlaceholderData, isError, error, refetch} = useGetBankBalanceTrend(

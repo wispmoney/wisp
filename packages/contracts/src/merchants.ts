@@ -126,7 +126,7 @@ export type MerchantRankingQuery = {
 	period: string;
 	/** The client's local date, on or after the period's first day. */
 	asOf: string;
-	/** How many of the top groups to leave out, to read on after them. */
+	/** At most this many groups, the most spent at first. */
 	limit?: number;
 };
 
