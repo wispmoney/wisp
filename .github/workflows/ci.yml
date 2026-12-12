@@ -102,7 +102,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -229,7 +229,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -259,7 +259,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -286,7 +286,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -343,7 +343,7 @@ jobs:
 
             - name: Setup Node.js 26.x
               if: env.HAS_KEY == 'true'
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -374,7 +374,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -485,7 +485,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -518,7 +518,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -578,7 +578,7 @@ jobs:
               run: docker compose -f docker-compose.e2e.yml up -d
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -673,7 +673,7 @@ jobs:
               run: docker compose -f docker-compose.e2e.yml up -d
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -748,7 +748,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
