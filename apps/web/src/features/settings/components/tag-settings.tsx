@@ -457,7 +457,12 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
             Couldn&apos;t count the transactions that have both tags. You can still merge.
           </AlertDescription>
           <AlertAction>
-            <Button variant='outline' size='sm' onClick={() => void overlap.refetch()}>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={() => void overlap.refetch()}
+            >
               Try again
             </Button>
           </AlertAction>

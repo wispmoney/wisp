@@ -814,6 +814,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(field).toHaveValue('  Holiday savings ');
     // The save state sits inside the field, so the row around it doesn't move.
     const nameRow = panelRow(panel, 'Name');
+    await animationsSettled(panel);
     const before = await nameRow.boundingBox();
     await field.focus();
     await field.press('Enter');

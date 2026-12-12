@@ -38,7 +38,12 @@ export function CategoryCounts({headingId}: {headingId: string}) {
     groups.push({label: 'Other', keys: [BANK_TRANSACTION_UNCATEGORIZED]});
 
   return (
-    <section aria-labelledby={headingId} className='-mt-2 min-w-0 [@media(max-height:30rem)]:mt-0'>
+    <section
+      aria-labelledby={headingId}
+      // Nothing in the list takes focus, so the list does: a keyboard can then scroll it in every browser.
+      tabIndex={0}
+      className='-mt-2 min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [@media(max-height:30rem)]:mt-0'
+    >
       {isError ? (
         <LoadErrorState title="Couldn't load the category counts" error={error} onRetry={refetch} />
       ) : (
