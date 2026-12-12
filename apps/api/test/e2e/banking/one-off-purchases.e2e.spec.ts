@@ -112,6 +112,19 @@ describe('One-off purchases', () => {
 				category: 'SHOPPING',
 				transactionStatus: 'PDNG',
 			}),
+			// At the bill's price, from another payee and in another currency.
+			bookedRow('2026-10-15', '-1500.00', {
+				...named('Example Carpenter'),
+				category: 'SHOPPING',
+				transactionStatus: 'PDNG',
+			}),
+			bookedRow('2026-10-14', '-1500.00', {
+				...named('Example Housing'),
+				category: 'SHOPPING',
+				currency: 'USD',
+				amountInBaseCurrency: '-1300.00',
+				transactionStatus: 'PDNG',
+			}),
 			...left.map((overrides, index) =>
 				bookedRow('2026-10-05', '-2000.00', {...named(`Left ${index}`), ...overrides}),
 			),
@@ -121,7 +134,9 @@ describe('One-off purchases', () => {
 		]);
 
 		// Far fewer than 60 purchases, so no bar: the biggest show.
-		expect(names(await read(agent, {interval: 'month', period: '2026-10-01'}))).toEqual([
+		expect(names(await read(agent, {interval: 'month', period: '2026-10-01', limit: 10}))).toEqual([
+			'Example Housing',
+			'Example Carpenter',
 			'Example Housing',
 			'Example Shop',
 		]);
