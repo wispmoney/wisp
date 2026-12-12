@@ -1,6 +1,5 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 
-import {PropertyGroup} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Skeleton} from '@/components/ui/skeleton';
 import {
@@ -29,7 +28,8 @@ function useCategoryCounts() {
   return {counts: breakdown ? counts : null, isError: isError && !breakdown, error, refetch};
 }
 
-export function CategoryCounts() {
+/** The counts, under a heading the caller pins with the AI switch (`headingId`). */
+export function CategoryCounts({headingId}: {headingId: string}) {
   const {counts, isError, error, refetch} = useCategoryCounts();
   const groups: {label: string | null; keys: string[]}[] = groupCategories(PICKABLE_CATEGORIES).map(
     (group) => ({label: group.label, keys: group.categories}),
@@ -38,7 +38,7 @@ export function CategoryCounts() {
     groups.push({label: 'Other', keys: [BANK_TRANSACTION_UNCATEGORIZED]});
 
   return (
-    <PropertyGroup id='setting-category-counts' title='Transactions per category'>
+    <section id='setting-category-counts' aria-labelledby={headingId} className='min-w-0'>
       {isError ? (
         <LoadErrorState title="Couldn't load the category counts" error={error} onRetry={refetch} />
       ) : (
@@ -46,7 +46,13 @@ export function CategoryCounts() {
           {groups.map((group) => (
             <div key={group.label ?? 'categories'}>
               {group.label && (
-                <p aria-hidden='true' className={cn(CATEGORY_GROUP_LABEL, 'pt-5 pb-1.5')}>
+                <p
+                  aria-hidden='true'
+                  className={cn(
+                    CATEGORY_GROUP_LABEL,
+                    'sticky top-(--pinned-top) z-4 mt-3.5 bg-card py-1.5 [@media(max-height:30rem)]:static',
+                  )}
+                >
                   {group.label}
                 </p>
               )}
@@ -77,6 +83,6 @@ export function CategoryCounts() {
           ))}
         </div>
       )}
-    </PropertyGroup>
+    </section>
   );
 }

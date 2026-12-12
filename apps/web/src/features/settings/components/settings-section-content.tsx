@@ -1,9 +1,12 @@
-import {PropertyList} from '@/components/shared/property-list';
+import {type CSSProperties, useId, useLayoutEffect, useRef, useState} from 'react';
+
+import {GROUP_LINE, GROUP_TITLE, PropertyList} from '@/components/shared/property-list';
 import {Skeleton} from '@/components/ui/skeleton';
 import {ImportsSettings} from '@/features/file-import/components/imports-settings';
 import {NotificationSettings} from '@/features/notifications/components/notification-settings';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
+import {cn} from '@/utils/cn';
 
 import type {SettingsSectionKey} from '../sections';
 import {IntegrationsSettings} from './access-tokens/integrations-settings';
@@ -98,12 +101,38 @@ function AppearanceSettings() {
   );
 }
 
+/**
+ * The AI switch and the list's heading stay under the dialog's header while the categories scroll, and each group's
+ * label pins under them (`--pinned-top`) while its group is on screen; a window too short to spare the room pins nothing.
+ */
 function CategoriesSettings() {
+  const headingId = useId();
+  const pinned = useRef<HTMLDivElement>(null);
+  const [pinnedTop, setPinnedTop] = useState(0);
+  useLayoutEffect(() => {
+    const block = pinned.current!;
+    const measure = () =>
+      setPinnedTop(parseFloat(getComputedStyle(block).top) + block.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(block);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <>
-      <AiCategorizationSetting />
-      <CategoryCounts />
-    </>
+    <div style={{'--pinned-top': `${pinnedTop}px`} as CSSProperties}>
+      <div
+        ref={pinned}
+        className='sticky top-14 z-5 bg-card max-md:top-12 [@media(max-height:30rem)]:static'
+      >
+        <AiCategorizationSetting />
+        <div className={cn(GROUP_LINE, 'mt-8')}>
+          <h3 id={headingId} className={GROUP_TITLE}>
+            Transactions per category
+          </h3>
+        </div>
+      </div>
+      <CategoryCounts headingId={headingId} />
+    </div>
   );
 }
 

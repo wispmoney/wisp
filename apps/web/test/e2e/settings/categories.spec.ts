@@ -72,6 +72,17 @@ test('Categories lists every category under its group with the transactions the 
       .evaluateAll((lists) => lists.map((el) => el.getAttribute('aria-label'))),
   ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
   await expect(list.getByText('Money in', {exact: true})).toBeVisible();
+  // Scrolled to the end, the AI switch and the list's heading stay under the dialog's header.
+  const header = page.getByTestId('settings-dialog').locator('header');
+  const aiRow = page.getByTestId('ai-categorization-row');
+  await list.getByRole('listitem').last().scrollIntoViewIfNeeded();
+  await expect
+    .poll(async () => {
+      const headerBox = (await header.boundingBox())!;
+      return Math.round((await aiRow.boundingBox())!.y - (headerBox.y + headerBox.height));
+    })
+    .toBe(0);
+  await expect(page.getByRole('heading', {name: 'Transactions per category'})).toBeInViewport();
 
   const [params] = requests;
   expect(Object.fromEntries(params)).toMatchObject({interval: 'year', by: 'allCategories'});
