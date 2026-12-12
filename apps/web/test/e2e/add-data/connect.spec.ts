@@ -59,7 +59,7 @@ test.describe('Connect a bank from Add data', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     const authorizations = await mockConnect(page, baseURL, () => 'connected');
-    await page.goto('/settings/profile');
+    await page.goto('/help');
 
     await connectFromAddData(page);
     await expect(page).toHaveURL(/\/accounts$/);
@@ -80,7 +80,7 @@ test.describe('Connect a bank from Add data', () => {
     await page.setViewportSize({width: 1440, height: 900});
     const answers = ['cancelled', 'error', 'no_accounts', 'connected'];
     const authorizations = await mockConnect(page, baseURL, () => answers.shift()!);
-    await page.goto('/settings/profile');
+    await page.goto('/help');
 
     await connectFromAddData(page);
     await expect(page).toHaveURL(/\/accounts$/);
@@ -151,7 +151,7 @@ test.describe('Connect a bank from Add data', () => {
       listFails ? fulfillJson(route, {message: 'Unavailable'}, 500) : route.fallback(),
     );
     await page.clock.install();
-    await page.goto('/settings/profile');
+    await page.goto('/help');
 
     await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
     const sheet = page.getByTestId('add-data-sheet');

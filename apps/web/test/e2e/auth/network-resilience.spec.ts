@@ -13,6 +13,7 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
@@ -32,7 +33,7 @@ const readCache = (page: Page) =>
     (key) => JSON.parse(localStorage.getItem(key) ?? 'null') as SavedCache | null,
     CACHE_KEY,
   );
-const savedStatus = (page: Page) => page.getByRole('status').filter({hasText: /^Offline/});
+const savedStatus = (page: Page) => page.locator('[role="status"]:visible', {hasText: /^Offline/});
 const unreachableHeading = (page: Page) => page.getByRole('heading', {name: "Can't reach Wisp"});
 const serverSessionStatus = async (page: Page) =>
   (await page.request.get(`${API_URL}/accounts/me`)).status();
@@ -658,7 +659,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
   await expect.poll(() => saveHeld).toBe(true);
   // The dialog may close while the save is pending; its outcome arrives as a toast.
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(overSettings(page)).toBeHidden();
   await homePage.logOut();
   // Log in on the page that is open: reloading it would cancel the held save.
   await loginPage.emailInput.fill(next.email);
@@ -819,7 +820,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
   ).toBeVisible();
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(overSettings(page)).toBeHidden();
   await context.setOffline(false);
   await expect(savedStatus(page)).not.toBeVisible({timeout: 15000});
   const account = await page.request.get(`${API_URL}/accounts/me`);
@@ -837,6 +838,9 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await page.goto('/transactions');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
+  // Offline before the replies are staged: one landing as the connection drops makes the page read everything again.
+  await context.setOffline(true);
+  await expect(savedStatus(page)).toBeVisible();
   let releaseAccount!: () => void;
   const accountReleased = new Promise<void>((resolve) => (releaseAccount = resolve));
   let markAccountHeld!: (request: Request) => void;
@@ -853,8 +857,6 @@ test('a session check started before a real 401 cannot restore saved data', asyn
     await accountHeld;
     await fulfillJson(route, {message: 'Unauthorized'}, 401);
   });
-  await context.setOffline(true);
-  await expect(savedStatus(page)).toBeVisible();
   await context.setOffline(false);
   await expect(page).toHaveURL(/\/login$/);
   await expect.poll(() => readCache(page)).toBe(null);
@@ -889,7 +891,9 @@ test('confirms a saved session before routing on an online reload', async ({
   });
   await page.reload();
   await expect.poll(() => checkHeld).toBe(true);
-  await expect(page.getByRole('heading', {name: 'Theme', exact: true})).toHaveCount(0);
+  await expect(
+    settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true}),
+  ).toHaveCount(0);
   await expect(homePage.sidebar).toBeHidden();
 
   releaseCheck();
@@ -906,8 +910,8 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
     homePage,
   }) => {
     test.setTimeout(30000);
-    // Appearance has no data queries that could independently redirect on a 401.
-    await page.goto('/settings/appearance');
+    // Help has no data queries that could independently redirect on a 401.
+    await page.goto('/help');
     await expect(homePage.sidebar).toBeVisible();
     await waitForOfflineShell(page);
     await expect.poll(() => readCache(page)).not.toBe(null);
@@ -920,7 +924,7 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
       );
     await page.reload();
     await expect(savedStatus(page)).toBeVisible();
-    await expect(page.getByRole('heading', {name: 'Theme', exact: true})).toBeVisible();
+    await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
     expect(await page.evaluate(() => navigator.onLine)).toBe(outage !== 'browser offline');
     expect((await logOutOnServer(page)).status()).toBe(200);
 

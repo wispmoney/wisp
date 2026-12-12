@@ -85,12 +85,12 @@ const PAGES: PageScan[] = [
   {
     route: '/settings/profile/',
     visitor: 'seeded owner',
-    ready: (page) => page.getByRole('button', {name: /^Email verified@test.com/}),
+    ready: (page) => page.getByText('verified@test.com', {exact: true}),
   },
   {
     route: '/settings/security/',
     visitor: 'seeded owner',
-    ready: (page) => page.getByRole('button', {name: /This device/}),
+    ready: (page) => page.getByText('This device', {exact: true}),
   },
   {route: '/settings/appearance/', visitor: 'seeded owner'},
   {
@@ -98,7 +98,7 @@ const PAGES: PageScan[] = [
     visitor: 'seeded owner',
     ready: (page) => [
       page.getByText("This server isn't set up to send notifications."),
-      page.getByText('Security emails'),
+      page.getByRole('heading', {name: 'Emails'}),
     ],
   },
   {
@@ -106,7 +106,7 @@ const PAGES: PageScan[] = [
     visitor: 'seeded owner',
     ready: (page) =>
       page
-        .getByRole('region', {name: 'All categories'})
+        .getByRole('region', {name: 'Transactions per category'})
         .getByRole('listitem')
         .filter({hasText: /^Shopping\s*\d+$/}),
   },
@@ -175,7 +175,8 @@ const PAGES: PageScan[] = [
 ];
 
 const NOT_SCANNED: Record<string, string> = {
-  '/settings': 'the layout around every Settings page, scanned with each of them',
+  '/settings':
+    'the parent of every Settings address, which opens Settings over a page; scanned with each section',
   '/settings/account/': 'moves to Settings › Profile',
   '/bank-connections/': 'moves to Accounts',
   '/insights/months/$month': 'moves to Insights',

@@ -178,8 +178,7 @@ export function RecalculatingTotals({
   variant?: Variant;
 }) {
   const title = currency ? `Recalculating totals in ${currency}` : 'Recalculating totals';
-  const description =
-    'Converting amounts, which can take a minute. Your accounts and transactions stay as they are.';
+  const description = 'Converting amounts, which can take a minute.';
   if (variant === 'band') return <BandMessage title={title}>{description}</BandMessage>;
   return <StateMessage icon={RefreshCw} title={title} description={description} />;
 }

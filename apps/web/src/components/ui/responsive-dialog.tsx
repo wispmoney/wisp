@@ -26,6 +26,7 @@ import {SheetContent} from '@/components/ui/sheet';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
+import {keepOpenForToasts} from '@/utils/keep-open-for-toasts';
 
 interface BaseProps {
   children: React.ReactNode;
@@ -125,12 +126,6 @@ const ResponsiveDialogCornerClose = ({label, className}: {label: string; classNa
     </Button>
   </ResponsiveDialogClose>
 );
-
-/** A toast's action (such as Undo) answers what happened in the dialog; it is not a click outside it. */
-const keepOpenForToasts = (event: {target: EventTarget | null; preventDefault: () => void}) => {
-  if (event.target instanceof Element && event.target.closest('[data-sonner-toaster]'))
-    event.preventDefault();
-};
 
 /**
  * How a dialog closes besides Escape, a click outside and a swipe down. `cancel`: it asks to confirm something, and

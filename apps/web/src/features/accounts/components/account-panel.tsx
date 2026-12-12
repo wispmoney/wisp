@@ -10,6 +10,7 @@ import {FileQuestion, FileUp, Landmark, RefreshCw, Trash2} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {
   PropertyHeader,
@@ -274,6 +275,10 @@ function NameRow({account, connection}: {account: BankAccount; connection: BankC
   const [draft, setDraft] = useState(accountName(account));
   const [saved, setSaved] = useState(false);
   const id = `account-${account.id}-name`;
+  const saveState = () => {
+    if (saving) return 'saving';
+    return saved ? 'saved' : 'idle';
+  };
 
   const save = async () => {
     const typed = draft.trim();
@@ -299,42 +304,37 @@ function NameRow({account, connection}: {account: BankAccount; connection: BankC
   };
 
   return (
-    <PropertyRow
-      label='Name'
-      htmlFor={id}
-      status={
-        <span id={`${id}-status`} role='status' aria-live='polite' className='block text-label'>
-          {saving && 'Saving…'}
-          {!saving && saved && 'Saved'}
-        </span>
-      }
-    >
-      <input
-        id={id}
-        value={draft}
-        autoComplete='off'
-        maxLength={BANK_ACCOUNT_ALIAS_MAX_LENGTH}
-        placeholder={bankName}
-        aria-describedby={`${id}-status`}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setSaved(false);
-        }}
-        onBlur={() => void save()}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
-          if (event.key === 'Escape' && draft !== accountName(account)) {
-            // Escape takes back the edit; a second one closes the panel.
-            event.preventDefault();
-            event.stopPropagation();
-            setDraft(accountName(account));
-          }
-        }}
-        className={cn(
-          fieldVariants({variant: 'muted'}),
-          'block h-8 w-full text-base max-sm:h-11 md:text-body pointer-coarse:h-11',
-        )}
-      />
+    <PropertyRow label='Name' htmlFor={id}>
+      <div className='relative'>
+        <input
+          id={id}
+          value={draft}
+          autoComplete='off'
+          maxLength={BANK_ACCOUNT_ALIAS_MAX_LENGTH}
+          placeholder={bankName}
+          aria-describedby={`${id}-status`}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setSaved(false);
+          }}
+          onBlur={() => void save()}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+            if (event.key === 'Escape' && draft !== accountName(account)) {
+              // Escape takes back the edit; a second one closes the panel.
+              event.preventDefault();
+              event.stopPropagation();
+              setDraft(accountName(account));
+            }
+          }}
+          className={cn(
+            fieldVariants({variant: 'muted'}),
+            'block h-8 w-full text-base max-sm:h-11 md:text-body pointer-coarse:h-11',
+            FIELD_SAVE_STATE_ROOM,
+          )}
+        />
+        <FieldSaveState id={`${id}-status`} state={saveState()} />
+      </div>
     </PropertyRow>
   );
 }

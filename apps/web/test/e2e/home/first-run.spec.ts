@@ -256,6 +256,12 @@ test.describe('First run without bank sync', () => {
       /^Bills before they arriveOnce a payment has repeated a few times$/,
     ]);
     await expectNoHorizontalOverflow(page);
+
+    await page.goto('/settings/notifications');
+    await expect(page.getByRole('region', {name: 'Emails'})).toContainText(
+      'After you import a statement, you can turn on a reminder for its account here.',
+    );
+    await expectNoHorizontalOverflow(page);
   });
 });
 

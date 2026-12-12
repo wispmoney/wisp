@@ -4,7 +4,7 @@ import type {ComponentProps} from 'react';
 
 import {PhoneSubPageBar} from './phone-sub-page-bar';
 
-type Back = Extract<ComponentProps<typeof PhoneSubPageBar>['back'], {to: string}>;
+type Back = ComponentProps<typeof PhoneSubPageBar>['back'];
 
 /**
  * A sub-page's way back to its parent: the phone header's back button, and above the title on wider screens a link

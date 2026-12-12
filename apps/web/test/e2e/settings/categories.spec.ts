@@ -3,8 +3,10 @@ import {BANK_TRANSACTION_CATEGORIES, type BankTransactionBreakdown} from '@wisp/
 import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {boxOf} from '../../utils/layout';
 
-test.use({storageState: {cookies: [], origins: []}});
+// A fractional display scale, where a browser may round what it holds still to a different pixel as content scrolls.
+test.use({storageState: {cookies: [], origins: []}, deviceScaleFactor: 1.25});
 
 const part = (key: string, amount: string, count: number) => ({key, label: key, amount, count});
 
@@ -49,7 +51,7 @@ test('Categories lists every category under its group with the transactions the 
   });
 
   await page.goto('/settings/categories');
-  const list = page.getByRole('region', {name: 'All categories'});
+  const list = page.getByRole('region', {name: 'Transactions per category'});
   const count = (label: string) => list.getByRole('listitem').filter({hasText: label});
 
   await expect(count('Groceries')).toHaveText(/1,281$/);
@@ -72,6 +74,24 @@ test('Categories lists every category under its group with the transactions the 
       .evaluateAll((lists) => lists.map((el) => el.getAttribute('aria-label'))),
   ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
   await expect(list.getByText('Money in', {exact: true})).toBeVisible();
+  // As the list scrolls, the title, the AI switch and the list's heading don't move by a single pixel.
+  const heading = page.getByRole('heading', {name: 'Transactions per category'});
+  const title = page.getByTestId('settings-dialog').locator('header h2');
+  const [from, to] = await Promise.all([boxOf(title), boxOf(heading)]);
+  const still = () =>
+    page.screenshot({
+      clip: {x: to.x, y: from.y, width: 400, height: to.y + to.height - from.y},
+    });
+  const before = await still();
+  const scroller = page
+    .locator('[data-radix-scroll-area-viewport]')
+    .filter({has: page.getByRole('list', {name: 'Money in'})})
+    .last();
+  for (const top of [1, 7.4, 33.3, 150.6]) {
+    await scroller.evaluate((element, y) => (element.scrollTop = y), top);
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect((await still()).equals(before), `pixels after scrolling ${top}px`).toBe(true);
+  }
 
   const [params] = requests;
   expect(Object.fromEntries(params)).toMatchObject({interval: 'year', by: 'allCategories'});

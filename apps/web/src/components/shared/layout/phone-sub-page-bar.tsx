@@ -1,10 +1,9 @@
-import {Link, type LinkProps, useRouter} from '@tanstack/react-router';
+import {Link, type LinkProps} from '@tanstack/react-router';
 import {ChevronLeft} from 'lucide-react';
 import {type ReactNode, useContext, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {useIsMobile} from '@/hooks/use-is-mobile';
-import {stepsBackTo} from '@/utils/history-trail';
 
 import {SetSlotContext, SlotContext} from './phone-sub-page-slot';
 
@@ -18,13 +17,8 @@ export function PhoneSubPageSlotProvider({children}: {children: ReactNode}) {
 }
 
 type PhoneSubPageBarProps = {
-  /**
-   * Where back leads: a parent page, named for assistive technology ("Back to Settings"), or, for pages opened over any
-   * other, `leave` with their path, which returns to the last page outside it (Home when there is none).
-   */
-  back:
-    | ({label: string; to: '/settings' | '/insights' | '/accounts'} & Pick<LinkProps, 'search'>)
-    | {leave: string};
+  /** The parent page, named for assistive technology ("Back to Insights"). */
+  back: {label: string; to: '/insights' | '/accounts'} & Pick<LinkProps, 'search'>;
   title?: string;
 };
 
@@ -34,7 +28,6 @@ const BACK =
 export function PhoneSubPageBar({back, title}: PhoneSubPageBarProps) {
   const slot = useContext(SlotContext);
   const isMobile = useIsMobile();
-  const router = useRouter();
   if (!slot || !isMobile) return null;
   return createPortal(
     // Equal side columns keep the title centred on the screen; when it is too long they shrink to what they hold.
@@ -42,38 +35,17 @@ export function PhoneSubPageBar({back, title}: PhoneSubPageBarProps) {
       data-sub-page-bar=''
       className='grid min-w-0 flex-1 grid-cols-[1fr_minmax(0,max-content)_1fr] items-center'
     >
-      {'leave' in back ? (
-        <button
-          type='button'
-          onClick={() => {
-            // The history holds full paths, with the base path Wisp is served under.
-            const base = router.basepath === '/' ? '' : router.basepath;
-            const steps = stepsBackTo(
-              router.history,
-              (path) => !path.startsWith(`${base}${back.leave}`),
-            );
-            if (steps === null) void router.navigate({to: '/'});
-            else router.history.go(-steps);
-          }}
-          aria-label='Back'
-          data-testid='sub-page-back'
-          className={BACK}
-        >
-          <ChevronLeft aria-hidden='true' />
-        </button>
-      ) : (
-        <Link
-          to={back.to}
-          search={back.search}
-          // The page it leads back to is not the one open, even though it contains it.
-          activeOptions={{exact: true}}
-          aria-label={`Back to ${back.label}`}
-          data-testid='sub-page-back'
-          className={BACK}
-        >
-          <ChevronLeft aria-hidden='true' />
-        </Link>
-      )}
+      <Link
+        to={back.to}
+        search={back.search}
+        // The page it leads back to is not the one open, even though it contains it.
+        activeOptions={{exact: true}}
+        aria-label={`Back to ${back.label}`}
+        data-testid='sub-page-back'
+        className={BACK}
+      >
+        <ChevronLeft aria-hidden='true' />
+      </Link>
       {title ? (
         <h1 className='min-w-0 truncate px-1 text-center text-section-title'>{title}</h1>
       ) : (

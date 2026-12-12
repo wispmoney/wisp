@@ -65,7 +65,7 @@ The connection that holds an owner's imported accounts, beside their live bank c
 _Avoid_: file connection; naming this connection "statement files" (the files themselves are statement files)
 
 **Import reminder**:
-An owner's monthly email for one of their imported-files accounts, off until they turn it on in Settings › Notifications, on a day of the month they choose from 1 to 28. A reminder day within 14 days after an import into that account sends nothing and counts for nothing. It stops after two in a row with no import into that account, and that account's next import starts it again; the link in each email turns it off without logging in. Only accounts made after import reminders existed are asked on Home to set one. Separately, Home lists an imported-files account whose newest import is more than 35 days old as a statement to import.
+An owner's monthly email for one of their imported-files accounts, off until they turn it on in Settings › Notifications. Their reminders share a day of the month, which they choose from 1 to 28. A reminder day within 14 days after an import into that account sends nothing and counts for nothing. It stops after two in a row with no import into that account, and that account's next import starts it again; the link in each email turns it off without logging in. Only accounts made after import reminders existed are asked on Home to set one. Separately, Home lists an imported-files account whose newest import is more than 35 days old as a statement to import.
 _Avoid_: statement reminder, nudge, digest
 
 **Inactive account**:
@@ -170,7 +170,7 @@ _Avoid_: label, group, project
 
 **Two-factor authentication**:
 An owner's choice that login asks, after the password, for a code from an authenticator app or one of 10 backup codes, each code working once. The same code is asked again with the password before a risky action (the re-ask).
-_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help
+_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help. "Two-factor" alone only as the Security row's label and in its form's title, where the full name doesn't fit.
 
 **Uncategorized**:
 An owner's transactions that wait for them to pick a category: those the AI could not place, those whose categorization failed, and those imported while the owner had AI categorization off. The count beside the Transactions title lists them, and Categorize walks through them one at a time. A transaction stops being uncategorized when the owner picks its category; the categories the AI suggests for a row it could not place are options to pick from, never a guess to confirm. Waiting transactions and those still being categorized are not counted. A breakdown's Uncategorized line is wider: every transaction of its period without a usable category, waiting ones included.

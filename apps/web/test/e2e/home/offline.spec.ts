@@ -259,11 +259,11 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   await openSavedHome(page);
   await expect(homePage.sidebar).toBeVisible();
   // How many rows each section held, which sizes the next visit's placeholders: numbers only.
-  const rowCounts = () =>
+  const rowCounts = (): Promise<unknown[]> =>
     page.evaluate(() =>
-      Object.entries(localStorage)
-        .filter(([key]) => key.startsWith('wisp-row-counts:'))
-        .flatMap(([, saved]) => Object.values(JSON.parse(saved as string) as object) as unknown[]),
+      Object.values(
+        JSON.parse(localStorage.getItem('wisp-known-sizes') ?? '{}') as Record<string, unknown>,
+      ),
     );
   await expect.poll(async () => (await rowCounts()).length).toBeGreaterThan(0);
   expect((await rowCounts()).every((count) => Number.isSafeInteger(count))).toBe(true);
