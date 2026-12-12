@@ -6,6 +6,8 @@ import {useEffect, useId, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {DetailsRail} from '@/components/shared/details-rail';
+import {PageHeader} from '@/components/shared/layout/page-header';
+import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {
@@ -59,6 +61,8 @@ const LATE_ID = 'recurring-late';
 const DAY_HEADING =
   'flex min-h-8 items-baseline justify-between gap-3 border-b border-border/60 px-4 pt-2 pb-1 text-body-small text-muted-foreground';
 const LIST = 'divide-y divide-border/60';
+// A section scrolled to lands with its label at the label's pinned place, not below the room kept for it.
+const SECTION_SCROLL_MARGIN = '-scroll-mt-8';
 const ROW_GRID =
   'min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 @2xl:min-h-11 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,4fr)_9rem] @2xl:py-0.5';
 
@@ -95,7 +99,7 @@ export function RecurringHeader({
   onView?: (view: View) => void;
 }) {
   return (
-    <header className='-mx-4 -mt-2.75 -mb-1.75 flex min-h-12 flex-wrap items-center gap-x-2 px-4'>
+    <PageHeader pinned wrap>
       <h1 className='min-w-0 truncate text-page-title'>Recurring</h1>
       {late > 0 && (
         <Button variant='quiet' className='shrink-0' onClick={onLate}>
@@ -121,7 +125,7 @@ export function RecurringHeader({
           <ToggleGroupItem value='all'>All</ToggleGroupItem>
         </ToggleGroup>
       )}
-    </header>
+    </PageHeader>
   );
 }
 
@@ -175,15 +179,19 @@ export function RecurringPage({
     [lists.expenses, lists.income].some(
       (list) => list.series.length > 0 && !accepted(list.baseCurrency),
     );
-  const alone = (content: React.ReactNode, header: Parameters<typeof RecurringHeader>[0] = {}) => (
-    <div className='grid grid-cols-1 gap-6'>
+  const withHeader = (
+    content: React.ReactNode,
+    header: Parameters<typeof RecurringHeader>[0] = {},
+  ) => (
+    <>
       <RecurringHeader {...header} />
-      {content}
-    </div>
+      <div className='mt-4 grid grid-cols-1 gap-6'>{content}</div>
+    </>
   );
-  if (isPending || waiting) return alone(<RecurringSkeleton view={view} asOf={asOf} />, {view});
+  if (isPending || waiting)
+    return withHeader(<RecurringSkeleton view={view} asOf={asOf} />, {view});
   if (isError || !lists) {
-    return alone(
+    return withHeader(
       <LoadErrorState
         title="Couldn't load recurring payments"
         error={query.error}
@@ -192,7 +200,7 @@ export function RecurringPage({
     );
   }
   if (all.length === 0) {
-    return alone(
+    return withHeader(
       <StateMessage
         icon={Repeat}
         title='No recurring payments found yet'
@@ -237,17 +245,17 @@ export function RecurringPage({
 
   return (
     <>
-      <div className='grid min-w-0 grid-cols-1 gap-6'>
-        <RecurringHeader
-          late={late}
-          onLate={() => {
-            // Late is only in This month; it has to render before it can be scrolled to.
-            flushSync(() => pickView('month'));
-            scrollToSection(LATE_ID);
-          }}
-          view={view}
-          onView={pickView}
-        />
+      <RecurringHeader
+        late={late}
+        onLate={() => {
+          // Late is only in This month; it has to render before it can be scrolled to.
+          flushSync(() => pickView('month'));
+          scrollToSection(LATE_ID);
+        }}
+        view={view}
+        onView={pickView}
+      />
+      <div className='mt-4 grid min-w-0 grid-cols-1 gap-6'>
         {view === 'month' ? (
           <ThisMonth lists={lists} asOf={asOf} ctx={ctx} />
         ) : (
@@ -341,7 +349,7 @@ function ThisMonth({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
       >
         <RecurringBar title='Bills this month' segments={monthSegments(items, baseCurrency)} />
       </Summary>
-      <div className='@container -mx-4 grid grid-cols-1 gap-2'>
+      <div data-pinned-list className={cn('@container -mx-4 grid grid-cols-1 gap-2', PINNED_LIST)}>
         {late.length > 0 && (
           <Section id={LATE_ID} title='Late' tone='warning' total={total(late)}>
             {late.map((item) => {
@@ -361,11 +369,11 @@ function ThisMonth({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
           </Section>
         ))}
         {paid.length > 0 && (
-          <section aria-label={`Paid in ${monthName}`} className='scroll-mt-16'>
+          <section aria-label={`Paid in ${monthName}`} className={SECTION_SCROLL_MARGIN}>
             <button
               type='button'
               onClick={() => setShowPaid(!showPaid)}
-              className={cn(DAY_HEADING, 'w-full text-left hover:wash-hover')}
+              className={cn(DAY_HEADING, PINNED_LABEL, 'w-full text-left hover:wash-hover')}
               aria-expanded={showPaid}
             >
               <span className='flex min-w-0 items-center gap-1 font-medium'>
@@ -528,7 +536,7 @@ function AllSeries({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
           }))}
         />
       </Summary>
-      <div className='@container -mx-4 grid grid-cols-1 gap-2'>
+      <div data-pinned-list className={cn('@container -mx-4 grid grid-cols-1 gap-2', PINNED_LIST)}>
         {soon.length > 0 && (
           <Section title='Coming up'>
             {soon.map((one) => (
@@ -689,8 +697,8 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-label={title} className='scroll-mt-16'>
-      <div className={DAY_HEADING}>
+    <section id={id} aria-label={title} className={SECTION_SCROLL_MARGIN}>
+      <div className={cn(DAY_HEADING, PINNED_LABEL)}>
         <h2 className={cn('min-w-0 truncate font-medium', tone === 'warning' && 'text-warning')}>
           {title}
         </h2>

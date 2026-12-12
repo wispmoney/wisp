@@ -1,7 +1,7 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -85,4 +85,13 @@ test('a search within dates that matches nothing widens to all dates', async ({p
   await expect(page.getByText('Nothing matches "bakery".')).toBeVisible();
   await expect(page.getByRole('button', {name: 'Search all dates'})).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Clear filters'})).toBeVisible();
+  const [titleRow, card] = await Promise.all([
+    boxOf(page.getByTestId('transactions-toolbar')),
+    boxOf(
+      page
+        .locator('main .bg-sunk')
+        .filter({has: page.getByRole('heading', {name: 'No matching transactions'})}),
+    ),
+  ]);
+  expect(card.y - (titleRow.y + titleRow.height)).toBeCloseTo(16, 1);
 });

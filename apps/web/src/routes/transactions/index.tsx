@@ -20,6 +20,7 @@ import {toast} from 'sonner';
 
 import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {PageHeader} from '@/components/shared/layout/page-header';
 import {LoadMore} from '@/components/shared/load-more';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {SearchInput} from '@/components/shared/search-input';
@@ -349,7 +350,7 @@ function TransactionsPage() {
         selectedId={transactionId}
         dayTotals={dayTotals}
         selection={{rows: selection, picking}}
-        empty={emptyState()}
+        empty={<div className='mt-2'>{emptyState()}</div>}
         onTransactionSelect={openTransaction}
       />
       {/* Rows kept from the previous filters can't be continued. */}
@@ -357,7 +358,6 @@ function TransactionsPage() {
     </>
   );
 
-  const [toolbarMarker, toolbarStuck] = useScrolledAbove();
   const footerClearance = useFooterClearance();
   const dockClearance = useFooterClearance({cardOnly: true});
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
@@ -398,7 +398,7 @@ function TransactionsPage() {
       </Button>
     );
   const [searchOpen, setSearchOpen] = useState(false);
-  const toolbar = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLElement>(null);
   // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
   // the field's × gets its click. A press that began in the toolbar is theirs to act on, not a reason to close the
   // search.
@@ -428,18 +428,16 @@ function TransactionsPage() {
         isPending && LOADING_COLUMN,
       )}
     >
-      {/* The 48px header stands 11px over the title's 26px line (1px of padding answers its hairline), so this pulls
-          it up for the title to start where other pages' do. */}
-      <div ref={toolbarMarker} aria-hidden='true' className='-mt-2.75' />
       {selectionLine ? (
         <SelectionLine
           summary={selectionSummary}
           onDone={endSelection}
-          className='sticky top-12 z-20 -mx-(--page-inset) h-12 border-b bg-background px-(--page-inset) md:top-0 [@media(max-height:30rem)]:static'
+          className='sticky top-12 z-20 -mx-(--page-inset) -mt-2.75 h-12 border-b bg-background px-(--page-inset) md:top-0 [@media(max-height:30rem)]:static'
         />
       ) : (
         // One line, 48px tall whatever it holds, since the day labels pin that far down.
-        <div
+        <PageHeader
+          pinned
           ref={toolbar}
           onPointerDown={() => {
             pressedInToolbar.current = true;
@@ -456,9 +454,8 @@ function TransactionsPage() {
             if (!pressed && !event.currentTarget.contains(event.relatedTarget))
               setSearchOpen(false);
           }}
-          data-stuck={toolbarStuck || undefined}
           data-testid='transactions-toolbar'
-          className='@container -mx-(--page-inset) flex h-12 items-center gap-2 border-b border-transparent bg-background px-(--page-inset) pt-px transition-colors duration-200 motion-reduce:transition-none max-sm:gap-1 lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static'
+          className='@container'
         >
           <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
             Transactions
@@ -504,7 +501,7 @@ function TransactionsPage() {
               onSelect={hasRail ? undefined : () => setSelectMode(true)}
             />
           </div>
-        </div>
+        </PageHeader>
       )}
       <div className='mt-2 flex items-center gap-2 empty:hidden min-[22.5rem]:[&:not(:has(>:not([data-narrow-only])))]:hidden'>
         {isMobile && uncategorizedChip('below')}
@@ -528,7 +525,7 @@ function TransactionsPage() {
           aria-busy={pages.isPlaceholderData || undefined}
         >
           {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-            <Alert data-testid='waiting-note'>
+            <Alert data-testid='waiting-note' className='mt-2'>
               <Clock aria-hidden='true' />
               <AlertTitle>
                 {formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.
@@ -732,10 +729,9 @@ const sumAmounts = (amounts: string[]) =>
 function TitledNotice({children}: {children: React.ReactNode}) {
   return (
     <>
-      {/* The title on a row of its own, so what follows starts where other pages' content does. */}
-      <div className='mb-5'>
+      <PageHeader className='mb-4'>
         <h1 className='text-page-title'>Transactions</h1>
-      </div>
+      </PageHeader>
       {children}
     </>
   );
@@ -786,32 +782,6 @@ function useFooterClearance({cardOnly = false}: {cardOnly?: boolean} = {}) {
     },
     [cardOnly],
   );
-}
-
-function useScrolledAbove() {
-  const [above, setAbove] = useState(false);
-  const ref = useCallback((marker: HTMLElement | null) => {
-    if (!marker) return;
-    let observer: IntersectionObserver | undefined;
-    let root: HTMLElement | null | undefined;
-    const observe = () => {
-      if (observer && pageScroller() === root) return;
-      observer?.disconnect();
-      root = pageScroller();
-      observer = new IntersectionObserver(
-        ([entry]) => setAbove(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
-        {root},
-      );
-      observer.observe(marker);
-    };
-    observe();
-    window.addEventListener('resize', observe);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', observe);
-    };
-  }, []);
-  return [ref, above] as const;
 }
 
 /** The search box. It holds what is typed, so a keystroke re-renders only the box, and applies it after a pause. */

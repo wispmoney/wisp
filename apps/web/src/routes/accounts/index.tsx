@@ -20,7 +20,7 @@ import {
   AccountsList,
 } from '@/features/accounts/components/accounts-list';
 import {attentionCount, coveredThroughOf} from '@/features/accounts/utils/account-freshness';
-import {importedBesideSync} from '@/features/accounts/utils/account-groups';
+import {groupAccounts, importedBesideSync} from '@/features/accounts/utils/account-groups';
 import {ownerBanks} from '@/features/accounts/utils/account-labels';
 import type {BalanceRange} from '@/features/accounts/utils/balance-range';
 import {useAddData} from '@/features/add-data/use-add-data';
@@ -36,6 +36,7 @@ import {ReportingCurrencySetup} from '@/features/reporting-currency/components/r
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
+import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
@@ -116,6 +117,9 @@ function AccountsIndex() {
   );
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
   const panelOpen = !!accountId && !isPending && !isError;
+  const total = isPending || isError ? null : groupAccounts(connections, now, bankSync).total;
+  // The pinned title row is 3rem tall from lg, the only widths where it shows the total.
+  const [totalFigure, pastTotal] = useScrolledAbove(48);
   // A removal finishing after its panel has gone closes only the account it was started from.
   const closeAccount = () => {
     if (!accountId || router.state.location.search.accountId !== accountId) return;
@@ -154,47 +158,54 @@ function AccountsIndex() {
     <>
       <LoadingBar isPending={isPending} />
       <AppBodyLayout>
-        <div className='grid grid-cols-1 gap-4' data-testid='accounts-page'>
-          <AccountsHeader attention={attentionCount(connections, now, bankSync)} />
-          <ReportingCurrencySetup />
-          <AccountsList
-            connections={connections}
-            isPending={isPending}
-            isError={isError}
-            error={query.error}
-            onRetry={() => query.refetch()}
-            coveredThrough={coveredThrough}
-            bankSync={bankSync}
-            now={now}
-            openId={panelOpen ? accountId : undefined}
-            onOpen={(id) => {
-              const row = accountRowOf(id);
-              if (row) keepInPlace(row);
-              void navigate({
-                search: (prev) => ({...prev, accountId: id}),
-                replace: true,
-                resetScroll: false,
-              });
-            }}
-            onImport={importOn ? addData.openImport : undefined}
-            candidates={bankSync ? candidates : []}
-            onReview={setJoinFor}
-            range={range}
-            onRange={onRange}
-            empty={
-              <AccountsEmpty
-                bankSync={bankSync}
-                importOn={importOn}
-                onImport={addData.openImport}
-                connectButton={
-                  <ConnectBankButton
-                    onClick={addData.openConnect}
-                    isStarting={addData.isStarting}
-                  />
-                }
-              />
-            }
+        <div data-testid='accounts-page'>
+          <AccountsHeader
+            attention={attentionCount(connections, now, bankSync)}
+            total={total}
+            showTotal={pastTotal}
           />
+          <div className='mt-4 grid grid-cols-1 gap-4'>
+            <ReportingCurrencySetup />
+            <AccountsList
+              connections={connections}
+              isPending={isPending}
+              isError={isError}
+              error={query.error}
+              onRetry={() => query.refetch()}
+              coveredThrough={coveredThrough}
+              bankSync={bankSync}
+              now={now}
+              openId={panelOpen ? accountId : undefined}
+              onOpen={(id) => {
+                const row = accountRowOf(id);
+                if (row) keepInPlace(row);
+                void navigate({
+                  search: (prev) => ({...prev, accountId: id}),
+                  replace: true,
+                  resetScroll: false,
+                });
+              }}
+              onImport={importOn ? addData.openImport : undefined}
+              candidates={bankSync ? candidates : []}
+              onReview={setJoinFor}
+              range={range}
+              onRange={onRange}
+              totalRef={totalFigure}
+              empty={
+                <AccountsEmpty
+                  bankSync={bankSync}
+                  importOn={importOn}
+                  onImport={addData.openImport}
+                  connectButton={
+                    <ConnectBankButton
+                      onClick={addData.openConnect}
+                      isStarting={addData.isStarting}
+                    />
+                  }
+                />
+              }
+            />
+          </div>
         </div>
       </AppBodyLayout>
       {panelOpen && hasRail && (
