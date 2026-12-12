@@ -91,6 +91,13 @@ ruleTester.run('release-in-finally', playwright.rules['release-in-finally'], {
       errors: [...errors, ...errors],
     },
     {
+      name: 'a lone release in a finally, chosen by a condition',
+      code: inTest(
+        `${held} try { await pending(); } finally { await (saved ? answer() : reset()); }`,
+      ),
+      errors,
+    },
+    {
       name: 'a finally that only defines a callback which releases it',
       code: inTest(
         `${held} try { await pending(); answer(); } finally { const later = () => answer(); }`,
@@ -119,6 +126,12 @@ ruleTester.run('count-after-toasts', playwright.rules['count-after-toasts'], {
       name: 'a retrying count of something else',
       code: inTest(`const rows = page.locator('li'); await expect(rows).toHaveCount(2);`),
     },
+    {
+      name: 'a retrying count of something else, narrowed in place',
+      code: inTest(
+        `let rows = page.locator('li'); rows = rows.filter({hasText: 'Example'}); await expect(rows).toHaveCount(2);`,
+      ),
+    },
   ],
   invalid: [
     {
@@ -141,6 +154,13 @@ ruleTester.run('count-after-toasts', playwright.rules['count-after-toasts'], {
     {
       name: 'a retrying count through a variable set later',
       code: inTest(`let shown; shown = ${toasts}; await expect(shown).toHaveCount(0);`),
+      errors: countErrors,
+    },
+    {
+      name: 'a retrying count of a locator narrowed to toasts in place',
+      code: inTest(
+        `let shown = page.getByText('Example'); shown = shown.and(${toasts}); await expect(shown).toHaveCount(0);`,
+      ),
       errors: countErrors,
     },
     {

@@ -39,7 +39,7 @@ const releaseInFinally = {
   create(context) {
     const {sourceCode} = context;
     return {
-      ':matches(ExpressionStatement, ExpressionStatement > AwaitExpression) > CallExpression'(
+      ':matches(ExpressionStatement, AwaitExpression, ConditionalExpression, LogicalExpression) > CallExpression'(
         node,
       ) {
         const {callee} = node;
@@ -87,17 +87,19 @@ const countAfterToasts = {
   },
   create(context) {
     const {sourceCode} = context;
-    function locatesToasts(node) {
-      if (node?.type === 'Identifier')
-        return (variableOf(sourceCode, node)?.references ?? []).some(({writeExpr}) =>
-          locatesToasts(writeExpr),
-        );
+    function locatesToasts(node, seen = new Set()) {
+      if (node?.type === 'Identifier') {
+        const variable = variableOf(sourceCode, node);
+        if (!variable || seen.has(variable)) return false;
+        seen.add(variable);
+        return variable.references.some(({writeExpr}) => locatesToasts(writeExpr, seen));
+      }
       if (node?.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
       const {property, object} = node.callee;
       return (
         (property.name === 'locator' && node.arguments[0]?.value === TOASTS) ||
-        locatesToasts(object) ||
-        node.arguments.some(locatesToasts)
+        locatesToasts(object, seen) ||
+        node.arguments.some((argument) => locatesToasts(argument, seen))
       );
     }
     return {
