@@ -59,6 +59,7 @@ import {
 	compareSpending,
 	comparisonPeriods,
 	countedThrough,
+	periodCoverage,
 	periodEnd,
 	sameDayIn,
 } from '../summary/spending-comparison';
@@ -337,7 +338,7 @@ export class BankTransactionSummaryService {
 	}
 
 	async getCashFlow(
-		owner: ReportingOwner,
+		owner: ReportingOwner & CoverageOwner,
 		{interval, from, to, asOf}: BankTransactionCashFlowQueryDto,
 	): Promise<BankTransactionCashFlow> {
 		const {id: accountId} = owner;
@@ -345,8 +346,9 @@ export class BankTransactionSummaryService {
 		const starts = periodStarts(interval, from, to, asOf);
 		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_CASH_FLOW_RANGE);
 
-		const [firstTransactionDate, rows] = await Promise.all([
+		const [firstTransactionDate, coveredDays, rows] = await Promise.all([
 			findFirstTransactionDate(this.bankTransactionRepository, accountId),
+			this.dataCoverageService.findCoveredDays(owner, asOf),
 			this.findPeriodFlows(accountId, interval, starts[0], to),
 		]);
 		const totals = new Map(rows.map((row) => [row.start, row]));
@@ -356,6 +358,7 @@ export class BankTransactionSummaryService {
 				const income = parseCents(totals.get(window.start)?.income ?? '0');
 				return {
 					...window,
+					covered: periodCoverage(window.start, periodEnd(window.start, interval), coveredDays),
 					spending: formatCents(spending),
 					income: formatCents(income),
 					net: formatCents(income - spending),

@@ -76,6 +76,10 @@ export type BankTransactionSummary = {
 	categories: BankTransactionSummaryCategory[];
 };
 
+/** How much of a calendar period the owner's data covers: every day of it, some, or none, whose zeros are unknown. */
+export const PERIOD_COVERAGES = ['whole', 'part', 'none'] as const;
+export type PeriodCoverage = (typeof PERIOD_COVERAGES)[number];
+
 export type BankTransactionCashFlowPeriod = {
 	/** First day of the period: a Monday, the 1st, or 1 January. */
 	start: string;
@@ -83,6 +87,8 @@ export type BankTransactionCashFlowPeriod = {
 	end: string;
 	/** False when the period is cut at `to` or starts before the first booked transaction. */
 	complete: boolean;
+	/** Over the whole calendar period, so one still running is at most `part` until its last day. */
+	covered: PeriodCoverage;
 	spending: string;
 	income: string;
 	net: string;
