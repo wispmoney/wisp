@@ -47,7 +47,7 @@ test.describe('Account Settings: Time zone', () => {
       await expect(homePage.accountEmail).toHaveText(freshAccount.email);
     });
 
-    test('opens a list on the current zone, searches it, Escape leaves the zone as it was, and a chosen zone is saved and kept after reload', async ({
+    test('opens a list on the current zone, searches it, Escape clears the search and then leaves the zone as it was, and a chosen zone is saved and kept after reload', async ({
       page,
       accountSettingsPage,
     }) => {
@@ -84,6 +84,9 @@ test.describe('Account Settings: Time zone', () => {
       await expect(list.getByText('No time zone called "no such place"')).toBeVisible();
 
       await accountSettingsPage.timeZoneSearch.fill('new york');
+      await page.keyboard.press('Escape');
+      await expect(accountSettingsPage.timeZoneSearch).toHaveValue('');
+      await expect(list).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(list).toBeHidden();
       await expect(settingsDialog(page)).toBeVisible();
