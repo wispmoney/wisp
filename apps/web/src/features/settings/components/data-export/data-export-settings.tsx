@@ -67,7 +67,7 @@ export function DataExportSettings() {
   const {data: latest, isPending, isError, error, refetch} = useLatestDataExport();
 
   return (
-    <PropertyGroup id='setting-export' title='Export'>
+    <PropertyGroup title='Export'>
       {isError && (
         <LoadErrorState
           size='section'

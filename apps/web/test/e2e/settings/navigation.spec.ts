@@ -1,7 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
 
@@ -248,50 +248,6 @@ test.describe('Settings navigation', () => {
     await expectClosedOver(page, HOME, home);
   });
 
-  test('Search settings finds a setting by part of its name, opens its section and highlights it', async ({
-    page,
-  }) => {
-    // Bank connection alerts show only while the server sends push.
-    let publicKey: string | null = null;
-    await page.route(`${API_URL}/notifications`, (route) =>
-      route.fulfill({json: {publicKey, preferences: {bankConnections: true}}}),
-    );
-    await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/settings/appearance');
-    const dialog = settingsDialog(page);
-    const search = dialog.getByRole('searchbox', {name: 'Search settings'});
-    const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
-    const results = dialog.getByRole('list', {name: 'Matching settings'}).getByRole('button');
-
-    await search.fill('zzz');
-    await expect(dialog.getByText('No setting matches.', {exact: true})).toBeVisible();
-    await expect(nav).toHaveCount(0);
-    await search.fill('bank conn');
-    await expect(dialog.getByText('No setting matches.', {exact: true})).toBeVisible();
-
-    publicKey = 'BExamplePublicKey';
-    await search.fill('');
-    await search.fill('bank conn');
-    await expect(results).toHaveText([/^Bank connections\s*Notifications$/]);
-    await results.click();
-    await expect(page).toHaveURL(/\/settings\/notifications$/);
-    await expect(page.locator('#setting-bank-connections')).toBeInViewport();
-
-    await search.fill('PASS');
-    await expect(results).toHaveText([/^Password\s*Security$/]);
-    await results.click();
-
-    await expect(page).toHaveURL(/\/settings\/security$/);
-    await expect(search).toHaveValue('');
-    await expect(nav).toBeVisible();
-    const row = page.locator('#setting-password');
-    await expect(row).toBeInViewport();
-    // The row's wash comes and goes.
-    const wash = () => row.evaluate((element) => getComputedStyle(element).backgroundImage);
-    await expect.poll(wash).toContain('linear-gradient');
-    await expect.poll(wash, {timeout: 5000}).toBe('none');
-  });
-
   test('on a phone, Settings covers the screen over the page its gear is on and drills into each section', async ({
     page,
   }) => {
@@ -335,11 +291,6 @@ test.describe('Settings navigation', () => {
       await expect(page).toHaveURL(/\/settings$/);
       await expect(list).toBeVisible();
     }
-
-    await dialog.getByRole('searchbox', {name: 'Search settings'}).fill('time');
-    await dialog.getByRole('button', {name: /^Time zone/}).click();
-    await expect(page).toHaveURL(/\/settings\/profile$/);
-    await expect(page.getByTestId('edit-time-zone-button')).toBeInViewport();
 
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
     await expect(dialog).toBeHidden();

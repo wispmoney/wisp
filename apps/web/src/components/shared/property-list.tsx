@@ -97,7 +97,6 @@ export function PropertyList({className, ...props}: ComponentProps<'dl'>) {
 }
 
 type PropertyRowProps = {
-  /** A link or a search result that names the row scrolls to it. */
   id?: string;
   label: ReactNode;
   /** The field the label names, when the value is a control. */
@@ -161,8 +160,6 @@ export function PropertyRow({
 }
 
 type PropertyGroupProps = {
-  /** On the whole group, so a link or a search result that names it finds all of it. */
-  id?: string;
   title: ReactNode;
   /** A muted line under the heading, saying what the rows have in common. */
   description?: ReactNode;
@@ -174,7 +171,6 @@ type PropertyGroupProps = {
 
 /** Rows under a grey heading line, the quiet stand-in for a titled card; groups after the first keep a gap above. */
 export function PropertyGroup({
-  id,
   title,
   description,
   action,
@@ -184,7 +180,6 @@ export function PropertyGroup({
   const headingId = useId();
   return (
     <section
-      id={id}
       aria-labelledby={headingId}
       data-testid={testId}
       // First in a panel, its title sits level with a first row's label, so switching panels moves nothing.

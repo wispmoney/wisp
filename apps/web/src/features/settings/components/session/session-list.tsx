@@ -23,11 +23,7 @@ export function SessionList() {
   const hasOthers = ordered.some((session) => !session.isCurrent);
 
   return (
-    <PropertyGroup
-      id='setting-devices'
-      title='Logged-in devices'
-      action={hasOthers && <SessionRevokeAllDialog />}
-    >
+    <PropertyGroup title='Logged-in devices' action={hasOthers && <SessionRevokeAllDialog />}>
       {isError && sessions === undefined ? (
         <LoadErrorState
           size='section'

@@ -2,28 +2,12 @@ import {Link} from '@tanstack/react-router';
 import {ChartColumn, ChevronRight, LogOut} from 'lucide-react';
 
 import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
-import {SearchInput} from '@/components/shared/search-input';
-import {useNotificationSettings} from '@/features/notifications/api/use-notifications';
-import {useBankSync, useIsOperator} from '@/hooks/use-current-account';
+import {useIsOperator} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
 import {cn} from '@/utils/cn';
 
-import {
-  type ConditionalSetting,
-  SETTINGS_GROUPS,
-  type SettingSearchEntry,
-  type SettingsSection,
-  searchSettings,
-  settingsSection,
-} from '../sections';
+import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
 import type {SettingsView} from '../utils/settings-address';
-
-/** The rows Settings shows only for some owners that it shows this owner, as `NotificationSettings` decides them. */
-function useShownSettings(): ReadonlySet<ConditionalSetting> {
-  const bankSync = useBankSync();
-  const {data: notifications} = useNotificationSettings();
-  return new Set(bankSync && notifications?.publicKey ? ['bank-connection-alerts'] : []);
-}
 
 /** Opens a section in place, keeping the page underneath: Back closes Settings rather than walking through sections. */
 function SectionLink({
@@ -57,61 +41,8 @@ const COMING_SOON = <span className='ml-auto text-label font-normal text-faint'>
 // The app sidebar's item look (`SidebarMenuButton`), so the two lists read as one family.
 const NAV_ROW =
   'flex h-8 items-center gap-2.5 rounded-md border border-transparent px-2.25 text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
-const NAV_ROW_ACTIVE = 'border-sidebar-border bg-sidebar-accent text-sidebar-accent-foreground';
-
-/** "Search settings": while it holds text, its results stand in for the section list. */
-export function SettingsSearchField({
-  value,
-  onValueChange,
-}: {
-  value: string;
-  onValueChange: (value: string) => void;
-}) {
-  return (
-    <SearchInput
-      value={value}
-      onValueChange={onValueChange}
-      placeholder='Search settings'
-      aria-label='Search settings'
-    />
-  );
-}
-
-export function SettingSearchResults({
-  query,
-  onPick,
-  className,
-}: {
-  query: string;
-  onPick: (entry: SettingSearchEntry) => void;
-  className?: string;
-}) {
-  const results = searchSettings(query, useShownSettings());
-  if (results.length === 0)
-    return (
-      <p role='status' className={cn('text-body-small text-muted-foreground', className)}>
-        No setting matches.
-      </p>
-    );
-  return (
-    <ul aria-label='Matching settings' className={cn('flex flex-col', className)}>
-      {results.map((entry) => (
-        <li key={`${entry.section}-${entry.label}`}>
-          <button
-            type='button'
-            onClick={() => onPick(entry)}
-            className='flex min-h-8 w-full flex-col rounded-md px-2.5 py-1 text-left transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11'
-          >
-            <span className='text-body'>{entry.label}</span>
-            <span className='text-label text-muted-foreground'>
-              {settingsSection(entry.section).label}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
+/** Light lifts the open section onto the content pane's white; dark sinks it below its panel. */
+const NAV_ROW_ACTIVE = 'border-sidebar-border bg-popover text-foreground dark:bg-sidebar-accent';
 
 /** The section list beside a section, on desktop. */
 export function SettingsSectionNav({current}: {current: SettingsView}) {

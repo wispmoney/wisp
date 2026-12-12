@@ -9,10 +9,6 @@ Settings is a dialog over a page, not a route of its own (`src/features/settings
 - Opening adds a history entry, so Back closes Settings; switching sections replaces it. Close steps back, or after a fresh arrival replaces the address, so no Settings entry is left behind.
 - Links to a section stay plain `<Link to='/settings/<section>'>`. Section content is keyed by the registry in `src/features/settings/sections.ts`; the route files only make the addresses exist.
 
-## Search
-
-`SETTING_SEARCH_INDEX` in `src/features/settings/sections.ts` lists each setting's name, section and anchor: the id of its row, or of its group or group heading, which washes the whole group. A new setting row adds its entry and puts the id on its row.
-
 ## Forms inside Settings
 
 A form with fields or steps replaces its section's content, its title the section's after Back, instead of opening a dialog in the dialog: `useSettingsForm().open({title, content}, event.currentTarget)`, and the form's Cancel and success call `close()`. `src/features/settings/components/name-change-form.tsx` is the pattern. The section stays mounted underneath, so Back returns focus to its row; `close()` closes only the form that called it, so a save finishing after Back leaves a newer form open.

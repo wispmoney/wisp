@@ -143,9 +143,7 @@ export function NotificationSettings() {
           onRetry={refetch}
         />
         {(installWay === 'steps' || installWay === 'prompt') && (
-          <PropertyGroup id='setting-this-device' title='This device'>
-            {install}
-          </PropertyGroup>
+          <PropertyGroup title='This device'>{install}</PropertyGroup>
         )}
         <EmailSettings />
       </>
@@ -155,7 +153,7 @@ export function NotificationSettings() {
   const {publicKey, preferences} = settings;
   return (
     <>
-      <PropertyGroup id='setting-this-device' title='This device'>
+      <PropertyGroup title='This device'>
         <ThisDevice publicKey={publicKey} />
         {/* Wherever the row above doesn't already offer installing for notifications, installing stays a choice of
             its own: notifications work without it, this server sends none, or this device can't get them. */}
@@ -166,12 +164,10 @@ export function NotificationSettings() {
       {/* Bank connections is the only topic, and an account without bank sync has no bank to be told about. */}
       {publicKey && bankSync && (
         <PropertyGroup
-          id='setting-notify-me-about'
           title='Notify me about'
           description='Only what needs you, on every device you turned on. Alerts arrive between 09:00 and 21:00 your time, so ones found overnight wait until morning.'
         >
           <SwitchRow
-            id='setting-bank-connections'
             flush
             label='Bank connections'
             status='When a bank needs reconnecting or stops syncing'

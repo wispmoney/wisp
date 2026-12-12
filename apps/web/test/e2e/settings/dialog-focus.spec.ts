@@ -181,13 +181,7 @@ for (const width of [390, 1440]) {
     await expect(settings).toBeVisible();
     await animationsSettled(settings);
     await expectOnCard(settings);
-    // A phone starts on Settings itself, so no keyboard rises over the section list; desktop starts in search.
-    const search = settings.getByRole('searchbox', {name: 'Search settings'});
-    if (width < 768) {
-      await expect(settings).toBeFocused();
-    } else {
-      await expect(search).toBeFocused();
-    }
+    await expect(settings).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(settings.locator(':focus')).toHaveCount(1);
     for (let step = 0; step < 40; step++) {

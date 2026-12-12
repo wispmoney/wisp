@@ -19,11 +19,7 @@ export function ThemeSwitcher() {
 
   return (
     // On a phone the options and their swatches need the row's whole width, so the label goes above them.
-    <PropertyRow
-      id='setting-theme'
-      label='Theme'
-      className='max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:py-2'
-    >
+    <PropertyRow label='Theme' className='max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:py-2'>
       <ToggleGroup
         type='single'
         variant='segment'

@@ -6,12 +6,7 @@ export function AccountDelete() {
   return (
     <div className='pt-6'>
       <AccountDeleteDialog>
-        <Button
-          id='setting-delete-account'
-          variant='destructiveGhost'
-          className='-ml-3'
-          data-testid='delete-account-button'
-        >
+        <Button variant='destructiveGhost' className='-ml-3' data-testid='delete-account-button'>
           Delete account
         </Button>
       </AccountDeleteDialog>

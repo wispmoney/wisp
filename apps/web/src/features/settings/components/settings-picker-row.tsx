@@ -21,7 +21,6 @@ export function SettingsPickerRow({
   'data-testid': testId,
   children,
 }: {
-  /** A search result that names the row scrolls to it. */
   id: string;
   label: string;
   value: ReactNode;

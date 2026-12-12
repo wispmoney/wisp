@@ -5,8 +5,6 @@ import {Switch} from '@/components/ui/switch';
 import {cn} from '@/utils/cn';
 
 type SwitchRowProps = {
-  /** A link or a search result that names the row scrolls to it. */
-  id?: string;
   label: ReactNode;
   /** One line under the label saying what the switch's state means; announced when it changes. */
   status?: ReactNode;
@@ -23,7 +21,6 @@ type SwitchRowProps = {
 
 /** A setting as a row: its label, a status line and a switch. The label covers the row, so a tap anywhere flips it. */
 export function SwitchRow({
-  id: rowId,
   label,
   status,
   action,
@@ -38,7 +35,6 @@ export function SwitchRow({
   const statusId = `${id}-status`;
   return (
     <div
-      id={rowId}
       data-testid={testId}
       className={cn(
         'relative flex touch-manipulation items-center justify-between gap-4 transition-colors',

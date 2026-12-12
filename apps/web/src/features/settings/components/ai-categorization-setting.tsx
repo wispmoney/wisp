@@ -24,7 +24,6 @@ export function AiCategorizationSetting() {
 
   return (
     <SwitchRow
-      id='setting-ai-categorization'
       flush
       label='Categorize with AI'
       status={

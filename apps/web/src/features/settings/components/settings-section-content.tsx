@@ -37,7 +37,6 @@ function ProfileSettings() {
   return (
     <PropertyList>
       <ChangeRow
-        id='setting-name'
         label='Name'
         data-testid='edit-name-button'
         onChange={(event) =>
@@ -47,7 +46,6 @@ function ProfileSettings() {
         <span data-testid='current-account-name'>{currentAccount.name || 'Not set'}</span>
       </ChangeRow>
       <ChangeRow
-        id='setting-email'
         label='Email'
         data-testid='change-email-button'
         onChange={(event) =>

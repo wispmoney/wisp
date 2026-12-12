@@ -260,12 +260,7 @@ export function McpConnectionSettings() {
 
   return (
     // Closed until asked for: the steps are needed once per tool, the tokens above every visit.
-    <section
-      id='setting-connect-ai-tool'
-      aria-labelledby={headingId}
-      className='mt-8'
-      data-testid='mcp-connection'
-    >
+    <section aria-labelledby={headingId} className='mt-8' data-testid='mcp-connection'>
       <div className={GROUP_LINE}>
         <h3 id={headingId} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
           Connect an AI tool

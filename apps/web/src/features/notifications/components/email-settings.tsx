@@ -56,7 +56,7 @@ export function EmailSettings() {
           <ImportReminderRows accounts={importReminderAccounts(reminders.data, bankConnections)} />
         )}
         <PropertyList>
-          <PropertyRow id='setting-security-emails' label='Security emails' align='start'>
+          <PropertyRow label='Security emails' align='start'>
             <p className='py-1.5 text-body-small text-muted-foreground max-sm:py-3 pointer-coarse:py-3'>
               Wisp always sends these when your password or email address changes, or when someone
               turns off two-factor authentication.
@@ -69,7 +69,6 @@ export function EmailSettings() {
 
   return (
     <PropertyGroup
-      id='setting-emails'
       title='Emails'
       description={
         importOn

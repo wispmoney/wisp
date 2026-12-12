@@ -85,7 +85,6 @@ export function TagSettings() {
 
   return (
     <PropertyGroup
-      id='setting-tags'
       title='Your tags'
       description='Group transactions that belong together, such as a trip or a renovation.'
       action={

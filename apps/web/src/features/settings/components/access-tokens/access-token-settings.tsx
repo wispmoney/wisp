@@ -13,7 +13,6 @@ export function AccessTokenSettings() {
 
   return (
     <PropertyGroup
-      id='setting-access-tokens'
       title='Access tokens'
       description="Connect an AI tool to ask about your spending. It can read everything Wisp knows about your money, but can't change anything."
       action={

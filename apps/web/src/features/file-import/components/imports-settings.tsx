@@ -13,7 +13,6 @@ export function ImportsSettings() {
   if (imports.state === 'unknown' && !imports.isFetching) return null;
   return (
     <PropertyGroup
-      id='setting-imports'
       title='Imports'
       action={
         <TextAction
