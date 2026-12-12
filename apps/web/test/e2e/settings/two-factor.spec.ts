@@ -80,7 +80,7 @@ test.describe('Settings: two-factor authentication', () => {
 
     // Turning it on opens the setup inside Settings.
     await turnOn.click();
-    const setup = settings.getByRole('region', {name: 'Turn on two-factor authentication'});
+    const setup = settings.getByRole('region', {name: 'Two-factor setup'});
     await expect(setup.getByLabel('Your password', {exact: true})).toBeFocused();
     const password = setup.getByLabel('Your password', {exact: true});
     await password.fill('example-wrong-password');

@@ -71,7 +71,7 @@ export function SignInSettings() {
                   setDisabling(true);
                 } else {
                   form.open(
-                    {title: 'Turn on two-factor authentication', content: <TwoFactorSetupForm />},
+                    {title: 'Two-factor setup', content: <TwoFactorSetupForm />},
                     event.currentTarget,
                   );
                 }

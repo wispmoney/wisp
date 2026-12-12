@@ -192,7 +192,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
                 <h2
                   id={form ? 'settings-form-title' : undefined}
                   className={cn(
-                    'min-w-0 flex-1 truncate text-section-title',
+                    'min-w-0 flex-1 truncate text-section-title max-md:text-page-title',
                     !isMobile && !form && 'px-2',
                   )}
                 >

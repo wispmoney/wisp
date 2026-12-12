@@ -327,9 +327,9 @@ test.describe('Settings navigation', () => {
     for (const section of SECTIONS) {
       await list.getByRole('link', {name: new RegExp(`^${section.label}`)}).click();
       await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
-      await expect(
-        dialog.getByRole('heading', {level: 2, name: section.label, exact: true}),
-      ).toBeVisible();
+      const heading = dialog.getByRole('heading', {level: 2, name: section.label, exact: true});
+      await expect(heading).toBeVisible();
+      await expect(heading).toHaveCSS('font-size', '22px');
       await expect(section.shows(page)).toBeVisible();
       await backToList.click();
       await expect(page).toHaveURL(/\/settings$/);
