@@ -183,12 +183,17 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             </div>
           </header>
           {/* Only the list between the pinned parts scrolls; where they leave it too little room, everything does. */}
-          <div
-            ref={setBody}
-            className={cn(
-              'min-h-0 flex-1 overscroll-contain',
-              roomy ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
-            )}
+          <ScrollArea
+            className='min-h-0 flex-1'
+            viewportProps={{
+              ref: setBody,
+              className: cn(
+                'overscroll-contain',
+                roomy
+                  ? 'overflow-hidden! [&>div]:flex! [&>div]:h-full [&>div]:flex-col'
+                  : '[&>div]:block!',
+              ),
+            }}
           >
             <div ref={setHead} className='shrink-0'>
               {section && <SupportBanner className='mx-6 mt-2 mb-4 w-auto max-md:mx-4' />}
@@ -222,7 +227,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               hidden={!!form}
               className='shrink-0 px-6 not-empty:border-t not-empty:pt-2 not-empty:pb-[calc(--spacing(2)+env(safe-area-inset-bottom))] max-md:px-4'
             />
-          </div>
+          </ScrollArea>
         </div>
       </DialogContent>
     </Dialog>

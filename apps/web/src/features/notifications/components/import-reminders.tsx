@@ -13,8 +13,8 @@ import {useBankArtwork} from '@/features/accounts/api/use-bank-artwork';
 import {BankMark} from '@/features/accounts/components/bank-mark';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName} from '@/features/banking/utils/bank-account-name';
-import {Bone, SentenceBone, TextBone} from '@/features/dashboard/components/loading';
-import {ListBones} from '@/features/settings/components/list-bones';
+import {Bone, TextBone} from '@/features/dashboard/components/loading';
+import {ActionBone, ListBones} from '@/features/settings/components/list-bones';
 import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
 import {useKnownSize} from '@/hooks/use-known-size';
 
@@ -68,13 +68,7 @@ export function ImportReminders() {
       <ScrollingGroup
         title='Emails'
         description={DESCRIPTION}
-        action={
-          !!size && (
-            <span className='flex h-7 items-center px-2 text-body-small max-sm:h-11 pointer-coarse:h-11'>
-              <SentenceBone>Send on the 5th</SentenceBone>
-            </span>
-          )
-        }
+        action={!!size && <ActionBone>Send on the 5th</ActionBone>}
       >
         <ListBones
           label='Loading import reminders'

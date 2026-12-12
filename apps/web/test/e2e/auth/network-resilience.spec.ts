@@ -13,7 +13,7 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
+import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
@@ -874,7 +874,7 @@ test('confirms a saved session before routing on an online reload', async ({
   freshAccount: _account,
   homePage,
 }) => {
-  await page.goto('/help');
+  await page.goto('/settings/appearance');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   expect((await logOutOnServer(page)).status()).toBe(200);
@@ -890,7 +890,9 @@ test('confirms a saved session before routing on an online reload', async ({
   });
   await page.reload();
   await expect.poll(() => checkHeld).toBe(true);
-  await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toHaveCount(0);
+  await expect(
+    settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true}),
+  ).toHaveCount(0);
   await expect(homePage.sidebar).toBeHidden();
 
   releaseCheck();

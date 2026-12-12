@@ -4,11 +4,10 @@ import {rateLimitDescription} from '@/components/shared/load-failure';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
-import {SentenceBone} from '@/features/dashboard/components/loading';
 import {useKnownSize} from '@/hooks/use-known-size';
 
 import {useGetSessions} from '../../api/use-get-sessions';
-import {ListBones, RowBone} from '../list-bones';
+import {ActionBone, ListBones, RowBone} from '../list-bones';
 import {ScrollingGroup} from '../pinned-settings';
 import {SessionCard} from './session-card';
 import {SessionRevokeAllDialog} from './session-revoke-all-dialog';
@@ -32,12 +31,7 @@ export function SessionList() {
         hasOthers ? (
           <SessionRevokeAllDialog />
         ) : (
-          isPending &&
-          (size ?? 1) > 1 && (
-            <span className='flex h-7 items-center px-2 text-body-small max-sm:h-11 pointer-coarse:h-11'>
-              <SentenceBone>Log out other devices</SentenceBone>
-            </span>
-          )
+          isPending && (size ?? 1) > 1 && <ActionBone>Log out other devices</ActionBone>
         )
       }
     >

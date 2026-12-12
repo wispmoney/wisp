@@ -74,3 +74,12 @@ export function RowBone({action}: {action?: string}) {
     </div>
   );
 }
+
+/** A heading line's action while the group loads, as tall and as wide as the action, so the line doesn't move. */
+export function ActionBone({children}: {children: string}) {
+  return (
+    <span className='flex h-7 items-center px-2 text-body-small max-sm:h-11 pointer-coarse:h-11'>
+      <SentenceBone>{children}</SentenceBone>
+    </span>
+  );
+}

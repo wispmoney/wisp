@@ -11,7 +11,7 @@ export const FIELD_AS_TEXT =
 
 /**
  * The field that opens a pick-one list in a properties panel. `busy` keeps it focusable while a choice saves, so
- * focus can come back to it when the list closes.
+ * focus can come back to it when the list closes; it fades unless it reads "Saving…".
  */
 export function PickerTrigger({
   busy,
@@ -36,9 +36,8 @@ export function PickerTrigger({
       }}
       className={cn(
         variant === 'text' ? FIELD_AS_TEXT : fieldVariants({variant}),
-        'group flex min-w-0 items-center justify-between gap-2 text-left hover:bg-accent aria-disabled:cursor-not-allowed',
+        'group flex min-w-0 items-center justify-between gap-2 text-left hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:not-has-data-saving:opacity-50',
         variant !== 'text' && 'h-8 text-body data-[state=open]:border-ring',
-        variant !== 'muted' && 'aria-disabled:opacity-50',
         className,
       )}
       {...props}
@@ -55,7 +54,7 @@ export function PickerTrigger({
 /** "Saving…" in a picker's place of its value while the choice saves, so nothing around the field moves. */
 export function PickerSaving() {
   return (
-    <span className='flex min-w-0 items-center text-muted-foreground'>
+    <span data-saving='' className='flex min-w-0 items-center text-muted-foreground'>
       <PendingLabel>Saving…</PendingLabel>
     </span>
   );

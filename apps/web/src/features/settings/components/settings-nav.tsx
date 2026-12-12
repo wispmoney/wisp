@@ -99,6 +99,10 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
 
 /** Its content lines up with the page's own edge; only the pressed wash reaches past it. */
 const ROW = '-mx-2 flex min-h-13 items-center gap-3 rounded-md px-2 py-2';
+const LINK_ROW = cn(
+  ROW,
+  'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+);
 /** The section's icon, bare in a 20px column so the labels line up. */
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
@@ -126,13 +130,7 @@ export function SettingsSectionList() {
                 </li>
               ) : (
                 <li key={section.to}>
-                  <SectionLink
-                    section={section}
-                    className={cn(
-                      ROW,
-                      'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                    )}
-                  >
+                  <SectionLink section={section} className={LINK_ROW}>
                     <section.icon aria-hidden='true' className={ICON} />
                     <span className='min-w-0 flex-1 text-body font-medium'>{section.label}</span>
                     <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
@@ -146,13 +144,7 @@ export function SettingsSectionList() {
       {isOperator && (
         <ul aria-label='Operator'>
           <li>
-            <Link
-              to='/stats'
-              className={cn(
-                ROW,
-                'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-              )}
-            >
+            <Link to='/stats' className={LINK_ROW}>
               <ChartColumn aria-hidden='true' className={ICON} />
               <span className='min-w-0 flex-1 text-body font-medium'>Stats</span>
               <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
