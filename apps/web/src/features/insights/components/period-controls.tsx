@@ -27,7 +27,7 @@ export function PeriodStepper({
 }) {
   const first = firstMonth?.slice(0, period.at.length);
   return (
-    <div className='-ml-2 flex items-center'>
+    <div className='-ml-2 flex max-w-full items-center'>
       <Button
         variant='ghost'
         size='icon'
@@ -38,8 +38,8 @@ export function PeriodStepper({
       >
         <ChevronLeft aria-hidden='true' />
       </Button>
-      {/* As wide as the longest month, so the arrows stay put while stepping. */}
-      <span aria-live='polite' className='min-w-[9.5em] text-center text-body font-medium'>
+      {/* As wide as the longest month where that fits, so the arrows stay put while stepping. */}
+      <span aria-live='polite' className='w-[9.5em] min-w-0 text-center text-body font-medium'>
         {period.label}
       </span>
       <Button
@@ -92,10 +92,12 @@ export function ComparisonSelect({
   onChange: (comparison: SpendingComparison) => void;
 }) {
   return (
-    <div className='flex items-center gap-2 text-body-small text-muted-foreground sm:ml-auto'>
-      <span aria-hidden='true'>Compare with</span>
+    <div className='flex flex-wrap items-center gap-2 text-body-small text-muted-foreground sm:ml-auto'>
+      <span aria-hidden='true' className='whitespace-nowrap'>
+        Compare with
+      </span>
       <Select value={value} onValueChange={(next) => onChange(next as SpendingComparison)}>
-        <SelectTrigger aria-label='Compare with' className='w-auto gap-2 text-foreground'>
+        <SelectTrigger aria-label='Compare with' className='w-auto shrink-0 gap-2 text-foreground'>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
