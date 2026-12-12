@@ -115,6 +115,11 @@ export type BankBalanceTrendPeriod = {
 	 */
 	total: string | null;
 	/**
+	 * How many shown accounts are missing from `total` because their history starts later, with a balance that isn't
+	 * zero. A change between two periods is real only when both have the same number.
+	 */
+	unknownBalances: number;
+	/**
 	 * Every connected account, hidden ones too. `balance` is in the reporting currency, null before the account's history
 	 * starts or without a rate. `ownBalance` is in the account's own `currency`, null only before its history starts.
 	 */

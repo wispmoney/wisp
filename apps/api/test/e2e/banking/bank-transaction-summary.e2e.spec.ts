@@ -865,6 +865,7 @@ describe('BankTransactionSummary', () => {
 					end: '2019-01-31',
 					complete: true,
 					total: '900.00',
+					unknownBalances: 1,
 					accounts: balances('900.00', null, null),
 				},
 				{
@@ -872,6 +873,7 @@ describe('BankTransactionSummary', () => {
 					end: '2019-02-28',
 					complete: true,
 					total: '1700.00',
+					unknownBalances: 0,
 					accounts: balances('700.00', '1000.00', '10000.00'),
 				},
 				{
@@ -879,8 +881,42 @@ describe('BankTransactionSummary', () => {
 					end: '2019-03-31',
 					complete: true,
 					total: '1909.09',
+					unknownBalances: 0,
 					accounts: balances('1000.00', '909.09', '10000.00'),
 				},
+			]);
+		});
+
+		it('counts the shown accounts that held money before their history starts, until it does', async () => {
+			const {agent, connection} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			const [longHeld, fromZero, shortHistory, hidden] = await fixtures.createBankAccounts(connection, [
+				{currentBalanceAmount: '1000.00'},
+				{currentBalanceAmount: '300.00'},
+				{currentBalanceAmount: '5000.00'},
+				{currentBalanceAmount: '7000.00'},
+			]);
+			await fixtures.bankAccounts.update(hidden.id, {isHidden: true});
+			await fixtures.createTransactions(longHeld, [bookedRow('2019-01-10', '-10.00')]);
+			await fixtures.createTransactions(fromZero, [
+				bookedRow('2019-02-05', '500.00'),
+				bookedRow('2019-03-05', '-200.00'),
+			]);
+			await fixtures.createTransactions(shortHistory, [bookedRow('2019-03-10', '-20.00')]);
+			await fixtures.createTransactions(hidden, [bookedRow('2019-03-10', '-20.00')]);
+			const {body} = await agent
+				.get(TREND)
+				.query({interval: 'month', from: '2018-12-01', to: '2019-03-31', asOf: '2026-10-18'})
+				.expect(200);
+			expect(
+				(body as BankBalanceTrend).periods.map(({end, total, unknownBalances}) => ({
+					end,
+					total,
+					unknownBalances,
+				})),
+			).toEqual([
+				{end: '2019-01-31', total: '1000.00', unknownBalances: 1},
+				{end: '2019-02-28', total: '1500.00', unknownBalances: 1},
+				{end: '2019-03-31', total: '6300.00', unknownBalances: 0},
 			]);
 		});
 

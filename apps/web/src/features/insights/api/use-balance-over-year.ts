@@ -8,9 +8,11 @@ export type BalanceOverYear = {
   currency: string | null;
   /** The month's end, or today while it runs, with its balance, null when unknown; null for a month not read. */
   latest: {end: string; cents: number | null} | null;
-  /** The last month end at least 12 months before the newest day it is known for; null without one. */
+  /** The last day the 12 months run to. */
+  until: string;
+  /** The last month end at least 12 months before `until`; null without one that compares. */
   yearBefore: {end: string; cents: number} | null;
-  /** The known month ends from then up to that day, oldest first. */
+  /** The month ends from then up to `until` whose total holds the same accounts as the latest, oldest first. */
   points: {end: string; cents: number}[];
 };
 
@@ -36,9 +38,10 @@ export function useBalanceOverYear(month: string, today: string, known: string |
   const ended = monthDates(last).to <= until;
   const before = shiftMonth(last, ended ? -12 : -13);
   const points = shown
-    ? balanceTrend.periods.flatMap(({start, end, total}) => {
+    ? balanceTrend.periods.flatMap(({start, end, total, unknownBalances}) => {
         const at = start.slice(0, 7);
-        return total === null || at < before || at > last
+        const comparable = !latest || unknownBalances === latest.unknownBalances;
+        return total === null || !comparable || at < before || at > last
           ? []
           : [{month: at, end, cents: toCents(total)}];
       })
@@ -49,6 +52,7 @@ export function useBalanceOverYear(month: string, today: string, known: string |
         latest: latest
           ? {end: latest.end, cents: latest.total === null ? null : toCents(latest.total)}
           : null,
+        until: latest && latest.end < until ? latest.end : until,
         yearBefore: points.find((point) => point.month === before) ?? null,
         points,
       }

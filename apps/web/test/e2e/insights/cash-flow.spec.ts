@@ -341,7 +341,7 @@ test('when the data stops, later months are empty, the last whole month is drawn
   );
 });
 
-test('beside an account imported long ago, the balance is dated by that one and its change covers the 12 months to today', async ({
+test('beside an account imported long ago, the balance is dated by that one and its change names the 12 months to today', async ({
   page,
 }) => {
   await mockSyntheticHome(page, {
@@ -363,13 +363,38 @@ test('beside an account imported long ago, the balance is dated by that one and 
     ],
   });
   await page.goto('/insights?tab=cash');
-  await expect(balance(page)).toHaveText('Balance on 12 Apr 2026€24,300+€9,300 since 31 Oct 2025');
+  await expect(balance(page)).toHaveText(
+    'Balance on 12 Apr 2026€24,300+€9,300 from 31 Oct 2025 to 5 Nov 2026',
+  );
   await expect(
     balanceRegion(page)
       .getByRole('table', {name: 'Balance at the end of each month'})
       .getByRole('row')
       .last(),
   ).toContainText('€24,300');
+});
+
+test('an account that held money before its history starts leaves no change over the year, and the line starts with it', async ({
+  page,
+}) => {
+  const history = homeHistory();
+  await mockSyntheticHome(page, {history});
+  await page.route('**/bank-transactions/balance-trend?**', (route) =>
+    fulfillJson(route, {
+      ...history.trend,
+      periods: history.trend.periods.map((period) => ({
+        ...period,
+        unknownBalances: period.end < '2026-08-01' ? 1 : 0,
+      })),
+    } satisfies BankBalanceTrend),
+  );
+  await page.goto('/insights?tab=cash');
+  await expect(balance(page)).toHaveText('Balance€24,300');
+  await expect(
+    balanceRegion(page)
+      .getByRole('table', {name: 'Balance at the end of each month'})
+      .getByRole('rowheader'),
+  ).toHaveText(['31 Aug 2026', '30 Sep 2026', '31 Oct 2026', '5 Nov 2026']);
 });
 
 test('hidden accounts count in no balance, and a month none is known for shows none', async ({

@@ -28,7 +28,7 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
         onRetry={refetch}
       />
     );
-  const {latest, yearBefore, currency, points} = balance ?? {};
+  const {latest, until, yearBefore, currency, points} = balance ?? {};
   // An older balance is carried forward, so it is dated by the day it was known for.
   const day = latest && known && known.oldest < latest.end ? known.oldest : latest?.end;
   const change = latest?.cents != null && yearBefore ? latest.cents - yearBefore.cents : null;
@@ -56,7 +56,9 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
               <span className={change < 0 ? 'text-warning' : 'text-success'}>
                 {signed(change, currency ?? null)}
               </span>{' '}
-              since {formatDay(yearBefore.end, DAY)}
+              {day && until && day < until
+                ? `from ${formatDay(yearBefore.end, DAY)} to ${formatDay(until, DAY)}`
+                : `since ${formatDay(yearBefore.end, DAY)}`}
             </>
           )}
         </p>

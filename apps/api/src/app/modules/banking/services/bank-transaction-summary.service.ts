@@ -382,6 +382,7 @@ export class BankTransactionSummaryService {
 	 * Sunday's balance). The reported and added days are the owner's, in their time zone; an imported balance keeps
 	 * the day it stores. A day from the reported one on is that balance. A hidden account is listed with its balance
 	 * but counts in no total; a period only hidden accounts have history by has a null total.
+	 * Before an account's first day the same subtraction gives what it held when its history starts.
 	 */
 	async getBalanceTrend(
 		owner: ReportingOwner,
@@ -403,6 +404,7 @@ export class BankTransactionSummaryService {
 			ownBalance: string | null;
 			included: boolean;
 			hidden: boolean;
+			unknown: boolean;
 		}> = await this.bankTransactionRepository.manager.query(
 			`
 			WITH accounts AS (
@@ -423,8 +425,8 @@ export class BankTransactionSummaryService {
 					AND a."currentBalanceAmount" IS NOT NULL
 			), native AS (
 				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
-					-- Only an end the account has history by needs its later bookings summed.
-					CASE WHEN ends."end" >= a."first" THEN a."current" - COALESCE((
+					-- Only an end some account has history by is listed.
+					CASE WHEN ends."end" >= (SELECT MIN("first") FROM accounts) THEN a."current" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end"
 							AND (a."reported" IS NULL OR t."bookingDate" <= a."reported" OR (
@@ -435,6 +437,7 @@ export class BankTransactionSummaryService {
 				FROM accounts a CROSS JOIN unnest($3::date[]) AS ends("end")
 			)
 			SELECT n."id", to_char(n."end", 'YYYY-MM-DD') AS "end", n."included", n."hidden",
+				NOT n."included" AND NOT n."hidden" AND ROUND(n."amount", 2) <> 0 AS "unknown",
 				CASE
 					WHEN NOT n."included" THEN NULL
 					WHEN n."currency" = $4::varchar THEN ROUND(n."amount", 2)
@@ -471,6 +474,7 @@ export class BankTransactionSummaryService {
 				end,
 				complete: periodEnd < asOf && periodEnd <= to,
 				total: counted.length > 0 ? sumBalances(counted) : null,
+				unknownBalances: accounts.filter((row) => row.unknown).length,
 				accounts: accounts.map((row) => ({id: row.id, balance: row.balance, ownBalance: row.ownBalance})),
 			});
 		}

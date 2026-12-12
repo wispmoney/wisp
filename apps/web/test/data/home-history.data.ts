@@ -194,6 +194,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       end: monthEnd(month),
       complete: month !== RUNNING,
       total: money(balances[index]),
+      unknownBalances: 0,
       accounts: [
         {
           id: '00000000-0000-4000-8000-0000000000a1',
@@ -317,6 +318,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         end: day,
         complete: day < asOf,
         total,
+        unknownBalances: 0,
         accounts: [{id: '00000000-0000-4000-8000-0000000000a1', balance: total, ownBalance: total}],
       };
     }),

@@ -10,6 +10,7 @@ const period = (end: string, balances: Record<string, string | null>, complete =
   end,
   complete,
   total: null,
+  unknownBalances: 0,
   accounts: Object.entries(balances).map(([id, ownBalance]) => ({id, balance: null, ownBalance})),
 });
 
