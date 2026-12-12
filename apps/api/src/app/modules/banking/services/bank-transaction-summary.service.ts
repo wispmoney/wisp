@@ -14,6 +14,12 @@ import {
 	type BankTransactionTotals,
 	type CashFlowInterval,
 	type HomeReadQuery,
+	MIN_USUAL_PACE_MONTHS,
+	type PeriodSpending,
+	type PeriodSpendingCategory,
+	type PeriodSpendingQuery,
+	SPENDING_COMPARISONS,
+	type SpendingComparison,
 	type SpendingPace,
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
@@ -24,6 +30,7 @@ import {
 	BANKING_BALANCE_TREND_RANGE,
 	BANKING_TRANSACTION_CASH_FLOW_RANGE,
 	BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH,
+	PERIOD_SPENDING_FUTURE_PERIOD,
 } from '../api/constants/banking-messages.constants';
 import type {
 	BankBalanceTrendQueryDto,
@@ -41,10 +48,19 @@ import {
 	formatCents,
 	nextPeriodStart,
 	parseCents,
+	periodStart,
 	periodStarts,
 	periodWindows,
-	previousMonths,
 } from '../summary/bank-transaction-summary';
+import {
+	type ComparisonPeriods,
+	NO_COMPARISONS,
+	averageSpending,
+	compareSpending,
+	comparisonPeriods,
+	periodEnd,
+	sameDayIn,
+} from '../summary/spending-comparison';
 import {buildHomePace, buildSpendingPace, summarizeBaseline, usualPaceMonths} from '../summary/spending-pace';
 import {convertEcbAmountSql, newestEcbRatePairSql} from './bank-transaction-amount-conversion.utils';
 import {
@@ -66,7 +82,6 @@ import {
 import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES} from './banking-sync.constants';
 import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
 
-const BASELINE_MONTHS = 3;
 /** Keys whose month-to-month average says nothing useful. */
 const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue>(['REFUND', BANK_TRANSACTION_UNCATEGORIZED]);
 
@@ -133,8 +148,78 @@ export class BankTransactionSummaryService {
 		};
 	}
 
+	/**
+	 * Days after the last covered day are not counted, so a period whose data stops inside it, like a running one, is
+	 * compared through the same date of the earlier periods.
+	 */
+	async getPeriodSpending(
+		owner: ReportingOwner & CoverageOwner,
+		{interval, period, asOf}: PeriodSpendingQuery,
+	): Promise<PeriodSpending> {
+		const start = periodStart(period, interval);
+		if (start > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
+		const end = periodEnd(start, interval);
+		const [coveredDays, firstDate, spentBefore] = await Promise.all([
+			this.dataCoverageService.findCoveredDays(owner, asOf),
+			findFirstTransactionDate(this.bankTransactionRepository, owner.id),
+			this.findSpendingCategories(owner.id, addDays(start, -1)),
+		]);
+		const lastCoveredDay = coveredDays.at(-1)?.to;
+		const counted = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
+		const through = lastCoveredDay && start <= counted ? counted : null;
+		const periods = through ? comparisonPeriods(start, interval, coveredDays) : NO_COMPARISONS;
+		const earlier = [...new Set(SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []))].sort();
+		const ended = through === end && end < asOf;
+
+		const categories = new Map<BankTransactionCategoryFilterValue, CategoryTotal>();
+		const compared = new Map<BankTransactionCategoryFilterValue, Map<string, bigint>>();
+		const comparedTotal = new Map<string, bigint>();
+		const whole = new Map<string, bigint>();
+		let spending = 0n;
+		for (const row of through ? await this.findFlows(owner.id, earlier[0] ?? start, through) : []) {
+			if (row.flow === 'INCOME') continue;
+			const cents = -parseCents(row.amount);
+			const date = `${row.month}-${String(row.day).padStart(2, '0')}`;
+			if (date >= start) {
+				const total = categories.get(row.category) ?? {cents: 0n, count: 0};
+				categories.set(row.category, {cents: total.cents + cents, count: total.count + row.count});
+				spending += cents;
+				continue;
+			}
+			const from = periodStart(date, interval);
+			addTo(whole, from, cents);
+			if (!ended && date > sameDayIn(from, interval, through!)) continue;
+			addTo(comparedTotal, from, cents);
+			compared.set(row.category, addTo(compared.get(row.category) ?? new Map<string, bigint>(), from, cents));
+		}
+
+		return {
+			baseCurrency: totalsCurrency(owner),
+			interval,
+			start,
+			end,
+			through,
+			firstDate,
+			comparisons: describeComparisons(periods, whole),
+			total: compareSpending(spending, periods, comparedTotal),
+			categories: [...categories.entries()]
+				.filter(([, {cents}]) => cents !== 0n)
+				.sort(compareCategories)
+				.map(([category, {cents, count}]): PeriodSpendingCategory => ({
+					category,
+					count,
+					isNew: !spentBefore.has(category),
+					...compareSpending(
+						cents,
+						NO_BASELINE_CATEGORIES.has(category) ? NO_COMPARISONS : periods,
+						compared.get(category),
+					),
+				})),
+		};
+	}
+
 	async getSummary(
-		owner: ReportingOwner,
+		owner: ReportingOwner & CoverageOwner,
 		{month, asOf}: BankTransactionSummaryQueryDto,
 	): Promise<BankTransactionSummary> {
 		const {id: accountId} = owner;
@@ -147,18 +232,12 @@ export class BankTransactionSummaryService {
 		const throughDay = Number(through.slice(8));
 		const isPastMonth = month < asOf.slice(0, 7);
 
-		const candidateMonths = previousMonths(month, BASELINE_MONTHS);
-		// Flows cover every candidate month; months before the first transaction simply have no rows.
-		const [firstTransactionDate, flows, period] = await Promise.all([
-			findFirstTransactionDate(this.bankTransactionRepository, accountId),
-			this.findFlows(accountId, `${candidateMonths[0]}-01`, through),
+		const completeMonths = usualPaceMonths(month, await this.dataCoverageService.findCoveredDays(owner, asOf));
+		const baselineMonths = completeMonths.length < MIN_USUAL_PACE_MONTHS ? [] : completeMonths;
+		const [flows, period] = await Promise.all([
+			this.findFlows(accountId, `${baselineMonths[0] ?? month}-01`, through),
 			this.findPeriodCounts(accountId, monthStart, through),
 		]);
-		const baselineMonths = firstTransactionDate
-			? candidateMonths.filter(
-					(baselineMonth) => `${baselineMonth}-${daysInMonth(baselineMonth)}` >= firstTransactionDate,
-				)
-			: [];
 
 		const daily = new Map<number, bigint>();
 		const categories = new Map<BankTransactionCategoryFilterValue, CategoryTotal>();
@@ -185,7 +264,7 @@ export class BankTransactionSummaryService {
 				continue;
 			}
 			const monthDaily = baselineDaily.get(row.month);
-			// A sync between the queries may add rows before the first transaction date read above.
+			// Months between the complete ones are read too.
 			if (!monthDaily) continue;
 			addTo(monthDaily, row.day, spending);
 			if (isPastMonth || row.day <= throughDay) {
@@ -477,6 +556,17 @@ export class BankTransactionSummaryService {
 			.getRawMany<FlowRow>();
 	}
 
+	/** The categories with spending up to and including `to`. */
+	private async findSpendingCategories(accountId: string, to: string) {
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
+		applyBankTransactionFilters(query, {date: {to}, cashFlows: ['SPENDING']});
+		const rows = await query
+			.select(SQL_CATEGORY_KEY, 'category')
+			.distinct()
+			.getRawMany<{category: BankTransactionCategoryFilterValue}>();
+		return new Set(rows.map(({category}) => category));
+	}
+
 	private findPeriodFlows(accountId: string, interval: CashFlowInterval, from: string, to: string) {
 		return this.createFlowQuery(accountId, from, to)
 			.select(SQL_PERIOD_START, 'start')
@@ -502,6 +592,17 @@ export class BankTransactionSummaryService {
 			.getRawOne<{ownTransfers: string; missingBaseAmount: number}>();
 		return counts!;
 	}
+}
+
+function describeComparisons(
+	periods: ComparisonPeriods,
+	whole: ReadonlyMap<string, bigint>,
+): PeriodSpending['comparisons'] {
+	const describe = (comparison: SpendingComparison) => {
+		const compared = periods[comparison];
+		return compared && {periods: compared, wholePeriod: averageSpending(compared, whole)};
+	};
+	return {usual: describe('usual'), previous: describe('previous'), lastYear: describe('lastYear')};
 }
 
 function sumBalances(rows: Array<{balance: string | null}>): string | null {

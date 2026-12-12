@@ -137,7 +137,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'month_summary',
 		{
-			description: `Read one month's spending and income, compared with a baseline of earlier months. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read one month's spending and income, compared with the owner's usual: the average of up to six complete months before it, by the same day while the month is running. The baseline is empty with fewer than two complete months. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				month: z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/),
 				asOf: z.iso.date().optional(),
