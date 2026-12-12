@@ -632,8 +632,8 @@ test.describe('mocked Enable Banking bank connection', () => {
       try {
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
         await expect.poll(() => reviewCountReads).toBe(1);
-        // Home reads the list once as it mounts, which waits for the reporting currency; count from there.
-        await expect(page.getByRole('region', {name: 'Spending pace'})).toBeVisible();
+        // Home reads the list once as it mounts; count from when its balance is in.
+        await expect(page.getByTestId('balance')).not.toHaveAttribute('aria-busy');
         readsBeforeRun = listReads;
         releases.get(MOCK_CONNECTION.id)!();
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, second.id]);

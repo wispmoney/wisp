@@ -522,17 +522,20 @@ export function homeRecurring() {
       nextExpectedDate: '2026-12-01',
       lastDate: '2026-11-01',
       thisMonth: {paid: [{date: '2026-11-01', amount: '1200.00'}], due: []},
+      nextMonth: {paid: [], due: [{date: '2026-12-01', amount: '1200.00', late: false}]},
     }),
     series(ENERGY_KEY, 'Example Energy', '35.00', {
       nextExpectedDate: '2026-11-03',
       anchorDay: 3,
       flags: ['LATE'],
       thisMonth: {paid: [], due: [{date: '2026-11-03', amount: '35.00', late: true}]},
+      nextMonth: {paid: [], due: [{date: '2026-12-03', amount: '35.00', late: false}]},
     }),
     series(PHONE_KEY, 'Example Mobile', '15.00', {
       nextExpectedDate: '2026-11-14',
       anchorDay: 14,
       thisMonth: {paid: [], due: [{date: '2026-11-14', amount: '15.00', late: false}]},
+      nextMonth: {paid: [], due: [{date: '2026-12-14', amount: '15.00', late: false}]},
     }),
   ];
   const lists: RecurringSeriesLists = {
@@ -541,7 +544,7 @@ export function homeRecurring() {
       monthlyTotal: '1250.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '1200.00', remaining: '50.00'},
-      nextMonth: {month: '2026-12', remaining: '0.00'},
+      nextMonth: {month: '2026-12', remaining: '1250.00'},
       baseCurrency: 'EUR',
     },
     income: {

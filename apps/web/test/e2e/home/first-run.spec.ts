@@ -110,13 +110,20 @@ async function checkAndImport(sheet: Locator) {
   await sheet.getByRole('button', {name: 'Import 3 transactions'}).click();
 }
 
+async function expectImportedRows(page: Page) {
+  const latest = page
+    .getByRole('main')
+    .getByRole('region', {name: 'Latest transactions', exact: true});
+  await expect(latest.getByRole('listitem')).toHaveCount(3);
+  await expect(latest).toContainText('Example Cafe');
+}
+
 async function expectFilledHome(page: Page) {
   await expect(page.getByText('Imported 1 file')).toBeVisible();
-  const toDo = page.getByRole('main').getByRole('region', {name: 'To do', exact: true});
-  await expect(toDo.getByRole('listitem').first()).toContainText(/^3 uncategorized/);
-  await expect(
-    page.getByRole('main').getByRole('region', {name: 'Accounts', exact: true}),
-  ).toContainText('Example current account');
+  const main = page.getByRole('main');
+  const needs = main.getByRole('region', {name: 'Needs you', exact: true});
+  await expect(needs.getByRole('listitem').first()).toContainText(/^3 uncategorized/);
+  await expectImportedRows(page);
 }
 
 test.describe('First run', () => {
@@ -137,12 +144,15 @@ test.describe('First run', () => {
     );
     await expect(homePage.emptyStateTitle).toBeVisible();
     await expect(page.getByTestId('first-run-drop-hint')).toContainText(
-      'Drop a statement file here',
+      'Already have the file? Drop it anywhere on this page.',
     );
     await expect(
-      page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
-    ).toHaveText(['Import a statement', 'Categorize transactions', 'Set an import reminder']);
-    await expect(page.getByRole('button', {name: 'Customize'})).toHaveCount(0);
+      page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem'),
+    ).toHaveText([
+      /^Where your money goes/,
+      /^This month against your usualOnce two full months are in$/,
+      /^Bills before they arriveOnce a payment has repeated a few times$/,
+    ]);
     await expectAccessible(page);
 
     await homePage.chooseBankButton.click();
@@ -177,16 +187,14 @@ test.describe('First run', () => {
     expect(sentForm(imports[0])).toEqual({files: [FILE.name], fields: {bankId: 'abn-amro'}});
 
     await page.reload();
-    await expect(
-      page.getByRole('main').getByRole('region', {name: 'Accounts', exact: true}),
-    ).toContainText('Example current account');
+    await expectImportedRows(page);
   });
 });
 
 test.describe('First run on an iPhone', () => {
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block', userAgent: IPHONE_SAFARI});
 
-  test('chooses the file from the bank’s website, fills Home the same way, then offers to install below the check row', async ({
+  test('chooses the file from the bank’s website, fills Home the same way, then offers to install last', async ({
     page,
     homePage,
     freshAccount: _account,
@@ -218,9 +226,9 @@ test.describe('First run on an iPhone', () => {
     await expect(
       page
         .getByRole('main')
-        .getByRole('region', {name: 'To do', exact: true})
+        .getByRole('region', {name: 'Needs you', exact: true})
         .getByRole('listitem')
-        .nth(1),
+        .last(),
     ).toContainText('Add Wisp to your Home Screen');
   });
 });
@@ -241,15 +249,12 @@ test.describe('First run without bank sync', () => {
     await expect(homePage.chooseBankButton).toBeVisible();
     await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
     await expect(
-      page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
-    ).toHaveText(['Import a statement', 'Categorize transactions', 'Set an import reminder']);
-    await expectNoHorizontalOverflow(page);
-
-    await page.getByRole('link', {name: 'Set an import reminder'}).click();
-    await expect(page).toHaveURL(/\/settings\/notifications$/);
-    await expect(page.getByRole('region', {name: 'Emails'})).toContainText(
-      'Import a statement first, then turn on a reminder for its account here.',
-    );
+      page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem'),
+    ).toHaveText([
+      /^Where your money goes/,
+      /^This month against your usualOnce two full months are in$/,
+      /^Bills before they arriveOnce a payment has repeated a few times$/,
+    ]);
     await expectNoHorizontalOverflow(page);
   });
 });
@@ -257,7 +262,7 @@ test.describe('First run without bank sync', () => {
 test.describe('Home while a new bank fetches', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-  test('waits for the first fetch instead of showing empty figures, with no greeting without a name, then shows its cards', async ({
+  test('waits for the first fetch over still rows, then shows its figures', async ({
     page,
     homePage,
   }) => {
@@ -283,12 +288,10 @@ test.describe('Home while a new bank fetches', () => {
     await expect(page.getByRole('main')).toContainText(
       `${HOME_CONNECTION.aspspName} is sending your transactions.`,
     );
-    await expect(homePage.paceCard).toHaveCount(0);
-    await expect(page.getByRole('button', {name: 'Customize'})).toHaveCount(0);
-    // Without a name there is no greeting: the page's name is there for assistive technology only.
-    const title = page.getByRole('heading', {level: 1});
-    await expect(title).toHaveText('Home');
-    expect((await boxOf(title)).height).toBeLessThanOrEqual(1);
+    await expect(homePage.monthBand).toHaveCount(0);
+    await expect(page.getByRole('heading', {level: 1})).toHaveText('Home');
+    await expect(homePage.section('Latest transactions')).toBeVisible();
+    await expect(homePage.section('Latest transactions').getByRole('listitem')).toHaveCount(0);
 
     connection = {...HOME_CONNECTION};
     await page.clock.runFor(5_000);

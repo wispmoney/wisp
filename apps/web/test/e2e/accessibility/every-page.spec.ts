@@ -37,7 +37,7 @@ const PAGES: PageScan[] = [
     visitor: 'seeded owner',
     ready: (page) =>
       page
-        .getByRole('region', {name: 'Recent transactions'})
+        .getByRole('region', {name: 'Latest transactions'})
         .getByRole('link', {name: /^Coffee shop/}),
   },
   {
