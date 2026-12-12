@@ -5,19 +5,22 @@ import {
   type TagWithCount,
   nextTagColor,
 } from '@wisp/contracts';
-import {ArrowDown, ArrowRight, Check, ChevronRight, CloudOff} from 'lucide-react';
-import {useEffect, useId, useRef, useState} from 'react';
+import {Check, ChevronRight, CloudOff} from 'lucide-react';
+import {type ReactNode, useEffect, useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
-import {PropertyGroup} from '@/components/shared/property-list';
+import {PickerTrigger} from '@/components/shared/picker-trigger';
+import {PropertyGroup, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertAction, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
+import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {Skeleton} from '@/components/ui/skeleton';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {
@@ -31,10 +34,13 @@ import {
   useUpdateTag,
 } from '@/features/banking/api/use-notes-and-tags';
 import {ACCOUNT_TILE} from '@/features/banking/components/account-tiles';
+import {PickerSheetContent} from '@/features/banking/components/picker-sheet-content';
 import {TagPicker} from '@/features/banking/components/tag-picker';
-import {TagDot, TagPill} from '@/features/banking/components/tag-pill';
+import {TagDot} from '@/features/banking/components/tag-pill';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
 import {TextBone} from '@/features/dashboard/components/loading';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
+import {useIsMobile} from '@/hooks/use-is-mobile';
 import {HttpError, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
@@ -288,9 +294,6 @@ function TagEditForm({
           void save();
         }}
       >
-        <p className='text-body-small text-muted-foreground'>
-          On {transactionCount(tag.transactionCount)}.
-        </p>
         {failure && <FailureAlert>{failure}</FailureAlert>}
         <NameField
           value={name}
@@ -312,46 +315,63 @@ function TagEditForm({
           </Button>
         </SettingsFormActions>
       </form>
-      <div className='flex flex-wrap gap-x-2 border-t border-border/60 pt-3'>
+      <ul className='border-t border-border/60'>
         {hasOthers && (
-          <Button
-            variant='ghost'
-            className='-ml-3'
-            disabled={busy}
-            onClick={() =>
-              form.open({title: 'Merge tag', content: <TagMergeForm tag={tag} />}, row)
-            }
-          >
-            Merge into another tag
-          </Button>
-        )}
-        <ConfirmActionDialog
-          trigger={
-            <Button
-              variant='destructiveGhost'
-              className={cn(!hasOthers && '-ml-3')}
+          <TagActionRow label='Merge into another tag'>
+            <TextAction
+              className='-mr-2 shrink-0'
+              aria-label='Merge into another tag'
               disabled={busy}
+              onClick={() =>
+                form.open({title: 'Merge tag', content: <TagMergeForm tag={tag} />}, row)
+              }
             >
-              Delete tag
-            </Button>
-          }
-          title='Delete tag'
-          description={
-            <>
-              Delete <span className='wrap-anywhere text-foreground'>{tag.name}</span>? Wisp removes
-              it from {transactionCount(tag.transactionCount)}. This can&apos;t be undone.
-            </>
-          }
-          confirmLabel='Delete tag'
-          pendingLabel='Deleting…'
-          confirmVariant='destructive'
-          confirmTestId='delete-tag-confirm'
-          isPending={isDeleting}
-          onConfirm={remove}
-          failureMessage="Couldn't delete the tag. Try again."
-        />
-      </div>
+              Merge
+            </TextAction>
+          </TagActionRow>
+        )}
+        <TagActionRow label='Delete tag'>
+          <ConfirmActionDialog
+            trigger={
+              <Button
+                variant='destructiveGhost'
+                size='sm'
+                className='-mr-2 shrink-0 px-2 font-normal'
+                aria-label='Delete tag'
+                disabled={busy}
+              >
+                Delete
+              </Button>
+            }
+            title='Delete tag'
+            description={
+              <>
+                Delete <span className='wrap-anywhere text-foreground'>{tag.name}</span>?{' '}
+                {tag.transactionCount > 0
+                  ? `Wisp removes it from ${transactionCount(tag.transactionCount)}.`
+                  : 'No transactions have it.'}
+              </>
+            }
+            confirmLabel='Delete tag'
+            pendingLabel='Deleting…'
+            confirmVariant='destructive'
+            confirmTestId='delete-tag-confirm'
+            isPending={isDeleting}
+            onConfirm={remove}
+            failureMessage="Couldn't delete the tag. Try again."
+          />
+        </TagActionRow>
+      </ul>
     </div>
+  );
+}
+
+function TagActionRow({label, children}: {label: string; children: ReactNode}) {
+  return (
+    <li className='flex min-h-11 items-center gap-3 border-b border-border/60 py-1.5'>
+      <span className='min-w-0 flex-1 text-body'>{label}</span>
+      {children}
+    </li>
   );
 }
 
@@ -366,11 +386,15 @@ function mergedTransactionCount(
   return target.transactionCount + tag.transactionCount - overlapCount;
 }
 
-/** Picks the tag to keep, then shows what the merge does before it runs. */
+/** A field's own inset, so plain values start level with the text in the field between them. */
+const LIKE_FIELD = 'border border-transparent px-3';
+
+/** Picks the tag to keep and shows what the merge does before it runs. */
 function TagMergeForm({tag}: {tag: TagWithCount}) {
   const form = useSettingsForm();
   const mounted = useMounted();
   const [target, setTarget] = useState<TagWithCount | null>(null);
+  const [targetMissing, setTargetMissing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const {mergeTag} = useMergeTag();
   const isMerging = useTagChanging(tag.id, 'merge');
@@ -379,13 +403,18 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
     target && tag.transactionCount > 0 ? [tag, target] : null,
   );
   const mergedCount = mergedTransactionCount(tag, target, overlap.count);
+  const problemId = useId();
 
-  const merge = async (into: TagWithCount) => {
+  const merge = async () => {
+    if (!target) {
+      setTargetMissing(true);
+      return;
+    }
     setFailure(null);
     try {
-      await mergeTag({id: tag.id, intoTagId: into.id});
+      await mergeTag({id: tag.id, intoTagId: target.id});
       form.close();
-      toast.success(`Merged ${tag.name} into ${into.name}`);
+      toast.success(`Merged ${tag.name} into ${target.name}`);
     } catch (error) {
       if (wasToasted(error)) return;
       const message = "Couldn't merge the tags. Try again.";
@@ -394,21 +423,33 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
     }
   };
 
-  if (!target)
+  const result = () => {
+    if (!target)
+      return (
+        <span className={cn(LIKE_FIELD, 'text-muted-foreground')}>
+          Choose a tag to see the result.
+        </span>
+      );
     return (
-      <div className='grid gap-4'>
-        <p className='text-body-small text-muted-foreground'>
-          Choose the tag to merge <span className='wrap-anywhere text-foreground'>{tag.name}</span>{' '}
-          into. It keeps its name and colour.
-        </p>
-        <div className='rounded-md border'>
-          <TagPicker excludeId={tag.id} onPick={setTarget} />
-        </div>
-      </div>
+      <TagWithTransactions tag={target}>
+        {overlap.isLoading ? (
+          <TextBone className='w-[7em]' />
+        ) : (
+          mergedCount !== undefined && transactionCount(mergedCount)
+        )}
+      </TagWithTransactions>
     );
+  };
 
   return (
-    <div className='grid grid-cols-1 gap-4'>
+    <form
+      className='grid grid-cols-1 gap-4'
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void merge();
+      }}
+    >
       {failure && <FailureAlert>{failure}</FailureAlert>}
       {overlap.error && !wasToasted(overlap.error) && (
         <Alert role='alert' variant='destructive'>
@@ -423,85 +464,143 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
           </AlertAction>
         </Alert>
       )}
-      <div className='grid grid-cols-1 gap-1 rounded-lg border p-1'>
-        <div className='flex items-center gap-3 rounded-md px-3 py-2.5'>
-          <TagPill tag={tag} size='field' />
-          <span className='ml-auto shrink-0 text-body-small text-muted-foreground'>Deleted</span>
-        </div>
-        <div className='flex justify-center text-muted-foreground'>
-          <ArrowDown aria-hidden='true' className='size-4' />
-        </div>
-        <div className='flex flex-wrap items-center gap-3 rounded-md bg-muted px-3 py-2.5'>
-          <TagPill tag={target} size='field' />
-          <span
-            data-testid='merge-count'
-            className='ml-auto flex items-center gap-1.5 numeric text-body-small'
-          >
-            {mergedCount === undefined && !overlap.isLoading ? (
-              transactionCount(target.transactionCount)
-            ) : (
-              <>
-                <span className='text-muted-foreground'>
-                  {target.transactionCount.toLocaleString()}
-                </span>
-                <ArrowRight aria-hidden='true' className='size-3.5 text-muted-foreground' />
-                <span className='sr-only'> to </span>
-                {mergedCount === undefined ? (
-                  <TextBone className='w-[7em]' />
-                ) : (
-                  <span className='font-medium'>{transactionCount(mergedCount)}</span>
-                )}
-              </>
-            )}
-          </span>
-        </div>
-      </div>
-      <div className='grid gap-1 text-body-small text-muted-foreground'>
-        {tag.transactionCount > 0 && (
-          <p>
-            {transactionCount(tag.transactionCount)} {tag.transactionCount === 1 ? 'gets' : 'get'}{' '}
-            <span className='wrap-anywhere text-foreground'>{target.name}</span>
-            {overlap.isLoading ? (
-              <>
-                {' '}
-                <TextBone className='w-[9em]' />
-              </>
-            ) : (
-              !!overlap.count && <>, {overlap.count.toLocaleString()} already have it</>
-            )}
-            .
-          </p>
+      <PropertyList>
+        <PropertyRow label='Tag'>
+          <TagWithTransactions tag={tag}>
+            {transactionCount(tag.transactionCount)}
+          </TagWithTransactions>
+        </PropertyRow>
+        <MergeTargetRow
+          excludeId={tag.id}
+          target={target}
+          busy={busy}
+          problemId={targetMissing ? problemId : undefined}
+          onPick={(next) => {
+            setTarget(next);
+            setTargetMissing(false);
+            setFailure(null);
+          }}
+        />
+        <PropertyRow label='Result' data-testid='merge-result'>
+          {result()}
+        </PropertyRow>
+      </PropertyList>
+      <p className='text-body-small text-muted-foreground'>
+        {!!overlap.count && (
+          <>
+            {transactionCount(overlap.count)} {overlap.count === 1 ? 'has' : 'have'} both tags.{' '}
+          </>
         )}
-        <p>
-          <span className='wrap-anywhere text-foreground'>{tag.name}</span> is deleted. This
-          can&apos;t be undone.
-        </p>
-      </div>
+        Wisp deletes <span className='wrap-anywhere text-foreground'>{tag.name}</span>.
+      </p>
       {/* Leaving while a merge runs is allowed: a toast reports a failure. */}
       <SettingsFormActions>
-        <Button
-          disabled={busy || overlap.isLoading}
-          onClick={() => void merge(target)}
-          className='min-w-0'
-        >
-          {isMerging ? (
-            <PendingLabel>Merging…</PendingLabel>
-          ) : (
-            <span className='truncate'>Merge into {target.name}</span>
-          )}
+        <Button type='submit' disabled={busy || overlap.isLoading}>
+          {isMerging ? <PendingLabel>Merging…</PendingLabel> : 'Merge tag'}
         </Button>
-        <Button
-          variant='outline'
-          disabled={isMerging}
-          onClick={() => {
-            setFailure(null);
-            setTarget(null);
-          }}
-        >
-          Choose another tag
+        <Button variant='outline' type='button' onClick={form.close}>
+          {isMerging ? 'Close' : 'Cancel'}
         </Button>
       </SettingsFormActions>
-    </div>
+    </form>
+  );
+}
+
+function TagWithTransactions({tag, children}: {tag: TagWithCount; children: ReactNode}) {
+  return (
+    <span className={cn(LIKE_FIELD, 'flex min-w-0 flex-wrap items-center gap-x-3')}>
+      <span className='flex max-w-full min-w-0 items-center gap-2'>
+        <TagDot color={tag.color} className='size-2.5' />
+        <span className='min-w-0 wrap-anywhere'>{tag.name}</span>
+      </span>
+      <span className='ml-auto min-w-0 text-right numeric text-body-small text-muted-foreground'>
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/** The tag a merge keeps: its field opens the tags as a dropdown on desktop and a sheet on phones. */
+function MergeTargetRow({
+  excludeId,
+  target,
+  busy,
+  problemId,
+  onPick,
+}: {
+  excludeId: string;
+  target: TagWithCount | null;
+  busy: boolean;
+  /** Set while the form was sent without a tag: the id its message takes. */
+  problemId?: string;
+  onPick: (tag: TagWithCount) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
+  const fieldId = useId();
+  const pick = (next: TagWithCount) => {
+    setOpen(false);
+    onPick(next);
+  };
+  const trigger = (
+    <PickerTrigger
+      id={fieldId}
+      aria-expanded={open}
+      aria-invalid={problemId ? true : undefined}
+      aria-describedby={problemId}
+      busy={busy}
+      className='w-full max-sm:h-11 pointer-coarse:h-11'
+    >
+      {target ? (
+        <span className='flex min-w-0 items-center gap-2'>
+          <TagDot color={target.color} className='size-2.5' />
+          <span className='truncate'>{target.name}</span>
+        </span>
+      ) : (
+        <span className='truncate text-muted-foreground'>Choose a tag</span>
+      )}
+    </PickerTrigger>
+  );
+
+  return (
+    <PropertyRow label='Merge into' htmlFor={fieldId} align='start'>
+      {isMobile ? (
+        <Drawer open={open} onOpenChange={setOpen}>
+          <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+          <PickerSheetContent
+            ref={escapeRef}
+            onEscapeKeyDown={escapeToTopmost}
+            title='Merge into'
+            description='Choose the tag to keep'
+            // Phones keep the keyboard down until the search is tapped.
+            onOpenAutoFocus={(event) => event.preventDefault()}
+          >
+            <div className='flex h-[78dvh] min-h-0 flex-col'>
+              <TagPicker excludeId={excludeId} onPick={pick} sheet />
+            </div>
+          </PickerSheetContent>
+        </Drawer>
+      ) : (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          <PopoverContent
+            ref={escapeRef}
+            onEscapeKeyDown={escapeToTopmost}
+            align='start'
+            aria-label='Merge into'
+            className='w-(--radix-popover-trigger-width) min-w-64 p-0'
+          >
+            <TagPicker excludeId={excludeId} onPick={pick} />
+          </PopoverContent>
+        </Popover>
+      )}
+      {problemId && (
+        <FieldError id={problemId} role='alert' className='mt-1.5'>
+          Choose a tag.
+        </FieldError>
+      )}
+    </PropertyRow>
   );
 }
 
@@ -563,18 +662,18 @@ function ColorChoice({
         disabled={disabled}
         // Choosing the chosen colour again would clear the choice; a tag always has one.
         onValueChange={(next) => next && onChange(next as TagColor)}
-        className='w-full flex-nowrap gap-0'
+        className='w-full flex-nowrap gap-0 sm:-ml-1.5 sm:w-fit'
       >
         {TAG_COLORS.map((color) => (
           <ToggleGroupItem
             key={color}
             value={color}
             aria-label={TAG_COLOR_META[color].label}
-            className='h-11 min-w-0 flex-1 rounded-full p-0 data-[state=on]:bg-transparent sm:h-10'
+            className='group/colour h-11 min-w-0 flex-1 rounded-full p-0 hover:bg-transparent focus-visible:outline-none data-[state=on]:bg-transparent sm:size-10 sm:flex-none'
           >
             <span
               className={cn(
-                'grid aspect-square w-[calc(100%-(--spacing(2)))] max-w-8 place-items-center rounded-full bg-(--tag) text-on-tag ring-offset-2 ring-offset-background in-data-[state=on]:ring-2 in-data-[state=on]:ring-primary max-[359px]:max-w-7 sm:max-w-7',
+                'grid aspect-square w-[calc(100%-(--spacing(2)))] max-w-8 place-items-center rounded-full bg-(--tag) text-on-tag ring-offset-2 ring-offset-background outline-offset-4 outline-ring transition-shadow group-hover/colour:ring-2 group-hover/colour:ring-input group-focus-visible/colour:outline-2 group-data-[state=on]/colour:ring-2 group-data-[state=on]/colour:ring-primary max-[359px]:max-w-7 sm:max-w-7',
                 TAG_COLOR_META[color].className,
               )}
             >

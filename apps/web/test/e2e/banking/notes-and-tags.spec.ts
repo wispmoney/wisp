@@ -219,23 +219,26 @@ test.describe('notes and tags', () => {
     await settings.getByRole('button', {name: /^Rome 2026/}).click();
     await edit.getByRole('button', {name: 'Merge into another tag'}).click();
     const dialog = settings.getByRole('region', {name: 'Merge tag'});
-    await expect(dialog).toContainText('Choose the tag to merge Rome 2026 into.');
-    await expect(dialog.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
+    const confirm = dialog.getByRole('button', {name: 'Merge tag', exact: true});
+    await confirm.click();
+    await expect(dialog.getByRole('alert')).toHaveText('Choose a tag.');
+    await dialog.getByRole('combobox', {name: 'Merge into'}).click();
+    await expect(page.getByRole('option', {name: 'Italy'})).toBeVisible();
+    await expect(page.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
     await page.route('**/bank-transactions/totals*', (route) => route.fulfill({status: 500}));
-    await dialog.getByRole('option', {name: 'Italy'}).click();
+    await page.getByRole('option', {name: 'Italy'}).click();
     // The count's request is retried three times before it fails.
     const countFailure = dialog.getByRole('alert').filter({hasText: "Couldn't count"});
     await expect(countFailure).toBeVisible({timeout: 15_000});
-    const confirm = dialog.getByRole('button', {name: 'Merge into Italy'});
     await expect(confirm).toBeEnabled();
-    const counts = dialog.getByTestId('merge-count');
-    await expect(counts).toHaveText('2 transactions');
+    const result = dialog.getByTestId('merge-result');
+    await expect(result).toContainText('Italy');
+    await expect(result).not.toContainText('transaction');
     await page.unroute('**/bank-transactions/totals*');
     await countFailure.getByRole('button', {name: 'Try again'}).click();
     await expect(countFailure).toBeHidden();
-    await expect(counts).toHaveText('2 to 4 transactions');
-    await expect(dialog.getByText('2 transactions get Italy.')).toBeVisible();
-    await expect(dialog.getByText("Rome 2026 is deleted. This can't be undone.")).toBeVisible();
+    await expect(result).toContainText('4 transactions');
+    await expect(dialog.getByText('Wisp deletes Rome 2026.')).toBeVisible();
     await expectAccessible(page);
     await page.route('**/tags/*/merge', (route) => route.fulfill({status: 500}));
     await confirm.click();
@@ -270,6 +273,7 @@ test.describe('notes and tags', () => {
     await edit.getByRole('button', {name: 'Delete tag'}).click();
     const confirmation = overSettings(page);
     await expect(confirmation.getByRole('heading', {name: 'Delete tag'})).toBeVisible();
+    await expect(confirmation).toContainText('Delete Italy? Wisp removes it from 4 transactions.');
     await page.keyboard.press('Escape');
     await expect(confirmation).toBeHidden();
     await expect(edit).toBeVisible();
@@ -352,6 +356,9 @@ test.describe('notes and tags', () => {
     await tag.click();
     const edit = settings.getByRole('region', {name: 'Edit tag'});
     await expect(edit.getByRole('radio', {name: 'Teal'})).toBeChecked();
+    await edit.getByRole('button', {name: 'Delete tag'}).click();
+    await expect(overSettings(page)).toContainText('Delete Example trip? No transactions have it.');
+    await page.keyboard.press('Escape');
     await edit.getByRole('button', {name: 'Cancel'}).click();
 
     await newTag.click();

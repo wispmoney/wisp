@@ -79,7 +79,7 @@ const data = {
   },
 };
 
-/** Nothing in Settings is wider than the dialog, or scrolls sideways inside it. */
+/** Nothing in Settings, or in a list opened over it, is wider than its box or scrolls sideways inside it. */
 async function expectSettingsFits(settings: Locator) {
   await expect
     .poll(() =>
@@ -506,20 +506,22 @@ for (const {width, theme, text} of [
 
     await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
     const merge = settings.getByRole('region', {name: 'Merge tag'});
-    const keptOption = merge.getByRole('option', {name: kept.name, exact: true});
+    await merge.getByRole('combobox', {name: 'Merge into'}).click();
+    const picker = page.getByRole('dialog', {name: 'Merge into'});
+    const keptOption = picker.getByRole('option', {name: kept.name, exact: true});
     await expect(keptOption).toBeVisible();
-    expect.soft(await overflowing(merge, '[role="option"]')).toEqual([]);
-    await expectSettingsFits(settings);
+    await animationsSettled(picker);
+    expect.soft(await overflowing(picker, '[role="option"]')).toEqual([]);
+    await expectSettingsFits(picker);
     await expectNoHorizontalOverflow(page);
     await capture(page, `tag-merge-${theme}-${width}-${text}`);
 
     await keptOption.click();
-    await expect(merge.getByTestId('merge-count')).toHaveText(
-      `${kept.transactionCount.toLocaleString('en')} to 150,000 transactions`,
-    );
-    const confirm = merge.getByRole('button', {name: `Merge into ${kept.name}`});
+    await expect(picker).toBeHidden();
+    await expect(merge.getByTestId('merge-result')).toContainText('150,000 transactions');
+    const confirm = merge.getByRole('button', {name: 'Merge tag', exact: true});
     await expect(confirm).toBeEnabled();
-    expect.soft(await overflowing(merge, 'button, li, [data-testid="merge-count"]')).toEqual([]);
+    expect.soft(await overflowing(merge, 'button, dl > div')).toEqual([]);
     await expectSettingsFits(settings);
     await expectNoHorizontalOverflow(page);
     await capture(page, `tag-merge-confirm-${theme}-${width}-${text}`);
