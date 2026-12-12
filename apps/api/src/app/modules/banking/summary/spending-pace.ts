@@ -1,7 +1,7 @@
 /**
  * Pure spending-pace math: a month's spending added up day by day, against earlier months added up the same way. The
- * month summary compares with the months before it; Home's usual pace with the complete months before this one. Money
- * is integer cents (`bigint`) throughout and leaves through `formatCents`.
+ * month summary and Home compare with the same usual months, the complete ones before it. Money is integer cents
+ * (`bigint`) throughout and leaves through `formatCents`.
  */
 import {
 	type BaselineDay,
@@ -13,7 +13,8 @@ import {
 	type UsualPace,
 } from '@wisp/contracts';
 
-import {averageCents, daysInMonth, formatCents, previousMonths} from './bank-transaction-summary';
+import {averageCents, daysInMonth, formatCents} from './bank-transaction-summary';
+import {completePeriodsBefore} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
 
@@ -57,18 +58,9 @@ export function summarizeBaseline(totals: readonly bigint[]): BaselineTotal {
  * one run of covered days holds whole, from the 1st to the last day, however long ago.
  */
 export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]): string[] {
-	const complete: string[] = [];
-	const before = previousMonths(month, 1)[0];
-	for (const range of [...coveredDays].reverse()) {
-		const newest = range.to.slice(0, 7) < before ? range.to.slice(0, 7) : before;
-		for (let earlier = newest; earlier >= range.from.slice(0, 7);) {
-			const last = `${earlier}-${daysInMonth(earlier)}`;
-			if (range.from <= `${earlier}-01` && last <= range.to) complete.unshift(earlier);
-			if (complete.length === USUAL_PACE_MONTHS) return complete;
-			earlier = previousMonths(earlier, 1)[0];
-		}
-	}
-	return complete;
+	return completePeriodsBefore(`${month}-01`, 'month', coveredDays, USUAL_PACE_MONTHS).map((start) =>
+		start.slice(0, 7),
+	);
 }
 
 export type HomePaceInput = {

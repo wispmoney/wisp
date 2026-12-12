@@ -48,8 +48,8 @@ const PAGES: PageScan[] = [
   {
     route: '/insights/',
     visitor: 'seeded owner',
-    open: '/insights?period=all',
-    ready: (page) => page.getByRole('link', {name: /^August 2026: in €100/}),
+    open: '/insights?period=2026-08',
+    ready: (page) => page.getByRole('region', {name: 'By category'}).getByRole('link').first(),
   },
   {
     route: '/insights/months/$month',

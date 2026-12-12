@@ -10,6 +10,7 @@ import {
   type BankTransactionTotals,
   type DataCoverage,
   type MerchantRanking,
+  type PeriodSpending,
   REPORTING_CURRENCIES,
   type RecurringSeriesLists,
   type RecurringSummary,
@@ -214,6 +215,22 @@ export async function mockEmptyHome(page: Page) {
     baseCurrency: null,
     days: [],
   } satisfies BankTransactionDayTotals);
+  await page.route('**/bank-transactions/period-spending?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const start = params.get('period') ?? '';
+    return fulfillJson(route, {
+      baseCurrency: null,
+      interval: params.get('interval') as PeriodSpending['interval'],
+      start,
+      end: start,
+      through: null,
+      firstDate: null,
+      lastCoveredDay: null,
+      comparisons: {usual: null, previous: null, lastYear: null},
+      total: {spending: '0.00', usual: null, previous: null, lastYear: null},
+      categories: [],
+    } satisfies PeriodSpending);
+  });
   await page.route('**/bank-transactions/spending-pace?**', (route) => {
     const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';
     return fulfillJson(route, {

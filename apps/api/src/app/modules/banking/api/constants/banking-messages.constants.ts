@@ -54,6 +54,7 @@ export const BANKING_RECURRING_CONTINUATION_CHANGED = 'This recurring payment ch
 export const BANKING_RECURRING_SERIES_KEY_INVALID = 'Recurring payment key must be 32 lowercase hex characters.';
 export const MERCHANT_LOGO_NOT_FOUND = 'Merchant logo not found.';
 export const BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH = "The summary month can't start after the given date.";
+export const PERIOD_SPENDING_FUTURE_PERIOD = "The period can't start after the given date.";
 export const BANKING_BALANCE_TREND_RANGE = rangeMessage('balance trend', BALANCE_TREND_INTERVALS);
 export const BANKING_TRANSACTION_CASH_FLOW_RANGE = rangeMessage('cash flow', CASH_FLOW_INTERVALS);
 export const BANKING_TRANSACTION_BREAKDOWN_RANGE = rangeMessage('breakdown', BREAKDOWN_INTERVALS);

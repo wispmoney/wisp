@@ -40,14 +40,12 @@ export function TagTotalsCard({
   today,
   from,
   to,
-  byYear,
   months,
 }: {
   today: string;
   /** The period's first and last month, `YYYY-MM`. */
   from: string;
   to: string;
-  byYear: boolean;
   months: MonthPoint[] | null;
 }) {
   const [flow, setFlow] = useState<TagFlow>('spending');
@@ -56,7 +54,6 @@ export function TagTotalsCard({
   const columns = tagColumns({
     from,
     to,
-    byYear,
     today,
     incomplete: new Set((months ?? []).filter((point) => !point.complete).map(({month}) => month)),
   });

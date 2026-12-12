@@ -30,6 +30,7 @@ import type {
 	BankTransactionTotals,
 	BankTransactionsResponse,
 	OneOffPurchases,
+	PeriodSpending,
 	SpendingPace,
 	StandsOut,
 } from '@wisp/contracts';
@@ -69,6 +70,7 @@ import {
 	BankTransactionTagsUpdateDto,
 } from './dtos/notes-and-tags.dto';
 import {OneOffPurchasesQueryDto} from './dtos/one-off-purchases-query.dto';
+import {PeriodSpendingQueryDto} from './dtos/period-spending-query.dto';
 import {RecurringSeriesQueryDto} from './dtos/recurring-series.dto';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -139,6 +141,16 @@ export class BankTransactionController {
 		@Query() query: BankTransactionSummaryQueryDto,
 	): Promise<BankTransactionSummary> {
 		return this.bankTransactionSummaryService.getSummary(account, query);
+	}
+
+	@Get('period-spending')
+	@TokenReadable()
+	@Throttle(BROWSING_THROTTLE)
+	getPeriodSpending(
+		@CurrentAccount() account: Account,
+		@Query() query: PeriodSpendingQueryDto,
+	): Promise<PeriodSpending> {
+		return this.bankTransactionSummaryService.getPeriodSpending(account, query);
 	}
 
 	@Get('spending-pace')

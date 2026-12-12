@@ -1,8 +1,6 @@
-import {ChartColumn, Table2} from 'lucide-react';
 import {type ReactNode, useLayoutEffect, useRef, useState} from 'react';
 
 import {Card} from '@/components/ui/card';
-import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {pct, signed, wholeCents} from '@/features/dashboard/utils/format';
@@ -16,8 +14,8 @@ export type FlowBar = {
   spending: number;
   complete: boolean;
   href: string;
-  /** Opens the pair in place of following `href`, for a year, which is a period of this page. */
-  onOpen?: () => void;
+  /** Opens the pair in place of following `href`, as its month is a period of this page. */
+  onOpen: () => void;
 };
 
 const PLOT = 'h-40';
@@ -30,16 +28,10 @@ export function CashFlowCard({
   figures,
   currency,
   bars,
-  unit,
-  view,
-  onViewChange,
 }: {
   figures: {income: number; spending: number; kept: number} | null;
   currency: string | null;
   bars: FlowBar[] | null;
-  unit: 'month' | 'year';
-  view: 'chart' | 'table';
-  onViewChange: (view: 'chart' | 'table') => void;
 }) {
   return (
     <Card
@@ -48,33 +40,7 @@ export function CashFlowCard({
       aria-busy={!figures || undefined}
       className='grid min-w-0 gap-4 p-4'
     >
-      <header className='flex items-center justify-between gap-4'>
-        <h2 className='text-card-title'>Cash flow</h2>
-        {/* Overhangs the title row so the title sits where it does on every other card. */}
-        <ToggleGroup
-          type='single'
-          variant='segment'
-          size='segment'
-          value={view}
-          onValueChange={(next) => {
-            if (next) onViewChange(next === 'table' ? 'table' : 'chart');
-          }}
-          aria-label='Cash flow view'
-          className='-my-1.5 max-sm:-my-2.5 pointer-coarse:-my-2.5'
-        >
-          {(
-            [
-              ['chart', 'Chart', ChartColumn],
-              ['table', 'Table', Table2],
-            ] as const
-          ).map(([value, label, Icon]) => (
-            <ToggleGroupItem key={value} value={value}>
-              <Icon aria-hidden />
-              {label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </header>
+      <h2 className='text-card-title'>Cash flow</h2>
       <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
         <Figure label='In'>
           {figures && (
@@ -93,12 +59,11 @@ export function CashFlowCard({
           {figures && signed(figures.kept, currency)}
         </Figure>
       </dl>
-      {view === 'chart' &&
-        (bars ? (
-          bars.length > 1 && <PairedBars bars={bars} unit={unit} currency={currency} />
-        ) : (
-          <div aria-hidden='true' className='h-52 animate-pulse rounded-md bg-muted' />
-        ))}
+      {bars ? (
+        bars.length > 1 && <PairedBars bars={bars} currency={currency} />
+      ) : (
+        <div aria-hidden='true' className='h-52 animate-pulse rounded-md bg-muted' />
+      )}
     </Card>
   );
 }
@@ -129,15 +94,7 @@ function useWidth() {
   return {ref, width};
 }
 
-function PairedBars({
-  bars,
-  unit,
-  currency,
-}: {
-  bars: FlowBar[];
-  unit: 'month' | 'year';
-  currency: string | null;
-}) {
+function PairedBars({bars, currency}: {bars: FlowBar[]; currency: string | null}) {
   const {ref, width} = useWidth();
   const axis = axisFormatter(currency);
   const ticks = axisTicks(0, Math.max(0, ...bars.flatMap((bar) => [bar.income, bar.spending])));
@@ -191,7 +148,7 @@ function PairedBars({
             ))}
           </div>
           <ol
-            aria-label={`In and out per ${unit}, ${bars[0].name} to ${bars[bars.length - 1].name}`}
+            aria-label={`In and out per month, ${bars[0].name} to ${bars[bars.length - 1].name}`}
             className='relative flex'
           >
             {bars.map((bar, index) => {
@@ -236,7 +193,6 @@ function PairedBars({
                     <a
                       href={bar.href}
                       onClick={(event) => {
-                        if (!bar.onOpen) return;
                         event.preventDefault();
                         bar.onOpen();
                       }}
