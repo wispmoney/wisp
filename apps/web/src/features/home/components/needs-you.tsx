@@ -228,7 +228,7 @@ function Row({
         >
           {action}
           {onClose && (
-            <Button variant='quiet' size='icon' aria-label='Close' onClick={onClose}>
+            <Button variant='ghost' size='icon' aria-label='Close' onClick={onClose}>
               <X aria-hidden='true' />
             </Button>
           )}

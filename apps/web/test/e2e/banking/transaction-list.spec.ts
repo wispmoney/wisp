@@ -1592,8 +1592,11 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
   const panel = await openTransactionFilter(page, 'Merchant');
   const options = panel.getByRole('option');
   const ticked = panel.locator('[role="option"][data-checked]');
-  await expect(panel.getByText('Loading merchants…')).toBeVisible();
-  answer();
+  try {
+    await expect(panel.getByText('Loading merchants…')).toBeVisible();
+  } finally {
+    answer();
+  }
   await expect(options).toHaveText(['Example Payer', 'Example Bakery', 'Example Bookshop']);
   await expect(ticked).toHaveText(['Example Payer']);
 

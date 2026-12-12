@@ -978,7 +978,9 @@ test('grouping by tag shows how much of the period is tagged and each tag’s sh
   expect(filter.get('filter[date][to]')).toBe('2026-11-05');
 });
 
-test('the ring shows what is tagged when refunds cancel other tags out', async ({page}) => {
+test('the ring shows what is tagged, not the only tag listed, when a refund cancels another tag out', async ({
+  page,
+}) => {
   await mockSyntheticHome(page);
   await mockJson(page, '**/tags', [TRIP]);
   await mockJson(page, '**/tags/spending?**', {...tagSpendingOf('2026-11-01'), tagged: '0.00'});
@@ -987,16 +989,61 @@ test('the ring shows what is tagged when refunds cancel other tags out', async (
   await expect(centre).toHaveText('Tagged€0');
   await tagged(page).getByRole('link').hover();
   await expect(centre).toHaveText('Lisbon trip€24020% of spending');
+});
 
-  // One refund of both tags cancels each out, and counts once against what they cover together.
+test('the ring shows what is tagged when one refund cancels every tag out', async ({page}) => {
+  await mockSyntheticHome(page);
+  await mockJson(page, '**/tags', [TRIP]);
   await mockJson(page, '**/tags/spending?**', {
     ...tagSpendingOf('2026-11-01'),
     tags: [],
     tagged: '60.00',
   });
-  await page.reload();
-  await expect(centre).toHaveText('Tagged€605% of spending');
+  await page.goto('/insights?by=tag');
+  await expect(page.getByTestId('donut-centre')).toHaveText('Tagged€605% of spending');
   await expect(page.getByText('No tagged spending in this period.')).toHaveCount(0);
+});
+
+test('when the period’s spending can’t be read, the tags show their amounts and an empty ring', async ({
+  page,
+}) => {
+  await mockSyntheticHome(page);
+  await mockJson(page, '**/tags', [TRIP]);
+  await mockTagSpending(page);
+  await page.route('**/bank-transactions/period-spending?**', (route) =>
+    fulfillJson(route, {message: 'Too Many Requests'}, 429),
+  );
+  await page.goto('/insights?by=tag');
+  await expect(tagged(page).getByRole('listitem')).toHaveText(['Lisbon trip€240']);
+  const centre = page.getByTestId('donut-centre');
+  await expect(centre).toHaveText('Lisbon trip€240');
+  await expect(centre.locator('xpath=..').locator('circle').last()).toHaveAttribute(
+    'stroke-dasharray',
+    /^0 /,
+  );
+});
+
+test('a month of refunds only shows what is tagged without a share', async ({page}) => {
+  await mockSyntheticHome(page);
+  await mockJson(page, '**/tags', [TRIP]);
+  const {tags, ...rest} = tagSpendingOf('2026-11-01');
+  await mockJson(page, '**/tags/spending?**', {
+    ...rest,
+    tagged: '-150.00',
+    tags: [
+      {...tags[0], spending: '-110.00'},
+      {...tags[0], id: '00000000-0000-4000-8000-00000000f102', name: 'Work', spending: '-120.00'},
+    ],
+  });
+  const spending = homeHistory().periodSpendingOf('month', '2026-11-01', '2026-11-05');
+  await mockJson(page, '**/bank-transactions/period-spending?**', {
+    ...spending,
+    total: {...spending.total, spending: '-150.00'},
+    categories: [{...spending.categories[0], spending: '-150.00'}],
+  });
+  await page.goto('/insights?by=tag');
+  await expect(tagged(page).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByTestId('donut-centre')).toHaveText('Tagged−€150');
 });
 
 test('the tags wait for the period’s spending, which their shares are measured against', async ({

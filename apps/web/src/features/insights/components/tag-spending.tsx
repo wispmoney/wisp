@@ -80,9 +80,7 @@ export function TagSpending({
   const shown = tagShare ?? {label: 'Tagged', cents: toCents(tagged)};
   return (
     <div ref={listRef}>
-      <ShareLayout
-        donut={total > 0 && <TagRing shown={shown} total={total} currency={baseCurrency} />}
-      >
+      <ShareLayout donut={<TagRing shown={shown} total={total} currency={baseCurrency} />}>
         {count > 0 && (
           <SpendingList>
             {rows.map((tag) => (

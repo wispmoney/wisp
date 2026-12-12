@@ -66,8 +66,7 @@ export function PeriodStepper({
       </Button>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          {/* As wide as the longest month, so the arrows stay put while stepping. */}
-          <Button variant='ghost' size='title' className='w-[11.5em]'>
+          <Button variant='ghost' size='period'>
             <span aria-live='polite' className='truncate'>
               <span className='@max-[16rem]:hidden'>{period.label}</span>
               {/* Large text on a small phone leaves no room for a long month's name. */}
@@ -147,7 +146,7 @@ function PeriodChoices({period, firstMonth, today, onChange}: PeriodProps) {
       <ToggleGroup
         type='single'
         variant='segment'
-        size='segment'
+        size='cell'
         aria-label='Month or year'
         className='mt-1 grid grid-cols-3'
         value={period.at}

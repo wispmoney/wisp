@@ -80,7 +80,7 @@ function OneOffCategory({item}: {item: StandsOutItem}) {
   return (
     <>
       {' · '}
-      <BankTransactionCategoryIcon category={category} className='mr-1 size-3.5 align-[-0.125em]' />
+      <BankTransactionCategoryIcon category={category} inline />
       {categoryLabel(category)}
     </>
   );

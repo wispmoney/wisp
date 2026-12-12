@@ -18,11 +18,11 @@ export function TagRing({
   currency,
 }: {
   shown: TagShare;
-  /** Cents of the whole period, above zero. */
+  /** Cents of the whole period; zero without spending to take a share of. */
   total: number;
   currency: string | null;
 }) {
-  const share = shown.cents / total;
+  const share = total > 0 ? shown.cents / total : 0;
   // A part that is there shows, however small.
   const arc = share > 0 ? Math.max(MIN_ARC, Math.min(1, share) * AROUND) : 0;
   return (

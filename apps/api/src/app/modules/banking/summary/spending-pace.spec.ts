@@ -121,6 +121,21 @@ describe('usual pace', () => {
 		expect(pace.daily.at(-1)).toEqual({day: 14, spending: '5.00', cumulative: '30.00'});
 	});
 
+	it('counts whole months in the usual month, past the last day of a shorter one', () => {
+		const spending = new Map([
+			['2025-12', cents({10: 1000, 30: 4000})],
+			['2026-01', cents({10: 2000, 31: 5000})],
+		]);
+		const pace = buildHomePace({
+			month: '2026-02',
+			asOf: '2026-02-12',
+			lastCoveredDay: '2026-02-12',
+			coveredDays: covered('2025-12-01', '2026-02-12'),
+			spending,
+		});
+		expect(pace.usual).toMatchObject({byLastCoveredDay: '15.00', month: '60.00'});
+	});
+
 	it('shows no usual pace under two complete months', () => {
 		const spending = new Map([
 			['2026-08', cents({20: 5000})],

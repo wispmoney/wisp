@@ -61,7 +61,7 @@ export function TransactionListRow({
                 <BankTransactionCategoryIcon
                   category={transaction.category}
                   uncategorized={uncategorized}
-                  className='mr-1 size-3.5 align-[-0.125em]'
+                  inline
                 />
                 {uncategorized ? <span className='text-warning'>{category}</span> : category}
               </>

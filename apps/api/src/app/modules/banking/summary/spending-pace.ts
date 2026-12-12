@@ -95,6 +95,9 @@ export function buildHomePace({month, asOf, lastCoveredDay, coveredDays, spendin
 				? []
 				: months.map((earlier) => ({days: daysInMonth(earlier), daily: spending.get(earlier) ?? new Map()})),
 	});
+	const usualTotals = months.map((earlier) =>
+		[...(spending.get(earlier)?.values() ?? [])].reduce((sum, cents) => sum + cents, 0n),
+	);
 	const uncovered = uncoveredDays(month, Math.max(throughDay, Number(asOf.slice(8)) - 1), coveredDays);
 	if (pace.baseline.length === 0) return {daily: pace.daily, uncovered, usual: null};
 	return {
@@ -104,7 +107,8 @@ export function buildHomePace({month, asOf, lastCoveredDay, coveredDays, spendin
 			months,
 			daily: pace.baseline,
 			byLastCoveredDay: throughDay === 0 ? formatCents(0n) : pace.baseline[throughDay - 1].average,
-			month: pace.baseline[monthDays - 1].average,
+			// Not the last point of the line, which leaves out the last days of months longer than this one.
+			month: formatCents(averageCents(usualTotals)),
 		},
 	};
 }

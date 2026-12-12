@@ -4,7 +4,12 @@ import {createAccount} from '../data/account.data';
 import {mockSyntheticHome} from '../data/home-history.data';
 import {expect, test} from '../fixtures';
 import {shownPeriod} from '../utils/insights';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  dragFingerDown,
+  expectNoHorizontalOverflow,
+} from '../utils/layout';
 import {settingsDialog} from '../utils/settings';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
@@ -275,6 +280,26 @@ test('Insights period choices are finger-sized and select quietly', async ({page
     [],
   );
   await expectNoHorizontalOverflow(page);
+});
+
+test('on a short phone a swipe scrolls the period choices to the whole year', async ({page}) => {
+  test.skip(
+    page.context().browser()?.browserType().name() !== 'chromium',
+    'Touches are sent through Chromium CDP.',
+  );
+  await page.setViewportSize({width: 320, height: 400});
+  await mockSyntheticHome(page);
+  await page.goto('/insights');
+  await shownPeriod(page, 'November 2026').tap();
+  const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
+  const year = periods.getByRole('radio', {name: 'All of 2026'});
+  await expect(year).not.toBeInViewport({ratio: 1});
+  await animationsSettled(periods);
+  const box = await boxOf(periods);
+  await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + box.height - 20}, -200);
+  await expect(year).toBeInViewport({ratio: 1});
+  await year.tap();
+  await expect(shownPeriod(page, '2026')).toBeVisible();
 });
 
 test('reduced-motion touch selections commit quietly', async ({page}) => {
