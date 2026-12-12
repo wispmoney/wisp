@@ -125,19 +125,22 @@ test.describe('Import reminders', () => {
       await expect(day).toBeEnabled();
       let release!: () => void;
       api.held = new Promise((resolve) => (release = resolve));
-      await day.click();
-      // A dropdown on desktop, a sheet that scrolls to every day on phones.
-      if (viewport.name === 'phone') {
-        const days = page.getByRole('dialog', {name: 'Day of the month'});
-        await days.getByRole('radio').first().hover();
-        await page.mouse.wheel(0, 3000);
-        await expect(days.getByRole('radio').last()).toBeInViewport({ratio: 1});
-        await days.getByRole('radio', {name: '12th', exact: true}).click();
-      } else {
-        await page.getByRole('option', {name: '12th', exact: true}).click();
+      try {
+        await day.click();
+        // A dropdown on desktop, a sheet that scrolls to every day on phones.
+        if (viewport.name === 'phone') {
+          const days = page.getByRole('dialog', {name: 'Day of the month'});
+          await days.getByRole('radio').first().hover();
+          await page.mouse.wheel(0, 3000);
+          await expect(days.getByRole('radio').last()).toBeInViewport({ratio: 1});
+          await days.getByRole('radio', {name: '12th', exact: true}).click();
+        } else {
+          await page.getByRole('option', {name: '12th', exact: true}).click();
+        }
+        await expect(day).toHaveText('Saving…');
+      } finally {
+        release();
       }
-      await expect(day).toHaveText('Saving…');
-      release();
       await expect(day).toHaveText('Send on the 12th');
       await rows.nth(0).getByRole('switch').click();
       await expect(rows.nth(0).getByRole('switch')).toBeEnabled();
@@ -159,7 +162,7 @@ test.describe('Import reminders', () => {
     });
   }
 
-  test('a new day that saves for only some accounts is reported once, and each account shows the day it has', async ({
+  test('a new day that saves for only some accounts is reported once, and the day field says the days differ', async ({
     page,
   }) => {
     await mockSyntheticHome(page, {connections: [FILES], reviewCounts: EMPTY_REVIEW_COUNTS});
@@ -179,11 +182,14 @@ test.describe('Import reminders', () => {
     let release!: () => void;
     api.held = new Promise((resolve) => (release = resolve));
     const failed = page.waitForResponse(`${API_URL}/import-reminders/${ids[0]}`);
-    await day.click();
-    await page.getByRole('option', {name: '12th', exact: true}).click();
-    await (await failed).finished();
-    await expect(day).toHaveText('Saving…');
-    release();
+    try {
+      await day.click();
+      await page.getByRole('option', {name: '12th', exact: true}).click();
+      await (await failed).finished();
+      await expect(day).toHaveText('Saving…');
+    } finally {
+      release();
+    }
     const failure = page.getByText("Couldn't save the import reminder. Try again.");
     await expect(failure).toBeVisible();
     expect(await countAfterToasts(page, failure)).toBe(1);
