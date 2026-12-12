@@ -54,6 +54,13 @@ export function periodMonths(asked: string | undefined, firstMonth: string, this
   };
 }
 
+/** The calendar month or year a period of {@link periodMonths} is, as Insights reads it; null for a span of months. */
+export function calendarPeriod(period: string, thisMonth: string) {
+  const at = period === 'month' ? thisMonth : period;
+  if (MONTH_PATTERN.test(at)) return {interval: 'month', start: `${at}-01`} as const;
+  return /^\d{4}$/.test(at) ? ({interval: 'year', start: `${at}-01-01`} as const) : null;
+}
+
 export function formatPeriodSpan(from: string, to: string) {
   return from === to ? formatMonth(from) : `${formatMonth(from)} – ${formatMonth(to)}`;
 }

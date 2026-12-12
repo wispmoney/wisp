@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 import type {
   BankTransaction,
+  BankTransactionBreakdown,
   PeriodSpending,
   RecurringChange,
   TagSpending,
@@ -266,6 +267,47 @@ test('a category with nothing spent is in no list, and the donut names it when i
   await expect(rows(page)).toHaveText([/^Housing and utilities/, /^Shopping/]);
 });
 
+test('a month whose data stops early counts the same days on a category’s page', async ({page}) => {
+  const history = homeHistory();
+  await mockSyntheticHome(page, {history});
+  await page.route('**/bank-transactions/period-spending?**', (route) => {
+    const spending = history.periodSpendingOf('month', '2026-10-01', '2026-11-05');
+    return fulfillJson(route, {
+      ...spending,
+      through: '2026-10-20',
+      categories: spending.categories.map((item) =>
+        item.category === 'GROCERIES' ? {...item, spending: '30.00'} : item,
+      ),
+    } satisfies PeriodSpending);
+  });
+  // Through the whole month there is €10 more, after the last covered day.
+  await page.route('**/bank-transactions/breakdown?**', (route) => {
+    const amount = new URL(route.request().url()).searchParams.get('to') === '2026-10-20' ? 30 : 40;
+    return fulfillJson(route, {
+      baseCurrency: 'EUR',
+      interval: 'month',
+      by: 'category',
+      periods: history.breakdown.month.category.map((period) =>
+        period.start === '2026-10-01'
+          ? {
+              ...period,
+              parts: [{key: 'GROCERIES', label: 'GROCERIES', amount: `${amount}.00`, count: 1}],
+            }
+          : period,
+      ),
+    } satisfies BankTransactionBreakdown);
+  });
+  await page.goto('/insights?period=2026-10');
+  const row = rows(page).filter({hasText: 'Groceries'});
+  await expect(row).toContainText('€30');
+
+  expect(await listedDates(page, () => row.getByRole('link').click())).toEqual([
+    '2026-10-01',
+    '2026-10-20',
+  ]);
+  await expect(page.getByTestId('category-figure').first()).toHaveText('Spent€30');
+});
+
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true, viewport: {width: 390, height: 844}});
 
@@ -379,9 +421,12 @@ test('a month lists its one-off purchases and what changed in its bills, each op
     'Example Watch22 Mar · Uncategorized€200.00',
     'Example Lamp24 Mar · Uncategorized€150.00',
   ]);
-  const uncategorized = oneOffs(page).getByText('Uncategorized', {exact: true});
+  const uncategorized = oneOffs(page)
+    .getByRole('listitem')
+    .filter({hasText: 'Example Watch'})
+    .getByText('Uncategorized', {exact: true});
   await expect(uncategorized).toHaveClass(/text-warning/);
-  await expect(uncategorized).toHaveCount(1);
+  await expect(oneOffs(page).locator('.text-warning', {hasText: 'Uncategorized'})).toHaveCount(1);
   // At March's prices: the phone went up again since, and the gym costs more now.
   await expect(changes(page).getByRole('listitem')).toHaveText([
     'Example Mobile went up €2.50€15.00 from 14 Mar',

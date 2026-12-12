@@ -6,15 +6,16 @@ import {useHistoryMonths} from './use-history-months';
 
 /**
  * The whole history a category's page cuts each period from, as of the local date `today`: {@link useHistoryMonths}
- * and spending by category, by month. Read once, so switching the period asks for nothing new.
+ * and spending by category, by month, through `to`. Read once, so switching the period asks for nothing new, unless the
+ * data of one stops early.
  */
-export function useInsightsHistory(today: string) {
+export function useInsightsHistory(today: string, to = today) {
   const {history, ...read} = useHistoryMonths(today);
   const {breakdown, isError, error, refetch} = useGetBankTransactionBreakdown(
     'month',
     'category',
     historyFrom(today),
-    today,
+    to,
     today,
   );
   const accepted = useSettledCurrencyAccepted();

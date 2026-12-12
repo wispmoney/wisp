@@ -206,7 +206,7 @@ export class BankTransactionSummaryService {
 			categories: spentOn.sort(compareCategories).map(([category, {cents, count}]): PeriodSpendingCategory => ({
 				category,
 				count,
-				isNew: !spentBefore.has(category),
+				isNew: !NO_BASELINE_CATEGORIES.has(category) && !spentBefore.has(category),
 				...compareSpending(
 					cents,
 					NO_BASELINE_CATEGORIES.has(category) ? NO_COMPARISONS : periods,

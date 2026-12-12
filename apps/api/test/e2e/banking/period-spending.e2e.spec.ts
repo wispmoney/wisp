@@ -108,7 +108,7 @@ describe('Period spending', () => {
 				{
 					category: 'UNCATEGORIZED',
 					count: 1,
-					isNew: true,
+					isNew: false,
 					spending: '4.00',
 					usual: null,
 					previous: null,
@@ -117,7 +117,7 @@ describe('Period spending', () => {
 				{
 					category: 'REFUND',
 					count: 1,
-					isNew: true,
+					isNew: false,
 					spending: '-3.00',
 					usual: null,
 					previous: null,

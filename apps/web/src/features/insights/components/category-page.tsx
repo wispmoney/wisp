@@ -26,11 +26,18 @@ import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-
 import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
+import {useHistoryMonths} from '../api/use-history-months';
 import {useInsightsHistory} from '../api/use-insights-history';
+import {usePeriodSpending} from '../api/use-period-spending';
 import type {InsightsSearch, InsightsSubPageSearch} from '../types/insights-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
 import {insightsSearch, periodSearch} from '../utils/insights-links';
-import {formatPeriodSpan, periodMonths, periodOptions} from '../utils/insights-period';
+import {
+  calendarPeriod,
+  formatPeriodSpan,
+  periodMonths,
+  periodOptions,
+} from '../utils/insights-period';
 import {insightsPeriod} from '../utils/spending-period';
 import {CategoryBars} from './category-bars';
 import {InsightsBackLink} from './insights-back-link';
@@ -108,20 +115,32 @@ function CategoryReport({
 }) {
   const today = useLocalDate();
   const thisMonth = today.slice(0, 7);
-  const read = useInsightsHistory(today);
-  const {history, categories} = read;
+  const {history} = useHistoryMonths(today);
   const navigate = useNavigate();
   const router = useRouter();
   const firstMonth = history?.months[0] ?? thisMonth;
   const {period, from, to} = periodMonths(search.period?.toString(), firstMonth, thisMonth);
   const options = periodOptions(firstMonth, thisMonth, period);
+  const end = monthDates(to).to;
+  const lastDay = end < today ? end : today;
+  const calendar = calendarPeriod(period, thisMonth);
+  const counted = usePeriodSpending(
+    calendar?.interval ?? 'month',
+    calendar?.start ?? `${thisMonth}-01`,
+    today,
+    !!history && !!calendar,
+  );
+  // Insights counts a month or year through its last covered day, so this page of it stops there too.
+  const through = (calendar && counted.spending?.through) ?? lastDay;
+  const waiting = !history || (!!calendar && !counted.spending && !counted.isError);
+  const read = useInsightsHistory(today, through < lastDay ? through : undefined);
+  const categories = waiting ? null : read.categories;
   const kept = {...periodSearch(period), compare: search.compare, tab: search.tab};
   const monthSearch = (month: string): InsightsSearch => ({
     period: insightsPeriod(month, today),
     compare: search.compare,
   });
-  const end = monthDates(to).to;
-  const range = {from: `${from}-01`, to: end < today ? end : today};
+  const range = waiting ? null : {from: `${from}-01`, to: through};
   const figures = categories
     ? categoryBars(categories, category, from, to, {
         monthHref: (month) =>
@@ -150,7 +169,7 @@ function CategoryReport({
       params: {category},
       search: {...periodSearch(next), compare: search.compare, tab: search.tab},
     });
-  const span = history ? formatPeriodSpan(from, to) : ' ';
+  const span = waiting ? ' ' : formatPeriodSpan(from, through.slice(0, 7));
   const currency = history?.currency ?? null;
 
   if (read.isError || (!categories && read.categoriesError))
@@ -204,12 +223,12 @@ function CategoryReport({
               <div aria-hidden='true' className='h-52 animate-pulse rounded-md bg-muted' />
             )}
           </Card>
-          <CategoryTransactions category={category} range={history ? range : null} />
+          <CategoryTransactions category={category} range={range} />
         </div>
         <aside aria-label='Category rail' className='grid min-w-0 gap-3'>
           <CategoryMerchants
             category={category}
-            range={history ? range : null}
+            range={range}
             onSelect={(merchant) =>
               void navigate({
                 to: '/insights',

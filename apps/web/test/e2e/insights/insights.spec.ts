@@ -97,7 +97,8 @@ test.describe('Insights over the seeded history', () => {
     ).searchParams;
     expect(JSON.parse(all.get('categories')!)).toEqual([top.category]);
 
-    const perMonth = page.getByRole('list', {name: /^Spent per month, .+ 2026 to October 2026$/});
+    await page.getByRole('radio', {name: '12 months'}).click();
+    const perMonth = page.getByRole('list', {name: /^Spent per month, .+ to October 2026$/});
     await expect(perMonth.getByRole('link', {name: /^September 2026:/})).toBeVisible();
     const caption = await boxOf(perMonth.getByText('Sep', {exact: true}));
     await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
@@ -106,6 +107,7 @@ test.describe('Insights over the seeded history', () => {
     await page.getByRole('button', {name: 'Previous month'}).click();
     await expect(page).toHaveURL('/insights?period=2026-08');
     await expect(figure).toContainText('Spent in August 2026');
+    await page.goBack();
     await page.goBack();
     await page.goBack();
     await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();

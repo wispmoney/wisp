@@ -217,7 +217,7 @@ export type ComparedSpending = {spending: string} & Record<SpendingComparison, s
 export type PeriodSpendingCategory = {
 	category: BankTransactionCategoryFilterValue;
 	count: number;
-	/** Nothing was spent on it before this period. */
+	/** Nothing was spent on it before this period. Never for refunds and uncategorized. */
 	isNew: boolean;
 } & ComparedSpending;
 

@@ -417,7 +417,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         .map(([category, amount]) => ({
           category: category as PeriodSpending['categories'][number]['category'],
           count: 1,
-          isNew: !before[category],
+          isNew: !before[category] && !/^(UNCATEGORIZED|REFUND)$/.test(category),
           spending: money(amount),
           ...(category === 'UNCATEGORIZED' || category === 'REFUND'
             ? {usual: null, previous: null, lastYear: null}

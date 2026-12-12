@@ -6,7 +6,12 @@ import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interva
 import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {api} from '@/utils/api';
 
-export function usePeriodSpending(interval: BreakdownInterval, period: string, asOf: string) {
+export function usePeriodSpending(
+  interval: BreakdownInterval,
+  period: string,
+  asOf: string,
+  enabled = true,
+) {
   const accepted = useSettledCurrencyAccepted();
   const {data, isError, error, refetch} = useQuery({
     queryKey: dashboardQueryKeys.periodSpending(interval, period, asOf),
@@ -14,6 +19,7 @@ export function usePeriodSpending(interval: BreakdownInterval, period: string, a
       const params = new URLSearchParams({interval, period, asOf} satisfies PeriodSpendingQuery);
       return api.get<PeriodSpending>(`/bank-transactions/period-spending?${params.toString()}`);
     },
+    enabled,
     refetchInterval: HOME_REFRESH_INTERVAL_MS,
     staleTime: HOME_REFRESH_INTERVAL_MS,
     refetchOnReconnect: 'always',
