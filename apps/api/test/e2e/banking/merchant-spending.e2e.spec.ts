@@ -225,7 +225,7 @@ describe('Merchant spending', () => {
 		const byName = await ownerAgent.get('/merchants').query({search: 'Exämple'}).expect(200);
 		expect(byName.body.merchants.map(({id}: {id: string}) => id)).toEqual([FRIEND]);
 		// Logos are looked up for the page only.
-		const logos = jest.spyOn(app.get(MerchantLogoService), 'getLogoUrls');
+		const logos = jest.spyOn(app.get(MerchantLogoService), 'getLogos');
 		try {
 			const page = await ownerAgent.get('/merchants').query({offset: '1', limit: '1'}).expect(200);
 			expect(page.body).toMatchObject({total: 3, merchants: [{id: BURGER}]});
@@ -489,6 +489,7 @@ describe('Merchant spending', () => {
 						name: 'example market',
 						kind: 'MERCHANT',
 						logoUrl: null,
+						logoColor: null,
 						count: 3,
 						mainCategory: 'GIFTS_AND_DONATIONS',
 						isNew: false,
@@ -502,6 +503,7 @@ describe('Merchant spending', () => {
 						name: 'example cafe',
 						kind: 'MERCHANT',
 						logoUrl: null,
+						logoColor: null,
 						count: 2,
 						mainCategory: 'EATING_OUT',
 						isNew: true,
@@ -515,6 +517,7 @@ describe('Merchant spending', () => {
 						name: 'example depot',
 						kind: 'MERCHANT',
 						logoUrl: null,
+						logoColor: null,
 						count: 1,
 						mainCategory: null,
 						isNew: false,

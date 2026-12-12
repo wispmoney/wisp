@@ -527,6 +527,8 @@
     --data-series-primary: var(--grey-10a);
     --data-series-secondary: var(--grey-7);
     --data-in: var(--green-chart);
+    /* OKLCH lightness of a brand's hue in a chart: the middle of the category colours'. */
+    --data-brand-lightness: 0.56;
 
     --categoryColor-housing: var(--hue-housing);
     --categoryColor-home-improvement: var(--hue-home-improvement);
@@ -614,6 +616,7 @@
     --data-series-primary: var(--graphite-dark);
     --data-series-secondary: var(--grey-dark-6);
     --data-in: var(--green-dark-11);
+    --data-brand-lightness: 0.765;
 
     --categoryColor-housing: var(--hue-dark-housing);
     --categoryColor-home-improvement: var(--hue-dark-home-improvement);

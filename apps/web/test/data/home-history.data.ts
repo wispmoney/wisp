@@ -765,6 +765,7 @@ export const rankedMerchant = (
   name,
   kind: 'MERCHANT',
   logoUrl: null,
+  logoColor: null,
   count: 1,
   mainCategory: null,
   isNew: false,
