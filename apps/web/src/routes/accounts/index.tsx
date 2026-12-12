@@ -37,7 +37,6 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
-import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
@@ -162,7 +161,7 @@ function AccountsIndex() {
         <div data-testid='accounts-page'>
           <AccountsHeader
             attention={attentionCount(connections, now, bankSync)}
-            total={total ? formatCurrency(total.amount, total.currency) : undefined}
+            total={total}
             showTotal={pastTotal}
           />
           <div className='mt-4 grid grid-cols-1 gap-4'>

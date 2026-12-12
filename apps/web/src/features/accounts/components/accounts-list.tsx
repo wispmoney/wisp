@@ -54,7 +54,7 @@ export function AccountsHeader({
 }: {
   attention: number;
   /** Today's total across all accounts, when it adds up. */
-  total: string | undefined;
+  total: Money | null;
   /** The total's own figure has scrolled under the row. */
   showTotal: boolean;
 }) {
@@ -87,7 +87,7 @@ export function AccountsHeader({
         <span
           aria-hidden='true'
           data-shown={showTotal || undefined}
-          data-total={total}
+          data-total={money(total)}
           data-testid='accounts-header-total'
           className='pointer-events-none ml-auto shrink-0 numeric text-body text-muted-foreground opacity-0 transition-opacity duration-200 not-lg:hidden after:content-[attr(data-total)] data-shown:opacity-100 motion-reduce:transition-none [@media(max-height:30rem)]:hidden'
         />
