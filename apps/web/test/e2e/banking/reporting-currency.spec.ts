@@ -611,7 +611,7 @@ test.describe('fully mocked', () => {
       await answered;
     };
 
-    await open('/insights', '/merchants?');
+    await open('/insights/categories/GROCERIES', '/merchants?');
     const top = page.getByRole('region', {name: 'Top merchants'});
     await expect(top.getByText('Loading merchants')).toBeVisible();
     await expect(top.getByRole('listitem')).toHaveCount(0);

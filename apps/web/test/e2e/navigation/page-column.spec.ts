@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {HOME_CONNECTION, homeHistory, mockSyntheticHome} from '../../data/home-history.data';
+import {HOME_CONNECTION, mockSyntheticHome} from '../../data/home-history.data';
 import {demoRecurring, mockRecurringPage} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockJson} from '../../utils/api-mocks';
@@ -112,7 +112,7 @@ for (const width of [320, 390]) {
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
       ['/transactions', 'Transactions', page.getByTestId('ledger-day-label').first()],
-      ['/insights', 'Insights', page.getByRole('region', {name: 'Cash flow'})],
+      ['/insights', 'Insights', page.getByRole('region', {name: 'By category'})],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
@@ -158,7 +158,6 @@ test('starts the title and the first line under it at the same heights on Transa
   expect(transactions).not.toBeNull();
   for (const [name, ready] of [
     ['Recurring', page.getByRole('region', {name: /^Left to pay/})],
-    ['Insights', page.getByRole('radio', {name: '12 months'})],
     ['Accounts', page.getByTestId(/^account-row-/).first()],
   ] as const) {
     await page.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name}).click();
@@ -167,6 +166,14 @@ test('starts the title and the first line under it at the same heights on Transa
     await expectLoaded(page);
     expect(layoutShifts(transactions, await titleAndFirstLine(page)), name).toEqual([]);
   }
+  // Insights starts with a row of controls, taller than a line of text.
+  await page
+    .getByRole('navigation', {name: 'Primary'})
+    .getByRole('link', {name: 'Insights'})
+    .click();
+  const step = await boxOf(page.getByRole('button', {name: 'Previous month'}));
+  const heading = await boxOf(page.getByRole('heading', {name: 'Insights', level: 1}));
+  expect({title: heading.y, firstLine: step.y}).toEqual(transactions);
 });
 
 test('keeps the title row of Recurring and Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and on Accounts the total once its figure scrolls under', async ({
@@ -248,28 +255,4 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
   expect(totalBox.x + totalBox.width).toBeCloseTo(bankTotalBox.x + bankTotalBox.width, 1);
   await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));
   await expect(total).toHaveCSS('opacity', '0');
-});
-
-test('with twenty years of history, Insights keeps its periods on the title line, scrolling sideways clear of the title', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 1024, height: 768});
-  await mockPages(page);
-  await mockSyntheticHome(page, {history: homeHistory({firstMonth: '2005-01'})});
-  await page.goto('/insights');
-  await expectLoaded(page);
-  const periods = page.getByRole('radiogroup', {name: 'Period'});
-  await expect(periods.getByRole('radio', {name: '2005'})).toBeAttached();
-  await periods.getByRole('radio', {name: 'All'}).click();
-  await expect(periods.getByRole('radio', {name: 'All'})).toBeInViewport();
-  const layout = await periods.evaluate((group) => {
-    const header = group.closest('header')!;
-    let strip: Element = group;
-    while (strip.parentElement!.parentElement !== header) strip = strip.parentElement!;
-    const title = header.querySelector('h1')!.getBoundingClientRect();
-    const shown = strip.getBoundingClientRect();
-    return {rowHeight: header.getBoundingClientRect().height, gap: shown.left - title.right};
-  });
-  expect(layout.rowHeight).toBe(48);
-  expect(layout.gap).toBeGreaterThanOrEqual(8);
 });

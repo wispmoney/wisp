@@ -225,6 +225,8 @@ export type PeriodSpending = {
 	through: string | null;
 	/** The owner's first transaction; null without any. */
 	firstDate: string | null;
+	/** The last day up to `asOf` that their data covers, also after `end`; null with none. */
+	lastCoveredDay: string | null;
 	/**
 	 * The first days of the periods each comparison averages, oldest first, and their whole spending. Usual is null under
 	 * `MIN_USUAL_PERIODS` complete periods, `lastYear` for a year, and all of them without a counted day.

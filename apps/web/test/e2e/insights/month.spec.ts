@@ -42,7 +42,7 @@ test('a month shows its money, where it went against the usual, where it came fr
   );
 
   const went = view.getByRole('region', {name: 'Where it went'});
-  await expect(went).toContainText('usual, last 12 months');
+  await expect(went).toContainText('usual, over 6 months');
   const categories = went.getByRole('link');
   await expect(categories).toHaveCount(7);
   await expect(categories.nth(0)).toHaveText('Travel€1,500none usually');
@@ -250,16 +250,20 @@ for (const {view, failing, url, title} of [
     );
   });
 
-test('a month without a full year of history before it has no usual', async ({page, homePage}) => {
+test('a month with fewer than two complete months before it has no usual', async ({
+  page,
+  homePage,
+}) => {
   await mockSyntheticHome(page, {history: homeHistory({sourceLogos: true})});
   await mockSourceLogo(page);
-  await page.goto('/insights/months/2025-06');
-
-  const view = homePage.monthPage('June 2025');
-  await expect(view.getByRole('region', {name: 'The month'})).toContainText('Kept+€5,000');
-  const went = view.getByRole('region', {name: 'Where it went'});
+  await page.goto('/insights/months/2025-01');
+  const went = homePage.monthPage('January 2025').getByRole('region', {name: 'Where it went'});
   await expect(went.getByRole('link').first()).toHaveText('Housing and utilities€1,200');
   await expect(went).not.toContainText('usual');
+
+  await page.goto('/insights/months/2025-06');
+  const view = homePage.monthPage('June 2025');
+  await expect(view.getByRole('region', {name: 'The month'})).toContainText('Kept+€5,000');
   const came = view.getByRole('region', {name: 'Where it came from'});
   await expect(came.getByRole('link')).toHaveText([
     'Example Bonus€4,000',
@@ -290,7 +294,7 @@ test('the running month reads as so far, against the usual by this day of the mo
     'In€0Out€1,300Kept so far−€1,300Balance now€24,200−€1,300 on Oct',
   );
   const went = view.getByRole('region', {name: 'Where it went'});
-  await expect(went).toContainText('usual by this day, last 3 months');
+  await expect(went).toContainText('usual by this day, over 6 months');
   await expect(went.getByRole('link')).toHaveText([
     'Housing and utilities€1,2000% on usual',
     'Groceries€100none usually',
@@ -333,25 +337,22 @@ test('a month goes back to Insights, over the period it was opened with', async 
   homePage,
 }) => {
   await mockSyntheticHome(page);
-  await page.goto('/');
-  // Home's spending pace opens this month over This month.
-  await homePage.paceCard.getByRole('link', {name: 'Insights'}).click();
-  await expect(page).toHaveURL('/insights/months/2026-11?period=month');
+  await page.goto('/insights/months/2026-11?period=month');
   await expect(homePage.monthPage('November 2026')).toBeVisible();
   await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
-  await expect(page).toHaveURL('/insights?period=month');
-  await expect(page.getByRole('radio', {name: 'This month'})).toBeChecked();
+  await expect(page).toHaveURL('/insights');
+  await expect(page.getByTestId('spending-figure')).toContainText('Spent in November 2026');
 
-  await page.goto('/insights/months/2026-09?period=6m');
+  await page.goto('/insights/months/2026-09?period=2026&compare=previous');
   await expect(homePage.monthPage('September 2026')).toBeVisible();
   await page.getByRole('button', {name: 'Next month'}).click();
-  await expect(page).toHaveURL('/insights/months/2026-10?period=6m');
+  await expect(page).toHaveURL('/insights/months/2026-10?period=2026&compare=previous');
   await homePage
     .monthPage('October 2026')
     .getByRole('link', {name: 'Insights', exact: true})
     .click();
-  await expect(page).toHaveURL('/insights?period=6m');
-  await expect(page.getByRole('radio', {name: '6 months'})).toBeChecked();
+  await expect(page).toHaveURL('/insights?period=2026&compare=previous');
+  await expect(page.getByTestId('spending-figure')).toContainText('Spent in 2026');
 });
 
 test('a link to a month over Home opens the month’s page', async ({page, homePage}) => {
@@ -379,7 +380,7 @@ test('a merchant opens its details in Insights', async ({page, homePage}) => {
     .getByRole('region', {name: 'Biggest merchants'});
   await expect(merchants.getByRole('button')).toHaveCount(2);
   await merchants.getByRole('button', {name: /Example Market/}).click();
-  await expect(page).toHaveURL(new RegExp(`/insights\\?merchant=${MARKET_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/insights\\?period=2026-10&merchant=${MARKET_ID}$`));
 });
 
 test('a month outside the history says so', async ({page, homePage}) => {
@@ -396,7 +397,7 @@ test('an address with an invalid month opens Insights over its period', async ({
   await mockSyntheticHome(page);
   await page.goto('/insights/months/2026-13?period=2025');
   await expect(page).toHaveURL('/insights?period=2025');
-  await expect(page.getByRole('radio', {name: '2025'})).toBeChecked();
+  await expect(page.getByTestId('spending-figure')).toContainText('Spent in 2025');
 });
 
 for (const width of [1440, 390, 320]) {

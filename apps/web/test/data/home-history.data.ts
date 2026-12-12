@@ -14,6 +14,7 @@ import type {
   DataCoverage,
   MerchantGroupsResponse,
   MerchantRanking,
+  PeriodSpending,
   RecurringSeries,
   RecurringSeriesLists,
   RecurringSummary,
@@ -345,7 +346,8 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
           ([key]) => throughDay >= (key === 'HOUSING_AND_UTILITIES' ? 1 : 15),
         ),
       );
-    const baselineMonths = monthsBetween(firstMonth, month).slice(-4, -1);
+    const earlierMonths = monthsBetween(firstMonth, month).slice(-7, -1);
+    const baselineMonths = earlierMonths.length < 2 ? [] : earlierMonths;
     const spending = spendingOf(month);
     return {
       month,
@@ -379,6 +381,95 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
                   baselineMonths.length,
               ),
       })),
+    };
+  };
+
+  /** Rent falls on the 1st and the rest on the 15th, so a running month compares with earlier rents only. */
+  const spendingBetween = (from: string, to: string) =>
+    monthsBetween(from.slice(0, 7), to.slice(0, 7)).reduce(
+      (into, month) =>
+        add(
+          into,
+          month < firstMonth || month > RUNNING
+            ? {}
+            : Object.fromEntries(
+                Object.entries(spendingOf(month)).filter(([key]) => {
+                  const day = `${month}-${key === 'HOUSING_AND_UTILITIES' ? '01' : '15'}`;
+                  return day >= from && day <= to;
+                }),
+              ),
+        ),
+      {} as Record<string, number>,
+    );
+  const periodSpendingOf = (
+    interval: PeriodSpending['interval'],
+    period: string,
+    asOf: string,
+  ): PeriodSpending => {
+    const at = period.slice(0, interval === 'month' ? 7 : 4);
+    const startOf = (key: string) => (interval === 'month' ? `${key}-01` : `${key}-01-01`);
+    const endOf = (key: string) =>
+      interval === 'month' ? `${key}-${pad(daysIn(key))}` : `${key}-12-31`;
+    const end = endOf(at);
+    const through = asOf < end ? asOf : end;
+    const ended = end < asOf;
+    const earlier = (
+      interval === 'month'
+        ? monthsBetween(firstMonth, at)
+        : years.filter((year) => year > firstMonth.slice(0, 4) || firstMonth.endsWith('-01'))
+    ).filter((key) => key < at);
+    const usual = earlier.slice(interval === 'month' ? -6 : -3);
+    const yearBefore = `${Number(at.slice(0, 4)) - 1}${at.slice(4)}`;
+    const compared = {
+      usual: usual.length < 2 ? null : usual,
+      previous: earlier.length === 0 ? null : earlier.slice(-1),
+      lastYear: interval === 'month' && earlier.includes(yearBefore) ? [yearBefore] : null,
+    };
+    const average = (keys: string[], amountOf: (key: string) => number) =>
+      money(keys.reduce((total, key) => total + amountOf(key), 0) / keys.length);
+    const sameDay = (key: string) =>
+      spendingBetween(startOf(key), ended ? endOf(key) : `${key}${through.slice(key.length)}`);
+    const against = (amountOf: (key: string) => number) => ({
+      usual: compared.usual && average(compared.usual, amountOf),
+      previous: compared.previous && average(compared.previous, amountOf),
+      lastYear: compared.lastYear && average(compared.lastYear, amountOf),
+    });
+    const described = (keys: string[] | null) =>
+      keys && {
+        periods: keys.map(startOf),
+        wholePeriod: average(keys, (key) => sum(spendingBetween(startOf(key), endOf(key)))),
+      };
+    const spending = spendingBetween(startOf(at), through);
+    const before = spendingBetween(`${firstMonth}-01`, startOf(at).replace(/-01$/, '-00'));
+    return {
+      baseCurrency: 'EUR',
+      interval,
+      start: startOf(at),
+      end,
+      through,
+      firstDate: `${firstMonth}-01`,
+      lastCoveredDay: asOf,
+      comparisons: {
+        usual: described(compared.usual),
+        previous: described(compared.previous),
+        lastYear: described(compared.lastYear),
+      },
+      total: {spending: money(sum(spending)), ...against((key) => sum(sameDay(key)))},
+      categories: Object.entries(spending)
+        .filter(([, amount]) => amount !== 0)
+        .sort(
+          ([a, x], [b, y]) =>
+            Number(a === 'REFUND') - Number(b === 'REFUND') || y - x || a.localeCompare(b),
+        )
+        .map(([category, amount]) => ({
+          category: category as PeriodSpending['categories'][number]['category'],
+          count: 1,
+          isNew: !before[category],
+          spending: money(amount),
+          ...(category === 'UNCATEGORIZED' || category === 'REFUND'
+            ? {usual: null, previous: null, lastYear: null}
+            : against((key) => sameDay(key)[category] ?? 0)),
+        })),
     };
   };
 
@@ -455,6 +546,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     dayEnds,
     totalsBetween,
     summaryOf,
+    periodSpendingOf,
     paceOf,
     coverageOf,
     breakdown: {
@@ -720,6 +812,16 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
   );
   await page.route('**/bank-transactions/summary?**', (route) =>
     fulfillJson(route, history.summaryOf(params(route).get('month')!, params(route).get('asOf')!)),
+  );
+  await page.route('**/bank-transactions/period-spending?**', (route) =>
+    fulfillJson(
+      route,
+      history.periodSpendingOf(
+        params(route).get('interval') as PeriodSpending['interval'],
+        params(route).get('period')!,
+        params(route).get('asOf')!,
+      ),
+    ),
   );
   await page.route('**/bank-transactions/spending-pace?**', (route) =>
     fulfillJson(route, history.paceOf(params(route).get('asOf')!)),

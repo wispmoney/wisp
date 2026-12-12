@@ -4,7 +4,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 
 ## Pages
 
-- Each page answers one question. Home is for status: this month's spending against the usual pace, how far the synced and imported data runs, and what to do next. Reports (cash flow, categories, year tables) belong in Insights, bills in Recurring, account management and imports in Accounts.
+- Each page answers one question. Home is for status: this month's spending against the usual pace, how far the synced and imported data runs, and what to do next. Reports (spending by category, cash flow) belong in Insights, bills in Recurring, account management and imports in Accounts.
 - Home greets by first name only when a name is set; otherwise it shows no greeting. Before any data it is one Add data panel ("Choose your bank", and a drop hint on desktop) beside Getting started, the setup steps whose features exist. While a bank is on its first fetch (not fetched yet, not failed) and no transaction is in from any bank or file, it says the data is on its way instead of showing empty figures.
 - An account without bank sync sees no bank picker, connect step, bank alert or sync state; empty states ask for a statement file.
 
@@ -21,7 +21,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 
 ## Charts and periods
 
-- A page with a period picker (Insights) applies the one period to every figure on it, the rail included, and keeps it in the address; figures that describe the present rather than a span (bills a month) say so in their label.
+- Insights applies one month or year to every figure, kept in the address with the tab and comparison. A running period compares to the same day of earlier ones, never pro-rated. Whether a change shows depends on totals, never a fixed amount.
 - Absolute views over relative ones: even round ticks, bars from zero with headroom; a balance line fits its range unless near or below zero.
 - Every incomplete period (the running one, and one cut short by where history starts) is marked apart from complete ones and labelled "so far". Averages count complete periods only.
 - Weekly comparisons use the median of earlier full weeks, since one rent week inflates the mean.

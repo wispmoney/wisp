@@ -716,7 +716,7 @@ for (const {width, theme} of [
     await page.setViewportSize({width, height: 1000});
     await storeTheme(page, theme);
     await mockSyntheticHome(page, {history: worstInsights()});
-    await page.goto('/insights?period=month');
+    await page.goto('/insights?tab=cash');
     await expectTheme(page, theme);
     const days = page.getByRole('region', {name: 'Balance over time'});
     await expect(days.getByRole('img', {name: /^Total balance at each day end/})).toBeVisible();
@@ -934,64 +934,68 @@ for (const [name, data] of Object.entries(insightsData)) {
           fullPage: width >= 768,
         });
       };
-      const flow = page.getByRole('region', {name: 'Where the money went'});
-      const rail = page.getByRole('complementary', {name: 'Insights rail'});
-      const top = rail.getByRole('region', {name: 'Top merchants'});
-
-      for (const period of ['12m', 'all']) {
-        await page.goto(period === 'all' ? '/insights?period=all' : '/insights');
+      const fits = async () => {
         await expectTheme(page, theme);
-        await expect(
-          page.getByRole('region', {name: 'Categories'}).getByRole('link').first(),
-        ).toBeVisible();
-        await expect(top.getByRole('button', {name: /Example/}).first()).toBeVisible();
         await expectLoaded(page);
         await page.evaluate(() => document.fonts.ready);
-        await capture(`insights-${period}`);
         await expectNoHorizontalOverflow(page);
         expect.soft(await brokenAmounts(page)).toEqual([]);
         if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
-        const sources = await flow.getByTestId('money-flow-source').count();
-        if (width < 768) expect(sources).toBe(0);
-        else expect(sources).toBeGreaterThan(0);
-        await expect(flow.getByRole('list', {name: 'Went to'})).toBeVisible();
-        const balance = page.getByRole('region', {name: 'Balance over time'});
-        await expect(
-          balance.getByRole('img', {name: /^Total balance at each month end/}),
-        ).toBeVisible();
-        expect.soft(await outside(balance, 'svg, text')).toEqual([]);
-        expect.soft(await outside(flow, 'li span')).toEqual([]);
-        expect.soft(await outside(rail, 'button, a, span')).toEqual([]);
-        const main = await boxOf(page.getByRole('region', {name: 'Cash flow'}));
-        const side = await boxOf(rail);
-        if (width >= 1280) expect(side.x).toBeGreaterThan(main.x + main.width);
-        else expect(side.y).toBeGreaterThan(main.y + main.height);
-        // Phone widths overflow with large text: WISP-269.
-        if (width >= 1024) {
-          await atLargeText(page, async () => {
-            await expectNoHorizontalOverflow(page);
-            expect
-              .soft(await outside(page.getByRole('region', {name: 'Cash flow'}), 'li span'))
-              .toEqual([]);
-          });
-        }
+      };
+
+      for (const [view, address] of [
+        ['month', '/insights'],
+        ['year', '/insights?period=2026'],
+      ]) {
+        await page.goto(address);
+        const categories = page.getByRole('region', {name: 'By category'});
+        await expect(categories.getByRole('listitem').first()).toBeVisible();
+        await fits();
+        await capture(`insights-spending-${view}`);
+        const inside = async () =>
+          expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
+        await inside();
+        await atLargeText(page, async () => {
+          await expectNoHorizontalOverflow(page);
+          await inside();
+        });
       }
 
-      await top
-        .getByRole('button', {name: /Example/})
-        .first()
-        .click();
+      await page.goto('/insights?tab=cash&period=2026');
+      const flow = page.getByRole('region', {name: 'Where the money went'});
+      await expect(flow.getByRole('list', {name: 'Went to'})).toBeVisible();
+      const balance = page.getByRole('region', {name: 'Balance over time'});
+      await expect(
+        balance.getByRole('img', {name: /^Total balance at each month end/}),
+      ).toBeVisible();
+      await fits();
+      await capture('insights-cash-flow');
+      const sources = await flow.getByTestId('money-flow-source').count();
+      if (width < 768) expect(sources).toBe(0);
+      else expect(sources).toBeGreaterThan(0);
+      expect.soft(await outside(balance, 'svg, text')).toEqual([]);
+      expect.soft(await outside(flow, 'li span')).toEqual([]);
+      // Phone widths overflow with large text: WISP-269.
+      if (width >= 1024) {
+        await atLargeText(page, async () => {
+          await expectNoHorizontalOverflow(page);
+          expect
+            .soft(await outside(page.getByRole('region', {name: 'Cash flow'}), 'li span'))
+            .toEqual([]);
+        });
+      }
+
+      await page.goto(`/insights?merchant=${MARKET_ID}`);
       const details =
-        width >= 1280
+        width >= 1024
           ? page.getByRole('complementary', {name: 'Merchant'})
           : page.getByRole('dialog', {name: 'Merchant'});
       await expect(details.getByTestId('merchant-total')).toBeVisible();
       await expectLoaded(details);
       await animationsSettled(details);
       await capture('insights-merchant');
-      const surface = width >= 1280 ? details.locator(':scope > div') : details;
       await expectTheme(page, theme);
-      await expectOnCard(surface);
+      await expectOnCard(details);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenAmounts(page)).toEqual([]);
       expect.soft(await outside(details, 'button, a, h2, dd')).toEqual([]);
@@ -1030,4 +1034,27 @@ for (const [name, data] of Object.entries(insightsData)) {
       expect(errors).toEqual([]);
     });
   }
+}
+
+for (const width of [1440, 320]) {
+  test(`Insights fits one category and no comparison at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 1000});
+    await mockSyntheticHome(page, {
+      history: homeHistory({
+        firstMonth: '2026-11',
+        spending: () => ({HOUSING_AND_UTILITIES: 9_876_543}),
+      }),
+    });
+    await page.goto('/insights');
+    const categories = page.getByRole('region', {name: 'By category'});
+    await expect(categories.getByRole('listitem')).toHaveCount(1);
+    await expect(categories.getByRole('listitem')).toContainText('100%');
+    const fits = async () => {
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await brokenAmounts(page)).toEqual([]);
+      expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
+    };
+    await fits();
+    await atLargeText(page, fits);
+  });
 }

@@ -81,7 +81,7 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 ## Routing and URL state
 
 - Dialog state that Back closes lives in the host route's search schema (close/back rule and test: `docs/browser-and-e2e-testing.md`).
-- A rail's opened item (the Insights merchant) lives in the search with `replace`: beside the content from 1280px, in a `Sheet` narrower (bottom on phones).
+- A rail's opened item (the Insights merchant) lives in the search with `replace`: beside the content from `lg`, else a `Sheet` (`Drawer` on phones).
 - Input limits that reach the URL use one exported constant for the schema and the input's `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
 

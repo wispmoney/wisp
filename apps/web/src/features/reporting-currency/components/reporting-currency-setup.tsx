@@ -2,6 +2,7 @@ import type {ReportingCurrency} from '@wisp/contracts';
 import {ChevronDown, RefreshCw} from 'lucide-react';
 import {useEffect, useId, useState} from 'react';
 
+import {BandMessage} from '@/components/shared/band-message';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {StateMessage} from '@/components/shared/state-message';
@@ -30,14 +31,17 @@ const codeList = (codes: string[]) =>
     ? codes.join('')
     : `${codes.slice(0, -1).join(', ')} and ${codes[codes.length - 1]}`;
 
+/** `band` takes the place of a page's headline figures, on the page itself. */
+type Variant = 'card' | 'band';
+
 /**
  * The question which currency totals use: once, while the owner's accounts hold several and none is chosen, and again
  * when Wisp can no longer convert into the chosen one.
  */
-export function ReportingCurrencySetup({className}: {className?: string}) {
+export function ReportingCurrencySetup({variant = 'card'}: {variant?: Variant}) {
   const {data: settings} = useReportingCurrency();
   if (!settings?.setupRequired) return null;
-  return <SetupCard settings={settings} className={className} />;
+  return <Setup settings={settings} variant={variant} />;
 }
 
 function pickerHint(selected: string | null, suggested: boolean) {
@@ -46,7 +50,7 @@ function pickerHint(selected: string | null, suggested: boolean) {
   return null;
 }
 
-function SetupCard({settings, className}: {settings: ReportingCurrency; className?: string}) {
+function Setup({settings, variant}: {settings: ReportingCurrency; variant: Variant}) {
   const headingId = useId();
   const hintId = useId();
   // What the owner picked; until they touch the picker, the saved or suggested currency, which a refetch may change.
@@ -89,11 +93,17 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
   return (
     <section
       aria-labelledby={headingId}
-      className={cn('grid gap-3 rounded-lg border bg-card p-4', className)}
+      className={cn('grid gap-3', variant === 'card' && 'rounded-lg border bg-card p-4')}
       data-testid='reporting-currency-setup'
     >
       <div className='grid gap-0.5'>
-        <h2 id={headingId} className='text-card-title text-balance'>
+        <h2
+          id={headingId}
+          className={cn(
+            'text-balance',
+            variant === 'card' ? 'text-card-title' : 'text-section-title',
+          )}
+        >
           Which currency should Wisp use for totals?
         </h2>
         <p className='text-body-small text-muted-foreground'>
@@ -160,12 +170,16 @@ function SetupCard({settings, className}: {settings: ReportingCurrency; classNam
   );
 }
 
-export function RecalculatingTotals({currency}: {currency: string | null}) {
-  return (
-    <StateMessage
-      icon={RefreshCw}
-      title={currency ? `Recalculating totals in ${currency}` : 'Recalculating totals'}
-      description='Converting amounts, which can take a minute. Your accounts and transactions stay as they are.'
-    />
-  );
+export function RecalculatingTotals({
+  currency,
+  variant = 'card',
+}: {
+  currency: string | null;
+  variant?: Variant;
+}) {
+  const title = currency ? `Recalculating totals in ${currency}` : 'Recalculating totals';
+  const description =
+    'Converting amounts, which can take a minute. Your accounts and transactions stay as they are.';
+  if (variant === 'band') return <BandMessage title={title}>{description}</BandMessage>;
+  return <StateMessage icon={RefreshCw} title={title} description={description} />;
 }

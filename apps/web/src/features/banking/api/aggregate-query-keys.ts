@@ -16,6 +16,8 @@ export const dashboardQueryKeys = {
   dayTotals: (filters: BankTransactionFilterParams, span: {from: string; to: string} | null) =>
     ['bank-dashboard', 'day-totals', filters, span] as const,
   summary: (month: string, asOf: string) => ['bank-dashboard', 'summary', month, asOf] as const,
+  periodSpending: (interval: string, period: string, asOf: string) =>
+    ['bank-dashboard', 'period-spending', interval, period, asOf] as const,
   reviewCounts: ['bank-dashboard', 'review-counts'] as const,
   spendingPace: (asOf: string) => ['bank-dashboard', 'spending-pace', asOf] as const,
   /** Which of the last 30 days each account's data covers; imports and syncs move it, so it lives here too. */

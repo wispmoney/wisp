@@ -164,7 +164,7 @@ export class BankTransactionSummaryService {
 			findFirstTransactionDate(this.bankTransactionRepository, owner.id),
 			this.findSpendingCategories(owner.id, addDays(start, -1)),
 		]);
-		const lastCoveredDay = coveredDays.at(-1)?.to;
+		const lastCoveredDay = coveredDays.at(-1)?.to ?? null;
 		const counted = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
 		const through = lastCoveredDay && start <= counted ? counted : null;
 		const periods = through ? comparisonPeriods(start, interval, coveredDays) : NO_COMPARISONS;
@@ -200,6 +200,7 @@ export class BankTransactionSummaryService {
 			end,
 			through,
 			firstDate,
+			lastCoveredDay,
 			comparisons: describeComparisons(periods, whole),
 			total: compareSpending(spending, periods, comparedTotal),
 			categories: [...categories.entries()]

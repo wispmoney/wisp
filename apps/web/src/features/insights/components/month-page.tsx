@@ -28,7 +28,7 @@ import {categoryDrill, periodDrill, sourceDrill} from '@/features/dashboard/util
 import {pct, signed, signedPct, wholeCents} from '@/features/dashboard/utils/format';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 import {formatMonth, monthDates, shiftMonth} from '@/features/dashboard/utils/month';
-import {type MonthPoint, type Overview, partCents} from '@/features/dashboard/utils/overview';
+import type {MonthPoint, Overview} from '@/features/dashboard/utils/overview';
 import {useGetMerchantRanking} from '@/features/merchants/api/use-get-merchant-ranking';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {countLabel, formatUsualComparison} from '@/features/merchants/utils/merchant-format';
@@ -37,19 +37,11 @@ import {missingAmountsLabel} from '@/features/reporting-currency/utils/currency-
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 
-import type {InsightsPeriodSearch} from '../types/insights-search';
+import type {InsightsSubPageSearch} from '../types/insights-search';
 import {InsightsBackLink} from './insights-back-link';
-import {InsightsGate} from './insights-page';
+import {InsightsGate} from './insights-gate';
 
-/** A past month's usual is the mean of this many months before, every one inside the history. */
-const USUAL_MONTHS = 12;
-/**
- * The running month's usual is the API's: the mean of this many months before by the same day of the month, so a
- * month that has just begun is not set against whole months.
- */
-const SAME_DAY_USUAL_MONTHS = 3;
-
-export function MonthPage({month, search}: {month: string; search: InsightsPeriodSearch}) {
+export function MonthPage({month, search}: {month: string; search: InsightsSubPageSearch}) {
   const today = useLocalDate();
   return (
     // One provider for the page, so moving between figures shows the next tip without a new delay.
@@ -70,7 +62,7 @@ function MonthReport({
 }: {
   month: string;
   today: string;
-  search: InsightsPeriodSearch;
+  search: InsightsSubPageSearch;
 }) {
   const history = useOverview(today);
   return (
@@ -82,7 +74,7 @@ function MonthReport({
           No history for {formatMonth(month)}.
         </p>
       ) : (
-        <MonthView month={month} today={today} history={history} search={search} />
+        <MonthView month={month} today={today} history={history} />
       )}
     </article>
   );
@@ -105,7 +97,7 @@ function MonthTitle({
   overview,
 }: {
   month: string;
-  search: InsightsPeriodSearch;
+  search: InsightsSubPageSearch;
   overview: Overview | null;
 }) {
   const navigate = useNavigate();
@@ -219,35 +211,25 @@ function MonthView({
   month,
   today,
   history: {overview, isError, error, refetch},
-  search,
 }: {
   month: string;
   today: string;
   history: ReturnType<typeof useOverview>;
-  search: InsightsPeriodSearch;
 }) {
   const dates = monthDates(month);
   const point = overview?.months.find((item) => item.month === month);
   const running = month === today.slice(0, 7);
   // Where the history ends the month (today while it runs), known before the history loads.
   const end = running ? today : dates.to;
-  // Only the months shown: this one, and for a past month's usual the year before it.
-  const categoriesFrom = running ? dates.from : `${shiftMonth(month, -USUAL_MONTHS)}-01`;
-  const categories = useGetBankTransactionBreakdown(
-    'month',
-    'category',
-    categoriesFrom,
-    end,
-    today,
-  );
+  const categories = useGetBankTransactionBreakdown('month', 'category', dates.from, end, today);
   const sources = useGetBankTransactionBreakdown('month', 'source', dates.from, end, today);
-  const sameDay = useGetBankTransactionSummary(month, today, {enabled: running});
+  const usual = useGetBankTransactionSummary(month, today);
 
   // A failed refresh keeps what is loaded; only a part that never loaded fails the month.
   const failed = [
     categories.isError && !categories.breakdown && categories,
     sources.isError && !sources.breakdown && sources,
-    running && sameDay.isError && !sameDay.summary && sameDay,
+    usual.isError && !usual.summary && usual,
   ].filter((part) => part !== false);
   if (isError || failed.length > 0)
     return (
@@ -270,30 +252,16 @@ function MonthView({
     response?.baseCurrency === currency ? response : undefined;
   const categoryBreakdown = inCurrency(categories.breakdown);
   const sourceBreakdown = inCurrency(sources.breakdown);
-  const sameDaySummary = inCurrency(sameDay.summary);
+  const usualSummary = inCurrency(usual.summary);
   const periodOf = (periods: BankTransactionBreakdownPeriod[]) =>
     periods.find((period) => period.start.slice(0, 7) === month);
-  const earlier = (categoryBreakdown?.periods ?? []).filter((period) => {
-    const start = period.start.slice(0, 7);
-    return start < month && start >= shiftMonth(month, -USUAL_MONTHS);
-  });
-  const sameDayUsual = new Map(
-    (sameDaySummary?.baseline.months.length === SAME_DAY_USUAL_MONTHS
-      ? sameDaySummary.categories
-      : []
-    ).map((category) => [
-      category.category as string,
-      category.baselineAverage === null ? null : toCents(category.baselineAverage),
+  const usualMonths = usualSummary?.baseline.months.length;
+  const usualByCategory = new Map<string, number | null>(
+    usualSummary?.categories.map(({category, baselineAverage}) => [
+      category,
+      baselineAverage === null ? null : toCents(baselineAverage),
     ]),
   );
-  // No usual without a full window of history before the month.
-  const usualOf = running
-    ? (key: string) => sameDayUsual.get(key) ?? null
-    : (key: string) =>
-        earlier.length < USUAL_MONTHS
-          ? null
-          : earlier.reduce((sum, period) => sum + partCents(period, key), 0) / USUAL_MONTHS;
-  const usualReady = !running || sameDaySummary !== undefined;
 
   return (
     <div className='grid gap-6'>
@@ -304,15 +272,11 @@ function MonthView({
 
       <div className='grid gap-6 @[1000px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]'>
         <div className='grid min-w-0 content-start gap-6'>
-          {overview && categoryBreakdown && usualReady ? (
+          {overview && categoryBreakdown && usualSummary ? (
             <WhereItWent
               period={periodOf(categoryBreakdown.periods)}
-              usualOf={usualOf}
-              usualLabel={
-                running
-                  ? `usual by this day, last ${SAME_DAY_USUAL_MONTHS} months`
-                  : `usual, last ${USUAL_MONTHS} months`
-              }
+              usualOf={(key) => usualByCategory.get(key) ?? null}
+              usualLabel={`usual${running ? ' by this day' : ''}, over ${usualMonths} months`}
               currency={currency}
               from={dates.from}
               to={end}
@@ -333,7 +297,7 @@ function MonthView({
           ) : (
             <PartsSkeleton title='Where it came from' rows={2} />
           )}
-          <BiggestMerchants month={month} today={today} search={search} />
+          <BiggestMerchants month={month} today={today} />
         </div>
       </div>
     </div>
@@ -697,15 +661,7 @@ function WhereItCameFrom({
 
 const MERCHANTS = 8;
 
-function BiggestMerchants({
-  month,
-  today,
-  search,
-}: {
-  month: string;
-  today: string;
-  search: InsightsPeriodSearch;
-}) {
+function BiggestMerchants({month, today}: {month: string; today: string}) {
   // A stable date after a past month ends ranks the whole month without changing its cache key each day.
   const asOf = month === today.slice(0, 7) ? today : `${shiftMonth(month, 1)}-01`;
   const {ranking, isPending, error, refetch} = useGetMerchantRanking(
@@ -716,7 +672,7 @@ function BiggestMerchants({
   );
   const navigate = useNavigate();
   const open = (merchant: string) =>
-    void navigate({to: '/insights', search: {...search, merchant}});
+    void navigate({to: '/insights', search: {period: month, merchant}});
   const accepted = useFiguresCurrencyAccepted();
   // A ranking read mid-conversion or in another currency waits for its refetch; an empty one has nothing to label.
   const waiting = !!ranking && ranking.merchants.length > 0 && !accepted(ranking.baseCurrency);

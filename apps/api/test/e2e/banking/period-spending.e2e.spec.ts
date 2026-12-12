@@ -69,6 +69,7 @@ describe('Period spending', () => {
 			end: '2026-10-31',
 			through: AS_OF,
 			firstDate: '2025-09-10',
+			lastCoveredDay: AS_OF,
 			comparisons: {
 				usual: {periods: USUAL_MONTHS.map((month) => `${month}-01`), wholePeriod: '150.00'},
 				previous: {periods: ['2026-09-01'], wholePeriod: '700.00'},
@@ -134,6 +135,7 @@ describe('Period spending', () => {
 		expect(await read(september)).toMatchObject({
 			start: '2026-09-01',
 			through: '2026-09-30',
+			lastCoveredDay: AS_OF,
 			comparisons: {
 				usual: {periods: ['2026-03-01', ...USUAL_MONTHS.slice(0, 5).map((month) => `${month}-01`)]},
 				previous: {periods: ['2026-08-01']},
@@ -151,6 +153,7 @@ describe('Period spending', () => {
 		// Nothing of October is in yet, so there is nothing to compare.
 		expect(await read(OCTOBER)).toMatchObject({
 			through: null,
+			lastCoveredDay: '2026-09-20',
 			total: {spending: '0.00', usual: null, previous: null, lastYear: null},
 			categories: [],
 		});
