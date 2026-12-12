@@ -304,7 +304,7 @@ Navigation is a quiet index without breadcrumbs.
 
 ### Settings
 
-Settings is a dialog over the current page, 896 by 704px with a 208px section list; phones get it
+Settings is a dialog over the current page, 896 by 704px with a 208px section list; on phones,
 full screen, titles in `text-page-title`. Forms open inside it, yes/no confirmations over it
 (`docs/settings-screens.md`). Sections are quiet rows, not cards: `PropertyRow`, `PropertyGroup`,
 `ChangeRow` and flush `SwitchRow`. Log out and Delete account are `destructive`.
