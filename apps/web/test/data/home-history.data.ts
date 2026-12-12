@@ -14,6 +14,7 @@ import type {
   DataCoverage,
   MerchantGroupsResponse,
   MerchantRanking,
+  MerchantRankingItem,
   PeriodSpending,
   RecurringSeries,
   RecurringSeriesLists,
@@ -685,39 +686,57 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
 
 export const MARKET_ID = `k_${'d4'.repeat(16)}`;
 
-export function homeRanking(period: string): MerchantRanking {
+const NOT_COMPARED = {usual: null, previous: null, lastYear: null};
+
+/** A ranked merchant with no earlier periods to compare with, unless `extra` says so. */
+export const rankedMerchant = (
+  id: string,
+  name: string,
+  spending: string,
+  extra: Partial<MerchantRankingItem> = {},
+): MerchantRankingItem => ({
+  id,
+  name,
+  kind: 'MERCHANT',
+  logoUrl: null,
+  count: 1,
+  mainCategory: null,
+  isNew: false,
+  spending,
+  ...NOT_COMPARED,
+  ...extra,
+});
+
+/** The ranking of `merchants`, biggest first, as the API pages it. */
+export function rankingPage(
+  merchants: MerchantRankingItem[],
+  query: URLSearchParams,
+): MerchantRanking {
+  const period = query.get('period') ?? '';
+  const offset = Number(query.get('offset') ?? 0);
   return {
     baseCurrency: 'EUR',
-    interval: 'month',
+    interval: (query.get('interval') ?? 'month') as MerchantRanking['interval'],
     start: period,
     end: period,
     through: period,
-    baselinePeriods: [],
-    merchants: [
-      {
-        id: `k_${'e5'.repeat(16)}`,
-        name: 'Example Landlord',
-        kind: 'MERCHANT',
-        logoUrl: null,
-        spent: '1200.00',
-        count: 1,
-        usual: null,
-        change: null,
-      },
-      {
-        id: MARKET_ID,
-        name: 'Example Market',
-        kind: 'MERCHANT',
-        logoUrl: null,
-        spent: '500.00',
-        count: 9,
-        usual: null,
-        change: null,
-      },
-    ],
-    total: 2,
+    comparedPeriods: NOT_COMPARED,
+    spending: money(merchants.reduce((total, {spending}) => total + Number(spending), 0)),
+    merchants: merchants.slice(offset, offset + Number(query.get('limit') ?? 50)),
+    total: merchants.length,
   };
 }
+
+export const homeRanking = (query: URLSearchParams) =>
+  rankingPage(
+    [
+      rankedMerchant(`k_${'e5'.repeat(16)}`, 'Example Landlord', '1200.00', {
+        mainCategory: 'HOUSING_AND_UTILITIES',
+      }),
+      rankedMerchant(MARKET_ID, 'Example Market', '500.00', {count: 9, mainCategory: 'GROCERIES'}),
+    ],
+    query,
+  );
 
 export function monthTransactions(
   month: string,
@@ -851,7 +870,7 @@ export async function mockHomeHistory(
   );
   await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring.lists));
   await page.route('**/merchants/ranking?**', (route) =>
-    fulfillJson(route, homeRanking(params(route).get('period') ?? '')),
+    fulfillJson(route, homeRanking(params(route))),
   );
   // Insights' top merchants of a period; specs that open a merchant answer their own.
   await page.route('**/merchants?**', (route) =>

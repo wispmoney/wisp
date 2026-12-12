@@ -2,27 +2,25 @@ import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
 
 import {BandMessage} from '@/components/shared/band-message';
 import {LoadErrorState} from '@/components/shared/state-message';
-import type {Overview} from '@/features/dashboard/utils/overview';
 
 import {usePeriodSpending} from '../api/use-period-spending';
-import type {InsightsSubPageSearch} from '../types/insights-search';
+import type {InsightsSearch} from '../types/insights-search';
 import {type SpendingPeriod, formatDay} from '../utils/spending-period';
-import {CategorySpending, CategorySpendingLoading} from './category-spending';
+import {GroupedSpending} from './grouped-spending';
 import {SpendingFigure} from './spending-figure';
-import {TagTotalsCard} from './tag-totals-card';
 
 export function SpendingTab({
   period,
   comparison,
   search,
   today,
-  overview,
+  onChange,
 }: {
   period: SpendingPeriod;
   comparison: SpendingComparison;
-  search: InsightsSubPageSearch;
+  search: InsightsSearch;
   today: string;
-  overview: Overview | null;
+  onChange: (next: Partial<InsightsSearch>) => void;
 }) {
   const {spending, isError, error, refetch} = usePeriodSpending(
     period.interval,
@@ -36,17 +34,7 @@ export function SpendingTab({
   return (
     <>
       <SpendingFigure period={period} spending={spending} comparison={comparison} />
-      {spending ? (
-        <CategorySpending spending={spending} comparison={comparison} search={search} />
-      ) : (
-        <CategorySpendingLoading />
-      )}
-      <TagTotalsCard
-        today={today}
-        from={period.start.slice(0, 7)}
-        to={(period.end < today ? period.end : today).slice(0, 7)}
-        months={overview?.months ?? null}
-      />
+      <GroupedSpending {...{spending, period, comparison, today, search, onChange}} />
     </>
   );
 }

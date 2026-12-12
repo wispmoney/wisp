@@ -204,9 +204,11 @@ test.describe('notes and tags', () => {
     await dialog.getByRole('button', {name: 'Cancel'}).click();
     await expect(dialog).toBeHidden();
 
-    await page.goto('/insights?period=2026');
-    const tagTotals = page.getByRole('region', {name: 'Tags'});
-    await expect(tagTotals.getByRole('row')).toHaveCount(2);
+    await page.goto('/insights?period=2026-10&by=tag');
+    const tagged = page.getByRole('region', {name: 'By tag'}).getByRole('listitem');
+    await expect(tagged).toHaveCount(1);
+    // The row rounds the €318.50 its transactions add up to.
+    await expect(tagged).toContainText(/^Italy€319/);
     const tagList = await page.request.get(`${API_URL}/tags`);
     const italy = ((await tagList.json()) as {id: string; name: string}[]).find(
       (each) => each.name === 'Italy',
@@ -216,16 +218,16 @@ test.describe('notes and tags', () => {
         new URL(request.url()).pathname.endsWith('/bank-transactions') &&
         new URL(request.url()).searchParams.has('filter[tagIds][]'),
     );
-    await tagTotals.getByRole('link', {name: /^Italy, October 2026: .+ spent$/}).click();
+    await tagged.getByRole('link').click();
     const sent = new URL((await listRequest).url()).searchParams;
     expect(sent.getAll('filter[tagIds][]')).toEqual([italy?.id]);
     expect(sent.get('filter[date][from]')).toBe('2026-10-01');
     expect(sent.get('filter[date][to]')).toBe('2026-10-31');
     await expect(chips.getByRole('button', {name: 'Remove filter: Italy'})).toBeVisible();
     await expect.poll(() => textOf(totals)).toContain('Spent €318.50');
-    const tagged = page.getByRole('button', {name: /^Example .*tagged Italy/});
-    await expect(tagged).toHaveCount(3);
-    expect(await tagged.evaluateAll((rows) => rows.map((row) => row.textContent ?? ''))).toEqual([
+    const payments = page.getByRole('button', {name: /^Example .*tagged Italy/});
+    await expect(payments).toHaveCount(3);
+    expect(await payments.evaluateAll((rows) => rows.map((row) => row.textContent ?? ''))).toEqual([
       expect.stringContaining('Example Museum'),
       expect.stringContaining('Example Railways'),
       expect.stringContaining('Example Hotel'),

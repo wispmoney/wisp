@@ -582,7 +582,7 @@ test.describe('fully mocked', () => {
     );
     await page.route('**/merchants/ranking?**', (route) =>
       fulfillJson(route, {
-        ...homeRanking(new URL(route.request().url()).searchParams.get('period') ?? ''),
+        ...homeRanking(new URL(route.request().url()).searchParams),
         baseCurrency: null,
       }),
     );

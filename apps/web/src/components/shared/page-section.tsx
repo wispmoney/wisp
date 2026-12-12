@@ -10,18 +10,21 @@ import {SECTION_HEADING} from './section-heading';
 export function PageSection({
   title,
   aside,
+  wrap = false,
   children,
 }: {
   title: string;
-  /** A count or a `SectionLink` at the heading's end. */
+  /** A count, a `SectionLink` or a toggle at the heading's end. */
   aside?: ReactNode;
+  /** Puts an aside too wide for the heading's line under the title. */
+  wrap?: boolean;
   children: ReactNode;
 }) {
   return (
     <section aria-label={title} className='@container'>
-      <div className={SECTION_HEADING}>
+      <div className={cn(SECTION_HEADING, wrap && 'flex-wrap items-center')}>
         <h2 className='min-w-0 truncate font-medium'>{title}</h2>
-        {aside !== undefined && <span className='shrink-0 numeric'>{aside}</span>}
+        {aside !== undefined && <span className={cn('numeric', !wrap && 'shrink-0')}>{aside}</span>}
       </div>
       {children}
     </section>

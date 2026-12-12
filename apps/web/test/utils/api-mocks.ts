@@ -16,7 +16,7 @@ import {
   type RecurringSummary,
   type ReportingCurrency,
   type SpendingPace,
-  type TagMonthlyTotals,
+  type TagSpending,
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
@@ -198,10 +198,18 @@ export async function mockEmptyHome(page: Page) {
     } satisfies BankTransactionBreakdown);
   });
   await mockJson(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
-  await mockJson(page, '**/tags/monthly-totals?**', {
-    baseCurrency: null,
-    months: [],
-  } satisfies TagMonthlyTotals);
+  await page.route('**/tags/spending?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const start = params.get('period') ?? '';
+    return fulfillJson(route, {
+      baseCurrency: 'EUR',
+      interval: params.get('interval') as TagSpending['interval'],
+      start,
+      end: start,
+      through: null,
+      tags: [],
+    } satisfies TagSpending);
+  });
   await mockJson(page, '**/bank-transactions/totals?**', {
     baseCurrency: null,
     spending: '0.00',
@@ -318,7 +326,8 @@ export function mockMerchantRanking(page: Page) {
       start: params.get('period') ?? '',
       end: params.get('period') ?? '',
       through: params.get('period') ?? '',
-      baselinePeriods: [],
+      comparedPeriods: {usual: null, previous: null, lastYear: null},
+      spending: '0.00',
       merchants: [],
       total: 0,
     } satisfies MerchantRanking);
