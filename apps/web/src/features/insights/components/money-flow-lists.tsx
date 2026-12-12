@@ -1,9 +1,9 @@
 import {wholeCents} from '@/features/dashboard/utils/format';
 import {cn} from '@/utils/cn';
 
-import {shareLabel} from '../utils/category-slices';
 import type {MoneyFlow, MoneyFlowNode} from '../utils/money-flow';
 import {nodeColor, opens} from '../utils/money-flow-nodes';
+import {shareLabel} from '../utils/spending-slices';
 import {SideTotal} from './money-flow-diagram';
 import {type FlowLinks, NodeLink} from './money-flow-node';
 

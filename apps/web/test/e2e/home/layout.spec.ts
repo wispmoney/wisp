@@ -6,7 +6,7 @@ import {
   type StandsOutItem,
   TAG_COLORS,
   TAG_NAME_MAX_LENGTH,
-  type TagMonthlyTotals,
+  type TagSpending,
   type TagWithCount,
 } from '@wisp/contracts';
 import {mkdir} from 'node:fs/promises';
@@ -25,7 +25,8 @@ import {
   homeStandsOut,
   mockSyntheticHome,
   monthTransactions,
-  monthsBetween,
+  rankedMerchant,
+  rankingPage,
 } from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
@@ -651,103 +652,94 @@ function worstInsights() {
   });
 }
 
-/** Eight tags, one per colour, with long, unbreakable and non-Latin names, and huge amounts every month. */
-function worstTags() {
-  const names = [
-    'W'.repeat(40),
-    'Shared with flatmates, split every month',
-    'Renovation of the kitchen and bathroom 2026',
-    'Überweisungen für die Ferienwohnung',
-    '日本旅行と東京での出張費用',
-    'Gifts',
-    'Work expenses to claim back',
-    'Lisbon',
-  ];
-  const tags: TagWithCount[] = TAG_COLORS.map((color, index) => ({
-    id: `00000000-0000-4000-8000-00000000f0${index}0`,
-    name: names[index].slice(0, TAG_NAME_MAX_LENGTH),
-    color,
-    transactionCount: 99_999 - index,
-  }));
-  const totals: TagMonthlyTotals = {
-    baseCurrency: 'EUR',
-    months: monthsBetween(FIRST_MONTH, '2026-11').map((month, monthIndex) => ({
-      month: `${month}-01`,
-      tags: tags.map((tag, index) => ({
-        tagId: tag.id,
-        spending: (9_876_543.21 - index * 1000 - monthIndex).toFixed(2),
-        income: index % 2 === 0 ? (8_765_432.1 - index).toFixed(2) : '0.00',
-      })),
-    })),
-  };
-  return {tags, totals};
-}
+/** Long, unbreakable and non-Latin names, as a bank or an owner can write them. */
+const FREE_TEXT = [
+  'W'.repeat(40),
+  'Shared with flatmates, split every month',
+  'Renovation of the kitchen and bathroom 2026',
+  'Überweisungen für die Ferienwohnung',
+  '日本旅行と東京での出張費用',
+  'مشتريات منزلية',
+  'Work expenses to claim back',
+  'Lisbon',
+];
+const HUGE_CHANGE = {isNew: false, usual: '1234567.89', previous: '1234567.89', lastYear: null};
 
-for (const {width, theme, text} of [
-  {width: 1440, theme: 'light', text: 100},
-  {width: 1440, theme: 'dark', text: 100},
-  {width: 1440, theme: 'light', text: 150},
-  {width: 390, theme: 'light', text: 100},
-  {width: 320, theme: 'light', text: 100},
-  {width: 320, theme: 'dark', text: 100},
-  {width: 320, theme: 'light', text: 150},
+const worstRanking = Array.from({length: 1214}, (_, index) =>
+  rankedMerchant(
+    `k_${String(index + 1).padStart(32, '0')}`,
+    index % 3 === 0 ? FREE_TEXT[index % 8].repeat(3) : FREE_TEXT[index % 8],
+    (9_876_543.21 - index * 1000).toFixed(2),
+    HUGE_CHANGE,
+  ),
+);
+const worstTags: TagWithCount[] = TAG_COLORS.map((color, index) => ({
+  id: `00000000-0000-4000-8000-00000000f0${index}0`,
+  name: FREE_TEXT[index].slice(0, TAG_NAME_MAX_LENGTH),
+  color,
+  transactionCount: 99_999 - index,
+}));
+
+for (const {width, theme} of [
+  {width: 1440, theme: 'light'},
+  {width: 1024, theme: 'dark'},
+  {width: 768, theme: 'light'},
+  {width: 390, theme: 'dark'},
+  {width: 320, theme: 'light'},
 ] as const) {
-  test(`the Tags card on Insights fits worst-case tags at ${width}px in ${theme} at ${text}% text`, async ({
+  test(`spending by merchant and by tag fits long names and amounts at ${width}px in ${theme}`, async ({
     page,
   }) => {
-    const phone = width < 640;
     await page.setViewportSize({width, height: 1000});
     await storeTheme(page, theme);
     await mockSyntheticHome(page, {history: worstInsights()});
-    const {tags, totals} = worstTags();
-    await mockJson(page, '**/tags', tags);
-    await mockJson(page, '**/tags/monthly-totals?**', totals);
-    await page.goto('/insights');
-    await expectTheme(page, theme);
-    await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();
-    if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
-    const card = page.getByRole('region', {name: 'Tags'});
-    await expectLoaded(card);
-    // A phone lists one row per tag that opens its months; wider screens show the table.
-    const rows = phone
-      ? card.getByRole('button', {expanded: false})
-      : card.getByRole('row').filter({has: page.locator('th[scope="row"]')});
-    await expect(rows).toHaveCount(tags.length);
-    await page.evaluate(() => document.fonts.ready);
-    if (phone) await rows.first().click();
-    if (process.env.HOME_POLISH_CAPTURE_DIR) {
-      await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
-      await card.screenshot({
-        path: join(
-          process.env.HOME_POLISH_CAPTURE_DIR,
-          `insights-tags-${theme}-${width}-${text}.png`,
-        ),
+    await mockJson(page, '**/tags', worstTags);
+    await page.route('**/merchants/ranking?**', (route) =>
+      fulfillJson(route, rankingPage(worstRanking, new URL(route.request().url()).searchParams)),
+    );
+    await mockJson(page, '**/tags/spending?**', {
+      baseCurrency: 'EUR',
+      interval: 'month',
+      start: '2026-10-01',
+      end: '2026-10-31',
+      through: '2026-10-31',
+      tags: worstTags.map(({id, name, color}, index) => ({
+        ...{id, name, color, ...HUGE_CHANGE},
+        spending: (9_876_543.21 - index * 1000).toFixed(2),
+      })),
+    } satisfies TagSpending);
+    for (const [by, count] of [
+      ['merchant', 10],
+      ['tag', worstTags.length],
+    ] as const) {
+      await page.goto(`/insights?period=2026-10&by=${by}`);
+      await expectTheme(page, theme);
+      const section = page.getByRole('region', {name: `By ${by}`});
+      await expect(section.getByRole('listitem')).toHaveCount(count);
+      await expectLoaded(page);
+      await page.evaluate(() => document.fonts.ready);
+      const fits = async () => {
+        await expectNoHorizontalOverflow(page);
+        expect.soft(await brokenAmounts(page)).toEqual([]);
+        expect
+          .soft(await outside(section, 'h2, [role="radio"], li, li span, svg, svg text'))
+          .toEqual([]);
+        if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
+      };
+      const capture = async (text: number) => {
+        if (!process.env.HOME_POLISH_CAPTURE_DIR) return;
+        await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
+        await section.screenshot({
+          path: join(process.env.HOME_POLISH_CAPTURE_DIR, `by-${by}-${theme}-${width}-${text}.png`),
+        });
+      };
+      await fits();
+      await capture(100);
+      await atLargeText(page, async () => {
+        await fits();
+        await capture(150);
       });
     }
-    // The card alone: at 150% text other Insights cards answer for their own overflow.
-    const cardFits = () => card.evaluate((element) => element.scrollWidth <= element.clientWidth);
-    expect(await cardFits()).toBe(true);
-    const box = await boxOf(card);
-    expect(box.x + box.width).toBeLessThanOrEqual(width);
-    const names = phone
-      ? card.getByRole('button', {expanded: false}).or(card.getByRole('button', {expanded: true}))
-      : card.locator('th[scope="row"]');
-    for (const name of await names.all()) expect.soft(await outside(name, 'span')).toEqual([]);
-    const amounts = await card.locator('.numeric').allTextContents();
-    expect
-      .soft((await brokenAmounts(page)).filter((text) => amounts.includes(text ?? '')))
-      .toEqual([]);
-    if (phone)
-      for (const link of await card.getByRole('link').all())
-        expect.soft((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
-
-    await card.getByRole('button', {name: 'Received'}).click();
-    await expect(
-      phone
-        ? card.getByRole('button', {expanded: false}).or(card.getByRole('button', {expanded: true}))
-        : rows,
-    ).toHaveCount(tags.length / 2);
-    expect(await cardFits()).toBe(true);
   });
 }
 

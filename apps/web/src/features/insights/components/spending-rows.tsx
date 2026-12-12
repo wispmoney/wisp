@@ -1,0 +1,127 @@
+import {Link, type NavigateOptions} from '@tanstack/react-router';
+import type {ReactNode} from 'react';
+
+import {Bone, LoadingLabel, TextBone} from '@/features/dashboard/components/loading';
+import {signed, wholeCents} from '@/features/dashboard/utils/format';
+import {cn} from '@/utils/cn';
+import {keepInPlace} from '@/utils/page-scroller';
+
+import type {SpendingChange as Change} from '../utils/spending-changes';
+import {shareLabel} from '../utils/spending-slices';
+import {SpendingChange} from './spending-change';
+
+/** One category's, merchant's or tag's spending in the period. */
+export type SpendingRow = {
+  key: string;
+  label: string;
+  cents: number;
+  icon: ReactNode;
+  change: Change | null;
+  link: NavigateOptions;
+  /** Set where the row opens details beside the list: whether they are open. */
+  selected?: boolean;
+};
+
+const ROW = 'grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2';
+
+export function SpendingList({children}: {children: ReactNode}) {
+  return (
+    <ul className='grid grid-cols-1 @4xl:grid-cols-2 @4xl:gap-x-6 [&>li]:border-border/60 [&>li+li]:border-t @4xl:[&>li:nth-child(2)]:border-t-0'>
+      {children}
+    </ul>
+  );
+}
+
+export function SpendingListRow({
+  row: {label, cents, icon, change, link, selected},
+  currency,
+  share,
+  active = false,
+  onActive,
+}: {
+  row: SpendingRow;
+  currency: string | null;
+  /** Its part of the donut; left out where rows overlap. */
+  share?: number;
+  active?: boolean;
+  onActive?: (active: boolean) => void;
+}) {
+  return (
+    <li>
+      <Link
+        {...link}
+        onClick={(event) => {
+          if (selected !== undefined) keepInPlace(event.currentTarget);
+        }}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') onActive?.(true);
+        }}
+        onPointerLeave={() => onActive?.(false)}
+        onFocus={() => onActive?.(true)}
+        onBlur={() => onActive?.(false)}
+        className={cn(
+          ROW,
+          '-mx-2 w-auto rounded-md px-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+          selected ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
+          active && !selected && 'wash-hover',
+        )}
+      >
+        {icon}
+        <span className='min-w-0'>
+          <span className='block truncate text-body'>{label}</span>
+          {share !== undefined && cents > 0 && (
+            <span className='block numeric text-body-small text-muted-foreground'>
+              {shareLabel(share)}
+            </span>
+          )}
+        </span>
+        <span className='text-right numeric'>
+          <span className='block text-body'>
+            {cents < 0 ? signed(cents, currency) : wholeCents(cents, currency)}
+          </span>
+          {change && (
+            <span className='block text-body-small text-muted-foreground'>
+              {change.isNew ? 'New' : <SpendingChange cents={change.cents} currency={currency} />}
+            </span>
+          )}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+export function SpendingListLoading({
+  count,
+  shares = false,
+  label,
+}: {
+  count: number;
+  shares?: boolean;
+  label: string;
+}) {
+  return (
+    <div aria-busy='true'>
+      <LoadingLabel>{label}</LoadingLabel>
+      <SpendingList>
+        {Array.from({length: count}, (_, index) => (
+          <li key={index} aria-hidden='true' className={ROW}>
+            <Bone className='size-9 rounded-full' />
+            <span className='min-w-0'>
+              <span className='block text-body'>
+                <TextBone className={index % 3 === 1 ? 'w-[11em]' : 'w-[8em]'} />
+              </span>
+              {shares && (
+                <span className='block text-body-small'>
+                  <TextBone className='w-[2.5em]' />
+                </span>
+              )}
+            </span>
+            <span className='text-body'>
+              <TextBone className='w-[4em]' />
+            </span>
+          </li>
+        ))}
+      </SpendingList>
+    </div>
+  );
+}

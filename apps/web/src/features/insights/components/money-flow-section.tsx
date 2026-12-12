@@ -7,7 +7,7 @@ import {formatMonth} from '@/features/dashboard/utils/month';
 
 import {useMoneyFlow} from '../api/use-money-flow';
 import type {InsightsSearch} from '../types/insights-search';
-import {moneyFlowHeight, rememberMoneyFlowHeight} from '../utils/remembered-rows';
+import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {type SpendingPeriod, shiftPeriod} from '../utils/spending-period';
 import {MoneyFlowPlaceholder, MoneyFlowView} from './money-flow';
 
@@ -59,7 +59,7 @@ function DrawnFlow({
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (flow && ref.current)
-      rememberMoneyFlowHeight(Math.round(ref.current.getBoundingClientRect().height));
+      rememberInsightsRows({moneyFlow: Math.round(ref.current.getBoundingClientRect().height)});
   }, [flow]);
   if (isError)
     return (
@@ -86,7 +86,7 @@ function DrawnFlow({
 
 /** As tall as this device last drew it, so nothing under it moves. */
 function Loading() {
-  const [height] = useState(moneyFlowHeight);
+  const [height] = useState(() => insightsRows().moneyFlow);
   return (
     <div aria-busy='true' className='overflow-hidden pt-4' style={{height}}>
       <LoadingLabel>Loading where the money went</LoadingLabel>

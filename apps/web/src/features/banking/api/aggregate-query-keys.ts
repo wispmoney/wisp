@@ -30,7 +30,7 @@ export const dashboardQueryKeys = {
     ['bank-dashboard', 'month-transactions', from, to] as const,
   categoryTransactions: (filters: BankTransactionFilterParams) =>
     ['bank-dashboard', 'category-transactions', filters] as const,
-  /** Each tag's money by month; tag changes refresh it too. */
-  tagMonthlyTotals: (from: string, to: string) =>
-    ['bank-dashboard', 'tag-monthly-totals', from, to] as const,
+  /** Each tag's spending in a period; tag changes refresh it too. */
+  tagSpending: (interval: string, period: string, asOf: string) =>
+    ['bank-dashboard', 'tag-spending', interval, period, asOf] as const,
 };

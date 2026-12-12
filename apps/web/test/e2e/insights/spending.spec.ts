@@ -1,9 +1,14 @@
 import type {Page} from '@playwright/test';
-import type {PeriodSpending} from '@wisp/contracts';
+import type {PeriodSpending, TagSpending, TagWithCount} from '@wisp/contracts';
 
-import {homeHistory, mockSyntheticHome} from '../../data/home-history.data';
+import {
+  homeHistory,
+  mockSyntheticHome,
+  rankedMerchant,
+  rankingPage,
+} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
@@ -13,6 +18,30 @@ const figure = (page: Page) => page.getByTestId('spending-figure');
 const categories = (page: Page) => page.getByRole('region', {name: 'By category'});
 const rows = (page: Page) => categories(page).getByRole('listitem');
 const donut = (page: Page) => categories(page).getByRole('group', {name: 'Share by category'});
+const merchants = (page: Page) => page.getByRole('region', {name: 'By merchant'});
+const tagged = (page: Page) => page.getByRole('region', {name: 'By tag'});
+const groupBy = (page: Page, name: string) =>
+  page.getByRole('radiogroup', {name: 'Group by'}).getByRole('radio', {name});
+
+const SHOPS = Array.from({length: 214}, (_, index) =>
+  rankedMerchant(
+    `k_${String(index + 1).padStart(32, '0')}`,
+    `Example Shop ${index + 1}`,
+    index < 10 ? `${400 - index * 20}.00` : '1.00',
+    {mainCategory: index === 0 ? 'GROCERIES' : null},
+  ),
+);
+// Shop 1 spends a third more than usual, Shop 2 is new, and Shop 3 moved by less than a fifth.
+Object.assign(SHOPS[0], {usual: '300.00', previous: '500.00'});
+Object.assign(SHOPS[1], {usual: '0.00', previous: '0.00', isNew: true});
+Object.assign(SHOPS[2], {usual: '350.00', previous: '350.00'});
+
+const TRIP: TagWithCount = {
+  id: '00000000-0000-4000-8000-00000000f001',
+  name: 'Lisbon trip',
+  color: 'teal',
+  transactionCount: 4,
+};
 const compareWith = (page: Page) => page.getByRole('combobox', {name: 'Compare with'});
 
 async function pickComparison(page: Page, name: string) {
@@ -189,6 +218,11 @@ test('a year adds up its months, compares through the same day, and opens its ca
   );
   await rows(page).filter({hasText: 'Travel'}).getByRole('link').click();
   await expect(page).toHaveURL('/insights/categories/TRAVEL?period=2026&compare=previous');
+  // One €1,500 flight over ten complete months.
+  await expect(page.getByTestId('category-figure')).toHaveText([
+    'Spent€1,500',
+    'Average month€150',
+  ]);
   await page.goBack();
 
   await unit.getByRole('radio', {name: 'Month'}).click();
@@ -239,29 +273,40 @@ for (const {address, shows} of [
     await expect(rows(page).first()).toContainText('Housing and utilities');
   });
 
-for (const width of [1440, 390])
-  test(`at ${width}px the headings stand where they were while the next visit loads, and each figure waits for its own answer`, async ({
+for (const {width, by, count} of [
+  {width: 1440, by: 'category', count: 7},
+  {width: 390, by: 'category', count: 7},
+  {width: 1440, by: 'merchant', count: 10},
+  {width: 390, by: 'merchant', count: 10},
+])
+  test(`at ${width}px the headings stand where they were while the next visit by ${by} loads, and each figure waits for its own answer`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
     await mockSyntheticHome(page);
-    await page.goto('/insights?period=2026-03');
-    await expect(rows(page)).toHaveCount(7);
+    await page.route('**/merchants/ranking?**', (route) =>
+      fulfillJson(route, rankingPage(SHOPS, new URL(route.request().url()).searchParams)),
+    );
+    const grouped = page.getByRole('region', {name: `By ${by}`});
+    const list = grouped.getByRole('listitem');
+    await page.goto(`/insights?period=2026-03&by=${by}`);
+    await expect(list).toHaveCount(count);
     const section = async () => {
-      const [heading, list] = await Promise.all([
-        boxOf(categories(page).getByRole('heading')),
-        boxOf(categories(page)),
+      const [heading, box] = await Promise.all([
+        boxOf(grouped.getByRole('heading')),
+        boxOf(grouped),
       ]);
-      return {top: heading.y, height: list.height};
+      return {top: heading.y, height: box.height};
     };
     const loaded = await section();
 
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/bank-transactions/period-spending?**', async (route) => {
-      await held;
-      await route.fallback();
-    });
+    for (const read of ['**/bank-transactions/period-spending?**', '**/merchants/ranking?**'])
+      await page.route(read, async (route) => {
+        await held;
+        await route.fallback();
+      });
     try {
       await page.reload();
       await expect(figure(page)).toHaveAttribute('aria-busy', 'true');
@@ -270,7 +315,7 @@ for (const width of [1440, 390])
     } finally {
       release();
     }
-    await expect(rows(page)).toHaveCount(7);
+    await expect(list).toHaveCount(count);
     expect(await section()).toEqual(loaded);
   });
 
@@ -289,3 +334,164 @@ test('spending that fails to load leaves the controls, and Try again fills it in
   await page.getByRole('button', {name: 'Try again'}).click();
   await expect(figure(page)).toContainText('€2,000');
 });
+
+test('grouping by merchant stays in the address, lists every merchant in place and opens one beside the list', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await mockSyntheticHome(page);
+  const asked: string[] = [];
+  let failing = true;
+  await page.route('**/merchants/ranking?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = params.get('offset') ?? '0';
+    asked.push(`${params.get('period')} from ${offset}`);
+    return failing && offset !== '0'
+      ? fulfillJson(route, {message: 'Too Many Requests'}, 429)
+      : fulfillJson(route, rankingPage(SHOPS, params));
+  });
+  await page.goto('/insights?period=2026-10');
+  await expect(page.getByRole('radiogroup', {name: 'Group by'}).getByRole('radio')).toHaveText([
+    'Category',
+    'Merchant',
+  ]);
+  await groupBy(page, 'Merchant').click();
+  await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
+
+  // Ten from €400 down to €220 and 204 of €1 come to €3,304.
+  const list = merchants(page).getByRole('listitem');
+  await expect(list).toHaveCount(10);
+  await expect(list.nth(0)).toHaveText('Example Shop 112%€400+€100');
+  await expect(list.nth(1)).toHaveText('Example Shop 212%€380New');
+  await expect(list.nth(2)).toHaveText('Example Shop 311%€360');
+  const slices = merchants(page).getByRole('group', {name: 'Share by merchant'});
+  await expect(slices.getByRole('link')).toHaveCount(7);
+  await expect(slices.getByRole('img')).toHaveAccessibleName('207 other merchants, €924, 28%');
+  await expect(page.getByTestId('donut-centre')).toHaveText('Biggest changeExample Shop 2+€380');
+
+  await pickComparison(page, 'Previous month');
+  await expect(list.nth(0)).toHaveText('Example Shop 112%€400−€100');
+  await pickComparison(page, 'Usual month');
+  await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
+
+  const all = merchants(page).getByRole('button', {name: 'All 214 merchants'});
+  const before = await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))]);
+  await all.focus();
+  await page.keyboard.press('Enter');
+  await expect(merchants(page).getByRole('alert')).toContainText(
+    "Couldn't load the other merchants",
+  );
+  await expect(list).toHaveCount(10);
+  failing = false;
+  await merchants(page).getByRole('button', {name: 'Try again'}).click();
+  await expect(list).toHaveCount(214);
+  await expect(list.last()).toContainText('Example Shop 214<1%€1');
+  await expect(list.nth(10).getByRole('link')).toBeFocused();
+  expect(await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))])).toEqual(before);
+  expect(new Set(asked)).toEqual(
+    new Set(['2026-10-01 from 0', '2026-10-01 from 10', '2026-10-01 from 210']),
+  );
+  await expect(all).toHaveCount(0);
+  await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
+
+  await page.route(`**/merchants/${SHOPS[1].id}**`, (route) =>
+    fulfillJson(route, {message: 'Too Many Requests'}, 429),
+  );
+  await list.nth(1).getByRole('link').click();
+  await expect(page).toHaveURL(`/insights?period=2026-10&by=merchant&merchant=${SHOPS[1].id}`);
+  const details = page.getByRole('complementary', {name: 'Merchant'});
+  await expect(details).toBeVisible();
+  await expect(list.nth(1).getByRole('link')).toHaveAttribute('aria-current', 'page');
+  await expect(list).toHaveCount(214);
+  await details.getByRole('button', {name: 'Close'}).click();
+  await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
+  await expect(details).toHaveCount(0);
+
+  await groupBy(page, 'Category').click();
+  await expect(page).toHaveURL('/insights?period=2026-10');
+  await expect(rows(page).first()).toContainText('Housing and utilities');
+  await page.goBack();
+  await expect(list.first()).toContainText('Example Shop 1');
+});
+
+test('grouping by tag lists each tag with its change and opens its transactions in the period', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await mockSyntheticHome(page);
+  await mockJson(page, '**/tags', [TRIP]);
+  await page.route('**/tags/spending?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    return fulfillJson(route, {
+      baseCurrency: 'EUR',
+      interval: 'month',
+      start: '2026-11-01',
+      end: '2026-11-30',
+      through: '2026-11-05',
+      tags:
+        params.get('period') === '2026-11-01'
+          ? [
+              {
+                ...{id: TRIP.id, name: TRIP.name, color: TRIP.color},
+                isNew: false,
+                spending: '240.00',
+                usual: '90.00',
+                previous: null,
+                lastYear: null,
+              },
+            ]
+          : [],
+    } satisfies TagSpending);
+  });
+  await page.goto('/insights');
+  await groupBy(page, 'Tag').click();
+  await expect(page).toHaveURL('/insights?by=tag');
+  await expect(tagged(page).getByRole('listitem')).toHaveText(['Lisbon trip€240+€150']);
+  await expect(tagged(page).getByRole('group', {name: /^Share/})).toHaveCount(0);
+
+  await page.getByRole('button', {name: 'Previous month'}).click();
+  await expect(tagged(page)).toContainText('No tagged spending in this period.');
+  await page.goBack();
+
+  const listed = page.waitForRequest(
+    (request) =>
+      new URL(request.url()).pathname.endsWith('/bank-transactions') &&
+      new URL(request.url()).searchParams.has('filter[tagIds][]'),
+  );
+  await tagged(page).getByRole('link').click();
+  const filter = new URL((await listed).url()).searchParams;
+  expect(filter.getAll('filter[tagIds][]')).toEqual([TRIP.id]);
+  expect(filter.get('filter[date][from]')).toBe('2026-11-01');
+  expect(filter.get('filter[date][to]')).toBe('2026-11-05');
+});
+
+test('an address that groups by tag opens categories for an owner without tags', async ({page}) => {
+  await mockSyntheticHome(page);
+  await page.goto('/insights?by=tag');
+  await expect(rows(page).first()).toContainText('Housing and utilities');
+  await expect(groupBy(page, 'Category')).toBeChecked();
+  await expect(groupBy(page, 'Tag')).toHaveCount(0);
+});
+
+for (const {by, read, section} of [
+  {by: 'merchant', read: '**/merchants/ranking?**', section: merchants},
+  {by: 'tag', read: '**/tags/spending?**', section: tagged},
+])
+  test(`spending by ${by} that fails to load says so and loads again on request`, async ({
+    page,
+  }) => {
+    await mockSyntheticHome(page);
+    await mockJson(page, '**/tags', [TRIP]);
+    let failing = true;
+    await page.route(read, (route) =>
+      failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
+    );
+    await page.goto(`/insights?period=2026-10&by=${by}`);
+    await expect(section(page).getByRole('alert')).toContainText(`Couldn't load your ${by}s`);
+    failing = false;
+    await section(page).getByRole('button', {name: 'Try again'}).click();
+    await expect(section(page).getByRole('alert')).toHaveCount(0);
+    await expect(section(page)).toContainText(
+      by === 'merchant' ? 'Example Landlord' : 'No tagged spending in this period.',
+    );
+  });

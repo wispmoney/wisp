@@ -716,7 +716,7 @@ function BiggestMerchants({month, today}: {month: string; today: string}) {
                     {comparison && <> · {comparison}</>}
                   </>
                 }
-                amount={formatMoney(merchant.spent, ranking.baseCurrency)}
+                amount={formatMoney(merchant.spending, ranking.baseCurrency)}
               />
             </li>
           );

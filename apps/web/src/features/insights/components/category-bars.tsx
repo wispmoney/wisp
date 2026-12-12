@@ -27,19 +27,19 @@ function useWidth() {
 
 export function CategoryBars({
   bars,
-  usual,
+  average,
   currency,
   onOpen,
 }: {
   bars: CategoryBar[];
-  /** Cents in a usual month; no line without it. */
-  usual: number | null;
+  /** Cents in an average month; no line without it. */
+  average: number | null;
   currency: string | null;
   onOpen: (bar: CategoryBar) => void;
 }) {
   const {ref, width} = useWidth();
   const axis = axisFormatter(currency);
-  const ticks = axisTicks(0, Math.max(0, usual ?? 0, ...bars.map((bar) => bar.cents)));
+  const ticks = axisTicks(0, Math.max(0, average ?? 0, ...bars.map((bar) => bar.cents)));
   const top = ticks[ticks.length - 1] * 100;
   const height = (cents: number) => `${Math.max(0, (cents / top) * 100)}%`;
   const column = width / bars.length;
@@ -141,25 +141,25 @@ export function CategoryBars({
               );
             })}
           </ol>
-          {usual !== null && usual > 0 && (
+          {average !== null && average > 0 && (
             <div
               aria-hidden='true'
               className={cn('pointer-events-none absolute inset-x-0 top-0', PLOT)}
             >
               <span
-                data-mark='usual'
+                data-mark='average'
                 className='absolute inset-x-0 border-t-2 border-dashed border-foreground'
-                style={{bottom: height(usual)}}
+                style={{bottom: height(average)}}
               />
             </div>
           )}
         </div>
       </div>
       <ul className='flex flex-wrap gap-x-4 gap-y-1 text-body-small text-muted-foreground'>
-        {usual !== null && usual > 0 && (
+        {average !== null && average > 0 && (
           <li className='flex items-center gap-1.5'>
-            <span aria-hidden='true' className='w-4 border-t-2 border-dashed border-foreground' />A
-            usual month
+            <span aria-hidden='true' className='w-4 border-t-2 border-dashed border-foreground' />
+            An average month
           </li>
         )}
         {partial.map((bar) => (

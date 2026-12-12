@@ -48,8 +48,6 @@ const rowStates = (theme: Theme): Ground[] =>
   );
 /** The soft fill (`sunk`) is translucent, so it is measured over each surface it sits on. */
 const SUNK: Ground[] = PAGES.map((page) => ({color: 'sunk', alpha: 1, over: page}));
-/** Heat-table cells tint up to 45% of `chart-heat` behind their amount. */
-const HEAT_MAX_ALPHA = 0.45;
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 const TAGS = [...css.matchAll(/^\s*--color-tag-([\w-]+):/gm)].map((match) => match[1]);
 /** A tag's pill washes its colour into the card at a strength each theme sets (`tag-wash`). */
@@ -178,12 +176,6 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: "Recurring's month bar (paid, late)",
     })),
-    {
-      fg: 'foreground',
-      on: [{color: 'chart-heat', alpha: HEAT_MAX_ALPHA, over: 'card'}],
-      min: TEXT,
-      job: 'amount on the strongest heat-table cell',
-    },
     {fg: 'faint', on: ['card'], min: GRAPHIC, job: 'decorative icons beside text'},
     ...['transaction-tile-foreground', ...CATEGORIES.map((category) => `category-${category}`)].map(
       (colour): Pair => ({

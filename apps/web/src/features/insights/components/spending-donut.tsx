@@ -1,11 +1,9 @@
-import {isBankTransactionCategory} from '@wisp/contracts';
 import {type FocusEvent, type MouseEvent, type PointerEvent, useRef} from 'react';
 
-import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
 import {wholeCents} from '@/features/dashboard/utils/format';
 import {cn} from '@/utils/cn';
 
-import {type CategorySlice, OTHER_SLICE, shareLabel} from '../utils/category-slices';
+import {OTHER_SLICE, type SpendingSlice, shareLabel} from '../utils/spending-slices';
 import {SpendingChange} from './spending-change';
 
 const RADIUS = 42;
@@ -15,14 +13,8 @@ const AROUND = 2 * Math.PI * RADIUS;
 const GAP = 1.6;
 const MIN_ARC = 0.5;
 
-function sliceColor(key: string) {
-  if (key === OTHER_SLICE) return 'var(--color-faint)';
-  return isBankTransactionCategory(key)
-    ? BANK_TRANSACTION_CATEGORY_META[key].color
-    : 'var(--color-chart-secondary)';
-}
-
 export function SpendingDonut({
+  name,
   slices,
   currency,
   active,
@@ -31,14 +23,15 @@ export function SpendingDonut({
   hrefOf,
   onOpen,
 }: {
-  slices: CategorySlice[];
+  name: string;
+  slices: SpendingSlice[];
   currency: string | null;
   /** The slice shown in the centre; `biggest` stands there without one. */
   active: string | null;
   onActive: (key: string | null) => void;
   biggest: {label: string; cents: number} | null;
-  hrefOf: (category: string) => string;
-  onOpen: (category: string) => void;
+  hrefOf: (key: string) => string;
+  onOpen: (key: string) => void;
 }) {
   const shown = slices.find(({key}) => key === active);
   const starts = slices.map((_, index) =>
@@ -46,12 +39,7 @@ export function SpendingDonut({
   );
   return (
     <div className='relative aspect-square w-full'>
-      <svg
-        viewBox='0 0 100 100'
-        role='group'
-        aria-label='Share by category'
-        className='size-full -rotate-90'
-      >
+      <svg viewBox='0 0 100 100' role='group' aria-label={name} className='size-full -rotate-90'>
         <circle
           cx='50'
           cy='50'
@@ -105,7 +93,7 @@ export function SpendingDonut({
   );
 }
 
-/** One category's arc, a link like its row. The arc of the rest has no page of its own, so it only shows itself. */
+/** One part's arc, a link like its row. The arc of the rest has no page of its own, so it only shows itself. */
 function Slice({
   slice,
   label,
@@ -116,7 +104,7 @@ function Slice({
   href,
   onOpen,
 }: {
-  slice: CategorySlice;
+  slice: SpendingSlice;
   label: string;
   start: number;
   gap: number;
@@ -135,7 +123,7 @@ function Slice({
       cy='50'
       r={RADIUS}
       fill='none'
-      stroke={sliceColor(slice.key)}
+      stroke={slice.color}
       strokeWidth={active ? ACTIVE_WIDTH : WIDTH}
       strokeDasharray={`${arc} ${AROUND - arc}`}
       strokeDashoffset={-start}

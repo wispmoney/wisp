@@ -1,6 +1,5 @@
-/** Pure period math for comparing a month's or year's spending with earlier ones. Only complete periods count. */
+/** Pure period math for comparing a week's, month's or year's spending with earlier ones. Only complete periods count. */
 import {
-	type BreakdownInterval,
 	type CashFlowInterval,
 	type ComparedSpending,
 	type DateRange,
@@ -38,7 +37,7 @@ export function periodCoverage(start: string, end: string, coveredDays: readonly
 	return coveredDays.some((range) => range.from <= end && start <= range.to) ? 'part' : 'none';
 }
 
-const previousPeriodStart = (start: string, interval: BreakdownInterval) => periodStart(addDays(start, -1), interval);
+const previousPeriodStart = (start: string, interval: CashFlowInterval) => periodStart(addDays(start, -1), interval);
 
 /**
  * The newest `limit` periods before `start` that one run of covered days holds whole, however long ago, as their first
@@ -46,7 +45,7 @@ const previousPeriodStart = (start: string, interval: BreakdownInterval) => peri
  */
 export function completePeriodsBefore(
 	start: string,
-	interval: BreakdownInterval,
+	interval: CashFlowInterval,
 	coveredDays: readonly DateRange[],
 	limit: number,
 ): string[] {
@@ -68,7 +67,7 @@ export function completePeriodsBefore(
 
 export function comparisonPeriods(
 	start: string,
-	interval: BreakdownInterval,
+	interval: CashFlowInterval,
 	coveredDays: readonly DateRange[],
 ): ComparisonPeriods {
 	const usual = completePeriodsBefore(start, interval, coveredDays, USUAL_PERIODS[interval]);
@@ -84,9 +83,62 @@ export function comparisonPeriods(
 }
 
 /** `through` moved to the same day of an earlier period. A day a shorter month lacks sorts after its last one. */
-export function sameDayIn(earlier: string, interval: BreakdownInterval, through: string): string {
+function sameDayIn(earlier: string, interval: CashFlowInterval, through: string): string {
+	if (interval === 'week') return addDays(earlier, daysBetween(periodStart(through, interval), through));
 	const kept = interval === 'month' ? 7 : 4;
 	return `${earlier.slice(0, kept)}${through.slice(kept)}`;
+}
+
+/** A period, the days of it that count, and the earlier periods it is compared with. */
+export type ComparedPeriod = {
+	interval: CashFlowInterval;
+	start: string;
+	end: string;
+	/** The last day counted; null when no data reaches the period. */
+	through: string | null;
+	/** Over and covered to its last day, so it is compared with whole periods rather than through the same day. */
+	ended: boolean;
+	periods: ComparisonPeriods;
+	/** The first day to read: the earliest compared period's, or its own. */
+	from: string;
+};
+
+export function comparePeriod(
+	{interval, period, asOf}: {interval: CashFlowInterval; period: string; asOf: string},
+	coveredDays: readonly DateRange[],
+): ComparedPeriod {
+	const start = periodStart(period, interval);
+	const end = periodEnd(start, interval);
+	const through = countedThrough(start, end, coveredDays);
+	const periods = through ? comparisonPeriods(start, interval, coveredDays) : NO_COMPARISONS;
+	const compared = SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []);
+	const from = compared.reduce((earliest, day) => (day < earliest ? day : earliest), start);
+	return {interval, start, end, through, ended: through === end && end < asOf, periods, from};
+}
+
+/** Whether a day of an earlier period counts against the period: any, or up to the same day while it runs. */
+export function isCompared({interval, through, ended}: ComparedPeriod, date: string): boolean {
+	return ended || (through !== null && date <= sameDayIn(periodStart(date, interval), interval, through));
+}
+
+/** Spending by key: in the period, and by first day in the earlier ones it is compared with. */
+export function addUpSpending<K>(
+	period: ComparedPeriod,
+	rows: ReadonlyArray<{key: K; date: string; cents: bigint}>,
+): {current: Map<K, bigint>; earlier: Map<K, Map<string, bigint>>} {
+	const current = new Map<K, bigint>();
+	const earlier = new Map<K, Map<string, bigint>>();
+	for (const {key, date, cents} of rows) {
+		if (date >= period.start) {
+			current.set(key, (current.get(key) ?? 0n) + cents);
+			continue;
+		}
+		if (!isCompared(period, date)) continue;
+		const byPeriod = earlier.get(key) ?? new Map<string, bigint>();
+		const from = periodStart(date, period.interval);
+		earlier.set(key, byPeriod.set(from, (byPeriod.get(from) ?? 0n) + cents));
+	}
+	return {current, earlier};
 }
 
 /** Averages what each comparison's periods spent, from their spending by first day. */
@@ -112,4 +164,8 @@ export function averageSpending(
 ): string | null;
 export function averageSpending(periods: readonly string[] | null, byPeriod?: ReadonlyMap<string, bigint>) {
 	return periods && formatCents(averageCents(periods.map((start) => byPeriod?.get(start) ?? 0n)));
+}
+
+function daysBetween(from: string, to: string): number {
+	return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
 }
