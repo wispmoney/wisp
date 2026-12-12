@@ -1,10 +1,10 @@
 # Settings screens
 
-Patterns the Settings screens share. General code rules are in `docs/frontend-conventions.md`.
+Patterns Settings screens share. General rules are in `docs/frontend-conventions.md`.
 
 ## The dialog and its addresses
 
-Settings is a dialog over a page, not a route of its own (`src/features/settings/utils/settings-address.ts`). A `/settings/<section>` address redirects to the page underneath with `?settings=<section>`, masked so the address bar still shows `/settings/<section>`. That page is the one the owner was on, or Home after a fresh load or a page outside the app (Privacy, Terms, the email-change confirmation).
+Settings is a dialog over a page, not a route of its own (`src/features/settings/utils/settings-address.ts`). A `/settings/<section>` address redirects to the page underneath with `?settings=<section>`, masked so the address bar still shows `/settings/<section>`. That page is the one the owner was on, or Home after a fresh load or a page outside the app (Privacy); phones load Home once Settings closes.
 
 - Opening adds a history entry, so Back closes Settings; switching sections replaces it. Close steps back, or after a fresh arrival replaces the address, so no Settings entry is left behind.
 - Links to a section stay plain `<Link to='/settings/<section>'>`. Section content is keyed by the registry in `src/features/settings/sections.ts`; the route files only make the addresses exist.

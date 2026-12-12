@@ -88,6 +88,12 @@ test.describe('Settings: two-factor authentication', () => {
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     await expect(setup.getByText('Invalid password.', {exact: true})).toBeVisible();
     await password.fill(freshAccount.password);
+    await page.route('**/auth/two-factor/setup', (route) => route.fulfill({status: 500}));
+    await setup.getByRole('button', {name: 'Continue', exact: true}).click();
+    const setupFailure = "Couldn't start setting up two-factor authentication. Try again.";
+    await expect(setup.getByRole('alert')).toHaveText(setupFailure);
+    expect(await countAfterToasts(page, page.getByText(setupFailure))).toBe(1);
+    await page.unroute('**/auth/two-factor/setup');
     // While the setup is asked for, it can't be left: a later retry's code would no longer match its secret.
     let releaseSetup!: () => void;
     const setupHeld = new Promise<void>((resolve) => (releaseSetup = resolve));

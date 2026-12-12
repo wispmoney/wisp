@@ -1,5 +1,5 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
+import {TWO_FACTOR_ERROR_CODES, type TwoFactorSetup} from '@wisp/contracts';
 import {CircleAlert} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
@@ -37,14 +37,15 @@ type EnableDto = z.infer<typeof enableSchema>;
 
 /**
  * Turning two-factor authentication on, inside Settings: password, then the app's code, then the backup codes. Each
- * opening asks for a new secret, and the backup codes leave memory when the form closes.
+ * opening asks for a new secret, and the secret and backup codes leave memory when the form closes.
  */
 export function TwoFactorSetupForm() {
   const {close, hold} = useSettingsForm();
-  const setup = useStartTwoFactorSetup();
-  const enable = useEnableTwoFactor();
-  useEffect(() => () => hold(false), [hold]);
+  const [setupData, setSetupData] = useState<TwoFactorSetup>();
   const [backupCodes, setBackupCodes] = useState<string[]>();
+  const setup = useStartTwoFactorSetup(setSetupData);
+  const enable = useEnableTwoFactor(setBackupCodes);
+  useEffect(() => () => hold(false), [hold]);
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
   const passwordForm = usePasswordReauthForm();
 
@@ -52,8 +53,7 @@ export function TwoFactorSetupForm() {
     // Leaving while turning on runs would drop the backup codes it returns, which are shown only once.
     hold(true);
     try {
-      const {backupCodes: codes} = await enable.mutateAsync({code});
-      setBackupCodes(codes);
+      await enable.mutateAsync({code});
     } catch (error) {
       if (isInvalidCode(error)) {
         form.setError('code', {message: TWO_FACTOR_INVALID_MESSAGE}, {shouldFocus: true});
@@ -64,7 +64,7 @@ export function TwoFactorSetupForm() {
   };
 
   if (backupCodes) return <BackupCodes codes={backupCodes} onDone={close} />;
-  if (!setup.data)
+  if (!setupData)
     return (
       <PasswordStep
         form={passwordForm}
@@ -85,7 +85,7 @@ export function TwoFactorSetupForm() {
     );
   return (
     <AuthenticatorStep
-      setupData={setup.data}
+      setupData={setupData}
       form={form}
       enable={enable}
       onSubmit={submit}
@@ -145,7 +145,7 @@ function AuthenticatorStep({
   onSubmit,
   onCancel,
 }: {
-  setupData: NonNullable<ReturnType<typeof useStartTwoFactorSetup>['data']>;
+  setupData: TwoFactorSetup;
   form: UseFormReturn<EnableDto>;
   enable: ReturnType<typeof useEnableTwoFactor>;
   onSubmit: (values: EnableDto) => Promise<void>;

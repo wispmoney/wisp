@@ -89,12 +89,12 @@ const HOUR = 60 * 60 * 1000;
 /** Whether a file was there when this last loaded, and is not past its time since. */
 function useExpectedExport(latest: DataExport | null | undefined) {
   const [now] = useState(() => Date.now());
-  const until = () => {
+  const expectedUntil = () => {
     if (latest === undefined) return undefined;
     if (latest === null) return 0;
     return latest.expiresAt ? Date.parse(latest.expiresAt) : now + HOUR;
   };
-  return (useKnownSize('export-until', until()) ?? 0) > now;
+  return (useKnownSize('export-until', expectedUntil()) ?? 0) > now;
 }
 
 export function DataExportSettings() {

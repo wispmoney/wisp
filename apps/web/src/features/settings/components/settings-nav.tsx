@@ -89,7 +89,7 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
         </ul>
       )}
       <div className='mt-auto border-t pt-3'>
-        <SidebarMenuButton asChild className='text-destructive hover:text-destructive'>
+        <SidebarMenuButton asChild destructive>
           <LogOutAction />
         </SidebarMenuButton>
       </div>

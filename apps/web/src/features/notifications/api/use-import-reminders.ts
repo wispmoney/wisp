@@ -25,12 +25,17 @@ export function useUpdateImportReminders() {
   const queryClient = useQueryClient();
   return useMutation({
     scope: {id: 'import-reminders'},
-    mutationFn: ({bankAccountIds, day}: {bankAccountIds: string[]} & ImportReminderUpdate) =>
-      Promise.all(
-        bankAccountIds.map((id) =>
-          api.put<ImportReminder>(`/import-reminders/${id}`, {day} satisfies ImportReminderUpdate),
-        ),
-      ),
+    mutationFn: async ({
+      bankAccountIds,
+      day,
+    }: {bankAccountIds: string[]} & ImportReminderUpdate) => {
+      const saves = bankAccountIds.map((id) =>
+        api.put<ImportReminder>(`/import-reminders/${id}`, {day} satisfies ImportReminderUpdate),
+      );
+      // A failed save waits for the others, so the list read again after it has what they saved.
+      await Promise.allSettled(saves);
+      return Promise.all(saves);
+    },
     onMutate: async ({bankAccountIds, day}) => {
       await queryClient.cancelQueries({queryKey: IMPORT_REMINDERS_KEY, exact: true});
       const previous = queryClient.getQueryData<ImportReminder[]>(IMPORT_REMINDERS_KEY);

@@ -158,6 +158,16 @@ test.describe('notes and tags', () => {
     const name = edit.getByRole('textbox', {name: 'Name'});
     await name.fill('Rome 2026');
     await colour('Teal').click();
+    await page.route('**/tags/*', (route) =>
+      route.request().method() === 'PATCH' ? route.fulfill({status: 500}) : route.fallback(),
+    );
+    await edit.getByRole('button', {name: 'Save'}).click();
+    await expect(edit.getByRole('alert')).toHaveText("Couldn't save the tag. Try again.");
+    expect(await countAfterToasts(page, page.getByText("Couldn't save the tag. Try again."))).toBe(
+      1,
+    );
+    await expect(name).toHaveValue('Rome 2026');
+    await page.unroute('**/tags/*');
     // A save keeps running when its form is closed, and the tag opened again waits for it.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));

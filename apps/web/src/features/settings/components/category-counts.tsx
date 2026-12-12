@@ -45,7 +45,12 @@ export function CategoryCounts({headingId}: {headingId: string}) {
       className='-mt-2 min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >
       {isError ? (
-        <LoadErrorState title="Couldn't load the category counts" error={error} onRetry={refetch} />
+        <LoadErrorState
+          size='section'
+          title="Couldn't load the category counts"
+          error={error}
+          onRetry={refetch}
+        />
       ) : (
         <div aria-busy={counts ? undefined : true}>
           {groups.map((group) => (

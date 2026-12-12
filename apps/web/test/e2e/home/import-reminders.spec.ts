@@ -19,6 +19,7 @@ import {
 } from '../../utils/api-mocks';
 import {IMPORTED_FILES, mockFileImport} from '../../utils/file-import';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ids = ['411', '412', '413'].map((end) => `00000000-0000-4000-8000-000000000${end}`);
@@ -157,6 +158,38 @@ test.describe('Import reminders', () => {
       ]);
     });
   }
+
+  test('a new day that saves for only some accounts is reported once, and each account shows the day it has', async ({
+    page,
+  }) => {
+    await mockSyntheticHome(page, {connections: [FILES], reviewCounts: EMPTY_REVIEW_COUNTS});
+    await mockFileImport(page);
+    const api = await mockReminders(page);
+    api.reminders = api.reminders.map((reminder, index) =>
+      index < 2 ? {...reminder, day: 5} : reminder,
+    );
+    await page.goto('/settings/notifications');
+    const day = page.getByRole('combobox', {name: 'Send on'});
+    await expect(day).toHaveText('Send on the 5th');
+
+    // The first account's save fails while the second's is still running.
+    await page.route(`${API_URL}/import-reminders/${ids[0]}`, (route) =>
+      route.fulfill({status: 500, json: {message: 'Example failure'}}),
+    );
+    let release!: () => void;
+    api.held = new Promise((resolve) => (release = resolve));
+    const failed = page.waitForResponse(`${API_URL}/import-reminders/${ids[0]}`);
+    await day.click();
+    await page.getByRole('option', {name: '12th', exact: true}).click();
+    await (await failed).finished();
+    await expect(day).toHaveText('Saving…');
+    release();
+    const failure = page.getByText("Couldn't save the import reminder. Try again.");
+    await expect(failure).toBeVisible();
+    expect(await countAfterToasts(page, failure)).toBe(1);
+    await expect(day).toHaveText('Send on different days');
+    expect(api.reminders.map((reminder) => reminder.day)).toEqual([5, 12, null]);
+  });
 
   test('an account made before the reminder step lists out-of-date accounts but has no setup left', async ({
     page,

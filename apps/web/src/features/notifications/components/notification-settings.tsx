@@ -143,6 +143,7 @@ export function NotificationSettings() {
         <PinnedSettings>
           {isError ? (
             <LoadErrorState
+              size='section'
               title="Couldn't load notification settings"
               error={error}
               onRetry={refetch}

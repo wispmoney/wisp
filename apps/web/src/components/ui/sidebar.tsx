@@ -353,32 +353,48 @@ const SidebarMenuButton = React.forwardRef<
     isActive?: boolean;
     /** On a muted panel beside white content, light lifts the active item onto the content's white. */
     lifted?: boolean;
+    /** Ends something, such as Log out. */
+    destructive?: boolean;
     tooltip?: string;
   }
->(({asChild = false, isActive = false, lifted = false, tooltip, className, ...props}, ref) => {
-  const Comp = asChild ? Slot : 'button';
+>(
+  (
+    {
+      asChild = false,
+      isActive = false,
+      lifted = false,
+      destructive = false,
+      tooltip,
+      className,
+      ...props
+    },
+    ref,
+  ) => {
+    const Comp = asChild ? Slot : 'button';
 
-  const button = (
-    <Comp
-      ref={ref}
-      data-sidebar='menu-button'
-      data-active={isActive}
-      className={cn(
-        SIDEBAR_MENU_BUTTON,
-        lifted &&
-          'data-[active=true]:bg-popover data-[active=true]:text-foreground dark:data-[active=true]:bg-sidebar-accent',
-        className,
-      )}
-      {...props}
-    />
-  );
+    const button = (
+      <Comp
+        ref={ref}
+        data-sidebar='menu-button'
+        data-active={isActive}
+        className={cn(
+          SIDEBAR_MENU_BUTTON,
+          lifted &&
+            'data-[active=true]:bg-popover data-[active=true]:text-foreground dark:data-[active=true]:bg-sidebar-accent',
+          destructive && 'text-destructive hover:text-destructive',
+          className,
+        )}
+        {...props}
+      />
+    );
 
-  if (!tooltip) {
-    return button;
-  }
+    if (!tooltip) {
+      return button;
+    }
 
-  return <SidebarTooltip label={tooltip}>{button}</SidebarTooltip>;
-});
+    return <SidebarTooltip label={tooltip}>{button}</SidebarTooltip>;
+  },
+);
 SidebarMenuButton.displayName = 'SidebarMenuButton';
 
 /** Names a sidebar control beside it while the sidebar is collapsed to icons. */
