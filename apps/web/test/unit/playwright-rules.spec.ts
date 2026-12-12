@@ -86,6 +86,11 @@ ruleTester.run('release-in-finally', playwright.rules['release-in-finally'], {
       errors,
     },
     {
+      name: 'a finally that releases it only on a condition',
+      code: inTest(`${held} try { await pending(); answer(); } finally { if (checked) answer(); }`),
+      errors: [...errors, ...errors],
+    },
+    {
       name: 'a finally that only defines a callback which releases it',
       code: inTest(
         `${held} try { await pending(); answer(); } finally { const later = () => answer(); }`,
@@ -131,6 +136,16 @@ ruleTester.run('count-after-toasts', playwright.rules['count-after-toasts'], {
       code: inTest(
         `const all = ${toasts}; const failed = all.filter({hasText: 'Example error'}); await expect(failed.first()).toHaveCount(0);`,
       ),
+      errors: countErrors,
+    },
+    {
+      name: 'a retrying count through a variable set later',
+      code: inTest(`let shown; shown = ${toasts}; await expect(shown).toHaveCount(0);`),
+      errors: countErrors,
+    },
+    {
+      name: 'a retrying count of elements that are also toasts',
+      code: inTest(`await expect(page.getByText('Example').and(${toasts})).toHaveCount(0);`),
       errors: countErrors,
     },
   ],

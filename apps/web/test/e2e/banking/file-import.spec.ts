@@ -1187,7 +1187,7 @@ test.describe('statement file import on Accounts', () => {
     await confirm.click();
     await expect(preview.getByText(RESERVED_BANK_NAME)).toBeVisible();
     await expect(bankName).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByText("Couldn't save this layout")).toHaveCount(0);
+    expect(await countAfterToasts(page, page.getByText("Couldn't save this layout"))).toBe(0);
     await bankName.fill('  Example Savings Bank ');
     await expect(preview.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
     await expect(preview.getByLabel('Currency')).toHaveText('EUR');

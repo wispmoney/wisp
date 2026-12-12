@@ -1765,7 +1765,7 @@ test.describe('mocked Enable Banking bank connection', () => {
           "For days that are in both, Wisp keeps Mock ASPSP's transactions, with your categories, notes and tags.",
       );
       // The question confirms the connection, so no toast covers it.
-      await expect(page.getByText('Bank connection added')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.getByText('Bank connection added'))).toBe(0);
       const entries = dialog.getByTestId('join-pairs').locator(':scope > li');
       await expect(entries).toHaveCount(3);
       await expectListCentred(dialog);

@@ -1,4 +1,5 @@
 const FUNCTIONS = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
+const CONDITIONS = new Set(['IfStatement', 'ConditionalExpression', 'LogicalExpression']);
 
 function ancestor(node, matches) {
   let at = node.parent;
@@ -15,7 +16,6 @@ function variableOf(sourceCode, identifier) {
   return null;
 }
 
-// Matches `new Promise((resolve) => (answer = resolve))`.
 const isResolver = (variable) =>
   variable.references.some(({writeExpr}) => {
     if (writeExpr?.type !== 'Identifier') return false;
@@ -64,6 +64,7 @@ const releaseInFinally = {
           return (
             finalizer !== null &&
             enclosingFunction(called) === owner &&
+            ancestor(called, (at) => at === finalizer || CONDITIONS.has(at.type)) === finalizer &&
             ancestor(node, (at) => at === finalizer.parent) !== null
           );
         });
@@ -86,17 +87,17 @@ const countAfterToasts = {
   },
   create(context) {
     const {sourceCode} = context;
-    // Follows a chain of calls, and the variables it starts from, back to the first locator.
     function locatesToasts(node) {
       if (node?.type === 'Identifier')
-        return (variableOf(sourceCode, node)?.defs ?? []).some((def) =>
-          locatesToasts(def.node.init),
+        return (variableOf(sourceCode, node)?.references ?? []).some(({writeExpr}) =>
+          locatesToasts(writeExpr),
         );
       if (node?.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
       const {property, object} = node.callee;
       return (
         (property.name === 'locator' && node.arguments[0]?.value === TOASTS) ||
-        locatesToasts(object)
+        locatesToasts(object) ||
+        node.arguments.some(locatesToasts)
       );
     }
     return {
