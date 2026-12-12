@@ -1,5 +1,6 @@
 import type {Locator, Page} from '@playwright/test';
 import {
+  type BankConnection,
   type ImportReminderList,
   TAG_COLORS,
   TAG_NAME_MAX_LENGTH,
@@ -97,9 +98,12 @@ function worstCase() {
   return history;
 }
 
-const worstConnections = () => [
+const worstConnections = (): BankConnection[] => [
   {
     ...HOME_CONNECTION,
+    status: 'EXPIRED',
+    syncStatus: 'EXPIRED',
+    lastSuccessfulSyncAt: '2025-09-28T11:00:00.000Z',
     aspspName: 'Example Cooperative Savings and Loan Association of the Netherlands',
     bankAccounts: Array.from({length: 6}, (_, index) => ({
       ...HOME_CONNECTION.bankAccounts[0],
@@ -113,7 +117,7 @@ const worstConnections = () => [
 
 const LONG_PAYEE = 'Example Municipal Water, Waste and Energy Services Cooperative Netherlands';
 
-async function mockWorstHomeCards(page: Page) {
+async function mockWorstHome(page: Page) {
   await mockJson(
     page,
     '**/accounts/me',
@@ -134,43 +138,33 @@ async function mockWorstHomeCards(page: Page) {
       paused: false,
     })),
   } satisfies ImportReminderList);
-  await page.route('**/bank-connections/coverage?**', (route) =>
-    fulfillJson(route, {
-      from: '2026-10-07',
-      to: '2026-11-05',
-      lastCoveredDay: '2026-11-05',
-      accounts: accounts.map((account, index) => {
-        const through =
-          index === 5
-            ? null
-            : `2026-${index < 2 ? '11-0' + (5 - index) : '10-' + (30 - index * 4)}`;
-        return {
-          bankAccountId: account.id,
-          source: index % 2 ? 'file' : 'sync',
-          coveredThrough: through,
-          ranges: through ? [{from: '2026-10-07', to: through}] : [],
-        };
-      }),
-    }),
-  );
   const recurring = homeRecurring();
   const long = <T extends {name: string; typicalAmount: string}>(series: T) => ({
     ...series,
     name: LONG_PAYEE,
     typicalAmount: '48123.45',
   });
-  await page.route('**/recurring-series/summary?**', (route) =>
-    fulfillJson(route, {
-      ...recurring.summary,
-      upcoming: recurring.summary.upcoming.map(long),
-      flagged: recurring.summary.flagged.map(long),
-      expenseThisMonth: {...recurring.summary.expenseThisMonth, remaining: '96246.90'},
+  // One late bill and nine due, each with a long name and a large amount.
+  const bill = recurring.lists.expenses.series[2];
+  recurring.lists.expenses.series = Array.from({length: 10}, (_, index) =>
+    long({
+      ...bill,
+      key: `${index}`.padStart(32, 'f'),
+      currency: index === 2 ? 'RON' : 'EUR',
+      amountKind: index === 3 ? 'VARIABLE' : 'FIXED',
+      thisMonth: {
+        paid: [],
+        due: [
+          {date: `2026-11-${String(4 + index).padStart(2, '0')}`, amount: null, late: index === 0},
+        ],
+      },
     }),
   );
+  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring.lists));
   await page.route('**/bank-transactions?**', (route) => {
     if (new URL(route.request().url()).searchParams.has('filter[date][from]'))
       return route.fallback();
-    const newest = monthTransactions('2026-11', 5);
+    const newest = monthTransactions('2026-11', 20);
     return fulfillJson(route, {
       ...newest,
       total: 48_210,
@@ -200,56 +194,12 @@ const smallTargets = (page: Page, selector: string) =>
     selector,
   );
 
-const homeCards = (page: Page) =>
-  page.evaluate(() => {
-    const cards = Array.from(document.querySelectorAll<HTMLElement>('main [role="region"]')).filter(
-      (card) => !card.parentElement?.closest('[role="region"]'),
-    );
-    return cards.map((card) => {
-      const css = getComputedStyle(card);
-      const box = card.getBoundingClientRect();
-      const heading = card.querySelector('h2');
-      const headingCss = heading && getComputedStyle(heading);
-      return {
-        card: card.getAttribute('aria-label'),
-        border: css.borderTopWidth,
-        radius: css.borderRadius,
-        shadow: css.boxShadow,
-        inset: heading
-          ? Math.round(heading.getBoundingClientRect().left - box.left - card.clientLeft)
-          : null,
-        heading: headingCss && `${headingCss.fontSize} ${headingCss.fontWeight}`,
-      };
-    });
-  });
-
-const card = (name: string) => ({
-  card: name,
-  border: '1px',
-  radius: '6px',
-  shadow: 'none',
-  inset: 16,
-  heading: '13px 600',
-});
-
-const WIDE_ORDER = [
-  'Spending pace',
-  'Top categories this month',
-  'Accounts',
-  'Recent transactions',
-  'Your data',
-  'To do',
-  'Coming up',
-];
-const NARROW_ORDER = [
-  'Your data',
-  'To do',
-  'Spending pace',
-  'Top categories this month',
-  'Accounts',
-  'Recent transactions',
-  'Coming up',
-];
+/** Home's sections from top to bottom. */
+const homeSections = (page: Page) =>
+  page
+    .getByRole('main')
+    .getByRole('region')
+    .evaluateAll((all) => all.map((section) => section.getAttribute('aria-label')));
 
 for (const [name, history, connections] of [
   ['demo', homeHistory, () => [HOME_CONNECTION]],
@@ -278,7 +228,7 @@ for (const [name, history, connections] of [
               }
             : undefined,
       });
-      if (name === 'worst-case') await mockWorstHomeCards(page);
+      if (name === 'worst-case') await mockWorstHome(page);
       await page.goto('/');
       await expectTheme(page, theme);
       await expect(homePage.paceFigure).toBeVisible();
@@ -295,39 +245,45 @@ for (const [name, history, connections] of [
       await capture('home');
       await expectNoHorizontalOverflow(page);
       expect
-        .soft(await homeCards(page))
-        .toEqual((width >= 1024 ? WIDE_ORDER : NARROW_ORDER).map(card));
-      expect.soft(await brokenAmounts(page)).toEqual([]);
-      for (const fact of await homePage.paceCard.locator('dl > div').all()) {
-        const [label, value] = await Promise.all([
-          boxOf(fact.locator('dt')),
-          boxOf(fact.locator('dd')),
-        ]);
-        expect.soft(label.y + label.height).toBeLessThanOrEqual(value.y);
-      }
+        .soft(await homeSections(page))
+        .toEqual(['This month', 'Needs you', 'Coming up', 'Latest transactions']);
+      const broken = async () => ({
+        amounts: await brokenAmounts(page),
+        outside: await outside(page.getByRole('main'), 'a, button, li, h2, svg'),
+      });
+      expect.soft(await broken()).toEqual({amounts: [], outside: []});
+      // At 150% text Home still fits, with every amount whole.
+      if (name === 'worst-case' && [1440, 1024, 768, 390, 320].includes(width))
+        await atLargeText(page, async () => {
+          await capture('home-large-text');
+          await expectNoHorizontalOverflow(page);
+          expect.soft(await broken(), '150% text').toEqual({amounts: [], outside: []});
+        });
       expect.soft((await boxOf(page.getByRole('heading', {level: 1}))).height).toBeLessThan(30);
-      const chart = await boxOf(homePage.paceCard.getByRole('img'));
-      const line = await boxOf(homePage.paceCard.getByTestId('pace-spent'));
-      expect.soft(line.y).toBeGreaterThanOrEqual(chart.y);
-      expect.soft(line.y + line.height).toBeLessThanOrEqual(chart.y + chart.height);
       if (name === 'worst-case') {
-        await expect(homePage.card('To do')).toContainText('1,284 uncategorized');
-        await expect(
-          homePage.card('To do').getByTestId('to-do-waiting').getByTestId('to-do-title'),
-        ).toHaveText('52,840 transactions will be categorized from 28 Oct 2027');
-        await expect(homePage.card('To do')).toContainText(
-          'Import your Example Joint Household Account With A Very Long Name Number 2 statementLast imported 4,000 days ago',
-        );
-        await expect(homePage.paceCard.getByTestId('pace-not-covered')).toHaveCount(2);
+        const needs = homePage.section('Needs you');
+        await expect(needs.getByTestId('need-title')).toHaveText([
+          'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',
+          'Import your Example Joint Household Account With A Very Long Name Number 1 statement',
+          'Import your Example Joint Household Account With A Very Long Name Number 2 statement',
+          '1,284 uncategorized',
+          '52,840 transactions will be categorized from 28 Oct 2027',
+          'Set an import reminder',
+        ]);
+        await expect(homePage.section('Coming up').getByRole('listitem')).toHaveCount(6);
+        await expect(homePage.monthBand.getByTestId('pace-gap')).toHaveCount(1);
+        // Moved to either end, the line's reading stays on the screen.
+        await homePage.paceLine.focus();
+        for (const key of ['Home', 'End']) {
+          await homePage.paceLine.press(key);
+          await expect(homePage.monthBand.getByTestId('pace-reading')).toBeVisible();
+          await expectNoHorizontalOverflow(page);
+          const reading = await boxOf(homePage.monthBand.getByTestId('pace-reading'));
+          expect.soft(reading.x).toBeGreaterThanOrEqual(0);
+          expect.soft(reading.x + reading.width).toBeLessThanOrEqual(width);
+        }
       }
       if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
-      await page.getByRole('button', {name: 'Customize'}).click();
-      await expect(
-        homePage.card('Accounts').getByRole('button', {name: 'Hide Accounts'}),
-      ).toBeVisible();
-      await capture('home-customize');
-      await expectNoHorizontalOverflow(page);
-      expect.soft(await brokenAmounts(page)).toEqual([]);
 
       await page.goto('/insights/months/2025-09');
       const dialog = homePage.monthPage('September 2025');
@@ -356,47 +312,6 @@ for (const [name, history, connections] of [
       expect(errors).toEqual([]);
     });
   }
-}
-
-for (const width of [320, 1440]) {
-  test(`the To do waiting row wraps whole at 150% text at ${width}px`, async ({page, homePage}) => {
-    await page.setViewportSize({width, height: 1000});
-    await mockSyntheticHome(page, {
-      history: worstCase(),
-      connections: worstConnections(),
-      reviewCounts: {
-        ...HOME_REVIEW_COUNTS,
-        uncategorized: 1284,
-        waiting: 52840,
-        waitingUntil: '2027-10-28',
-        waitingLast: '2027-11-30',
-      },
-    });
-    await mockWorstHomeCards(page);
-    await page.goto('/');
-    const toDo = homePage.card('To do');
-    await expect(toDo.getByTestId('to-do-waiting').getByTestId('to-do-title')).toHaveText(
-      '52,840 transactions will be categorized from 28 Oct 2027',
-    );
-    await page.addStyleTag({content: 'html { font-size: 150%; }'});
-    const cut = await toDo.getByTestId('to-do-waiting').evaluate((row) => {
-      const edge = row.getBoundingClientRect().right;
-      return Array.from(
-        row.querySelectorAll<HTMLElement>(
-          '[data-testid="to-do-title"], [data-testid="to-do-detail"]',
-        ),
-      )
-        .filter(
-          (text) =>
-            text.scrollWidth > text.clientWidth || text.getBoundingClientRect().right > edge + 1,
-        )
-        .map((text) => text.textContent);
-    });
-    expect(cut).toEqual([]);
-    expect(await toDo.evaluate((card) => card.getBoundingClientRect().right)).toBeLessThanOrEqual(
-      width,
-    );
-  });
 }
 
 for (const {width, rows} of [
@@ -433,13 +348,12 @@ for (const {width, rows} of [
   });
 }
 
-test('Home’s text actions and Load more buttons share one style with the month’s, a merchant’s and the Recurring ones, as do their transaction lists’ headings', async ({
+test('text actions and Load more buttons share one style on a month, a merchant and Recurring, as do their transaction lists’ headings', async ({
   page,
   homePage,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await mockSyntheticHome(page, {transactionsPerMonth: 45});
-  await page.goto('/');
 
   const style = (action: Locator) =>
     action.evaluate((element: HTMLElement) => {
@@ -457,14 +371,7 @@ test('Home’s text actions and Load more buttons share one style with the month
       const css = getComputedStyle(element);
       return `${css.fontSize}/${css.lineHeight} ${css.fontWeight} ${css.color}`;
     });
-  const actions = [
-    homePage.paceCard.getByRole('link', {name: 'Insights'}),
-    homePage.card('Coming up').getByRole('link', {name: 'Recurring'}),
-    homePage.card('Recent transactions').getByRole('link', {name: 'All'}),
-  ];
-  await expect(actions[0]).toBeVisible();
   const styles = [];
-  for (const action of actions) styles.push(await style(action));
   await page.goto('/insights/months/2026-03');
   const transactions = homePage.monthPage('March 2026').getByRole('region', {name: 'Transactions'});
   styles.push(await style(transactions.getByRole('link', {name: 'Open in Transactions'})));

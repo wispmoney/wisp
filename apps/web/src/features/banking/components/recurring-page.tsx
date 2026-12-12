@@ -8,6 +8,7 @@ import {flushSync} from 'react-dom';
 import {DetailsRail} from '@/components/shared/details-rail';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
+import {SECTION_HEADING} from '@/components/shared/section-heading';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {
@@ -58,8 +59,7 @@ type Ctx = {baseCurrency: string | null; selectedKey: string | null; onOpen: Ope
 
 const VIEW_KEY = 'wisp-recurring-view';
 const LATE_ID = 'recurring-late';
-const DAY_HEADING =
-  'flex min-h-8 items-baseline justify-between gap-3 border-b border-border/60 px-4 pt-2 pb-1 text-body-small text-muted-foreground';
+const DAY_HEADING = cn(SECTION_HEADING, 'px-4');
 const LIST = 'divide-y divide-border/60';
 // A section scrolled to lands with its label at the label's pinned place, not below the room kept for it.
 const SECTION_SCROLL_MARGIN = '-scroll-mt-8';

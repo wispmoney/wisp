@@ -177,8 +177,10 @@ segments (interval, view, amount range, file type) are `segment`, `secondary` wh
 
 `Card` (`src/components/ui/card.tsx`) is a flat bordered surface; a table card aligns its header and
 first column with the card's padding. Grouped lists (settings) are one bordered
-list of divided rows; one long feed (Transactions) runs them edge to edge with no card. A card is one
+list of divided rows. A card is one
 record; never nest cards or build statistic-tile collections.
+
+Home has none: a `PageSection` is a muted heading over a hairline; figures or a `BandMessage` lead.
 
 ### Inputs and fields
 
@@ -189,7 +191,6 @@ Inputs and select triggers match the control height. Errors are plain-language a
 
 Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long descriptions truncate
 where the row opens the full view; dialog selection rows wrap, keeping similar names distinct.
-Navigating rows show keyboard focus.
 
 Transaction and recurring rows start with a round tile: the merchant's logo, else the category
 glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its colour as the icon, at

@@ -309,7 +309,7 @@ test('arrows step through months in place, and Back returns to where the month w
 }) => {
   await mockSyntheticHome(page);
   await page.goto('/');
-  await expect(homePage.accountsTotal).toHaveText('€24,300.00');
+  await expect(homePage.balanceFigure).toHaveText('€24,300');
   await page.goto('/insights/months/2025-01');
   const length = await page.evaluate(() => history.length);
 
@@ -329,7 +329,7 @@ test('arrows step through months in place, and Back returns to where the month w
   await page.goBack();
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('article')).toHaveCount(0);
-  await expect(homePage.accountsTotal).toHaveText('€24,300.00');
+  await expect(homePage.balanceFigure).toHaveText('€24,300');
 });
 
 test('a month goes back to Insights, over the period it was opened with', async ({

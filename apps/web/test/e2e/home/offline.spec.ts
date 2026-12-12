@@ -31,7 +31,7 @@ const readCache = (page: Page) =>
 
 const offlineStatus = (page: Page) => page.getByRole('status').filter({hasText: /^Offline/});
 const paceFigure = (page: Page) =>
-  page.getByRole('region', {name: 'Spending pace', exact: true}).getByTestId('pace-figure');
+  page.getByRole('region', {name: 'This month', exact: true}).getByTestId('pace-figure');
 const reviewBadge = (page: Page, count: number) =>
   page.getByRole('link', {name: `Transactions, ${count} uncategorized`}).first();
 const monthRows = (page: Page, title: string) =>
@@ -245,6 +245,15 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   await mockHome(page);
   await openSavedHome(page);
   await expect(homePage.sidebar).toBeVisible();
+  // How many rows each section held, which sizes the next visit's placeholders: numbers only.
+  const rowCounts = () =>
+    page.evaluate(() =>
+      Object.entries(localStorage)
+        .filter(([key]) => key.startsWith('wisp-row-counts:'))
+        .flatMap(([, saved]) => Object.values(JSON.parse(saved as string) as object) as unknown[]),
+    );
+  await expect.poll(async () => (await rowCounts()).length).toBeGreaterThan(0);
+  expect((await rowCounts()).every((count) => Number.isSafeInteger(count))).toBe(true);
   await expect
     .poll(async () =>
       (await readCache(page))?.clientState.queries.some(
@@ -256,6 +265,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   await expect(page).toHaveURL(/\/login$/);
   await page.clock.runFor(1100);
   expect(await readCache(page)).toBe(null);
+  expect(await rowCounts()).toEqual([]);
   await context.setOffline(true);
   await page.goto('/insights/months/2026-09');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();

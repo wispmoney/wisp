@@ -4,8 +4,11 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 
 ## Pages
 
-- Each page answers one question. Home is for status: this month's spending against the usual pace, how far the synced and imported data runs, and what to do next. Reports (spending by category, cash flow) belong in Insights, bills in Recurring, account management and imports in Accounts.
-- Home greets by first name only when a name is set; otherwise it shows no greeting. Before any data it is one Add data panel ("Choose your bank", and a drop hint on desktop) beside Getting started, the setup steps whose features exist. While a bank is on its first fetch (not fetched yet, not failed) and no transaction is in from any bank or file, it says the data is on its way instead of showing empty figures.
+- Each page answers one question. Home is for status: this month's spending against the usual pace, the balance and what to do next. Reports (spending by category, cash flow) belong in Insights, bills in Recurring, account management and imports in Accounts.
+- Home is one fixed page; empty sections are left out. It greets by first name when one is set.
+- Home compares spending with usual only once this month has data, and dates an older balance. "Due by" counts only bills in the main currency.
+- When Home's figures cannot be shown, a message takes their place: adding data, data on its way, the currency question or a recalculation.
+- Home's headings show at once, over as many placeholders as last time.
 - An account without bank sync sees no bank picker, connect step, bank alert or sync state; empty states ask for a statement file.
 
 ## Density and copy
