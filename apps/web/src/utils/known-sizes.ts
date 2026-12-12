@@ -2,7 +2,10 @@ const KEY = 'wisp-known-sizes';
 
 type KnownSizes = Record<string, number>;
 
-/** How many rows each list last had on this device, and nothing about them, so its loading state can have as many. */
+/**
+ * How many rows each list last had on this device, and until when a finished export can be downloaded, so each loading
+ * state takes the room of what follows.
+ */
 export function readKnownSizes(): KnownSizes {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');

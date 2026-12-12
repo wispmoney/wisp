@@ -59,7 +59,6 @@ function clearOfflineCache() {
   if (hasLeftPage()) return;
   if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
   saveFailed = false;
-  clearKnownSizes();
   try {
     localStorage.removeItem(CACHE_KEY);
   } catch {
@@ -79,6 +78,7 @@ export function dropSavedData(queryClient: QueryClient) {
   queryClient.removeQueries({predicate: (query) => !isAccountQuery(query)});
   queryClient.setQueryData(CURRENT_ACCOUNT_KEY, null);
   clearOfflineCache();
+  if (!hasLeftPage()) clearKnownSizes();
 }
 
 export function createOfflinePersistence(

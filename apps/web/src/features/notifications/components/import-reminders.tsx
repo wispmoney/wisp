@@ -70,7 +70,7 @@ export function ImportReminders() {
         description={DESCRIPTION}
         action={
           !!size && (
-            <span className='text-body-small'>
+            <span className='flex h-7 items-center px-2 text-body-small max-sm:h-11 pointer-coarse:h-11'>
               <SentenceBone>Send on the 5th</SentenceBone>
             </span>
           )
@@ -121,7 +121,7 @@ function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
           value={sameDay ? String(day) : ''}
           shown={sameDay ? `Send on the ${ordinal(day)}` : 'Send on different days'}
           // With every reminder off there is nothing to save a day on.
-          disabled={on.length === 0 || update.isPending}
+          disabled={on.length === 0}
           options={DAYS}
           onValueChange={(value) =>
             update.mutate({
@@ -129,8 +129,8 @@ function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
               day: Number(value),
             })
           }
-          // The margins keep the heading line's height, and the text level with the heading.
-          className='relative z-10 -mr-2 -mb-1.5 h-8 w-fit gap-1.5 border-transparent bg-transparent px-2 text-body-small hover:bg-accent max-sm:-mt-2 max-sm:-mb-3 max-sm:h-11 pointer-coarse:-mt-2 pointer-coarse:-mb-3 pointer-coarse:h-11'
+          variant='text'
+          saving={update.isPending}
         />
       }
     >

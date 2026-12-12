@@ -56,6 +56,41 @@ for (const {width, height} of [
   });
 }
 
+test('a section opens at its top after another was scrolled', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 500});
+  await mockJson(page, `${API_URL}/tags`, tags(30));
+  await mockJson(
+    page,
+    '**/personal-access-tokens',
+    Array.from({length: 30}, (_, index) => ({
+      id: `00000000-0000-4000-9000-${String(index).padStart(12, '0')}`,
+      name: `Example token ${index + 1}`,
+      prefix: 'wisp_example',
+      createdAt: '2026-11-01T12:00:00.000Z',
+      lastUsedAt: null,
+      expiresAt: null,
+    })),
+  );
+  const settings = settingsDialog(page);
+  const section = (name: string) => settings.getByRole('link', {name, exact: true});
+  const tokens = settings.getByTestId('access-token-row');
+  await page.goto('/settings/integrations');
+  await expect(tokens).toHaveCount(30);
+  await section('Tags').click();
+  await expect(tagRow(page, 1)).toBeVisible();
+  await tagRow(page, 2).hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(tagRow(page, 30)).toBeInViewport({ratio: 1});
+
+  await section('Integrations').click();
+  await expect(tokens.first()).toBeInViewport({ratio: 1});
+  await tokens.first().hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(tokens.first()).not.toBeInViewport();
+  await section('Tags').click();
+  await expect(tagRow(page, 1)).toBeInViewport({ratio: 1});
+});
+
 test('a loading list holds one line where it never loaded, then the rows it last had, until it is empty or logged out', async ({
   page,
 }) => {
@@ -84,6 +119,11 @@ test('a loading list holds one line where it never loaded, then the rows it last
   const firstVisit = await open();
   await release();
   await expect(tagRow(page, 3)).toBeVisible();
+  // The sizes outlive the saved data itself, which lasts a day.
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+    .not.toBeNull();
+  await page.clock.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
   const rows = (await boxOf(tagRow(page, 3))).height * 3;
   expect(firstVisit).toBeLessThan(rows / 2);
 

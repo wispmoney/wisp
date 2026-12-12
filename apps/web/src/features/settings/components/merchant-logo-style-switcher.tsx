@@ -33,7 +33,7 @@ export function MerchantLogoStyleSwitcher() {
 
   return (
     // On a phone the options and their swatches need the row's whole width, so the label goes above them.
-    <PropertyRow label='Merchant logos' className='max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:py-2'>
+    <PropertyRow label='Merchant logos' stackOnPhone>
       <ToggleGroup
         type='single'
         variant='segment'

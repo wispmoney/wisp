@@ -7,7 +7,7 @@ import {type UseFormReturn, useForm} from 'react-hook-form';
 import {z} from 'zod';
 
 import {PendingLabel} from '@/components/shared/pending-label';
-import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
+import {GroupHeading} from '@/components/shared/property-list';
 import {TextAction} from '@/components/shared/text-action';
 import {AuthenticatorCodeInput} from '@/components/shared/two-factor-code-field';
 import {Alert, AlertDescription} from '@/components/ui/alert';
@@ -15,7 +15,6 @@ import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {errorCode, wasToasted} from '@/utils/api';
-import {cn} from '@/utils/cn';
 import {TWO_FACTOR_INVALID_MESSAGE} from '@/utils/reauth';
 import {saveFile} from '@/utils/save-file';
 
@@ -308,22 +307,24 @@ function BackupCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
         </StepDescription>
       </div>
       <div>
-        <div className={GROUP_LINE}>
-          <p aria-hidden='true' className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
-            Backup codes
-          </p>
-          <div className='-my-1 -mr-2 flex max-sm:-my-3 pointer-coarse:-my-3'>
-            <TextAction type='button' onClick={() => void copy()}>
-              {copied ? 'Copied' : 'Copy codes'}
-            </TextAction>
-            <TextAction type='button' onClick={download}>
-              Download
-            </TextAction>
-          </div>
-        </div>
+        <GroupHeading
+          as='p'
+          id='two-factor-backup-codes-label'
+          title='Backup codes'
+          action={
+            <>
+              <TextAction type='button' onClick={() => void copy()}>
+                {copied ? 'Copied' : 'Copy codes'}
+              </TextAction>
+              <TextAction type='button' onClick={download}>
+                Download
+              </TextAction>
+            </>
+          }
+        />
         <ul
           className='grid grid-cols-2 gap-x-6 gap-y-2 border-b border-border/60 py-4 font-mono text-body'
-          aria-label='Backup codes'
+          aria-labelledby='two-factor-backup-codes-label'
           data-testid='two-factor-backup-codes'
         >
           {codes.map((code) => (

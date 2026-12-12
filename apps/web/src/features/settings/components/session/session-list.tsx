@@ -34,7 +34,7 @@ export function SessionList() {
         ) : (
           isPending &&
           (size ?? 1) > 1 && (
-            <span className='text-body-small'>
+            <span className='flex h-7 items-center px-2 text-body-small max-sm:h-11 pointer-coarse:h-11'>
               <SentenceBone>Log out other devices</SentenceBone>
             </span>
           )

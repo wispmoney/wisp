@@ -107,15 +107,17 @@ export class ImportReminderService implements OnModuleInit {
 	async update(accountId: Account['id'], bankAccountId: string, day: number | null): Promise<ImportReminder> {
 		const [row] = await this.read(accountId, bankAccountId);
 		if (!row) throw new NotFoundException(IMPORT_REMINDER_NOT_FOUND);
-		// Turning it on or picking another day starts the count again: the owner asked for it.
+		// Turning it on starts the count again. Another day doesn't: the owner's reminders share one, so moving it says
+		// nothing about a reminder that stopped.
+		const unanswered = row.day === null || day === null ? 0 : row.unanswered;
 		await this.dataSource.query(
-			`UPDATE "bank_accounts" SET "importReminderDay" = $2, "importRemindersUnanswered" = 0,
+			`UPDATE "bank_accounts" SET "importReminderDay" = $2, "importRemindersUnanswered" = $5,
 				"importReminderToken" = COALESCE("importReminderToken", $3)
 			WHERE "id" = $1
 				AND "bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "accountId" = $4)`,
-			[bankAccountId, day, randomBytes(32).toString('base64url'), accountId],
+			[bankAccountId, day, randomBytes(32).toString('base64url'), accountId, unanswered],
 		);
-		return this.toReminder({...row, day, unanswered: 0});
+		return this.toReminder({...row, day, unanswered});
 	}
 
 	/** Turns off the reminder whose email carried `token`; a reminder already off stays off. */

@@ -1,12 +1,11 @@
 import {useId} from 'react';
 
-import {GROUP_LINE, GROUP_TITLE, PropertyList} from '@/components/shared/property-list';
+import {GroupHeading, PropertyList} from '@/components/shared/property-list';
 import {ImportsSettings} from '@/features/file-import/components/imports-settings';
 import {InstallSetting} from '@/features/install/components/install-setting';
 import {NotificationSettings} from '@/features/notifications/components/notification-settings';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
-import {cn} from '@/utils/cn';
 
 import type {SettingsSectionKey} from '../sections';
 import {IntegrationsSettings} from './access-tokens/integrations-settings';
@@ -103,20 +102,14 @@ function AppearanceSettings() {
   );
 }
 
-/**
- * The AI switch and the list's heading stay under the dialog's header while the categories scroll, and each group's
- * label pins under them (`--pinned-top`) while its group is on screen; a window too short to spare the room pins nothing.
- */
 function CategoriesSettings() {
   const headingId = useId();
   return (
     <>
       <PinnedSettings>
         <AiCategorizationSetting />
-        <div className={cn(GROUP_LINE, 'mt-8')}>
-          <h3 id={headingId} className={GROUP_TITLE}>
-            Transactions per category
-          </h3>
+        <div className='mt-8'>
+          <GroupHeading id={headingId} title='Transactions per category' />
         </div>
       </PinnedSettings>
       <CategoryCounts headingId={headingId} />

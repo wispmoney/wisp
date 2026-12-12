@@ -39,7 +39,8 @@ export function useUpdateImportReminders() {
           IMPORT_REMINDERS_KEY,
           previous.map((reminder) =>
             bankAccountIds.includes(reminder.bankAccountId)
-              ? {...reminder, day, paused: false}
+              ? // A stopped reminder moved to another day stays stopped, as in the API.
+                {...reminder, day, paused: reminder.paused && day !== null}
               : reminder,
           ),
         );

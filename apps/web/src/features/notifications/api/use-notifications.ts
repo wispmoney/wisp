@@ -73,14 +73,20 @@ export function useDeviceSubscription() {
 /** Only call it from a click. */
 export function useAllowNotifications() {
   const queryClient = useQueryClient();
+  const update = useUpdateNotificationPreferences();
   return useMutation({
-    mutationFn: async (publicKey: string) => {
+    mutationFn: async ({publicKey}: {publicKey: string; bankAlertsOff: boolean}) => {
       const registration = await subscribeDevice(publicKey);
       await api.put(SUBSCRIPTIONS, registration);
       setDeviceTurnedOff(false);
       return registration.endpoint;
     },
-    onSuccess: (endpoint) => queryClient.setQueryData(DEVICE_KEY, endpoint),
+    // Here rather than in the switch, so the account's choice follows even when Settings closes meanwhile.
+    onSuccess: async (endpoint, {bankAlertsOff}) => {
+      queryClient.setQueryData(DEVICE_KEY, endpoint);
+      // Its own failure says so in a toast.
+      if (bankAlertsOff) await update.mutateAsync({bankConnections: true}).catch(() => null);
+    },
     onError: (error) => {
       // A refused permission is shown on the settings screen itself.
       if (error instanceof NotificationPermissionError || wasToasted(error)) return;

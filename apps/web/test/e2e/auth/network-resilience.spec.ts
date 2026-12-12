@@ -13,7 +13,7 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
@@ -874,7 +874,7 @@ test('confirms a saved session before routing on an online reload', async ({
   freshAccount: _account,
   homePage,
 }) => {
-  await page.goto('/settings/appearance');
+  await page.goto('/help');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   expect((await logOutOnServer(page)).status()).toBe(200);
@@ -890,9 +890,7 @@ test('confirms a saved session before routing on an online reload', async ({
   });
   await page.reload();
   await expect.poll(() => checkHeld).toBe(true);
-  await expect(
-    settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true}),
-  ).toHaveCount(0);
+  await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toHaveCount(0);
   await expect(homePage.sidebar).toBeHidden();
 
   releaseCheck();
@@ -909,8 +907,8 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
     homePage,
   }) => {
     test.setTimeout(30000);
-    // Appearance has no data queries that could independently redirect on a 401.
-    await page.goto('/settings/appearance');
+    // Help has no data queries that could independently redirect on a 401.
+    await page.goto('/help');
     await expect(homePage.sidebar).toBeVisible();
     await waitForOfflineShell(page);
     await expect.poll(() => readCache(page)).not.toBe(null);
@@ -923,9 +921,7 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
       );
     await page.reload();
     await expect(savedStatus(page)).toBeVisible();
-    await expect(
-      settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true}),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
     expect(await page.evaluate(() => navigator.onLine)).toBe(outage !== 'browser offline');
     expect((await logOutOnServer(page)).status()).toBe(200);
 

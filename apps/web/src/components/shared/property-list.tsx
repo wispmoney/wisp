@@ -105,6 +105,8 @@ type PropertyRowProps = {
   align?: 'center' | 'start';
   /** The label is the fact itself, a name beside its amount: it takes the room, and the value its own width. */
   fill?: boolean;
+  /** On a phone the value needs the row's whole width, so the label goes above it. */
+  stackOnPhone?: boolean;
   children: ReactNode;
   className?: string;
   'data-testid'?: string;
@@ -116,6 +118,7 @@ export function PropertyRow({
   htmlFor,
   align = 'center',
   fill = false,
+  stackOnPhone = false,
   children,
   className,
   'data-testid': testId,
@@ -129,6 +132,7 @@ export function PropertyRow({
         'grid min-h-11 gap-x-3 py-1.5',
         fill ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[--spacing(26)_minmax(0,1fr)]',
         align === 'center' ? 'items-center' : 'items-start',
+        stackOnPhone && 'max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:py-2',
         className,
       )}
     >
@@ -169,23 +173,35 @@ type PropertyGroupProps = {
   'data-testid'?: string;
 };
 
-/** A group's grey title on its line, with its action at the end. */
 export function GroupHeading({
   id,
+  as: Title = 'h3',
   title,
+  description,
   action,
-}: {
+}: Pick<PropertyGroupProps, 'title' | 'description' | 'action'> & {
   id: string;
-  title: ReactNode;
-  action?: ReactNode;
+  as?: 'h3' | 'p';
 }) {
   return (
-    <div className={GROUP_LINE}>
-      <h3 id={id} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
-        {title}
-      </h3>
-      {action}
-    </div>
+    <>
+      <div className={GROUP_LINE}>
+        <Title id={id} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
+          {title}
+        </Title>
+        {action && (
+          // The margins keep the line's height, and the action's text level with its end.
+          <div className='-my-1 -mr-2 flex shrink-0 max-sm:-my-3 pointer-coarse:-my-3'>
+            {action}
+          </div>
+        )}
+      </div>
+      {description && (
+        <p className='border-b border-border/60 py-2 text-body-small text-muted-foreground'>
+          {description}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -205,12 +221,7 @@ export function PropertyGroup({
       // First in a panel, its title sits level with a first row's label, so switching panels moves nothing.
       className='mt-8 min-w-0 first:mt-0 first:pt-0.75'
     >
-      <GroupHeading id={headingId} title={title} action={action} />
-      {description && (
-        <p className='border-b border-border/60 py-2 text-body-small text-muted-foreground'>
-          {description}
-        </p>
-      )}
+      <GroupHeading id={headingId} title={title} description={description} action={action} />
       {children}
     </section>
   );

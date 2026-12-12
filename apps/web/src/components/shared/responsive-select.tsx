@@ -2,7 +2,7 @@ import {type ComponentProps, useRef, useState} from 'react';
 
 import {PickOneList} from '@/components/shared/pick-one-list';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
-import {PickerTrigger} from '@/components/shared/picker-trigger';
+import {FIELD_AS_TEXT, PickerSaving, PickerTrigger} from '@/components/shared/picker-trigger';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {
   Select,
@@ -27,6 +27,10 @@ type ResponsiveSelectProps = Omit<
   value: string;
   /** What the field shows instead of the chosen option's label. */
   shown?: string;
+  /** While a choice saves, the field reads "Saving…" and stays shut. */
+  saving?: boolean;
+  /** `text` reads as the action at the end of a group's heading line. */
+  variant?: 'outline' | 'text';
   options: readonly {value: string; label: string}[];
   onValueChange: (value: string) => void;
 };
@@ -37,6 +41,8 @@ export function ResponsiveSelect({
   description,
   value,
   shown,
+  saving = false,
+  variant = 'outline',
   options,
   onValueChange,
   disabled,
@@ -50,10 +56,14 @@ export function ResponsiveSelect({
 
   if (!isMobile)
     return (
-      <Select disabled={disabled} value={value} onValueChange={onValueChange}>
-        <SelectTrigger className={className} {...field}>
-          {/* Radix shows the placeholder, not the children, for a value in no option. */}
-          <SelectValue placeholder={shown}>{shown}</SelectValue>
+      <Select disabled={disabled || saving} value={value} onValueChange={onValueChange}>
+        <SelectTrigger className={cn(variant === 'text' && FIELD_AS_TEXT, className)} {...field}>
+          {saving ? (
+            <PickerSaving />
+          ) : (
+            // Radix shows the placeholder, not the children, for a value in no option.
+            <SelectValue placeholder={shown}>{shown}</SelectValue>
+          )}
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
@@ -71,12 +81,17 @@ export function ResponsiveSelect({
         <PickerTrigger
           {...field}
           aria-expanded={open}
-          busy={disabled}
-          className={cn('h-11 border-input bg-background aria-disabled:opacity-50', className)}
+          busy={disabled || saving}
+          variant={variant}
+          className={className}
         >
-          <span className='min-w-0 truncate'>
-            {shown ?? options.find((option) => option.value === value)?.label}
-          </span>
+          {saving ? (
+            <PickerSaving />
+          ) : (
+            <span className='min-w-0 truncate'>
+              {shown ?? options.find((option) => option.value === value)?.label}
+            </span>
+          )}
         </PickerTrigger>
       </DrawerTrigger>
       <PickerSheetContent

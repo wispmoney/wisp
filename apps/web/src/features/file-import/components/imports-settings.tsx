@@ -14,14 +14,7 @@ export function ImportsSettings() {
   return (
     <ScrollingGroup
       title='Imports'
-      action={
-        <TextAction
-          className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
-          onClick={(event) => addData.openImport(event)}
-        >
-          Import a file
-        </TextAction>
-      }
+      action={<TextAction onClick={(event) => addData.openImport(event)}>Import a file</TextAction>}
     >
       <ImportsList
         query={imports}

@@ -16,7 +16,6 @@ import {
   useDeviceSubscription,
   useNotificationSettings,
   useTurnOffNotifications,
-  useUpdateNotificationPreferences,
 } from '../api/use-notifications';
 import {NotificationPermissionError, type PushSupport, getPushSupport} from '../utils/push-device';
 import {ImportReminders} from './import-reminders';
@@ -60,7 +59,6 @@ function BankAlerts({settings}: {settings?: Settings}) {
   const device = useDeviceSubscription();
   const allow = useAllowNotifications();
   const turnOff = useTurnOffNotifications();
-  const update = useUpdateNotificationPreferences();
 
   const publicKey = settings?.publicKey;
   if (settings && !publicKey) return deviceNote("This server isn't set up to send notifications.");
@@ -109,19 +107,21 @@ function BankAlerts({settings}: {settings?: Settings}) {
       label={LABEL}
       status={STATUS}
       checked={Boolean(device.data) && preferences.bankConnections}
-      disabled={allow.isPending || turnOff.isPending || update.isPending}
+      disabled={allow.isPending || turnOff.isPending}
       onCheckedChange={(checked) => {
         if (!checked) return turnOff.mutate();
-        allow.mutate(publicKey, {
-          onSuccess: () => {
-            if (!preferences.bankConnections) update.mutate({bankConnections: true});
+        allow.mutate(
+          {publicKey, bankAlertsOff: !preferences.bankConnections},
+          {
+            onSettled: (_endpoint, error) => {
+              setPermission(
+                error instanceof NotificationPermissionError
+                  ? error.permission
+                  : currentPermission(),
+              );
+            },
           },
-          onSettled: (_endpoint, error) => {
-            setPermission(
-              error instanceof NotificationPermissionError ? error.permission : currentPermission(),
-            );
-          },
-        });
+        );
       }}
       data-testid='device-notifications-row'
       switchTestId='device-notifications-switch'

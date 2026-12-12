@@ -1,5 +1,6 @@
 import {format} from 'date-fns';
 
+import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {settingsDialog} from '../../utils/settings';
 
@@ -96,5 +97,38 @@ test.describe('Account Settings: Password change', () => {
         await expect(securitySettingsPage[error]).toBeVisible();
       });
     }
+  });
+});
+
+test.describe('a password change that fails', () => {
+  test.use({storageState: {cookies: [], origins: []}});
+
+  test('is reported in the open form, or as a toast once it has closed', async ({
+    page,
+    securitySettingsPage,
+  }) => {
+    await page.route('**/accounts/me', (route) =>
+      route.fulfill({json: createAccount({email: 'alex@example.com'})}),
+    );
+    await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
+    let held: Promise<void> | null = null;
+    await page.route('**/auth/change-password', async (route) => {
+      await held;
+      return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+    });
+    const message = "Couldn't change your password. Try again.";
+    await page.goto('/settings/security');
+    await securitySettingsPage.changePassword('example-password', 'another-example-password');
+    const form = settingsDialog(page).getByRole('region', {name: 'Change password'});
+    await expect(form.getByRole('alert')).toHaveText(message);
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+
+    let release!: () => void;
+    held = new Promise((resolve) => (release = resolve));
+    await securitySettingsPage.confirmPasswordButton.click();
+    await settingsDialog(page).getByRole('button', {name: 'Back to Security'}).click();
+    await expect(form).toBeHidden();
+    release();
+    await expect(page.locator('[data-sonner-toast]').filter({hasText: message})).toBeVisible();
   });
 });

@@ -4,6 +4,7 @@ import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
+import {settingsDialog} from '../../utils/settings';
 
 // The service worker would serve route code from its cache, past the delay below.
 test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
@@ -110,7 +111,6 @@ const firstLineTop = (dialog: Locator) =>
     return Number.NaN;
   });
 
-const settingsDialog = (page: Page) => page.getByRole('dialog', {name: 'Settings'});
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
 async function expectClosedOver(page: Page, address: RegExp, underneath: Locator) {

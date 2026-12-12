@@ -6,7 +6,7 @@ import {
   nextTagColor,
 } from '@wisp/contracts';
 import {Check, ChevronRight, CloudOff} from 'lucide-react';
-import {type ReactNode, useEffect, useId, useRef, useState} from 'react';
+import {type ReactNode, useEffect, useId, useState} from 'react';
 import {toast} from 'sonner';
 
 import {FailureAlert} from '@/components/shared/failure-alert';
@@ -41,6 +41,7 @@ import {TextBone} from '@/features/dashboard/components/loading';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useKnownSize} from '@/hooks/use-known-size';
+import {useMounted} from '@/hooks/use-mounted';
 import {HttpError, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
@@ -90,7 +91,6 @@ export function TagSettings() {
       description='Group transactions that belong together, such as a trip or a renovation.'
       action={
         <TextAction
-          className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
           onClick={(event) =>
             form.open({title: 'New tag', content: <TagCreateForm />}, event.currentTarget)
           }
@@ -133,18 +133,6 @@ function TagRow({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
       <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-faint' />
     </button>
   );
-}
-
-/** Whether the form that ran a request is still open, so a failure can show there or, once it closed, as a toast. */
-function useMounted() {
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  return mounted;
 }
 
 function TagCreateForm() {
@@ -236,9 +224,9 @@ function TagEditForm({
   const {tags} = useGetTags();
   const saved = tags?.find(({id}) => id === tag.id);
   const gone = tags !== undefined && !saved;
-  // Opened while an earlier change ran, the form shows that change's result once it ends.
   // What the fields started from: only a field changed from it is sent, so a change made elsewhere stays.
   const [base, setBase] = useState({name: tag.name, color: tag.color});
+  // Opened while an earlier change ran, the form shows that change's result once it ends.
   const [waiting, setWaiting] = useState(busy);
   if (waiting && !busy) {
     setWaiting(false);
@@ -351,7 +339,7 @@ function TagEditForm({
               <>
                 Delete <span className='wrap-anywhere text-foreground'>{tag.name}</span>?{' '}
                 {tag.transactionCount > 0
-                  ? `Wisp removes it from ${transactionCount(tag.transactionCount)}.`
+                  ? `It will be removed from ${transactionCount(tag.transactionCount)}.`
                   : 'No transactions have it.'}
               </>
             }

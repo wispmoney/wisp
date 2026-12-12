@@ -2,6 +2,7 @@ import {Link} from '@tanstack/react-router';
 import {ChartColumn, ChevronRight, LogOut} from 'lucide-react';
 
 import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
+import {SidebarMenuButton} from '@/components/ui/sidebar';
 import {useIsOperator} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
 import {cn} from '@/utils/cn';
@@ -12,12 +13,11 @@ import type {SettingsView} from '../utils/settings-address';
 /** Opens a section in place, keeping the page underneath: Back closes Settings rather than walking through sections. */
 function SectionLink({
   section,
-  className,
   current,
-  children,
+  ...props
 }: {
   section: SettingsSection;
-  className: string;
+  className?: string;
   current?: boolean;
   children: React.ReactNode;
 }) {
@@ -30,20 +30,12 @@ function SectionLink({
       replace
       resetScroll={false}
       aria-current={current ? 'page' : undefined}
-      className={className}
-    >
-      {children}
-    </Link>
+      {...props}
+    />
   );
 }
 
 const COMING_SOON = <span className='ml-auto text-label font-normal text-faint'>Coming soon</span>;
-// The app sidebar's item look (`SidebarMenuButton`), so the two lists read as one family.
-const NAV_ROW =
-  'flex h-8 items-center gap-2.5 rounded-md border border-transparent px-2.25 text-body-small font-medium text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0';
-/** Light lifts the open section onto the content pane's white; dark sinks it below its panel. */
-const NAV_ROW_ACTIVE = 'border-sidebar-border bg-popover text-foreground dark:bg-sidebar-accent';
-
 /** The section list beside a section, on desktop. */
 export function SettingsSectionNav({current}: {current: SettingsView}) {
   const isOperator = useIsOperator();
@@ -58,28 +50,26 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
             {group.sections.map((section) => {
               if ('upcoming' in section) {
                 return (
-                  <li
-                    key={section.label}
-                    aria-disabled='true'
-                    className='flex h-8 items-center gap-2.5 border border-transparent px-2.25 text-body-small font-medium text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0'
-                  >
-                    <section.icon aria-hidden='true' className='opacity-60' />
-                    <span className='min-w-0 truncate opacity-60'>{section.label}</span>
-                    {COMING_SOON}
+                  <li key={section.label} aria-disabled='true'>
+                    <SidebarMenuButton asChild>
+                      <div aria-disabled='true'>
+                        <section.icon aria-hidden='true' className='opacity-60' />
+                        <span className='min-w-0 truncate opacity-60'>{section.label}</span>
+                        {COMING_SOON}
+                      </div>
+                    </SidebarMenuButton>
                   </li>
                 );
               }
               const active = section.key === current;
               return (
                 <li key={section.to}>
-                  <SectionLink
-                    section={section}
-                    current={active}
-                    className={cn(NAV_ROW, active && NAV_ROW_ACTIVE)}
-                  >
-                    <section.icon aria-hidden='true' />
-                    <span className='min-w-0 truncate'>{section.label}</span>
-                  </SectionLink>
+                  <SidebarMenuButton asChild lifted isActive={active}>
+                    <SectionLink section={section} current={active}>
+                      <section.icon aria-hidden='true' />
+                      <span className='min-w-0 truncate'>{section.label}</span>
+                    </SectionLink>
+                  </SidebarMenuButton>
                 </li>
               );
             })}
@@ -89,10 +79,12 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
       {isOperator && (
         <ul className='flex flex-col gap-0.5' aria-label='Operator'>
           <li>
-            <Link to='/stats' className={NAV_ROW}>
-              <ChartColumn aria-hidden='true' />
-              <span className='min-w-0 truncate'>Stats</span>
-            </Link>
+            <SidebarMenuButton asChild>
+              <Link to='/stats'>
+                <ChartColumn aria-hidden='true' />
+                <span className='min-w-0 truncate'>Stats</span>
+              </Link>
+            </SidebarMenuButton>
           </li>
         </ul>
       )}

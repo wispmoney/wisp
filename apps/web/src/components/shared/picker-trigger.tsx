@@ -5,17 +5,26 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {fieldVariants} from '@/components/ui/field';
 import {cn} from '@/utils/cn';
 
+/** A field that reads as a heading line's action: its size, no border or fill, over the rows its touch target reaches. */
+export const FIELD_AS_TEXT =
+  'relative z-10 h-7 w-fit gap-1.5 rounded-md border border-transparent bg-transparent px-2 text-body-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:bg-accent max-sm:h-11 pointer-coarse:h-11';
+
 /**
  * The field that opens a pick-one list in a properties panel. `busy` keeps it focusable while a choice saves, so
  * focus can come back to it when the list closes.
  */
 export function PickerTrigger({
   busy,
+  variant = 'muted',
   className,
   children,
   onClick,
   ...props
-}: Omit<ComponentProps<'button'>, 'type' | 'role'> & {busy?: boolean}) {
+}: Omit<ComponentProps<'button'>, 'type' | 'role'> & {
+  busy?: boolean;
+  /** `outline` in a form of other fields; `text` at the end of a group's heading line, beside no other field. */
+  variant?: 'muted' | 'outline' | 'text';
+}) {
   return (
     <button
       type='button'
@@ -26,8 +35,10 @@ export function PickerTrigger({
         else onClick?.(event);
       }}
       className={cn(
-        fieldVariants({variant: 'muted'}),
-        'group flex h-8 min-w-0 items-center justify-between gap-2 text-left text-body hover:bg-accent aria-disabled:cursor-not-allowed data-[state=open]:border-ring',
+        variant === 'text' ? FIELD_AS_TEXT : fieldVariants({variant}),
+        'group flex min-w-0 items-center justify-between gap-2 text-left hover:bg-accent aria-disabled:cursor-not-allowed',
+        variant !== 'text' && 'h-8 text-body data-[state=open]:border-ring',
+        variant !== 'muted' && 'aria-disabled:opacity-50',
         className,
       )}
       {...props}

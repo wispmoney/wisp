@@ -17,18 +17,9 @@ type CurrencyListProps = {
   onSelect: (currency: string) => void;
   disabled?: boolean;
   saving?: string | null;
-  /** In a dialog of its own height the list scrolls under the search; elsewhere it runs on with what holds it. */
-  scroll?: boolean;
 };
 
-export function CurrencyList({
-  settings,
-  value,
-  onSelect,
-  disabled,
-  saving,
-  scroll = true,
-}: CurrencyListProps) {
+export function CurrencyList({settings, value, onSelect, disabled, saving}: CurrencyListProps) {
   const [query, setQuery] = useState('');
   const own = settings.options.filter((code) => settings.connectedCurrencies.includes(code));
   const other = settings.options.filter((code) => !own.includes(code));
@@ -97,14 +88,10 @@ export function CurrencyList({
           data-testid='currency-search'
         />
       </label>
-      {scroll ? (
-        <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
-          {/* Clear of the scrollbar on the right, so it never touches a row. */}
-          <div className='pr-5 pl-2'>{choices}</div>
-        </ScrollArea>
-      ) : (
-        <div className='-mx-2'>{choices}</div>
-      )}
+      <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
+        {/* Clear of the scrollbar on the right, so it never touches a row. */}
+        <div className='pr-5 pl-2'>{choices}</div>
+      </ScrollArea>
     </div>
   );
 }

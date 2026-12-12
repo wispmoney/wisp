@@ -297,6 +297,31 @@ test.describe('Notification settings', () => {
     expect(saves).toHaveLength(2);
   });
 
+  test("turning the switch on turns the account's bank alerts on too, though Settings closes meanwhile", async ({
+    page,
+  }) => {
+    await stubPush(page, {permission: 'granted', holdSubscribe: true});
+    await mockJson(
+      page,
+      `${API_URL}/notifications`,
+      settings({preferences: {bankConnections: false}}),
+    );
+    const saves: unknown[] = [];
+    await page.route(`${API_URL}/notifications/preferences`, (route) => {
+      saves.push(route.request().postDataJSON());
+      return route.fulfill({json: settings()});
+    });
+    await recordSubscriptionRequests(page);
+
+    await page.goto('/settings/notifications');
+    await deviceSwitch(page).click();
+    await expect.poll(async () => (await pushState(page)).held).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(settingsDialog(page)).toBeHidden();
+    await page.evaluate(() => (window as unknown as {__release: () => void}).__release());
+    await expect.poll(() => saves).toEqual([{bankConnections: true}]);
+  });
+
   test('a browser that refuses to subscribe on its own shows no error and turning this device on still works', async ({
     page,
   }) => {

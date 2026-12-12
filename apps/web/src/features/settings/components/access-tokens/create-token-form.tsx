@@ -78,7 +78,7 @@ export function CreateTokenForm({
           label='Access token'
           value={secret}
           copyLabel='Copy token'
-          errorMessage='Could not copy. Select the token and copy it manually.'
+          errorMessage="Couldn't copy. Select the token and copy it."
         />
         <SettingsFormActions>
           <Button onClick={close}>Done</Button>

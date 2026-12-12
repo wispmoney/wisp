@@ -38,12 +38,7 @@ export function ScrollingGroup({
     <>
       <PinnedSettings>
         <div className='mt-8 first:mt-0 first:pt-0.75 [:empty+&]:mt-0 [:empty+&]:pt-0.75'>
-          <GroupHeading id={headingId} title={title} action={action} />
-          {description && (
-            <p className='border-b border-border/60 py-2 text-body-small text-muted-foreground'>
-              {description}
-            </p>
-          )}
+          <GroupHeading id={headingId} title={title} description={description} action={action} />
         </div>
       </PinnedSettings>
       <section aria-labelledby={headingId} className='-mt-2 min-w-0'>

@@ -9,12 +9,7 @@ export function SessionRevokeAllDialog() {
   return (
     <ConfirmActionDialog
       trigger={
-        <TextAction
-          className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
-          data-testid='revoke-all-sessions-button'
-        >
-          Log out other devices
-        </TextAction>
+        <TextAction data-testid='revoke-all-sessions-button'>Log out other devices</TextAction>
       }
       title='Log out other devices'
       description='Log out every device except this one?'

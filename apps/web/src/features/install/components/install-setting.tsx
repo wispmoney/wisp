@@ -9,7 +9,7 @@ export function InstallSetting() {
   const way = useInstallWay();
   if (way !== 'steps' && way !== 'prompt') return null;
   return (
-    <PropertyRow label='App' className='max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:py-2'>
+    <PropertyRow label='App' stackOnPhone>
       <div className='flex min-w-0 items-baseline justify-between gap-2'>
         <span className='min-w-0'>Opens from its own icon</span>
         <InstallButton

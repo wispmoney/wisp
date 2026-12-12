@@ -47,7 +47,11 @@ function reminders(): ImportReminder[] {
 
 /** Answers the reminders from a list each save changes, and records the saves. */
 async function mockReminders(page: Page) {
-  const state = {reminders: reminders(), saves: [] as (ImportReminderUpdate & {id: string})[]};
+  const state = {
+    reminders: reminders(),
+    saves: [] as (ImportReminderUpdate & {id: string})[],
+    held: Promise.resolve(),
+  };
   await page.route(`${API_URL}/import-reminders`, (route) =>
     fulfillJson(route, {reminders: state.reminders} satisfies ImportReminderList),
   );
@@ -55,6 +59,7 @@ async function mockReminders(page: Page) {
     const id = new URL(route.request().url()).pathname.split('/').pop()!;
     const {day} = route.request().postDataJSON() as ImportReminderUpdate;
     state.saves.push({id, day});
+    await state.held;
     state.reminders = state.reminders.map((reminder) =>
       reminder.bankAccountId === id ? {...reminder, day} : reminder,
     );
@@ -117,6 +122,8 @@ test.describe('Import reminders', () => {
 
       await rows.nth(1).getByRole('switch').click();
       await expect(day).toBeEnabled();
+      let release!: () => void;
+      api.held = new Promise((resolve) => (release = resolve));
       await day.click();
       // A dropdown on desktop, a sheet that scrolls to every day on phones.
       if (viewport.name === 'phone') {
@@ -127,8 +134,9 @@ test.describe('Import reminders', () => {
       } else {
         await page.getByRole('option', {name: '12th', exact: true}).click();
       }
+      await expect(day).toHaveText('Saving…');
+      release();
       await expect(day).toHaveText('Send on the 12th');
-      await expect(day).toBeEnabled();
       await rows.nth(0).getByRole('switch').click();
       await expect(rows.nth(0).getByRole('switch')).toBeEnabled();
       expect(api.saves).toEqual([

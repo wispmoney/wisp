@@ -20,15 +20,8 @@ export function IntegrationsSettings() {
     <>
       <PropertyGroup
         title='Access tokens'
-        description="Connect an AI tool to ask about your spending. It can read everything Wisp knows about your money, but can't change anything."
-        action={
-          <TextAction
-            className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
-            onClick={(event) => openCreate(event)}
-          >
-            New token
-          </TextAction>
-        }
+        description="Connect an AI tool to ask about your spending. It can read everything in your account, but can't change anything."
+        action={<TextAction onClick={(event) => openCreate(event)}>New token</TextAction>}
       >
         {isPending && (
           <ListBones

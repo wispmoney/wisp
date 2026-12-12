@@ -69,6 +69,10 @@ export function SettingsDialog({view}: {view: SettingsView}) {
   }, [shownView, view]);
   const section = shownView === 'index' ? undefined : settingsSection(shownView);
 
+  useLayoutEffect(() => {
+    body?.scrollTo(0, 0);
+  }, [body, section]);
+
   const forms = useSettingsForms();
   const {form, closeForm, held, isHeld} = forms;
   const [formSection, setFormSection] = useState(section);
@@ -191,6 +195,8 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               <div ref={setTop} hidden={!!form} className='px-6 not-empty:pt-2 max-md:px-4' />
             </div>
             <ScrollArea
+              // Each section opens at its top.
+              key={section?.key}
               className={cn(roomy && 'min-h-0 flex-1')}
               viewportProps={{className: '[&>div]:block!'}}
             >

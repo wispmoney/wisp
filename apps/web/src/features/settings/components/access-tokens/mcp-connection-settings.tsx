@@ -5,10 +5,9 @@ import Claude from '@/assets/icons/ai-tools/claude';
 import Cursor from '@/assets/icons/ai-tools/cursor';
 import GitHubCopilot from '@/assets/icons/ai-tools/github-copilot';
 import OpenAI from '@/assets/icons/ai-tools/openai';
-import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
+import {GroupHeading} from '@/components/shared/property-list';
 import {TextAction} from '@/components/shared/text-action';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
-import {cn} from '@/utils/cn';
 
 import {TokenLifetime} from '../../types/create-personal-access-token.dto';
 import {Step, Steps} from '../steps';
@@ -261,19 +260,15 @@ export function McpConnectionSettings() {
   return (
     // Closed until asked for: the steps are needed once per tool, the tokens above every visit.
     <section aria-labelledby={headingId} className='mt-8' data-testid='mcp-connection'>
-      <div className={GROUP_LINE}>
-        <h3 id={headingId} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
-          Connect an AI tool
-        </h3>
-        <TextAction
-          aria-expanded={open}
-          aria-controls={stepsId}
-          className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
-          onClick={() => setOpen(!open)}
-        >
-          {open ? 'Hide steps' : 'Show steps'}
-        </TextAction>
-      </div>
+      <GroupHeading
+        id={headingId}
+        title='Connect an AI tool'
+        action={
+          <TextAction aria-expanded={open} aria-controls={stepsId} onClick={() => setOpen(!open)}>
+            {open ? 'Hide steps' : 'Show steps'}
+          </TextAction>
+        }
+      />
       <div id={stepsId} hidden={!open}>
         <div className='space-y-3 py-4'>
           <p className='text-body-small text-muted-foreground'>

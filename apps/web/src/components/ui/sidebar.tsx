@@ -351,9 +351,11 @@ const SidebarMenuButton = React.forwardRef<
   React.ComponentProps<'button'> & {
     asChild?: boolean;
     isActive?: boolean;
+    /** On a muted panel beside white content, light lifts the active item onto the content's white. */
+    lifted?: boolean;
     tooltip?: string;
   }
->(({asChild = false, isActive = false, tooltip, className, ...props}, ref) => {
+>(({asChild = false, isActive = false, lifted = false, tooltip, className, ...props}, ref) => {
   const Comp = asChild ? Slot : 'button';
 
   const button = (
@@ -361,7 +363,12 @@ const SidebarMenuButton = React.forwardRef<
       ref={ref}
       data-sidebar='menu-button'
       data-active={isActive}
-      className={cn(SIDEBAR_MENU_BUTTON, className)}
+      className={cn(
+        SIDEBAR_MENU_BUTTON,
+        lifted &&
+          'data-[active=true]:bg-popover data-[active=true]:text-foreground dark:data-[active=true]:bg-sidebar-accent',
+        className,
+      )}
       {...props}
     />
   );
