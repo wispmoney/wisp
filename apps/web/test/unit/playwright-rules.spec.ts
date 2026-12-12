@@ -34,6 +34,16 @@ ruleTester.run('release-in-finally', playwright.rules['release-in-finally'], {
       ),
     },
     {
+      name: 'a queued reply released in the try, and the rest in its finally',
+      code: inTest(
+        'const queue = []; try { await pending(); queue.shift()!(); } finally { for (const go of queue) go(); }',
+      ),
+    },
+    {
+      name: 'a queued reply released in a finally',
+      code: inTest('const queue = []; try { await pending(); } finally { queue.shift()?.(); }'),
+    },
+    {
       name: 'a signal sent from a route handler',
       code: inTest(`${held} await page.route('**/me', () => { answer(); });`),
     },
@@ -94,6 +104,18 @@ ruleTester.run('release-in-finally', playwright.rules['release-in-finally'], {
       name: 'a lone release in a finally, chosen by a condition',
       code: inTest(
         `${held} try { await pending(); } finally { await (saved ? answer() : reset()); }`,
+      ),
+      errors,
+    },
+    {
+      name: 'a queued reply released after the assertions',
+      code: inTest('const queue = []; await pending(); queue.shift()!();'),
+      errors,
+    },
+    {
+      name: 'a queued reply released in a finally only on a condition',
+      code: inTest(
+        'const queue = []; try { await pending(); } finally { saved && queue.shift()?.(); }',
       ),
       errors,
     },
