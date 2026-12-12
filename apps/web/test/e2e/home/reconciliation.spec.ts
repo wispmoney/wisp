@@ -89,17 +89,16 @@ test('a real income source reconciles with its drill, from its month and from it
     await link.click();
     await expect(page).toHaveURL(/\/transactions/);
     const search = new URL(page.url()).searchParams;
-    expect(search.get('incomeSource')).toBe(part.key);
+    expect(part.merchantGroupId).toBeTruthy();
+    expect(search.get('merchantGroup')).toBe(part.merchantGroupId);
     expect(JSON.parse(search.get('cashFlows')!)).toEqual(['INCOME']);
-    await expect(
-      page.getByRole('button', {name: 'Remove filter: One income source'}),
-    ).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Remove filter: Employer'})).toBeVisible();
     const params = new URLSearchParams({
       'filter[date][from]': from,
       'filter[date][to]': to,
       'filter[cashFlows][]': 'INCOME',
       'filter[baseAmount]': 'PRESENT',
-      'filter[incomeSource]': part.key,
+      'filter[merchantGroup]': part.merchantGroupId!,
       'pagination[pageSize]': '100',
     });
     const list = (await (
