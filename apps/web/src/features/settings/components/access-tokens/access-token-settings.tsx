@@ -15,7 +15,7 @@ export function AccessTokenSettings() {
     <PropertyGroup
       id='setting-access-tokens'
       title='Access tokens'
-      description="Connect an AI tool to Wisp to ask about your spending. It can read everything Wisp knows about your money, but can't change anything."
+      description="Connect an AI tool to ask about your spending. It can read everything Wisp knows about your money, but can't change anything."
       action={
         <TextAction
           className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'

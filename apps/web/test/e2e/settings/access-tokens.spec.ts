@@ -242,7 +242,7 @@ for (const width of [1440, 320]) {
     const settings = settingsDialog(page);
     await expect(tokensSection.getByText('No access tokens yet.')).toBeVisible();
     await expect(tokensSection).toContainText(
-      "Connect an AI tool to Wisp to ask about your spending. It can read everything Wisp knows about your money, but can't change anything.",
+      "Connect an AI tool to ask about your spending. It can read everything Wisp knows about your money, but can't change anything.",
     );
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     const createInSection = tokensSection.getByRole('button', {name: 'New token', exact: true});
