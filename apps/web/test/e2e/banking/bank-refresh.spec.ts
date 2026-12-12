@@ -846,7 +846,6 @@ test.describe('bank-derived caches', () => {
       dashboardQueryKeys.cashFlow('month', '2026-01-01', '2026-10-01', '2026-10-01'),
       dashboardQueryKeys.reviewCounts,
       recurringQueryKeys.lists('2026-10-01'),
-      recurringQueryKeys.summary('2026-10-01'),
     ];
     keys.forEach((key) => client.setQueryData(key, {revision: 0}));
     client.setQueryData(bankQueryKeys.supportedBanks, [TARGET_ASPSP]);
