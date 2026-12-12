@@ -1,0 +1,101 @@
+import {LoadErrorState} from '@/components/shared/state-message';
+import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
+import {TextBone} from '@/features/dashboard/components/loading';
+import {signed, wholeCents} from '@/features/dashboard/utils/format';
+import {balanceDay} from '@/features/home/utils/balance-day';
+
+import {useBalanceOverYear} from '../api/use-balance-over-year';
+import {formatDay} from '../utils/spending-period';
+
+const DAY = 'd MMM yyyy';
+
+/** The combined balance at the end of a month with its change over the 12 months before. */
+export function BalanceFigure({month, today}: {month: string; today: string}) {
+  const {balance, isError, error, refetch} = useBalanceOverYear(month, today);
+  const {bankConnections} = useGetAllBankConnections();
+  if (isError)
+    return (
+      <LoadErrorState
+        size='section'
+        title="Couldn't load your balance"
+        error={error}
+        onRetry={refetch}
+      />
+    );
+  const {latest, yearBefore, currency, points} = balance ?? {};
+  // An older balance is carried forward, so it is dated by the day it was known for.
+  const known = bankConnections && balanceDay(bankConnections);
+  const day = latest && known && known < latest.end ? known : latest?.end;
+  const change = latest?.cents != null && yearBefore ? latest.cents - yearBefore.cents : null;
+  return (
+    <section
+      aria-label='Balance'
+      aria-busy={!balance || undefined}
+      data-testid='balance-figure'
+      className='flex min-w-0 items-end gap-4'
+    >
+      <div className='min-w-0'>
+        <p className='text-body-small text-muted-foreground'>
+          {day && day < today ? `Balance on ${formatDay(day, DAY)}` : 'Balance'}
+        </p>
+        <p className='mt-1 numeric text-xl leading-9 font-semibold tracking-tight'>
+          {balance ? (
+            wholeCents(latest?.cents ?? null, balance.currency)
+          ) : (
+            <TextBone className='w-[4em]' />
+          )}
+        </p>
+        <p className='mt-1 min-h-[1lh] text-body-small text-muted-foreground'>
+          {!balance && <TextBone className='w-[11em]' />}
+          {change !== null && yearBefore && (
+            <>
+              <span className={change < 0 ? 'text-warning' : 'text-success'}>
+                {signed(change, currency ?? null)}
+              </span>{' '}
+              since {formatDay(yearBefore.end, DAY)}
+            </>
+          )}
+        </p>
+      </div>
+      <span className='mb-1 h-10 w-24 shrink sm:w-32 @max-[15rem]:hidden'>
+        {points && points.length > 1 && <BalanceLine points={points} />}
+      </span>
+    </section>
+  );
+}
+
+const WIDTH = 120;
+const HEIGHT = 32;
+/** Room for the line's stroke. */
+const INSET = 2;
+
+function BalanceLine({points}: {points: number[]}) {
+  const top = Math.max(...points);
+  const bottom = Math.min(...points);
+  const x = (index: number) => (index / (points.length - 1)) * WIDTH;
+  const y = (cents: number) =>
+    HEIGHT - INSET - ((cents - bottom) / Math.max(1, top - bottom)) * (HEIGHT - 2 * INSET);
+  const last = points.length - 1;
+  return (
+    <span aria-hidden='true' data-testid='balance-line' className='relative block size-full'>
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        preserveAspectRatio='none'
+        className='block size-full overflow-visible'
+      >
+        <polyline
+          points={points.map((cents, index) => `${x(index)},${y(cents)}`).join(' ')}
+          fill='none'
+          stroke='var(--color-chart-primary)'
+          strokeWidth='1.5'
+          strokeLinejoin='round'
+          vectorEffect='non-scaling-stroke'
+        />
+      </svg>
+      <span
+        className='absolute size-1.5 -translate-1/2 rounded-full bg-chart-primary'
+        style={{left: '100%', top: `${(y(points[last]) / HEIGHT) * 100}%`}}
+      />
+    </span>
+  );
+}

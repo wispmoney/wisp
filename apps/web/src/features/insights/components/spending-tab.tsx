@@ -1,4 +1,4 @@
-import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
+import type {SpendingComparison} from '@wisp/contracts';
 
 import {BandMessage} from '@/components/shared/band-message';
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -6,7 +6,8 @@ import type {Overview} from '@/features/dashboard/utils/overview';
 
 import {usePeriodSpending} from '../api/use-period-spending';
 import type {InsightsSubPageSearch} from '../types/insights-search';
-import {type SpendingPeriod, formatDay} from '../utils/spending-period';
+import {noData} from '../utils/no-data';
+import type {SpendingPeriod} from '../utils/spending-period';
 import {CategorySpending, CategorySpendingLoading} from './category-spending';
 import {SpendingFigure} from './spending-figure';
 import {TagTotalsCard} from './tag-totals-card';
@@ -49,23 +50,4 @@ export function SpendingTab({
       />
     </>
   );
-}
-
-/** A period outside the owner's data has nothing to total or compare; it says which days the data covers instead. */
-function noData(
-  {firstDate, lastCoveredDay, through}: PeriodSpending,
-  {label, end}: SpendingPeriod,
-) {
-  if (firstDate !== null && end < firstDate)
-    return {
-      title: `No data for ${label}`,
-      detail: `Your data starts on ${formatDay(firstDate, 'd MMMM yyyy')}.`,
-    };
-  if (through !== null) return null;
-  return {
-    title: `No data for ${label} yet`,
-    detail: lastCoveredDay
-      ? `Your data runs to ${formatDay(lastCoveredDay, 'd MMMM yyyy')}.`
-      : 'It shows here once your transactions arrive.',
-  };
 }

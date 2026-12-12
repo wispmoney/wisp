@@ -76,16 +76,19 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
             onChange={setPeriod}
           />
           <IntervalToggle period={period} today={today} onChange={setPeriod} />
-          {!cash && (
-            <ComparisonSelect
-              interval={period.interval}
-              value={comparison}
-              onChange={(next) => onChange({compare: next === 'usual' ? undefined : next})}
-            />
-          )}
+          <ComparisonSelect
+            interval={period.interval}
+            value={comparison}
+            onChange={(next) => onChange({compare: next === 'usual' ? undefined : next})}
+          />
         </div>
         {cash ? (
-          <CashFlowTab period={period} today={today} onPick={setPeriod} />
+          <CashFlowTab
+            period={period}
+            comparison={comparison}
+            compare={search.compare}
+            today={today}
+          />
         ) : (
           <SpendingTab
             key={period.at}

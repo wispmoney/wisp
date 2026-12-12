@@ -14,6 +14,7 @@ import type {
   DataCoverage,
   MerchantGroupsResponse,
   MerchantRanking,
+  PeriodCoverage,
   PeriodSpending,
   RecurringSeries,
   RecurringSeriesLists,
@@ -124,6 +125,7 @@ export type HomeHistoryOptions = {
   sourceLabels?: Record<string, string>;
   sourceLogos?: boolean;
   firstMonth?: string;
+  covered?: (month: string) => PeriodCoverage | undefined;
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -211,6 +213,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         start: `${month}-01`,
         end: monthEnd(month),
         complete: month !== RUNNING,
+        covered: options.covered?.(month) ?? (month === RUNNING ? 'part' : 'whole'),
         income: money(income),
         spending: money(spending),
         net: money(income - spending),

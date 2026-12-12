@@ -196,7 +196,7 @@ test('a refresh that fails keeps the loaded month, its parts and its merchants',
   await expect(view.getByText(/Couldn't load/)).toHaveCount(0);
 });
 
-for (const {view, failing, url, title} of [
+for (const {view, failing, url, title, limited = 'source'} of [
   {
     view: 'a month',
     failing: 'its categories',
@@ -214,9 +214,10 @@ for (const {view, failing, url, title} of [
     failing: 'its history',
     url: '/insights/categories/GROCERIES',
     title: "Couldn't load groceries",
+    limited: 'category',
   },
 ])
-  test(`${view} whose sources are rate-limited while ${failing} fail says how long to wait`, async ({
+  test(`${view} whose ${limited === 'source' ? 'sources' : 'categories'} are rate-limited while ${failing} fail says how long to wait`, async ({
     page,
   }) => {
     // The server error is retried before it counts as failed.
@@ -232,7 +233,7 @@ for (const {view, failing, url, title} of [
     };
     await page.route('**/bank-transactions/breakdown?**', async (route) => {
       const by = new URL(route.request().url()).searchParams.get('by');
-      if (by === 'source') {
+      if (by === limited) {
         // Answered once the other read has failed for good, so the view holds both failures.
         await serverErrorDone;
         return fulfillJson(route, {retryAfterSeconds: 30}, 429);

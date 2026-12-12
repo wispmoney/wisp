@@ -1,5 +1,5 @@
 import {differenceInCalendarDays, format} from 'date-fns';
-import {type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
+import {type CSSProperties, useId, useLayoutEffect, useRef, useState} from 'react';
 import {
   Area,
   CartesianGrid,
@@ -11,19 +11,17 @@ import {
   ZIndexLayer,
 } from 'recharts';
 
-import {TextAction} from '@/components/shared/text-action';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
 import {axisFormatter, fittedTicks, spacedTicks} from '../utils/chart-axis';
 import {parseCalendarDate} from '../utils/drill-links';
-import {signOf, signed, wholeCents} from '../utils/format';
+import {signOf, wholeCents} from '../utils/format';
 import {formatMoney, formatWholeMoney} from '../utils/money';
 import {formatMonth} from '../utils/month';
 import type {BalancePoint} from '../utils/overview';
 import {Scrub} from './chart-scrub';
-import {Readout, ReadoutRow, ReadoutTitle} from './data-tip';
 import {Bone} from './loading';
 import {X_TICK, Y_GAP, Y_PLACEHOLDER, Y_TICK, useLabelWidth} from './use-label-width';
 
@@ -65,10 +63,9 @@ export function BalanceChart({
   unit,
   currency,
   onPick,
-  openLabel,
   knownThrough,
   onScrub,
-  pinned: pinnedPoint,
+  pinned,
   onPin,
   subject = 'Total balance',
   className,
@@ -77,32 +74,23 @@ export function BalanceChart({
   unit: 'month' | 'day';
   currency: string | null;
   onPick: (month: string, point: BalancePoint) => void;
-  /** The action that opens a tapped point, in its readout. Without it, the point's month names it. */
-  openLabel?: string;
   /**
-   * The last day the line's data covers, and that day as the readout names it. Past it the line only carries the last
+   * The last day the line's data covers, and that day as the caller names it. Past it the line only carries the last
    * known balance forward, so it is drawn faint and its points say so.
    */
   knownThrough?: {day: string; label: string};
-  /**
-   * Hands the point under the pointer or finger to the caller to show (a headline), null once it leaves, in place of
-   * the readout beside the line.
-   */
-  onScrub?: (index: number | null) => void;
-  /** The point a tap pinned, for a caller that shows it and its action itself; with `onPin`. */
-  pinned?: number | null;
-  onPin?: (index: number | null) => void;
+  /** Hands the point under the pointer or finger to the caller to show (a headline), null once it leaves. */
+  onScrub: (index: number | null) => void;
+  /** The point a tap pinned, which the caller shows with its action. */
+  pinned: number | null;
+  onPin: (index: number | null) => void;
   /** What the line is the balance of, as its description names it. */
   subject?: string;
   /** Overrides the box's height. */
   className?: string;
 }) {
   const plotRef = useRef<HTMLDivElement>(null);
-  const readoutRef = useRef<HTMLDivElement>(null);
   const pointer = useRef('mouse');
-  const [ownPin, setOwnPin] = useState<number | null>(null);
-  const pinned = onPin ? (pinnedPoint ?? null) : ownPin;
-  const setPinned = onPin ?? setOwnPin;
   // A running period's balance can still move, so the stretch into it is drawn dashed.
   const lastKnown = points.map((point) => point.balance !== null).lastIndexOf(true);
   const running =
@@ -171,46 +159,11 @@ export function BalanceChart({
     unit === 'day'
       ? format(parseCalendarDate(point.end), 'EEE d MMM yyyy')
       : formatMonth(point.month, 'MMMM yyyy');
-  // A month's name alone says which one opens, unless the span holds that month in two years.
-  const ambiguous = (month: string) =>
-    points.filter((point) => point.month !== month && point.month.slice(5) === month.slice(5))
-      .length > 0;
-  const monthName = (month: string) => formatMonth(month, ambiguous(month) ? 'MMMM yyyy' : 'MMMM');
-  const readout = (index: number, action: ReactNode) => {
-    const point = points[index];
-    const unknown = isUnknown(index);
-    const before = points[index - 1]?.balance;
-    const change =
-      unit === 'day' && !unknown && point.balance !== null && before != null
-        ? point.balance - before
-        : null;
-    return (
-      <Readout>
-        <ReadoutTitle note={point.complete || unknown ? undefined : 'so far'}>
-          {unit === 'day'
-            ? format(parseCalendarDate(point.end), 'EEE d MMM')
-            : formatMonth(point.month, 'MMMM yyyy')}
-        </ReadoutTitle>
-        <ReadoutRow label='Balance' value={wholeCents(point.balance, currency)} strong />
-        {unknown && knownThrough && (
-          <p className='whitespace-nowrap text-muted-foreground'>
-            No data after {knownThrough.label}
-          </p>
-        )}
-        {point.kept !== undefined && !unknown && (
-          <ReadoutRow label='Kept' value={signed(point.kept, currency)} />
-        )}
-        {change !== null && <ReadoutRow label='Change' value={signed(change, currency)} />}
-        {action}
-      </Readout>
-    );
-  };
-  usePinRelease(pinned !== null, plotRef, () => setPinned(null));
+  usePinRelease(pinned !== null, plotRef, () => onPin(null));
   const rowNote = (index: number) => {
     if (isUnknown(index) && knownThrough) return `, no data after ${knownThrough.label}`;
     return points[index].complete ? '' : ', so far';
   };
-  const width = plotWidth + yWidth + RIGHT + 2 * X_PAD;
   const pinnedX = pinned === null ? 0 : xOf(pinned);
   return (
     <div
@@ -219,10 +172,10 @@ export function BalanceChart({
       onPointerDownCapture={(event) => {
         pointer.current = event.pointerType;
         // A tap elsewhere on the chart shows that point instead; a hold or a drag inspects without one.
-        if (!readoutRef.current?.contains(event.target as Node)) setPinned(null);
+        onPin(null);
       }}
       onKeyDownCapture={(event) => {
-        if (event.key === 'Escape') setPinned(null);
+        if (event.key === 'Escape') onPin(null);
       }}
       className={cn(
         BALANCE_BOX,
@@ -268,7 +221,7 @@ export function BalanceChart({
             if (!data[index]) return;
             // A finger can't hover, so a tap shows the point's readout, and its action opens the month.
             if (pointer.current === 'mouse') onPick(data[index].point.month, data[index].point);
-            else setPinned(index);
+            else onPin(index);
           }}
         >
           <CartesianGrid vertical={false} stroke='var(--color-border)' />
@@ -348,20 +301,11 @@ export function BalanceChart({
             ))}
           <ChartTooltip
             cursor={<PointBand count={n} />}
-            // A month without a balance still reads out what was kept.
+            // A point without a balance is handed over too.
             filterNull={false}
             content={({active, payload}) => {
               const row = payload?.[0]?.payload as (typeof data)[number] | undefined;
-              if (onScrub)
-                return <Scrub index={active && row ? row.index : null} onScrub={onScrub} />;
-              if (!active || !row || pinned !== null) return null;
-              // The point's slot is what opens its month; this only says so.
-              return readout(
-                row.index,
-                <p className='whitespace-nowrap text-muted-foreground'>
-                  Open {monthName(row.point.month)} ›
-                </p>,
-              );
+              return <Scrub index={active && row ? row.index : null} onScrub={onScrub} />;
             }}
           />
         </ComposedChart>
@@ -379,28 +323,6 @@ export function BalanceChart({
           }}
         />
       )}
-      {pinned !== null && points[pinned] && !onScrub && (
-        <div
-          ref={readoutRef}
-          data-testid='balance-readout'
-          className='absolute top-0 z-10'
-          style={
-            pinnedX < width / 2
-              ? {left: Math.max(0, pinnedX + 8)}
-              : {right: Math.max(0, width - pinnedX + 8)}
-          }
-        >
-          {readout(
-            pinned,
-            <TextAction
-              className='-mx-2 -mb-1'
-              onClick={() => onPick(points[pinned].month, points[pinned])}
-            >
-              {openLabel ?? `Open ${monthName(points[pinned].month)}`}
-            </TextAction>,
-          )}
-        </div>
-      )}
       {/* The exact values the line draws, for a screen reader. A div clips it: a table won't shrink. */}
       <div className='sr-only'>
         <table>
@@ -409,13 +331,14 @@ export function BalanceChart({
             <tr>
               <th scope='col'>{unit === 'day' ? 'Day' : 'Month'}</th>
               <th scope='col'>Balance</th>
-              <th scope='col'>{unit === 'day' ? 'Change' : 'Kept'}</th>
+              <th scope='col'>Change</th>
             </tr>
           </thead>
           <tbody>
             {points.map((point, index) => {
               const before = points[index - 1]?.balance;
-              const delta = pointChange(unit, point, before);
+              const delta =
+                point.balance !== null && before != null ? point.balance - before : null;
               return (
                 <tr key={point.end}>
                   <th scope='row'>
@@ -472,18 +395,6 @@ function xCandidates(unit: 'month' | 'day', points: BalancePoint[]) {
   }));
 }
 
-function pointChange(
-  unit: 'month' | 'day',
-  point: BalancePoint,
-  before: number | null | undefined,
-) {
-  if (unit === 'day') {
-    if (point.balance !== null && before != null) return point.balance - before;
-    return null;
-  }
-  return point.kept ?? null;
-}
-
 const exact = (cents: number | null, currency: string | null) =>
   cents === null ? '—' : formatMoney(cents / 100, currency);
 
@@ -500,13 +411,7 @@ function nearestIndex(x: number, width: number, count: number) {
   return Math.min(count - 1, Math.max(0, Math.round((x - X_PAD) / step)));
 }
 
-export function BalanceChartSkeleton({
-  children,
-  className,
-}: {
-  children?: ReactNode;
-  className?: string;
-}) {
+export function BalanceChartSkeleton({className}: {className?: string}) {
   return (
     <div className={cn(BALANCE_BOX, className)}>
       <div
@@ -514,7 +419,7 @@ export function BalanceChartSkeleton({
         className='flex min-h-0 flex-1'
         style={{margin: `${TOP}px ${RIGHT}px ${X_HEIGHT}px ${Y_PLACEHOLDER}px`}}
       >
-        {children ?? <Bone className='flex-1 opacity-60' />}
+        <Bone className='flex-1 opacity-60' />
       </div>
     </div>
   );

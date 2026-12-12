@@ -70,8 +70,6 @@ export type BalancePoint = {
   complete: boolean;
   /** Cents; null when an account had no exchange rate that day. */
   balance: number | null;
-  /** Cents kept in the month; months only. */
-  kept?: number;
 };
 
 export const dayBalancePoints = (trend: BankBalanceTrend): BalancePoint[] =>
