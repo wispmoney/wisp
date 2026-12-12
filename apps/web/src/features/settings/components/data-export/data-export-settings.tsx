@@ -21,13 +21,8 @@ function LatestExport({latest}: {latest: DataExport}) {
   if (latest.status === 'building')
     return (
       <div role='status' className={ROW}>
-        <span className='min-w-0'>
-          <span className='flex items-center text-body'>
-            <PendingLabel>Preparing your file…</PendingLabel>
-          </span>
-          <span className='block text-body-small text-muted-foreground'>
-            You can leave this page. We email you when it&apos;s ready.
-          </span>
+        <span className='flex items-center text-body'>
+          <PendingLabel>Preparing your file…</PendingLabel>
         </span>
       </div>
     );
