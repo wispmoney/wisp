@@ -1,4 +1,4 @@
-import type {BreakdownInterval, SpendingComparison} from '@wisp/contracts';
+import type {BreakdownInterval, PeriodSpending, SpendingComparison} from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
 import {formatMonth, monthDates, shiftMonth} from '@/features/dashboard/utils/month';
@@ -74,3 +74,7 @@ export function comparisonName(period: SpendingPeriod, comparison: SpendingCompa
 }
 
 export const formatDay = (date: string, pattern = 'd MMM') => format(parseISO(date), pattern);
+
+/** The last counted day, while it stands in for the period's own end. */
+export const countedDay = ({through}: PeriodSpending, {running, end}: SpendingPeriod) =>
+  through && (running || through < end) ? formatDay(through) : undefined;

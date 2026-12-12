@@ -13,9 +13,12 @@ export type SpendingChange = {cents: number; isNew: boolean};
 export function totalChange({total, comparisons}: PeriodSpending, comparison: SpendingComparison) {
   const compared = total[comparison];
   if (compared === null) return null;
-  const change = toCents(total.spending) - toCents(compared);
-  return isNotableInPeriod(change, comparisons[comparison]) ? change : 0;
+  return notableChange(toCents(total.spending) - toCents(compared), comparisons[comparison]);
 }
+
+/** A period's change in cents, 0 when too small against what was usually spent to tell apart. */
+export const notableChange = (cents: number, compared: {wholePeriod: string} | null) =>
+  isNotableInPeriod(cents, compared) ? cents : 0;
 
 /** What a category's, merchant's or tag's row says about its change: nothing without a comparison or for a small one. */
 export function rowChange(

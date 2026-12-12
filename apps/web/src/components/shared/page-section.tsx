@@ -23,7 +23,7 @@ export function PageSection({
   return (
     <section aria-label={title} className='@container'>
       <div className={cn(SECTION_HEADING, wrap && 'flex-wrap items-center')}>
-        <h2 className='min-w-0 truncate font-medium'>{title}</h2>
+        <h2 className='min-w-0 font-medium wrap-break-word'>{title}</h2>
         {aside !== undefined && <span className={cn('numeric', !wrap && 'shrink-0')}>{aside}</span>}
       </div>
       {children}

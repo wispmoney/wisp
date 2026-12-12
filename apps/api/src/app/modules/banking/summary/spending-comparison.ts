@@ -4,6 +4,7 @@ import {
 	type ComparedSpending,
 	type DateRange,
 	MIN_USUAL_PERIODS,
+	type PeriodCoverage,
 	SPENDING_COMPARISONS,
 	type SpendingComparison,
 	USUAL_PERIODS,
@@ -29,6 +30,11 @@ export function countedThrough(start: string, end: string, coveredDays: readonly
 	const lastCoveredDay = coveredDays.at(-1)?.to;
 	if (!lastCoveredDay || lastCoveredDay < start) return null;
 	return lastCoveredDay < end ? lastCoveredDay : end;
+}
+
+export function periodCoverage(start: string, end: string, coveredDays: readonly DateRange[]): PeriodCoverage {
+	if (coveredDays.some((range) => range.from <= start && end <= range.to)) return 'whole';
+	return coveredDays.some((range) => range.from <= end && start <= range.to) ? 'part' : 'none';
 }
 
 const previousPeriodStart = (start: string, interval: CashFlowInterval) => periodStart(addDays(start, -1), interval);

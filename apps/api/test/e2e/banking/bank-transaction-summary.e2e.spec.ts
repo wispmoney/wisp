@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankBalanceTrend, BankTransactionReviewCounts} from '@wisp/contracts';
+import type {BankBalanceTrend, BankTransactionReviewCounts, PeriodCoverage} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
@@ -582,10 +582,18 @@ describe('BankTransactionSummary', () => {
 	});
 
 	describe('cash flow', () => {
-		const period = (start: string, end: string, complete: boolean, spending: string, income: string) => ({
+		const period = (
+			start: string,
+			end: string,
+			complete: boolean,
+			spending: string,
+			income: string,
+			covered: PeriodCoverage = complete ? 'whole' : 'part',
+		) => ({
 			start,
 			end,
 			complete,
+			covered,
 			spending,
 			income,
 			net: formatCents(parseCents(income) - parseCents(spending)),
@@ -601,13 +609,34 @@ describe('BankTransactionSummary', () => {
 				baseCurrency: 'EUR',
 				interval: 'month',
 				periods: [
-					// History starts on 5 July, so July is a partial month.
-					period('2026-07-01', '2026-07-31', false, '120.00', '1000.00'),
+					// The first payment is on 5 July, so July is a partial month, though the sync covered it from the 1st.
+					period('2026-07-01', '2026-07-31', false, '120.00', '1000.00', 'whole'),
 					period('2026-08-01', '2026-08-31', true, '330.00', '0.00'),
 					period('2026-09-01', '2026-09-30', true, '75.00', '0.00'),
 					period('2026-10-01', '2026-10-18', false, '79.60', '2000.00'),
 				],
 			});
+		});
+
+		it('says which months the owner’s data covers whole, in part or not at all', async () => {
+			const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update(bankAccount.id, {
+				syncCoveredFrom: '2026-06-10',
+				transactionsFetchedThrough: '2026-08-20',
+			});
+			await fixtures.createTransactions(bankAccount, [bookedRow('2026-06-10', '-40.00')]);
+
+			const {body} = await agent
+				.get(CASH_FLOW)
+				.query({interval: 'month', from: '2026-01-01', to: '2026-10-18', asOf: '2026-10-18'})
+				.expect(200);
+			expect(body.periods).toEqual([
+				period('2026-06-01', '2026-06-30', false, '40.00', '0.00', 'part'),
+				period('2026-07-01', '2026-07-31', true, '0.00', '0.00', 'whole'),
+				period('2026-08-01', '2026-08-31', true, '0.00', '0.00', 'part'),
+				period('2026-09-01', '2026-09-30', true, '0.00', '0.00', 'none'),
+				period('2026-10-01', '2026-10-18', false, '0.00', '0.00', 'none'),
+			]);
 		});
 
 		it('counts each payment in the month it was made, as the list filtered to that month shows it', async () => {
@@ -623,8 +652,9 @@ describe('BankTransactionSummary', () => {
 				.query({interval: 'month', from: '2026-08-01', to: '2026-09-30', asOf: '2026-09-30'})
 				.expect(200);
 			expect(body.periods).toEqual([
-				period('2026-08-01', '2026-08-31', false, '40.00', '0.00'),
-				period('2026-09-01', '2026-09-30', false, '15.00', '0.00'),
+				// Nothing records which days this account's data covers.
+				period('2026-08-01', '2026-08-31', false, '40.00', '0.00', 'none'),
+				period('2026-09-01', '2026-09-30', false, '15.00', '0.00', 'none'),
 			]);
 
 			const august = await agent
@@ -662,7 +692,7 @@ describe('BankTransactionSummary', () => {
 				period('2026-09-28', '2026-10-04', true, '46.60', '0.00'),
 				period('2026-10-05', '2026-10-11', true, '48.00', '2000.00'),
 				// The week ends today, so it is still running.
-				period('2026-10-12', '2026-10-18', false, '0.00', '0.00'),
+				period('2026-10-12', '2026-10-18', false, '0.00', '0.00', 'whole'),
 			]);
 			for (const row of body.periods) {
 				expect((await listed('SPENDING', row.start, row.end)).amount).toBe(row.spending);
@@ -692,7 +722,7 @@ describe('BankTransactionSummary', () => {
 				otherAgent.get(SUMMARY).query({month: '2026-09', asOf: '2026-10-18'}).expect(200),
 			]);
 
-			expect(flow.periods).toEqual([period('2026-09-01', '2026-09-30', false, '40.00', '25.00')]);
+			expect(flow.periods).toEqual([period('2026-09-01', '2026-09-30', false, '40.00', '25.00', 'whole')]);
 			expect([flow.periods[0].spending, flow.periods[0].income]).toEqual([
 				summary.totals.spending,
 				summary.totals.income,

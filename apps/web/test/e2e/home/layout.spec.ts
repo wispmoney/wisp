@@ -652,36 +652,6 @@ function worstInsights() {
   });
 }
 
-for (const {width, theme} of [
-  {width: 1440, theme: 'light'},
-  {width: 1440, theme: 'dark'},
-  {width: 390, theme: 'light'},
-  {width: 390, theme: 'dark'},
-  {width: 320, theme: 'light'},
-  {width: 320, theme: 'dark'},
-] as const) {
-  test(`This month's balance line on Insights fits worst-case data at ${width}px in ${theme}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height: 1000});
-    await storeTheme(page, theme);
-    await mockSyntheticHome(page, {history: worstInsights()});
-    await page.goto('/insights?tab=cash');
-    await expectTheme(page, theme);
-    const days = page.getByRole('region', {name: 'Balance over time'});
-    await expect(days.getByRole('img', {name: /^Total balance at each day end/})).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    if (process.env.HOME_POLISH_CAPTURE_DIR) {
-      await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
-      await days.screenshot({
-        path: join(process.env.HOME_POLISH_CAPTURE_DIR, `insights-month-${theme}-${width}.png`),
-      });
-    }
-    await expectNoHorizontalOverflow(page);
-    expect.soft(await outside(days, 'svg, text')).toEqual([]);
-  });
-}
-
 /** Long, unbreakable and non-Latin names, as a bank or an owner can write them. */
 const FREE_TEXT = [
   'W'.repeat(40),
@@ -902,27 +872,39 @@ for (const [name, data] of Object.entries(insightsData)) {
         });
       }
 
-      await page.goto('/insights?tab=cash&period=2026');
-      const flow = page.getByRole('region', {name: 'Where the money went'});
-      await expect(flow.getByRole('list', {name: 'Went to'})).toBeVisible();
-      const balance = page.getByRole('region', {name: 'Balance over time'});
-      await expect(
-        balance.getByRole('img', {name: /^Total balance at each month end/}),
-      ).toBeVisible();
-      await fits();
-      await capture('insights-cash-flow');
-      const sources = await flow.getByTestId('money-flow-source').count();
-      if (width < 768) expect(sources).toBe(0);
-      else expect(sources).toBeGreaterThan(0);
-      expect.soft(await outside(balance, 'svg, text')).toEqual([]);
-      expect.soft(await outside(flow, 'li span')).toEqual([]);
-      // Phone widths overflow with large text: WISP-269.
-      if (width >= 1024) {
+      // The view holding one month far above the others.
+      const extreme = name === 'demo' ? 'year' : 'month';
+      for (const [view, address] of [
+        ['month', ''],
+        ['year', '&period=2025'],
+      ]) {
+        await page.goto(`/insights?tab=cash${address}`);
+        const flow = page.getByRole('region', {name: /^Where the money went/});
+        const months = page.getByRole('region', {name: 'Left over each month'});
+        await expect(flow.getByRole('list', {name: 'Went to'})).toBeVisible();
+        await expect(page.getByTestId('balance-line')).toBeVisible();
+        await expect(months.locator('[data-cut]')).toHaveCount(view === extreme ? 1 : 0);
+        await fits();
+        await capture(`insights-cash-flow-${view}`);
+        const inside = async () => {
+          const {width: section} = await boxOf(months);
+          if (section >= 12 * 44)
+            await months
+              .getByRole('link', {name: view === 'year' ? /^June 2025/ : /^November 2026/})
+              .hover();
+          else await months.getByRole('slider').press('End');
+          const read = await boxOf(months.getByTestId('left-over-reading'));
+          expect.soft(read.x).toBeGreaterThanOrEqual(0);
+          expect.soft(read.x + read.width).toBeLessThanOrEqual(width);
+          expect.soft(await outside(months, 'li, li span')).toEqual([]);
+          expect.soft(await outside(flow, 'h2, p, li, li span')).toEqual([]);
+          await page.keyboard.press('Escape');
+        };
+        await inside();
         await atLargeText(page, async () => {
           await expectNoHorizontalOverflow(page);
-          expect
-            .soft(await outside(page.getByRole('region', {name: 'Cash flow'}), 'li span'))
-            .toEqual([]);
+          expect.soft(await brokenAmounts(page)).toEqual([]);
+          await inside();
         });
       }
 

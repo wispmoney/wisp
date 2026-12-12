@@ -147,7 +147,11 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		async ({month, asOf}) => read(() => reader.monthSummary({month, asOf: asOf ?? today()})),
 	);
 	for (const [name, operation, summary] of [
-		['cash_flow', 'cashFlow', 'Read spending, income and net per week, month or year.'],
+		[
+			'cash_flow',
+			'cashFlow',
+			"Read spending, income and net per week, month or year. covered says how much of each period the owner's data covers: whole, part or none. With none, zeros do not mean nothing was spent.",
+		],
 		[
 			'balance_trend',
 			'balanceTrend',

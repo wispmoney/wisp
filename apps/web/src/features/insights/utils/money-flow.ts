@@ -3,32 +3,43 @@ import type {BankTransactionBreakdownPart} from '@wisp/contracts';
 import {categoryLabel} from '@/features/dashboard/utils/format';
 import {toCents} from '@/features/dashboard/utils/money';
 
-/** A source or category under this share of income merges into one Other node. */
-export const SMALL_SHARE = 0.05;
+/** Sources under this share of the whole merge into one node. */
+const SMALL_SHARE = 0.05;
+/** A source node under this share is too small to draw or label. */
+const TINY_SHARE = 0.01;
+/** Categories past this many merge into one node; Spending lists them all. */
+const TOP_CATEGORIES = 5;
 
 export type MoneyFlowNode = {
   key: string;
   label: string;
   cents: number;
-  /** Of income, or of spending when nothing came in. */
+  /** Of the diagram's larger side. */
   share: number;
-  kind: 'source' | 'other-income' | 'savings' | 'category' | 'other' | 'kept';
+  kind: 'source' | 'other-income' | 'from-balance' | 'category' | 'other' | 'left-over';
   category?: string;
   source?: BankTransactionBreakdownPart;
 };
 
 export type MoneyFlow = {
-  /** Income by source, then what came from savings when more went out than came in. */
+  /** What came in and went out, in cents. */
+  income: number;
+  spending: number;
+  /** Income by source, then what the balance covered when more went out than came in. */
   sources: MoneyFlowNode[];
   targets: MoneyFlowNode[];
   /** Cents on the larger side, which the diagram's height stands for. */
   total: number;
 };
 
+type Unshared = Omit<MoneyFlowNode, 'share'>;
+
+const sumOf = (nodes: {cents: number}[]) => nodes.reduce((total, node) => total + node.cents, 0);
+const bySize = (left: {cents: number}, right: {cents: number}) => right.cents - left.cents;
+
 /**
- * Where a period's money went: income by source on one side, spending by category and what was kept on the other.
- * Sources and categories under {@link SMALL_SHARE} of income merge into one node each, unless only one would; a
- * category holding only refunds takes nothing from income and is left out. Null when nothing came in or went out.
+ * Where a period's money went: income by source on one side, spending by category and what was left over on the other.
+ * A category refunded more than it cost took no money and is left out. Null when nothing came in or went out.
  */
 export function buildMoneyFlow({
   income,
@@ -42,81 +53,71 @@ export function buildMoneyFlow({
   categories: BankTransactionBreakdownPart[];
 }): MoneyFlow | null {
   if (income <= 0 && spending <= 0) return null;
-  const base = income > 0 ? income : spending;
-  const share = (cents: number) => cents / base;
-  const kept = income - spending;
+  const leftOver = income - spending;
 
-  const sourceNodes = merge(
-    sources
-      .map((part) => ({part, cents: toCents(part.amount)}))
-      .filter(({cents}) => cents > 0)
-      .map(({part, cents}): MoneyFlowNode => ({
-        key: part.key,
-        label: part.label,
-        cents,
-        share: share(cents),
-        kind: 'source',
-        source: part,
-      })),
-    (_count, cents) => ({
-      key: 'other-income',
-      label: 'Other income',
-      cents,
-      share: share(cents),
-      kind: 'other-income',
-    }),
-  );
-  const categoryNodes = merge(
+  const came: Unshared[] = sources
+    .map((part): Unshared => ({
+      key: part.key,
+      label: part.label,
+      cents: toCents(part.amount),
+      kind: 'source',
+      source: part,
+    }))
+    .filter(({cents}) => cents > 0)
+    .sort(bySize);
+  const went = topCategories(
     categories
-      .map((part) => ({part, cents: toCents(part.amount)}))
-      .filter(({cents}) => cents > 0)
-      .map(({part, cents}): MoneyFlowNode => ({
+      .map((part): Unshared => ({
         key: part.key,
         label: categoryLabel(part.key),
-        cents,
-        share: share(cents),
+        cents: toCents(part.amount),
         kind: 'category',
         category: part.key,
-      })),
-    (count, cents) => ({
-      key: 'other',
-      label: `Other (${count} categories)`,
-      cents,
-      share: share(cents),
-      kind: 'other',
-    }),
+      }))
+      .filter(({cents}) => cents > 0)
+      .sort(bySize),
   );
-  if (kept < 0)
-    sourceNodes.push({
-      key: 'savings',
-      label: 'From savings',
-      cents: -kept,
-      share: share(-kept),
-      kind: 'savings',
-    });
-  if (kept > 0)
-    categoryNodes.push({key: 'kept', label: 'Kept', cents: kept, share: share(kept), kind: 'kept'});
-  const sum = (nodes: MoneyFlowNode[]) => nodes.reduce((total, node) => total + node.cents, 0);
+  const fromBalance: Unshared[] =
+    leftOver < 0
+      ? [{key: 'from-balance', label: 'From your balance', cents: -leftOver, kind: 'from-balance'}]
+      : [];
+  if (leftOver > 0)
+    went.push({key: 'left-over', label: 'Left over', cents: leftOver, kind: 'left-over'});
+
+  const total = Math.max(sumOf(came) + sumOf(fromBalance), sumOf(went));
+  const shared = (node: Unshared): MoneyFlowNode => ({...node, share: node.cents / total});
   return {
-    sources: sourceNodes,
-    targets: categoryNodes,
-    total: Math.max(sum(sourceNodes), sum(categoryNodes)),
+    income,
+    spending,
+    sources: [...drawnSources(came, total), ...fromBalance].map(shared),
+    targets: went.map(shared),
+    total,
   };
 }
 
-function merge(
-  nodes: MoneyFlowNode[],
-  other: (count: number, cents: number) => MoneyFlowNode,
-): MoneyFlowNode[] {
-  const sorted = [...nodes].sort((left, right) => right.cents - left.cents);
-  const small = sorted.filter((node) => node.share < SMALL_SHARE);
-  if (small.length < 2) return sorted;
-  const big = sorted.filter((node) => node.share >= SMALL_SHARE);
+/** The sources worth a node of their own, and the small ones together unless only one is small. */
+function drawnSources(sources: Unshared[], total: number): Unshared[] {
+  const small = sources.filter(({cents}) => cents < total * SMALL_SHARE);
+  const nodes: Unshared[] =
+    small.length < 2
+      ? sources
+      : [
+          ...sources.filter(({cents}) => cents >= total * SMALL_SHARE),
+          {key: 'other-income', label: 'Other income', cents: sumOf(small), kind: 'other-income'},
+        ];
+  return nodes.filter(({cents}) => cents >= total * TINY_SHARE);
+}
+
+function topCategories(categories: Unshared[]): Unshared[] {
+  if (categories.length <= TOP_CATEGORIES + 1) return [...categories];
+  const rest = categories.slice(TOP_CATEGORIES);
   return [
-    ...big,
-    other(
-      small.length,
-      small.reduce((total, node) => total + node.cents, 0),
-    ),
+    ...categories.slice(0, TOP_CATEGORIES),
+    {
+      key: 'other',
+      label: `Other (${rest.length} categories)`,
+      cents: sumOf(rest),
+      kind: 'other',
+    },
   ];
 }
