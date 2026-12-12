@@ -222,7 +222,8 @@ test.describe('notes and tags', () => {
     const sent = new URL((await listRequest).url()).searchParams;
     expect(sent.getAll('filter[tagIds][]')).toEqual([italy?.id]);
     expect(sent.get('filter[date][from]')).toBe('2026-10-01');
-    expect(sent.get('filter[date][to]')).toBe('2026-10-31');
+    // The last day the imported file covers.
+    expect(sent.get('filter[date][to]')).toBe('2026-10-12');
     await expect(chips.getByRole('button', {name: 'Remove filter: Italy'})).toBeVisible();
     await expect.poll(() => textOf(totals)).toContain('Spent €318.50');
     const payments = page.getByRole('button', {name: /^Example .*tagged Italy/});
