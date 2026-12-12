@@ -121,6 +121,14 @@ export class MerchantSpendingService {
 		return {...response, baseCurrency};
 	}
 
+	async findNamesAndLogos(
+		accountId: string,
+		groupIds: readonly string[],
+	): Promise<Map<string, Pick<MerchantGroup, 'name' | 'logoUrl'>>> {
+		const groups = await this.withLogos(accountId, await this.findGroups(accountId, groupIds));
+		return new Map(groups.map(({id, name, logoUrl}) => [id, {name, logoUrl}]));
+	}
+
 	async getPeriods(
 		owner: ReportingOwner,
 		groupId: string,
@@ -162,10 +170,7 @@ export class MerchantSpendingService {
 		return {baseCurrency, interval, periods};
 	}
 
-	/**
-	 * While the period runs, the earlier ones count through the same day of their period, like the summary's category
-	 * baselines.
-	 */
+	/** While the period runs, the earlier ones count through the same day of their period. */
 	async getRanking(
 		owner: ReportingOwner,
 		{interval, period, asOf, limit = MERCHANT_RANKING_DEFAULT_LIMIT}: MerchantRankingQuery,

@@ -9,7 +9,6 @@ import {
   homeHistory,
   mockSourceLogo,
   mockSyntheticHome,
-  sourceGroup,
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {expectFailedPageRetried, failLaterPages, fulfillJson} from '../../utils/api-mocks';
@@ -93,7 +92,7 @@ test('an income source opens its transactions by merchant, income and month, all
   homePage,
 }) => {
   const employer: MerchantGroup = {
-    id: sourceGroup(EMPLOYER)!,
+    id: EMPLOYER,
     name: 'Example Employer',
     kind: 'MERCHANT',
     logoUrl: null,

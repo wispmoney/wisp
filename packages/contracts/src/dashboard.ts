@@ -15,7 +15,7 @@ export const MAX_RANGE_PERIODS = {day: 92, week: 104, month: 240, year: 20} as c
 export type BankTransactionSummaryQuery = {
 	/** `YYYY-MM`. */
 	month: string;
-	/** The client's local date; the current month is summarized through this day. */
+	/** The client's local date; no day after it is counted. */
 	asOf: string;
 };
 
@@ -43,14 +43,18 @@ export type BankTransactionSummaryCategory = {
 	category: BankTransactionCategoryFilterValue;
 	spending: string;
 	count: number;
-	/** Same-day average for the current month; whole-month average for a past month. */
+	/** Through the same day as `through` in each month until this one has ended, then whole months. */
 	baselineAverage: string | null;
 };
 
 /** `GET /bank-transactions/summary`. Money fields are decimal strings with two places in the owner's base currency. */
 export type BankTransactionSummary = {
 	month: string;
-	through: string;
+	/**
+	 * The last day counted: the month's last, or the last covered day when the month's data stops before it. Null when no
+	 * data reaches the month, which leaves every total at zero and nothing compared.
+	 */
+	through: string | null;
 	daysInMonth: number;
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
 	baseCurrency: string | null;
@@ -62,11 +66,11 @@ export type BankTransactionSummary = {
 	baseline: {
 		months: string[];
 		daily: BaselineDay[];
-		/** Same-day average for the current month; whole-month average for a past month. */
+		/** Through the same day as `through` in each month until this one has ended, then whole months. */
 		spendingByThrough: string | null;
 		/** Same comparison period as spendingByThrough. */
 		spendingRangeByThrough: {low: string; high: string} | null;
-		/** Same-day average for the current month; whole-month average for a past month. */
+		/** Through the same day as `through` in each month until this one has ended, then whole months. */
 		incomeByThrough: string | null;
 	};
 	categories: BankTransactionSummaryCategory[];
@@ -122,7 +126,7 @@ export type BankBalanceTrend = {
 export const BREAKDOWN_INTERVALS = ['month', 'year'] as const;
 export type BreakdownInterval = (typeof BREAKDOWN_INTERVALS)[number];
 /**
- * `category`: spending (net of refunds) by category; `source`: income by merchant; `allCategories`: every transaction
+ * `category`: spending (net of refunds) by category; `source`: income by merchant, or by name without one; `allCategories`: every transaction
  * by its category in either direction, as the list's category filter matches them.
  */
 export const BREAKDOWN_DIMENSIONS = ['category', 'source', 'allCategories'] as const;
@@ -141,9 +145,9 @@ export type BankTransactionBreakdownQuery = {
 };
 
 export type BankTransactionBreakdownPart = {
-	/** The category (`UNCATEGORIZED` for a row with none or one the AI could not place), or for income the merchant key, falling back to the display name. */
+	/** The category (`UNCATEGORIZED` for a row with none or one the AI could not place), or for income the source: its merchant group, else its merchant key or display name, which the list's `incomeSource` filter takes. */
 	key: string;
-	/** The category again, or the source's most common display name. */
+	/** The category again, or the source's name: its merchant's, else its most common display name. */
 	label: string;
 	/**
 	 * Spending is positive; a part that only holds refunds is negative. `allCategories` keeps the ledger's sign (money
@@ -151,13 +155,13 @@ export type BankTransactionBreakdownPart = {
 	 */
 	amount: string;
 	count: number;
-	/** Sources only: the logo of the merchant of the source's latest income, null without a trusted one. */
+	/** Sources only: the merchant's logo, null without a merchant or a trusted one. */
 	merchantLogoUrl?: string | null;
 	/** Sources only: the latest income's category, the icon shown without a logo. */
 	category?: BankTransactionCategory | null;
 	/**
-	 * Sources only: the merchant group the list's `merchantGroup` filter takes, null for rows without a merchant key. A
-	 * group can hold several sources, as one brand or company can pay under several names.
+	 * Sources only: the merchant group the list's `merchantGroup` filter takes. A group is one source, whatever names it
+	 * pays under. Null for income without a merchant group.
 	 */
 	merchantGroupId?: string | null;
 };

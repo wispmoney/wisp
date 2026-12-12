@@ -137,7 +137,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'month_summary',
 		{
-			description: `Read one month's spending and income, compared with the owner's usual: the average of up to six complete months before it, by the same day while the month is running. The baseline is empty with fewer than two complete months. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read one month's spending and income, counted up to through: the last day the owner's data covers, or the month's end. It is compared with the owner's usual: the average of up to six complete months before it, by the same day until the month has ended and its data is complete. The baseline is empty with fewer than two complete months. When through is null, no data has come in for the month, so its zeros do not mean nothing was spent. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				month: z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/),
 				asOf: z.iso.date().optional(),
