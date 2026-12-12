@@ -180,9 +180,9 @@ function CategoryReport({
             <h2 className='text-card-title'>Spending</h2>
             <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
               <Figure label='Spent'>{figures && wholeCents(figures.total, currency)}</Figure>
-              {(!figures || figures.usual !== null) && (
-                <Figure label='Usual month'>
-                  {figures?.usual != null && wholeCents(figures.usual, currency)}
+              {(!figures || figures.average !== null) && (
+                <Figure label='Average month'>
+                  {figures?.average != null && wholeCents(figures.average, currency)}
                 </Figure>
               )}
             </dl>
@@ -190,7 +190,7 @@ function CategoryReport({
               figures.bars.length > 1 && (
                 <CategoryBars
                   bars={figures.bars}
-                  usual={figures.unit === 'month' ? figures.usual : null}
+                  average={figures.unit === 'month' ? figures.average : null}
                   currency={currency}
                   onOpen={open}
                 />
