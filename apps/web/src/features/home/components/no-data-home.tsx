@@ -22,8 +22,6 @@ const FILLS_IN: readonly FillsIn[] = [
 ];
 
 export function NoDataHome() {
-  return () => setFirstRun(false);
-  }, [setFirstRun]);
   return (
     <>
       <AddFirstData />
