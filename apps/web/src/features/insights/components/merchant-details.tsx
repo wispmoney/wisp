@@ -1,7 +1,10 @@
 import {DetailsRail} from '@/components/shared/details-rail';
-import {Drawer, DrawerContent, DrawerTitle} from '@/components/ui/drawer';
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogTitle,
+} from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
-import {Sheet, SheetContent, SheetTitle} from '@/components/ui/sheet';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -21,33 +24,30 @@ export function MerchantDetails({id, onClose}: {id: string | undefined; onClose:
         </DetailsRail>
       )
     );
-  const onOpenChange = (open: boolean) => {
-    if (!open) onClose();
-  };
-  if (phone)
-    return (
-      <Drawer open={!!id} onOpenChange={onOpenChange}>
-        <DrawerContent aria-describedby={undefined} className='max-h-[90dvh] overflow-hidden'>
-          <DrawerTitle className='sr-only'>Merchant</DrawerTitle>
-          {/* The drawer itself takes no touch scrolling, so its content scrolls in here. */}
+  return (
+    <ResponsiveDialog
+      side
+      open={!!id}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <ResponsiveDialogContent
+        dismiss='own'
+        className='max-md:max-h-[90dvh] max-md:overflow-hidden md:w-full md:max-w-md md:p-0'
+      >
+        <ResponsiveDialogTitle className='sr-only'>Merchant</ResponsiveDialogTitle>
+        {phone ? (
+          // The drawer itself takes no touch scrolling, so its content scrolls in here.
           <div className='min-h-0 overflow-y-auto overscroll-contain px-6 pt-4 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))]'>
             {panel}
           </div>
-        </DrawerContent>
-      </Drawer>
-    );
-  return (
-    <Sheet open={!!id} onOpenChange={onOpenChange}>
-      <SheetContent
-        aria-describedby={undefined}
-        closeButton={false}
-        className='w-full p-0 sm:max-w-md'
-      >
-        <SheetTitle className='sr-only'>Merchant</SheetTitle>
-        <ScrollArea className='min-h-0 flex-1'>
-          <div className='p-6'>{panel}</div>
-        </ScrollArea>
-      </SheetContent>
-    </Sheet>
+        ) : (
+          <ScrollArea className='min-h-0 flex-1'>
+            <div className='p-6'>{panel}</div>
+          </ScrollArea>
+        )}
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

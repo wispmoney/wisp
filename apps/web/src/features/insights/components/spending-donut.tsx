@@ -41,7 +41,12 @@ export function SpendingDonut({
   );
   return (
     <div className='relative aspect-square w-full rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring'>
-      <svg viewBox='0 0 100 100' role='group' aria-label={name} className='size-full -rotate-90'>
+      <svg
+        viewBox='0 0 100 100'
+        role='group'
+        aria-label={name}
+        className='size-full -rotate-90 overflow-visible'
+      >
         <circle
           cx='50'
           cy='50'

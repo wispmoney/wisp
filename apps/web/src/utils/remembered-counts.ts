@@ -31,7 +31,7 @@ export function forgetRowCounts() {
       .filter((key) => key.startsWith(PREFIX))
       .forEach((key) => localStorage.removeItem(key));
   } catch {
-    // Nothing was stored.
+    // A browser that blocks storage holds no counts to forget.
   }
 }
 

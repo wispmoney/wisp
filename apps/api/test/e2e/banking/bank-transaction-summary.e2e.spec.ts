@@ -414,6 +414,31 @@ describe('BankTransactionSummary', () => {
 		}
 	});
 
+	it('compares an ended month with days missing inside it with nothing', async () => {
+		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.createTransactions(
+			bankAccount,
+			['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'].map((month) =>
+				bookedRow(`${month}-05`, '-20.00', {category: 'GROCERIES'}),
+			),
+		);
+		// A reconnect whose bank sent nothing between 6 and 9 August.
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredFrom: '2026-08-10', syncCoveredThrough: '2026-10-18', transactionsFetchedThrough: '2026-10-18'},
+		);
+		const read = async (month: string) =>
+			(await agent.get(SUMMARY).query({month, asOf: '2026-10-18'}).expect(200)).body;
+
+		expect(await read('2026-08')).toMatchObject({
+			through: '2026-08-31',
+			totals: {spending: '20.00'},
+			baseline: {months: [], spendingByThrough: null},
+			categories: [{category: 'GROCERIES', baselineAverage: null}],
+		});
+		expect((await read('2026-09')).baseline.months).toEqual(['2026-05', '2026-06', '2026-07']);
+	});
+
 	it('counts and compares nothing in a month no data has come in for', async () => {
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: '2026-09-30'});

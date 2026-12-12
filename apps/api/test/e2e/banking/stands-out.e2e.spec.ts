@@ -190,6 +190,25 @@ describe('Stands out this month', () => {
 		});
 	});
 
+	it('waits for no account that paid for the category only in a month left out of the comparison', async () => {
+		const {agent, connection, bankAccount} = await household([
+			START,
+			...RENT,
+			...spend('EATING_OUT', six(200), 40),
+		]);
+		// A reconnect left August with missing days, and an account closed since bought a meal in it.
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredFrom: '2026-08-10', syncCoveredThrough: AS_OF},
+		);
+		const closed = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: '2026-08-08'});
+		await fixtures.createTransactions(closed, [
+			bookedRow('2026-08-07', '-50.00', {...named('Example Diner'), category: 'EATING_OUT'}),
+		]);
+
+		expect(await categoryLines(agent)).toEqual(['CATEGORY_BELOW EATING_OUT']);
+	});
+
 	it('never names uncategorized spending, refunds, own transfers, exchanges or left-out transactions', async () => {
 		const odd: Array<Partial<BankTransaction>> = [
 			{category: null},

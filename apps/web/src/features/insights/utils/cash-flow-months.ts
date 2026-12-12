@@ -123,12 +123,15 @@ export type LeftOverScale = {
   bottom: number;
 };
 
-/** A scale around zero that holds every bar, except one month that would flatten the others. */
+/**
+ * A scale around zero that holds every bar, except one month that would flatten the others. A usual past it, which such
+ * a month can make, is drawn at the edge: every bar still ends on its true side of it.
+ */
 export function leftOverScale(amounts: readonly number[], usual: number | null): LeftOverScale {
   const [first = 0, second = 0] = amounts.map(Math.abs).sort((left, right) => right - left);
   const extreme = second > 0 && first > second * EXTREME;
   const reach = extreme ? second * ABOVE_NEXT : Math.max(1, first, Math.abs(usual ?? 0));
-  const drawn = usual !== null && Math.abs(usual) <= reach ? [...amounts, usual] : amounts;
+  const drawn = [...amounts, usual ?? 0];
   const top = Math.min(reach, Math.max(0, ...drawn));
   const bottom = Math.max(-reach, Math.min(0, ...drawn));
   return top === bottom ? {reach, top: reach, bottom} : {reach, top, bottom};

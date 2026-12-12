@@ -1,22 +1,25 @@
 import {linkOptions} from '@tanstack/react-router';
 import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {type ComponentProps, useEffect, useRef, useState} from 'react';
 
-import {LoadMore} from '@/components/shared/load-more';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {Button} from '@/components/ui/button';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {toCents} from '@/features/dashboard/utils/money';
 import {useMerchantLogoStyle} from '@/hooks/use-merchant-logo-style';
 
-import {TOP_MERCHANTS, useMerchantSpending} from '../api/use-merchant-spending';
+import {useMerchantSpending} from '../api/use-merchant-spending';
 import type {InsightsSearch} from '../types/insights-search';
 import {logoSliceColor} from '../utils/logo-slice-color';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
-import {rowChange} from '../utils/spending-changes';
+import {biggestChange, rowChange} from '../utils/spending-changes';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {NEUTRAL_SLICE_COLOR, spendingSlices} from '../utils/spending-slices';
 import type {SpendingRow} from './spending-rows';
 import {SpendingShares, SpendingSharesLoading} from './spending-shares';
+
+/** The merchants listed before all are asked for. */
+const TOP_MERCHANTS = 10;
 
 export function MerchantSpending({
   spending,
@@ -39,26 +42,24 @@ export function MerchantSpending({
   const [logoStyle] = useMerchantLogoStyle();
   const [all, setAll] = useState(false);
   const [remembered] = useState(() => insightsRows().merchants);
-  const {ranking, isError, error, refetch, isFetchingAll, isAllError, allError, refetchAll} =
-    useMerchantSpending(period.interval, period.start, today, all);
-  const count = ranking?.total ?? 0;
+  const {ranking, isError, error, refetch} = useMerchantSpending(
+    period.interval,
+    period.start,
+    today,
+  );
+  const count = ranking?.merchants.length ?? 0;
   useEffect(() => {
     if (count > 0) rememberInsightsRows({merchants: count});
   }, [count]);
 
   // The button leaves with the keyboard's focus on it, so the focus goes to the first merchant it added.
-  const grown = (ranking?.merchants.length ?? 0) > TOP_MERCHANTS;
   const listRef = useRef<HTMLDivElement>(null);
   const focusAdded = useRef(false);
   useEffect(() => {
-    if (!grown || !focusAdded.current) return;
+    if (!all || !focusAdded.current) return;
     focusAdded.current = false;
     listRef.current?.querySelector<HTMLElement>(`li:nth-child(${TOP_MERCHANTS + 1}) a`)?.focus();
-  }, [grown]);
-  const loadAll = useCallback(async () => {
-    if (all) await refetchAll();
-    else setAll(true);
-  }, [all, refetchAll]);
+  }, [all]);
 
   if (isError)
     return (
@@ -78,7 +79,7 @@ export function MerchantSpending({
         />
         {remembered > TOP_MERCHANTS && (
           <div aria-hidden='true' className='invisible mt-1'>
-            <LoadMore query={NOT_LOADING} label={allMerchants(remembered)} />
+            <AllMerchantsButton count={remembered} />
           </div>
         )}
       </>
@@ -130,35 +131,29 @@ export function MerchantSpending({
       <SpendingShares
         name='Share by merchant'
         currency={ranking.baseCurrency}
-        {...{rows, slices, total, spending, comparison}}
+        rows={all ? rows : rows.slice(0, TOP_MERCHANTS)}
+        biggest={spending ? biggestChange(rows, spending, comparison) : null}
+        {...{slices, total}}
       />
-      <div
-        className='mt-1'
-        onClickCapture={({detail}) => {
-          focusAdded.current = detail === 0;
-        }}
-      >
-        <LoadMore
-          label={allMerchants(count)}
-          query={{
-            // Also when a sync between two pages of a long list left a merchant out: it can be asked for again.
-            hasNextPage: count > merchants.length,
-            isFetchingNextPage: isFetchingAll,
-            isFetchNextPageError: isAllError && !isFetchingAll,
-            error: allError,
-            fetchNextPage: loadAll,
-          }}
-        />
-      </div>
+      {!all && count > TOP_MERCHANTS && (
+        <div className='mt-1'>
+          <AllMerchantsButton
+            count={count}
+            onClick={({detail}) => {
+              focusAdded.current = detail === 0;
+              setAll(true);
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }
 
-const allMerchants = (count: number) => `All ${count.toLocaleString()} merchants`;
-/** Keeps the button's line while the merchants load. */
-const NOT_LOADING = {
-  hasNextPage: true,
-  isFetchingNextPage: true,
-  isFetchNextPageError: false,
-  fetchNextPage: async () => {},
-};
+function AllMerchantsButton({count, ...props}: {count: number} & ComponentProps<typeof Button>) {
+  return (
+    <Button variant='ghost' className='w-full text-muted-foreground max-sm:h-11' {...props}>
+      All {count.toLocaleString()} merchants
+    </Button>
+  );
+}

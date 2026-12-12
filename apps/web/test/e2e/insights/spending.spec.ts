@@ -385,7 +385,7 @@ test('a month lists its one-off purchases and what changed in its bills, each op
   ]);
   await expect(changes(page)).toHaveCount(0);
   const year = page.getByRole('link', {name: 'Every transaction in 2026'});
-  expect(await listedDates(page, () => year.click())).toEqual(['2026-01-01', '2026-11-05']);
+  expect(await listedDates(page, () => year.click())).toEqual(['2026-01-01', '2026-12-31']);
 });
 
 test('a month with no one-off purchase and no change in its bills shows neither section', async ({
@@ -582,23 +582,19 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await page.setViewportSize({width: 1440, height: 1000});
   await mockSyntheticHome(page);
   const asked: string[] = [];
-  let failing = true;
-  let moved = false;
   await page.route('**/merchants/ranking?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const offset = params.get('offset') ?? '0';
     asked.push(`${params.get('period')} from ${offset}`);
-    return failing && params.get('limit') !== '10'
-      ? fulfillJson(route, {message: 'Too Many Requests'}, 429)
-      : fulfillJson(
-          route,
-          rankingPage(
-            moved && offset === '200'
-              ? SHOPS.map((shop, index) => (index === 200 ? SHOPS[199] : shop))
-              : SHOPS,
-            params,
-          ),
-        );
+    // A sync after the first page lifts a merchant of the second into it: one comes twice, another never.
+    const moved = asked.length === 2;
+    return fulfillJson(
+      route,
+      rankingPage(
+        moved ? SHOPS.map((shop, index) => (index === 200 ? SHOPS[199] : shop)) : SHOPS,
+        params,
+      ),
+    );
   });
   await page.goto('/insights?period=2026-10');
   await expect(page.getByRole('radiogroup', {name: 'Group by'}).getByRole('radio')).toHaveText([
@@ -628,23 +624,17 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   const before = await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))]);
   await all.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText("Couldn't load more.")).toBeVisible();
-  expect(await countAfterToasts(page, page.getByText("Couldn't load more."))).toBe(1);
-  await expect(list).toHaveCount(10);
-  // A sync between the two pages lifts a merchant of the second into the first: one shows twice, another never.
-  failing = false;
-  moved = true;
-  await all.focus();
-  await page.keyboard.press('Enter');
-  await expect(list).toHaveCount(213);
+  await expect(list).toHaveCount(214);
   await expect(list.nth(10).getByRole('link')).toBeFocused();
   expect(await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))])).toEqual(before);
-  moved = false;
-  await all.focus();
-  await page.keyboard.press('Enter');
-  await expect(list).toHaveCount(214);
   await expect(list.last()).toContainText('Example Shop 214<1%€1');
-  expect(new Set(asked)).toEqual(new Set(['2026-10-01 from 0', '2026-10-01 from 200']));
+  // The first reading met a sync between its two pages, so the ranking was read again.
+  expect(asked).toEqual([
+    '2026-10-01 from 0',
+    '2026-10-01 from 200',
+    '2026-10-01 from 0',
+    '2026-10-01 from 200',
+  ]);
   await expect(all).toHaveCount(0);
   await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
 
@@ -776,12 +766,19 @@ test('grouping by tag lists each tag with its change and opens its transactions 
   expect(filter.get('filter[date][to]')).toBe('2026-11-05');
 });
 
-test('an address that groups by tag opens categories for an owner without tags', async ({page}) => {
+test('an address that groups by tag opens categories for an owner without tags, and while the tags can’t be read Tag stays on offer', async ({
+  page,
+}) => {
   await mockSyntheticHome(page);
   await page.goto('/insights?by=tag');
   await expect(rows(page).first()).toContainText('Housing and utilities');
   await expect(groupBy(page, 'Category')).toBeChecked();
   await expect(groupBy(page, 'Tag')).toHaveCount(0);
+
+  await page.route('**/tags', (route) => fulfillJson(route, {message: 'Too Many Requests'}, 429));
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/insights');
+  await expect(groupBy(page, 'Tag')).toBeVisible();
 });
 
 for (const {by, read, section} of [

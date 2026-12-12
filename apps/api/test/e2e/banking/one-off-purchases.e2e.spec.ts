@@ -110,6 +110,15 @@ describe('One-off purchases', () => {
 				category: 'HEALTH',
 				transactionStatus: 'PDNG',
 			}),
+			// A small bill's payee, at nearly twice its price.
+			...['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((month) =>
+				bookedRow(`${month}-04`, '-4.00', {...named('Example Papers'), category: 'SERVICES'}),
+			),
+			bookedRow('2026-10-12', '-7.00', {
+				...named('Example Papers'),
+				category: 'SERVICES',
+				transactionStatus: 'PDNG',
+			}),
 			bookedRow('2026-10-17', '-1500.00', {
 				...named('Example Housing'),
 				category: 'HOUSING_AND_UTILITIES',
@@ -149,6 +158,7 @@ describe('One-off purchases', () => {
 			'Example Housing',
 			'Example Gym',
 			'Example Shop',
+			'Example Papers',
 		]);
 	});
 
@@ -163,7 +173,7 @@ describe('One-off purchases', () => {
 		expect(names(await read(enough.agent, {interval: 'month', period: '2026-10-01'}))).toEqual([]);
 	});
 
-	it('names none while there is no main currency, and refuses a period after the date or too many rows', async () => {
+	it('names none while there is no main currency', async () => {
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
 		await fixtures.createTransactions(bankAccount, [
 			bookedRow('2026-10-02', '-15.00', {...named('Example Cafe'), amountInBaseCurrency: null}),
@@ -173,8 +183,18 @@ describe('One-off purchases', () => {
 			baseCurrency: null,
 			purchases: [],
 		});
-		await agent.get(ONE_OFFS).query({interval: 'month', period: '2026-11-01', asOf: AS_OF}).expect(400);
-		await agent.get(ONE_OFFS).query({interval: 'week', period: '2026-10-01', asOf: AS_OF}).expect(400);
-		await agent.get(ONE_OFFS).query({interval: 'month', period: '2026-10-01', asOf: AS_OF, limit: 51}).expect(400);
+	});
+
+	it.each([
+		['a period after the date', {period: '2026-11-01'}],
+		['a week', {interval: 'week'}],
+		['too many rows', {limit: 51}],
+	])('refuses %s', async (_, query) => {
+		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+
+		await agent
+			.get(ONE_OFFS)
+			.query({interval: 'month', period: '2026-10-01', asOf: AS_OF, ...query})
+			.expect(400);
 	});
 });

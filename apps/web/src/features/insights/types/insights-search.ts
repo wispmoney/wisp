@@ -10,9 +10,11 @@ const year = z.number().int().min(1900).max(2099);
 /** What a period is compared with; its usual without it. */
 const compare = z.enum(['previous', 'lastYear']).optional().catch(undefined);
 
+/** Spending without it. */
+const tab = z.literal('cash').optional().catch(undefined);
+
 export const insightsSearchSchema = z.object({
-  /** Spending without it. */
-  tab: z.literal('cash').optional().catch(undefined),
+  tab,
   /** A month or a year; the running month without it. */
   period: z
     .union([z.string().regex(MONTH_PATTERN), year])
@@ -26,7 +28,7 @@ export const insightsSearchSchema = z.object({
 
 export type InsightsSearch = z.infer<typeof insightsSearchSchema>;
 
-/** A category's page: its period, and the comparison to go back to Insights with. */
+/** A category's page: its period, and the tab and comparison to go back to Insights with. */
 export const insightsSubPageSearchSchema = z.object({
   /** `month`, `6m`, `all`, a month or a year; the last 12 months without it. */
   period: z
@@ -34,6 +36,7 @@ export const insightsSubPageSearchSchema = z.object({
     .optional()
     .catch(undefined),
   compare,
+  tab,
 });
 
 export type InsightsSubPageSearch = z.infer<typeof insightsSubPageSearchSchema>;

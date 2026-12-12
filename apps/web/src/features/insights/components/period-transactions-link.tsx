@@ -7,15 +7,13 @@ import {periodDrill} from '@/features/dashboard/utils/drill-links';
 import {type SpendingPeriod, formatDay} from '../utils/spending-period';
 
 export function PeriodTransactionsLink({
-  period: {interval, at, start, end, running},
-  today,
+  period: {interval, at, start, end},
 }: {
   period: SpendingPeriod;
-  today: string;
 }) {
   return (
     <TextAction asChild size='wrapping' className='-ml-2 justify-self-start'>
-      <Link to='/transactions' search={periodDrill(start, running ? today : end)}>
+      <Link to='/transactions' search={periodDrill(start, end)}>
         Every transaction in {interval === 'month' ? formatDay(start, 'MMMM') : at}
         <ChevronRight aria-hidden='true' />
       </Link>

@@ -190,14 +190,14 @@ Inputs and select triggers match the control height. Errors are plain-language a
 
 Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long descriptions truncate
 where the row opens the full view; dialog selection rows wrap, keeping similar names distinct.
-Navigating rows show keyboard focus.
+Navigating rows show focus.
 
 Transaction and recurring rows start with a round tile: the merchant's logo, else the category
 glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its colour as the icon, at
-30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`). Beside its name a
-category is its bare line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
-no category, a `warning` alert icon when uncategorized; never a tile or a dot. A phone row's second line holds the category, not the account.
-Logo loading: `docs/frontend-conventions.md`. Logos are display only.
+30% as the border, at 10% as the fill. The colour is the category's or grey (`transaction-tile`). A category's own row
+has its tile; beside its name it is a line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
+no category, a `warning` alert icon when uncategorized; never a dot. A phone row's second line holds the category, not the account.
+Logo loading: `docs/frontend-conventions.md`.
 
 Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row
 forms: on a wide list one line with a small tile and Category and Account columns; on phones

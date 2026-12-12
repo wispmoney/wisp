@@ -115,7 +115,7 @@ function CategoryReport({
   const firstMonth = history?.months[0] ?? thisMonth;
   const {period, from, to} = periodMonths(search.period?.toString(), firstMonth, thisMonth);
   const options = periodOptions(firstMonth, thisMonth, period);
-  const kept = {...periodSearch(period), compare: search.compare};
+  const kept = {...periodSearch(period), compare: search.compare, tab: search.tab};
   const monthSearch = (month: string): InsightsSearch => ({
     period: insightsPeriod(month, today),
     compare: search.compare,
@@ -211,7 +211,10 @@ function CategoryReport({
             category={category}
             range={history ? range : null}
             onSelect={(merchant) =>
-              void navigate({to: '/insights', search: {...insightsSearch(kept), merchant}})
+              void navigate({
+                to: '/insights',
+                search: {...insightsSearch({...kept, tab: undefined}), merchant},
+              })
             }
           />
         </aside>

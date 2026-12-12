@@ -1,8 +1,6 @@
 import {useNavigate, useRouter} from '@tanstack/react-router';
-import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
 import {type ReactNode, useState} from 'react';
 
-import {biggestChange} from '../utils/spending-changes';
 import {OTHER_SLICE, type SpendingSlice} from '../utils/spending-slices';
 import {SpendingDonut} from './spending-donut';
 import {
@@ -19,8 +17,7 @@ export function SpendingShares({
   slices,
   total,
   currency,
-  spending,
-  comparison,
+  biggest,
 }: {
   name: string;
   rows: SpendingRow[];
@@ -28,9 +25,8 @@ export function SpendingShares({
   /** Cents every share is of. */
   total: number;
   currency: string | null;
-  /** Undefined without it: the donut then names no biggest change. */
-  spending: PeriodSpending | undefined;
-  comparison: SpendingComparison;
+  /** The change the donut names at rest. */
+  biggest: {label: string; cents: number} | null;
 }) {
   const [active, setActive] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -47,7 +43,7 @@ export function SpendingShares({
             currency={currency}
             active={active && sliceOf(active)}
             onActive={setActive}
-            biggest={spending ? biggestChange(rows, spending, comparison) : null}
+            biggest={biggest}
             hrefOf={(key) => router.buildLocation(linkOf(key)).href}
             onOpen={(key) => void navigate(linkOf(key))}
           />

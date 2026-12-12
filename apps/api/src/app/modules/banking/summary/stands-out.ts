@@ -111,7 +111,9 @@ export function findCategoriesStandingOut({
 		}
 
 		// An account this category is usually paid from may be behind the others: compare up to the day it has reached.
-		const payers = new Set(rows.filter((row) => row.month !== month).map(({bankAccountId}) => bankAccountId));
+		const payers = new Set(
+			rows.filter((row) => months.includes(row.month)).map(({bankAccountId}) => bankAccountId),
+		);
 		const day = Math.min(throughDay, ...[...payers].map((id) => coveredFromFirst(month, accounts.get(id) ?? [])));
 		if (day < BELOW_FROM_DAY) continue;
 		const earlier = months.map((compared) => spentBy(rows, compared, day));

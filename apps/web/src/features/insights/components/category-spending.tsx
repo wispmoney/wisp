@@ -13,7 +13,7 @@ import {toCents} from '@/features/dashboard/utils/money';
 
 import type {InsightsSubPageSearch} from '../types/insights-search';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
-import {rowChange} from '../utils/spending-changes';
+import {biggestChange, rowChange} from '../utils/spending-changes';
 import {NEUTRAL_SLICE_COLOR, spendingSlices} from '../utils/spending-slices';
 import type {SpendingRow} from './spending-rows';
 import {SpendingShares, SpendingSharesLoading} from './spending-shares';
@@ -78,7 +78,8 @@ export function CategorySpending({
     <SpendingShares
       name='Share by category'
       currency={spending.baseCurrency}
-      {...{rows, slices, total, spending, comparison}}
+      biggest={biggestChange(rows, spending, comparison)}
+      {...{rows, slices, total}}
     />
   );
 }

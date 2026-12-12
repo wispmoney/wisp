@@ -10,7 +10,10 @@ import {
 import {categoryLabel, wholeCents} from '@/features/dashboard/utils/format';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 
-/** A line's words. `currency` is the one the totals are in; a recurring payment keeps its own. */
+/**
+ * A line's words; a one-off's category follows its detail with its icon. `currency` is the one the totals are in; a
+ * recurring payment keeps its own.
+ */
 export function standsOutWords(
   item: StandsOutItem,
   currency: string | null,
@@ -44,10 +47,7 @@ export function standsOutWords(
       const amount = formatMoney(Math.abs(Number(transaction.amountInBaseCurrency)), currency);
       return {
         title: `One-off purchase: ${resolveBankTransactionDisplayTitle(transaction)}`,
-        detail: [
-          transaction.date ? `${amount} on ${shortDate(transaction.date, now)}` : amount,
-          ...(transaction.category ? [categoryLabel(transaction.category)] : []),
-        ].join(' · '),
+        detail: transaction.date ? `${amount} on ${shortDate(transaction.date, now)}` : amount,
       };
     }
   }

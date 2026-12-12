@@ -2,6 +2,8 @@ import {INestApplication} from '@nestjs/common';
 import type {RecurringChanges} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
+import {addDays} from '@modules/banking/banking.utils';
+
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
@@ -107,10 +109,30 @@ describe('Recurring changes of a month', () => {
 		expect(await lines(agent, '2026-07')).toEqual([]);
 	});
 
-	it('refuses a month after the date and one that is no month', async () => {
+	it('adds up the changes of a month with several, and lists none in one that ends at the price it began with', async () => {
+		// The tenth Friday from 3 April is 5 June.
+		const FIRST_IN_JUNE = 9;
+		const weekly = (name: string, inJune: string[]) =>
+			Array.from({length: 26}, (_, week) => {
+				const date = addDays('2026-04-03', week * 7);
+				let price = '7.50';
+				if (date >= '2026-06') price = inJune[Math.min(week - FIRST_IN_JUNE, 3)];
+				return bookedRow(date, `-${price}`, {...named(name), category: 'ENTERTAINMENT'});
+			});
+		const {agent} = await household([
+			...weekly('Example Boxes', ['9.00', '9.00', '8.25', '8.25']),
+			...weekly('Example Papers', ['9.00', '9.00', '7.50', '7.50']),
+		]);
+
+		expect(await lines(agent, '2026-06')).toEqual(['price Example Boxes 2026-06-19 0.75 8.25']);
+	});
+
+	it.each([
+		['a month after the date', '2026-11'],
+		['what is no month', '2026-13'],
+	])('refuses %s', async (_, month) => {
 		const {agent} = await household([]);
 
-		await agent.get(CHANGES).query({month: '2026-11', asOf: AS_OF}).expect(400);
-		await agent.get(CHANGES).query({month: '2026-13', asOf: AS_OF}).expect(400);
+		await agent.get(CHANGES).query({month, asOf: AS_OF}).expect(400);
 	});
 });

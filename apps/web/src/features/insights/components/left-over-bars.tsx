@@ -4,7 +4,6 @@ import {
   type MouseEvent,
   type ReactNode,
   useCallback,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -15,6 +14,7 @@ import {Readout, ReadoutRow, ReadoutTitle} from '@/features/dashboard/components
 import {signed, wholeCents} from '@/features/dashboard/utils/format';
 import {formatMonth} from '@/features/dashboard/utils/month';
 import {usePinRelease} from '@/hooks/use-chart-touch';
+import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
 
 import type {InsightsSearch} from '../types/insights-search';
@@ -66,8 +66,8 @@ export function LeftOverBars({
         className='absolute inset-x-0 border-t'
         style={{top: positionOf(0, scale)}}
       />
-      {usual !== null && Math.abs(usual) <= scale.reach && (
-        <UsualLine top={positionOf(usual, scale)} />
+      {usual !== null && (
+        <UsualLine top={positionOf(Math.max(scale.bottom, Math.min(usual, scale.top)), scale)} />
       )}
     </>
   );
@@ -319,18 +319,4 @@ function MonthLink({
       }}
     />
   );
-}
-
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-    observer.observe(element);
-    setWidth(element.clientWidth);
-    return () => observer.disconnect();
-  }, []);
-  return {ref, width};
 }

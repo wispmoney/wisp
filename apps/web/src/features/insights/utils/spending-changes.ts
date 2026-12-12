@@ -24,19 +24,27 @@ export const notableChange = (
   comparison: SpendingComparison,
 ) => (isNotableInPeriod(cents, spending, comparison) ? cents : 0);
 
-/** What a category's, merchant's or tag's row says about its change: nothing without a comparison or for a small one. */
+/**
+ * What a category's, merchant's or tag's row says about its change. It is new when the owner's earlier data holds none
+ * of it; a change is worth saying only against the row's own usual, so there is none before a usual exists.
+ */
 export function rowChange(
   row: ComparedSpending & {isNew: boolean},
   spending: PeriodSpending,
   comparison: SpendingComparison,
 ): SpendingChange | null {
   const compared = row[comparison];
-  if (compared === null) return null;
-  const cents = toCents(row.spending) - toCents(compared);
-  if (row.isNew) return {cents, isNew: true};
+  // Uncategorized spending and refunds are compared with nothing, so they are not new either.
+  if (compared === null && spending.total[comparison] !== null) return null;
+  const cents = toCents(row.spending) - toCents(compared ?? '0');
+  if (row.isNew) {
+    const hasEarlierData = spending.firstDate !== null && spending.firstDate < spending.start;
+    return hasEarlierData ? {cents, isNew: true} : null;
+  }
+  if (compared === null || row.usual === null) return null;
   const notable =
     isNotableInPeriod(cents, spending, comparison) &&
-    Math.abs(cents) >= Math.abs(toCents(row.usual ?? compared)) * NOTABLE_OF_ROW;
+    Math.abs(cents) >= Math.abs(toCents(row.usual)) * NOTABLE_OF_ROW;
   return notable ? {cents, isNew: false} : null;
 }
 
@@ -46,6 +54,7 @@ export function biggestChange(
   spending: PeriodSpending,
   comparison: SpendingComparison,
 ) {
+  if (spending.total[comparison] === null) return null;
   return rows
     .flatMap(({label, change}) =>
       change && isNotableInPeriod(change.cents, spending, comparison)

@@ -43,7 +43,11 @@ export function NodeLink({
       <Link
         to='/insights/categories/$category'
         params={{category}}
-        search={{period: period.interval === 'year' ? Number(period.at) : period.at, compare}}
+        search={{
+          period: period.interval === 'year' ? Number(period.at) : period.at,
+          compare,
+          tab: 'cash',
+        }}
         {...props}
       >
         {children}

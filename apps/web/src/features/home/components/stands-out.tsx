@@ -13,8 +13,10 @@ import {type ReactNode, useLayoutEffect, useRef} from 'react';
 import {NoteLine} from '@/components/shared/note-line';
 import {PageSection, SectionRows} from '@/components/shared/page-section';
 import {SECTION_ROW_LINK} from '@/components/shared/section-heading';
+import {BankTransactionCategoryIcon} from '@/features/banking/components/bank-transaction-category-icon';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
+import {categoryLabel} from '@/features/dashboard/utils/format';
 
 import {rememberSectionCounts} from '../utils/section-counts';
 import {standsOutWords} from '../utils/stands-out';
@@ -41,18 +43,27 @@ export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: 
   return (
     <PageSection title='Stands out this month'>
       <SectionRows ref={list}>
-        {items.map((item) => (
-          <li key={keyOf(item)} className='-mx-3'>
-            <ItemLink item={item}>
-              <NoteLine
-                tile={<Tile item={item} />}
-                {...standsOutWords(item, baseCurrency, now)}
-                {...MARKS[item.kind]}
-                endsInName={item.kind === 'NEW_SERIES' || item.kind === 'ONE_OFF'}
-              />
-            </ItemLink>
-          </li>
-        ))}
+        {items.map((item) => {
+          const {title, detail} = standsOutWords(item, baseCurrency, now);
+          return (
+            <li key={keyOf(item)} className='-mx-3'>
+              <ItemLink item={item}>
+                <NoteLine
+                  tile={<Tile item={item} />}
+                  {...MARKS[item.kind]}
+                  title={title}
+                  detail={
+                    <>
+                      {detail}
+                      <OneOffCategory item={item} />
+                    </>
+                  }
+                  endsInName={item.kind === 'NEW_SERIES' || item.kind === 'ONE_OFF'}
+                />
+              </ItemLink>
+            </li>
+          );
+        })}
       </SectionRows>
     </PageSection>
   );
@@ -61,6 +72,18 @@ export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: 
 function keyOf(item: StandsOutItem) {
   if ('category' in item) return `${item.kind}-${item.category}`;
   return item.kind === 'ONE_OFF' ? item.transaction.id : item.series.key;
+}
+
+function OneOffCategory({item}: {item: StandsOutItem}) {
+  const category = item.kind === 'ONE_OFF' ? item.transaction.category : null;
+  if (!category) return null;
+  return (
+    <>
+      {' · '}
+      <BankTransactionCategoryIcon category={category} className='mr-1 size-3.5 align-[-0.125em]' />
+      {categoryLabel(category)}
+    </>
+  );
 }
 
 function Tile({item}: {item: StandsOutItem}) {

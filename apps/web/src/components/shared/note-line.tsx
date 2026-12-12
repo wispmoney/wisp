@@ -14,7 +14,7 @@ export function NoteLine({
 }: {
   tile: ReactNode;
   title: string;
-  detail: string;
+  detail: ReactNode;
   icon: LucideIcon;
   /** The mark's text colour. */
   tone: string;

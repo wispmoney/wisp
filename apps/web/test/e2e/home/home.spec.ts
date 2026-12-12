@@ -628,6 +628,7 @@ test.describe('Home on a phone', () => {
     storageState: {cookies: [], origins: []},
     timezoneId: 'Europe/Amsterdam',
     viewport: {width: 390, height: 844},
+    hasTouch: true,
   });
 
   test('fits the screen, and the balance leaves out a hidden account', async ({page, homePage}) => {
@@ -653,17 +654,10 @@ test.describe('Home on a phone', () => {
     await page.goto('/');
     const reading = homePage.monthBand.getByTestId('pace-reading');
     const line = await boxOf(homePage.paceLine);
-    const tap = async (x: number, y: number) => {
-      const touch = {pointerType: 'touch', isPrimary: true, clientX: x, clientY: y};
-      await homePage.paceLine.dispatchEvent('pointerdown', touch);
-      await homePage.paceLine.dispatchEvent('pointerup', touch);
-      await homePage.paceLine.dispatchEvent('pointerleave', touch);
-      await homePage.paceLine.dispatchEvent('click', {clientX: x, clientY: y});
-    };
     // The 15th, when the rest of a usual month's spending lands.
-    await tap(line.x + (line.width * 14) / 29, line.y + 10);
+    await page.touchscreen.tap(line.x + (line.width * 14) / 29, line.y + 10);
     await expect(reading).toHaveText(/^15 Nov€[\d,]+ usual$/);
-    await page.getByRole('heading', {level: 1}).click();
+    await page.getByRole('heading', {level: 1}).tap();
     await expect(reading).toHaveCount(0);
   });
 

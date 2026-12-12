@@ -32,12 +32,13 @@ export function GroupedSpending({
   search: InsightsSearch;
   onChange: (next: Pick<InsightsSearch, 'by'>) => void;
 }) {
-  const {tags} = useGetTags();
+  const {tags, isError: tagsUnknown} = useGetTags();
   const [hadTags] = useState(() => insightsRows().tags > 0);
   useEffect(() => {
     if (tags) rememberInsightsRows({tags: tags.length});
   }, [tags]);
-  const offersTags = tags ? tags.length > 0 : hadTags || search.by === 'tag';
+  // While the tags can't be read the choice stays, so an owner who has some still reaches their spending.
+  const offersTags = tags ? tags.length > 0 : hadTags || tagsUnknown || search.by === 'tag';
   const by: Grouping = search.by === 'tag' && !offersTags ? 'category' : (search.by ?? 'category');
   const shown = {spending, waiting: !spending && !failed, period, comparison, today};
   return (

@@ -302,6 +302,12 @@ for (const [name, history, connections] of [
       const latest = homePage.section('Latest transactions').getByRole('link').nth(1);
       expect.soft((await boxOf(latest)).height).toBe(60);
       expect.soft((await boxOf(latest.getByTestId('merchant-logo-tile'))).height).toBe(36);
+      const oneOff = homePage
+        .section('Stands out this month')
+        .getByRole('link', {name: /^One-off purchase/});
+      expect.soft((await boxOf(oneOff.getByTestId('merchant-logo-tile'))).height).toBe(36);
+      if (name === 'demo' && (width === 1440 || width === 390))
+        expect.soft((await boxOf(oneOff)).height).toBe(60);
       // At 150% text Home still fits, with every amount whole.
       if (name === 'worst-case' && [1440, 1024, 768, 390, 320].includes(width))
         await atLargeText(page, async () => {

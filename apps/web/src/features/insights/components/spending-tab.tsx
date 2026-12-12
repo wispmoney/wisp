@@ -46,7 +46,7 @@ export function SpendingTab({
       />
       <OneOffPurchases period={period} today={today} />
       {period.interval === 'month' && <RecurringChanges month={period.at} today={today} />}
-      <PeriodTransactionsLink period={period} today={today} />
+      <PeriodTransactionsLink period={period} />
     </>
   );
 }

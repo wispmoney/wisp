@@ -2,7 +2,11 @@
 import {expect, test} from '@playwright/test';
 import type {PeriodSpending} from '@wisp/contracts';
 
-import {rowChange, totalChange} from '../../src/features/insights/utils/spending-changes';
+import {
+  biggestChange,
+  rowChange,
+  totalChange,
+} from '../../src/features/insights/utils/spending-changes';
 
 const spendingOf = (usual: string | null, previous: string): PeriodSpending => ({
   baseCurrency: 'EUR',
@@ -40,10 +44,32 @@ test('a change is measured against the usual period and the row’s own usual, w
   expect(totalChange(spending, 'previous')).toBe(4_000);
 });
 
-test('without a usual yet, a change is measured against what it is compared with', () => {
-  const spending = spendingOf(null, '10000.00');
-  const compared = (previous: string) =>
-    rowChange({...row, usual: null, previous}, spending, 'previous');
-  expect(compared('100.00')).toBeNull();
-  expect(compared('80.00')).toEqual({cents: 6_000, isNew: false});
+test('without a usual yet, the total is compared and a row says nothing but that it is new', () => {
+  const spending = spendingOf(null, '2000.00');
+  const first = {...row, usual: null};
+  expect(totalChange(spending, 'previous')).toBe(4_000);
+  expect(rowChange({...first, previous: '80.00'}, spending, 'previous')).toBeNull();
+  expect(rowChange({...first, isNew: true}, spending, 'usual')).toEqual({
+    cents: 14_000,
+    isNew: true,
+  });
+});
+
+test('nothing is new in the period the data starts in, nor where the owner’s comparison leaves a row out', () => {
+  const isNew = {...row, usual: null, isNew: true};
+  const started = {...spendingOf(null, '10000.00'), firstDate: '2026-10-04'};
+  expect(rowChange(isNew, started, 'usual')).toBeNull();
+  expect(rowChange(isNew, spendingOf('2000.00', '2000.00'), 'usual')).toBeNull();
+});
+
+test('the biggest change counts every row, and there is none without a comparison', () => {
+  const rows = [
+    {label: 'Example Shop', change: {cents: 2_000, isNew: false}},
+    {label: 'Example Market', change: {cents: -5_000, isNew: false}},
+  ];
+  expect(biggestChange(rows, spendingOf('2000.00', '2000.00'), 'usual')).toEqual({
+    label: 'Example Market',
+    cents: -5_000,
+  });
+  expect(biggestChange(rows, spendingOf(null, '2000.00'), 'usual')).toBeNull();
 });

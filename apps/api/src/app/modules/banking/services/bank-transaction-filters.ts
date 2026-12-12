@@ -49,9 +49,10 @@ export const SQL_MISSING_BASE_AMOUNT = `(${SQL_COUNTED_IN_TOTALS} AND ${SQL_BASE
 
 /**
  * A payment of one of the owner's recurring bills; binds `recurringBillParameters`. Detection reads booked rows only, so
- * a pending payment to the payee of a bill counts as that bill's, unless detection would take its amount for a one-off.
+ * a pending payment to the payee of a bill counts as that bill's while its amount is near the bill's latest, by
+ * detection's own share and without its fixed amount: a small bill doubling is as unusual as a big one.
  */
-export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM "bank_transactions" latest WHERE latest."id" = ANY(:latestBillPaymentIds::uuid[]) AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= GREATEST(ABS(latest."amount") * ${SPIKE.percent} / 100, ${SPIKE.cents} / 100.0))))`;
+export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM "bank_transactions" latest WHERE latest."id" = ANY(:latestBillPaymentIds::uuid[]) AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${SPIKE.percent} / 100)))`;
 export const recurringBillParameters = (bills: {
 	transactionIds: readonly string[];
 	latestTransactionIds: readonly string[];

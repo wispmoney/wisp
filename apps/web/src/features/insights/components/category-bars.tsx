@@ -1,7 +1,6 @@
-import {useLayoutEffect, useRef, useState} from 'react';
-
 import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {wholeCents} from '@/features/dashboard/utils/format';
+import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
 
 import type {CategoryBar} from '../utils/category-figures';
@@ -10,20 +9,6 @@ const PLOT = 'h-40';
 /** About the width of a caption figure's character, in px, to tell whether labels fit their column. */
 const CAPTION_CHAR = 6.5;
 const TARGET = 44;
-
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-    observer.observe(element);
-    setWidth(element.clientWidth);
-    return () => observer.disconnect();
-  }, []);
-  return {ref, width};
-}
 
 /** A bar of a period still running or covered in part: lighter, with an edge that keeps its contrast. */
 const SO_FAR = 'border border-chart-primary bg-chart-primary/50';

@@ -38,7 +38,7 @@ test('a running month shows what it spent so far and the last complete month’s
   await expect(page.getByTestId('spending-figure')).toHaveText(
     'Spent in November 2026, up to 5 Nov€1,200About the same as usual by 5 Nov',
   );
-  await expect(balance(page)).toHaveText('Balance€24,300+€8,300 since 30 Nov 2025');
+  await expect(balance(page)).toHaveText('Balance€24,300+€9,300 since 31 Oct 2025');
 
   await expect(months(page)).toHaveCount(12);
   await expect(months(page).first()).toContainText('Dec');
@@ -91,7 +91,7 @@ test('a running month shows what it spent so far and the last complete month’s
   expect(await strength('GROCERIES')).toBeLessThan(atRest);
 
   await groceries.click();
-  await expect(page).toHaveURL('/insights/categories/GROCERIES?period=2026-10');
+  await expect(page).toHaveURL('/insights/categories/GROCERIES?period=2026-10&tab=cash');
   await page.goBack();
   await flow.getByRole('link', {name: /^Example Employer/}).click();
   await expect(page).toHaveURL(/\/transactions\?/);
@@ -142,7 +142,11 @@ test('a month opened from the chart becomes the period, compared as chosen, and 
   await moneyFlow(page)
     .getByRole('link', {name: /^Groceries/})
     .click();
-  await expect(page).toHaveURL('/insights/categories/GROCERIES?period=2025&compare=lastYear');
+  await expect(page).toHaveURL(
+    '/insights/categories/GROCERIES?period=2025&compare=lastYear&tab=cash',
+  );
+  await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
+  await expect(page).toHaveURL('/insights?tab=cash&period=2025&compare=lastYear');
 });
 
 test('a new owner sees empty slots before the data starts, no usual and no balance change', async ({
@@ -240,6 +244,8 @@ test('one extreme month is cut at its end, so the other months stay readable', a
   const [tall, other] = [await boxOf(extreme), await boxOf(bar('August'))];
   expect(other.height).toBeGreaterThan(tall.height / 2);
   await expect(extreme).toHaveCSS('mask-image', /linear-gradient/);
+  // Usual, which July lifts past the scale, stands at its edge: only July reaches it.
+  expect((await boxOf(chart(page).getByTestId('usual-line'))).y).toBeCloseTo(tall.y, 0);
   await expect(
     chart(page).getByRole('link', {
       name: 'July 2026: +€198,000 left over, €200,000 in, €2,000 out',
@@ -366,7 +372,7 @@ test.describe('on a touch screen', () => {
     await moneyFlow(page)
       .getByRole('link', {name: /^Groceries/})
       .tap();
-    await expect(page).toHaveURL('/insights/categories/GROCERIES?period=2026-10');
+    await expect(page).toHaveURL('/insights/categories/GROCERIES?period=2026-10&tab=cash');
   });
 });
 
