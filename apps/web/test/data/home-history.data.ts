@@ -8,16 +8,22 @@ import type {
   BankTransactionBreakdownPeriod,
   BankTransactionCashFlow,
   BankTransactionReviewCounts,
-  BankTransactionSummary,
   BankTransactionTotals,
   BankTransactionsResponse,
   DataCoverage,
   MerchantGroupsResponse,
   MerchantRanking,
+  MerchantRankingItem,
+  OneOffPurchases,
+  PeriodCoverage,
+  PeriodSpending,
+  RecurringChange,
+  RecurringChanges,
   RecurringSeries,
+  RecurringSeriesLine,
   RecurringSeriesLists,
-  RecurringSummary,
   SpendingPace,
+  StandsOut,
   TagWithCount,
 } from '@wisp/contracts';
 
@@ -119,14 +125,14 @@ export type HomeHistoryOptions = {
   spending?: (month: string) => Record<string, number>;
   income?: (month: string) => Record<string, number>;
   sourceLabels?: Record<string, string>;
-  sourceLogos?: boolean;
   firstMonth?: string;
+  covered?: (month: string) => PeriodCoverage | undefined;
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
 const money = (euros: number) => euros.toFixed(2);
 
-export function monthsBetween(from: string, to: string) {
+function monthsBetween(from: string, to: string) {
   const months: string[] = [];
   for (let date = new Date(`${from}-01T00:00:00Z`); date.toISOString().slice(0, 7) <= to;) {
     months.push(date.toISOString().slice(0, 7));
@@ -143,16 +149,10 @@ const monthEnd = (month: string) =>
 export const HOME_MONTHS = monthsBetween(HOME_FIRST_MONTH, HOME_TODAY.slice(0, 7));
 const RUNNING = HOME_TODAY.slice(0, 7);
 
-export const EMPLOYER = 'INCOME:example employer';
-export const BONUS_SOURCE = 'INCOME:example bonus';
-const SOURCE_GROUPS: Record<string, string> = {
-  [EMPLOYER]: `k_${'e1'.repeat(16)}`,
-  [BONUS_SOURCE]: `k_${'b1'.repeat(16)}`,
-};
-/** A source's merchant group; any source but these two has none, as one without a merchant key. */
-export const sourceGroup = (key: string): string | null => SOURCE_GROUPS[key] ?? null;
-/** The employer's logo with `sourceLogos`; the bonus never has one, so it shows its category's icon. */
-export const EMPLOYER_LOGO = `/merchant-logos/00000000-0000-4000-8000-0000000000e1/${'e'.repeat(64)}`;
+/** Two merchants' groups, which key their sources; any other source has its name as its key and no merchant. */
+export const EMPLOYER = `k_${'e1'.repeat(16)}`;
+export const BONUS_SOURCE = `k_${'b1'.repeat(16)}`;
+export const PAYEE_LOGO = `/merchant-logos/00000000-0000-4000-8000-0000000000e1/${'e'.repeat(64)}`;
 const LOGO_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -213,6 +213,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         start: `${month}-01`,
         end: monthEnd(month),
         complete: month !== RUNNING,
+        covered: options.covered?.(month) ?? (month === RUNNING ? 'part' : 'whole'),
         income: money(income),
         spending: money(spending),
         net: money(income - spending),
@@ -280,9 +281,9 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
   const category = (key: string) => key;
   const source = (key: string) => sourceLabels[key] ?? key;
   const sourceLooks = (key: string): Partial<BankTransactionBreakdownPart> => ({
-    merchantLogoUrl: options.sourceLogos && key === EMPLOYER ? EMPLOYER_LOGO : null,
+    merchantLogoUrl: null,
     category: key === EMPLOYER || key === BONUS_SOURCE ? 'INCOME' : null,
-    merchantGroupId: sourceGroup(key),
+    merchantGroupId: key === EMPLOYER || key === BONUS_SOURCE ? key : null,
   });
 
   // Day by day, each month's rent lands on the 1st, the rest of its spending on the 15th and its income on the
@@ -336,49 +337,99 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     };
   };
 
-  const summaryOf = (month: string, asOf: string): BankTransactionSummary => {
-    const through = month === asOf.slice(0, 7) ? asOf : `${month}-${pad(daysIn(month))}`;
-    const throughDay = Number(through.slice(8));
-    const byDay = (of: string) =>
-      Object.fromEntries(
-        Object.entries(spendingOf(of)).filter(
-          ([key]) => throughDay >= (key === 'HOUSING_AND_UTILITIES' ? 1 : 15),
-        ),
-      );
-    const baselineMonths = monthsBetween(firstMonth, month).slice(-4, -1);
-    const spending = spendingOf(month);
-    return {
-      month,
-      through,
-      daysInMonth: daysIn(month),
-      baseCurrency: 'EUR',
-      totals: {
-        spending: money(sum(spending)),
-        income: money(sum(incomeOf(month))),
-        net: money(sum(incomeOf(month)) - sum(spending)),
-        ownTransfers: '0.00',
-      },
-      excluded: {missingBaseAmount: 0},
-      daily: [],
-      baseline: {
-        months: baselineMonths,
-        daily: [],
-        spendingByThrough: null,
-        spendingRangeByThrough: null,
-        incomeByThrough: null,
-      },
-      categories: Object.entries(spending).map(([category, amount]) => ({
-        category: category as BankTransactionSummary['categories'][number]['category'],
-        spending: money(amount),
-        count: 1,
-        baselineAverage:
-          baselineMonths.length === 0
-            ? null
-            : money(
-                baselineMonths.reduce((total, of) => total + (byDay(of)[category] ?? 0), 0) /
-                  baselineMonths.length,
+  /** Rent falls on the 1st and the rest on the 15th, so a running month compares with earlier rents only. */
+  const spendingBetween = (from: string, to: string) =>
+    monthsBetween(from.slice(0, 7), to.slice(0, 7)).reduce(
+      (into, month) =>
+        add(
+          into,
+          month < firstMonth || month > RUNNING
+            ? {}
+            : Object.fromEntries(
+                Object.entries(spendingOf(month)).filter(([key]) => {
+                  const day = `${month}-${key === 'HOUSING_AND_UTILITIES' ? '01' : '15'}`;
+                  return day >= from && day <= to;
+                }),
               ),
-      })),
+        ),
+      {} as Record<string, number>,
+    );
+  const periodSpendingOf = (
+    interval: PeriodSpending['interval'],
+    period: string,
+    asOf: string,
+  ): PeriodSpending => {
+    const at = period.slice(0, interval === 'month' ? 7 : 4);
+    const startOf = (key: string) => (interval === 'month' ? `${key}-01` : `${key}-01-01`);
+    const endOf = (key: string) =>
+      interval === 'month' ? `${key}-${pad(daysIn(key))}` : `${key}-12-31`;
+    const end = endOf(at);
+    const through = asOf < end ? asOf : end;
+    const ended = end < asOf;
+    const earlier = (
+      interval === 'month'
+        ? monthsBetween(firstMonth, at)
+        : years.filter((year) => year > firstMonth.slice(0, 4) || firstMonth.endsWith('-01'))
+    ).filter((key) => key < at);
+    const usual = earlier.slice(interval === 'month' ? -6 : -3);
+    const yearBefore = `${Number(at.slice(0, 4)) - 1}${at.slice(4)}`;
+    const compared = {
+      usual: usual.length < 2 ? null : usual,
+      previous: earlier.length === 0 ? null : earlier.slice(-1),
+      lastYear: interval === 'month' && earlier.includes(yearBefore) ? [yearBefore] : null,
+    };
+    const average = (keys: string[], amountOf: (key: string) => number) =>
+      money(keys.reduce((total, key) => total + amountOf(key), 0) / keys.length);
+    const sameDay = (key: string) =>
+      spendingBetween(startOf(key), ended ? endOf(key) : `${key}${through.slice(key.length)}`);
+    const against = (amountOf: (key: string) => number) => ({
+      usual: compared.usual && average(compared.usual, amountOf),
+      previous: compared.previous && average(compared.previous, amountOf),
+      lastYear: compared.lastYear && average(compared.lastYear, amountOf),
+    });
+    const described = (keys: string[] | null) =>
+      keys && {
+        periods: keys.map(startOf),
+        wholePeriod: average(keys, (key) => sum(spendingBetween(startOf(key), endOf(key)))),
+      };
+    const spending = spendingBetween(startOf(at), through);
+    const before = spendingBetween(`${firstMonth}-01`, startOf(at).replace(/-01$/, '-00'));
+    return {
+      baseCurrency: 'EUR',
+      interval,
+      start: startOf(at),
+      end,
+      through,
+      firstDate: `${firstMonth}-01`,
+      lastCoveredDay: asOf,
+      comparisons: {
+        usual: described(compared.usual),
+        previous: described(compared.previous),
+        lastYear: described(compared.lastYear),
+      },
+      total: {spending: money(sum(spending)), ...against((key) => sum(sameDay(key)))},
+      categories: Object.entries(spending)
+        .filter(([, amount]) => amount !== 0)
+        .sort(
+          ([a, x], [b, y]) =>
+            Number(a === 'REFUND') - Number(b === 'REFUND') || y - x || a.localeCompare(b),
+        )
+        .map(([category, amount]) => ({
+          category: category as PeriodSpending['categories'][number]['category'],
+          count: 1,
+          isNew: !before[category] && !/^(UNCATEGORIZED|REFUND)$/.test(category),
+          spending: money(amount),
+          ...(category === 'UNCATEGORIZED' || category === 'REFUND'
+            ? {usual: null, previous: null, lastYear: null}
+            : against((key) => sameDay(key)[category] ?? 0)),
+        })),
+      unspentCategories: Object.keys(before)
+        .filter((category) => !spending[category] && !/^(UNCATEGORIZED|REFUND)$/.test(category))
+        .map((category) => ({
+          category: category as PeriodSpending['categories'][number]['category'],
+          spending: '0.00',
+          ...against((key) => sameDay(key)[category] ?? 0),
+        })),
     };
   };
 
@@ -454,7 +505,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     flow,
     dayEnds,
     totalsBetween,
-    summaryOf,
+    periodSpendingOf,
     paceOf,
     coverageOf,
     breakdown: {
@@ -522,17 +573,20 @@ export function homeRecurring() {
       nextExpectedDate: '2026-12-01',
       lastDate: '2026-11-01',
       thisMonth: {paid: [{date: '2026-11-01', amount: '1200.00'}], due: []},
+      nextMonth: {paid: [], due: [{date: '2026-12-01', amount: '1200.00', late: false}]},
     }),
     series(ENERGY_KEY, 'Example Energy', '35.00', {
       nextExpectedDate: '2026-11-03',
       anchorDay: 3,
       flags: ['LATE'],
       thisMonth: {paid: [], due: [{date: '2026-11-03', amount: '35.00', late: true}]},
+      nextMonth: {paid: [], due: [{date: '2026-12-03', amount: '35.00', late: false}]},
     }),
     series(PHONE_KEY, 'Example Mobile', '15.00', {
       nextExpectedDate: '2026-11-14',
       anchorDay: 14,
       thisMonth: {paid: [], due: [{date: '2026-11-14', amount: '15.00', late: false}]},
+      nextMonth: {paid: [], due: [{date: '2026-12-14', amount: '15.00', late: false}]},
     }),
   ];
   const lists: RecurringSeriesLists = {
@@ -541,7 +595,7 @@ export function homeRecurring() {
       monthlyTotal: '1250.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '1200.00', remaining: '50.00'},
-      nextMonth: {month: '2026-12', remaining: '0.00'},
+      nextMonth: {month: '2026-12', remaining: '1250.00'},
       baseCurrency: 'EUR',
     },
     income: {
@@ -553,30 +607,7 @@ export function homeRecurring() {
       baseCurrency: 'EUR',
     },
   };
-  const brief = (item: RecurringSeries) => ({
-    key: item.key,
-    name: item.name,
-    direction: item.direction,
-    nextExpectedDate: item.nextExpectedDate,
-    typicalAmount: item.typicalAmount,
-    amountKind: item.amountKind,
-    currency: item.currency,
-    category: item.category,
-    merchantLogoUrl: item.merchantLogoUrl,
-    flags: item.flags,
-  });
-  const summary: RecurringSummary = {
-    expenseMonthlyTotal: '1250.00',
-    incomeMonthlyTotal: '3000.00',
-    expenseThisMonth: lists.expenses.thisMonth,
-    incomeThisMonth: lists.income.thisMonth,
-    upcoming: [expenses[1], expenses[2], expenses[0]].map(brief),
-    flagged: [expenses[1]].map(brief),
-    expenseUnconvertedCount: 0,
-    incomeUnconvertedCount: 0,
-    baseCurrency: 'EUR',
-  };
-  return {lists, summary};
+  return lists;
 }
 
 /**
@@ -593,41 +624,148 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
   waitingLast: null,
 };
 
-export const MARKET_ID = `k_${'d4'.repeat(16)}`;
+export const NO_STANDS_OUT: StandsOut = {baseCurrency: 'EUR', month: '2026-11', items: []};
+export const GYM_KEY = 'e5'.repeat(16);
 
-export function homeRanking(period: string): MerchantRanking {
+export const seriesLine = (key: string, name: string, amount: string): RecurringSeriesLine => ({
+  key,
+  name,
+  direction: 'EXPENSE',
+  currency: 'EUR',
+  amountKind: 'FIXED',
+  typicalAmount: amount,
+  latestAmount: amount,
+  category: 'SERVICES',
+  merchantLogoUrl: null,
+});
+
+/** `id`: two hexadecimal digits of its own. */
+export const oneOffPurchase = (id: string, values: Partial<BankTransaction>): BankTransaction => ({
+  ...monthTransactions('2026-11', 1).transactions[0],
+  id: `00000000-0000-4000-8000-0000000009${id}`,
+  ...values,
+});
+
+/** Answers Insights' two lists of a period: its one-off purchases and, for a month, what changed in its bills. */
+export async function mockPeriodLists(
+  page: Page,
+  {
+    purchases = () => [],
+    changes = () => [],
+  }: {
+    /** `period`: its first day. */
+    purchases?: (interval: OneOffPurchases['interval'], period: string) => BankTransaction[];
+    /** `month`: `YYYY-MM`. */
+    changes?: (month: string) => RecurringChange[];
+  },
+) {
+  await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
+    const interval = params(route).get('interval') as OneOffPurchases['interval'];
+    const start = params(route).get('period')!;
+    return fulfillJson(route, {
+      ...{baseCurrency: 'EUR', interval, start, end: start, through: start},
+      purchases: purchases(interval, start),
+    } satisfies OneOffPurchases);
+  });
+  await page.route('**/recurring-series/changes?**', (route) => {
+    const month = params(route).get('month')!;
+    return fulfillJson(route, {month, changes: changes(month)} satisfies RecurringChanges);
+  });
+}
+
+/** One line of every kind but a category below its usual, which Wisp tells only from the 20th. */
+export function homeStandsOut(): StandsOut {
   return {
     baseCurrency: 'EUR',
-    interval: 'month',
+    month: '2026-11',
+    items: [
+      {
+        kind: 'CATEGORY_ABOVE',
+        category: 'SHOPPING',
+        spending: '310.00',
+        usual: '190.00',
+        through: '2026-11-05',
+      },
+      {
+        kind: 'PRICE_RISE',
+        // A one-off charge came after the new price.
+        series: {...seriesLine(PHONE_KEY, 'Example Mobile', '15.00'), latestAmount: '40.00'},
+        amount: '15.00',
+        priceChange: {amount: '2.50', since: '2026-10-14'},
+      },
+      {
+        kind: 'NEW_SERIES',
+        series: seriesLine(GYM_KEY, 'Example Gym', '20.50'),
+        firstDate: '2026-10-20',
+      },
+      {
+        kind: 'ONE_OFF',
+        transaction: oneOffPurchase('f1', {
+          date: '2026-11-02',
+          displayDescription: 'Example Furniture',
+          amount: '-560.00',
+          currency: 'USD',
+          amountInBaseCurrency: '-480.00',
+          category: 'SHOPPING',
+        }),
+      },
+    ],
+  };
+}
+
+export const MARKET_ID = `k_${'d4'.repeat(16)}`;
+
+const NOT_COMPARED = {usual: null, previous: null, lastYear: null};
+
+/** A ranked merchant with no earlier periods to compare with, unless `extra` says so. */
+export const rankedMerchant = (
+  id: string,
+  name: string,
+  spending: string,
+  extra: Partial<MerchantRankingItem> = {},
+): MerchantRankingItem => ({
+  id,
+  name,
+  kind: 'MERCHANT',
+  logoUrl: null,
+  logoColor: null,
+  count: 1,
+  mainCategory: null,
+  isNew: false,
+  spending,
+  ...NOT_COMPARED,
+  ...extra,
+});
+
+/** The ranking of `merchants`, biggest first, as the API answers. */
+export function rankingPage(
+  merchants: MerchantRankingItem[],
+  query: URLSearchParams,
+): MerchantRanking {
+  const period = query.get('period') ?? '';
+  return {
+    baseCurrency: 'EUR',
+    interval: (query.get('interval') ?? 'month') as MerchantRanking['interval'],
     start: period,
     end: period,
     through: period,
-    baselinePeriods: [],
-    merchants: [
-      {
-        id: `k_${'e5'.repeat(16)}`,
-        name: 'Example Landlord',
-        kind: 'MERCHANT',
-        logoUrl: null,
-        spent: '1200.00',
-        count: 1,
-        usual: null,
-        change: null,
-      },
-      {
-        id: MARKET_ID,
-        name: 'Example Market',
-        kind: 'MERCHANT',
-        logoUrl: null,
-        spent: '500.00',
-        count: 9,
-        usual: null,
-        change: null,
-      },
-    ],
-    total: 2,
+    comparedPeriods: NOT_COMPARED,
+    spending: money(merchants.reduce((total, {spending}) => total + Number(spending), 0)),
+    merchants: merchants.slice(0, Number(query.get('limit') ?? 50)),
+    total: merchants.length,
   };
 }
+
+export const homeRanking = (query: URLSearchParams) =>
+  rankingPage(
+    [
+      rankedMerchant(`k_${'e5'.repeat(16)}`, 'Example Landlord', '1200.00', {
+        mainCategory: 'HOUSING_AND_UTILITIES',
+      }),
+      rankedMerchant(MARKET_ID, 'Example Market', '500.00', {count: 9, mainCategory: 'GROCERIES'}),
+    ],
+    query,
+  );
 
 export function monthTransactions(
   month: string,
@@ -718,8 +856,15 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
   await page.route('**/bank-transactions/cash-flow?**', (route) =>
     fulfillJson(route, history.flow),
   );
-  await page.route('**/bank-transactions/summary?**', (route) =>
-    fulfillJson(route, history.summaryOf(params(route).get('month')!, params(route).get('asOf')!)),
+  await page.route('**/bank-transactions/period-spending?**', (route) =>
+    fulfillJson(
+      route,
+      history.periodSpendingOf(
+        params(route).get('interval') as PeriodSpending['interval'],
+        params(route).get('period')!,
+        params(route).get('asOf')!,
+      ),
+    ),
   );
   await page.route('**/bank-transactions/spending-pace?**', (route) =>
     fulfillJson(route, history.paceOf(params(route).get('asOf')!)),
@@ -745,13 +890,11 @@ export async function mockHomeHistory(
   {transactionsPerMonth = 15}: {transactionsPerMonth?: number} = {},
 ) {
   await mockHistoryEndpoints(page, history);
+  await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
   const recurring = homeRecurring();
-  await page.route('**/recurring-series/summary?**', (route) =>
-    fulfillJson(route, recurring.summary),
-  );
-  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring.lists));
+  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
   await page.route('**/merchants/ranking?**', (route) =>
-    fulfillJson(route, homeRanking(params(route).get('period') ?? '')),
+    fulfillJson(route, homeRanking(params(route))),
   );
   // Insights' top merchants of a period; specs that open a merchant answer their own.
   await page.route('**/merchants?**', (route) =>
@@ -780,8 +923,8 @@ export async function mockHomeHistory(
   });
 }
 
-export async function mockSourceLogo(page: Page) {
-  await page.route(`**${EMPLOYER_LOGO}/mask-v3`, (route) =>
+export async function mockPayeeLogo(page: Page) {
+  await page.route(`**${PAYEE_LOGO}/mask-v3`, (route) =>
     route.fulfill({status: 200, contentType: 'image/png', body: LOGO_PNG}),
   );
 }

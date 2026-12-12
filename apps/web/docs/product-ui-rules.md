@@ -4,8 +4,11 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 
 ## Pages
 
-- Each page answers one question. Home is for status: this month's spending against the usual pace, how far the synced and imported data runs, and what to do next. Reports (cash flow, categories, year tables) belong in Insights, bills in Recurring, account management and imports in Accounts.
-- Home greets by first name only when a name is set; otherwise it shows no greeting. Before any data it is one Add data panel ("Choose your bank", and a drop hint on desktop) beside Getting started, the setup steps whose features exist. While a bank is on its first fetch (not fetched yet, not failed) and no transaction is in from any bank or file, it says the data is on its way instead of showing empty figures.
+- Each page answers one question. Home is for status: this month's spending against the usual pace, the balance and what to do next. Reports (spending by category, cash flow) belong in Insights, bills in Recurring, account management and imports in Accounts.
+- Home is one fixed page; empty sections are left out. It greets by first name when one is set.
+- Home compares spending with usual only once this month has data, and dates an older balance. "Due by" counts only bills in the main currency.
+- When Home's figures cannot be shown, a message takes their place: adding data, data on its way, the currency question or a recalculation.
+- Home's headings show at once, over as many placeholders as last time.
 - An account without bank sync sees no bank picker, connect step, bank alert or sync state; empty states ask for a statement file.
 
 ## Density and copy
@@ -21,7 +24,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 
 ## Charts and periods
 
-- A page with a period picker (Insights) applies the one period to every figure on it, the rail included, and keeps it in the address; figures that describe the present rather than a span (bills a month) say so in their label.
+- Insights applies one month or year to every figure, kept in the address with the tab and comparison. A running period compares to the same day of earlier ones, never pro-rated. Whether a change shows depends on totals, never a fixed amount.
 - Absolute views over relative ones: even round ticks, bars from zero with headroom; a balance line fits its range unless near or below zero.
 - Every incomplete period (the running one, and one cut short by where history starts) is marked apart from complete ones and labelled "so far". Averages count complete periods only.
 - Weekly comparisons use the median of earlier full weeks, since one rent week inflates the mean.
@@ -40,7 +43,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Bulk actions (picking rows: `apps/web/DESIGN.md`): the next wider selection is offered beside the count: every row shown, then every matching row past the loaded ones. While rows are picked a press picks a row instead of opening it. An action that can reach other rows asks once ("Just these 3 / Change all 7") and reports the result in a toast.
 - Leave out of totals: a switch in a transaction's details, not on internal movements, and Leave out for picked rows. A left-out row stays listed, muted, its amount struck through and "Left out" under it; Cash flow › Left out of totals filters them. Every total skips it; balances keep it.
 - Account panel: an account opens in the rail (a sheet on phones) at `/accounts?accountId=`, where `/accounts/$accountId` leads. Name renames in place; under the hide switch, Remove takes an imported account alone, a synced one with its bank. A hidden account leaves the list until Show N hidden; its transactions stay, marked like left-out rows, and totals skip them. Removing an imported account lists what goes with it and offers Hide it instead.
-- Optional columns keep their grid track: render an empty cell so the next column starts at the same x in every state. The amount column has a fixed width, so no row's figure moves the columns before it; their text is cut short instead.
+- Optional columns keep their grid track: render an empty cell so the next column starts at the same x in every state. In the Transactions table the amount column has a fixed width, so no row's figure moves the columns before it; their text is cut short.
 
 ## Filters and pickers
 

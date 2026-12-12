@@ -10,11 +10,10 @@ import type {
 import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
-import {homeRecurring, mockHistoryEndpoints} from '../../data/home-history.data';
+import {mockHistoryEndpoints} from '../../data/home-history.data';
 import {recurringLists, recurringSeries} from '../../data/recurring.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {
-  SETTLED_REPORTING_CURRENCY,
   expectFailedPageRetried,
   failLaterPages,
   fulfillJson,
@@ -59,20 +58,20 @@ const EMPLOYER = `k_${'5'.repeat(32)}`;
 const LONG_NAME = 'Example Długoszewska-Przykładowa Catering & Events International Holdings';
 const UNBROKEN_NAME = 'ExampleSuperLongMerchantNameWithoutAnySpacesAtAllBV';
 
+const MOVED = {logoColor: null, mainCategory: null, isNew: false, previous: null, lastYear: null};
+
 const ranking: MerchantRanking = {
   baseCurrency: 'EUR',
   interval: 'month',
   start: '2026-10-01',
   end: '2026-10-31',
   through: '2026-10-18',
-  baselinePeriods: [
-    '2026-04-01',
-    '2026-05-01',
-    '2026-06-01',
-    '2026-07-01',
-    '2026-08-01',
-    '2026-09-01',
-  ],
+  comparedPeriods: {
+    usual: ['2026-04-01', '2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01'],
+    previous: ['2026-09-01'],
+    lastYear: null,
+  },
+  spending: '123690.79',
   total: 7,
   merchants: [
     {
@@ -80,50 +79,50 @@ const ranking: MerchantRanking = {
       name: LONG_NAME,
       kind: 'MERCHANT',
       logoUrl: null,
-      spent: '123456.78',
+      spending: '123456.78',
       count: 1,
       usual: '0.00',
-      change: '123456.78',
+      ...MOVED,
     },
     {
       id: BRAND,
       name: 'Example Burger',
       kind: 'BRAND',
       logoUrl: null,
-      spent: '64.00',
+      spending: '64.00',
       count: 5,
       usual: '40.00',
-      change: '24.00',
+      ...MOVED,
     },
     {
       id: UNBROKEN,
       name: UNBROKEN_NAME,
       kind: 'MERCHANT',
       logoUrl: null,
-      spent: '50.00',
+      spending: '50.00',
       count: 1284,
       usual: '49.00',
-      change: '1.00',
+      ...MOVED,
     },
     {
       id: PERSON,
       name: 'Alex Example',
       kind: 'MERCHANT',
       logoUrl: null,
-      spent: '25.00',
+      spending: '25.00',
       count: 2,
       usual: '12.00',
-      change: '13.00',
+      ...MOVED,
     },
     {
       id: `k_${'6'.repeat(32)}`,
       name: 'Jo',
       kind: 'MERCHANT',
       logoUrl: null,
-      spent: '0.01',
+      spending: '0.01',
       count: 1,
       usual: null,
-      change: null,
+      ...MOVED,
     },
   ],
 };
@@ -305,9 +304,8 @@ async function mockSignedIn(page: Page) {
   );
   await mockBankRefresh(page);
   await mockJson(page, '**/bank-connections/aspsps', []);
-  // Insights, where merchants open, reads the history and bills beside them.
+  // Insights, where merchants open, reads the history beside them.
   await mockHistoryEndpoints(page);
-  await mockJson(page, `${API_URL}/recurring-series/summary?**`, homeRecurring().summary);
   await mockBankConnections(page, [
     {
       id: '00000000-0000-4000-8000-000000000002',
@@ -408,188 +406,6 @@ const panel = (page: Page) =>
   page
     .getByRole('complementary', {name: /^Merchants?$/})
     .or(page.getByRole('dialog', {name: /^Merchants?$/}));
-
-for (const viewport of [
-  {width: 1280, height: 900},
-  {width: 375, height: 812},
-]) {
-  test(`a month ranks its biggest merchants and opens them in Insights at ${viewport.width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await mockSignedIn(page);
-    await mockHistoryEndpoints(page);
-    const requests = await mockMerchants(page);
-    await page.goto('/insights/months/2026-10');
-
-    const card = page
-      .getByRole('article', {name: 'October 2026'})
-      .getByRole('region', {name: 'Biggest merchants'});
-    const rows = card.getByRole('listitem');
-    await expect(rows).toHaveCount(Math.min(8, ranking.merchants.length));
-    expect(requests.find((params) => params.get('limit') === '8')?.toString()).toBe(
-      new URLSearchParams({
-        interval: 'month',
-        period: '2026-10-01',
-        asOf: '2026-10-18',
-        limit: '8',
-      }).toString(),
-    );
-    await expect(rows.nth(0)).toContainText(LONG_NAME);
-    await expect(rows.nth(0)).toContainText('1 transaction · usually nothing');
-    await expect(rows.nth(0)).toContainText('€123,456.78');
-    await expect(rows.nth(1)).toContainText('5 transactions · +60% vs usual');
-    await expect(rows.nth(2)).toContainText('1,284 transactions · about usual');
-    await expect(rows.nth(3)).toContainText('usually €12.00');
-    await expect(rows.nth(4)).toHaveText(/^Jo1 transaction€0\.01$/);
-    for (const amount of await card.locator('.numeric').all()) {
-      expect(await amount.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-        true,
-      );
-    }
-    await expectNoHorizontalOverflow(page);
-
-    await rows.nth(1).getByRole('button').click();
-    await expect(page).toHaveURL(`/insights?merchant=${BRAND}`);
-    await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
-    await expect(panel(page).locator('header').getByText('Merchant', {exact: true})).toBeVisible();
-    await page.goBack();
-    await expect(page).toHaveURL('/insights/months/2026-10');
-    await expect(card).toBeVisible();
-  });
-}
-
-test('a page of merchants in a currency changed elsewhere reloads the list instead of mixing currencies', async ({
-  page,
-}) => {
-  await mockSignedIn(page);
-  const requests = await mockMerchants(page);
-  let settings = SETTLED_REPORTING_CURRENCY;
-  await page.route(`${API_URL}/reporting-currency`, (route) => fulfillJson(route, settings));
-  let currency = 'EUR';
-  await page.route(`${API_URL}/merchants?**`, (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    requests.push(params);
-    const offset = Number(params.get('offset'));
-    // Another device switched to USD just before the next page was asked for. Opening
-    // the list can read the first page twice, so an earlier switch could restart the list before Load more.
-    if (offset > 0) {
-      settings = {...settings, currency: 'USD'};
-      currency = 'USD';
-    }
-    return fulfillJson(route, {
-      baseCurrency: currency,
-      merchants: allMerchants.slice(offset, offset + 2),
-      total: allMerchants.length,
-    } satisfies MerchantGroupsResponse);
-  });
-  await page.goto('/insights?merchants=all');
-  const all = panel(page).getByRole('region', {name: 'All merchants'});
-  await expect(all.getByRole('listitem')).toHaveCount(2);
-  await expect(all.getByRole('listitem').first()).toContainText('€');
-
-  const before = requests.length;
-  await all.getByRole('button', {name: 'Load more'}).click();
-
-  // The list starts over in USD rather than labelling the EUR page as USD.
-  await expect
-    .poll(() => requests.slice(before).some((params) => params.get('offset') === '0'))
-    .toBe(true);
-  await expect(all.getByRole('listitem')).toHaveCount(2);
-  for (const item of await all.getByRole('listitem').all())
-    await expect(item).not.toContainText('€');
-  await expect(all.getByRole('listitem').first()).toContainText('$');
-});
-
-test('every merchant of the period is listed, searchable, and opens in the rail', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 375, height: 812});
-  await mockSignedIn(page);
-  const requests = await mockMerchants(page);
-  await page.goto('/insights?period=2025&merchants=all');
-
-  await expect
-    .poll(() =>
-      requests.some(
-        (params) =>
-          params.get('from') === '2025-01-01' &&
-          params.get('to') === '2025-12-31' &&
-          params.get('limit') === '50',
-      ),
-    )
-    .toBe(true);
-  const all = panel(page).getByRole('region', {name: 'All merchants'});
-  await expect(all).toContainText('5 merchants, most spent first');
-  await expect(all.getByRole('listitem')).toHaveCount(2);
-  await all.getByRole('button', {name: 'Load more'}).click();
-  await expect(all.getByRole('listitem')).toHaveCount(4);
-  await all.getByRole('button', {name: 'Load more'}).click();
-  await expect(all.getByRole('listitem')).toHaveCount(5);
-  await expect(all.getByRole('listitem').nth(4)).toContainText(
-    'Example Employer3 transactions+€98,765.43',
-  );
-  await expect(all.getByRole('listitem').nth(2)).toContainText('1,284 transactions · last 12 Oct');
-  await expectNoHorizontalOverflow(page);
-
-  await panel(page).getByRole('searchbox', {name: 'Search merchants and people'}).fill('burger');
-  const results = panel(page).getByRole('region', {name: 'Search results'});
-  await expect(results).toContainText('1 match');
-  await expect(results.getByRole('listitem')).toHaveCount(1);
-  await results.getByRole('button').click();
-  await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
-  await panel(page).getByRole('button', {name: 'All merchants'}).click();
-  await expect(
-    panel(page).getByRole('searchbox', {name: 'Search merchants and people'}),
-  ).toHaveValue('burger');
-  await expect(results.getByRole('listitem')).toHaveCount(1);
-  await panel(page).getByRole('searchbox', {name: 'Search merchants and people'}).fill('nobody');
-  await expect(results).toContainText('No merchant or person matches that name.');
-
-  const search = panel(page).getByRole('searchbox', {name: 'Search merchants and people'});
-  const clear = panel(page).getByRole('button', {name: 'Clear search'});
-  const clearBox = await boxOf(clear);
-  expect(clearBox.width).toBeGreaterThanOrEqual(44);
-  expect(clearBox.height).toBeGreaterThanOrEqual(44);
-  await clear.click();
-  await expect(search).toHaveValue('');
-  await expect(search).toBeFocused();
-  await expect(clear).toBeHidden();
-  await expect(panel(page).getByRole('region', {name: 'All merchants'})).toBeVisible();
-  await search.fill('burger');
-  await expect(results).toContainText('1 match');
-  // Emptied and typed into again inside the typing pause, the box never stands over the old search's results.
-  await search.fill('');
-  await search.pressSequentially('nobody');
-  expect(await results.getByText('Example Burger').count()).toBe(0);
-  await expect(results).toContainText('No merchant or person matches that name.');
-  await search.fill('burger');
-  await expect(results).toContainText('1 match');
-  await search.press('Escape');
-  await expect(search).toHaveValue('');
-  await expect(panel(page).getByRole('region', {name: 'All merchants'})).toBeVisible();
-  await search.press('Escape');
-  await expect(panel(page)).toBeHidden();
-  await expect(page).toHaveURL('/insights?period=2025');
-});
-
-test('a later page of merchants that fails keeps the loaded ones and tries that page again', async ({
-  page,
-}) => {
-  await mockSignedIn(page);
-  await mockMerchants(page);
-  const merchantsLater = await failLaterPages(page, `${API_URL}/merchants?**`, (params) => {
-    const offset = params.get('offset');
-    return offset && offset !== '0' ? offset : null;
-  });
-  await page.goto('/insights?merchants=all');
-
-  const all = panel(page).getByRole('region', {name: 'All merchants'});
-  await expectFailedPageRetried(all, all.getByRole('listitem'), merchantsLater, {
-    loaded: 2,
-    after: 4,
-  });
-});
 
 test('a later page of a merchant’s transactions that fails keeps the listed ones and tries that page again', async ({
   page,
@@ -1035,7 +851,7 @@ for (const scenario of [
     await merchant.hover();
     expect(await last.evaluate(isInView)).toBe(false);
     await expect(async () => {
-      if (!(await last.evaluate(isInView))) await page.mouse.wheel(0, 120);
+      if (!(await last.evaluate(isInView))) await page.mouse.wheel(0, 360);
       expect(await last.evaluate(isInView)).toBe(true);
     }).toPass();
     await merchant.getByRole('button', {name: 'Back to transaction', exact: true}).click();
@@ -1207,13 +1023,13 @@ test('a merchant without transactions shows not found', async ({page}) => {
   await expect(panel(page).getByRole('heading', {name: 'Merchant not found'})).toBeVisible();
   await panel(page).getByRole('button', {name: 'Close', exact: true}).click();
   await expect(page).toHaveURL('/insights');
-  await expect(page.getByRole('region', {name: 'Top merchants'})).toBeVisible();
+  await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
 });
 
-test('a merchant can be closed while it loads, and one that fails offers to try again or close, in the side sheet below 1280px', async ({
+test('a merchant can be closed while it loads, and one that fails offers to try again or close, in the side sheet below 1024px', async ({
   page,
 }) => {
-  await page.setViewportSize({width: 1024, height: 768});
+  await page.setViewportSize({width: 900, height: 768});
   await mockSignedIn(page);
   await mockMerchants(page);
   let release!: () => void;
@@ -1243,78 +1059,8 @@ test('an invalid merchant id in the link opens Insights without it', async ({pag
   await mockSignedIn(page);
   await mockMerchants(page);
   await page.goto('/insights?merchant=not-a-merchant');
-  await expect(page.getByRole('region', {name: 'Top merchants'})).toBeVisible();
+  await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
-});
-
-/** Answers the reporting currency; with `holdNext` set, holds the next read, answering what the server had when it began. */
-async function mockHeldSettings(page: Page) {
-  const api = {settings: SETTLED_REPORTING_CURRENCY, reads: 0, holdNext: false};
-  let readBegan!: () => void;
-  const began = new Promise<void>((resolve) => (readBegan = resolve));
-  let releaseRead!: () => void;
-  const released = new Promise<void>((resolve) => (releaseRead = resolve));
-  await page.route(`${API_URL}/reporting-currency`, async (route) => {
-    api.reads += 1;
-    const answer = api.settings;
-    if (api.holdNext) {
-      api.holdNext = false;
-      readBegan();
-      await released;
-    }
-    return fulfillJson(route, answer);
-  });
-  return {api, began, release: () => releaseRead()};
-}
-
-async function mockMerchantsIn(page: Page, requests: URLSearchParams[]) {
-  const state = {currency: 'EUR', answer: Promise.resolve()};
-  await page.route(`${API_URL}/merchants?**`, async (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    requests.push(params);
-    await state.answer;
-    const offset = Number(params.get('offset'));
-    return fulfillJson(route, {
-      baseCurrency: state.currency,
-      merchants: allMerchants.slice(offset, offset + 2),
-      total: allMerchants.length,
-    } satisfies MerchantGroupsResponse);
-  });
-  return state;
-}
-
-test('a list answering in a currency changed elsewhere while the settings are being read reloads once they are in', async ({
-  page,
-}) => {
-  await mockSignedIn(page);
-  const requests = await mockMerchants(page);
-  const settings = await mockHeldSettings(page);
-  const merchants = await mockMerchantsIn(page, requests);
-  await page.goto('/insights?merchants=all');
-  const all = panel(page).getByRole('region', {name: 'All merchants'});
-  await expect(all.getByRole('listitem').first()).toContainText('€');
-  // Settled, so regaining focus reads the settings and the list again.
-  await page.waitForTimeout(1_000);
-
-  // The window regains focus. Once the settings read has begun, another device switches to USD, and the list
-  // answers in USD before that read, which began earlier, answers EUR.
-  settings.api.holdNext = true;
-  let changed!: () => void;
-  merchants.answer = new Promise<void>((resolve) => (changed = resolve));
-  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-  await settings.began;
-  settings.api.settings = {...settings.api.settings, currency: 'USD'};
-  merchants.currency = 'USD';
-  changed();
-  await expect(all.getByRole('img', {name: 'Loading merchants'})).toBeVisible();
-  settings.release();
-
-  await expect(all.getByRole('listitem').first()).toContainText('$', {timeout: 5_000});
-  for (const item of await all.getByRole('listitem').all())
-    await expect(item).not.toContainText('€');
-  const reads = settings.api.reads;
-  await page.waitForTimeout(1_500);
-  expect(settings.api.reads).toBe(reads);
 });
 
 test.describe('with seeded transactions', () => {

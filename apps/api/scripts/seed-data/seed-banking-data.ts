@@ -43,6 +43,7 @@ export async function seedBankingData(
 		currentBalanceAmount: '123.45000000',
 		currentBalanceType: 'AVAILABLE',
 		balanceUpdatedAt: new Date('2026-08-26T12:00:00.000Z'),
+		transactionsFetchedThrough: '2026-08-26',
 	});
 	const bankSyncRun = await fixtures.createSyncRun(bankConnection, {
 		id: SEEDED_SYNC_RUN_ID,

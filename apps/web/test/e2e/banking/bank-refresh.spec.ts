@@ -5,7 +5,7 @@ import {bankQueryKeys} from '../../../src/features/banking/api/query-keys';
 import {recurringQueryKeys} from '../../../src/features/banking/api/recurring-query-keys';
 import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION, REFRESH_RESULT, TARGET_ASPSP} from '../../data/bank-connection.data';
-import {mockHistoryEndpoints} from '../../data/home-history.data';
+import {NO_STANDS_OUT, mockHistoryEndpoints} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {
@@ -517,17 +517,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await mockHistoryEndpoints(page);
     await mockEmptyRecurringLists(page);
     await mockMerchantRanking(page);
-    await mockJson(page, '**/recurring-series/summary?**', {
-      expenseMonthlyTotal: '0.00',
-      incomeMonthlyTotal: '0.00',
-      expenseThisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
-      incomeThisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
-      upcoming: [],
-      flagged: [],
-      expenseUnconvertedCount: 0,
-      incomeUnconvertedCount: 0,
-      baseCurrency: 'EUR',
-    });
+    await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
     await mockJson(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
     await mockJson(page, '**/bank-transactions?**', {transactions: [], total: 0});
     let release!: () => void;
@@ -595,17 +585,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       await mockHistoryEndpoints(page);
       await mockEmptyRecurringLists(page);
       await mockMerchantRanking(page);
-      await mockJson(page, '**/recurring-series/summary?**', {
-        expenseMonthlyTotal: '0.00',
-        incomeMonthlyTotal: '0.00',
-        expenseThisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
-        incomeThisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
-        upcoming: [],
-        flagged: [],
-        expenseUnconvertedCount: 0,
-        incomeUnconvertedCount: 0,
-        baseCurrency: 'EUR',
-      });
+      await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
       await mockJson(page, '**/bank-transactions?**', {transactions: [], total: 0});
       let reviewCountReads = 0;
       await page.route('**/bank-transactions/review-counts', (route) => {
@@ -632,8 +612,8 @@ test.describe('mocked Enable Banking bank connection', () => {
       try {
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
         await expect.poll(() => reviewCountReads).toBe(1);
-        // Home reads the list once as it mounts, which waits for the reporting currency; count from there.
-        await expect(page.getByRole('region', {name: 'Spending pace'})).toBeVisible();
+        // Home reads the list once as it mounts; count from when its balance is in.
+        await expect(page.getByTestId('balance')).not.toHaveAttribute('aria-busy');
         readsBeforeRun = listReads;
         releases.get(MOCK_CONNECTION.id)!();
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, second.id]);
@@ -846,7 +826,6 @@ test.describe('bank-derived caches', () => {
       dashboardQueryKeys.cashFlow('month', '2026-01-01', '2026-10-01', '2026-10-01'),
       dashboardQueryKeys.reviewCounts,
       recurringQueryKeys.lists('2026-10-01'),
-      recurringQueryKeys.summary('2026-10-01'),
     ];
     keys.forEach((key) => client.setQueryData(key, {revision: 0}));
     client.setQueryData(bankQueryKeys.supportedBanks, [TARGET_ASPSP]);

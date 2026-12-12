@@ -1,0 +1,29 @@
+import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
+
+import {useOneOffPurchases} from '../api/use-one-off-purchases';
+import type {SpendingPeriod} from '../utils/spending-period';
+import {PeriodList} from './period-list';
+
+export function OneOffPurchases({period, today}: {period: SpendingPeriod; today: string}) {
+  const {oneOffs, isError, error, refetch} = useOneOffPurchases(
+    period.interval,
+    period.start,
+    today,
+  );
+  return (
+    <PeriodList
+      title='One-off purchases'
+      remember='oneOffs'
+      failure={isError ? {error, retry: refetch} : undefined}
+      rows={oneOffs?.purchases.map((transaction) => (
+        <li key={transaction.id} className='-mx-3'>
+          <TransactionListRow
+            transaction={transaction}
+            link={{to: '/transactions', search: {transactionId: transaction.id}}}
+            inMainCurrency={oneOffs.baseCurrency}
+          />
+        </li>
+      ))}
+    />
+  );
+}

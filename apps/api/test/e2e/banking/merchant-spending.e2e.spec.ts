@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import type {MerchantRanking, PeriodSpending} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
@@ -224,7 +225,7 @@ describe('Merchant spending', () => {
 		const byName = await ownerAgent.get('/merchants').query({search: 'Exämple'}).expect(200);
 		expect(byName.body.merchants.map(({id}: {id: string}) => id)).toEqual([FRIEND]);
 		// Logos are looked up for the page only.
-		const logos = jest.spyOn(app.get(MerchantLogoService), 'getLogoUrls');
+		const logos = jest.spyOn(app.get(MerchantLogoService), 'getLogos');
 		try {
 			const page = await ownerAgent.get('/merchants').query({offset: '1', limit: '1'}).expect(200);
 			expect(page.body).toMatchObject({total: 3, merchants: [{id: BURGER}]});
@@ -422,59 +423,193 @@ describe('Merchant spending', () => {
 		});
 	});
 
-	it('ranks a running period against the same days of earlier periods', async () => {
-		const {body} = await ownerAgent
-			.get('/merchants/ranking')
-			.query({interval: 'month', period: '2026-10-01', asOf: '2026-10-18', limit: '2'})
-			.expect(200);
-		expect(body).toEqual({
-			baseCurrency: 'EUR',
-			interval: 'month',
-			start: '2026-10-01',
-			end: '2026-10-31',
-			through: '2026-10-18',
-			baselinePeriods: ['2026-08-01', '2026-09-01'],
-			total: 3,
-			merchants: [
-				{
-					id: FRIEND,
-					name: 'Alex Exämple',
-					kind: 'MERCHANT',
-					logoUrl: null,
-					spent: '50.00',
-					count: 3,
-					usual: '0.00',
-					change: '50.00',
+	describe('ranking', () => {
+		const AS_OF = '2026-10-18';
+		const OCTOBER = {interval: 'month', period: '2026-10-01', asOf: AS_OF};
+		const MARKET = `k_${md5('example market')}`;
+		const DEPOT = `k_${md5('example depot')}`;
+		const CAFE = `k_${md5('example cafe')}`;
+		const at = (key: string) => ({merchantKey: `EXPENSE:${key}`, description: key});
+		const market = {...at('example market'), category: 'GROCERIES'} as const;
+		const depot = {...at('example depot'), category: 'SHOPPING'} as const;
+
+		/** An owner whose account's transactions were last fetched completely through `fetchedThrough`. */
+		async function ownerWith(rows: ReturnType<typeof bookedRow>[], fetchedThrough = AS_OF) {
+			const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: fetchedThrough});
+			await fixtures.createTransactions(bankAccount, rows);
+			const get = async <T>(path: string, query: Record<string, string>) =>
+				(await agent.get(path).query(query).expect(200)).body as T;
+			const rank = (query: Record<string, string>) => get<MerchantRanking>('/merchants/ranking', query);
+			return {agent, get, rank};
+		}
+
+		const HISTORY = [
+			bookedRow('2025-09-10', '-5.00', market),
+			bookedRow('2025-10-10', '-40.00', market),
+			bookedRow('2025-10-25', '-60.00', market),
+			...['04', '05', '06', '07', '08', '09'].flatMap((month) => [
+				bookedRow(`2026-${month}-05`, '-30.00', market),
+				bookedRow(`2026-${month}-25`, '-10.00', market),
+			]),
+			bookedRow('2026-09-18', '-60.00', depot),
+			bookedRow('2026-09-19', '-600.00', depot),
+		];
+
+		it('compares a running month’s merchants as its total, and names the category most of their spending went to', async () => {
+			const {get, rank} = await ownerWith([
+				...HISTORY,
+				// Mostly groceries over all time; in October mostly gifts.
+				bookedRow('2026-10-02', '-20.00', market),
+				bookedRow('2026-10-03', '-32.00', {...market, category: 'GIFTS_AND_DONATIONS'}),
+				bookedRow('2026-10-04', '2.00', {...market, merchantKey: 'INCOME:example market', category: 'REFUND'}),
+				bookedRow('2026-10-05', '-8.00', {...depot, category: null}),
+				bookedRow('2026-10-06', '-12.00', {...at('example cafe'), category: 'EATING_OUT'}),
+				bookedRow('2026-10-07', '-3.00', {...at('example cafe'), category: null}),
+				// A day after the given one.
+				bookedRow('2026-10-19', '-1000.00', {...at('example cafe'), category: 'EATING_OUT'}),
+			]);
+
+			expect(await rank(OCTOBER)).toEqual({
+				baseCurrency: 'EUR',
+				interval: 'month',
+				start: '2026-10-01',
+				end: '2026-10-31',
+				through: AS_OF,
+				comparedPeriods: {
+					usual: ['2026-04-01', '2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01'],
+					previous: ['2026-09-01'],
+					lastYear: ['2025-10-01'],
 				},
-				// September's payment falls before the 18th; August's corner shop payment after it.
-				{
-					id: BURGER,
-					name: 'Example Burger',
-					kind: 'BRAND',
-					logoUrl: null,
-					spent: '16.00',
-					count: 3,
-					usual: '5.00',
-					change: '11.00',
-				},
-			],
+				spending: '73.00',
+				total: 3,
+				merchants: [
+					{
+						id: MARKET,
+						name: 'example market',
+						kind: 'MERCHANT',
+						logoUrl: null,
+						logoColor: null,
+						count: 3,
+						mainCategory: 'GIFTS_AND_DONATIONS',
+						isNew: false,
+						spending: '50.00',
+						usual: '30.00',
+						previous: '30.00',
+						lastYear: '40.00',
+					},
+					{
+						id: CAFE,
+						name: 'example cafe',
+						kind: 'MERCHANT',
+						logoUrl: null,
+						logoColor: null,
+						count: 2,
+						mainCategory: 'EATING_OUT',
+						isNew: true,
+						spending: '15.00',
+						usual: '0.00',
+						previous: '0.00',
+						lastYear: '0.00',
+					},
+					{
+						id: DEPOT,
+						name: 'example depot',
+						kind: 'MERCHANT',
+						logoUrl: null,
+						logoColor: null,
+						count: 1,
+						mainCategory: null,
+						isNew: false,
+						spending: '8.00',
+						usual: '10.00',
+						previous: '60.00',
+						lastYear: '0.00',
+					},
+				],
+			} satisfies MerchantRanking);
+			// Every row has a merchant, so the merchants add up to the page's headline in each comparison.
+			expect((await get<PeriodSpending>('/bank-transactions/period-spending', OCTOBER)).total).toEqual({
+				spending: '73.00',
+				usual: '40.00',
+				previous: '90.00',
+				lastYear: '40.00',
+			});
 		});
 
-		const past = await ownerAgent
-			.get('/merchants/ranking')
-			.query({interval: 'month', period: '2026-09-05', asOf: '2026-10-18'})
-			.expect(200);
-		expect(past.body).toMatchObject({
-			through: '2026-09-30',
-			baselinePeriods: ['2026-08-01'],
-			total: 1,
-			merchants: [{id: BURGER, spent: '10.00', usual: '0.00', change: '10.00'}],
+		it('compares whole months once the month has ended, and counts through the last covered day when the data stops inside it', async () => {
+			const september = {interval: 'month', period: '2026-09-12', asOf: AS_OF};
+			const complete = await ownerWith(HISTORY);
+			expect(await complete.rank(september)).toMatchObject({
+				through: '2026-09-30',
+				merchants: [
+					{id: DEPOT, spending: '660.00', usual: '0.00', isNew: true},
+					// March, the first of the six months, had no spending.
+					{id: MARKET, spending: '40.00', usual: '33.33', previous: '40.00'},
+				],
+			});
+
+			const partial = await ownerWith(HISTORY, '2026-09-20');
+			expect(await partial.rank(september)).toMatchObject({
+				through: '2026-09-20',
+				merchants: [{id: DEPOT}, {id: MARKET, spending: '30.00', usual: '25.00', previous: '30.00'}],
+			});
+			expect(await partial.rank(OCTOBER)).toMatchObject({
+				through: null,
+				comparedPeriods: {usual: null, previous: null, lastYear: null},
+				spending: '0.00',
+				merchants: [],
+				total: 0,
+			});
 		});
 
-		const future = await ownerAgent
-			.get('/merchants/ranking')
-			.query({interval: 'month', period: '2026-11-01', asOf: '2026-10-18'})
-			.expect(400);
-		expect(future.body.message).toBe(MERCHANT_RANKING_FUTURE_PERIOD);
+		it('compares a running week through the same weekday of earlier weeks', async () => {
+			// 12 October 2026 is a Monday.
+			const {rank} = await ownerWith(
+				[
+					bookedRow('2026-09-20', '-1.00', depot),
+					bookedRow('2026-09-23', '-10.00', market),
+					bookedRow('2026-10-01', '-100.00', market),
+					bookedRow('2026-10-07', '-20.00', market),
+					bookedRow('2026-10-14', '-50.00', market),
+				],
+				'2026-10-14',
+			);
+			expect(await rank({interval: 'week', period: '2026-10-14', asOf: '2026-10-14'})).toMatchObject({
+				start: '2026-10-12',
+				end: '2026-10-18',
+				through: '2026-10-14',
+				comparedPeriods: {
+					usual: ['2026-09-21', '2026-09-28', '2026-10-05'],
+					previous: ['2026-10-05'],
+					lastYear: null,
+				},
+				merchants: [{id: MARKET, spending: '50.00', usual: '10.00', previous: '20.00', lastYear: null}],
+			});
+		});
+
+		it('lists as many as asked for, with the count and total of all of them', async () => {
+			const keys = Array.from({length: 13}, (_, index) => `example shop ${String.fromCharCode(97 + index)}`);
+			const {rank} = await ownerWith(
+				keys.map((key, index) => bookedRow('2026-10-02', `-${100 - index}.00`, at(key))),
+			);
+
+			for (const [limit, listed] of [
+				['10', keys.slice(0, 10)],
+				['5000', keys],
+			] as const) {
+				const ranking = await rank({...OCTOBER, limit});
+				expect(ranking.merchants.map(({name}) => name)).toEqual(listed);
+				expect(ranking).toMatchObject({total: 13, spending: '1222.00'});
+			}
+		});
+
+		it('refuses a period after the given day, saying why', async () => {
+			const {body} = await ownerAgent
+				.get('/merchants/ranking')
+				.query({...OCTOBER, period: '2026-11-01'})
+				.expect(400);
+			expect(body.message).toBe(MERCHANT_RANKING_FUTURE_PERIOD);
+		});
 	});
 });

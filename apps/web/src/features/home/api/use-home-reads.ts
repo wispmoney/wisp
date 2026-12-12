@@ -1,5 +1,5 @@
 import {queryOptions, useQuery} from '@tanstack/react-query';
-import type {DataCoverage, HomeReadQuery, SpendingPace} from '@wisp/contracts';
+import type {DataCoverage, HomeReadQuery, SpendingPace, StandsOut} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
@@ -13,7 +13,7 @@ const FRESHNESS = {
 } as const;
 
 export function useSpendingPace(asOf: string) {
-  const {data, isError, error, refetch} = useQuery<SpendingPace>({
+  const {data, isPending, isError, error, fetchStatus, refetch} = useQuery<SpendingPace>({
     queryKey: dashboardQueryKeys.spendingPace(asOf),
     queryFn: () =>
       api.get<SpendingPace>(
@@ -21,7 +21,20 @@ export function useSpendingPace(asOf: string) {
       ),
     ...FRESHNESS,
   });
-  return {pace: data, isError, error, refetch};
+  return {data, isPending, isError, error, fetchStatus, refetch};
+}
+
+export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
+  const {data, isError, error, refetch} = useQuery<StandsOut>({
+    queryKey: dashboardQueryKeys.standsOut(asOf),
+    queryFn: () =>
+      api.get<StandsOut>(
+        `/bank-transactions/stands-out?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
+      ),
+    enabled,
+    ...FRESHNESS,
+  });
+  return {data, isError, error, refetch};
 }
 
 export const dataCoverageQueryOptions = (asOf: string) =>
@@ -33,31 +46,25 @@ export const dataCoverageQueryOptions = (asOf: string) =>
       ),
   });
 
-export function useDataCoverage(asOf: string) {
-  const {data, isError, error, refetch} = useQuery({
-    ...dataCoverageQueryOptions(asOf),
-    ...FRESHNESS,
-  });
-  return {coverage: data, isError, error, refetch};
-}
+/** Room for the most rows Home shows; one of the page sizes the API accepts. */
+const LATEST_TRANSACTIONS = 20;
 
-export const RECENT_TRANSACTIONS = 5;
-
-export function useRecentTransactions() {
+export function useLatestTransactions() {
   const query = useTransactionPages(
     dashboardQueryKeys.recentTransactions,
     {},
     {
-      pageSize: RECENT_TRANSACTIONS,
+      pageSize: LATEST_TRANSACTIONS,
       refetchInterval: HOME_REFRESH_INTERVAL_MS,
       staleTime: HOME_REFRESH_INTERVAL_MS,
     },
   );
   return {
-    transactions: query.data?.pages[0]?.transactions,
-    total: query.data?.pages[0]?.total,
+    data: query.data?.pages[0],
+    isPending: query.isPending,
     isError: query.isError,
     error: query.error,
+    fetchStatus: query.fetchStatus,
     refetch: query.refetch,
   };
 }

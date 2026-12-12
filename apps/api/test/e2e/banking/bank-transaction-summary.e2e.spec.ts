@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankBalanceTrend, BankTransactionReviewCounts} from '@wisp/contracts';
+import type {BankBalanceTrend, BankTransactionReviewCounts, PeriodCoverage} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
@@ -60,11 +60,17 @@ describe('BankTransactionSummary', () => {
 		await removeConnections();
 		await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
 		await accounts.update({id: otherOwner.id}, {baseCurrency: null});
-		ownerBankAccount = await fixtures.createBankAccount(await fixtures.createConnection(owner));
+		ownerBankAccount = await fixtures.createBankAccount(await fixtures.createConnection(owner), {
+			syncCoveredFrom: '2026-07-01',
+			transactionsFetchedThrough: '2027-03-01',
+		});
 		const ownerGbpAccount = await fixtures.createBankAccount(await fixtures.createConnection(owner), {
 			currency: 'GBP',
 		});
-		otherBankAccount = await fixtures.createBankAccount(await fixtures.createConnection(otherOwner));
+		otherBankAccount = await fixtures.createBankAccount(await fixtures.createConnection(otherOwner), {
+			syncCoveredFrom: '2026-09-01',
+			transactionsFetchedThrough: '2026-10-18',
+		});
 		const exchange = {
 			category: null,
 			categoryStatus: 'NOT_APPLICABLE',
@@ -114,7 +120,7 @@ describe('BankTransactionSummary', () => {
 		await removeConnections();
 	});
 
-	it('summarizes spending, income and pace for a month against the three before it', async () => {
+	it('summarizes spending, income and pace for a month against the complete months before it', async () => {
 		const response = await ownerAgent.get(SUMMARY).query(OCTOBER).expect(200);
 		const body = response.body;
 
@@ -351,7 +357,7 @@ describe('BankTransactionSummary', () => {
 			expect(summary).toMatchObject({
 				through: '2026-11-01',
 				totals: {spending: '7.50', income: '10.00', net: '2.50'},
-				baseline: {months: ['2026-08', '2026-09', '2026-10']},
+				baseline: {months: ['2026-07', '2026-08', '2026-09', '2026-10']},
 			});
 			expect(summary.daily).toEqual([{day: 1, spending: '7.50', cumulative: '7.50'}]);
 			expect(summary.categories).toEqual([
@@ -366,15 +372,100 @@ describe('BankTransactionSummary', () => {
 		}
 	});
 
-	it('uses only months with history, and leaves out another owner’s rows', async () => {
+	it('compares with nothing under two complete months, and leaves out another owner’s rows', async () => {
 		const {body} = await otherAgent.get(SUMMARY).query(OCTOBER).expect(200);
 
 		expect(body.totals.spending).toBe('999.00');
-		expect(body.baseline).toMatchObject({months: ['2026-09'], spendingRangeByThrough: null});
-		expect(body.baseline.daily[17]).toEqual({day: 18, average: '40.00', low: null, high: null});
-		expect(body.categories).toEqual([
-			{category: 'GROCERIES', spending: '999.00', count: 1, baselineAverage: '40.00'},
+		expect(body.baseline).toEqual({
+			months: [],
+			daily: [],
+			spendingByThrough: null,
+			spendingRangeByThrough: null,
+			incomeByThrough: null,
+		});
+		expect(body.categories).toEqual([{category: 'GROCERIES', spending: '999.00', count: 1, baselineAverage: null}]);
+	});
+
+	it('compares with the newest six complete months, by the last covered day of a month whose data stops inside it', async () => {
+		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: '2026-10-18'});
+		const months = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
+		await fixtures.createTransactions(bankAccount, [
+			bookedRow('2026-02-20', '-5.00', {category: 'GROCERIES'}),
+			bookedRow('2026-03-01', '-900.00', {category: 'GROCERIES'}),
+			...months.flatMap((month) => [
+				bookedRow(`${month}-18`, '-20.00', {category: 'GROCERIES'}),
+				bookedRow(`${month}-19`, '-30.00', {category: 'GROCERIES'}),
+			]),
+			bookedRow('2026-04-02', '-60.00', {category: 'GROCERIES'}),
+			bookedRow('2026-10-02', '-10.00', {category: 'GROCERIES'}),
 		]);
+
+		// Fetched today, a week ago, and before the month ended.
+		for (const asOf of ['2026-10-18', '2026-10-25', '2026-11-03']) {
+			const {body} = await agent.get(SUMMARY).query({month: '2026-10', asOf}).expect(200);
+
+			expect(body).toMatchObject({through: '2026-10-18', totals: {spending: '10.00'}});
+			expect(body.daily).toHaveLength(18);
+			expect(body.baseline).toMatchObject({months, spendingByThrough: '30.00'});
+			expect(body.categories).toEqual([
+				{category: 'GROCERIES', spending: '10.00', count: 1, baselineAverage: '30.00'},
+			]);
+		}
+	});
+
+	it('compares an ended month with days missing inside it with nothing', async () => {
+		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.createTransactions(
+			bankAccount,
+			['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'].map((month) =>
+				bookedRow(`${month}-05`, '-20.00', {category: 'GROCERIES'}),
+			),
+		);
+		// A reconnect whose bank sent nothing between 6 and 9 August.
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredFrom: '2026-08-10', syncCoveredThrough: '2026-10-18', transactionsFetchedThrough: '2026-10-18'},
+		);
+		const read = async (month: string) =>
+			(await agent.get(SUMMARY).query({month, asOf: '2026-10-18'}).expect(200)).body;
+
+		expect(await read('2026-08')).toMatchObject({
+			through: '2026-08-31',
+			totals: {spending: '20.00'},
+			baseline: {months: [], spendingByThrough: null},
+			categories: [{category: 'GROCERIES', baselineAverage: null}],
+		});
+		expect((await read('2026-09')).baseline.months).toEqual(['2026-05', '2026-06', '2026-07']);
+	});
+
+	it('counts and compares nothing in a month no data has come in for', async () => {
+		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: '2026-09-30'});
+		await fixtures.createTransactions(bankAccount, [
+			bookedRow('2026-07-01', '-20.00', {category: 'GROCERIES'}),
+			bookedRow('2026-09-10', '-30.00', {category: 'GROCERIES'}),
+		]);
+
+		const {body} = await agent.get(SUMMARY).query(OCTOBER).expect(200);
+
+		expect(body).toEqual({
+			month: '2026-10',
+			through: null,
+			daysInMonth: 31,
+			baseCurrency: 'EUR',
+			totals: {spending: '0.00', income: '0.00', net: '0.00', ownTransfers: '0.00'},
+			excluded: {missingBaseAmount: 0},
+			daily: [],
+			baseline: {
+				months: [],
+				daily: [],
+				spendingByThrough: null,
+				spendingRangeByThrough: null,
+				incomeByThrough: null,
+			},
+			categories: [],
+		});
 	});
 
 	it('compares a past month with whole earlier months, including their 31st', async () => {
@@ -415,14 +506,14 @@ describe('BankTransactionSummary', () => {
 		try {
 			const {body} = await ownerAgent.get(SUMMARY).query({month: '2027-02', asOf: '2027-03-01'}).expect(200);
 			expect(body.baseline).toMatchObject({
-				months: ['2026-11', '2026-12', '2027-01'],
-				spendingByThrough: '33.33',
-				spendingRangeByThrough: {low: '0.00', high: '100.00'},
-				incomeByThrough: '100.00',
+				months: ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01'],
+				spendingByThrough: '264.10',
+				spendingRangeByThrough: {low: '0.00', high: '1079.60'},
+				incomeByThrough: '383.33',
 			});
-			expect(body.baseline.daily[27]).toEqual({day: 28, average: '3.33', low: '0.00', high: '10.00'});
+			expect(body.baseline.daily[27]).toEqual({day: 28, average: '196.60', low: '0.00', high: '1079.60'});
 			expect(body.categories).toEqual([
-				{category: 'GROCERIES', spending: '15.00', count: 1, baselineAverage: '33.33'},
+				{category: 'GROCERIES', spending: '15.00', count: 1, baselineAverage: '196.10'},
 			]);
 		} finally {
 			await fixtures.transactions.delete(extra.map(({id}) => id));
@@ -516,10 +607,18 @@ describe('BankTransactionSummary', () => {
 	});
 
 	describe('cash flow', () => {
-		const period = (start: string, end: string, complete: boolean, spending: string, income: string) => ({
+		const period = (
+			start: string,
+			end: string,
+			complete: boolean,
+			spending: string,
+			income: string,
+			covered: PeriodCoverage = complete ? 'whole' : 'part',
+		) => ({
 			start,
 			end,
 			complete,
+			covered,
 			spending,
 			income,
 			net: formatCents(parseCents(income) - parseCents(spending)),
@@ -535,13 +634,34 @@ describe('BankTransactionSummary', () => {
 				baseCurrency: 'EUR',
 				interval: 'month',
 				periods: [
-					// History starts on 5 July, so July is a partial month.
-					period('2026-07-01', '2026-07-31', false, '120.00', '1000.00'),
+					// The first payment is on 5 July, so July is a partial month, though the sync covered it from the 1st.
+					period('2026-07-01', '2026-07-31', false, '120.00', '1000.00', 'whole'),
 					period('2026-08-01', '2026-08-31', true, '330.00', '0.00'),
 					period('2026-09-01', '2026-09-30', true, '75.00', '0.00'),
 					period('2026-10-01', '2026-10-18', false, '79.60', '2000.00'),
 				],
 			});
+		});
+
+		it('says which months the owner’s data covers whole, in part or not at all', async () => {
+			const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update(bankAccount.id, {
+				syncCoveredFrom: '2026-06-10',
+				transactionsFetchedThrough: '2026-08-20',
+			});
+			await fixtures.createTransactions(bankAccount, [bookedRow('2026-06-10', '-40.00')]);
+
+			const {body} = await agent
+				.get(CASH_FLOW)
+				.query({interval: 'month', from: '2026-01-01', to: '2026-10-18', asOf: '2026-10-18'})
+				.expect(200);
+			expect(body.periods).toEqual([
+				period('2026-06-01', '2026-06-30', false, '40.00', '0.00', 'part'),
+				period('2026-07-01', '2026-07-31', true, '0.00', '0.00', 'whole'),
+				period('2026-08-01', '2026-08-31', true, '0.00', '0.00', 'part'),
+				period('2026-09-01', '2026-09-30', true, '0.00', '0.00', 'none'),
+				period('2026-10-01', '2026-10-18', false, '0.00', '0.00', 'none'),
+			]);
 		});
 
 		it('counts each payment in the month it was made, as the list filtered to that month shows it', async () => {
@@ -557,8 +677,9 @@ describe('BankTransactionSummary', () => {
 				.query({interval: 'month', from: '2026-08-01', to: '2026-09-30', asOf: '2026-09-30'})
 				.expect(200);
 			expect(body.periods).toEqual([
-				period('2026-08-01', '2026-08-31', false, '40.00', '0.00'),
-				period('2026-09-01', '2026-09-30', false, '15.00', '0.00'),
+				// Nothing records which days this account's data covers.
+				period('2026-08-01', '2026-08-31', false, '40.00', '0.00', 'none'),
+				period('2026-09-01', '2026-09-30', false, '15.00', '0.00', 'none'),
 			]);
 
 			const august = await agent
@@ -596,7 +717,7 @@ describe('BankTransactionSummary', () => {
 				period('2026-09-28', '2026-10-04', true, '46.60', '0.00'),
 				period('2026-10-05', '2026-10-11', true, '48.00', '2000.00'),
 				// The week ends today, so it is still running.
-				period('2026-10-12', '2026-10-18', false, '0.00', '0.00'),
+				period('2026-10-12', '2026-10-18', false, '0.00', '0.00', 'whole'),
 			]);
 			for (const row of body.periods) {
 				expect((await listed('SPENDING', row.start, row.end)).amount).toBe(row.spending);
@@ -626,7 +747,7 @@ describe('BankTransactionSummary', () => {
 				otherAgent.get(SUMMARY).query({month: '2026-09', asOf: '2026-10-18'}).expect(200),
 			]);
 
-			expect(flow.periods).toEqual([period('2026-09-01', '2026-09-30', false, '40.00', '25.00')]);
+			expect(flow.periods).toEqual([period('2026-09-01', '2026-09-30', false, '40.00', '25.00', 'whole')]);
 			expect([flow.periods[0].spending, flow.periods[0].income]).toEqual([
 				summary.totals.spending,
 				summary.totals.income,

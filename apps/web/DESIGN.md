@@ -67,11 +67,11 @@ popovers, sheets, drawers, dialogs), each lighter, in smaller steps in light. Co
 the days between a chosen date range's Midnight ends sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
 under the pointer. The wash alone marks the selection: a picked item adds its check, and picked
 rows their checked box. All three wash the text colour over whatever is below. Buttons and toggles keep
-`accent`, so they still read as controls.
+`accent`, so they read as controls.
 
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in
-`test/unit/theme-contrast.spec.ts`. Hairlines (`border`) are decorative and not held to 3:1;
-anything a person operates uses `input`. `faint` clears 3:1 only on cards, so it marks
+`test/unit/theme-contrast.spec.ts`. Decorative hairlines (`border`) are exempt;
+controls use `input`. `faint` clears 3:1 only on cards, so it marks
 decorative icons and never carries text or meaning (a disabled item's label excepted).
 
 Status is never colour alone: pair direction, sync state, categorisation state or an error with
@@ -79,9 +79,10 @@ text, an icon or another cue.
 
 ### Charts and categories
 
-Data series are `chart-primary`, softer than text so charts don't outweigh the figures, and a
-quiet grey whose bars carry an edge at 3:1; money-in marks are `chart-in`. Heat-table cells tint behind their amount,
-dimmer on dark so light text stays readable. Midnight marks only an action; a chart sets a selected period apart by fading the others.
+Data series are `chart-primary`, softer than text, and a quiet grey whose bars carry an edge at 3:1;
+money-in marks are `chart-in`. Merchants share one neutral shade; with brand logos, a slice takes the
+logo's hue at category tone. "Other" is quietest. Midnight marks only an action; a chart sets a
+selected period apart by fading the others (exempt from 3:1).
 
 Each category keeps one colour and icon everywhere, from
 `src/features/banking/utils/bank-transaction-category-meta.ts`; `test/unit/category-colours.spec.ts`
@@ -112,7 +113,7 @@ window (`SidebarInset`), 24px in; phones have none. Scrollbars rest at 3:1
 (`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
 
-Controls are 32px tall; phone and coarse-pointer targets are at least 44px.
+Controls are 32px tall; phone and coarse-pointer targets at least 44px (a thin donut slice: its row).
 
 The financial record is the subject: no decorative headers, tile mosaics or hero space.
 
@@ -162,10 +163,10 @@ action, in Midnight (empty Accounts: Connect a bank, or without sync Import a fi
 `tonal` fixes or continues items in place: Reconnect, Import a newer file, Review.
 `outline` serves secondary, row and empty-state actions; `ghost`
 serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal; `row` is a Show
-more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
+more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` muted ghost text (`heading` beside a heading); `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
-for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
+for "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
 
 ### Toggles and segmented controls
 
@@ -176,8 +177,8 @@ segments (interval, view, amount range, file type) are `segment`, `secondary` wh
 ### Cards and grouped surfaces
 
 `Card` (`src/components/ui/card.tsx`) is a flat bordered surface; a table card aligns its header and
-first column with the card's padding. Grouped lists (settings) are one bordered
-list of divided rows; one long feed (Transactions) runs them edge to edge with no card. A card is one
+first column with its padding. Grouped lists (settings) are one bordered
+list of divided rows; Transactions runs them edge to edge with no card; Home's (`PageSection`) have none. A card is one
 record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields
@@ -189,14 +190,14 @@ Inputs and select triggers match the control height. Errors are plain-language a
 
 Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long descriptions truncate
 where the row opens the full view; dialog selection rows wrap, keeping similar names distinct.
-Navigating rows show keyboard focus.
+Navigating rows show focus.
 
 Transaction and recurring rows start with a round tile: the merchant's logo, else the category
 glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its colour as the icon, at
-30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`). Beside its name a
-category is its bare line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
-no category, a `warning` alert icon when uncategorized; never a tile or a dot. A phone row's second line holds the category, not the account.
-Logo loading: `docs/frontend-conventions.md`. Logos are display only.
+30% as the border, at 10% as the fill. The colour is the category's or grey (`transaction-tile`). A category's own row
+has its tile; beside its name it is a line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
+no category, a `warning` alert icon when uncategorized; never a dot. A phone row's second line holds the category, not the account.
+Logo loading: `docs/frontend-conventions.md`.
 
 Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row
 forms: on a wide list one line with a small tile and Category and Account columns; on phones

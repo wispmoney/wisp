@@ -59,8 +59,9 @@ describe('Bank transaction history', () => {
 				named('2025-12-05', '-30.00', 'Corner Shop', {category: 'GROCERIES'}),
 				named('2025-12-10', '-200.00', 'Example Store', {category: 'SHOPPING'}),
 				named('2025-12-12', '40.00', 'Example Store', {category: 'REFUND'}),
-				// The same source under another name.
-				named('2025-12-20', '1000.00', 'Salary December', {category: 'INCOME', ...employer}),
+				// The same company paying under another name; one client paid more than either name, less than both.
+				named('2025-12-20', '1000.00', 'Example Payroll', {category: 'INCOME'}),
+				named('2025-12-21', '1500.00', 'Example Client', {category: 'INCOME'}),
 				// No merchant key: the source falls back to the display name.
 				named('2025-12-22', '25.00', 'Market Stall', {category: null, merchantKey: null}),
 				named('2026-01-08', '-80.00', 'Unknown Place', {category: null}),
@@ -146,8 +147,8 @@ describe('Bank transaction history', () => {
 			);
 		});
 
-		it('splits each year’s income by source, labelled by its most common name and shown with its latest merchant’s logo', async () => {
-			// The employer has a trusted logo; the person and the source without a merchant key have none.
+		it('splits each year’s income by merchant, one source per company whatever names it pays under, and the rest by name', async () => {
+			// The employer has a trusted logo under both its names; the client, the person and the source without a merchant key have none.
 			const merchants = app.get<Repository<Merchant>>(getRepositoryToken(Merchant));
 			const logos = app.get<Repository<MerchantLogo>>(getRepositoryToken(MerchantLogo));
 			const image = Buffer.from('synthetic logo');
@@ -164,15 +165,17 @@ describe('Bank transaction history', () => {
 				}),
 			);
 			await merchants.save([
-				merchants.create({
-					accountId: ownerId,
-					key: 'example employer',
-					status: 'IDENTIFIED',
-					brand: 'Example Employer BV',
-					domain: logo.domain,
-					domainConfident: true,
-					logoId: logo.id,
-				}),
+				...['example employer', 'example payroll'].map((key) =>
+					merchants.create({
+						accountId: ownerId,
+						key,
+						status: 'IDENTIFIED',
+						brand: 'Example Employer BV',
+						domain: logo.domain,
+						domainConfident: true,
+						logoId: logo.id,
+					}),
+				),
 				merchants.create({accountId: ownerId, key: 'jane example', status: 'NONE'}),
 			]);
 			const config = app.get(ConfigService);
@@ -187,13 +190,20 @@ describe('Bank transaction history', () => {
 					agent.get(CASH_FLOW).query(query).expect(200),
 				]);
 
+				// An identified merchant groups by its brand, any other by its key, as the list's Merchant filter does.
 				const employer = {
-					key: 'INCOME:example employer',
-					label: 'Example Employer',
+					key: `b_${md5('example employer bv')}`,
+					label: 'Example Employer BV',
 					merchantLogoUrl: `/merchant-logos/${logo.id}/${logo.version}`,
 					category: 'INCOME',
-					// An identified merchant groups by its brand, any other by its key, as the list's Merchant filter does.
 					merchantGroupId: `b_${md5('example employer bv')}`,
+				};
+				const client = {
+					key: `k_${md5('example client')}`,
+					label: 'Example Client',
+					merchantLogoUrl: null,
+					category: 'INCOME',
+					merchantGroupId: `k_${md5('example client')}`,
 				};
 				const stall = {
 					key: 'Market Stall',
@@ -203,7 +213,7 @@ describe('Bank transaction history', () => {
 					merchantGroupId: null,
 				};
 				const person = {
-					key: 'INCOME:jane example',
+					key: `k_${md5('jane example')}`,
 					label: 'Jane Example',
 					merchantLogoUrl: null,
 					category: 'TRANSFER_IN',
@@ -218,9 +228,10 @@ describe('Bank transaction history', () => {
 							start: '2025-01-01',
 							end: '2025-12-31',
 							complete: false,
-							total: '2025.00',
+							total: '3525.00',
 							parts: [
 								{...employer, amount: '2000.00', count: 2},
+								{...client, amount: '1500.00', count: 1},
 								{...stall, amount: '25.00', count: 1},
 							],
 						},
@@ -260,6 +271,10 @@ describe('Bank transaction history', () => {
 							0,
 						);
 						expect([part.key, cents]).toEqual([part.key, Math.round(Number(part.amount) * 100)]);
+						if (!part.merchantGroupId) continue;
+						// Its details panel shows the same name and logo.
+						const {body: merchant} = await agent.get(`/merchants/${part.merchantGroupId}`).expect(200);
+						expect(merchant).toMatchObject({name: part.label, logoUrl: part.merchantLogoUrl});
 					}
 			} finally {
 				config.set('MERCHANT_LOGOS_ENABLED', false);

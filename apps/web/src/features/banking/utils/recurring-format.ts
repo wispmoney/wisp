@@ -1,4 +1,4 @@
-import type {RecurringSeries} from '@wisp/contracts';
+import type {RecurringPriceChange, RecurringSeries} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
 
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
@@ -73,6 +73,16 @@ export const signed = ({direction}: Pick<RecurringSeries, 'direction'>, text: st
 /** A rise is a warning for a bill and good news for income. */
 export const riseTone = ({direction}: Pick<RecurringSeries, 'direction'>) =>
   direction === 'INCOME' ? ('success' as const) : ('warning' as const);
+
+export const newSeriesTitle = (name: string) => `New recurring payment: ${name}`;
+
+export function priceChangeTitle(
+  {name, currency}: Pick<RecurringSeries, 'name' | 'currency'>,
+  {amount}: RecurringPriceChange,
+) {
+  const value = Number(amount);
+  return `${name} went ${value < 0 ? 'down' : 'up'} ${formatMoney(Math.abs(value), currency)}`;
+}
 
 export function formatPriceChange(
   {amount, since}: {amount: string; since: string},

@@ -65,7 +65,7 @@ The connection that holds an owner's imported accounts, beside their live bank c
 _Avoid_: file connection; naming this connection "statement files" (the files themselves are statement files)
 
 **Import reminder**:
-An owner's monthly email for one of their imported-files accounts, off until they turn it on in Settings › Notifications, on a day of the month they choose from 1 to 28. A reminder day within 14 days after an import into that account sends nothing and counts for nothing. It stops after two in a row with no import into that account, and that account's next import starts it again; the link in each email turns it off without logging in. Only accounts made after import reminders existed get the Getting started step that sets one. Separately, Home lists an imported-files account whose newest import is more than 35 days old as a statement to import.
+An owner's monthly email for one of their imported-files accounts, off until they turn it on in Settings › Notifications, on a day of the month they choose from 1 to 28. A reminder day within 14 days after an import into that account sends nothing and counts for nothing. It stops after two in a row with no import into that account, and that account's next import starts it again; the link in each email turns it off without logging in. Only accounts made after import reminders existed are asked on Home to set one. Separately, Home lists an imported-files account whose newest import is more than 35 days old as a statement to import.
 _Avoid_: statement reminder, nudge, digest
 
 **Inactive account**:
@@ -84,6 +84,10 @@ _Avoid_: link, merge, combine
 An owner's choice that one of their transactions counts in no total (spending, income, merchants, recurring payments, the AI assistant's reads), as own transfers and currency exchanges never do; the transaction stays in their list, marked as left out, and in their balances, because the money did move. Putting it back counts it again.
 _Avoid_: exclude, hide, ignore
 
+**Left over**:
+What came in during a period minus what went out, below zero when more went out. It counts what the spending and income totals count, so internal movements and what is left out of totals are not in it. Insights headlines it for periods that have ended: while one runs, income that comes late in it would make it look like a shortfall, so only the chart's reading names it, marked "so far". The usual left over is the average of the newest six complete months before, shown once three exist.
+_Avoid_: kept, saved, net, surplus
+
 **Main currency**:
 The one currency an owner's totals are shown in; amounts in other currencies are converted into it.
 _Avoid_: reporting currency (in the UI), base currency, currency for totals
@@ -99,6 +103,10 @@ _Avoid_: excluded, internal account
 **Note**:
 An owner's own free text on one of their transactions. It goes with the transaction and changes nothing Wisp computes.
 _Avoid_: comment, memo, description
+
+**One-off purchase**:
+A payment in the biggest 5% of the owner's own purchases over the 12 months up to the end of the period shown, that belongs to no recurring payment. Money sent to a person or another account is not a purchase. Insights lists one without a category too; Home's Stands out names it once it has one. An owner with fewer than 60 purchases in that time has no such bar: their biggest ones outside recurring payments count.
+_Avoid_: large purchase, big expense, outlier
 
 **Operator**:
 The account that runs Wisp, set by ops and never through the app. It opens the stats page only from a session that passed two-factor authentication.
@@ -120,6 +128,10 @@ _Avoid_: to check, need a look, rows to check
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
 _Avoid_: re-authorize, renew consent
 
+**Recurring change**:
+A bill whose price went up or down in a month, or a new recurring payment first made in it, shown on Insights at that month's price. Wisp calls one new only when the account's data goes back far enough to show that no earlier payment is missing.
+_Avoid_: price alert, subscription change
+
 **Recurring payment**:
 A series of payments to or from one merchant that Wisp finds repeating on a rhythm, such as monthly or yearly, listed on Recurring with when the next one is due. The owner can hide one with "Hide from recurring bills and totals", which folds it away on Recurring and takes it out of Recurring's totals only; its transactions still count everywhere else. One that stopped is ended. Code and the API call it a recurring series.
 _Avoid_: subscription, standing order
@@ -135,6 +147,10 @@ _Avoid_: sign-up cap, freeze, closed beta
 **Source tag**:
 Where an account's owner came from, saved at sign-up: the `ref` the visitor's link carried and the host of the site that sent them. An account with neither is "direct".
 _Avoid_: campaign, UTM, attribution
+
+**Stands out**:
+What is unusual for the owner this month, shown on Home as at most four lines: a category well above or below what they spent by the same day in earlier months, a recurring payment that went up, a new recurring payment, or a one-off purchase. It is always measured against the owner's own spending, never a fixed amount. Recurring payments are left out of the category comparison.
+_Avoid_: anomaly, alert, insight
 
 **Support banner**:
 One line of text the operator sets for every owner and visitor when something is broken or the operator is away. It shows on Help and at the top of Settings; empty means none. Owners whose data is affected are also emailed.
@@ -161,7 +177,7 @@ An owner's transactions that wait for them to pick a category: those the AI coul
 _Avoid_: to check, to review, needs review, needs attention, not categorized
 
 **Usual pace**:
-How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. This month's spending is compared with it up to the last covered day.
+How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, and a year with the newest three complete years before it, shown once two exist.
 _Avoid_: baseline, typical spending, average month
 
 **Verified bank**:

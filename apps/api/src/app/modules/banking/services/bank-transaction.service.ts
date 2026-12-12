@@ -142,6 +142,17 @@ export class BankTransactionService {
 		return response;
 	}
 
+	/** The owner's transactions with these ids, in the ids' order; an id that is not theirs is left out. */
+	async findByIds(accountId: Account['id'], ids: readonly string[]): Promise<BankTransactionResponse[]> {
+		if (ids.length === 0) return [];
+		const transactions = await this.createOwnerScopedQuery(accountId)
+			.andWhere('transaction.id IN (:...ids)', {ids})
+			.getMany();
+		const order = new Map(ids.map((id, index) => [id, index]));
+		transactions.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+		return this.toResponses(accountId, transactions);
+	}
+
 	async getRecurring(
 		accountId: Account['id'],
 		id: BankTransaction['id'],

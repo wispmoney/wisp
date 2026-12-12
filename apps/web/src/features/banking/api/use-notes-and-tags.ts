@@ -51,8 +51,7 @@ function refreshFiltered(
   ]);
 }
 
-const tagTotals = ({queryKey}: {queryKey: readonly unknown[]}) =>
-  queryKey[1] === 'tag-monthly-totals';
+const tagTotals = ({queryKey}: {queryKey: readonly unknown[]}) => queryKey[1] === 'tag-spending';
 
 const searches = (filters: BankTransactionFilterParams) => !!filters.search?.trim();
 const filtersByTag = (filters: BankTransactionFilterParams) => !!filters.tagIds?.length;

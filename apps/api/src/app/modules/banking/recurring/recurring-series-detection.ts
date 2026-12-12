@@ -72,9 +72,12 @@ export type UndatedRecurringSeries = {
 	 */
 	anchorDay: number | null;
 	priceChange: RecurringPriceChange | null;
-	priceHistory: RecurringPriceRun[] | null;
+	priceHistory: PriceRun[] | null;
 	category: BankTransactionCategory | null;
 };
+
+/** `firstAmount` is the price the run began at, which later drift inside it leaves alone. */
+export type PriceRun = RecurringPriceRun & {firstAmount: string};
 
 /** A detected history rendered on one date; never stored as the recognition result. */
 export type DetectedRecurringSeries = UndatedRecurringSeries & {
@@ -173,7 +176,7 @@ const AMOUNT_TOLERANCE_CENTS = 200n;
 const PRICE_CHANGE: Threshold = {percent: 5n, cents: 50n};
 const PRICE_CHANGE_SHOWN_PAYMENTS = 3;
 /** A payment over 50% and 5.00 away from the shown price is a one-off until a similar amount follows it. */
-const SPIKE: Threshold = {percent: 50n, cents: 500n};
+export const SPIKE: Threshold = {percent: 50n, cents: 500n};
 /** A jump that matches one of this many payments before it is an amount already paid, not a one-off. */
 const REPEAT_LOOKBACK_PAYMENTS = 3;
 const RECENT_PAYMENTS = 6;
@@ -204,6 +207,12 @@ export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRe
 		priceChange: status === 'ACTIVE' ? entry.priceChange : null,
 		monthlyEquivalent: paidThisMonth ? entry.paidMonthlyEquivalent : entry.usualMonthlyEquivalent,
 	};
+}
+
+/** The earliest day a payment before the first one could have been made, had the series run already. */
+export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' | 'firstDate'>): string {
+	const {nominalDays, toleranceDays} = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
+	return addDays(entry.firstDate, -(nominalDays + toleranceDays));
 }
 
 export function expectedDatesThrough(entry: UndatedRecurringSeries, until: string): string[] {
@@ -1243,7 +1252,7 @@ function shownPayment(rows: readonly RecurringCandidate[]): RecurringCandidate {
 	return shown;
 }
 
-type Threshold = {percent: bigint; cents: bigint};
+export type Threshold = {percent: bigint; cents: bigint};
 
 function exceeds(amount: bigint, price: bigint, {percent, cents}: Threshold): boolean {
 	const distance = abs(amount - price);
@@ -1267,7 +1276,7 @@ function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandid
  * starts one. A lone payment between two runs, or a newest one the series does not show yet, is a one-off: it counts in
  * the run before it, and the runs on either side join when their prices match. Each run reads its last price.
  */
-function priceHistory(rows: readonly RecurringCandidate[]): RecurringPriceRun[] {
+function priceHistory(rows: readonly RecurringCandidate[]): PriceRun[] {
 	const steps: RecurringCandidate[][] = [];
 	for (const row of rows) {
 		const step = steps[steps.length - 1];
@@ -1294,6 +1303,7 @@ function priceHistory(rows: readonly RecurringCandidate[]): RecurringPriceRun[] 
 	if (runs.length === 0) runs.push({priced: carried, all: carried});
 	return runs.map(({priced, all}) => ({
 		amount: formatCents(priced[priced.length - 1].amountCents),
+		firstAmount: formatCents(priced[0].amountCents),
 		from: all[0].date,
 		to: all[all.length - 1].date,
 		count: all.length,
@@ -1379,7 +1389,7 @@ function addDays(date: string, days: number): string {
 	return new Date(toDayNumber(date) * DAY_MS + Math.round(days) * DAY_MS).toISOString().slice(0, 10);
 }
 
-function toDayNumber(date: string): number {
+export function toDayNumber(date: string): number {
 	return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / DAY_MS;
 }
 

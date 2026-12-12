@@ -2,9 +2,14 @@
 import {expect, test} from '@playwright/test';
 
 import {
+  NEUTRAL_SLICE_COLOR,
+  OTHER_SLICE_COLOR,
+} from '../../src/features/insights/utils/spending-slices';
+import {
   type Theme,
   blocks,
   css,
+  fromOklab,
   lookup,
   mixOklab,
   paint,
@@ -30,7 +35,7 @@ const over = (top: string, alpha: number, below: string) =>
     .join('')}`;
 
 type Ground = string | {color: string; alpha: number; over: Ground; oklab?: true};
-type Pair = {fg: string; on: Ground[]; min: 4.5 | 3; job: string};
+type Pair = {fg: string; alpha?: number; on: Ground[]; min: 4.5 | 3; job: string};
 
 const TEXT = 4.5;
 const GRAPHIC = 3;
@@ -48,8 +53,6 @@ const rowStates = (theme: Theme): Ground[] =>
   );
 /** The soft fill (`sunk`) is translucent, so it is measured over each surface it sits on. */
 const SUNK: Ground[] = PAGES.map((page) => ({color: 'sunk', alpha: 1, over: page}));
-/** Heat-table cells tint up to 45% of `chart-heat` behind their amount. */
-const HEAT_MAX_ALPHA = 0.45;
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 const TAGS = [...css.matchAll(/^\s*--color-tag-([\w-]+):/gm)].map((match) => match[1]);
 /** A tag's pill washes its colour into the card at a strength each theme sets (`tag-wash`). */
@@ -165,6 +168,13 @@ const pairs = (theme: Theme): Pair[] => {
     {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
     {fg: 'chart-primary', on: ['muted'], min: GRAPHIC, job: 'progress bar on its track'},
     {fg: 'chart-in', on: PAGES, min: GRAPHIC, job: 'money-in chart marks'},
+    {
+      fg: 'muted-foreground',
+      alpha: 0.7,
+      on: ['content', 'background'],
+      min: GRAPHIC,
+      job: 'the usual line',
+    },
     {fg: 'chart-in', on: ['muted'], min: GRAPHIC, job: 'money-in bar on its track'},
     {
       fg: 'chart-secondary-edge',
@@ -178,13 +188,8 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: "Recurring's month bar (paid, late)",
     })),
-    {
-      fg: 'foreground',
-      on: [{color: 'chart-heat', alpha: HEAT_MAX_ALPHA, over: 'card'}],
-      min: TEXT,
-      job: 'amount on the strongest heat-table cell',
-    },
     {fg: 'faint', on: ['card'], min: GRAPHIC, job: 'decorative icons beside text'},
+    {fg: 'faint', on: ['content'], min: GRAPHIC, job: 'months before the data starts'},
     ...['transaction-tile-foreground', ...CATEGORIES.map((category) => `category-${category}`)].map(
       (colour): Pair => ({
         fg: colour,
@@ -231,15 +236,36 @@ const groundName = (ground: Ground): string =>
 
 for (const theme of ['light', 'dark'] as const) {
   test(`every declared colour pair is readable in the ${theme} theme`, () => {
-    const failures = pairs(theme).flatMap(({fg, on, min, job}) =>
+    const failures = pairs(theme).flatMap(({fg, alpha = 1, on, min, job}) =>
       on.flatMap((ground) => {
-        const ratio = contrast(utility(fg, theme), groundColour(ground, theme));
+        const below = groundColour(ground, theme);
+        const ratio = contrast(over(utility(fg, theme), alpha, below), below);
         return ratio < min
           ? [`${fg} on ${groundName(ground)} (${job}): ${ratio.toFixed(2)}:1, needs ${min}:1`]
           : [];
       }),
     );
     expect(failures).toEqual([]);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in the ${theme} theme a slice of any brand's hue stands out from the page, and so do the grey slices, "Other" the quieter one`, () => {
+    const lightness = Number(lookup('--data-brand-lightness', theme));
+    const page = utility('content', theme);
+    const faint = Array.from({length: 360}, (_, hue) => {
+      const angle = (hue * Math.PI) / 180;
+      const color = fromOklab([lightness, 0.13 * Math.cos(angle), 0.13 * Math.sin(angle)]);
+      return {hue, ratio: contrast(color, page)};
+    }).filter(({ratio}) => ratio < GRAPHIC);
+    expect(faint).toEqual([]);
+
+    const [neutral, other] = [NEUTRAL_SLICE_COLOR, OTHER_SLICE_COLOR].map((color) => {
+      const [, token, strength] = /var\(--color-([\w-]+)\) (\d+%)/.exec(color) ?? [];
+      return contrast(mixOklab(utility(token, theme), percent(strength), page), page);
+    });
+    expect(other).toBeGreaterThanOrEqual(GRAPHIC);
+    expect(other).toBeLessThan(neutral);
   });
 }
 

@@ -157,6 +157,7 @@ const ResponsiveDialogContent = ({
   ...props
 }: ResponsiveDialogProps & {
   dismiss: Dismiss;
+  /** The content scrolls its own parts; a side sheet or its drawer then also leaves the padding to it. */
   ownScroll?: boolean;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   onCloseAutoFocus?: (event: Event) => void;
@@ -170,7 +171,12 @@ const ResponsiveDialogContent = ({
   return (
     <ResponsiveDialogContent
       ref={escapeRef}
-      className={className}
+      className={cn(
+        side &&
+          ownScroll &&
+          (isDesktop ? 'w-full max-w-lg gap-0 p-0' : 'max-h-[90dvh] overflow-hidden'),
+        className,
+      )}
       onInteractOutside={keepOpenForToasts}
       onEscapeKeyDown={escapeToTopmost}
       // Toasts move clear of a side sheet (index.css).

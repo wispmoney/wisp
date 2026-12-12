@@ -1,3 +1,5 @@
+import type {BreakdownInterval, ComparedSpending} from './dashboard.js';
+
 /** Longest tag name, in characters. */
 export const TAG_NAME_MAX_LENGTH = 40;
 
@@ -44,26 +46,24 @@ export type TagUpdateRequest = {name?: string; color?: TagColor};
  */
 export type TagMergeRequest = {intoTagId: string};
 
-/** `GET /tags/monthly-totals` query: calendar dates, each month from the one `from` falls in through `to`. */
-export type TagMonthlyTotalsQuery = {from: string; to: string};
-
-/** One tag's money in one month, on the definitions of `GET /bank-transactions/totals` filtered to that tag and month. */
-export type TagMonthTotal = {
-	tagId: string;
-	/** Spending net of refunds, positive. */
-	spending: string;
-	income: string;
-};
+/** A tag's spending in a period: the total of the list filtered to the tag, spending, and `start` to `through`. */
+export type TagSpendingItem = Tag & {
+	/** Nothing with this tag was spent before this period. */
+	isNew: boolean;
+} & ComparedSpending;
 
 /**
- * `GET /tags/monthly-totals`: per month, oldest first, the tags with money in it by name. A transaction with two tags counts
- * toward each. Months and tags with nothing counted are left out.
+ * `GET /tags/spending` (`PeriodSpendingQuery`): a month's or year's spending by tag, against the same earlier
+ * periods as `GET /bank-transactions/period-spending`. A transaction with two tags counts toward each, so the tags
+ * don't add up to the period's total.
  */
-export type TagMonthlyTotals = {
+export type TagSpending = {
 	baseCurrency: string | null;
-	months: Array<{
-		/** The month's first day, `YYYY-MM-01`. */
-		month: string;
-		tags: TagMonthTotal[];
-	}>;
+	interval: BreakdownInterval;
+	start: string;
+	end: string;
+	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
+	through: string | null;
+	/** Largest first. One that nets to zero is left out. */
+	tags: TagSpendingItem[];
 };

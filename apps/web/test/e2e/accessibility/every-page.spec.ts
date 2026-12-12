@@ -37,7 +37,7 @@ const PAGES: PageScan[] = [
     visitor: 'seeded owner',
     ready: (page) =>
       page
-        .getByRole('region', {name: 'Recent transactions'})
+        .getByRole('region', {name: 'Latest transactions'})
         .getByRole('link', {name: /^Coffee shop/}),
   },
   {
@@ -48,14 +48,8 @@ const PAGES: PageScan[] = [
   {
     route: '/insights/',
     visitor: 'seeded owner',
-    open: '/insights?period=all',
-    ready: (page) => page.getByRole('link', {name: /^August 2026: in €100/}),
-  },
-  {
-    route: '/insights/months/$month',
-    visitor: 'seeded owner',
-    open: '/insights/months/2026-08',
-    ready: (page) => page.getByText('32% of income'),
+    open: '/insights?period=2026-08',
+    ready: (page) => page.getByRole('region', {name: 'By category'}).getByRole('link').first(),
   },
   {
     route: '/insights/categories/$category',
@@ -184,6 +178,7 @@ const NOT_SCANNED: Record<string, string> = {
   '/settings': 'the layout around every Settings page, scanned with each of them',
   '/settings/account/': 'moves to Settings › Profile',
   '/bank-connections/': 'moves to Accounts',
+  '/insights/months/$month': 'moves to Insights',
   '/bank-transactions/': 'moves to Transactions',
   '/verify-email-change': "sends the link's code and moves to Settings › Profile",
 };

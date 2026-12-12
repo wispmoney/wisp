@@ -138,7 +138,6 @@
   --color-chart-primary: var(--chart-primary);
   --color-chart-secondary: var(--chart-secondary);
   --color-chart-secondary-edge: var(--chart-secondary-edge);
-  --color-chart-heat: var(--chart-heat);
   --color-chart-in: var(--chart-in);
 
   --color-transaction-tile-foreground: var(--transaction-tile-foreground);
@@ -527,8 +526,9 @@
 
     --data-series-primary: var(--grey-10a);
     --data-series-secondary: var(--grey-7);
-    --data-heat: var(--graphite);
     --data-in: var(--green-chart);
+    /* OKLCH lightness of a brand's hue in a chart: the middle of the category colours'. */
+    --data-brand-lightness: 0.56;
 
     --categoryColor-housing: var(--hue-housing);
     --categoryColor-home-improvement: var(--hue-home-improvement);
@@ -615,9 +615,8 @@
 
     --data-series-primary: var(--graphite-dark);
     --data-series-secondary: var(--grey-dark-6);
-    /* Dimmer than graphite, so light text stays readable on the strongest heat cell. */
-    --data-heat: var(--grey-dark-8);
     --data-in: var(--green-dark-11);
+    --data-brand-lightness: 0.765;
 
     --categoryColor-housing: var(--hue-dark-housing);
     --categoryColor-home-improvement: var(--hue-dark-home-improvement);
@@ -710,8 +709,6 @@
     --chart-primary: var(--data-series-primary);
     --chart-secondary: var(--data-series-secondary);
     --chart-secondary-edge: var(--borderColor-emphasis);
-    /* Heat-table cells: this colour at 5–45% behind the cell's amount. */
-    --chart-heat: var(--data-heat);
     --chart-in: var(--data-in);
 
     --transaction-tile-foreground: var(--fgColor-muted);

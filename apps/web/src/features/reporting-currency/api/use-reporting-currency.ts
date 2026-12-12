@@ -111,6 +111,14 @@ export function useFiguresCurrencyAccepted() {
   return (currency: string | null | undefined) => figuresCurrencyAccepted(settings, currency);
 }
 
+/** For a page that shows its headings before the settings are in and reads them itself: its figures wait for them. */
+export function useSettledCurrencyAccepted() {
+  const query = useQuery({...reportingCurrencyQueryOptions, enabled: false});
+  const known = reportingCurrencyKnown(query);
+  return (currency: string | null | undefined) =>
+    known && figuresCurrencyAccepted(query.data, currency);
+}
+
 /**
  * Every currency a money response names: at its top, per page of a paged list, or per part (such as the recurring
  * bills and income lists). Rows deeper down name their own currency, not the reporting one.

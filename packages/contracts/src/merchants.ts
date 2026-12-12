@@ -1,5 +1,5 @@
-import type {BankTransactionCategoryFilterValue} from './categories.js';
-import type {CashFlowInterval} from './dashboard.js';
+import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
+import type {CashFlowInterval, ComparedSpending, SpendingComparison} from './dashboard.js';
 
 /**
  * A merchant group's id: `b_` plus the MD5 of the lowercased company (or brand, until one is named) for merchants
@@ -19,9 +19,8 @@ export const MERCHANT_LIST_DEFAULT_LIMIT = 50;
 export const MERCHANT_LIST_MAX_LIMIT = 100;
 export const MERCHANT_SEARCH_MAX_LENGTH = 200;
 export const MERCHANT_RANKING_DEFAULT_LIMIT = 50;
-export const MERCHANT_RANKING_MAX_LIMIT = 200;
-/** Earlier periods the ranking's usual amount averages. */
-export const MERCHANT_RANKING_BASELINE_PERIODS = 6;
+/** More than an owner pays in a year, so Insights reads them all at once. */
+export const MERCHANT_RANKING_MAX_LIMIT = 50_000;
 
 /**
  * Money with one merchant group in the owner's base currency, as decimal strings with two places. Own transfers and
@@ -125,33 +124,38 @@ export type MerchantRankingQuery = {
 	interval: CashFlowInterval;
 	/** Any day in the ranked period. */
 	period: string;
-	/** The client's local date; a running period is ranked through this day. */
+	/** The client's local date, on or after the period's first day. */
 	asOf: string;
+	/** How many of the top groups to leave out, to read on after them. */
 	limit?: number;
 };
 
 export type MerchantRankingItem = Pick<MerchantGroupListItem, 'id' | 'name' | 'kind' | 'logoUrl'> & {
-	spent: string;
+	/** Every row of the group in the period, as the filtered transaction list counts them. */
 	count: number;
-	/**
-	 * Average spent in the earlier periods, each counted through the same day of its period while the ranked one is
-	 * running; null without earlier periods.
-	 */
-	usual: string | null;
-	/** `spent` minus `usual`; null without earlier periods. */
-	change: string | null;
-};
+	/** The logo's main colour as `#rrggbb`; null without a logo, or when it has too little colour. */
+	logoColor: string | null;
+	/** The category most of its spending in the period went to; null when none of that has a category. */
+	mainCategory: BankTransactionCategory | null;
+	/** Nothing was paid to it before this period. */
+	isNew: boolean;
+} & ComparedSpending;
 
-/** `GET /merchants/ranking`: groups with net spending in the period, most spent first. */
+/**
+ * `GET /merchants/ranking`: groups with net spending in the period, most spent first, against the same earlier periods
+ * as `GET /bank-transactions/period-spending`.
+ */
 export type MerchantRanking = {
 	baseCurrency: string | null;
 	interval: CashFlowInterval;
 	start: string;
 	end: string;
-	/** The last day counted: `end`, or `asOf` while the period is running. */
-	through: string;
-	/** The earlier periods `usual` averages, oldest first; none before the first booked transaction. */
-	baselinePeriods: string[];
+	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
+	through: string | null;
+	/** The first days of the periods each comparison averages, oldest first; null without that comparison. */
+	comparedPeriods: Record<SpendingComparison, string[] | null>;
+	/** What went to every ranked group, before `limit`. */
+	spending: string;
 	merchants: MerchantRankingItem[];
 	/** Groups with net spending in the period, before `limit`. */
 	total: number;

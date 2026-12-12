@@ -22,23 +22,37 @@ import {monthDates} from '@/features/dashboard/utils/month';
 import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
+import {useHistoryMonths} from '../api/use-history-months';
 import {useInsightsHistory} from '../api/use-insights-history';
-import type {InsightsPeriodSearch} from '../types/insights-search';
+import {usePeriodSpending} from '../api/use-period-spending';
+import type {InsightsSearch, InsightsSubPageSearch} from '../types/insights-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
-import {periodSearch} from '../utils/insights-links';
-import {formatPeriodSpan, periodMonths, periodOptions} from '../utils/insights-period';
+import {insightsSearch, periodSearch} from '../utils/insights-links';
+import {
+  calendarPeriod,
+  formatPeriodSpan,
+  periodMonths,
+  periodOptions,
+} from '../utils/insights-period';
+import {insightsPeriod} from '../utils/spending-period';
 import {CategoryBars} from './category-bars';
 import {InsightsBackLink} from './insights-back-link';
-import {InsightsGate} from './insights-page';
+import {InsightsGate} from './insights-gate';
 import {PeriodPicker} from './period-picker';
 
 const TOP = 6;
 
-export function CategoryPage({category, search}: {category: string; search: InsightsPeriodSearch}) {
+export function CategoryPage({
+  category,
+  search,
+}: {
+  category: string;
+  search: InsightsSubPageSearch;
+}) {
   const title = <CategoryTitle category={category} search={search} />;
   return (
     // One provider for the page, so moving between figures shows the next tip without a new delay.
@@ -58,7 +72,7 @@ export function CategoryPage({category, search}: {category: string; search: Insi
               description='The address names a category that does not exist.'
             >
               <Button variant='outline' asChild>
-                <Link to='/insights' search={search}>
+                <Link to='/insights' search={insightsSearch(search)}>
                   Open Insights
                 </Link>
               </Button>
@@ -76,7 +90,7 @@ function CategoryTitle({
   span,
 }: {
   category: string;
-  search: InsightsPeriodSearch;
+  search: InsightsSubPageSearch;
   span?: string;
 }) {
   return (
@@ -97,62 +111,78 @@ function CategoryReport({
   search,
 }: {
   category: BankTransactionCategoryFilterValue;
-  search: InsightsPeriodSearch;
+  search: InsightsSubPageSearch;
 }) {
   const today = useLocalDate();
   const thisMonth = today.slice(0, 7);
-  const history = useInsightsHistory(today);
-  const {overview, breakdowns} = history;
+  const {history} = useHistoryMonths(today);
   const navigate = useNavigate();
   const router = useRouter();
-  const firstMonth = overview?.months[0]?.month ?? thisMonth;
+  const firstMonth = history?.months[0] ?? thisMonth;
   const {period, from, to} = periodMonths(search.period?.toString(), firstMonth, thisMonth);
-  const options = periodOptions(firstMonth, thisMonth);
-  const kept = periodSearch(period);
+  const options = periodOptions(firstMonth, thisMonth, period);
   const end = monthDates(to).to;
-  const range = {from: `${from}-01`, to: end < today ? end : today};
-  const figures = breakdowns
-    ? categoryBars(breakdowns.categories, category, from, to, {
+  const lastDay = end < today ? end : today;
+  const calendar = calendarPeriod(period, thisMonth);
+  const counted = usePeriodSpending(
+    calendar?.interval ?? 'month',
+    calendar?.start ?? `${thisMonth}-01`,
+    today,
+    !!history && !!calendar,
+  );
+  // Insights counts a month or year through its last covered day, so this page of it stops there too.
+  const through = (calendar && counted.spending?.through) ?? lastDay;
+  const waiting = !history || (!!calendar && !counted.spending && !counted.isError);
+  const read = useInsightsHistory(today, through < lastDay ? through : undefined);
+  const categories = waiting ? null : read.categories;
+  const kept = {...periodSearch(period), compare: search.compare, tab: search.tab};
+  const monthSearch = (month: string): InsightsSearch => ({
+    period: insightsPeriod(month, today),
+    compare: search.compare,
+  });
+  const range = waiting ? null : {from: `${from}-01`, to: through};
+  const figures = categories
+    ? categoryBars(categories, category, from, to, {
         monthHref: (month) =>
-          router.buildLocation({to: '/insights/months/$month', params: {month}, search: kept}).href,
+          router.buildLocation({to: '/insights', search: monthSearch(month)}).href,
         yearHref: (year) =>
           router.buildLocation({
             to: '/insights/categories/$category',
             params: {category},
-            search: periodSearch(year),
+            search: {...kept, ...periodSearch(year)},
           }).href,
       })
     : null;
   const open = (bar: CategoryBar) =>
     void navigate(
       bar.unit === 'month'
-        ? {to: '/insights/months/$month', params: {month: bar.key}, search: kept}
+        ? {to: '/insights', search: monthSearch(bar.key)}
         : {
             to: '/insights/categories/$category',
             params: {category},
-            search: periodSearch(bar.key),
+            search: {...kept, ...periodSearch(bar.key)},
           },
     );
   const setPeriod = (next: string) =>
     void navigate({
       to: '/insights/categories/$category',
       params: {category},
-      search: periodSearch(next),
+      search: {...periodSearch(next), compare: search.compare, tab: search.tab},
     });
-  const span = overview ? formatPeriodSpan(from, to) : ' ';
-  const currency = overview?.currency ?? null;
+  const span = waiting ? ' ' : formatPeriodSpan(from, through.slice(0, 7));
+  const currency = history?.currency ?? null;
 
-  if (history.isError || (!breakdowns && history.breakdownsError))
+  if (read.isError || (!categories && read.categoriesError))
     return (
       <>
         <CategoryTitle category={category} search={search} span={span} />
         <LoadErrorState
           title={`Couldn't load ${categoryLabel(category).toLowerCase()}`}
           error={shownFailure([
-            ...(history.isError ? [history.error] : []),
-            ...(breakdowns ? [] : [history.breakdownsError]),
+            ...(read.isError ? [read.error] : []),
+            ...(categories ? [] : [read.categoriesError]),
           ])}
-          onRetry={() => Promise.all([history.refetch(), history.refetchBreakdowns()])}
+          onRetry={() => Promise.all([read.refetch(), read.refetchCategories()])}
         />
       </>
     );
@@ -174,9 +204,9 @@ function CategoryReport({
             <h2 className='text-card-title'>Spending</h2>
             <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
               <Figure label='Spent'>{figures && wholeCents(figures.total, currency)}</Figure>
-              {(!figures || figures.usual !== null) && (
-                <Figure label='Usual month'>
-                  {figures?.usual != null && wholeCents(figures.usual, currency)}
+              {(!figures || figures.average !== null) && (
+                <Figure label='Average month'>
+                  {figures?.average != null && wholeCents(figures.average, currency)}
                 </Figure>
               )}
             </dl>
@@ -184,7 +214,7 @@ function CategoryReport({
               figures.bars.length > 1 && (
                 <CategoryBars
                   bars={figures.bars}
-                  usual={figures.unit === 'month' ? figures.usual : null}
+                  average={figures.unit === 'month' ? figures.average : null}
                   currency={currency}
                   onOpen={open}
                 />
@@ -193,13 +223,18 @@ function CategoryReport({
               <div aria-hidden='true' className='h-52 animate-pulse rounded-md bg-muted' />
             )}
           </Card>
-          <CategoryTransactions category={category} range={overview ? range : null} />
+          <CategoryTransactions category={category} range={range} />
         </div>
         <aside aria-label='Category rail' className='grid min-w-0 gap-3'>
           <CategoryMerchants
             category={category}
-            range={overview ? range : null}
-            onSelect={(merchant) => void navigate({to: '/insights', search: {...kept, merchant}})}
+            range={range}
+            onSelect={(merchant) =>
+              void navigate({
+                to: '/insights',
+                search: {...insightsSearch({...kept, tab: undefined}), merchant},
+              })
+            }
           />
         </aside>
       </div>
@@ -233,7 +268,7 @@ function CategoryMerchants({
     TOP,
     category,
   );
-  const accepted = useFiguresCurrencyAccepted();
+  const accepted = useSettledCurrencyAccepted();
   const page = data?.pages[0];
   // Another period's merchants, or ones in another currency, never stand under this period.
   const waiting =

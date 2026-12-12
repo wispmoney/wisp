@@ -12,6 +12,7 @@ import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-q
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
+import {SPIKE} from '../recurring/recurring-series-detection';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
 const FAILED = 'FAILED' satisfies BankTransactionCategorizationStatus;
@@ -45,6 +46,22 @@ export const SQL_INCOME = `(${SQL_COUNTED_IN_TOTALS} AND ${INDICATOR_SQL} = 'CRD
 export const SQL_OWN_TRANSFER_DEBIT = `("transaction"."ownTransferEvidence" IS NOT NULL AND ${INDICATOR_SQL} = 'DBIT' AND NOT ${SQL_LEFT_OUT} AND NOT ${SQL_HIDDEN_ACCOUNT})`;
 /** Rows a total would count but cannot yet, for want of a base-currency amount. */
 export const SQL_MISSING_BASE_AMOUNT = `(${SQL_COUNTED_IN_TOTALS} AND ${SQL_BASE_AMOUNT} IS NULL)`;
+
+/**
+ * A payment of one of the owner's recurring bills; binds `recurringBillParameters`. Detection reads booked rows only, so
+ * a pending payment to the payee of a bill counts as that bill's when the bill's next payment is nearer than its last,
+ * and its amount is near the last by detection's own share without its fixed amount: a small bill doubling is as unusual
+ * as a big one.
+ */
+export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM unnest(:latestBillPaymentIds::uuid[], :billsDueFrom::date[]) bill("paymentId", "dueFrom") JOIN "bank_transactions" latest ON latest."id" = bill."paymentId" WHERE "transaction"."date" >= bill."dueFrom" AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${SPIKE.percent} / 100)))`;
+export const recurringBillParameters = (bills: {
+	transactionIds: readonly string[];
+	due: ReadonlyArray<{latestTransactionId: string; from: string}>;
+}) => ({
+	billPaymentIds: bills.transactionIds,
+	latestBillPaymentIds: bills.due.map(({latestTransactionId}) => latestTransactionId),
+	billsDueFrom: bills.due.map(({from}) => from),
+});
 
 /** The SQL form of getMerchantKeyName: the stored merchant key without its direction. */
 export const SQL_MERCHANT_KEY_NAME = `substring("transaction"."merchantKey" from position(':' in "transaction"."merchantKey") + 1)`;

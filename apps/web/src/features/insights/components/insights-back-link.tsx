@@ -1,23 +1,13 @@
-import type {ReactNode} from 'react';
-
 import {SubPageBackLink} from '@/components/shared/layout/sub-page-back-link';
 
-import type {InsightsPeriodSearch} from '../types/insights-search';
+import type {InsightsSubPageSearch} from '../types/insights-search';
+import {insightsSearch} from '../utils/insights-links';
 
-export function InsightsBackLink({
-  search,
-  title,
-  centre,
-}: {
-  search: InsightsPeriodSearch;
-  title?: string;
-  centre?: ReactNode;
-}) {
+export function InsightsBackLink({search, title}: {search: InsightsSubPageSearch; title?: string}) {
   return (
     <SubPageBackLink
-      back={{to: '/insights', search, label: 'Insights'}}
+      back={{to: '/insights', search: insightsSearch(search), label: 'Insights'}}
       title={title}
-      centre={centre}
     />
   );
 }

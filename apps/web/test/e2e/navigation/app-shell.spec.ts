@@ -54,7 +54,8 @@ const cardState = (page: Page) =>
 test('the desktop sidebar reaches every page under its own tab title beside the content card, collapses for good and opens Settings', async ({
   page,
 }) => {
-  await page.setViewportSize({width: 1440, height: 900});
+  // Low enough that Home, two columns of rows, is longer than the window.
+  await page.setViewportSize({width: 1440, height: 560});
   await mockPages(page);
   await page.goto('/');
 
@@ -87,7 +88,7 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   const wide = (await boxOf(page.getByTestId('app-sidebar'))).width;
   const card = await cardState(page);
   expect(card).toMatchObject({
-    box: {x: wide, y: 8, width: 1440 - wide - 8, height: 900 - 16},
+    box: {x: wide, y: 8, width: 1440 - wide - 8, height: 560 - 16},
     border: '1px',
     scrolls: true,
     windowScrolls: false,
@@ -196,7 +197,7 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
       ]);
       return {...box, x: box.x - narrow.width, width: box.width + narrow.width};
     })
-    .toEqual({x: 0, y: 8, width: 1440 - 8, height: 900 - 16});
+    .toEqual({x: 0, y: 8, width: 1440 - 8, height: 560 - 16});
   await page.reload();
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
   await nav.getByRole('link', {name: 'Insights'}).click();
@@ -398,7 +399,7 @@ const tabLook = (tab: Locator, label: string) =>
   }, label);
 
 test.describe('on a tablet', () => {
-  test.use({viewport: {width: 1024, height: 768}, hasTouch: true, isMobile: true});
+  test.use({viewport: {width: 1024, height: 560}, hasTouch: true, isMobile: true});
 
   test("the content card scrolls natively, with the touch screen's own bar", async ({page}) => {
     await mockPages(page);

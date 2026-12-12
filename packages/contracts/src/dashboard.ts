@@ -15,7 +15,7 @@ export const MAX_RANGE_PERIODS = {day: 92, week: 104, month: 240, year: 20} as c
 export type BankTransactionSummaryQuery = {
 	/** `YYYY-MM`. */
 	month: string;
-	/** The client's local date; the current month is summarized through this day. */
+	/** The client's local date; no day after it is counted. */
 	asOf: string;
 };
 
@@ -43,14 +43,18 @@ export type BankTransactionSummaryCategory = {
 	category: BankTransactionCategoryFilterValue;
 	spending: string;
 	count: number;
-	/** Same-day average for the current month; whole-month average for a past month. */
+	/** Through the same day as `through` in each month until this one has ended, then whole months. */
 	baselineAverage: string | null;
 };
 
 /** `GET /bank-transactions/summary`. Money fields are decimal strings with two places in the owner's base currency. */
 export type BankTransactionSummary = {
 	month: string;
-	through: string;
+	/**
+	 * The last day counted: the month's last, or the last covered day when the month's data stops before it. Null when no
+	 * data reaches the month, which leaves every total at zero and nothing compared.
+	 */
+	through: string | null;
 	daysInMonth: number;
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
 	baseCurrency: string | null;
@@ -58,18 +62,23 @@ export type BankTransactionSummary = {
 	/** Rows in the period left out of the totals. */
 	excluded: {missingBaseAmount: number};
 	daily: SpendingPaceDay[];
+	/** The months the usual pace averages (`UsualPace`); empty, with its figures null, while there are too few. */
 	baseline: {
 		months: string[];
 		daily: BaselineDay[];
-		/** Same-day average for the current month; whole-month average for a past month. */
+		/** Through the same day as `through` in each month until this one has ended, then whole months. */
 		spendingByThrough: string | null;
-		/** Same comparison period as spendingByThrough; null with fewer than two baseline months. */
+		/** Same comparison period as spendingByThrough. */
 		spendingRangeByThrough: {low: string; high: string} | null;
-		/** Same-day average for the current month; whole-month average for a past month. */
+		/** Through the same day as `through` in each month until this one has ended, then whole months. */
 		incomeByThrough: string | null;
 	};
 	categories: BankTransactionSummaryCategory[];
 };
+
+/** How much of a calendar period the owner's data covers: every day of it, some, or none, whose zeros are unknown. */
+export const PERIOD_COVERAGES = ['whole', 'part', 'none'] as const;
+export type PeriodCoverage = (typeof PERIOD_COVERAGES)[number];
 
 export type BankTransactionCashFlowPeriod = {
 	/** First day of the period: a Monday, the 1st, or 1 January. */
@@ -78,6 +87,8 @@ export type BankTransactionCashFlowPeriod = {
 	end: string;
 	/** False when the period is cut at `to` or starts before the first booked transaction. */
 	complete: boolean;
+	/** Over the whole calendar period, so one still running is at most `part` until its last day. */
+	covered: PeriodCoverage;
 	spending: string;
 	income: string;
 	net: string;
@@ -121,7 +132,7 @@ export type BankBalanceTrend = {
 export const BREAKDOWN_INTERVALS = ['month', 'year'] as const;
 export type BreakdownInterval = (typeof BREAKDOWN_INTERVALS)[number];
 /**
- * `category`: spending (net of refunds) by category; `source`: income by merchant; `allCategories`: every transaction
+ * `category`: spending (net of refunds) by category; `source`: income by merchant, or by name without one; `allCategories`: every transaction
  * by its category in either direction, as the list's category filter matches them.
  */
 export const BREAKDOWN_DIMENSIONS = ['category', 'source', 'allCategories'] as const;
@@ -140,9 +151,9 @@ export type BankTransactionBreakdownQuery = {
 };
 
 export type BankTransactionBreakdownPart = {
-	/** The category (`UNCATEGORIZED` for a row with none or one the AI could not place), or for income the merchant key, falling back to the display name. */
+	/** The category (`UNCATEGORIZED` for a row with none or one the AI could not place), or for income the source: its merchant group, else its merchant key or display name, which the list's `incomeSource` filter takes. */
 	key: string;
-	/** The category again, or the source's most common display name. */
+	/** The category again, or the source's name: its merchant's, else its most common display name. */
 	label: string;
 	/**
 	 * Spending is positive; a part that only holds refunds is negative. `allCategories` keeps the ledger's sign (money
@@ -150,13 +161,13 @@ export type BankTransactionBreakdownPart = {
 	 */
 	amount: string;
 	count: number;
-	/** Sources only: the logo of the merchant of the source's latest income, null without a trusted one. */
+	/** Sources only: the merchant's logo, null without a merchant or a trusted one. */
 	merchantLogoUrl?: string | null;
 	/** Sources only: the latest income's category, the icon shown without a logo. */
 	category?: BankTransactionCategory | null;
 	/**
-	 * Sources only: the merchant group the list's `merchantGroup` filter takes, null for rows without a merchant key. A
-	 * group can hold several sources, as one brand or company can pay under several names.
+	 * Sources only: the merchant group the list's `merchantGroup` filter takes. A group is one source, whatever names it
+	 * pays under. Null for income without a merchant group.
 	 */
 	merchantGroupId?: string | null;
 };
@@ -181,6 +192,61 @@ export type BankTransactionBreakdown = {
 	by: BreakdownDimension;
 	/** Every period from the first booked transaction (or `from`) through `to`, including empty ones. */
 	periods: BankTransactionBreakdownPeriod[];
+};
+
+/** What a period's spending can be compared with: the usual period, the one before it, or a month's year before. */
+export const SPENDING_COMPARISONS = ['usual', 'previous', 'lastYear'] as const;
+export type SpendingComparison = (typeof SPENDING_COMPARISONS)[number];
+
+/** `GET /bank-transactions/period-spending` query. */
+export type PeriodSpendingQuery = {
+	interval: BreakdownInterval;
+	/** Any day in the period. */
+	period: string;
+	/** The client's local date, on or after the period's first day. */
+	asOf: string;
+};
+
+/**
+ * Spending in the period and in what it is compared with: whole periods once the period has ended, else each through
+ * the same date as `through`. A figure is null without that comparison, and always for a row whose earlier spending
+ * says nothing (refunds, uncategorized).
+ */
+export type ComparedSpending = {spending: string} & Record<SpendingComparison, string | null>;
+
+export type PeriodSpendingCategory = {
+	category: BankTransactionCategoryFilterValue;
+	count: number;
+	/** Nothing was spent on it before this period. Never for refunds and uncategorized. */
+	isNew: boolean;
+} & ComparedSpending;
+
+/**
+ * `GET /bank-transactions/period-spending`: a month's or year's spending by category, against earlier periods. Only
+ * complete periods are compared with: ones the owner's data covers from the first day to the last.
+ */
+export type PeriodSpending = {
+	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
+	baseCurrency: string | null;
+	interval: BreakdownInterval;
+	start: string;
+	end: string;
+	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
+	through: string | null;
+	/** The owner's first transaction; null without any. */
+	firstDate: string | null;
+	/** The last day up to `asOf` that their data covers, also after `end`; null with none. */
+	lastCoveredDay: string | null;
+	/**
+	 * The first days of the periods each comparison averages, oldest first, and their whole spending. Usual is null under
+	 * `MIN_USUAL_PERIODS` complete periods, `lastYear` for a year, and all of them without a counted day.
+	 */
+	comparisons: Record<SpendingComparison, {periods: string[]; wholePeriod: string} | null>;
+	total: ComparedSpending;
+	/** Largest first, refunds last; they add up to the total. One that nets to zero is left out. */
+	categories: PeriodSpendingCategory[];
+	/** Categories with nothing spent in the period and something in a period it is compared with, in no order. */
+	unspentCategories: Array<Pick<PeriodSpendingCategory, 'category'> & ComparedSpending>;
 };
 
 /** `GET /bank-transactions/review-counts`. */
@@ -237,6 +303,13 @@ export type HomeReadQuery = {
 export const USUAL_PACE_MONTHS = 6;
 /** The usual pace is left out while fewer complete months than this exist. */
 export const MIN_USUAL_PACE_MONTHS = 2;
+/** How many complete periods before it a period's usual spending averages, at most. */
+export const USUAL_PERIODS = {week: 6, month: USUAL_PACE_MONTHS, year: 3} as const satisfies Record<
+	CashFlowInterval,
+	number
+>;
+/** A period's usual spending is left out while fewer complete periods than this exist. */
+export const MIN_USUAL_PERIODS = MIN_USUAL_PACE_MONTHS;
 
 /**
  * The usual pace: the average of the complete months before this one (the newest `USUAL_PACE_MONTHS` at most), each

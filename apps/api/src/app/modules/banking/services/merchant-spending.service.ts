@@ -1,9 +1,10 @@
 import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
+	BANK_TRANSACTION_UNCATEGORIZED,
+	type BankTransactionCategory,
 	type BankTransactionCategoryFilterValue,
 	MERCHANT_LIST_DEFAULT_LIMIT,
-	MERCHANT_RANKING_BASELINE_PERIODS,
 	MERCHANT_RANKING_DEFAULT_LIMIT,
 	type MerchantGroup,
 	type MerchantGroupKind,
@@ -27,22 +28,21 @@ import {
 } from '../api/constants/banking-messages.constants';
 import {CARD_PREFIX_PATTERN, normalizeBankTransactionText} from '../bank-transaction-display';
 import {BankTransaction} from '../bank-transaction.entity';
-import {addDays} from '../banking.utils';
 import {getBankTransactionMerchantKey, getMerchantKeyName} from '../categorization/bank-transaction-merchant-key';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
-	averageCents,
 	divideRounded,
 	formatCents,
-	nextPeriodStart,
 	periodStart,
 	periodStarts,
 	periodWindows,
 } from '../summary/bank-transaction-summary';
+import {addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {
 	SQL_BASE_AMOUNT,
+	SQL_CATEGORY_KEY,
 	SQL_INCOME,
 	SQL_INTERNAL,
 	SQL_MERCHANT_GROUP,
@@ -55,6 +55,7 @@ import {
 	findFirstTransactionDate,
 	sqlMerchantGroupName,
 } from './bank-transaction-filters';
+import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
 
 /** Each amount rounded to minor units before summing; monetary SQL results are never converted to Number. */
 const CENTS = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
@@ -77,7 +78,9 @@ type VariantRow = {
 	lastPaymentDate: string | null;
 };
 
-type Group = Omit<MerchantGroup, 'baseCurrency'> & {spentCents: bigint};
+type SpendingRow = {key: string; date: string; category: BankTransactionCategoryFilterValue; cents: bigint};
+
+type Group = Omit<MerchantGroup, 'baseCurrency'> & {spentCents: bigint; logoColor: string | null};
 
 /**
  * Money paid to and received from one merchant group: every merchant key identified with one company, or a single
@@ -90,6 +93,7 @@ export class MerchantSpendingService {
 		@InjectRepository(BankTransaction)
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly merchantLogoService: MerchantLogoService,
+		private readonly dataCoverageService: DataCoverageService,
 	) {}
 
 	async list(
@@ -117,8 +121,16 @@ export class MerchantSpendingService {
 		const baseCurrency = totalsCurrency(owner);
 		const [group] = await this.withLogos(accountId, await this.findGroups(accountId, [groupId]));
 		if (!group) throw new NotFoundException(MERCHANT_NOT_FOUND);
-		const {spentCents: _spentCents, ...response} = group;
+		const {spentCents: _spentCents, logoColor: _logoColor, ...response} = group;
 		return {...response, baseCurrency};
+	}
+
+	async findNamesAndLogos(
+		accountId: string,
+		groupIds: readonly string[],
+	): Promise<Map<string, Pick<MerchantGroup, 'name' | 'logoUrl'>>> {
+		const groups = await this.withLogos(accountId, await this.findGroups(accountId, groupIds));
+		return new Map(groups.map(({id, name, logoUrl}) => [id, {name, logoUrl}]));
 	}
 
 	async getPeriods(
@@ -162,63 +174,20 @@ export class MerchantSpendingService {
 		return {baseCurrency, interval, periods};
 	}
 
-	/**
-	 * While the period runs, the earlier ones count through the same day of their period, like the summary's category
-	 * baselines.
-	 */
+	/** Counted and compared like `BankTransactionSummaryService.getPeriodSpending`. */
 	async getRanking(
-		owner: ReportingOwner,
+		owner: ReportingOwner & CoverageOwner,
 		{interval, period, asOf, limit = MERCHANT_RANKING_DEFAULT_LIMIT}: MerchantRankingQuery,
 	): Promise<MerchantRanking> {
 		const {id: accountId} = owner;
-		const baseCurrency = totalsCurrency(owner);
-		const start = periodStart(period, interval);
-		if (start > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
-		const end = addDays(nextPeriodStart(start, interval), -1);
-		const running = end >= asOf;
-		const through = running ? asOf : end;
-		const elapsedDays = daysBetween(start, through);
-
-		const firstTransactionDate = await findFirstTransactionDate(this.bankTransactionRepository, accountId);
-		const baseline: Array<{start: string; through: string}> = [];
-		for (let earlier = start, index = 0; index < MERCHANT_RANKING_BASELINE_PERIODS; index++) {
-			earlier = periodStart(addDays(earlier, -1), interval);
-			const earlierEnd = addDays(nextPeriodStart(earlier, interval), -1);
-			if (!firstTransactionDate || earlierEnd < firstTransactionDate) break;
-			const cut = addDays(earlier, elapsedDays);
-			baseline.unshift({start: earlier, through: running && cut < earlierEnd ? cut : earlierEnd});
-		}
-
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
-		applyBankTransactionFilters(query, {
-			date: {from: baseline[0]?.start ?? start, to: through},
-			baseAmount: 'PRESENT',
-			cashFlows: ['SPENDING'],
-		});
-		const rows = await query
-			.select(SQL_MERCHANT_GROUP, 'groupId')
-			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'day')
-			.addSelect(`SUM(-${CENTS})::text`, 'spent')
-			.andWhere('"transaction"."merchantKey" IS NOT NULL')
-			.groupBy('1')
-			.addGroupBy('2')
-			.getRawMany<{groupId: string | null; day: string; spent: string}>();
-
-		const current = new Map<string, bigint>();
-		const earlier = new Map<string, bigint[]>();
-		for (const row of rows) {
-			if (!row.groupId) continue;
-			const cents = BigInt(row.spent);
-			if (row.day >= start) {
-				current.set(row.groupId, (current.get(row.groupId) ?? 0n) + cents);
-				continue;
-			}
-			const index = baseline.findIndex((window) => row.day >= window.start && row.day <= window.through);
-			if (index < 0) continue;
-			const totals = earlier.get(row.groupId) ?? baseline.map(() => 0n);
-			totals[index] += cents;
-			earlier.set(row.groupId, totals);
-		}
+		if (periodStart(period, interval) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
+		const compared = comparePeriod(
+			{interval, period, asOf},
+			await this.dataCoverageService.findCoveredDays(owner, asOf),
+		);
+		const {start, end, through, periods} = compared;
+		const rows = through ? await this.findSpending(accountId, compared.from, through) : [];
+		const {current, earlier} = addUpSpending(compared, rows);
 
 		const ranked = [...current.entries()]
 			.filter(([, cents]) => cents > 0n)
@@ -227,47 +196,66 @@ export class MerchantSpendingService {
 				return leftId < rightId ? -1 : 1;
 			});
 		const shown = ranked.slice(0, limit);
+		const shownIds = shown.map(([groupId]) => groupId);
 		const [groups, counts] = await Promise.all([
-			this.findGroups(
-				accountId,
-				shown.map(([groupId]) => groupId),
-			).then((found) => this.withLogos(accountId, found)),
-			this.countRows(
-				accountId,
-				shown.map(([groupId]) => groupId),
-				start,
-				through,
-			),
+			this.findGroups(accountId, shownIds).then((found) => this.withLogos(accountId, found)),
+			this.countRows(accountId, shownIds, start, through ?? start),
 		]);
 		const byId = new Map(groups.map((group) => [group.id, group]));
-		const merchants = shown.flatMap(([groupId, spent]): MerchantRankingItem[] => {
+		const mainCategories = findMainCategories(rows.filter(({date}) => date >= start));
+		const merchants = shown.flatMap(([groupId, spending]): MerchantRankingItem[] => {
 			const group = byId.get(groupId);
 			if (!group) return [];
-			const usual = baseline.length > 0 ? averageCents(earlier.get(groupId) ?? baseline.map(() => 0n)) : null;
 			return [
 				{
 					id: groupId,
 					name: group.name,
 					kind: group.kind,
 					logoUrl: group.logoUrl,
-					spent: formatCents(spent),
+					logoColor: group.logoColor,
 					count: counts.get(groupId) ?? 0,
-					usual: usual === null ? null : formatCents(usual),
-					change: usual === null ? null : formatCents(spent - usual),
+					mainCategory: mainCategories.get(groupId) ?? null,
+					isNew: group.firstPaymentDate !== null && group.firstPaymentDate >= start,
+					...compareSpending(spending, periods, earlier.get(groupId)),
 				},
 			];
 		});
 
 		return {
-			baseCurrency,
+			baseCurrency: totalsCurrency(owner),
 			interval,
 			start,
 			end,
 			through,
-			baselinePeriods: baseline.map((window) => window.start),
+			comparedPeriods: periods,
+			spending: formatCents(ranked.reduce((sum, [, cents]) => sum + cents, 0n)),
 			merchants,
 			total: ranked.length,
 		};
+	}
+
+	/** Spending by merchant group, day and category. */
+	private async findSpending(accountId: string, from: string, to: string): Promise<SpendingRow[]> {
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
+		applyBankTransactionFilters(query, {date: {from, to}, baseAmount: 'PRESENT', cashFlows: ['SPENDING']});
+		const rows = await query
+			.select(SQL_MERCHANT_GROUP, 'key')
+			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
+			.addSelect(SQL_CATEGORY_KEY, 'category')
+			.addSelect(`SUM(-${CENTS})::text`, 'spent')
+			.andWhere('"transaction"."merchantKey" IS NOT NULL')
+			.groupBy('1')
+			.addGroupBy('2')
+			.addGroupBy('3')
+			.getRawMany<{
+				key: string | null;
+				date: string;
+				category: BankTransactionCategoryFilterValue;
+				spent: string;
+			}>();
+		return rows.flatMap(({key, date, category, spent}) =>
+			key === null ? [] : [{key, date, category, cents: BigInt(spent)}],
+		);
 	}
 
 	/**
@@ -357,7 +345,7 @@ export class MerchantSpendingService {
 
 	private async withLogos(accountId: string, groups: Group[]): Promise<Group[]> {
 		if (groups.length === 0) return groups;
-		const logos = await this.merchantLogoService.getLogoUrls(
+		const logos = await this.merchantLogoService.getLogos(
 			accountId,
 			groups.map((group) => ({
 				id: group.id,
@@ -367,7 +355,11 @@ export class MerchantSpendingService {
 				financialEventType: null,
 			})),
 		);
-		for (const group of groups) group.logoUrl = logos.get(group.id) ?? null;
+		for (const group of groups) {
+			const logo = logos.get(group.id);
+			group.logoUrl = logo?.url ?? null;
+			group.logoColor = logo?.color ?? null;
+		}
 		return groups;
 	}
 
@@ -448,6 +440,7 @@ function toGroup(
 			latest.name,
 		kind,
 		logoUrl: null,
+		logoColor: null,
 		spentCents: paid - refunded,
 		spent: formatCents(paid - refunded),
 		received: formatCents(sum((row) => BigInt(row.received))),
@@ -519,6 +512,23 @@ function compareSpent(left: Group, right: Group): number {
 	return left.name.localeCompare(right.name);
 }
 
-function daysBetween(from: string, to: string): number {
-	return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+/** The category most of each group's spending went to; spending without a category doesn't vote. */
+function findMainCategories(rows: readonly SpendingRow[]): Map<string, BankTransactionCategory> {
+	const totals = new Map<string, Map<BankTransactionCategory, bigint>>();
+	for (const {key, category, cents} of rows) {
+		if (category === BANK_TRANSACTION_UNCATEGORIZED) continue;
+		const byCategory = totals.get(key) ?? new Map<BankTransactionCategory, bigint>();
+		totals.set(key, byCategory.set(category, (byCategory.get(category) ?? 0n) + cents));
+	}
+	const main = new Map<string, BankTransactionCategory>();
+	for (const [key, byCategory] of totals) {
+		const [best] = [...byCategory]
+			.filter(([, cents]) => cents > 0n)
+			.sort(([leftName, left], [rightName, right]) => {
+				if (left !== right) return left > right ? -1 : 1;
+				return leftName < rightName ? -1 : 1;
+			});
+		if (best) main.set(key, best[0]);
+	}
+	return main;
 }

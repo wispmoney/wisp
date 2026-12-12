@@ -1,7 +1,6 @@
-import {useLayoutEffect, useRef, useState} from 'react';
-
 import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {wholeCents} from '@/features/dashboard/utils/format';
+import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
 
 import type {CategoryBar} from '../utils/category-figures';
@@ -11,35 +10,24 @@ const PLOT = 'h-40';
 const CAPTION_CHAR = 6.5;
 const TARGET = 44;
 
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-    observer.observe(element);
-    setWidth(element.clientWidth);
-    return () => observer.disconnect();
-  }, []);
-  return {ref, width};
-}
+/** A bar of a period still running or covered in part: lighter, with an edge that keeps its contrast. */
+const SO_FAR = 'border border-chart-primary bg-chart-primary/50';
 
 export function CategoryBars({
   bars,
-  usual,
+  average,
   currency,
   onOpen,
 }: {
   bars: CategoryBar[];
-  /** Cents in a usual month; no line without it. */
-  usual: number | null;
+  /** Cents in an average month; no line without it. */
+  average: number | null;
   currency: string | null;
   onOpen: (bar: CategoryBar) => void;
 }) {
   const {ref, width} = useWidth();
   const axis = axisFormatter(currency);
-  const ticks = axisTicks(0, Math.max(0, usual ?? 0, ...bars.map((bar) => bar.cents)));
+  const ticks = axisTicks(0, Math.max(0, average ?? 0, ...bars.map((bar) => bar.cents)));
   const top = ticks[ticks.length - 1] * 100;
   const height = (cents: number) => `${Math.max(0, (cents / top) * 100)}%`;
   const column = width / bars.length;
@@ -95,14 +83,13 @@ export function CategoryBars({
               const plot = (
                 <span
                   aria-hidden='true'
-                  className={cn(
-                    'flex items-end justify-center group-hover:bg-muted/60',
-                    PLOT,
-                    !bar.complete && 'opacity-50',
-                  )}
+                  className={cn('flex items-end justify-center group-hover:bg-muted/60', PLOT)}
                 >
                   <span
-                    className='w-3/5 max-w-6 rounded-t-sm bg-chart-primary'
+                    className={cn(
+                      'w-3/5 max-w-6 rounded-t-sm',
+                      bar.complete ? 'bg-chart-primary' : SO_FAR,
+                    )}
                     style={{height: height(bar.cents)}}
                   />
                 </span>
@@ -141,30 +128,30 @@ export function CategoryBars({
               );
             })}
           </ol>
-          {usual !== null && usual > 0 && (
+          {average !== null && average > 0 && (
             <div
               aria-hidden='true'
               className={cn('pointer-events-none absolute inset-x-0 top-0', PLOT)}
             >
               <span
-                data-mark='usual'
+                data-mark='average'
                 className='absolute inset-x-0 border-t-2 border-dashed border-foreground'
-                style={{bottom: height(usual)}}
+                style={{bottom: height(average)}}
               />
             </div>
           )}
         </div>
       </div>
       <ul className='flex flex-wrap gap-x-4 gap-y-1 text-body-small text-muted-foreground'>
-        {usual !== null && usual > 0 && (
+        {average !== null && average > 0 && (
           <li className='flex items-center gap-1.5'>
-            <span aria-hidden='true' className='w-4 border-t-2 border-dashed border-foreground' />A
-            usual month
+            <span aria-hidden='true' className='w-4 border-t-2 border-dashed border-foreground' />
+            An average month
           </li>
         )}
         {partial.map((bar) => (
           <li key={bar.key} className='flex items-center gap-1.5'>
-            <span aria-hidden='true' className='size-2.5 rounded-xs bg-chart-primary opacity-50' />
+            <span aria-hidden='true' className={cn('size-2.5 rounded-xs', SO_FAR)} />
             {bar.name} so far
           </li>
         ))}
