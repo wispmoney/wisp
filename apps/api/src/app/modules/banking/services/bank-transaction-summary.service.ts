@@ -135,7 +135,7 @@ export class BankTransactionSummaryService {
 			}
 			spending.set(row.month, addTo(spending.get(row.month) ?? new Map<number, bigint>(), row.day, -cents));
 		}
-		const pace = buildHomePace({month, lastCoveredDay, coveredDays, spending});
+		const pace = buildHomePace({month, asOf, lastCoveredDay, coveredDays, spending});
 		return {
 			baseCurrency: totalsCurrency(owner),
 			month,

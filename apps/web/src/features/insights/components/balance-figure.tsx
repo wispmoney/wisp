@@ -12,8 +12,9 @@ const DAY = 'd MMM yyyy';
 
 /** The combined balance at the end of a month with its change over the 12 months before. */
 export function BalanceFigure({month, today}: {month: string; today: string}) {
-  const {balance, isError, error, refetch} = useBalanceOverYear(month, today);
   const {bankConnections} = useGetAllBankConnections();
+  const known = bankConnections ? balanceDay(bankConnections) : null;
+  const {balance, isError, error, refetch} = useBalanceOverYear(month, today, known);
   if (isError)
     return (
       <LoadErrorState
@@ -25,7 +26,6 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
     );
   const {latest, yearBefore, currency, points} = balance ?? {};
   // An older balance is carried forward, so it is dated by the day it was known for.
-  const known = bankConnections && balanceDay(bankConnections);
   const day = latest && known && known < latest.end ? known : latest?.end;
   const change = latest?.cents != null && yearBefore ? latest.cents - yearBefore.cents : null;
   return (

@@ -345,8 +345,8 @@ export type SpendingPace = {
 	/** One entry per day of this month through the last covered day; empty when that day is before this month. */
 	daily: SpendingPaceDay[];
 	/**
-	 * The runs of `daily`'s days no data covers, as days of the month (both included), oldest first: their spending is
-	 * unknown, not zero.
+	 * The runs of this month's days before `asOf` no data covers, as days of the month (both included), oldest first:
+	 * their spending is unknown, not zero. They can lie after the last covered day, past the end of `daily`.
 	 */
 	uncovered: Array<{from: number; to: number}>;
 	/** Spending and income this month through the last covered day. */

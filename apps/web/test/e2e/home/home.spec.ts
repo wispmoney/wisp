@@ -290,6 +290,32 @@ test.describe('Home sections', () => {
     await expect(homePage.section('Stands out this month')).toHaveCount(0);
   });
 
+  test('without a usual month the line ends with the data, and only missing days before that are shaded', async ({
+    page,
+    homePage,
+  }) => {
+    const history = homeHistory();
+    const paceOf = history.paceOf;
+    history.paceOf = (asOf) => ({
+      ...paceOf(asOf),
+      lastCoveredDay: '2026-11-08',
+      daily: Array.from({length: 8}, (_, index) => ({
+        day: index + 1,
+        spending: '10.00',
+        cumulative: `${(index + 1) * 10}.00`,
+      })),
+      uncovered: [
+        {from: 3, to: 4},
+        {from: 9, to: 12},
+      ],
+      usual: null,
+    });
+    await mockSyntheticHome(page, {history});
+    await page.goto('/');
+    await expect(homePage.paceLine).toHaveAttribute('aria-valuemax', '8');
+    await expect(homePage.monthBand.getByTestId('pace-gap')).toHaveCount(1);
+  });
+
   test('pointing at the line or moving along it with the keys shows a day and the usual by then', async ({
     page,
     homePage,
@@ -301,7 +327,10 @@ test.describe('Home sections', () => {
       return {
         ...pace,
         spending: '1400.00',
-        uncovered: [{from: 2, to: 2}],
+        uncovered: [
+          {from: 2, to: 2},
+          {from: 6, to: 7},
+        ],
         daily: pace.daily.map((day) => ({...day, cumulative: day.day < 4 ? '300.00' : '1400.00'})),
       };
     };
@@ -317,7 +346,9 @@ test.describe('Home sections', () => {
     await expect(reading).toHaveText('3 Nov€300 spent€1,200 usual');
     await pointAt(2);
     await expect(reading).toHaveText('2 Nov€300 spent€1,200 usualNo data for this day');
-    // After the last day with data, only the usual is known.
+    await pointAt(6);
+    await expect(reading).toHaveText('6 Nov€1,200 usualNo data for this day');
+    // Of the days to come, only the usual is known.
     await pointAt(10);
     await expect(reading).toHaveText('10 Nov€1,200 usual');
     await page.mouse.move(0, 0);

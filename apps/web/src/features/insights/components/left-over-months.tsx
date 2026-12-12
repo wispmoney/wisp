@@ -55,7 +55,7 @@ export function LeftOverMonths({
         usual={usual}
         currency={currency}
         isChosen={(month) => month.startsWith(period.at)}
-        searchOf={(month) => ({tab: 'cash', period: insightsPeriod(month, today), compare})}
+        searchOf={(month) => ({tab: 'cash', period: insightsPeriod(month), compare})}
       />
     </PageSection>
   );

@@ -86,11 +86,7 @@ export function LeftOverBars({
       >
         <Bar month={month} scale={scale} chosen={isChosen(month.month)} />
       </span>
-      <MonthLabel
-        month={month.month}
-        chosen={isChosen(month.month)}
-        empty={month.state === 'empty'}
-      />
+      <MonthLabel month={month.month} chosen={isChosen(month.month)} />
       {link}
     </li>
   );
@@ -190,22 +186,12 @@ export function LeftOverBars({
   );
 }
 
-export function MonthLabel({
-  month,
-  chosen = false,
-  empty = false,
-}: {
-  month: string;
-  chosen?: boolean;
-  /** Before the data starts. */
-  empty?: boolean;
-}) {
+export function MonthLabel({month, chosen = false}: {month: string; chosen?: boolean}) {
   return (
     <span
       aria-hidden='true'
       className={cn(
-        '@container block pt-1.5 text-center text-caption',
-        empty ? 'text-faint' : 'text-muted-foreground',
+        '@container block pt-1.5 text-center text-caption text-muted-foreground',
         chosen && 'font-medium text-foreground',
       )}
     >

@@ -363,6 +363,36 @@ describe('Stands out this month', () => {
 		expect(boxes[0]).toMatchObject({priceChange: {amount: '2.00', since: '2026-10-16'}, amount: '9.50'});
 	});
 
+	it('names a price rise from the lowest price of its 45 days, and none for a price that only fell', async () => {
+		const weekly = (name: string, prices: string[]) =>
+			[
+				'2026-08-28',
+				'2026-09-04',
+				'2026-09-11',
+				'2026-09-18',
+				'2026-09-25',
+				'2026-10-02',
+				'2026-10-09',
+				'2026-10-16',
+			].map((date, index) =>
+				bookedRow(date, `-${prices[Math.floor(index / 3)]}`, {...named(name), category: 'SERVICES'}),
+			);
+		const {agent} = await household(
+			[
+				START,
+				...RENT,
+				...weekly('Example Boxes', ['20.00', '10.00', '15.00']),
+				...weekly('Example Papers', ['20.00', '15.00', '10.00']),
+			],
+			'2026-10-16',
+		);
+
+		const {items} = await read(agent, '2026-10-16');
+		const rises = items.filter(({kind}) => kind === 'PRICE_RISE');
+		expect(rises.map(line)).toEqual(['PRICE_RISE Example Boxes']);
+		expect(rises[0]).toMatchObject({priceChange: {amount: '5.00', since: '2026-10-09'}, amount: '15.00'});
+	});
+
 	it('names nothing while there is no main currency', async () => {
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
 		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: AS_OF});

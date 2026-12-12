@@ -34,10 +34,12 @@ export function paceLine(pace: SpendingPace) {
     left: (day: number) => `${(x(day) / LINE_WIDTH) * 100}%`,
     top: (cents: number) => `${(y(cents) / LINE_HEIGHT) * 100}%`,
     /** Each run of days without data, from halfway the day before to halfway the day after. */
-    gaps: pace.uncovered.map(({from, to}) => {
-      const start = x(Math.max(1, from - 0.5));
-      return {from, x: start, width: x(Math.min(days, to + 0.5)) - start};
-    }),
+    gaps: pace.uncovered
+      .filter(({from}) => from <= days)
+      .map(({from, to}) => {
+        const start = x(Math.max(1, from - 0.5));
+        return {from, x: start, width: x(Math.min(days, to + 0.5)) - start};
+      }),
     uncovered: (day: number) => pace.uncovered.some(({from, to}) => from <= day && day <= to),
   };
 }

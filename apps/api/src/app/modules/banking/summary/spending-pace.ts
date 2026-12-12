@@ -65,6 +65,8 @@ export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]
 
 export type HomePaceInput = {
 	month: string;
+	/** Today, a day of `month`. */
+	asOf: string;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
 	/** Spending by month (`YYYY-MM`) and day; days after the last covered day are ignored. */
@@ -75,7 +77,7 @@ export type HomePaceInput = {
  * Each earlier month is added up through the same day of the month. No usual pace while fewer than
  * `MIN_USUAL_PACE_MONTHS` complete months exist.
  */
-export function buildHomePace({month, lastCoveredDay, coveredDays, spending}: HomePaceInput): {
+export function buildHomePace({month, asOf, lastCoveredDay, coveredDays, spending}: HomePaceInput): {
 	daily: SpendingPaceDay[];
 	uncovered: Array<{from: number; to: number}>;
 	usual: UsualPace | null;
@@ -93,7 +95,7 @@ export function buildHomePace({month, lastCoveredDay, coveredDays, spending}: Ho
 				? []
 				: months.map((earlier) => ({days: daysInMonth(earlier), daily: spending.get(earlier) ?? new Map()})),
 	});
-	const uncovered = uncoveredDays(month, throughDay, coveredDays);
+	const uncovered = uncoveredDays(month, Math.max(throughDay, Number(asOf.slice(8)) - 1), coveredDays);
 	if (pace.baseline.length === 0) return {daily: pace.daily, uncovered, usual: null};
 	return {
 		daily: pace.daily,
@@ -109,11 +111,11 @@ export function buildHomePace({month, lastCoveredDay, coveredDays, spending}: Ho
 
 function uncoveredDays(
 	month: string,
-	throughDay: number,
+	lastDay: number,
 	coveredDays: readonly DateRange[],
 ): Array<{from: number; to: number}> {
 	const runs: Array<{from: number; to: number}> = [];
-	for (const day of days(throughDay)) {
+	for (const day of days(lastDay)) {
 		const date = `${month}-${String(day).padStart(2, '0')}`;
 		if (coveredDays.some((range) => range.from <= date && date <= range.to)) continue;
 		const last = runs.at(-1);

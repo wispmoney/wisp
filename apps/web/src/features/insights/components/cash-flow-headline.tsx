@@ -43,7 +43,8 @@ export function CashFlowHeadline({
   if (period.running)
     return <SpendingFigure period={period} spending={spending} comparison={comparison} />;
 
-  const name = `Left over in ${period.label}`;
+  const counted = spending && countedDay(spending, period);
+  const name = `Left over in ${period.label}${counted ? ' so far' : ''}`;
   if (!spending || !history)
     return (
       <PeriodFigure
@@ -64,16 +65,17 @@ export function CashFlowHeadline({
   const compared = comparedLeftOver(history, spending, comparison);
   const change =
     compared === null ? null : notableChange(leftOver - compared, spending, comparison);
-  const counted = countedDay(spending, period);
   return (
     <PeriodFigure
       name={name}
-      counted={counted}
+      counted={undefined}
       testId='left-over-figure'
       figure={signed(leftOver, currency)}
       // Part of a period says nothing against whole ones.
       note={
-        !counted && (
+        counted ? (
+          `Your data runs to ${counted}`
+        ) : (
           <FigureComparison
             change={change}
             against={comparisonName(period, comparison)}

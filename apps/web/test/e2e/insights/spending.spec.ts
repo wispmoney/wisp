@@ -308,6 +308,59 @@ test('a month whose data stops early counts the same days on a category’s page
   await expect(page.getByTestId('category-figure').first()).toHaveText('Spent€30');
 });
 
+test('a category’s page shows no total while the days its period counts are unknown, and says when there are none', async ({
+  page,
+}) => {
+  const history = homeHistory();
+  await mockSyntheticHome(page, {history});
+  let failing = true;
+  await page.route('**/bank-transactions/period-spending?**', (route) =>
+    failing
+      ? fulfillJson(route, {message: 'Too Many Requests'}, 429)
+      : fulfillJson(route, {
+          ...history.periodSpendingOf('month', '2026-10-01', '2026-11-05'),
+          through: null,
+          lastCoveredDay: '2026-09-20',
+        } satisfies PeriodSpending),
+  );
+  await page.goto('/insights/categories/GROCERIES?period=2026-10');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('alert')).toContainText("Couldn't load groceries");
+  expect(await countAfterToasts(page, page.getByText("Couldn't load groceries"))).toBe(1);
+  await expect(page.getByTestId('category-figure')).toHaveCount(0);
+
+  failing = false;
+  await main.getByRole('button', {name: 'Try again'}).click();
+  await expect(page.getByRole('region', {name: 'No data for October 2026 yet'})).toContainText(
+    'Your data runs to 20 September 2026.',
+  );
+  await expect(page.getByTestId('category-figure')).toHaveCount(0);
+  await page.getByRole('radio', {name: '12 months'}).click();
+  await expect(page.getByTestId('category-figure').first()).toContainText('€');
+});
+
+test('files imported without a balance keep every month and year of their transactions', async ({
+  page,
+}) => {
+  const history = homeHistory();
+  await mockSyntheticHome(page, {history});
+  await page.route('**/bank-transactions/balance-trend?**', (route) =>
+    fulfillJson(route, {...history.trend, periods: []}),
+  );
+  await page.goto('/insights?period=2025-01');
+  const previous = page.getByRole('button', {name: 'Previous month'});
+  await previous.click();
+  await expect(page).toHaveURL('/insights?period=2024-12');
+  await expect(previous).toBeDisabled();
+
+  await page.goto('/insights/categories/GROCERIES?period=2025');
+  await expect(page.getByRole('radio', {name: '2025'})).toBeChecked();
+  await expect(page.getByTestId('category-figure')).toHaveText([
+    'Spent€6,000',
+    'Average month€500',
+  ]);
+});
+
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true, viewport: {width: 390, height: 844}});
 
@@ -364,7 +417,7 @@ test('a year adds up its months, compares through the same day, and opens its ca
   await page.goBack();
 
   await unit.getByRole('radio', {name: 'Month'}).click();
-  await expect(page).toHaveURL('/insights?compare=previous');
+  await expect(page).toHaveURL('/insights?period=2026-11&compare=previous');
   await expect(figure(page)).toContainText('Spent in November 2026');
 });
 
@@ -640,7 +693,7 @@ test('a category whose spending is rate-limited while its history fails says how
   let serverErrorFinal!: () => void;
   const serverErrorDone = new Promise<void>((resolve) => (serverErrorFinal = resolve));
   let serverErrors = 0;
-  await page.route('**/bank-transactions/balance-trend?**', (route) => {
+  await page.route('**/bank-transactions/cash-flow?**', (route) => {
     // The query client retries a server error three times, so the fourth answer is final.
     if (++serverErrors === 4) serverErrorFinal();
     return fulfillJson(route, {message: 'Synthetic server error'}, 500);
@@ -707,7 +760,8 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await list.nth(1).getByRole('link').click();
   await expect(page).toHaveURL(`/insights?period=2026-10&by=merchant&merchant=${SHOPS[1].id}`);
   const details = page.getByRole('complementary', {name: 'Merchant'});
-  await expect(details).toBeVisible();
+  await expect(details.getByRole('alert')).toContainText("Couldn't load this merchant");
+  expect(await countAfterToasts(page, page.getByText("Couldn't load this merchant"))).toBe(1);
   await expect(list.nth(1).getByRole('link')).toHaveAttribute('aria-current', 'page');
   await expect(list).toHaveCount(214);
   await details.getByRole('button', {name: 'Close'}).click();

@@ -3,6 +3,7 @@ import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
 import {FileQuestion} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import {BandMessage} from '@/components/shared/band-message';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {shownFailure} from '@/components/shared/load-failure';
 import {LoadMore} from '@/components/shared/load-more';
@@ -38,7 +39,8 @@ import {
   periodMonths,
   periodOptions,
 } from '../utils/insights-period';
-import {insightsPeriod} from '../utils/spending-period';
+import {noData} from '../utils/no-data';
+import {insightsPeriod, spendingPeriod} from '../utils/spending-period';
 import {CategoryBars} from './category-bars';
 import {InsightsBackLink} from './insights-back-link';
 import {InsightsGate} from './insights-gate';
@@ -132,12 +134,12 @@ function CategoryReport({
   );
   // Insights counts a month or year through its last covered day, so this page of it stops there too.
   const through = (calendar && counted.spending?.through) ?? lastDay;
-  const waiting = !history || (!!calendar && !counted.spending && !counted.isError);
+  const waiting = !history || (!!calendar && !counted.spending);
   const read = useInsightsHistory(today, through < lastDay ? through : undefined);
   const categories = waiting ? null : read.categories;
   const kept = {...periodSearch(period), compare: search.compare, tab: search.tab};
   const monthSearch = (month: string): InsightsSearch => ({
-    period: insightsPeriod(month, today),
+    period: insightsPeriod(month),
     compare: search.compare,
   });
   const range = waiting ? null : {from: `${from}-01`, to: through};
@@ -172,7 +174,7 @@ function CategoryReport({
   const span = waiting ? ' ' : formatPeriodSpan(from, through.slice(0, 7));
   const currency = history?.currency ?? null;
 
-  if (read.isError || (!categories && read.categoriesError))
+  if (read.isError || counted.isError || (!categories && read.categoriesError))
     return (
       <>
         <CategoryTitle category={category} search={search} span={span} />
@@ -180,19 +182,44 @@ function CategoryReport({
           title={`Couldn't load ${categoryLabel(category).toLowerCase()}`}
           error={shownFailure([
             ...(read.isError ? [read.error] : []),
+            ...(counted.isError ? [counted.error] : []),
             ...(categories ? [] : [read.categoriesError]),
           ])}
-          onRetry={() => Promise.all([read.refetch(), read.refetchCategories()])}
+          onRetry={() =>
+            Promise.all([
+              read.refetch(),
+              read.refetchCategories(),
+              ...(calendar ? [counted.refetch()] : []),
+            ])
+          }
         />
       </>
     );
 
+  const missing =
+    calendar &&
+    counted.spending &&
+    noData(
+      counted.spending,
+      spendingPeriod(insightsPeriod(calendar.interval === 'year' ? period : from), today),
+    );
+  const header = (
+    <div className='grid gap-3'>
+      <CategoryTitle category={category} search={search} span={span} />
+      <PeriodPicker options={options} value={period} onChange={setPeriod} />
+    </div>
+  );
+  if (missing)
+    return (
+      <div className='grid gap-4'>
+        {header}
+        <BandMessage title={missing.title}>{missing.detail}</BandMessage>
+      </div>
+    );
+
   return (
     <div className='grid gap-4'>
-      <div className='grid gap-3'>
-        <CategoryTitle category={category} search={search} span={span} />
-        <PeriodPicker options={options} value={period} onChange={setPeriod} />
-      </div>
+      {header}
       <div className='grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]'>
         <div className='grid min-w-0 gap-3'>
           <Card

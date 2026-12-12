@@ -177,11 +177,6 @@ test('a new owner sees empty slots before the data starts, no usual and no balan
   const label = await boxOf(months(page).last().getByText('Nov'));
   expect(running.y).toBeGreaterThanOrEqual(october.y + october.height - 1);
   expect(running.y + running.height).toBeLessThanOrEqual(label.y);
-  const colourOf = (month: string) =>
-    chart(page)
-      .getByText(month, {exact: true})
-      .evaluate((text) => getComputedStyle(text).color);
-  expect(await colourOf('Aug')).not.toBe(await colourOf('Sep'));
   await expect(chart(page).getByTestId('usual-line')).toHaveCount(0);
   await expect(balance(page)).toHaveText('Balance€800');
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
@@ -327,7 +322,15 @@ test('when the data stops, later months are empty, the last whole month is drawn
   await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
     'Your data runs to 20 September 2026.',
   );
+  // The change covers the year up to the balance's own day, not up to the month shown.
   await expect(balance(page)).toContainText('Balance on 20 Sep 2026');
+  await expect(balance(page)).toContainText('since 31 Aug 2025');
+  await expect(
+    balanceRegion(page)
+      .getByRole('table', {name: 'Balance at the end of each month'})
+      .getByRole('row')
+      .last(),
+  ).toContainText('30 Sep 2026');
   expect(
     await months(page).evaluateAll((all) =>
       all.slice(-4).map((item) => item.getAttribute('data-state')),
@@ -412,9 +415,10 @@ test.describe('on a touch screen', () => {
       'href',
       /merchantGroup=/,
     );
-    await moneyFlow(page)
-      .getByRole('link', {name: /^Groceries/})
-      .tap();
+    const groceries = moneyFlow(page).getByRole('link', {name: /^Groceries/});
+    await groceries.evaluate((link) => link.scrollIntoView({block: 'center'}));
+    const link = await boxOf(groceries);
+    await page.touchscreen.tap(link.x + link.width / 2, link.y + link.height / 2);
     await expect(page).toHaveURL('/insights/categories/GROCERIES?period=2026-10&tab=cash');
   });
 });

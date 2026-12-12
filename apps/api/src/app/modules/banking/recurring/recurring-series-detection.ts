@@ -76,7 +76,7 @@ export type UndatedRecurringSeries = {
 	category: BankTransactionCategory | null;
 };
 
-/** `firstAmount` is the price the run began at, which later drift inside it leaves alone. */
+/** `firstAmount` is what the run's first payment cost, which later drift inside it leaves alone. */
 export type PriceRun = RecurringPriceRun & {firstAmount: string};
 
 /** A detected history rendered on one date; never stored as the recognition result. */
@@ -1303,7 +1303,7 @@ function priceHistory(rows: readonly RecurringCandidate[]): PriceRun[] {
 	if (runs.length === 0) runs.push({priced: carried, all: carried});
 	return runs.map(({priced, all}) => ({
 		amount: formatCents(priced[priced.length - 1].amountCents),
-		firstAmount: formatCents(priced[0].amountCents),
+		firstAmount: formatCents(all[0].amountCents),
 		from: all[0].date,
 		to: all[all.length - 1].date,
 		count: all.length,

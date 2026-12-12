@@ -49,9 +49,8 @@ export function inInterval({at}: SpendingPeriod, interval: BreakdownInterval, to
   return last < current ? last : current;
 }
 
-/** A period as Insights' address keeps it: left out for the running month, and a year as a number. */
-export function insightsPeriod(at: string, today: string): InsightsSearch['period'] {
-  if (at === currentAt('month', today)) return undefined;
+/** A chosen period as Insights' address keeps it, the running month included: a year as a number. */
+export function insightsPeriod(at: string): InsightsSearch['period'] {
   return at.length === 4 ? Number(at) : at;
 }
 

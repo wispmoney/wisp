@@ -47,7 +47,7 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
   const {history} = useHistoryMonths(today);
   const period = spendingPeriod(search.period, today);
   const comparison = spendingComparison(search.compare, period);
-  const setPeriod = (at: string) => onChange({period: insightsPeriod(at, today)});
+  const setPeriod = (at: string) => onChange({period: insightsPeriod(at)});
   const cash = search.tab === 'cash';
   return (
     <>

@@ -372,10 +372,14 @@ describe('Spending pace and data coverage', () => {
 
 			const {body} = (await agent.get(PACE).query({asOf: AS_OF}).expect(200)) as {body: SpendingPace};
 
-			// Nothing covers 1 October, before the statement's first booking: its spending is unknown, not zero.
+			// Nothing covers 1 October, before the statement's first booking, nor the days from its last one to yesterday:
+			// their spending is unknown, not zero.
 			expect(body).toMatchObject({
 				lastCoveredDay: '2026-10-11',
-				uncovered: [{from: 1, to: 1}],
+				uncovered: [
+					{from: 1, to: 1},
+					{from: 12, to: 17},
+				],
 				spending: '10.00',
 			});
 			expect(body.daily).toHaveLength(11);

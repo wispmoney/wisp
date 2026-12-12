@@ -58,6 +58,11 @@ describe('Recurring changes of a month', () => {
 				from: '2026-06',
 				day: '15',
 			}),
+			// A cheaper first month.
+			...monthly('Example Lessons', (month) => (month < '2026-07' ? '-12.00' : '-24.00'), {
+				from: '2026-06',
+				day: '18',
+			}),
 			...monthly('Example Employer', (month) => (month < '2026-06' ? '2000.00' : '2500.00'), {day: '25'}),
 		]);
 
@@ -65,6 +70,7 @@ describe('Recurring changes of a month', () => {
 		expect(await lines(agent, '2026-06')).toEqual([
 			'price Example Streaming 2026-06-08 1.50 11.50',
 			'new Example Gym 2026-06-12 30.00',
+			'new Example Lessons 2026-06-18 12.00',
 			'new Example Boxes 2026-06-15 7.50',
 		]);
 		expect(await lines(agent, '2026-09')).toEqual([
@@ -79,6 +85,7 @@ describe('Recurring changes of a month', () => {
 		await agent.patch(`/recurring-series/${keys[1]}/hidden`).send({hidden: true}).expect(204);
 		expect(await lines(agent, '2026-06')).toEqual([
 			'price Example Streaming 2026-06-08 1.50 11.50',
+			'new Example Lessons 2026-06-18 12.00',
 			'new Example Boxes 2026-06-15 7.50',
 		]);
 	});

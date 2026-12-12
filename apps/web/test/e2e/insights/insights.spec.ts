@@ -40,7 +40,7 @@ test.describe('Insights over the seeded history', () => {
     const leftOver = `${income < spending ? '−' : '+'}${whole(income - spending)}`;
 
     await expect(page.getByTestId('left-over-figure')).toContainText(
-      `Left over in August 2026 so far, to 26 Aug${leftOver}`,
+      `Left over in August 2026 so far${leftOver}Your data runs to 26 Aug`,
     );
     await expect(
       page

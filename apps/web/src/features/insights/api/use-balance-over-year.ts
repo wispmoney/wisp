@@ -8,14 +8,17 @@ export type BalanceOverYear = {
   currency: string | null;
   /** The month's end, or today while it runs, with its balance, null when unknown; null for a month not read. */
   latest: {end: string; cents: number | null} | null;
-  /** The last month end at least 12 months before; null without a balance then. */
+  /** The last month end at least 12 months before the balance's day; null without a balance then. */
   yearBefore: {end: string; cents: number} | null;
-  /** The known month ends from a year earlier, oldest first. */
+  /** The known month ends from then up to the balance's day, oldest first. */
   points: {end: string; cents: number}[];
 };
 
-/** The combined balance at the end of `month`, or today while it runs, and over the 12 months up to it; `balance` is undefined while it loads. */
-export function useBalanceOverYear(month: string, today: string) {
+/**
+ * The combined balance at the end of `month`, or today while it runs, and over the 12 months up to it, or up to `known`
+ * when the balance was last known before then; `balance` is undefined while it loads.
+ */
+export function useBalanceOverYear(month: string, today: string, known: string | null) {
   const {balanceTrend, isPlaceholderData, isError, error, refetch} = useGetBankBalanceTrend(
     'month',
     historyFrom(today),
@@ -28,12 +31,14 @@ export function useBalanceOverYear(month: string, today: string) {
     !isPlaceholderData &&
     (balanceTrend.periods.length === 0 || accepted(balanceTrend.baseCurrency));
   const latest = shown && balanceTrend.periods.find(({start}) => start.startsWith(month));
-  const ended = monthDates(month).to <= today;
-  const before = shiftMonth(month, ended ? -12 : -13);
-  const known = shown
+  const until = known !== null && known < today ? known : today;
+  const last = until < `${month}-01` ? until.slice(0, 7) : month;
+  const ended = monthDates(last).to <= until;
+  const before = shiftMonth(last, ended ? -12 : -13);
+  const points = shown
     ? balanceTrend.periods.flatMap(({start, end, total}) => {
         const at = start.slice(0, 7);
-        return total === null || at < before || at > month
+        return total === null || at < before || at > last
           ? []
           : [{month: at, end, cents: toCents(total)}];
       })
@@ -44,8 +49,8 @@ export function useBalanceOverYear(month: string, today: string) {
         latest: latest
           ? {end: latest.end, cents: latest.total === null ? null : toCents(latest.total)}
           : null,
-        yearBefore: known.find((point) => point.month === before) ?? null,
-        points: known,
+        yearBefore: points.find((point) => point.month === before) ?? null,
+        points,
       }
     : undefined;
   return {balance, isError: !balance && isError, error, refetch};
