@@ -521,7 +521,7 @@ test.describe('fully mocked', () => {
     );
     await page.goto('/insights?tab=cash&period=2026-10');
     await expect(page.getByTestId('left-over-figure')).toContainText('$');
-    const went = page.getByRole('region', {name: /^Where the money went/});
+    const went = page.getByRole('region', {name: /^Where your money went/});
     await expect(went).toBeVisible();
     expect(await went.innerText()).not.toContain('$');
   });

@@ -251,6 +251,7 @@ describe('Notes and tags', () => {
 			[bookedRow('2026-10-04', '40.00', {category: 'REFUND'}), [trip]],
 			[bookedRow('2026-10-05', '2000.00', {category: 'INCOME'}), [work]],
 			[bookedRow('2026-10-06', '-5.00', {leftOutOfTotals: true}), [work]],
+			[bookedRow('2026-10-07', '-500.00'), []],
 			[bookedRow('2026-10-19', '-1000.00'), [trip]],
 		];
 		const rows = await fixtures.createTransactions(
