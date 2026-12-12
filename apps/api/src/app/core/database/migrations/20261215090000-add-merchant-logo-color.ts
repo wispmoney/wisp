@@ -4,8 +4,8 @@ import {MigrationInterface, QueryRunner} from 'typeorm';
  * Both columns are nullable without a default, so adding them rewrites no rows, and the previous version runs on the
  * table unchanged. Logos stored before get their colour from a background job, not here.
  */
-export class AddMerchantLogoColor20261214090000 implements MigrationInterface {
-	name = 'AddMerchantLogoColor20261214090000';
+export class AddMerchantLogoColor20261215090000 implements MigrationInterface {
+	name = 'AddMerchantLogoColor20261215090000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
 		// Fresh installations are bootstrapped from entities by the schema script.

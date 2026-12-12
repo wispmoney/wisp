@@ -7,7 +7,7 @@ import {Server} from 'node:net';
 import sharp from 'sharp';
 import {DataSource, Repository} from 'typeorm';
 
-import {AddMerchantLogoColor20261214090000} from '@core/database/migrations/20261214090000-add-merchant-logo-color';
+import {AddMerchantLogoColor20261215090000} from '@core/database/migrations/20261215090000-add-merchant-logo-color';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
@@ -144,7 +144,7 @@ describe('Merchant logo colours', () => {
 		const migrate = async (direction: 'up' | 'down') => {
 			const queryRunner = dataSource.createQueryRunner();
 			try {
-				await new AddMerchantLogoColor20261214090000()[direction](queryRunner);
+				await new AddMerchantLogoColor20261215090000()[direction](queryRunner);
 			} finally {
 				await queryRunner.release();
 			}

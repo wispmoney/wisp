@@ -674,7 +674,7 @@ for (const {width, period} of [
   {width: 390, period: '12m'},
   {width: 1440, period: '2026-03'},
 ])
-  test(`at ${width}px nothing above a category’s lists moves while the next visit to its ${period} page loads`, async ({
+  test(`at ${width}px nothing above a category’s lists moves while its ${period} page loads`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
@@ -688,11 +688,6 @@ for (const {width, period} of [
       ]);
       return boxes.map(({y}) => Math.round(y));
     };
-    await page.goto(`/insights/categories/GROCERIES?period=${period}`);
-    await expect(transactions.getByRole('listitem').first()).toBeVisible();
-    await expectLoaded(page);
-    const loaded = await places();
-
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(
@@ -703,12 +698,16 @@ for (const {width, period} of [
       },
     );
     try {
-      await page.reload();
+      await page.goto(`/insights/categories/GROCERIES?period=${period}`);
       await expect(page.getByRole('region', {name: 'Spending'})).toHaveAttribute(
         'aria-busy',
         'true',
       );
-      expect(await places()).toEqual(loaded);
+      const loading = await places();
+      release();
+      await expect(transactions.getByRole('listitem').first()).toBeVisible();
+      await expectLoaded(page);
+      expect(await places()).toEqual(loading);
     } finally {
       release();
     }
@@ -961,6 +960,30 @@ test('grouping by tag shows how much of the period is tagged and each tag’s sh
   expect(filter.getAll('filter[tagIds][]')).toEqual([TRIP.id]);
   expect(filter.get('filter[date][from]')).toBe('2026-11-01');
   expect(filter.get('filter[date][to]')).toBe('2026-11-05');
+});
+
+test('the tags wait for the period’s spending, which their shares are measured against', async ({
+  page,
+}) => {
+  await mockSyntheticHome(page);
+  await mockJson(page, '**/tags', [TRIP]);
+  await mockTagSpending(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/bank-transactions/period-spending?**', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const tags = page.waitForResponse('**/tags/spending?**');
+  try {
+    await page.goto('/insights?by=tag');
+    await (await tags).finished();
+    await expect(page.getByText('Loading spending by tag')).toBeVisible();
+    await expect(tagged(page)).not.toContainText('Lisbon trip');
+  } finally {
+    release();
+  }
+  await expect(tagged(page).getByRole('listitem')).toHaveText(['Lisbon trip20%€240+€150']);
 });
 
 test('an address that groups by tag opens categories for an owner without tags', async ({page}) => {
