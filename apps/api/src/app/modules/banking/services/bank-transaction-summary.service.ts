@@ -18,7 +18,6 @@ import {
 	type PeriodSpending,
 	type PeriodSpendingCategory,
 	type PeriodSpendingQuery,
-	SPENDING_COMPARISONS,
 	type SpendingComparison,
 	type SpendingPace,
 } from '@wisp/contracts';
@@ -56,11 +55,10 @@ import {
 	type ComparisonPeriods,
 	NO_COMPARISONS,
 	averageSpending,
+	comparePeriod,
 	compareSpending,
-	comparisonPeriods,
 	countedThrough,
-	periodEnd,
-	sameDayIn,
+	isCompared,
 } from '../summary/spending-comparison';
 import {buildHomePace, buildSpendingPace, summarizeBaseline, usualPaceMonths} from '../summary/spending-pace';
 import {convertEcbAmountSql, newestEcbRatePairSql} from './bank-transaction-amount-conversion.utils';
@@ -159,23 +157,20 @@ export class BankTransactionSummaryService {
 	): Promise<PeriodSpending> {
 		const start = periodStart(period, interval);
 		if (start > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
-		const end = periodEnd(start, interval);
 		const [coveredDays, firstDate, spentBefore] = await Promise.all([
 			this.dataCoverageService.findCoveredDays(owner, asOf),
 			findFirstTransactionDate(this.bankTransactionRepository, owner.id),
 			this.findSpendingCategories(owner.id, addDays(start, -1)),
 		]);
-		const through = countedThrough(start, end, coveredDays);
-		const periods = through ? comparisonPeriods(start, interval, coveredDays) : NO_COMPARISONS;
-		const earlier = [...new Set(SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []))].sort();
-		const ended = through === end && end < asOf;
+		const compared = comparePeriod({interval, period, asOf}, coveredDays);
+		const {end, through, periods} = compared;
 
 		const categories = new Map<BankTransactionCategoryFilterValue, CategoryTotal>();
-		const compared = new Map<BankTransactionCategoryFilterValue, Map<string, bigint>>();
+		const earlier = new Map<BankTransactionCategoryFilterValue, Map<string, bigint>>();
 		const comparedTotal = new Map<string, bigint>();
 		const whole = new Map<string, bigint>();
 		let spending = 0n;
-		for (const row of through ? await this.findFlows(owner.id, earlier[0] ?? start, through) : []) {
+		for (const row of through ? await this.findFlows(owner.id, compared.from, through) : []) {
 			if (row.flow === 'INCOME') continue;
 			const cents = -parseCents(row.amount);
 			const date = `${row.month}-${String(row.day).padStart(2, '0')}`;
@@ -187,9 +182,9 @@ export class BankTransactionSummaryService {
 			}
 			const from = periodStart(date, interval);
 			addTo(whole, from, cents);
-			if (!ended && date > sameDayIn(from, interval, through!)) continue;
+			if (!isCompared(compared, date)) continue;
 			addTo(comparedTotal, from, cents);
-			compared.set(row.category, addTo(compared.get(row.category) ?? new Map<string, bigint>(), from, cents));
+			earlier.set(row.category, addTo(earlier.get(row.category) ?? new Map<string, bigint>(), from, cents));
 		}
 
 		return {
@@ -212,7 +207,7 @@ export class BankTransactionSummaryService {
 					...compareSpending(
 						cents,
 						NO_BASELINE_CATEGORIES.has(category) ? NO_COMPARISONS : periods,
-						compared.get(category),
+						earlier.get(category),
 					),
 				})),
 		};

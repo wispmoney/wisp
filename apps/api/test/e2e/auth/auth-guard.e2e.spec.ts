@@ -58,7 +58,7 @@ const TOKEN_READABLE_PATHS = [
 	'/merchants',
 	'/merchants/ranking?interval=month&period=2026-10-01&asOf=2026-10-18',
 	'/tags',
-	'/tags/monthly-totals?from=2026-01-01&to=2026-10-18',
+	'/tags/spending?interval=month&period=2026-10-01&asOf=2026-10-18',
 	`/bank-transactions/${RESOURCE_ID}`,
 	`/bank-transactions/${RESOURCE_ID}/recurring?asOf=2026-10-18`,
 	`/merchants/${MERCHANT_GROUP_ID}`,

@@ -1,9 +1,10 @@
 import {BadRequestException, ConflictException, Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
+	type PeriodSpendingQuery,
 	type TagColor,
-	type TagMonthlyTotals,
 	type Tag as TagResponse,
+	type TagSpending,
 	type TagUpdateRequest,
 	type TagWithCount,
 	nextTagColor,
@@ -13,27 +14,24 @@ import {EntityManager, Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 
 import {
+	PERIOD_SPENDING_FUTURE_PERIOD,
 	TAG_MERGE_SAME,
 	TAG_NAME_TAKEN,
 	TAG_NOT_FOUND,
-	TAG_TOTALS_RANGE,
 } from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
+import {addDays} from '../banking.utils';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
 	SQL_BASE_AMOUNT,
-	SQL_INCOME,
-	SQL_SPENDING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 } from '../services/bank-transaction-filters';
+import {type CoverageOwner, DataCoverageService} from '../services/data-coverage.service';
 import {ImportedRowRecordsRegistry} from '../services/imported-row-records';
-import {formatCents} from '../summary/bank-transaction-summary';
+import {periodStart} from '../summary/bank-transaction-summary';
+import {addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {Tag} from './tag.entity';
-
-const SQL_MONTH = `to_char(date_trunc('month', "transaction"."date"::timestamp), 'YYYY-MM-DD')`;
-
-type TagMonthRow = {month: string; tagId: string; spending: string; income: string};
 
 @Injectable()
 export class TagService {
@@ -41,6 +39,7 @@ export class TagService {
 		@InjectRepository(Tag) private readonly tagRepository: Repository<Tag>,
 		@InjectRepository(BankTransaction) private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
+		private readonly dataCoverageService: DataCoverageService,
 	) {}
 
 	/** The owner's tags by name, each with how many of the owner's transactions carry it. */
@@ -48,43 +47,73 @@ export class TagService {
 		return findTagsWithCount(this.tagRepository.manager, accountId);
 	}
 
-	/**
-	 * Each tag's spending and income per month, from the month `from` falls in through `to`, on the definitions of the
-	 * list's totals: the same rows and sums as `GET /bank-transactions/totals` filtered to the tag and the month.
-	 */
-	async monthlyTotals(owner: ReportingOwner, from: string, to: string): Promise<TagMonthlyTotals> {
-		if (from > to) throw new BadRequestException(TAG_TOTALS_RANGE);
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, owner.id)
-			.innerJoin('bank_transaction_tags', 'tagged', 'tagged."transactionId" = "transaction"."id"')
-			.innerJoin(Tag, 'tag', 'tag.id = tagged."tagId" AND tag.accountId = :accountId');
-		applyBankTransactionFilters(query, {date: {from: `${from.slice(0, 7)}-01`, to}});
-		// Round each amount to minor units before summing, as the list's totals do.
-		const cents = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
-		const rows = await query
-			.select(SQL_MONTH, 'month')
-			.addSelect('tag.id', 'tagId')
-			.addSelect(`COALESCE(SUM(${cents}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spending')
-			.addSelect(`COALESCE(SUM(${cents}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'income')
-			.groupBy(SQL_MONTH)
-			.addGroupBy('tag.id')
-			.addGroupBy('tag.name')
-			.having(`COALESCE(SUM(${cents}) FILTER (WHERE ${SQL_SPENDING}), 0) <> 0`)
-			.orHaving(`COALESCE(SUM(${cents}) FILTER (WHERE ${SQL_INCOME}), 0) <> 0`)
-			.orderBy(SQL_MONTH)
-			.addOrderBy('LOWER(tag.name)')
-			.addOrderBy('tag.name')
-			.addOrderBy('tag.id')
-			.getRawMany<TagMonthRow>();
-		const months: TagMonthlyTotals['months'] = [];
-		for (const row of rows) {
-			if (months.at(-1)?.month !== row.month) months.push({month: row.month, tags: []});
-			months.at(-1)!.tags.push({
-				tagId: row.tagId,
-				spending: formatCents(-BigInt(row.spending)),
-				income: formatCents(BigInt(row.income)),
-			});
-		}
-		return {baseCurrency: totalsCurrency(owner), months};
+	/** Counted and compared like `BankTransactionSummaryService.getPeriodSpending`. */
+	async getSpending(
+		owner: ReportingOwner & CoverageOwner,
+		{interval, period, asOf}: PeriodSpendingQuery,
+	): Promise<TagSpending> {
+		if (periodStart(period, interval) > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
+		const compared = comparePeriod(
+			{interval, period, asOf},
+			await this.dataCoverageService.findCoveredDays(owner, asOf),
+		);
+		const {start, end, through, periods} = compared;
+		const [tags, rows, spentBefore] = await Promise.all([
+			this.tagRepository.find({where: {accountId: owner.id}}),
+			through ? this.findSpending(owner.id, compared.from, through) : [],
+			this.findSpendingTags(owner.id, addDays(start, -1)),
+		]);
+		const {current, earlier} = addUpSpending(compared, rows);
+		return {
+			baseCurrency: totalsCurrency(owner),
+			interval,
+			start,
+			end,
+			through,
+			tags: tags
+				.map((tag) => ({tag, cents: current.get(tag.id) ?? 0n}))
+				.filter(({cents}) => cents !== 0n)
+				.sort((left, right) => {
+					if (left.cents !== right.cents) return left.cents > right.cents ? -1 : 1;
+					return left.tag.name.localeCompare(right.tag.name);
+				})
+				.map(({tag, cents}) => ({
+					...toResponse(tag),
+					isNew: !spentBefore.has(tag.id),
+					...compareSpending(cents, periods, earlier.get(tag.id)),
+				})),
+		};
+	}
+
+	/** Spending by tag and day, each amount rounded to minor units before summing, as the list's totals do. */
+	private async findSpending(accountId: Account['id'], from: string, to: string) {
+		const rows = await this.createTaggedSpendingQuery(accountId, {from, to})
+			.select('tagged."tagId"', 'key')
+			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
+			.addSelect(`COALESCE(SUM(ROUND(-${SQL_BASE_AMOUNT} * 100)), 0)::text`, 'spent')
+			.groupBy('1')
+			.addGroupBy('2')
+			.getRawMany<{key: string; date: string; spent: string}>();
+		return rows.map(({key, date, spent}) => ({key, date, cents: BigInt(spent)}));
+	}
+
+	/** The tags with spending up to and including `to`. */
+	private async findSpendingTags(accountId: Account['id'], to: string) {
+		const rows = await this.createTaggedSpendingQuery(accountId, {to})
+			.select('tagged."tagId"', 'key')
+			.distinct()
+			.getRawMany<{key: string}>();
+		return new Set(rows.map(({key}) => key));
+	}
+
+	private createTaggedSpendingQuery(accountId: Account['id'], date: {from?: string; to: string}) {
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId).innerJoin(
+			'bank_transaction_tags',
+			'tagged',
+			'tagged."transactionId" = "transaction"."id"',
+		);
+		applyBankTransactionFilters(query, {date, cashFlows: ['SPENDING']});
+		return query;
 	}
 
 	async create(accountId: Account['id'], name: string): Promise<TagResponse> {
