@@ -781,14 +781,16 @@ test.describe('Notification settings', () => {
       await page.reload();
       await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeVisible();
 
-      // Reconnecting probes Wisp, then asks it to confirm the session, which is held here.
-      unreachable = false;
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeHidden();
-      await page.waitForTimeout(1000);
-      expect(reads.count).toBe(0);
-
-      confirm();
+      try {
+        // Reconnecting probes Wisp, then asks it to confirm the session, which is held here.
+        unreachable = false;
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeHidden();
+        await page.waitForTimeout(1000);
+        expect(reads.count).toBe(0);
+      } finally {
+        confirm();
+      }
       await expect.poll(() => reads.count).toBe(1);
     });
   });

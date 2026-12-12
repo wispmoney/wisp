@@ -106,14 +106,17 @@ test('a pending name save keeps running when its form is left, and the form open
   await page.getByTestId('name-input').fill('Another Example');
   const save = page.getByTestId('save-name-button');
   expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await save.tap();
-  await expect(form.getByRole('button', {name: 'Close', exact: true})).toBeEnabled();
-  await settings.getByRole('button', {name: 'Back to Profile'}).tap();
-  await expect(form).toBeHidden();
-  // Opened again, the form waits for the save still running, then shows the saved name.
-  await edit.tap();
-  await expect(save).toBeDisabled();
-  release();
+  try {
+    await save.tap();
+    await expect(form.getByRole('button', {name: 'Close', exact: true})).toBeEnabled();
+    await settings.getByRole('button', {name: 'Back to Profile'}).tap();
+    await expect(form).toBeHidden();
+    // Opened again, the form waits for the save still running, then shows the saved name.
+    await edit.tap();
+    await expect(save).toBeDisabled();
+  } finally {
+    release();
+  }
   await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
   await expect(page.getByTestId('name-input')).toHaveValue('Another Example');
   await settings.getByRole('button', {name: 'Back to Profile'}).tap();

@@ -1216,18 +1216,17 @@ test.describe('mocked Enable Banking bank connection', () => {
       await page.goto(`/accounts?accountId=${account.id}`);
       const panel = page.getByTestId('account-panel');
       const chart = panel.locator('[data-slot="chart"]');
-      await chart.scrollIntoViewIfNeeded();
 
       // One curve, solid up to the covered day and faint and dashed after it.
-      const lines = await chart
-        .locator('path.recharts-area-curve:not([stroke="none"])')
-        .evaluateAll((paths) =>
-          paths.map((path) => ({
-            d: path.getAttribute('d'),
-            dashed: path.getAttribute('stroke-dasharray') !== null,
-            opacity: path.getAttribute('stroke-opacity'),
-          })),
-        );
+      const curves = chart.locator('path.recharts-area-curve:not([stroke="none"])');
+      await expect(curves).toHaveCount(2);
+      const lines = await curves.evaluateAll((paths) =>
+        paths.map((path) => ({
+          d: path.getAttribute('d'),
+          dashed: path.getAttribute('stroke-dasharray') !== null,
+          opacity: path.getAttribute('stroke-opacity'),
+        })),
+      );
       expect(lines.map(({dashed, opacity}) => ({dashed, opacity}))).toEqual([
         {dashed: false, opacity: null},
         {dashed: true, opacity: '0.4'},
@@ -1766,7 +1765,7 @@ test.describe('mocked Enable Banking bank connection', () => {
           "For days that are in both, Wisp keeps Mock ASPSP's transactions, with your categories, notes and tags.",
       );
       // The question confirms the connection, so no toast covers it.
-      await expect(page.getByText('Bank connection added')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.getByText('Bank connection added'))).toBe(0);
       const entries = dialog.getByTestId('join-pairs').locator(':scope > li');
       await expect(entries).toHaveCount(3);
       await expectListCentred(dialog);
@@ -2053,10 +2052,11 @@ test.describe('account loading errors', () => {
 
   test('shows a retryable error when accounts cannot load', async ({page}) => {
     let connectionRequests = 0;
-    let answerRetry = () => {};
+    let answerRetry!: () => void;
+    const retryHeld = new Promise<void>((resolve) => (answerRetry = resolve));
     await routeBankConnectionsApi(page, async (route) => {
       connectionRequests += 1;
-      if (connectionRequests > 1) await new Promise<void>((resolve) => (answerRetry = resolve));
+      if (connectionRequests > 1) await retryHeld;
       await fulfillJson(route, {message: 'Service unavailable'}, 503);
     });
 
@@ -2069,10 +2069,13 @@ test.describe('account loading errors', () => {
     await expect(alert).toContainText(/503 · \d{2}:\d{2}/);
     expect(connectionRequests).toBe(1);
 
-    await alert.getByRole('button', {name: 'Try again'}).click();
-    await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
-    await expect.poll(() => connectionRequests).toBe(2);
-    answerRetry();
+    try {
+      await alert.getByRole('button', {name: 'Try again'}).click();
+      await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
+      await expect.poll(() => connectionRequests).toBe(2);
+    } finally {
+      answerRetry();
+    }
     await expect(alert.getByRole('button', {name: 'Try again'})).toBeEnabled();
     await expect(alert).toContainText(/503 · \d{2}:\d{2}/);
   });

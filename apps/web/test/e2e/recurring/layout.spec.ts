@@ -90,6 +90,7 @@ async function readBar(page: Page) {
   const chart = page.getByTestId('recurring-chart');
   const part = chart.getByTestId('recurring-bar-segment').first();
   if (!(await part.count())) return;
+  // eslint-disable-next-line no-restricted-syntax -- only places the page for measuring; its scrolling is not under test
   await chart.scrollIntoViewIfNeeded();
   const before = await boxOf(page.getByTestId('recurring-figure'));
   await part.hover();

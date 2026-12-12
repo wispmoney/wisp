@@ -1301,13 +1301,17 @@ test('a list answering in a currency changed elsewhere while the settings are be
   settings.api.holdNext = true;
   let changed!: () => void;
   merchants.answer = new Promise<void>((resolve) => (changed = resolve));
-  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-  await settings.began;
-  settings.api.settings = {...settings.api.settings, currency: 'USD'};
-  merchants.currency = 'USD';
-  changed();
-  await expect(all.getByRole('img', {name: 'Loading merchants'})).toBeVisible();
-  settings.release();
+  try {
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await settings.began;
+    settings.api.settings = {...settings.api.settings, currency: 'USD'};
+    merchants.currency = 'USD';
+    changed();
+    await expect(all.getByRole('img', {name: 'Loading merchants'})).toBeVisible();
+  } finally {
+    changed();
+    settings.release();
+  }
 
   await expect(all.getByRole('listitem').first()).toContainText('$', {timeout: 5_000});
   for (const item of await all.getByRole('listitem').all())

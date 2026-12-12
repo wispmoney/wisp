@@ -65,7 +65,8 @@ test.describe('Account Settings: Name change', () => {
     await accountSettingsPage.changeName('Example Name');
 
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+    await expect(page.getByText('Saving name…')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
     await expect(nameForm(page)).toBeVisible();
   });
 

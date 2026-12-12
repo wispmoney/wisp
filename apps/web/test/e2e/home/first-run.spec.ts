@@ -65,10 +65,10 @@ async function dropOn(page: Page, area: Locator) {
  * is imported, the review counts hold its rows for checking, as categorizing does with rows it is unsure of: the E2E
  * stack runs without AI categorization, which would otherwise leave nothing to check.
  */
-async function holdImports(page: Page) {
+async function mockImports(page: Page, {hold = true} = {}) {
   const imports: Request[] = [];
   let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
+  const held = hold ? new Promise<void>((resolve) => (release = resolve)) : undefined;
   await page.route(`${API_URL}/bank-imports`, async (route) => {
     if (route.request().method() === 'POST') {
       imports.push(route.request());
@@ -129,7 +129,7 @@ test.describe('First run', () => {
     freshAccount,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    const {imports, release} = await holdImports(page);
+    const {imports, release} = await mockImports(page);
     await openHome(page);
 
     await expect(page.getByRole('heading', {level: 1})).toHaveText(
@@ -192,8 +192,7 @@ test.describe('First run on an iPhone', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    const {imports, release} = await holdImports(page);
-    release();
+    const {imports} = await mockImports(page, {hold: false});
     await openHome(page);
     await expect(homePage.emptyStateTitle).toBeVisible();
     await expect(page.getByTestId('first-run-drop-hint')).toHaveCount(0);

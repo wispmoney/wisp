@@ -448,22 +448,26 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await expect(dialog.getByText('Use 100 characters or fewer.', {exact: true})).toBeVisible();
   expect(creates).toBe(0);
   await name.fill('x'.repeat(100));
-  await submit.click();
-  await expect(dialog.getByRole('button', {name: 'Creating…', exact: true})).toBeDisabled();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('button', {name: 'Cancel', exact: true})).toBeDisabled();
-  release();
-  await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
-  await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toHaveText(
-    "Couldn't copy. Select the token and copy it.",
-  );
-  expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
-  await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
-  await dialog.getByRole('button', {name: 'Done', exact: true}).click();
-  await expect(dialog).toBeHidden();
-  releaseRefresh();
+  try {
+    await submit.click();
+    await expect(dialog.getByRole('button', {name: 'Creating…', exact: true})).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Cancel', exact: true})).toBeDisabled();
+    release();
+    await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
+    await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
+    await expect(dialog.getByRole('alert')).toHaveText(
+      "Couldn't copy. Select the token and copy it.",
+    );
+    expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
+    await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
+    await dialog.getByRole('button', {name: 'Done', exact: true}).click();
+    await expect(dialog).toBeHidden();
+  } finally {
+    release();
+    releaseRefresh();
+  }
   await trigger.click();
   await expect(name).toHaveValue('');
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveCount(0);
