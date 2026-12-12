@@ -502,6 +502,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 	{
+		route: 'get /recurring-series/changes',
+		request: () => ({path: `/recurring-series/changes?month=2026-10&${AS_OF}`}),
+		status: 200,
+	},
+	{
 		route: 'patch /recurring-series/:key/hidden',
 		request: (a) => ({path: `/recurring-series/${a.seriesKey}/hidden`, body: {hidden: false}}),
 		status: 404,

@@ -1,5 +1,5 @@
 import {INestApplication} from '@nestjs/common';
-import type {BankTransactionCategory, StandsOut, StandsOutItem} from '@wisp/contracts';
+import type {BankTransactionCategory, OneOffPurchases, StandsOut, StandsOutItem} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
 import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -264,12 +264,20 @@ describe('Stands out this month', () => {
 		// Hidden, a series makes no line, and its payments still belong to a recurring payment.
 		const key = 'series' in items[2] ? items[2].series.key : '';
 		await agent.patch(`/recurring-series/${key}/hidden`).send({hidden: true}).expect(204);
-		expect(await lines(agent)).toEqual([
+		const withoutBoxes = (await read(agent)).items;
+		expect(withoutBoxes.map(line)).toEqual([
 			'CATEGORY_ABOVE GROCERIES',
 			'PRICE_RISE Example Streaming',
 			'CATEGORY_BELOW EATING_OUT',
 			'ONE_OFF Ginkgo groceries',
 		]);
+
+		// Insights' list of the month starts with the same purchase.
+		const oneOffs = await agent
+			.get('/bank-transactions/one-off-purchases')
+			.query({interval: 'month', period: '2026-10-01', asOf: AS_OF})
+			.expect(200);
+		expect(withoutBoxes[3]).toMatchObject({transaction: {id: (oneOffs.body as OneOffPurchases).purchases[0].id}});
 
 		// An account whose data starts where the payments do cannot tell whether they are new.
 		const fresh = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});

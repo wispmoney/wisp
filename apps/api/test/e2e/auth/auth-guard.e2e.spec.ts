@@ -57,6 +57,7 @@ const TOKEN_READABLE_PATHS = [
 	'/bank-transactions/review-counts',
 	'/recurring-series?asOf=2026-10-18',
 	'/recurring-series/summary?asOf=2026-10-18',
+	'/recurring-series/changes?month=2026-10&asOf=2026-10-18',
 	'/merchants',
 	'/merchants/ranking?interval=month&period=2026-10-01&asOf=2026-10-18',
 	'/tags',

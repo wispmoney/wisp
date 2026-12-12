@@ -1,12 +1,12 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {HomeReadQuery, StandsOut, StandsOutItem, StandsOutSeries} from '@wisp/contracts';
+import type {HomeReadQuery, StandsOut, StandsOutItem} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../bank-transaction.entity';
-import {type DetectedRecurringSeries, earlierPaymentDay} from '../recurring/recurring-series-detection';
+import {RecurringChangesService, toSeriesLine} from '../recurring/recurring-changes.service';
 import {type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {usualPaceMonths} from '../summary/spending-pace';
@@ -35,6 +35,7 @@ export class StandsOutService {
 		@InjectRepository(BankTransaction)
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly recurringSeriesService: RecurringSeriesService,
+		private readonly recurringChangesService: RecurringChangesService,
 		private readonly dataCoverageService: DataCoverageService,
 		private readonly oneOffPurchaseService: OneOffPurchaseService,
 	) {}
@@ -51,7 +52,7 @@ export class StandsOutService {
 		const priceRises = bills.active.filter(({priceChange}) => isRecentPriceRise(priceChange, asOf));
 		const [categories, newSeries, oneOffs] = await Promise.all([
 			this.findCategories(owner.id, month, covered, bills),
-			this.findNewSeries(
+			this.recurringChangesService.findNew(
 				owner.id,
 				bills.active.filter(
 					(entry) => !priceRises.includes(entry) && isFirstPaidRecently(entry.firstDate, asOf),
@@ -70,12 +71,12 @@ export class StandsOutService {
 			categories,
 			priceRises: priceRises.map((entry): StandsOutItem => ({
 				kind: 'PRICE_RISE',
-				series: toSeries(entry, logos),
+				series: toSeriesLine(entry, logos),
 				priceChange: entry.priceChange!,
 			})),
 			newSeries: newSeries.map((entry): StandsOutItem => ({
 				kind: 'NEW_SERIES',
-				series: toSeries(entry, logos),
+				series: toSeriesLine(entry, logos),
 				firstDate: entry.firstDate,
 			})),
 			oneOffs: oneOffs.map((transaction): StandsOutItem => ({kind: 'ONE_OFF', transaction})),
@@ -94,26 +95,6 @@ export class StandsOutService {
 			accounts: covered.accounts,
 			spending: await this.findSpending(accountId, [...months, month], lastCoveredDay, bills),
 		});
-	}
-
-	/** Only a payee whose data reaches back to where an earlier payment would be: before that, old bills look new. */
-	private async findNewSeries(
-		accountId: Account['id'],
-		series: DetectedRecurringSeries[],
-		covered: CoveredDays,
-	): Promise<DetectedRecurringSeries[]> {
-		if (series.length === 0) return [];
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
-			.select('"transaction"."id"', 'id')
-			.addSelect('"transaction"."bankAccountId"', 'bankAccountId')
-			.andWhere('transaction.id = ANY(:ids)', {ids: series.map(({transactionIds}) => transactionIds[0])})
-			.getRawMany<{id: string; bankAccountId: string}>();
-		const accounts = new Map(rows.map((row) => [row.id, row.bankAccountId]));
-		return series.filter((entry) =>
-			covered.accounts
-				.get(accounts.get(entry.transactionIds[0]) ?? '')
-				?.some(({from, to}) => from <= earlierPaymentDay(entry) && entry.firstDate <= to),
-		);
 	}
 
 	private async findSpending(
@@ -144,19 +125,4 @@ export class StandsOutService {
 			.getRawMany<Omit<CategoryDaySpending, 'cents'> & {cents: string}>();
 		return rows.map((row) => ({...row, cents: BigInt(row.cents)}));
 	}
-}
-
-function toSeries(entry: DetectedRecurringSeries, logos: ReadonlyMap<string, string>): StandsOutSeries {
-	const {key, name, direction, currency, amountKind, typicalAmount, latestAmount, category} = entry;
-	return {
-		key,
-		name,
-		direction,
-		currency,
-		amountKind,
-		typicalAmount,
-		latestAmount,
-		category,
-		merchantLogoUrl: logos.get(key) ?? null,
-	};
 }

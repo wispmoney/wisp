@@ -37,6 +37,7 @@ import {BankTransactionCategorizationModule} from './categorization/bank-transac
 import {MerchantLogoModule} from './merchant-logos/merchant-logo.module';
 import {RecurringContinuationUnlink} from './recurring/recurring-continuation-unlink.entity';
 import {RecurringSeriesHide} from './recurring/recurring-series-hide.entity';
+import {RecurringChangesService} from './recurring/recurring-changes.service';
 import {RecurringSeriesService} from './recurring/recurring-series.service';
 import {RecurringSnapshot} from './recurring/recurring-snapshot.entity';
 import {AccountHistoryWriterService} from './services/account-history-writer.service';
@@ -140,6 +141,7 @@ import {TagService} from './tags/tag.service';
 		BankConnectionAlertService,
 		BankConnectionAlertProcessor,
 		PushAlertProcessor,
+		RecurringChangesService,
 		RecurringSeriesService,
 		ReportingCurrencyService,
 		StandsOutService,

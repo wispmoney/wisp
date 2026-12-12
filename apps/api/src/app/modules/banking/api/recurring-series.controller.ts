@@ -1,12 +1,14 @@
 import {Body, Controller, Get, HttpCode, Param, Patch, Query, UseInterceptors} from '@nestjs/common';
-import type {RecurringSeriesLists, RecurringSummary} from '@wisp/contracts';
+import type {RecurringChanges, RecurringSeriesLists, RecurringSummary} from '@wisp/contracts';
 
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
+import {RecurringChangesService} from '../recurring/recurring-changes.service';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {
+	RecurringChangesQueryDto,
 	RecurringContinuationUpdateDto,
 	RecurringSeriesHiddenUpdateDto,
 	RecurringSeriesQueryDto,
@@ -17,7 +19,10 @@ import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 @UseInterceptors(TotalsCurrencyInterceptor)
 @Controller('recurring-series')
 export class RecurringSeriesController {
-	constructor(private readonly recurringSeriesService: RecurringSeriesService) {}
+	constructor(
+		private readonly recurringSeriesService: RecurringSeriesService,
+		private readonly recurringChangesService: RecurringChangesService,
+	) {}
 
 	@Get()
 	@TokenReadable()
@@ -32,6 +37,15 @@ export class RecurringSeriesController {
 	@TokenReadable()
 	summary(@CurrentAccount() account: Account, @Query() query: RecurringSeriesQueryDto): Promise<RecurringSummary> {
 		return this.recurringSeriesService.summary(account, query.asOf);
+	}
+
+	@Get('changes')
+	@TokenReadable()
+	getChanges(
+		@CurrentAccount() account: Account,
+		@Query() query: RecurringChangesQueryDto,
+	): Promise<RecurringChanges> {
+		return this.recurringChangesService.getChanges(account, query);
 	}
 
 	@Patch(':key/hidden')
