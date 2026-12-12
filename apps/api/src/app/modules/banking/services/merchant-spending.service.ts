@@ -121,6 +121,14 @@ export class MerchantSpendingService {
 		return {...response, baseCurrency};
 	}
 
+	async findNamesAndLogos(
+		accountId: string,
+		groupIds: readonly string[],
+	): Promise<Map<string, Pick<MerchantGroup, 'name' | 'logoUrl'>>> {
+		const groups = await this.withLogos(accountId, await this.findGroups(accountId, groupIds));
+		return new Map(groups.map(({id, name, logoUrl}) => [id, {name, logoUrl}]));
+	}
+
 	async getPeriods(
 		owner: ReportingOwner,
 		groupId: string,

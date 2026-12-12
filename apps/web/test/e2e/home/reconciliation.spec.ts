@@ -72,15 +72,23 @@ test('a real income source reconciles with its drill from its month', async ({pa
     `${API_URL}/bank-transactions/breakdown?interval=month&by=source&from=2026-08-01&to=2026-08-31&asOf=2026-10-01`,
   );
   expect(response.ok()).toBe(true);
-  const part = ((await response.json()) as BankTransactionBreakdown).periods[0]?.parts[0];
+  const breakdown = (await response.json()) as BankTransactionBreakdown;
+  const part = breakdown.periods[0]?.parts[0];
   if (!part) throw new Error('Missing seeded income');
 
   await page.goto('/insights/months/2026-08');
-  await page
+  const source = page
     .getByRole('article', {name: 'August 2026'})
     .getByRole('region', {name: 'Where it came from'})
-    .getByRole('link', {name: new RegExp(part.label)})
-    .click();
+    .getByRole('link', {name: new RegExp(part.label)});
+  await expect(source).toContainText(
+    new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: breakdown.baseCurrency!,
+      maximumFractionDigits: 0,
+    }).format(Number(part.amount)),
+  );
+  await source.click();
   await expect(page).toHaveURL(/\/transactions/);
   const search = new URL(page.url()).searchParams;
   expect(part.merchantGroupId).toBeTruthy();

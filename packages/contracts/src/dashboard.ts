@@ -122,7 +122,7 @@ export type BankBalanceTrend = {
 export const BREAKDOWN_INTERVALS = ['month', 'year'] as const;
 export type BreakdownInterval = (typeof BREAKDOWN_INTERVALS)[number];
 /**
- * `category`: spending (net of refunds) by category; `source`: income by merchant; `allCategories`: every transaction
+ * `category`: spending (net of refunds) by category; `source`: income by merchant, or by name without one; `allCategories`: every transaction
  * by its category in either direction, as the list's category filter matches them.
  */
 export const BREAKDOWN_DIMENSIONS = ['category', 'source', 'allCategories'] as const;
@@ -141,9 +141,9 @@ export type BankTransactionBreakdownQuery = {
 };
 
 export type BankTransactionBreakdownPart = {
-	/** The category (`UNCATEGORIZED` for a row with none or one the AI could not place), or for income the merchant key, falling back to the display name. */
+	/** The category (`UNCATEGORIZED` for a row with none or one the AI could not place), or for income the source: its merchant group, else its merchant key or display name, which the list's `incomeSource` filter takes. */
 	key: string;
-	/** The category again, or the source's most common display name. */
+	/** The category again, or the source's name: its merchant's, else its most common display name. */
 	label: string;
 	/**
 	 * Spending is positive; a part that only holds refunds is negative. `allCategories` keeps the ledger's sign (money
@@ -151,13 +151,13 @@ export type BankTransactionBreakdownPart = {
 	 */
 	amount: string;
 	count: number;
-	/** Sources only: the logo of the merchant of the source's latest income, null without a trusted one. */
+	/** Sources only: the merchant's logo, null without a merchant or a trusted one. */
 	merchantLogoUrl?: string | null;
 	/** Sources only: the latest income's category, the icon shown without a logo. */
 	category?: BankTransactionCategory | null;
 	/**
-	 * Sources only: the merchant group the list's `merchantGroup` filter takes, null for rows without a merchant key. A
-	 * group can hold several sources, as one brand or company can pay under several names.
+	 * Sources only: the merchant group the list's `merchantGroup` filter takes. A group is one source, whatever names it
+	 * pays under. Null for income without a merchant group.
 	 */
 	merchantGroupId?: string | null;
 };
