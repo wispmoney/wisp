@@ -10,7 +10,8 @@ import {usePeriodSpending} from '../api/use-period-spending';
 import {comparedLeftOver, hasData, leftOverIn} from '../utils/cash-flow-months';
 import {noData} from '../utils/no-data';
 import {notableChange} from '../utils/spending-changes';
-import {type SpendingPeriod, comparisonName, countedDay} from '../utils/spending-period';
+import {type SpendingPeriod, countedDay} from '../utils/spending-period';
+import {ComparisonMenu} from './period-controls';
 import {FigureComparison, PeriodFigure} from './period-figure';
 import {SpendingFigure} from './spending-figure';
 
@@ -18,11 +19,13 @@ import {SpendingFigure} from './spending-figure';
 export function CashFlowHeadline({
   period,
   comparison,
+  onCompare,
   cashFlow: {history, currency, ...cashFlow},
   today,
 }: {
   period: SpendingPeriod;
   comparison: SpendingComparison;
+  onCompare: (comparison: SpendingComparison) => void;
   cashFlow: ReturnType<typeof useCashFlowHistory>;
   today: string;
 }) {
@@ -40,8 +43,7 @@ export function CashFlowHeadline({
     );
   const missing = spending && noData(spending, period);
   if (missing) return <BandMessage title={missing.title}>{missing.detail}</BandMessage>;
-  if (period.running)
-    return <SpendingFigure period={period} spending={spending} comparison={comparison} />;
+  if (period.running) return <SpendingFigure {...{period, spending, comparison, onCompare}} />;
 
   const counted = spending && countedDay(spending, period);
   const name = `Left over in ${period.label}${counted ? ' so far' : ''}`;
@@ -49,6 +51,7 @@ export function CashFlowHeadline({
     return (
       <PeriodFigure
         name={name}
+        label={`Left over${counted ? ' so far' : ''}`}
         counted={undefined}
         testId='left-over-figure'
         figure={undefined}
@@ -58,7 +61,7 @@ export function CashFlowHeadline({
   if (!hasData(history, period))
     return (
       <BandMessage title={`No cash flow for ${period.label}`}>
-        Cash flow goes back to {historyFrom(today).slice(0, 4)}.
+        Cash flow starts in {historyFrom(today).slice(0, 4)}.
       </BandMessage>
     );
   const leftOver = leftOverIn(history, period.at);
@@ -68,17 +71,18 @@ export function CashFlowHeadline({
   return (
     <PeriodFigure
       name={name}
+      label={`Left over${counted ? ' so far' : ''}`}
       counted={undefined}
       testId='left-over-figure'
       figure={signed(leftOver, currency)}
       // Part of a period says nothing against whole ones.
       note={
         counted ? (
-          `Your data runs to ${counted}`
+          `Your data ends on ${counted}`
         ) : (
           <FigureComparison
             change={change}
-            against={comparisonName(period, comparison)}
+            against={<ComparisonMenu period={period} value={comparison} onChange={onCompare} />}
             currency={currency}
             moreIsGood
           />

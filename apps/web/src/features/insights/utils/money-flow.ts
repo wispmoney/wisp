@@ -124,7 +124,7 @@ function topCategories(categories: Unshared[]): Unshared[] {
     ...categories.slice(0, TOP_CATEGORIES),
     {
       key: 'other',
-      label: `Other (${rest.length} categories)`,
+      label: `${rest.length} other categories`,
       cents: sumOf(rest),
       kind: 'other',
     },

@@ -15,10 +15,12 @@ export function CashFlowTab({
   period,
   comparison,
   compare,
+  onCompare,
   today,
 }: {
   period: SpendingPeriod;
   comparison: SpendingComparison;
+  onCompare: (comparison: SpendingComparison) => void;
   /** The comparison as the address keeps it, for the links that keep it too. */
   compare: InsightsSearch['compare'];
   today: string;
@@ -40,6 +42,7 @@ export function CashFlowTab({
           <CashFlowHeadline
             period={period}
             comparison={comparison}
+            onCompare={onCompare}
             cashFlow={cashFlow}
             today={today}
           />

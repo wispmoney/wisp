@@ -22,6 +22,7 @@ import {
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {choosePeriod, compareWith, pickComparison, shownPeriod} from '../../utils/insights';
 import {boxOf, expectLoaded, storeTheme} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -121,13 +122,6 @@ async function listedDates(page: Page, open: () => Promise<void>) {
   const query = new URL((await asked).url()).searchParams;
   return [query.get('filter[date][from]'), query.get('filter[date][to]')];
 }
-const compareWith = (page: Page) => page.getByRole('combobox', {name: 'Compare with'});
-
-async function pickComparison(page: Page, name: string) {
-  await compareWith(page).click();
-  await page.getByRole('option', {name}).click();
-}
-
 test('stepping to a month, changing the comparison and opening a category each stay in the address, and Back returns to them', async ({
   page,
 }) => {
@@ -137,19 +131,17 @@ test('stepping to a month, changing the comparison and opening a category each s
 
   // November has only its rent so far, the same as every month's by the 5th.
   await expect(page.getByRole('radio', {name: 'Spending'})).toBeChecked();
-  await expect(figure(page)).toHaveText(
-    'Spent in November 2026 so far, to 5 Nov€1,200About the same as usual by 5 Nov',
-  );
+  await expect(figure(page)).toHaveText('Spent so far, to 5 Nov€1,200About the same as usual');
   await expect(page.getByRole('button', {name: 'Next month'})).toBeDisabled();
 
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.click();
   await expect(page).toHaveURL('/insights?period=2026-10');
   // Usual averages April to September, and March's flight is in none of them.
-  await expect(figure(page)).toHaveText('Spent in October 2026€2,000About the same as usual');
+  await expect(figure(page)).toHaveText('Spent€2,000About the same as usual');
   for (let step = 0; step < 7; step++) await previous.click();
   await expect(page).toHaveURL('/insights?period=2026-03');
-  await expect(figure(page)).toHaveText('Spent in March 2026€3,500€1,500 more than usual');
+  await expect(figure(page)).toHaveText('Spent€3,500€1,500 more than usual');
   await expect(rows(page)).toHaveText([
     'Travel43%€1,500New',
     'Housing and utilities34%€1,200',
@@ -164,10 +156,10 @@ test('stepping to a month, changing the comparison and opening a category each s
   await expect(page).toHaveURL('/insights?period=2026-04');
   await pickComparison(page, 'Previous month');
   await expect(page).toHaveURL('/insights?period=2026-04&compare=previous');
-  await expect(figure(page)).toHaveText('Spent in April 2026€2,000€1,500 less than March');
+  await expect(figure(page)).toHaveText('Spent€2,000€1,500 less than March');
   await pickComparison(page, 'Same month last year');
   await expect(page).toHaveURL('/insights?period=2026-04&compare=lastYear');
-  await expect(figure(page)).toHaveText('Spent in April 2026€2,000About the same as April 2025');
+  await expect(figure(page)).toHaveText('Spent€2,000About the same as April 2025');
 
   await rows(page).filter({hasText: 'Groceries'}).getByRole('link').click();
   await expect(page).toHaveURL('/insights/categories/GROCERIES?period=2026-04&compare=lastYear');
@@ -177,10 +169,10 @@ test('stepping to a month, changing the comparison and opening a category each s
   await expect(page.getByTestId('category-figure').first()).toHaveText('Spent€500');
 
   await page.goBack();
-  await expect(figure(page)).toHaveText('Spent in April 2026€2,000About the same as April 2025');
+  await expect(figure(page)).toHaveText('Spent€2,000About the same as April 2025');
   await page.goBack();
   await expect(page).toHaveURL('/insights?period=2026-04&compare=previous');
-  await expect(compareWith(page)).toHaveText('Previous month');
+  await expect(compareWith(page)).toHaveText('March');
   await page.goBack();
   await page.goBack();
   await expect(page).toHaveURL('/insights?period=2026-03');
@@ -325,14 +317,14 @@ test('a category’s page shows no total while the days its period counts are un
   );
   await page.goto('/insights/categories/GROCERIES?period=2026-10');
   const main = page.getByRole('main');
-  await expect(main.getByRole('alert')).toContainText("Couldn't load groceries");
-  expect(await countAfterToasts(page, page.getByText("Couldn't load groceries"))).toBe(1);
+  await expect(main.getByRole('alert')).toContainText("Couldn't load this category");
+  expect(await countAfterToasts(page, page.getByText("Couldn't load this category"))).toBe(1);
   await expect(page.getByTestId('category-figure')).toHaveCount(0);
 
   failing = false;
   await main.getByRole('button', {name: 'Try again'}).click();
   await expect(page.getByRole('region', {name: 'No data for October 2026 yet'})).toContainText(
-    'Your data runs to 20 September 2026.',
+    'Your data ends on 20 September 2026.',
   );
   await expect(page.getByTestId('category-figure')).toHaveCount(0);
   await page.getByRole('radio', {name: '12 months'}).click();
@@ -384,29 +376,26 @@ test('a year adds up its months, compares through the same day, and opens its ca
   await page.setViewportSize({width: 1440, height: 1000});
   await mockSyntheticHome(page);
   await page.goto('/insights?period=2025-08&compare=lastYear');
-  const unit = page.getByRole('radiogroup', {name: 'Period'});
 
   // August 2024 is before the history, so there is nothing to compare with.
   await expect(figure(page)).toHaveText(
-    'Spent in August 2025€2,000Not enough history to compare with August 2024',
+    'Spent€2,000Not enough history to compare with August 2024',
   );
   await expect(rows(page).first()).toHaveText('Housing and utilities60%€1,200');
 
-  await unit.getByRole('radio', {name: 'Year'}).click();
+  await choosePeriod(page, 'August 2025', 'All of 2025');
   await expect(page).toHaveURL('/insights?period=2025&compare=lastYear');
-  await expect(compareWith(page)).toHaveText('Usual year');
+  await expect(compareWith(page)).toHaveText('usual');
   await page.getByRole('button', {name: 'Next year'}).click();
   await expect(page).toHaveURL('/insights?period=2026&compare=lastYear');
   // Only 2025 is whole, and one year is not a usual one.
   await expect(figure(page)).toHaveText(
-    'Spent in 2026 so far, to 5 Nov€22,700Not enough history to compare with usual',
+    'Spent so far, to 5 Nov€22,700Not enough history to compare with usual',
   );
   await compareWith(page).click();
-  await expect(page.getByRole('option')).toHaveText(['Usual year', 'Previous year']);
-  await page.getByRole('option', {name: 'Previous year'}).click();
-  await expect(figure(page)).toHaveText(
-    'Spent in 2026 so far, to 5 Nov€22,700€1,500 more than 2025 by 5 Nov',
-  );
+  await expect(page.getByRole('menuitemradio')).toHaveText(['Usual year', 'Previous year']);
+  await page.getByRole('menuitemradio', {name: 'Previous year'}).click();
+  await expect(figure(page)).toHaveText('Spent so far, to 5 Nov€22,700€1,500 more than 2025');
   await rows(page).filter({hasText: 'Travel'}).getByRole('link').click();
   await expect(page).toHaveURL('/insights/categories/TRAVEL?period=2026&compare=previous');
   // One €1,500 flight over ten complete months.
@@ -416,9 +405,19 @@ test('a year adds up its months, compares through the same day, and opens its ca
   ]);
   await page.goBack();
 
-  await unit.getByRole('radio', {name: 'Month'}).click();
-  await expect(page).toHaveURL('/insights?period=2026-11&compare=previous');
-  await expect(figure(page)).toContainText('Spent in November 2026');
+  await shownPeriod(page, '2026').click();
+  const choice = page.getByRole('dialog', {name: 'Choose a month or year'});
+  await expect(choice.getByRole('button', {name: 'December 2026'})).toBeDisabled();
+  await expect(choice.getByRole('button', {name: 'Next year'})).toBeDisabled();
+  await choice.getByRole('button', {name: 'Previous year'}).click();
+  await choice.getByRole('button', {name: 'Previous year'}).click();
+  // The history starts in December 2024.
+  await expect(choice.getByRole('button', {name: 'November 2024'})).toBeDisabled();
+  await expect(choice.getByRole('button', {name: 'Previous year'})).toBeDisabled();
+  await choice.getByRole('button', {name: 'December 2024'}).click();
+  await expect(choice).toHaveCount(0);
+  await expect(page).toHaveURL('/insights?period=2024-12&compare=previous');
+  await expect(shownPeriod(page, 'December 2024')).toBeVisible();
 });
 
 test('a period outside the data says which days the data covers', async ({page}) => {
@@ -430,7 +429,8 @@ test('a period outside the data says which days the data covers', async ({page})
   await expect(page.getByRole('button', {name: 'Previous month'})).toBeDisabled();
   await expect(categories(page)).toHaveCount(0);
   await page.getByRole('button', {name: 'Next month'}).click();
-  await expect(figure(page)).toContainText('Spent in December 2024');
+  await expect(shownPeriod(page, 'December 2024')).toBeVisible();
+  await expect(figure(page)).toContainText('€');
   await expect(page.getByRole('button', {name: 'Previous month'})).toBeDisabled();
 
   await page.route('**/bank-transactions/period-spending?**', (route) =>
@@ -445,7 +445,7 @@ test('a period outside the data says which days the data covers', async ({page})
   );
   await page.goto('/insights');
   await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
-    'Your data runs to 28 October 2026.',
+    'Your data ends on 28 October 2026.',
   );
   // A month between two stretches of data.
   await page.goto('/insights?period=2026-08');
@@ -482,8 +482,8 @@ test('a month lists its one-off purchases and what changed in its bills, each op
   await expect(oneOffs(page).locator('.text-warning', {hasText: 'Uncategorized'})).toHaveCount(1);
   // At March's prices: the phone went up again since, and the gym costs more now.
   await expect(changes(page).getByRole('listitem')).toHaveText([
-    'Example Mobile went up €2.50€15.00 from 14 Mar',
-    'Example Streaming and Television went down €3.00€9.00 from 2 Mar',
+    'Example Mobile went up €2.50€15.00 since 14 Mar',
+    'Example Streaming and Television went down €3.00€9.00 since 2 Mar',
     'New recurring payment: Example Gym€30.50 · first on 20 Mar',
   ]);
   const split = await boxOf(categories(page));
@@ -513,7 +513,7 @@ test('a month lists its one-off purchases and what changed in its bills, each op
   expect(await listedDates(page, () => month.click())).toEqual(['2026-03-01', '2026-03-31']);
   await page.goBack();
 
-  await page.getByRole('radio', {name: 'Year'}).click();
+  await choosePeriod(page, 'March 2026', 'All of 2026');
   await expect(page).toHaveURL('/insights?period=2026');
   await expect(oneOffs(page).getByRole('listitem')).toHaveText([
     'Example Airline12 Mar · Travel€1,500.00',
@@ -586,7 +586,8 @@ for (const {address, opens, shows} of [
     await mockSyntheticHome(page);
     await page.goto(address);
     await expect(page).toHaveURL(opens);
-    await expect(figure(page)).toContainText(`Spent in ${shows}`);
+    await expect(shownPeriod(page, shows)).toBeVisible();
+    await expect(page.getByRole('region', {name: `Spent in ${shows}`})).toContainText('€');
   });
 
 for (const {address, shows} of [
@@ -600,7 +601,8 @@ for (const {address, shows} of [
   test(`the address ${address} opens ${shows}`, async ({page}) => {
     await mockSyntheticHome(page);
     await page.goto(`/insights${address}`);
-    await expect(figure(page)).toContainText(`Spent in ${shows}`);
+    await expect(shownPeriod(page, shows)).toBeVisible();
+    await expect(page.getByRole('region', {name: `Spent in ${shows}`})).toContainText('€');
     await expect(rows(page).first()).toContainText('Housing and utilities');
   });
 
@@ -609,6 +611,8 @@ for (const {width, by, count} of [
   {width: 390, by: 'category', count: 7},
   {width: 1440, by: 'merchant', count: 10},
   {width: 390, by: 'merchant', count: 10},
+  {width: 1440, by: 'tag', count: 10},
+  {width: 390, by: 'tag', count: 10},
 ])
   test(`at ${width}px the headings stand where they were while the next visit by ${by} loads, and each figure waits for its own answer`, async ({
     page,
@@ -618,6 +622,10 @@ for (const {width, by, count} of [
     await mockPeriodLists(page, {purchases: purchasesOf, changes: changesOf});
     await page.route('**/merchants/ranking?**', (route) =>
       fulfillJson(route, rankingPage(SHOPS, new URL(route.request().url()).searchParams)),
+    );
+    await mockJson(page, '**/tags', [TRIP]);
+    await page.route('**/tags/spending?**', (route) =>
+      fulfillJson(route, tagSpendingOf('2026-10-01')),
     );
     const grouped = page.getByRole('region', {name: `By ${by}`});
     const list = grouped.getByRole('listitem');
@@ -641,6 +649,7 @@ for (const {width, by, count} of [
     for (const read of [
       '**/bank-transactions/period-spending?**',
       '**/merchants/ranking?**',
+      '**/tags/spending?**',
       '**/bank-transactions/one-off-purchases?**',
       '**/recurring-series/changes?**',
     ])
@@ -651,13 +660,58 @@ for (const {width, by, count} of [
     try {
       await page.reload();
       await expect(figure(page)).toHaveAttribute('aria-busy', 'true');
-      await expect(figure(page)).toHaveText('Spent in March 2026');
+      await expect(figure(page)).toHaveText('Spent');
       expect(await places()).toEqual(loaded);
     } finally {
       release();
     }
     await expect(list).toHaveCount(count);
     expect(await places()).toEqual(loaded);
+  });
+
+for (const {width, period} of [
+  {width: 1440, period: '12m'},
+  {width: 390, period: '12m'},
+  {width: 1440, period: '2026-03'},
+])
+  test(`at ${width}px nothing above a category’s lists moves while the next visit to its ${period} page loads`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await mockSyntheticHome(page);
+    const transactions = page.getByRole('region', {name: 'Transactions'});
+    const places = async () => {
+      const boxes = await Promise.all([
+        boxOf(page.getByRole('radiogroup', {name: 'Period'})),
+        boxOf(page.getByRole('region', {name: 'Spending'})),
+        boxOf(transactions),
+      ]);
+      return boxes.map(({y}) => Math.round(y));
+    };
+    await page.goto(`/insights/categories/GROCERIES?period=${period}`);
+    await expect(transactions.getByRole('listitem').first()).toBeVisible();
+    await expectLoaded(page);
+    const loaded = await places();
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      /\/bank-transactions(\/(period-spending|cash-flow|balance-trend|breakdown))?\?/,
+      async (route) => {
+        await held;
+        await route.fallback();
+      },
+    );
+    try {
+      await page.reload();
+      await expect(page.getByRole('region', {name: 'Spending'})).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      expect(await places()).toEqual(loaded);
+    } finally {
+      release();
+    }
   });
 
 test('spending that fails to load leaves the controls, merchants and tags, and Try again fills it in', async ({
@@ -705,10 +759,10 @@ test('a category whose spending is rate-limited while its history fails says how
   });
   await page.goto('/insights/categories/GROCERIES');
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
-    "Couldn't load groceriesToo many requests for now. Try again in about 30 seconds.",
+    "Couldn't load this categoryToo many requests for now. Try again in about 30 seconds.",
     {timeout: 15_000},
   );
-  expect(await countAfterToasts(page, page.getByText("Couldn't load groceries"))).toBe(1);
+  expect(await countAfterToasts(page, page.getByText("Couldn't load this category"))).toBe(1);
 });
 
 test('grouping by merchant stays in the address, lists every merchant in place and opens one beside the list', async ({
@@ -832,43 +886,69 @@ for (const theme of ['light', 'dark'] as const)
     await expect(merchants(page).getByRole('listitem').nth(1)).toContainText('Example Shop 2');
   });
 
-test('grouping by tag lists each tag with its change and opens its transactions in the period', async ({
+/** October: twelve tags of which two share a purchase, the last one only refunded. November: the trip alone. */
+const tagSpendingOf = (period: string): TagSpending => {
+  const october = period === '2026-10-01';
+  const spent = (index: number) => (index === 11 ? -40 : 600 - index * 50);
+  const tags = Array.from({length: october ? 12 : 1}, (_, index) => ({
+    id:
+      index === 0 ? TRIP.id : `00000000-0000-4000-8000-00000000f1${String(index).padStart(2, '0')}`,
+    name: index === 0 ? TRIP.name : `Example tag ${index + 1}`,
+    color: TRIP.color,
+    isNew: false,
+    spending: october ? `${spent(index)}.00` : '240.00',
+    usual: index === 0 ? '90.00' : null,
+    previous: null,
+    lastYear: null,
+  }));
+  return {
+    baseCurrency: 'EUR',
+    interval: 'month',
+    start: period,
+    end: october ? '2026-10-31' : '2026-11-30',
+    through: october ? '2026-10-31' : '2026-11-05',
+    tagged: october ? '1500.00' : '240.00',
+    tags: period >= '2026-10' ? tags : [],
+  };
+};
+const mockTagSpending = (page: Page) =>
+  page.route('**/tags/spending?**', (route) =>
+    fulfillJson(route, tagSpendingOf(new URL(route.request().url()).searchParams.get('period')!)),
+  );
+
+test('grouping by tag shows how much of the period is tagged and each tag’s share and change, and opens a tag’s transactions in the period', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await mockSyntheticHome(page);
   await mockJson(page, '**/tags', [TRIP]);
-  await page.route('**/tags/spending?**', (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    return fulfillJson(route, {
-      baseCurrency: 'EUR',
-      interval: 'month',
-      start: '2026-11-01',
-      end: '2026-11-30',
-      through: '2026-11-05',
-      tags:
-        params.get('period') === '2026-11-01'
-          ? [
-              {
-                ...{id: TRIP.id, name: TRIP.name, color: TRIP.color},
-                isNew: false,
-                spending: '240.00',
-                usual: '90.00',
-                previous: null,
-                lastYear: null,
-              },
-            ]
-          : [],
-    } satisfies TagSpending);
-  });
+  await mockTagSpending(page);
   await page.goto('/insights');
   await groupBy(page, 'Tag').click();
   await expect(page).toHaveURL('/insights?by=tag');
-  await expect(tagged(page).getByRole('listitem')).toHaveText(['Lisbon trip€240+€150']);
-  await expect(tagged(page).getByRole('group', {name: /^Share/})).toHaveCount(0);
+  const list = tagged(page).getByRole('listitem');
+  const centre = page.getByTestId('donut-centre');
+  await expect(list).toHaveText(['Lisbon trip20%€240+€150']);
+  // Alone, a tag is everything that is tagged.
+  await expect(centre).toHaveText('Lisbon trip€24020% of spending');
+
+  await page.getByRole('button', {name: 'Previous month'}).click();
+  await expect(centre).toHaveText('Tagged€1,50075% of spending');
+  await expect(list).toHaveCount(10);
+  await list.nth(1).hover();
+  await expect(centre).toHaveText('Example tag 2€55028% of spending');
+  const all = tagged(page).getByRole('button', {name: 'All 12 tags'});
+  await all.focus();
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveCount(12);
+  await expect(list.nth(10).getByRole('link')).toBeFocused();
+  await expect(list.last()).toHaveText('Example tag 12−€40');
+  await page.keyboard.press('Tab');
+  await expect(centre).toHaveText('Example tag 12−€40');
 
   await page.getByRole('button', {name: 'Previous month'}).click();
   await expect(tagged(page)).toContainText('No tagged spending in this period.');
+  await page.goBack();
   await page.goBack();
 
   const listed = page.waitForRequest(

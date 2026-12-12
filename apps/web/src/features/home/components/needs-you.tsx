@@ -22,6 +22,7 @@ import {dismissWaitingNote} from '@/features/banking/use-waiting-note-dismissed'
 import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
+import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {cn} from '@/utils/cn';
 
 import type {Need} from '../utils/needs';
@@ -106,7 +107,7 @@ function NeedRow({need}: {need: Need}) {
         <Row
           kind={need.kind}
           icon={ListChecks}
-          title={`${need.count.toLocaleString()} uncategorized`}
+          title={countLabel(need.count, 'uncategorized transaction')}
           detail='Choose their categories'
           action={
             <TextAction asChild>

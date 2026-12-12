@@ -18,7 +18,7 @@ export function noData(
   return {
     title: `No data for ${label} yet`,
     detail: lastCoveredDay
-      ? `Your data runs to ${formatDay(lastCoveredDay, 'd MMMM yyyy')}.`
-      : 'It shows here once your transactions arrive.',
+      ? `Your data ends on ${formatDay(lastCoveredDay, 'd MMMM yyyy')}.`
+      : 'Your spending appears here once your transactions arrive.',
   };
 }

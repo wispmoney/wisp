@@ -1179,7 +1179,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await expect(note).toContainText(
-    '2 transactions are over the AI limit and will be categorized from 3 Dec. You can set categories yourself meanwhile. AI allowance',
+    '2 transactions are over the AI limit and will be categorized from 3 Dec. You can choose their categories yourself now. AI allowance',
   );
   const [titleRow, shown] = await Promise.all([
     boxOf(page.getByTestId('transactions-toolbar')),
@@ -1228,7 +1228,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   await expect(listed).toHaveCount(1);
   await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can set categories yourself meanwhile. AI allowance',
+    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can choose their categories yourself now. AI allowance',
   );
   await rail.getByRole('button', {name: 'Close transaction details'}).click();
 
@@ -1262,7 +1262,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   waiting(4, '2027-03-01');
   await page.reload();
   await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can set categories yourself meanwhile. AI allowance',
+    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can choose their categories yourself now. AI allowance',
   );
 
   await page.setViewportSize({width: 390, height: 844});
@@ -2638,7 +2638,7 @@ for (const width of [320, 1440]) {
     await animationsSettled(page.locator('body'));
     const note = page.getByTestId('waiting-note');
     await expect(note).toContainText(
-      '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can set categories yourself meanwhile. AI allowance',
+      '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
     );
     const line = listRows(page)
       .nth(3)
@@ -2869,7 +2869,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/transactions');
         await expect(listRows(page)).toHaveCount(4);
         await expect(page.getByTestId('waiting-note')).toContainText(
-          '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can set categories yourself meanwhile. AI allowance',
+          '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
         );
         await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
           'Day total -€12,345,678.90 · +€98,765,432.10',

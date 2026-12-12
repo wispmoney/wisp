@@ -92,7 +92,7 @@ test('a real income source reconciles with its drill from its month', async ({pa
   });
   await page.goto('/insights?tab=cash&period=2026-08');
   const source = page
-    .getByRole('region', {name: /^Where the money went/})
+    .getByRole('region', {name: /^Where your money went/})
     .getByRole('link', {name: new RegExp(part.label)});
   await expect(source).toContainText(
     new Intl.NumberFormat(undefined, {

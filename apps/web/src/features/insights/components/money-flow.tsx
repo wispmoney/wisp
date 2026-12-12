@@ -21,22 +21,52 @@ const CATEGORIES = [40, 22, 16, 12, 10];
 
 export function MoneyFlowPlaceholder() {
   return useIsMobile() ? (
-    <ul aria-hidden='true' className='grid grid-cols-1'>
-      {[...SOURCES, ...CATEGORIES].map((share) => (
-        <li key={share} className='flex min-h-11 items-center justify-between text-body-small'>
-          <TextBone className='w-[10em]' />
-          <TextBone className='w-[5em]' />
+    <div aria-hidden='true' className='grid grid-cols-1 gap-5'>
+      <div>
+        <PlaceholderTotal className='pb-1' />
+        <PlaceholderRows shares={SOURCES} />
+      </div>
+      <div>
+        <PlaceholderTotal className='pb-2' />
+        <Bone className='mb-1 h-4 rounded-sm' />
+        <PlaceholderRows shares={CATEGORIES} />
+      </div>
+    </div>
+  ) : (
+    <div aria-hidden='true' className='flex h-full flex-col'>
+      <p className='pb-5 text-body-small'>
+        <TextBone className='w-[17em]' />
+      </p>
+      <div className={cn('min-h-0 flex-1', FLOW_COLUMNS)}>
+        <PlaceholderSide shares={SOURCES} className='flex-row-reverse' />
+        <Bone className='h-full opacity-40' />
+        <Bone className='h-full rounded-xs' />
+        <Bone className='h-full opacity-40' />
+        <PlaceholderSide shares={CATEGORIES} />
+      </div>
+    </div>
+  );
+}
+
+function PlaceholderTotal({className}: {className: string}) {
+  return (
+    <p className={cn('text-body-small', className)}>
+      <TextBone className='w-[8em]' />
+    </p>
+  );
+}
+
+function PlaceholderRows({shares}: {shares: number[]}) {
+  return (
+    <ul className='grid grid-cols-1'>
+      {shares.map((share) => (
+        <li key={share} className='flex min-h-11 items-center gap-2 text-body-small'>
+          <Bone className='size-2.5 rounded-xs' />
+          <TextBone className='w-[8em]' />
+          <TextBone className='ml-auto w-[5em]' />
         </li>
       ))}
     </ul>
-  ) : (
-    <div aria-hidden='true' className={cn('h-full pt-8', FLOW_COLUMNS)}>
-      <PlaceholderSide shares={SOURCES} className='flex-row-reverse' />
-      <span />
-      <Bone className='h-full rounded-xs' />
-      <span />
-      <PlaceholderSide shares={CATEGORIES} />
-    </div>
   );
 }
 

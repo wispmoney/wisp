@@ -41,7 +41,7 @@ export function MoneyFlowLists({
         </div>
         <NodeRows
           nodes={flow.targets}
-          label='Went to'
+          label='Went out'
           testId='money-flow-target'
           shares
           {...rows}

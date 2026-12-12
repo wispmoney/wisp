@@ -14,6 +14,7 @@ export function OneOffPurchases({period, today}: {period: SpendingPeriod; today:
     <PeriodList
       title='One-off purchases'
       remember='oneOffs'
+      rowClassName='min-h-15'
       failure={isError ? {error, retry: refetch} : undefined}
       rows={oneOffs?.purchases.map((transaction) => (
         <li key={transaction.id} className='-mx-3'>

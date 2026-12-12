@@ -163,24 +163,24 @@ test.describe('Home sections', () => {
     await page.goto('/');
 
     await expect(homePage.paceFigure).toHaveText('€1,208');
-    await expect(homePage.paceNote).toHaveText('About your usual by 5 Nov');
+    await expect(homePage.paceNote).toHaveText('About the same as usual by 5 Nov');
     await expect(homePage.balanceFigure).toHaveText('€24,300');
     await expect(homePage.balance).toHaveText(/^Balance€/);
     // The phone bill on the 14th; the late energy bill and the rent on 1 December are not in it.
     await expect(homePage.balanceNote).toHaveText('€15 due by 19 Nov');
     await expect(homePage.section('Needs you').getByRole('listitem')).toHaveText([
-      '3 uncategorizedChoose their categoriesCategorize',
+      '3 uncategorized transactionsChoose their categoriesCategorize',
     ]);
     const standsOut = homePage.section('Stands out this month');
     await expect(standsOut.getByRole('listitem')).toHaveText([
       'Shopping is €120 above usual€310 so far · usually €190 by 5 Nov',
-      'Example Mobile went up €2.50Now €15.00 since 14 Oct',
+      'Example Mobile went up €2.50€15.00 since 14 Oct',
       'New recurring payment: Example Gym€20.50 · first on 20 Oct',
       'One-off purchase: Example Furniture€480.00 on 2 Nov · Shopping',
     ]);
     const coming = homePage.section('Coming up');
     await expect(coming.getByRole('listitem')).toHaveText([
-      '1 late',
+      '1 late payment',
       'Example MobileSat 14 Nov€15.00',
     ]);
     const latest = homePage.section('Latest transactions');
@@ -217,7 +217,7 @@ test.describe('Home sections', () => {
         standsOut.getByRole('link', {name: /^One-off purchase/}),
         '/transactions?transactionId=00000000-0000-4000-8000-0000000009f1',
       ],
-      [coming.getByRole('link', {name: '1 late'}), '/recurring'],
+      [coming.getByRole('link', {name: '1 late payment'}), '/recurring'],
       [coming.getByRole('link', {name: /^Example Mobile/}), `/recurring?series=${PHONE_KEY}`],
       [coming.getByRole('link', {name: 'All'}), '/recurring'],
       [
@@ -290,7 +290,7 @@ test.describe('Home sections', () => {
     await expect(homePage.section('Stands out this month')).toHaveCount(0);
   });
 
-  test('without a usual month the line ends with the data, and only missing days before that are shaded', async ({
+  test('without a usual month the line ends with the data, and breaks only at missing days before that', async ({
     page,
     homePage,
   }) => {
@@ -313,7 +313,7 @@ test.describe('Home sections', () => {
     await mockSyntheticHome(page, {history});
     await page.goto('/');
     await expect(homePage.paceLine).toHaveAttribute('aria-valuemax', '8');
-    await expect(homePage.monthBand.getByTestId('pace-gap')).toHaveCount(1);
+    await expect(homePage.monthBand.getByTestId('pace-run')).toHaveCount(2);
   });
 
   test('pointing at the line or moving along it with the keys shows a day and the usual by then', async ({
@@ -345,7 +345,7 @@ test.describe('Home sections', () => {
     await pointAt(3);
     await expect(reading).toHaveText('3 Nov€300 spent€1,200 usual');
     await pointAt(2);
-    await expect(reading).toHaveText('2 Nov€300 spent€1,200 usualNo data for this day');
+    await expect(reading).toHaveText('2 Nov€1,200 usualNo data for this day');
     await pointAt(6);
     await expect(reading).toHaveText('6 Nov€1,200 usualNo data for this day');
     // Of the days to come, only the usual is known.
@@ -392,7 +392,7 @@ test.describe('Home sections', () => {
     );
     await page.goto('/');
 
-    await expect(homePage.paceNote).toHaveText('Your data runs up to 28 Oct');
+    await expect(homePage.paceNote).toHaveText('Your data ends on 28 Oct');
     await expect(page.getByTestId('pace-line')).toHaveCount(0);
     await expect(homePage.balance).toContainText('Balance on 28 Oct');
     await expect(homePage.balanceNote).toHaveText('Nothing due soon');
@@ -427,7 +427,7 @@ test.describe('Home sections', () => {
     await expect(homePage.balanceNote).toHaveText('€66 due by 19 Nov');
     const coming = homePage.section('Coming up');
     await expect(coming.getByRole('listitem')).toHaveText([
-      '2 late',
+      '2 late payments',
       'Example WeeklyToday€10.00',
       'Example GymTomorrow€20.50',
       'Example AbroadSat 7 Nov£90.00',
@@ -712,7 +712,7 @@ test.describe('Home on a phone', () => {
         '1,240 transactions will be categorized from 3 Dec',
       );
       await expect(waiting.getByTestId('need-detail')).toHaveText(
-        'You can set categories yourself meanwhile',
+        'You can choose their categories yourself now',
       );
       await expectNoHorizontalOverflow(page);
     }

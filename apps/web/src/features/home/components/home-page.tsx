@@ -3,6 +3,7 @@ import type {ReactNode} from 'react';
 
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {PageHeader} from '@/components/shared/layout/page-header';
 import {SectionSkeleton} from '@/components/shared/page-section';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
@@ -21,16 +22,20 @@ import {awaitingFirstFetch, isOnFirstFetch, onFirstFetch, withData} from '../uti
 import {greeting} from '../utils/greeting';
 import {latestRows} from '../utils/section-counts';
 import {HomeSections} from './home-sections';
+import {ABOVE_PINNED_BAND} from './month-band';
 import {NoDataHome} from './no-data-home';
 
 export function HomePage() {
   const name = useCurrentAccount({skipFetch: true}).currentAccount?.name.trim().split(/\s+/)[0];
   return (
     <AppBodyLayout>
-      <div className='grid grid-cols-1 gap-8'>
+      <PageHeader pinned className={ABOVE_PINNED_BAND}>
         <h1 className='min-w-0 truncate text-page-title'>
           {name ? `${greeting(new Date())}, ${name}` : 'Home'}
         </h1>
+      </PageHeader>
+      {/* Not a grid: a pinned grid item can't leave its row. */}
+      <div className='flex flex-col gap-8 pt-4'>
         <HomeBody />
       </div>
     </AppBodyLayout>

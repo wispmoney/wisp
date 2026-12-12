@@ -8,6 +8,7 @@ import {
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
+import {shownPeriod} from '../../utils/insights';
 import {countAfterToasts} from '../../utils/toasts';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -77,26 +78,60 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
   await expect(homePage.balanceFigure).toHaveText('€24,300');
 });
 
-test('a month viewed in the last 30 seconds opens again from cache', async ({page}) => {
+test('a month is read once, ahead of being opened, and opens again from cache within 30 seconds', async ({
+  page,
+}) => {
   await mockSyntheticHome(page);
   const reads: string[] = [];
   page.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
-    if (/\/(period-spending|one-off-purchases|recurring-series\/changes)$/.test(path))
-      reads.push(path);
+    const {pathname, searchParams} = new URL(request.url());
+    if (/\/(period-spending|one-off-purchases|recurring-series\/changes)$/.test(pathname))
+      reads.push((searchParams.get('period') ?? searchParams.get('month')!).slice(0, 7));
   });
+  const readsOf = (month: string) => reads.filter((read) => read === month).length;
   await page.goto('/insights?period=2026-09');
   const figure = page.getByTestId('spending-figure');
-  await expect(figure).toContainText('Spent in September 2026€2,000');
-  await expect.poll(() => reads.length).toBe(3);
+  await expect(figure).toContainText('€2,000');
+  await expect.poll(() => reads).toEqual(['2026-09', '2026-09', '2026-09']);
 
-  await page.getByRole('button', {name: 'Previous month'}).click();
-  await expect(figure).toContainText('Spent in August 2026€2,000');
-  await expect.poll(() => reads.length).toBe(6);
+  // Pointing at the arrow reads the month it opens, and stepping to it the one after.
+  const previous = page.getByRole('button', {name: 'Previous month'});
+  await previous.hover();
+  await expect.poll(() => readsOf('2026-08')).toBe(3);
+  await previous.click();
+  await expect(shownPeriod(page, 'August 2026')).toBeVisible();
+  await expect(figure).toContainText('€2,000');
+  await expect.poll(() => readsOf('2026-07')).toBe(3);
 
   await page.getByRole('button', {name: 'Next month'}).click();
-  await expect(figure).toContainText('Spent in September 2026€2,000');
-  expect(reads.length).toBe(6);
+  await expect(shownPeriod(page, 'September 2026')).toBeVisible();
+  await expect(figure).toContainText('€2,000');
+  expect([readsOf('2026-08'), readsOf('2026-09')]).toEqual([3, 3]);
+});
+
+test('a month that can’t be read ahead says nothing and loads once it is opened', async ({
+  page,
+}) => {
+  await mockSyntheticHome(page);
+  let refused = 0;
+  let limited = true;
+  await page.route('**/bank-transactions/period-spending?**', (route) => {
+    const month = new URL(route.request().url()).searchParams.get('period')!;
+    if (!limited || !month.startsWith('2026-08')) return route.fallback();
+    refused++;
+    return route.fulfill({status: 429, json: {retryAfterSeconds: 60}});
+  });
+  await page.goto('/insights?period=2026-09');
+  await expect(page.getByTestId('spending-figure')).toContainText('€2,000');
+  const previous = page.getByRole('button', {name: 'Previous month'});
+  await previous.hover();
+  await expect.poll(() => refused).toBe(1);
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(0);
+
+  limited = false;
+  await previous.click();
+  await expect(shownPeriod(page, 'August 2026')).toBeVisible();
+  await expect(page.getByTestId('spending-figure')).toContainText('€2,000');
 });
 
 test('a rate-limited read is reported once, in its place, with the wait, and not retried before the next refresh', async ({

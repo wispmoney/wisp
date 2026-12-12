@@ -5,11 +5,11 @@ import {cn} from '@/utils/cn';
 
 import type {MoneyFlow, MoneyFlowNode} from '../utils/money-flow';
 import {nodeColor, opens} from '../utils/money-flow-nodes';
-import {shareLabel} from '../utils/spending-slices';
+import {NEUTRAL_SLICE_COLOR, shareLabel} from '../utils/spending-slices';
 import {type FlowLinks, NodeLink} from './money-flow-node';
 
 export const FLOW_COLUMNS =
-  'grid grid-cols-[minmax(0,10rem)_minmax(4rem,1fr)_0.75rem_minmax(4rem,1fr)_minmax(0,13rem)]';
+  'grid grid-cols-[minmax(0,10rem)_minmax(4rem,1fr)_0.5rem_minmax(4rem,1fr)_minmax(0,13rem)]';
 
 // Sixteenths of a rem, so the diagram grows with the text beside it.
 /** Room per node, so its two-line label fits; the diagram is never shorter than {@link MIN_HEIGHT}. */
@@ -79,13 +79,10 @@ export function MoneyFlowDiagram({
 
   return (
     <div className={FLOW_COLUMNS} onPointerLeave={() => setActive(null)}>
-      <SideTotal label='Came in' className='pr-4 text-right'>
-        {wholeCents(flow.income, currency)}
-      </SideTotal>
-      <span className='col-span-3' />
-      <SideTotal label='Went out' className='pl-4'>
-        {wholeCents(flow.spending, currency)}
-      </SideTotal>
+      <p className='col-span-full pb-5 text-body-small text-muted-foreground'>
+        <Total>{wholeCents(flow.income, currency)}</Total> came in,{' '}
+        <Total>{wholeCents(flow.spending, currency)}</Total> went out
+      </p>
       <NodeColumn nodes={left} side='left' {...column} />
       <Bands
         height={height}
@@ -97,7 +94,10 @@ export function MoneyFlowDiagram({
         }))}
       />
       <div aria-hidden='true'>
-        <div className='rounded-xs bg-foreground' style={{height: rem(middle)}} />
+        <div
+          className='rounded-xs'
+          style={{height: rem(middle), background: NEUTRAL_SLICE_COLOR}}
+        />
       </div>
       <Bands
         height={height}
@@ -124,10 +124,13 @@ export function SideTotal({
 }) {
   return (
     <p className={cn('min-w-0 pb-3 text-body-small text-muted-foreground', className)}>
-      {label}{' '}
-      <span className='numeric font-medium whitespace-nowrap text-foreground'>{children}</span>
+      {label} <Total>{children}</Total>
     </p>
   );
+}
+
+function Total({children}: {children: ReactNode}) {
+  return <span className='numeric font-medium whitespace-nowrap text-foreground'>{children}</span>;
 }
 
 type Follow = {active: string | null; onActive: (key: string | null) => void};
@@ -184,7 +187,7 @@ function NodeColumn({
   const left = side === 'left';
   return (
     <ul
-      aria-label={left ? 'Came in' : 'Went to'}
+      aria-label={left ? 'Came in' : 'Went out'}
       className='relative min-w-0'
       style={{height: rem(height)}}
     >

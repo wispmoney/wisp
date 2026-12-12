@@ -8,6 +8,7 @@ import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
+import {countLabel} from '@/features/merchants/utils/merchant-format';
 import {cn} from '@/utils/cn';
 
 import {DUE_ROWS} from '../utils/due-soon';
@@ -47,7 +48,9 @@ export function ComingUp({
               >
                 <CircleAlert className='size-4' />
               </span>
-              <span className='truncate text-body text-warning'>{late.toLocaleString()} late</span>
+              <span className='truncate text-body text-warning'>
+                {countLabel(late, 'late payment')}
+              </span>
               <ChevronRight aria-hidden='true' className='size-4 text-muted-foreground' />
             </Link>
           </li>

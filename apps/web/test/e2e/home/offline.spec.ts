@@ -164,10 +164,10 @@ test.describe('saved Home', () => {
     await expect(purchases(page)).toContainText('Bought 2026-09-01');
     await page.getByRole('button', {name: 'Previous month'}).click();
     await expect(page).toHaveURL('/insights?period=2026-08');
-    await expect(spent(page)).toHaveText('Spent in August 2026');
+    await expect(spent(page)).toHaveText('Spent');
     await expect(page.getByText('Bought 2026-09-01')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
-    await expect(spent(page)).toContainText('Spent in September 2026€2,000');
+    await expect(spent(page)).toContainText('Spent€2,000');
     await expect(purchases(page)).toContainText('Bought 2026-09-01');
     await page.goto('/insights/categories/HOUSING_AND_UTILITIES');
     const viewport = page.viewportSize()!;

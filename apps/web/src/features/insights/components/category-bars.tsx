@@ -1,3 +1,4 @@
+import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {wholeCents} from '@/features/dashboard/utils/format';
 import {useWidth} from '@/hooks/use-width';
@@ -146,7 +147,7 @@ export function CategoryBars({
         {average !== null && average > 0 && (
           <li className='flex items-center gap-1.5'>
             <span aria-hidden='true' className='w-4 border-t-2 border-dashed border-foreground' />
-            An average month
+            Average month
           </li>
         )}
         {partial.map((bar) => (
@@ -156,6 +157,28 @@ export function CategoryBars({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+const BONES = [34, 52, 41, 60, 28, 47, 55, 38, 63, 44, 50, 30];
+
+export function CategoryBarsLoading() {
+  return (
+    <div aria-hidden='true' className='grid gap-3'>
+      <div className='grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2'>
+        <span />
+        <div className={cn('mb-5 flex items-end border-b', PLOT)}>
+          {BONES.map((height, index) => (
+            <span key={index} className='flex flex-1 justify-center' style={{height: `${height}%`}}>
+              <Bone className='h-full w-3/5 max-w-6 rounded-t-sm' />
+            </span>
+          ))}
+        </div>
+      </div>
+      <span className='text-body-small'>
+        <TextBone className='w-[8em]' />
+      </span>
     </div>
   );
 }

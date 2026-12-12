@@ -51,7 +51,11 @@ export function BandFigure({
         data-testid={`${testId}-note`}
         className='mt-1 block min-h-[1lh] text-body-small text-muted-foreground'
       >
-        {note === undefined ? <TextBone className='w-[4.5em]' /> : note}
+        {note === undefined ? (
+          <TextBone className={cn('w-[4.5em]', primary ? '@xl:w-[14em]' : '@xl:w-[7em]')} />
+        ) : (
+          note
+        )}
       </span>
     </Link>
   );

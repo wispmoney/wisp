@@ -29,7 +29,7 @@ import {
 } from '../services/bank-transaction-filters';
 import {type CoverageOwner, DataCoverageService} from '../services/data-coverage.service';
 import {ImportedRowRecordsRegistry} from '../services/imported-row-records';
-import {periodStart} from '../summary/bank-transaction-summary';
+import {formatCents, periodStart} from '../summary/bank-transaction-summary';
 import {addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {Tag} from './tag.entity';
 
@@ -58,9 +58,10 @@ export class TagService {
 			await this.dataCoverageService.findCoveredDays(owner, asOf),
 		);
 		const {start, end, through, periods} = compared;
-		const [tags, rows, spentBefore] = await Promise.all([
+		const [tags, rows, tagged, spentBefore] = await Promise.all([
 			this.tagRepository.find({where: {accountId: owner.id}}),
 			through ? this.findSpending(owner.id, compared.from, through) : [],
+			through ? this.findTaggedTotal(owner.id, start, through) : 0n,
 			this.findSpendingTags(owner.id, addDays(start, -1)),
 		]);
 		const {current, earlier} = addUpSpending(compared, rows);
@@ -70,6 +71,7 @@ export class TagService {
 			start,
 			end,
 			through,
+			tagged: formatCents(tagged),
 			tags: tags
 				.map((tag) => ({tag, cents: current.get(tag.id) ?? 0n}))
 				.filter(({cents}) => cents !== 0n)
@@ -95,6 +97,19 @@ export class TagService {
 			.addGroupBy('2')
 			.getRawMany<{key: string; date: string; spent: string}>();
 		return rows.map(({key, date, spent}) => ({key, date, cents: BigInt(spent)}));
+	}
+
+	/** Spending with any tag; joining the tags would count a transaction once per tag. */
+	private async findTaggedTotal(accountId: Account['id'], from: string, to: string) {
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
+		applyBankTransactionFilters(query, {date: {from, to}, cashFlows: ['SPENDING']});
+		const row = await query
+			.andWhere(
+				'EXISTS (SELECT 1 FROM "bank_transaction_tags" tagged WHERE tagged."transactionId" = "transaction"."id")',
+			)
+			.select(`COALESCE(SUM(ROUND(-${SQL_BASE_AMOUNT} * 100)), 0)::text`, 'spent')
+			.getRawOne<{spent: string}>();
+		return BigInt(row!.spent);
 	}
 
 	/** The tags with spending up to and including `to`. */

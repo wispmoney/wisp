@@ -49,7 +49,7 @@ function noteOf(change: RecurringChange) {
   const rose = Number(change.priceChange.amount) > 0;
   return {
     title: priceChangeTitle(series, change.priceChange),
-    detail: `${formatMoney(amount, series.currency)} from ${formatDay(change.priceChange.since)}`,
+    detail: `${formatMoney(amount, series.currency)} since ${formatDay(change.priceChange.since)}`,
     icon: rose ? ArrowUpRight : ArrowDownRight,
     tone: rose ? 'text-warning' : 'text-success',
   };

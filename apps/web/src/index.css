@@ -982,6 +982,12 @@
       scroll-padding-top: 3rem;
     }
   }
+  /* Home's title with the month's figures and line pinned under it. */
+  @media (width >= --theme(--breakpoint-lg)) and (height >= 40rem) {
+    :is(html, [data-page-scroller]):has([data-pinned-band]) {
+      scroll-padding-top: 13rem;
+    }
+  }
   /* 5rem: the 3rem toolbar or phone header plus the 2rem day label pinned under it. The window scrolls on phones,
      the content card's viewport from md up. */
   :is(html, [data-page-scroller]):has([data-pinned-list]) {

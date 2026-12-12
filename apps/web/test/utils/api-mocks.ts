@@ -208,6 +208,7 @@ export async function mockEmptyHome(page: Page) {
       start,
       end: start,
       through: null,
+      tagged: '0.00',
       tags: [],
     } satisfies TagSpending);
   });

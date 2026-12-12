@@ -32,8 +32,8 @@ const FILLS_IN: readonly FillsIn[] = [
   },
   {
     icon: ChartNoAxesColumn,
-    title: 'Each month against your usual',
-    detail: 'Once two full months are in',
+    title: 'Each month compared with usual',
+    detail: 'After two full months of data',
   },
   {
     icon: ArrowLeftRight,

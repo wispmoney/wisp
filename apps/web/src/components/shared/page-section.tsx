@@ -25,7 +25,9 @@ export function PageSection({
     <section aria-label={title} className='@container'>
       <div className={cn(SECTION_HEADING, wrap && 'flex-wrap items-center')}>
         <h2 className='min-w-0 font-medium wrap-break-word'>{title}</h2>
-        {aside !== undefined && <span className={cn('numeric', !wrap && 'shrink-0')}>{aside}</span>}
+        {aside !== undefined && (
+          <span className={wrap ? undefined : 'shrink-0 numeric'}>{aside}</span>
+        )}
       </div>
       {children}
     </section>
@@ -64,6 +66,8 @@ export function SectionSkeleton({
   count,
   height,
   still = false,
+  marks = false,
+  aside,
 }: {
   title: string;
   count: number;
@@ -71,10 +75,13 @@ export function SectionSkeleton({
   height?: number;
   /** Faded and motionless, for a wait of minutes. */
   still?: boolean;
+  /** The loaded rows end in a mark, not an amount. */
+  marks?: boolean;
+  aside?: ReactNode;
 }) {
   if (count === 0) return null;
   return (
-    <PageSection title={title}>
+    <PageSection title={title} aside={aside}>
       <div
         aria-busy={!still || undefined}
         style={height ? {height} : undefined}
@@ -97,9 +104,13 @@ export function SectionSkeleton({
                   <TextBone className='w-[6em]' />
                 </span>
               </span>
-              <span className='text-body'>
-                <TextBone className='w-[4em]' />
-              </span>
+              {marks ? (
+                <Bone className='size-4' />
+              ) : (
+                <span className='text-body'>
+                  <TextBone className='w-[4em]' />
+                </span>
+              )}
             </li>
           ))}
         </SectionRows>

@@ -11,6 +11,7 @@ import {
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
+import {choosePeriod, pickComparison, shownPeriod} from '../../utils/insights';
 import {boxOf} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -23,7 +24,7 @@ const chart = (page: Page) => page.getByRole('region', {name: 'Left over each mo
 const months = (page: Page) => chart(page).getByTestId('left-over-month');
 const reading = (page: Page) => chart(page).getByTestId('left-over-reading');
 const balanceRegion = (page: Page) => page.getByRole('region', {name: 'Balance', exact: true});
-const moneyFlow = (page: Page) => page.getByRole('region', {name: /^Where the money went/});
+const moneyFlow = (page: Page) => page.getByRole('region', {name: /^Where your money went/});
 
 const open = async (page: Page, address = '', options: HomeHistoryOptions = {}) => {
   await mockSyntheticHome(page, {history: homeHistory(options)});
@@ -37,7 +38,7 @@ test('a running month shows what it spent so far and the last complete month’s
   await open(page);
 
   await expect(page.getByTestId('spending-figure')).toHaveText(
-    'Spent in November 2026 so far, to 5 Nov€1,200About the same as usual by 5 Nov',
+    'Spent so far, to 5 Nov€1,200About the same as usual',
   );
   await expect(balance(page)).toHaveText('Balance€24,300+€9,300 since 31 Oct 2025');
 
@@ -63,10 +64,9 @@ test('a running month shows what it spent so far and the last complete month’s
   await expect(reading(page)).toHaveCount(0);
 
   const flow = moneyFlow(page);
-  await expect(flow.getByRole('heading')).toHaveText('Where the money went · October 2026');
-  await expect(flow).toContainText('November shows once it ends.');
-  await expect(flow).toContainText('Came in €3,000');
-  await expect(flow).toContainText('Went out €2,000');
+  await expect(flow.getByRole('heading')).toHaveText('Where your money went · October 2026');
+  await expect(flow).toContainText('November appears once it ends');
+  await expect(flow).toContainText('€3,000 came in, €2,000 went out');
   await expect(flow.getByTestId('money-flow-source')).toHaveText(['Example Employer€3,000']);
   await expect(flow.getByTestId('money-flow-target')).toHaveText([
     'Housing and utilities€1,200 · 40%',
@@ -112,32 +112,31 @@ test('a month opened from the chart becomes the period, compared as chosen, and 
     .getByRole('link', {name: /^March 2026/})
     .click();
   await expect(page).toHaveURL('/insights?tab=cash&period=2026-03');
-  await expect(leftOver(page)).toHaveText('Left over in March 2026−€500€1,500 less than usual');
+  await expect(leftOver(page)).toHaveText('Left over−€500€1,500 less than usual');
   await expect(balance(page)).toHaveText('Balance on 31 Mar 2026€18,500+€14,500 since 31 Mar 2025');
   await expect(months(page).last()).toContainText('Mar');
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
-    'Where the money went · March 2026',
+    'Where your money went · March 2026',
   );
   await expect(moneyFlow(page).getByTestId('money-flow-source')).toHaveText([
     'Example Employer€3,000',
     'From your balance€500',
   ]);
-  await expect(moneyFlow(page)).not.toContainText('shows once it ends');
+  await expect(moneyFlow(page)).not.toContainText('appears once it ends');
 
-  await page.getByRole('combobox', {name: 'Compare with'}).click();
-  await page.getByRole('option', {name: 'Same month last year'}).click();
+  await pickComparison(page, 'Same month last year');
   await expect(page).toHaveURL('/insights?tab=cash&period=2026-03&compare=lastYear');
   await expect(leftOver(page)).toContainText('€1,500 less than March 2025');
 
-  await page.getByRole('radio', {name: 'Year'}).click();
+  await choosePeriod(page, 'March 2026', 'All of 2026');
   await expect(page).toHaveURL('/insights?tab=cash&period=2026&compare=lastYear');
-  await expect(page.getByTestId('spending-figure')).toContainText('Spent in 2026 so far, to 5 Nov');
-  await expect(moneyFlow(page).getByRole('heading')).toHaveText('Where the money went · 2025');
-  await expect(moneyFlow(page)).toContainText('2026 shows once it ends.');
+  await expect(page.getByTestId('spending-figure')).toContainText('Spent so far, to 5 Nov');
+  await expect(moneyFlow(page).getByRole('heading')).toHaveText('Where your money went · 2025');
+  await expect(moneyFlow(page)).toContainText('2026 appears once it ends');
   await expect(months(page).last()).toContainText('Nov');
   await page.getByRole('button', {name: 'Previous year'}).click();
   await expect(leftOver(page)).toHaveText(
-    'Left over in 2025+€16,000Not enough history to compare with usual',
+    'Left over+€16,000Not enough history to compare with usual',
   );
   await expect(months(page).last()).toContainText('Dec');
   await moneyFlow(page)
@@ -180,7 +179,7 @@ test('a new owner sees empty slots before the data starts, no usual and no balan
   await expect(chart(page).getByTestId('usual-line')).toHaveCount(0);
   await expect(balance(page)).toHaveText('Balance€800');
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
-    'Where the money went · October 2026',
+    'Where your money went · October 2026',
   );
 });
 
@@ -192,20 +191,20 @@ test('a month or year the data covers in part gives its place to the last comple
     covered: (month) => (month === '2026-09' || month === '2026-07' ? 'part' : undefined),
   });
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
-    'Where the money went · August 2026',
+    'Where your money went · August 2026',
   );
-  await expect(moneyFlow(page)).toContainText('Your data covers only part of September 2026.');
+  await expect(moneyFlow(page)).toContainText('Your data covers only part of September 2026');
   await expect(moneyFlow(page).getByTestId('money-flow-target').first()).toContainText(
     'Housing and utilities',
   );
 
   await page.goto('/insights?tab=cash&period=2026-07');
-  await expect(moneyFlow(page).getByRole('heading')).toHaveText('Where the money went');
+  await expect(moneyFlow(page).getByRole('heading')).toHaveText('Where your money went');
   await expect(moneyFlow(page)).toContainText('Your data covers only part of July 2026.');
   await expect(moneyFlow(page).getByTestId('money-flow-target')).toHaveCount(0);
 
   await page.goto('/insights?tab=cash&period=2026');
-  await expect(moneyFlow(page)).toContainText('2026 shows once it ends.');
+  await expect(moneyFlow(page)).toContainText('2026 appears once it ends');
   await expect(moneyFlow(page).getByTestId('money-flow-target')).toHaveCount(0);
 });
 
@@ -213,8 +212,8 @@ test('with only a running month there is no money flow yet, and the page says wh
   page,
 }) => {
   await open(page, '', {firstMonth: '2026-11'});
-  await expect(moneyFlow(page).getByRole('heading')).toHaveText('Where the money went');
-  await expect(moneyFlow(page)).toContainText('November shows once it ends.');
+  await expect(moneyFlow(page).getByRole('heading')).toHaveText('Where your money went');
+  await expect(moneyFlow(page)).toContainText('November appears once it ends');
   await expect(moneyFlow(page).getByTestId('money-flow-target')).toHaveCount(0);
 });
 
@@ -247,7 +246,7 @@ test('a period before the cash flow history says how far it goes back', async ({
   );
   await page.goto('/insights?tab=cash&period=2006-12');
   await expect(page.getByRole('main')).toContainText(
-    'No cash flow for December 2006Cash flow goes back to 2007.',
+    'No cash flow for December 2006Cash flow starts in 2007.',
   );
   await expect(leftOver(page)).toHaveCount(0);
 });
@@ -262,7 +261,7 @@ test('when the banks can’t be read, Cash flow and Spending still show', async 
   await page.goto('/insights?tab=cash&period=2026-03');
   await expect(leftOver(page)).toContainText('−€500');
   await page.getByRole('radio', {name: 'Spending'}).click();
-  await expect(page.getByTestId('spending-figure')).toContainText('March 2026');
+  await expect(page.getByTestId('spending-figure')).toContainText('€3,500');
   await expect(page.getByRole('region', {name: 'By category'})).toContainText('Groceries');
 });
 
@@ -320,7 +319,7 @@ test('when the data stops, later months are empty, the last whole month is drawn
   );
   await page.goto('/insights?tab=cash');
   await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
-    'Your data runs to 20 September 2026.',
+    'Your data ends on 20 September 2026.',
   );
   // The change covers the year up to the balance's own day, not up to the month shown.
   await expect(balance(page)).toContainText('Balance on 20 Sep 2026');
@@ -337,7 +336,7 @@ test('when the data stops, later months are empty, the last whole month is drawn
     ),
   ).toEqual(['whole', 'part', 'empty', 'running']);
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
-    'Where the money went · August 2026',
+    'Where your money went · August 2026',
   );
 });
 
@@ -522,14 +521,14 @@ for (const {part, path, says, other} of [
   {
     part: 'the history',
     path: 'cash-flow',
-    says: ["Couldn't load your cash flow", "Couldn't load where the money went"],
+    says: ["Couldn't load your cash flow", "Couldn't load where your money went"],
     other: balanceRegion,
   },
   {part: 'the balance', path: 'balance-trend', says: ["Couldn't load your balance"], other: chart},
   {
     part: 'the money flow',
     path: 'breakdown',
-    says: ["Couldn't load where the money went"],
+    says: ["Couldn't load where your money went"],
     other: chart,
   },
 ])
@@ -573,7 +572,7 @@ test('past midnight into a new month, no figure of the month before stands under
     // The open tab's day timer turns the page to 1 December.
     await page.clock.fastForward(60_000);
     await expect.poll(() => held.length).toBe(1);
-    await expect(page.getByTestId('spending-figure')).toContainText('December 2026');
+    await expect(shownPeriod(page, 'December 2026')).toBeVisible();
     await expect(balanceSection).toHaveAttribute('aria-busy', 'true');
     await expect(balance(page)).not.toContainText('€');
   } finally {

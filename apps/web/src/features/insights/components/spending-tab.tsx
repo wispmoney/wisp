@@ -16,12 +16,14 @@ import {SpendingFigure} from './spending-figure';
 export function SpendingTab({
   period,
   comparison,
+  onCompare,
   search,
   today,
   onChange,
 }: {
   period: SpendingPeriod;
   comparison: SpendingComparison;
+  onCompare: (comparison: SpendingComparison) => void;
   search: InsightsSearch;
   today: string;
   onChange: (next: Partial<InsightsSearch>) => void;
@@ -38,7 +40,7 @@ export function SpendingTab({
       {isError ? (
         <LoadErrorState title="Couldn't load your spending" error={error} onRetry={refetch} />
       ) : (
-        <SpendingFigure period={period} spending={spending} comparison={comparison} />
+        <SpendingFigure {...{period, spending, comparison, onCompare}} />
       )}
       <GroupedSpending
         failed={isError}

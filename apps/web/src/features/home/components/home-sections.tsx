@@ -14,7 +14,7 @@ import {dueRowCount, dueSoon, dueTotal} from '../utils/due-soon';
 import {paceLine} from '../utils/pace-line';
 import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
 import {ComingUp} from './coming-up';
-import {LatestTransactions} from './latest-transactions';
+import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {type Failure, MonthBand} from './month-band';
 import {NeedsYou} from './needs-you';
 import {StandsOut} from './stands-out';
@@ -131,6 +131,7 @@ export function HomeSections({
           failure={failureOf(standsOutRead)}
           count={counts.standsOut}
           height={counts.standsOutHeight}
+          marks
         >
           {(standsOut) => <StandsOut standsOut={standsOut} now={now} />}
         </Section>
@@ -150,6 +151,7 @@ export function HomeSections({
         loaded={transactions}
         failure={failureOf(latest)}
         count={Math.min(rows, counts.latest)}
+        aside={<AllTransactionsLink />}
       >
         {(transactions) => <LatestTransactions transactions={transactions} />}
       </Section>
@@ -172,6 +174,8 @@ function Section<T>({
   failure,
   count,
   height,
+  marks,
+  aside,
   children,
 }: {
   title: string;
@@ -180,6 +184,8 @@ function Section<T>({
   failure: Failure | undefined;
   count: number;
   height?: number;
+  marks?: boolean;
+  aside?: ReactNode;
   children: (loaded: T) => ReactNode;
 }) {
   if (loaded !== undefined) return children(loaded);
@@ -195,5 +201,5 @@ function Section<T>({
         />
       </PageSection>
     );
-  return <SectionSkeleton title={title} count={count} height={height} />;
+  return <SectionSkeleton {...{title, count, height, marks, aside}} />;
 }

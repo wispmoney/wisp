@@ -216,6 +216,8 @@ export function createOfflinePersistence(
       shouldDehydrateMutation: () => false,
       shouldDehydrateQuery: (query) =>
         savedQueryRoots.has(query.queryKey[0]) &&
+        // Read ahead of being opened, so not yet one of the views the owner would look for offline.
+        !(query.meta?.background && savedQueryRoots.get(query.queryKey[0]) === 'recent') &&
         query.state.data != null &&
         Date.now() - query.state.dataUpdatedAt < OFFLINE_MAX_AGE,
     },

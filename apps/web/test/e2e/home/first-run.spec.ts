@@ -150,7 +150,7 @@ test.describe('First run', () => {
       page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem'),
     ).toHaveText([
       /^Where your money goes/,
-      /^This month against your usualOnce two full months are in$/,
+      /^This month compared with usualAfter two full months of data$/,
       /^Bills before they arriveOnce a payment has repeated a few times$/,
     ]);
     await expectAccessible(page);
@@ -252,7 +252,7 @@ test.describe('First run without bank sync', () => {
       page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem'),
     ).toHaveText([
       /^Where your money goes/,
-      /^This month against your usualOnce two full months are in$/,
+      /^This month compared with usualAfter two full months of data$/,
       /^Bills before they arriveOnce a payment has repeated a few times$/,
     ]);
     await expectNoHorizontalOverflow(page);

@@ -220,7 +220,7 @@ describe('Notes and tags', () => {
 		expect(await tags(other.agent)).toEqual([{...theirs, transactionCount: 0}]);
 	});
 
-	it('compares each tag’s spending like the period’s total, as the list totals the rows it opens, counting a row with two tags toward both', async () => {
+	it('compares each tag’s spending like the period’s total, as the list totals the rows it opens, counting a row with two tags toward both and once in the tagged total', async () => {
 		const asOf = '2026-10-18';
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: asOf});
@@ -260,6 +260,8 @@ describe('Notes and tags', () => {
 			start: '2026-10-01',
 			end: '2026-10-31',
 			through: asOf,
+			// The trip's 260.50 already holds the 60.50 that is also work.
+			tagged: '260.50',
 			tags: [
 				{
 					id: trip.id,
@@ -299,6 +301,7 @@ describe('Notes and tags', () => {
 
 		expect(await read({interval: 'year', period: '2026-01-01', asOf})).toMatchObject({
 			through: asOf,
+			tagged: '950.50',
 			tags: [
 				{id: work.id, spending: '750.50', usual: null, isNew: false},
 				{id: trip.id, spending: '260.50', usual: null, isNew: true},

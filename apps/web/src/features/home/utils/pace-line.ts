@@ -3,7 +3,7 @@ import type {SpendingPace} from '@wisp/contracts';
 import {toCents} from '@/features/dashboard/utils/money';
 
 export const LINE_WIDTH = 600;
-export const LINE_HEIGHT = 80;
+export const LINE_HEIGHT = 112;
 /** Without a usual month to compare with, a line of fewer days than this says nothing. */
 const MIN_LONE_DAYS = 7;
 /** Room for the line's end point at the top and its stroke at the bottom. */
@@ -25,21 +25,38 @@ export function paceLine(pace: SpendingPace) {
     LINE_HEIGHT - BOTTOM - ((cents - bottom) / (top - bottom)) * (LINE_HEIGHT - TOP - BOTTOM);
   const points = (series: number[]) =>
     series.map((cents, index) => `${x(index + 1).toFixed(1)},${y(cents).toFixed(1)}`).join(' ');
+  const uncovered = (day: number) => pace.uncovered.some(({from, to}) => from <= day && day <= to);
+  const runs: {from: number; to: number}[] = [];
+  spent.forEach((_, index) => {
+    const day = index + 1;
+    if (uncovered(day)) return;
+    const run = runs[runs.length - 1] as {from: number; to: number} | undefined;
+    if (run?.to === day - 1) run.to = day;
+    else runs.push({from: day, to: day});
+  });
+  const floor = y(0).toFixed(1);
+  /** Each run of days with data, so the line breaks where days have none. */
+  const coveredRuns = runs.map(({from, to}) => {
+    const height = (day: number) => y(spent[day - 1]).toFixed(1);
+    // A day on its own has no line to draw, so it takes a little width.
+    const reach = from === to ? 0.3 : 0;
+    const start = x(Math.max(1, from - reach)).toFixed(1);
+    const end = x(Math.min(days, to + reach)).toFixed(1);
+    const between = Array.from(
+      {length: Math.max(0, to - from - 1)},
+      (_, index) => `${x(from + index + 1).toFixed(1)},${height(from + index + 1)}`,
+    );
+    const line = [`${start},${height(from)}`, ...between, `${end},${height(to)}`].join(' ');
+    return {from, line, area: `${start},${floor} ${line} ${end},${floor}`};
+  });
   return {
     days,
     spent,
     usual,
-    spentPoints: points(spent),
     usualPoints: usual && points(usual),
     left: (day: number) => `${(x(day) / LINE_WIDTH) * 100}%`,
     top: (cents: number) => `${(y(cents) / LINE_HEIGHT) * 100}%`,
-    /** Each run of days without data, from halfway the day before to halfway the day after. */
-    gaps: pace.uncovered
-      .filter(({from}) => from <= days)
-      .map(({from, to}) => {
-        const start = x(Math.max(1, from - 0.5));
-        return {from, x: start, width: x(Math.min(days, to + 0.5)) - start};
-      }),
-    uncovered: (day: number) => pace.uncovered.some(({from, to}) => from <= day && day <= to),
+    runs: coveredRuns,
+    uncovered,
   };
 }

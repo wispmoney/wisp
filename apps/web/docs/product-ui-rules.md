@@ -8,7 +8,8 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Home is one fixed page; empty sections are left out. It greets by first name when one is set.
 - Home compares spending with usual only once this month has data, and dates an older balance. "Due by" counts only bills in the main currency.
 - When Home's figures cannot be shown, a message takes their place: adding data, data on its way, the currency question or a recalculation.
-- Home's headings show at once, over as many placeholders as last time.
+- Home's headings show at once, over as many placeholders as last time. On desktop its figures and chart stay pinned.
+- A day without data breaks Home's line; it never reads as no spending.
 - An account without bank sync sees no bank picker, connect step, bank alert or sync state; empty states ask for a statement file.
 
 ## Density and copy
@@ -24,11 +25,11 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 
 ## Charts and periods
 
-- Insights applies one month or year to every figure, kept in the address with the tab and comparison. A running period compares to the same day of earlier ones, never pro-rated. Whether a change shows depends on totals, never a fixed amount.
+- Insights applies one month or year to every figure, kept in the address with the tab and comparison. A running period compares to the same day of earlier ones, never pro-rated. Whether a change shows depends on totals, never a fixed amount. The Tag ring counts each transaction once.
 - Absolute views over relative ones: even round ticks, bars from zero with headroom; a balance line fits its range unless near or below zero.
 - Every incomplete period (the running one, and one cut short by where history starts) is marked apart from complete ones and labelled "so far". Averages count complete periods only.
 - Weekly comparisons use the median of earlier full weeks, since one rent week inflates the mean.
-- Hide a header average while fewer than two full periods exist. Word it as the exact span plus money per period: "Per month, <Mon YYYY> – <Mon YYYY>: €X spent · €Y earned · €Z kept". Round each figure to the displayed unit before deriving "kept".
+- Hide an average while fewer than two full periods exist.
 - Summary cards lead with figures that compare month to month ("Monthly bills", "Monthly income"), not countdowns that shrink to zero. Income is green with a +, costs stay neutral, and amber is only for problems.
 - Wide tables do not just scroll sideways at 320 to 430 px: give them a phone form (one row per item with the latest value and change, older periods on tap). Desktop keeps the table.
 

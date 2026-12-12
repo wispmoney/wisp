@@ -1,3 +1,5 @@
+import type {SpendingComparison} from '@wisp/contracts';
+
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
@@ -5,12 +7,13 @@ import {TooltipProvider} from '@/components/ui/tooltip';
 import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useHistoryMonths} from '../api/use-history-months';
+import {usePrefetchSpending} from '../api/use-prefetch-spending';
 import type {InsightsSearch} from '../types/insights-search';
 import {insightsPeriod, spendingComparison, spendingPeriod} from '../utils/spending-period';
 import {CashFlowTab} from './cash-flow-tab';
 import {InsightsGate} from './insights-gate';
 import {MerchantDetails} from './merchant-details';
-import {ComparisonSelect, IntervalToggle, PeriodStepper} from './period-controls';
+import {PeriodStepper} from './period-controls';
 import {SpendingTab} from './spending-tab';
 
 type PageProps = {
@@ -47,12 +50,26 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
   const {history} = useHistoryMonths(today);
   const period = spendingPeriod(search.period, today);
   const comparison = spendingComparison(search.compare, period);
+  const prefetch = usePrefetchSpending(today);
   const setPeriod = (at: string) => onChange({period: insightsPeriod(at)});
   const cash = search.tab === 'cash';
+  const setComparison = (next: SpendingComparison) =>
+    onChange({compare: next === 'usual' ? undefined : next});
   return (
     <>
-      <PageHeader pinned wrap>
+      <PageHeader pinned wrap className='max-sm:justify-between'>
         <h1 className='min-w-0 truncate text-page-title'>Insights</h1>
+        <div className='@container max-sm:order-last max-sm:-ml-2 max-sm:w-full sm:ml-2 sm:w-72'>
+          <PeriodStepper
+            period={period}
+            firstMonth={history?.months[0]}
+            today={today}
+            onChange={setPeriod}
+            onAboutToChange={(at) => {
+              if (!cash) prefetch.period(spendingPeriod(insightsPeriod(at), today), search.by);
+            }}
+          />
+        </div>
         <ToggleGroup
           type='single'
           variant='segment'
@@ -62,27 +79,19 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
             if (next) onChange({tab: next === 'cash' ? 'cash' : undefined});
           }}
           aria-label='Show'
-          className='ml-auto shrink-0'
+          className='shrink-0 sm:ml-auto'
         >
           <ToggleGroupItem value='spending'>Spending</ToggleGroupItem>
           <ToggleGroupItem value='cash'>Cash flow</ToggleGroupItem>
         </ToggleGroup>
       </PageHeader>
       <div className='mt-4 grid grid-cols-1 gap-6'>
-        <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-          <PeriodStepper period={period} firstMonth={history?.months[0]} onChange={setPeriod} />
-          <IntervalToggle period={period} today={today} onChange={setPeriod} />
-          <ComparisonSelect
-            interval={period.interval}
-            value={comparison}
-            onChange={(next) => onChange({compare: next === 'usual' ? undefined : next})}
-          />
-        </div>
         {cash ? (
           <CashFlowTab
             period={period}
             comparison={comparison}
             compare={search.compare}
+            onCompare={setComparison}
             today={today}
           />
         ) : (
@@ -90,6 +99,7 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
             key={period.at}
             period={period}
             comparison={comparison}
+            onCompare={setComparison}
             search={search}
             today={today}
             onChange={onChange}

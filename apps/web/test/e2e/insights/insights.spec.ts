@@ -4,6 +4,7 @@ import type {BankTransactionCashFlow, PeriodSpending} from '@wisp/contracts';
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {API_URL, expect, test} from '../../fixtures';
+import {shownPeriod} from '../../utils/insights';
 import {boxOf, swipeDrawerDown} from '../../utils/layout';
 
 const intervalResponse = (page: Page, path: string, interval = 'month') =>
@@ -40,7 +41,7 @@ test.describe('Insights over the seeded history', () => {
     const leftOver = `${income < spending ? '−' : '+'}${whole(income - spending)}`;
 
     await expect(page.getByTestId('left-over-figure')).toContainText(
-      `Left over in August 2026 so far${leftOver}Your data runs to 26 Aug`,
+      `Left over so far${leftOver}Your data ends on 26 Aug`,
     );
     await expect(
       page
@@ -52,7 +53,7 @@ test.describe('Insights over the seeded history', () => {
     await page.reload();
     await expect(page.getByRole('radio', {name: 'Cash flow'})).toBeChecked();
     // August's data stops on the 26th and no month before it is covered whole.
-    const moneyFlow = page.getByRole('region', {name: 'Where the money went', exact: true});
+    const moneyFlow = page.getByRole('region', {name: 'Where your money went', exact: true});
     await expect(moneyFlow).toContainText('Your data covers only part of August 2026.');
   });
 
@@ -80,7 +81,7 @@ test.describe('Insights over the seeded history', () => {
       .filter((period) => period.start >= '2026-01' && period.start < '2026-11')
       .reduce((sum, period) => sum + Math.round(Number(period.spending) * 100), 0);
     const figure = page.getByTestId('spending-figure');
-    await expect(figure).toContainText(`Spent in 2026 so far, to 26 Aug${whole(spent)}`);
+    await expect(figure).toContainText(`Spent so far, to 26 Aug${whole(spent)}`);
 
     const categories = page.getByRole('region', {name: 'By category'});
     await expect(categories.getByRole('listitem')).toHaveCount(spending.categories.length);
@@ -106,13 +107,13 @@ test.describe('Insights over the seeded history', () => {
     await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
     await page.getByRole('button', {name: 'Previous month'}).click();
     await expect(page).toHaveURL('/insights?period=2026-08');
-    await expect(figure).toContainText('Spent in August 2026');
+    await expect(shownPeriod(page, 'August 2026')).toBeVisible();
     await page.goBack();
     await page.goBack();
     await page.goBack();
     await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
     await expect(page).toHaveURL('/insights?period=2026');
-    await expect(figure).toContainText('Spent in 2026');
+    await expect(shownPeriod(page, '2026')).toBeVisible();
   });
 
   for (const {width, details} of [

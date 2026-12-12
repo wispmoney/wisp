@@ -5,6 +5,7 @@ import {PageSection} from '@/components/shared/page-section';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 
+import {usePrefetchSpending} from '../api/use-prefetch-spending';
 import type {InsightsSearch} from '../types/insights-search';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import type {SpendingPeriod} from '../utils/spending-period';
@@ -32,6 +33,11 @@ export function GroupedSpending({
   search: InsightsSearch;
   onChange: (next: Pick<InsightsSearch, 'by'>) => void;
 }) {
+  const prefetch = usePrefetchSpending(today);
+  const aboutToGroup = (next: InsightsSearch['by']) => ({
+    onPointerEnter: () => prefetch.grouping(period, next),
+    onFocus: () => prefetch.grouping(period, next),
+  });
   const {tags, isError: tagsUnknown} = useGetTags();
   const [hadTags] = useState(() => insightsRows().tags > 0);
   useEffect(() => {
@@ -59,14 +65,20 @@ export function GroupedSpending({
           className='flex-wrap justify-start'
         >
           <ToggleGroupItem value='category'>Category</ToggleGroupItem>
-          <ToggleGroupItem value='merchant'>Merchant</ToggleGroupItem>
-          {offersTags && <ToggleGroupItem value='tag'>Tag</ToggleGroupItem>}
+          <ToggleGroupItem value='merchant' {...aboutToGroup('merchant')}>
+            Merchant
+          </ToggleGroupItem>
+          {offersTags && (
+            <ToggleGroupItem value='tag' {...aboutToGroup('tag')}>
+              Tag
+            </ToggleGroupItem>
+          )}
         </ToggleGroup>
       }
     >
       {by === 'category' && failed && (
         <p className='pt-3 text-body-small text-muted-foreground'>
-          Your categories show once your spending loads.
+          Your categories appear once your spending loads.
         </p>
       )}
       {by === 'category' && !failed && (

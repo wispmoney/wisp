@@ -10,12 +10,15 @@ import {SpendingList, SpendingListLoading} from './spending-rows';
 export function PeriodList({
   title,
   remember,
+  rowClassName = '',
   rows,
   failure,
 }: {
   title: string;
   /** Where this device keeps the size of the list last shown. */
   remember: RowsShown;
+  /** The loaded rows' own size, where it is not that of the period's other rows. */
+  rowClassName?: string;
   /** Undefined while they load. */
   rows: ReactNode[] | undefined;
   failure: {error: unknown; retry: () => unknown} | undefined;
@@ -50,8 +53,8 @@ export function PeriodList({
         >
           <SpendingListLoading
             count={remembered[remember]}
-            shares
             columns={1}
+            rowClassName={rowClassName}
             label={`Loading ${name}`}
           />
         </div>

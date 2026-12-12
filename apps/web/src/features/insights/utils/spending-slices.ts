@@ -35,6 +35,9 @@ export function spendingSlices(
   return slices.map((slice) => ({...slice, share: slice.cents / whole.cents}));
 }
 
+/** Refunds can take a tag below zero, or the rest of the period below the tag: neither is a part of it. */
+export const isShare = (share: number) => share > 0 && share <= 1;
+
 /** A share as a whole percent, with "<1%" in place of a zero that is not one. */
 export function shareLabel(share: number) {
   const percent = Math.round(share * 100);

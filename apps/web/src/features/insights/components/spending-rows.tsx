@@ -42,6 +42,7 @@ export function SpendingListRow({
   share,
   active = false,
   onActive,
+  wrap = false,
 }: {
   row: SpendingRow;
   currency: string | null;
@@ -49,6 +50,8 @@ export function SpendingListRow({
   share?: number;
   active?: boolean;
   onActive?: (active: boolean) => void;
+  /** Lets a long name take a second line, where the owner wrote it and its end can tell it apart. */
+  wrap?: boolean;
 }) {
   return (
     <li>
@@ -71,7 +74,15 @@ export function SpendingListRow({
       >
         {icon}
         <span className='min-w-0'>
-          <span className='block truncate text-body'>{label}</span>
+          <span
+            dir='auto'
+            className={cn(
+              'text-body',
+              wrap ? 'line-clamp-2 text-left wrap-anywhere' : 'block truncate',
+            )}
+          >
+            {label}
+          </span>
           {share !== undefined && cents > 0 && (
             <span className='block numeric text-body-small text-muted-foreground'>
               {shareLabel(share)}
@@ -95,14 +106,14 @@ export function SpendingListRow({
 
 export function SpendingListLoading({
   count,
-  shares = false,
   columns,
+  rowClassName,
   label,
 }: {
   count: number;
-  /** A second line under each name. */
-  shares?: boolean;
   columns?: 1 | 2;
+  /** Where the loaded rows are not the size of a {@link SpendingListRow}. */
+  rowClassName?: string;
   label: string;
 }) {
   return (
@@ -110,17 +121,15 @@ export function SpendingListLoading({
       <LoadingLabel>{label}</LoadingLabel>
       <SpendingList columns={columns}>
         {Array.from({length: count}, (_, index) => (
-          <li key={index} aria-hidden='true' className={SPENDING_ROW}>
+          <li key={index} aria-hidden='true' className={cn(SPENDING_ROW, rowClassName)}>
             <Bone className='size-9 rounded-full' />
             <span className='min-w-0'>
               <span className='block text-body'>
                 <TextBone className={index % 3 === 1 ? 'w-[11em]' : 'w-[8em]'} />
               </span>
-              {shares && (
-                <span className='block text-body-small'>
-                  <TextBone className='w-[2.5em]' />
-                </span>
-              )}
+              <span className='block text-body-small'>
+                <TextBone className={rowClassName ? 'w-[9em]' : 'w-[2.5em]'} />
+              </span>
             </span>
             <span className='text-body'>
               <TextBone className='w-[4em]' />

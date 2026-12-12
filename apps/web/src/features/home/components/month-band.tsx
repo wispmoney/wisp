@@ -10,11 +10,23 @@ import {formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {formatMonth} from '@/features/dashboard/utils/month';
 import {isNotableAgainst} from '@/features/insights/utils/spending-changes';
 import {useBankSync} from '@/hooks/use-current-account';
+import {cn} from '@/utils/cn';
 
 import {balanceDays} from '../utils/balance-day';
 import {dueUntil} from '../utils/due-soon';
 import {BandFigure} from './band-figure';
-import {PaceLine} from './pace-line';
+import {PaceLine, PaceLineLoading} from './pace-line';
+
+/**
+ * From `lg` the band stays under the pinned title while the page scrolls, with the title's hairline below it. A window
+ * under 40rem tall pins the title alone, to leave room for the rows.
+ */
+const PINNED_BAND =
+  '-mx-(--page-inset) -mt-4 -mb-4 border-b border-transparent bg-background px-(--page-inset) pt-4 pb-4 transition-colors duration-200 motion-reduce:transition-none lg:[@media(min-height:40rem)]:sticky lg:[@media(min-height:40rem)]:top-12 lg:[@media(min-height:40rem)]:z-10 lg:[@media(min-height:40rem)]:[[data-stuck]~*_&]:border-border';
+
+/** Leaves the hairline to the band where both are pinned. */
+export const ABOVE_PINNED_BAND =
+  'lg:[@media(min-height:40rem)]:has-[+*_[data-pinned-band]]:border-transparent!';
 
 export type Failure = {error: unknown; retry: () => unknown};
 
@@ -41,8 +53,8 @@ export function MonthBand({
   due: {cents: number; currency: string | null; otherCurrencies: boolean} | null | undefined;
 }) {
   return (
-    <section aria-label='This month' className='@container'>
-      <div className='flex flex-wrap items-end justify-between gap-x-4 gap-y-5 @xl:grid @xl:grid-cols-[auto_minmax(8rem,1fr)_auto] @xl:gap-x-8'>
+    <section aria-label='This month' data-pinned-band className={cn('@container', PINNED_BAND)}>
+      <div className='flex flex-wrap items-end justify-between gap-x-4 gap-y-5 @xl:grid @xl:grid-cols-[auto_minmax(8rem,1fr)_auto] @xl:items-center @xl:gap-x-8'>
         {!pace && paceFailure ? (
           <div className='min-w-0 grow @xl:col-span-2'>
             <LoadErrorState
@@ -76,7 +88,7 @@ export function MonthBand({
 }
 
 function Line({pace, kept}: {pace: SpendingPace | undefined; kept: boolean}) {
-  const line = pace ? <PaceLine pace={pace} /> : kept && <div className='h-20' />;
+  const line = pace ? <PaceLine pace={pace} /> : kept && <PaceLineLoading />;
   return <div className='@max-xl:order-last @max-xl:w-full @max-xl:empty:hidden'>{line}</div>;
 }
 
@@ -96,13 +108,17 @@ function Spent({month, now, pace}: {month: string; now: number; pace: SpendingPa
 }
 
 function spentNote(pace: SpendingPace, now: number): ReactNode {
-  if (!pace.lastCoveredDay) return 'No data has come in yet';
+  if (!pace.lastCoveredDay) return 'No data yet';
   const upTo = shortDate(pace.lastCoveredDay, now);
-  if (pace.daily.length === 0) return `Your data runs up to ${upTo}`;
+  if (pace.daily.length === 0) return `Your data ends on ${upTo}`;
   if (!pace.usual) return `Up to ${upTo}`;
   const difference = toCents(pace.spending) - toCents(pace.usual.byLastCoveredDay);
   if (!isNotableAgainst(difference, toCents(pace.usual.month)))
-    return `About your usual by ${upTo}`;
+    return (
+      <>
+        About the same as usual<span className='max-sm:sr-only'> by {upTo}</span>
+      </>
+    );
   const more = difference > 0;
   return (
     <>

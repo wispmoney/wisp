@@ -11,7 +11,7 @@ import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {type SpendingPeriod, shiftPeriod} from '../utils/spending-period';
 import {MoneyFlowPlaceholder, MoneyFlowView} from './money-flow';
 
-const titled = (label: string) => `Where the money went · ${label}`;
+const titled = (label: string) => `Where your money went · ${label}`;
 
 /** A complete period's money flow; any other shows the last complete one before it and says why. */
 export function MoneyFlowSection({
@@ -35,23 +35,32 @@ export function MoneyFlowSection({
   const month = period.interval === 'month';
   if (failure && drawn === undefined)
     return (
-      <PageSection title='Where the money went'>
+      <PageSection title='Where your money went'>
         <FlowFailed error={failure.error} onRetry={failure.retry} />
       </PageSection>
     );
   const why = () => {
     if (period.running)
-      return `${month ? formatMonth(period.at, 'MMMM') : period.at} shows once it ends.`;
+      return `${month ? formatMonth(period.at, 'MMMM') : period.at} appears once it ends`;
     if (drawn === undefined || drawn?.at === period.at) return null;
-    return `Your data covers ${covered ? 'only part' : 'no day'} of ${period.label}.`;
+    return covered
+      ? `Your data covers only part of ${period.label}`
+      : `You have no data for ${period.label}`;
   };
   const text = why();
-  const note = text && <p className='pt-2 text-body-small text-muted-foreground'>{text}</p>;
-  if (drawn === null) return <PageSection title='Where the money went'>{note}</PageSection>;
+  if (drawn === null)
+    return (
+      <PageSection title='Where your money went'>
+        {text && <p className='pt-2 text-body-small text-muted-foreground'>{text}.</p>}
+      </PageSection>
+    );
   const before = period.running ? shiftPeriod(period, -1) : period.at;
   return (
-    <PageSection title={titled(drawn?.label ?? (month ? formatMonth(before) : before))}>
-      {note}
+    <PageSection
+      title={titled(drawn?.label ?? (month ? formatMonth(before) : before))}
+      aside={text ?? undefined}
+      wrap
+    >
       {drawn ? (
         <DrawnFlow key={drawn.at} period={drawn} compare={compare} today={today} />
       ) : (
@@ -62,7 +71,7 @@ export function MoneyFlowSection({
 }
 
 function FlowFailed(failure: Pick<ComponentProps<typeof LoadErrorState>, 'error' | 'onRetry'>) {
-  return <LoadErrorState size='section' title="Couldn't load where the money went" {...failure} />;
+  return <LoadErrorState size='section' title="Couldn't load where your money went" {...failure} />;
 }
 
 function DrawnFlow({
@@ -100,7 +109,7 @@ function Loading() {
   const [height] = useState(() => insightsRows().moneyFlow);
   return (
     <div aria-busy='true' className='overflow-hidden pt-4' style={{height}}>
-      <LoadingLabel>Loading where the money went</LoadingLabel>
+      <LoadingLabel>Loading where your money went</LoadingLabel>
       <MoneyFlowPlaceholder />
     </div>
   );

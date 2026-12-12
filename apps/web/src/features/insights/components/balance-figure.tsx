@@ -4,6 +4,7 @@ import {ChartTable} from '@/features/dashboard/components/chart-table';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {signed, wholeCents} from '@/features/dashboard/utils/format';
 import {balanceDays} from '@/features/home/utils/balance-day';
+import {cn} from '@/utils/cn';
 
 import {useBalanceOverYear} from '../api/use-balance-over-year';
 import {formatDay} from '../utils/spending-period';
@@ -50,7 +51,7 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
           )}
         </p>
         <p className='mt-1 min-h-[1lh] text-body-small text-muted-foreground'>
-          {!balance && <TextBone className='w-[11em]' />}
+          {!balance && <TextBone className='w-[14em]' />}
           {change !== null && yearBefore && (
             <>
               <span className={change < 0 ? 'text-warning' : 'text-success'}>
@@ -64,6 +65,7 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
         </p>
       </div>
       <span className='mb-1 h-10 w-24 shrink sm:w-32 @max-[15rem]:hidden'>
+        {!balance && <BalanceLine points={[0, 1]} loading />}
         {points && points.length > 1 && <BalanceLine points={points.map(({cents}) => cents)} />}
       </span>
       {points && points.length > 1 && (
@@ -85,7 +87,7 @@ const HEIGHT = 32;
 /** Room for the line's stroke. */
 const INSET = 2;
 
-function BalanceLine({points}: {points: number[]}) {
+function BalanceLine({points, loading = false}: {points: number[]; loading?: boolean}) {
   const top = Math.max(...points);
   const bottom = Math.min(...points);
   const x = (index: number) => (index / (points.length - 1)) * WIDTH;
@@ -93,7 +95,14 @@ function BalanceLine({points}: {points: number[]}) {
     HEIGHT - INSET - ((cents - bottom) / Math.max(1, top - bottom)) * (HEIGHT - 2 * INSET);
   const last = points.length - 1;
   return (
-    <span aria-hidden='true' data-testid='balance-line' className='relative block size-full'>
+    <span
+      aria-hidden='true'
+      data-testid={loading ? undefined : 'balance-line'}
+      className={cn(
+        'relative block size-full',
+        loading && 'animate-pulse motion-reduce:animate-none',
+      )}
+    >
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         preserveAspectRatio='none'
@@ -102,16 +111,18 @@ function BalanceLine({points}: {points: number[]}) {
         <polyline
           points={points.map((cents, index) => `${x(index)},${y(cents)}`).join(' ')}
           fill='none'
-          stroke='var(--color-chart-primary)'
+          stroke={loading ? 'var(--color-muted)' : 'var(--color-chart-primary)'}
           strokeWidth='1.5'
           strokeLinejoin='round'
           vectorEffect='non-scaling-stroke'
         />
       </svg>
-      <span
-        className='absolute size-1.5 -translate-1/2 rounded-full bg-chart-primary'
-        style={{left: '100%', top: `${(y(points[last]) / HEIGHT) * 100}%`}}
-      />
+      {!loading && (
+        <span
+          className='absolute size-1.5 -translate-1/2 rounded-full bg-chart-primary'
+          style={{left: '100%', top: `${(y(points[last]) / HEIGHT) * 100}%`}}
+        />
+      )}
     </span>
   );
 }

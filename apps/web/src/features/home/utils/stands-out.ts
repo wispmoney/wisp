@@ -34,7 +34,7 @@ export function standsOutWords(
     case 'PRICE_RISE': {
       return {
         title: priceChangeTitle(item.series, item.priceChange),
-        detail: `Now ${formatMoney(item.amount, item.series.currency)} since ${shortDate(item.priceChange.since, now)}`,
+        detail: `${formatMoney(item.amount, item.series.currency)} since ${shortDate(item.priceChange.since, now)}`,
       };
     }
     case 'NEW_SERIES':

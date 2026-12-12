@@ -108,8 +108,8 @@ function Setup({settings, variant}: {settings: ReportingCurrency; variant: Varia
         </h2>
         <p className='text-body-small text-muted-foreground'>
           {settings.currencyUnavailable && settings.currency
-            ? `Wisp can't convert amounts into ${settings.currency}, because the European Central Bank doesn't publish its exchange rates. Choose another main currency; each account and transaction keeps its own.`
-            : `Your accounts are in ${codeList(settings.connectedCurrencies)}. Totals and charts add them up in one currency; each account and transaction keeps its own.`}
+            ? `Wisp can't convert amounts into ${settings.currency}, because the European Central Bank doesn't publish its exchange rates. Choose another main currency. Each account and transaction keeps its own.`
+            : `Your accounts are in ${codeList(settings.connectedCurrencies)}. Totals and charts add them up in one currency. Each account and transaction keeps its own.`}
         </p>
       </div>
       <div className='grid gap-2'>

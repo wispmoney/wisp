@@ -2,6 +2,8 @@ import {useNavigate, useRouter} from '@tanstack/react-router';
 import {type ReactNode, useState} from 'react';
 
 import {OTHER_SLICE, type SpendingSlice} from '../utils/spending-slices';
+import {TOP_ROWS} from '../utils/use-show-all';
+import {ShowAll} from './show-all';
 import {RADIUS, SpendingDonut, WIDTH} from './spending-donut';
 import {
   SpendingList,
@@ -67,7 +69,8 @@ export function SpendingShares({
 }
 
 /** The donut beside the rows where there is room for both, and over them where there is not. */
-function ShareLayout({donut, children}: {donut: ReactNode; children: ReactNode}) {
+export function ShareLayout({donut, children}: {donut: ReactNode; children: ReactNode}) {
+  if (!donut) return <div className='@container pt-1'>{children}</div>;
   return (
     <div className='@container'>
       <div className='grid grid-cols-1 items-start gap-6 pt-4 @2xl:grid-cols-[13rem_minmax(0,1fr)] @2xl:gap-8'>
@@ -79,27 +82,39 @@ function ShareLayout({donut, children}: {donut: ReactNode; children: ReactNode})
 }
 
 /** As many rows as this device last showed, so what follows them is where it will be. */
-export function SpendingSharesLoading({count, label}: {count: number; label: string}) {
+export function SpendingSharesLoading({
+  count,
+  things,
+  label,
+}: {
+  count: number;
+  /** What a list that stops at its top rows calls them; one without it shows every row. */
+  things?: string;
+  label: string;
+}) {
   return (
-    <ShareLayout
-      donut={
-        <svg
-          aria-hidden='true'
-          viewBox='0 0 100 100'
-          className='aspect-square w-full animate-pulse motion-reduce:animate-none'
-        >
-          <circle
-            cx='50'
-            cy='50'
-            r={RADIUS}
-            fill='none'
-            stroke='var(--color-muted)'
-            strokeWidth={WIDTH}
-          />
-        </svg>
-      }
-    >
-      <SpendingListLoading count={count} shares label={label} />
-    </ShareLayout>
+    <>
+      <ShareLayout
+        donut={
+          <svg
+            aria-hidden='true'
+            viewBox='0 0 100 100'
+            className='aspect-square w-full animate-pulse motion-reduce:animate-none'
+          >
+            <circle
+              cx='50'
+              cy='50'
+              r={RADIUS}
+              fill='none'
+              stroke='var(--color-muted)'
+              strokeWidth={WIDTH}
+            />
+          </svg>
+        }
+      >
+        <SpendingListLoading count={things ? Math.min(count, TOP_ROWS) : count} label={label} />
+      </ShareLayout>
+      {things && <ShowAll count={count} things={things} />}
+    </>
   );
 }

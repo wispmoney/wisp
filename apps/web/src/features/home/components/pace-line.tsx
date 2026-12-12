@@ -6,7 +6,6 @@ import {ChartTable} from '@/features/dashboard/components/chart-table';
 import {Readout} from '@/features/dashboard/components/data-tip';
 import {wholeCents} from '@/features/dashboard/utils/format';
 import {formatMonth} from '@/features/dashboard/utils/month';
-import {cn} from '@/utils/cn';
 
 import {LINE_HEIGHT, LINE_WIDTH, paceLine} from '../utils/pace-line';
 
@@ -25,7 +24,7 @@ export function PaceLine({pace}: {pace: SpendingPace}) {
   const month = formatMonth(pace.month, 'MMM');
   const reading = (day: number) => ({
     day: `${day} ${month}`,
-    spent: day <= spent.length ? `${money(spent[day - 1])} spent` : null,
+    spent: day <= spent.length && !line.uncovered(day) ? `${money(spent[day - 1])} spent` : null,
     usual: usual && `${money(usual[day - 1])} usual`,
     gap: line.uncovered(day) ? 'No data for this day' : null,
   });
@@ -42,7 +41,7 @@ export function PaceLine({pace}: {pace: SpendingPace}) {
         indexAt={(share) => Math.round(share * (days - 1))}
         onActive={(index) => setPicked(index === null ? null : index + 1)}
         data-testid='pace-line'
-        className='h-20'
+        className='h-28'
       >
         <svg
           aria-hidden='true'
@@ -50,15 +49,12 @@ export function PaceLine({pace}: {pace: SpendingPace}) {
           preserveAspectRatio='none'
           className='block size-full overflow-visible'
         >
-          {line.gaps.map(({from, x, width}) => (
-            <rect
+          {line.runs.map(({from, area}) => (
+            <polygon
               key={from}
-              data-testid='pace-gap'
-              x={x}
-              y='0'
-              width={width}
-              height={LINE_HEIGHT}
-              fill='var(--color-sunk)'
+              points={area}
+              fill='var(--color-chart-primary)'
+              fillOpacity='0.08'
             />
           ))}
           {line.usualPoints && (
@@ -72,14 +68,19 @@ export function PaceLine({pace}: {pace: SpendingPace}) {
               vectorEffect='non-scaling-stroke'
             />
           )}
-          <polyline
-            points={line.spentPoints}
-            fill='none'
-            stroke='var(--color-chart-primary)'
-            strokeWidth='2'
-            strokeLinejoin='round'
-            vectorEffect='non-scaling-stroke'
-          />
+          {line.runs.map(({from, line}) => (
+            <polyline
+              key={from}
+              data-testid='pace-run'
+              points={line}
+              fill='none'
+              stroke='var(--color-chart-primary)'
+              strokeWidth='2'
+              strokeLinecap='round'
+              strokeLinejoin='round'
+              vectorEffect='non-scaling-stroke'
+            />
+          ))}
         </svg>
         <span
           aria-hidden='true'
@@ -100,11 +101,10 @@ export function PaceLine({pace}: {pace: SpendingPace}) {
             <span className='absolute inset-y-0 w-px bg-border' style={{left: line.left(at)}} />
             <div
               data-testid='pace-reading'
-              className={cn(
-                'absolute -top-2 z-10 -translate-y-full whitespace-nowrap',
-                at > days / 2 && '-translate-x-full',
-              )}
-              style={{left: line.left(at)}}
+              // Beside the figures the line starts too near the page's top edge for a reading above it.
+              className='absolute bottom-full z-10 mb-2 whitespace-nowrap @xl:top-full @xl:bottom-auto @xl:mt-2 @xl:mb-0'
+              // Slides from the line's left end to its right, so it never leaves the line's width.
+              style={{left: line.left(at), translate: `-${line.left(at)}`}}
             >
               <Readout>
                 <span className='text-muted-foreground'>{day}</span>
@@ -132,5 +132,27 @@ export function PaceLine({pace}: {pace: SpendingPace}) {
         }))}
       />
     </>
+  );
+}
+
+/** Shaped as a month about halfway: a filled line up to today, and the usual one to its end. */
+export function PaceLineLoading() {
+  const spent = `0,${LINE_HEIGHT - 8} 100,78 180,60 300,44`;
+  return (
+    <svg
+      aria-hidden='true'
+      viewBox={`0 0 ${LINE_WIDTH} ${LINE_HEIGHT}`}
+      preserveAspectRatio='none'
+      className='block h-28 w-full animate-pulse motion-reduce:animate-none'
+    >
+      <polygon points={`0,${LINE_HEIGHT} ${spent} 300,${LINE_HEIGHT}`} fill='var(--color-muted)' />
+      <polyline
+        points={`0,${LINE_HEIGHT - 8} 300,56 ${LINE_WIDTH},20`}
+        fill='none'
+        stroke='var(--color-muted)'
+        strokeWidth='2'
+        vectorEffect='non-scaling-stroke'
+      />
+    </svg>
   );
 }

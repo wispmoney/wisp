@@ -1,8 +1,7 @@
 import {linkOptions} from '@tanstack/react-router';
 import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 
-import {ListFooterButton} from '@/components/shared/load-more';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {toCents} from '@/features/dashboard/utils/money';
@@ -15,11 +14,10 @@ import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {biggestChange, rowChange} from '../utils/spending-changes';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {NEUTRAL_SLICE_COLOR, spendingSlices} from '../utils/spending-slices';
+import {TOP_ROWS, useShowAll} from '../utils/use-show-all';
+import {ShowAll} from './show-all';
 import type {SpendingRow} from './spending-rows';
 import {SpendingShares, SpendingSharesLoading} from './spending-shares';
-
-/** The merchants listed before all are asked for. */
-const TOP_MERCHANTS = 10;
 
 export function MerchantSpending({
   spending,
@@ -40,7 +38,7 @@ export function MerchantSpending({
   search: InsightsSearch;
 }) {
   const [logoStyle] = useMerchantLogoStyle();
-  const [all, setAll] = useState(false);
+  const {all, showAll, listRef} = useShowAll();
   const [remembered] = useState(() => insightsRows().merchants);
   const {ranking, isError, error, refetch} = useMerchantSpending(
     period.interval,
@@ -51,15 +49,6 @@ export function MerchantSpending({
   useEffect(() => {
     if (count > 0) rememberInsightsRows({merchants: count});
   }, [count]);
-
-  // The button leaves with the keyboard's focus on it, so the focus goes to the first merchant it added.
-  const listRef = useRef<HTMLDivElement>(null);
-  const focusAdded = useRef(false);
-  useEffect(() => {
-    if (!all || !focusAdded.current) return;
-    focusAdded.current = false;
-    listRef.current?.querySelector<HTMLElement>(`li:nth-child(${TOP_MERCHANTS + 1}) a`)?.focus();
-  }, [all]);
 
   if (isError)
     return (
@@ -72,17 +61,11 @@ export function MerchantSpending({
     );
   if (!ranking || (count === 0 && waiting))
     return (
-      <>
-        <SpendingSharesLoading
-          count={Math.min(remembered, TOP_MERCHANTS)}
-          label='Loading spending by merchant'
-        />
-        {remembered > TOP_MERCHANTS && (
-          <div aria-hidden='true' className='invisible mt-1'>
-            <ListFooterButton>All {remembered.toLocaleString()} merchants</ListFooterButton>
-          </div>
-        )}
-      </>
+      <SpendingSharesLoading
+        count={remembered}
+        things='merchants'
+        label='Loading spending by merchant'
+      />
     );
   if (count === 0)
     return (
@@ -131,22 +114,11 @@ export function MerchantSpending({
       <SpendingShares
         name='Share by merchant'
         currency={ranking.baseCurrency}
-        rows={all ? rows : rows.slice(0, TOP_MERCHANTS)}
+        rows={all ? rows : rows.slice(0, TOP_ROWS)}
         biggest={spending ? biggestChange(rows, spending, comparison) : null}
         {...{slices, total}}
       />
-      {!all && count > TOP_MERCHANTS && (
-        <div className='mt-1'>
-          <ListFooterButton
-            onClick={({detail}) => {
-              focusAdded.current = detail === 0;
-              setAll(true);
-            }}
-          >
-            All {count.toLocaleString()} merchants
-          </ListFooterButton>
-        </div>
-      )}
+      {!all && <ShowAll count={count} things='merchants' onShow={showAll} />}
     </div>
   );
 }

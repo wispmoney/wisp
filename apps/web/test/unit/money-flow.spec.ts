@@ -36,7 +36,7 @@ test('the money flow runs from income sources to the five biggest categories, th
     ['Transportation', 50_000],
     ['Health and fitness', 40_000],
     ['Services', 40_000],
-    ['Other (2 categories)', 35_000],
+    ['2 other categories', 35_000],
     ['Left over', 285_000],
   ]);
   expect(flow.targets.map((node) => node.share)).toEqual([

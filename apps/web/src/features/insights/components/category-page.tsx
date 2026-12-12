@@ -41,7 +41,7 @@ import {
 } from '../utils/insights-period';
 import {noData} from '../utils/no-data';
 import {insightsPeriod, spendingPeriod} from '../utils/spending-period';
-import {CategoryBars} from './category-bars';
+import {CategoryBars, CategoryBarsLoading} from './category-bars';
 import {InsightsBackLink} from './insights-back-link';
 import {InsightsGate} from './insights-gate';
 import {PeriodPicker} from './period-picker';
@@ -70,8 +70,8 @@ export function CategoryPage({
             <h1 className='mb-3 text-page-title max-md:hidden'>Category not found</h1>
             <StateMessage
               icon={FileQuestion}
-              title='There is no such category'
-              description='The address names a category that does not exist.'
+              title='No category at this address'
+              description='Check the address, or choose a category in Insights.'
             >
               <Button variant='outline' asChild>
                 <Link to='/insights' search={insightsSearch(search)}>
@@ -93,7 +93,8 @@ function CategoryTitle({
 }: {
   category: string;
   search: InsightsSubPageSearch;
-  span?: string;
+  /** Null while it loads. */
+  span?: string | null;
 }) {
   return (
     <header className='grid justify-items-start gap-1'>
@@ -101,7 +102,9 @@ function CategoryTitle({
       <div>
         <h1 className='text-page-title max-md:hidden'>{categoryLabel(category)}</h1>
         {span !== undefined && (
-          <p className='mt-0.5 text-body-small text-muted-foreground'>{span}</p>
+          <p className='mt-0.5 text-body-small text-muted-foreground'>
+            {span ?? <TextBone className='w-[13em]' />}
+          </p>
         )}
       </div>
     </header>
@@ -142,6 +145,7 @@ function CategoryReport({
     period: insightsPeriod(month),
     compare: search.compare,
   });
+  const oneMonth = calendar?.interval === 'month';
   const range = waiting ? null : {from: `${from}-01`, to: through};
   const figures = categories
     ? categoryBars(categories, category, from, to, {
@@ -171,7 +175,7 @@ function CategoryReport({
       params: {category},
       search: {...periodSearch(next), compare: search.compare, tab: search.tab},
     });
-  const span = waiting ? ' ' : formatPeriodSpan(from, through.slice(0, 7));
+  const span = waiting ? null : formatPeriodSpan(from, through.slice(0, 7));
   const currency = history?.currency ?? null;
 
   if (read.isError || counted.isError || (!categories && read.categoriesError))
@@ -179,7 +183,7 @@ function CategoryReport({
       <>
         <CategoryTitle category={category} search={search} span={span} />
         <LoadErrorState
-          title={`Couldn't load ${categoryLabel(category).toLowerCase()}`}
+          title="Couldn't load this category"
           error={shownFailure([
             ...(read.isError ? [read.error] : []),
             ...(counted.isError ? [counted.error] : []),
@@ -231,28 +235,26 @@ function CategoryReport({
             <h2 className='text-card-title'>Spending</h2>
             <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
               <Figure label='Spent'>{figures && wholeCents(figures.total, currency)}</Figure>
-              {(!figures || figures.average !== null) && (
+              {(figures ? figures.average !== null : !oneMonth) && (
                 <Figure label='Average month'>
                   {figures?.average != null && wholeCents(figures.average, currency)}
                 </Figure>
               )}
             </dl>
-            {figures ? (
-              figures.bars.length > 1 && (
-                <CategoryBars
-                  bars={figures.bars}
-                  average={figures.unit === 'month' ? figures.average : null}
-                  currency={currency}
-                  onOpen={open}
-                />
-              )
-            ) : (
-              <div aria-hidden='true' className='h-52 animate-pulse rounded-md bg-muted' />
-            )}
+            {figures
+              ? figures.bars.length > 1 && (
+                  <CategoryBars
+                    bars={figures.bars}
+                    average={figures.unit === 'month' ? figures.average : null}
+                    currency={currency}
+                    onOpen={open}
+                  />
+                )
+              : !oneMonth && <CategoryBarsLoading />}
           </Card>
           <CategoryTransactions category={category} range={range} />
         </div>
-        <aside aria-label='Category rail' className='grid min-w-0 gap-3'>
+        <aside aria-label='Category details' className='grid min-w-0 gap-3'>
           <CategoryMerchants
             category={category}
             range={range}
@@ -363,7 +365,7 @@ function CategoryTransactions({
       {range ? (
         <TransactionPages
           drill={categoryDrill(category, range.from, range.to, missingBaseAmounts)}
-          empty={`No ${categoryLabel(category).toLowerCase()} in this period.`}
+          empty={`No ${categoryLabel(category)} transactions in this period.`}
         />
       ) : (
         <>
@@ -380,7 +382,7 @@ function TransactionsSkeleton() {
     <div aria-busy='true'>
       <LoadingLabel>Loading transactions</LoadingLabel>
       <ul aria-hidden='true' className='divide-y divide-border/60 px-2 pb-2'>
-        <TileRowsSkeleton count={5} />
+        <TileRowsSkeleton count={8} />
       </ul>
     </div>
   );

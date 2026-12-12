@@ -64,6 +64,8 @@ export type TagSpending = {
 	end: string;
 	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
 	through: string | null;
+	/** Spending with any tag, each transaction counted once however many tags it has. */
+	tagged: string;
 	/** Largest first. One that nets to zero is left out. */
 	tags: TagSpendingItem[];
 };

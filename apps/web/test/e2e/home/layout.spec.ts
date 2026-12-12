@@ -224,6 +224,7 @@ async function mockWorstHome(page: Page) {
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
+/** Counting the room an `::after` adds around a control inside a sentence. */
 const smallTargets = (page: Page, selector: string) =>
   page.evaluate(
     (root) =>
@@ -231,7 +232,11 @@ const smallTargets = (page: Page, selector: string) =>
         .filter((element) => element.offsetParent !== null)
         .filter((element) => {
           const box = element.getBoundingClientRect();
-          return box.height < 43.5 || box.width < 43.5;
+          const after = getComputedStyle(element, '::after');
+          const around = after.content !== 'none' && after.position === 'absolute';
+          const size = (own: number, added: string) =>
+            Math.max(own, around ? parseFloat(added) || 0 : 0);
+          return size(box.height, after.height) < 43.5 || size(box.width, after.width) < 43.5;
         })
         .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
     selector,
@@ -322,7 +327,7 @@ for (const [name, history, connections] of [
           'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',
           'Import your Example Joint Household Account With A Very Long Name Number 1 statement',
           'Import your Example Joint Household Account With A Very Long Name Number 2 statement',
-          '1,284 uncategorized',
+          '1,284 uncategorized transactions',
           '52,840 transactions will be categorized from 28 Oct 2027',
           'Set an import reminder',
         ]);
@@ -330,7 +335,7 @@ for (const [name, history, connections] of [
         await expect(homePage.section('Stands out this month').getByRole('listitem')).toHaveCount(
           4,
         );
-        await expect(homePage.monthBand.getByTestId('pace-gap')).toHaveCount(1);
+        await expect(homePage.monthBand.getByTestId('pace-run')).toHaveCount(2);
         // Moved to either end, the line's reading stays on the screen.
         await homePage.paceLine.focus();
         for (const key of ['Home', 'End']) {
@@ -339,6 +344,7 @@ for (const [name, history, connections] of [
           await expectNoHorizontalOverflow(page);
           const reading = await boxOf(homePage.monthBand.getByTestId('pace-reading'));
           expect.soft(reading.x).toBeGreaterThanOrEqual(0);
+          expect.soft(reading.y).toBeGreaterThanOrEqual(0);
           expect.soft(reading.x + reading.width).toBeLessThanOrEqual(width);
         }
       }
@@ -348,6 +354,41 @@ for (const [name, history, connections] of [
     });
   }
 }
+
+for (const {height, pinned} of [
+  {height: 800, pinned: true},
+  {height: 600, pinned: false},
+])
+  test(`in a desktop window ${height}px tall the title ${pinned ? 'and the month stay' : 'alone stays'} on screen while Home scrolls`, async ({
+    page,
+    homePage,
+  }) => {
+    await page.setViewportSize({width: 1280, height});
+    await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
+    await mockWorstHome(page);
+    await page.goto('/');
+    await expect(homePage.paceLine).toBeVisible();
+    await expectLoaded(page);
+    const title = page.getByRole('heading', {level: 1});
+    const needs = homePage.section('Needs you');
+    const before = await boxOf(needs);
+
+    await homePage.section('Latest transactions').getByRole('link').last().focus();
+    await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
+    await expect(title).toBeInViewport({ratio: 1});
+    if (!pinned) {
+      await expect(homePage.paceLine).not.toBeInViewport();
+      return;
+    }
+    await expect(homePage.paceLine).toBeInViewport({ratio: 1});
+    // Going back up with the keyboard, the pinned month covers no focused row.
+    const action = needs.getByRole('button', {name: 'Reconnect'});
+    await action.focus();
+    const band = await boxOf(homePage.monthBand);
+    await expect
+      .poll(async () => (await boxOf(action)).y)
+      .toBeGreaterThanOrEqual(band.y + band.height);
+  });
 
 test('text actions and Load more buttons share one style on a category, a merchant and Recurring, as do their transaction lists’ headings', async ({
   page,
@@ -660,6 +701,7 @@ for (const {width, theme} of [
       start: '2026-10-01',
       end: '2026-10-31',
       through: '2026-10-31',
+      tagged: '9876543.21',
       tags: worstTags.map(({id, name, color}, index) => ({
         ...{id, name, color, ...HUGE_CHANGE},
         spending: (9_876_543.21 - index * 1000).toFixed(2),
@@ -874,9 +916,9 @@ for (const [name, data] of Object.entries(insightsData)) {
         ['year', '&period=2025'],
       ]) {
         await page.goto(`/insights?tab=cash${address}`);
-        const flow = page.getByRole('region', {name: /^Where the money went/});
+        const flow = page.getByRole('region', {name: /^Where your money went/});
         const months = page.getByRole('region', {name: 'Left over each month'});
-        await expect(flow.getByRole('list', {name: 'Went to'})).toBeVisible();
+        await expect(flow.getByRole('list', {name: 'Went out'})).toBeVisible();
         await expect(page.getByTestId('balance-line')).toBeVisible();
         await expect(months.locator('[data-cut]')).toHaveCount(view === extreme ? 1 : 0);
         await fits();
@@ -949,7 +991,7 @@ for (const [name, data] of Object.entries(insightsData)) {
           .evaluateAll((all) => all.map((tile) => (tile as HTMLElement).offsetHeight));
         expect.soft([...new Set(tiles)]).toEqual([36]);
         const main = await boxOf(spending);
-        const side = await boxOf(page.getByRole('complementary', {name: 'Category rail'}));
+        const side = await boxOf(page.getByRole('complementary', {name: 'Category details'}));
         if (width >= 1280) expect(side.x).toBeGreaterThan(main.x + main.width);
         else expect(side.y).toBeGreaterThan(main.y + main.height);
       }

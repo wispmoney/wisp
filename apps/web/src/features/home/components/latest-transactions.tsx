@@ -6,10 +6,7 @@ import {TransactionListRow} from '@/features/banking/components/transaction-list
 export function LatestTransactions({transactions}: {transactions: BankTransaction[]}) {
   if (transactions.length === 0) return null;
   return (
-    <PageSection
-      title='Latest transactions'
-      aside={<SectionLink to='/transactions'>All</SectionLink>}
-    >
+    <PageSection title='Latest transactions' aside={<AllTransactionsLink />}>
       <SectionRows>
         {transactions.map((transaction) => (
           <li key={transaction.id} className='-mx-3'>
@@ -23,3 +20,5 @@ export function LatestTransactions({transactions}: {transactions: BankTransactio
     </PageSection>
   );
 }
+
+export const AllTransactionsLink = () => <SectionLink to='/transactions'>All</SectionLink>;
