@@ -52,7 +52,7 @@ for (const width of [1440, 1280]) {
   test(`keeps the sidebar and content in place across long and short pages at ${width}px`, async ({
     page,
   }) => {
-    await page.setViewportSize({width, height: 800});
+    await page.setViewportSize({width, height: 600});
     await mockPages(page);
 
     // Home is longer than the window; Accounts, with one bank, is not.
