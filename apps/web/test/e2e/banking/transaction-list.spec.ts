@@ -1504,31 +1504,32 @@ test('with more than eight bank accounts, their panel narrows them from a search
   await expect(panel.getByRole('option')).toHaveText(['Example account 7Mock ASPSP·EUR']);
 });
 
+const merchantGroup = (letter: string, name: string): MerchantGroup => ({
+  id: `k_${letter.repeat(32)}`,
+  name,
+  kind: 'MERCHANT',
+  logoUrl: null,
+  spent: '120.00',
+  received: '0.00',
+  count: 12,
+  lastDate: '2026-11-10',
+  baseCurrency: 'EUR',
+  paid: '120.00',
+  refunded: '0.00',
+  paymentCount: 12,
+  averagePayment: '10.00',
+  firstDate: '2026-01-10',
+  firstPaymentDate: '2026-01-10',
+  lastPaymentDate: '2026-11-10',
+  excluded: {missingBaseAmount: 0},
+  variants: [],
+});
+
 test('a merchant chosen in the menu is named on its row and its chip before its own lookup answers, and one set by a link once it has', async ({
   page,
 }) => {
   await mockLedger(page, history());
-  const merchant = (letter: string, name: string): MerchantGroup => ({
-    id: `k_${letter.repeat(32)}`,
-    name,
-    kind: 'MERCHANT',
-    logoUrl: null,
-    spent: '120.00',
-    received: '0.00',
-    count: 12,
-    lastDate: '2026-11-10',
-    baseCurrency: 'EUR',
-    paid: '120.00',
-    refunded: '0.00',
-    paymentCount: 12,
-    averagePayment: '10.00',
-    firstDate: '2026-01-10',
-    firstPaymentDate: '2026-01-10',
-    lastPaymentDate: '2026-11-10',
-    excluded: {missingBaseAmount: 0},
-    variants: [],
-  });
-  const merchants = [merchant('c', 'Example Bakery'), merchant('d', 'Example Bookshop')];
+  const merchants = [merchantGroup('c', 'Example Bakery'), merchantGroup('d', 'Example Bookshop')];
   await page.route(/\/merchants\?/, (route) =>
     fulfillJson(route, {baseCurrency: 'EUR', merchants, total: merchants.length}),
   );
@@ -1563,6 +1564,53 @@ test('a merchant chosen in the menu is named on its row and its chip before its 
   } finally {
     for (const release of lookups) release();
   }
+});
+
+test('a merchant set by a link is listed once and ticked in its panel, also when the list leaves it out, and unticking it removes the filter', async ({
+  page,
+}) => {
+  await mockLedger(page, history());
+  const listed = [merchantGroup('c', 'Example Bakery'), merchantGroup('d', 'Example Bookshop')];
+  // Never paid, so the server's list, most spent first, is cut before it.
+  const payer = {...merchantGroup('e', 'Example Payer'), spent: '0.00', received: '1200.00'};
+  await page.route(/\/merchants\?/, (route) => {
+    const search = new URL(route.request().url()).searchParams.get('search');
+    const merchants = search
+      ? [...listed, payer].filter(({name}) => name.toLowerCase().includes(search))
+      : listed;
+    return fulfillJson(route, {baseCurrency: 'EUR', merchants, total: 3});
+  });
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(`**/merchants/${payer.id}`, async (route) => {
+    await held;
+    await fulfillJson(route, payer);
+  });
+  await mockJson(page, `**/merchants/${listed[1].id}`, listed[1]);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto(`/transactions?merchantGroup=${payer.id}`);
+  const panel = await openTransactionFilter(page, 'Merchant');
+  const options = panel.getByRole('option');
+  const ticked = panel.locator('[role="option"][data-checked]');
+  await expect(panel.getByText('Loading merchants…')).toBeVisible();
+  answer();
+  await expect(options).toHaveText(['Example Payer', 'Example Bakery', 'Example Bookshop']);
+  await expect(ticked).toHaveText(['Example Payer']);
+
+  const search = panel.getByPlaceholder('Search merchants…');
+  await search.fill('bak');
+  await expect(options).toHaveText(['Example Bakery']);
+  await search.fill('');
+  await expect(ticked).toHaveText(['Example Payer']);
+  await ticked.click();
+  await expect(page).not.toHaveURL(/merchantGroup/);
+  await expect(page.getByRole('list', {name: 'Filters in force'})).toHaveCount(0);
+  await expect(ticked).toHaveCount(0);
+
+  await page.goto(`/transactions?merchantGroup=${listed[1].id}`);
+  await openTransactionFilter(page, 'Merchant');
+  await expect(options).toHaveText(['Example Bakery', 'Example Bookshop']);
+  await expect(ticked).toHaveText(['Example Bookshop']);
 });
 
 test.describe('on a scaled display', () => {

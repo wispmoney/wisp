@@ -40,12 +40,13 @@ describe('Bank account settings', () => {
 		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update(
 			{id: owner.bankAccount.id},
-			{currentBalanceAmount: '1500.00', balanceUpdatedAt: REPORTED},
+			{currentBalanceAmount: '1500.00', balanceUpdatedAt: REPORTED, transactionsFetchedThrough: AS_OF},
 		);
 		const card = await fixtures.createBankAccount(owner.connection, {
 			name: 'Card account',
 			currentBalanceAmount: '200.00',
 			balanceUpdatedAt: REPORTED,
+			transactionsFetchedThrough: AS_OF,
 		});
 		const [market, salary] = await fixtures.createTransactions(owner.bankAccount, [
 			bookedRow('2026-08-20', '-20.00', {

@@ -146,14 +146,9 @@ const monthEnd = (month: string) =>
 export const HOME_MONTHS = monthsBetween(HOME_FIRST_MONTH, HOME_TODAY.slice(0, 7));
 const RUNNING = HOME_TODAY.slice(0, 7);
 
-export const EMPLOYER = 'INCOME:example employer';
-export const BONUS_SOURCE = 'INCOME:example bonus';
-const SOURCE_GROUPS: Record<string, string> = {
-  [EMPLOYER]: `k_${'e1'.repeat(16)}`,
-  [BONUS_SOURCE]: `k_${'b1'.repeat(16)}`,
-};
-/** A source's merchant group; any source but these two has none, as one without a merchant key. */
-export const sourceGroup = (key: string): string | null => SOURCE_GROUPS[key] ?? null;
+/** Two merchants' groups, which key their sources; any other source has its name as its key and no merchant. */
+export const EMPLOYER = `k_${'e1'.repeat(16)}`;
+export const BONUS_SOURCE = `k_${'b1'.repeat(16)}`;
 /** The employer's logo with `sourceLogos`; the bonus never has one, so it shows its category's icon. */
 export const EMPLOYER_LOGO = `/merchant-logos/00000000-0000-4000-8000-0000000000e1/${'e'.repeat(64)}`;
 const LOGO_PNG = Buffer.from(
@@ -285,7 +280,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
   const sourceLooks = (key: string): Partial<BankTransactionBreakdownPart> => ({
     merchantLogoUrl: options.sourceLogos && key === EMPLOYER ? EMPLOYER_LOGO : null,
     category: key === EMPLOYER || key === BONUS_SOURCE ? 'INCOME' : null,
-    merchantGroupId: sourceGroup(key),
+    merchantGroupId: key === EMPLOYER || key === BONUS_SOURCE ? key : null,
   });
 
   // Day by day, each month's rent lands on the 1st, the rest of its spending on the 15th and its income on the

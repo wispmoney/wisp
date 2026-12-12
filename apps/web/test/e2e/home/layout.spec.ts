@@ -14,6 +14,7 @@ import {join} from 'node:path';
 
 import {createAccount} from '../../data/account.data';
 import {
+  BONUS_SOURCE,
   HOME_CONNECTION,
   HOME_REVIEW_COUNTS,
   MARKET_ID,
@@ -56,7 +57,7 @@ const layouts = [
   {width: 320, theme: 'dark'},
 ] as const;
 
-const LONG_SOURCE = 'INCOME:example payroll';
+const LONG_SOURCE = 'Example International Holdings Netherlands B.V. Payroll Department';
 const SCALE = 1000;
 const FIRST_MONTH = '2007-01';
 
@@ -71,17 +72,11 @@ function worstCase() {
   const income = (month: string): Record<string, number> => {
     if (month === '2026-11') return {};
     const sources: Record<string, number> = {[LONG_SOURCE]: 2900 * SCALE};
-    for (let index = 1; index <= 39; index++)
-      sources[`INCOME:example source ${index}`] = index * 10;
-    if (month === '2025-06') sources['INCOME:example bonus'] = 4000 * SCALE;
+    for (let index = 1; index <= 39; index++) sources[`Example Source ${index}`] = index * 10;
+    if (month === '2025-06') sources[BONUS_SOURCE] = 4000 * SCALE;
     return sources;
   };
-  const sourceLabels: Record<string, string> = {
-    [LONG_SOURCE]: 'Example International Holdings Netherlands B.V. Payroll Department',
-  };
-  for (let index = 1; index <= 39; index++)
-    sourceLabels[`INCOME:example source ${index}`] = `Example Source ${index}`;
-  const history = homeHistory({spending, income, sourceLabels, firstMonth: FIRST_MONTH});
+  const history = homeHistory({spending, income, firstMonth: FIRST_MONTH});
   // A refund bigger than the month's spending so far, booked on the 1st, keeps this month below zero, and no data
   // covers the 2nd and 3rd.
   const paceOf = history.paceOf;

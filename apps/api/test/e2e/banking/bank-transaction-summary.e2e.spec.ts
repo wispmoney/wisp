@@ -386,7 +386,7 @@ describe('BankTransactionSummary', () => {
 		expect(body.categories).toEqual([{category: 'GROCERIES', spending: '999.00', count: 1, baselineAverage: null}]);
 	});
 
-	it('compares with the newest six complete months, by the same day while the month runs', async () => {
+	it('compares with the newest six complete months, by the last covered day of a month whose data stops inside it', async () => {
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: '2026-10-18'});
 		const months = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
@@ -401,12 +401,46 @@ describe('BankTransactionSummary', () => {
 			bookedRow('2026-10-02', '-10.00', {category: 'GROCERIES'}),
 		]);
 
+		// Fetched today, a week ago, and before the month ended.
+		for (const asOf of ['2026-10-18', '2026-10-25', '2026-11-03']) {
+			const {body} = await agent.get(SUMMARY).query({month: '2026-10', asOf}).expect(200);
+
+			expect(body).toMatchObject({through: '2026-10-18', totals: {spending: '10.00'}});
+			expect(body.daily).toHaveLength(18);
+			expect(body.baseline).toMatchObject({months, spendingByThrough: '30.00'});
+			expect(body.categories).toEqual([
+				{category: 'GROCERIES', spending: '10.00', count: 1, baselineAverage: '30.00'},
+			]);
+		}
+	});
+
+	it('counts and compares nothing in a month no data has come in for', async () => {
+		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: '2026-09-30'});
+		await fixtures.createTransactions(bankAccount, [
+			bookedRow('2026-07-01', '-20.00', {category: 'GROCERIES'}),
+			bookedRow('2026-09-10', '-30.00', {category: 'GROCERIES'}),
+		]);
+
 		const {body} = await agent.get(SUMMARY).query(OCTOBER).expect(200);
 
-		expect(body.baseline).toMatchObject({months, spendingByThrough: '30.00'});
-		expect(body.categories).toEqual([
-			{category: 'GROCERIES', spending: '10.00', count: 1, baselineAverage: '30.00'},
-		]);
+		expect(body).toEqual({
+			month: '2026-10',
+			through: null,
+			daysInMonth: 31,
+			baseCurrency: 'EUR',
+			totals: {spending: '0.00', income: '0.00', net: '0.00', ownTransfers: '0.00'},
+			excluded: {missingBaseAmount: 0},
+			daily: [],
+			baseline: {
+				months: [],
+				daily: [],
+				spendingByThrough: null,
+				spendingRangeByThrough: null,
+				incomeByThrough: null,
+			},
+			categories: [],
+		});
 	});
 
 	it('compares a past month with whole earlier months, including their 31st', async () => {
