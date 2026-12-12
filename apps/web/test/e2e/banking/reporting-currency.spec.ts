@@ -5,12 +5,14 @@ import {addDays, format, subMonths} from 'date-fns';
 import {
   HOME_CONNECTION,
   HOME_NOW,
+  HOME_TODAY,
   MARKET_ID,
   NO_STANDS_OUT,
   homeHistory,
   homeRanking,
   homeRecurring,
   homeStandsOut,
+  mockPeriodLists,
   mockSyntheticHome,
 } from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
@@ -214,6 +216,12 @@ test.describe('fully mocked', () => {
     await page.route('**/bank-transactions/spending-pace?**', (route) =>
       fulfillJson(route, {
         ...history.paceOf(new URL(route.request().url()).searchParams.get('asOf')!),
+        baseCurrency: currency,
+      }),
+    );
+    await page.route('**/bank-transactions/period-spending?**', (route) =>
+      fulfillJson(route, {
+        ...history.periodSpendingOf('month', '2026-10-01', HOME_TODAY),
         baseCurrency: currency,
       }),
     );
@@ -497,6 +505,13 @@ test.describe('fully mocked', () => {
     release();
     await expect(homePage.paceFigure).toContainText('$');
 
+    // The categories are still the ones read in EUR.
+    await page.route('**/bank-transactions/period-spending?**', (route) =>
+      fulfillJson(route, {
+        ...history.periodSpendingOf('month', '2026-10-01', HOME_TODAY),
+        baseCurrency: currency,
+      }),
+    );
     await page.goto('/insights?tab=cash&period=2026-10');
     await expect(page.getByTestId('left-over-figure')).toContainText('$');
     const went = page.getByRole('region', {name: /^Where the money went/});
@@ -593,6 +608,7 @@ test.describe('fully mocked', () => {
         baseCurrency: null,
       }),
     );
+    await mockPeriodLists(page, {});
     await page.route('**/merchants?**', (route) =>
       fulfillJson(route, {
         baseCurrency: null,
@@ -629,9 +645,9 @@ test.describe('fully mocked', () => {
     await expect(page.getByTestId('recurring-figure')).toBeHidden();
 
     await open('/insights?period=2026-10&by=merchant', '/merchants/ranking?');
-    const biggest = page.getByRole('region', {name: 'By merchant'});
-    await expect(biggest.getByText('Loading merchants')).toBeVisible();
-    await expect(biggest.getByRole('listitem')).toHaveCount(0);
+    const ranked = page.getByRole('region', {name: 'By merchant'});
+    await expect(ranked.getByText('Loading spending by merchant')).toBeVisible();
+    await expect(ranked.getByRole('listitem')).toHaveCount(0);
   });
 
   for (const width of [390, 320]) {

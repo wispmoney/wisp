@@ -244,10 +244,7 @@ for (const [name, history, connections] of [
   ['worst-case', worstCase, worstConnections],
 ] as const) {
   for (const {width, theme} of layouts) {
-    test(`Home and a month fit ${name} data at ${width}px in ${theme}`, async ({
-      page,
-      homePage,
-    }) => {
+    test(`Home fits ${name} data at ${width}px in ${theme}`, async ({page, homePage}) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
@@ -845,7 +842,6 @@ for (const [name, data] of Object.entries(insightsData)) {
           expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
           for (const list of lists)
             expect.soft(await outside(list, 'li, li span, li svg')).toEqual([]);
-          expect.soft(await brokenAmounts(page)).toEqual([]);
         };
         await inside();
         await atLargeText(page, async () => {

@@ -230,6 +230,7 @@ async function mockMerchantLogos(page: Page) {
     ),
   );
   await mockMerchantRanking(page);
+  await mockJson(page, '**/merchants?**', {baseCurrency: 'EUR', merchants: [], total: 0});
   await mockJson(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
   await mockJson(page, '**/bank-transactions/day-totals?**', {baseCurrency: 'EUR', days: []});
   await mockJson(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
@@ -371,6 +372,8 @@ for (const width of [1440, 390]) {
           .getByRole('region', {name: 'Transactions'})
           .getByRole('link', {name: 'Open in Transactions', exact: true})
           .click();
+        // A row under the pointer shows its checkbox in place of its tile.
+        await page.mouse.move(0, 0);
         await expect(page).toHaveURL(/\/transactions\?(.*&)?date=/);
         const listUrl = page.url();
         const tableRow = (row: BankTransaction) =>
