@@ -19,6 +19,7 @@ import {
 } from '../../utils/api-mocks';
 import {IMPORTED_FILES, mockFileImport} from '../../utils/file-import';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ids = ['411', '412', '413'].map((end) => `00000000-0000-4000-8000-000000000${end}`);
@@ -47,7 +48,11 @@ function reminders(): ImportReminder[] {
 
 /** Answers the reminders from a list each save changes, and records the saves. */
 async function mockReminders(page: Page) {
-  const state = {reminders: reminders(), saves: [] as (ImportReminderUpdate & {id: string})[]};
+  const state = {
+    reminders: reminders(),
+    saves: [] as (ImportReminderUpdate & {id: string})[],
+    held: Promise.resolve(),
+  };
   await page.route(`${API_URL}/import-reminders`, (route) =>
     fulfillJson(route, {reminders: state.reminders} satisfies ImportReminderList),
   );
@@ -55,6 +60,7 @@ async function mockReminders(page: Page) {
     const id = new URL(route.request().url()).pathname.split('/').pop()!;
     const {day} = route.request().postDataJSON() as ImportReminderUpdate;
     state.saves.push({id, day});
+    await state.held;
     state.reminders = state.reminders.map((reminder) =>
       reminder.bankAccountId === id ? {...reminder, day} : reminder,
     );
@@ -76,7 +82,7 @@ test.describe('Import reminders', () => {
     {name: 'phone', width: 393, height: 852},
     {name: 'desktop', width: 1440, height: 900},
   ]) {
-    test(`on a ${viewport.name}, Home lists each out-of-date account to import, and a reminder turned on with its day completes setup`, async ({
+    test(`on a ${viewport.name}, Home lists each out-of-date account to import, and reminders share one day, the first completing setup`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
@@ -110,22 +116,44 @@ test.describe('Import reminders', () => {
       await expect(page).toHaveURL(/\/settings\/notifications$/);
       const rows = page.getByTestId('import-reminder-row');
       await expect(rows).toHaveCount(3);
-      await expect(rows.nth(1)).toContainText('Example SavingsReminder off');
+      await expect(rows.nth(1)).toHaveText('Example SavingsLast imported 36 days ago');
+      const day = page.getByRole('combobox', {name: 'Send on'});
+      await expect(day).toHaveText('Send on the 1st');
+      await expect(day).toBeDisabled();
 
-      await rows.nth(1).getByTestId('import-reminder-switch').click();
-      await expect(rows.nth(1)).toContainText('Reminder on day 1 of each month');
-      await rows.nth(1).getByRole('combobox', {name: 'Day of the month'}).click();
-      await page.getByRole('option', {name: '12', exact: true}).click();
-      await expect(rows.nth(1)).toContainText('Reminder on day 12 of each month');
+      await rows.nth(1).getByRole('switch').click();
+      await expect(day).toBeEnabled();
+      let release!: () => void;
+      api.held = new Promise((resolve) => (release = resolve));
+      try {
+        await day.click();
+        // A dropdown on desktop, a sheet that scrolls to every day on phones.
+        if (viewport.name === 'phone') {
+          const days = page.getByRole('dialog', {name: 'Day of the month'});
+          await days.getByRole('radio').first().hover();
+          await page.mouse.wheel(0, 3000);
+          await expect(days.getByRole('radio').last()).toBeInViewport({ratio: 1});
+          await days.getByRole('radio', {name: '12th', exact: true}).click();
+        } else {
+          await page.getByRole('option', {name: '12th', exact: true}).click();
+        }
+        await expect(day).toHaveText('Saving…');
+      } finally {
+        release();
+      }
+      await expect(day).toHaveText('Send on the 12th');
+      await rows.nth(0).getByRole('switch').click();
+      await expect(rows.nth(0).getByRole('switch')).toBeEnabled();
       expect(api.saves).toEqual([
         {id: ids[1], day: 1},
         {id: ids[1], day: 12},
+        {id: ids[0], day: 12},
       ]);
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
       await page.reload();
-      await expect(rows.nth(1)).toContainText('Reminder on day 12 of each month');
+      await expect(day).toHaveText('Send on the 12th');
       await page.goto('/');
       await expect(toDo(page)).toHaveText([
         /^Import your Example Card/,
@@ -133,6 +161,41 @@ test.describe('Import reminders', () => {
       ]);
     });
   }
+
+  test('a new day that saves for only some accounts is reported once, and the day field says the days differ', async ({
+    page,
+  }) => {
+    await mockSyntheticHome(page, {connections: [FILES], reviewCounts: EMPTY_REVIEW_COUNTS});
+    await mockFileImport(page);
+    const api = await mockReminders(page);
+    api.reminders = api.reminders.map((reminder, index) =>
+      index < 2 ? {...reminder, day: 5} : reminder,
+    );
+    await page.goto('/settings/notifications');
+    const day = page.getByRole('combobox', {name: 'Send on'});
+    await expect(day).toHaveText('Send on the 5th');
+
+    // The first account's save fails while the second's is still running.
+    await page.route(`${API_URL}/import-reminders/${ids[0]}`, (route) =>
+      route.fulfill({status: 500, json: {message: 'Example failure'}}),
+    );
+    let release!: () => void;
+    api.held = new Promise((resolve) => (release = resolve));
+    const failed = page.waitForResponse(`${API_URL}/import-reminders/${ids[0]}`);
+    try {
+      await day.click();
+      await page.getByRole('option', {name: '12th', exact: true}).click();
+      await (await failed).finished();
+      await expect(day).toHaveText('Saving…');
+    } finally {
+      release();
+    }
+    const failure = page.getByText("Couldn't save the import reminder. Try again.");
+    await expect(failure).toBeVisible();
+    expect(await countAfterToasts(page, failure)).toBe(1);
+    await expect(day).toHaveText('Send on different days');
+    expect(api.reminders.map((reminder) => reminder.day)).toEqual([5, 12, null]);
+  });
 
   test('an account made before the reminder step lists out-of-date accounts but has no setup left', async ({
     page,

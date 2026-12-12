@@ -3,6 +3,8 @@ import {Plus, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
@@ -19,7 +21,6 @@ import {
   useUpdateNote,
   useUpdateTransactionTags,
 } from '../api/use-notes-and-tags';
-import {PickerSheetContent} from './picker-sheet-content';
 import {TagPicker} from './tag-picker';
 import {TagPill} from './tag-pill';
 
@@ -64,45 +65,39 @@ function Note({transaction}: {transaction: BankTransaction}) {
     }
   }, [updateNote, transaction.id]);
   useEffect(() => () => void save(), [save]);
-  const saveStatus = () => {
-    if (isPending) return 'Saving…';
-    if (status === 'saved' && draft.trim() === saved) return 'Saved';
-    return '';
+  const saveState = () => {
+    if (isPending) return 'saving';
+    if (status === 'saved' && draft.trim() === saved) return 'saved';
+    return 'idle';
   };
 
   return (
-    <PropertyRow
-      label='Note'
-      htmlFor={id}
-      align='start'
-      status={
-        // Heard, not shown: a line under the label would make the row taller while it saves. A failed save is toasted.
-        <span id={`${id}-status`} role='status' aria-live='polite' className='sr-only'>
-          {saveStatus()}
-        </span>
-      }
-    >
-      <textarea
-        id={id}
-        value={draft}
-        rows={1}
-        maxLength={BANK_TRANSACTION_NOTE_MAX_LENGTH}
-        placeholder='Add a note'
-        aria-describedby={`${id}-status`}
-        onChange={(event) => {
-          typed.current = event.target.value;
-          setDraft(event.target.value);
-          setStatus('idle');
-        }}
-        onBlur={() => void save()}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save();
-        }}
-        className={cn(
-          fieldVariants({variant: 'muted'}),
-          'block field-sizing-content min-h-8 resize-none py-1.25 text-base wrap-anywhere placeholder:text-body placeholder:text-muted-foreground max-md:placeholder:leading-6 max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
-        )}
-      />
+    <PropertyRow label='Note' htmlFor={id} align='start'>
+      <div className='relative'>
+        <textarea
+          id={id}
+          value={draft}
+          rows={1}
+          maxLength={BANK_TRANSACTION_NOTE_MAX_LENGTH}
+          placeholder='Add a note'
+          aria-describedby={`${id}-status`}
+          onChange={(event) => {
+            typed.current = event.target.value;
+            setDraft(event.target.value);
+            setStatus('idle');
+          }}
+          onBlur={() => void save()}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save();
+          }}
+          className={cn(
+            fieldVariants({variant: 'muted'}),
+            'block field-sizing-content min-h-8 w-full resize-none py-1.25 text-base wrap-anywhere placeholder:text-body placeholder:text-muted-foreground max-md:placeholder:leading-6 max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
+            FIELD_SAVE_STATE_ROOM,
+          )}
+        />
+        <FieldSaveState id={`${id}-status`} state={saveState()} />
+      </div>
     </PropertyRow>
   );
 }

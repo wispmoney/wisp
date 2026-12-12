@@ -165,7 +165,7 @@ export function RecalculatingTotals({currency}: {currency: string | null}) {
     <StateMessage
       icon={RefreshCw}
       title={currency ? `Recalculating totals in ${currency}` : 'Recalculating totals'}
-      description='Converting amounts, which can take a minute. Your accounts and transactions stay as they are.'
+      description='Converting amounts, which can take a minute.'
     />
   );
 }

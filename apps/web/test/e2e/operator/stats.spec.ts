@@ -213,6 +213,6 @@ test('Settings links the stats page for the operator only', async ({page}) => {
 
   await mockApi(page, '**/accounts/me', createAccount());
   await page.reload();
-  await expect(nav.getByRole('link', {name: /^Help/})).toBeVisible();
+  await expect(nav.getByRole('link', {name: /^Profile/})).toBeVisible();
   await expect(nav.getByRole('link', {name: 'Stats'})).toHaveCount(0);
 });

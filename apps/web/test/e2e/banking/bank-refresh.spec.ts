@@ -26,6 +26,7 @@ import {
   routeMockedBankApp,
 } from '../../utils/bank-connections';
 import {createHookHarness} from '../../utils/hook-harness';
+import {settingsDialog} from '../../utils/settings';
 
 const CHECKING = MOCK_CONNECTION.bankAccounts[0];
 const FIRST_ACCOUNT_ID = '00000000-0000-4000-8000-000000000a91';
@@ -561,6 +562,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       await homePage.openProfile();
       await expect(homePage.accountEmail).toHaveText('next@example.test');
       await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, next.id]);
+      await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).click();
       await page
         .getByRole('navigation', {name: 'Primary'})
         .getByRole('link', {name: 'Accounts', exact: true})

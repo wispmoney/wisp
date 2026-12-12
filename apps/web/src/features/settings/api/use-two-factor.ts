@@ -20,18 +20,24 @@ const useSetTwoFactorEnabled = () => {
 };
 
 /** A new secret for the authenticator app, after the password; two-factor authentication stays off until `useEnableTwoFactor`. */
-export const useStartTwoFactorSetup = () =>
-  useMutation<TwoFactorSetup, HttpError, TwoFactorSetupRequest>({
-    mutationFn: (dto) =>
-      api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
+export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) =>
+  useMutation<void, HttpError, TwoFactorSetupRequest>({
+    mutationFn: async (dto) => {
+      const setup = await api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
         expectUnauthorized: INVALID_PASSWORD_MESSAGE,
-      }),
+      });
+      // Only the open form owns the secret and the backup codes. Never return them into the mutation cache.
+      onStarted(setup);
+    },
   });
 
-export const useEnableTwoFactor = () => {
+export const useEnableTwoFactor = (onEnabled: (backupCodes: string[]) => void) => {
   const setTwoFactorEnabled = useSetTwoFactorEnabled();
-  return useMutation<TwoFactorEnabled, HttpError, TwoFactorEnableRequest>({
-    mutationFn: (dto) => api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto),
+  return useMutation<void, HttpError, TwoFactorEnableRequest>({
+    mutationFn: async (dto) => {
+      const {backupCodes} = await api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto);
+      onEnabled(backupCodes);
+    },
     onSuccess: () => setTwoFactorEnabled(true),
   });
 };

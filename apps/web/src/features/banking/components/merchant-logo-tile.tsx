@@ -15,7 +15,7 @@ type MerchantLogoTileProps = {
 };
 
 const TILE_SHAPE = 'h-9 w-9 shrink-0 rounded-full border';
-const PLATE_TILE = 'border-bank-logo-plate-border bg-bank-logo-plate';
+const PLATE_TILE = 'border-border bg-bank-logo-plate bg-clip-padding';
 
 /**
  * A tile without a logo is one recipe: its colour as the icon, at 30% as the border and at 10% as the fill. The

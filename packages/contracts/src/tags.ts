@@ -31,9 +31,9 @@ export type TagWithCount = Tag & {
 
 /**
  * `POST /tags` body; the response is the saved {@link Tag}. The name is trimmed, and a name another of the owner's tags
- * has in any letter case is refused (409).
+ * has in any letter case is refused (409). Without a colour, the tag gets {@link nextTagColor}'s.
  */
-export type TagSaveRequest = {name: string};
+export type TagSaveRequest = {name: string; color?: TagColor};
 
 /** `PATCH /tags/:id` body: a new name (checked as on create), a new colour, or both. The response is the saved {@link Tag}. */
 export type TagUpdateRequest = {name?: string; color?: TagColor};

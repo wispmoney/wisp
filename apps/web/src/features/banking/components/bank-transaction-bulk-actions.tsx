@@ -3,6 +3,7 @@ import {CircleCheck, CircleSlash2, Shapes, Tag} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {Button} from '@/components/ui/button';
 import {Drawer} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
@@ -10,7 +11,6 @@ import {cn} from '@/utils/cn';
 
 import {BankTransactionCategoryCommand} from './bank-transaction-category-command';
 import {BankTransactionCategorySheet} from './bank-transaction-category-sheet';
-import {PickerSheetContent} from './picker-sheet-content';
 import {TagPicker} from './tag-picker';
 
 /** An action's label, read out but not shown on the narrowest phones, so every action keeps its place in the dock. */

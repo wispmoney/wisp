@@ -20,21 +20,33 @@ export function useImportReminders({enabled = true} = {}) {
   });
 }
 
-export function useUpdateImportReminder() {
+/** Saves one day, or null for off, for the given accounts. Saves wait for one another, so the last choice stands. */
+export function useUpdateImportReminders() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({bankAccountId, day}: {bankAccountId: string} & ImportReminderUpdate) =>
-      api.put<ImportReminder>(`/import-reminders/${bankAccountId}`, {
-        day,
-      } satisfies ImportReminderUpdate),
-    onMutate: async ({bankAccountId, day}) => {
+    scope: {id: 'import-reminders'},
+    mutationFn: async ({
+      bankAccountIds,
+      day,
+    }: {bankAccountIds: string[]} & ImportReminderUpdate) => {
+      const saves = bankAccountIds.map((id) =>
+        api.put<ImportReminder>(`/import-reminders/${id}`, {day} satisfies ImportReminderUpdate),
+      );
+      // A failed save waits for the others, so the list read again after it has what they saved.
+      await Promise.allSettled(saves);
+      return Promise.all(saves);
+    },
+    onMutate: async ({bankAccountIds, day}) => {
       await queryClient.cancelQueries({queryKey: IMPORT_REMINDERS_KEY, exact: true});
       const previous = queryClient.getQueryData<ImportReminder[]>(IMPORT_REMINDERS_KEY);
       if (previous) {
         queryClient.setQueryData<ImportReminder[]>(
           IMPORT_REMINDERS_KEY,
           previous.map((reminder) =>
-            reminder.bankAccountId === bankAccountId ? {...reminder, day, paused: false} : reminder,
+            bankAccountIds.includes(reminder.bankAccountId)
+              ? // A stopped reminder moved to another day stays stopped, as in the API.
+                {...reminder, day, paused: reminder.paused && day !== null}
+              : reminder,
           ),
         );
       }
@@ -42,13 +54,16 @@ export function useUpdateImportReminder() {
     },
     onSuccess: (saved) =>
       queryClient.setQueryData<ImportReminder[]>(IMPORT_REMINDERS_KEY, (reminders) =>
-        reminders?.map((reminder) =>
-          reminder.bankAccountId === saved.bankAccountId ? saved : reminder,
+        reminders?.map(
+          (reminder) =>
+            saved.find(({bankAccountId}) => bankAccountId === reminder.bankAccountId) ?? reminder,
         ),
       ),
     onError: (error, _update, context) => {
       if (context?.previous) queryClient.setQueryData(IMPORT_REMINDERS_KEY, context.previous);
-      if (!wasToasted(error)) toast.error("Couldn't save the reminder. Try again.");
+      // Some of several accounts may have saved.
+      void queryClient.invalidateQueries({queryKey: IMPORT_REMINDERS_KEY, exact: true});
+      if (!wasToasted(error)) toast.error("Couldn't save the import reminder. Try again.");
     },
   });
 }

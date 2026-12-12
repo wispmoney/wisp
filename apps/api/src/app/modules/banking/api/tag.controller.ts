@@ -43,7 +43,7 @@ export class TagController {
 
 	@Post()
 	create(@CurrentAccount() account: Account, @Body() dto: TagSaveDto): Promise<Tag> {
-		return this.tagService.create(account.id, dto.name);
+		return this.tagService.create(account.id, {name: dto.name, color: dto.color});
 	}
 
 	@Patch(':id')

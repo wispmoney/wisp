@@ -1,4 +1,4 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
 import type {ReportingCurrency, ReportingCurrencyUpdateRequest} from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
@@ -12,10 +12,17 @@ import {
 
 export const CURRENCY_SAVE_FAILED = "Couldn't save the currency. Try again.";
 
-/** Where it was chosen shows the result and reports a failure. */
+const CHOOSE_KEY = ['reporting-currency', 'choose'];
+
+/**
+ * Where it was chosen shows the result and reports a failure. Pending counts a choice from a form closed while it ran,
+ * so one opened again waits for it.
+ */
 export function useChooseReportingCurrency() {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<ReportingCurrency, HttpError, string>({
+  const isPending = useIsMutating({mutationKey: CHOOSE_KEY}) > 0;
+  const {mutateAsync} = useMutation<ReportingCurrency, HttpError, string>({
+    mutationKey: CHOOSE_KEY,
     mutationFn: (currency) =>
       api.put<ReportingCurrency>('/reporting-currency', {
         currency,
