@@ -162,7 +162,12 @@ export function SettingsDialog({view}: {view: SettingsView}) {
             )}
           </ScrollArea>
         )}
-        <ScrollArea className='min-h-0' viewportProps={{className: '[&>div]:block!'}}>
+        <ScrollArea
+          className='min-h-0'
+          viewportProps={{className: '[&>div]:block!'}}
+          // The bar starts under the sticky header, which would otherwise cover its top.
+          scrollbarProps={{className: 'top-14! max-md:top-12!'}}
+        >
           <div
             ref={content}
             className='relative flex flex-col px-6 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'
