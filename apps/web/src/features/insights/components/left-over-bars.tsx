@@ -1,9 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import {
   type FocusEvent,
-  type KeyboardEvent,
   type MouseEvent,
-  type PointerEvent,
   type ReactNode,
   useCallback,
   useLayoutEffect,
@@ -11,6 +9,8 @@ import {
   useState,
 } from 'react';
 
+import {ChartSlider} from '@/features/dashboard/components/chart-slider';
+import {ChartTable} from '@/features/dashboard/components/chart-table';
 import {Readout, ReadoutRow, ReadoutTitle} from '@/features/dashboard/components/data-tip';
 import {signed, wholeCents} from '@/features/dashboard/utils/format';
 import {formatMonth} from '@/features/dashboard/utils/month';
@@ -53,6 +53,9 @@ export function LeftOverBars({
     months.filter(isEnded).map(({leftOver}) => leftOver),
     usual,
   );
+  const withData = months.flatMap((month, at) => (month.state === 'empty' ? [] : [at]));
+  const rest = withData.length - 1;
+  const read = withData.indexOf(months.findIndex(({month}) => month === active));
   const linked = width / months.length >= TARGET;
   const index = months.findIndex(({month}) => month === active);
   const shown = months[index];
@@ -90,6 +93,11 @@ export function LeftOverBars({
       {link}
     </li>
   );
+  const columns = (
+    <ol aria-hidden='true' className='flex'>
+      {months.map((month) => column(month))}
+    </ol>
+  );
   return (
     <div
       ref={ref}
@@ -97,7 +105,8 @@ export function LeftOverBars({
       onKeyDown={(event) => event.key === 'Escape' && setActive(null)}
     >
       <div className={cn('absolute inset-x-0 top-0', PLOT)}>{plot}</div>
-      {linked ? (
+      {!linked && rest < 0 && columns}
+      {linked && (
         <ol aria-label='Left over per month' className='relative flex'>
           {months.map((month) =>
             column(
@@ -119,15 +128,43 @@ export function LeftOverBars({
             ),
           )}
         </ol>
-      ) : (
-        <MonthSlider
-          months={months}
-          active={active}
-          onActive={setActive}
-          textOf={(month) => readingOf(month, currency)}
-        >
-          <ol className='flex'>{months.map((month) => column(month))}</ol>
-        </MonthSlider>
+      )}
+      {!linked && rest >= 0 && (
+        <>
+          <ChartSlider
+            label='Left over per month'
+            count={withData.length}
+            rest={rest}
+            active={read < 0 ? null : read}
+            valueText={readingOf(months[withData[read < 0 ? rest : read]], currency)}
+            indexAt={(share) => {
+              const at = withData.indexOf(
+                Math.min(months.length - 1, Math.floor(share * months.length)),
+              );
+              return at < 0 ? null : at;
+            }}
+            onActive={(at) => setActive(at === null ? null : months[withData[at]].month)}
+          >
+            {columns}
+          </ChartSlider>
+          <ChartTable
+            caption='Left over per month'
+            columns={['Month', 'Left over', 'In', 'Out']}
+            rows={withData.map((at) => {
+              const month = months[at];
+              const note = noteOf(month);
+              return {
+                key: month.month,
+                cells: [
+                  `${formatMonth(month.month)}${note ? `, ${note}` : ''}`,
+                  signed(month.leftOver, currency),
+                  wholeCents(month.income, currency),
+                  wholeCents(month.spending, currency),
+                ],
+              };
+            })}
+          />
+        </>
       )}
       {shown && shown.state !== 'empty' && (
         <div
@@ -142,9 +179,7 @@ export function LeftOverBars({
         >
           <Readout>
             <ReadoutTitle note={noteOf(shown)}>{formatMonth(shown.month)}</ReadoutTitle>
-            {isEnded(shown) && (
-              <ReadoutRow label='Left over' value={signed(shown.leftOver, currency)} strong />
-            )}
+            <ReadoutRow label='Left over' value={signed(shown.leftOver, currency)} strong />
             <ReadoutRow label='In' value={wholeCents(shown.income, currency)} />
             <ReadoutRow label='Out' value={wholeCents(shown.spending, currency)} />
           </Readout>
@@ -186,11 +221,11 @@ function noteOf({state}: CashFlowMonth) {
 function readingOf(month: CashFlowMonth, currency: string | null) {
   const note = noteOf(month);
   const amounts = [
-    isEnded(month) && `${signed(month.leftOver, currency)} left over`,
+    `${signed(month.leftOver, currency)} left over`,
     `${wholeCents(month.income, currency)} in`,
     `${wholeCents(month.spending, currency)} out`,
   ];
-  return `${formatMonth(month.month)}${note ? `, ${note}` : ''}: ${amounts.filter(Boolean).join(', ')}`;
+  return `${formatMonth(month.month)}${note ? `, ${note}` : ''}: ${amounts.join(', ')}`;
 }
 
 /** How far down the plot an amount sits. */
@@ -223,12 +258,15 @@ function Bar({
 }) {
   if (state === 'empty') return null;
   const {top, bottom, reach} = scale;
-  const up = state === 'running' ? top > 0 : leftOver >= 0;
+  const running = state === 'running';
+  // The scale can have room on one side of zero only.
+  const up = running && (top === 0 || bottom === 0) ? top > 0 : leftOver >= 0;
   const zero = (top / (top - bottom)) * 100;
   const from = up ? {bottom: `${100 - zero}%`} : {top: `${zero}%`};
   const shape = 'absolute inset-x-0 mx-auto w-3/5 max-w-8';
   const outline = 'border border-dashed border-muted-foreground';
-  if (state === 'running')
+  // Before payday what is left over so far says little of how the month ends, so its outline stands for no amount.
+  if (running)
     return (
       <span
         data-testid='left-over-bar'
@@ -293,68 +331,6 @@ function MonthLink({
         onActive(true);
       }}
     />
-  );
-}
-
-function MonthSlider({
-  months,
-  active,
-  onActive,
-  textOf,
-  children,
-}: {
-  months: CashFlowMonth[];
-  active: string | null;
-  onActive: (month: string | null) => void;
-  textOf: (month: CashFlowMonth) => string;
-  children: ReactNode;
-}) {
-  const withData = months.filter(({state}) => state !== 'empty');
-  const at = withData.findIndex(({month}) => month === active);
-  const rest = withData.length - 1;
-  const current = at === -1 ? rest : at;
-  if (rest < 0) return children;
-  const read = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const column = Math.floor(((event.clientX - box.left) / box.width) * months.length);
-    const month = months[Math.min(months.length - 1, Math.max(0, column))];
-    onActive(month.state === 'empty' ? null : month.month);
-  };
-  const step = (event: KeyboardEvent) => {
-    const to = {
-      ArrowLeft: current - 1,
-      ArrowDown: current - 1,
-      ArrowRight: current + 1,
-      ArrowUp: current + 1,
-      Home: 0,
-      End: rest,
-    }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    onActive(withData[Math.min(rest, Math.max(0, to))].month);
-  };
-  return (
-    <div
-      role='slider'
-      tabIndex={0}
-      aria-label='Left over per month'
-      aria-valuemin={0}
-      aria-valuemax={rest}
-      aria-valuenow={current}
-      aria-valuetext={textOf(withData[current])}
-      className='relative touch-pan-y rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring'
-      onPointerDown={read}
-      onPointerMove={read}
-      onPointerCancel={() => onActive(null)}
-      onPointerLeave={(event) => event.pointerType === 'mouse' && onActive(null)}
-      onFocus={(event) =>
-        event.currentTarget.matches(':focus-visible') && onActive(withData[rest].month)
-      }
-      onBlur={() => onActive(null)}
-      onKeyDown={step}
-    >
-      {children}
-    </div>
   );
 }
 

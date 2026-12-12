@@ -26,6 +26,9 @@ const buttonVariants = cva(
       size: {
         default: 'h-8 px-3',
         sm: 'h-7 px-2.5',
+        // Keeps a heading's line; on touch the target reaches past it.
+        heading: '-mr-1.5 h-5 px-1.5 max-sm:-my-3 pointer-coarse:-my-3',
+        wrapping: 'h-auto min-h-7 px-2 text-left whitespace-normal',
         icon: 'size-8',
         corner: 'size-9',
         cornerSheet: 'size-11',

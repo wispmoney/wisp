@@ -51,9 +51,9 @@ test.describe('Insights over the seeded history', () => {
     );
     await page.reload();
     await expect(page.getByRole('radio', {name: 'Cash flow'})).toBeChecked();
-    await expect(
-      page.getByRole('region', {name: 'Where the money went · August 2026'}),
-    ).toContainText(`Went out ${whole(spending)}`);
+    // August's data stops on the 26th and no month before it is covered whole.
+    const moneyFlow = page.getByRole('region', {name: 'Where the money went', exact: true});
+    await expect(moneyFlow).toContainText('Your data covers only part of August 2026.');
   });
 
   test('a year’s spending equals what its transactions add up to, and a category’s page opens a month from its bar', async ({

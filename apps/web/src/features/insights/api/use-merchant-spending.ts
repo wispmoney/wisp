@@ -11,7 +11,7 @@ import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {api} from '@/utils/api';
 
-/** The merchants listed before the rest is asked for. */
+/** The merchants listed before all are asked for. */
 export const TOP_MERCHANTS = 10;
 
 const REFRESH = {
@@ -20,7 +20,7 @@ const REFRESH = {
   refetchOnReconnect: 'always',
 } as const;
 
-/** A period's biggest merchants, and with `all` every one after them. */
+/** A period's biggest merchants, or with `all` every one. */
 export function useMerchantSpending(
   interval: BreakdownInterval,
   period: string,
@@ -37,32 +37,35 @@ export function useMerchantSpending(
     queryFn: () => read(0, TOP_MERCHANTS),
     ...REFRESH,
   });
-  const rest = useQuery({
-    queryKey: merchantQueryKeys.rankingRest(interval, period, asOf, TOP_MERCHANTS),
+  // Read from the first merchant on, so a sync in between can't leave one out at the seam with the top.
+  const full = useQuery({
+    queryKey: merchantQueryKeys.fullRanking(interval, period, asOf),
     queryFn: async () => {
-      const merchants: MerchantRankingItem[] = [];
+      const merchants = new Map<string, MerchantRankingItem>();
       let page: MerchantRanking;
-      let offset = TOP_MERCHANTS;
+      let offset = 0;
       do {
         page = await read(offset, MERCHANT_RANKING_MAX_LIMIT);
-        merchants.push(...page.merchants);
+        for (const merchant of page.merchants) merchants.set(merchant.id, merchant);
         offset += MERCHANT_RANKING_MAX_LIMIT;
       } while (offset < page.total);
-      return {baseCurrency: page.baseCurrency, merchants};
+      return {...page, merchants: [...merchants.values()]};
     },
     enabled: all,
     ...REFRESH,
   });
   // A ranking read on the other side of a currency change waits for its refetch.
-  const ranking = top.data && accepted(top.data.baseCurrency) ? top.data : undefined;
-  const others = all && rest.data && accepted(rest.data.baseCurrency) ? rest.data : undefined;
+  const everyone = all && full.data && accepted(full.data.baseCurrency) ? full.data : undefined;
+  const ranking = everyone ?? (top.data && accepted(top.data.baseCurrency) ? top.data : undefined);
   return {
     ranking,
-    rest: others?.merchants,
+    isFull: everyone !== undefined,
     isError: !ranking && top.isError,
     error: top.error,
     refetch: top.refetch,
-    restError: all && !others && rest.isError ? rest.error : null,
-    refetchRest: rest.refetch,
+    isFetchingAll: all && full.isFetching,
+    isAllError: all && !everyone && full.isError,
+    allError: full.error,
+    refetchAll: full.refetch,
   };
 }

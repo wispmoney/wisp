@@ -14,10 +14,7 @@ export function PeriodTransactionsLink({
   today: string;
 }) {
   return (
-    <TextAction
-      asChild
-      className='-ml-2 h-auto min-h-7 justify-self-start text-left whitespace-normal'
-    >
+    <TextAction asChild size='wrapping' className='-ml-2 justify-self-start'>
       <Link to='/transactions' search={periodDrill(start, running ? today : end)}>
         Every transaction in {interval === 'month' ? formatDay(start, 'MMMM') : at}
         <ChevronRight aria-hidden='true' />

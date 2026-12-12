@@ -681,7 +681,9 @@ export function homeStandsOut(): StandsOut {
       },
       {
         kind: 'PRICE_RISE',
-        series: seriesLine(PHONE_KEY, 'Example Mobile', '15.00'),
+        // A one-off charge came after the new price.
+        series: {...seriesLine(PHONE_KEY, 'Example Mobile', '15.00'), latestAmount: '40.00'},
+        amount: '15.00',
         priceChange: {amount: '2.50', since: '2026-10-14'},
       },
       {

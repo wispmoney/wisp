@@ -39,7 +39,13 @@ export function MoneyFlowLists({
             />
           ))}
         </div>
-        <NodeRows nodes={flow.targets} label='Went to' testId='money-flow-target' {...rows} />
+        <NodeRows
+          nodes={flow.targets}
+          label='Went to'
+          testId='money-flow-target'
+          shares
+          {...rows}
+        />
       </div>
     </div>
   );
@@ -49,12 +55,15 @@ function NodeRows({
   nodes,
   label,
   testId,
+  shares = false,
   currency,
   links,
 }: {
   nodes: MoneyFlowNode[];
   label: string;
   testId: string;
+  /** Each row's part of the whole beside its amount. */
+  shares?: boolean;
   currency: string | null;
   links: FlowLinks;
 }) {
@@ -79,7 +88,7 @@ function NodeRows({
             <span className='wrap-break-word'>{node.label}</span>
             <span className='numeric whitespace-nowrap text-muted-foreground'>
               {wholeCents(node.cents, currency)}
-              {testId === 'money-flow-target' && ` · ${shareLabel(node.share)}`}
+              {shares && ` · ${shareLabel(node.share)}`}
             </span>
           </NodeLink>
         </li>

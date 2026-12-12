@@ -17,11 +17,15 @@ import {SpendingList, SpendingListLoading, SpendingListRow} from './spending-row
 /** Without shares: a transaction can carry several tags, so the tags don't add up to the period. */
 export function TagSpending({
   spending,
+  waiting,
   period,
   comparison,
   today,
 }: {
+  /** What the rows compare with; they show without a change while it is missing. */
   spending: PeriodSpending | undefined;
+  /** Whether `spending` is still on its way. */
+  waiting: boolean;
   period: SpendingPeriod;
   comparison: SpendingComparison;
   today: string;
@@ -42,7 +46,7 @@ export function TagSpending({
         onRetry={byTag.refetch}
       />
     );
-  if (!byTag.spending || !spending)
+  if (!byTag.spending || (count === 0 && waiting))
     return <SpendingListLoading count={remembered} label='Loading spending by tag' />;
   const {tags, start, end, through, baseCurrency} = byTag.spending;
   if (count === 0)
@@ -65,7 +69,7 @@ export function TagSpending({
                 <TagDot color={tag.color} />
               </span>
             ),
-            change: rowChange(tag, spending, comparison),
+            change: spending ? rowChange(tag, spending, comparison) : null,
             link: linkOptions({
               to: '/transactions',
               search: {

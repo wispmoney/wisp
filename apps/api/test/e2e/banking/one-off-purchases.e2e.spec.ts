@@ -87,7 +87,7 @@ describe('One-off purchases', () => {
 		expect(names(await read(agent, {interval: 'month', period: '2026-08-01'}))).toEqual([]);
 	});
 
-	it('leaves out recurring payments, pending ones of a recurring payee included, and money that is no purchase', async () => {
+	it('leaves out recurring payments, a pending one at about the bill’s price included, uncategorized purchases and money that is no purchase', async () => {
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const rent = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((month) =>
 			bookedRow(`${month}-01`, '-1500.00', {...named('Example Housing'), category: 'HOUSING_AND_UTILITIES'}),
@@ -106,6 +106,12 @@ describe('One-off purchases', () => {
 				category: 'HOUSING_AND_UTILITIES',
 				transactionStatus: 'PDNG',
 			}),
+			// Bought from the payee of a bill, at another price than the bill's.
+			bookedRow('2026-10-16', '-4000.00', {
+				...named('Example Housing'),
+				category: 'SHOPPING',
+				transactionStatus: 'PDNG',
+			}),
 			...left.map((overrides, index) =>
 				bookedRow('2026-10-05', '-2000.00', {...named(`Left ${index}`), ...overrides}),
 			),
@@ -116,7 +122,7 @@ describe('One-off purchases', () => {
 
 		// Far fewer than 60 purchases, so no bar: the biggest show.
 		expect(names(await read(agent, {interval: 'month', period: '2026-10-01'}))).toEqual([
-			'Example Market',
+			'Example Housing',
 			'Example Shop',
 		]);
 	});

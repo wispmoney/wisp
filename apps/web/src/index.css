@@ -709,7 +709,6 @@
     --chart-primary: var(--data-series-primary);
     --chart-secondary: var(--data-series-secondary);
     --chart-secondary-edge: var(--borderColor-emphasis);
-    /* Heat-table cells: this colour at 5–45% behind the cell's amount. */
     --chart-in: var(--data-in);
 
     --transaction-tile-foreground: var(--fgColor-muted);

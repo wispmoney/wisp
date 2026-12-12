@@ -29,10 +29,9 @@ export function standsOutWords(
       };
     }
     case 'PRICE_RISE': {
-      const {latestAmount, currency: own} = item.series;
       return {
         title: priceChangeTitle(item.series, item.priceChange),
-        detail: `Now ${formatMoney(latestAmount, own)} since ${shortDate(item.priceChange.since, now)}`,
+        detail: `Now ${formatMoney(item.amount, item.series.currency)} since ${shortDate(item.priceChange.since, now)}`,
       };
     }
     case 'NEW_SERIES':

@@ -18,6 +18,7 @@ export function SpendingShares({
   rows,
   slices,
   total,
+  currency,
   spending,
   comparison,
 }: {
@@ -26,13 +27,14 @@ export function SpendingShares({
   slices: SpendingSlice[];
   /** Cents every share is of. */
   total: number;
-  spending: PeriodSpending;
+  currency: string | null;
+  /** Undefined without it: the donut then names no biggest change. */
+  spending: PeriodSpending | undefined;
   comparison: SpendingComparison;
 }) {
   const [active, setActive] = useState<string | null>(null);
   const navigate = useNavigate();
   const router = useRouter();
-  const currency = spending.baseCurrency;
   const sliceOf = (key: string) => (slices.some((slice) => slice.key === key) ? key : OTHER_SLICE);
   const linkOf = (key: string) => rows.find((row) => row.key === key)!.link;
   return (
@@ -45,7 +47,7 @@ export function SpendingShares({
             currency={currency}
             active={active && sliceOf(active)}
             onActive={setActive}
-            biggest={biggestChange(rows, spending, comparison)}
+            biggest={spending ? biggestChange(rows, spending, comparison) : null}
             hrefOf={(key) => router.buildLocation(linkOf(key)).href}
             onOpen={(key) => void navigate(linkOf(key))}
           />

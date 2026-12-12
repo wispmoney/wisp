@@ -38,7 +38,7 @@ export function SpendingDonut({
     slices.slice(0, index).reduce((sum, {share}) => sum + share * AROUND, 0),
   );
   return (
-    <div className='relative aspect-square w-full'>
+    <div className='relative aspect-square w-full rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring'>
       <svg viewBox='0 0 100 100' role='group' aria-label={name} className='size-full -rotate-90'>
         <circle
           cx='50'
@@ -93,7 +93,10 @@ export function SpendingDonut({
   );
 }
 
-/** One part's arc, a link like its row. The arc of the rest has no page of its own, so it only shows itself. */
+/**
+ * One part's arc, a link like its row. The arc of the rest has no page of its own, so it only shows itself. An outline on
+ * an arc would box the whole circle, so the donut takes the focus ring and the focused arc widens.
+ */
 function Slice({
   slice,
   label,

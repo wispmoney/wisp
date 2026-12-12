@@ -1,4 +1,8 @@
-import type {BankTransactionBreakdown, BankTransactionReviewCounts} from '@wisp/contracts';
+import type {
+  BankTransactionBreakdown,
+  BankTransactionCashFlow,
+  BankTransactionReviewCounts,
+} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
@@ -79,6 +83,13 @@ test('a real income source reconciles with its drill from its month', async ({pa
   const part = breakdown.periods[0]?.parts[0];
   if (!part) throw new Error('Missing seeded income');
 
+  // The money flow is drawn for whole months only, and the seeded data stops on 26 August.
+  await page.route('**/bank-transactions/cash-flow?**', async (route) => {
+    const answer = await route.fetch();
+    const flow = (await answer.json()) as BankTransactionCashFlow;
+    const periods = flow.periods.map((period) => ({...period, covered: 'whole' as const}));
+    await route.fulfill({response: answer, json: {...flow, periods}});
+  });
   await page.goto('/insights?tab=cash&period=2026-08');
   const source = page
     .getByRole('region', {name: /^Where the money went/})

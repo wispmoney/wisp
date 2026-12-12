@@ -16,7 +16,7 @@ export type MoneyFlowNode = {
   cents: number;
   /** Of the diagram's larger side. */
   share: number;
-  kind: 'source' | 'other-income' | 'from-balance' | 'category' | 'other' | 'left-over';
+  kind: 'source' | 'other-income' | 'refunds' | 'from-balance' | 'category' | 'other' | 'left-over';
   category?: string;
   source?: BankTransactionBreakdownPart;
 };
@@ -25,7 +25,7 @@ export type MoneyFlow = {
   /** What came in and went out, in cents. */
   income: number;
   spending: number;
-  /** Income by source, then what the balance covered when more went out than came in. */
+  /** Income by source, refunds, then what the balance covered when more went out than came in. */
   sources: MoneyFlowNode[];
   targets: MoneyFlowNode[];
   /** Cents on the larger side, which the diagram's height stands for. */
@@ -39,7 +39,8 @@ const bySize = (left: {cents: number}, right: {cents: number}) => right.cents - 
 
 /**
  * Where a period's money went: income by source on one side, spending by category and what was left over on the other.
- * A category refunded more than it cost took no money and is left out. Null when nothing came in or went out.
+ * Money that came back in refunds paid for categories too, so it is a source of its own. Null when nothing came in or
+ * went out.
  */
 export function buildMoneyFlow({
   income,
@@ -65,6 +66,10 @@ export function buildMoneyFlow({
     }))
     .filter(({cents}) => cents > 0)
     .sort(bySize);
+  const spent = categories.map(({amount}) => toCents(amount));
+  const refunded = spent.reduce((sum, cents) => sum - Math.min(0, cents), 0);
+  const refunds: Unshared[] =
+    refunded > 0 ? [{key: 'refunds', label: 'Refunds', cents: refunded, kind: 'refunds'}] : [];
   const went = topCategories(
     categories
       .map((part): Unshared => ({
@@ -84,12 +89,12 @@ export function buildMoneyFlow({
   if (leftOver > 0)
     went.push({key: 'left-over', label: 'Left over', cents: leftOver, kind: 'left-over'});
 
-  const total = Math.max(sumOf(came) + sumOf(fromBalance), sumOf(went));
+  const total = Math.max(sumOf([...came, ...refunds, ...fromBalance]), sumOf(went));
   const shared = (node: Unshared): MoneyFlowNode => ({...node, share: node.cents / total});
   return {
     income,
     spending,
-    sources: [...drawnSources(came, total), ...fromBalance].map(shared),
+    sources: [...drawnSources(came, total), ...large(refunds, total), ...fromBalance].map(shared),
     targets: went.map(shared),
     total,
   };
@@ -105,8 +110,11 @@ function drawnSources(sources: Unshared[], total: number): Unshared[] {
           ...sources.filter(({cents}) => cents >= total * SMALL_SHARE),
           {key: 'other-income', label: 'Other income', cents: sumOf(small), kind: 'other-income'},
         ];
-  return nodes.filter(({cents}) => cents >= total * TINY_SHARE);
+  return large(nodes, total);
 }
+
+const large = (nodes: Unshared[], total: number) =>
+  nodes.filter(({cents}) => cents >= total * TINY_SHARE);
 
 function topCategories(categories: Unshared[]): Unshared[] {
   if (categories.length <= TOP_CATEGORIES + 1) return [...categories];

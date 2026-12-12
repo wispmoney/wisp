@@ -1,5 +1,6 @@
 import {LoadErrorState} from '@/components/shared/state-message';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
+import {ChartTable} from '@/features/dashboard/components/chart-table';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {signed, wholeCents} from '@/features/dashboard/utils/format';
 import {balanceDay} from '@/features/home/utils/balance-day';
@@ -31,10 +32,9 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
     <section
       aria-label='Balance'
       aria-busy={!balance || undefined}
-      data-testid='balance-figure'
       className='flex min-w-0 items-end gap-4'
     >
-      <div className='min-w-0'>
+      <div data-testid='balance-figure' className='min-w-0'>
         <p className='text-body-small text-muted-foreground'>
           {day && day < today ? `Balance on ${formatDay(day, DAY)}` : 'Balance'}
         </p>
@@ -58,8 +58,18 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
         </p>
       </div>
       <span className='mb-1 h-10 w-24 shrink sm:w-32 @max-[15rem]:hidden'>
-        {points && points.length > 1 && <BalanceLine points={points} />}
+        {points && points.length > 1 && <BalanceLine points={points.map(({cents}) => cents)} />}
       </span>
+      {points && points.length > 1 && (
+        <ChartTable
+          caption='Balance at the end of each month'
+          columns={['Day', 'Balance']}
+          rows={points.map(({end, cents}) => ({
+            key: end,
+            cells: [formatDay(end, DAY), wholeCents(cents, currency ?? null)],
+          }))}
+        />
+      )}
     </section>
   );
 }

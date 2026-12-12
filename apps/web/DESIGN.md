@@ -163,10 +163,10 @@ action, in Midnight (empty Accounts: Connect a bank, or without sync Import a fi
 `tonal` fixes or continues items in place: Reconnect, Import a newer file, Review.
 `outline` serves secondary, row and empty-state actions; `ghost`
 serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal; `row` is a Show
-more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
+more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` muted ghost text (`heading` beside a heading); `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
-for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
+for "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
 
 ### Toggles and segmented controls
 

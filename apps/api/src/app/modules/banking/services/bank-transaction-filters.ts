@@ -12,6 +12,7 @@ import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-q
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
+import {SPIKE} from '../recurring/recurring-series-detection';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
 const FAILED = 'FAILED' satisfies BankTransactionCategorizationStatus;
@@ -48,9 +49,9 @@ export const SQL_MISSING_BASE_AMOUNT = `(${SQL_COUNTED_IN_TOTALS} AND ${SQL_BASE
 
 /**
  * A payment of one of the owner's recurring bills; binds `recurringBillParameters`. Detection reads booked rows only, so
- * a pending payment to a payee one of those bills is paid to now counts as that bill's.
+ * a pending payment to the payee of a bill counts as that bill's, unless detection would take its amount for a one-off.
  */
-export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND COALESCE("transaction"."merchantKey" = ANY(ARRAY(SELECT latest."merchantKey" FROM "bank_transactions" latest WHERE latest."id" = ANY(:latestBillPaymentIds::uuid[]))), FALSE)))`;
+export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM "bank_transactions" latest WHERE latest."id" = ANY(:latestBillPaymentIds::uuid[]) AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= GREATEST(ABS(latest."amount") * ${SPIKE.percent} / 100, ${SPIKE.cents} / 100.0))))`;
 export const recurringBillParameters = (bills: {
 	transactionIds: readonly string[];
 	latestTransactionIds: readonly string[];

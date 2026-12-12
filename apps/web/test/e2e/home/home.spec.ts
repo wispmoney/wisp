@@ -358,6 +358,7 @@ test.describe('Home sections', () => {
     await page.goto('/');
 
     await expect(homePage.paceNote).toHaveText('Your data runs up to 28 Oct');
+    await expect(page.getByTestId('pace-line')).toHaveCount(0);
     await expect(homePage.balance).toContainText('Balance on 28 Oct');
     await expect(homePage.balanceNote).toHaveText('Nothing due soon');
     await expect(homePage.section('Latest transactions').getByRole('listitem')).toHaveCount(12);

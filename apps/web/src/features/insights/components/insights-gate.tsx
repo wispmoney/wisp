@@ -15,10 +15,7 @@ import {
   onFirstFetch,
   withData,
 } from '@/features/home/utils/first-fetch';
-import {
-  reportingCurrencyKnown,
-  useReportingCurrency,
-} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {
   RecalculatingTotals,
   ReportingCurrencySetup,
@@ -56,7 +53,6 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
       <div className='mt-4 grid grid-cols-1 gap-8'>{message}</div>
     </>
   );
-  if (!reportingCurrencyKnown(reporting)) return title;
   if (isError && !bankConnections)
     return instead(
       <LoadErrorState title="Couldn't load your banks" error={error} onRetry={refetch} />,

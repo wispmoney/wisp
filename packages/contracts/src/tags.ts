@@ -62,7 +62,7 @@ export type TagSpending = {
 	interval: BreakdownInterval;
 	start: string;
 	end: string;
-	/** The last day counted: the last covered day up to `asOf` while that is before `end`. Null with none in the period. */
+	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
 	through: string | null;
 	/** Largest first. One that nets to zero is left out. */
 	tags: TagSpendingItem[];

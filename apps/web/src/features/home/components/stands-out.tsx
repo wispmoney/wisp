@@ -12,15 +12,12 @@ import {type ReactNode, useLayoutEffect, useRef} from 'react';
 
 import {NoteLine} from '@/components/shared/note-line';
 import {PageSection, SectionRows} from '@/components/shared/page-section';
+import {SECTION_ROW_LINK} from '@/components/shared/section-heading';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
 
 import {rememberSectionCounts} from '../utils/section-counts';
 import {standsOutWords} from '../utils/stands-out';
-
-// The rows' hover reaches past the text on both sides, which keeps the text on the headings' edges.
-const ROW =
-  'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-3 py-2 hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
 const MARKS: Record<StandsOutItem['kind'], {icon: LucideIcon; tone: string}> = {
   CATEGORY_ABOVE: {icon: TrendingUp, tone: 'text-warning'},
@@ -82,13 +79,17 @@ function Tile({item}: {item: StandsOutItem}) {
 function ItemLink({item, children}: {item: StandsOutItem; children: ReactNode}) {
   if ('series' in item)
     return (
-      <Link to='/recurring' search={{series: item.series.key}} className={ROW}>
+      <Link to='/recurring' search={{series: item.series.key}} className={SECTION_ROW_LINK}>
         {children}
       </Link>
     );
   if ('transaction' in item)
     return (
-      <Link to='/transactions' search={{transactionId: item.transaction.id}} className={ROW}>
+      <Link
+        to='/transactions'
+        search={{transactionId: item.transaction.id}}
+        className={SECTION_ROW_LINK}
+      >
         {children}
       </Link>
     );
@@ -97,7 +98,7 @@ function ItemLink({item, children}: {item: StandsOutItem; children: ReactNode}) 
       to='/insights/categories/$category'
       params={{category: item.category}}
       search={{period: 'month'}}
-      className={ROW}
+      className={SECTION_ROW_LINK}
     >
       {children}
     </Link>

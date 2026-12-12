@@ -93,25 +93,25 @@ export function comparedLeftOver(
   return average(starts.map((start) => leftOverIn(history, start.slice(0, length))));
 }
 
-/**
- * The newest period before a running one that the data covers whole, or the newest with any data when none is. Null when
- * only the running one has data.
- */
+/** The period when it has ended and the data covers it whole, else the newest such one before it; null without one. */
 export function lastCompletePeriod(
   history: CashFlowHistory,
   period: SpendingPeriod,
   today: string,
 ): SpendingPeriod | null {
   const month = period.interval === 'month';
-  const withData = [...history.values()].filter(({state}) => state !== 'empty');
-  const earlier = [...new Set(withData.map((point) => point.month.slice(0, month ? 7 : 4)))]
-    .filter((at) => at < period.at)
-    .reverse();
   const isWhole = (at: string) =>
     monthsOf(history, at).filter(({state}) => state === 'whole').length === (month ? 1 : 12);
-  const at = earlier.find(isWhole) ?? earlier[0];
+  const at: string | undefined = [
+    ...new Set([...history.keys()].map((key) => key.slice(0, month ? 7 : 4))),
+  ]
+    .filter((earlier) => earlier <= period.at && isWhole(earlier))
+    .reverse()[0];
   return at === undefined ? null : spendingPeriod(month ? at : Number(at), today);
 }
+
+export const hasData = (history: CashFlowHistory, {at}: SpendingPeriod) =>
+  monthsOf(history, at).some(({state}) => state !== 'empty');
 
 export type LeftOverScale = {
   /** The biggest amount drawn whole, in cents; a bar past it is cut. */

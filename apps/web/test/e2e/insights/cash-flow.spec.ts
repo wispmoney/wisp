@@ -12,6 +12,7 @@ import {
 import {expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -42,9 +43,11 @@ test('a running month shows what it spent so far and the last complete month’s
   await expect(months(page)).toHaveCount(12);
   await expect(months(page).first()).toContainText('Dec');
   const november = chart(page).getByRole('link', {name: /^November 2026/});
-  await expect(november).toHaveAccessibleName('November 2026, so far: €0 in, €1,200 out');
+  await expect(november).toHaveAccessibleName(
+    'November 2026, so far: −€1,200 left over, €0 in, €1,200 out',
+  );
   await november.hover();
-  await expect(reading(page)).toHaveText('November 2026 · so farIn€0Out€1,200');
+  await expect(reading(page)).toHaveText('November 2026 · so farLeft over−€1,200In€0Out€1,200');
   await chart(page)
     .getByRole('link', {name: 'March 2026: −€500 left over, €3,000 in, €3,500 out'})
     .focus();
@@ -158,6 +161,31 @@ test('a new owner sees empty slots before the data starts, no usual and no balan
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
     'Where the money went · October 2026',
   );
+});
+
+test('a month or year the data covers in part gives its place to the last complete one, or to why none shows', async ({
+  page,
+}) => {
+  await open(page, '&period=2026-09', {
+    firstMonth: '2026-07',
+    covered: (month) => (month === '2026-09' || month === '2026-07' ? 'part' : undefined),
+  });
+  await expect(moneyFlow(page).getByRole('heading')).toHaveText(
+    'Where the money went · August 2026',
+  );
+  await expect(moneyFlow(page)).toContainText('Your data covers only part of September 2026.');
+  await expect(moneyFlow(page).getByTestId('money-flow-target').first()).toContainText(
+    'Housing and utilities',
+  );
+
+  await page.goto('/insights?tab=cash&period=2026-07');
+  await expect(moneyFlow(page).getByRole('heading')).toHaveText('Where the money went');
+  await expect(moneyFlow(page)).toContainText('Your data covers only part of July 2026.');
+  await expect(moneyFlow(page).getByTestId('money-flow-target')).toHaveCount(0);
+
+  await page.goto('/insights?tab=cash&period=2026');
+  await expect(moneyFlow(page)).toContainText('2026 shows once it ends.');
+  await expect(moneyFlow(page).getByTestId('money-flow-target')).toHaveCount(0);
 });
 
 test('with only a running month there is no money flow yet, and the page says when there will be', async ({
@@ -302,7 +330,12 @@ test.describe('on a touch screen', () => {
     const slider = chart(page).getByRole('slider', {name: 'Left over per month'});
     await expect(slider).toHaveAttribute(
       'aria-valuetext',
-      'November 2026, so far: €0 in, €1,200 out',
+      'November 2026, so far: −€1,200 left over, €0 in, €1,200 out',
+    );
+    const table = chart(page).getByRole('table', {name: 'Left over per month'});
+    await expect(table.getByRole('row')).toHaveCount(13);
+    await expect(table.getByRole('row', {name: /^March 2026/})).toHaveText(
+      'March 2026−€500€3,000€3,500',
     );
     const march = await boxOf(months(page).nth(3));
     await page.touchscreen.tap(march.x + march.width / 2, march.y + march.height / 2);
@@ -385,8 +418,8 @@ for (const {part, path, says, other} of [
     );
     await page.goto('/insights?tab=cash&period=2026-03');
     const alert = page.getByRole('alert');
-    await expect(alert).toHaveCount(1);
     await expect(alert).toContainText(says);
+    expect(await countAfterToasts(page, page.getByText(says))).toBe(1);
     await expect(other(page).locator('[aria-busy="true"]')).toHaveCount(0);
     failing = false;
     await alert.getByRole('button', {name: 'Try again'}).click();
@@ -404,6 +437,7 @@ test('past midnight into a new month, no figure of the month before stands under
   await page.clock.setSystemTime(new Date('2026-11-30T23:59:30+01:00'));
   await page.goto('/insights?tab=cash');
   await expect(balance(page)).toContainText('€24,300');
+  const balanceSection = page.getByRole('region', {name: 'Balance', exact: true});
 
   const held: (() => void)[] = [];
   await page.route('**/bank-transactions/balance-trend?**', async (route) => {
@@ -417,10 +451,10 @@ test('past midnight into a new month, no figure of the month before stands under
     await page.clock.fastForward(60_000);
     await expect.poll(() => held.length).toBe(1);
     await expect(page.getByTestId('spending-figure')).toContainText('December 2026');
-    await expect(balance(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(balanceSection).toHaveAttribute('aria-busy', 'true');
     await expect(balance(page)).not.toContainText('€');
   } finally {
     held.forEach((release) => release());
   }
-  await expect(balance(page)).not.toHaveAttribute('aria-busy');
+  await expect(balanceSection).not.toHaveAttribute('aria-busy');
 });

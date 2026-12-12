@@ -13,8 +13,6 @@ import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
 import {type SpendingPeriod, inInterval, shiftPeriod} from '../utils/spending-period';
 
-const STEP = 'max-sm:size-11 pointer-coarse:size-11';
-
 export function PeriodStepper({
   period,
   firstMonth,
@@ -34,7 +32,6 @@ export function PeriodStepper({
         aria-label={`Previous ${period.interval}`}
         disabled={first !== undefined && period.at <= first}
         onClick={() => onChange(shiftPeriod(period, -1))}
-        className={STEP}
       >
         <ChevronLeft aria-hidden='true' />
       </Button>
@@ -48,7 +45,6 @@ export function PeriodStepper({
         aria-label={`Next ${period.interval}`}
         disabled={period.running}
         onClick={() => onChange(shiftPeriod(period, 1))}
-        className={STEP}
       >
         <ChevronRight aria-hidden='true' />
       </Button>
@@ -92,12 +88,12 @@ export function ComparisonSelect({
   onChange: (comparison: SpendingComparison) => void;
 }) {
   return (
-    <div className='flex flex-wrap items-center gap-2 text-body-small text-muted-foreground sm:ml-auto'>
-      <span aria-hidden='true' className='whitespace-nowrap'>
+    <div className='flex flex-wrap items-center gap-2 text-body-small sm:ml-auto'>
+      <span aria-hidden='true' className='whitespace-nowrap text-muted-foreground'>
         Compare with
       </span>
       <Select value={value} onValueChange={(next) => onChange(next as SpendingComparison)}>
-        <SelectTrigger aria-label='Compare with' className='w-auto shrink-0 gap-2 text-foreground'>
+        <SelectTrigger fit aria-label='Compare with'>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

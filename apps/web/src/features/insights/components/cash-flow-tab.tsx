@@ -4,7 +4,7 @@ import {BandMessage} from '@/components/shared/band-message';
 
 import {useCashFlowHistory} from '../api/use-cash-flow-history';
 import type {InsightsSearch} from '../types/insights-search';
-import {lastCompletePeriod, lastMonthOf} from '../utils/cash-flow-months';
+import {hasData, lastCompletePeriod, lastMonthOf} from '../utils/cash-flow-months';
 import type {SpendingPeriod} from '../utils/spending-period';
 import {BalanceFigure} from './balance-figure';
 import {CashFlowHeadline} from './cash-flow-headline';
@@ -32,7 +32,7 @@ export function CashFlowTab({
       </BandMessage>
     );
   const last = lastMonthOf(period, today);
-  const drawn = period.running ? history && lastCompletePeriod(history, period, today) : period;
+  const drawn = history && lastCompletePeriod(history, period, today);
   return (
     <>
       <div className='@container'>
@@ -54,7 +54,13 @@ export function CashFlowTab({
         today={today}
       />
       {(drawn !== undefined || !cashFlow.isError) && (
-        <MoneyFlowSection period={period} drawn={drawn} compare={compare} today={today} />
+        <MoneyFlowSection
+          period={period}
+          drawn={drawn}
+          covered={!history || hasData(history, period)}
+          compare={compare}
+          today={today}
+        />
       )}
     </>
   );

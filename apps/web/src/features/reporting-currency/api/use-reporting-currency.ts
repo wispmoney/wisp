@@ -106,9 +106,12 @@ export function figuresCurrencyAccepted(
   return !settings || (!settings.recalculating && currency === settings.currency);
 }
 
+/** A response that names no currency also waits for the settings, which say why it has none. */
 export function useFiguresCurrencyAccepted() {
-  const {data: settings} = useQuery({...reportingCurrencyQueryOptions, enabled: false});
-  return (currency: string | null | undefined) => figuresCurrencyAccepted(settings, currency);
+  const query = useQuery({...reportingCurrencyQueryOptions, enabled: false});
+  const known = reportingCurrencyKnown(query);
+  return (currency: string | null | undefined) =>
+    (known || currency !== null) && figuresCurrencyAccepted(query.data, currency);
 }
 
 /**

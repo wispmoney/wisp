@@ -8,15 +8,13 @@ import {LoadingLabel} from '@/features/dashboard/components/loading';
 import {wholeCents} from '@/features/dashboard/utils/format';
 import {formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {formatMonth} from '@/features/dashboard/utils/month';
+import {isNotableAgainst} from '@/features/insights/utils/spending-changes';
 import {useBankSync} from '@/hooks/use-current-account';
 
 import {balanceDay} from '../utils/balance-day';
 import {dueUntil} from '../utils/due-soon';
 import {BandFigure} from './band-figure';
 import {PaceLine} from './pace-line';
-
-/** Within this many cents of the usual pace, spending is on it. */
-const ON_PACE_CENTS = 100;
 
 export type Failure = {error: unknown; retry: () => unknown};
 
@@ -103,7 +101,8 @@ function spentNote(pace: SpendingPace, now: number): ReactNode {
   if (pace.daily.length === 0) return `Your data runs up to ${upTo}`;
   if (!pace.usual) return `Up to ${upTo}`;
   const difference = toCents(pace.spending) - toCents(pace.usual.byLastCoveredDay);
-  if (Math.abs(difference) < ON_PACE_CENTS) return `About your usual by ${upTo}`;
+  if (!isNotableAgainst(difference, toCents(pace.usual.month)))
+    return `About your usual by ${upTo}`;
   const more = difference > 0;
   return (
     <>

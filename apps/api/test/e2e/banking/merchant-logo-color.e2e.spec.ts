@@ -137,7 +137,7 @@ describe('Merchant logo colours', () => {
 		expect(replaced.logoColor).toBe('#8833bb');
 	});
 
-	it('fills in the colours of logos stored before it on the next start, with no outside calls, and writes nothing on a second one', async () => {
+	it('fills in the colours of logos stored before it on the next start, with no outside calls, writes nothing on a second one, and rolls back after use', async () => {
 		const config = app.get(ConfigService);
 		const service = app.get(MerchantLogoService);
 		const dataSource = app.get(DataSource);
@@ -226,6 +226,14 @@ describe('Merchant logo colours', () => {
 			await waitFor(waiting, (rows) => rows.length === 0);
 			expect((await ranked()).get('stored')!.logoColor).toBe('#8833bb');
 			expect(outside.map(({mock}) => mock.calls.length)).toEqual(calls);
+
+			const used = await fingerprints();
+			await migrate('down');
+			expect(await fingerprints()).toEqual(used);
+			await migrate('up');
+			expect((await ranked()).get('stored')!.logoColor).toBeNull();
+			await migrate('up');
+			expect(await fingerprints()).toEqual(used);
 		} finally {
 			config.set('MERCHANT_LOGOS_CACHED_ONLY', false);
 		}

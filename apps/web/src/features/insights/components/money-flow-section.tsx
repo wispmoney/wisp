@@ -13,27 +13,33 @@ import {MoneyFlowPlaceholder, MoneyFlowView} from './money-flow';
 
 const titled = (label: string) => `Where the money went · ${label}`;
 
-/** An ended period's money flow; a running one shows the last complete period and says when its own turn comes. */
+/** A complete period's money flow; any other shows the last complete one before it and says why. */
 export function MoneyFlowSection({
   period,
   drawn,
+  covered,
   compare,
   today,
 }: {
   period: SpendingPeriod;
   /** Undefined until the history says which period is complete, null when none is. */
   drawn: SpendingPeriod | null | undefined;
+  /** Whether the data reaches the period at all. */
+  covered: boolean;
   compare: InsightsSearch['compare'];
   today: string;
 }) {
   const month = period.interval === 'month';
-  const note = period.running && (
-    <p className='pt-2 text-body-small text-muted-foreground'>
-      {month ? formatMonth(period.at, 'MMMM') : period.at} shows once it ends.
-    </p>
-  );
+  const why = () => {
+    if (period.running)
+      return `${month ? formatMonth(period.at, 'MMMM') : period.at} shows once it ends.`;
+    if (drawn === undefined || drawn?.at === period.at) return null;
+    return `Your data covers ${covered ? 'only part' : 'no day'} of ${period.label}.`;
+  };
+  const text = why();
+  const note = text && <p className='pt-2 text-body-small text-muted-foreground'>{text}</p>;
   if (drawn === null) return <PageSection title='Where the money went'>{note}</PageSection>;
-  const before = shiftPeriod(period, -1);
+  const before = period.running ? shiftPeriod(period, -1) : period.at;
   return (
     <PageSection title={titled(drawn?.label ?? (month ? formatMonth(before) : before))}>
       {note}

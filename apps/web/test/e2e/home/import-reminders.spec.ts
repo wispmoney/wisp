@@ -91,7 +91,7 @@ test.describe('Import reminders', () => {
       await expect(needs(page)).toHaveText([
         /^Import your Example Card statementLast imported 40 days agoImport$/,
         /^Import your Example Savings statementLast imported 36 days agoImport$/,
-        /^Set an import reminderWisp emails you when a new statement is dueSet$/,
+        /^Set an import reminderGet an email when a new statement is dueSet$/,
       ]);
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);

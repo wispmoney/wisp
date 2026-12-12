@@ -22,14 +22,11 @@ export function periodEnd(start: string, interval: CashFlowInterval): string {
 	return addDays(nextPeriodStart(start, interval), -1);
 }
 
-/**
- * How far a period's data runs: its last day, or the last covered day when that falls inside it. Null when no data
- * reaches the period.
- */
+/** The last day of a period that its data covers; null when it covers none. */
 export function countedThrough(start: string, end: string, coveredDays: readonly DateRange[]): string | null {
-	const lastCoveredDay = coveredDays.at(-1)?.to;
-	if (!lastCoveredDay || lastCoveredDay < start) return null;
-	return lastCoveredDay < end ? lastCoveredDay : end;
+	const last = coveredDays.findLast((range) => range.from <= end && start <= range.to);
+	if (!last) return null;
+	return last.to < end ? last.to : end;
 }
 
 export function periodCoverage(start: string, end: string, coveredDays: readonly DateRange[]): PeriodCoverage {

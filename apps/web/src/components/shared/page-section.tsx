@@ -1,6 +1,7 @@
 import {Link, type LinkProps} from '@tanstack/react-router';
 import type {ReactNode, Ref} from 'react';
 
+import {Button} from '@/components/ui/button';
 import {Bone, LoadingLabel, TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 
@@ -31,15 +32,12 @@ export function PageSection({
   );
 }
 
-/** A heading's way to the full list. On touch its target reaches past the heading line, which keeps its height. */
+/** A heading's way to the full list. */
 export function SectionLink({children, ...link}: Pick<LinkProps, 'to'> & {children: ReactNode}) {
   return (
-    <Link
-      {...link}
-      className='rounded-sm hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring max-sm:-my-3 max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-end pointer-coarse:-my-3 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:justify-end'
-    >
-      {children}
-    </Link>
+    <Button asChild variant='quiet' size='heading'>
+      <Link {...link}>{children}</Link>
+    </Button>
   );
 }
 

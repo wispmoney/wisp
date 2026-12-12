@@ -231,7 +231,7 @@ export type PeriodSpending = {
 	interval: BreakdownInterval;
 	start: string;
 	end: string;
-	/** The last day counted: the last covered day up to `asOf` while that is before `end`. Null with none in the period. */
+	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
 	through: string | null;
 	/** The owner's first transaction; null without any. */
 	firstDate: string | null;

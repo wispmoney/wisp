@@ -11,6 +11,7 @@ import {
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -275,6 +276,7 @@ for (const {read, url, section, failed, loaded} of [
 
     const failedSection = homePage.section(section);
     await expect(failedSection).toContainText(failed);
+    expect(await countAfterToasts(page, page.getByText(failed))).toBe(1);
     for (const [name, text] of Object.entries(SECTIONS))
       if (name !== section) await expect(homePage.section(name)).toContainText(text);
     if (section === 'This month')

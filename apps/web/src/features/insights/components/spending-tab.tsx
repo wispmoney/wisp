@@ -38,11 +38,12 @@ export function SpendingTab({
       {isError ? (
         <LoadErrorState title="Couldn't load your spending" error={error} onRetry={refetch} />
       ) : (
-        <>
-          <SpendingFigure period={period} spending={spending} comparison={comparison} />
-          <GroupedSpending {...{spending, period, comparison, today, search, onChange}} />
-        </>
+        <SpendingFigure period={period} spending={spending} comparison={comparison} />
       )}
+      <GroupedSpending
+        failed={isError}
+        {...{spending, period, comparison, today, search, onChange}}
+      />
       <OneOffPurchases period={period} today={today} />
       {period.interval === 'month' && <RecurringChanges month={period.at} today={today} />}
       <PeriodTransactionsLink period={period} today={today} />

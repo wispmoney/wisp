@@ -5,7 +5,7 @@ import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-tran
 import type {MoneyFlowNode} from './money-flow';
 
 export function nodeColor({kind, category}: MoneyFlowNode) {
-  if (kind === 'source' || kind === 'other-income' || kind === 'left-over')
+  if (kind === 'source' || kind === 'other-income' || kind === 'refunds' || kind === 'left-over')
     return 'var(--color-chart-in)';
   return category && isBankTransactionCategory(category)
     ? BANK_TRANSACTION_CATEGORY_META[category].color

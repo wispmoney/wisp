@@ -195,7 +195,12 @@ async function mockWorstHome(page: Page) {
         typicalAmount: '48123.45',
       };
       return item.kind === 'PRICE_RISE'
-        ? {...item, series, priceChange: {...item.priceChange, amount: '12345.67'}}
+        ? {
+            ...item,
+            series,
+            priceChange: {...item.priceChange, amount: '12345.67'},
+            amount: '48123.45',
+          }
         : {...item, series};
     }),
   } satisfies StandsOut);
@@ -836,12 +841,15 @@ for (const [name, data] of Object.entries(insightsData)) {
         const lists = [page.getByRole('region', {name: 'One-off purchases'})];
         if (view === 'month') lists.push(page.getByRole('region', {name: 'Recurring changes'}));
         for (const list of lists) await expect(list.getByRole('listitem').first()).toBeVisible();
+        const purchase = lists[0].getByRole('link').first();
+        expect.soft((await boxOf(purchase)).height).toBe(60);
+        expect.soft((await boxOf(purchase.getByTestId('merchant-logo-tile'))).height).toBe(36);
         await fits();
         await capture(`insights-spending-${view}`);
         const inside = async () => {
           expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
-          for (const list of lists)
-            expect.soft(await outside(list, 'li, li span, li svg')).toEqual([]);
+          // A row's hover reaches past the column on purpose; what it holds stays inside.
+          for (const list of lists) expect.soft(await outside(list, 'li span, li svg')).toEqual([]);
         };
         await inside();
         await atLargeText(page, async () => {

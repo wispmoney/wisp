@@ -173,7 +173,7 @@ const AMOUNT_TOLERANCE_CENTS = 200n;
 const PRICE_CHANGE: Threshold = {percent: 5n, cents: 50n};
 const PRICE_CHANGE_SHOWN_PAYMENTS = 3;
 /** A payment over 50% and 5.00 away from the shown price is a one-off until a similar amount follows it. */
-const SPIKE: Threshold = {percent: 50n, cents: 500n};
+export const SPIKE: Threshold = {percent: 50n, cents: 500n};
 /** A jump that matches one of this many payments before it is an amount already paid, not a one-off. */
 const REPEAT_LOOKBACK_PAYMENTS = 3;
 const RECENT_PAYMENTS = 6;
@@ -1249,7 +1249,7 @@ function shownPayment(rows: readonly RecurringCandidate[]): RecurringCandidate {
 	return shown;
 }
 
-type Threshold = {percent: bigint; cents: bigint};
+export type Threshold = {percent: bigint; cents: bigint};
 
 function exceeds(amount: bigint, price: bigint, {percent, cents}: Threshold): boolean {
 	const distance = abs(amount - price);

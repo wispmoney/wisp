@@ -253,6 +253,7 @@ describe('Stands out this month', () => {
 		expect(items[1]).toMatchObject({
 			series: {currency: 'EUR', latestAmount: '11.50', merchantLogoUrl: null},
 			priceChange: {amount: '1.50', since: '2026-10-08'},
+			amount: '11.50',
 		});
 		expect(items[2]).toMatchObject({series: {typicalAmount: '7.50'}, firstDate: '2026-09-25'});
 
@@ -322,20 +323,25 @@ describe('Stands out this month', () => {
 	});
 
 	it('names a new recurring payment that already went up once, as a price rise', async () => {
-		const {agent} = await household([
-			START,
-			...RENT,
-			...['2026-09-04', '2026-09-11', '2026-09-18', '2026-09-25', '2026-10-02', '2026-10-09'].map((date) =>
-				bookedRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
-			),
-			...['2026-10-16', '2026-10-23'].map((date) =>
-				bookedRow(date, '-9.50', {...named('Example Boxes'), category: 'SERVICES'}),
-			),
-		]);
+		const {agent} = await household(
+			[
+				START,
+				...RENT,
+				...['2026-09-04', '2026-09-11', '2026-09-18', '2026-09-25', '2026-10-02', '2026-10-09'].map((date) =>
+					bookedRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
+				),
+				...['2026-10-16', '2026-10-23'].map((date) =>
+					bookedRow(date, '-9.50', {...named('Example Boxes'), category: 'SERVICES'}),
+				),
+				// One extra-large box since is no new price.
+				bookedRow('2026-10-30', '-30.00', {...named('Example Boxes'), category: 'SERVICES'}),
+			],
+			'2026-10-30',
+		);
 
-		expect((await lines(agent)).filter((text) => text.endsWith('Example Boxes'))).toEqual([
-			'PRICE_RISE Example Boxes',
-		]);
+		const boxes = (await read(agent, '2026-10-30')).items.filter((item) => line(item).endsWith('Example Boxes'));
+		expect(boxes.map(line)).toEqual(['PRICE_RISE Example Boxes']);
+		expect(boxes[0]).toMatchObject({priceChange: {amount: '2.00', since: '2026-10-16'}, amount: '9.50'});
 	});
 
 	it('names nothing while there is no main currency', async () => {

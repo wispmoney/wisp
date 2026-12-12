@@ -177,6 +177,29 @@ describe('Period spending', () => {
 		]);
 	});
 
+	it('counts no day of a month between two stretches of data, and a month they cover in part up to its last covered day', async () => {
+		const {read, bankAccount} = await ownerWith(
+			HISTORY.filter(({bookingDate}) => bookingDate! < '2026-04-20' || bookingDate! >= '2026-06-05'),
+		);
+		// A reconnect whose bank sent nothing between 5 April and 5 June.
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredFrom: '2026-06-05', syncCoveredThrough: AS_OF},
+		);
+
+		expect(await read({interval: 'month', period: '2026-04-01', asOf: AS_OF})).toMatchObject({
+			through: '2026-04-05',
+			lastCoveredDay: AS_OF,
+			total: {spending: '30.00'},
+		});
+		expect(await read({interval: 'month', period: '2026-05-01', asOf: AS_OF})).toMatchObject({
+			through: null,
+			lastCoveredDay: AS_OF,
+			total: {spending: '0.00', usual: null, previous: null, lastYear: null},
+			categories: [],
+		});
+	});
+
 	it('compares a year with up to three complete years, through the same date while it runs', async () => {
 		const {read} = await ownerWith([
 			bookedRow('2021-06-01', '-1.00'),

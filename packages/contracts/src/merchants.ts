@@ -150,7 +150,7 @@ export type MerchantRanking = {
 	interval: CashFlowInterval;
 	start: string;
 	end: string;
-	/** The last day counted: the last covered day up to `asOf` while that is before `end`. Null with none in the period. */
+	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
 	through: string | null;
 	/** The first days of the periods each comparison averages, oldest first; null without that comparison. */
 	comparedPeriods: Record<SpendingComparison, string[] | null>;

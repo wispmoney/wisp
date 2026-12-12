@@ -111,13 +111,18 @@ test('small sources that share one node are left out only when the node is under
   expect(labels('4.00', 100_800)).toEqual(['Example Employer']);
 });
 
-test('a category refunded more than it cost is left out, and no share passes 100%', () => {
+test('refunds are a source of their own, so both sides come to the same, and no share passes 100%', () => {
   const flow = buildMoneyFlow({
     income: 5_000,
     spending: 10_000,
     sources: [part('INCOME:example employer', '50.00', 'Example Employer')],
     categories: [part('GROCERIES', '150.00'), part('SHOPPING', '-50.00')],
   })!;
+  expect(nodes(flow.sources)).toEqual([
+    ['Example Employer', 5_000],
+    ['Refunds', 5_000],
+    ['From your balance', 5_000],
+  ]);
   expect(nodes(flow.targets)).toEqual([['Groceries', 15_000]]);
   expect(flow.targets[0].share).toBe(1);
   expect(flow.sources.every((node) => node.share <= 1)).toBe(true);

@@ -11,7 +11,7 @@ export type BalanceOverYear = {
   /** The end of the same month a year earlier; null without a balance then. */
   yearBefore: {end: string; cents: number} | null;
   /** The known month ends from a year earlier, oldest first. */
-  points: number[];
+  points: {end: string; cents: number}[];
 };
 
 /** The combined balance at the end of `month` and over the 12 months up to it; `balance` is undefined while it loads. */
@@ -44,7 +44,7 @@ export function useBalanceOverYear(month: string, today: string) {
           ? {end: latest.end, cents: latest.total === null ? null : toCents(latest.total)}
           : null,
         yearBefore: known.find((point) => point.month === before) ?? null,
-        points: known.map(({cents}) => cents),
+        points: known,
       }
     : undefined;
   return {balance, isError: !balance && isError, error, refetch};

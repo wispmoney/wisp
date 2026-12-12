@@ -50,8 +50,8 @@ export class StandsOutService {
 		]);
 
 		const priceRises = bills.active.flatMap((entry) => {
-			const priceChange = recentPriceRise(entry.priceHistory ?? [], asOf);
-			return priceChange ? [{entry, priceChange}] : [];
+			const rise = recentPriceRise(entry.priceHistory ?? [], asOf);
+			return rise ? [{entry, ...rise}] : [];
 		});
 		const risen = new Set(priceRises.map(({entry}) => entry));
 		const [categories, newSeries, oneOffs] = await Promise.all([
@@ -65,16 +65,16 @@ export class StandsOutService {
 				from: `${month}-01`,
 				through: asOf,
 				limit: 1,
-				categorized: true,
 			}),
 		]);
 		const logos = await this.recurringSeriesService.latestPaymentLogos(owner.id, [...risen, ...newSeries]);
 		const items = pickStandsOut({
 			categories,
-			priceRises: priceRises.map(({entry, priceChange}): StandsOutItem => ({
+			priceRises: priceRises.map(({entry, priceChange, amount}): StandsOutItem => ({
 				kind: 'PRICE_RISE',
 				series: toSeriesLine(entry, logos),
 				priceChange,
+				amount,
 			})),
 			newSeries: newSeries.map((entry): StandsOutItem => ({
 				kind: 'NEW_SERIES',

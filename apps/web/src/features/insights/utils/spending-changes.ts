@@ -2,28 +2,32 @@ import type {ComparedSpending, PeriodSpending, SpendingComparison} from '@wisp/c
 
 import {toCents} from '@/features/dashboard/utils/money';
 
-/** A change under this share of the compared period's whole spending is noise. */
+/** A change under this share of a usual period's whole spending is noise. */
 const NOTABLE_OF_PERIOD = 0.005;
-/** A row's change is worth its line from this share of what it is compared with. */
+/** A row's change is worth its line from this share of the row's own usual. */
 const NOTABLE_OF_ROW = 0.2;
 
 export type SpendingChange = {cents: number; isNew: boolean};
 
 /** The period's total against the comparison, in cents; 0 for a change too small to tell apart, null without one. */
-export function totalChange({total, comparisons}: PeriodSpending, comparison: SpendingComparison) {
+export function totalChange(spending: PeriodSpending, comparison: SpendingComparison) {
+  const {total} = spending;
   const compared = total[comparison];
   if (compared === null) return null;
-  return notableChange(toCents(total.spending) - toCents(compared), comparisons[comparison]);
+  return notableChange(toCents(total.spending) - toCents(compared), spending, comparison);
 }
 
-/** A period's change in cents, 0 when too small against what was usually spent to tell apart. */
-export const notableChange = (cents: number, compared: {wholePeriod: string} | null) =>
-  isNotableInPeriod(cents, compared) ? cents : 0;
+/** A period's change in cents, 0 when too small against what is usually spent to tell apart. */
+export const notableChange = (
+  cents: number,
+  spending: PeriodSpending,
+  comparison: SpendingComparison,
+) => (isNotableInPeriod(cents, spending, comparison) ? cents : 0);
 
 /** What a category's, merchant's or tag's row says about its change: nothing without a comparison or for a small one. */
 export function rowChange(
   row: ComparedSpending & {isNew: boolean},
-  {comparisons}: PeriodSpending,
+  spending: PeriodSpending,
   comparison: SpendingComparison,
 ): SpendingChange | null {
   const compared = row[comparison];
@@ -31,20 +35,20 @@ export function rowChange(
   const cents = toCents(row.spending) - toCents(compared);
   if (row.isNew) return {cents, isNew: true};
   const notable =
-    isNotableInPeriod(cents, comparisons[comparison]) &&
-    Math.abs(cents) >= Math.abs(toCents(compared)) * NOTABLE_OF_ROW;
+    isNotableInPeriod(cents, spending, comparison) &&
+    Math.abs(cents) >= Math.abs(toCents(row.usual ?? compared)) * NOTABLE_OF_ROW;
   return notable ? {cents, isNew: false} : null;
 }
 
 /** The row whose spending moved most, in either direction; null when none moved enough to say so. */
 export function biggestChange(
   rows: {label: string; change: SpendingChange | null}[],
-  {comparisons}: PeriodSpending,
+  spending: PeriodSpending,
   comparison: SpendingComparison,
 ) {
   return rows
     .flatMap(({label, change}) =>
-      change && isNotableInPeriod(change.cents, comparisons[comparison])
+      change && isNotableInPeriod(change.cents, spending, comparison)
         ? [{label, cents: change.cents}]
         : [],
     )
@@ -55,9 +59,16 @@ export function biggestChange(
     );
 }
 
-function isNotableInPeriod(cents: number, compared: {wholePeriod: string} | null) {
-  return (
-    cents !== 0 &&
-    Math.abs(cents) >= Math.abs(toCents(compared?.wholePeriod ?? '0')) * NOTABLE_OF_PERIOD
-  );
+/** Measured against the usual period, or against the compared one while there is no usual yet. */
+function isNotableInPeriod(
+  cents: number,
+  {comparisons}: PeriodSpending,
+  comparison: SpendingComparison,
+) {
+  const {wholePeriod} = comparisons.usual ?? comparisons[comparison] ?? {wholePeriod: '0'};
+  return isNotableAgainst(cents, toCents(wholePeriod));
 }
+
+/** Whether a difference in cents is worth saying beside what a usual period's spending comes to. */
+export const isNotableAgainst = (cents: number, usualPeriod: number) =>
+  cents !== 0 && Math.abs(cents) >= Math.abs(usualPeriod) * NOTABLE_OF_PERIOD;

@@ -16,14 +16,16 @@ type Grouping = 'category' | NonNullable<InsightsSearch['by']>;
 
 export function GroupedSpending({
   spending,
+  failed,
   period,
   comparison,
   today,
   search,
   onChange,
 }: {
-  /** Undefined while it loads. */
+  /** Undefined while it loads, and when it `failed`. */
   spending: PeriodSpending | undefined;
+  failed: boolean;
   period: SpendingPeriod;
   comparison: SpendingComparison;
   today: string;
@@ -37,7 +39,7 @@ export function GroupedSpending({
   }, [tags]);
   const offersTags = tags ? tags.length > 0 : hadTags || search.by === 'tag';
   const by: Grouping = search.by === 'tag' && !offersTags ? 'category' : (search.by ?? 'category');
-  const shown = {spending, period, comparison, today};
+  const shown = {spending, waiting: !spending && !failed, period, comparison, today};
   return (
     <PageSection
       title={`By ${by}`}
@@ -61,7 +63,12 @@ export function GroupedSpending({
         </ToggleGroup>
       }
     >
-      {by === 'category' && (
+      {by === 'category' && failed && (
+        <p className='pt-3 text-body-small text-muted-foreground'>
+          Your categories show once your spending loads.
+        </p>
+      )}
+      {by === 'category' && !failed && (
         <CategorySpending
           spending={spending}
           comparison={comparison}

@@ -2,11 +2,14 @@ import type {RecurringPriceChange, RecurringPriceRun} from '@wisp/contracts';
 
 import {formatCents, parseCents} from '../summary/bank-transaction-summary';
 
+/** `amount` is the price after the change. */
+export type PriceChangeWithin = {priceChange: RecurringPriceChange; amount: string};
+
 /** How a price differs after the days `within` holds from before them; null when it ends as it began. */
 export function priceChangeIn(
 	runs: readonly RecurringPriceRun[],
 	within: (date: string) => boolean,
-): {priceChange: RecurringPriceChange; amount: string} | null {
+): PriceChangeWithin | null {
 	const first = runs.findIndex(({from}, index) => index > 0 && within(from));
 	if (first < 0) return null;
 	const last = runs.findLastIndex(({from}) => within(from));

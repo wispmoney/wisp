@@ -20,8 +20,8 @@ export function AddFirstData() {
         See where your money goes, from one bank statement
       </h2>
       <p className='max-w-[62ch] text-body text-pretty text-muted-foreground'>
-        Download a statement file from your bank&apos;s website and add it here. Wisp shows you how
-        for your bank.
+        Download a statement file from your bank&apos;s website and add it here. You&apos;ll see the
+        steps for your bank.
       </p>
       <div className='mt-4 flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch'>
         {importOn ? (

@@ -16,9 +16,8 @@ export const merchantQueryKeys = {
     [...merchantQueryKeys.root, 'periods', id, interval, from, to, asOf] as const,
   ranking: (interval: CashFlowInterval, period: string, asOf: string, limit: number) =>
     [...merchantQueryKeys.root, 'ranking', interval, period, asOf, limit] as const,
-  /** The ranking's merchants after its first `offset`. */
-  rankingRest: (interval: CashFlowInterval, period: string, asOf: string, offset: number) =>
-    [...merchantQueryKeys.root, 'ranking-rest', interval, period, asOf, offset] as const,
+  fullRanking: (interval: CashFlowInterval, period: string, asOf: string) =>
+    [...merchantQueryKeys.root, 'full-ranking', interval, period, asOf] as const,
   /** Pages of one group's transactions; kept apart from transaction lists, whose caches hold one page. */
   transactions: (id: string) => [...merchantQueryKeys.root, 'transactions', id] as const,
 };

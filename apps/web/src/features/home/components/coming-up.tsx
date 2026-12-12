@@ -3,6 +3,7 @@ import {differenceInCalendarDays, format} from 'date-fns';
 import {ChevronRight, CircleAlert} from 'lucide-react';
 
 import {PageSection, SectionLink, SectionRows} from '@/components/shared/page-section';
+import {SECTION_ROW_LINK} from '@/components/shared/section-heading';
 import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
@@ -10,10 +11,6 @@ import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {cn} from '@/utils/cn';
 
 import {DUE_ROWS} from '../utils/due-soon';
-
-// The rows' hover reaches past the text on both sides, which keeps the text on the headings' edges.
-const ROW =
-  'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-3 py-2 hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
 
 function when(date: string, today: string) {
   const day = parseCalendarDate(date);
@@ -43,7 +40,7 @@ export function ComingUp({
       <SectionRows>
         {late > 0 && (
           <li className='-mx-3'>
-            <Link to='/recurring' className={ROW}>
+            <Link to='/recurring' className={SECTION_ROW_LINK}>
               <span
                 aria-hidden='true'
                 className='grid size-9 place-items-center rounded-full bg-warning-muted text-warning'
@@ -57,7 +54,7 @@ export function ComingUp({
         )}
         {shown.map(({id, series, date}) => (
           <li key={id} className='-mx-3'>
-            <Link to='/recurring' search={{series: series.key}} className={ROW}>
+            <Link to='/recurring' search={{series: series.key}} className={SECTION_ROW_LINK}>
               <SeriesTile series={series} />
               <span className='col-span-2 flex min-w-0 flex-wrap items-center gap-x-3'>
                 <span className='min-w-0 flex-[1_1_6rem]'>

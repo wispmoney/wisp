@@ -13,6 +13,7 @@ const BOTTOM = 2;
 /** The month's spending and the usual one as points in a `LINE_WIDTH` by `LINE_HEIGHT` box; null for no line. */
 export function paceLine(pace: SpendingPace) {
   const spent = pace.daily.map((entry) => toCents(entry.cumulative));
+  if (spent.length === 0) return null;
   const usual = pace.usual?.daily.map((entry) => toCents(entry.average)) ?? null;
   if (!usual && spent.length < MIN_LONE_DAYS) return null;
   const days = usual ? pace.daysInMonth : spent.length;

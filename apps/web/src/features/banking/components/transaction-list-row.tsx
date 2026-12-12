@@ -2,8 +2,10 @@ import {Link, type LinkProps} from '@tanstack/react-router';
 import type {BankTransaction} from '@wisp/contracts';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {formatMoney} from '@/features/dashboard/utils/money';
 import {cn} from '@/utils/cn';
 
+import {BANK_TRANSACTION_CATEGORY_META} from '../utils/bank-transaction-category-meta';
 import {
   formatBankTransactionCompactDate,
   isPendingBankTransaction,
@@ -16,6 +18,7 @@ export function TransactionListRow({
   link,
   current = false,
   flush = false,
+  inMainCurrency,
 }: {
   transaction: BankTransaction;
   link: Pick<LinkProps, 'to' | 'search' | 'state' | 'resetScroll'>;
@@ -23,6 +26,8 @@ export function TransactionListRow({
   current?: boolean;
   /** In a card whose rows meet its edges: square hover corners and the card's 16px inset. */
   flush?: boolean;
+  /** For a list about totals: the amount in this main currency, unsigned, and the category after the date. */
+  inMainCurrency?: string | null;
 }) {
   return (
     <Link
@@ -42,10 +47,19 @@ export function TransactionListRow({
             {formatBankTransactionCompactDate(transaction.date)}
             {isPendingBankTransaction(transaction) && ' · Pending'}
             {current && ' · This payment'}
+            {inMainCurrency !== undefined &&
+              transaction.category &&
+              ` · ${BANK_TRANSACTION_CATEGORY_META[transaction.category].label}`}
           </p>
         </div>
         <span className='ml-auto text-body'>
-          <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+          {inMainCurrency === undefined ? (
+            <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+          ) : (
+            <span className='numeric whitespace-nowrap'>
+              {formatMoney(Math.abs(Number(transaction.amountInBaseCurrency)), inMainCurrency)}
+            </span>
+          )}
         </span>
       </div>
     </Link>

@@ -61,7 +61,7 @@ Value axes take their ticks from `axisTicks` (`src/features/dashboard/utils/char
 passed as explicit `ticks` rather than `tickCount`. A Recharts `Bar` has no default fill: a `Cell`
 without `fill` takes the bar's, and with neither the bar renders black.
 
-HTML bars (Insights) are links only while 44px wide; narrower, Cash flow's are one slider.
+One-control charts use `ChartSlider`: Home's pace line, and Cash flow's bars under 44px wide (wider: links).
 
 ## Settings screens
 
@@ -81,7 +81,7 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 ## Routing and URL state
 
 - Dialog state that Back closes lives in the host route's search schema (close/back rule and test: `docs/browser-and-e2e-testing.md`).
-- A rail's opened item (the Insights merchant) lives in the search with `replace`: beside the content from `lg`, else a `Sheet` (`Drawer` on phones).
+- A rail's opened item (the Insights merchant) lives in the search with `replace` (from another page, a push): beside the content from `lg`, else a `Sheet` (`Drawer` on phones).
 - Input limits that reach the URL use one exported constant for the schema and the input's `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
 

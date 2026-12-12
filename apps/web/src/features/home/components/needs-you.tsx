@@ -119,7 +119,7 @@ function NeedRow({need}: {need: Need}) {
           kind={need.kind}
           icon={Bell}
           title='Set an import reminder'
-          detail='Wisp emails you when a new statement is due'
+          detail='Get an email when a new statement is due'
           action={
             <TextAction asChild>
               <Link to='/settings/notifications'>Set</Link>
@@ -135,15 +135,25 @@ function NeedRow({need}: {need: Need}) {
 function Reconnect({connection}: {connection: BankConnection}) {
   const {reconnect, isStarting} = useConnectBank();
   return (
-    <TextAction disabled={isStarting} onClick={() => void reconnect(connection)}>
-      Reconnect
-    </TextAction>
+    <Button
+      variant='tonal'
+      size='sm'
+      className='mr-2'
+      disabled={isStarting}
+      onClick={() => void reconnect(connection)}
+    >
+      {isStarting ? 'Starting…' : 'Reconnect'}
+    </Button>
   );
 }
 
 function Import() {
   const {openImport} = useAddData();
-  return <TextAction onClick={(event) => openImport(event)}>Import</TextAction>;
+  return (
+    <Button variant='tonal' size='sm' className='mr-2' onClick={(event) => openImport(event)}>
+      Import
+    </Button>
+  );
 }
 
 function InstallRow() {

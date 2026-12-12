@@ -1,9 +1,9 @@
 import {linkOptions} from '@tanstack/react-router';
 import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 
+import {LoadMore} from '@/components/shared/load-more';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {TextAction} from '@/components/shared/text-action';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {toCents} from '@/features/dashboard/utils/money';
 import {useMerchantLogoStyle} from '@/hooks/use-merchant-logo-style';
@@ -20,12 +20,16 @@ import {SpendingShares, SpendingSharesLoading} from './spending-shares';
 
 export function MerchantSpending({
   spending,
+  waiting,
   period,
   comparison,
   today,
   search,
 }: {
+  /** What the rows compare with; they show without a change while it is missing. */
   spending: PeriodSpending | undefined;
+  /** Whether `spending` is still on its way. */
+  waiting: boolean;
   period: SpendingPeriod;
   comparison: SpendingComparison;
   today: string;
@@ -35,25 +39,34 @@ export function MerchantSpending({
   const [logoStyle] = useMerchantLogoStyle();
   const [all, setAll] = useState(false);
   const [remembered] = useState(() => insightsRows().merchants);
-  const {ranking, rest, isError, error, refetch, restError, refetchRest} = useMerchantSpending(
-    period.interval,
-    period.start,
-    today,
-    all,
-  );
+  const {
+    ranking,
+    isFull,
+    isError,
+    error,
+    refetch,
+    isFetchingAll,
+    isAllError,
+    allError,
+    refetchAll,
+  } = useMerchantSpending(period.interval, period.start, today, all);
   const count = ranking?.total ?? 0;
   useEffect(() => {
     if (count > 0) rememberInsightsRows({merchants: count});
   }, [count]);
 
-  // "All merchants" leaves with the keyboard's focus on it, so the focus goes to the first merchant it added.
+  // The button leaves with the keyboard's focus on it, so the focus goes to the first merchant it added.
   const listRef = useRef<HTMLDivElement>(null);
-  const focusRest = useRef(false);
+  const focusAdded = useRef(false);
   useEffect(() => {
-    if (!rest || !focusRest.current) return;
-    focusRest.current = false;
+    if (!isFull || !focusAdded.current) return;
+    focusAdded.current = false;
     listRef.current?.querySelector<HTMLElement>(`li:nth-child(${TOP_MERCHANTS + 1}) a`)?.focus();
-  }, [rest]);
+  }, [isFull]);
+  const loadAll = useCallback(async () => {
+    if (all) await refetchAll();
+    else setAll(true);
+  }, [all, refetchAll]);
 
   if (isError)
     return (
@@ -64,14 +77,18 @@ export function MerchantSpending({
         onRetry={refetch}
       />
     );
-  if (!ranking || !spending)
+  if (!ranking || (count === 0 && waiting))
     return (
       <>
         <SpendingSharesLoading
           count={Math.min(remembered, TOP_MERCHANTS)}
           label='Loading spending by merchant'
         />
-        {remembered > TOP_MERCHANTS && <AllMerchants count={remembered} loading />}
+        {remembered > TOP_MERCHANTS && (
+          <div aria-hidden='true' className='invisible mt-1'>
+            <LoadMore query={NOT_LOADING} label={allMerchants(remembered)} />
+          </div>
+        )}
       </>
     );
   if (count === 0)
@@ -79,8 +96,7 @@ export function MerchantSpending({
       <p className='pt-3 text-body-small text-muted-foreground'>No spending in this period.</p>
     );
 
-  const top = new Set(ranking.merchants.map(({id}) => id));
-  const merchants = [...ranking.merchants, ...(rest ?? []).filter(({id}) => !top.has(id))];
+  const {merchants} = ranking;
   const rows = merchants.map((merchant): SpendingRow => ({
     key: merchant.id,
     label: merchant.name,
@@ -94,7 +110,7 @@ export function MerchantSpending({
         }}
       />
     ),
-    change: rowChange(merchant, spending, comparison),
+    change: spending ? rowChange(merchant, spending, comparison) : null,
     link: linkOptions({
       to: '/insights',
       search: {...search, merchant: merchant.id},
@@ -119,52 +135,37 @@ export function MerchantSpending({
   );
   return (
     <div ref={listRef}>
-      <SpendingShares name='Share by merchant' {...{rows, slices, total, spending, comparison}} />
-      {restError ? (
-        <LoadErrorState
-          size='section'
-          title="Couldn't load the other merchants"
-          error={restError}
-          onRetry={refetchRest}
+      <SpendingShares
+        name='Share by merchant'
+        currency={ranking.baseCurrency}
+        {...{rows, slices, total, spending, comparison}}
+      />
+      <div
+        className='mt-1'
+        onClickCapture={({detail}) => {
+          focusAdded.current = detail === 0;
+        }}
+      >
+        <LoadMore
+          label={allMerchants(count)}
+          query={{
+            hasNextPage: !isFull && count > merchants.length,
+            isFetchingNextPage: isFetchingAll,
+            isFetchNextPageError: isAllError && !isFetchingAll,
+            error: allError,
+            fetchNextPage: loadAll,
+          }}
         />
-      ) : (
-        !rest &&
-        count > ranking.merchants.length && (
-          <AllMerchants
-            count={count}
-            busy={all}
-            onOpen={(byKeyboard) => {
-              focusRest.current = byKeyboard;
-              setAll(true);
-            }}
-          />
-        )
-      )}
+      </div>
     </div>
   );
 }
 
-function AllMerchants({
-  count,
-  busy = false,
-  loading = false,
-  onOpen,
-}: {
-  count: number;
-  busy?: boolean;
-  /** Keeps its line while the merchants load. */
-  loading?: boolean;
-  onOpen?: (byKeyboard: boolean) => void;
-}) {
-  return (
-    <TextAction
-      aria-hidden={loading || undefined}
-      disabled={loading}
-      aria-busy={busy || undefined}
-      onClick={(event) => onOpen?.(event.detail === 0)}
-      className={loading ? 'invisible mt-1 -mr-2 ml-auto flex' : 'mt-1 -mr-2 ml-auto flex'}
-    >
-      All {count.toLocaleString()} merchants
-    </TextAction>
-  );
-}
+const allMerchants = (count: number) => `All ${count.toLocaleString()} merchants`;
+/** Keeps the button's line while the merchants load. */
+const NOT_LOADING = {
+  hasNextPage: true,
+  isFetchingNextPage: true,
+  isFetchNextPageError: false,
+  fetchNextPage: async () => {},
+};

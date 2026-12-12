@@ -75,6 +75,10 @@ export function CategorySpending({
     {one: 'category', many: 'categories'},
   );
   return (
-    <SpendingShares name='Share by category' {...{rows, slices, total, spending, comparison}} />
+    <SpendingShares
+      name='Share by category'
+      currency={spending.baseCurrency}
+      {...{rows, slices, total, spending, comparison}}
+    />
   );
 }

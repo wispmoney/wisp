@@ -56,7 +56,7 @@ export function CashFlowHeadline({
   const leftOver = leftOverIn(history, period.at);
   const compared = comparedLeftOver(history, spending, comparison);
   const change =
-    compared === null ? null : notableChange(leftOver - compared, spending.comparisons[comparison]);
+    compared === null ? null : notableChange(leftOver - compared, spending, comparison);
   const counted = countedDay(spending, period);
   return (
     <PeriodFigure

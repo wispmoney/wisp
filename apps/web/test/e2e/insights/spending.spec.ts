@@ -21,6 +21,7 @@ import {
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, storeTheme} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -65,7 +66,7 @@ const FLIGHT = oneOffPurchase('a1', {
 const DESK = oneOffPurchase('a2', {
   date: '2026-03-20',
   displayDescription: 'Example Desk',
-  category: null,
+  category: 'SHOPPING',
   amount: '-260.00',
   currency: 'USD',
   amountInBaseCurrency: '-240.40',
@@ -332,7 +333,7 @@ test('a month lists its one-off purchases and what changed in its bills, each op
 
   await expect(oneOffs(page).getByRole('listitem')).toHaveText([
     'Example Airline12 Mar · Travel€1,500.00',
-    'Example Desk20 Mar · Uncategorized€240.40',
+    'Example Desk20 Mar · Shopping€240.40',
   ]);
   // At March's prices: the phone went up again since, and the gym costs more now.
   await expect(changes(page).getByRole('listitem')).toHaveText([
@@ -409,6 +410,7 @@ for (const {name, read} of [
     await page.goto('/insights?period=2026-03');
     const alert = page.getByRole('alert');
     await expect(alert).toContainText(`Couldn't load ${name}`);
+    expect(await countAfterToasts(page, page.getByText(`Couldn't load ${name}`))).toBe(1);
     await expect(figure(page)).toContainText('€3,500');
     failing = false;
     await page.getByRole('button', {name: 'Try again'}).click();
@@ -510,7 +512,7 @@ for (const {width, by, count} of [
     expect(await places()).toEqual(loaded);
   });
 
-test('spending that fails to load leaves the controls, and Try again fills it in', async ({
+test('spending that fails to load leaves the controls and the merchants, and Try again fills it in', async ({
   page,
 }) => {
   await mockSyntheticHome(page);
@@ -520,7 +522,12 @@ test('spending that fails to load leaves the controls, and Try again fills it in
   );
   await page.goto('/insights?period=2026-10');
   await expect(page.getByRole('alert')).toContainText("Couldn't load your spending");
+  expect(await countAfterToasts(page, page.getByText("Couldn't load your spending"))).toBe(1);
   await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
+  await expect(rows(page)).toHaveCount(0);
+  await groupBy(page, 'Merchant').click();
+  await expect(merchants(page)).toContainText('Example Landlord');
+  await groupBy(page, 'Category').click();
   failing = false;
   await page.getByRole('button', {name: 'Try again'}).click();
   await expect(figure(page)).toContainText('€2,000');
@@ -563,7 +570,7 @@ test('grouping by merchant stays in the address, lists every merchant in place a
     const params = new URL(route.request().url()).searchParams;
     const offset = params.get('offset') ?? '0';
     asked.push(`${params.get('period')} from ${offset}`);
-    return failing && offset !== '0'
+    return failing && params.get('limit') !== '10'
       ? fulfillJson(route, {message: 'Too Many Requests'}, 429)
       : fulfillJson(route, rankingPage(SHOPS, params));
   });
@@ -595,19 +602,17 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   const before = await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))]);
   await all.focus();
   await page.keyboard.press('Enter');
-  await expect(merchants(page).getByRole('alert')).toContainText(
-    "Couldn't load the other merchants",
-  );
+  await expect(page.getByText("Couldn't load more.")).toBeVisible();
+  expect(await countAfterToasts(page, page.getByText("Couldn't load more."))).toBe(1);
   await expect(list).toHaveCount(10);
   failing = false;
-  await merchants(page).getByRole('button', {name: 'Try again'}).click();
+  await all.focus();
+  await page.keyboard.press('Enter');
   await expect(list).toHaveCount(214);
   await expect(list.last()).toContainText('Example Shop 214<1%€1');
   await expect(list.nth(10).getByRole('link')).toBeFocused();
   expect(await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))])).toEqual(before);
-  expect(new Set(asked)).toEqual(
-    new Set(['2026-10-01 from 0', '2026-10-01 from 10', '2026-10-01 from 210']),
-  );
+  expect(new Set(asked)).toEqual(new Set(['2026-10-01 from 0', '2026-10-01 from 200']));
   await expect(all).toHaveCount(0);
   await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
 
@@ -762,6 +767,7 @@ for (const {by, read, section} of [
     );
     await page.goto(`/insights?period=2026-10&by=${by}`);
     await expect(section(page).getByRole('alert')).toContainText(`Couldn't load your ${by}s`);
+    expect(await countAfterToasts(page, page.getByText(`Couldn't load your ${by}s`))).toBe(1);
     failing = false;
     await section(page).getByRole('button', {name: 'Try again'}).click();
     await expect(section(page).getByRole('alert')).toHaveCount(0);

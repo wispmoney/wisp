@@ -39,12 +39,16 @@ const SelectValue = SelectPrimitive.Value;
 
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
->(({className, children, ...props}, ref) => (
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
+    /** As wide as its value, beside other controls. */
+    fit?: boolean;
+  }
+>(({className, children, fit = false, ...props}, ref) => (
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-8 w-full touch-manipulation items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-placeholder:text-muted-foreground max-sm:min-h-11 pointer-coarse:min-h-11 [&>span]:line-clamp-1',
+      'flex h-8 touch-manipulation items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 data-placeholder:text-muted-foreground max-sm:min-h-11 pointer-coarse:min-h-11 [&>span]:line-clamp-1',
+      fit ? 'w-auto shrink-0 gap-2' : 'w-full',
       className,
     )}
     {...props}

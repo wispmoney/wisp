@@ -105,7 +105,7 @@ An owner's own free text on one of their transactions. It goes with the transact
 _Avoid_: comment, memo, description
 
 **One-off purchase**:
-A payment in the biggest 5% of the owner's own purchases over the 12 months up to the end of the period shown, that belongs to no recurring payment. Money sent to a person or another account is not a purchase. An owner with fewer than 60 purchases in that time has no such bar: their biggest ones outside recurring payments count.
+A payment in the biggest 5% of the owner's own purchases over the 12 months up to the end of the period shown, that belongs to no recurring payment. Money sent to a person or another account is not a purchase. An uncategorized payment counts once it has a category. An owner with fewer than 60 purchases in that time has no such bar: their biggest ones outside recurring payments count.
 _Avoid_: large purchase, big expense, outlier
 
 **Operator**:
