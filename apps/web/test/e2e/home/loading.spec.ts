@@ -5,11 +5,12 @@ import {
   HOME_REVIEW_COUNTS,
   homeHistory,
   homeRecurring,
+  homeStandsOut,
   mockSourceLogo,
   mockSyntheticHome,
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
@@ -72,6 +73,7 @@ const STAGGER: [string, number][] = [
   ['**/bank-transactions/balance-trend?**', 450],
   ['**/bank-transactions/cash-flow?**', 500],
   ['**/bank-transactions/breakdown?**', 800],
+  ['**/bank-transactions/stands-out?**', 1250],
   ['**/recurring-series/summary?**', 1100],
   ['**/recurring-series?**', 1100],
   ['**/bank-transactions/review-counts', 1400],
@@ -94,6 +96,7 @@ async function staggerHome(page: Page, held: Promise<void> = Promise.resolve()) 
 async function mockLoadingHome(page: Page, reviewCounts = HOME_REVIEW_COUNTS) {
   await mockSyntheticHome(page, {history: homeHistory({sourceLogos: true}), reviewCounts});
   await mockSourceLogo(page);
+  await mockJson(page, '**/bank-transactions/stands-out?**', homeStandsOut());
   const recurring = homeRecurring();
   recurring.summary.upcoming = recurring.summary.upcoming.map((payment) => ({
     ...payment,
@@ -167,6 +170,7 @@ for (const width of [1440, 390]) {
     expect(loading.map(([name]) => name)).toEqual([
       expect.stringContaining('Good'),
       'Needs you',
+      'Stands out this month',
       'Coming up',
       'Latest transactions',
     ]);
@@ -204,7 +208,11 @@ for (const width of [1440, 390]) {
 test('Home shows each section as soon as its own data arrives', async ({page, homePage}) => {
   await mockLoadingHome(page);
   const held: (() => void)[] = [];
-  for (const url of ['**/bank-transactions?**', '**/recurring-series?**'])
+  for (const url of [
+    '**/bank-transactions?**',
+    '**/recurring-series?**',
+    '**/bank-transactions/stands-out?**',
+  ])
     await page.route(url, async (route) => {
       await new Promise<void>((resolve) => held.push(resolve));
       await route.fallback();
@@ -216,16 +224,18 @@ test('Home shows each section as soon as its own data arrives', async ({page, ho
     await expect(homePage.balanceFigure).toHaveText('€24,300');
     await expect(homePage.balance).toHaveAttribute('aria-busy', 'true');
     for (const [name, loading] of [
+      ['Stands out this month', 'Loading stands out this month'],
       ['Coming up', 'Loading coming up'],
       ['Latest transactions', 'Loading latest transactions'],
     ])
       await expect(homePage.section(name).locator('[aria-busy="true"]')).toContainText(loading);
-    await expect.poll(() => held.length).toBe(2);
+    await expect.poll(() => held.length).toBe(3);
   } finally {
     held.forEach((release) => release());
   }
 
   await expect(homePage.balanceNote).toHaveText('€15 due by 19 Nov');
+  await expect(homePage.section('Stands out this month')).toContainText('Example Gym');
   await expect(homePage.section('Coming up')).toContainText('Example Mobile');
   await expect(homePage.section('Latest transactions')).toContainText('Example Shop 1');
 });
@@ -273,6 +283,7 @@ test('the running month asks for its transactions once, up to today, while the r
 const SECTIONS = {
   'This month': '€1,200',
   'Needs you': '3 uncategorized',
+  'Stands out this month': 'Example Mobile went up',
   'Coming up': 'Example Mobile',
   'Latest transactions': 'Example Shop 1',
 } as const;
@@ -298,6 +309,13 @@ for (const {read, url, section, failed, loaded} of [
     section: 'Needs you',
     failed: "Couldn't load what needs you",
     loaded: '3 uncategorized',
+  },
+  {
+    read: 'what stands out',
+    url: '**/bank-transactions/stands-out?**',
+    section: 'Stands out this month',
+    failed: "Couldn't load what stands out",
+    loaded: 'Example Mobile went up',
   },
   {
     read: 'what is coming up',

@@ -6,9 +6,11 @@ import {
   HOME_CONNECTION,
   HOME_NOW,
   MARKET_ID,
+  NO_STANDS_OUT,
   homeHistory,
   homeRanking,
   homeRecurring,
+  homeStandsOut,
   mockSyntheticHome,
 } from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
@@ -535,8 +537,13 @@ test.describe('fully mocked', () => {
         baseCurrency: currency,
       }),
     );
+    await page.route('**/bank-transactions/stands-out?**', (route) =>
+      fulfillJson(route, currency ? homeStandsOut() : {...NO_STANDS_OUT, baseCurrency: null}),
+    );
     await page.goto('/');
     await expect(homePage.paceFigure).toContainText('€');
+    const standsOut = homePage.section('Stands out this month');
+    await expect(standsOut).toContainText('Example Furniture');
 
     // Another device switched to USD; until its amounts are converted, figures come back in no currency.
     api.state = {...api.state, currency: 'USD', recalculating: true};
@@ -545,6 +552,7 @@ test.describe('fully mocked', () => {
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
     await expect(homePage.monthBand).toBeHidden();
+    await expect(standsOut).toHaveCount(0);
     await expect(homePage.section('Needs you')).toContainText('3 uncategorized');
     await expect(homePage.section('Coming up')).toContainText('Example Mobile');
     await expect(homePage.section('Latest transactions')).toContainText('Example Shop 1');

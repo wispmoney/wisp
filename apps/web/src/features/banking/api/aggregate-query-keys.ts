@@ -20,6 +20,8 @@ export const dashboardQueryKeys = {
     ['bank-dashboard', 'period-spending', interval, period, asOf] as const,
   reviewCounts: ['bank-dashboard', 'review-counts'] as const,
   spendingPace: (asOf: string) => ['bank-dashboard', 'spending-pace', asOf] as const,
+  standsOutRoot: ['bank-dashboard', 'stands-out'] as const,
+  standsOut: (asOf: string) => ['bank-dashboard', 'stands-out', asOf] as const,
   /** Which of the last 30 days each account's data covers; imports and syncs move it, so it lives here too. */
   coverage: (asOf: string) => ['bank-dashboard', 'coverage', asOf] as const,
   recentTransactions: ['bank-dashboard', 'recent-transactions'] as const,

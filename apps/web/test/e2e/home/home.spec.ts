@@ -1,14 +1,17 @@
-import type {BankConnection, RecurringSeries} from '@wisp/contracts';
+import type {BankConnection, RecurringSeries, StandsOut} from '@wisp/contracts';
 
 import {HOME_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {createAccount} from '../../data/account.data';
 import {
+  GYM_KEY,
   HOME_CONNECTION,
   HOME_NOW,
   HOME_REVIEW_COUNTS,
+  NO_STANDS_OUT,
   PHONE_KEY,
   homeHistory,
   homeRecurring,
+  homeStandsOut,
   mockSyntheticHome,
 } from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
@@ -147,11 +150,12 @@ test.describe('Home sections', () => {
     viewport: {width: 1440, height: 1000},
   });
 
-  test('shows the month, what needs the owner, what is coming up and the latest transactions, each leading to its page', async ({
+  test('shows the month, what needs the owner, what stands out, what is coming up and the latest transactions, each leading to its page', async ({
     page,
     homePage,
   }) => {
     await mockSyntheticHome(page);
+    await mockJson(page, '**/bank-transactions/stands-out?**', homeStandsOut());
     await page.goto('/');
 
     await expect(homePage.paceFigure).toHaveText('€1,200');
@@ -163,23 +167,52 @@ test.describe('Home sections', () => {
     await expect(homePage.section('Needs you').getByRole('listitem')).toHaveText([
       '3 uncategorizedChoose their categoriesCategorize',
     ]);
+    const standsOut = homePage.section('Stands out this month');
+    await expect(standsOut.getByRole('listitem')).toHaveText([
+      'Shopping is €120 above usual€310 so far · usually €190 by 5 Nov',
+      'Example Mobile went up €2.50Now €15.00 since 14 Oct',
+      'New recurring payment: Example Gym€20.50 · first on 20 Oct',
+      'One-off purchase: Example Furniture€480.00 on 2 Nov · Shopping',
+    ]);
     const coming = homePage.section('Coming up');
     await expect(coming.getByRole('listitem')).toHaveText([
       '1 late',
       'Example MobileSat 14 Nov€15.00',
     ]);
     const latest = homePage.section('Latest transactions');
-    await expect(latest.getByRole('listitem')).toHaveCount(8);
+    await expect(latest.getByRole('listitem')).toHaveCount(6);
     const sections = await page
       .getByRole('main')
       .getByRole('region')
       .evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')));
-    expect(sections).toEqual(['This month', 'Needs you', 'Coming up', 'Latest transactions']);
+    expect(sections).toEqual([
+      'This month',
+      'Needs you',
+      'Stands out this month',
+      'Coming up',
+      'Latest transactions',
+    ]);
     await expectAccessible(page);
 
     for (const [link, href] of [
       [homePage.pace, '/insights'],
       [homePage.balance, '/accounts'],
+      [
+        standsOut.getByRole('link', {name: /^Shopping is/}),
+        '/insights/categories/SHOPPING?period=month',
+      ],
+      [
+        standsOut.getByRole('link', {name: /^Example Mobile went up/}),
+        `/recurring?series=${PHONE_KEY}`,
+      ],
+      [
+        standsOut.getByRole('link', {name: /^New recurring payment/}),
+        `/recurring?series=${GYM_KEY}`,
+      ],
+      [
+        standsOut.getByRole('link', {name: /^One-off purchase/}),
+        '/transactions?transactionId=00000000-0000-4000-8000-0000000009f1',
+      ],
       [coming.getByRole('link', {name: '1 late'}), '/recurring'],
       [coming.getByRole('link', {name: /^Example Mobile/}), `/recurring?series=${PHONE_KEY}`],
       [coming.getByRole('link', {name: 'All'}), '/recurring'],
@@ -190,6 +223,67 @@ test.describe('Home sections', () => {
       [latest.getByRole('link', {name: 'All'}), '/transactions'],
     ] as const)
       await expect(link).toHaveAttribute('href', href);
+  });
+
+  test('a line about a recurring payment opens it, and hiding the payment there takes the line off Home', async ({
+    page,
+    homePage,
+  }) => {
+    await mockSyntheticHome(page);
+    let hidden = false;
+    await page.route('**/bank-transactions/stands-out?**', (route) =>
+      fulfillJson(route, hidden ? NO_STANDS_OUT : homeStandsOut()),
+    );
+    await page.route(`**/recurring-series/${PHONE_KEY}/hidden`, (route) => {
+      hidden = true;
+      return route.fulfill({status: 204});
+    });
+    await page.goto('/');
+    const standsOut = homePage.section('Stands out this month');
+    await standsOut.getByRole('link', {name: /^Example Mobile went up/}).click();
+    const detail = page.getByRole('region', {name: 'Recurring payment details'});
+    await expect(detail).toContainText('Example Mobile');
+    await detail.getByRole('switch', {name: 'Hide from recurring bills and totals'}).click();
+    await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+    await page
+      .getByRole('navigation', {name: 'Primary'})
+      .getByRole('link', {name: 'Home', exact: true})
+      .click();
+    await expect(homePage.section('Latest transactions').getByRole('listitem')).toHaveCount(8);
+    await expect(standsOut).toHaveCount(0);
+  });
+
+  test('a category below its usual reads so, and a month with nothing unusual gives the section’s place to the latest transactions', async ({
+    page,
+    homePage,
+  }) => {
+    await mockSyntheticHome(page);
+    let standsOut: StandsOut = {
+      ...NO_STANDS_OUT,
+      items: [
+        {
+          kind: 'CATEGORY_BELOW',
+          category: 'GROCERIES',
+          spending: '240.00',
+          usual: '410.00',
+          through: '2026-11-04',
+        },
+      ],
+    };
+    await page.route('**/bank-transactions/stands-out?**', (route) =>
+      fulfillJson(route, standsOut),
+    );
+    await page.goto('/');
+    const latest = homePage.section('Latest transactions').getByRole('listitem');
+    await expect(homePage.section('Stands out this month').getByRole('listitem')).toHaveText([
+      'Groceries is €170 below usual€240 so far · usually €410 by 4 Nov',
+    ]);
+    await expect(latest).toHaveCount(6);
+
+    standsOut = NO_STANDS_OUT;
+    await page.reload();
+    await expect(latest).toHaveCount(8);
+    await expect(homePage.section('Stands out this month')).toHaveCount(0);
   });
 
   test('pointing at the line or moving along it with the keys shows a day and the usual by then', async ({

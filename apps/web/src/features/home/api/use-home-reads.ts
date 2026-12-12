@@ -1,5 +1,5 @@
 import {queryOptions, useQuery} from '@tanstack/react-query';
-import type {DataCoverage, HomeReadQuery, SpendingPace} from '@wisp/contracts';
+import type {DataCoverage, HomeReadQuery, SpendingPace, StandsOut} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
@@ -22,6 +22,19 @@ export function useSpendingPace(asOf: string) {
     ...FRESHNESS,
   });
   return {data, isPending, isError, error, fetchStatus, refetch};
+}
+
+export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
+  const {data, isError, error, refetch} = useQuery<StandsOut>({
+    queryKey: dashboardQueryKeys.standsOut(asOf),
+    queryFn: () =>
+      api.get<StandsOut>(
+        `/bank-transactions/stands-out?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
+      ),
+    enabled,
+    ...FRESHNESS,
+  });
+  return {data, isError, error, refetch};
 }
 
 export const dataCoverageQueryOptions = (asOf: string) =>

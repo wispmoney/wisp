@@ -67,3 +67,4 @@ export const MERCHANT_RANKING_FUTURE_PERIOD = "The ranked period can't start aft
 export const TAG_NOT_FOUND = 'Tag not found.';
 export const TAG_NAME_TAKEN = 'You already have a tag with this name.';
 export const TAG_MERGE_SAME = 'Choose another tag to merge into.';
+export const ONE_OFF_PURCHASES_FUTURE_PERIOD = "The period can't start after the given date.";

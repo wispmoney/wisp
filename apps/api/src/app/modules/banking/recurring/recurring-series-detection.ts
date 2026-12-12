@@ -206,6 +206,12 @@ export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRe
 	};
 }
 
+/** The earliest day a payment before the first one could have been made, had the series run already. */
+export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' | 'firstDate'>): string {
+	const {nominalDays, toleranceDays} = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
+	return addDays(entry.firstDate, -(nominalDays + toleranceDays));
+}
+
 export function expectedDatesThrough(entry: UndatedRecurringSeries, until: string): string[] {
 	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
 	const dates: string[] = [];

@@ -100,6 +100,10 @@ _Avoid_: excluded, internal account
 An owner's own free text on one of their transactions. It goes with the transaction and changes nothing Wisp computes.
 _Avoid_: comment, memo, description
 
+**One-off purchase**:
+A payment in the biggest 5% of the owner's own purchases over the 12 months up to the end of the period shown, that belongs to no recurring payment. Money sent to a person or another account is not a purchase. An owner with fewer than 60 purchases in that time has no such bar: their biggest ones outside recurring payments count.
+_Avoid_: large purchase, big expense, outlier
+
 **Operator**:
 The account that runs Wisp, set by ops and never through the app. It opens the stats page only from a session that passed two-factor authentication.
 _Avoid_: admin, superuser
@@ -135,6 +139,10 @@ _Avoid_: sign-up cap, freeze, closed beta
 **Source tag**:
 Where an account's owner came from, saved at sign-up: the `ref` the visitor's link carried and the host of the site that sent them. An account with neither is "direct".
 _Avoid_: campaign, UTM, attribution
+
+**Stands out**:
+What is unusual for the owner this month, shown on Home as at most four lines: a category well above or below what they spent by the same day in earlier months, a recurring payment that went up, a new recurring payment, or a one-off purchase. It is always measured against the owner's own spending, never a fixed amount. Recurring payments are left out of the category comparison.
+_Avoid_: anomaly, alert, insight
 
 **Support banner**:
 One line of text the operator sets for every owner and visitor when something is broken or the operator is away. It shows on Help and at the top of Settings; empty means none. Owners whose data is affected are also emailed.

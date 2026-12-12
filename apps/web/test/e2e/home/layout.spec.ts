@@ -2,6 +2,8 @@ import type {Locator, Page} from '@playwright/test';
 import {
   type BankConnection,
   type ImportReminderList,
+  type StandsOut,
+  type StandsOutItem,
   TAG_COLORS,
   TAG_NAME_MAX_LENGTH,
   type TagSpending,
@@ -20,6 +22,7 @@ import {
   USUAL_SPENDING,
   homeHistory,
   homeRecurring,
+  homeStandsOut,
   mockSyntheticHome,
   monthTransactions,
   rankedMerchant,
@@ -157,6 +160,40 @@ async function mockWorstHome(page: Page) {
     }),
   );
   await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring.lists));
+  // A line of each kind with long names and large amounts; the category has the longest label.
+  const standsOut = homeStandsOut();
+  await mockJson(page, '**/bank-transactions/stands-out?**', {
+    ...standsOut,
+    items: standsOut.items.map((item): StandsOutItem => {
+      if ('category' in item)
+        return {
+          ...item,
+          category: 'HOUSING_AND_UTILITIES',
+          spending: '48123456.78',
+          usual: '1234567.89',
+        };
+      if (item.kind === 'ONE_OFF')
+        return {
+          ...item,
+          transaction: {
+            ...item.transaction,
+            displayDescription: LONG_PAYEE,
+            amountInBaseCurrency: '-48123456.78',
+            category: 'HOUSING_AND_UTILITIES',
+          },
+        };
+      const series = {
+        ...item.series,
+        name: LONG_PAYEE,
+        currency: 'RON',
+        latestAmount: '48123.45',
+        typicalAmount: '48123.45',
+      };
+      return item.kind === 'PRICE_RISE'
+        ? {...item, series, priceChange: {...item.priceChange, amount: '12345.67'}}
+        : {...item, series};
+    }),
+  } satisfies StandsOut);
   await page.route('**/bank-transactions?**', (route) => {
     if (new URL(route.request().url()).searchParams.has('filter[date][from]'))
       return route.fallback();
@@ -224,6 +261,7 @@ for (const [name, history, connections] of [
               }
             : undefined,
       });
+      await mockJson(page, '**/bank-transactions/stands-out?**', homeStandsOut());
       if (name === 'worst-case') await mockWorstHome(page);
       await page.goto('/');
       await expectTheme(page, theme);
@@ -242,7 +280,13 @@ for (const [name, history, connections] of [
       await expectNoHorizontalOverflow(page);
       expect
         .soft(await homeSections(page))
-        .toEqual(['This month', 'Needs you', 'Coming up', 'Latest transactions']);
+        .toEqual([
+          'This month',
+          'Needs you',
+          'Stands out this month',
+          'Coming up',
+          'Latest transactions',
+        ]);
       const broken = async () => ({
         amounts: await brokenAmounts(page),
         outside: await outside(page.getByRole('main'), 'a, button, li, h2, svg'),
@@ -267,6 +311,9 @@ for (const [name, history, connections] of [
           'Set an import reminder',
         ]);
         await expect(homePage.section('Coming up').getByRole('listitem')).toHaveCount(6);
+        await expect(homePage.section('Stands out this month').getByRole('listitem')).toHaveCount(
+          4,
+        );
         await expect(homePage.monthBand.getByTestId('pace-gap')).toHaveCount(1);
         // Moved to either end, the line's reading stays on the screen.
         await homePage.paceLine.focus();
