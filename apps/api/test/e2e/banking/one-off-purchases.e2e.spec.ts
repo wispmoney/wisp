@@ -75,7 +75,7 @@ describe('One-off purchases', () => {
 			'Example Travel',
 			'Example Cameras',
 		]);
-		const year = await read(agent, {interval: 'year', period: '2026-03-01', limit: 5});
+		const year = await read(agent, {interval: 'year', period: '2026-03-01', limit: 50});
 		expect(year).toMatchObject({start: '2026-01-01', end: '2026-12-31', through: AS_OF});
 		expect(names(year)).toEqual([
 			'Example Furniture',

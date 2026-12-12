@@ -32,11 +32,16 @@ const spend = (
 const six = (amount: number) => MONTHS.map(() => amount);
 
 /** A bill of the same payee every month. */
-const bill = (name: string, amount: number, days: string | ((month: string) => string)) =>
+const bill = (
+	name: string,
+	amount: number,
+	days: string | ((month: string) => string),
+	category: BankTransactionCategory = 'INSURANCE',
+) =>
 	[...MONTHS, THIS_MONTH].map((month) =>
 		bookedRow(`${month}-${typeof days === 'string' ? days : days(month)}`, money(amount), {
 			...named(name),
-			category: 'INSURANCE',
+			category,
 		}),
 	);
 const RENT = bill('Example Housing', 1000, '01');
@@ -139,7 +144,7 @@ describe('Stands out this month', () => {
 			...RENT,
 			// By the 25th, October has one that other months pay later, and misses one they have paid.
 			...bill('Example Early', 300, (month) => (month === THIS_MONTH ? '24' : '27')),
-			...bill('Example Late', 300, '22').slice(0, MONTHS.length),
+			...bill('Example Late', 300, '22', 'SERVICES').slice(0, MONTHS.length),
 			...spend('GROCERIES', six(300), 300),
 		]);
 
@@ -198,6 +203,7 @@ describe('Stands out this month', () => {
 			START,
 			...RENT,
 			...spend('GROCERIES', six(300), 300),
+			...spend('SHOPPING', six(100), 100),
 			...odd.map((overrides, index) =>
 				bookedRow('2026-10-12', '-4000.00', {...named(`${WORDS[index]} odd`), ...overrides}),
 			),
@@ -300,9 +306,27 @@ describe('Stands out this month', () => {
 		expect(await series('2026-10-26')).toEqual([]);
 	});
 
+	it('names a new recurring payment that already went up once, as a price rise', async () => {
+		const {agent} = await household([
+			START,
+			...RENT,
+			...['2026-09-04', '2026-09-11', '2026-09-18', '2026-09-25', '2026-10-02', '2026-10-09'].map((date) =>
+				bookedRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
+			),
+			...['2026-10-16', '2026-10-23'].map((date) =>
+				bookedRow(date, '-9.50', {...named('Example Boxes'), category: 'SERVICES'}),
+			),
+		]);
+
+		expect((await lines(agent)).filter((text) => text.endsWith('Example Boxes'))).toEqual([
+			'PRICE_RISE Example Boxes',
+		]);
+	});
+
 	it('names nothing while there is no main currency', async () => {
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
-		await fixtures.createTransactions(bankAccount, RENT);
+		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: AS_OF});
+		await fixtures.createTransactions(bankAccount, [START, ...RENT, ...spend('GROCERIES', six(300), 480)]);
 
 		expect(await read(agent)).toEqual({baseCurrency: null, month: THIS_MONTH, items: []});
 		await agent.get(STANDS_OUT).query({asOf: 'today'}).expect(400);
