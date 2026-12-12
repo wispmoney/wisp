@@ -99,7 +99,10 @@ test('the donut shows the biggest change at rest, and a slice shows itself on th
     history: homeHistory({
       spending: (month) => {
         if (month === '2026-11') return {HOUSING_AND_UTILITIES: 1200};
-        return month === '2026-10' ? {...MANY, GROCERIES: 800, REFUND: -40} : {...MANY};
+        // Housing moves under a fifth of its usual, and Personal care under 0.5% of the usual month.
+        return month === '2026-10'
+          ? {...MANY, HOUSING_AND_UTILITIES: 1300, GROCERIES: 800, PERSONAL_CARE: 23, REFUND: -40}
+          : {...MANY};
       },
     }),
   });
@@ -109,16 +112,19 @@ test('the donut shows the biggest change at rest, and a slice shows itself on th
   await expect(centre).toHaveText('Biggest changeGroceries+€300');
   // Seven slices and the rest together; the refund took nothing, so it has a row and no slice.
   await expect(rows(page)).toHaveCount(10);
+  await expect(rows(page).first()).toHaveText('Housing and utilities51%€1,300');
+  await expect(rows(page).nth(1)).toHaveText('Groceries31%€800+€300');
+  await expect(rows(page).filter({hasText: 'Personal care'})).toHaveText('Personal care1%€23');
   await expect(rows(page).last()).toHaveText('Refund−€40');
   await expect(donut(page).getByRole('link')).toHaveCount(7);
   const rest = donut(page).getByRole('img');
-  await expect(rest).toHaveAccessibleName('2 other categories, €25, 1%');
+  await expect(rest).toHaveAccessibleName('2 other categories, €33, 1%');
 
-  const groceries = donut(page).getByRole('link', {name: 'Groceries, €800, 33%'});
+  const groceries = donut(page).getByRole('link', {name: 'Groceries, €800, 31%'});
   await groceries.focus();
-  await expect(centre).toHaveText('Groceries€80033%');
+  await expect(centre).toHaveText('Groceries€80031%');
   await rest.focus();
-  await expect(centre).toHaveText('2 other categories€251%');
+  await expect(centre).toHaveText('2 other categories€331%');
   await rows(page).filter({hasText: 'Shopping'}).hover();
   await expect(centre).toHaveText('Shopping€2008%');
   await page.getByRole('heading', {name: 'Insights'}).hover();
@@ -198,6 +204,9 @@ test('a period outside the data says which days the data covers', async ({page})
   );
   await expect(page.getByRole('button', {name: 'Previous month'})).toBeDisabled();
   await expect(categories(page)).toHaveCount(0);
+  await page.getByRole('button', {name: 'Next month'}).click();
+  await expect(figure(page)).toContainText('Spent in December 2024');
+  await expect(page.getByRole('button', {name: 'Previous month'})).toBeDisabled();
 
   await page.route('**/bank-transactions/period-spending?**', (route) =>
     fulfillJson(route, {

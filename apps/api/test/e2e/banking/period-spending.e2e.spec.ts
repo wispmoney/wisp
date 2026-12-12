@@ -159,6 +159,24 @@ describe('Period spending', () => {
 		});
 	});
 
+	it('leaves a month with missing days out of usual', async () => {
+		const {read, bankAccount} = await ownerWith(HISTORY);
+		// A reconnect whose bank sent nothing between 6 and 9 August.
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredFrom: '2026-08-10', syncCoveredThrough: AS_OF},
+		);
+
+		expect((await read(OCTOBER)).comparisons.usual?.periods).toEqual([
+			'2026-03-01',
+			'2026-04-01',
+			'2026-05-01',
+			'2026-06-01',
+			'2026-07-01',
+			'2026-09-01',
+		]);
+	});
+
 	it('compares a year with up to three complete years, through the same date while it runs', async () => {
 		const {read} = await ownerWith([
 			bookedRow('2021-06-01', '-1.00'),
@@ -179,6 +197,10 @@ describe('Period spending', () => {
 				lastYear: null,
 			},
 			total: {spending: '500.00', usual: '300.00', previous: '400.00', lastYear: null},
+		});
+		expect(await read({interval: 'year', period: '2024-01-01', asOf: AS_OF})).toMatchObject({
+			comparisons: {usual: {periods: ['2022-01-01', '2023-01-01']}},
+			total: {spending: '330.00', usual: '180.00'},
 		});
 		// 2022 is the only complete year before 2023: one is not usual, but it is the previous one.
 		expect(await read({interval: 'year', period: '2023-01-01', asOf: AS_OF})).toMatchObject({
