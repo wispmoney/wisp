@@ -114,7 +114,7 @@ test('a loading list holds one line where it never loaded, then the rows it last
     hold = false;
     for (const go of held.splice(0)) go();
   };
-  const load = async () => {
+  const loadThenHoldNext = async () => {
     release();
     await expect(loading).toHaveCount(0);
     hold = true;
@@ -128,7 +128,7 @@ test('a loading list holds one line where it never loaded, then the rows it last
 
   try {
     const firstVisit = await open();
-    await load();
+    await loadThenHoldNext();
     await expect(tagRow(page, 3)).toBeVisible();
     // The sizes outlive the saved data itself, which lasts a day.
     await expect
@@ -140,12 +140,12 @@ test('a loading list holds one line where it never loaded, then the rows it last
 
     expect(Math.abs((await open()) - rows)).toBeLessThanOrEqual(3);
     count = 0;
-    await load();
+    await loadThenHoldNext();
     await expect(tagRow(page, 1)).toHaveCount(0);
 
     expect(await open()).toBe(firstVisit);
     count = 3;
-    await load();
+    await loadThenHoldNext();
     await expect(tagRow(page, 3)).toBeVisible();
 
     await page.route(`${API_URL}/auth/logout`, (route) =>
@@ -155,7 +155,7 @@ test('a loading list holds one line where it never loaded, then the rows it last
     await page.getByTestId('log-out-button').click();
     await expect(page).toHaveURL(/\/login/);
     expect(await open()).toBe(firstVisit);
-    await load();
+    await loadThenHoldNext();
   } finally {
     release();
   }

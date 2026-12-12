@@ -1,0 +1,114 @@
+const FUNCTIONS = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
+
+function ancestor(node, matches) {
+  let at = node.parent;
+  while (at && !matches(at)) at = at.parent;
+  return at ?? null;
+}
+const enclosingFunction = (node) => ancestor(node, ({type}) => FUNCTIONS.has(type));
+
+function variableOf(sourceCode, identifier) {
+  for (let scope = sourceCode.getScope(identifier); scope; scope = scope.upper) {
+    const variable = scope.set.get(identifier.name);
+    if (variable) return variable;
+  }
+  return null;
+}
+
+// Matches `new Promise((resolve) => (answer = resolve))`.
+const isResolver = (variable) =>
+  variable.references.some(({writeExpr}) => {
+    if (writeExpr?.type !== 'Identifier') return false;
+    const executor = enclosingFunction(writeExpr);
+    return (
+      executor?.parent.type === 'NewExpression' &&
+      executor.parent.callee.name === 'Promise' &&
+      executor.params[0]?.name === writeExpr.name
+    );
+  });
+
+const releaseInFinally = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      finally:
+        'Call `{{name}}` in a `finally` around this, so a failed assertion does not leave the reply hanging.',
+    },
+  },
+  create(context) {
+    const {sourceCode} = context;
+    return {
+      ':matches(ExpressionStatement, ExpressionStatement > AwaitExpression) > CallExpression'(
+        node,
+      ) {
+        const {callee} = node;
+        const member = callee.type === 'MemberExpression';
+        const root = member ? callee.object : callee;
+        if (root.type !== 'Identifier') return;
+        const variable = variableOf(sourceCode, root);
+        const name = member ? callee.property.name : root.name;
+        if (!variable || !(name?.startsWith('release') || (!member && isResolver(variable))))
+          return;
+        const owner = enclosingFunction(node);
+        // Called from a callback, it signals that something happened; nothing waits on the test's own steps.
+        if (variable.defs.some((def) => enclosingFunction(def.name) !== owner)) return;
+        const text = sourceCode.getText(callee);
+        const released = variable.references.some(({identifier}) => {
+          const called = member ? identifier.parent : identifier;
+          if (called.parent.callee !== called || sourceCode.getText(called) !== text) return false;
+          const finalizer = ancestor(
+            called,
+            (at) => at.parent?.type === 'TryStatement' && at.parent.finalizer === at,
+          );
+          return (
+            finalizer !== null &&
+            enclosingFunction(called) === owner &&
+            ancestor(node, (at) => at === finalizer.parent) !== null
+          );
+        });
+        if (!released) context.report({node, messageId: 'finally', data: {name: text}});
+      },
+    };
+  },
+};
+
+const TOASTS = '[data-sonner-toast]';
+
+const countAfterToasts = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      count:
+        'Use countAfterToasts (test/utils/toasts.ts): a retrying count can pass before another toast renders, or wait one out. To wait for a toast to leave, use toBeHidden.',
+    },
+  },
+  create(context) {
+    const {sourceCode} = context;
+    // Follows a chain of calls, and the variables it starts from, back to the first locator.
+    function locatesToasts(node) {
+      if (node?.type === 'Identifier')
+        return (variableOf(sourceCode, node)?.defs ?? []).some((def) =>
+          locatesToasts(def.node.init),
+        );
+      if (node?.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
+      const {property, object} = node.callee;
+      return (
+        (property.name === 'locator' && node.arguments[0]?.value === TOASTS) ||
+        locatesToasts(object)
+      );
+    }
+    return {
+      "CallExpression[callee.property.name='toHaveCount'] > MemberExpression > CallExpression[callee.name='expect']"(
+        node,
+      ) {
+        if (locatesToasts(node.arguments[0])) context.report({node, messageId: 'count'});
+      },
+    };
+  },
+};
+
+export default {
+  rules: {'release-in-finally': releaseInFinally, 'count-after-toasts': countAfterToasts},
+};

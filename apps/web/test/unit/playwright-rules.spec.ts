@@ -3,9 +3,8 @@ import {test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
 import {RuleTester} from 'eslint';
 
-import heldReplies from '../../eslint-rules/held-replies.js';
+import playwright from '../../eslint-rules/playwright.js';
 
-// Each RuleTester case becomes its own Playwright test.
 RuleTester.describe = (name: string, body: () => void) => test.describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
 RuleTester.itOnly = (name: string, body: () => void) => test.only(name, body);
@@ -16,7 +15,7 @@ const held = 'let answer; const held = new Promise((resolve) => (answer = resolv
 const inTest = (body: string) => `test('saves', async () => { ${body} });`;
 const errors = [{messageId: 'finally'}];
 
-ruleTester.run('held-replies/release-in-finally', heldReplies.rules['release-in-finally'], {
+ruleTester.run('release-in-finally', playwright.rules['release-in-finally'], {
   valid: [
     {
       name: 'released in a finally',
@@ -37,6 +36,12 @@ ruleTester.run('held-replies/release-in-finally', heldReplies.rules['release-in-
     {
       name: 'a signal sent from a route handler',
       code: inTest(`${held} await page.route('**/me', () => { answer(); });`),
+    },
+    {
+      name: "a helper object's method called in a finally",
+      code: inTest(
+        'const api = await holdSettings(page); try { await pending(); api.release(); } finally { api.release(); }',
+      ),
     },
     {name: 'a call that releases nothing', code: inTest('const open = () => {}; open();')},
   ],
@@ -69,9 +74,64 @@ ruleTester.run('held-replies/release-in-finally', heldReplies.rules['release-in-
       errors,
     },
     {
+      name: 'a method of a helper object',
+      code: inTest('const api = await holdSettings(page); await pending(); api.release();'),
+      errors,
+    },
+    {
+      name: 'a finally that calls another method of the helper',
+      code: inTest(
+        'const api = await holdSettings(page); try { await pending(); api.release(); } finally { api.close(); }',
+      ),
+      errors,
+    },
+    {
+      name: 'a finally that only defines a callback which releases it',
+      code: inTest(
+        `${held} try { await pending(); answer(); } finally { const later = () => answer(); }`,
+      ),
+      errors,
+    },
+    {
       name: 'a catch without a finally',
       code: inTest(`${held} try { await pending(); answer(); } catch {}`),
       errors,
+    },
+  ],
+});
+
+const toasts = `page.locator('[data-sonner-toast]')`;
+const countErrors = [{messageId: 'count'}];
+
+ruleTester.run('count-after-toasts', playwright.rules['count-after-toasts'], {
+  valid: [
+    {
+      name: 'counted once they have rendered',
+      code: inTest(`expect(await countAfterToasts(page, ${toasts})).toBe(0);`),
+    },
+    {name: 'waiting for a toast to leave', code: inTest(`await expect(${toasts}).toBeHidden();`)},
+    {
+      name: 'a retrying count of something else',
+      code: inTest(`const rows = page.locator('li'); await expect(rows).toHaveCount(2);`),
+    },
+  ],
+  invalid: [
+    {
+      name: 'a retrying count',
+      code: inTest(`await expect(${toasts}).toHaveCount(1);`),
+      errors: countErrors,
+    },
+    {
+      name: 'a retrying count of some toasts',
+      code: inTest(`await expect(${toasts}.filter({hasText: 'Example error'})).toHaveCount(0);`),
+      errors: countErrors,
+    },
+    {
+      name: 'a retrying count through variables',
+      code: inTest(
+        `const all = ${toasts}; const failed = all.filter({hasText: 'Example error'}); await expect(failed.first()).toHaveCount(0);`,
+      ),
+      errors: countErrors,
     },
   ],
 });

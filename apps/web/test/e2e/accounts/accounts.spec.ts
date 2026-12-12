@@ -2052,10 +2052,11 @@ test.describe('account loading errors', () => {
 
   test('shows a retryable error when accounts cannot load', async ({page}) => {
     let connectionRequests = 0;
-    let answerRetry = () => {};
+    let answerRetry!: () => void;
+    const retryHeld = new Promise<void>((resolve) => (answerRetry = resolve));
     await routeBankConnectionsApi(page, async (route) => {
       connectionRequests += 1;
-      if (connectionRequests > 1) await new Promise<void>((resolve) => (answerRetry = resolve));
+      if (connectionRequests > 1) await retryHeld;
       await fulfillJson(route, {message: 'Service unavailable'}, 503);
     });
 

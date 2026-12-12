@@ -308,19 +308,6 @@ test.describe('the app lint config', () => {
       (id) => id === 'no-restricted-syntax',
     ).length;
 
-  test('toasts are counted once they have rendered, not with a retrying count', async () => {
-    const toasts = `page.locator('[data-sonner-toast]')`;
-    for (const count of [
-      `await expect(${toasts}).toHaveCount(0);`,
-      `await expect(${toasts}).toHaveCount(1);`,
-      `await expect(${toasts}.filter({hasText: 'Example error'})).toHaveCount(0);`,
-    ])
-      expect(await restrictedSyntaxReports(count)).toBe(1);
-    expect(
-      await restrictedSyntaxReports(`expect(await countAfterToasts(page, ${toasts})).toBe(0);`),
-    ).toBe(0);
-  });
-
   test('a test scrolls with the wheel or a swipe, not by script', async () => {
     expect(await restrictedSyntaxReports('await row.scrollIntoViewIfNeeded();')).toBe(1);
     expect(await restrictedSyntaxReports('await wheelIntoView(page, row);')).toBe(0);
