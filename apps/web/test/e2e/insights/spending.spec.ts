@@ -82,7 +82,7 @@ const MARCH_CHANGES: RecurringChange[] = [
   },
   {
     kind: 'PRICE_CHANGE',
-    series: seriesLine('a7'.repeat(16), 'Example Streaming', '9.00'),
+    series: seriesLine('a7'.repeat(16), 'Example Streaming and Television', '9.00'),
     priceChange: {amount: '-3.00', since: '2026-03-02'},
     amount: '9.00',
   },
@@ -337,7 +337,7 @@ test('a month lists its one-off purchases and what changed in its bills, each op
   // At March's prices: the phone went up again since, and the gym costs more now.
   await expect(changes(page).getByRole('listitem')).toHaveText([
     'Example Mobile went up €2.50€15.00 from 14 Mar',
-    'Example Streaming went down €3.00€9.00 from 2 Mar',
+    'Example Streaming and Television went down €3.00€9.00 from 2 Mar',
     'New recurring payment: Example Gym€30.50 · first on 20 Mar',
   ]);
   const split = await boxOf(categories(page));
