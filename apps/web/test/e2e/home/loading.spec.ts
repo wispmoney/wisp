@@ -181,28 +181,6 @@ for (const width of [1440, 390]) {
     const {shifts, total} = await settledShifts(page);
     expect(total, JSON.stringify(shifts)).toBeLessThanOrEqual(0.005);
   });
-
-  test(`at ${width}px, a month opened from a link loads in place`, async ({
-    page,
-    homePage,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'Layout shift entries are a Chromium API');
-    await page.setViewportSize({width, height: width > 500 ? 900 : 844});
-    await recordShifts(page);
-    await mockLoadingHome(page);
-    await staggerHome(page);
-
-    await page.goto('/insights/months/2026-10');
-    const dialog = homePage.monthPage('October 2026');
-    await expect(dialog.getByRole('region', {name: 'The month'})).toContainText('€3,000');
-    await expect(
-      dialog.getByRole('region', {name: 'Transactions'}).getByRole('listitem'),
-    ).not.toHaveCount(0);
-
-    const {shifts, total} = await settledShifts(page);
-    expect(total, JSON.stringify(shifts)).toBeLessThanOrEqual(0.02);
-  });
 }
 
 test('Home shows each section as soon as its own data arrives', async ({page, homePage}) => {
@@ -238,46 +216,6 @@ test('Home shows each section as soon as its own data arrives', async ({page, ho
   await expect(homePage.section('Stands out this month')).toContainText('Example Gym');
   await expect(homePage.section('Coming up')).toContainText('Example Mobile');
   await expect(homePage.section('Latest transactions')).toContainText('Example Shop 1');
-});
-
-test('the running month asks for its transactions once, up to today, while the rest of the month loads', async ({
-  page,
-  homePage,
-}) => {
-  await mockLoadingHome(page);
-  const asked: string[] = [];
-  await page.route('**/bank-transactions?**', async (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    if (params.has('filter[date][from]'))
-      asked.push(`${params.get('filter[date][from]')}..${params.get('filter[date][to]')}`);
-    await route.fallback();
-  });
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/bank-transactions/balance-trend?**', async (route) => {
-    await held;
-    await route.fallback();
-  });
-
-  try {
-    await page.goto('/insights/months/2026-11');
-    const dialog = homePage.monthPage('November 2026');
-    const transactions = dialog.getByRole('region', {name: 'Transactions'});
-    await expect(transactions.getByRole('listitem').first()).toBeVisible();
-    await expect(dialog.getByRole('region', {name: 'The month'})).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-  } finally {
-    release();
-  }
-  await expect(
-    homePage.monthPage('November 2026').getByRole('region', {name: 'The month'}),
-  ).toContainText('Kept so far');
-  await expect(
-    homePage.monthPage('November 2026').getByRole('region', {name: 'The month'}),
-  ).not.toHaveAttribute('aria-busy');
-  expect(asked).toEqual(['2026-11-01..2026-11-05']);
 });
 
 const SECTIONS = {

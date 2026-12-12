@@ -192,7 +192,7 @@ test.describe('fully mocked', () => {
     expect(api.saved).toEqual(['EUR']);
   });
 
-  test('Home and a linked month ask before they add anything up, then wait while totals are recalculated', async ({
+  test('Home and Insights ask before they add anything up, then wait while totals are recalculated', async ({
     page,
     homePage,
   }) => {
@@ -217,10 +217,10 @@ test.describe('fully mocked', () => {
         baseCurrency: currency,
       }),
     );
-    await page.goto('/insights/months/2026-10');
+    await page.goto('/insights?period=2026-10');
 
     const setup = page.getByRole('region', {name: QUESTION});
-    const month = homePage.monthPage('October 2026');
+    const month = page.getByTestId('spending-figure');
     await expect(setup.getByText('Choose a currency before saving.')).toBeVisible();
     await expect(homePage.monthBand).toBeHidden();
     await expect(month).toBeHidden();
@@ -237,7 +237,7 @@ test.describe('fully mocked', () => {
     api.state = {...api.state, recalculating: false};
     await expect(month).toBeVisible({timeout: 10_000});
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeHidden();
-    await expect(month.getByRole('region', {name: 'The month'})).toContainText('£');
+    await expect(month).toContainText('£');
     await page
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Home', exact: true})
@@ -245,7 +245,7 @@ test.describe('fully mocked', () => {
     await expect(homePage.paceFigure).toContainText('£');
   });
 
-  test('Home and a linked month show no figures before the reporting currency is known', async ({
+  test('Home and Insights show no figures before the reporting currency is known', async ({
     page,
     homePage,
   }) => {
@@ -260,9 +260,9 @@ test.describe('fully mocked', () => {
       await held;
       return route.fallback();
     });
-    await page.goto('/insights/months/2026-10');
+    await page.goto('/insights?period=2026-10');
 
-    const month = homePage.monthPage('October 2026');
+    const month = page.getByTestId('spending-figure');
     // Whether the history may be added up is still unknown: nothing of it shows.
     await expect.poll(() => asked).toBe(true);
     await page.waitForTimeout(300);
@@ -497,10 +497,9 @@ test.describe('fully mocked', () => {
     release();
     await expect(homePage.paceFigure).toContainText('$');
 
-    await page.goto('/insights/months/2026-10');
-    const month = homePage.monthPage('October 2026');
-    await expect(month.getByRole('region', {name: 'The month'})).toContainText('$');
-    const went = month.getByRole('region', {name: 'Where it went'});
+    await page.goto('/insights?tab=cash&period=2026-10');
+    await expect(page.getByTestId('left-over-figure')).toContainText('$');
+    const went = page.getByRole('region', {name: /^Where the money went/});
     await expect(went).toBeVisible();
     expect(await went.innerText()).not.toContain('$');
   });
@@ -629,8 +628,8 @@ test.describe('fully mocked', () => {
     await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
     await expect(page.getByTestId('recurring-figure')).toBeHidden();
 
-    await open('/insights/months/2026-10', '/merchants/ranking?');
-    const biggest = page.getByRole('region', {name: 'Biggest merchants'});
+    await open('/insights?period=2026-10&by=merchant', '/merchants/ranking?');
+    const biggest = page.getByRole('region', {name: 'By merchant'});
     await expect(biggest.getByText('Loading merchants')).toBeVisible();
     await expect(biggest.getByRole('listitem')).toHaveCount(0);
   });

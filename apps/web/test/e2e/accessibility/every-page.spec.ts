@@ -52,12 +52,6 @@ const PAGES: PageScan[] = [
     ready: (page) => page.getByRole('region', {name: 'By category'}).getByRole('link').first(),
   },
   {
-    route: '/insights/months/$month',
-    visitor: 'seeded owner',
-    open: '/insights/months/2026-08',
-    ready: (page) => page.getByText('32% of income'),
-  },
-  {
     route: '/insights/categories/$category',
     visitor: 'seeded owner',
     open: '/insights/categories/SHOPPING?period=all',
@@ -184,6 +178,7 @@ const NOT_SCANNED: Record<string, string> = {
   '/settings': 'the layout around every Settings page, scanned with each of them',
   '/settings/account/': 'moves to Settings › Profile',
   '/bank-connections/': 'moves to Accounts',
+  '/insights/months/$month': 'moves to Insights',
   '/bank-transactions/': 'moves to Transactions',
   '/verify-email-change': "sends the link's code and moves to Settings › Profile",
 };

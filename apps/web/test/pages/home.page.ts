@@ -59,10 +59,6 @@ export class HomePage {
     return this.page.getByRole('main').getByRole('region', {name, exact: true});
   }
 
-  monthPage(title: string) {
-    return this.page.getByRole('article', {name: title});
-  }
-
   /**
    * Waits for Home's own title, not only its URL. The previous page stays on screen while Home's code loads, and leaving
    * before it has loaded makes WebKit abort the import. The router then reloads Home, which cancels the next

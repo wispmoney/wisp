@@ -408,56 +408,6 @@ const panel = (page: Page) =>
     .getByRole('complementary', {name: /^Merchants?$/})
     .or(page.getByRole('dialog', {name: /^Merchants?$/}));
 
-for (const viewport of [
-  {width: 1280, height: 900},
-  {width: 375, height: 812},
-]) {
-  test(`a month ranks its biggest merchants and opens them in Insights at ${viewport.width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await mockSignedIn(page);
-    await mockHistoryEndpoints(page);
-    const requests = await mockMerchants(page);
-    await page.goto('/insights/months/2026-10');
-
-    const card = page
-      .getByRole('article', {name: 'October 2026'})
-      .getByRole('region', {name: 'Biggest merchants'});
-    const rows = card.getByRole('listitem');
-    await expect(rows).toHaveCount(Math.min(8, ranking.merchants.length));
-    expect(requests.find((params) => params.get('limit') === '8')?.toString()).toBe(
-      new URLSearchParams({
-        interval: 'month',
-        period: '2026-10-01',
-        asOf: '2026-10-18',
-        limit: '8',
-      }).toString(),
-    );
-    await expect(rows.nth(0)).toContainText(LONG_NAME);
-    await expect(rows.nth(0)).toContainText('1 transaction · usually nothing');
-    await expect(rows.nth(0)).toContainText('€123,456.78');
-    await expect(rows.nth(1)).toContainText('5 transactions · +60% vs usual');
-    await expect(rows.nth(2)).toContainText('1,284 transactions · about usual');
-    await expect(rows.nth(3)).toContainText('usually €12.00');
-    await expect(rows.nth(4)).toHaveText(/^Jo1 transaction€0\.01$/);
-    for (const amount of await card.locator('.numeric').all()) {
-      expect(await amount.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-        true,
-      );
-    }
-    await expectNoHorizontalOverflow(page);
-
-    await rows.nth(1).getByRole('button').click();
-    await expect(page).toHaveURL(`/insights?period=2026-10&merchant=${BRAND}`);
-    await expect(panel(page).getByRole('heading', {name: 'Example Burger'})).toBeVisible();
-    await expect(panel(page).locator('header').getByText('Merchant', {exact: true})).toBeVisible();
-    await page.goBack();
-    await expect(page).toHaveURL('/insights/months/2026-10');
-    await expect(card).toBeVisible();
-  });
-}
-
 test('a later page of a merchant’s transactions that fails keeps the listed ones and tries that page again', async ({
   page,
 }) => {

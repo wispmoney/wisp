@@ -2,6 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import {
   type BankConnection,
   type ImportReminderList,
+  type RecurringChange,
   type StandsOut,
   type StandsOutItem,
   TAG_COLORS,
@@ -18,15 +19,19 @@ import {
   HOME_CONNECTION,
   HOME_REVIEW_COUNTS,
   MARKET_ID,
+  PHONE_KEY,
   RENT_KEY,
   USUAL_SPENDING,
   homeHistory,
   homeRecurring,
   homeStandsOut,
+  mockPeriodLists,
   mockSyntheticHome,
   monthTransactions,
+  oneOffPurchase,
   rankedMerchant,
   rankingPage,
+  seriesLine,
 } from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
@@ -328,72 +333,13 @@ for (const [name, history, connections] of [
       }
       if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
 
-      await page.goto('/insights/months/2025-09');
-      const dialog = homePage.monthPage('September 2025');
-      await expect(dialog.getByRole('region', {name: 'Biggest merchants'})).toBeVisible();
-      await expectLoaded(dialog);
-      await capture('month');
-      expect.soft(await brokenAmounts(page)).toEqual([]);
-      // At 150% text the month's figures stay whole too, where their cells are narrowest.
-      if (name === 'worst-case' && [1440, 1280, 1024, 390, 320].includes(width))
-        await atLargeText(page, async () => {
-          expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
-        });
-      const rowHeights = await dialog
-        .getByRole('region', {name: 'Transactions'})
-        .getByRole('listitem')
-        .evaluateAll((rows) => rows.map((row) => row.clientHeight));
-      expect(rowHeights.length).toBeGreaterThan(0);
-      expect.soft([...new Set(rowHeights)]).toEqual([60]);
-      if (width < 640) expect.soft(await smallTargets(page, 'article')).toEqual([]);
-      const sections = await dialog.evaluate((element) =>
-        Array.from(element.querySelectorAll('section'))
-          .filter((section) => section.scrollWidth > section.clientWidth + 1)
-          .map((section) => section.getAttribute('aria-label')),
-      );
-      expect.soft(sections).toEqual([]);
       expect(errors).toEqual([]);
     });
   }
 }
 
-for (const {width, rows} of [
-  {width: 390, rows: [2, 2]},
-  {width: 1440, rows: [4]},
-]) {
-  test(`a month's figures are one card in four cells, ${rows.join(' by ')} at ${width}px`, async ({
-    page,
-    homePage,
-  }) => {
-    await page.setViewportSize({width, height: 900});
-    await mockSyntheticHome(page);
-    await page.goto('/insights/months/2026-03');
-
-    const figures = homePage.monthPage('March 2026').getByRole('region', {name: 'The month'});
-    await expectLoaded(figures);
-    const card = await boxOf(figures);
-    const cells = await figures.evaluate((element) =>
-      Array.from(element.children).map((cell) => {
-        const box = cell.getBoundingClientRect();
-        return {x: Math.round(box.x), y: Math.round(box.y), right: Math.round(box.right)};
-      }),
-    );
-    expect(cells).toHaveLength(4);
-    const lines = [...new Set(cells.map((cell) => cell.y))];
-    expect(lines.map((y) => cells.filter((cell) => cell.y === y).length)).toEqual(rows);
-    for (const y of lines) {
-      const line = cells.filter((cell) => cell.y === y);
-      expect(line[0].x).toBe(Math.round(card.x) + 1);
-      expect(line[line.length - 1].right).toBe(Math.round(card.x + card.width) - 1);
-      for (let index = 1; index < line.length; index++)
-        expect(line[index].x - line[index - 1].right).toBe(1);
-    }
-  });
-}
-
-test('text actions and Load more buttons share one style on a month, a merchant and Recurring, as do their transaction lists’ headings', async ({
+test('text actions and Load more buttons share one style on a category, a merchant and Recurring, as do their transaction lists’ headings', async ({
   page,
-  homePage,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await mockSyntheticHome(page, {transactionsPerMonth: 45});
@@ -415,8 +361,8 @@ test('text actions and Load more buttons share one style on a month, a merchant 
       return `${css.fontSize}/${css.lineHeight} ${css.fontWeight} ${css.color}`;
     });
   const styles = [];
-  await page.goto('/insights/months/2026-03');
-  const transactions = homePage.monthPage('March 2026').getByRole('region', {name: 'Transactions'});
+  await page.goto('/insights/categories/SHOPPING?period=2026-03');
+  const transactions = page.getByRole('region', {name: 'Transactions'});
   styles.push(await style(transactions.getByRole('link', {name: 'Open in Transactions'})));
   const headings = [await heading(transactions.getByRole('heading', {name: 'Transactions'}))];
   const loadMores = [await style(transactions.getByRole('button', {name: 'Load more'}))];
@@ -757,6 +703,21 @@ const insightsMerchant = (id: string, name: string, spent: string, count: number
 const insightsData = {
   demo: {
     history: homeHistory,
+    purchases: [
+      oneOffPurchase('b1', {
+        date: '2026-11-02',
+        displayDescription: 'Example Furniture',
+        amountInBaseCurrency: '-480.00',
+      }),
+    ],
+    changes: [
+      {
+        kind: 'PRICE_CHANGE',
+        series: seriesLine(PHONE_KEY, 'Example Mobile', '15.00'),
+        priceChange: {amount: '2.50', since: '2026-11-03'},
+        amount: '15.00',
+      },
+    ] satisfies RecurringChange[],
     bills: '1250.00',
     merchants: [
       insightsMerchant(MARKET_ID, 'Example Market', '500.00', 9),
@@ -765,6 +726,25 @@ const insightsData = {
   },
   'worst-case': {
     history: worstInsights,
+    purchases: FREE_TEXT.map((name, index) =>
+      oneOffPurchase(`c${index}`, {
+        date: '2026-11-02',
+        displayDescription: name,
+        category: index % 2 ? 'GIFTS_AND_DONATIONS' : null,
+        amountInBaseCurrency: '-123456789.01',
+      }),
+    ),
+    changes: FREE_TEXT.map((name, index): RecurringChange => {
+      const series = seriesLine(`c${index}`.repeat(16), name, '1234567.89');
+      return index % 2
+        ? {kind: 'NEW_SERIES', series, firstDate: '2026-11-03', amount: '1234567.89'}
+        : {
+            kind: 'PRICE_CHANGE',
+            series,
+            priceChange: {amount: '-1234567.89', since: '2026-11-03'},
+            amount: '1234567.89',
+          };
+    }),
     bills: '1234567.89',
     merchants: [
       insightsMerchant(
@@ -803,6 +783,7 @@ for (const [name, data] of Object.entries(insightsData)) {
       await page.setViewportSize({width, height: 1000});
       await storeTheme(page, theme);
       await mockSyntheticHome(page, {history: data.history()});
+      await mockPeriodLists(page, {purchases: () => data.purchases, changes: () => data.changes});
       const recurring = homeRecurring().summary;
       await page.route('**/recurring-series/summary?**', (route) =>
         fulfillJson(route, {...recurring, expenseMonthlyTotal: data.bills}),
@@ -861,10 +842,17 @@ for (const [name, data] of Object.entries(insightsData)) {
         await page.goto(address);
         const categories = page.getByRole('region', {name: 'By category'});
         await expect(categories.getByRole('listitem').first()).toBeVisible();
+        const lists = [page.getByRole('region', {name: 'One-off purchases'})];
+        if (view === 'month') lists.push(page.getByRole('region', {name: 'Recurring changes'}));
+        for (const list of lists) await expect(list.getByRole('listitem').first()).toBeVisible();
         await fits();
         await capture(`insights-spending-${view}`);
-        const inside = async () =>
+        const inside = async () => {
           expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
+          for (const list of lists)
+            expect.soft(await outside(list, 'li, li span, li svg')).toEqual([]);
+          expect.soft(await brokenAmounts(page)).toEqual([]);
+        };
         await inside();
         await atLargeText(page, async () => {
           await expectNoHorizontalOverflow(page);

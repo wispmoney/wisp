@@ -526,6 +526,32 @@ test('spending that fails to load leaves the controls, and Try again fills it in
   await expect(figure(page)).toContainText('€2,000');
 });
 
+test('a category whose spending is rate-limited while its history fails says how long to wait', async ({
+  page,
+}) => {
+  // The server error is retried before it counts as failed.
+  test.slow();
+  await mockSyntheticHome(page);
+  let serverErrorFinal!: () => void;
+  const serverErrorDone = new Promise<void>((resolve) => (serverErrorFinal = resolve));
+  let serverErrors = 0;
+  await page.route('**/bank-transactions/balance-trend?**', (route) => {
+    // The query client retries a server error three times, so the fourth answer is final.
+    if (++serverErrors === 4) serverErrorFinal();
+    return fulfillJson(route, {message: 'Synthetic server error'}, 500);
+  });
+  await page.route('**/bank-transactions/breakdown?**', async (route) => {
+    // Answered once the history has failed for good, so the page holds both failures.
+    await serverErrorDone;
+    return fulfillJson(route, {retryAfterSeconds: 30}, 429);
+  });
+  await page.goto('/insights/categories/GROCERIES');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    "Couldn't load groceriesToo many requests for now. Try again in about 30 seconds.",
+    {timeout: 15_000},
+  );
+});
+
 test('grouping by merchant stays in the address, lists every merchant in place and opens one beside the list', async ({
   page,
 }) => {

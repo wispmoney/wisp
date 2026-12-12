@@ -128,6 +128,10 @@ _Avoid_: to check, need a look, rows to check
 Giving Wisp a bank's access again after it ends or before it runs out, so that the bank connection can sync again.
 _Avoid_: re-authorize, renew consent
 
+**Recurring change**:
+A bill whose price went up or down in a month, or a new recurring payment first made in it, shown on Insights at that month's price. Wisp calls one new only when the account's data goes back far enough to show that no earlier payment is missing.
+_Avoid_: price alert, subscription change
+
 **Recurring payment**:
 A series of payments to or from one merchant that Wisp finds repeating on a rhythm, such as monthly or yearly, listed on Recurring with when the next one is due. The owner can hide one with "Hide from recurring bills and totals", which folds it away on Recurring and takes it out of Recurring's totals only; its transactions still count everywhere else. One that stopped is ended. Code and the API call it a recurring series.
 _Avoid_: subscription, standing order

@@ -56,7 +56,7 @@ test.describe('Insights over the seeded history', () => {
     ).toContainText(`Went out ${whole(spending)}`);
   });
 
-  test('a year’s spending equals what its transactions add up to, and a category’s page leads to its months and merchants', async ({
+  test('a year’s spending equals what its transactions add up to, and a category’s page opens a month from its bar', async ({
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 1000});
@@ -96,28 +96,16 @@ test.describe('Insights over the seeded history', () => {
     await expect(perMonth.getByRole('link', {name: /^September 2026:/})).toBeVisible();
     const caption = await boxOf(perMonth.getByText('Sep', {exact: true}));
     await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
-    await expect(page).toHaveURL('/insights/months/2026-09?period=2026');
-    await expect(page.getByRole('article', {name: 'September 2026'})).toBeVisible();
-    const previous = page.getByRole('button', {name: 'Previous month'});
-    const next = page.getByRole('button', {name: 'Next month'});
-    await previous.click();
-    await expect(page).toHaveURL('/insights/months/2026-08?period=2026');
-    await expect(page.getByRole('article', {name: 'August 2026'})).toBeVisible();
-    await expect(previous).toBeDisabled();
-    await next.click();
-    await next.click();
-    await expect(page).toHaveURL('/insights/months/2026-10?period=2026');
-    const october = page.getByRole('article', {name: 'October 2026'});
-    await expect(october.getByRole('region', {name: 'The month'})).toContainText('Kept so far');
-    await expect(next).toBeDisabled();
+    await expect(page).toHaveURL('/insights?period=2026-09');
+    await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
+    await page.getByRole('button', {name: 'Previous month'}).click();
+    await expect(page).toHaveURL('/insights?period=2026-08');
+    await expect(figure).toContainText('Spent in August 2026');
+    await page.goBack();
+    await page.goBack();
     await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
     await expect(page).toHaveURL('/insights?period=2026');
     await expect(figure).toContainText('Spent in 2026');
-
-    // A link to a month over Home opens the month's page.
-    await page.goto('/?month=2026-08');
-    await expect(page).toHaveURL('/insights/months/2026-08');
-    await expect(page.getByRole('article', {name: 'August 2026'})).toBeVisible();
   });
 
   for (const {width, details} of [

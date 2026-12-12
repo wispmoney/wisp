@@ -342,17 +342,18 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
 });
 
 for (const mobile of [false, true]) {
-  test(`connected internal movements remain editable after dashboard navigation (${mobile ? 'mobile' : 'desktop'})`, async ({
+  test(`connected internal movements remain editable after opening a category’s transactions (${mobile ? 'mobile' : 'desktop'})`, async ({
     page,
   }) => {
     await page.setViewportSize({width: mobile ? 390 : 1440, height: 900});
-    await page.goto('/insights/months/2026-08');
+    await page.goto('/insights?period=2026-08');
     await page
-      .getByRole('article', {name: 'August 2026'})
-      .getByRole('region', {name: 'Where it went'})
-      .getByRole('link')
+      .getByRole('region', {name: 'By category'})
+      .getByRole('listitem')
       .first()
+      .getByRole('link')
       .click();
+    await page.getByRole('link', {name: 'Open in Transactions'}).click();
     await expect(page).toHaveURL(/transactions/);
     const dateParam = new URL(page.url()).searchParams.get('date');
     await openTransactionFilter(page, 'Cash flow');
