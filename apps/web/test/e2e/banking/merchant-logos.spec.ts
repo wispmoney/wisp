@@ -11,6 +11,7 @@ import type {AddressInfo} from 'node:net';
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {mockHistoryEndpoints} from '../../data/home-history.data';
+import {recurringLists, recurringSeries} from '../../data/recurring.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {
   EMPTY_REVIEW_COUNTS,
@@ -19,7 +20,6 @@ import {
   mockBankConnections,
   mockBankRefresh,
   mockEmptyHome,
-  mockEmptyRecurringLists,
   mockFileImportOff,
   mockJson,
   mockMerchantRanking,
@@ -209,32 +209,26 @@ async function mockMerchantLogos(page: Page) {
   await mockBankConnections(page, [connection]);
   await mockBankRefresh(page);
   await mockJson(page, '**/bank-connections/aspsps', []);
-  await mockJson(page, '**/recurring-series/summary?**', {
-    expenseMonthlyTotal: '24.50',
-    incomeMonthlyTotal: '0.00',
-    expenseThisMonth: {month: '2026-10', paid: '0.00', remaining: '24.50'},
-    incomeThisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
-    upcoming: [
-      {
-        key: 'a'.repeat(32),
-        name: 'Example Market',
-        direction: 'EXPENSE',
-        nextExpectedDate: '2026-10-11',
-        typicalAmount: '24.50',
-        amountKind: 'FIXED',
-        currency: 'EUR',
-        category: 'GROCERIES',
-        merchantLogoUrl: LOGO,
-        flags: [],
-      },
-    ],
-    flagged: [],
-    expenseUnconvertedCount: 0,
-    incomeUnconvertedCount: 0,
-    baseCurrency: 'EUR',
-  });
   await mockHistoryEndpoints(page);
-  await mockEmptyRecurringLists(page);
+  await mockJson(
+    page,
+    '**/recurring-series?**',
+    recurringLists(
+      [
+        recurringSeries({
+          key: 'a'.repeat(32),
+          name: 'Example Market',
+          typicalAmount: '24.50',
+          category: 'GROCERIES',
+          merchantLogoUrl: LOGO,
+          nextExpectedDate: '2026-10-11',
+          thisMonth: {paid: [], due: [{date: '2026-10-11', amount: '24.50', late: false}]},
+        }),
+      ],
+      [],
+      '2026-10',
+    ),
+  );
   await mockMerchantRanking(page);
   await mockJson(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
   await mockJson(page, '**/bank-transactions/day-totals?**', {baseCurrency: 'EUR', days: []});
