@@ -131,6 +131,9 @@ describe('Notes and tags', () => {
 		const gifts = (await agent.post('/tags').send({name: 'Gifts'}).expect(201)).body as TagWithCount;
 		expect(gifts.color).toBe('orange');
 		await agent.delete(`/tags/${gifts.id}`).expect(204);
+		const garden = await agent.post('/tags').send({name: 'Garden', color: 'pink'}).expect(201);
+		expect(garden.body).toEqual({id: expect.any(String), name: 'Garden', color: 'pink'});
+		await agent.delete(`/tags/${garden.body.id}`).expect(204);
 
 		await agent.delete(`/tags/${holiday.id}`).expect(204);
 		expect(await tags(agent)).toEqual([{id: work.id, name: 'Work', color: 'violet', transactionCount: 1}]);
@@ -140,6 +143,15 @@ describe('Notes and tags', () => {
 		]);
 		expect((await listed(agent, byHoliday)).total).toBe(0);
 		await agent.delete(`/tags/${holiday.id}`).expect(404);
+	});
+
+	it.each([
+		['a colour outside the palette', {name: 'Work', color: 'red'}],
+		['a null colour', {name: 'Work', color: null}],
+	])('refuses a new tag with %s and saves nothing', async (_case, body) => {
+		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await agent.post('/tags').send(body).expect(400);
+		expect(await tags(agent)).toEqual([]);
 	});
 
 	it.each([

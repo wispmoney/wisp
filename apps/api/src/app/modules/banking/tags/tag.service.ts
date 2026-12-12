@@ -4,6 +4,7 @@ import {
 	type TagColor,
 	type TagMonthlyTotals,
 	type Tag as TagResponse,
+	type TagSaveRequest,
 	type TagUpdateRequest,
 	type TagWithCount,
 	nextTagColor,
@@ -87,12 +88,12 @@ export class TagService {
 		return {baseCurrency: totalsCurrency(owner), months};
 	}
 
-	async create(accountId: Account['id'], name: string): Promise<TagResponse> {
+	async create(accountId: Account['id'], {name, color}: TagSaveRequest): Promise<TagResponse> {
 		return this.tagRepository.manager.transaction(async (manager) => {
 			await assertNameFree(manager, accountId, name, null);
 			const tag = await manager
 				.getRepository(Tag)
-				.save({accountId, name, color: await nextColor(manager, accountId)});
+				.save({accountId, name, color: color ?? (await nextColor(manager, accountId))});
 			return toResponse(tag);
 		});
 	}

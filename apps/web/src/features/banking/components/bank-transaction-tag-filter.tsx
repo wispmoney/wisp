@@ -30,9 +30,7 @@ export function BankTransactionTagFilter({filters}: {filters: BankTransactionFil
     return (
       <FilterPaneScroll>
         <p className='px-2 text-body-small text-muted-foreground'>
-          {isPending
-            ? 'Loading tags…'
-            : 'No tags yet. Add one to a transaction in its details or with Select.'}
+          {isPending ? 'Loading tags…' : 'No tags yet. Open a transaction to add one.'}
         </p>
       </FilterPaneScroll>
     );

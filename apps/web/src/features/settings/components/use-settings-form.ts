@@ -9,7 +9,7 @@ import {
 } from 'react';
 
 export type SettingsFormEntry = {
-  /** Names the form in the breadcrumb after its section. */
+  /** Names the form in the header, after Back. */
   title: string;
   content: ReactNode;
 };
@@ -29,7 +29,7 @@ export type SettingsForms = {
 
 export const FormsContext = createContext<SettingsForms | null>(null);
 
-/** Opens a form in place of the section's content, with Back and a breadcrumb (section › form). */
+/** Opens a form in place of the section's content, with Back and its title in the header. */
 export function useSettingsForm() {
   const forms = useContext(FormsContext);
   if (!forms) throw new Error('useSettingsForm must be used inside a Settings section');

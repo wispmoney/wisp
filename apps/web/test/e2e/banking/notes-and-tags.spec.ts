@@ -304,6 +304,65 @@ test.describe('notes and tags', () => {
     ]);
   });
 
+  test('creates a tag in Settings with a name and a colour, and keeps the form open when the save fails or the name is taken', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.goto('/settings/tags');
+    const settings = settingsDialog(page);
+    await expect(
+      settings.getByText('No tags yet. Create one here or from a transaction.'),
+    ).toBeVisible();
+    const newTag = settings.getByRole('button', {name: 'New tag', exact: true});
+    const form = settings.getByRole('region', {name: 'New tag', exact: true});
+    const name = form.getByRole('textbox', {name: 'Name'});
+    const create = form.getByRole('button', {name: 'Create tag', exact: true});
+    await newTag.click();
+    await expect(name).toBeFocused();
+    // The first of the tag colours is free.
+    await expect(form.getByRole('radio', {name: 'Blue'})).toBeChecked();
+    await create.click();
+    await expect(form.getByRole('alert')).toHaveText('Enter a name.');
+    await expectAccessible(page);
+
+    await name.fill('Example trip');
+    await form.getByRole('radio', {name: 'Teal'}).click();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`${API_URL}/tags`, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await held;
+      return route.fulfill({status: 500, json: {message: 'Example failure'}});
+    });
+    await create.click();
+    try {
+      await expect(form.getByRole('button', {name: 'Creating…'})).toBeDisabled();
+      await expect(name).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(form.getByRole('alert')).toHaveText("Couldn't create the tag. Try again.");
+    await expect(name).toHaveValue('Example trip');
+    await page.unroute(`${API_URL}/tags`);
+    await create.click();
+    await expect(form).toBeHidden();
+    await expect(newTag).toBeFocused();
+    const tag = settings.getByRole('button', {name: /^Example trip/});
+    await expect(tag).toContainText('0 transactions');
+    await tag.click();
+    const edit = settings.getByRole('region', {name: 'Edit tag'});
+    await expect(edit.getByRole('radio', {name: 'Teal'})).toBeChecked();
+    await edit.getByRole('button', {name: 'Cancel'}).click();
+
+    await newTag.click();
+    await name.fill('example TRIP');
+    await create.click();
+    await expect(form.getByRole('alert')).toHaveText('You already have a tag with this name.');
+    await form.getByRole('button', {name: 'Cancel'}).click();
+    await expect(form).toBeHidden();
+    await expect(settings.getByRole('listitem').filter({hasText: 'transactions'})).toHaveCount(1);
+  });
+
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`adds a tag from a row's sheet on a 320 px phone in ${colorScheme} without sideways scroll`, async ({
       page,

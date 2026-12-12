@@ -483,7 +483,7 @@ for (const {width, theme, text} of [
     const [longest, kept] = worstTags;
     const settings = settingsDialog(page);
     const tags = settings.getByRole('region', {name: 'Your tags'});
-    await expect(tags.getByRole('button')).toHaveCount(worstTags.length);
+    await expect(tags.getByRole('listitem')).toHaveCount(worstTags.length);
     await animationsSettled(settings);
     await page.evaluate(() => document.fonts.ready);
     await capture(page, `tags-${theme}-${width}-${text}`);

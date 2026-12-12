@@ -1,12 +1,19 @@
-import {TAG_COLORS, TAG_NAME_MAX_LENGTH, type TagColor, type TagWithCount} from '@wisp/contracts';
-import {ArrowDown, ArrowRight, Check, ChevronRight, CloudOff, Tag} from 'lucide-react';
+import {
+  TAG_COLORS,
+  TAG_NAME_MAX_LENGTH,
+  type TagColor,
+  type TagWithCount,
+  nextTagColor,
+} from '@wisp/contracts';
+import {ArrowDown, ArrowRight, Check, ChevronRight, CloudOff} from 'lucide-react';
 import {useEffect, useId, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {PropertyGroup} from '@/components/shared/property-list';
-import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {LoadErrorState} from '@/components/shared/state-message';
+import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertAction, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {FieldError} from '@/components/ui/field-error';
@@ -15,6 +22,7 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {
   tagSaveFailure,
+  useCreateTag,
   useDeleteTag,
   useGetTags,
   useMergeTag,
@@ -39,6 +47,7 @@ const transactionCount = (count: number) =>
 
 export function TagSettings() {
   const {tags, isError, error, refetch} = useGetTags();
+  const form = useSettingsForm();
 
   const tagList = () => {
     if (isError && !tags)
@@ -53,12 +62,9 @@ export function TagSettings() {
     if (!tags) return <Skeleton className='mt-2 h-14 w-full rounded-lg' />;
     if (tags.length === 0)
       return (
-        <StateMessage
-          size='section'
-          icon={Tag}
-          title='No tags yet'
-          description="Add a tag in a transaction's details, or tag several at once with Select on Transactions."
-        />
+        <p className='py-3 text-body-small text-muted-foreground'>
+          No tags yet. Create one here or from a transaction.
+        </p>
       );
     return (
       <ul>
@@ -76,6 +82,16 @@ export function TagSettings() {
       id='setting-tags'
       title='Your tags'
       description='Group transactions across categories, such as a trip or a renovation.'
+      action={
+        <TextAction
+          className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
+          onClick={(event) =>
+            form.open({title: 'New tag', content: <TagCreateForm />}, event.currentTarget)
+          }
+        >
+          New tag
+        </TextAction>
+      }
     >
       {tagList()}
     </PropertyGroup>
@@ -125,6 +141,70 @@ function useMounted() {
   return mounted;
 }
 
+function TagCreateForm() {
+  const form = useSettingsForm();
+  const mounted = useMounted();
+  const {tags} = useGetTags();
+  const {createTag, isPending} = useCreateTag();
+  const [name, setName] = useState('');
+  const [chosenColor, setChosenColor] = useState<TagColor>();
+  const [nameProblem, setNameProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const color = chosenColor ?? nextTagColor(tags?.map((tag) => tag.color) ?? []);
+
+  const create = async () => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setNameProblem('Enter a name.');
+      return;
+    }
+    setFailure(null);
+    // The tag list read again after the save would move an unchosen colour while the form is still open.
+    setChosenColor(color);
+    try {
+      await createTag({name: trimmed, color});
+      form.close();
+    } catch (error) {
+      const message = tagSaveFailure(error, "Couldn't create the tag. Try again.");
+      if (!message) return;
+      if (!mounted.current) toast.error(message);
+      else if (error instanceof HttpError && error.status === 409) setNameProblem(message);
+      else setFailure(message);
+    }
+  };
+
+  return (
+    <form
+      className='grid gap-4'
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void create();
+      }}
+    >
+      {failure && <FailureAlert>{failure}</FailureAlert>}
+      <NameField
+        value={name}
+        disabled={isPending}
+        problem={nameProblem}
+        onChange={(next) => {
+          setName(next);
+          setNameProblem(null);
+        }}
+      />
+      <ColorChoice value={color} disabled={isPending} onChange={setChosenColor} />
+      <SettingsFormActions>
+        <Button type='submit' disabled={isPending}>
+          {isPending ? <PendingLabel>Creating…</PendingLabel> : 'Create tag'}
+        </Button>
+        <Button variant='outline' type='button' onClick={form.close}>
+          {isPending ? 'Close' : 'Cancel'}
+        </Button>
+      </SettingsFormActions>
+    </form>
+  );
+}
+
 function TagEditForm({
   tag,
   hasOthers,
@@ -145,7 +225,6 @@ function TagEditForm({
   const isSaving = useTagChanging(tag.id, 'update');
   const isDeleting = useTagChanging(tag.id, 'delete');
   const {deleteTag} = useDeleteTag();
-  const inputId = useId();
   const busy = useTagChanging(tag.id);
   const {tags} = useGetTags();
   const saved = tags?.find(({id}) => id === tag.id);
@@ -213,29 +292,15 @@ function TagEditForm({
           On {transactionCount(tag.transactionCount)}.
         </p>
         {failure && <FailureAlert>{failure}</FailureAlert>}
-        <div className='grid gap-2'>
-          <label htmlFor={inputId} className='text-body-small font-medium'>
-            Name
-          </label>
-          <Input
-            id={inputId}
-            value={name}
-            maxLength={TAG_NAME_MAX_LENGTH}
-            autoFocus
-            disabled={busy}
-            aria-invalid={nameProblem ? true : undefined}
-            aria-describedby={nameProblem ? `${inputId}-problem` : undefined}
-            onChange={(event) => {
-              setName(event.target.value);
-              setNameProblem(null);
-            }}
-          />
-          {nameProblem && (
-            <FieldError id={`${inputId}-problem`} role='alert'>
-              {nameProblem}
-            </FieldError>
-          )}
-        </div>
+        <NameField
+          value={name}
+          disabled={busy}
+          problem={nameProblem}
+          onChange={(next) => {
+            setName(next);
+            setNameProblem(null);
+          }}
+        />
         <ColorChoice value={color} disabled={busy} onChange={setColor} />
         {/* Leaving while a save runs is allowed: a toast reports a failure. */}
         <SettingsFormActions>
@@ -436,6 +501,42 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
           Choose another tag
         </Button>
       </SettingsFormActions>
+    </div>
+  );
+}
+
+function NameField({
+  value,
+  disabled,
+  problem,
+  onChange,
+}: {
+  value: string;
+  disabled: boolean;
+  problem: string | null;
+  onChange: (name: string) => void;
+}) {
+  const inputId = useId();
+  return (
+    <div className='grid gap-2'>
+      <label htmlFor={inputId} className='text-body-small font-medium'>
+        Name
+      </label>
+      <Input
+        id={inputId}
+        value={value}
+        maxLength={TAG_NAME_MAX_LENGTH}
+        autoFocus
+        disabled={disabled}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? `${inputId}-problem` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {problem && (
+        <FieldError id={`${inputId}-problem`} role='alert'>
+          {problem}
+        </FieldError>
+      )}
     </div>
   );
 }

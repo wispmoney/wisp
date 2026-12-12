@@ -35,6 +35,10 @@ export class TagSaveDto implements TagSaveRequest {
 	@IsString()
 	@Length(1, TAG_NAME_MAX_LENGTH)
 	name: string;
+
+	@ValidateIf((dto: TagSaveDto) => dto.color !== undefined)
+	@IsIn(TAG_COLORS)
+	color?: TagColor;
 }
 
 /** A new name, a new colour, or both; a body with neither is refused. */
