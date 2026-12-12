@@ -324,15 +324,14 @@ function TagEditForm({
         <TagActionRow label='Delete tag'>
           <ConfirmActionDialog
             trigger={
-              <Button
-                variant='destructiveGhost'
-                size='sm'
-                className='-mr-2 shrink-0 px-2 font-normal'
+              <TextAction
+                destructive
+                className='-mr-2 shrink-0'
                 aria-label='Delete tag'
                 disabled={busy}
               >
                 Delete
-              </Button>
+              </TextAction>
             }
             title='Delete tag'
             description={

@@ -2,6 +2,7 @@ import type {PasswordReauthRequest} from '@wisp/contracts';
 import {CircleAlert} from 'lucide-react';
 import type {ReactNode} from 'react';
 import type {UseFormReturn} from 'react-hook-form';
+import {toast} from 'sonner';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
@@ -16,6 +17,7 @@ import {
   ResponsiveDialogFooter,
 } from '@/components/ui/responsive-dialog';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
+import {useMounted} from '@/hooks/use-mounted';
 import {wasToasted} from '@/utils/api';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
@@ -66,13 +68,16 @@ export function PasswordReauthForm({
   asksForCode,
 }: PasswordReauthFormProps) {
   const twoFactorEnabled = useTwoFactorEnabled();
+  const mounted = useMounted();
 
   const submit = async ({password, twoFactorCode}: PasswordReauthDto) => {
     try {
       await onSubmit({password, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
-      if (!showReauthFailure(form, error) && failure && !wasToasted(error))
-        form.setError('root', {message: failure});
+      if (mounted.current && showReauthFailure(form, error)) return;
+      if (!failure || wasToasted(error)) return;
+      if (mounted.current) form.setError('root', {message: failure});
+      else toast.error(failure);
     }
   };
 

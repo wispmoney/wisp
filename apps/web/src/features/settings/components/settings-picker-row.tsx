@@ -50,7 +50,7 @@ export function SettingsPickerRow({
     </PickerTrigger>
   );
   const body = (
-    <div className='flex min-h-0 flex-1 flex-col gap-2 p-3'>
+    <div className='flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3'>
       {children(close)}
       <p className='text-body-small text-muted-foreground'>{description}</p>
     </div>

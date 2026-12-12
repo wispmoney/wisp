@@ -14,7 +14,7 @@ test.describe('Account Settings: Name change', () => {
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
   });
 
-  test('Change name opens inside Settings under Back and its breadcrumb, Back leaves the name as it was, and a saved name persists after reload', async ({
+  test('Change name opens inside Settings under Back and its title, Back leaves the name as it was, and a saved name persists after reload', async ({
     page,
     accountSettingsPage,
     homePage,

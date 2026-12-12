@@ -756,7 +756,7 @@
     --radius: 0.375rem;
   }
 
-  /* Appearance's option swatches: each theme's own page colour, and the Midnight of Wisp's app-icon tile.
+  /* Appearance's option swatches: each theme's own surface colour, and the Midnight of Wisp's app-icon tile.
      They stay the same in either theme. */
   :root {
     --swatch-light: var(--grey-1);

@@ -149,7 +149,6 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
             disabled={isPending}
           />
         )}
-        {/* Leaving while the link is on its way is allowed: a failure then arrives as a toast. */}
         <SettingsFormActions>
           <Button type='submit' disabled={isPending} data-testid='send-verification-link-button'>
             {isPending ? <PendingLabel>Sending…</PendingLabel> : 'Send verification link'}

@@ -109,15 +109,17 @@ export class ImportReminderService implements OnModuleInit {
 		if (!row) throw new NotFoundException(IMPORT_REMINDER_NOT_FOUND);
 		// Turning it on starts the count again. Another day doesn't: the owner's reminders share one, so moving it says
 		// nothing about a reminder that stopped.
-		const unanswered = row.day === null || day === null ? 0 : row.unanswered;
 		await this.dataSource.query(
-			`UPDATE "bank_accounts" SET "importReminderDay" = $2, "importRemindersUnanswered" = $5,
+			`UPDATE "bank_accounts" SET "importReminderDay" = $2::smallint,
+				"importRemindersUnanswered" =
+					CASE WHEN "importReminderDay" IS NULL OR $2::smallint IS NULL THEN 0 ELSE "importRemindersUnanswered" END,
 				"importReminderToken" = COALESCE("importReminderToken", $3)
 			WHERE "id" = $1
 				AND "bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "accountId" = $4)`,
-			[bankAccountId, day, randomBytes(32).toString('base64url'), accountId, unanswered],
+			[bankAccountId, day, randomBytes(32).toString('base64url'), accountId],
 		);
-		return this.toReminder({...row, day, unanswered});
+		const [saved] = await this.read(accountId, bankAccountId);
+		return this.toReminder(saved ?? {...row, day});
 	}
 
 	/** Turns off the reminder whose email carried `token`; a reminder already off stays off. */

@@ -56,6 +56,7 @@ export function ReportingCurrencyRow() {
     >
       {(close) => (
         <CurrencyList
+          searchClassName='-mx-3'
           settings={settings}
           value={current}
           onSelect={(currency) => {

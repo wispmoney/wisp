@@ -7,7 +7,7 @@ import {cn} from '@/utils/cn';
 
 type SwitchRowProps = {
   label: ReactNode;
-  /** Before the label, such as a bank's logo. The label and status then keep to one line each, so rows match in height. */
+  /** Before the label, such as a bank's logo. The status then keeps to one line. */
   mark?: ReactNode;
   /** One line under the label saying what the switch's state means; announced when it changes. */
   status?: ReactNode;
@@ -62,9 +62,8 @@ export function SwitchRow({
       >
         <label
           htmlFor={id}
-          title={mark && typeof label === 'string' ? label : undefined}
           className={cn(
-            mark && 'truncate',
+            mark && 'wrap-anywhere',
             'block text-body font-medium after:absolute after:inset-0',
             !disabled && !loading && 'cursor-pointer',
           )}

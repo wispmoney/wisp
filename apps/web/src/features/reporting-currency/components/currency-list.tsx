@@ -1,9 +1,9 @@
 import type {ReportingCurrency} from '@wisp/contracts';
-import {Check, Search} from 'lucide-react';
+import {Check} from 'lucide-react';
 import {useState} from 'react';
 
+import {SearchInput} from '@/components/shared/search-input';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
-import {Input} from '@/components/ui/input';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
 
@@ -17,9 +17,17 @@ type CurrencyListProps = {
   onSelect: (currency: string) => void;
   disabled?: boolean;
   saving?: string | null;
+  searchClassName?: string;
 };
 
-export function CurrencyList({settings, value, onSelect, disabled, saving}: CurrencyListProps) {
+export function CurrencyList({
+  settings,
+  value,
+  onSelect,
+  disabled,
+  saving,
+  searchClassName,
+}: CurrencyListProps) {
   const [query, setQuery] = useState('');
   const own = settings.options.filter((code) => settings.connectedCurrencies.includes(code));
   const other = settings.options.filter((code) => !own.includes(code));
@@ -71,23 +79,17 @@ export function CurrencyList({settings, value, onSelect, disabled, saving}: Curr
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
-      <label className='relative mb-2 block'>
-        <span className='sr-only'>Search currencies</span>
-        <Search
-          aria-hidden='true'
-          className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
-        />
-        <Input
-          type='search'
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder='Search by code or name'
-          autoComplete='off'
-          enterKeyHint='search'
-          className='h-11 pl-9'
-          data-testid='currency-search'
-        />
-      </label>
+      <SearchInput
+        variant='panel'
+        value={query}
+        onValueChange={setQuery}
+        placeholder='Search by code or name'
+        aria-label='Search currencies'
+        autoComplete='off'
+        enterKeyHint='search'
+        wrapperClassName={cn('mb-2', searchClassName)}
+        data-testid='currency-search'
+      />
       <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
         {/* Clear of the scrollbar on the right, so it never touches a row. */}
         <div className='pr-5 pl-2'>{choices}</div>

@@ -91,7 +91,7 @@ const vsCodeInstallLink = (url: string) =>
   `vscode:mcp/install?${encodeURIComponent(JSON.stringify({name: 'wisp', ...vsCodeServer(url), inputs: [VS_CODE_TOKEN_INPUT]}))}`;
 
 /** A step's action, as every Settings action is: blue text, lined up with the step's title. */
-const STEP_ACTION = '-ml-2 max-sm:h-11 pointer-coarse:h-11';
+const STEP_ACTION = '-ml-2';
 
 function InstallLink({href, label}: {href: string; label: string}) {
   return (

@@ -273,7 +273,9 @@ test.describe('notes and tags', () => {
     await edit.getByRole('button', {name: 'Delete tag'}).click();
     const confirmation = overSettings(page);
     await expect(confirmation.getByRole('heading', {name: 'Delete tag'})).toBeVisible();
-    await expect(confirmation).toContainText('Delete Italy? Wisp removes it from 4 transactions.');
+    await expect(confirmation).toContainText(
+      'Delete Italy? It will be removed from 4 transactions.',
+    );
     await page.keyboard.press('Escape');
     await expect(confirmation).toBeHidden();
     await expect(edit).toBeVisible();

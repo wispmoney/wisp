@@ -5,6 +5,7 @@ import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {
@@ -89,15 +90,14 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
         }}
       >
         <ResponsiveDialogTrigger asChild>
-          <Button
-            variant='destructiveGhost'
-            size='sm'
-            className='-mr-2.5 ml-auto shrink-0'
+          <TextAction
+            destructive
+            className='-mr-2 ml-auto shrink-0'
             aria-label={`Revoke ${token.name}`}
             data-testid='revoke-token-button'
           >
             Revoke
-          </Button>
+          </TextAction>
         </ResponsiveDialogTrigger>
         <ResponsiveDialogContent dismiss='cancel' className='md:max-w-md'>
           <DetailHeader

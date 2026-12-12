@@ -1,10 +1,10 @@
 import type {Account} from '@wisp/contracts';
-import {Check, Search} from 'lucide-react';
+import {Check} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {SearchInput} from '@/components/shared/search-input';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
-import {Input} from '@/components/ui/input';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -62,23 +62,17 @@ function TimeZoneChoices({current, onPick}: {current: string; onPick: (timeZone:
 
   return (
     <>
-      <label className='relative block'>
-        <span className='sr-only'>Search time zones</span>
-        <Search
-          aria-hidden='true'
-          className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
-        />
-        <Input
-          type='search'
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder='Search by city or region'
-          autoComplete='off'
-          enterKeyHint='search'
-          className='h-11 pl-9'
-          data-testid='time-zone-search'
-        />
-      </label>
+      <SearchInput
+        variant='panel'
+        value={query}
+        onValueChange={setQuery}
+        placeholder='Search by city or region'
+        aria-label='Search time zones'
+        autoComplete='off'
+        enterKeyHint='search'
+        wrapperClassName='-mx-3'
+        data-testid='time-zone-search'
+      />
       {shown.length === 0 ? (
         <p className='flex-1 px-4 py-8 text-center text-body-small text-muted-foreground'>
           No time zone called &quot;{query}&quot;

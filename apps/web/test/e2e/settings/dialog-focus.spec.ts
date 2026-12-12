@@ -319,3 +319,27 @@ test('the Tags merge picker fits a short phone viewport and reaches its last tag
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+test('an export that fails to start after Back closed Settings says so in a toast', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`${API_URL}/data-exports`, async (route) => {
+    await held;
+    return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+  });
+  await page.goto('/help');
+  await page.getByRole('link', {name: 'Settings', exact: true}).first().click();
+  await settingsDialog(page).getByRole('link', {name: 'Your data'}).click();
+  await page.getByTestId('data-export-button').click();
+  await overSettings(page).getByLabel('Current password').fill('example-password');
+  await page.getByTestId('data-export-confirm').click();
+  await expect(page.getByTestId('data-export-confirm')).toHaveText('Starting export…');
+  await page.goBack();
+  await expect(settingsDialog(page)).toHaveCount(0);
+  release();
+  await expect(page.locator('[data-sonner-toast]')).toContainText(
+    "Couldn't start the export. Try again.",
+  );
+});

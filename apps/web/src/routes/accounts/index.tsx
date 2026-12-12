@@ -122,7 +122,9 @@ function AccountsIndex() {
   const [totalFigure, pastTotal] = useScrolledAbove(48);
   // A removal finishing after its panel has gone closes only the account it was started from.
   const closeAccount = () => {
-    if (!accountId || router.state.location.search.accountId !== accountId) return;
+    const {search} = router.state.location;
+    // Settings opened meanwhile owns the address.
+    if (!accountId || search.accountId !== accountId || search.settings) return;
     keepRowInView('main [data-testid^="account-row-"]', accountRowOf(accountId));
     void navigate({
       search: (prev) => ({...prev, accountId: undefined}),

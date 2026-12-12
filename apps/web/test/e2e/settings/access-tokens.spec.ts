@@ -223,7 +223,7 @@ for (const width of [1440, 320]) {
     const settings = settingsDialog(page);
     await expect(tokensSection.getByText('No access tokens yet.')).toBeVisible();
     await expect(tokensSection).toContainText(
-      "Connect an AI tool to ask about your spending. It can read everything Wisp knows about your money, but can't change anything.",
+      "Connect an AI tool to ask about your spending. It can read everything in your account, but can't change anything.",
     );
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     const createInSection = tokensSection.getByRole('button', {name: 'New token', exact: true});
@@ -395,13 +395,13 @@ test('a setup step that cannot be copied says so and keeps its text there to sel
   await connect.getByRole('radio', {name: 'Other'}).click();
   await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
   await expect(connect.getByRole('alert')).toHaveText(
-    'Could not copy. Select the text and copy it manually.',
+    "Couldn't copy. Select the text and copy it.",
   );
   await expect(connect.getByRole('alert').locator('[data-slot=alert-description]')).toHaveCSS(
     'color',
     await page.evaluate(() => getComputedStyle(document.body).color),
   );
-  expect(await countAfterToasts(page, page.getByText(/Could not copy/))).toBe(1);
+  expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
   await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
     new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href,
   );
@@ -456,8 +456,10 @@ test('validates names, keeps creation open while pending, and offers manual copy
   release();
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
   await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toContainText('copy it manually');
-  expect(await countAfterToasts(page, page.getByText(/copy it manually/))).toBe(1);
+  await expect(dialog.getByRole('alert')).toHaveText(
+    "Couldn't copy. Select the token and copy it.",
+  );
+  expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
   await dialog.getByRole('button', {name: 'Done', exact: true}).click();
   await expect(dialog).toBeHidden();

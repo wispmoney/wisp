@@ -89,7 +89,9 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
         </ul>
       )}
       <div className='mt-auto border-t pt-3'>
-        <LogOutAction className='flex h-8 w-full items-center gap-2.5 rounded-md border border-transparent px-2.25 text-body-small font-medium hover:wash-hover pointer-coarse:min-h-11 [&>svg]:size-4' />
+        <SidebarMenuButton asChild className='text-destructive hover:text-destructive'>
+          <LogOutAction />
+        </SidebarMenuButton>
       </div>
     </nav>
   );
@@ -168,10 +170,11 @@ export function SettingsSectionList() {
   );
 }
 
-function LogOutAction({className}: {className: string}) {
+function LogOutAction({className, ...props}: {className?: string}) {
   const {logOut, isPending} = useLogOut();
   return (
     <button
+      {...props}
       type='button'
       onClick={() => void logOut()}
       disabled={isPending}
