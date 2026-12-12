@@ -4,6 +4,7 @@ import type {NotificationSettings} from '@wisp/contracts';
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {EMPTY_REVIEW_COUNTS, mockJson} from '../../utils/api-mocks';
+import {clickSwitchRowCorner, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 // A throwaway VAPID public key; the browser's push service is replaced below.
@@ -204,8 +205,11 @@ test.describe('Notification settings', () => {
     await expect(deviceRow(page)).toHaveText('Off for this device');
     expect((await pushState(page)).permissionRequests).toBe(0);
 
-    const allow = deviceSwitch(page);
-    await allow.click();
+    await clickSwitchRowCorner(
+      page
+        .getByRole('region', {name: 'This device', exact: true})
+        .getByTestId('device-notifications-row'),
+    );
     await expect(deviceRow(page)).toHaveText('On for this device');
     const state = await pushState(page);
     expect(state.permissionRequests).toBe(1);
@@ -360,6 +364,8 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
+    // Tests run without the offline shell, which in production keeps the section's code for when the connection drops.
+    await expect(deviceRow(page)).toBeVisible();
     // Playwright still answers mocked routes while the context is offline, so a reply already on its way would tell
     // Wisp it is reachable again. A real lost connection fails every request.
     await page.route(`${API_URL}/**`, (route) =>
@@ -368,7 +374,7 @@ test.describe('Notification settings', () => {
         : route.abort('internetdisconnected'),
     );
     await context.setOffline(true);
-    await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
+    await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeVisible();
     await page.evaluate(() => (window as unknown as {__release: () => void}).__release());
     await expect.poll(async () => (await pushState(page)).subscribeKeyLength).toBe(65);
     await expect.poll(async () => (await pushState(page)).subscribed).toBe(false);
@@ -388,8 +394,13 @@ test.describe('Notification settings', () => {
         await stubPush(page, {permission: 'granted'});
         const held: (() => void)[] = [];
         const holdUntilReleased = () => new Promise<void>((release) => held.push(release));
+        // Only the first read waits: the section, loading its code beside Settings, can read again as it appears.
+        let firstRead = true;
         await page.route(`${API_URL}/notifications`, async (route) => {
-          await holdUntilReleased();
+          if (firstRead) {
+            firstRead = false;
+            await holdUntilReleased();
+          }
           return route.fulfill({json: settings()});
         });
         await page.route(`${API_URL}/notifications/preferences`, (route) =>
@@ -404,6 +415,10 @@ test.describe('Notification settings', () => {
         try {
           await page.goto('/settings/notifications');
           await expect.poll(() => held.length).toBe(1);
+          // Settings reads the same request, so the restore attempt starts only once that read is answered.
+          await expect(
+            settingsDialog(page).getByRole('heading', {name: 'Notifications'}),
+          ).toBeVisible();
           await page.evaluate((hold) => {
             (window as unknown as {__push: PushStub}).__push[hold] = true;
           }, hold);
@@ -615,19 +630,22 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
     const topics = page.getByRole('region', {name: 'Notify me about', exact: true});
+    await expect(topics).toContainText(
+      'Alerts arrive between 09:00 and 21:00 your time, so ones found overnight wait until morning.',
+    );
     const banks = topics.getByRole('switch', {name: /^Bank connections/});
-    const line = topics.getByText(/^(Saving…|When a bank needs reconnecting or stops syncing)$/);
+    const line = topics.getByText('When a bank needs reconnecting or stops syncing', {exact: true});
     await expect(banks).toBeChecked();
 
-    await banks.click();
+    await clickSwitchRowCorner(topics.getByTestId('bank-alerts-row'));
     try {
       await expect(banks).not.toBeChecked();
-      await expect(line).toHaveText('Saving…');
       await expect(banks).toBeDisabled();
+      await expect(line).toBeVisible();
     } finally {
       release();
     }
-    await expect(line).toHaveText('When a bank needs reconnecting or stops syncing');
+    await expect(banks).toBeEnabled();
     await expect(banks).not.toBeChecked();
     expect(saves).toEqual([{bankConnections: false}]);
 
@@ -669,7 +687,6 @@ test.describe('Notification settings', () => {
     await expect.poll(async () => (await pushState(page)).badges).toEqual([2]);
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
-    await page.getByRole('link', {name: 'Settings', exact: true}).click();
     await page.getByTestId('log-out-button').click();
     await expect(page).toHaveURL(/\/login/);
     await expect.poll(async () => (await pushState(page)).badges.slice(-1)[0]).toBe(0);
@@ -711,7 +728,7 @@ test.describe('Notification settings', () => {
     const toasts = await recordToasts(page);
     await page.reload();
 
-    await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
+    await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeVisible();
     // The subscription check that would register this device has had time to run.
     await expect.poll(async () => (await pushState(page)).permission).toBe('granted');
     await page.waitForTimeout(1000);
@@ -787,12 +804,12 @@ test.describe('Notification settings', () => {
       await setPushOnLoad(page, {subscribed: false});
       reads.count = 0;
       await page.reload();
-      await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
+      await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeVisible();
 
       // Reconnecting probes Wisp, then asks it to confirm the session, which is held here.
       unreachable = false;
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeHidden();
+      await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeHidden();
       await page.waitForTimeout(1000);
       expect(reads.count).toBe(0);
 

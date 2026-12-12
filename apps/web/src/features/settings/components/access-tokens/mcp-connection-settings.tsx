@@ -1,16 +1,19 @@
-import {ChevronRight, Plug} from 'lucide-react';
-import {ComponentType, ReactNode, SVGProps, useState} from 'react';
+import {Plug} from 'lucide-react';
+import {ComponentType, ReactNode, SVGProps, useId, useState} from 'react';
 
 import Claude from '@/assets/icons/ai-tools/claude';
 import Cursor from '@/assets/icons/ai-tools/cursor';
 import GitHubCopilot from '@/assets/icons/ai-tools/github-copilot';
 import OpenAI from '@/assets/icons/ai-tools/openai';
-import {Button} from '@/components/ui/button';
+import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
+import {TextAction} from '@/components/shared/text-action';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
+import {cn} from '@/utils/cn';
 
-import {usePersonalAccessTokens} from '../../api/use-personal-access-tokens';
 import {TokenLifetime} from '../../types/create-personal-access-token.dto';
+import {Step, Steps} from '../steps';
 import {CodeBlock} from './code-block';
+import {useOpenCreateToken} from './use-open-create-token';
 
 type Tool = 'claude-app' | 'claude-code' | 'copilot' | 'codex' | 'cursor' | 'other';
 
@@ -20,21 +23,20 @@ type ToolChoice = {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
 };
 
-const CLAUDE_APP: ToolChoice = {value: 'claude-app', label: 'Claude app', icon: Claude};
-
 /** Claude keeps a token until its connector is added again, so a year spares most reconnecting. */
 const CLAUDE_APP_LIFETIME: TokenLifetime = 365;
 
 /**
- * The most used developer tools that take a Wisp token, the agent apps before the editor tools, each by its maker's
- * monochrome mark (Simple Icons, CC0); Other tool takes a plain glyph.
+ * The Claude app first, for most owners; then the most used developer tools that take a Wisp token, the agent apps
+ * before the editor tools, each by its maker's monochrome mark (Simple Icons, CC0); Other takes a plain glyph.
  */
-const DEVELOPER_TOOLS: ToolChoice[] = [
+const TOOLS: ToolChoice[] = [
+  {value: 'claude-app', label: 'Claude app', icon: Claude},
   {value: 'claude-code', label: 'Claude Code', icon: Claude},
   {value: 'codex', label: 'Codex', icon: OpenAI},
   {value: 'copilot', label: 'GitHub Copilot', icon: GitHubCopilot},
   {value: 'cursor', label: 'Cursor', icon: Cursor},
-  {value: 'other', label: 'Other tool', icon: Plug},
+  {value: 'other', label: 'Other', icon: Plug},
 ];
 
 const SAVE_TOKEN = 'export WISP_TOKEN="<your token>"';
@@ -89,22 +91,14 @@ const vsCodeServer = (url: string) => ({
 const vsCodeInstallLink = (url: string) =>
   `vscode:mcp/install?${encodeURIComponent(JSON.stringify({name: 'wisp', ...vsCodeServer(url), inputs: [VS_CODE_TOKEN_INPUT]}))}`;
 
-function InstallLink({
-  href,
-  icon: Icon,
-  label,
-}: {
-  href: string;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
-  label: string;
-}) {
+/** A step's action, as every Settings action is: blue text, lined up with the step's title. */
+const STEP_ACTION = '-ml-2 max-sm:h-11 pointer-coarse:h-11';
+
+function InstallLink({href, label}: {href: string; label: string}) {
   return (
-    <Button asChild variant='outline' size='sm' className='max-sm:h-11'>
-      <a href={href}>
-        <Icon aria-hidden='true' className='size-4' />
-        {label}
-      </a>
-    </Button>
+    <TextAction asChild className={STEP_ACTION}>
+      <a href={href}>{label}</a>
+    </TextAction>
   );
 }
 
@@ -178,7 +172,7 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
           title: 'Add Wisp to Cursor',
           body: (
             <>
-              <InstallLink href={cursorInstallLink(url)} icon={Cursor} label='Install in Cursor' />
+              <InstallLink href={cursorInstallLink(url)} label='Install in Cursor' />
               <p className='mt-3 mb-3'>
                 Or add it to ~/.cursor/mcp.json by hand. If the file already lists servers, add the
                 wisp entry to them.
@@ -197,11 +191,7 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
           title: 'Add Wisp to Copilot in VS Code',
           body: (
             <>
-              <InstallLink
-                href={vsCodeInstallLink(url)}
-                icon={GitHubCopilot}
-                label='Install in VS Code'
-              />
+              <InstallLink href={vsCodeInstallLink(url)} label='Install in VS Code' />
               <p className='mt-3'>When VS Code asks for your Wisp access token, paste it.</p>
               <p className='mt-3 mb-3'>Or run MCP: Open User Configuration and add this by hand.</p>
               <CodeBlock
@@ -242,15 +232,13 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
   }
 }
 
-export function McpConnectionSettings({
-  onCreate,
-}: {
-  onCreate: (event: React.MouseEvent<HTMLElement>, expiresInDays?: TokenLifetime) => void;
-}) {
+export function McpConnectionSettings() {
   const [tool, setTool] = useState<Tool>('claude-app');
+  const [open, setOpen] = useState(false);
+  const headingId = useId();
+  const stepsId = useId();
   const forClaudeApp = tool === 'claude-app';
-  // With no tokens, the empty state above holds the only Create token.
-  const {data: tokens} = usePersonalAccessTokens();
+  const openCreate = useOpenCreateToken();
   const serverUrl = new URL(
     `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/mcp`,
     window.location.origin,
@@ -258,91 +246,64 @@ export function McpConnectionSettings({
   const steps = [
     {
       title: 'Create an access token',
-      body:
-        // The Claude app's own button keeps its longer lifetime, which the empty state's button doesn't offer.
-        tokens?.length === 0 && !forClaudeApp ? (
-          <p>Use Create token above.</p>
-        ) : (
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={(event) => onCreate(event, forClaudeApp ? CLAUDE_APP_LIFETIME : undefined)}
-            className='mt-2 max-sm:h-11'
-          >
-            Create token
-          </Button>
-        ),
+      body: (
+        <TextAction
+          onClick={(event) => openCreate(event, forClaudeApp ? CLAUDE_APP_LIFETIME : undefined)}
+          className={STEP_ACTION}
+        >
+          Create token
+        </TextAction>
+      ),
     },
     ...toolSteps(tool, serverUrl),
   ];
 
   return (
     // Closed until asked for: the steps are needed once per tool, the tokens above every visit.
-    <details
-      className='group overflow-hidden rounded-lg border bg-card'
-      data-testid='mcp-connection'
-    >
-      <summary className='flex min-h-16 cursor-pointer touch-manipulation list-none items-center gap-3 px-4 py-3 text-body font-medium transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
-        <ChevronRight
-          aria-hidden='true'
-          className='size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90'
-        />
-        How to connect an AI tool
-      </summary>
-      <div className='space-y-3 border-t p-4'>
-        <p className='text-body-small text-muted-foreground'>
-          Choose your AI tool. Any tool that accepts an access token works.
-        </p>
-        <ToggleGroup
-          type='single'
-          value={tool}
-          onValueChange={(next) => next && setTool(next as Tool)}
-          aria-label='Your AI tool'
-          className='grid grid-cols-3 items-stretch gap-2 md:grid-cols-5'
+    <section aria-labelledby={headingId} className='mt-8' data-testid='mcp-connection'>
+      <div className={GROUP_LINE}>
+        <h3 id={headingId} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
+          Connect an AI tool
+        </h3>
+        <TextAction
+          aria-expanded={open}
+          aria-controls={stepsId}
+          className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
+          onClick={() => setOpen(!open)}
         >
-          <ToolItem item={CLAUDE_APP} />
-          <h3 className='col-span-full pt-2 text-label text-muted-foreground'>For developers</h3>
-          {DEVELOPER_TOOLS.map((item) => (
-            <ToolItem key={item.value} item={item} />
+          {open ? 'Hide steps' : 'Show steps'}
+        </TextAction>
+      </div>
+      <div id={stepsId} hidden={!open}>
+        <div className='space-y-3 py-4'>
+          <p className='text-body-small text-muted-foreground'>
+            Choose your AI tool. Any tool that accepts an access token works.
+          </p>
+          <ToggleGroup
+            type='single'
+            variant='segment'
+            size='segment'
+            value={tool}
+            onValueChange={(next) => next && setTool(next as Tool)}
+            aria-label='Your AI tool'
+            className='w-fit flex-wrap justify-start'
+          >
+            {TOOLS.map((item) => (
+              <ToggleGroupItem key={item.value} value={item.value}>
+                <item.icon aria-hidden='true' />
+                {item.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+        <Steps aria-label='Connection steps'>
+          {steps.map((step, index) => (
+            <Step key={`${tool}-${index}`} number={index + 1} title={step.title}>
+              {step.body}
+            </Step>
           ))}
-        </ToggleGroup>
+        </Steps>
       </div>
-      <ol aria-label='Connection steps' className='divide-y border-t'>
-        {steps.map((step, index) => (
-          <Step key={`${tool}-${index}`} number={index + 1} title={step.title}>
-            {step.body}
-          </Step>
-        ))}
-      </ol>
-    </details>
-  );
-}
-
-function ToolItem({item}: {item: ToolChoice}) {
-  return (
-    <ToggleGroupItem
-      value={item.value}
-      className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:wash-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:wash-selection-hover [&_svg]:size-6'
-    >
-      <item.icon aria-hidden='true' />
-      {item.label}
-    </ToggleGroupItem>
-  );
-}
-
-function Step({number, title, children}: {number: number; title: string; children: ReactNode}) {
-  return (
-    <li className='grid grid-cols-[auto_minmax(0,1fr)] gap-3 p-4'>
-      <span
-        aria-hidden='true'
-        className='grid size-6 place-items-center rounded-full bg-muted numeric text-label'
-      >
-        {number}
-      </span>
-      <div className='min-w-0 text-body-small text-muted-foreground'>
-        <h3 className='mb-1 text-body font-medium text-foreground'>{title}</h3>
-        {children}
-      </div>
-    </li>
+    </section>
   );
 }

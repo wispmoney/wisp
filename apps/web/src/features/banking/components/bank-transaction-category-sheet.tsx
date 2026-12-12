@@ -1,11 +1,11 @@
 import type {BankTransactionCategory} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 
 import {BankTransactionCategoryChoices} from './bank-transaction-category-choices';
-import {PickerSheetContent} from './picker-sheet-content';
 
 /**
  * The category list as a sheet from the bottom, for screens where the transaction details are a sheet too. Its search

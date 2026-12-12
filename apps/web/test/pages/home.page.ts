@@ -79,8 +79,10 @@ export class HomePage {
     await expect(this.accountEmail).toBeVisible();
   }
 
+  /** Logs out from Settings, opening it first unless it is already open. */
   async logOut() {
-    await this.settingsLink.click();
+    if (!(await this.page.getByTestId('settings-dialog').isVisible()))
+      await this.settingsLink.click();
     await this.logOutButton.click();
   }
 }

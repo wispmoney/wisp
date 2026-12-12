@@ -8,6 +8,8 @@ type SwitchRowProps = {
   label: ReactNode;
   /** One line under the label saying what the switch's state means; announced when it changes. */
   status?: ReactNode;
+  /** A way out after the status, on its line where both fit, such as handing the choice back. */
+  action?: ReactNode;
   checked: boolean;
   disabled?: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -21,6 +23,7 @@ type SwitchRowProps = {
 export function SwitchRow({
   label,
   status,
+  action,
   checked,
   disabled,
   onCheckedChange,
@@ -36,6 +39,8 @@ export function SwitchRow({
       className={cn(
         'relative flex touch-manipulation items-center justify-between gap-4 transition-colors',
         flush ? 'border-b border-border/60 py-1.5' : 'min-h-16 px-4 py-3',
+        // First in a panel, a label with a status line under it sits level with a first row's label.
+        flush && status && 'first:pt-3',
         !flush && !disabled && 'hover:wash-hover',
       )}
     >
@@ -49,14 +54,20 @@ export function SwitchRow({
         >
           {label}
         </label>
-        {status && (
-          <span
-            id={statusId}
-            aria-live='polite'
-            className='mt-0.5 block min-w-0 text-body-small wrap-break-word text-muted-foreground'
-          >
-            {status}
-          </span>
+        {(status || action) && (
+          // The action's own padding is the gap after the status, and lines its text up with the label once wrapped.
+          <div className='mt-0.5 -ml-2 flex flex-wrap items-baseline'>
+            {status && (
+              <span
+                id={statusId}
+                aria-live='polite'
+                className='ml-2 block min-w-0 text-body-small wrap-break-word text-muted-foreground'
+              >
+                {status}
+              </span>
+            )}
+            {action && <span className='relative z-10 block w-fit'>{action}</span>}
+          </div>
         )}
       </div>
       <Switch

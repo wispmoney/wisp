@@ -1,4 +1,7 @@
+import {format} from 'date-fns';
+
 import {expect, test} from '../../fixtures';
+import {settingsDialog} from '../../utils/settings';
 
 test.describe('Account Settings: Password change', () => {
   test.beforeEach(async ({freshAccount: _account, securitySettingsPage, homePage}) => {
@@ -13,16 +16,46 @@ test.describe('Account Settings: Password change', () => {
     loginPage,
   }) => {
     const newPassword = 'newSecurePassword123';
-    await securitySettingsPage.changePasswordButton.click();
-    const dialog = securitySettingsPage.page.getByRole('dialog');
-    await expect(dialog.getByLabel('Current password', {exact: true})).toBeVisible();
-    await expect(dialog.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
+    const {page, changePasswordButton} = securitySettingsPage;
+    // A new account's password was set at sign-up, today.
+    const lastChanged = `PasswordLast changed ${format(new Date(), 'd MMM yyyy')}Change`;
+    const passwordRow = settingsDialog(page).locator('#setting-password');
+    await expect(passwordRow).toHaveText(lastChanged);
+    await expect(changePasswordButton).toHaveAccessibleName('Change password');
+    await changePasswordButton.click();
+    const settings = settingsDialog(page);
+    const form = settings.getByRole('region', {name: 'Change password'});
+    await expect(form.getByLabel('Current password', {exact: true})).toBeFocused();
+    await expect(form.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
       'Use at least 8 characters.',
     );
-    await securitySettingsPage.page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await expect(settings.locator('header h2')).toHaveText('Change password');
+    await settings.getByRole('button', {name: 'Back to Security'}).click();
+    await expect(form).toBeHidden();
+    await expect(changePasswordButton).toBeFocused();
+    // A change keeps running when its form is closed, and the form opened again waits for it.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/auth/change-password', async (route) => {
+      await held;
+      return route.fallback();
+    });
     await securitySettingsPage.changePassword(freshAccount.password, newPassword);
+    try {
+      await settings.getByRole('button', {name: 'Back to Security'}).click();
+      await expect(form).toBeHidden();
+      await changePasswordButton.click();
+      await expect(securitySettingsPage.confirmPasswordButton).toHaveText('Changing password…');
+      await expect(securitySettingsPage.confirmPasswordButton).toBeDisabled();
+    } finally {
+      release();
+    }
     await expect(securitySettingsPage.passwordChangedSuccessToast).toBeVisible();
+    await expect(passwordRow).toHaveText(lastChanged);
+    await expect(securitySettingsPage.confirmPasswordButton).toHaveText('Change password');
+    await settings.getByRole('button', {name: 'Back to Security'}).click();
+    await expect(form).toBeHidden();
+    await expect(changePasswordButton).toBeFocused();
 
     await homePage.logOut();
     await loginPage.expectToBeOnPage();

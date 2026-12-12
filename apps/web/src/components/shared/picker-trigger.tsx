@@ -1,6 +1,7 @@
 import {ChevronDown} from 'lucide-react';
 import type {ComponentProps, MouseEvent} from 'react';
 
+import {PendingLabel} from '@/components/shared/pending-label';
 import {fieldVariants} from '@/components/ui/field';
 import {cn} from '@/utils/cn';
 
@@ -26,7 +27,7 @@ export function PickerTrigger({
       }}
       className={cn(
         fieldVariants({variant: 'muted'}),
-        'group flex h-8 min-w-0 items-center justify-between gap-2 text-left text-body hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-[state=open]:border-ring',
+        'group flex h-8 min-w-0 items-center justify-between gap-2 text-left text-body hover:bg-accent aria-disabled:cursor-not-allowed data-[state=open]:border-ring',
         className,
       )}
       {...props}
@@ -37,5 +38,23 @@ export function PickerTrigger({
         className='size-4 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'
       />
     </button>
+  );
+}
+
+/** "Saving…" in a picker's place of its value while the choice saves, so nothing around the field moves. */
+export function PickerSaving() {
+  return (
+    <span className='flex min-w-0 items-center text-muted-foreground'>
+      <PendingLabel>Saving…</PendingLabel>
+    </span>
+  );
+}
+
+/** Says "Saving…" to screen readers while a picker's choice saves; the field itself shows it on screen. */
+export function SavingAnnouncement({saving}: {saving: boolean}) {
+  return (
+    <span role='status' aria-live='polite' className='sr-only'>
+      {saving ? 'Saving…' : ''}
+    </span>
   );
 }

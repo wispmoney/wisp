@@ -1,5 +1,5 @@
 import {CircleAlert} from 'lucide-react';
-import {ReactNode, useRef, useState} from 'react';
+import {ReactNode, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {PendingLabel} from '@/components/shared/pending-label';
@@ -52,6 +52,13 @@ export function ConfirmActionDialog({
   const [isOpen, setIsOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const openRef = useRef(false);
+  // Settings closing with a confirmation still running unmounts it without a close: report a failure as a toast.
+  useEffect(
+    () => () => {
+      openRef.current = false;
+    },
+    [],
+  );
 
   const changeOpen = (nextOpen: boolean) => {
     openRef.current = nextOpen;

@@ -115,7 +115,15 @@ test.describe('Import reminders', () => {
       await rows.nth(1).getByTestId('import-reminder-switch').click();
       await expect(rows.nth(1)).toContainText('Reminder on day 1 of each month');
       await rows.nth(1).getByRole('combobox', {name: 'Day of the month'}).click();
-      await page.getByRole('option', {name: '12', exact: true}).click();
+      // A dropdown on desktop, a sheet that scrolls to every day on phones.
+      if (viewport.name === 'phone') {
+        const days = page.getByRole('dialog', {name: 'Day of the month'});
+        await days.getByRole('radio').last().scrollIntoViewIfNeeded();
+        await expect(days.getByRole('radio').last()).toBeInViewport({ratio: 1});
+        await days.getByRole('radio', {name: '12', exact: true}).click();
+      } else {
+        await page.getByRole('option', {name: '12', exact: true}).click();
+      }
       await expect(rows.nth(1)).toContainText('Reminder on day 12 of each month');
       expect(api.saves).toEqual([
         {id: ids[1], day: 1},

@@ -52,7 +52,7 @@ open the sheet at the import's first step. No copy calls import a fallback or as
 - **Possible duplicates** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
   preselected, and a saved answer is final. When every row is on a synced account, a line says
   the bank has usually sent them already, so any can be skipped.
-- **Imports list.** In Settings › Data (five, then Show all), and in an account's panel for the
+- **Imports list.** In Settings › Your data (five, then Show all), and in an account's panel for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Its confirmation names the imported accounts going with it.
 - **Column preview.** The bank a layout is saved under is a `Select` of the owner's own banks, then

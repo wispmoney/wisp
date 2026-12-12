@@ -107,7 +107,7 @@ test.describe('Your data', () => {
     expect((await readFile(await file.path())).subarray(0, 4).toString('hex')).toBe('504b0304');
   });
 
-  test('the AI categorization switch shows the AI allowance while on, turns off at once, and the choice stays after a reload', async ({
+  test('the AI categorization switch shows the AI allowance under it while on, turns off at once, and the choice stays after a reload', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -121,25 +121,22 @@ test.describe('Your data', () => {
     await page.goto('/settings/categories');
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     await expect(aiSwitch).toBeChecked();
-    const allowance = page.getByTestId('ai-allowance');
-    await expect(allowance).toContainText('AI allowance');
-    await expect(allowance).toContainText(
+    const row = page.getByTestId('ai-categorization-row');
+    await expect(aiSwitch).toHaveAccessibleDescription(
       '20,000 of 20,000 transactions left. It refills by 100 a day.',
     );
-    const left = allowance.getByRole('progressbar', {name: 'AI allowance left'});
-    await expect(left).toHaveAttribute('aria-valuenow', '20000');
-    await expect(left).toHaveAttribute('aria-valuemax', '20000');
-    await allowance.getByRole('link', {name: '2,000 waiting'}).click();
+    await row.getByRole('link', {name: '2,000 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await expect(filterChip(page, 'Waiting')).toBeVisible();
     await page.goBack();
 
-    await aiSwitch.click();
+    // The whole row is the switch's label, away from its link.
+    await row.getByText('Categorize with AI', {exact: true}).click();
     await expect(aiSwitch).not.toBeChecked();
-    await expect(
-      page.getByText('Off. New transactions stay uncategorized until you choose their category.'),
-    ).toBeVisible();
-    await expect(allowance).toBeHidden();
+    await expect(aiSwitch).toHaveAccessibleDescription(
+      'Off. New transactions stay uncategorized until you choose their category.',
+    );
+    await expect(row.getByRole('link')).toHaveCount(0);
     expect(await pageScrollsSideways(page)).toBe(false);
 
     await page.reload();

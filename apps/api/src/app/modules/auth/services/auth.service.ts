@@ -142,7 +142,7 @@ export class AuthService {
 		await this.twoFactorService.confirmIdentity(account, dto.currentPassword, dto.twoFactorCode);
 
 		const hash = await this.accountService.hashPassword(dto.newPassword);
-		await this.accountService.updateFields(account.id, {password: hash});
+		await this.accountService.updateFields(account.id, {password: hash, passwordChangedAt: new Date()});
 		await this.passwordResetService.revokeForAccount(account.id);
 		await this.sessionService.revokeAllCredentials(account.id, currentSession);
 		await this.securityEmailService.passwordChanged(account);

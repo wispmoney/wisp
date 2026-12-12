@@ -1,41 +1,69 @@
-import {rateLimitDescription} from '@/components/shared/load-failure';
-import {TextBone} from '@/features/dashboard/components/loading';
-import {SettingsRow, SettingsRowButton} from '@/features/settings/components/settings-group';
+import {toast} from 'sonner';
 
+import {rateLimitDescription} from '@/components/shared/load-failure';
+import {PropertyRow} from '@/components/shared/property-list';
+import {TextBone} from '@/features/dashboard/components/loading';
+import {SettingsPickerRow} from '@/features/settings/components/settings-picker-row';
+import {wasToasted} from '@/utils/api';
+
+import {
+  CURRENCY_SAVE_FAILED,
+  useChooseReportingCurrency,
+} from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
-import {ReportingCurrencyDialog} from './reporting-currency-dialog';
+import {CurrencyList} from './currency-list';
 
 export function ReportingCurrencyRow() {
   const {data: settings, isError, error} = useReportingCurrency();
+  const {choose, isPending} = useChooseReportingCurrency();
   if (!settings) {
     return (
-      <SettingsRow
-        label='Main currency'
-        value={
-          isError ? (
-            ["Couldn't load", rateLimitDescription(error)].filter(Boolean).join('. ')
-          ) : (
-            <TextBone className='w-[8em]' />
-          )
-        }
-      />
+      <PropertyRow id='setting-main-currency' label='Main currency'>
+        {isError ? (
+          <span className='text-body-small text-muted-foreground'>
+            {["Couldn't load", rateLimitDescription(error)].filter(Boolean).join('. ')}
+          </span>
+        ) : (
+          <TextBone className='w-[8em]' />
+        )}
+      </PropertyRow>
     );
   }
+  // A currency Wisp can't convert into any more is no choice, so nothing is marked current then.
+  const current = settings.currencyUnavailable ? null : settings.currency;
+  const pick = async (currency: string) => {
+    // Choosing the current currency again only confirms one Wisp suggested.
+    if (currency === current && settings.confirmed) return;
+    try {
+      await choose(currency);
+    } catch (error) {
+      if (!wasToasted(error)) toast.error(CURRENCY_SAVE_FAILED);
+    }
+  };
   return (
-    <ReportingCurrencyDialog
-      settings={settings}
-      trigger={
-        <SettingsRowButton
-          label='Main currency'
-          value={
-            <span data-testid='account-reporting-currency'>
-              {settings.currency ?? 'Not chosen yet'}
-              {settings.recalculating && ' · Recalculating totals…'}
-            </span>
-          }
-          data-testid='edit-reporting-currency-button'
-        />
+    <SettingsPickerRow
+      id='setting-main-currency'
+      label='Main currency'
+      value={
+        <span data-testid='account-reporting-currency'>
+          {settings.currency ?? 'Not chosen yet'}
+          {settings.recalculating && ' · Recalculating totals…'}
+        </span>
       }
-    />
+      saving={isPending}
+      description='Totals and charts add up amounts in this currency. Each account and transaction stays in its own currency.'
+      data-testid='edit-reporting-currency-button'
+    >
+      {(close) => (
+        <CurrencyList
+          settings={settings}
+          value={current}
+          onSelect={(currency) => {
+            close();
+            void pick(currency);
+          }}
+        />
+      )}
+    </SettingsPickerRow>
   );
 }

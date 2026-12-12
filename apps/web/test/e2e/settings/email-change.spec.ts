@@ -1,4 +1,5 @@
 import {faker} from '@faker-js/faker';
+import type {Page} from '@playwright/test';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {
@@ -10,10 +11,13 @@ import {expect, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, boxOf} from '../../utils/layout';
+import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
+const emailForm = (page: Page) => settingsDialog(page).getByRole('region', {name: 'Change email'});
+
 test.describe('Account Settings: Email change', () => {
-  test('should change email through the emailed link', async ({
+  test('Change email opens inside Settings, Back leaves the email as it was, and the change completes through the emailed link', async ({
     page,
     freshAccount,
     accountSettingsPage,
@@ -21,11 +25,23 @@ test.describe('Account Settings: Email change', () => {
     verifyEmailChangePage,
   }) => {
     const newEmail = faker.internet.email().toLowerCase();
+    const form = emailForm(page);
+
+    await accountSettingsPage.navigate();
+    await accountSettingsPage.changeEmailButton.click();
+    await expect(settingsDialog(page).locator('header h2')).toHaveText('Change email');
+    await expect(form).toContainText(freshAccount.email);
+    await expect(accountSettingsPage.newEmailInput).toBeFocused();
+    await page.keyboard.type(newEmail);
+    await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
+    await expect(form).toBeHidden();
+    await expect(accountSettingsPage.changeEmailButton).toBeFocused();
+    await expect(homePage.accountEmail).toHaveText(freshAccount.email);
 
     await accountSettingsPage.requestEmailChange(newEmail, freshAccount.password);
     await expect(accountSettingsPage.emailChangeSentTo).toHaveText(newEmail);
     await accountSettingsPage.emailChangeDoneButton.click();
-    await expect(accountSettingsPage.emailChangeSentTo).toBeHidden();
+    await expect(form).toBeHidden();
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
 
     const message = await EmailUtils.findEmailByRecipient(newEmail);
@@ -70,7 +86,6 @@ test.describe('Account Settings: Email change', () => {
     const newEmail = faker.internet.email().toLowerCase();
     await accountSettingsPage.navigate();
     await accountSettingsPage.changeEmailButton.click();
-    await expect(accountSettingsPage.page.getByRole('dialog')).toContainText(freshAccount.email);
     await accountSettingsPage.newEmailInput.fill(newEmail);
     await accountSettingsPage.emailChangePasswordInput.fill(freshAccount.password);
     await accountSettingsPage.sendVerificationLinkButton.click();
@@ -83,7 +98,7 @@ test.describe('Account Settings: Email change', () => {
     await expect(accountSettingsPage.emailChangePasswordInput).toBeEmpty();
   });
 
-  test('should keep the dialog open while sending, then reset it after closing', async ({
+  test('keeps the form while sending, then starts empty when opened again', async ({
     page,
     freshAccount,
     accountSettingsPage,
@@ -110,11 +125,12 @@ test.describe('Account Settings: Email change', () => {
     await sending;
     try {
       await expect(accountSettingsPage.sendVerificationLinkButton).toBeDisabled();
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toBeVisible();
       await expect(
-        page.getByRole('dialog').getByRole('button', {name: 'Cancel', exact: true}),
+        emailForm(page).getByRole('button', {name: 'Cancel', exact: true}),
       ).toBeDisabled();
+      await expect(settingsDialog(page).getByRole('button', {name: /^Back to /})).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(emailForm(page)).toBeVisible();
     } finally {
       finish();
     }
@@ -129,21 +145,19 @@ test.describe('Account Settings: Email change', () => {
     {name: 'desktop', viewport: {width: 1280, height: 900}},
     {name: 'mobile', viewport: {width: 390, height: 844}},
   ]) {
-    test.describe(`${name} dialog actions`, () => {
+    test.describe(`${name} form actions`, () => {
       test.use({viewport});
 
-      test('should right-align desktop actions and stack primary-first on mobile', async ({
+      test('puts Cancel then the main action on the right on desktop, and the main action on top, full width, on a phone', async ({
         page,
         freshAccount,
         accountSettingsPage,
       }) => {
         await accountSettingsPage.navigate();
         await accountSettingsPage.changeEmailButton.click();
-        const dialog = page.getByRole('dialog');
-        await expect(dialog).toBeVisible();
-        // Relative alignment can pass while everything is still scaled by the opening animation.
-        // Settle it before saving input geometry for the confirmation-screen assertions.
-        await animationsSettled(dialog);
+        await expect(emailForm(page)).toBeVisible();
+        // Relative positions can pass while everything is still scaled by Settings' opening animation.
+        await animationsSettled(settingsDialog(page));
         const cancelButton = page.getByRole('button', {name: 'Cancel', exact: true});
         await expect
           .poll(async () => {
@@ -151,8 +165,9 @@ test.describe('Account Settings: Email change', () => {
             const primary = await boxOf(accountSettingsPage.sendVerificationLinkButton);
             const cancel = await boxOf(cancelButton);
             return name === 'desktop'
-              ? primary.x > cancel.x &&
-                  Math.abs(primary.x + primary.width - input.x - input.width) < 1
+              ? cancel.x < primary.x &&
+                  Math.abs(primary.y - cancel.y) < 1 &&
+                  Math.abs(primary.x + primary.width - (input.x + input.width)) < 1
               : primary.y < cancel.y && Math.abs(primary.width - input.width) < 1;
           })
           .toBe(true);
@@ -167,7 +182,9 @@ test.describe('Account Settings: Email change', () => {
             const done = await boxOf(accountSettingsPage.emailChangeDoneButton);
             const different = await boxOf(accountSettingsPage.useDifferentEmailButton);
             return name === 'desktop'
-              ? done.x > different.x && Math.abs(done.x + done.width - input.x - input.width) < 1
+              ? different.x < done.x &&
+                  Math.abs(done.y - different.y) < 1 &&
+                  Math.abs(done.x + done.width - (input.x + input.width)) < 1
               : done.y < different.y && Math.abs(done.width - input.width) < 1;
           })
           .toBe(true);
@@ -223,7 +240,9 @@ test.describe('Account Settings: Email change', () => {
 
       await accountSettingsPage.requestEmailChange(email, VERIFIED_ACCOUNT_PASSWORD);
 
-      await expect(accountSettingsPage.emailChangeFailedError).toBeVisible();
+      await expect(emailForm(page).getByRole('alert')).toHaveText(
+        "Couldn't send a verification link. Try again.",
+      );
       expect(await countAfterToasts(page, accountSettingsPage.emailChangeFailedError)).toBe(1);
       expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
       await expect(accountSettingsPage.newEmailInput).toHaveValue(email);

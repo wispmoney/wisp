@@ -96,10 +96,6 @@ test('a support banner the operator set shows on Help and atop the Settings sect
   await mockApi(page, '**/accounts/me', createAccount());
   await page.goto('/settings/profile');
   await expect(page.getByTestId('support-banner')).toHaveText(BANNER);
-  await expect(page.getByRole('link', {name: 'Help (opens in a new tab)'})).toHaveAttribute(
-    'href',
-    '/help',
-  );
   await page.goto('/help');
   await expect(page.getByRole('main').getByRole('status')).toHaveText(BANNER);
 });

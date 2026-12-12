@@ -1,10 +1,15 @@
 import type {LucideIcon} from 'lucide-react';
-import {type ComponentProps, type ReactNode, type Ref} from 'react';
+import {type ComponentProps, type ReactNode, type Ref, useId} from 'react';
 
 import {Label} from '@/components/ui/label';
 import {cn} from '@/utils/cn';
 
 const ROW = 'border-b border-border/60';
+
+/** A group's title, and the grey line it sits on, for a group of rows or of links. */
+export const GROUP_TITLE = 'text-body-small font-medium text-muted-foreground';
+export const GROUP_LINE =
+  'flex min-h-9 flex-wrap items-end gap-x-2 border-b border-border/60 pb-1.5';
 
 /** A properties panel value's height, a field's (44px on touch), so every row is as tall as one with a field. */
 export const PROPERTY_VALUE_HEIGHT = 'min-h-8 max-sm:min-h-11 pointer-coarse:min-h-11';
@@ -92,11 +97,10 @@ export function PropertyList({className, ...props}: ComponentProps<'dl'>) {
 }
 
 type PropertyRowProps = {
+  id?: string;
   label: ReactNode;
   /** The field the label names, when the value is a control. */
   htmlFor?: string;
-  /** Under the label: a field's saving state. */
-  status?: ReactNode;
   /** `start` keeps the label level with the first line of a value that grows: a field, then more lines. */
   align?: 'center' | 'start';
   /** The label is the fact itself, a name beside its amount: it takes the room, and the value its own width. */
@@ -107,9 +111,9 @@ type PropertyRowProps = {
 };
 
 export function PropertyRow({
+  id,
   label,
   htmlFor,
-  status,
   align = 'center',
   fill = false,
   children,
@@ -118,6 +122,7 @@ export function PropertyRow({
 }: PropertyRowProps) {
   return (
     <div
+      id={id}
       data-testid={testId}
       className={cn(
         ROW,
@@ -141,7 +146,6 @@ export function PropertyRow({
         ) : (
           label
         )}
-        {status}
       </dt>
       <dd
         className={cn(
@@ -152,5 +156,45 @@ export function PropertyRow({
         {children}
       </dd>
     </div>
+  );
+}
+
+type PropertyGroupProps = {
+  title: ReactNode;
+  /** A muted line under the heading, saying what the rows have in common. */
+  description?: ReactNode;
+  /** A `TextAction` at the end of the heading line, such as "All". */
+  action?: ReactNode;
+  children: ReactNode;
+  'data-testid'?: string;
+};
+
+/** Rows under a grey heading line, the quiet stand-in for a titled card; groups after the first keep a gap above. */
+export function PropertyGroup({
+  title,
+  description,
+  action,
+  children,
+  'data-testid': testId,
+}: PropertyGroupProps) {
+  const headingId = useId();
+  return (
+    <section
+      aria-labelledby={headingId}
+      data-testid={testId}
+      // First in a panel, its title sits level with a first row's label, so switching panels moves nothing.
+      className='mt-8 min-w-0 first:mt-0 first:pt-0.75'
+    >
+      <div className={GROUP_LINE}>
+        <h3 id={headingId} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
+          {title}
+        </h3>
+        {action}
+      </div>
+      {description && (
+        <p className='pt-2 pb-1 text-body-small text-muted-foreground'>{description}</p>
+      )}
+      {children}
+    </section>
   );
 }

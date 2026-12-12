@@ -6,18 +6,16 @@ import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
-import {ResponsiveDialogClose} from '@/components/ui/responsive-dialog';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangePassword} from '../../api/use-change-password';
 import {PasswordChangeDto, passwordChangeDtoSchema} from '../../types/password-change.dto';
+import {SettingsFormActions} from '../settings-form';
+import {useSettingsForm} from '../use-settings-form';
 
-type PasswordChangeFormProps = {
-  setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
-};
-
-export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
+export function PasswordChangeForm() {
+  const {close} = useSettingsForm();
   const form = useForm<PasswordChangeDto>({
     resolver: zodResolver(passwordChangeDtoSchema),
     mode: 'onSubmit',
@@ -36,16 +34,14 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
             passwordMessage: 'Invalid current password.',
           });
         },
-        onSuccess: () => {
-          setIsOpen(false);
-        },
+        onSuccess: close,
       },
     );
   }
 
   return (
     <Form {...form}>
-      <form className='grid items-start gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <FormField
           control={form.control}
           name='currentPassword'
@@ -56,6 +52,7 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
               label='Current password'
               id='current-password'
               autoComplete='current-password'
+              autoFocus
               disabled={isPending}
             />
           )}
@@ -83,21 +80,14 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
             disabled={isPending}
           />
         )}
-        <div className='mt-4 mb-4 flex flex-col justify-end gap-4 md:mb-0 md:flex-row'>
-          <Button
-            type='submit'
-            disabled={isPending}
-            className='order-1 md:order-2'
-            data-testid='change-password-confirm'
-          >
+        <SettingsFormActions>
+          <Button type='submit' disabled={isPending} data-testid='change-password-confirm'>
             {isPending ? <PendingLabel>Changing password…</PendingLabel> : 'Change password'}
           </Button>
-          <ResponsiveDialogClose asChild className='order-2 md:order-1'>
-            <Button variant='outline' type='button'>
-              Cancel
-            </Button>
-          </ResponsiveDialogClose>
-        </div>
+          <Button variant='outline' type='button' onClick={close}>
+            Cancel
+          </Button>
+        </SettingsFormActions>
       </form>
     </Form>
   );

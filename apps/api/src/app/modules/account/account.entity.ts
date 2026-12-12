@@ -90,6 +90,10 @@ export class Account {
 	@Exclude()
 	password: string;
 
+	/** When the password was last set; null for an account whose password was set before Wisp kept this. */
+	@Column({type: 'timestamptz', nullable: true})
+	passwordChangedAt: Date | null;
+
 	/** The authenticator app's TOTP secret, encrypted (`TwoFactorService`); null while two-factor authentication is off. */
 	@Column({type: 'varchar', length: 255, nullable: true})
 	@Exclude()

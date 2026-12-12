@@ -14,6 +14,7 @@ export function toAccountResponse(account: Account): AccountResponse {
 		timeZone: account.timeZone,
 		bankSyncEnabled: account.bankSyncEnabled,
 		twoFactorEnabled: Boolean(account.twoFactorSecret),
+		passwordChangedAt: account.passwordChangedAt?.toISOString() ?? null,
 		isOperator: account.isOperator ?? false,
 		aiCategorizationEnabled: account.aiCategorizationEnabled ?? true,
 		importReminderStep: account.importReminderStep ?? true,

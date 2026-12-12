@@ -89,7 +89,7 @@ export class PasswordResetService {
 		if ((await this.redisClient.getdel(tokenKey)) !== accountId) {
 			throw resetError('invalid_token', PASSWORD_RESET_INVALID_TOKEN);
 		}
-		await this.accountService.updateFields(accountId, {password: hash});
+		await this.accountService.updateFields(accountId, {password: hash, passwordChangedAt: new Date()});
 		await this.revokeForAccount(accountId);
 		await this.sessionService.revokeAllCredentials(accountId, null);
 		await this.securityEmailService.passwordChanged(account);

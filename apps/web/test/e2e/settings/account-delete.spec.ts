@@ -1,4 +1,5 @@
 import {expect, test} from '../../fixtures';
+import {overSettings} from '../../utils/settings';
 
 test.describe('Account Settings: Delete account', () => {
   test('should delete the account after password confirmation', async ({
@@ -26,7 +27,7 @@ test.describe('Account Settings: Delete account', () => {
     });
     await accountSettingsPage.deleteConfirmButton.click();
     await expect(accountSettingsPage.deleteMissingPasswordError).toBeVisible();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(overSettings(page)).toBeVisible();
     expect(deleteRequests).toBe(0);
 
     await accountSettingsPage.deletePasswordInput.fill('typed-then-cancelled');

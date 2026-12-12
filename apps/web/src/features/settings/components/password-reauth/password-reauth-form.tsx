@@ -20,6 +20,7 @@ import {wasToasted} from '@/utils/api';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import type {PasswordReauthDto} from '../../types/password-reauth.dto';
+import {SettingsFormActions} from '../settings-form';
 
 type PasswordReauthFormProps = {
   form: UseFormReturn<PasswordReauthDto>;
@@ -36,9 +37,11 @@ type PasswordReauthFormProps = {
   failure?: string;
   /**
    * `dialog` fills a dialog without its own `ResponsiveDialogBody`: the fields go in a body with `bodyClassName`, the
-   * buttons in the dialog's footer, and a failure shows as an alert.
+   * buttons in the dialog's footer, and a failure shows as an alert. `settings` is a form inside Settings, whose Cancel
+   * calls `onCancel`.
    */
-  layout?: 'inline' | 'dialog';
+  layout?: 'inline' | 'dialog' | 'settings';
+  onCancel?: () => void;
   bodyClassName?: string;
   /** Asks for the two-factor code; by default while two-factor authentication is on. */
   asksForCode?: boolean;
@@ -60,6 +63,7 @@ export function PasswordReauthForm({
   onSubmit,
   failure,
   layout = 'inline',
+  onCancel,
   bodyClassName,
   asksForCode,
 }: PasswordReauthFormProps) {
@@ -87,6 +91,7 @@ export function PasswordReauthForm({
             label={passwordLabel}
             id={`${id}-password`}
             autoComplete='current-password'
+            autoFocus={layout === 'settings'}
             disabled={isPending}
           />
         )}
@@ -113,18 +118,33 @@ export function PasswordReauthForm({
     </Button>
   );
 
+  const failureAlert = rootError && (
+    <Alert role='alert' variant='destructive'>
+      <CircleAlert aria-hidden='true' />
+      <AlertDescription>{rootError}</AlertDescription>
+    </Alert>
+  );
+
   let content: ReactNode;
-  if (layout === 'dialog') {
+  if (layout === 'settings') {
+    content = (
+      <>
+        {fields}
+        {failureAlert}
+        <SettingsFormActions>
+          {submitButton('')}
+          <Button variant='outline' type='button' onClick={onCancel} disabled={isPending}>
+            Cancel
+          </Button>
+        </SettingsFormActions>
+      </>
+    );
+  } else if (layout === 'dialog') {
     content = (
       <>
         <ResponsiveDialogBody className={bodyClassName}>
           {fields}
-          {rootError && (
-            <Alert role='alert' variant='destructive'>
-              <CircleAlert aria-hidden='true' />
-              <AlertDescription>{rootError}</AlertDescription>
-            </Alert>
-          )}
+          {failureAlert}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter className='gap-2'>
           {submitButton('max-sm:h-11 md:order-2')}
@@ -161,7 +181,7 @@ export function PasswordReauthForm({
   return (
     <Form {...form}>
       <form
-        className={layout === 'dialog' ? 'grid gap-4' : 'grid items-start gap-4'}
+        className={layout === 'inline' ? 'grid items-start gap-4' : 'grid gap-4'}
         onSubmit={form.handleSubmit(submit)}
         noValidate
       >

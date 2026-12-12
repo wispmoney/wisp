@@ -4,6 +4,9 @@ import {
   type BankTransactionBreakdown,
   type BankTransactionBreakdownPart,
   type BankTransactionTotals,
+  type ImportReminderList,
+  type NotificationSettings,
+  type ReportingCurrency,
   TAG_COLORS,
   TAG_NAME_MAX_LENGTH,
   type TagWithCount,
@@ -14,18 +17,32 @@ import {join} from 'node:path';
 import {createAccount} from '../../data/account.data';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
+import {IMPORTED_FILES, importSummary} from '../../utils/file-import';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}});
 
 type Counts = Record<string, number>;
+
+const CURRENCY: ReportingCurrency = {
+  currency: 'EUR',
+  confirmed: true,
+  setupRequired: false,
+  currencyUnavailable: false,
+  suggestion: null,
+  connectedCurrencies: ['EUR', 'GBP'],
+  options: ['EUR', 'GBP', 'USD', 'CHF', 'JPY'],
+  recalculating: false,
+};
 
 const data = {
   demo: {
@@ -36,6 +53,7 @@ const data = {
     ] as Counts[],
     allowance: {left: 18_640, max: 20_000, dailyRefill: 100} satisfies AiAllowance,
     waiting: 0,
+    card: 'Example Card · EUR',
   },
   'worst-case': {
     account: createAccount({
@@ -57,8 +75,34 @@ const data = {
     // The allowance config has no upper bound, so a seven-digit maximum is possible.
     allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
     waiting: 987_654,
+    card: 'Gemeinschaftskonto Ferienwohnung Ostseeküste Kreditkartenabrechnung · EUR',
   },
 };
+
+/** Nothing in Settings, or in a list opened over it, is wider than its box or scrolls sideways inside it. */
+async function expectSettingsFits(settings: Locator) {
+  await expect
+    .poll(() =>
+      settings.evaluate((dialog) => {
+        const right = dialog.getBoundingClientRect().right;
+        return Array.from(dialog.querySelectorAll<HTMLElement>('*'))
+          .filter(
+            (element) =>
+              // A code block scrolls its code sideways by design.
+              !element.closest('figure') &&
+              ['auto', 'scroll'].includes(getComputedStyle(element).overflowX) &&
+              element.scrollWidth > element.clientWidth + 0.5,
+          )
+          .concat(
+            Array.from(dialog.querySelectorAll<HTMLElement>('h1, h2, h3, p, button, a')).filter(
+              (element) => element.getBoundingClientRect().right > right + 0.5,
+            ),
+          )
+          .map((element) => element.textContent?.slice(0, 40));
+      }),
+    )
+    .toEqual([]);
+}
 
 function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
   const first = Number(today.slice(0, 4)) - years.length + 1;
@@ -84,9 +128,12 @@ function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
   };
 }
 
+// A switch's target is its whole row (`SwitchRow`), which flips it from anywhere. A link inside a sentence is
+// exempt from target sizes (WCAG 2.5.8, inline).
 const smallTargets = (root: Locator) =>
   root.evaluate((element) =>
-    Array.from(element.querySelectorAll<HTMLElement>('a, button'))
+    Array.from(element.querySelectorAll<HTMLElement>('a, button:not([role="switch"])'))
+      .filter((child) => !child.matches('p a'))
       .filter((child) => child.offsetParent !== null)
       .filter((child) => {
         const box = child.getBoundingClientRect();
@@ -110,7 +157,7 @@ const countFits = (list: Locator) =>
           fits:
             countBox.height <= lineHeight + 0.5 &&
             count.scrollWidth <= count.clientWidth + 0.5 &&
-            countBox.right <= box.right &&
+            countBox.right <= box.right + 0.5 &&
             nameBox.right <= countBox.left,
         };
       })
@@ -128,7 +175,7 @@ async function capture(page: Page, view: string) {
   });
 }
 
-for (const [name, {account, years, allowance, waiting}] of Object.entries(data)) {
+for (const [name, {account, years, allowance, waiting, card}] of Object.entries(data)) {
   for (const {width, theme} of [
     {width: 1440, theme: 'light'},
     {width: 1440, theme: 'dark'},
@@ -138,6 +185,8 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
     {width: 320, theme: 'dark'},
   ] as const) {
     test(`Settings fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
+      // Four sections and four forms, each at two text sizes.
+      test.setTimeout(30_000);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 900});
@@ -145,6 +194,26 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
       await mockJson(page, '**/accounts/me', account);
       await mockJson(page, '**/auth/sessions', []);
       await mockJson(page, '**/accounts/me/ai-allowance', allowance);
+      await mockJson(page, '**/reporting-currency', CURRENCY);
+      await mockJson(page, `${API_URL}/notifications`, {
+        publicKey: 'BExamplePublicKey',
+        preferences: {bankConnections: true},
+      } satisfies NotificationSettings);
+      await mockBankConnections(page, [
+        {...IMPORTED_FILES, bankAccounts: [{...IMPORTED_FILES.bankAccounts[0], name: card}]},
+      ]);
+      await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+      await mockJson(page, `${API_URL}/import-reminders`, {
+        reminders: [
+          {
+            bankAccountId: IMPORTED_FILES.bankAccounts[0].id,
+            lastImportedAt: '2026-11-01T12:00:00.000Z',
+            outOfDate: false,
+            day: 28,
+            paused: false,
+          },
+        ],
+      } satisfies ImportReminderList);
       await mockJson(page, '**/bank-transactions/review-counts', {
         ...HOME_REVIEW_COUNTS,
         waiting,
@@ -156,12 +225,16 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
         return fulfillJson(route, breakdown(years, today));
       });
       const phone = width < 768;
-      const main = page.getByRole('main');
+      const settings = settingsDialog(page);
 
       if (phone) {
         await page.goto('/settings');
-        const list = page.getByRole('navigation', {name: 'Settings sections'});
+        const list = settings.getByRole('navigation', {name: 'Settings sections'});
         await expect(list).toBeVisible();
+        await animationsSettled(settings);
+        // Full screen on phones.
+        expect(await boxOf(settings)).toEqual({x: 0, y: 0, width, height: 900});
+        await expectSettingsFits(settings);
         await capture(page, `list-${name}-${theme}-${width}`);
         await expectNoHorizontalOverflow(page);
         expect.soft(await smallTargets(list)).toEqual([]);
@@ -171,38 +244,93 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
       await expectTheme(page, theme);
       await expect(page.getByTestId('edit-name-button')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      await animationsSettled(settings);
       await capture(page, `profile-${name}-${theme}-${width}`);
       await expectNoHorizontalOverflow(page);
       const actions = [];
-      for (const id of ['edit-name-button', 'change-email-button', 'edit-time-zone-button']) {
+      for (const id of ['edit-name-button', 'change-email-button']) {
         const button = await boxOf(page.getByTestId(id));
-        expect.soft(button.x + button.width, id).toBeLessThanOrEqual(width - 16);
         actions.push({width: Math.round(button.width), right: Math.round(button.x + button.width)});
       }
       expect.soft(new Set(actions.map((action) => JSON.stringify(action))).size).toBe(1);
-      if (phone) expect.soft(await smallTargets(main)).toEqual([]);
+      await expectSettingsFits(settings);
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
       else {
-        const nav = await boxOf(page.getByRole('navigation', {name: 'Settings sections'}));
-        const column = await boxOf(main.getByRole('heading', {level: 2}));
-        expect(column.x).toBeGreaterThan(nav.x + nav.width);
-        expect(Math.abs(column.y - nav.y)).toBeLessThan(8);
+        await animationsSettled(settings);
+        const dialog = await boxOf(settings);
+        expect(dialog.width).toBeLessThanOrEqual(896);
+        expect(dialog.height).toBeLessThanOrEqual(704);
+        const nav = await boxOf(settings.getByRole('navigation', {name: 'Settings sections'}));
+        const title = await boxOf(settings.getByRole('heading', {level: 2, name: 'Profile'}));
+        expect(Math.round(nav.x + nav.width - dialog.x)).toBeLessThanOrEqual(208);
+        expect(title.x).toBeGreaterThan(nav.x + nav.width);
       }
 
+      // Each Profile form fits inside Settings too, at 150% text.
+      await atLargeText(page, async () => {
+        await expectSettingsFits(settings);
+        for (const {button, title} of [
+          {button: 'edit-name-button', title: 'Edit name'},
+          {button: 'change-email-button', title: 'Change email'},
+        ]) {
+          await page.getByTestId(button).click();
+          const form = settings.getByRole('region', {name: title});
+          await expect(form).toBeVisible();
+          await capture(page, `${button}-form-${name}-${theme}-${width}`);
+          await expectSettingsFits(settings);
+          if (phone) expect.soft(await smallTargets(form), title).toEqual([]);
+          await settings.getByRole('button', {name: 'Back to Profile'}).click();
+          await expect(form).toBeHidden();
+        }
+        // Time zone and Main currency are picked from a list over Settings: a dropdown, a sheet on phones.
+        for (const {button, title} of [
+          {button: 'edit-time-zone-button', title: 'Time zone'},
+          {button: 'edit-reporting-currency-button', title: 'Main currency'},
+        ]) {
+          await page.getByTestId(button).click();
+          const list = page.getByRole('dialog', {name: title});
+          await expect(list).toBeVisible();
+          await animationsSettled(list);
+          await capture(page, `${button}-list-${name}-${theme}-${width}`);
+          const box = await boxOf(list);
+          expect.soft(box.x, title).toBeGreaterThanOrEqual(0);
+          expect.soft(box.x + box.width, title).toBeLessThanOrEqual(width);
+          expect.soft(box.y + box.height, title).toBeLessThanOrEqual(900);
+          if (phone) expect.soft(await smallTargets(list), title).toEqual([]);
+          await page.keyboard.press('Escape');
+          await expect(list).toBeHidden();
+          await expect(settings).toBeVisible();
+        }
+      });
+
+      await page.goto('/settings/appearance');
+      await expect(page.getByRole('radio', {name: 'Brand colours'})).toBeVisible();
+      await animationsSettled(settings);
+      await capture(page, `appearance-${name}-${theme}-${width}`);
+      await expectNoHorizontalOverflow(page);
+      await atLargeText(page, () => expectSettingsFits(settings));
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
+
+      await page.goto('/settings/notifications');
+      await expect(page.getByTestId('import-reminder-row')).toBeVisible();
+      await animationsSettled(settings);
+      await capture(page, `notifications-${name}-${theme}-${width}`);
+      await expectNoHorizontalOverflow(page);
+      await atLargeText(page, () => expectSettingsFits(settings));
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
+
       await page.goto('/settings/categories');
-      const list = page.getByRole('region', {name: 'All categories'});
+      const list = page.getByRole('region', {name: 'Transactions per category'});
       await expect(list.getByRole('listitem').first()).toBeVisible();
       await expect(list.locator('[aria-busy]')).toHaveCount(0);
       await capture(page, `categories-${name}-${theme}-${width}`);
       await expectNoHorizontalOverflow(page);
       expect.soft(await countFits(list)).toEqual([]);
-      const allowanceRow = page.getByTestId('ai-allowance');
+      const allowanceRow = page.getByTestId('ai-categorization-row');
       await expect(allowanceRow).toContainText(
         `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} transactions left. It refills by ${allowance.dailyRefill.toLocaleString('en-US')} a day.`,
       );
       await expect(allowanceRow.getByRole('link')).toHaveCount(waiting ? 1 : 0);
-      const bar = await boxOf(allowanceRow.getByRole('progressbar'));
-      const row = await boxOf(allowanceRow);
-      expect.soft(bar.x + bar.width).toBeLessThanOrEqual(row.x + row.width);
       if (phone) expect.soft(await smallTargets(allowanceRow)).toEqual([]);
       if (name === 'worst-case') {
         await expect(list.getByRole('listitem').filter({hasText: 'Groceries'})).toHaveText(
@@ -213,6 +341,88 @@ for (const [name, {account, years, allowance, waiting}] of Object.entries(data))
       expect(errors).toEqual([]);
     });
   }
+}
+
+/** Logged-in devices with long names, IPv6 addresses and places, this device first. */
+const worstSessions = [
+  {
+    id: 'current-session',
+    name: 'Samsung Internet on a Samsung Galaxy Tab S9 Ultra',
+    ip: '2001:db8:1234:5678:9abc:def0:1234:5678',
+    location: 'Sankt Gallenkirch, Vorarlberg, Republik Österreich',
+    isCurrent: true,
+  },
+  {
+    id: 'other-session',
+    name: 'Firefox on Linux',
+    ip: '2001:0db8:85a3:0000:0000:8a2e:0370:7334',
+    location: 'Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch, Wales',
+    isCurrent: false,
+  },
+].map((session) => ({
+  ...session,
+  deviceType: 'tablet',
+  browserType: 'Samsung Internet',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  lastSeenAt: '2026-01-01T00:00:00.000Z',
+}));
+
+for (const {width, theme} of [
+  {width: 1440, theme: 'light'},
+  {width: 1440, theme: 'dark'},
+  {width: 390, theme: 'light'},
+  {width: 320, theme: 'light'},
+  {width: 320, theme: 'dark'},
+] as const) {
+  test(`Security, its password form and a device's confirmation fit long devices at ${width}px in ${theme} at 150% text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await storeTheme(page, theme);
+    await mockJson(page, '**/accounts/me', {...data['worst-case'].account, twoFactorEnabled: true});
+    await mockJson(page, '**/auth/sessions', worstSessions);
+    const phone = width < 768;
+    const settings = settingsDialog(page);
+    await page.goto('/settings/security');
+    await expectTheme(page, theme);
+    const devices = settings.getByRole('region', {name: 'Logged-in devices'});
+    await expect(devices.getByRole('listitem')).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+
+    await atLargeText(page, async () => {
+      await animationsSettled(settings);
+      await capture(page, `security-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await overflowing(devices, 'li > span, li > span > span')).toEqual([]);
+      if (phone) {
+        expect.soft(await smallTargets(devices)).toEqual([]);
+        expect.soft(await smallTargets(page.locator('#setting-password'))).toEqual([]);
+      }
+
+      await page.getByTestId('change-password-button').click();
+      const form = settings.getByRole('region', {name: 'Change password'});
+      await expect(form).toBeVisible();
+      await capture(page, `password-form-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      if (phone) expect.soft(await smallTargets(form)).toEqual([]);
+      await form.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await expect(form).toBeHidden();
+
+      await devices.getByRole('button', {name: `Log out ${worstSessions[1].name}`}).click();
+      const over = overSettings(page);
+      await expect(over).toContainText(worstSessions[1].ip);
+      await animationsSettled(over);
+      await capture(page, `device-confirmation-${theme}-${width}`);
+      const box = await boxOf(over);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(900);
+      expect.soft(await overflowing(over, 'h2, dd, button')).toEqual([]);
+      await over.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await expect(over).toBeHidden();
+    });
+  });
 }
 
 /** One tag per colour with long, unbreakable and non-Latin names and five-digit counts. */
@@ -271,11 +481,18 @@ for (const {width, theme, text} of [
     await expectTheme(page, theme);
     if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
     const [longest, kept] = worstTags;
-    await page.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', {name: 'Edit tag'})).toBeVisible();
-    await animationsSettled(dialog);
+    const settings = settingsDialog(page);
+    const tags = settings.getByRole('region', {name: 'Your tags'});
+    await expect(tags.getByRole('listitem')).toHaveCount(worstTags.length);
+    await animationsSettled(settings);
     await page.evaluate(() => document.fonts.ready);
+    await capture(page, `tags-${theme}-${width}-${text}`);
+    await expectSettingsFits(settings);
+    if (width < 768) expect.soft(await smallTargets(settings)).toEqual([]);
+
+    await settings.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
+    const dialog = settings.getByRole('region', {name: 'Edit tag'});
+    await expect(dialog).toBeVisible();
 
     const colours = dialog.getByRole('radio');
     await expect(colours).toHaveCount(TAG_COLORS.length);
@@ -283,25 +500,149 @@ for (const {width, theme, text} of [
     expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
     if (width < 640) for (const box of boxes) expect.soft(box.height).toBeGreaterThanOrEqual(44);
     expect.soft(await overflowing(dialog, '[role="radiogroup"], form > *')).toEqual([]);
+    await expectSettingsFits(settings);
     await expectNoHorizontalOverflow(page);
     await capture(page, `tag-edit-${theme}-${width}-${text}`);
 
     await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
-    const keptOption = dialog.getByRole('option', {name: kept.name, exact: true});
+    const merge = settings.getByRole('region', {name: 'Merge tag'});
+    await merge.getByRole('combobox', {name: 'Merge into'}).click();
+    const picker = page.getByRole('dialog', {name: 'Merge into'});
+    const keptOption = picker.getByRole('option', {name: kept.name, exact: true});
     await expect(keptOption).toBeVisible();
-    await animationsSettled(dialog);
-    expect.soft(await overflowing(dialog, '[role="option"]')).toEqual([]);
+    await animationsSettled(picker);
+    expect.soft(await overflowing(picker, '[role="option"]')).toEqual([]);
+    await expectSettingsFits(picker);
     await expectNoHorizontalOverflow(page);
     await capture(page, `tag-merge-${theme}-${width}-${text}`);
 
     await keptOption.click();
-    await expect(dialog.getByTestId('merge-count')).toHaveText(
-      `${kept.transactionCount.toLocaleString('en')} to 150,000 transactions`,
-    );
-    const confirm = dialog.getByRole('button', {name: `Merge into ${kept.name}`});
+    await expect(picker).toBeHidden();
+    await expect(merge.getByTestId('merge-result')).toContainText('150,000 transactions');
+    const confirm = merge.getByRole('button', {name: 'Merge tag', exact: true});
     await expect(confirm).toBeEnabled();
-    expect.soft(await overflowing(dialog, 'button, li, [data-testid="merge-count"]')).toEqual([]);
+    expect.soft(await overflowing(merge, 'button, dl > div')).toEqual([]);
+    await expectSettingsFits(settings);
     await expectNoHorizontalOverflow(page);
     await capture(page, `tag-merge-confirm-${theme}-${width}-${text}`);
+    if (width < 768) expect.soft(await smallTargets(merge)).toEqual([]);
+  });
+}
+
+const worstAccountName = data['worst-case'].card.split(' · ')[0];
+/** Imports into long-named accounts, the newest still holding rows to look at. */
+const worstImports = Array.from({length: 7}, (_, index) =>
+  importSummary({
+    id: `00000000-0000-4000-8000-00000000070${index}`,
+    filesCount: 12,
+    rowsAdded: 98_765,
+    rowsDoubtful: index === 0 ? 4_321 : 0,
+    createdAt: `2026-11-0${index + 1}T08:00:00.000Z`,
+    accounts: [
+      {...importSummary().accounts[0], name: worstAccountName},
+      {...importSummary().accounts[0], id: '00000000-0000-4000-8000-0000000007ff', name: 'Lisbon'},
+    ],
+  }),
+);
+const worstToken = {
+  id: '00000000-0000-4000-8000-000000000702',
+  name: 'W'.repeat(100),
+  prefix: 'wisp_pat_example',
+  scopes: ['read'],
+  createdAt: '2026-01-02T12:00:00.000Z',
+  lastUsedAt: '2026-01-03T12:30:00.000Z',
+  expiresAt: '2027-01-02T12:00:00.000Z',
+};
+
+for (const {width, theme} of [
+  {width: 1440, theme: 'light'},
+  {width: 1440, theme: 'dark'},
+  {width: 390, theme: 'light'},
+  {width: 320, theme: 'light'},
+  {width: 320, theme: 'dark'},
+] as const) {
+  test(`Your data and Integrations, the new token form and a token's confirmation fit long names at ${width}px in ${theme} at 150% text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await storeTheme(page, theme);
+    await mockJson(page, '**/accounts/me', data['worst-case'].account);
+    await mockBankConnections(page, [IMPORTED_FILES]);
+    await mockJson(page, `${API_URL}/bank-imports`, {imports: worstImports, mapper: false});
+    await mockJson(page, `${API_URL}/data-exports/latest`, {
+      export: {
+        id: '00000000-0000-4000-8000-000000000703',
+        status: 'ready',
+        createdAt: '2026-11-30T08:00:00.000Z',
+        expiresAt: '2026-12-01T08:00:00.000Z',
+      },
+    });
+    await mockJson(page, `${API_URL}/personal-access-tokens`, [worstToken]);
+    const phone = width < 768;
+    const settings = settingsDialog(page);
+
+    await page.goto('/settings/data');
+    await expectTheme(page, theme);
+    await expect(settings.getByTestId('bank-import-row')).toHaveCount(5);
+    await expect(settings.getByText('Your file is ready')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    if (width === 390) {
+      // "Downloading…" is wider than "Download", and the line beside it stays one line tall.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/data-exports/*/file', async (route) => {
+        await held;
+        await route.fulfill({status: 500});
+      });
+      const line = settings.getByText(/^Available until/);
+      const before = (await boxOf(line)).height;
+      await settings.getByRole('button', {name: 'Download', exact: true}).click();
+      try {
+        await expect(settings.getByRole('button', {name: 'Downloading…'})).toBeVisible();
+        expect((await boxOf(line)).height).toBe(before);
+      } finally {
+        release();
+      }
+      await expect(settings.getByRole('button', {name: 'Download', exact: true})).toBeVisible();
+    }
+    await atLargeText(page, async () => {
+      await animationsSettled(settings);
+      await capture(page, `data-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      await expectNoHorizontalOverflow(page);
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
+    });
+
+    await page.goto('/settings/integrations');
+    const tokens = settings.getByRole('region', {name: 'Access tokens'});
+    await expect(tokens.getByTestId('access-token-row')).toHaveCount(1);
+    await atLargeText(page, async () => {
+      await animationsSettled(settings);
+      await capture(page, `integrations-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      if (phone) expect.soft(await smallTargets(settings)).toEqual([]);
+
+      await tokens.getByRole('button', {name: 'New token'}).click();
+      const form = settings.getByRole('region', {name: 'New access token'});
+      await expect(form).toBeVisible();
+      await capture(page, `new-token-form-${theme}-${width}`);
+      await expectSettingsFits(settings);
+      if (phone) expect.soft(await smallTargets(form)).toEqual([]);
+      await form.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await expect(form).toBeHidden();
+
+      await tokens.getByRole('button', {name: `Revoke ${worstToken.name}`}).click();
+      const over = overSettings(page);
+      await expect(over).toContainText(worstToken.prefix);
+      await animationsSettled(over);
+      await capture(page, `token-confirmation-${theme}-${width}`);
+      const box = await boxOf(over);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.y + box.height).toBeLessThanOrEqual(900);
+      expect.soft(await overflowing(over, 'h2, dd, button')).toEqual([]);
+      await over.getByRole('button', {name: 'Cancel', exact: true}).click();
+      await expect(over).toBeHidden();
+    });
   });
 }

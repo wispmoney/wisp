@@ -1,6 +1,7 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {animationsSettled, expectTheme, expectWholeRowTarget, storeTheme} from '../../utils/layout';
+import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -19,7 +20,10 @@ test.beforeEach(async ({page}) => {
   await page.route('**/accounts/me', (route) => route.fulfill({json: account}));
 });
 
-test('session details wrap long IPv6 and location values on a phone', async ({page}) => {
+test('a logged-in device and its log-out confirmation wrap long IPv6 and location values on a phone', async ({
+  page,
+}) => {
+  const location = 'An unusually long example city, region and country name';
   await page.route('**/auth/sessions', (route) =>
     route.fulfill({
       json: [
@@ -27,7 +31,7 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
           id: 'example-session',
           name: 'Safari on a phone',
           ip: '2001:db8:1234:5678:1234:5678:1234:5678',
-          location: 'An unusually long example city and country',
+          location,
           deviceType: 'mobile',
           browserType: 'Safari',
           createdAt: '2026-01-01T00:00:00.000Z',
@@ -39,9 +43,25 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
   );
   await page.goto('/settings/security');
   const row = page.getByTestId('session-card');
-  await expectWholeRowTarget(row);
-  await row.click();
-  const dialog = page.getByRole('dialog');
+  await expect(row).toContainText(location);
+  await animationsSettled(settingsDialog(page));
+  const logOut = row.getByRole('button', {name: 'Log out Safari on a phone', exact: true});
+  // The detail line wraps within its row and never runs under Log out.
+  const detail = await row.getByText(location).evaluate((element) => ({
+    box: element.getBoundingClientRect().toJSON() as DOMRect,
+    lines: Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)),
+    overflows: element.scrollWidth > element.clientWidth,
+  }));
+  const button = (await logOut.boundingBox())!;
+  expect(
+    detail.box.right <= button.x || detail.box.bottom <= button.y,
+    'detail clear of Log out',
+  ).toBe(true);
+  expect(detail.lines).toBeGreaterThan(1);
+  expect(detail.overflows).toBe(false);
+  expect((await logOut.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await logOut.tap();
+  const dialog = overSettings(page);
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('data-vaul-drawer', '');
   await expect
@@ -56,12 +76,15 @@ test('session details wrap long IPv6 and location values on a phone', async ({pa
     scroll: element.scrollWidth,
   }));
   expect(widths.scroll).toBeLessThanOrEqual(widths.content);
-  await dialog.getByRole('button', {name: 'Close', exact: true}).tap();
+  await dialog.getByRole('button', {name: 'Cancel', exact: true}).tap();
   await expect(dialog).toBeHidden();
-  await expect(row).toBeFocused();
+  await expect(settingsDialog(page)).toBeVisible();
+  await expect(logOut).toBeFocused();
 });
 
-test('a pending name save can be closed without cancelling the save', async ({page}) => {
+test('a pending name save keeps running when its form is left, and the form opened again waits for it', async ({
+  page,
+}) => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
   await page.route('**/accounts/me', async (route) => {
@@ -71,25 +94,29 @@ test('a pending name save can be closed without cancelling the save', async ({pa
   });
   await page.goto('/settings/profile');
   const edit = page.getByTestId('edit-name-button');
+  const settings = settingsDialog(page);
   await expect(edit).toBeVisible();
+  await animationsSettled(settings);
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await edit.tap();
-  const dialog = page.getByRole('dialog');
-  // Measure once the drawer has slid in: mid-slide, its box carries rounding from the moving transform.
-  await animationsSettled(dialog);
+  const form = settings.getByRole('region', {name: 'Edit name'});
+  await expect(form).toBeVisible();
   await page.getByTestId('name-input').fill('Another Example');
   const save = page.getByTestId('save-name-button');
   expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await save.tap();
-  await expect(
-    dialog.locator('form').getByRole('button', {name: 'Close', exact: true}),
-  ).toBeEnabled();
-  await dialog.locator('form').getByRole('button', {name: 'Close', exact: true}).click();
-  await expect(dialog).toBeHidden();
+  await expect(form.getByRole('button', {name: 'Close', exact: true})).toBeEnabled();
+  await settings.getByRole('button', {name: 'Back to Profile'}).tap();
+  await expect(form).toBeHidden();
+  // Opened again, the form waits for the save still running, then shows the saved name.
+  await edit.tap();
+  await expect(save).toBeDisabled();
   release();
   await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
+  await expect(page.getByTestId('name-input')).toHaveValue('Another Example');
+  await settings.getByRole('button', {name: 'Back to Profile'}).tap();
   await expect(page.getByTestId('current-account-name')).toHaveText('Another Example');
-  await expect(page.getByTestId('edit-name-button')).toBeFocused();
+  await expect(edit).toBeFocused();
 });
 
 test('a successful name save returns keyboard focus to Edit', async ({page}) => {
@@ -101,7 +128,7 @@ test('a successful name save returns keyboard focus to Edit', async ({page}) => 
   await page.getByTestId('edit-name-button').click();
   await page.getByTestId('name-input').fill('Another Example');
   await page.getByTestId('save-name-button').click();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(settingsDialog(page).getByRole('region', {name: 'Edit name'})).toBeHidden();
   await expect(page.getByTestId('edit-name-button')).toBeFocused();
 });
 

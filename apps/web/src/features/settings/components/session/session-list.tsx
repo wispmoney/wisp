@@ -1,13 +1,13 @@
 import {CloudOff} from 'lucide-react';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
+import {PropertyGroup} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 
 import {useGetSessions} from '../../api/use-get-sessions';
-import {SettingsGroup, SettingsList} from '../settings-group';
 import {SessionCard} from './session-card';
 import {SessionRevokeAllDialog} from './session-revoke-all-dialog';
 
@@ -23,28 +23,20 @@ export function SessionList() {
   const hasOthers = ordered.some((session) => !session.isCurrent);
 
   return (
-    <SettingsGroup
-      id='active-sessions-heading'
-      title='Active sessions'
-      description={
-        sessions === undefined
-          ? 'Devices logged in to your account.'
-          : `${sessions.length} ${sessions.length === 1 ? 'device' : 'devices'} logged in to your account.`
-      }
-    >
+    <PropertyGroup title='Logged-in devices' action={hasOthers && <SessionRevokeAllDialog />}>
       {isError && sessions === undefined ? (
         <LoadErrorState
           size='section'
-          title="Couldn't load sessions"
+          title="Couldn't load devices"
           error={error}
           onRetry={refetch}
         />
       ) : (
-        <div className='space-y-3'>
+        <>
           {isError && sessions !== undefined && (
-            <Alert role='status' variant='destructive'>
+            <Alert role='status' variant='destructive' className='mt-3'>
               <CloudOff aria-hidden='true' />
-              <AlertTitle>{"Couldn't refresh sessions"}</AlertTitle>
+              <AlertTitle>{"Couldn't refresh devices"}</AlertTitle>
               <AlertDescription>
                 Showing the last loaded list. {rateLimit ?? 'Try again to refresh it.'}
               </AlertDescription>
@@ -55,17 +47,16 @@ export function SessionList() {
               </AlertAction>
             </Alert>
           )}
-          {isPending && <Skeleton className='h-16 w-full rounded-lg border bg-card' />}
+          {isPending && <Skeleton className='mt-2 h-14 w-full rounded-lg' />}
           {ordered.length > 0 && (
-            <SettingsList>
+            <ul>
               {ordered.map((session) => (
                 <SessionCard key={session.id} session={session} />
               ))}
-              {hasOthers && <SessionRevokeAllDialog />}
-            </SettingsList>
+            </ul>
           )}
-        </div>
+        </>
       )}
-    </SettingsGroup>
+    </PropertyGroup>
   );
 }

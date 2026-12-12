@@ -1,4 +1,10 @@
-import {type QueryClient, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {
   BankTransaction,
   BankTransactionBulkTagResult,
@@ -153,13 +159,37 @@ export const useCreateTag = () => {
   return {createTag: mutateAsync, isPending};
 };
 
+const UPDATE_TAG_KEY = ['tags', 'update'];
+const MERGE_TAG_KEY = ['tags', 'merge'];
+const DELETE_TAG_KEY = ['tags', 'delete'];
+
+const changedTag = (variables: unknown) =>
+  typeof variables === 'string' ? variables : (variables as {id?: Tag['id']} | undefined)?.id;
+
+/**
+ * Whether a save, merge or deletion of this tag is still running, from any form: one closed while it ran included, so
+ * the tag opened again waits for it.
+ */
+export const useTagChanging = (id: Tag['id'], action?: 'update' | 'merge' | 'delete') =>
+  useIsMutating({
+    predicate: (mutation) => {
+      const [scope, kind] = mutation.options.mutationKey ?? [];
+      return (
+        scope === 'tags' &&
+        (action === undefined || kind === action) &&
+        changedTag(mutation.state.variables) === id
+      );
+    },
+  }) > 0;
+
 export const useUpdateTag = () => {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<Tag, HttpError, TagUpdateRequest & {id: Tag['id']}>({
+  const {mutateAsync} = useMutation<Tag, HttpError, TagUpdateRequest & {id: Tag['id']}>({
+    mutationKey: UPDATE_TAG_KEY,
     mutationFn: ({id, ...body}) => api.patch<Tag>(`/tags/${id}`, body satisfies TagUpdateRequest),
     onSuccess: () => refreshTagged(queryClient),
   });
-  return {updateTag: mutateAsync, isPending};
+  return {updateTag: mutateAsync};
 };
 
 export const useMergeTag = () => {
@@ -169,6 +199,7 @@ export const useMergeTag = () => {
     HttpError,
     TagMergeRequest & {id: Tag['id']}
   >({
+    mutationKey: MERGE_TAG_KEY,
     mutationFn: ({id, intoTagId}) =>
       api.post<TagWithCount>(`/tags/${id}/merge`, {intoTagId} satisfies TagMergeRequest),
     onSuccess: () => refreshTagged(queryClient),
@@ -179,6 +210,7 @@ export const useMergeTag = () => {
 export const useDeleteTag = () => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<void, HttpError, Tag['id']>({
+    mutationKey: DELETE_TAG_KEY,
     mutationFn: (id) => api.delete<void>(`/tags/${id}`),
     onSuccess: () => refreshTagged(queryClient),
   });

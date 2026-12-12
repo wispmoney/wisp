@@ -5,7 +5,6 @@ import {type MouseEvent, useState} from 'react';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
-import {SettingsList} from '@/features/settings/components/settings-group';
 import {cn} from '@/utils/cn';
 
 import type {useBankImports} from '../api/use-bank-imports';
@@ -31,12 +30,10 @@ export function ImportsList({
   if (!imports) {
     if (isFetching)
       return (
-        <SettingsList>
-          <ul role='status' aria-label='Loading imports' className='divide-y'>
-            <ImportRowSkeleton />
-            <ImportRowSkeleton />
-          </ul>
-        </SettingsList>
+        <ul role='status' aria-label='Loading imports'>
+          <ImportRowSkeleton />
+          <ImportRowSkeleton />
+        </ul>
       );
     if (!isError) return null;
     return (
@@ -49,24 +46,32 @@ export function ImportsList({
     );
   }
   if (imports.length === 0)
-    return <p className='text-body-small text-muted-foreground'>No imports yet</p>;
+    return (
+      <p className='py-3 text-body-small text-muted-foreground'>
+        No imports yet. Import a statement file from your bank to add its transactions.
+      </p>
+    );
   const shown = showAll ? imports : imports.slice(0, SHOWN);
 
   return (
-    <SettingsList>
-      <ul className='divide-y' data-testid='bank-imports-list'>
+    <>
+      <ul data-testid='bank-imports-list'>
         {shown.map((summary) => (
-          <li key={summary.id}>
-            <ImportRow summary={summary} onOpen={(event) => onOpen(summary, event)} />
+          <li key={summary.id} className='border-b border-border/60'>
+            <ImportRow
+              summary={summary}
+              className='px-0'
+              onOpen={(event) => onOpen(summary, event)}
+            />
           </li>
         ))}
       </ul>
       {!showAll && imports.length > SHOWN && (
-        <Button variant='row' onClick={() => setShowAll(true)}>
+        <Button variant='row' className='border-t-0 px-0' onClick={() => setShowAll(true)}>
           Show all {imports.length.toLocaleString()}
         </Button>
       )}
-    </SettingsList>
+    </>
   );
 }
 
@@ -77,10 +82,12 @@ export function ImportsList({
 export function ImportRow({
   summary,
   except,
+  className,
   onOpen,
 }: {
   summary: BankImportSummary;
   except?: string;
+  className?: string;
   onOpen: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const known = useKnownAccounts();
@@ -101,6 +108,7 @@ export function ImportRow({
       className={cn(
         ROW,
         'w-full text-left hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+        className,
       )}
     >
       <span aria-hidden='true' className={IMPORT_TILE}>
@@ -124,7 +132,7 @@ export function ImportRow({
 
 function ImportRowSkeleton() {
   return (
-    <li aria-hidden='true' className={ROW}>
+    <li aria-hidden='true' className={cn(ROW, 'border-b border-border/60 px-0')}>
       <Bone className='size-9 rounded-full' />
       <span className='min-w-0'>
         <span className='block text-body'>

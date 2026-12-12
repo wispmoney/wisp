@@ -35,6 +35,7 @@ import {
   getAutomaticSyncProblemForConnection,
   isConsentEndingSoon,
 } from '@/features/banking/utils/bank-sync-status';
+import {useSettingsView} from '@/features/settings/utils/settings-address';
 import {useBankSync} from '@/hooks/use-current-account';
 import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
@@ -115,12 +116,26 @@ function BadgeLabel({label, badge}: {label: string; badge: NavBadge}) {
   return <span className='sr-only'>{`${label}, ${badge.label}`}</span>;
 }
 
+/**
+ * The router marks a Link current whenever the address holds the link's own search, so Home would stay marked under
+ * a Settings opened over it. A page link names `settings` as absent, which an open Settings never matches.
+ */
+const PAGE_LINK = {
+  search: {settings: undefined},
+  activeOptions: {explicitUndefined: true},
+} as const;
+
 function useIsActive() {
   // The location being opened, which Link also marks: matchRoute keeps the previous page until the next one loads.
   const pathname = useLocation({select: (location) => location.pathname});
+  // While Settings is open over a page, Settings is what the navigation marks.
+  const settingsOpen = useSettingsView() !== undefined;
   // Home only matches itself; every other item covers its subtree.
   return (item: NavItem) =>
-    item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`);
+    !settingsOpen &&
+    (item.to === '/'
+      ? pathname === '/'
+      : pathname === item.to || pathname.startsWith(`${item.to}/`));
 }
 
 function HomeLink({
@@ -157,9 +172,7 @@ export function AppSidebar() {
   const badgeOf = useNavBadges();
   const {open, wide} = useSidebar();
   const expandable = wide && !open;
-  const settingsActive = useLocation({
-    select: (location) => location.pathname.startsWith('/settings'),
-  });
+  const settingsActive = useSettingsView() !== undefined;
 
   return (
     <Sidebar data-testid='app-sidebar'>
@@ -195,7 +208,7 @@ export function AppSidebar() {
               return (
                 <SidebarMenuItem key={item.to}>
                   <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-                    <Link to={item.to} aria-current={active ? 'page' : undefined}>
+                    <Link to={item.to} {...PAGE_LINK} aria-current={active ? 'page' : undefined}>
                       <span className='relative grid shrink-0 place-items-center'>
                         <item.icon className='size-4' aria-hidden='true' />
                         {badge && (
@@ -333,6 +346,7 @@ export function AppTabBar() {
             <li key={item.to} className='min-w-0'>
               <Link
                 to={item.to}
+                {...PAGE_LINK}
                 aria-current={active ? 'page' : undefined}
                 data-tab=''
                 data-arrived={active && arriving === item.to ? '' : undefined}

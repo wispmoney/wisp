@@ -4,6 +4,7 @@ import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -26,27 +27,43 @@ const session = (id: string, isCurrent: boolean) => ({
 // Phone width, so every settings dialog renders as a drawer above the tab bar.
 test.use({viewport: {width: 390, height: 850}, storageState: {cookies: [], origins: []}});
 
+const token = {
+  id: '00000000-0000-4000-8000-000000000002',
+  name: 'Example integration',
+  prefix: 'wisp_pat_example',
+  scopes: ['read'],
+  createdAt: '2026-01-02T12:00:00.000Z',
+  lastUsedAt: null,
+  expiresAt: null,
+};
+
 test.beforeEach(async ({page}) => {
   await page.route('**/accounts/me', (route) => route.fulfill({json: account}));
   await page.route('**/auth/sessions', (route) =>
     route.fulfill({json: [session('current', true), session('other', false)]}),
   );
+  await page.route(`${API_URL}/data-exports/latest`, (route) =>
+    route.fulfill({json: {export: null}}),
+  );
+  await page.route(`${API_URL}/personal-access-tokens`, (route) => route.fulfill({json: [token]}));
 });
 
 const drawers: {path: string; trigger: string; current?: boolean; cancel?: string}[] = [
-  {path: '/settings/profile', trigger: 'edit-name-button'},
-  {path: '/settings/profile', trigger: 'change-email-button'},
   {path: '/settings/data', trigger: 'delete-account-button'},
-  {path: '/settings/security', trigger: 'change-password-button'},
+  {path: '/settings/data', trigger: 'data-export-button'},
+  {path: '/settings/integrations', trigger: 'revoke-token-button'},
   {path: '/settings/security', trigger: 'revoke-all-sessions-button'},
-  {path: '/settings/security', trigger: 'session-card', current: true, cancel: 'Close'},
-  {path: '/settings/security', trigger: 'session-card', current: false, cancel: 'Close'},
+  {path: '/settings/security', trigger: 'log-out-session-button', current: true},
+  {path: '/settings/security', trigger: 'log-out-session-button', current: false},
 ];
 
 const triggerOf = (page: Page, {trigger, current}: (typeof drawers)[number]) =>
   current === undefined
     ? page.getByTestId(trigger)
-    : page.getByTestId(trigger).and(page.locator(`[data-current-session="${current}"]`));
+    : page
+        .getByTestId('session-card')
+        .and(page.locator(`[data-current-session="${current}"]`))
+        .getByTestId(trigger);
 
 for (const drawer of drawers) {
   const {path, trigger: testId, cancel = 'Cancel'} = drawer;
@@ -74,7 +91,7 @@ for (const drawer of drawers) {
 
       const trigger = triggerOf(page, drawer);
       await trigger.click();
-      const dialog = page.getByRole('dialog');
+      const dialog = overSettings(page);
       await expect(dialog).toBeVisible();
       expect(await readPlacement()).toEqual(before);
       await expect(
@@ -106,7 +123,7 @@ for (const drawer of drawers) {
     await page.goto(path);
     const trigger = triggerOf(page, drawer);
     await trigger.click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await expect(dialog).toBeVisible();
     await animationsSettled(dialog);
     const bounds = await dialog.boundingBox();
@@ -123,24 +140,59 @@ for (const drawer of drawers) {
   });
 }
 
+const motionOf = (dialog: Locator) =>
+  dialog.evaluate((element) => ({
+    animation: getComputedStyle(element).animationName,
+    transition: getComputedStyle(element).transitionDuration,
+  }));
+
 for (const width of [390, 1024]) {
-  test(`settings dialogs respect reduced motion at ${width}px`, async ({page}) => {
+  test(`Settings and the dialogs over it respect reduced motion at ${width}px`, async ({page}) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
     await page.setViewportSize({width, height: 850});
-    await page.goto('/settings/profile');
-    const trigger = page.getByTestId('edit-name-button');
+    await page.goto('/settings/data');
+    const still = (motion: Awaited<ReturnType<typeof motionOf>>) =>
+      motion.animation === 'none' &&
+      motion.transition.split(',').every((duration) => parseFloat(duration) === 0);
+    expect(still(await motionOf(settingsDialog(page)))).toBe(true);
+    const trigger = page.getByTestId('delete-account-button');
     await trigger.click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await expect(dialog).toBeVisible();
-    const motion = await dialog.evaluate((element) => ({
-      animation: getComputedStyle(element).animationName,
-      transition: getComputedStyle(element).transitionDuration,
-    }));
-    expect(motion.animation).toBe('none');
-    expect(motion.transition.split(',').every((duration) => parseFloat(duration) === 0)).toBe(true);
+    expect(still(await motionOf(dialog))).toBe(true);
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`Settings takes focus as it opens, keeps it inside, and gives it back to its opener at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 850});
+    await page.goto('/help');
+    const gear = (
+      width < 768 ? page.getByTestId('app-phone-header') : page.getByTestId('app-sidebar')
+    ).getByRole('link', {name: 'Settings', exact: true});
+    await gear.focus();
+    await page.keyboard.press('Enter');
+    const settings = settingsDialog(page);
+    await expect(settings).toBeVisible();
+    await animationsSettled(settings);
+    await expectOnCard(settings);
+    await expect(settings).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(settings.locator(':focus')).toHaveCount(1);
+    for (let step = 0; step < 40; step++) {
+      await page.keyboard.press('Tab');
+      await expect(settings.locator(':focus')).toHaveCount(1);
+    }
+    await page.keyboard.press('Shift+Tab');
+    await expect(settings.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(settings).toBeHidden();
+    await expect(gear).toBeFocused();
   });
 }
 
@@ -154,17 +206,22 @@ const tags: TagWithCount[] = Array.from({length: 24}, (_, index) => ({
 async function openMergePicker(page: Page) {
   await page.route(`${API_URL}/tags`, (route) => route.fulfill({json: tags}));
   await page.goto('/settings/tags');
-  const trigger = page.getByRole('button', {name: /^Example tag 1 \d+ transactions?$/});
+  const settings = settingsDialog(page);
+  const trigger = settings.getByRole('button', {name: /^Example tag 1 \d+ transactions?$/});
   await trigger.click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
-  await expect(dialog.getByRole('heading', {name: 'Merge Example tag 1'})).toBeVisible();
-  await animationsSettled(dialog);
-  const list = dialog
-    .locator('[data-radix-scroll-area-viewport]')
-    .filter({has: page.getByRole('listbox')})
-    .last();
-  return {trigger, dialog, list};
+  await settings
+    .getByRole('region', {name: 'Edit tag'})
+    .getByRole('button', {name: 'Merge into another tag'})
+    .click();
+  const dialog = settings.getByRole('region', {name: 'Merge tag'});
+  await animationsSettled(settings);
+  const settingsTop = (await boxOf(settings)).y;
+  const field = dialog.getByRole('combobox', {name: 'Merge into'});
+  await field.click();
+  const picker = page.getByRole('dialog', {name: 'Merge into'});
+  await expect(picker.getByRole('option')).toHaveCount(tags.length - 1);
+  await animationsSettled(picker);
+  return {trigger, settings, settingsTop, dialog, field, picker};
 }
 
 const scrollTopOf = (list: Locator) => list.evaluate((element) => element.scrollTop);
@@ -179,13 +236,20 @@ const settled = (list: Locator) => {
   };
 };
 
-for (const dismissal of ['Escape', 'Close'] as const) {
-  test(`the Tags merge picker scrolls by wheel and touch inside its drawer and closes on ${dismissal}`, async ({
+for (const {name, viewport, dismissal} of [
+  {name: 'dropdown', viewport: {width: 1280, height: 720}, dismissal: 'Escape'},
+  {name: 'sheet', viewport: {width: 390, height: 844}, dismissal: 'Back'},
+] as const) {
+  test(`the Tags merge ${name} scrolls by wheel and touch over Settings, and ${dismissal} then leaves the merge`, async ({
     page,
     browserName,
   }) => {
-    const {trigger, dialog, list} = await openMergePicker(page);
-    const drawerTop = (await boxOf(dialog)).y;
+    await page.setViewportSize(viewport);
+    const {trigger, settings, settingsTop, dialog, field, picker} = await openMergePicker(page);
+    const list =
+      name === 'dropdown'
+        ? picker.locator('[data-radix-scroll-area-viewport]')
+        : picker.getByRole('listbox');
 
     await list.hover();
     await page.mouse.wheel(0, 300);
@@ -214,13 +278,23 @@ for (const dismissal of ['Escape', 'Close'] as const) {
 
     await list.hover();
     await page.mouse.wheel(0, 3000);
-    await expect(dialog.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
-    expect((await boxOf(dialog)).y).toBe(drawerTop);
+    await expect(picker.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
+    // By test id: an open sheet hides Settings behind it from roles.
+    expect((await boxOf(page.getByTestId('settings-dialog'))).y).toBe(settingsTop);
 
-    if (dismissal === 'Escape') await page.keyboard.press('Escape');
-    else await dialog.getByRole('button', {name: 'Close', exact: true}).click();
-    await expect(dialog).toBeHidden();
-    await expect(trigger).toBeFocused();
+    // The first Escape closes only the list.
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(field).toBeFocused();
+
+    if (dismissal === 'Escape') {
+      await page.keyboard.press('Escape');
+      await expect(settings).toBeHidden();
+    } else {
+      await settings.getByRole('button', {name: 'Back to Tags'}).click();
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
   });
 }
 
@@ -228,23 +302,20 @@ test('the Tags merge picker fits a short phone viewport and reaches its last tag
   page,
 }) => {
   await page.setViewportSize({width: 568, height: 320});
-  const {trigger, dialog, list} = await openMergePicker(page);
-  const bounds = await boxOf(dialog);
+  const {trigger, settings, dialog, field, picker} = await openMergePicker(page);
+  const bounds = await boxOf(picker);
   expect(bounds.y).toBeGreaterThanOrEqual(0);
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(320);
-  // The list starts low in the short drawer: wheel over its visible top, as a person would.
-  const top = await boxOf(list);
-  await page.mouse.move(top.x + top.width / 2, top.y + 20);
+  await picker.getByRole('listbox').hover();
   await page.mouse.wheel(0, 3000);
-  await expect
-    .poll(() => list.evaluate((e) => e.scrollTop + e.clientHeight >= e.scrollHeight - 1))
-    .toBe(true);
-  // A wheel gesture stays with the list it started in; the next one moves the drawer's body to the list's end.
-  await page.mouse.wheel(0, 3000);
-  await expect(dialog.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
-  const close = dialog.getByRole('button', {name: 'Close', exact: true});
-  await expect(close).toBeInViewport({ratio: 1});
-  await close.click();
+  const last = picker.getByRole('option', {name: 'Example tag 24'});
+  await expect(last).toBeInViewport({ratio: 1});
+  await last.click();
+  await expect(picker).toBeHidden();
+  await expect(field).toHaveText('Example tag 24');
+  const back = settings.getByRole('button', {name: 'Back to Tags'});
+  await expect(back).toBeInViewport({ratio: 1});
+  await back.click();
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
 });

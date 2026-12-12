@@ -1,5 +1,6 @@
+import {TextAction} from '@/components/shared/text-action';
+
 import {useRevokeAllSessions} from '../../api/use-revoke-all-sessions';
-import {SettingsRowButton} from '../settings-group';
 import {ConfirmActionDialog} from './confirm-action-dialog';
 
 export function SessionRevokeAllDialog() {
@@ -8,21 +9,22 @@ export function SessionRevokeAllDialog() {
   return (
     <ConfirmActionDialog
       trigger={
-        <SettingsRowButton
-          label='Log out all other sessions'
-          tone='destructive'
+        <TextAction
+          className='-my-1 -mr-2 ml-auto shrink-0'
           data-testid='revoke-all-sessions-button'
-        />
+        >
+          Log out other devices
+        </TextAction>
       }
-      title='Log out other sessions'
-      description='Log out every session except this one?'
+      title='Log out other devices'
+      description='Log out every device except this one?'
       confirmLabel='Log out others'
       pendingLabel='Logging out…'
       confirmVariant='destructive'
       confirmTestId='revoke-all-sessions-button-confirm'
       isPending={isPending}
       onConfirm={revokeAllSessions}
-      failureMessage="Couldn't log out the other sessions. Try again."
+      failureMessage="Couldn't log out the other devices. Try again."
     />
   );
 }

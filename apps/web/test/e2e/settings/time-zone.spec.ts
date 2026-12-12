@@ -1,10 +1,13 @@
-import type {Locator} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {expect, test} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
-import {animationsSettled} from '../../utils/layout';
+import {animationsSettled, layoutShifts} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
+import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
+
+const timeZoneList = (page: Page) => page.getByRole('dialog', {name: 'Time zone'});
 
 const readRows = (current: Locator) =>
   current.evaluate((row) => {
@@ -33,8 +36,6 @@ test.describe('Account Settings: Time zone', () => {
       await verifyEmailPage.inputCodeAndSubmit(await EmailUtils.getVerificationCode(email));
       await homePage.expectToBeOnPage();
       await homePage.expectUserLoggedIn();
-
-      await homePage.settingsLink.click();
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Lisbon');
     });
   });
@@ -46,19 +47,30 @@ test.describe('Account Settings: Time zone', () => {
       await expect(homePage.accountEmail).toHaveText(freshAccount.email);
     });
 
-    test('searches the list, saves the chosen zone and keeps it after reload', async ({
+    test('opens a list on the current zone, searches it, Escape leaves the zone as it was, and a chosen zone is saved and kept after reload', async ({
       page,
       accountSettingsPage,
     }) => {
       // An account created without a browser zone has the default one, marked in the list.
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       await accountSettingsPage.editTimeZoneButton.click();
-      const dialog = page.getByRole('dialog');
-      const current = dialog.getByRole('button', {name: 'Europe/Amsterdam'});
+      const list = timeZoneList(page);
+      await expect(list).toContainText(
+        'Reminders, alerts and the times in emails follow this time zone.',
+      );
+      // The list opens as wide as its field, with the search unfocused until Tab reaches it.
+      await expect(list).toBeFocused();
+      await animationsSettled(list);
+      expect((await list.boundingBox())!.width).toBeCloseTo(
+        (await accountSettingsPage.editTimeZoneButton.boundingBox())!.width,
+        0,
+      );
+      await page.keyboard.press('Tab');
+      await expect(accountSettingsPage.timeZoneSearch).toBeFocused();
+      const current = list.getByRole('button', {name: 'Europe/Amsterdam'});
       await expect(current).toHaveAttribute('aria-current', 'true');
-      await expect(current).toBeFocused();
       await expect(current).toBeInViewport();
-      await animationsSettled(dialog);
+      await animationsSettled(list);
       expect(await readRows(current)).toEqual({height: 36, gap: 2});
       const next = current.locator('xpath=ancestor::li/following-sibling::li[1]/button');
       expect(await rowTint(current)).toBe('selection');
@@ -69,12 +81,17 @@ test.describe('Account Settings: Time zone', () => {
       await expect.poll(() => rowTint(next)).toBe('hover');
       expect(await rowTint(current)).toBe('selection');
       await accountSettingsPage.timeZoneSearch.fill('no such place');
-      await expect(dialog.getByText('No time zone called "no such place"')).toBeVisible();
+      await expect(list.getByText('No time zone called "no such place"')).toBeVisible();
 
       await accountSettingsPage.timeZoneSearch.fill('new york');
-      await dialog.getByRole('button', {name: 'America/New York'}).click();
+      await page.keyboard.press('Escape');
+      await expect(list).toBeHidden();
+      await expect(settingsDialog(page)).toBeVisible();
+      await expect(accountSettingsPage.editTimeZoneButton).toBeFocused();
+      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
 
-      await expect(dialog).toBeHidden();
+      await accountSettingsPage.chooseTimeZone('new york', 'America/New York');
+      await expect(list).toBeHidden();
       await expect(accountSettingsPage.timeZone).toHaveText('America/New York');
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
@@ -85,58 +102,52 @@ test.describe('Account Settings: Time zone', () => {
     test.describe('on a phone', () => {
       test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-      test('opens the sheet on the current zone without focusing the search, and its × closes it', async ({
+      test('opens a sheet on the current zone without focusing the search', async ({
         page,
         accountSettingsPage,
       }) => {
-        await accountSettingsPage.editTimeZoneButton.click();
+        await accountSettingsPage.editTimeZoneButton.tap();
 
-        const sheet = page.getByRole('dialog');
-        const current = sheet.getByRole('button', {name: 'Europe/Amsterdam'});
-        await expect(current).toBeFocused();
+        const list = timeZoneList(page);
+        const current = list.getByRole('button', {name: 'Europe/Amsterdam'});
         await expect(current).toBeInViewport();
         await expect(accountSettingsPage.timeZoneSearch).not.toBeFocused();
-        await animationsSettled(sheet);
+        await animationsSettled(list);
         expect(await readRows(current)).toMatchObject({height: 44, gap: 2});
 
-        await sheet.getByRole('button', {name: 'Close', exact: true}).tap();
-        await expect(sheet).toBeHidden();
-        await expect(accountSettingsPage.editTimeZoneButton).toBeFocused();
+        await list.getByRole('button', {name: 'Close'}).tap();
+        await expect(list).toBeHidden();
+        await expect(settingsDialog(page)).toBeVisible();
         await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       });
     });
 
-    test('reports a failed save once: inside the open list, or as a toast once it has closed', async ({
+    test('a saving zone reads Saving… in its field without moving the row, keeps its list shut, and a failed save is reported once as a toast', async ({
       page,
       accountSettingsPage,
     }) => {
-      let hold: Promise<void> | null = null;
       let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
       await page.route('**/accounts/me', async (route) => {
         if (route.request().method() !== 'PATCH') return route.fallback();
-        await hold;
+        await held;
         return route.fulfill({status: 500, json: {message: 'Internal server error'}});
       });
 
-      await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
-
-      const dialog = page.getByRole('dialog');
-      await expect(dialog.getByRole('alert')).toHaveText(
-        "Couldn't save your time zone. Try again.",
-      );
-      expect(
-        await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
-      ).toBe(1);
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
-      await expect(dialog).toBeVisible();
-      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
-
-      hold = new Promise<void>((resolve) => (release = resolve));
+      const row = settingsDialog(page).locator('#setting-time-zone');
+      const label = row.getByText('Time zone', {exact: true});
+      const before = {row: await row.boundingBox(), label: await label.boundingBox()};
       try {
-        await dialog.getByRole('button', {name: 'Europe/Helsinki'}).click();
-        await expect(dialog.getByRole('alert')).toHaveCount(0);
-        await page.keyboard.press('Escape');
-        await expect(dialog).toBeHidden();
+        await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
+        await expect(timeZoneList(page)).toBeHidden();
+        await expect(accountSettingsPage.editTimeZoneButton).toHaveText('Saving…');
+        expect(
+          layoutShifts(before, {row: await row.boundingBox(), label: await label.boundingBox()}),
+        ).toEqual([]);
+        await expect(accountSettingsPage.editTimeZoneButton).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        );
       } finally {
         release();
       }

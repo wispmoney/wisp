@@ -1,140 +1,45 @@
+import {PropertyRow} from '@/components/shared/property-list';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
-import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useTheme} from '@/hooks/use-theme';
 import {Theme} from '@/providers/theme-context';
 import {cn} from '@/utils/cn';
 
-import {PREVIEW_OPTION_CLASS} from '../utils/preview-option';
-
-const OPTIONS: {value: Theme; label: string}[] = [
-  {value: 'light', label: 'Light'},
-  {value: 'dark', label: 'Dark'},
-  {value: 'system', label: 'System'},
+const OPTIONS: {value: Theme; label: string; swatch: string}[] = [
+  {value: 'light', label: 'Light', swatch: 'bg-(--swatch-light)'},
+  {value: 'dark', label: 'Dark', swatch: 'bg-(--swatch-dark)'},
+  {
+    value: 'system',
+    label: 'System',
+    swatch: 'swatch-system',
+  },
 ];
-
-function DesktopMiniature() {
-  return (
-    <span className='flex size-full gap-1.5 p-1.5'>
-      <span className='flex w-1/5 flex-col gap-1 pt-0.5'>
-        <span className='mb-1 size-1.5 rounded-xs bg-(--preview-accent)' />
-        <span className='h-1.5 rounded-xs bg-(--preview-content)' />
-        <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
-        <span className='h-1 w-2/3 rounded-full bg-(--preview-muted)' />
-        <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
-      </span>
-      <span className='flex flex-1 flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-content) p-1'>
-        <span className='grid grid-cols-2 gap-1'>
-          <MiniCard />
-          <MiniCard />
-        </span>
-        <span className='flex flex-1 flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-surface) p-1'>
-          <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
-          <span className='h-1 w-2/3 rounded-full bg-(--preview-muted)' />
-          <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
-        </span>
-      </span>
-    </span>
-  );
-}
-
-function MiniCard() {
-  return (
-    <span className='flex flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-surface) p-1'>
-      <span className='h-1 w-1/2 rounded-full bg-(--preview-muted)' />
-      <span className='h-1.5 w-3/4 rounded-full bg-(--preview-text)' />
-    </span>
-  );
-}
-
-function PhoneMiniature() {
-  return (
-    <span className='flex size-full flex-col bg-(--preview-content)'>
-      <span className='flex flex-1 flex-col gap-1.5 p-1.5'>
-        <span className='flex flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-surface) p-1.5'>
-          <span className='h-1 w-1/2 rounded-full bg-(--preview-muted)' />
-          <span className='h-1.5 w-3/4 rounded-full bg-(--preview-text)' />
-          <span className='mt-1 h-1.5 w-1/3 rounded-full bg-(--preview-accent)' />
-        </span>
-        <span className='flex flex-col gap-1 rounded-xs border border-(--preview-border) bg-(--preview-surface) p-1.5'>
-          <span className='h-1 w-3/4 rounded-full bg-(--preview-muted)' />
-          <span className='h-1 w-2/3 rounded-full bg-(--preview-muted)' />
-        </span>
-      </span>
-      <span className='flex h-1/8 items-center justify-around border-t border-(--preview-border)'>
-        <span className='size-1.5 rounded-full bg-(--preview-accent)' />
-        <span className='size-1.5 rounded-full bg-(--preview-muted)' />
-        <span className='size-1.5 rounded-full bg-(--preview-muted)' />
-        <span className='size-1.5 rounded-full bg-(--preview-muted)' />
-      </span>
-    </span>
-  );
-}
-
-function Miniature({
-  palette,
-  phone,
-  className,
-}: {
-  palette: 'light' | 'dark';
-  phone: boolean;
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn(`theme-preview-${palette} absolute inset-0 bg-(--preview-page)`, className)}
-    >
-      {phone ? <PhoneMiniature /> : <DesktopMiniature />}
-    </span>
-  );
-}
-
-function Preview({theme, phone}: {theme: Theme; phone: boolean}) {
-  return (
-    <span
-      aria-hidden='true'
-      className={cn(
-        'relative block w-full overflow-hidden border',
-        phone ? 'mx-auto aspect-[9/16] max-w-24 rounded-lg' : 'aspect-[16/10] rounded-md',
-      )}
-    >
-      {theme === 'system' ? (
-        <>
-          {/* Half and half, split corner to corner, the device deciding which shows: dark underneath, light over the top
-              left. A gradient mask with a one-pixel blend draws the split smoothly, where a clip path steps; aimed at
-              the bottom right corner, its middle runs from the bottom left corner to the top right one. */}
-          <Miniature palette='dark' phone={phone} />
-          <Miniature
-            palette='light'
-            phone={phone}
-            className='[mask-image:linear-gradient(to_bottom_right,black_calc(50%_-_0.5px),transparent_calc(50%_+_0.5px))]'
-          />
-        </>
-      ) : (
-        <Miniature palette={theme} phone={phone} />
-      )}
-    </span>
-  );
-}
 
 export function ThemeSwitcher() {
   const {theme, setTheme} = useTheme();
-  const phone = useIsMobile();
 
   return (
-    <ToggleGroup
-      type='single'
-      aria-labelledby='theme-heading'
-      value={theme}
-      // Radix clears the value when the active item is clicked again; keep a theme selected.
-      onValueChange={(value) => value && setTheme(value as Theme)}
-      className='grid grid-cols-3 items-stretch gap-2'
-    >
-      {OPTIONS.map(({value, label}) => (
-        <ToggleGroupItem key={value} value={value} className={PREVIEW_OPTION_CLASS}>
-          <Preview theme={value} phone={phone} />
-          {label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+    // On a phone the options and their swatches need the row's whole width, so the label goes above them.
+    <PropertyRow label='Theme' className='max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:py-2'>
+      <ToggleGroup
+        type='single'
+        variant='segment'
+        size='segment'
+        aria-label='Theme'
+        value={theme}
+        // Radix clears the value when the active item is clicked again; keep a theme selected.
+        onValueChange={(value) => value && setTheme(value as Theme)}
+        className='w-fit flex-wrap justify-start'
+      >
+        {OPTIONS.map(({value, label, swatch}) => (
+          <ToggleGroupItem key={value} value={value}>
+            <span
+              aria-hidden='true'
+              className={cn('size-5 shrink-0 rounded-full border border-input', swatch)}
+            />
+            {label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </PropertyRow>
   );
 }

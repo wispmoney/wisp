@@ -27,10 +27,10 @@ at its top end. The wordmark sets "wisp" in Manrope ExtraBold, outlined to paths
 it with the symbol, side by side or stacked. The app shows the symbol (`src/assets/logo.tsx`), the
 open sidebar the horizontal lockup.
 
-The app icons use a shaded depth version, everything else the flat one. Keep clear space of one
-front-strip width all round. The split (`split` on the symbol) shows only from 40 px up, never in favicons.
+The app icons use a shaded depth version, everything else the flat one. Keep one front-strip width
+clear around it. The split (`split` on the symbol) shows only from 40 px up, never in favicons.
 
-Logo files are copied from the approved masters: never redraw, recolour or decorate the mark. The
+Logo files copy the approved masters: never redraw, recolour or decorate the mark (Appearance's samples recolour it). The
 icons are listed in `config/app-icons.ts`. The browser's theme colour is each theme's phone page
 colour; the manifest sets none (`docs/pwa.md`).
 
@@ -106,8 +106,8 @@ Headline figures (a balance, a transaction's amount) are `numeric` display sizes
 Spacing is Tailwind's 4px scale: card padding `p-4`, cards `gap-3` apart, columns inside a card
 `gap-4` apart. A heading has its description just under, content below, a side action overhanging.
 
-The shell puts one content column beside the sidebar, or under a phone header above a tab bar;
-Settings uses a narrower one. From `md` content scrolls in a `content` card 8px inside the
+The shell puts one content column beside the sidebar, or under a phone header above a tab bar.
+From `md` content scrolls in a `content` card 8px inside the
 window (`SidebarInset`), 24px in; phones have none. Scrollbars rest at 3:1
 (`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
@@ -165,19 +165,19 @@ serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal
 more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
-for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
+for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text, inside the saving field.
 
 ### Toggles and segmented controls
 
-Pick-one buttons are a `ToggleGroup`; chosen preview tiles add a 2px `primary` edge. Separate
-segments (interval, view, amount range, file type) are `segment`, `secondary` when chosen, `segmentFit` sharing a row's width. A
+Pick-one buttons are a `ToggleGroup`. Separate
+segments (interval, view, amount range, file type, theme) are `segment`, `secondary` when chosen, `segmentFit` sharing a row's width. A
 `Checkbox` is a circle, ticked or dashed when mixed; a pick-one list (`PickOneList`) shows a bare tick instead.
 
 ### Cards and grouped surfaces
 
 `Card` (`src/components/ui/card.tsx`) is a flat bordered surface; a table card aligns its header and
-first column with the card's padding. Grouped lists (settings) are one bordered
-list of divided rows; one long feed (Transactions) runs them edge to edge with no card. A card is one
+first column with the card's padding. Grouped rows (Settings) sit under a `PropertyGroup` line with
+no card; one long feed (Transactions) runs them edge to edge with no card. A card is one
 record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields
@@ -220,10 +220,9 @@ non-default order included: icon and value ("First +2"), a value with a panel ed
 ### Overlays
 
 `ResponsiveDialog` is a `Dialog` on desktop (`side`: right `Sheet`) and a bottom `Drawer` on phones.
-One control closes it (`dismiss`): Cancel beside the confirm button, or only a corner × labelled
-Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
-Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
-it drags. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
+One control closes it (`dismiss`): Cancel then confirm on the right (every pair; stacked on phones, confirm on
+top), or only a corner × labelled Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
+Escape, clicking outside and swiping down close any overlay; every bottom overlay is a dragging `Drawer`. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
 
 Details open at their address: a `DetailsRail` card from `lg`, else a `Drawer` or
 `ResponsiveDialog`; a right `Sheet` floats 8px in; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside.
@@ -284,31 +283,31 @@ a large icon on its own.
   nothing yet), never the action.
 - **Gaps.** A one-line gap in a list stays plain muted text.
 - **Actions.** Outline buttons by default; a ghost button for a second, wider way out (Search all
-  dates). The primary button only for the page's only action (Connect a bank, Create token).
+  dates). The primary button only for the page's only action (Connect a bank).
 - **First run.** A list's nothing-yet state may preview static rows in the row shape, hidden from
   assistive technology and never pulsing.
 
 ### Navigation
 
-Navigation is a quiet index without breadcrumbs; the title and active item say where you are.
+Navigation is a quiet index without breadcrumbs.
 
 - **Desktop (`md` up):** the shadcn `Sidebar`, collapsing to icons (kept per device), with Add data
   as its one `primary` action, unshipped pages dimmed ("Coming soon" in `faint`) and only Settings
   in its footer.
 - **Phones:** a sticky header and a bottom tab bar, padded for the safe area, with toasts above it.
   The open tab has a pill and a semibold label.
-  Sub-pages show back and a centred title; Settings' back returns where it was opened.
+  Sub-pages show back and a centred title.
 - **Pages to read:** Help, the privacy notice and Terms use
   `src/features/support/components/document-layout.tsx`, not the app shell, in a new tab.
 - **Badges:** the uncategorized count on Transactions, a `warning` dot on Accounts for a bank that needs
   attention; the link's name says what each means.
 
-### Settings lists and forms
+### Settings
 
-Settings are grouped rows built from `src/features/settings/components/settings-group.tsx` and
-`SwitchRow`, with
-the screen rules in `docs/settings-screens.md`. Log out and Delete account are `destructive` rows,
-and account deletion is its own group.
+Settings is a dialog over the current page, 896 by 704px with a 208px section list; on phones,
+full screen, titles in `text-page-title`. Forms open inside it, yes/no confirmations over it
+(`docs/settings-screens.md`). Sections are quiet rows, not cards: `PropertyRow`, `PropertyGroup`,
+`ChangeRow` and flush `SwitchRow`. Log out and Delete account are `destructive`.
 
 ## Writing
 

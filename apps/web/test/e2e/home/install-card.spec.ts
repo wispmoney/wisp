@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
+import {mockJson} from '../../utils/api-mocks';
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -59,8 +60,9 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.goto('/');
     await expect(toDoRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
 
-    await page.getByTestId('app-phone-header').getByRole('link', {name: 'Settings'}).click();
-    await expect(page).toHaveURL(/\/settings$/);
+    await mockJson(page, '**/bank-connections/aspsps', []);
+    await page.getByTestId('app-tab-bar').getByRole('link', {name: 'Accounts'}).click();
+    await expect(page).toHaveURL(/\/accounts$/);
     await page.evaluate(() => localStorage.setItem('wisp-install-card-dismissed', '1'));
     await page.getByTestId('app-tab-bar').getByRole('link', {name: 'Home'}).click();
     await expect(toDoRows(page).first()).toContainText('3 uncategorized');

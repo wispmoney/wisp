@@ -10,6 +10,7 @@ export function createAccount(overrides: Partial<Account> = {}): Account {
     timeZone: 'Europe/Amsterdam',
     bankSyncEnabled: true,
     twoFactorEnabled: false,
+    passwordChangedAt: null,
     isOperator: false,
     aiCategorizationEnabled: true,
     importReminderStep: true,

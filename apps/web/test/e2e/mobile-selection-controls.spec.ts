@@ -4,6 +4,7 @@ import {createAccount} from '../data/account.data';
 import {mockSyntheticHome} from '../data/home-history.data';
 import {expect, test} from '../fixtures';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../utils/layout';
+import {settingsDialog} from '../utils/settings';
 import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({
@@ -65,11 +66,17 @@ test.beforeEach(async ({page}) => {
 async function openExpirationSelect(page: Page) {
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
   await page.goto('/settings/integrations');
-  await page.getByRole('button', {name: 'Create token', exact: true}).click();
-  const select = page.getByRole('dialog').getByRole('combobox', {name: 'Expiration'});
+  await page.getByRole('button', {name: 'New token', exact: true}).click();
+  const select = settingsDialog(page).getByRole('combobox', {name: 'Expiration'});
   await expect(select).toHaveText('90 days');
   return select;
 }
+
+/** The field's options: a sheet of radios on a phone, a dropdown's options on a wider screen. */
+const expirationOption = (page: Page, name: string) =>
+  page.viewportSize()!.width < 768
+    ? page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio', {name, exact: true})
+    : page.getByRole('option', {name, exact: true});
 
 test('touch date selection offers finger-sized ranges and, under Custom, a full seven-column calendar on a narrow phone', async ({
   page,
@@ -134,14 +141,14 @@ for (const width of [320, 820]) {
     await animationsSettled(page.getByRole('dialog'));
     if (width < 640) expect((await boxOf(trigger)).height).toBeGreaterThanOrEqual(44);
     await trigger.tap();
-    const option = page.getByRole('option', {name: '1 year', exact: true});
+    const option = expirationOption(page, '1 year');
     await expect(option).toBeVisible();
     await expect.poll(async () => (await boxOf(option)).height).toBeGreaterThanOrEqual(44);
     await option.tap();
     await expect(trigger).toHaveText('1 year');
     await trigger.tap();
-    await page.getByRole('option', {name: '1 year', exact: true}).tap();
-    await expect(page.getByRole('listbox')).toBeHidden();
+    await option.tap();
+    await expect(option).toBeHidden();
     expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual([
       8,
     ]);
@@ -267,8 +274,8 @@ test('reduced-motion touch selections commit quietly', async ({page}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   const size = await openExpirationSelect(page);
   await size.tap();
-  await expect(page.getByRole('listbox')).toHaveCSS('animation-name', 'none');
-  await page.getByRole('option', {name: '1 year', exact: true}).tap();
+  await expect(page.getByRole('dialog', {name: 'Expiration'})).toHaveCSS('animation-name', 'none');
+  await expirationOption(page, '1 year').tap();
   await expect(size).toHaveText('1 year');
   await page.goto('/transactions');
   const drawer = await openTransactionFilter(page, 'Categories');
@@ -296,9 +303,10 @@ for (const support of ['unavailable', 'restricted']) {
       });
     }, support);
     await size.tap();
-    await page.getByRole('option', {name: '1 year', exact: true}).tap();
+    await expirationOption(page, '1 year').tap();
     await expect(size).toHaveText('1 year');
-    await page.getByRole('dialog').getByRole('button', {name: 'Cancel', exact: true}).tap();
+    await settingsDialog(page).getByRole('button', {name: 'Cancel', exact: true}).tap();
+    await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).tap();
     await page.getByRole('link', {name: 'Transactions'}).tap();
     const drawer = await openTransactionFilter(page, 'Categories');
     await swipeFilterUp(page);
@@ -315,7 +323,7 @@ test('cancelled touch selection leaves the value unchanged and keyboard selectio
   test.skip(browserName !== 'chromium', 'Touches are sent through Chromium CDP.');
   const size = await openExpirationSelect(page);
   await size.tap();
-  const option = page.getByRole('option', {name: '1 year', exact: true});
+  const option = expirationOption(page, '1 year');
   await expect.poll(async () => (await boxOf(option)).height).toBeGreaterThanOrEqual(44);
   const box = await boxOf(option);
   const touch = await page.context().newCDPSession(page);
@@ -325,11 +333,8 @@ test('cancelled touch selection leaves the value unchanged and keyboard selectio
   });
   await touch.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []});
   await touch.detach();
-  await expect(option).toHaveAttribute('data-state', 'unchecked');
-  await expect(page.getByRole('option', {name: '90 days', exact: true})).toHaveAttribute(
-    'data-state',
-    'checked',
-  );
+  await expect(option).toHaveAttribute('aria-checked', 'false');
+  await expect(expirationOption(page, '90 days')).toBeChecked();
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
     [],
   );
@@ -383,8 +388,8 @@ test('pending touch token creation keeps its expiration locked and quiet', async
     return route.fulfill({json: []});
   });
   await page.goto('/settings/integrations');
-  await page.getByRole('button', {name: 'Create token', exact: true}).tap();
-  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', {name: 'New token', exact: true}).tap();
+  const dialog = settingsDialog(page);
   await dialog.getByRole('textbox', {name: 'Name', exact: true}).fill('Example client');
   await dialog.getByLabel('Your password', {exact: true}).fill('example-password');
   const expiration = dialog.getByRole('combobox', {name: 'Expiration'});

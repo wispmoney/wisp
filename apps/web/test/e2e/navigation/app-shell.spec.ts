@@ -12,6 +12,7 @@ import {
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
+import {settingsDialog} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -205,8 +206,10 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await sidebar.getByRole('link', {name: 'Settings'}).click();
   await expect(page).toHaveURL(/\/settings\/profile$/);
   await expect(page).toHaveTitle('Settings · Wisp');
-  await expect(page.getByRole('heading', {level: 1})).toHaveText('Settings');
+  await expect(settingsDialog(page)).toBeVisible();
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+  await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).click();
+  await expect(page).toHaveURL(/\/insights(?:\?|$)/);
 
   // Under the pointer, the symbol gives way to the expand icon in the same box, and a click opens the sidebar.
   const [logo, expandIcon] = [expand.locator('svg').first(), expand.locator('svg').nth(1)];

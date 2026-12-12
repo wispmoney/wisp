@@ -8,7 +8,8 @@ import {Check, Plus} from 'lucide-react';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
-import {PickerTrigger} from '@/components/shared/picker-trigger';
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
+import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
 import {PropertyRow} from '@/components/shared/property-list';
 import {
   Command,
@@ -22,7 +23,6 @@ import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {BankLogo} from '@/features/banking/components/bank-logo';
-import {PickerSheetContent} from '@/features/banking/components/picker-sheet-content';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
@@ -74,6 +74,16 @@ export function AccountBankPicker({
     }
   };
 
+  const value = () => {
+    if (saving) return <PickerSaving />;
+    if (!shown) return <span className='truncate text-muted-foreground'>Choose a bank</span>;
+    return (
+      <span className='flex min-w-0 items-center gap-2'>
+        <BankChoiceLogo name={shown} artwork={artwork} className='size-5' />
+        <span className='truncate'>{shown}</span>
+      </span>
+    );
+  };
   const trigger = (
     <PickerTrigger
       id={id}
@@ -83,14 +93,7 @@ export function AccountBankPicker({
       data-testid='account-bank-picker'
       className='max-sm:h-11 pointer-coarse:h-11'
     >
-      {shown ? (
-        <span className='flex min-w-0 items-center gap-2'>
-          <BankChoiceLogo name={shown} artwork={artwork} className='size-5' />
-          <span className='truncate'>{shown}</span>
-        </span>
-      ) : (
-        <span className='truncate text-muted-foreground'>Choose a bank</span>
-      )}
+      {value()}
     </PickerTrigger>
   );
   const choices = (
@@ -105,15 +108,8 @@ export function AccountBankPicker({
   );
 
   return (
-    <PropertyRow
-      label='Bank'
-      htmlFor={id}
-      status={
-        <span role='status' aria-live='polite' className='block text-label'>
-          {saving ? 'Saving…' : ''}
-        </span>
-      }
-    >
+    <PropertyRow label='Bank' htmlFor={id}>
+      <SavingAnnouncement saving={saving} />
       {sheet ? (
         <Drawer open={open} onOpenChange={openChange}>
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>

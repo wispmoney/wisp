@@ -3,61 +3,6 @@ import {ComponentPropsWithoutRef, ReactNode, forwardRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
-type SettingsGroupProps = {
-  id: string;
-  title: string;
-  description?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-};
-
-export function SettingsGroup({id, title, description, action, children}: SettingsGroupProps) {
-  return (
-    <section aria-labelledby={id}>
-      {/* The description sits 2px under its title and the content 12px below; an action overhangs instead of
-          stretching the heading. */}
-      <div className='mb-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3'>
-        <h2 id={id} className='min-w-0 text-card-title'>
-          {title}
-        </h2>
-        {description && (
-          <p className='col-start-1 mt-0.5 text-body-small text-muted-foreground'>{description}</p>
-        )}
-        {action && (
-          <div className='col-start-2 row-span-2 row-start-1 flex h-0 items-center self-center'>
-            {action}
-          </div>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-export function SettingsList({children}: {children: ReactNode}) {
-  return <div className='divide-y overflow-hidden rounded-lg border bg-card'>{children}</div>;
-}
-
-type SettingsRowProps = {
-  label: ReactNode;
-  value?: ReactNode;
-  /** Shown under the value, such as a link to the items the row counts. */
-  children?: ReactNode;
-  'data-testid'?: string;
-};
-
-export function SettingsRow({label, value, children, 'data-testid': testId}: SettingsRowProps) {
-  return (
-    <div className='min-h-16 px-4 py-3' data-testid={testId}>
-      <p className='text-body font-medium'>{label}</p>
-      {value && (
-        <p className='mt-0.5 text-body-small wrap-break-word text-muted-foreground'>{value}</p>
-      )}
-      {children}
-    </div>
-  );
-}
-
 type SettingsRowButtonProps = Omit<ComponentPropsWithoutRef<'button'>, 'value'> & {
   label: ReactNode;
   value?: ReactNode;
