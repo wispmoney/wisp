@@ -20,7 +20,6 @@ import type {
   SpendingPace,
   TagWithCount,
 } from '@wisp/contracts';
-import {createHash} from 'node:crypto';
 
 import {fulfillJson, mockBankConnections, mockJson} from '../utils/api-mocks';
 import {createAccount} from './account.data';
@@ -146,11 +145,12 @@ const RUNNING = HOME_TODAY.slice(0, 7);
 
 export const EMPLOYER = 'INCOME:example employer';
 export const BONUS_SOURCE = 'INCOME:example bonus';
-/** A source's merchant group; one named by its display name, for want of a merchant key, has none. */
-export const sourceGroup = (key: string) =>
-  key.startsWith('INCOME:')
-    ? `k_${createHash('md5').update(key.slice('INCOME:'.length)).digest('hex')}`
-    : null;
+const SOURCE_GROUPS: Record<string, string> = {
+  [EMPLOYER]: `k_${'e1'.repeat(16)}`,
+  [BONUS_SOURCE]: `k_${'b1'.repeat(16)}`,
+};
+/** A source's merchant group; any source but these two has none, as one without a merchant key. */
+export const sourceGroup = (key: string): string | null => SOURCE_GROUPS[key] ?? null;
 /** The employer's logo with `sourceLogos`; the bonus never has one, so it shows its category's icon. */
 export const EMPLOYER_LOGO = `/merchant-logos/00000000-0000-4000-8000-0000000000e1/${'e'.repeat(64)}`;
 const LOGO_PNG = Buffer.from(
