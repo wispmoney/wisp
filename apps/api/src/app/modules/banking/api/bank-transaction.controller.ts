@@ -29,8 +29,10 @@ import type {
 	BankTransactionSummary,
 	BankTransactionTotals,
 	BankTransactionsResponse,
+	OneOffPurchases,
 	PeriodSpending,
 	SpendingPace,
+	StandsOut,
 } from '@wisp/contracts';
 import {Response} from 'express';
 
@@ -42,6 +44,8 @@ import {BankTransactionHistoryService} from '../services/bank-transaction-histor
 import {BankTransactionSummaryService} from '../services/bank-transaction-summary.service';
 import {BankTransactionService} from '../services/bank-transaction.service';
 import {BulkCategoryService} from '../services/bulk-category.service';
+import {OneOffPurchaseService} from '../services/one-off-purchase.service';
+import {StandsOutService} from '../services/stands-out.service';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
 import {BankTransactionBreakdownQueryDto} from './dtos/bank-transaction-breakdown-query.dto';
 import {
@@ -65,6 +69,7 @@ import {
 	BankTransactionNoteUpdateDto,
 	BankTransactionTagsUpdateDto,
 } from './dtos/notes-and-tags.dto';
+import {OneOffPurchasesQueryDto} from './dtos/one-off-purchases-query.dto';
 import {PeriodSpendingQueryDto} from './dtos/period-spending-query.dto';
 import {RecurringSeriesQueryDto} from './dtos/recurring-series.dto';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
@@ -77,6 +82,8 @@ export class BankTransactionController {
 		private readonly bankTransactionSummaryService: BankTransactionSummaryService,
 		private readonly bankTransactionHistoryService: BankTransactionHistoryService,
 		private readonly bulkCategoryService: BulkCategoryService,
+		private readonly oneOffPurchaseService: OneOffPurchaseService,
+		private readonly standsOutService: StandsOutService,
 	) {}
 
 	@Get()
@@ -151,6 +158,23 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getSpendingPace(@CurrentAccount() account: Account, @Query() query: HomeReadQueryDto): Promise<SpendingPace> {
 		return this.bankTransactionSummaryService.getSpendingPace(account, query);
+	}
+
+	@Get('stands-out')
+	@TokenReadable()
+	@Throttle(BROWSING_THROTTLE)
+	getStandsOut(@CurrentAccount() account: Account, @Query() query: HomeReadQueryDto): Promise<StandsOut> {
+		return this.standsOutService.getStandsOut(account, query);
+	}
+
+	@Get('one-off-purchases')
+	@TokenReadable()
+	@Throttle(BROWSING_THROTTLE)
+	getOneOffPurchases(
+		@CurrentAccount() account: Account,
+		@Query() query: OneOffPurchasesQueryDto,
+	): Promise<OneOffPurchases> {
+		return this.oneOffPurchaseService.getOneOffPurchases(account, query);
 	}
 
 	@Get('cash-flow')

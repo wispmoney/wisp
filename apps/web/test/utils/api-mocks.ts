@@ -16,6 +16,7 @@ import {
   type RecurringSummary,
   type ReportingCurrency,
   type SpendingPace,
+  type StandsOut,
   type TagMonthlyTotals,
 } from '@wisp/contracts';
 
@@ -243,6 +244,14 @@ export async function mockEmptyHome(page: Page) {
       income: '0.00',
       usual: null,
     } satisfies SpendingPace);
+  });
+  await page.route('**/bank-transactions/stands-out?**', (route) => {
+    const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';
+    return fulfillJson(route, {
+      baseCurrency: null,
+      month: asOf.slice(0, 7),
+      items: [],
+    } satisfies StandsOut);
   });
   await page.route('**/bank-connections/coverage?**', (route) => {
     const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';

@@ -46,6 +46,16 @@ export const SQL_OWN_TRANSFER_DEBIT = `("transaction"."ownTransferEvidence" IS N
 /** Rows a total would count but cannot yet, for want of a base-currency amount. */
 export const SQL_MISSING_BASE_AMOUNT = `(${SQL_COUNTED_IN_TOTALS} AND ${SQL_BASE_AMOUNT} IS NULL)`;
 
+/**
+ * A payment of one of the owner's recurring bills; binds `recurringBillParameters`. Detection reads booked rows only, so
+ * a pending payment to a payee one of those bills is paid to now counts as that bill's.
+ */
+export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND COALESCE("transaction"."merchantKey" = ANY(ARRAY(SELECT latest."merchantKey" FROM "bank_transactions" latest WHERE latest."id" = ANY(:latestBillPaymentIds::uuid[]))), FALSE)))`;
+export const recurringBillParameters = (bills: {
+	transactionIds: readonly string[];
+	latestTransactionIds: readonly string[];
+}) => ({billPaymentIds: bills.transactionIds, latestBillPaymentIds: bills.latestTransactionIds});
+
 /** The SQL form of getMerchantKeyName: the stored merchant key without its direction. */
 export const SQL_MERCHANT_KEY_NAME = `substring("transaction"."merchantKey" from position(':' in "transaction"."merchantKey") + 1)`;
 export function sqlMerchantGroupName(alias: string): string {

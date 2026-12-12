@@ -315,6 +315,16 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 	{
+		route: 'get /bank-transactions/stands-out',
+		request: () => ({path: `/bank-transactions/stands-out?${AS_OF}`}),
+		status: 200,
+	},
+	{
+		route: 'get /bank-transactions/one-off-purchases',
+		request: () => ({path: `/bank-transactions/one-off-purchases?interval=year&period=2026-10-01&${AS_OF}`}),
+		status: 200,
+	},
+	{
 		route: 'get /bank-transactions/cash-flow',
 		request: () => ({path: `/bank-transactions/cash-flow?interval=month&${RANGE}`}),
 		status: 200,

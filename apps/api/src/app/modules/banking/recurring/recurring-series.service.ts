@@ -95,6 +95,13 @@ const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 	],
 ];
 
+export type RecurringBills = {
+	transactionIds: string[];
+	/** Each bill's newest payment, which names the payee it is paid to now. */
+	latestTransactionIds: string[];
+	active: DetectedRecurringSeries[];
+};
+
 type Continuation = {
 	linked: boolean;
 	older: UndatedRecurringSeries;
@@ -219,7 +226,28 @@ export class RecurringSeriesService {
 		return paid;
 	}
 
-	private async latestPaymentLogos(
+	/**
+	 * The owner's recurring bills: every payment one claims, hidden and ended ones included since hiding only tidies the
+	 * Recurring page, and the shown active series, larger monthly cost first.
+	 */
+	async findBills(accountId: Account['id'], asOf: string): Promise<RecurringBills> {
+		const {detected, hidesBySeries} = await this.readState(accountId);
+		const bills = detected.filter(({direction}) => direction === 'EXPENSE');
+		return {
+			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
+			latestTransactionIds: bills.map(({transactionIds}) => transactionIds.at(-1)!),
+			active: bills
+				.filter((entry) => !isHidden(entry, hidesBySeries.get(entry.key) ?? []))
+				.map((entry) => atDate(entry, asOf))
+				.filter(({status}) => status === 'ACTIVE')
+				.sort(
+					(a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key),
+				),
+		};
+	}
+
+	/** Logo paths by series key, for the series whose latest payment has a trusted one. */
+	async latestPaymentLogos(
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
 	): Promise<Map<string, string>> {
