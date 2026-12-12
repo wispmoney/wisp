@@ -19,6 +19,8 @@ import {createBankingOwner} from '../../utils/banking-utils';
 const BREAKDOWN = '/bank-transactions/breakdown';
 const CASH_FLOW = '/bank-transactions/cash-flow';
 
+const md5 = (value: string) => createHash('md5').update(value).digest('hex');
+
 /** A row from a named merchant; the display name and merchant key follow the name. */
 const named = (date: string, amount: string, name: string, overrides: DeepPartial<BankTransaction> = {}) =>
 	bookedRow(date, amount, {
@@ -166,7 +168,7 @@ describe('Bank transaction history', () => {
 					accountId: ownerId,
 					key: 'example employer',
 					status: 'IDENTIFIED',
-					brand: 'Example Employer',
+					brand: 'Example Employer BV',
 					domain: logo.domain,
 					domainConfident: true,
 					logoId: logo.id,
@@ -190,13 +192,22 @@ describe('Bank transaction history', () => {
 					label: 'Example Employer',
 					merchantLogoUrl: `/merchant-logos/${logo.id}/${logo.version}`,
 					category: 'INCOME',
+					// An identified merchant groups by its brand, any other by its key, as the list's Merchant filter does.
+					merchantGroupId: `b_${md5('example employer bv')}`,
 				};
-				const stall = {key: 'Market Stall', label: 'Market Stall', merchantLogoUrl: null, category: null};
+				const stall = {
+					key: 'Market Stall',
+					label: 'Market Stall',
+					merchantLogoUrl: null,
+					category: null,
+					merchantGroupId: null,
+				};
 				const person = {
 					key: 'INCOME:jane example',
 					label: 'Jane Example',
 					merchantLogoUrl: null,
 					category: 'TRANSFER_IN',
+					merchantGroupId: `k_${md5('jane example')}`,
 				};
 				expect(body).toEqual({
 					baseCurrency: 'EUR',
@@ -239,7 +250,9 @@ describe('Bank transaction history', () => {
 								'filter[date][to]': period.end,
 								'filter[cashFlows][]': 'INCOME',
 								'filter[baseAmount]': 'PRESENT',
-								'filter[incomeSource]': part.key,
+								...(part.merchantGroupId
+									? {'filter[merchantGroup]': part.merchantGroupId}
+									: {'filter[incomeSource]': part.key}),
 							})
 							.expect(200);
 						const cents = (list as BankTransactionsResponse).transactions.reduce(

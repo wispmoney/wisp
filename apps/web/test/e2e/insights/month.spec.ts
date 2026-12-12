@@ -1,4 +1,5 @@
 import type {Route} from '@playwright/test';
+import type {MerchantGroup} from '@wisp/contracts';
 
 import {
   EMPLOYER,
@@ -8,6 +9,7 @@ import {
   homeHistory,
   mockSourceLogo,
   mockSyntheticHome,
+  sourceGroup,
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {expectFailedPageRetried, failLaterPages, fulfillJson} from '../../utils/api-mocks';
@@ -66,11 +68,6 @@ test('a month shows its money, where it went against the usual, where it came fr
   const came = view.getByRole('region', {name: 'Where it came from'});
   await expect(came.getByRole('link')).toHaveText(['Example Employer€3,000']);
   await expectSourceTile(came, 'Example Employer', 'logo');
-  // A source opens its rows by the key the breakdown groups them by, whatever their names.
-  const drill = new URL((await came.getByRole('link').getAttribute('href'))!, page.url())
-    .searchParams;
-  expect(drill.get('incomeSource')).toBe(EMPLOYER);
-  expect(JSON.parse(drill.get('cashFlows')!)).toEqual(['INCOME']);
 
   // A page of 20, then one more each press until the 45 are in; the button spans the list.
   const transactions = view.getByRole('region', {name: 'Transactions'});
@@ -89,6 +86,56 @@ test('a month shows its money, where it went against the usual, where it came fr
     'href',
     /[?&]date=/,
   );
+});
+
+test('an income source opens its transactions by merchant, income and month, all three set in the filter menu', async ({
+  page,
+  homePage,
+}) => {
+  const employer: MerchantGroup = {
+    id: sourceGroup(EMPLOYER)!,
+    name: 'Example Employer',
+    kind: 'MERCHANT',
+    logoUrl: null,
+    spent: '0.00',
+    received: '33000.00',
+    count: 11,
+    lastDate: '2026-10-25',
+    baseCurrency: 'EUR',
+    paid: '0.00',
+    refunded: '0.00',
+    paymentCount: 0,
+    averagePayment: null,
+    firstDate: '2024-12-25',
+    firstPaymentDate: null,
+    lastPaymentDate: null,
+    excluded: {missingBaseAmount: 0},
+    variants: [],
+  };
+  await mockSyntheticHome(page);
+  await page.route(`**/merchants/${employer.id}`, (route) => fulfillJson(route, employer));
+  await page.goto('/insights/months/2026-03');
+
+  await homePage
+    .monthPage('March 2026')
+    .getByRole('region', {name: 'Where it came from'})
+    .getByRole('link', {name: /^Example Employer/})
+    .click();
+  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  // The history has rows waiting for a main-currency amount, which the source's total leaves out: a chip, not counted.
+  await expect(chips).toHaveText([
+    '1 Mar 2026 – 31 Mar 2026',
+    'Income',
+    'Included in EUR totals',
+    'Example Employer',
+  ]);
+  await page.getByRole('button', {name: 'Filter and sort, 3 on', exact: true}).click();
+  const menu = page.getByTestId('bank-transaction-filters');
+  await expect(menu.getByRole('button', {name: /^(Date|Merchant|Cash flow)/})).toHaveText([
+    'Date1 Mar 2026 – 31 Mar 2026',
+    'MerchantExample Employer',
+    'Cash flowIncome',
+  ]);
 });
 
 test('a later page of the month’s transactions that fails keeps the loaded ones and tries that page again', async ({

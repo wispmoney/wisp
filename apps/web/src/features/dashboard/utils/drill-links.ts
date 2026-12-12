@@ -1,6 +1,7 @@
 import {
   BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
   BANK_TRANSACTION_UNCATEGORIZED,
+  type BankTransactionBreakdownPart,
   type BankTransactionCategoryFilterValue,
 } from '@wisp/contracts';
 import {parse} from 'date-fns';
@@ -39,13 +40,19 @@ export function flowDrill(
   };
 }
 
+/** A source without a merchant group has its display name as its key, which names the `incomeSource` chip. */
 export function sourceDrill(
-  source: string,
+  source: Pick<BankTransactionBreakdownPart, 'key' | 'merchantGroupId'>,
   from: string,
   to: string,
   hasMissingBaseAmounts: boolean,
 ): BankTransactionDrillSearch {
-  return {...flowDrill('INCOME', from, to, hasMissingBaseAmounts), incomeSource: source};
+  return {
+    ...flowDrill('INCOME', from, to, hasMissingBaseAmounts),
+    ...(source.merchantGroupId
+      ? {merchantGroup: source.merchantGroupId}
+      : {incomeSource: source.key}),
+  };
 }
 
 function toCategoryFilterValue(key: string): BankTransactionCategoryFilterValue {

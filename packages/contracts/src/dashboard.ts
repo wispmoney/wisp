@@ -154,6 +154,11 @@ export type BankTransactionBreakdownPart = {
 	merchantLogoUrl?: string | null;
 	/** Sources only: the latest income's category, the icon shown without a logo. */
 	category?: BankTransactionCategory | null;
+	/**
+	 * Sources only: the merchant group the list's `merchantGroup` filter takes, null for rows without a merchant key. A
+	 * group can hold several sources, as one brand or company can pay under several names.
+	 */
+	merchantGroupId?: string | null;
 };
 
 export type BankTransactionBreakdownPeriod = {
