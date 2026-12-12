@@ -169,7 +169,7 @@ test('starts the title and the first line under it at the same heights on Transa
   }
 });
 
-test('keeps the title row of Recurring and Accounts at the top while the page scrolls, with a hairline under it', async ({
+test('keeps the title row of Recurring and Accounts at the top while the page scrolls, with a hairline under it and the label of the section under it pinned below it', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 500});
@@ -205,7 +205,38 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
     const [row, shown] = await Promise.all([boxOf(header), boxOf(scroller)]);
     expect(row.y, path).toBeCloseTo(shown.y, 1);
     await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, 'border'));
+
+    const pinned = await scroller.evaluate(async (element, under) => {
+      const top = () => element.getBoundingClientRect().top;
+      const section = element.querySelectorAll('[data-pinned-list] > section')[1];
+      element.scrollBy(0, section.getBoundingClientRect().top - top() - under + 8);
+      await new Promise(requestAnimationFrame);
+      return {
+        label: section.firstElementChild!.getBoundingClientRect().top - top(),
+        section: section.getBoundingClientRect().top - top(),
+      };
+    }, row.height);
+    expect(pinned.section, path).toBeLessThan(row.height);
+    expect(pinned.label, path).toBeCloseTo(row.height, 1);
   }
+
+  // A pinned bank heading is a bar of its own, with the logo in its middle.
+  const centres = await page
+    .locator('[data-pinned-list] > section')
+    .nth(1)
+    .evaluate((section) => {
+      const heading = section.firstElementChild!;
+      const middle = (box: DOMRect) => box.top + box.height / 2;
+      return {
+        bar:
+          middle(heading.getBoundingClientRect()) -
+          parseFloat(getComputedStyle(heading).borderBottomWidth) / 2,
+        logo: middle(
+          heading.querySelector('[data-testid="account-bank-logo"]')!.getBoundingClientRect(),
+        ),
+      };
+    });
+  expect(centres.logo).toBeCloseTo(centres.bar, 1);
 });
 
 test('with twenty years of history, Insights keeps its periods on the title line, scrolling sideways clear of the title', async ({

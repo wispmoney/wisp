@@ -3,6 +3,7 @@ import {CircleAlert, Clock, EyeOff, FileUp, Landmark, RefreshCw} from 'lucide-re
 import {type MouseEvent, type ReactNode, useId, useState} from 'react';
 
 import {PageHeader} from '@/components/shared/layout/page-header';
+import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertTitle} from '@/components/ui/alert';
@@ -42,7 +43,7 @@ import {BankLine, BankLineButton} from './bank-line';
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 const ATTENTION_ID = 'accounts-attention';
 const BANK_HEADING =
-  'flex min-h-11 items-center gap-2.5 border-b border-border/60 px-(--page-inset) pb-1.5 text-body-small';
+  'flex min-h-11 items-center gap-2.5 border-b border-border/60 px-(--page-inset) text-body-small';
 const ACCOUNT_ROW_GRID =
   'min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 @max-[17rem]:grid-cols-[auto_minmax(0,1fr)] @2xl:min-h-12 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,3fr)_10rem]';
 
@@ -160,7 +161,10 @@ export function AccountsList({
           </AlertTitle>
         </Alert>
       )}
-      <div className='-mx-(--page-inset) mt-8 grid grid-cols-1 gap-6 max-sm:mt-6'>
+      <div
+        data-pinned-list='bank'
+        className={cn('-mx-(--page-inset) mt-8 grid grid-cols-1 gap-6 max-sm:mt-6', PINNED_LIST)}
+      >
         {groups.map((group) => (
           <BankSection
             key={group.key}
@@ -263,8 +267,14 @@ function BankSection({
   };
 
   return (
-    <section aria-labelledby={headingId} id={id} data-testid={`bank-group-${group.key}`}>
-      <div className={BANK_HEADING}>
+    // Scrolled to, the bank lands with its heading at the heading's pinned place.
+    <section
+      aria-labelledby={headingId}
+      id={id}
+      data-testid={`bank-group-${group.key}`}
+      className='-scroll-mt-11'
+    >
+      <div className={cn(BANK_HEADING, PINNED_LABEL)}>
         <BankMark group={group} artwork={artwork} />
         <h2 id={headingId} className='min-w-0 truncate text-body font-medium'>
           {group.name ?? UNKNOWN_BANK}
