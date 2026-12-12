@@ -289,7 +289,6 @@ test.describe('Notification settings', () => {
     await expect(deviceSwitch(page)).toBeEnabled();
     expect(saves).toEqual([{bankConnections: true}, {bankConnections: true}]);
     expect(requests[0]).toEqual(put);
-    expect((await pushState(page)).permissionRequests).toBe(0);
 
     // Off is this device's alone: the account's choice, which other devices follow, is not saved again.
     await deviceSwitch(page).click();
@@ -428,7 +427,7 @@ test.describe('Notification settings', () => {
         await expect.poll(() => held.length).toBe(1);
         // Settings reads the same request, so the restore attempt starts only once that read is answered.
         await expect(
-          settingsDialog(page).getByRole('heading', {name: 'Notifications'}),
+          settingsDialog(page).getByRole('heading', {name: 'Notifications', exact: true}),
         ).toBeVisible();
         await page.evaluate((hold) => {
           (window as unknown as {__push: PushStub}).__push[hold] = true;

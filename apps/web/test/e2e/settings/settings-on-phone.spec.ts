@@ -1,7 +1,7 @@
 import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
+import {API_URL, expect, test} from '../../fixtures';
 import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 
@@ -124,7 +124,7 @@ test('a pending name save keeps running when its form is left, and the form open
 test('Edit tag opens without the keyboard, keeping focus in the form, and New tag opens ready to type', async ({
   page,
 }) => {
-  await page.route('**/tags', (route) =>
+  await page.route(`${API_URL}/tags`, (route) =>
     route.fulfill({
       json: [
         {

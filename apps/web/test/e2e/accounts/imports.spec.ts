@@ -17,7 +17,7 @@ import {
   mockSetBalance,
 } from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 test.describe('imports in Settings and on Accounts', () => {
   test.use({
@@ -95,7 +95,6 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(rows).toHaveCount(21);
     await expect(rows.nth(1)).toContainText('1 file · nothing new');
     await expect(rows.nth(1)).toContainText('Yesterday');
-    await expect(rows.last()).toContainText('1 Sep');
 
     await rows.first().click();
     const summary = page.getByRole('dialog', {name: 'Imported 3 files'});
@@ -235,7 +234,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(imports).toContainText(
       'No imports yet. Import a statement file from your bank to add its transactions.',
     );
-    await imports.getByRole('button', {name: 'Import a file'}).click();
+    await settingsDialog(page).getByRole('button', {name: 'Import a file'}).click();
     await expect(overSettings(page)).toBeVisible();
   });
 

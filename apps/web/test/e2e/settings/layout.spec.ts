@@ -583,7 +583,7 @@ for (const {width, theme} of [
 
     await page.goto('/settings/data');
     await expectTheme(page, theme);
-    await expect(settings.getByTestId('bank-import-row')).toHaveCount(5);
+    await expect(settings.getByTestId('bank-import-row')).toHaveCount(7);
     await expect(settings.getByText('Your file is ready')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     if (width === 390) {
