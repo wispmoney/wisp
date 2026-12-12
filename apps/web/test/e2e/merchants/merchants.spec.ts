@@ -1035,7 +1035,7 @@ for (const scenario of [
     await merchant.hover();
     expect(await last.evaluate(isInView)).toBe(false);
     await expect(async () => {
-      if (!(await last.evaluate(isInView))) await page.mouse.wheel(0, 120);
+      if (!(await last.evaluate(isInView))) await page.mouse.wheel(0, 360);
       expect(await last.evaluate(isInView)).toBe(true);
     }).toPass();
     await merchant.getByRole('button', {name: 'Back to transaction', exact: true}).click();

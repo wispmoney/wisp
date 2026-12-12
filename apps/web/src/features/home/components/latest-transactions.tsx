@@ -1,0 +1,25 @@
+import type {BankTransaction} from '@wisp/contracts';
+
+import {PageSection, SectionLink, SectionRows} from '@/components/shared/page-section';
+import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
+
+export function LatestTransactions({transactions}: {transactions: BankTransaction[]}) {
+  if (transactions.length === 0) return null;
+  return (
+    <PageSection
+      title='Latest transactions'
+      aside={<SectionLink to='/transactions'>All</SectionLink>}
+    >
+      <SectionRows>
+        {transactions.map((transaction) => (
+          <li key={transaction.id} className='-mx-3'>
+            <TransactionListRow
+              transaction={transaction}
+              link={{to: '/transactions', search: {transactionId: transaction.id}}}
+            />
+          </li>
+        ))}
+      </SectionRows>
+    </PageSection>
+  );
+}

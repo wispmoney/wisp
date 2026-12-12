@@ -176,8 +176,8 @@ segments (interval, view, amount range, file type) are `segment`, `secondary` wh
 ### Cards and grouped surfaces
 
 `Card` (`src/components/ui/card.tsx`) is a flat bordered surface; a table card aligns its header and
-first column with the card's padding. Grouped lists (settings) are one bordered
-list of divided rows; one long feed (Transactions) runs them edge to edge with no card. A card is one
+first column with its padding. Grouped lists (settings) are one bordered
+list of divided rows; Transactions runs them edge to edge with no card; Home's (`PageSection`) have none. A card is one
 record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields

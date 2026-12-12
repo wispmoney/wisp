@@ -8,8 +8,11 @@ const IPHONE_SAFARI =
 const ANDROID_CHROME =
   'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
-const toDoRows = (page: Page) =>
-  page.getByRole('main').getByRole('region', {name: 'To do', exact: true}).getByRole('listitem');
+const needRows = (page: Page) =>
+  page
+    .getByRole('main')
+    .getByRole('region', {name: 'Needs you', exact: true})
+    .getByRole('listitem');
 
 test.describe('Installing Wisp on an iPhone', () => {
   test.use({
@@ -19,13 +22,13 @@ test.describe('Installing Wisp on an iPhone', () => {
     viewport: {width: 390, height: 844},
   });
 
-  test("Home offers it once below the check row with the browser's steps, × hides it for good, and Notifications still has Install", async ({
+  test("Home offers it once below the check row with the browser's steps, Close hides it for good, and Notifications still has Install", async ({
     page,
   }) => {
     await mockSyntheticHome(page);
     await page.goto('/');
 
-    const rows = toDoRows(page);
+    const rows = needRows(page);
     await expect(rows.first()).toContainText('3 uncategorized');
     const card = rows.nth(1);
     await expect(card).toContainText('Add Wisp to your Home Screen');
@@ -41,7 +44,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
     await expect(card).toContainText('Add Wisp to your Home Screen');
 
-    await card.getByRole('button', {name: "Don't show again"}).click();
+    await card.getByRole('button', {name: 'Close'}).click();
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
     await page.reload();
     await expect(rows.first()).toContainText('3 uncategorized');
@@ -52,24 +55,24 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'})).toBeVisible();
   });
 
-  test('× in another tab of the browser hides it here too, also while this tab was on another page', async ({
+  test('Closing it in another tab of the browser hides it here too, also while this tab was on another page', async ({
     page,
   }) => {
     await mockSyntheticHome(page);
     await page.goto('/');
-    await expect(toDoRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
+    await expect(needRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
 
     await page.getByTestId('app-phone-header').getByRole('link', {name: 'Settings'}).click();
     await expect(page).toHaveURL(/\/settings$/);
     await page.evaluate(() => localStorage.setItem('wisp-install-card-dismissed', '1'));
     await page.getByTestId('app-tab-bar').getByRole('link', {name: 'Home'}).click();
-    await expect(toDoRows(page).first()).toContainText('3 uncategorized');
+    await expect(needRows(page).first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem('wisp-install-card-dismissed'));
     await page.reload();
-    await expect(toDoRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
+    await expect(needRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
 
-    // What another tab's × does to this one: it saves the dismissal, and this tab hears of it.
+    // What another tab's Close does to this one: it saves the dismissal, and this tab hears of it.
     await page.evaluate(() => {
       localStorage.setItem('wisp-install-card-dismissed', '1');
       window.dispatchEvent(
@@ -87,7 +90,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     });
     await mockSyntheticHome(page);
     await page.goto('/');
-    await expect(toDoRows(page).first()).toContainText('3 uncategorized');
+    await expect(needRows(page).first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
 
     await page.goto('/settings/notifications');
@@ -123,7 +126,7 @@ test.describe('Installing Wisp on Android', () => {
     await mockSyntheticHome(page);
     await page.goto('/');
 
-    const card = toDoRows(page).nth(1);
+    const card = needRows(page).nth(1);
     await expect(card).toContainText('Add Wisp to your Home Screen');
     await card.getByRole('button', {name: 'Add'}).click();
     await expect

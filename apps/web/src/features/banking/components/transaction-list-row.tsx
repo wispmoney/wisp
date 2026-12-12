@@ -28,23 +28,26 @@ export function TransactionListRow({
     <Link
       {...link}
       className={cn(
-        'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'grid min-h-15 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         flush ? 'px-4' : 'rounded-md px-3',
         current ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
       )}
     >
       <MerchantLogoTile transaction={transaction} />
-      <div className='min-w-0'>
-        <p className='truncate text-body'>{resolveBankTransactionDisplayTitle(transaction)}</p>
-        <p className='truncate text-body-small text-muted-foreground'>
-          {formatBankTransactionCompactDate(transaction.date)}
-          {isPendingBankTransaction(transaction) && ' · Pending'}
-          {current && ' · This payment'}
-        </p>
+      {/* With large text an amount that leaves the name no room goes below it. */}
+      <div className='flex min-w-0 flex-wrap items-center gap-x-3'>
+        <div className='min-w-0 flex-[1_1_6rem]'>
+          <p className='truncate text-body'>{resolveBankTransactionDisplayTitle(transaction)}</p>
+          <p className='truncate text-body-small text-muted-foreground'>
+            {formatBankTransactionCompactDate(transaction.date)}
+            {isPendingBankTransaction(transaction) && ' · Pending'}
+            {current && ' · This payment'}
+          </p>
+        </div>
+        <span className='ml-auto text-body'>
+          <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
+        </span>
       </div>
-      <span className='text-body'>
-        <CurrencyAmount amount={Number(transaction.amount)} currency={transaction.currency} />
-      </span>
     </Link>
   );
 }
