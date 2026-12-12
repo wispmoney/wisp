@@ -1,10 +1,10 @@
 import {type ReactNode, useState} from 'react';
 
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
 import {PropertyRow} from '@/components/shared/property-list';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
-import {PickerSheetContent} from '@/features/banking/components/picker-sheet-content';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 

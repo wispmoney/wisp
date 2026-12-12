@@ -245,13 +245,19 @@ for (const width of [1440, 320]) {
     const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
     await expect(expiration).toHaveText('90 days');
     await expiration.click();
-    await expect(page.getByRole('option')).toHaveText([
-      '30 days',
-      '90 days',
-      '1 year',
-      'No expiration',
-    ]);
-    await page.getByRole('option', {name: '1 year', exact: true}).click();
+    // A dropdown on desktop, a sheet on phones.
+    const phone = width < 768;
+    const list = phone ? page.getByRole('dialog', {name: 'Expiration'}) : page.getByRole('listbox');
+    const lifetimes = list.getByRole(phone ? 'radio' : 'option');
+    await expect(lifetimes).toHaveText(['30 days', '90 days', '1 year', 'No expiration']);
+    if (phone) {
+      await expect(lifetimes.nth(1)).toBeChecked();
+      await expect(lifetimes.nth(1)).toBeFocused();
+    }
+    await lifetimes.nth(2).click();
+    await expect(list).toBeHidden();
+    await expect(expiration).toHaveText('1 year');
+    if (phone) await expect(expiration).toBeFocused();
     await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
     await expectPhoneActions();

@@ -4,6 +4,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
@@ -20,7 +21,6 @@ import {
   useUpdateNote,
   useUpdateTransactionTags,
 } from '../api/use-notes-and-tags';
-import {PickerSheetContent} from './picker-sheet-content';
 import {TagPicker} from './tag-picker';
 import {TagPill} from './tag-pill';
 

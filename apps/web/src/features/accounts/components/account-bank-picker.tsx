@@ -8,6 +8,7 @@ import {Check, Plus} from 'lucide-react';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
 import {PropertyRow} from '@/components/shared/property-list';
 import {
@@ -22,7 +23,6 @@ import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {BankLogo} from '@/features/banking/components/bank-logo';
-import {PickerSheetContent} from '@/features/banking/components/picker-sheet-content';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';

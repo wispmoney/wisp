@@ -1,0 +1,106 @@
+import {type ComponentProps, useState} from 'react';
+
+import {PickOneList} from '@/components/shared/pick-one-list';
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
+import {PickerTrigger} from '@/components/shared/picker-trigger';
+import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
+import {useIsMobile} from '@/hooks/use-is-mobile';
+import {cn} from '@/utils/cn';
+
+type ResponsiveSelectProps = Omit<
+  ComponentProps<typeof SelectTrigger>,
+  'value' | 'onChange' | 'children'
+> & {
+  /** The sheet's title, the field's own label. */
+  title: string;
+  /** What is being chosen, read by assistive technology only. */
+  description: string;
+  value: string;
+  options: readonly {value: string; label: string}[];
+  onValueChange: (value: string) => void;
+};
+
+/** A short pick-one list in a form: the app's select on desktop, a sheet on phones. Other props go to the field. */
+export function ResponsiveSelect({
+  title,
+  description,
+  value,
+  options,
+  onValueChange,
+  disabled,
+  className,
+  ...field
+}: ResponsiveSelectProps) {
+  const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
+
+  if (!isMobile)
+    return (
+      <Select disabled={disabled} value={value} onValueChange={onValueChange}>
+        <SelectTrigger className={className} {...field}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+
+  return (
+    <Drawer open={open} onOpenChange={setOpen}>
+      <DrawerTrigger asChild>
+        <PickerTrigger
+          {...field}
+          aria-expanded={open}
+          busy={disabled}
+          className={cn('h-11 border-input bg-background aria-disabled:opacity-50', className)}
+        >
+          <span className='min-w-0 truncate'>
+            {options.find((option) => option.value === value)?.label}
+          </span>
+        </PickerTrigger>
+      </DrawerTrigger>
+      <PickerSheetContent
+        ref={escapeRef}
+        onEscapeKeyDown={escapeToTopmost}
+        title={title}
+        description={description}
+        // Opens on the chosen option, scrolled to in a long list.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement)
+            .querySelector<HTMLElement>('[aria-checked="true"]')
+            ?.focus();
+        }}
+      >
+        <div className='min-h-0 overflow-y-auto overscroll-contain p-2'>
+          <PickOneList
+            label={title}
+            options={options.map((option) => ({
+              key: option.value,
+              label: option.label,
+              isChosen: option.value === value,
+              onChoose: () => {
+                setOpen(false);
+                if (option.value !== value) onValueChange(option.value);
+              },
+            }))}
+          />
+        </div>
+      </PickerSheetContent>
+    </Drawer>
+  );
+}

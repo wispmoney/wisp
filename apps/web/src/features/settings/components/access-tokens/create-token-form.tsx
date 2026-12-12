@@ -4,6 +4,7 @@ import {useEffect, useState} from 'react';
 import {useForm} from 'react-hook-form';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
@@ -18,13 +19,6 @@ import {
 } from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
 import {PasswordInputField} from '@/components/ui/password-input-field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
 import {wasToasted} from '@/utils/api';
 import {reauthFailure, showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
@@ -120,28 +114,20 @@ export function CreateTokenForm({
           render={({field}) => (
             <FormItem>
               <FormLabel>Expiration</FormLabel>
-              <Select
-                disabled={create.isPending}
-                value={String(field.value ?? 'never')}
-                onValueChange={(value) =>
-                  field.onChange(
-                    TOKEN_LIFETIMES.find((lifetime) => lifetime.value === value)?.days ?? null,
-                  )
-                }
-              >
-                <FormControl>
-                  <SelectTrigger className='max-sm:h-11'>
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {TOKEN_LIFETIMES.map((lifetime) => (
-                    <SelectItem key={lifetime.value} value={lifetime.value}>
-                      {lifetime.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <FormControl>
+                <ResponsiveSelect
+                  title='Expiration'
+                  description='Choose how long the token works'
+                  disabled={create.isPending}
+                  value={String(field.value ?? 'never')}
+                  options={TOKEN_LIFETIMES}
+                  onValueChange={(value) =>
+                    field.onChange(
+                      TOKEN_LIFETIMES.find((lifetime) => lifetime.value === value)?.days ?? null,
+                    )
+                  }
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}

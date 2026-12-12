@@ -6,15 +6,9 @@ import {
 import {useId} from 'react';
 
 import {PropertyGroup, PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {Skeleton} from '@/components/ui/skeleton';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -28,7 +22,10 @@ import {
 
 const DAYS = Array.from(
   {length: IMPORT_REMINDER_LAST_DAY - IMPORT_REMINDER_FIRST_DAY + 1},
-  (_, index) => IMPORT_REMINDER_FIRST_DAY + index,
+  (_, index) => {
+    const day = String(IMPORT_REMINDER_FIRST_DAY + index);
+    return {value: day, label: day};
+  },
 );
 
 /** Emails Wisp sends: a reminder per imported account the owner turns on, and security emails, which always go. */
@@ -138,22 +135,16 @@ function ImportReminderRow({
       {day !== null && (
         <PropertyList>
           <PropertyRow label='Day of the month' htmlFor={dayId}>
-            <Select
+            <ResponsiveSelect
+              id={dayId}
+              title='Day of the month'
+              description='Choose the day the reminder is sent'
               value={String(day)}
               disabled={update.isPending}
+              options={DAYS}
               onValueChange={(value) => update.mutate({bankAccountId, day: Number(value)})}
-            >
-              <SelectTrigger id={dayId} className='w-24 max-w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DAYS.map((option) => (
-                  <SelectItem key={option} value={String(option)}>
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              className='w-24 max-w-full'
+            />
           </PropertyRow>
         </PropertyList>
       )}

@@ -11,6 +11,7 @@ import {toast} from 'sonner';
 
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PickerTrigger} from '@/components/shared/picker-trigger';
 import {PropertyGroup, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -34,7 +35,6 @@ import {
   useUpdateTag,
 } from '@/features/banking/api/use-notes-and-tags';
 import {ACCOUNT_TILE} from '@/features/banking/components/account-tiles';
-import {PickerSheetContent} from '@/features/banking/components/picker-sheet-content';
 import {TagPicker} from '@/features/banking/components/tag-picker';
 import {TagDot} from '@/features/banking/components/tag-pill';
 import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
