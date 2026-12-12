@@ -4,6 +4,7 @@ import {toast} from 'sonner';
 
 import {HttpError, api, wasToasted} from '@/utils/api';
 
+import {dashboardQueryKeys} from './aggregate-query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
 
 type Change =
@@ -57,10 +58,14 @@ export const useUpdateRecurringSeries = () => {
     },
     // Hiding changes what counts, not which payments a series has; linking changes both.
     onSuccess: (_, change) =>
-      queryClient.invalidateQueries({
-        queryKey: recurringQueryKeys.root,
-        predicate: ({queryKey}) => change.kind === 'linked' || queryKey[1] !== 'payments',
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: recurringQueryKeys.root,
+          predicate: ({queryKey}) => change.kind === 'linked' || queryKey[1] !== 'payments',
+        }),
+        // Home names price rises and new series there.
+        queryClient.invalidateQueries({queryKey: dashboardQueryKeys.standsOutRoot}),
+      ]),
   });
 
   const save = async (change: Change, undoable: boolean) => {

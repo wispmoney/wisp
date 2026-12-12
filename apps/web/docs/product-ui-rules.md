@@ -4,8 +4,9 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 
 ## Pages
 
-- Each page answers one question. Home is for status: this month's spending against the usual pace, the balance and what to do next. Reports (cash flow, categories, year tables) belong in Insights, bills in Recurring, account management and imports in Accounts.
+- Each page answers one question. Home is for status: this month's spending against the usual pace, the balance, what to do next and what is unusual. Reports (cash flow, categories, year tables) belong in Insights, bills in Recurring, account management and imports in Accounts.
 - Home is one fixed page; empty sections are left out. It greets by first name when one is set.
+- "Stands out this month" on Home holds at most four lines, each leading to its category, recurring payment or transaction. It is left out when nothing stands out and while totals are unavailable; Latest transactions is longer then.
 - Home compares spending with usual only once this month has data, and dates an older balance. "Due by" counts only bills in the main currency.
 - When Home's figures cannot be shown, a message takes their place: adding data, data on its way, the currency question or a recalculation.
 - Home's headings show at once, over as many placeholders as last time.

@@ -15,7 +15,11 @@ export function DataOnItsWay({connections}: {connections: BankConnection[]}) {
         {named} sending your transactions. Home fills in as soon as they arrive, usually within a
         few minutes.
       </BandMessage>
-      <SectionSkeleton title='Latest transactions' count={latestRows({due: 1})} still />
+      <SectionSkeleton
+        title='Latest transactions'
+        count={latestRows({standsOut: 0, due: 1})}
+        still
+      />
     </>
   );
 }

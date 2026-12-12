@@ -18,6 +18,8 @@ import type {
   RecurringSeriesLists,
   RecurringSummary,
   SpendingPace,
+  StandsOut,
+  StandsOutSeries,
   TagWithCount,
 } from '@wisp/contracts';
 
@@ -596,6 +598,67 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
   waitingLast: null,
 };
 
+export const NO_STANDS_OUT: StandsOut = {baseCurrency: 'EUR', month: '2026-11', items: []};
+export const GYM_KEY = 'e5'.repeat(16);
+
+/** One line of every kind but a category below its usual, which Wisp tells only from the 20th. */
+export function homeStandsOut(): StandsOut {
+  const series = (
+    key: string,
+    name: string,
+    amount: string,
+    extra: Partial<StandsOutSeries> = {},
+  ): StandsOutSeries => ({
+    key,
+    name,
+    direction: 'EXPENSE',
+    currency: 'EUR',
+    amountKind: 'FIXED',
+    typicalAmount: amount,
+    latestAmount: amount,
+    category: 'SERVICES',
+    merchantLogoUrl: null,
+    ...extra,
+  });
+  const [purchase] = monthTransactions('2026-11', 1).transactions;
+  return {
+    baseCurrency: 'EUR',
+    month: '2026-11',
+    items: [
+      {
+        kind: 'CATEGORY_ABOVE',
+        category: 'SHOPPING',
+        spending: '310.00',
+        usual: '190.00',
+        through: '2026-11-05',
+      },
+      {
+        kind: 'PRICE_RISE',
+        series: series(PHONE_KEY, 'Example Mobile', '15.00'),
+        priceChange: {amount: '2.50', since: '2026-10-14'},
+      },
+      {
+        kind: 'NEW_SERIES',
+        series: series(GYM_KEY, 'Example Gym', '20.50'),
+        firstDate: '2026-10-20',
+      },
+      {
+        kind: 'ONE_OFF',
+        transaction: {
+          ...purchase,
+          id: '00000000-0000-4000-8000-0000000009f1',
+          date: '2026-11-02',
+          displayDescription: 'Example Furniture',
+          amount: '-560.00',
+          currency: 'USD',
+          amountInBaseCurrency: '-480.00',
+          category: 'SHOPPING',
+        },
+      },
+    ],
+  };
+}
+
 export const MARKET_ID = `k_${'d4'.repeat(16)}`;
 
 export function homeRanking(period: string): MerchantRanking {
@@ -748,6 +811,7 @@ export async function mockHomeHistory(
   {transactionsPerMonth = 15}: {transactionsPerMonth?: number} = {},
 ) {
   await mockHistoryEndpoints(page, history);
+  await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
   const recurring = homeRecurring();
   await page.route('**/recurring-series/summary?**', (route) =>
     fulfillJson(route, recurring.summary),

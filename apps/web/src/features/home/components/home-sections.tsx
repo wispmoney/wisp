@@ -8,7 +8,7 @@ import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
-import {useLatestTransactions, useSpendingPace} from '../api/use-home-reads';
+import {useLatestTransactions, useSpendingPace, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {dueRowCount, dueSoon, dueTotal} from '../utils/due-soon';
 import {paceLine} from '../utils/pace-line';
@@ -17,6 +17,7 @@ import {ComingUp} from './coming-up';
 import {LatestTransactions} from './latest-transactions';
 import {type Failure, MonthBand} from './month-band';
 import {NeedsYou} from './needs-you';
+import {StandsOut} from './stands-out';
 
 /** Home's sections, each loading, failing and retrying on its own; one with nothing to say is left out. */
 export function HomeSections({
@@ -43,6 +44,7 @@ export function HomeSections({
 
   const paceRead = useSpendingPace(today);
   const recurring = useGetRecurringSeries(today, {refresh: true});
+  const standsOutRead = useStandsOut(today, {enabled: !band});
   const latest = useLatestTransactions();
   const {needs, failure: needsFailure} = useNeeds({
     connections,
@@ -53,10 +55,20 @@ export function HomeSections({
   // Figures read on the other side of a currency change wait for their refetch.
   const pace =
     known && paceRead.data && accepted(paceRead.data.baseCurrency) ? paceRead.data : undefined;
+  const standsOut =
+    known && standsOutRead.data && accepted(standsOutRead.data.baseCurrency)
+      ? standsOutRead.data
+      : undefined;
+  const standsOutRows = band
+    ? 0
+    : (standsOut?.items.length ?? (standsOutRead.isError ? 1 : counts.standsOut));
   const due = recurring.data && dueSoon(recurring.data, today);
   const dueRows = due && dueRowCount(due);
   const mainCurrency = currency === undefined ? pace?.baseCurrency : currency;
-  const rows = latestRows({due: dueRows ?? (recurring.isError ? 1 : counts.due)});
+  const rows = latestRows({
+    standsOut: standsOutRows,
+    due: dueRows ?? (recurring.isError ? 1 : counts.due),
+  });
   const transactions = latest.data?.transactions.slice(0, rows);
 
   const line = pace && Number(paceLine(pace) !== null);
@@ -106,6 +118,19 @@ export function HomeSections({
       >
         {(needs) => <NeedsYou needs={needs} />}
       </Section>
+      {/* What is unusual is told from totals, so it waits for the currency they are in. */}
+      {!band && (
+        <Section
+          title='Stands out this month'
+          failedTitle="Couldn't load what stands out"
+          loaded={standsOut}
+          failure={failureOf(standsOutRead)}
+          count={counts.standsOut}
+          height={counts.standsOutHeight}
+        >
+          {(standsOut) => <StandsOut standsOut={standsOut} now={now} />}
+        </Section>
+      )}
       <Section
         title='Coming up'
         failedTitle="Couldn't load what's coming up"
