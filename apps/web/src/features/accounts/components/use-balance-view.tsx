@@ -9,7 +9,7 @@ import {useGetBankBalanceTrend} from '@/features/dashboard/api/use-get-bank-bala
 import {BalanceChart, BalanceChartSkeleton} from '@/features/dashboard/components/balance-chart';
 import {periodDrill} from '@/features/dashboard/utils/drill-links';
 import {signed, wholeCents} from '@/features/dashboard/utils/format';
-import {type BalancePoint, dayBalancePoints} from '@/features/dashboard/utils/overview';
+import {type BalancePoint, dayBalancePoints} from '@/features/dashboard/utils/history';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';

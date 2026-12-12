@@ -305,8 +305,23 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 	{
+		route: 'get /bank-transactions/period-spending',
+		request: () => ({path: `/bank-transactions/period-spending?interval=month&period=2026-10-01&${AS_OF}`}),
+		status: 200,
+	},
+	{
 		route: 'get /bank-transactions/spending-pace',
 		request: () => ({path: `/bank-transactions/spending-pace?${AS_OF}`}),
+		status: 200,
+	},
+	{
+		route: 'get /bank-transactions/stands-out',
+		request: () => ({path: `/bank-transactions/stands-out?${AS_OF}`}),
+		status: 200,
+	},
+	{
+		route: 'get /bank-transactions/one-off-purchases',
+		request: () => ({path: `/bank-transactions/one-off-purchases?interval=year&period=2026-10-01&${AS_OF}`}),
 		status: 200,
 	},
 	{
@@ -456,8 +471,8 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{
-		route: 'get /tags/monthly-totals',
-		request: () => ({path: '/tags/monthly-totals?from=2026-01-01&to=2026-12-31'}),
+		route: 'get /tags/spending',
+		request: () => ({path: `/tags/spending?interval=month&period=2026-10-01&${AS_OF}`}),
 		status: 200,
 	},
 
@@ -484,6 +499,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{
 		route: 'get /recurring-series/summary',
 		request: () => ({path: `/recurring-series/summary?${AS_OF}`}),
+		status: 200,
+	},
+	{
+		route: 'get /recurring-series/changes',
+		request: () => ({path: `/recurring-series/changes?month=2026-10&${AS_OF}`}),
 		status: 200,
 	},
 	{

@@ -23,7 +23,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 - Use `MerchantLogoTile` for leading transaction and recurring tiles, including category and activity fallbacks (which tile takes which colour: `DESIGN.md`, Tables and transaction rows).
 - The tile loads `/mask-v3` as an ordinary `img` without `crossOrigin` (CSS masks would drop the API cookies) and tints it with an SVG `SourceAlpha` filter whose `floodColor` references a theme variable (the category's colour or `--color-transaction-tile-foreground`); inherited `currentColor` leaves WebKit's tint stale after a theme change. Keep SVG definitions zero-sized and out of layout.
-- With Brand colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), the tile loads the original instead, unfiltered on the `bank-logo-plate`. Every tile reads the choice, so a change shows at once.
+- With Brand colours chosen in Appearance (`src/hooks/use-merchant-logo-style.ts`, kept per device like the theme), the tile loads the original instead, unfiltered on the `bank-logo-plate`. Every tile and Insights' merchant donut read it live.
 - Missing or failed images show the fallback glyph. Failure state is keyed to the full source URL so a new version can recover. Never fall back from a mask to the original or add merchant-specific artwork rules.
 
 ## Phone layouts
@@ -52,16 +52,16 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 ## Charts
 
 Use `ChartContainer` and `ChartTooltip` for the shared pointer behavior: touch inspection begins
-with a brief hold or a horizontal drag, so vertical gestures still scroll the page and pinch zoom
-stays available. A tap runs the click action (a balance line pins the point offering it);
+with a brief hold or a horizontal drag, so the page still scrolls and
+pinch-zooms. A tap runs the click action (a balance line pins the point offering it);
 releasing inspection never navigates. Safari has no Vibration API, so period-change haptics are
-optional. Keep exact values and actions available through the chart's accessible table.
+optional. Keep exact values and actions available through the chart's accessible table (a donut: its list).
 
 Value axes take their ticks from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`; balance lines `fittedTicks`),
 passed as explicit `ticks` rather than `tickCount`. A Recharts `Bar` has no default fill: a `Cell`
 without `fill` takes the bar's, and with neither the bar renders black.
 
-HTML bars (Insights) use `axisTicks` too, and a pair is a link only while it is a 44px target.
+One-control charts use `ChartSlider`: Home's pace line, and Cash flow's bars under 44px wide (wider: links).
 
 ## Settings screens
 
@@ -81,7 +81,7 @@ Settings lists, secrets shown once and the AI tool setup: `docs/settings-screens
 ## Routing and URL state
 
 - Dialog state that Back closes lives in the host route's search schema (close/back rule and test: `docs/browser-and-e2e-testing.md`).
-- A rail's opened item (the Insights merchant) lives in the search with `replace`: beside the content from 1280px, in a `Sheet` narrower (bottom on phones).
+- A rail's opened item (the Insights merchant) lives in the search with `replace` (from another page, a push): beside the content from `lg`, else a `Sheet` (`Drawer` on phones).
 - Input limits that reach the URL use one exported constant for the schema and the input's `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
 

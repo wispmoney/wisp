@@ -11,14 +11,15 @@ import {
 	Query,
 	UseInterceptors,
 } from '@nestjs/common';
-import type {Tag, TagMonthlyTotals, TagWithCount} from '@wisp/contracts';
+import type {Tag, TagSpending, TagWithCount} from '@wisp/contracts';
 
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {TagService} from '../tags/tag.service';
-import {TagMergeDto, TagMonthlyTotalsQueryDto, TagSaveDto, TagUpdateDto} from './dtos/notes-and-tags.dto';
+import {TagMergeDto, TagSaveDto, TagUpdateDto} from './dtos/notes-and-tags.dto';
+import {PeriodSpendingQueryDto} from './dtos/period-spending-query.dto';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
 @Controller('tags')
@@ -31,14 +32,11 @@ export class TagController {
 		return this.tagService.findAll(account.id);
 	}
 
-	@Get('monthly-totals')
+	@Get('spending')
 	@TokenReadable()
 	@UseInterceptors(TotalsCurrencyInterceptor)
-	monthlyTotals(
-		@CurrentAccount() account: Account,
-		@Query() query: TagMonthlyTotalsQueryDto,
-	): Promise<TagMonthlyTotals> {
-		return this.tagService.monthlyTotals(account, query.from, query.to);
+	getSpending(@CurrentAccount() account: Account, @Query() query: PeriodSpendingQueryDto): Promise<TagSpending> {
+		return this.tagService.getSpending(account, query);
 	}
 
 	@Post()

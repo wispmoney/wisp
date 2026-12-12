@@ -11,12 +11,7 @@ import {createAccount} from '../../data/account.data';
 import {HOME_CONNECTION, HOME_NOW, mockSyntheticHome} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {
-  EMPTY_REVIEW_COUNTS,
-  fulfillJson,
-  mockBankConnections,
-  mockJson,
-} from '../../utils/api-mocks';
+import {EMPTY_REVIEW_COUNTS, fulfillJson, mockJson} from '../../utils/api-mocks';
 import {IMPORTED_FILES, mockFileImport} from '../../utils/file-import';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -72,17 +67,44 @@ async function mockReminders(page: Page) {
   return state;
 }
 
-const toDo = (page: Page) =>
-  page.getByRole('main').getByRole('region', {name: 'To do', exact: true}).getByRole('listitem');
+const needs = (page: Page) =>
+  page
+    .getByRole('main')
+    .getByRole('region', {name: 'Needs you', exact: true})
+    .getByRole('listitem');
 
 test.describe('Import reminders', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+
+  test('when the reminders fail to load, Home lists the rest of what needs the owner and Try again adds the statements', async ({
+    page,
+  }) => {
+    await mockSyntheticHome(page, {connections: [HOME_CONNECTION, FILES]});
+    await mockFileImport(page);
+    await mockReminders(page);
+    let failing = true;
+    await page.route(`${API_URL}/import-reminders`, (route) =>
+      failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
+    );
+    await page.goto('/');
+
+    const section = page.getByRole('main').getByRole('region', {name: 'Needs you', exact: true});
+    await expect(needs(page)).toHaveText([/uncategorized/]);
+    await expect(section).toContainText("Couldn't check for new statements");
+    expect(await countAfterToasts(page, page.getByText("Couldn't check for new statements"))).toBe(
+      1,
+    );
+    failing = false;
+    await section.getByRole('button', {name: 'Try again'}).click();
+    await expect(needs(page).first()).toContainText('Import your Example Card statement');
+    await expect(section.getByRole('alert')).toHaveCount(0);
+  });
 
   for (const viewport of [
     {name: 'phone', width: 393, height: 852},
     {name: 'desktop', width: 1440, height: 900},
   ]) {
-    test(`on a ${viewport.name}, Home lists each out-of-date account to import, and reminders share one day, the first completing setup`, async ({
+    test(`on a ${viewport.name}, Home lists each out-of-date account to import, and reminders share one day, the first leaving nothing to set`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
@@ -96,15 +118,15 @@ test.describe('Import reminders', () => {
       const api = await mockReminders(page);
       await page.goto('/');
 
-      await expect(toDo(page)).toHaveText([
+      await expect(needs(page)).toHaveText([
         /^Import your Example Card statementLast imported 40 days agoImport$/,
         /^Import your Example Savings statementLast imported 36 days agoImport$/,
-        /^Finish setting up2 of 3 done · next: set an import reminderSet$/,
+        /^Set an import reminderGet an email when a new statement is dueSet$/,
       ]);
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
-      await toDo(page).first().getByRole('button', {name: 'Import'}).click();
+      await needs(page).first().getByRole('button', {name: 'Import'}).click();
       const sheet = page.getByTestId('add-data-sheet');
       await expect(
         sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
@@ -112,7 +134,7 @@ test.describe('Import reminders', () => {
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
 
-      await toDo(page).last().getByRole('link', {name: 'Set'}).click();
+      await needs(page).last().getByRole('link', {name: 'Set'}).click();
       await expect(page).toHaveURL(/\/settings\/notifications$/);
       const rows = page.getByTestId('import-reminder-row');
       await expect(rows).toHaveCount(3);
@@ -155,7 +177,7 @@ test.describe('Import reminders', () => {
       await page.reload();
       await expect(day).toHaveText('Send on the 12th');
       await page.goto('/');
-      await expect(toDo(page)).toHaveText([
+      await expect(needs(page)).toHaveText([
         /^Import your Example Card/,
         /^Import your Example Savings/,
       ]);
@@ -197,7 +219,7 @@ test.describe('Import reminders', () => {
     expect(api.reminders.map((reminder) => reminder.day)).toEqual([5, 12, null]);
   });
 
-  test('an account made before the reminder step lists out-of-date accounts but has no setup left', async ({
+  test('an account made before the reminder step lists out-of-date accounts but is not asked to set one', async ({
     page,
   }) => {
     await mockSyntheticHome(page, {
@@ -213,18 +235,10 @@ test.describe('Import reminders', () => {
     await mockReminders(page);
     await page.goto('/');
 
-    await expect(toDo(page)).toHaveText([
+    await expect(needs(page)).toHaveText([
       /^Import your Example Card statement/,
       /^Import your Example Savings statement/,
     ]);
-    await expect(page.getByText('Finish setting up')).toHaveCount(0);
-
-    // Without data yet, its Getting started has the first two steps only.
-    await mockBankConnections(page, []);
-    await page.goto('/');
-    await expect(
-      page.getByRole('region', {name: 'Getting started'}).getByRole('listitem'),
-    ).toHaveText(['Import a statement', 'Categorize transactions']);
   });
 
   test('the link in a reminder email turns it off without logging in, and says so when the link no longer works', async ({

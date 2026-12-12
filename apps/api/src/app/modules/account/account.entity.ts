@@ -74,7 +74,7 @@ export class Account {
 	@Column({type: 'date', nullable: true})
 	aiAllowanceUpdatedOn: string | null;
 
-	/** Getting started offers setting an import reminder; the migration that added it turned it off for older accounts. */
+	/** Home asks to set an import reminder; the migration that added it turned it off for older accounts. */
 	@Column({type: 'boolean', default: true})
 	importReminderStep: boolean;
 

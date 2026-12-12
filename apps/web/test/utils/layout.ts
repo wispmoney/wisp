@@ -127,41 +127,6 @@ export async function expectWholeRowTarget(row: Locator) {
   await expect(row.getByRole('button')).toHaveCount(0);
 }
 
-export async function expectCategoryIcon(scope: Locator, name: string) {
-  const label = scope.getByText(name, {exact: true});
-  const icon = label.locator('xpath=preceding-sibling::*[@aria-hidden="true"][1]');
-  await expect(icon.locator('svg')).toBeVisible();
-  const [iconBox, labelBox] = await Promise.all([boxOf(icon), boxOf(label)]);
-  expect(iconBox).toMatchObject({width: 20, height: 20});
-  expect(
-    Math.abs(iconBox.y + iconBox.height / 2 - (labelBox.y + labelBox.height / 2)),
-  ).toBeLessThanOrEqual(1);
-  expect(labelBox.x - (iconBox.x + iconBox.width)).toBe(8);
-}
-
-export async function expectSourceTile(scope: Locator, name: string, shows: 'logo' | 'icon') {
-  const label = scope.getByText(name, {exact: true});
-  const tileTest = '@data-testid="merchant-logo-tile"';
-  const tile = label.locator(
-    `xpath=ancestor-or-self::*[preceding-sibling::*[${tileTest}]][1]/preceding-sibling::*[${tileTest}][1]`,
-  );
-  if (shows === 'logo') {
-    await expect(tile.locator('img')).toBeVisible();
-    await expect
-      .poll(() => tile.locator('img').evaluate((el: HTMLImageElement) => el.naturalWidth))
-      .toBe(1);
-  } else {
-    await expect(tile.locator('img')).toHaveCount(0);
-    await expect(tile.locator('svg')).toBeVisible();
-  }
-  const [tileBox, labelBox] = await Promise.all([boxOf(tile), boxOf(label)]);
-  expect(tileBox).toMatchObject({width: 20, height: 20});
-  expect(
-    Math.abs(tileBox.y + tileBox.height / 2 - (labelBox.y + labelBox.height / 2)),
-  ).toBeLessThanOrEqual(1);
-  expect(labelBox.x - (tileBox.x + tileBox.width)).toBe(8);
-}
-
 /** Nothing scrolls sideways: neither the window nor the content card. */
 export async function expectNoHorizontalOverflow(page: Page) {
   await expect

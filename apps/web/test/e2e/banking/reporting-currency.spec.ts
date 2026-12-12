@@ -1,16 +1,21 @@
 import type {Page, Route} from '@playwright/test';
 import {REPORTING_CURRENCIES, type ReportingCurrency} from '@wisp/contracts';
+import {addDays, format, subMonths} from 'date-fns';
 
 import {
   HOME_CONNECTION,
   HOME_NOW,
+  HOME_TODAY,
   MARKET_ID,
+  NO_STANDS_OUT,
   homeHistory,
   homeRanking,
   homeRecurring,
+  homeStandsOut,
+  mockPeriodLists,
   mockSyntheticHome,
 } from '../../data/home-history.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
 import {mockAccountsApi} from '../../utils/accounts';
@@ -195,7 +200,7 @@ test.describe('fully mocked', () => {
     expect(api.saved).toEqual(['EUR']);
   });
 
-  test('Home and a linked month ask before they add anything up, then wait while totals are recalculated', async ({
+  test('Home and Insights ask before they add anything up, then wait while totals are recalculated', async ({
     page,
     homePage,
   }) => {
@@ -220,12 +225,18 @@ test.describe('fully mocked', () => {
         baseCurrency: currency,
       }),
     );
-    await page.goto('/insights/months/2026-10');
+    await page.route('**/bank-transactions/period-spending?**', (route) =>
+      fulfillJson(route, {
+        ...history.periodSpendingOf('month', '2026-10-01', HOME_TODAY),
+        baseCurrency: currency,
+      }),
+    );
+    await page.goto('/insights?period=2026-10');
 
     const setup = page.getByRole('region', {name: QUESTION});
-    const month = homePage.monthPage('October 2026');
+    const month = page.getByTestId('spending-figure');
     await expect(setup.getByText('Choose a currency before saving.')).toBeVisible();
-    await expect(homePage.paceCard).toBeHidden();
+    await expect(homePage.monthBand).toBeHidden();
     await expect(month).toBeHidden();
     await setup.getByRole('button', {name: 'Save'}).click();
     await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
@@ -233,14 +244,14 @@ test.describe('fully mocked', () => {
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
     expect(api.saved).toEqual(['GBP']);
-    await expect(homePage.paceCard).toBeHidden();
+    await expect(homePage.monthBand).toBeHidden();
     await expect(month).toBeHidden();
 
     currency = 'GBP';
     api.state = {...api.state, recalculating: false};
     await expect(month).toBeVisible({timeout: 10_000});
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeHidden();
-    await expect(month.getByRole('region', {name: 'The month'})).toContainText('£');
+    await expect(month).toContainText('£');
     await page
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Home', exact: true})
@@ -248,7 +259,7 @@ test.describe('fully mocked', () => {
     await expect(homePage.paceFigure).toContainText('£');
   });
 
-  test('Home and a linked month show no figures before the reporting currency is known', async ({
+  test('Home and Insights show no figures before the reporting currency is known', async ({
     page,
     homePage,
   }) => {
@@ -263,20 +274,21 @@ test.describe('fully mocked', () => {
       await held;
       return route.fallback();
     });
-    const month = homePage.monthPage('October 2026');
     try {
-      await page.goto('/insights/months/2026-10');
-      // Whether the history may be added up is still unknown: nothing of it shows.
+      await page.goto('/insights?period=2026-10');
+      const main = page.getByRole('main');
+      // Whether the history may be added up is still unknown: the headings stand and no amount shows.
       await expect.poll(() => asked).toBe(true);
       await page.waitForTimeout(300);
-      await expect(homePage.paceCard).toHaveCount(0);
-      await expect(month).toHaveCount(0);
+      await expect(homePage.monthBand).toHaveCount(0);
+      await expect(main.getByRole('region', {name: 'By category'})).toBeVisible();
+      await expect(main).not.toContainText(/[€£]\d/);
     } finally {
       release();
     }
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
-    await expect(homePage.paceCard).toBeHidden();
-    await expect(month).toBeHidden();
+    await expect(homePage.monthBand).toBeHidden();
+    await expect(page.getByTestId('spending-figure')).toBeHidden();
   });
 
   test('Home drops figures in the old currency as soon as another is chosen', async ({
@@ -308,7 +320,7 @@ test.describe('fully mocked', () => {
     await setup.getByRole('button', {name: 'Use GBP'}).click();
     await expect.poll(() => api.saved).toEqual(['GBP']);
     try {
-      await expect(homePage.paceCard).not.toContainText('€');
+      await expect(homePage.pace).not.toContainText('€');
     } finally {
       release();
     }
@@ -497,21 +509,24 @@ test.describe('fully mocked', () => {
       await page.goBack();
 
       // Until the USD figures arrive, the spending pace shows neither the EUR ones nor a mix under one name.
-      await expect(homePage.paceCard).toBeVisible();
+      await expect(homePage.monthBand).toBeVisible();
       await page.waitForTimeout(300);
-      expect(await homePage.paceCard.innerText()).not.toContain('€');
+      expect(await homePage.pace.innerText()).not.toContain('€');
     } finally {
       release();
     }
     await expect(homePage.paceFigure).toContainText('$');
 
-    const categories = homePage.card('Top categories this month');
-    await expect(categories.locator('[aria-busy="true"]')).toBeVisible();
-    expect(await categories.innerText()).not.toContain('$');
-    await page.goto('/insights/months/2026-10');
-    const month = homePage.monthPage('October 2026');
-    await expect(month.getByRole('region', {name: 'The month'})).toContainText('$');
-    const went = month.getByRole('region', {name: 'Where it went'});
+    // The categories are still the ones read in EUR.
+    await page.route('**/bank-transactions/period-spending?**', (route) =>
+      fulfillJson(route, {
+        ...history.periodSpendingOf('month', '2026-10-01', HOME_TODAY),
+        baseCurrency: currency,
+      }),
+    );
+    await page.goto('/insights?tab=cash&period=2026-10');
+    await expect(page.getByTestId('left-over-figure')).toContainText('$');
+    const went = page.getByRole('region', {name: /^Where your money went/});
     await expect(went).toBeVisible();
     expect(await went.innerText()).not.toContain('$');
   });
@@ -548,8 +563,13 @@ test.describe('fully mocked', () => {
         baseCurrency: currency,
       }),
     );
+    await page.route('**/bank-transactions/stands-out?**', (route) =>
+      fulfillJson(route, currency ? homeStandsOut() : {...NO_STANDS_OUT, baseCurrency: null}),
+    );
     await page.goto('/');
     await expect(homePage.paceFigure).toContainText('€');
+    const standsOut = homePage.section('Stands out this month');
+    await expect(standsOut).toContainText('Example Furniture');
 
     // Another device switched to USD; until its amounts are converted, figures come back in no currency.
     api.state = {...api.state, currency: 'USD', recalculating: true};
@@ -557,7 +577,11 @@ test.describe('fully mocked', () => {
     await page.clock.runFor(5 * 60_000 + 1_000);
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
-    await expect(homePage.paceCard).toBeHidden();
+    await expect(homePage.monthBand).toBeHidden();
+    await expect(standsOut).toHaveCount(0);
+    await expect(homePage.section('Needs you')).toContainText('3 uncategorized');
+    await expect(homePage.section('Coming up')).toContainText('Example Mobile');
+    await expect(homePage.section('Latest transactions')).toContainText('Example Shop 1');
   });
 
   test('dialogs wait for figures read while a change elsewhere is converted instead of showing plain numbers', async ({
@@ -586,16 +610,17 @@ test.describe('fully mocked', () => {
     const recurring = homeRecurring();
     await page.route('**/recurring-series?**', (route) =>
       fulfillJson(route, {
-        expenses: {...recurring.lists.expenses, baseCurrency: null},
-        income: {...recurring.lists.income, baseCurrency: null},
+        expenses: {...recurring.expenses, baseCurrency: null},
+        income: {...recurring.income, baseCurrency: null},
       }),
     );
     await page.route('**/merchants/ranking?**', (route) =>
       fulfillJson(route, {
-        ...homeRanking(new URL(route.request().url()).searchParams.get('period') ?? ''),
+        ...homeRanking(new URL(route.request().url()).searchParams),
         baseCurrency: null,
       }),
     );
+    await mockPeriodLists(page, {});
     await page.route('**/merchants?**', (route) =>
       fulfillJson(route, {
         baseCurrency: null,
@@ -622,7 +647,7 @@ test.describe('fully mocked', () => {
       await answered;
     };
 
-    await open('/insights', '/merchants?');
+    await open('/insights/categories/GROCERIES', '/merchants?');
     const top = page.getByRole('region', {name: 'Top merchants'});
     await expect(top.getByText('Loading merchants')).toBeVisible();
     await expect(top.getByRole('listitem')).toHaveCount(0);
@@ -631,10 +656,10 @@ test.describe('fully mocked', () => {
     await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
     await expect(page.getByTestId('recurring-figure')).toBeHidden();
 
-    await open('/insights/months/2026-10', '/merchants/ranking?');
-    const biggest = page.getByRole('region', {name: 'Biggest merchants'});
-    await expect(biggest.getByText('Loading merchants')).toBeVisible();
-    await expect(biggest.getByRole('listitem')).toHaveCount(0);
+    await open('/insights?period=2026-10&by=merchant', '/merchants/ranking?');
+    const ranked = page.getByRole('region', {name: 'By merchant'});
+    await expect(ranked.getByText('Loading spending by merchant')).toBeVisible();
+    await expect(ranked.getByRole('listitem')).toHaveCount(0);
   });
 
   for (const width of [390, 320]) {
@@ -668,7 +693,68 @@ test.describe('fully mocked', () => {
   }
 });
 
+/** A statement of one account with the same payment every month, due again in five days. */
+function monthlyStatement({
+  iban,
+  bic,
+  currency,
+  name,
+}: Record<'iban' | 'bic' | 'currency' | 'name', string>) {
+  const next = addDays(new Date(), 5);
+  const entries = [5, 4, 3, 2, 1].map((months) => {
+    const day = format(subMonths(next, months), 'yyyy-MM-dd');
+    return (
+      `<Ntry><Amt Ccy="${currency}">12.99</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>` +
+      `<BookgDt><Dt>${day}</Dt></BookgDt><ValDt><Dt>${day}</Dt></ValDt>` +
+      `<BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>POSD</SubFmlyCd></Fmly></Domn></BkTxCd>` +
+      `<AddtlNtryInf>${name}</AddtlNtryInf></Ntry>`
+    );
+  });
+  return Buffer.from(
+    `<?xml version="1.0" encoding="UTF-8"?>` +
+      `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>` +
+      `<GrpHdr><MsgId>EXAMPLE</MsgId><CreDtTm>2026-03-11T00:00:00</CreDtTm></GrpHdr>` +
+      `<Stmt><Id>EXAMPLE-${currency}</Id><Acct><Id><IBAN>${iban}</IBAN></Id><Ccy>${currency}</Ccy>` +
+      `<Svcr><FinInstnId><BIC>${bic}</BIC></FinInstnId></Svcr></Acct>${entries.join('')}</Stmt>` +
+      `</BkToCstmrStmt></Document>`,
+  );
+}
+
 test.describe('against the API', () => {
+  test('before a main currency is chosen, Home asks for one and shows what is coming up and the latest transactions', async ({
+    page,
+    homePage,
+    freshAccount: _account,
+  }) => {
+    // In one request: a first import on its own would settle on its currency automatically.
+    const form = new FormData();
+    for (const account of [
+      {iban: 'NL91ABNA0417164300', bic: 'ABNANL2A', currency: 'EUR', name: 'Example Gym'},
+      {iban: 'GB29NWBK60161331926819', bic: 'NWBKGB2L', currency: 'GBP', name: 'Example Club'},
+    ])
+      form.append(
+        'files',
+        new File([monthlyStatement(account)], `${account.currency}.xml`, {type: 'application/xml'}),
+      );
+    const response = await page.request.post(`${API_URL}/bank-imports`, {
+      multipart: form,
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(response.status()).toBe(201);
+    await page.goto('/');
+
+    await expect(page.getByRole('region', {name: QUESTION})).toContainText('EUR and GBP');
+    await expect(homePage.monthBand).toHaveCount(0);
+    const coming = homePage.section('Coming up');
+    await expect(coming.getByRole('listitem').filter({hasText: 'Example Gym'})).toContainText(
+      '€12.99',
+    );
+    await expect(coming.getByRole('listitem').filter({hasText: 'Example Club'})).toContainText(
+      '£12.99',
+    );
+    await expect(homePage.section('Latest transactions').getByRole('listitem')).toHaveCount(8);
+  });
+
   test('opens a list of currencies from Settings, Escape leaves it as it was, and a chosen one is saved, kept after reload and on another device', async ({
     page,
     browser,

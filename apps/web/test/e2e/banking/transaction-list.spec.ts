@@ -1179,7 +1179,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await expect(note).toContainText(
-    '2 transactions are over the AI limit and will be categorized from 3 Dec. You can set categories yourself meanwhile. AI allowance',
+    '2 transactions are over the AI limit and will be categorized from 3 Dec. You can choose their categories yourself now. AI allowance',
   );
   const [titleRow, shown] = await Promise.all([
     boxOf(page.getByTestId('transactions-toolbar')),
@@ -1228,7 +1228,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   await expect(listed).toHaveCount(1);
   await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can set categories yourself meanwhile. AI allowance',
+    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can choose their categories yourself now. AI allowance',
   );
   await rail.getByRole('button', {name: 'Close transaction details'}).click();
 
@@ -1262,7 +1262,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   waiting(4, '2027-03-01');
   await page.reload();
   await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can set categories yourself meanwhile. AI allowance',
+    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can choose their categories yourself now. AI allowance',
   );
 
   await page.setViewportSize({width: 390, height: 844});
@@ -1504,31 +1504,32 @@ test('with more than eight bank accounts, their panel narrows them from a search
   await expect(panel.getByRole('option')).toHaveText(['Example account 7Mock ASPSP·EUR']);
 });
 
+const merchantGroup = (letter: string, name: string): MerchantGroup => ({
+  id: `k_${letter.repeat(32)}`,
+  name,
+  kind: 'MERCHANT',
+  logoUrl: null,
+  spent: '120.00',
+  received: '0.00',
+  count: 12,
+  lastDate: '2026-11-10',
+  baseCurrency: 'EUR',
+  paid: '120.00',
+  refunded: '0.00',
+  paymentCount: 12,
+  averagePayment: '10.00',
+  firstDate: '2026-01-10',
+  firstPaymentDate: '2026-01-10',
+  lastPaymentDate: '2026-11-10',
+  excluded: {missingBaseAmount: 0},
+  variants: [],
+});
+
 test('a merchant chosen in the menu is named on its row and its chip before its own lookup answers, and one set by a link once it has', async ({
   page,
 }) => {
   await mockLedger(page, history());
-  const merchant = (letter: string, name: string): MerchantGroup => ({
-    id: `k_${letter.repeat(32)}`,
-    name,
-    kind: 'MERCHANT',
-    logoUrl: null,
-    spent: '120.00',
-    received: '0.00',
-    count: 12,
-    lastDate: '2026-11-10',
-    baseCurrency: 'EUR',
-    paid: '120.00',
-    refunded: '0.00',
-    paymentCount: 12,
-    averagePayment: '10.00',
-    firstDate: '2026-01-10',
-    firstPaymentDate: '2026-01-10',
-    lastPaymentDate: '2026-11-10',
-    excluded: {missingBaseAmount: 0},
-    variants: [],
-  });
-  const merchants = [merchant('c', 'Example Bakery'), merchant('d', 'Example Bookshop')];
+  const merchants = [merchantGroup('c', 'Example Bakery'), merchantGroup('d', 'Example Bookshop')];
   await page.route(/\/merchants\?/, (route) =>
     fulfillJson(route, {baseCurrency: 'EUR', merchants, total: merchants.length}),
   );
@@ -1563,6 +1564,56 @@ test('a merchant chosen in the menu is named on its row and its chip before its 
   } finally {
     for (const release of lookups) release();
   }
+});
+
+test('a merchant set by a link is listed once and ticked in its panel, also when the list leaves it out, and unticking it removes the filter', async ({
+  page,
+}) => {
+  await mockLedger(page, history());
+  const listed = [merchantGroup('c', 'Example Bakery'), merchantGroup('d', 'Example Bookshop')];
+  // Never paid, so the server's list, most spent first, is cut before it.
+  const payer = {...merchantGroup('e', 'Example Payer'), spent: '0.00', received: '1200.00'};
+  await page.route(/\/merchants\?/, (route) => {
+    const search = new URL(route.request().url()).searchParams.get('search');
+    const merchants = search
+      ? [...listed, payer].filter(({name}) => name.toLowerCase().includes(search))
+      : listed;
+    return fulfillJson(route, {baseCurrency: 'EUR', merchants, total: 3});
+  });
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(`**/merchants/${payer.id}`, async (route) => {
+    await held;
+    await fulfillJson(route, payer);
+  });
+  await mockJson(page, `**/merchants/${listed[1].id}`, listed[1]);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto(`/transactions?merchantGroup=${payer.id}`);
+  const panel = await openTransactionFilter(page, 'Merchant');
+  const options = panel.getByRole('option');
+  const ticked = panel.locator('[role="option"][data-checked]');
+  try {
+    await expect(panel.getByText('Loading merchants…')).toBeVisible();
+  } finally {
+    answer();
+  }
+  await expect(options).toHaveText(['Example Payer', 'Example Bakery', 'Example Bookshop']);
+  await expect(ticked).toHaveText(['Example Payer']);
+
+  const search = panel.getByPlaceholder('Search merchants…');
+  await search.fill('bak');
+  await expect(options).toHaveText(['Example Bakery']);
+  await search.fill('');
+  await expect(ticked).toHaveText(['Example Payer']);
+  await ticked.click();
+  await expect(page).not.toHaveURL(/merchantGroup/);
+  await expect(page.getByRole('list', {name: 'Filters in force'})).toHaveCount(0);
+  await expect(ticked).toHaveCount(0);
+
+  await page.goto(`/transactions?merchantGroup=${listed[1].id}`);
+  await openTransactionFilter(page, 'Merchant');
+  await expect(options).toHaveText(['Example Bakery', 'Example Bookshop']);
+  await expect(ticked).toHaveText(['Example Bookshop']);
 });
 
 test.describe('on a scaled display', () => {
@@ -2590,7 +2641,7 @@ for (const width of [320, 1440]) {
     await animationsSettled(page.locator('body'));
     const note = page.getByTestId('waiting-note');
     await expect(note).toContainText(
-      '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can set categories yourself meanwhile. AI allowance',
+      '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
     );
     const line = listRows(page)
       .nth(3)
@@ -2821,7 +2872,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/transactions');
         await expect(listRows(page)).toHaveCount(4);
         await expect(page.getByTestId('waiting-note')).toContainText(
-          '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can set categories yourself meanwhile. AI allowance',
+          '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
         );
         await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
           'Day total -€12,345,678.90 · +€98,765,432.10',

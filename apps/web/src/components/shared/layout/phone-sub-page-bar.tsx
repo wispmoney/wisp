@@ -20,14 +20,12 @@ type PhoneSubPageBarProps = {
   /** The parent page, named for assistive technology ("Back to Insights"). */
   back: {label: string; to: '/insights' | '/accounts'} & Pick<LinkProps, 'search'>;
   title?: string;
-  /** Centred in place of the title when the title comes with its own controls, such as the month and its arrows. */
-  centre?: ReactNode;
 };
 
 const BACK =
   'grid size-11 shrink-0 place-items-center rounded-md text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-6';
 
-export function PhoneSubPageBar({back, title, centre}: PhoneSubPageBarProps) {
+export function PhoneSubPageBar({back, title}: PhoneSubPageBarProps) {
   const slot = useContext(SlotContext);
   const isMobile = useIsMobile();
   if (!slot || !isMobile) return null;
@@ -48,12 +46,11 @@ export function PhoneSubPageBar({back, title, centre}: PhoneSubPageBarProps) {
       >
         <ChevronLeft aria-hidden='true' />
       </Link>
-      {centre ??
-        (title ? (
-          <h1 className='min-w-0 truncate px-1 text-center text-section-title'>{title}</h1>
-        ) : (
-          <span />
-        ))}
+      {title ? (
+        <h1 className='min-w-0 truncate px-1 text-center text-section-title'>{title}</h1>
+      ) : (
+        <span />
+      )}
     </div>,
     slot,
   );

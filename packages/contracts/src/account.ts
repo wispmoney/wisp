@@ -24,8 +24,7 @@ export type Account = {
 	 */
 	aiCategorizationEnabled: boolean;
 	/**
-	 * Whether Getting started has the step to set an import reminder. Accounts made before the step existed finished
-	 * setup without it and never get it.
+	 * Whether Home asks the owner to set an import reminder. Accounts made before reminders existed are never asked.
 	 */
 	importReminderStep: boolean;
 	createdAt: string;

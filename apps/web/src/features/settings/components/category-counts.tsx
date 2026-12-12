@@ -9,7 +9,7 @@ import {
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
 import {CategoryName} from '@/features/dashboard/components/category-name';
 import {TextBone} from '@/features/dashboard/components/loading';
-import {historyFrom} from '@/features/dashboard/utils/overview';
+import {historyFrom} from '@/features/dashboard/utils/history';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 
