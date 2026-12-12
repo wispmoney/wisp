@@ -6,17 +6,17 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {toCents} from '@/features/dashboard/utils/money';
+import {useMerchantLogoStyle} from '@/hooks/use-merchant-logo-style';
 
 import {TOP_MERCHANTS, useMerchantSpending} from '../api/use-merchant-spending';
 import type {InsightsSearch} from '../types/insights-search';
+import {logoSliceColor} from '../utils/logo-slice-color';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {rowChange} from '../utils/spending-changes';
 import type {SpendingPeriod} from '../utils/spending-period';
-import {spendingSlices} from '../utils/spending-slices';
+import {NEUTRAL_SLICE_COLOR, spendingSlices} from '../utils/spending-slices';
 import type {SpendingRow} from './spending-rows';
 import {SpendingShares, SpendingSharesLoading} from './spending-shares';
-
-const SLICE_COLOR = 'color-mix(in oklab, var(--color-chart-primary) 55%, transparent)';
 
 export function MerchantSpending({
   spending,
@@ -32,6 +32,7 @@ export function MerchantSpending({
   /** The page's address, which a merchant's details open over. */
   search: InsightsSearch;
 }) {
+  const [logoStyle] = useMerchantLogoStyle();
   const [all, setAll] = useState(false);
   const [remembered] = useState(() => insightsRows().merchants);
   const {ranking, rest, isError, error, refetch, restError, refetchRest} = useMerchantSpending(
@@ -104,7 +105,15 @@ export function MerchantSpending({
   }));
   const total = toCents(ranking.spending);
   const slices = spendingSlices(
-    rows.map(({key, label, cents}) => ({key, label, cents, color: SLICE_COLOR})),
+    rows.map(({key, label, cents}, index) => {
+      const {logoColor} = merchants[index];
+      return {
+        key,
+        label,
+        cents,
+        color: logoStyle === 'brand' && logoColor ? logoSliceColor(logoColor) : NEUTRAL_SLICE_COLOR,
+      };
+    }),
     {cents: total, count},
     {one: 'merchant', many: 'merchants'},
   );

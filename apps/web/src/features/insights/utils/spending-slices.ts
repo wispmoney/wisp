@@ -1,5 +1,8 @@
 const SLICES = 7;
 export const OTHER_SLICE = 'OTHER_SLICE';
+/** A part with no colour of its own. "Other" is quieter still. */
+export const NEUTRAL_SLICE_COLOR =
+  'color-mix(in oklab, var(--color-chart-primary) 55%, transparent)';
 
 export type SpendingSlice = {
   key: string;
@@ -25,7 +28,7 @@ export function spendingSlices(
       key: OTHER_SLICE,
       label: `${others.toLocaleString()} other ${others === 1 ? noun.one : noun.many}`,
       cents: whole.cents - slices.reduce((sum, {cents}) => sum + cents, 0),
-      color: 'var(--color-faint)',
+      color: 'var(--color-chart-secondary)',
     });
   return slices.map((slice) => ({...slice, share: slice.cents / whole.cents}));
 }
