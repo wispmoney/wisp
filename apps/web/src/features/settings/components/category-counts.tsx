@@ -1,7 +1,6 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Skeleton} from '@/components/ui/skeleton';
 import {
   CATEGORY_GROUP_LABEL,
   PICKABLE_CATEGORIES,
@@ -9,6 +8,7 @@ import {
 } from '@/features/banking/utils/bank-transaction-category-meta';
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
 import {CategoryName} from '@/features/dashboard/components/category-name';
+import {TextBone} from '@/features/dashboard/components/loading';
 import {historyFrom} from '@/features/dashboard/utils/overview';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
@@ -42,7 +42,7 @@ export function CategoryCounts({headingId}: {headingId: string}) {
       aria-labelledby={headingId}
       // Nothing in the list takes focus, so the list does: a keyboard can then scroll it in every browser.
       tabIndex={0}
-      className='-mt-2 min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [@media(max-height:30rem)]:mt-0'
+      className='-mt-2 min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >
       {isError ? (
         <LoadErrorState title="Couldn't load the category counts" error={error} onRetry={refetch} />
@@ -79,7 +79,9 @@ export function CategoryCounts({headingId}: {headingId: string}) {
                         {(counts.get(key) ?? 0).toLocaleString()}
                       </span>
                     ) : (
-                      <Skeleton className='h-4 w-8 shrink-0' />
+                      <span className='text-body'>
+                        <TextBone className='w-[2em]' />
+                      </span>
                     )}
                   </li>
                 ))}

@@ -32,8 +32,11 @@ export type Account = {
 	updatedAt: string;
 };
 
+export const ACCOUNT_NAME_MAX_LENGTH = 100;
+
 /** `PATCH /accounts/me`: the fields to change. */
 export type AccountUpdateRequest = {
+	/** 1 to `ACCOUNT_NAME_MAX_LENGTH` characters. */
 	name?: string;
 	/** An IANA name the API supports, or `UTC`; anything else is a 400. */
 	timeZone?: string;

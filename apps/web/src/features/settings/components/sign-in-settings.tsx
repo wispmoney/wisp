@@ -27,7 +27,7 @@ export function SignInSettings() {
     <>
       <PropertyList>
         <PropertyRow id='setting-password' label='Password'>
-          <div className='flex min-w-0 items-center justify-between gap-2'>
+          <div className='flex min-w-0 items-baseline justify-between gap-2'>
             {passwordChangedAt ? (
               <span className='truncate'>
                 Last changed {format(parseISO(passwordChangedAt), 'd MMM yyyy')}
@@ -56,7 +56,7 @@ export function SignInSettings() {
           </div>
         </PropertyRow>
         <PropertyRow id='setting-two-factor' label='Two-factor'>
-          <div className='flex min-w-0 items-center justify-between gap-2'>
+          <div className='flex min-w-0 items-baseline justify-between gap-2'>
             <span className='truncate' data-testid='two-factor-state'>
               {twoFactorEnabled ? 'On' : 'Off'}
             </span>

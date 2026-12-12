@@ -125,7 +125,6 @@ function PasswordStep({
       <PasswordReauthForm
         form={form}
         id='two-factor-setup'
-        passwordLabel='Your password'
         submitLabel='Continue'
         pendingLabel='Checking…'
         isPending={isPending}

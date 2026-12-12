@@ -23,6 +23,12 @@ A form whose request returns something shown only once (backup codes, a new toke
 
 Lists are rows in the transaction-row shape under a `PropertyGroup` heading line; `src/features/settings/components/session/session-card.tsx` is the pattern. A create action sits in the heading line, so it exists whether or not the list is empty. Repeated row buttons get an accessible name that includes the item (`Revoke <name>`).
 
+Only the list scrolls: `ScrollingGroup` and `PinnedSettings` (`src/features/settings/components/pinned-settings.tsx`) pin the rest.
+
+## Loading
+
+Headings, descriptions and actions show at once. Rows use `ListBones` (`src/features/settings/components/list-bones.tsx`), as many as the list last had on this device. One never loaded there holds its empty message's line.
+
 ## Secrets shown once
 
 Pattern in `src/features/settings/components/access-tokens/create-token-form.tsx`:

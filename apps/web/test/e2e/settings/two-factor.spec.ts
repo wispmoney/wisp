@@ -81,8 +81,8 @@ test.describe('Settings: two-factor authentication', () => {
     // Turning it on opens the setup inside Settings.
     await turnOn.click();
     const setup = settings.getByRole('region', {name: 'Two-factor setup'});
-    await expect(setup.getByLabel('Your password', {exact: true})).toBeFocused();
-    const password = setup.getByLabel('Your password', {exact: true});
+    await expect(setup.getByLabel('Current password', {exact: true})).toBeFocused();
+    const password = setup.getByLabel('Current password', {exact: true});
     await password.fill('example-wrong-password');
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     await expect(setup.getByText('Invalid password.', {exact: true})).toBeVisible();
@@ -203,7 +203,7 @@ test.describe('Settings: two-factor authentication', () => {
     const turnOff = overSettings(page).and(
       page.getByRole('dialog', {name: 'Turn off two-factor authentication'}),
     );
-    await turnOff.getByLabel('Your password', {exact: true}).fill(freshAccount.password);
+    await turnOff.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
     const switchKind = turnOff.getByRole('button', {name: 'Use a backup code', exact: true});
     // Wait for the sheet to finish opening before measuring.
     await switchKind.click({trial: true});

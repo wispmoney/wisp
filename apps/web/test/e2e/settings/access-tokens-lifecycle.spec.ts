@@ -22,7 +22,7 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   await settings.getByRole('button', {name: 'New token', exact: true}).click();
   const dialog = settings.getByRole('region', {name: 'New access token'});
   await dialog.getByLabel('Name', {exact: true}).fill('Example API integration');
-  await dialog.getByLabel('Your password', {exact: true}).fill(freshAccount.password);
+  await dialog.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   const createdResponse = page.waitForResponse(
     (response) =>
       response.url() === `${API_URL}/personal-access-tokens` &&

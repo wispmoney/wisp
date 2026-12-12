@@ -1,6 +1,6 @@
-import {PropertyGroup} from '@/components/shared/property-list';
 import {TextAction} from '@/components/shared/text-action';
 import {useAddData} from '@/features/add-data/use-add-data';
+import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
 
 import {useBankImports} from '../api/use-bank-imports';
 import {ImportsList} from './imports-list';
@@ -12,7 +12,7 @@ export function ImportsSettings() {
   if (imports.state === 'off') return null;
   if (imports.state === 'unknown' && !imports.isFetching) return null;
   return (
-    <PropertyGroup
+    <ScrollingGroup
       title='Imports'
       action={
         <TextAction
@@ -27,6 +27,6 @@ export function ImportsSettings() {
         query={imports}
         onOpen={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
       />
-    </PropertyGroup>
+    </ScrollingGroup>
   );
 }

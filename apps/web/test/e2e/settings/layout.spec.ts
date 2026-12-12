@@ -270,7 +270,7 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
       await atLargeText(page, async () => {
         await expectSettingsFits(settings);
         for (const {button, title} of [
-          {button: 'edit-name-button', title: 'Edit name'},
+          {button: 'edit-name-button', title: 'Change name'},
           {button: 'change-email-button', title: 'Change email'},
         ]) {
           await page.getByTestId(button).click();

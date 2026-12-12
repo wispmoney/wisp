@@ -1,18 +1,21 @@
 import {CloudOff} from 'lucide-react';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
-import {PropertyGroup} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
-import {Skeleton} from '@/components/ui/skeleton';
+import {SentenceBone} from '@/features/dashboard/components/loading';
+import {useKnownSize} from '@/hooks/use-known-size';
 
 import {useGetSessions} from '../../api/use-get-sessions';
+import {ListBones, RowBone} from '../list-bones';
+import {ScrollingGroup} from '../pinned-settings';
 import {SessionCard} from './session-card';
 import {SessionRevokeAllDialog} from './session-revoke-all-dialog';
 
 export function SessionList() {
   const {sessions, isError, error, isPending, refetch} = useGetSessions();
+  const size = useKnownSize('devices', sessions?.length);
   const rateLimit = rateLimitDescription(error);
 
   const ordered = [...(sessions ?? [])].sort(
@@ -23,7 +26,21 @@ export function SessionList() {
   const hasOthers = ordered.some((session) => !session.isCurrent);
 
   return (
-    <PropertyGroup title='Logged-in devices' action={hasOthers && <SessionRevokeAllDialog />}>
+    <ScrollingGroup
+      title='Logged-in devices'
+      action={
+        hasOthers ? (
+          <SessionRevokeAllDialog />
+        ) : (
+          isPending &&
+          (size ?? 1) > 1 && (
+            <span className='text-body-small'>
+              <SentenceBone>Log out other devices</SentenceBone>
+            </span>
+          )
+        )
+      }
+    >
       {isError && sessions === undefined ? (
         <LoadErrorState
           size='section'
@@ -47,7 +64,15 @@ export function SessionList() {
               </AlertAction>
             </Alert>
           )}
-          {isPending && <Skeleton className='mt-2 h-14 w-full rounded-lg' />}
+          {isPending && (
+            <ListBones
+              label='Loading devices'
+              // This device is always one of them.
+              size={size ?? 1}
+              empty=''
+              row={<RowBone action='Log out' />}
+            />
+          )}
           {ordered.length > 0 && (
             <ul>
               {ordered.map((session) => (
@@ -57,6 +82,6 @@ export function SessionList() {
           )}
         </>
       )}
-    </PropertyGroup>
+    </ScrollingGroup>
   );
 }

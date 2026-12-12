@@ -1,3 +1,5 @@
+import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
+
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
@@ -99,7 +101,7 @@ test('a pending name save keeps running when its form is left, and the form open
   await animationsSettled(settings);
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await edit.tap();
-  const form = settings.getByRole('region', {name: 'Edit name'});
+  const form = settings.getByRole('region', {name: 'Change name'});
   await expect(form).toBeVisible();
   await page.getByTestId('name-input').fill('Another Example');
   const save = page.getByTestId('save-name-button');
@@ -119,6 +121,36 @@ test('a pending name save keeps running when its form is left, and the form open
   await expect(edit).toBeFocused();
 });
 
+test('Edit tag opens without the keyboard, keeping focus in the form, and New tag opens ready to type', async ({
+  page,
+}) => {
+  await page.route('**/tags', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '00000000-0000-4000-8000-000000000001',
+          name: 'Example trip',
+          color: TAG_COLORS[0],
+          transactionCount: 2,
+        } satisfies TagWithCount,
+      ],
+    }),
+  );
+  await page.goto('/settings/tags');
+  const settings = settingsDialog(page);
+  await settings.getByRole('button', {name: /^Example trip/}).tap();
+  const edit = settings.getByRole('region', {name: 'Edit tag'});
+  const name = edit.getByRole('textbox', {name: 'Name'});
+  await expect(edit).toBeFocused();
+  await name.tap();
+  await expect(name).toBeFocused();
+  await settings.getByRole('button', {name: 'Back to Tags'}).tap();
+  await settings.getByRole('button', {name: 'New tag', exact: true}).tap();
+  await expect(
+    settings.getByRole('region', {name: 'New tag'}).getByRole('textbox', {name: 'Name'}),
+  ).toBeFocused();
+});
+
 test('a successful name save returns keyboard focus to Edit', async ({page}) => {
   await page.route('**/accounts/me', async (route) => {
     if (route.request().method() !== 'PATCH') return route.fallback();
@@ -128,7 +160,7 @@ test('a successful name save returns keyboard focus to Edit', async ({page}) => 
   await page.getByTestId('edit-name-button').click();
   await page.getByTestId('name-input').fill('Another Example');
   await page.getByTestId('save-name-button').click();
-  await expect(settingsDialog(page).getByRole('region', {name: 'Edit name'})).toBeHidden();
+  await expect(settingsDialog(page).getByRole('region', {name: 'Change name'})).toBeHidden();
   await expect(page.getByTestId('edit-name-button')).toBeFocused();
 });
 

@@ -54,7 +54,8 @@ export function useUpdateNotificationPreferences() {
     onSuccess: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
     onError: (error, _update, context) => {
       if (context?.previous) queryClient.setQueryData(SETTINGS_KEY, context.previous);
-      if (!wasToasted(error)) toast.error("Couldn't save the notification setting. Try again.");
+      if (!wasToasted(error))
+        toast.error("Couldn't turn on notifications for this device. Try again.");
     },
   });
 }

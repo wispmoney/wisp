@@ -76,7 +76,7 @@ test.describe('Import reminders', () => {
     {name: 'phone', width: 393, height: 852},
     {name: 'desktop', width: 1440, height: 900},
   ]) {
-    test(`on a ${viewport.name}, Home lists each out-of-date account to import, and a reminder turned on with its day completes setup`, async ({
+    test(`on a ${viewport.name}, Home lists each out-of-date account to import, and reminders share one day, the first completing setup`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
@@ -110,30 +110,37 @@ test.describe('Import reminders', () => {
       await expect(page).toHaveURL(/\/settings\/notifications$/);
       const rows = page.getByTestId('import-reminder-row');
       await expect(rows).toHaveCount(3);
-      await expect(rows.nth(1)).toContainText('Example SavingsReminder off');
+      await expect(rows.nth(1)).toHaveText('Example SavingsLast imported 36 days ago');
+      const day = page.getByRole('combobox', {name: 'Send on'});
+      await expect(day).toHaveText('Send on the 1st');
+      await expect(day).toBeDisabled();
 
-      await rows.nth(1).getByTestId('import-reminder-switch').click();
-      await expect(rows.nth(1)).toContainText('Reminder on day 1 of each month');
-      await rows.nth(1).getByRole('combobox', {name: 'Day of the month'}).click();
+      await rows.nth(1).getByRole('switch').click();
+      await expect(day).toBeEnabled();
+      await day.click();
       // A dropdown on desktop, a sheet that scrolls to every day on phones.
       if (viewport.name === 'phone') {
         const days = page.getByRole('dialog', {name: 'Day of the month'});
         await days.getByRole('radio').last().scrollIntoViewIfNeeded();
         await expect(days.getByRole('radio').last()).toBeInViewport({ratio: 1});
-        await days.getByRole('radio', {name: '12', exact: true}).click();
+        await days.getByRole('radio', {name: '12th', exact: true}).click();
       } else {
-        await page.getByRole('option', {name: '12', exact: true}).click();
+        await page.getByRole('option', {name: '12th', exact: true}).click();
       }
-      await expect(rows.nth(1)).toContainText('Reminder on day 12 of each month');
+      await expect(day).toHaveText('Send on the 12th');
+      await expect(day).toBeEnabled();
+      await rows.nth(0).getByRole('switch').click();
+      await expect(rows.nth(0).getByRole('switch')).toBeEnabled();
       expect(api.saves).toEqual([
         {id: ids[1], day: 1},
         {id: ids[1], day: 12},
+        {id: ids[0], day: 12},
       ]);
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
       await page.reload();
-      await expect(rows.nth(1)).toContainText('Reminder on day 12 of each month');
+      await expect(day).toHaveText('Send on the 12th');
       await page.goto('/');
       await expect(toDo(page)).toHaveText([
         /^Import your Example Card/,

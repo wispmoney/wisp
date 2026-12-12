@@ -169,6 +169,26 @@ type PropertyGroupProps = {
   'data-testid'?: string;
 };
 
+/** A group's grey title on its line, with its action at the end. */
+export function GroupHeading({
+  id,
+  title,
+  action,
+}: {
+  id: string;
+  title: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className={GROUP_LINE}>
+      <h3 id={id} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
+        {title}
+      </h3>
+      {action}
+    </div>
+  );
+}
+
 /** Rows under a grey heading line, the quiet stand-in for a titled card; groups after the first keep a gap above. */
 export function PropertyGroup({
   title,
@@ -185,14 +205,11 @@ export function PropertyGroup({
       // First in a panel, its title sits level with a first row's label, so switching panels moves nothing.
       className='mt-8 min-w-0 first:mt-0 first:pt-0.75'
     >
-      <div className={GROUP_LINE}>
-        <h3 id={headingId} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
-          {title}
-        </h3>
-        {action}
-      </div>
+      <GroupHeading id={headingId} title={title} action={action} />
       {description && (
-        <p className='pt-2 pb-1 text-body-small text-muted-foreground'>{description}</p>
+        <p className='border-b border-border/60 py-2 text-body-small text-muted-foreground'>
+          {description}
+        </p>
       )}
       {children}
     </section>

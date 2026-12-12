@@ -25,6 +25,8 @@ type ResponsiveSelectProps = Omit<
   /** What is being chosen, read by assistive technology only. */
   description: string;
   value: string;
+  /** What the field shows instead of the chosen option's label. */
+  shown?: string;
   options: readonly {value: string; label: string}[];
   onValueChange: (value: string) => void;
 };
@@ -34,6 +36,7 @@ export function ResponsiveSelect({
   title,
   description,
   value,
+  shown,
   options,
   onValueChange,
   disabled,
@@ -49,7 +52,8 @@ export function ResponsiveSelect({
     return (
       <Select disabled={disabled} value={value} onValueChange={onValueChange}>
         <SelectTrigger className={className} {...field}>
-          <SelectValue />
+          {/* Radix shows the placeholder, not the children, for a value in no option. */}
+          <SelectValue placeholder={shown}>{shown}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
@@ -71,7 +75,7 @@ export function ResponsiveSelect({
           className={cn('h-11 border-input bg-background aria-disabled:opacity-50', className)}
         >
           <span className='min-w-0 truncate'>
-            {options.find((option) => option.value === value)?.label}
+            {shown ?? options.find((option) => option.value === value)?.label}
           </span>
         </PickerTrigger>
       </DrawerTrigger>

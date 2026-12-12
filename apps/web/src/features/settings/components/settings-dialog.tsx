@@ -1,6 +1,6 @@
 import {useBlocker} from '@tanstack/react-router';
 import {ChevronLeft, X} from 'lucide-react';
-import {Suspense, useEffect, useState} from 'react';
+import {Suspense, useEffect, useLayoutEffect, useMemo, useState} from 'react';
 
 import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogTitle} from '@/components/ui/dialog';
@@ -24,13 +24,39 @@ import {SettingsSectionWithForms} from './settings-form';
 import {SettingsSectionList, SettingsSectionNav} from './settings-nav';
 import {useSettingsForms} from './use-settings-form';
 
+const LIST_MIN_HEIGHT = 200;
+
+/** Whether the pinned parts leave the list between them the height of a few rows, as text and window sizes change. */
+function useListRoom(
+  body: HTMLElement | null,
+  head: HTMLElement | null,
+  bottom: HTMLElement | null,
+) {
+  const [roomy, setRoomy] = useState(true);
+  useLayoutEffect(() => {
+    if (!body || !head || !bottom) return;
+    const measure = () =>
+      setRoomy(body.clientHeight - head.offsetHeight - bottom.offsetHeight >= LIST_MIN_HEIGHT);
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const part of [body, head, bottom]) observer.observe(part);
+    return () => observer.disconnect();
+  }, [body, head, bottom]);
+  return roomy;
+}
+
 /** Settings over the page the owner is on, open at `view`. Its address is `/settings/<section>`. */
 export function SettingsDialog({view}: {view: SettingsView}) {
   const isMobile = useIsMobile();
   const [withPage] = useState(opensWithPage);
   const close = useCloseSettings();
   const show = useShowSettings();
-  const [pinnedSlot, setPinnedSlot] = useState<HTMLElement | null>(null);
+  const [top, setTop] = useState<HTMLElement | null>(null);
+  const [bottom, setBottom] = useState<HTMLElement | null>(null);
+  const pinnedSlots = useMemo(() => ({top, bottom}), [top, bottom]);
+  const [head, setHead] = useState<HTMLElement | null>(null);
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  const roomy = useListRoom(body, head, bottom);
   // Any link to a Settings address opens it, so what had focus as it opened takes focus back when it closes.
   // eslint-disable-next-line no-restricted-properties -- no event reaches here; a tapped link Safari didn't focus leaves the body, as Radix would
   const [opener] = useState(() => document.activeElement);
@@ -85,7 +111,7 @@ export function SettingsDialog({view}: {view: SettingsView}) {
         className={cn(
           // Loaded as the page, Settings is there at once; it zooms in only over a page already shown.
           withPage && 'data-[state=open]:animate-none',
-          'grid h-176 max-w-4xl grid-cols-[--spacing(52)_minmax(0,1fr)] gap-0 overflow-hidden p-0 max-md:grid-cols-1',
+          'grid h-176 max-w-4xl grid-cols-[--spacing(52)_minmax(0,1fr)] gap-0 overflow-hidden p-0 outline-none max-md:grid-cols-1',
         )}
         data-testid='settings-dialog'
       >
@@ -152,28 +178,45 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               </Button>
             </div>
           </header>
-          <div ref={setPinnedSlot} className='shrink-0 px-6 not-empty:pt-2 max-md:px-4' />
-          <ScrollArea className='min-h-0 flex-1' viewportProps={{className: '[&>div]:block!'}}>
-            <div className='relative flex flex-col px-6 pt-2 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'>
-              {section ? (
-                <>
-                  <SupportBanner className='mb-6' />
+          {/* Only the list between the pinned parts scrolls; where they leave it too little room, everything does. */}
+          <div
+            ref={setBody}
+            className={cn(
+              'min-h-0 flex-1 overscroll-contain',
+              roomy ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
+            )}
+          >
+            <div ref={setHead} className='shrink-0'>
+              {section && <SupportBanner className='mx-6 mt-2 mb-4 w-auto max-md:mx-4' />}
+              <div ref={setTop} hidden={!!form} className='px-6 not-empty:pt-2 max-md:px-4' />
+            </div>
+            <ScrollArea
+              className={cn(roomy && 'min-h-0 flex-1')}
+              viewportProps={{className: '[&>div]:block!'}}
+            >
+              <div className='relative flex flex-col px-6 pt-2 pb-8 max-md:px-4 max-md:pb-[calc(--spacing(8)+env(safe-area-inset-bottom))]'>
+                {section ? (
                   <SettingsSectionWithForms forms={forms}>
-                    <PinnedSlotContext value={pinnedSlot}>
+                    <PinnedSlotContext value={pinnedSlots}>
                       <Suspense>
                         <SettingsSectionContent section={section.key} />
                       </Suspense>
                     </PinnedSlotContext>
                   </SettingsSectionWithForms>
-                </>
-              ) : (
-                <div className='space-y-6'>
-                  <SupportBanner />
-                  <SettingsSectionList />
-                </div>
-              )}
-            </div>
-          </ScrollArea>
+                ) : (
+                  <div className='space-y-6'>
+                    <SupportBanner />
+                    <SettingsSectionList />
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+            <div
+              ref={setBottom}
+              hidden={!!form}
+              className='shrink-0 px-6 not-empty:border-t not-empty:pt-2 not-empty:pb-[calc(--spacing(2)+env(safe-area-inset-bottom))] max-md:px-4'
+            />
+          </div>
         </div>
       </DialogContent>
     </Dialog>

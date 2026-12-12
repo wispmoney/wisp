@@ -35,8 +35,11 @@ const lastActive = (lastSeenAt: string) =>
 
 function SessionStatus({session}: {session: Session}) {
   return session.isCurrent ? (
-    <span className='inline-flex items-center gap-1.5 font-medium text-success'>
-      <span aria-hidden='true' className='block size-1.5 rounded-full bg-success' />
+    <span className='font-medium text-success'>
+      <span
+        aria-hidden='true'
+        className='mr-1.5 inline-block size-1.5 rounded-full bg-success align-middle'
+      />
       This device
     </span>
   ) : (

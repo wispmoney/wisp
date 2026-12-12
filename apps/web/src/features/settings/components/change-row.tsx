@@ -14,7 +14,7 @@ type ChangeRowProps = {
 export function ChangeRow({label, children, onChange, 'data-testid': testId}: ChangeRowProps) {
   return (
     <PropertyRow label={label}>
-      <div className='flex min-w-0 items-center gap-2'>
+      <div className='flex min-w-0 items-baseline gap-2'>
         <span className='min-w-0 flex-1'>{children}</span>
         <TextAction
           className='-mr-2 shrink-0'

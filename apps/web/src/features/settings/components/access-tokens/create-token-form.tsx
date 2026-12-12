@@ -139,7 +139,7 @@ export function CreateTokenForm({
             <PasswordInputField<CreatePersonalAccessTokenDto, 'password'>
               field={field}
               fieldState={fieldState}
-              label='Your password'
+              label='Current password'
               id='create-token-password'
               autoComplete='current-password'
               disabled={create.isPending}

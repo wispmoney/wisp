@@ -13,7 +13,7 @@ import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PickerTrigger} from '@/components/shared/picker-trigger';
-import {PropertyGroup, PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertAction, AlertDescription} from '@/components/ui/alert';
@@ -22,7 +22,6 @@ import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
-import {Skeleton} from '@/components/ui/skeleton';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {
   tagSaveFailure,
@@ -41,9 +40,12 @@ import {TAG_COLOR_META} from '@/features/banking/utils/tag-color-meta';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
+import {useKnownSize} from '@/hooks/use-known-size';
 import {HttpError, wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
+import {ListBones} from './list-bones';
+import {ScrollingGroup} from './pinned-settings';
 import {ConfirmActionDialog} from './session/confirm-action-dialog';
 import {SettingsFormActions} from './settings-form';
 import {useSettingsForm} from './use-settings-form';
@@ -51,8 +53,11 @@ import {useSettingsForm} from './use-settings-form';
 const transactionCount = (count: number) =>
   `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`;
 
+const NO_TAGS = 'No tags yet. Create one here or from a transaction.';
+
 export function TagSettings() {
   const {tags, isError, error, refetch} = useGetTags();
+  const size = useKnownSize('tags', tags?.length);
   const form = useSettingsForm();
 
   const tagList = () => {
@@ -65,13 +70,9 @@ export function TagSettings() {
           onRetry={refetch}
         />
       );
-    if (!tags) return <Skeleton className='mt-2 h-14 w-full rounded-lg' />;
+    if (!tags) return <ListBones label='Loading tags' size={size} empty={NO_TAGS} />;
     if (tags.length === 0)
-      return (
-        <p className='py-3 text-body-small text-muted-foreground'>
-          No tags yet. Create one here or from a transaction.
-        </p>
-      );
+      return <p className='py-3 text-body-small text-muted-foreground'>{NO_TAGS}</p>;
     return (
       <ul>
         {tags.map((tag) => (
@@ -84,7 +85,7 @@ export function TagSettings() {
   };
 
   return (
-    <PropertyGroup
+    <ScrollingGroup
       title='Your tags'
       description='Group transactions that belong together, such as a trip or a renovation.'
       action={
@@ -99,7 +100,7 @@ export function TagSettings() {
       }
     >
       {tagList()}
-    </PropertyGroup>
+    </ScrollingGroup>
   );
 }
 
@@ -221,6 +222,7 @@ function TagEditForm({
   row: HTMLElement;
 }) {
   const form = useSettingsForm();
+  const isMobile = useIsMobile();
   const mounted = useMounted();
   const [name, setName] = useState(tag.name);
   const [color, setColor] = useState<TagColor>(tag.color);
@@ -295,6 +297,8 @@ function TagEditForm({
       >
         {failure && <FailureAlert>{failure}</FailureAlert>}
         <NameField
+          // It opens for its colour, merge and delete too, so phones keep the keyboard down until the name is tapped.
+          autoFocus={!isMobile}
           value={name}
           disabled={busy}
           problem={nameProblem}
@@ -495,7 +499,7 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
             {transactionCount(overlap.count)} {overlap.count === 1 ? 'has' : 'have'} both tags.{' '}
           </>
         )}
-        Wisp deletes <span className='wrap-anywhere text-foreground'>{tag.name}</span>.
+        <span className='wrap-anywhere text-foreground'>{tag.name}</span> will be deleted.
       </p>
       {/* Leaving while a merge runs is allowed: a toast reports a failure. */}
       <SettingsFormActions>
@@ -610,11 +614,13 @@ function MergeTargetRow({
 
 function NameField({
   value,
+  autoFocus = true,
   disabled,
   problem,
   onChange,
 }: {
   value: string;
+  autoFocus?: boolean;
   disabled: boolean;
   problem: string | null;
   onChange: (name: string) => void;
@@ -629,7 +635,7 @@ function NameField({
         id={inputId}
         value={value}
         maxLength={TAG_NAME_MAX_LENGTH}
-        autoFocus
+        autoFocus={autoFocus}
         disabled={disabled}
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? `${inputId}-problem` : undefined}

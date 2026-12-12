@@ -1,5 +1,5 @@
 import type {PersonalAccessToken} from '@wisp/contracts';
-import {isPast, isToday, isYesterday} from 'date-fns';
+import {differenceInCalendarDays, isPast, isToday, isYesterday} from 'date-fns';
 import {CircleAlert, KeyRound} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
@@ -17,16 +17,21 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {ACCOUNT_TILE} from '@/features/banking/components/account-tiles';
 import {wasToasted} from '@/utils/api';
+import {cn} from '@/utils/cn';
 
 import {useRevokePersonalAccessToken} from '../../api/use-personal-access-tokens';
 import {formatDay, formatMoment} from '../../utils/format-settings-date';
 import {DetailHeader, DetailRow, DetailRows} from '../detail-sheet';
 
+const EXPIRES_SOON_DAYS = 14;
 const REVOKE_FAILED = "Couldn't revoke the token. Try again.";
 
 /** A token in the transaction-row shape; Revoke asks first, over Settings, showing which token it is. */
 export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
   const expired = token.expiresAt !== null && isPast(new Date(token.expiresAt));
+  const expiresSoon =
+    token.expiresAt !== null &&
+    differenceInCalendarDays(new Date(token.expiresAt), new Date()) <= EXPIRES_SOON_DAYS;
   const [open, setOpen] = useState(false);
   // Read when a revoke fails: the confirmation may have closed while it ran, and then only a toast can say so.
   const openRef = useRef(false);
@@ -61,14 +66,18 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
       <span className='min-w-36 flex-1'>
         <span className='block text-body wrap-anywhere'>{token.name}</span>
         <span className='block text-body-small text-muted-foreground'>
-          <span data-testid='access-token-usage'>
+          {/* A phone has room for one of the two: the use, until the expiry is what needs attention. */}
+          <span data-testid='access-token-usage' className={cn(expiresSoon && 'max-sm:hidden')}>
             {token.lastUsedAt ? `Last used ${lastUsed(token.lastUsedAt)}` : 'Never used'}
           </span>
           {token.expiresAt !== null && (
-            <>
-              <span aria-hidden='true'> · </span>
+            <span className={cn(!expiresSoon && 'max-sm:hidden')}>
+              <span aria-hidden='true' className='max-sm:hidden'>
+                {' '}
+                ·{' '}
+              </span>
               <TokenExpiry expiresAt={token.expiresAt} expired={expired} short />
-            </>
+            </span>
           )}
         </span>
       </span>

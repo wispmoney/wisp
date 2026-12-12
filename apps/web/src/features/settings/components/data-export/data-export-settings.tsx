@@ -1,15 +1,18 @@
 import type {DataExport} from '@wisp/contracts';
 import {format} from 'date-fns';
+import {useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
 import {PropertyGroup} from '@/components/shared/property-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
-import {Skeleton} from '@/components/ui/skeleton';
+import {Bone, SentenceBone, TextBone} from '@/features/dashboard/components/loading';
+import {useKnownSize} from '@/hooks/use-known-size';
 import {cn} from '@/utils/cn';
 
 import {useDownloadDataExport, useLatestDataExport} from '../../api/use-data-export';
+import {LoadingShape} from '../list-bones';
 import {DataExportDialog} from './data-export-dialog';
 
 const until = (iso: string) => format(new Date(iso), 'EEE d MMM, HH:mm');
@@ -63,8 +66,40 @@ function LatestExport({latest}: {latest: DataExport}) {
   );
 }
 
+function LatestExportBone() {
+  return (
+    <LoadingShape label='Loading your export'>
+      <div aria-hidden='true' className={ROW}>
+        <span className='min-w-0 flex-1'>
+          <span className='block text-body'>
+            <TextBone className='w-[9em]' />
+          </span>
+          <span className='block text-body-small'>
+            <SentenceBone>Available until Wed 30 Sep, 00:00.</SentenceBone>
+          </span>
+        </span>
+        <Bone className='h-8 w-21.5 rounded-md max-sm:h-11 pointer-coarse:h-11' />
+      </div>
+    </LoadingShape>
+  );
+}
+
+const HOUR = 60 * 60 * 1000;
+
+/** Whether a file was there when this last loaded, and is not past its time since. */
+function useExpectedExport(latest: DataExport | null | undefined) {
+  const [now] = useState(() => Date.now());
+  const until = () => {
+    if (latest === undefined) return undefined;
+    if (latest === null) return 0;
+    return latest.expiresAt ? Date.parse(latest.expiresAt) : now + HOUR;
+  };
+  return (useKnownSize('export-until', until()) ?? 0) > now;
+}
+
 export function DataExportSettings() {
   const {data: latest, isPending, isError, error, refetch} = useLatestDataExport();
+  const expected = useExpectedExport(latest);
 
   return (
     <PropertyGroup title='Export'>
@@ -76,9 +111,9 @@ export function DataExportSettings() {
           onRetry={refetch}
         />
       )}
-      {isPending && <Skeleton className='mt-2 h-14 w-full rounded-lg' />}
-      {!isError && !isPending && (
+      {!isError && (
         <>
+          {isPending && expected && <LatestExportBone />}
           {latest && <LatestExport latest={latest} />}
           <div className={ROW}>
             <p className='min-w-0 flex-1 text-body-small text-muted-foreground'>

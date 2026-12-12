@@ -12,6 +12,7 @@ import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {hasLeftPage} from '@/utils/api';
+import {clearKnownSizes} from '@/utils/known-sizes';
 
 const CACHE_KEY = 'wisp-offline-cache';
 export const OFFLINE_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -58,6 +59,7 @@ function clearOfflineCache() {
   if (hasLeftPage()) return;
   if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
   saveFailed = false;
+  clearKnownSizes();
   try {
     localStorage.removeItem(CACHE_KEY);
   } catch {

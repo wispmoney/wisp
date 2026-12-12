@@ -3,6 +3,7 @@ import {Link} from '@tanstack/react-router';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {Button} from '@/components/ui/button';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
+import {SentenceBone} from '@/features/dashboard/components/loading';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {wasToasted} from '@/utils/api';
 
@@ -19,7 +20,10 @@ export function AiCategorizationSetting() {
   const allowanceLine = () => {
     if (allowance)
       return `${allowance.left.toLocaleString()} of ${allowance.max.toLocaleString()} transactions left. It refills by ${allowance.dailyRefill.toLocaleString()} a day.`;
-    if (error && !wasToasted(error)) return "Couldn't load your allowance.";
+    if (error) return wasToasted(error) ? undefined : "Couldn't load your allowance.";
+    return (
+      <SentenceBone>10,000 of 10,000 transactions left. It refills by 100 a day.</SentenceBone>
+    );
   };
 
   return (

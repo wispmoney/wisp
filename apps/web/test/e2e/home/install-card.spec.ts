@@ -35,7 +35,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(steps.getByRole('listitem')).toHaveText([
       /^1Tap Share in the browser's toolbar$/,
       /^2Scroll and tap Add to Home Screen$/,
-      /^3Tap Add\. It then opens from its own icon\.$/,
+      /^3Tap Add\.$/,
     ]);
     await steps.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(steps).toBeHidden();

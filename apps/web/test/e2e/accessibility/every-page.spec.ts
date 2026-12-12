@@ -104,7 +104,7 @@ const PAGES: PageScan[] = [
     visitor: 'seeded owner',
     ready: (page) => [
       page.getByText("This server isn't set up to send notifications."),
-      page.getByText('Security emails'),
+      page.getByRole('heading', {name: 'Import reminders'}),
     ],
   },
   {

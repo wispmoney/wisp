@@ -238,7 +238,7 @@ test.describe('notes and tags', () => {
     await countFailure.getByRole('button', {name: 'Try again'}).click();
     await expect(countFailure).toBeHidden();
     await expect(result).toContainText('4 transactions');
-    await expect(dialog.getByText('Wisp deletes Rome 2026.')).toBeVisible();
+    await expect(dialog.getByText('Rome 2026 will be deleted.')).toBeVisible();
     await expectAccessible(page);
     await page.route('**/tags/*/merge', (route) => route.fulfill({status: 500}));
     await confirm.click();

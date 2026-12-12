@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import {type ReactNode, useEffect, useRef} from 'react';
 
 import {FormsContext, type SettingsForms, type useSettingsForms} from './use-settings-form';
 
@@ -19,10 +19,23 @@ export function SettingsSectionWithForms({
       <div hidden={form !== undefined}>{children}</div>
       {form && (
         <FormsContext.Provider value={{open, close: () => closeForm(form), hold}}>
-          <section aria-labelledby='settings-form-title'>{form.content}</section>
+          <FormSection key={form.title}>{form.content}</FormSection>
         </FormsContext.Provider>
       )}
     </FormsContext.Provider>
+  );
+}
+
+/** Takes focus when no field in it does, since what opened the form is hidden now. */
+function FormSection({children}: {children: ReactNode}) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!ref.current?.matches(':focus-within')) ref.current?.focus({preventScroll: true});
+  }, []);
+  return (
+    <section ref={ref} tabIndex={-1} aria-labelledby='settings-form-title' className='outline-none'>
+      {children}
+    </section>
   );
 }
 

@@ -5,7 +5,7 @@ import {expect, test} from '../../fixtures';
 import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
-const nameForm = (page: Page) => settingsDialog(page).getByRole('region', {name: 'Edit name'});
+const nameForm = (page: Page) => settingsDialog(page).getByRole('region', {name: 'Change name'});
 
 test.describe('Account Settings: Name change', () => {
   // A fresh account per test, so renaming never touches the seeded accounts other specs use.
@@ -14,7 +14,7 @@ test.describe('Account Settings: Name change', () => {
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
   });
 
-  test('Edit name opens inside Settings under Back and its breadcrumb, Back leaves the name as it was, and a saved name persists after reload', async ({
+  test('Change name opens inside Settings under Back and its breadcrumb, Back leaves the name as it was, and a saved name persists after reload', async ({
     page,
     accountSettingsPage,
     homePage,
@@ -27,7 +27,7 @@ test.describe('Account Settings: Name change', () => {
     await accountSettingsPage.editNameButton.click();
     await expect(form).toBeVisible();
     // The form's title takes the section's place in the header, after Back.
-    await expect(title).toHaveText('Edit name');
+    await expect(title).toHaveText('Change name');
     await expect(form).toContainText('Shown across the app and used to greet you in emails.');
     await expect(accountSettingsPage.editNameButton).toBeHidden();
     await expect(accountSettingsPage.nameInput).toBeFocused();
@@ -119,13 +119,13 @@ test.describe('Account Settings: Name change', () => {
     await expect(page.getByTestId('name-input')).toBeFocused();
   });
 
-  test('should show error for name longer than 255 characters', async ({
+  test('should show error for name longer than 100 characters', async ({
     page,
     accountSettingsPage,
   }) => {
-    const longName = faker.string.alphanumeric(256);
+    const longName = faker.string.alphanumeric(101);
     await accountSettingsPage.changeName(longName);
 
-    await expect(page.getByText('Name must be less than 256 characters.')).toBeVisible();
+    await expect(page.getByText('Use 100 characters or fewer.')).toBeVisible();
   });
 });

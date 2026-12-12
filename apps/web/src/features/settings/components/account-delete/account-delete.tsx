@@ -4,12 +4,10 @@ import {AccountDeleteDialog} from './account-delete-dialog';
 
 export function AccountDelete() {
   return (
-    <div className='pt-6'>
-      <AccountDeleteDialog>
-        <Button variant='destructiveGhost' className='-ml-3' data-testid='delete-account-button'>
-          Delete account
-        </Button>
-      </AccountDeleteDialog>
-    </div>
+    <AccountDeleteDialog>
+      <Button variant='destructiveGhost' className='-ml-3' data-testid='delete-account-button'>
+        Delete account
+      </Button>
+    </AccountDeleteDialog>
   );
 }

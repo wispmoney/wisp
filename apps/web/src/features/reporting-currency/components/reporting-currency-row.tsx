@@ -2,7 +2,7 @@ import {toast} from 'sonner';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {PropertyRow} from '@/components/shared/property-list';
-import {TextBone} from '@/features/dashboard/components/loading';
+import {Bone} from '@/features/dashboard/components/loading';
 import {SettingsPickerRow} from '@/features/settings/components/settings-picker-row';
 import {wasToasted} from '@/utils/api';
 
@@ -24,7 +24,7 @@ export function ReportingCurrencyRow() {
             {["Couldn't load", rateLimitDescription(error)].filter(Boolean).join('. ')}
           </span>
         ) : (
-          <TextBone className='w-[8em]' />
+          <Bone className='-ml-3.25 h-8 w-[calc(100%+--spacing(3.25))] rounded-md max-sm:h-11 pointer-coarse:h-11' />
         )}
       </PropertyRow>
     );

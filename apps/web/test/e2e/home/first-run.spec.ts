@@ -248,7 +248,7 @@ test.describe('First run without bank sync', () => {
     await page.getByRole('link', {name: 'Set an import reminder'}).click();
     await expect(page).toHaveURL(/\/settings\/notifications$/);
     await expect(page.getByRole('region', {name: 'Emails'})).toContainText(
-      'Import a statement first, then turn on a reminder for its account here.',
+      'After you import a statement, you can turn on a monthly reminder for its account here.',
     );
     await expectNoHorizontalOverflow(page);
   });

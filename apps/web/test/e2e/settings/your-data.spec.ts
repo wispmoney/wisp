@@ -89,11 +89,11 @@ test.describe('Your data', () => {
 
     await page.getByRole('button', {name: /^Export all data/}).click();
     const dialog = page.getByRole('dialog', {name: 'Export all data'});
-    await dialog.getByLabel('Enter your password to confirm').fill('example-wrong-password');
+    await dialog.getByLabel('Current password').fill('example-wrong-password');
     await dialog.getByRole('button', {name: 'Export'}).click();
     await expect(dialog.getByText('Invalid password.')).toBeVisible();
 
-    await dialog.getByLabel('Enter your password to confirm').fill(password);
+    await dialog.getByLabel('Current password').fill(password);
     await dialog.getByRole('button', {name: 'Export'}).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Your file is ready')).toBeVisible({timeout: 15_000});

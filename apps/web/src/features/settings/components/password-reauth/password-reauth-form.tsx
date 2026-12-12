@@ -26,7 +26,6 @@ type PasswordReauthFormProps = {
   form: UseFormReturn<PasswordReauthDto>;
   /** Prefixes the fields' ids. */
   id: string;
-  passwordLabel?: string;
   submitLabel: string;
   pendingLabel: string;
   destructive?: boolean;
@@ -54,7 +53,6 @@ type PasswordReauthFormProps = {
 export function PasswordReauthForm({
   form,
   id,
-  passwordLabel = 'Enter your password to confirm',
   submitLabel,
   pendingLabel,
   destructive = false,
@@ -88,7 +86,7 @@ export function PasswordReauthForm({
           <PasswordInputField<PasswordReauthDto, 'password'>
             field={field}
             fieldState={fieldState}
-            label={passwordLabel}
+            label='Current password'
             id={`${id}-password`}
             autoComplete='current-password'
             autoFocus={layout === 'settings'}

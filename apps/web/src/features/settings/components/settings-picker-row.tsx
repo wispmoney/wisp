@@ -43,7 +43,8 @@ export function SettingsPickerRow({
       aria-expanded={open}
       busy={saving}
       data-testid={testId}
-      className='w-full max-sm:h-11 pointer-coarse:h-11'
+      // The fill starts left of the column, so the value lines up with the plain values in the rows around it.
+      className='-ml-3.25 w-[calc(100%+--spacing(3.25))] max-sm:h-11 pointer-coarse:h-11'
     >
       {saving ? <PickerSaving /> : <span className='min-w-0 truncate'>{value}</span>}
     </PickerTrigger>

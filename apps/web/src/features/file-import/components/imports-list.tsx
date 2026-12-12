@@ -1,10 +1,11 @@
 import type {BankImportSummary} from '@wisp/contracts';
 import {FileUp} from 'lucide-react';
-import {type MouseEvent, useState} from 'react';
+import type {MouseEvent} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Button} from '@/components/ui/button';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
+import {ListBones} from '@/features/settings/components/list-bones';
+import {useKnownSize} from '@/hooks/use-known-size';
 import {cn} from '@/utils/cn';
 
 import type {useBankImports} from '../api/use-bank-imports';
@@ -12,10 +13,12 @@ import {formatImportedDay, importHeadline, possibleDuplicates} from '../utils/im
 import {IMPORT_TILE} from '../utils/import-tile';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
-const SHOWN = 5;
 const ROW = 'grid min-h-15 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-2';
 
-/** Every import, newest first: five, then Show all. Opening one shows its summary, where it can be undone. */
+const NO_IMPORTS =
+  'No imports yet. Import a statement file from your bank to add its transactions.';
+
+/** Every import, newest first. Opening one shows its summary, where it can be undone. */
 export function ImportsList({
   query,
   onOpen,
@@ -25,15 +28,18 @@ export function ImportsList({
   onOpen: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
 }) {
   const {data: imports, error, isError, isFetching, refetch} = query;
-  const [showAll, setShowAll] = useState(false);
+
+  const size = useKnownSize('imports', imports?.length);
 
   if (!imports) {
     if (isFetching)
       return (
-        <ul role='status' aria-label='Loading imports'>
-          <ImportRowSkeleton />
-          <ImportRowSkeleton />
-        </ul>
+        <ListBones
+          label='Loading imports'
+          size={size}
+          empty={NO_IMPORTS}
+          row={<ImportRowSkeleton />}
+        />
       );
     if (!isError) return null;
     return (
@@ -46,32 +52,20 @@ export function ImportsList({
     );
   }
   if (imports.length === 0)
-    return (
-      <p className='py-3 text-body-small text-muted-foreground'>
-        No imports yet. Import a statement file from your bank to add its transactions.
-      </p>
-    );
-  const shown = showAll ? imports : imports.slice(0, SHOWN);
+    return <p className='py-3 text-body-small text-muted-foreground'>{NO_IMPORTS}</p>;
 
   return (
-    <>
-      <ul data-testid='bank-imports-list'>
-        {shown.map((summary) => (
-          <li key={summary.id} className='border-b border-border/60'>
-            <ImportRow
-              summary={summary}
-              className='px-0'
-              onOpen={(event) => onOpen(summary, event)}
-            />
-          </li>
-        ))}
-      </ul>
-      {!showAll && imports.length > SHOWN && (
-        <Button variant='row' className='border-t-0 px-0' onClick={() => setShowAll(true)}>
-          Show all {imports.length.toLocaleString()}
-        </Button>
-      )}
-    </>
+    <ul data-testid='bank-imports-list'>
+      {imports.map((summary) => (
+        <li key={summary.id} className='border-b border-border/60'>
+          <ImportRow
+            summary={summary}
+            className='px-0'
+            onOpen={(event) => onOpen(summary, event)}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -132,16 +126,18 @@ export function ImportRow({
 
 function ImportRowSkeleton() {
   return (
-    <li aria-hidden='true' className={cn(ROW, 'border-b border-border/60 px-0')}>
-      <Bone className='size-9 rounded-full' />
-      <span className='min-w-0'>
-        <span className='block text-body'>
-          <TextBone className='w-[9em]' />
+    <div className='border-b border-border/60'>
+      <div className={cn(ROW, 'px-0')}>
+        <Bone className='size-9 rounded-full' />
+        <span className='min-w-0'>
+          <span className='block text-body'>
+            <TextBone className='w-[9em]' />
+          </span>
+          <span className='block text-body-small'>
+            <TextBone className='w-[14em]' />
+          </span>
         </span>
-        <span className='block text-body-small'>
-          <TextBone className='w-[14em]' />
-        </span>
-      </span>
-    </li>
+      </div>
+    </div>
   );
 }

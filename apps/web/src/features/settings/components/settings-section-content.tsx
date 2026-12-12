@@ -1,8 +1,8 @@
 import {useId} from 'react';
 
 import {GROUP_LINE, GROUP_TITLE, PropertyList} from '@/components/shared/property-list';
-import {Skeleton} from '@/components/ui/skeleton';
 import {ImportsSettings} from '@/features/file-import/components/imports-settings';
+import {InstallSetting} from '@/features/install/components/install-setting';
 import {NotificationSettings} from '@/features/notifications/components/notification-settings';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
@@ -30,9 +30,7 @@ function ProfileSettings() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const form = useSettingsForm();
 
-  if (!currentAccount) {
-    return <Skeleton className='h-44 w-full rounded-lg' />;
-  }
+  if (!currentAccount) return null;
 
   return (
     <PropertyList>
@@ -40,7 +38,7 @@ function ProfileSettings() {
         label='Name'
         data-testid='edit-name-button'
         onChange={(event) =>
-          form.open({title: 'Edit name', content: <NameChangeForm />}, event.currentTarget)
+          form.open({title: 'Change name', content: <NameChangeForm />}, event.currentTarget)
         }
       >
         <span data-testid='current-account-name'>{currentAccount.name || 'Not set'}</span>
@@ -69,13 +67,13 @@ function ProfileSettings() {
 function SecuritySettings() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
 
-  if (!currentAccount) {
-    return <Skeleton className='h-64 w-full rounded-lg' />;
-  }
+  if (!currentAccount) return null;
 
   return (
     <>
-      <SignInSettings />
+      <PinnedSettings>
+        <SignInSettings />
+      </PinnedSettings>
       <SessionList />
     </>
   );
@@ -84,9 +82,13 @@ function SecuritySettings() {
 function DataSettings() {
   return (
     <>
+      <PinnedSettings>
+        <DataExportSettings />
+      </PinnedSettings>
       <ImportsSettings />
-      <DataExportSettings />
-      <AccountDelete />
+      <PinnedSettings place='bottom'>
+        <AccountDelete />
+      </PinnedSettings>
     </>
   );
 }
@@ -96,6 +98,7 @@ function AppearanceSettings() {
     <PropertyList>
       <ThemeSwitcher />
       <MerchantLogoStyleSwitcher />
+      <InstallSetting />
     </PropertyList>
   );
 }

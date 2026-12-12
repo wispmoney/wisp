@@ -10,7 +10,7 @@ export function SessionRevokeAllDialog() {
     <ConfirmActionDialog
       trigger={
         <TextAction
-          className='-my-1 -mr-2 ml-auto shrink-0'
+          className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
           data-testid='revoke-all-sessions-button'
         >
           Log out other devices
