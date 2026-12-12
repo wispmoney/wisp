@@ -67,3 +67,4 @@ export const TAG_NOT_FOUND = 'Tag not found.';
 export const TAG_NAME_TAKEN = 'You already have a tag with this name.';
 export const TAG_TOTALS_RANGE = 'The start date must be on or before the end date.';
 export const TAG_MERGE_SAME = 'Choose another tag to merge into.';
+export const ONE_OFF_PURCHASES_FUTURE_PERIOD = "The period can't start after the given date.";

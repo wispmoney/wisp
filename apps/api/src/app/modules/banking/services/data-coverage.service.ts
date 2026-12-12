@@ -10,6 +10,8 @@ import {ImportedRowRecordsRegistry} from './imported-row-records';
 
 export type CoverageOwner = Pick<Account, 'id'>;
 
+export type CoveredDays = {days: DateRange[]; accounts: ReadonlyMap<string, DateRange[]>};
+
 type AccountCoverage = {bankAccountId: string; source: DataCoverageSource; ranges: DateRange[]};
 
 /**
@@ -39,10 +41,19 @@ export class DataCoverageService {
 	}
 
 	async findCoveredDays(owner: CoverageOwner, asOf: string): Promise<DateRange[]> {
-		return mergeRanges(
-			(await this.findAccountCoverage(owner, asOf)).flatMap(({ranges}) => ranges),
-			asOf,
-		);
+		return (await this.findCovered(owner, asOf)).days;
+	}
+
+	/** The days covered by any account, and by each. */
+	async findCovered(owner: CoverageOwner, asOf: string): Promise<CoveredDays> {
+		const accounts = await this.findAccountCoverage(owner, asOf);
+		return {
+			days: mergeRanges(
+				accounts.flatMap(({ranges}) => ranges),
+				asOf,
+			),
+			accounts: new Map(accounts.map(({bankAccountId, ranges}) => [bankAccountId, ranges])),
+		};
 	}
 
 	private async findAccountCoverage(owner: CoverageOwner, asOf: string): Promise<AccountCoverage[]> {
