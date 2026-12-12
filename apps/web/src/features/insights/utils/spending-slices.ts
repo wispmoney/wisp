@@ -1,0 +1,37 @@
+const SLICES = 7;
+export const OTHER_SLICE = 'OTHER_SLICE';
+
+export type SpendingSlice = {
+  key: string;
+  label: string;
+  cents: number;
+  color: string;
+  share: number;
+};
+
+/**
+ * The biggest parts, a slice each, and one slice for the rest of the whole, which says how many it holds. `parts` is
+ * biggest first and can stop short of the whole, but not of the slices.
+ */
+export function spendingSlices(
+  parts: Omit<SpendingSlice, 'share'>[],
+  whole: {cents: number; count: number},
+  noun: {one: string; many: string},
+): SpendingSlice[] {
+  const slices = parts.slice(0, SLICES);
+  const others = whole.count - slices.length;
+  if (others > 0)
+    slices.push({
+      key: OTHER_SLICE,
+      label: `${others.toLocaleString()} other ${others === 1 ? noun.one : noun.many}`,
+      cents: whole.cents - slices.reduce((sum, {cents}) => sum + cents, 0),
+      color: 'var(--color-faint)',
+    });
+  return slices.map((slice) => ({...slice, share: slice.cents / whole.cents}));
+}
+
+/** A share as a whole percent, with "<1%" in place of a zero that is not one. */
+export function shareLabel(share: number) {
+  const percent = Math.round(share * 100);
+  return percent === 0 && share > 0 ? '<1%' : `${percent}%`;
+}

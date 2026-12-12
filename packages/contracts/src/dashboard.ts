@@ -296,7 +296,10 @@ export const USUAL_PACE_MONTHS = 6;
 /** The usual pace is left out while fewer complete months than this exist. */
 export const MIN_USUAL_PACE_MONTHS = 2;
 /** How many complete periods before it a period's usual spending averages, at most. */
-export const USUAL_PERIODS = {month: USUAL_PACE_MONTHS, year: 3} as const satisfies Record<BreakdownInterval, number>;
+export const USUAL_PERIODS = {week: 6, month: USUAL_PACE_MONTHS, year: 3} as const satisfies Record<
+	CashFlowInterval,
+	number
+>;
 /** A period's usual spending is left out while fewer complete periods than this exist. */
 export const MIN_USUAL_PERIODS = MIN_USUAL_PACE_MONTHS;
 

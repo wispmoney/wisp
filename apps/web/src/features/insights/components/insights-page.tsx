@@ -91,12 +91,9 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
             key={period.at}
             period={period}
             comparison={comparison}
-            search={{
-              period: period.interval === 'year' ? Number(period.at) : period.at,
-              compare: search.compare,
-            }}
+            search={search}
             today={today}
-            overview={overview}
+            onChange={onChange}
           />
         )}
       </div>

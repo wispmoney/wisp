@@ -471,8 +471,8 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{
-		route: 'get /tags/monthly-totals',
-		request: () => ({path: '/tags/monthly-totals?from=2026-01-01&to=2026-12-31'}),
+		route: 'get /tags/spending',
+		request: () => ({path: `/tags/spending?interval=month&period=2026-10-01&${AS_OF}`}),
 		status: 200,
 	},
 

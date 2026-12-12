@@ -26,7 +26,7 @@ import {
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useLocalDate} from '@/hooks/use-local-date';
 
-import {categoryRows} from '../utils/remembered-rows';
+import {insightsRows} from '../utils/remembered-rows';
 
 const FILLS_IN: readonly FillsIn[] = [
   {
@@ -109,7 +109,7 @@ function DataOnItsWay({connections}: {connections: BankConnection[]}) {
         {named} sending your transactions. Insights fills in as soon as they arrive, usually within
         a few minutes.
       </BandMessage>
-      <SectionSkeleton title='By category' count={categoryRows()} still />
+      <SectionSkeleton title='By category' count={insightsRows().categories} still />
     </>
   );
 }

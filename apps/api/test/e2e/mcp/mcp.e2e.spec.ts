@@ -440,7 +440,11 @@ describe('Hosted MCP', () => {
 				const rankingQuery = {interval: 'month', period: '2026-01-15', asOf: '2026-02-01'};
 				const ranking = await call('merchant_ranking', rankingQuery);
 				expect(ranking).toEqual(await rest(`/merchants/ranking?${new URLSearchParams(rankingQuery)}`));
-				expect(ranking).toMatchObject({start: '2026-01-01', merchants: [{id: shop, spent: '7.50'}], total: 1});
+				expect(ranking).toMatchObject({
+					start: '2026-01-01',
+					merchants: [{id: shop, spending: '7.50'}],
+					total: 1,
+				});
 				await request(getApp().getHttpServer())
 					.get(`/merchants/${foreignMerchant}`)
 					.auth(token, {type: 'bearer'})

@@ -1,7 +1,9 @@
 import {INestApplication} from '@nestjs/common';
-import type {BankTransaction, BankTransactionsResponse, TagMonthlyTotals, TagWithCount} from '@wisp/contracts';
+import type {BankTransaction, BankTransactionsResponse, TagSpending, TagWithCount} from '@wisp/contracts';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
+
+import {PERIOD_SPENDING_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
@@ -218,57 +220,95 @@ describe('Notes and tags', () => {
 		expect(await tags(other.agent)).toEqual([{...theirs, transactionCount: 0}]);
 	});
 
-	it('totals each tag by month as the list totals that tag and month, counting a row with two tags toward both', async () => {
-		const {agent, bankAccount, hotel, train, salary} = await seed();
-		const [refund] = await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-09-03', '40.00', {description: 'Example Hotel', category: 'REFUND'}),
-		]);
-		const trip = (await agent.post('/tags').send({name: 'Trip'}).expect(201)).body as TagWithCount;
-		const work = (await agent.post('/tags').send({name: 'Work'}).expect(201)).body as TagWithCount;
-		await agent
-			.put(`/bank-transactions/${hotel.id}/tags`)
-			.send({tagIds: [trip.id]})
-			.expect(200);
-		await agent
-			.put(`/bank-transactions/${train.id}/tags`)
-			.send({tagIds: [trip.id, work.id]})
-			.expect(200);
-		await agent
-			.put(`/bank-transactions/${salary.id}/tags`)
-			.send({tagIds: [work.id]})
-			.expect(200);
-		await agent
-			.put(`/bank-transactions/${refund.id}/tags`)
-			.send({tagIds: [trip.id]})
-			.expect(200);
+	it('compares each tag’s spending like the period’s total, as the list totals the rows it opens, counting a row with two tags toward both', async () => {
+		const asOf = '2026-10-18';
+		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: asOf});
+		const [trip, work] = (await Promise.all(
+			['Trip', 'Work'].map(async (name) => (await agent.post('/tags').send({name}).expect(201)).body),
+		)) as TagWithCount[];
+		await agent.post('/tags').send({name: 'Unused'}).expect(201);
+		const tagged: Array<[ReturnType<typeof bookedRow>, TagWithCount[]]> = [
+			[bookedRow('2025-09-10', '-1.00'), []],
+			[bookedRow('2025-10-10', '-70.00'), [work]],
+			[bookedRow('2026-08-05', '-30.00'), [work]],
+			[bookedRow('2026-09-18', '-60.00'), [work]],
+			[bookedRow('2026-09-19', '-600.00'), [work]],
+			[bookedRow('2026-10-02', '-240.00', {category: 'TRAVEL'}), [trip]],
+			[bookedRow('2026-10-03', '-60.50', {category: 'TRANSPORTATION'}), [trip, work]],
+			[bookedRow('2026-10-04', '40.00', {category: 'REFUND'}), [trip]],
+			[bookedRow('2026-10-05', '2000.00', {category: 'INCOME'}), [work]],
+			[bookedRow('2026-10-06', '-5.00', {leftOutOfTotals: true}), [work]],
+			[bookedRow('2026-10-19', '-1000.00'), [trip]],
+		];
+		const rows = await fixtures.createTransactions(
+			bankAccount,
+			tagged.map(([row]) => row),
+		);
+		for (const [index, [, tags]] of tagged.entries())
+			await agent
+				.put(`/bank-transactions/${rows[index].id}/tags`)
+				.send({tagIds: tags.map(({id}) => id)})
+				.expect(200);
+		const read = async (query: Record<string, string>) =>
+			(await agent.get('/tags/spending').query(query).expect(200)).body as TagSpending;
 
-		const totals = await agent
-			.get('/tags/monthly-totals')
-			.query({from: '2026-07-15', to: '2026-09-30'})
-			.expect(200);
-
-		expect(totals.body).toEqual({
+		const october = await read({interval: 'month', period: '2026-10-07', asOf});
+		expect(october).toEqual({
 			baseCurrency: 'EUR',
-			months: [
+			interval: 'month',
+			start: '2026-10-01',
+			end: '2026-10-31',
+			through: asOf,
+			tags: [
 				{
-					month: '2026-08-01',
-					tags: [
-						{tagId: trip.id, spending: '300.50', income: '0.00'},
-						{tagId: work.id, spending: '60.50', income: '2000.00'},
-					],
+					id: trip.id,
+					name: 'Trip',
+					color: trip.color,
+					isNew: true,
+					spending: '260.50',
+					usual: '0.00',
+					previous: '0.00',
+					lastYear: '0.00',
 				},
-				{month: '2026-09-01', tags: [{tagId: trip.id, spending: '-40.00', income: '0.00'}]},
+				// Usual averages April to September through the 18th: August's 30 and September's 60.
+				{
+					id: work.id,
+					name: 'Work',
+					color: work.color,
+					isNew: false,
+					spending: '60.50',
+					usual: '15.00',
+					previous: '60.00',
+					lastYear: '70.00',
+				},
+			],
+		} satisfies TagSpending);
+		for (const tag of october.tags) {
+			const list = await agent
+				.get('/bank-transactions/totals')
+				.query({
+					'filter[tagIds][]': tag.id,
+					'filter[cashFlows][]': 'SPENDING',
+					'filter[date][from]': october.start,
+					'filter[date][to]': october.through!,
+				})
+				.expect(200);
+			expect(tag.spending).toBe(list.body.spending);
+		}
+
+		expect(await read({interval: 'year', period: '2026-01-01', asOf})).toMatchObject({
+			through: asOf,
+			tags: [
+				{id: work.id, spending: '750.50', usual: null, isNew: false},
+				{id: trip.id, spending: '260.50', usual: null, isNew: true},
 			],
 		});
-		for (const {month, tags: monthTags} of (totals.body as TagMonthlyTotals).months)
-			for (const {tagId, spending, income} of monthTags) {
-				const end = month.startsWith('2026-08') ? '2026-08-31' : '2026-09-30';
-				const list = await agent
-					.get('/bank-transactions/totals')
-					.query({'filter[tagIds][]': tagId, 'filter[date][from]': month, 'filter[date][to]': end})
-					.expect(200);
-				expect({spending, income}).toEqual({spending: list.body.spending, income: list.body.income});
-			}
-		await agent.get('/tags/monthly-totals').query({from: '2026-09-30', to: '2026-07-15'}).expect(400);
+		const refused = await agent
+			.get('/tags/spending')
+			.query({interval: 'month', period: '2026-11-01', asOf})
+			.expect(400);
+		expect(refused.body.message).toBe(PERIOD_SPENDING_FUTURE_PERIOD);
+		await agent.get('/tags/spending').query({interval: 'week', period: '2026-10-01', asOf}).expect(400);
 	});
 });

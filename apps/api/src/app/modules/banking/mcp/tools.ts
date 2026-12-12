@@ -279,7 +279,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'merchant_ranking',
 		{
-			description: `Read the top merchants by net spending in the week, month or year that contains period. Each comes with its usual amount in earlier periods. ${SPENDING_RULES} ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read the top merchants by net spending in the week, month or year that contains period, counted up to through: the last day the owner's data covers, or the period's end. Each is compared with its usual, which averages up to six complete weeks, six complete months or three complete years before it; with the period just before; and, for a month, with the same month last year. Until the period has ended and its data is complete, the earlier ones count up to the same day. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${SPENDING_RULES} ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				interval: z.enum(CASH_FLOW_INTERVALS),
 				period: z.iso.date(),

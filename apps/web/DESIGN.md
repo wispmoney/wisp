@@ -80,8 +80,8 @@ text, an icon or another cue.
 ### Charts and categories
 
 Data series are `chart-primary`, softer than text so charts don't outweigh the figures, and a
-quiet grey whose bars carry an edge at 3:1; money-in marks are `chart-in`. Tag cells tint behind their amount,
-dimmer on dark so light text stays readable. Midnight marks only an action; a chart sets a selected period apart by fading the others.
+quiet grey whose bars carry an edge at 3:1; money-in marks are `chart-in`. Merchants share
+one neutral shade. Midnight marks only an action; a chart sets a selected period apart by fading the others.
 
 Each category keeps one colour and icon everywhere, from
 `src/features/banking/utils/bank-transaction-category-meta.ts`; `test/unit/category-colours.spec.ts`

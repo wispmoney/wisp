@@ -19,6 +19,8 @@ export const insightsSearchSchema = z.object({
     .optional()
     .catch(undefined),
   compare,
+  /** What Spending is grouped by; categories without it. */
+  by: z.enum(['merchant', 'tag']).optional().catch(undefined),
   merchant: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional().catch(undefined),
 });
 

@@ -22,14 +22,14 @@ export function formatFrequency(
 }
 
 export function formatUsualComparison(
-  item: Pick<MerchantRankingItem, 'spent' | 'usual'>,
+  item: Pick<MerchantRankingItem, 'spending' | 'usual'>,
   currency: string | null,
 ) {
   if (item.usual === null) return null;
   const usual = toCents(item.usual);
   if (usual <= 0) return 'usually nothing';
   if (usual < 2000) return `usually ${formatMoney(item.usual, currency)}`;
-  const difference = toCents(item.spent) - usual;
+  const difference = toCents(item.spending) - usual;
   if (Math.abs(difference) * 100 < usual * 25) return 'about usual';
   return `${difference > 0 ? '+' : '−'}${Math.round((Math.abs(difference) / usual) * 100)}% vs usual`;
 }
