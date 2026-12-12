@@ -11,6 +11,7 @@ import {
   GYM_KEY,
   PHONE_KEY,
   homeHistory,
+  homeRecurring,
   mockPeriodLists,
   mockSyntheticHome,
   oneOffPurchase,
@@ -332,6 +333,10 @@ test('a month lists its one-off purchases and what changed in its bills, each op
   await page.setViewportSize({width: 1440, height: 1000});
   await mockSyntheticHome(page);
   await mockPeriodLists(page, {purchases: purchasesOf, changes: changesOf});
+  const recurring = homeRecurring();
+  const [bill] = recurring.expenses.series;
+  recurring.expenses.series.push({...bill, key: GYM_KEY, name: 'Example Gym'});
+  await mockJson(page, '**/recurring-series?**', recurring);
   for (const purchase of [FLIGHT, DESK])
     await mockJson(page, `**/bank-transactions/${purchase.id}`, purchase);
   await page.goto('/insights?period=2026-03');
@@ -363,6 +368,9 @@ test('a month lists its one-off purchases and what changed in its bills, each op
   await changes(page)
     .getByRole('link', {name: /Example Gym/})
     .click();
+  await expect(
+    page.getByRole('complementary').getByRole('heading', {name: 'Example Gym'}),
+  ).toBeVisible();
   await expect(page).toHaveURL(`/recurring?series=${GYM_KEY}`);
   await page.goBack();
   await expect(oneOffs(page).getByRole('listitem')).toHaveCount(2);
@@ -565,6 +573,7 @@ test('a category whose spending is rate-limited while its history fails says how
     "Couldn't load groceriesToo many requests for now. Try again in about 30 seconds.",
     {timeout: 15_000},
   );
+  expect(await countAfterToasts(page, page.getByText("Couldn't load groceries"))).toBe(1);
 });
 
 test('grouping by merchant stays in the address, lists every merchant in place and opens one beside the list', async ({
@@ -574,13 +583,22 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await mockSyntheticHome(page);
   const asked: string[] = [];
   let failing = true;
+  let moved = false;
   await page.route('**/merchants/ranking?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const offset = params.get('offset') ?? '0';
     asked.push(`${params.get('period')} from ${offset}`);
     return failing && params.get('limit') !== '10'
       ? fulfillJson(route, {message: 'Too Many Requests'}, 429)
-      : fulfillJson(route, rankingPage(SHOPS, params));
+      : fulfillJson(
+          route,
+          rankingPage(
+            moved && offset === '200'
+              ? SHOPS.map((shop, index) => (index === 200 ? SHOPS[199] : shop))
+              : SHOPS,
+            params,
+          ),
+        );
   });
   await page.goto('/insights?period=2026-10');
   await expect(page.getByRole('radiogroup', {name: 'Group by'}).getByRole('radio')).toHaveText([
@@ -613,13 +631,19 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await expect(page.getByText("Couldn't load more.")).toBeVisible();
   expect(await countAfterToasts(page, page.getByText("Couldn't load more."))).toBe(1);
   await expect(list).toHaveCount(10);
+  // A sync between the two pages lifts a merchant of the second into the first: one shows twice, another never.
   failing = false;
+  moved = true;
+  await all.focus();
+  await page.keyboard.press('Enter');
+  await expect(list).toHaveCount(213);
+  await expect(list.nth(10).getByRole('link')).toBeFocused();
+  expect(await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))])).toEqual(before);
+  moved = false;
   await all.focus();
   await page.keyboard.press('Enter');
   await expect(list).toHaveCount(214);
   await expect(list.last()).toContainText('Example Shop 214<1%€1');
-  await expect(list.nth(10).getByRole('link')).toBeFocused();
-  expect(await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))])).toEqual(before);
   expect(new Set(asked)).toEqual(new Set(['2026-10-01 from 0', '2026-10-01 from 200']));
   await expect(all).toHaveCount(0);
   await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
@@ -666,7 +690,7 @@ for (const theme of ['light', 'dark'] as const)
     const strokes = async () => {
       await expect(slices.getByRole('link')).toHaveCount(7);
       return slices
-        .locator('a circle, g circle')
+        .locator(':is(a, g) circle:not([stroke="transparent"])')
         .evaluateAll((circles) => circles.map((circle) => getComputedStyle(circle).stroke));
     };
 

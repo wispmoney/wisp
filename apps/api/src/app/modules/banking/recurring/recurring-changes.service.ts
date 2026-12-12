@@ -57,7 +57,7 @@ export class RecurringChangesService {
 					kind: 'NEW_SERIES',
 					series: toSeriesLine(entry, logos),
 					firstDate: entry.firstDate,
-					amount: entry.priceHistory?.[0].amount ?? entry.typicalAmount,
+					amount: entry.priceHistory?.[0].firstAmount ?? entry.typicalAmount,
 				})),
 			],
 		};

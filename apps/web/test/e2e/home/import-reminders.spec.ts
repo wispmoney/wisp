@@ -14,6 +14,7 @@ import {expectAccessible} from '../../utils/accessibility';
 import {EMPTY_REVIEW_COUNTS, fulfillJson, mockJson} from '../../utils/api-mocks';
 import {IMPORTED_FILES, mockFileImport} from '../../utils/file-import';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ids = ['411', '412', '413'].map((end) => `00000000-0000-4000-8000-000000000${end}`);
@@ -69,6 +70,30 @@ const needs = (page: Page) =>
 
 test.describe('Import reminders', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+
+  test('when the reminders fail to load, Home lists the rest of what needs the owner and Try again adds the statements', async ({
+    page,
+  }) => {
+    await mockSyntheticHome(page, {connections: [HOME_CONNECTION, FILES]});
+    await mockFileImport(page);
+    await mockReminders(page);
+    let failing = true;
+    await page.route(`${API_URL}/import-reminders`, (route) =>
+      failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
+    );
+    await page.goto('/');
+
+    const section = page.getByRole('main').getByRole('region', {name: 'Needs you', exact: true});
+    await expect(needs(page)).toHaveText([/uncategorized/]);
+    await expect(section).toContainText("Couldn't check for new statements");
+    expect(await countAfterToasts(page, page.getByText("Couldn't check for new statements"))).toBe(
+      1,
+    );
+    failing = false;
+    await section.getByRole('button', {name: 'Try again'}).click();
+    await expect(needs(page).first()).toContainText('Import your Example Card statement');
+    await expect(section.getByRole('alert')).toHaveCount(0);
+  });
 
   for (const viewport of [
     {name: 'phone', width: 393, height: 852},

@@ -270,16 +270,17 @@ test.describe('fully mocked', () => {
     });
     await page.goto('/insights?period=2026-10');
 
-    const month = page.getByTestId('spending-figure');
-    // Whether the history may be added up is still unknown: nothing of it shows.
+    const main = page.getByRole('main');
+    // Whether the history may be added up is still unknown: the headings stand and no amount shows.
     await expect.poll(() => asked).toBe(true);
     await page.waitForTimeout(300);
     await expect(homePage.monthBand).toHaveCount(0);
-    await expect(month).toHaveCount(0);
+    await expect(main.getByRole('region', {name: 'By category'})).toBeVisible();
+    await expect(main).not.toContainText(/[€£]\d/);
     release();
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
     await expect(homePage.monthBand).toBeHidden();
-    await expect(month).toBeHidden();
+    await expect(page.getByTestId('spending-figure')).toBeHidden();
   });
 
   test('Home drops figures in the old currency as soon as another is chosen', async ({

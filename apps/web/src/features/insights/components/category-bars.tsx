@@ -25,6 +25,9 @@ function useWidth() {
   return {ref, width};
 }
 
+/** A bar of a period still running or covered in part: lighter, with an edge that keeps its contrast. */
+const SO_FAR = 'border border-chart-primary bg-chart-primary/50';
+
 export function CategoryBars({
   bars,
   average,
@@ -95,14 +98,13 @@ export function CategoryBars({
               const plot = (
                 <span
                   aria-hidden='true'
-                  className={cn(
-                    'flex items-end justify-center group-hover:bg-muted/60',
-                    PLOT,
-                    !bar.complete && 'opacity-50',
-                  )}
+                  className={cn('flex items-end justify-center group-hover:bg-muted/60', PLOT)}
                 >
                   <span
-                    className='w-3/5 max-w-6 rounded-t-sm bg-chart-primary'
+                    className={cn(
+                      'w-3/5 max-w-6 rounded-t-sm',
+                      bar.complete ? 'bg-chart-primary' : SO_FAR,
+                    )}
                     style={{height: height(bar.cents)}}
                   />
                 </span>
@@ -164,7 +166,7 @@ export function CategoryBars({
         )}
         {partial.map((bar) => (
           <li key={bar.key} className='flex items-center gap-1.5'>
-            <span aria-hidden='true' className='size-2.5 rounded-xs bg-chart-primary opacity-50' />
+            <span aria-hidden='true' className={cn('size-2.5 rounded-xs', SO_FAR)} />
             {bar.name} so far
           </li>
         ))}

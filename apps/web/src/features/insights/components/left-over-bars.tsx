@@ -85,11 +85,7 @@ export function LeftOverBars({
       >
         <Bar month={month} scale={scale} chosen={isChosen(month.month)} />
       </span>
-      <MonthLabel
-        month={month.month}
-        chosen={isChosen(month.month)}
-        dimmed={month.state === 'empty'}
-      />
+      <MonthLabel month={month.month} chosen={isChosen(month.month)} />
       {link}
     </li>
   );
@@ -130,41 +126,41 @@ export function LeftOverBars({
         </ol>
       )}
       {!linked && rest >= 0 && (
-        <>
-          <ChartSlider
-            label='Left over per month'
-            count={withData.length}
-            rest={rest}
-            active={read < 0 ? null : read}
-            valueText={readingOf(months[withData[read < 0 ? rest : read]], currency)}
-            indexAt={(share) => {
-              const at = withData.indexOf(
-                Math.min(months.length - 1, Math.floor(share * months.length)),
-              );
-              return at < 0 ? null : at;
-            }}
-            onActive={(at) => setActive(at === null ? null : months[withData[at]].month)}
-          >
-            {columns}
-          </ChartSlider>
-          <ChartTable
-            caption='Left over per month'
-            columns={['Month', 'Left over', 'In', 'Out']}
-            rows={withData.map((at) => {
-              const month = months[at];
-              const note = noteOf(month);
-              return {
-                key: month.month,
-                cells: [
-                  `${formatMonth(month.month)}${note ? `, ${note}` : ''}`,
-                  signed(month.leftOver, currency),
-                  wholeCents(month.income, currency),
-                  wholeCents(month.spending, currency),
-                ],
-              };
-            })}
-          />
-        </>
+        <ChartSlider
+          label='Left over per month'
+          count={withData.length}
+          rest={rest}
+          active={read < 0 ? null : read}
+          valueText={readingOf(months[withData[read < 0 ? rest : read]], currency)}
+          indexAt={(share) => {
+            const at = withData.indexOf(
+              Math.min(months.length - 1, Math.floor(share * months.length)),
+            );
+            return at < 0 ? null : at;
+          }}
+          onActive={(at) => setActive(at === null ? null : months[withData[at]].month)}
+        >
+          {columns}
+        </ChartSlider>
+      )}
+      {rest >= 0 && (
+        <ChartTable
+          caption='Left over per month'
+          columns={['Month', 'Left over', 'In', 'Out']}
+          rows={withData.map((at) => {
+            const month = months[at];
+            const note = noteOf(month);
+            return {
+              key: month.month,
+              cells: [
+                `${formatMonth(month.month)}${note ? `, ${note}` : ''}`,
+                signed(month.leftOver, currency),
+                wholeCents(month.income, currency),
+                wholeCents(month.spending, currency),
+              ],
+            };
+          })}
+        />
       )}
       {shown && shown.state !== 'empty' && (
         <div
@@ -189,22 +185,13 @@ export function LeftOverBars({
   );
 }
 
-export function MonthLabel({
-  month,
-  chosen = false,
-  dimmed = false,
-}: {
-  month: string;
-  chosen?: boolean;
-  dimmed?: boolean;
-}) {
+export function MonthLabel({month, chosen = false}: {month: string; chosen?: boolean}) {
   return (
     <span
       aria-hidden='true'
       className={cn(
         '@container block pt-1.5 text-center text-caption text-muted-foreground',
         chosen && 'font-medium text-foreground',
-        dimmed && 'opacity-40',
       )}
     >
       <span className='@min-[2.25em]:hidden'>{formatMonth(month, 'MMMMM')}</span>
@@ -237,7 +224,7 @@ function UsualLine({top}: {top: string}) {
     <span
       aria-hidden='true'
       data-testid='usual-line'
-      className='absolute inset-x-0 z-1 border-t border-dashed border-muted-foreground/60'
+      className='absolute inset-x-0 z-1 border-t border-dashed border-muted-foreground/70'
       style={{top}}
     >
       <span className='absolute right-0 bottom-full pb-0.5 text-caption text-muted-foreground'>

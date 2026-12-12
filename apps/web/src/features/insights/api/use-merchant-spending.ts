@@ -8,7 +8,7 @@ import {
 
 import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {api} from '@/utils/api';
 
 /** The merchants listed before all are asked for. */
@@ -27,7 +27,7 @@ export function useMerchantSpending(
   asOf: string,
   all: boolean,
 ) {
-  const accepted = useFiguresCurrencyAccepted();
+  const accepted = useSettledCurrencyAccepted();
   const read = (offset: number, limit: number) =>
     api.get<MerchantRanking>(
       `/merchants/ranking?${new URLSearchParams({interval, period, asOf, offset: String(offset), limit: String(limit)})}`,
@@ -59,7 +59,6 @@ export function useMerchantSpending(
   const ranking = everyone ?? (top.data && accepted(top.data.baseCurrency) ? top.data : undefined);
   return {
     ranking,
-    isFull: everyone !== undefined,
     isError: !ranking && top.isError,
     error: top.error,
     refetch: top.refetch,

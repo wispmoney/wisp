@@ -31,7 +31,7 @@ const over = (top: string, alpha: number, below: string) =>
     .join('')}`;
 
 type Ground = string | {color: string; alpha: number; over: Ground; oklab?: true};
-type Pair = {fg: string; on: Ground[]; min: 4.5 | 3; job: string};
+type Pair = {fg: string; alpha?: number; on: Ground[]; min: 4.5 | 3; job: string};
 
 const TEXT = 4.5;
 const GRAPHIC = 3;
@@ -164,6 +164,13 @@ const pairs = (theme: Theme): Pair[] => {
     {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
     {fg: 'chart-primary', on: ['muted'], min: GRAPHIC, job: 'progress bar on its track'},
     {fg: 'chart-in', on: PAGES, min: GRAPHIC, job: 'money-in chart marks'},
+    {
+      fg: 'muted-foreground',
+      alpha: 0.7,
+      on: ['content', 'background'],
+      min: GRAPHIC,
+      job: 'the usual line',
+    },
     {fg: 'chart-in', on: ['muted'], min: GRAPHIC, job: 'money-in bar on its track'},
     {
       fg: 'chart-secondary-edge',
@@ -224,9 +231,10 @@ const groundName = (ground: Ground): string =>
 
 for (const theme of ['light', 'dark'] as const) {
   test(`every declared colour pair is readable in the ${theme} theme`, () => {
-    const failures = pairs(theme).flatMap(({fg, on, min, job}) =>
+    const failures = pairs(theme).flatMap(({fg, alpha = 1, on, min, job}) =>
       on.flatMap((ground) => {
-        const ratio = contrast(utility(fg, theme), groundColour(ground, theme));
+        const below = groundColour(ground, theme);
+        const ratio = contrast(over(utility(fg, theme), alpha, below), below);
         return ratio < min
           ? [`${fg} on ${groundName(ground)} (${job}): ${ratio.toFixed(2)}:1, needs ${min}:1`]
           : [];

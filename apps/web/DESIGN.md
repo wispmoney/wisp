@@ -67,11 +67,11 @@ popovers, sheets, drawers, dialogs), each lighter, in smaller steps in light. Co
 the days between a chosen date range's Midnight ends sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
 under the pointer. The wash alone marks the selection: a picked item adds its check, and picked
 rows their checked box. All three wash the text colour over whatever is below. Buttons and toggles keep
-`accent`, so they still read as controls.
+`accent`, so they read as controls.
 
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in
-`test/unit/theme-contrast.spec.ts`. Hairlines (`border`) are decorative and not held to 3:1;
-anything a person operates uses `input`. `faint` clears 3:1 only on cards, so it marks
+`test/unit/theme-contrast.spec.ts`. Decorative hairlines (`border`) are exempt;
+controls use `input`. `faint` clears 3:1 only on cards, so it marks
 decorative icons and never carries text or meaning (a disabled item's label excepted).
 
 Status is never colour alone: pair direction, sync state, categorisation state or an error with
@@ -82,7 +82,7 @@ text, an icon or another cue.
 Data series are `chart-primary`, softer than text, and a quiet grey whose bars carry an edge at 3:1;
 money-in marks are `chart-in`. Merchants share one neutral shade; with brand logos, a slice takes the
 logo's hue at category tone. "Other" is quietest. Midnight marks only an action; a chart sets a
-selected period apart by fading the others.
+selected period apart by fading the others (exempt from 3:1).
 
 Each category keeps one colour and icon everywhere, from
 `src/features/banking/utils/bank-transaction-category-meta.ts`; `test/unit/category-colours.spec.ts`
@@ -113,7 +113,7 @@ window (`SidebarInset`), 24px in; phones have none. Scrollbars rest at 3:1
 (`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
 
-Controls are 32px tall; phone and coarse-pointer targets are at least 44px.
+Controls are 32px tall; phone and coarse-pointer targets at least 44px (a thin donut slice: its row).
 
 The financial record is the subject: no decorative headers, tile mosaics or hero space.
 

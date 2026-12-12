@@ -75,7 +75,7 @@ export function MoneyFlowDiagram({
   const right = place(flow.targets, scale);
   const middle = flow.total * scale;
   const height = Math.max(middle, bottomOf(left), bottomOf(right));
-  const column = {currency, links, height, active, onActive: setActive};
+  const column = {currency, links, height, onActive: setActive};
 
   return (
     <div className={FLOW_COLUMNS} onPointerLeave={() => setActive(null)}>
@@ -173,7 +173,6 @@ function NodeColumn({
   currency,
   links,
   height,
-  active,
   onActive,
 }: {
   nodes: Placed[];
@@ -181,7 +180,7 @@ function NodeColumn({
   currency: string | null;
   links: FlowLinks;
   height: number;
-} & Follow) {
+} & Pick<Follow, 'onActive'>) {
   const left = side === 'left';
   return (
     <ul
@@ -200,9 +199,9 @@ function NodeColumn({
             node={node}
             links={links}
             className={cn(
-              'group absolute flex w-full flex-col rounded-sm transition-opacity duration-150 motion-reduce:transition-none',
+              // On touch the target takes half the gap on either side, up to the next one.
+              'group absolute flex w-full flex-col rounded-sm pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1',
               left ? 'right-0 items-end pr-4 text-right' : 'left-0 pl-4',
-              active !== null && active !== node.key && 'opacity-40',
               opens(node) && 'focus-visible:outline-2 focus-visible:outline-ring',
             )}
             style={{top: rem(node.labelY), height: rem(LABEL)}}

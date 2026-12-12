@@ -53,7 +53,6 @@ export function buildMoneyFlow({
   sources: BankTransactionBreakdownPart[];
   categories: BankTransactionBreakdownPart[];
 }): MoneyFlow | null {
-  if (income <= 0 && spending <= 0) return null;
   const leftOver = income - spending;
 
   const came: Unshared[] = sources
@@ -88,6 +87,8 @@ export function buildMoneyFlow({
       : [];
   if (leftOver > 0)
     went.push({key: 'left-over', label: 'Left over', cents: leftOver, kind: 'left-over'});
+
+  if (came.length + refunds.length + went.length === 0) return null;
 
   const total = Math.max(sumOf([...came, ...refunds, ...fromBalance]), sumOf(went));
   const shared = (node: Unshared): MoneyFlowNode => ({...node, share: node.cents / total});

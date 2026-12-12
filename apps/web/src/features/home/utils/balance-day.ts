@@ -5,7 +5,7 @@ import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {localDate} from '@/features/dashboard/utils/month';
 
 /**
- * The newest day a shown balance was known for. A synced account's is its bank's last full sync, since a bank may
+ * The day every shown balance was known for: the oldest of theirs, so a total that holds an old balance says so. A synced account's is its bank's last full sync, since a bank may
  * report when the balance last changed; an imported account's is the day its file states, kept as midnight UTC.
  */
 export function balanceDay(connections: readonly BankConnection[]) {
@@ -20,5 +20,5 @@ export function balanceDay(connections: readonly BankConnection[]) {
       ? [localDate(new Date(connection.lastSuccessfulSyncAt))]
       : [];
   });
-  return days.length === 0 ? null : days.reduce((a, b) => (a > b ? a : b));
+  return days.length === 0 ? null : days.reduce((a, b) => (a < b ? a : b));
 }

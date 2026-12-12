@@ -39,30 +39,22 @@ export function MerchantSpending({
   const [logoStyle] = useMerchantLogoStyle();
   const [all, setAll] = useState(false);
   const [remembered] = useState(() => insightsRows().merchants);
-  const {
-    ranking,
-    isFull,
-    isError,
-    error,
-    refetch,
-    isFetchingAll,
-    isAllError,
-    allError,
-    refetchAll,
-  } = useMerchantSpending(period.interval, period.start, today, all);
+  const {ranking, isError, error, refetch, isFetchingAll, isAllError, allError, refetchAll} =
+    useMerchantSpending(period.interval, period.start, today, all);
   const count = ranking?.total ?? 0;
   useEffect(() => {
     if (count > 0) rememberInsightsRows({merchants: count});
   }, [count]);
 
   // The button leaves with the keyboard's focus on it, so the focus goes to the first merchant it added.
+  const grown = (ranking?.merchants.length ?? 0) > TOP_MERCHANTS;
   const listRef = useRef<HTMLDivElement>(null);
   const focusAdded = useRef(false);
   useEffect(() => {
-    if (!isFull || !focusAdded.current) return;
+    if (!grown || !focusAdded.current) return;
     focusAdded.current = false;
     listRef.current?.querySelector<HTMLElement>(`li:nth-child(${TOP_MERCHANTS + 1}) a`)?.focus();
-  }, [isFull]);
+  }, [grown]);
   const loadAll = useCallback(async () => {
     if (all) await refetchAll();
     else setAll(true);
@@ -149,7 +141,8 @@ export function MerchantSpending({
         <LoadMore
           label={allMerchants(count)}
           query={{
-            hasNextPage: !isFull && count > merchants.length,
+            // Also when a sync between two pages of a long list left a merchant out: it can be asked for again.
+            hasNextPage: count > merchants.length,
             isFetchingNextPage: isFetchingAll,
             isFetchNextPageError: isAllError && !isFetchingAll,
             error: allError,

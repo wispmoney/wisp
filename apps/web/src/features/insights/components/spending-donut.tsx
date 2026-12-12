@@ -12,6 +12,8 @@ const ACTIVE_WIDTH = 13;
 const AROUND = 2 * Math.PI * RADIUS;
 const GAP = 1.6;
 const MIN_ARC = 0.5;
+/** 44px of the 208px donut, for a finger. */
+const TOUCH_WIDTH = 21.5;
 
 export function SpendingDonut({
   name,
@@ -120,21 +122,33 @@ function Slice({
   // A tap also focuses the slice before its click, so what was shown has to be read as the finger lands.
   const tap = useRef<{shown: boolean} | null>(null);
   const arc = Math.max(MIN_ARC, slice.share * AROUND - gap);
+  const dashes = {strokeDasharray: `${arc} ${AROUND - arc}`, strokeDashoffset: -start};
   const circle = (
-    <circle
-      cx='50'
-      cy='50'
-      r={RADIUS}
-      fill='none'
-      stroke={slice.color}
-      strokeWidth={active ? ACTIVE_WIDTH : WIDTH}
-      strokeDasharray={`${arc} ${AROUND - arc}`}
-      strokeDashoffset={-start}
-      className={cn(
-        'transition-[opacity,stroke-width] duration-150 motion-reduce:transition-none',
-        active === false && 'opacity-30',
-      )}
-    />
+    <>
+      <circle
+        cx='50'
+        cy='50'
+        r={RADIUS}
+        fill='none'
+        stroke='transparent'
+        strokeWidth={TOUCH_WIDTH}
+        className='pointer-fine:hidden'
+        {...dashes}
+      />
+      <circle
+        cx='50'
+        cy='50'
+        r={RADIUS}
+        fill='none'
+        stroke={slice.color}
+        strokeWidth={active ? ACTIVE_WIDTH : WIDTH}
+        {...dashes}
+        className={cn(
+          'transition-[opacity,stroke-width] duration-150 motion-reduce:transition-none',
+          active === false && 'opacity-30',
+        )}
+      />
+    </>
   );
   const events = {
     onPointerDown: (event: PointerEvent) => {

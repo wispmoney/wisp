@@ -85,7 +85,7 @@ An owner's choice that one of their transactions counts in no total (spending, i
 _Avoid_: exclude, hide, ignore
 
 **Left over**:
-What came in during a period minus what went out, below zero when more went out. It counts what the spending and income totals count, so internal movements and what is left out of totals are not in it. Insights shows it for periods that have ended: while one runs, income that comes late in it would make it look like a shortfall. The usual left over is the average of the newest six complete months before, shown once three exist.
+What came in during a period minus what went out, below zero when more went out. It counts what the spending and income totals count, so internal movements and what is left out of totals are not in it. Insights headlines it for periods that have ended: while one runs, income that comes late in it would make it look like a shortfall, so only the chart's reading names it, marked "so far". The usual left over is the average of the newest six complete months before, shown once three exist.
 _Avoid_: kept, saved, net, surplus
 
 **Main currency**:

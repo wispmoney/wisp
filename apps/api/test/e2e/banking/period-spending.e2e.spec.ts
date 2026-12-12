@@ -159,7 +159,7 @@ describe('Period spending', () => {
 		});
 	});
 
-	it('leaves a month with missing days out of usual', async () => {
+	it('leaves a month with missing days out of usual, and compares it with nothing', async () => {
 		const {read, bankAccount} = await ownerWith(HISTORY);
 		// A reconnect whose bank sent nothing between 6 and 9 August.
 		await fixtures.bankAccounts.update(
@@ -175,6 +175,11 @@ describe('Period spending', () => {
 			'2026-07-01',
 			'2026-09-01',
 		]);
+		expect(await read({interval: 'month', period: '2026-08-01', asOf: AS_OF})).toMatchObject({
+			through: '2026-08-31',
+			comparisons: {usual: null, previous: null, lastYear: null},
+			total: {usual: null, previous: null, lastYear: null},
+		});
 	});
 
 	it('counts no day of a month between two stretches of data, and a month they cover in part up to its last covered day', async () => {

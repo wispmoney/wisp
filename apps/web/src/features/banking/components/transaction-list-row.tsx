@@ -11,6 +11,7 @@ import {
   isPendingBankTransaction,
   resolveBankTransactionDisplayTitle,
 } from '../utils/formatters';
+import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
 export function TransactionListRow({
@@ -47,9 +48,16 @@ export function TransactionListRow({
             {formatBankTransactionCompactDate(transaction.date)}
             {isPendingBankTransaction(transaction) && ' · Pending'}
             {current && ' · This payment'}
-            {inMainCurrency !== undefined &&
-              transaction.category &&
-              ` · ${BANK_TRANSACTION_CATEGORY_META[transaction.category].label}`}
+            {inMainCurrency !== undefined && transaction.category && (
+              <>
+                {' · '}
+                <BankTransactionCategoryIcon
+                  category={transaction.category}
+                  className='mr-1 size-3.5 align-[-0.125em]'
+                />
+                {BANK_TRANSACTION_CATEGORY_META[transaction.category].label}
+              </>
+            )}
           </p>
         </div>
         <span className='ml-auto text-body'>

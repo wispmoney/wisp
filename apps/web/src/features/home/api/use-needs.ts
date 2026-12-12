@@ -15,8 +15,8 @@ import {reminderToDos} from '../utils/reminder-to-dos';
 const NO_REMINDERS = {outOfDate: [], reminderSet: undefined};
 
 /**
- * What needs the owner; undefined while loading. Without the reminders or the banks it lists the rest, and only
- * missing counts are a failure: each of the others reports its own elsewhere.
+ * What needs the owner; undefined while loading. Missing counts fail the whole list. Without the reminders or the
+ * banks it lists the rest: `remindersFailure` says so under it, and the month's balance reports the banks.
  */
 export function useNeeds({
   connections,
@@ -64,5 +64,20 @@ export function useNeeds({
     reminderStep,
     install,
   ]);
-  return {needs, failure: isError ? {error, retry: () => refetch()} : undefined};
+  return {
+    needs,
+    failure: isError ? {error, retry: () => refetch()} : undefined,
+    remindersFailure: remindersFailure(imports, reminders),
+  };
+}
+
+function remindersFailure(
+  imports: ReturnType<typeof useBankImports>,
+  reminders: ReturnType<typeof useImportReminders>,
+) {
+  if (imports.state === 'unknown' && imports.isError)
+    return {error: imports.error, retry: () => imports.refetch()};
+  if (reminders.isError && !reminders.data)
+    return {error: reminders.error, retry: () => reminders.refetch()};
+  return undefined;
 }

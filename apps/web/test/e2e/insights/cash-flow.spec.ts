@@ -54,6 +54,11 @@ test('a running month shows what it spent so far and the last complete month’s
   await page.mouse.move(0, 0);
   await expect(reading(page)).toHaveText('March 2026Left over−€500In€3,000Out€3,500');
   await page.keyboard.press('Escape');
+  await expect(
+    chart(page)
+      .getByRole('table')
+      .getByRole('row', {name: /^March 2026/}),
+  ).toHaveText('March 2026−€500€3,000€3,500');
   await expect(reading(page)).toHaveCount(0);
 
   const flow = moneyFlow(page);

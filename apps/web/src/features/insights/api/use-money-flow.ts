@@ -1,7 +1,7 @@
 import {shownFailure} from '@/components/shared/load-failure';
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
 import {toCents} from '@/features/dashboard/utils/money';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 
 import {buildMoneyFlow} from '../utils/money-flow';
 import type {SpendingPeriod} from '../utils/spending-period';
@@ -10,7 +10,7 @@ import type {SpendingPeriod} from '../utils/spending-period';
 export function useMoneyFlow({interval, start, end}: SpendingPeriod, today: string) {
   const sources = useGetBankTransactionBreakdown(interval, 'source', start, end, today);
   const categories = useGetBankTransactionBreakdown(interval, 'category', start, end, today);
-  const accepted = useFiguresCurrencyAccepted();
+  const accepted = useSettledCurrencyAccepted();
   const currency = sources.breakdown?.baseCurrency ?? null;
   const shown =
     sources.breakdown &&

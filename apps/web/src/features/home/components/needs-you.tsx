@@ -13,6 +13,7 @@ import {
 import {type ReactNode, useLayoutEffect, useRef} from 'react';
 
 import {PageSection, SectionRows} from '@/components/shared/page-section';
+import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {useConnectBank} from '@/features/accounts/api/use-connect-bank';
@@ -25,6 +26,7 @@ import {cn} from '@/utils/cn';
 
 import type {Need} from '../utils/needs';
 import {rememberSectionCounts} from '../utils/section-counts';
+import type {Failure} from './month-band';
 
 type RowView = {
   icon: LucideIcon;
@@ -36,7 +38,13 @@ type RowView = {
 };
 
 /** What the owner can act on now, most pressing first. */
-export function NeedsYou({needs}: {needs: Need[]}) {
+export function NeedsYou({
+  needs,
+  remindersFailure,
+}: {
+  needs: Need[];
+  remindersFailure: Failure | undefined;
+}) {
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     rememberSectionCounts({
@@ -44,14 +52,23 @@ export function NeedsYou({needs}: {needs: Need[]}) {
       needsHeight: Math.round(list.current?.offsetHeight ?? 0),
     });
   }, [needs]);
-  if (needs.length === 0) return null;
+  if (needs.length === 0 && !remindersFailure) return null;
   return (
-    <PageSection title='Needs you' aside={needs.length}>
+    <PageSection title='Needs you' aside={needs.length || undefined}>
       <SectionRows ref={list}>
         {needs.map((need) => (
           <NeedRow key={'id' in need ? need.id : need.kind} need={need} />
         ))}
       </SectionRows>
+      {remindersFailure && (
+        <LoadErrorState
+          size='section'
+          className='pt-2'
+          title="Couldn't check for new statements"
+          error={remindersFailure.error}
+          onRetry={remindersFailure.retry}
+        />
+      )}
     </PageSection>
   );
 }
@@ -121,7 +138,7 @@ function NeedRow({need}: {need: Need}) {
           title='Set an import reminder'
           detail='Get an email when a new statement is due'
           action={
-            <TextAction asChild className='justify-end'>
+            <TextAction asChild atEnd>
               <Link to='/settings/notifications'>Set</Link>
             </TextAction>
           }

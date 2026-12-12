@@ -66,7 +66,7 @@ export function PaceLine({pace}: {pace: SpendingPace}) {
               points={line.usualPoints}
               fill='none'
               stroke='var(--color-muted-foreground)'
-              strokeOpacity='0.45'
+              strokeOpacity='0.7'
               strokeWidth='1.5'
               strokeDasharray='3 4'
               vectorEffect='non-scaling-stroke'

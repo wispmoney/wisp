@@ -1,6 +1,6 @@
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
 import {historyFrom} from '@/features/dashboard/utils/history';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 
 import {useHistoryMonths} from './use-history-months';
 
@@ -17,7 +17,7 @@ export function useInsightsHistory(today: string) {
     today,
     today,
   );
-  const accepted = useFiguresCurrencyAccepted();
+  const accepted = useSettledCurrencyAccepted();
   // A breakdown read on the other side of a currency change than the history waits for its refetch.
   const categories =
     history &&

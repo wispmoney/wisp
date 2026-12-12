@@ -89,8 +89,10 @@ export function comparedLeftOver(
 ) {
   const starts = comparisons[comparison]?.periods;
   if (!starts) return null;
-  const length = interval === 'month' ? 7 : 4;
-  return average(starts.map((start) => leftOverIn(history, start.slice(0, length))));
+  const periods = starts.map((start) => start.slice(0, interval === 'month' ? 7 : 4));
+  // The history goes back 20 years at most.
+  if (periods.some((at) => !hasData(history, {at}))) return null;
+  return average(periods.map((at) => leftOverIn(history, at)));
 }
 
 /** The period when it has ended and the data covers it whole, else the newest such one before it; null without one. */
@@ -110,7 +112,7 @@ export function lastCompletePeriod(
   return at === undefined ? null : spendingPeriod(month ? at : Number(at), today);
 }
 
-export const hasData = (history: CashFlowHistory, {at}: SpendingPeriod) =>
+export const hasData = (history: CashFlowHistory, {at}: Pick<SpendingPeriod, 'at'>) =>
   monthsOf(history, at).some(({state}) => state !== 'empty');
 
 export type LeftOverScale = {

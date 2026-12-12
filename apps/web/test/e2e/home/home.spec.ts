@@ -57,11 +57,11 @@ test.describe('Home', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Good afternoon, Alex');
 
-    // The bank last synced on 14 October; the savings file runs to 2 October.
+    // The bank last synced on 14 October; the savings file runs to 2 October, so the total is as old as that.
     await expect(homePage.paceFigure).toHaveText('€1,119');
     // April to September, each added up to the 14th, average €1,094.05.
     await expect(homePage.paceNote).toHaveText('€25 more than usual by 14 Oct');
-    await expect(homePage.balance).toContainText('Balance on 14 Oct');
+    await expect(homePage.balance).toContainText('Balance on 2 Oct');
     await expect(homePage.balanceFigure).toHaveText('€7,585');
 
     const needs = homePage.section('Needs you');

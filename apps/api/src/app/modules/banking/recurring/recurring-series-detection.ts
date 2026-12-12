@@ -72,9 +72,12 @@ export type UndatedRecurringSeries = {
 	 */
 	anchorDay: number | null;
 	priceChange: RecurringPriceChange | null;
-	priceHistory: RecurringPriceRun[] | null;
+	priceHistory: PriceRun[] | null;
 	category: BankTransactionCategory | null;
 };
+
+/** `firstAmount` is the price the run began at, which later drift inside it leaves alone. */
+export type PriceRun = RecurringPriceRun & {firstAmount: string};
 
 /** A detected history rendered on one date; never stored as the recognition result. */
 export type DetectedRecurringSeries = UndatedRecurringSeries & {
@@ -1273,7 +1276,7 @@ function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandid
  * starts one. A lone payment between two runs, or a newest one the series does not show yet, is a one-off: it counts in
  * the run before it, and the runs on either side join when their prices match. Each run reads its last price.
  */
-function priceHistory(rows: readonly RecurringCandidate[]): RecurringPriceRun[] {
+function priceHistory(rows: readonly RecurringCandidate[]): PriceRun[] {
 	const steps: RecurringCandidate[][] = [];
 	for (const row of rows) {
 		const step = steps[steps.length - 1];
@@ -1300,6 +1303,7 @@ function priceHistory(rows: readonly RecurringCandidate[]): RecurringPriceRun[] 
 	if (runs.length === 0) runs.push({priced: carried, all: carried});
 	return runs.map(({priced, all}) => ({
 		amount: formatCents(priced[priced.length - 1].amountCents),
+		firstAmount: formatCents(priced[0].amountCents),
 		from: all[0].date,
 		to: all[all.length - 1].date,
 		count: all.length,

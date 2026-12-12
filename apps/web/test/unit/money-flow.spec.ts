@@ -129,6 +129,17 @@ test('refunds are a source of their own, so both sides come to the same, and no 
   expect(flow.total).toBe(15_000);
 });
 
+test('a period whose refunds cover all it spent shows both', () => {
+  const flow = buildMoneyFlow({
+    income: 0,
+    spending: 0,
+    sources: [],
+    categories: [part('SHOPPING', '100.00'), part('TRAVEL', '-100.00')],
+  })!;
+  expect(nodes(flow.sources)).toEqual([['Refunds', 10_000]]);
+  expect(nodes(flow.targets)).toEqual([['Shopping', 10_000]]);
+});
+
 test('a period with nothing in or out has no flow', () => {
   expect(buildMoneyFlow({income: 0, spending: 0, sources: [], categories: []})).toBeNull();
 });

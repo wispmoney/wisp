@@ -44,7 +44,9 @@ describe('Recurring changes of a month', () => {
 	it('lists the price changes and new bills of the month asked for, at the prices of that month', async () => {
 		const streaming = (month: string) => {
 			if (month < '2026-06') return '-10.00';
-			return month < '2026-09' ? '-11.50' : '-9.00';
+			// A few cents of drift in August, as an exchange rate brings.
+			if (month < '2026-08') return '-11.50';
+			return month < '2026-09' ? '-11.90' : '-9.00';
 		};
 		const {agent} = await household([
 			...monthly('Example Streaming', streaming),
@@ -65,7 +67,7 @@ describe('Recurring changes of a month', () => {
 		]);
 		expect(await lines(agent, '2026-09')).toEqual([
 			'price Example Boxes 2026-09-15 2.00 9.50',
-			'price Example Streaming 2026-09-08 -2.50 9.00',
+			'price Example Streaming 2026-09-08 -2.90 9.00',
 		]);
 		expect(await lines(agent, '2026-10')).toEqual([]);
 

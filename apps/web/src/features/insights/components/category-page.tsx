@@ -22,7 +22,7 @@ import {monthDates} from '@/features/dashboard/utils/month';
 import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
@@ -246,7 +246,7 @@ function CategoryMerchants({
     TOP,
     category,
   );
-  const accepted = useFiguresCurrencyAccepted();
+  const accepted = useSettledCurrencyAccepted();
   const page = data?.pages[0];
   // Another period's merchants, or ones in another currency, never stand under this period.
   const waiting =

@@ -54,7 +54,7 @@ const REFUND = 'REFUND' satisfies BankTransactionCategory;
  * `recurring-series-detection`, `recurring-payee-identity`, `recurring-continuation` or `recurring-series-eligibility`,
  * or the payload shape in `toPayload`. Stored detections from other rules are not reused.
  */
-export const RECURRING_DETECTION_RULES_VERSION = '16';
+export const RECURRING_DETECTION_RULES_VERSION = '17';
 const UPCOMING_COUNT = 3;
 /** Above this many change notes, a read folds the owner's notes into one; their sum stays the same. */
 const CHANGE_NOTES_FOLDED_AFTER = 32;
@@ -97,7 +97,7 @@ const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 
 export type RecurringBills = {
 	transactionIds: string[];
-	/** Each bill's newest payment, which names the payee it is paid to now. */
+	/** The newest payment of each bill that has not ended, which names the payee it is paid to now. */
 	latestTransactionIds: string[];
 	/** Every bill the owner has not hidden, ended ones included, larger monthly cost first. */
 	shown: DetectedRecurringSeries[];
@@ -241,7 +241,9 @@ export class RecurringSeriesService {
 			.sort((a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key));
 		return {
 			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
-			latestTransactionIds: bills.map(({transactionIds}) => transactionIds.at(-1)!),
+			latestTransactionIds: bills
+				.filter((entry) => atDate(entry, asOf).status === 'ACTIVE')
+				.map(({transactionIds}) => transactionIds.at(-1)!),
 			shown,
 			active: shown.filter(({status}) => status === 'ACTIVE'),
 		};
@@ -738,7 +740,7 @@ function toResponse(
 		status: entry.status,
 		flags: entry.flags,
 		priceChange: entry.priceChange,
-		priceHistory: entry.priceHistory,
+		priceHistory: entry.priceHistory?.map(({amount, from, to, count}) => ({amount, from, to, count})) ?? null,
 		hidden,
 		continuation,
 		category: entry.category,

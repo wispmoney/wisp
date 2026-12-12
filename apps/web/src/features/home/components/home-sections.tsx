@@ -46,7 +46,11 @@ export function HomeSections({
   const recurring = useGetRecurringSeries(today, {refresh: true});
   const standsOutRead = useStandsOut(today, {enabled: !band});
   const latest = useLatestTransactions();
-  const {needs, failure: needsFailure} = useNeeds({
+  const {
+    needs,
+    failure: needsFailure,
+    remindersFailure,
+  } = useNeeds({
     connections,
     connectionsFailed: failure !== undefined,
     now,
@@ -116,7 +120,7 @@ export function HomeSections({
         count={counts.needs}
         height={counts.needsHeight}
       >
-        {(needs) => <NeedsYou needs={needs} />}
+        {(needs) => <NeedsYou needs={needs} remindersFailure={remindersFailure} />}
       </Section>
       {/* What is unusual is told from totals, so it waits for the currency they are in. */}
       {!band && (

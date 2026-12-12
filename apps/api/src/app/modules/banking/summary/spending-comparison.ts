@@ -107,10 +107,13 @@ export function comparePeriod(
 	const start = periodStart(period, interval);
 	const end = periodEnd(start, interval);
 	const through = countedThrough(start, end, coveredDays);
-	const periods = through ? comparisonPeriods(start, interval, coveredDays) : NO_COMPARISONS;
+	const ended = through === end && end < asOf;
+	// Over but missing days inside: its total is of fewer days than the whole periods it would be held against.
+	const incomplete = ended && periodCoverage(start, end, coveredDays) !== 'whole';
+	const periods = through && !incomplete ? comparisonPeriods(start, interval, coveredDays) : NO_COMPARISONS;
 	const compared = SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []);
 	const from = compared.reduce((earliest, day) => (day < earliest ? day : earliest), start);
-	return {interval, start, end, through, ended: through === end && end < asOf, periods, from};
+	return {interval, start, end, through, ended, periods, from};
 }
 
 /** Whether a day of an earlier period counts against the period: any, or up to the same day while it runs. */

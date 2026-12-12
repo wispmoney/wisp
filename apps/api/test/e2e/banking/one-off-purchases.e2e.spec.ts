@@ -101,6 +101,15 @@ describe('One-off purchases', () => {
 		];
 		await fixtures.createTransactions(bankAccount, [
 			...rent,
+			// A membership that ended in August, then a day there at about its price.
+			...['2026-04', '2026-05', '2026-06', '2026-07', '2026-08'].map((month) =>
+				bookedRow(`${month}-03`, '-900.00', {...named('Example Gym'), category: 'HEALTH'}),
+			),
+			bookedRow('2026-10-13', '-950.00', {
+				...named('Example Gym'),
+				category: 'HEALTH',
+				transactionStatus: 'PDNG',
+			}),
 			bookedRow('2026-10-17', '-1500.00', {
 				...named('Example Housing'),
 				category: 'HOUSING_AND_UTILITIES',
@@ -138,6 +147,7 @@ describe('One-off purchases', () => {
 			'Example Housing',
 			'Example Carpenter',
 			'Example Housing',
+			'Example Gym',
 			'Example Shop',
 		]);
 	});

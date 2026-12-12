@@ -299,6 +299,9 @@ for (const [name, history, connections] of [
         outside: await outside(page.getByRole('main'), 'a, button, li, h2, svg'),
       });
       expect.soft(await broken()).toEqual({amounts: [], outside: []});
+      const latest = homePage.section('Latest transactions').getByRole('link').nth(1);
+      expect.soft((await boxOf(latest)).height).toBe(60);
+      expect.soft((await boxOf(latest.getByTestId('merchant-logo-tile'))).height).toBe(36);
       // At 150% text Home still fits, with every amount whole.
       if (name === 'worst-case' && [1440, 1024, 768, 390, 320].includes(width))
         await atLargeText(page, async () => {

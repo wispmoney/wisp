@@ -2,7 +2,7 @@ import {useGetBankBalanceTrend} from '@/features/dashboard/api/use-get-bank-bala
 import {historyFrom} from '@/features/dashboard/utils/history';
 import {toCents} from '@/features/dashboard/utils/money';
 import {shiftMonth} from '@/features/dashboard/utils/month';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 
 export type BalanceOverYear = {
   currency: string | null;
@@ -22,7 +22,7 @@ export function useBalanceOverYear(month: string, today: string) {
     today,
     today,
   );
-  const accepted = useFiguresCurrencyAccepted();
+  const accepted = useSettledCurrencyAccepted();
   const shown =
     balanceTrend &&
     !isPlaceholderData &&

@@ -1,8 +1,13 @@
-import type {RecurringPriceRun} from '@wisp/contracts';
-
 import {priceChangeIn} from './recurring-changes';
+import type {PriceRun} from './recurring-series-detection';
 
-const run = (from: string, amount: string): RecurringPriceRun => ({from, to: from, amount, count: 1});
+const run = (from: string, firstAmount: string, amount = firstAmount): PriceRun => ({
+	from,
+	to: from,
+	firstAmount,
+	amount,
+	count: 1,
+});
 const inJune = (date: string) => date.startsWith('2026-06');
 
 describe('priceChangeIn', () => {
