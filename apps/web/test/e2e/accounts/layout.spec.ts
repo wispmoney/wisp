@@ -438,6 +438,7 @@ test.describe('accounts layout', () => {
         await importRows.first().click();
         const summary = overSettings(page).getByTestId('bank-import-summary');
         await expect(summary).toBeVisible();
+        await animationsSettled(summary);
         const summaryBox = await boxOf(summary);
         for (const part of await summary.locator('dd, li').all()) {
           const box = await boxOf(part);
