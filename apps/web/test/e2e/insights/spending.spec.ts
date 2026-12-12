@@ -319,6 +319,11 @@ test('a period outside the data says which days the data covers', async ({page})
   await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
     'Your data runs to 28 October 2026.',
   );
+  // A month between two stretches of data.
+  await page.goto('/insights?period=2026-08');
+  await expect(page.getByRole('region', {name: 'No data for August 2026'})).toContainText(
+    "Your data doesn't cover these days.",
+  );
 });
 
 test('a month lists its one-off purchases and what changed in its bills, each opening its own details, and a year its purchases alone', async ({
@@ -512,10 +517,11 @@ for (const {width, by, count} of [
     expect(await places()).toEqual(loaded);
   });
 
-test('spending that fails to load leaves the controls and the merchants, and Try again fills it in', async ({
+test('spending that fails to load leaves the controls, merchants and tags, and Try again fills it in', async ({
   page,
 }) => {
   await mockSyntheticHome(page);
+  await mockJson(page, '**/tags', [TRIP]);
   let failing = true;
   await page.route('**/bank-transactions/period-spending?**', (route) =>
     failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
@@ -527,6 +533,8 @@ test('spending that fails to load leaves the controls and the merchants, and Try
   await expect(rows(page)).toHaveCount(0);
   await groupBy(page, 'Merchant').click();
   await expect(merchants(page)).toContainText('Example Landlord');
+  await groupBy(page, 'Tag').click();
+  await expect(page.getByText('No tagged spending in this period.')).toBeVisible();
   await groupBy(page, 'Category').click();
   failing = false;
   await page.getByRole('button', {name: 'Try again'}).click();

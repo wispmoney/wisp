@@ -156,6 +156,10 @@ test('a new owner sees empty slots before the data starts, no usual and no balan
   await expect(chart(page).getByRole('link', {name: /^September 2026/})).toHaveAccessibleName(
     'September 2026, part of the month: +€1,000 left over, €3,000 in, €2,000 out',
   );
+  // Spending came before this month's income, and no month that ended was short: the outline stays over the labels.
+  const running = await boxOf(months(page).last().getByTestId('left-over-bar'));
+  const label = await boxOf(months(page).last().getByText('Nov'));
+  expect(running.y + running.height).toBeLessThanOrEqual(label.y);
   await expect(chart(page).getByTestId('usual-line')).toHaveCount(0);
   await expect(balance(page)).toHaveText('Balance€800');
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(

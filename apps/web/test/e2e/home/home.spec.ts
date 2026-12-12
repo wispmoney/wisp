@@ -154,11 +154,15 @@ test.describe('Home sections', () => {
     page,
     homePage,
   }) => {
-    await mockSyntheticHome(page);
+    const history = homeHistory();
+    const paceOf = history.paceOf;
+    // €8 over is under half a percent of a usual month.
+    history.paceOf = (asOf) => ({...paceOf(asOf), spending: '1208.00'});
+    await mockSyntheticHome(page, {history});
     await mockJson(page, '**/bank-transactions/stands-out?**', homeStandsOut());
     await page.goto('/');
 
-    await expect(homePage.paceFigure).toHaveText('€1,200');
+    await expect(homePage.paceFigure).toHaveText('€1,208');
     await expect(homePage.paceNote).toHaveText('About your usual by 5 Nov');
     await expect(homePage.balanceFigure).toHaveText('€24,300');
     await expect(homePage.balance).toHaveText(/^Balance€/);

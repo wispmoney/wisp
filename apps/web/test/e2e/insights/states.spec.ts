@@ -74,8 +74,28 @@ for (const {state, settings, says} of [
 ])
   test(`while ${state}, Insights says so and shows no figure`, async ({page}) => {
     await mockSyntheticHome(page);
-    await mockJson(page, '**/reporting-currency', {...SETTLED_REPORTING_CURRENCY, ...settings});
-    await page.goto('/insights');
+    await page.route('**/bank-transactions/period-spending?**', (route) =>
+      fulfillJson(route, {
+        ...homeHistory().periodSpendingOf('month', '2026-11-01', '2026-11-05'),
+        baseCurrency: null,
+      }),
+    );
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/reporting-currency', async (route) => {
+      await held;
+      return fulfillJson(route, {...SETTLED_REPORTING_CURRENCY, ...settings});
+    });
+    try {
+      // A total that names no currency waits for the settings, under headings that stand already.
+      const answered = page.waitForResponse('**/bank-transactions/period-spending?**');
+      await page.goto('/insights');
+      await (await answered).finished();
+      await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
+      await expect(page.getByRole('main')).not.toContainText('1,200');
+    } finally {
+      release();
+    }
     await expect(page.getByRole('heading', {name: says})).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText(/€\d/);
   });
