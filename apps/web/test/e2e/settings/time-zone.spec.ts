@@ -96,7 +96,7 @@ test.describe('Account Settings: Time zone', () => {
       await accountSettingsPage.chooseTimeZone('new york', 'America/New York');
       await expect(list).toBeHidden();
       await expect(accountSettingsPage.timeZone).toHaveText('America/New York');
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
 
       await page.reload();
       await expect(accountSettingsPage.timeZone).toHaveText('America/New York');

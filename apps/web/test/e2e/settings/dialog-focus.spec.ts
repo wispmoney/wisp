@@ -330,16 +330,19 @@ test('an export that fails to start after Back closed Settings says so in a toas
     await held;
     return route.fulfill({status: 500, json: {message: 'Internal server error'}});
   });
-  await page.goto('/help');
-  await page.getByRole('link', {name: 'Settings', exact: true}).first().click();
-  await settingsDialog(page).getByRole('link', {name: 'Your data'}).click();
-  await page.getByTestId('data-export-button').click();
-  await overSettings(page).getByLabel('Current password').fill('example-password');
-  await page.getByTestId('data-export-confirm').click();
-  await expect(page.getByTestId('data-export-confirm')).toHaveText('Starting export…');
-  await page.goBack();
-  await expect(settingsDialog(page)).toHaveCount(0);
-  release();
+  try {
+    await page.goto('/help');
+    await page.getByRole('link', {name: 'Settings', exact: true}).first().click();
+    await settingsDialog(page).getByRole('link', {name: 'Your data'}).click();
+    await page.getByTestId('data-export-button').click();
+    await overSettings(page).getByLabel('Current password').fill('example-password');
+    await page.getByTestId('data-export-confirm').click();
+    await expect(page.getByTestId('data-export-confirm')).toHaveText('Starting export…');
+    await page.goBack();
+    await expect(settingsDialog(page)).toHaveCount(0);
+  } finally {
+    release();
+  }
   await expect(page.locator('[data-sonner-toast]')).toContainText(
     "Couldn't start the export. Try again.",
   );

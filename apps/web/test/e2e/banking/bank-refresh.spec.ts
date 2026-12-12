@@ -27,6 +27,7 @@ import {
 } from '../../utils/bank-connections';
 import {createHookHarness} from '../../utils/hook-harness';
 import {settingsDialog} from '../../utils/settings';
+import {countAfterToasts} from '../../utils/toasts';
 
 const CHECKING = MOCK_CONNECTION.bankAccounts[0];
 const FIRST_ACCOUNT_ID = '00000000-0000-4000-8000-000000000a91';
@@ -73,7 +74,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       await page.goto('/accounts');
       // The settled refresh re-reads the saved connections; by then any toast would have shown.
       await expect.poll(() => reads > readsAtRefresh).toBe(true);
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
       await page.clock.runFor(60_000);
       expect(requests).toBe(1);
     });
@@ -96,8 +97,8 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
     await page.goto('/accounts');
     await expect.poll(() => requests).toBe(1);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
-    await expect(page.locator('[data-sonner-toast]')).toContainText("Can't reach Wisp");
+    await expect(page.getByText("Can't reach Wisp")).toBeVisible();
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
     unreachable = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -259,7 +260,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     );
     await page.goto('/accounts');
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
     await expect(page.locator('[data-sonner-toast]')).toContainText(
       'Try again in about 2 minutes.',
     );
@@ -303,7 +304,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       );
       await page.goto('/accounts');
       await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
       await expect(page.locator('[data-sonner-toast]')).toContainText(guidance);
     });
   }
@@ -463,7 +464,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       });
       await page.goto('/accounts');
       await expect(attentionLines(page)).toContainText('Access expired');
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
       const panel = await openAccount(page, CHECKING.id);
       await expect(panel.getByRole('button', {name: 'Reconnect'})).toBeVisible();
     });
@@ -495,7 +496,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       });
       await page.goto('/accounts');
       await expect.poll(() => reads > readsAtRefresh).toBe(true);
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
       await page.clock.runFor(180_000);
       expect(requests).toBe(1);
     });
@@ -786,7 +787,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     // The settled refresh re-reads the saved connections; by then any toast would have shown.
     await expect.poll(() => reads).toBeGreaterThan(readsAtSkip);
     await expect(page.getByTestId('accounts-total')).toBeVisible();
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
   });
 
   test('shows the balances a partial refresh saved without a toast', async ({page}) => {
@@ -811,7 +812,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
     await page.goto('/accounts');
     await expect(page.getByTestId('accounts-total')).toContainText('2,000.00');
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
   });
 });
 

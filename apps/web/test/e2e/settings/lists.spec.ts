@@ -110,9 +110,12 @@ test('a loading list holds one line where it never loaded, then the rows it last
     await answer(route);
   });
   const loading = settingsDialog(page).getByRole('status').filter({hasText: 'Loading tags'});
-  const release = async () => {
+  const release = () => {
     hold = false;
     for (const go of held.splice(0)) go();
+  };
+  const loadThenHoldNext = async () => {
+    release();
     await expect(loading).toHaveCount(0);
     hold = true;
   };
@@ -123,33 +126,37 @@ test('a loading list holds one line where it never loaded, then the rows it last
     return (await boxOf(loading)).height;
   };
 
-  const firstVisit = await open();
-  await release();
-  await expect(tagRow(page, 3)).toBeVisible();
-  // The sizes outlive the saved data itself, which lasts a day.
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
-    .not.toBeNull();
-  await page.clock.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
-  const rows = (await boxOf(tagRow(page, 3))).height * 3;
-  expect(firstVisit).toBeLessThan(rows / 2);
+  try {
+    const firstVisit = await open();
+    await loadThenHoldNext();
+    await expect(tagRow(page, 3)).toBeVisible();
+    // The sizes outlive the saved data itself, which lasts a day.
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
+      .not.toBeNull();
+    await page.clock.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
+    const rows = (await boxOf(tagRow(page, 3))).height * 3;
+    expect(firstVisit).toBeLessThan(rows / 2);
 
-  expect(Math.abs((await open()) - rows)).toBeLessThanOrEqual(3);
-  count = 0;
-  await release();
-  await expect(tagRow(page, 1)).toHaveCount(0);
+    expect(Math.abs((await open()) - rows)).toBeLessThanOrEqual(3);
+    count = 0;
+    await loadThenHoldNext();
+    await expect(tagRow(page, 1)).toHaveCount(0);
 
-  expect(await open()).toBe(firstVisit);
-  count = 3;
-  await release();
-  await expect(tagRow(page, 3)).toBeVisible();
+    expect(await open()).toBe(firstVisit);
+    count = 3;
+    await loadThenHoldNext();
+    await expect(tagRow(page, 3)).toBeVisible();
 
-  await page.route(`${API_URL}/auth/logout`, (route) =>
-    fulfillJson(route, {message: 'Logged out.'}),
-  );
-  if (!(await page.getByTestId('log-out-button').isVisible())) await page.goto('/settings');
-  await page.getByTestId('log-out-button').click();
-  await expect(page).toHaveURL(/\/login/);
-  expect(await open()).toBe(firstVisit);
-  await release();
+    await page.route(`${API_URL}/auth/logout`, (route) =>
+      fulfillJson(route, {message: 'Logged out.'}),
+    );
+    if (!(await page.getByTestId('log-out-button').isVisible())) await page.goto('/settings');
+    await page.getByTestId('log-out-button').click();
+    await expect(page).toHaveURL(/\/login/);
+    expect(await open()).toBe(firstVisit);
+    await loadThenHoldNext();
+  } finally {
+    release();
+  }
 });

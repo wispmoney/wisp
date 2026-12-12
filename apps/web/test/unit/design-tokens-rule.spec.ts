@@ -302,4 +302,14 @@ test.describe('the app lint config', () => {
     const ids = await ruleIds(code, 'test/e2e/focus-outlines.spec.ts');
     expect(ids.filter((id) => id === 'no-restricted-syntax')).toHaveLength(4);
   });
+
+  const restrictedSyntaxReports = async (code: string) =>
+    (await ruleIds(code, 'test/e2e/focus-outlines.spec.ts')).filter(
+      (id) => id === 'no-restricted-syntax',
+    ).length;
+
+  test('a test scrolls with the wheel or a swipe, not by script', async () => {
+    expect(await restrictedSyntaxReports('await row.scrollIntoViewIfNeeded();')).toBe(1);
+    expect(await restrictedSyntaxReports('await wheelIntoView(page, row);')).toBe(0);
+  });
 });

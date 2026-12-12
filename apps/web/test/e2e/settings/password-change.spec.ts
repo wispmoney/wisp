@@ -126,10 +126,13 @@ test.describe('a password change that fails', () => {
 
     let release!: () => void;
     held = new Promise((resolve) => (release = resolve));
-    await securitySettingsPage.confirmPasswordButton.click();
-    await settingsDialog(page).getByRole('button', {name: 'Back to Security'}).click();
-    await expect(form).toBeHidden();
-    release();
+    try {
+      await securitySettingsPage.confirmPasswordButton.click();
+      await settingsDialog(page).getByRole('button', {name: 'Back to Security'}).click();
+      await expect(form).toBeHidden();
+    } finally {
+      release();
+    }
     await expect(page.locator('[data-sonner-toast]').filter({hasText: message})).toBeVisible();
     expect(await countAfterToasts(page, page.getByText(message))).toBe(1);
   });

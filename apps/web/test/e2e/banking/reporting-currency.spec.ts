@@ -160,7 +160,7 @@ test.describe('fully mocked', () => {
     await save.click();
     await expect(setup).toBeHidden();
     expect(api.saved).toEqual(['EUR']);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
   });
 
   test('asks again once Wisp can no longer convert into the chosen currency, suggesting another', async ({
@@ -274,16 +274,18 @@ test.describe('fully mocked', () => {
       await held;
       return route.fallback();
     });
-    await page.goto('/insights?period=2026-10');
-
-    const main = page.getByRole('main');
-    // Whether the history may be added up is still unknown: the headings stand and no amount shows.
-    await expect.poll(() => asked).toBe(true);
-    await page.waitForTimeout(300);
-    await expect(homePage.monthBand).toHaveCount(0);
-    await expect(main.getByRole('region', {name: 'By category'})).toBeVisible();
-    await expect(main).not.toContainText(/[€£]\d/);
-    release();
+    try {
+      await page.goto('/insights?period=2026-10');
+      const main = page.getByRole('main');
+      // Whether the history may be added up is still unknown: the headings stand and no amount shows.
+      await expect.poll(() => asked).toBe(true);
+      await page.waitForTimeout(300);
+      await expect(homePage.monthBand).toHaveCount(0);
+      await expect(main.getByRole('region', {name: 'By category'})).toBeVisible();
+      await expect(main).not.toContainText(/[€£]\d/);
+    } finally {
+      release();
+    }
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
     await expect(homePage.monthBand).toBeHidden();
     await expect(page.getByTestId('spending-figure')).toBeHidden();
@@ -497,19 +499,22 @@ test.describe('fully mocked', () => {
     let release!: () => void;
     held = new Promise<void>((resolve) => (release = resolve));
     const reads = api.reads;
-    await page
-      .getByRole('navigation', {name: 'Primary'})
-      .getByRole('link', {name: 'Accounts', exact: true})
-      .click();
-    await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
-    await expect.poll(() => api.reads).toBeGreaterThan(reads);
-    await page.goBack();
+    try {
+      await page
+        .getByRole('navigation', {name: 'Primary'})
+        .getByRole('link', {name: 'Accounts', exact: true})
+        .click();
+      await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
+      await expect.poll(() => api.reads).toBeGreaterThan(reads);
+      await page.goBack();
 
-    // Until the USD figures arrive, the spending pace shows neither the EUR ones nor a mix under one name.
-    await expect(homePage.monthBand).toBeVisible();
-    await page.waitForTimeout(300);
-    expect(await homePage.pace.innerText()).not.toContain('€');
-    release();
+      // Until the USD figures arrive, the spending pace shows neither the EUR ones nor a mix under one name.
+      await expect(homePage.monthBand).toBeVisible();
+      await page.waitForTimeout(300);
+      expect(await homePage.pace.innerText()).not.toContain('€');
+    } finally {
+      release();
+    }
     await expect(homePage.paceFigure).toContainText('$');
 
     // The categories are still the ones read in EUR.
@@ -796,7 +801,7 @@ test.describe('against the API', () => {
       release();
     }
     await expect(value).toHaveText('GBP');
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
 
     await page.reload();
     await expect(value).toHaveText('GBP');
