@@ -183,6 +183,16 @@ describe('Period spending', () => {
 			comparisons: {usual: null, previous: null, lastYear: null},
 			total: {usual: null, previous: null, lastYear: null},
 		});
+
+		// The data stops on 20 August, after the same gap.
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredThrough: '2026-08-20', transactionsFetchedThrough: '2026-08-20'},
+		);
+		expect(await read({interval: 'month', period: '2026-08-01', asOf: AS_OF})).toMatchObject({
+			through: '2026-08-20',
+			comparisons: {usual: null, previous: null, lastYear: null},
+		});
 	});
 
 	it('counts no day of a month between two stretches of data, and a month they cover in part up to its last covered day', async () => {

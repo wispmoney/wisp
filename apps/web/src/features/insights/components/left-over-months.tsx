@@ -19,19 +19,14 @@ export function LeftOverMonths({
   period,
   last,
   compare,
-  today,
 }: {
   cashFlow: ReturnType<typeof useCashFlowHistory>;
   period: SpendingPeriod;
   /** The last of the months shown. */
   last: string;
   compare: InsightsSearch['compare'];
-  today: string;
 }) {
-  const months = useMemo(
-    () => history && shownMonths(history, last, today),
-    [history, last, today],
-  );
+  const months = useMemo(() => history && shownMonths(history, last), [history, last]);
   if (isError)
     return (
       <PageSection title={TITLE}>

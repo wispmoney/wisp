@@ -250,19 +250,26 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`in the ${theme} theme a slice of any brand's hue stands out from the page, and so do a tag's arc and the grey slices, "Other" the quieter one`, () => {
+  test(`in the ${theme} theme a slice of any brand's hue or category stands out from the page and the ring's track, and so do a tag's arc and the grey slices, "Other" the quieter one`, () => {
     const lightness = Number(lookup('--data-brand-lightness', theme));
     const page = utility('content', theme);
+    // A slice is drawn over the ring's track and edged by the page.
+    const track = groundColour({color: 'sunk', alpha: 1, over: 'content'}, theme);
+    const standsOut = (color: string) => Math.min(contrast(color, page), contrast(color, track));
     const faint = Array.from({length: 360}, (_, hue) => {
       const angle = (hue * Math.PI) / 180;
       const color = fromOklab([lightness, 0.13 * Math.cos(angle), 0.13 * Math.sin(angle)]);
-      return {hue, ratio: contrast(color, page)};
+      return {hue, ratio: standsOut(color)};
     }).filter(({ratio}) => ratio < GRAPHIC);
     expect(faint).toEqual([]);
 
+    expect(
+      CATEGORIES.filter((name) => standsOut(utility(`category-${name}`, theme)) < GRAPHIC),
+    ).toEqual([]);
+
     const [neutral, other] = [NEUTRAL_SLICE_COLOR, OTHER_SLICE_COLOR].map((color) => {
       const [, token, strength] = /var\(--color-([\w-]+)\) (\d+%)/.exec(color) ?? [];
-      return contrast(mixOklab(utility(token, theme), percent(strength), page), page);
+      return standsOut(mixOklab(utility(token, theme), percent(strength), track));
     });
     expect(other).toBeGreaterThanOrEqual(GRAPHIC);
     expect(other).toBeLessThan(neutral);
@@ -270,7 +277,7 @@ for (const theme of ['light', 'dark'] as const) {
     const strength = percent(/(\d+%)/.exec(tagArcColor(''))?.[1]);
     const faintTags = TAGS.filter((tag) => {
       const arc = mixOklab(utility(`tag-${tag}`, theme), strength, utility('foreground', theme));
-      return contrast(arc, page) < GRAPHIC;
+      return standsOut(arc) < GRAPHIC;
     });
     expect(faintTags).toEqual([]);
   });

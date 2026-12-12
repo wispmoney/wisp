@@ -152,6 +152,7 @@ test('starts the title and the first line under it at the same heights on Transa
   for (const [name, ready] of [
     ['Recurring', page.getByRole('region', {name: /^Left to pay/})],
     ['Accounts', page.getByTestId(/^account-row-/).first()],
+    ['Insights', page.getByRole('region', {name: 'By category'})],
   ] as const) {
     await page.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name}).click();
     await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
@@ -159,14 +160,6 @@ test('starts the title and the first line under it at the same heights on Transa
     await expectLoaded(page);
     expect(layoutShifts(transactions, await titleAndFirstLine(page)), name).toEqual([]);
   }
-  // Insights starts with a row of controls, taller than a line of text.
-  await page
-    .getByRole('navigation', {name: 'Primary'})
-    .getByRole('link', {name: 'Insights'})
-    .click();
-  const step = await boxOf(page.getByRole('button', {name: 'Previous month'}));
-  const heading = await boxOf(page.getByRole('heading', {name: 'Insights', level: 1}));
-  expect({title: heading.y, firstLine: step.y}).toEqual(transactions);
 });
 
 test('keeps the title row of Recurring and Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and on Accounts the total once its figure scrolls under', async ({

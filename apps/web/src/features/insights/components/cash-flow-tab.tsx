@@ -49,13 +49,7 @@ export function CashFlowTab({
           <BalanceFigure month={last} today={today} />
         </div>
       </div>
-      <LeftOverMonths
-        cashFlow={cashFlow}
-        period={period}
-        last={last}
-        compare={compare}
-        today={today}
-      />
+      <LeftOverMonths cashFlow={cashFlow} period={period} last={last} compare={compare} />
       <MoneyFlowSection
         period={period}
         drawn={drawn}

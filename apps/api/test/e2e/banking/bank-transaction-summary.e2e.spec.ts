@@ -437,6 +437,13 @@ describe('BankTransactionSummary', () => {
 			categories: [{category: 'GROCERIES', baselineAverage: null}],
 		});
 		expect((await read('2026-09')).baseline.months).toEqual(['2026-05', '2026-06', '2026-07']);
+
+		// The data stops on 20 August, after the same gap.
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredThrough: '2026-08-20', transactionsFetchedThrough: '2026-08-20'},
+		);
+		expect(await read('2026-08')).toMatchObject({through: '2026-08-20', baseline: {months: []}});
 	});
 
 	it('counts and compares nothing in a month no data has come in for', async () => {

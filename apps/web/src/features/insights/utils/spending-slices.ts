@@ -4,7 +4,7 @@ export const OTHER_SLICE = 'OTHER_SLICE';
 export const NEUTRAL_SLICE_COLOR =
   'color-mix(in oklab, var(--color-chart-primary) 85%, transparent)';
 /** What stands for several parts: the quietest grey that still shows on the page. */
-export const OTHER_SLICE_COLOR = 'color-mix(in oklab, var(--color-chart-primary) 70%, transparent)';
+export const OTHER_SLICE_COLOR = 'color-mix(in oklab, var(--color-chart-primary) 72%, transparent)';
 
 export type SpendingSlice = {
   key: string;

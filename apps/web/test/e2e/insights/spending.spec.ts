@@ -407,17 +407,32 @@ test('a year adds up its months, compares through the same day, and opens its ca
 
   await shownPeriod(page, '2026').click();
   const choice = page.getByRole('dialog', {name: 'Choose a month or year'});
-  await expect(choice.getByRole('button', {name: 'December 2026'})).toBeDisabled();
+  await expect(choice.getByRole('radio', {name: 'December 2026'})).toBeDisabled();
   await expect(choice.getByRole('button', {name: 'Next year'})).toBeDisabled();
   await choice.getByRole('button', {name: 'Previous year'}).click();
   await choice.getByRole('button', {name: 'Previous year'}).click();
   // The history starts in December 2024.
-  await expect(choice.getByRole('button', {name: 'November 2024'})).toBeDisabled();
+  await expect(choice.getByRole('radio', {name: 'November 2024'})).toBeDisabled();
   await expect(choice.getByRole('button', {name: 'Previous year'})).toBeDisabled();
-  await choice.getByRole('button', {name: 'December 2024'}).click();
+  await choice.getByRole('radio', {name: 'December 2024'}).click();
   await expect(choice).toHaveCount(0);
   await expect(page).toHaveURL('/insights?period=2024-12&compare=previous');
   await expect(shownPeriod(page, 'December 2024')).toBeVisible();
+});
+
+test('in a short window the choice of periods scrolls to the whole year', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 280});
+  await mockSyntheticHome(page);
+  await page.goto('/insights?period=2026-09');
+  await shownPeriod(page, 'September 2026').click();
+  const choice = page.getByRole('dialog', {name: 'Choose a month or year'});
+  const year = choice.getByRole('radio', {name: 'All of 2026'});
+  await expect(year).not.toBeInViewport({ratio: 1});
+  await choice.hover();
+  await page.mouse.wheel(0, 400);
+  await expect(year).toBeInViewport({ratio: 1});
+  await year.click();
+  await expect(page).toHaveURL('/insights?period=2026');
 });
 
 test('a period outside the data says which days the data covers', async ({page}) => {
@@ -906,8 +921,9 @@ const tagSpendingOf = (period: string): TagSpending => {
     start: period,
     end: october ? '2026-10-31' : '2026-11-30',
     through: october ? '2026-10-31' : '2026-11-05',
-    tagged: october ? '1500.00' : '240.00',
-    tags: period >= '2026-10' ? tags : [],
+    ...(period >= '2026-10'
+      ? {tagged: october ? '1500.00' : '240.00', tags}
+      : {tagged: '0.00', tags: []}),
   };
 };
 const mockTagSpending = (page: Page) =>
@@ -962,9 +978,7 @@ test('grouping by tag shows how much of the period is tagged and each tag’s sh
   expect(filter.get('filter[date][to]')).toBe('2026-11-05');
 });
 
-test('the ring shows what is tagged, not its only tag, when a refund cancels the other tag out', async ({
-  page,
-}) => {
+test('the ring shows what is tagged when refunds cancel other tags out', async ({page}) => {
   await mockSyntheticHome(page);
   await mockJson(page, '**/tags', [TRIP]);
   await mockJson(page, '**/tags/spending?**', {...tagSpendingOf('2026-11-01'), tagged: '0.00'});
@@ -973,6 +987,16 @@ test('the ring shows what is tagged, not its only tag, when a refund cancels the
   await expect(centre).toHaveText('Tagged€0');
   await tagged(page).getByRole('link').hover();
   await expect(centre).toHaveText('Lisbon trip€24020% of spending');
+
+  // One refund of both tags cancels each out, and counts once against what they cover together.
+  await mockJson(page, '**/tags/spending?**', {
+    ...tagSpendingOf('2026-11-01'),
+    tags: [],
+    tagged: '60.00',
+  });
+  await page.reload();
+  await expect(centre).toHaveText('Tagged€605% of spending');
+  await expect(page.getByText('No tagged spending in this period.')).toHaveCount(0);
 });
 
 test('the tags wait for the period’s spending, which their shares are measured against', async ({

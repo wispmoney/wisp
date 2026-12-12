@@ -42,9 +42,9 @@ export function cashFlowHistory(
       const income = toCents(period.income);
       const spending = toCents(period.spending);
       const state = () => {
+        if (period.covered === 'none' && income === 0 && spending === 0) return 'empty';
         if (month === running) return 'running';
-        if (period.covered !== 'none') return period.covered;
-        return income === 0 && spending === 0 ? 'empty' : 'part';
+        return period.covered === 'none' ? 'part' : period.covered;
       };
       return [month, {month, state: state(), income, spending, leftOver: income - spending}];
     }),
@@ -56,11 +56,10 @@ export const lastMonthOf = (period: SpendingPeriod, today: string) =>
   (period.end < today ? period.end : today).slice(0, 7);
 
 /** The 12 months through `last`, those without data empty. */
-export function shownMonths(history: CashFlowHistory, last: string, today: string) {
+export function shownMonths(history: CashFlowHistory, last: string) {
   return Array.from({length: MONTHS_SHOWN}, (_, index): CashFlowMonth => {
     const month = shiftMonth(last, index + 1 - MONTHS_SHOWN);
-    const state = month === today.slice(0, 7) ? 'running' : 'empty';
-    return history.get(month) ?? {month, state, income: 0, spending: 0, leftOver: 0};
+    return history.get(month) ?? {month, state: 'empty', income: 0, spending: 0, leftOver: 0};
   });
 }
 

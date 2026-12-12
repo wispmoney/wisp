@@ -8,7 +8,7 @@ export const shownPeriod = (page: Page, name: string) =>
 export async function choosePeriod(page: Page, shown: string, choice: string) {
   await shownPeriod(page, shown).click();
   const choices = page.getByRole('dialog', {name: 'Choose a month or year'});
-  await choices.getByRole('button', {name: choice, exact: true}).click();
+  await choices.getByRole('radio', {name: choice, exact: true}).click();
   // Its own year arrows share names with the page's.
   await expect(choices).toHaveCount(0);
 }

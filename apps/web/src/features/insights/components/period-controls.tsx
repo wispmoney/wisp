@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {Separator} from '@/components/ui/separator';
+import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {formatMonth} from '@/features/dashboard/utils/month';
 
 import {type SpendingPeriod, comparisonName, shiftPeriod} from '../utils/spending-period';
@@ -76,12 +78,17 @@ export function PeriodStepper({
             <ChevronDown aria-hidden='true' className='text-muted-foreground @max-[16rem]:hidden' />
           </Button>
         </PopoverTrigger>
-        <PopoverContent variant='fitted' collisionPadding={16} aria-label='Choose a month or year'>
+        <PopoverContent
+          variant='fitted'
+          collisionPadding={16}
+          aria-label='Choose a month or year'
+          className='w-64 max-sm:w-72'
+        >
           <ScrollArea
             type='auto'
             viewportProps={{className: 'max-h-(--radix-popover-content-available-height)'}}
           >
-            <div className='w-64 p-2 max-sm:w-72'>
+            <div className='p-2'>
               <PeriodChoices
                 {...{period, firstMonth, today}}
                 onChange={(at) => {
@@ -137,33 +144,34 @@ function PeriodChoices({period, firstMonth, today, onChange}: PeriodProps) {
           <ChevronRight aria-hidden='true' />
         </Button>
       </div>
-      <div className='mt-1 grid grid-cols-3 gap-1'>
+      <ToggleGroup
+        type='single'
+        variant='segment'
+        size='segment'
+        aria-label='Month or year'
+        className='mt-1 grid grid-cols-3'
+        value={period.at}
+        // Picking the shown one again keeps it.
+        onValueChange={(at) => onChange(at || period.at)}
+      >
         {MONTHS.map((month) => {
           const at = `${year}-${month}`;
           return (
-            <Button
+            <ToggleGroupItem
               key={month}
-              variant='choice'
+              value={at}
               aria-label={formatMonth(at)}
-              aria-pressed={at === period.at}
               disabled={at > current || (firstMonth !== undefined && at < firstMonth)}
-              onClick={() => onChange(at)}
             >
               {formatMonth(at, 'MMM')}
-            </Button>
+            </ToggleGroupItem>
           );
         })}
-      </div>
-      <div className='mt-2 border-t pt-2'>
-        <Button
-          variant='choice'
-          className='w-full'
-          aria-pressed={String(year) === period.at}
-          onClick={() => onChange(String(year))}
-        >
+        <Separator className='col-span-3 my-1' />
+        <ToggleGroupItem value={String(year)} className='col-span-3'>
           All of {year}
-        </Button>
-      </div>
+        </ToggleGroupItem>
+      </ToggleGroup>
     </>
   );
 }
@@ -186,7 +194,6 @@ export function ComparisonMenu({
           variant='ghost'
           size='inline'
           aria-label={`Compared with ${comparisonName(period, value)}. Change`}
-          className='text-foreground'
         >
           {comparisonName(period, value)}
           <ChevronDown aria-hidden='true' className='text-muted-foreground' />

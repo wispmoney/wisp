@@ -17,7 +17,10 @@ PopoverSurface.displayName = 'PopoverSurface';
 
 const CONTENT = {
   surface: cn(SURFACE, 'w-72 p-4'),
-  fitted: cn(SURFACE, 'w-auto overflow-hidden'),
+  fitted: cn(
+    SURFACE,
+    'w-auto max-w-(--radix-popover-content-available-width) overflow-hidden [&_[data-radix-scroll-area-viewport]>div]:block!',
+  ),
   bare: 'w-auto',
 };
 

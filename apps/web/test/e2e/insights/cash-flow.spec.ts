@@ -334,7 +334,7 @@ test('when the data stops, later months are empty, the last whole month is drawn
     await months(page).evaluateAll((all) =>
       all.slice(-4).map((item) => item.getAttribute('data-state')),
     ),
-  ).toEqual(['whole', 'part', 'empty', 'running']);
+  ).toEqual(['whole', 'part', 'empty', 'empty']);
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
     'Where your money went · August 2026',
   );

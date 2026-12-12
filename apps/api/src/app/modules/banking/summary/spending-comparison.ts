@@ -34,6 +34,17 @@ export function periodCoverage(start: string, end: string, coveredDays: readonly
 	return coveredDays.some((range) => range.from <= end && start <= range.to) ? 'part' : 'none';
 }
 
+/**
+ * Over but missing days before its last covered one: its total is of fewer days than those it would be held against. A
+ * period that still runs keeps its comparison, as its missing days may yet come in.
+ */
+export function hasGap(
+	{start, end, through, asOf}: {start: string; end: string; through: string; asOf: string},
+	coveredDays: readonly DateRange[],
+): boolean {
+	return end < asOf && periodCoverage(start, through, coveredDays) !== 'whole';
+}
+
 const previousPeriodStart = (start: string, interval: CashFlowInterval) => periodStart(addDays(start, -1), interval);
 
 /**
@@ -108,9 +119,10 @@ export function comparePeriod(
 	const end = periodEnd(start, interval);
 	const through = countedThrough(start, end, coveredDays);
 	const ended = through === end && end < asOf;
-	// Over but missing days inside: its total is of fewer days than the whole periods it would be held against.
-	const incomplete = ended && periodCoverage(start, end, coveredDays) !== 'whole';
-	const periods = through && !incomplete ? comparisonPeriods(start, interval, coveredDays) : NO_COMPARISONS;
+	const periods =
+		through && !hasGap({start, end, through, asOf}, coveredDays)
+			? comparisonPeriods(start, interval, coveredDays)
+			: NO_COMPARISONS;
 	const compared = SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []);
 	const from = compared.reduce((earliest, day) => (day < earliest ? day : earliest), start);
 	return {interval, start, end, through, ended, periods, from};

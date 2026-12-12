@@ -285,7 +285,8 @@ for (const [name, history, connections] of [
         await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
         await page.screenshot({
           path: join(process.env.HOME_POLISH_CAPTURE_DIR, `${view}-${name}-${theme}-${width}.png`),
-          fullPage: view !== 'month',
+          // A phone's tab bar is in its place only on one screen.
+          fullPage: view !== 'month' && width >= 640,
         });
       };
       await capture('home');
@@ -905,9 +906,23 @@ for (const [name, data] of Object.entries(insightsData)) {
           for (const list of lists) expect.soft(await outside(list, 'li span, li svg')).toEqual([]);
         };
         await inside();
+        const picker = async () => {
+          await page
+            .getByRole('main')
+            .getByRole('button', {name: view === 'year' ? '2026' : /^Nov(ember)? 2026$/})
+            .click();
+          const choices = page.getByRole('dialog', {name: 'Choose a month or year'});
+          await expect(choices).toBeVisible();
+          await expectNoHorizontalOverflow(page);
+          expect.soft(await outside(choices, 'button')).toEqual([]);
+          await page.keyboard.press('Escape');
+          await expect(choices).toHaveCount(0);
+        };
+        await picker();
         await atLargeText(page, async () => {
           await expectNoHorizontalOverflow(page);
           await inside();
+          await picker();
         });
       }
 

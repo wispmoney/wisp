@@ -58,6 +58,7 @@ import {
 	comparePeriod,
 	compareSpending,
 	countedThrough,
+	hasGap,
 	isCompared,
 	periodCoverage,
 	periodEnd,
@@ -236,9 +237,10 @@ export class BankTransactionSummaryService {
 		const throughDay = through ? Number(through.slice(8)) : 0;
 		const ended = through === monthEnd && monthEnd < asOf;
 
-		// Over but missing days inside: compared with nothing, like `getPeriodSpending`.
-		const incomplete = ended && periodCoverage(monthStart, monthEnd, coveredDays) !== 'whole';
-		const completeMonths = through && !incomplete ? usualPaceMonths(month, coveredDays) : [];
+		const completeMonths =
+			through && !hasGap({start: monthStart, end: monthEnd, through, asOf}, coveredDays)
+				? usualPaceMonths(month, coveredDays)
+				: [];
 		const baselineMonths = completeMonths.length < MIN_USUAL_PACE_MONTHS ? [] : completeMonths;
 		// Without a covered day the range ends before it starts and finds nothing.
 		const to = through ?? addDays(monthStart, -1);

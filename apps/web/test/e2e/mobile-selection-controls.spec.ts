@@ -3,6 +3,7 @@ import type {Page} from '@playwright/test';
 import {createAccount} from '../data/account.data';
 import {mockSyntheticHome} from '../data/home-history.data';
 import {expect, test} from '../fixtures';
+import {shownPeriod} from '../utils/insights';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../utils/layout';
 import {settingsDialog} from '../utils/settings';
 import {openTransactionFilter} from '../utils/transaction-filters';
@@ -257,9 +258,11 @@ test('Insights period choices are finger-sized and select quietly', async ({page
   // Insights' reads are all answered here; CI's real API would sign the fake session out.
   await mockSyntheticHome(page);
   await page.goto('/insights');
-  const periods = page.getByRole('radiogroup', {name: 'Period'});
-  const year = periods.getByRole('radio', {name: 'Year', exact: true});
+  await shownPeriod(page, 'November 2026').tap();
+  const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
+  const year = periods.getByRole('radio', {name: 'All of 2026'});
   await expect(year).toBeVisible();
+  await animationsSettled(periods);
   for (const button of await periods.getByRole('radio').all())
     expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
   for (const name of ['Previous month', 'Next month']) {
@@ -267,7 +270,7 @@ test('Insights period choices are finger-sized and select quietly', async ({page
     expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
   }
   await year.tap();
-  await expect(year).toHaveAttribute('aria-checked', 'true');
+  await expect(shownPeriod(page, '2026')).toBeVisible();
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
     [],
   );

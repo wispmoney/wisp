@@ -61,7 +61,7 @@ export function TagSpending({
       <SpendingSharesLoading count={remembered} things='tags' label='Loading spending by tag' />
     );
   const {tags, tagged, start, end, through, baseCurrency} = byTag.spending;
-  if (count === 0)
+  if (count === 0 && toCents(tagged) === 0)
     return (
       <p className='pt-3 text-body-small text-muted-foreground'>
         No tagged spending in this period.
@@ -69,7 +69,7 @@ export function TagSpending({
     );
   const total = sharedTotal((spending?.categories ?? []).map((row) => toCents(row.spending)));
   const rows = all ? tags : tags.slice(0, TOP_ROWS);
-  // Alone, a tag is all that is tagged, unless refunds hide another one.
+  // The API leaves out a tag whose spending nets to zero, so a lone tag can be less than all that is tagged.
   const alone = count === 1 && tags[0].spending === tagged;
   const pointed = alone ? tags[0] : tags.find(({id}) => id === active);
   const tagShare = pointed && {
@@ -83,44 +83,46 @@ export function TagSpending({
       <ShareLayout
         donut={total > 0 && <TagRing shown={shown} total={total} currency={baseCurrency} />}
       >
-        <SpendingList>
-          {rows.map((tag) => (
-            <SpendingListRow
-              key={tag.id}
-              row={{
-                key: tag.id,
-                label: tag.name,
-                cents: toCents(tag.spending),
-                icon: (
-                  <span
-                    aria-hidden='true'
-                    className={cn(
-                      'grid size-9 shrink-0 place-items-center rounded-full border border-(--tag)/30 bg-(--tag)/10 text-(--tag)',
-                      TAG_COLOR_META[tag.color].className,
-                    )}
-                  >
-                    <TagIcon className='size-4' />
-                  </span>
-                ),
-                change: spending ? rowChange(tag, spending, comparison) : null,
-                link: linkOptions({
-                  to: '/transactions',
-                  search: {
-                    ...flowDrill('SPENDING', start, through ?? end, missingBaseAmounts),
-                    tagIds: [tag.id],
-                  },
-                }),
-              }}
-              currency={baseCurrency}
-              share={
-                isShare(toCents(tag.spending) / total) ? toCents(tag.spending) / total : undefined
-              }
-              wrap
-              active={active === tag.id}
-              onActive={(on) => setActive(on ? tag.id : null)}
-            />
-          ))}
-        </SpendingList>
+        {count > 0 && (
+          <SpendingList>
+            {rows.map((tag) => (
+              <SpendingListRow
+                key={tag.id}
+                row={{
+                  key: tag.id,
+                  label: tag.name,
+                  cents: toCents(tag.spending),
+                  icon: (
+                    <span
+                      aria-hidden='true'
+                      className={cn(
+                        'grid size-9 shrink-0 place-items-center rounded-full border border-(--tag)/30 bg-(--tag)/10 text-(--tag)',
+                        TAG_COLOR_META[tag.color].className,
+                      )}
+                    >
+                      <TagIcon className='size-4' />
+                    </span>
+                  ),
+                  change: spending ? rowChange(tag, spending, comparison) : null,
+                  link: linkOptions({
+                    to: '/transactions',
+                    search: {
+                      ...flowDrill('SPENDING', start, through ?? end, missingBaseAmounts),
+                      tagIds: [tag.id],
+                    },
+                  }),
+                }}
+                currency={baseCurrency}
+                share={
+                  isShare(toCents(tag.spending) / total) ? toCents(tag.spending) / total : undefined
+                }
+                wrap
+                active={active === tag.id}
+                onActive={(on) => setActive(on ? tag.id : null)}
+              />
+            ))}
+          </SpendingList>
+        )}
       </ShareLayout>
       {!all && <ShowAll count={count} things='tags' onShow={showAll} />}
     </div>

@@ -308,7 +308,7 @@ test.describe('notes and tags', () => {
     const tagged = page.getByRole('region', {name: 'By tag'}).getByRole('listitem');
     await expect(tagged).toHaveCount(1);
     // The row rounds the €318.50 its transactions add up to.
-    await expect(tagged).toContainText(/^Italy€319/);
+    await expect(tagged).toContainText(/^Italy100%€319/);
     const tagList = await page.request.get(`${API_URL}/tags`);
     const italy = ((await tagList.json()) as {id: string; name: string}[]).find(
       (each) => each.name === 'Italy',

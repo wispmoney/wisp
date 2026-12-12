@@ -19,9 +19,6 @@ const buttonVariants = cva(
         destructiveGhost: 'text-destructive hover:bg-destructive-muted hover:text-destructive',
         row: 'w-full rounded-none border-t text-muted-foreground hover:wash-hover',
         quiet: 'font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-        // One of several to pick; the picked one sets `aria-pressed`.
-        choice:
-          'font-normal hover:bg-accent aria-pressed:bg-secondary aria-pressed:font-semibold aria-pressed:hover:bg-secondary/80',
         overlayClose:
           'bg-card font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground',
         link: 'underline-offset-4 hover:underline decoration-muted underline hover:decoration-foreground',
@@ -36,7 +33,7 @@ const buttonVariants = cva(
         title: 'h-8 min-w-0 gap-1 px-1.5 text-body',
         // A word of a sentence: it keeps the line's height, and its target reaches past it.
         inline:
-          'relative -mx-1 min-h-0! min-w-0! gap-0.5 rounded-sm px-1 font-normal after:absolute after:-inset-x-1 after:-inset-y-3 data-[state=open]:bg-accent [&_svg]:size-3.5',
+          'relative -mx-1 min-h-0! min-w-0! gap-0.5 rounded-sm px-1 font-normal text-foreground after:absolute after:-inset-x-1 after:-inset-y-3 data-[state=open]:bg-accent',
         icon: 'size-8',
         corner: 'size-9',
         cornerSheet: 'size-11',
