@@ -10,7 +10,7 @@ const RECURRING = {email: 'recurring@test.com', password: 'recurring'};
 const PAGES = {
   '/': {account: HOME, text: 'Example Bookshop'},
   '/transactions': {account: HOME, text: 'Example Bookshop'},
-  '/insights': {account: HOME, text: 'Example Housing'},
+  '/insights': {account: HOME, text: 'Housing and utilities'},
   // Its series ended in October; ended series fold behind one "Show N ended" line.
   '/recurring': {account: RECURRING, text: ' ended'},
   '/accounts': {account: HOME, text: 'Example Bank'},
