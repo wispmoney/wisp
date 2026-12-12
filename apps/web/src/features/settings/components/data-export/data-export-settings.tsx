@@ -7,6 +7,7 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
+import {cn} from '@/utils/cn';
 
 import {useDownloadDataExport, useLatestDataExport} from '../../api/use-data-export';
 import {DataExportDialog} from './data-export-dialog';
@@ -45,7 +46,13 @@ function LatestExport({latest}: {latest: DataExport}) {
     <div className={ROW}>
       <span role='status' className='min-w-0 flex-1'>
         <span className='block text-body'>Your file is ready</span>
-        <span className='block text-body-small text-muted-foreground'>
+        {/* "Downloading…" widens the button; cut short meanwhile, this line doesn't wrap and move the row. */}
+        <span
+          className={cn(
+            'block text-body-small text-muted-foreground',
+            download.isPending && 'truncate',
+          )}
+        >
           Available until {until(latest.expiresAt!)}.
         </span>
       </span>

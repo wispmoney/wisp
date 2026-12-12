@@ -178,8 +178,8 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               </Button>
             )}
             {isMobile && !section ? (
-              <DialogTitle asChild>
-                <h1 className='min-w-0 flex-1 truncate px-3 text-page-title'>Settings</h1>
+              <DialogTitle asChild className='min-w-0 flex-1 truncate px-3 text-page-title'>
+                <h1>Settings</h1>
               </DialogTitle>
             ) : (
               <>

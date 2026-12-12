@@ -586,6 +586,25 @@ for (const {width, theme} of [
     await expect(settings.getByTestId('bank-import-row')).toHaveCount(5);
     await expect(settings.getByText('Your file is ready')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+    if (width === 390) {
+      // "Downloading…" is wider than "Download", and the line beside it stays one line tall.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/data-exports/*/file', async (route) => {
+        await held;
+        await route.fulfill({status: 500});
+      });
+      const line = settings.getByText(/^Available until/);
+      const before = (await boxOf(line)).height;
+      await settings.getByRole('button', {name: 'Download', exact: true}).click();
+      try {
+        await expect(settings.getByRole('button', {name: 'Downloading…'})).toBeVisible();
+        expect((await boxOf(line)).height).toBe(before);
+      } finally {
+        release();
+      }
+      await expect(settings.getByRole('button', {name: 'Download', exact: true})).toBeVisible();
+    }
     await atLargeText(page, async () => {
       await animationsSettled(settings);
       await capture(page, `data-${theme}-${width}`);

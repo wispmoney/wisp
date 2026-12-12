@@ -305,6 +305,17 @@ test.describe('Settings navigation', () => {
     const dialog = settingsDialog(page);
     await animationsSettled(dialog);
     expect(await boxOf(dialog)).toEqual({x: 0, y: 0, width: 390, height: 844});
+    // Titled like any page, with the list's icons and group names level with that title.
+    const title = dialog.getByRole('heading', {name: 'Settings', level: 1});
+    await expect(title).toHaveCSS('font-size', '22px');
+    const titleText = title.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().x;
+    });
+    expect(
+      (await boxOf(dialog.getByRole('link', {name: 'Profile'}).locator('svg').first())).x,
+    ).toBe(await titleText);
     await expect(dialog.getByRole('heading', {level: 1})).toHaveText('Settings');
     const list = dialog.getByRole('navigation', {name: 'Settings sections'});
     await expect(list.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));

@@ -172,7 +172,8 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
   );
 }
 
-const ROW = 'flex min-h-13 items-center gap-3 rounded-md px-2 py-2';
+/** Its content lines up with the page's own edge; only the pressed wash reaches past it. */
+const ROW = '-mx-2 flex min-h-13 items-center gap-3 rounded-md px-2 py-2';
 /** The section's icon, bare in a 20px column so the labels line up. */
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
@@ -183,18 +184,20 @@ export function SettingsSectionList() {
     <nav aria-label='Settings sections' className='space-y-6'>
       {SETTINGS_GROUPS.map((group) => (
         <div key={group.label}>
-          <p aria-hidden='true' className={cn(GROUP_LINE, GROUP_TITLE, 'px-2')}>
+          <p aria-hidden='true' className={cn(GROUP_LINE, GROUP_TITLE)}>
             {group.label}
           </p>
           <ul className='divide-y divide-border/60' aria-label={group.label}>
             {group.sections.map((section) =>
               'upcoming' in section ? (
-                <li key={section.label} aria-disabled='true' className={ROW}>
-                  <section.icon aria-hidden='true' className={cn(ICON, 'opacity-60')} />
-                  <span className='min-w-0 flex-1 text-body font-medium opacity-60'>
-                    {section.label}
-                  </span>
-                  {COMING_SOON}
+                <li key={section.label} aria-disabled='true'>
+                  <div className={ROW}>
+                    <section.icon aria-hidden='true' className={cn(ICON, 'opacity-60')} />
+                    <span className='min-w-0 flex-1 text-body font-medium opacity-60'>
+                      {section.label}
+                    </span>
+                    {COMING_SOON}
+                  </div>
                 </li>
               ) : (
                 <li key={section.to}>
@@ -233,7 +236,10 @@ export function SettingsSectionList() {
         </ul>
       )}
       <LogOutAction
-        className={cn(ROW, 'press-feedback w-full font-medium hover:wash-hover [&>svg]:size-5')}
+        className={cn(
+          ROW,
+          'press-feedback w-[calc(100%+(--spacing(4)))] font-medium hover:wash-hover [&>svg]:size-5',
+        )}
       />
     </nav>
   );
