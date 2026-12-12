@@ -5,7 +5,7 @@ import Claude from '@/assets/icons/ai-tools/claude';
 import Cursor from '@/assets/icons/ai-tools/cursor';
 import GitHubCopilot from '@/assets/icons/ai-tools/github-copilot';
 import OpenAI from '@/assets/icons/ai-tools/openai';
-import {Button} from '@/components/ui/button';
+import {TextAction} from '@/components/shared/text-action';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 
 import {TokenLifetime} from '../../types/create-personal-access-token.dto';
@@ -89,22 +89,14 @@ const vsCodeServer = (url: string) => ({
 const vsCodeInstallLink = (url: string) =>
   `vscode:mcp/install?${encodeURIComponent(JSON.stringify({name: 'wisp', ...vsCodeServer(url), inputs: [VS_CODE_TOKEN_INPUT]}))}`;
 
-function InstallLink({
-  href,
-  icon: Icon,
-  label,
-}: {
-  href: string;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
-  label: string;
-}) {
+/** A step's action, as every Settings action is: blue text, lined up with the step's title. */
+const STEP_ACTION = '-ml-2 max-sm:h-11 pointer-coarse:h-11';
+
+function InstallLink({href, label}: {href: string; label: string}) {
   return (
-    <Button asChild variant='outline' size='sm' className='max-sm:h-11'>
-      <a href={href}>
-        <Icon aria-hidden='true' className='size-4' />
-        {label}
-      </a>
-    </Button>
+    <TextAction asChild className={STEP_ACTION}>
+      <a href={href}>{label}</a>
+    </TextAction>
   );
 }
 
@@ -178,7 +170,7 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
           title: 'Add Wisp to Cursor',
           body: (
             <>
-              <InstallLink href={cursorInstallLink(url)} icon={Cursor} label='Install in Cursor' />
+              <InstallLink href={cursorInstallLink(url)} label='Install in Cursor' />
               <p className='mt-3 mb-3'>
                 Or add it to ~/.cursor/mcp.json by hand. If the file already lists servers, add the
                 wisp entry to them.
@@ -197,11 +189,7 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
           title: 'Add Wisp to Copilot in VS Code',
           body: (
             <>
-              <InstallLink
-                href={vsCodeInstallLink(url)}
-                icon={GitHubCopilot}
-                label='Install in VS Code'
-              />
+              <InstallLink href={vsCodeInstallLink(url)} label='Install in VS Code' />
               <p className='mt-3'>When VS Code asks for your Wisp access token, paste it.</p>
               <p className='mt-3 mb-3'>Or run MCP: Open User Configuration and add this by hand.</p>
               <CodeBlock
@@ -254,14 +242,12 @@ export function McpConnectionSettings() {
     {
       title: 'Create an access token',
       body: (
-        <Button
-          variant='outline'
-          size='sm'
+        <TextAction
           onClick={(event) => openCreate(event, forClaudeApp ? CLAUDE_APP_LIFETIME : undefined)}
-          className='mt-2 max-sm:h-11'
+          className={STEP_ACTION}
         >
           Create token
-        </Button>
+        </TextAction>
       ),
     },
     ...toolSteps(tool, serverUrl),
