@@ -17,7 +17,7 @@ type NextPage = {
  * The next page of a paged list, under its rows: "Load more" while there is one. A later page that fails keeps
  * the rows already loaded and says so in a toast with Try again; the button stays, so it can be tried again there too.
  */
-export function LoadMore({query, label = 'Load more'}: {query: NextPage; label?: string}) {
+export function LoadMore({query}: {query: NextPage}) {
   // Only these are read, so the list re-renders only when one of them changes.
   const {hasNextPage, isFetchingNextPage, isFetchNextPageError, error, fetchNextPage} = query;
 
@@ -38,7 +38,7 @@ export function LoadMore({query, label = 'Load more'}: {query: NextPage; label?:
       aria-busy={isFetchingNextPage || undefined}
       onClick={() => void fetchNextPage()}
     >
-      {label}
+      Load more
     </ListFooterButton>
   );
 }
