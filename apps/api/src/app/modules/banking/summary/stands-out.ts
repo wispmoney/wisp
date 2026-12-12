@@ -8,12 +8,15 @@ import {
 	type BankTransactionCategoryFilterValue,
 	type CategoryStandsOut,
 	type DateRange,
+	type RecurringPriceChange,
+	type RecurringPriceRun,
 	STANDS_OUT_LIMIT,
 	type StandsOutItem,
 } from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
-import {averageCents, formatCents} from './bank-transaction-summary';
+import {priceChangeIn} from '../recurring/recurring-changes';
+import {averageCents, formatCents, parseCents} from './bank-transaction-summary';
 
 /** With fewer complete months than this, no category is compared. */
 const MIN_COMPARED_MONTHS = 3;
@@ -153,8 +156,10 @@ function coveredFromFirst(month: string, ranges: readonly DateRange[]): number {
 	return range.to.startsWith(month) ? Number(range.to.slice(8)) : 31;
 }
 
-export function isRecentPriceRise(change: {amount: string; since: string} | null, asOf: string): boolean {
-	return change !== null && Number(change.amount) > 0 && change.since >= addDays(asOf, -PRICE_RISE_DAYS);
+export function recentPriceRise(runs: readonly RecurringPriceRun[], asOf: string): RecurringPriceChange | null {
+	const from = addDays(asOf, -PRICE_RISE_DAYS);
+	const change = priceChangeIn(runs, (date) => from <= date && date <= asOf)?.priceChange;
+	return change && parseCents(change.amount) > 0n ? change : null;
 }
 
 export function isFirstPaidRecently(firstDate: string, asOf: string): boolean {

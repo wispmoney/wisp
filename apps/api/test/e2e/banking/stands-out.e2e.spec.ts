@@ -298,6 +298,13 @@ describe('Stands out this month', () => {
 				...bill('Example Streaming', 10, '08').slice(0, -2),
 				bookedRow('2026-09-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
 				bookedRow('2026-10-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
+				// Another amount every month: no settled price to go up from.
+				...['-20.00', '-22.00', '-24.20', '-22.00', '-24.20', '-22.00', '-24.20'].map((amount, index) =>
+					bookedRow(`2026-${String(index + 4).padStart(2, '0')}-11`, amount, {
+						...named('Example Courses'),
+						category: 'EDUCATION',
+					}),
+				),
 				...['2026-08-26', '2026-09-02', '2026-09-09', '2026-09-16', '2026-09-23'].flatMap((date) => [
 					bookedRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
 				]),

@@ -14,8 +14,8 @@ import {
 	type CategoryDaySpending,
 	findCategoriesStandingOut,
 	isFirstPaidRecently,
-	isRecentPriceRise,
 	pickStandsOut,
+	recentPriceRise,
 } from '../summary/stands-out';
 import {
 	SQL_BASE_AMOUNT,
@@ -49,14 +49,16 @@ export class StandsOutService {
 			this.recurringSeriesService.findBills(owner.id, asOf),
 		]);
 
-		const priceRises = bills.active.filter(({priceChange}) => isRecentPriceRise(priceChange, asOf));
+		const priceRises = bills.active.flatMap((entry) => {
+			const priceChange = recentPriceRise(entry.priceHistory ?? [], asOf);
+			return priceChange ? [{entry, priceChange}] : [];
+		});
+		const risen = new Set(priceRises.map(({entry}) => entry));
 		const [categories, newSeries, oneOffs] = await Promise.all([
 			this.findCategories(owner.id, month, covered, bills),
 			this.recurringChangesService.findNew(
 				owner.id,
-				bills.active.filter(
-					(entry) => !priceRises.includes(entry) && isFirstPaidRecently(entry.firstDate, asOf),
-				),
+				bills.active.filter((entry) => !risen.has(entry) && isFirstPaidRecently(entry.firstDate, asOf)),
 				covered,
 			),
 			this.oneOffPurchaseService.findBiggest(owner.id, bills, {
@@ -66,13 +68,13 @@ export class StandsOutService {
 				categorized: true,
 			}),
 		]);
-		const logos = await this.recurringSeriesService.latestPaymentLogos(owner.id, [...priceRises, ...newSeries]);
+		const logos = await this.recurringSeriesService.latestPaymentLogos(owner.id, [...risen, ...newSeries]);
 		const items = pickStandsOut({
 			categories,
-			priceRises: priceRises.map((entry): StandsOutItem => ({
+			priceRises: priceRises.map(({entry, priceChange}): StandsOutItem => ({
 				kind: 'PRICE_RISE',
 				series: toSeriesLine(entry, logos),
-				priceChange: entry.priceChange!,
+				priceChange,
 			})),
 			newSeries: newSeries.map((entry): StandsOutItem => ({
 				kind: 'NEW_SERIES',
