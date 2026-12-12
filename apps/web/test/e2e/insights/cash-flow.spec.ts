@@ -169,12 +169,17 @@ test('with only a running month there is no money flow yet, and the page says wh
   await expect(moneyFlow(page).getByTestId('money-flow-target')).toHaveCount(0);
 });
 
-for (const {first, line} of [
-  {first: '2026-09', line: 0},
-  {first: '2026-08', line: 1},
-])
-  test(`the usual line ${line ? 'shows' : 'waits'} with data from ${first}`, async ({page}) => {
-    await open(page, '', {firstMonth: first});
+for (const {august, line} of [
+  {august: 'part', line: 0},
+  {august: 'whole', line: 1},
+] as const)
+  test(`the usual line ${line ? 'shows from' : 'waits for'} three complete months, with ${august === 'part' ? 'two and a part' : 'three'}`, async ({
+    page,
+  }) => {
+    await open(page, '', {
+      firstMonth: '2026-08',
+      covered: (month) => (month === '2026-08' ? august : undefined),
+    });
     await expect(months(page).last()).toHaveAttribute('data-state', 'running');
     await expect(chart(page).getByTestId('usual-line')).toHaveCount(line);
     await expect(chart(page).getByText('In a usual month, +€1,000 is left over.')).toHaveCount(

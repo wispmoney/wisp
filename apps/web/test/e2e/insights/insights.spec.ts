@@ -25,7 +25,7 @@ test.describe('Insights over the seeded history', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 1000});
     const cashFlow = intervalResponse(page, '/bank-transactions/cash-flow');
-    await page.goto('/insights?period=2026-09');
+    await page.goto('/insights?period=2026-08');
     const flow = (await (await cashFlow).json()) as BankTransactionCashFlow;
     const whole = (amount: number) =>
       new Intl.NumberFormat('en-US', {
@@ -33,26 +33,26 @@ test.describe('Insights over the seeded history', () => {
         currency: flow.baseCurrency ?? 'EUR',
         maximumFractionDigits: 0,
       }).format(Math.abs(amount));
-    const september = flow.periods.find((period) => period.start === '2026-09-01')!;
-    const [income, spending] = [Number(september.income), Number(september.spending)];
+    const august = flow.periods.find((period) => period.start === '2026-08-01')!;
+    const [income, spending] = [Number(august.income), Number(august.spending)];
     const leftOver = `${income < spending ? '−' : '+'}${whole(income - spending)}`;
 
     await page.getByRole('radio', {name: 'Cash flow'}).click();
-    await expect(page).toHaveURL('/insights?period=2026-09&tab=cash');
+    await expect(page).toHaveURL('/insights?period=2026-08&tab=cash');
     await expect(page.getByTestId('left-over-figure')).toContainText(
-      `Left over in September 2026${leftOver}`,
+      `Left over in August 2026, up to 26 Aug${leftOver}`,
     );
     await expect(
       page
         .getByRole('region', {name: 'Left over each month'})
-        .getByRole('link', {name: /^September 2026/}),
+        .getByRole('link', {name: /^August 2026/}),
     ).toHaveAccessibleName(
       new RegExp(`: \\${leftOver} left over, \\${whole(income)} in, \\${whole(spending)} out$`),
     );
     await page.reload();
     await expect(page.getByRole('radio', {name: 'Cash flow'})).toBeChecked();
     await expect(
-      page.getByRole('region', {name: 'Where the money went · September 2026'}),
+      page.getByRole('region', {name: 'Where the money went · August 2026'}),
     ).toContainText(`Went out ${whole(spending)}`);
   });
 
