@@ -2713,9 +2713,9 @@ for (const theme of ['light', 'dark'] as const) {
         waitingUntil: '2027-10-28',
       });
       // At 1440px the months wait until the first details have shown their room kept for them.
-      let releaseMonths!: () => void;
-      const monthsHeld = new Promise<void>((resolve) => (releaseMonths = resolve));
-      if (width !== 1440) releaseMonths();
+      let releaseMonths = () => {};
+      const monthsHeld =
+        width === 1440 ? new Promise<void>((resolve) => (releaseMonths = resolve)) : undefined;
       await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
         await monthsHeld;
         await fulfillJson(route, worstMerchantMonths());

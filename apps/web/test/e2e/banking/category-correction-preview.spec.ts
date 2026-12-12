@@ -13,6 +13,7 @@ import {
   expectTheme,
   isInScroller,
   storeTheme,
+  wheelIntoView,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
@@ -664,7 +665,7 @@ for (const viewport of [
         expect(
           (await boxOf(step.getByTestId('category-impact-body'))).height,
         ).toBeGreaterThanOrEqual(112);
-        await step.getByTestId('category-impact-body').scrollIntoViewIfNeeded();
+        await wheelIntoView(page, step.getByTestId('category-impact-body'));
         expect(
           await step
             .getByTestId('category-impact-body')

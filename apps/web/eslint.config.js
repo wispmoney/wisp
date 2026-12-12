@@ -31,6 +31,24 @@ const NO_STILL_TEST_NAME = {
   selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
   message: 'Name the behaviour the test checks now, not that it still holds.',
 };
+const TOASTS_COUNTED = {
+  selector:
+    "CallExpression[callee.property.name='toHaveCount'][arguments.0.value=0] > MemberExpression > CallExpression > CallExpression[callee.property.name='locator'][arguments.0.value='[data-sonner-toast]']",
+  message:
+    'Use countAfterToasts (test/utils/toasts.ts): a retrying count can pass before a toast renders, or wait it out.',
+};
+const REAL_SCROLL = {
+  selector: "CallExpression[callee.property.name='scrollIntoViewIfNeeded']",
+  message:
+    'Scroll with the mouse wheel or a touch swipe, as people do: this scrolls by script and passes where real scrolling is broken.',
+};
+const RELEASE_IN_FINALLY = {
+  // A test that ends in a releasing `finally` may release earlier too.
+  selector:
+    'ExpressionStatement > CallExpression[callee.type="Identifier"][callee.name=/^release/]:not(TryStatement[finalizer] CallExpression)',
+  message: 'Release a held reply in `finally`, so a failed assertion does not leave it hanging.',
+};
+const TEST_RULES = [NO_STILL_TEST_NAME, TOASTS_COUNTED, REAL_SCROLL, RELEASE_IN_FINALLY];
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
 const THEME_MECHANISM_FILES = [
@@ -134,7 +152,7 @@ export default [
     rules: {
       'no-restricted-syntax': [
         'error',
-        NO_STILL_TEST_NAME,
+        ...TEST_RULES,
         {
           selector: "ObjectExpression > Property[key.name='colorScheme']",
           message: THEME_HELPERS,
@@ -145,7 +163,7 @@ export default [
   },
   {
     files: THEME_MECHANISM_FILES,
-    rules: {'no-restricted-syntax': ['error', NO_STILL_TEST_NAME]},
+    rules: {'no-restricted-syntax': ['error', ...TEST_RULES]},
   },
   {
     files: ['test/e2e/**/*.{ts,tsx}'],

@@ -1216,18 +1216,17 @@ test.describe('mocked Enable Banking bank connection', () => {
       await page.goto(`/accounts?accountId=${account.id}`);
       const panel = page.getByTestId('account-panel');
       const chart = panel.locator('[data-slot="chart"]');
-      await chart.scrollIntoViewIfNeeded();
 
       // One curve, solid up to the covered day and faint and dashed after it.
-      const lines = await chart
-        .locator('path.recharts-area-curve:not([stroke="none"])')
-        .evaluateAll((paths) =>
-          paths.map((path) => ({
-            d: path.getAttribute('d'),
-            dashed: path.getAttribute('stroke-dasharray') !== null,
-            opacity: path.getAttribute('stroke-opacity'),
-          })),
-        );
+      const curves = chart.locator('path.recharts-area-curve:not([stroke="none"])');
+      await expect(curves).toHaveCount(2);
+      const lines = await curves.evaluateAll((paths) =>
+        paths.map((path) => ({
+          d: path.getAttribute('d'),
+          dashed: path.getAttribute('stroke-dasharray') !== null,
+          opacity: path.getAttribute('stroke-opacity'),
+        })),
+      );
       expect(lines.map(({dashed, opacity}) => ({dashed, opacity}))).toEqual([
         {dashed: false, opacity: null},
         {dashed: true, opacity: '0.4'},

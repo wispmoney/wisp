@@ -302,4 +302,35 @@ test.describe('the app lint config', () => {
     const ids = await ruleIds(code, 'test/e2e/focus-outlines.spec.ts');
     expect(ids.filter((id) => id === 'no-restricted-syntax')).toHaveLength(4);
   });
+
+  const syntaxErrors = async (code: string) =>
+    (await ruleIds(code, 'test/e2e/focus-outlines.spec.ts')).filter(
+      (id) => id === 'no-restricted-syntax',
+    ).length;
+
+  test('toasts are counted once they have rendered, not with a retrying count', async () => {
+    const toasts = `page.locator('[data-sonner-toast]')`;
+    expect(await syntaxErrors(`await expect(${toasts}).toHaveCount(0);`)).toBe(1);
+    expect(await syntaxErrors(`await expect(${toasts}).toHaveCount(1);`)).toBe(0);
+    expect(await syntaxErrors(`expect(await countAfterToasts(page, ${toasts})).toBe(0);`)).toBe(0);
+  });
+
+  test('a test scrolls with the wheel or a swipe, not by script', async () => {
+    expect(await syntaxErrors('await row.scrollIntoViewIfNeeded();')).toBe(1);
+    expect(await syntaxErrors('await wheelIntoView(page, row);')).toBe(0);
+  });
+
+  test('a held reply is released in a `finally`, and may be released earlier in its `try`', async () => {
+    expect(await syntaxErrors('await ready(); release();')).toBe(1);
+    expect(await syntaxErrors('try { await ready(); releaseSave(); } catch {}')).toBe(1);
+    expect(await syntaxErrors('try { await ready(); } finally { release(); }')).toBe(0);
+    expect(
+      await syntaxErrors('try { release(); await shown(); } finally { releaseSave(); release(); }'),
+    ).toBe(0);
+    expect(
+      await syntaxErrors(
+        'try { await ready(); } finally { for (const release of all) release(); }',
+      ),
+    ).toBe(0);
+  });
 });

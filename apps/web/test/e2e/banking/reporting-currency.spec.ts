@@ -155,7 +155,7 @@ test.describe('fully mocked', () => {
     await save.click();
     await expect(setup).toBeHidden();
     expect(api.saved).toEqual(['EUR']);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
   });
 
   test('asks again once Wisp can no longer convert into the chosen currency, suggesting another', async ({
@@ -263,15 +263,17 @@ test.describe('fully mocked', () => {
       await held;
       return route.fallback();
     });
-    await page.goto('/insights/months/2026-10');
-
     const month = homePage.monthPage('October 2026');
-    // Whether the history may be added up is still unknown: nothing of it shows.
-    await expect.poll(() => asked).toBe(true);
-    await page.waitForTimeout(300);
-    await expect(homePage.paceCard).toHaveCount(0);
-    await expect(month).toHaveCount(0);
-    release();
+    try {
+      await page.goto('/insights/months/2026-10');
+      // Whether the history may be added up is still unknown: nothing of it shows.
+      await expect.poll(() => asked).toBe(true);
+      await page.waitForTimeout(300);
+      await expect(homePage.paceCard).toHaveCount(0);
+      await expect(month).toHaveCount(0);
+    } finally {
+      release();
+    }
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
     await expect(homePage.paceCard).toBeHidden();
     await expect(month).toBeHidden();
@@ -485,19 +487,22 @@ test.describe('fully mocked', () => {
     let release!: () => void;
     held = new Promise<void>((resolve) => (release = resolve));
     const reads = api.reads;
-    await page
-      .getByRole('navigation', {name: 'Primary'})
-      .getByRole('link', {name: 'Accounts', exact: true})
-      .click();
-    await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
-    await expect.poll(() => api.reads).toBeGreaterThan(reads);
-    await page.goBack();
+    try {
+      await page
+        .getByRole('navigation', {name: 'Primary'})
+        .getByRole('link', {name: 'Accounts', exact: true})
+        .click();
+      await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
+      await expect.poll(() => api.reads).toBeGreaterThan(reads);
+      await page.goBack();
 
-    // Until the USD figures arrive, the spending pace shows neither the EUR ones nor a mix under one name.
-    await expect(homePage.paceCard).toBeVisible();
-    await page.waitForTimeout(300);
-    expect(await homePage.paceCard.innerText()).not.toContain('€');
-    release();
+      // Until the USD figures arrive, the spending pace shows neither the EUR ones nor a mix under one name.
+      await expect(homePage.paceCard).toBeVisible();
+      await page.waitForTimeout(300);
+      expect(await homePage.paceCard.innerText()).not.toContain('€');
+    } finally {
+      release();
+    }
     await expect(homePage.paceFigure).toContainText('$');
 
     const categories = homePage.card('Top categories this month');
@@ -710,7 +715,7 @@ test.describe('against the API', () => {
       release();
     }
     await expect(value).toHaveText('GBP');
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
 
     await page.reload();
     await expect(value).toHaveText('GBP');
