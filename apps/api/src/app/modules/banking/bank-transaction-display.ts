@@ -34,8 +34,16 @@ export function normalizeBankTransactionText(value: string | null | undefined): 
 	return normalizedValue || null;
 }
 
+// Dutch bank SEPA text format: "SEPA ... Naam: <payee> Omschrijving: <note> Kenmerk: <reference>".
+const SEPA_FIELD_LABEL = '(?:omschrijving|kenmerk|machtiging|iban|bic):';
+// Only the first name field names the payee: a later "Naam:" belongs to the remittance text.
+const SEPA_NAME_PATTERN = new RegExp(
+	`^sepa\\b.*?\\bnaam:(?:\\s*(?=${SEPA_FIELD_LABEL})|\\s*(.*?)(?=\\s+${SEPA_FIELD_LABEL}|$))`,
+	'i',
+);
+
 export function extractStructuredCounterpartyName(description: string): string | null {
-	const match = description.match(/^sepa\b.*?\bnaam:\s*(.+?)(?=\s+(?:omschrijving|kenmerk|machtiging|iban|bic):|$)/i);
+	const match = description.match(SEPA_NAME_PATTERN);
 	return match?.[1]?.trim() || null;
 }
 
@@ -84,7 +92,7 @@ export function extractProcessorCollectedBusinessName({
 	return businessName && !isPaymentProcessorName(businessName) ? businessName : null;
 }
 
-const CARD_PREFIX_PATTERN = /^(?:bea|gea),\s*(?:(?:google|apple|garmin|fitbit)\s+pay\s+|betaalpas\s+)?/i;
+export const CARD_PREFIX_PATTERN = /^(?:bea|gea),\s*(?:(?:google|apple|garmin|fitbit)\s+pay\s+|betaalpas\s+)?/i;
 const CARD_DETAILS_PATTERN = /,\s*pas\s*\d+.*$|\s+nr:.*$|,\s*\d{2}[./]\d{2}[./]\d{2}\/.*$/i;
 const PAYMENT_PROCESSOR_PREFIX_PATTERN = /^(?:bck|ccv|sumup|sq|zettle|iz|msp)\s?\*\s*/i;
 

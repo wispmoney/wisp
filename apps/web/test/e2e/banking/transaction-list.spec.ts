@@ -1181,6 +1181,11 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(note).toContainText(
     '2 transactions are over the AI limit and will be categorized from 3 Dec. You can set categories yourself meanwhile. AI allowance',
   );
+  const [titleRow, shown] = await Promise.all([
+    boxOf(page.getByTestId('transactions-toolbar')),
+    boxOf(note),
+  ]);
+  expect(shown.y - (titleRow.y + titleRow.height)).toBeCloseTo(16, 1);
   await expect(note.getByRole('link', {name: 'AI allowance'})).toHaveAttribute(
     'href',
     '/settings/categories',
@@ -1645,8 +1650,12 @@ test('shows every filter in force as a removable chip, Home drills included, and
     'Categorization failed',
     'One recurring payment',
     'One merchant',
-    'One income source',
+    'Example Employer',
   ]);
+  // The button counts the filters its menu lists, so not the ones only a link sets.
+  await expect(
+    page.getByRole('button', {name: 'Filter and sort, 3 on', exact: true}),
+  ).toBeVisible();
   // Each chip leads with its filter's icon. A filter only a link sets has no panel, so only its × is a button.
   for (const chip of await chips.all())
     await expect(chip.locator('svg:not(.lucide-x)')).toHaveCount(1);
@@ -1654,7 +1663,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
     chips.filter({has: page.getByRole('button', {name: /^Change filter: /})}),
   ).toHaveText(['3 Oct 2026 – 20 Oct 2026', 'Groceries +2', 'One merchant']);
   for (const chip of await chips
-    .filter({hasText: /^(Uncategorized|Included|Categorization failed|One (rec|inc))/})
+    .filter({hasText: /^(Uncategorized|Included|Categorization failed|One rec|Example Emp)/})
     .all())
     await expect(chip.getByRole('button')).toHaveAccessibleName(/^Remove filter: /);
   await page.getByRole('button', {name: 'Remove filter: One merchant'}).click();
@@ -1671,6 +1680,12 @@ test('shows every filter in force as a removable chip, Home drills included, and
   await expect(page).toHaveURL(/search=Example/);
   await expect(page).not.toHaveURL(/[?&](date|categories|baseAmount|incomeSource|uncategorized)=/);
   await expect(page.getByRole('button', {name: 'Clear', exact: true})).toHaveCount(0);
+
+  // An older link names the payer by its merchant key.
+  await page.goto(
+    `/transactions?${new URLSearchParams({incomeSource: 'INCOME:example employer'})}`,
+  );
+  await expect(chips).toHaveText(['example employer']);
 });
 
 test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized rows are categorized one by one with a way back', async ({

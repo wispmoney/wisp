@@ -108,15 +108,17 @@ test.describe('Insights over the seeded history', () => {
     const {flow, trend, range, merchantList} = await openInsights(page);
 
     const picker = page.getByRole('radiogroup', {name: 'Period'});
-    const title = await boxOf(page.getByRole('heading', {level: 1, name: 'Insights'}));
-    const span = await boxOf(
-      page
-        .locator('header')
-        .filter({has: page.getByRole('heading', {name: 'Insights'})})
-        .locator('p'),
-    );
-    expect(Math.round(span.y - (title.y + title.height))).toBe(2);
-    expect(Math.round((await boxOf(picker)).y - (span.y + span.height))).toBe(12);
+    const titleRow = page
+      .locator('main header')
+      .filter({has: page.getByRole('heading', {level: 1, name: 'Insights'})});
+    const [title, row, periods, span] = await Promise.all([
+      boxOf(page.getByRole('heading', {level: 1, name: 'Insights'})),
+      boxOf(titleRow),
+      boxOf(titleRow.getByRole('radiogroup', {name: 'Period'})),
+      boxOf(titleRow.locator('xpath=following-sibling::p[1]')),
+    ]);
+    expect(Math.round(periods.y + periods.height / 2)).toBe(Math.round(title.y + title.height / 2));
+    expect(Math.round(span.y - (row.y + row.height))).toBe(16);
     await expect(picker.getByRole('radio', {name: '12 months'})).toBeChecked();
     await expect(figures(page)).toHaveText(expectedFigures(flow, '2025-11', '2026-10'));
     await expect(balanceLine(page)).toHaveAccessibleName(

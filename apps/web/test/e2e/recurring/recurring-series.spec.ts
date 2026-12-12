@@ -1358,6 +1358,7 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await expect(page).toHaveURL(new RegExp(`recurringSeriesKey=${GYM_KEY}`));
   await expect.poll(lastSeriesFilter).toBe(GYM_KEY);
 
+  await expect(page.getByRole('button', {name: 'Filter and sort', exact: true})).toBeVisible();
   await page.getByRole('button', {name: 'Remove filter: One recurring payment'}).click();
   await expect(page).not.toHaveURL(/recurringSeriesKey/);
   await expect.poll(lastSeriesFilter).toBeNull();

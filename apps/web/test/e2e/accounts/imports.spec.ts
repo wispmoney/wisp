@@ -58,7 +58,6 @@ test.describe('imports in Settings and on Accounts', () => {
         rowsDoubtful: 0,
         createdAt: '2026-11-11T08:00:00.000Z',
       }),
-      // Older imports, past the five that show before Show all.
       ...Array.from({length: 19}, (_, index) => {
         const day = String(index + 1).padStart(2, '0');
         return importSummary({
@@ -93,12 +92,10 @@ test.describe('imports in Settings and on Accounts', () => {
     const group = page.getByRole('region', {name: 'Imports'});
     const list = group.getByTestId('bank-imports-list');
     const rows = list.getByTestId('bank-import-row');
-    await expect(rows).toHaveCount(5);
+    await expect(rows).toHaveCount(21);
     await expect(rows.nth(1)).toContainText('1 file · nothing new');
     await expect(rows.nth(1)).toContainText('Yesterday');
-    await group.getByRole('button', {name: 'Show all 21'}).click();
-    await expect(rows).toHaveCount(21);
-    await expect(group.getByRole('button', {name: /^Show all/})).toHaveCount(0);
+    await expect(rows.last()).toContainText('1 Sep');
 
     await rows.first().click();
     const summary = page.getByRole('dialog', {name: 'Imported 3 files'});

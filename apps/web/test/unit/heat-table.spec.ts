@@ -5,7 +5,13 @@ import {format} from 'date-fns';
 import {buildHeatTable} from '../../src/features/dashboard/utils/heat-table';
 import {formatWholeMoney} from '../../src/features/dashboard/utils/money';
 import {buildOverview} from '../../src/features/dashboard/utils/overview';
-import {BONUS_SOURCE, EMPLOYER, HOME_TODAY, homeHistory} from '../data/home-history.data';
+import {
+  BONUS_SOURCE,
+  EMPLOYER,
+  HOME_TODAY,
+  homeHistory,
+  sourceGroup,
+} from '../data/home-history.data';
 
 const eur = (euros: number) => formatWholeMoney(euros, 'EUR');
 
@@ -105,7 +111,7 @@ test('the heat table model has each row by year, a month on average, with small 
   );
 });
 
-test('the heat table model names each income source and opens its rows by source key', () => {
+test('the heat table model names each income source and opens its rows by merchant, or by its name without one', () => {
   const table = model(homeHistory(), 'source', true)!;
   expect(table.top.map((row) => [row.key, row.name, row.source?.key])).toEqual([
     [EMPLOYER, 'Example Employer', EMPLOYER],
@@ -116,10 +122,18 @@ test('the heat table model names each income source and opens its rows by source
   expect(employer.cells.map((cell) => cell.body)).toEqual([eur(2951), eur(3000), eur(3000)]);
   expect(bonus.change).toBe('−100%');
   // While some rows wait for a base-currency amount, a cell opens only rows that have one, as its total counts.
-  expect(employer.cells[1].search).toMatchObject({
+  expect(employer.cells[1].search).toEqual({
+    date: expect.anything(),
     cashFlows: ['INCOME'],
-    incomeSource: EMPLOYER,
+    merchantGroup: sourceGroup(EMPLOYER),
     baseAmount: 'PRESENT',
+  });
+
+  const [stall] = model(homeHistory({income: () => ({'Example Stall': 100})}), 'source')!.top;
+  expect(stall.cells[1].search).toEqual({
+    date: expect.anything(),
+    cashFlows: ['INCOME'],
+    incomeSource: 'Example Stall',
   });
 });
 

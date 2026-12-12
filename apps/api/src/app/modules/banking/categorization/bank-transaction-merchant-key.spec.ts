@@ -97,6 +97,19 @@ describe('getBankTransactionMerchantKey', () => {
 	});
 
 	it.each([
+		['Example Shop', 'EXPENSE:example shop'],
+		[null, 'EXPENSE:sepa overboeking naam: kenmerk: example-reference'],
+	])('keys a SEPA line with an empty name field and counterparty %s as %s', (counterpartyName, expected) => {
+		expect(
+			getBankTransactionMerchantKey({
+				description: 'SEPA Overboeking Naam: Kenmerk: example-reference',
+				counterpartyName,
+				creditDebitIndicator: 'DBIT',
+			}),
+		).toBe(expected);
+	});
+
+	it.each([
 		['Example Games via Exam ple Pay', 'EXPENSE:example games'],
 		['Example Games via Ex', 'EXPENSE:example games'],
 		['Example Games via', 'EXPENSE:example games'],

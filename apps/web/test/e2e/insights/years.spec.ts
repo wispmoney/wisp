@@ -5,6 +5,7 @@ import {
   homeHistory,
   mockSourceLogo,
   mockSyntheticHome,
+  sourceGroup,
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {
@@ -362,7 +363,7 @@ test('income by source names each source with its logo or icon and lines up with
     (await rows.nth(1).getByRole('link').first().getAttribute('href'))!,
     page.url(),
   ).searchParams;
-  expect(drill.get('incomeSource')).toBe(EMPLOYER);
+  expect(drill.get('merchantGroup')).toBe(sourceGroup(EMPLOYER));
   expect(JSON.parse(drill.get('cashFlows')!)).toEqual(['INCOME']);
   await expectSourceTile(rows.nth(1), long, 'logo');
   await expectSourceTile(rows.nth(2), 'Example Bonus', 'icon');

@@ -4,6 +4,7 @@ import {CircleSlash2, EyeOff, StickyNote} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {PINNED_LABEL} from '@/components/shared/layout/pinned-list';
 import {Checkbox} from '@/components/ui/checkbox';
 import {Tooltip, TooltipContent, TooltipPortal, TooltipTrigger} from '@/components/ui/tooltip';
 import {Bone, LoadingLabel, TextBone} from '@/features/dashboard/components/loading';
@@ -136,10 +137,7 @@ export function BankTransactionLedger({
         return (
           <section key={day} aria-label={label}>
             <div
-              className={cn(
-                DAY_HEADING,
-                'sticky top-(--pinned-top) z-5 bg-background text-muted-foreground [@media(max-height:30rem)]:static',
-              )}
+              className={cn(DAY_HEADING, PINNED_LABEL, 'text-muted-foreground')}
               data-testid='ledger-day-label'
             >
               <h2 className='min-w-0 truncate font-medium'>{label}</h2>

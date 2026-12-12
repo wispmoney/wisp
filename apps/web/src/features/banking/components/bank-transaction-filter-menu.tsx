@@ -32,7 +32,7 @@ function MatchLead({filter, mark}: Pick<BankTransactionFilterMatch, 'filter' | '
 }
 
 export function BankTransactionFilterMenu({
-  items: {filterItems, sortItem, labels},
+  items: {filterItems, sortItem},
   total,
   ...pane
 }: BankTransactionFilterPaneProps & {
@@ -56,7 +56,7 @@ export function BankTransactionFilterMenu({
   return (
     <FilterMenu
       label='Filter and sort'
-      count={labels.length + (sortItem.isSet ? 1 : 0)}
+      count={[...filterItems, sortItem].filter(({isSet}) => isSet).length}
       groups={[
         {title: 'Filter by', items: filterItems.map(withPane)},
         {title: 'Sort by', items: [withPane(sortItem)]},

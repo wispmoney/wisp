@@ -20,6 +20,7 @@ import {
 	SQL_BASE_AMOUNT,
 	SQL_CATEGORY_KEY,
 	SQL_INCOME_SOURCE,
+	SQL_MERCHANT_GROUP,
 	SQL_PERIOD_START,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
@@ -27,7 +28,8 @@ import {
 } from './bank-transaction-filters';
 
 type PartRow = {start: string; key: string; amount: string; count: number};
-type SourceRow = {key: string; label: string; latestId: string};
+type SourceRow = {key: string; label: string; latestId: string; merchantGroupId: string | null};
+type SourceDetails = Pick<BankTransactionBreakdownPart, 'merchantLogoUrl' | 'category' | 'merchantGroupId'>;
 
 @Injectable()
 export class BankTransactionHistoryService {
@@ -85,11 +87,13 @@ export class BankTransactionHistoryService {
 							`(array_agg("transaction"."id" ORDER BY "transaction"."date" DESC, "transaction"."id" DESC))[1]`,
 							'latestId',
 						)
+						// A source's rows share their merchant key, and so their group.
+						.addSelect(`MIN(${SQL_MERCHANT_GROUP})`, 'merchantGroupId')
 						.groupBy('1')
 						.getRawMany<SourceRow>()
 				: Promise.resolve([]),
 		]);
-		const looks = await this.sourceLooks(accountId, sources);
+		const details = await this.sourceDetails(accountId, sources);
 		// Spending sums are negative in the ledger; the breakdown reports them as positive amounts.
 		const sign = by === 'category' ? -1n : 1n;
 		// Base amounts have two decimals, so a period's total is exactly the sum of its parts.
@@ -118,7 +122,7 @@ export class BankTransactionHistoryService {
 						label: labelByKey.get(part.key) ?? part.key,
 						amount: formatCents(part.cents),
 						count: part.count,
-						...looks.get(part.key),
+						...details.get(part.key),
 					})),
 				};
 			},
@@ -127,12 +131,12 @@ export class BankTransactionHistoryService {
 	}
 
 	/** Each source looks like its latest income: that merchant's logo when it has a trusted one, else its category. */
-	private async sourceLooks(
+	private async sourceDetails(
 		accountId: Account['id'],
 		sources: readonly SourceRow[],
-	): Promise<Map<string, Pick<BankTransactionBreakdownPart, 'merchantLogoUrl' | 'category'>>> {
-		const looks = new Map<string, Pick<BankTransactionBreakdownPart, 'merchantLogoUrl' | 'category'>>();
-		if (sources.length === 0) return looks;
+	): Promise<Map<string, SourceDetails>> {
+		const details = new Map<string, SourceDetails>();
+		if (sources.length === 0) return details;
 		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select([
 				'transaction.id',
@@ -145,11 +149,12 @@ export class BankTransactionHistoryService {
 			.getMany();
 		const logos = await this.merchantLogoService.getLogoUrls(accountId, rows);
 		const byId = new Map(rows.map((row) => [row.id, row]));
-		for (const {key, latestId} of sources)
-			looks.set(key, {
+		for (const {key, latestId, merchantGroupId} of sources)
+			details.set(key, {
 				merchantLogoUrl: logos.get(latestId) ?? null,
 				category: (byId.get(latestId)?.category as BankTransactionCategory | null | undefined) ?? null,
+				merchantGroupId,
 			});
-		return looks;
+		return details;
 	}
 }

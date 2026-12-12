@@ -20,7 +20,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     viewport: {width: 390, height: 844},
   });
 
-  test("Home offers it once below the check row with the browser's steps, × hides it for good, and Notifications still has Install", async ({
+  test("Home offers it once below the check row with the browser's steps, × hides it for good, and Appearance still offers it", async ({
     page,
   }) => {
     await mockSyntheticHome(page);
@@ -48,8 +48,8 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(rows.first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
 
-    await page.goto('/settings/notifications');
-    await page.getByRole('button', {name: /^Install Wisp/}).click();
+    await page.goto('/settings/appearance');
+    await page.getByRole('button', {name: 'Install Wisp'}).click();
     await expect(page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'})).toBeVisible();
   });
 
@@ -81,7 +81,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
   });
 
-  test('neither Home nor Notifications offers it when Wisp runs from the Home Screen', async ({
+  test('neither Home nor Appearance offers it when Wisp runs from the Home Screen', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -92,9 +92,9 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(toDoRows(page).first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
 
-    await page.goto('/settings/notifications');
-    await expect(page.getByRole('heading', {name: 'This device'})).toBeVisible();
-    await expect(page.getByRole('button', {name: /^Install Wisp/})).toHaveCount(0);
+    await page.goto('/settings/appearance');
+    await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Install Wisp'})).toHaveCount(0);
   });
 });
 

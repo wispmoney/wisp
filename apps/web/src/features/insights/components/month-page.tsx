@@ -665,7 +665,7 @@ function WhereItCameFrom({
           <li key={part.key}>
             <Link
               to='/transactions'
-              search={sourceDrill(part.key, from, to, missingBaseAmounts)}
+              search={sourceDrill(part, from, to, missingBaseAmounts)}
               className='grid min-h-11 grid-cols-[minmax(0,1fr)_6rem] items-center gap-x-3 px-2 text-body hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
             >
               <span className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2'>

@@ -136,7 +136,9 @@ export function useBankTransactionFilterLabels(
     );
   if (filters.recurringSeriesKey) chips.push(one('recurringSeriesKey', 'One recurring payment'));
   if (filters.merchantGroup) chips.push(one('merchantGroup', merchantName ?? 'One merchant'));
-  if (filters.incomeSource) chips.push(one('incomeSource', 'One income source'));
+  // An older link holds the payer's merchant key, which starts with its direction.
+  if (filters.incomeSource)
+    chips.push(one('incomeSource', filters.incomeSource.replace(/^INCOME:/, '')));
   if (filters.tagIds?.length)
     chips.push(
       several(

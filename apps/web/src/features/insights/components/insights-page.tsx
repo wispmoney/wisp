@@ -3,6 +3,7 @@ import {FileUp, History, Landmark} from 'lucide-react';
 import {type ReactNode, useState, useSyncExternalStore} from 'react';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {PageHeader} from '@/components/shared/layout/page-header';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
 import {Card} from '@/components/ui/card';
@@ -351,16 +352,17 @@ function InsightsReport({
     );
   };
   return (
-    <div className='grid gap-4'>
-      <div className='grid gap-3'>
-        <header className='grid gap-0.5'>
-          <h1 className='text-page-title'>Insights</h1>
-          <p className='text-body-small text-muted-foreground'>
-            {overview ? formatPeriodSpan(from, to) : ' '}
-          </p>
-        </header>
-        <PeriodPicker options={options} value={period} onChange={navigation.setPeriod} />
-      </div>
+    <div>
+      <PageHeader wrap className='mb-4'>
+        <h1 className='text-page-title'>Insights</h1>
+        {/* The periods scroll out to the page's edge, so beside the title this padding keeps them off it. */}
+        <div className='ml-auto min-w-0 max-md:basis-full md:pl-(--page-inset)'>
+          <PeriodPicker options={options} value={period} onChange={navigation.setPeriod} />
+        </div>
+      </PageHeader>
+      <p className='mb-3 text-body-small text-muted-foreground'>
+        {overview ? formatPeriodSpan(from, to) : ' '}
+      </p>
       <div className='grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]'>
         <div className='grid min-w-0 gap-3'>
           <CashFlowCard
@@ -459,7 +461,11 @@ function InsightsReport({
 }
 
 function PageTitle() {
-  return <h1 className='mb-5 text-page-title max-md:mb-4'>Insights</h1>;
+  return (
+    <PageHeader className='mb-4'>
+      <h1 className='text-page-title'>Insights</h1>
+    </PageHeader>
+  );
 }
 
 function Section({title, loaded, children}: {title: string; loaded: boolean; children: ReactNode}) {
