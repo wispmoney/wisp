@@ -67,7 +67,7 @@ The model can name a plausible domain that belongs to someone else, so only the 
 
 - `findLogoColor` runs when an image is stored; the merchant ranking returns it.
 - It counts only while `mainColorVersion` equals `version`: an earlier API can replace an image alone. Null then means none usable.
-- `fillColors` does missing ones from stored images, queued by each start and reconcile. To recompute, clear `mainColorVersion`.
+- `fillColors` does missing ones from stored images, queued by start and reconcile. To recompute, clear `mainColorVersion`.
 
 ## Serving
 

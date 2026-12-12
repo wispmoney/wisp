@@ -221,7 +221,8 @@ describe('Merchant logo colours', () => {
 			// The version before this one replaces an image without knowing of its colour.
 			await storeImage('stored.example.test', await artwork('#8833bb'));
 			expect((await ranked()).get('stored')!.logoColor).toBeNull();
-			await start();
+			config.set('MERCHANT_LOGOS_CACHED_ONLY', false);
+			await service.reconcile();
 			await waitFor(waiting, (rows) => rows.length === 0);
 			expect((await ranked()).get('stored')!.logoColor).toBe('#8833bb');
 			expect(outside.map(({mock}) => mock.calls.length)).toEqual(calls);
