@@ -10,8 +10,10 @@ import {
   type BankTransactionTotals,
   type DataCoverage,
   type MerchantRanking,
+  type OneOffPurchases,
   type PeriodSpending,
   REPORTING_CURRENCIES,
+  type RecurringChanges,
   type RecurringSeriesLists,
   type RecurringSummary,
   type ReportingCurrency,
@@ -239,6 +241,24 @@ export async function mockEmptyHome(page: Page) {
       categories: [],
     } satisfies PeriodSpending);
   });
+  await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const start = params.get('period') ?? '';
+    return fulfillJson(route, {
+      baseCurrency: 'EUR',
+      interval: params.get('interval') as OneOffPurchases['interval'],
+      start,
+      end: start,
+      through: start,
+      purchases: [],
+    } satisfies OneOffPurchases);
+  });
+  await page.route('**/recurring-series/changes?**', (route) =>
+    fulfillJson(route, {
+      month: new URL(route.request().url()).searchParams.get('month') ?? '',
+      changes: [],
+    } satisfies RecurringChanges),
+  );
   await page.route('**/bank-transactions/spending-pace?**', (route) => {
     const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';
     return fulfillJson(route, {

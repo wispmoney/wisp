@@ -7,6 +7,7 @@ import {cn} from '@/utils/cn';
 import {keepInPlace} from '@/utils/page-scroller';
 
 import type {SpendingChange as Change} from '../utils/spending-changes';
+import {SPENDING_LINK, SPENDING_ROW} from '../utils/spending-row-classes';
 import {shareLabel} from '../utils/spending-slices';
 import {SpendingChange} from './spending-change';
 
@@ -22,11 +23,14 @@ export type SpendingRow = {
   selected?: boolean;
 };
 
-const ROW = 'grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2';
-
-export function SpendingList({children}: {children: ReactNode}) {
+export function SpendingList({columns = 2, children}: {columns?: 1 | 2; children: ReactNode}) {
   return (
-    <ul className='grid grid-cols-1 @4xl:grid-cols-2 @4xl:gap-x-6 [&>li]:border-border/60 [&>li+li]:border-t @4xl:[&>li:nth-child(2)]:border-t-0'>
+    <ul
+      className={cn(
+        'grid grid-cols-1 [&>li]:border-border/60 [&>li+li]:border-t',
+        columns === 2 && '@4xl:grid-cols-2 @4xl:gap-x-6 @4xl:[&>li:nth-child(2)]:border-t-0',
+      )}
+    >
       {children}
     </ul>
   );
@@ -60,9 +64,8 @@ export function SpendingListRow({
         onFocus={() => onActive?.(true)}
         onBlur={() => onActive?.(false)}
         className={cn(
-          ROW,
-          '-mx-2 w-auto rounded-md px-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-          selected ? 'wash-selection hover:wash-selection-hover' : 'hover:wash-hover',
+          SPENDING_LINK,
+          selected && 'wash-selection hover:wash-selection-hover',
           active && !selected && 'wash-hover',
         )}
       >
@@ -93,18 +96,21 @@ export function SpendingListRow({
 export function SpendingListLoading({
   count,
   shares = false,
+  columns,
   label,
 }: {
   count: number;
+  /** A second line under each name. */
   shares?: boolean;
+  columns?: 1 | 2;
   label: string;
 }) {
   return (
     <div aria-busy='true'>
       <LoadingLabel>{label}</LoadingLabel>
-      <SpendingList>
+      <SpendingList columns={columns}>
         {Array.from({length: count}, (_, index) => (
-          <li key={index} aria-hidden='true' className={ROW}>
+          <li key={index} aria-hidden='true' className={SPENDING_ROW}>
             <Bone className='size-9 rounded-full' />
             <span className='min-w-0'>
               <span className='block text-body'>

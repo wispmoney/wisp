@@ -15,13 +15,16 @@ import type {
   MerchantGroupsResponse,
   MerchantRanking,
   MerchantRankingItem,
+  OneOffPurchases,
   PeriodSpending,
+  RecurringChange,
+  RecurringChanges,
   RecurringSeries,
+  RecurringSeriesLine,
   RecurringSeriesLists,
   RecurringSummary,
   SpendingPace,
   StandsOut,
-  StandsOutSeries,
   TagWithCount,
 } from '@wisp/contracts';
 
@@ -689,26 +692,54 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
 export const NO_STANDS_OUT: StandsOut = {baseCurrency: 'EUR', month: '2026-11', items: []};
 export const GYM_KEY = 'e5'.repeat(16);
 
+export const seriesLine = (key: string, name: string, amount: string): RecurringSeriesLine => ({
+  key,
+  name,
+  direction: 'EXPENSE',
+  currency: 'EUR',
+  amountKind: 'FIXED',
+  typicalAmount: amount,
+  latestAmount: amount,
+  category: 'SERVICES',
+  merchantLogoUrl: null,
+});
+
+/** `id`: two hexadecimal digits of its own. */
+export const oneOffPurchase = (id: string, values: Partial<BankTransaction>): BankTransaction => ({
+  ...monthTransactions('2026-11', 1).transactions[0],
+  id: `00000000-0000-4000-8000-0000000009${id}`,
+  ...values,
+});
+
+/** Answers Insights' two lists of a period: its one-off purchases and, for a month, what changed in its bills. */
+export async function mockPeriodLists(
+  page: Page,
+  {
+    purchases = () => [],
+    changes = () => [],
+  }: {
+    /** `period`: its first day. */
+    purchases?: (interval: OneOffPurchases['interval'], period: string) => BankTransaction[];
+    /** `month`: `YYYY-MM`. */
+    changes?: (month: string) => RecurringChange[];
+  },
+) {
+  await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
+    const interval = params(route).get('interval') as OneOffPurchases['interval'];
+    const start = params(route).get('period')!;
+    return fulfillJson(route, {
+      ...{baseCurrency: 'EUR', interval, start, end: start, through: start},
+      purchases: purchases(interval, start),
+    } satisfies OneOffPurchases);
+  });
+  await page.route('**/recurring-series/changes?**', (route) => {
+    const month = params(route).get('month')!;
+    return fulfillJson(route, {month, changes: changes(month)} satisfies RecurringChanges);
+  });
+}
+
 /** One line of every kind but a category below its usual, which Wisp tells only from the 20th. */
 export function homeStandsOut(): StandsOut {
-  const series = (
-    key: string,
-    name: string,
-    amount: string,
-    extra: Partial<StandsOutSeries> = {},
-  ): StandsOutSeries => ({
-    key,
-    name,
-    direction: 'EXPENSE',
-    currency: 'EUR',
-    amountKind: 'FIXED',
-    typicalAmount: amount,
-    latestAmount: amount,
-    category: 'SERVICES',
-    merchantLogoUrl: null,
-    ...extra,
-  });
-  const [purchase] = monthTransactions('2026-11', 1).transactions;
   return {
     baseCurrency: 'EUR',
     month: '2026-11',
@@ -722,26 +753,24 @@ export function homeStandsOut(): StandsOut {
       },
       {
         kind: 'PRICE_RISE',
-        series: series(PHONE_KEY, 'Example Mobile', '15.00'),
+        series: seriesLine(PHONE_KEY, 'Example Mobile', '15.00'),
         priceChange: {amount: '2.50', since: '2026-10-14'},
       },
       {
         kind: 'NEW_SERIES',
-        series: series(GYM_KEY, 'Example Gym', '20.50'),
+        series: seriesLine(GYM_KEY, 'Example Gym', '20.50'),
         firstDate: '2026-10-20',
       },
       {
         kind: 'ONE_OFF',
-        transaction: {
-          ...purchase,
-          id: '00000000-0000-4000-8000-0000000009f1',
+        transaction: oneOffPurchase('f1', {
           date: '2026-11-02',
           displayDescription: 'Example Furniture',
           amount: '-560.00',
           currency: 'USD',
           amountInBaseCurrency: '-480.00',
           category: 'SHOPPING',
-        },
+        }),
       },
     ],
   };

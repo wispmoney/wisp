@@ -7,6 +7,9 @@ import {usePeriodSpending} from '../api/use-period-spending';
 import type {InsightsSearch} from '../types/insights-search';
 import {type SpendingPeriod, formatDay} from '../utils/spending-period';
 import {GroupedSpending} from './grouped-spending';
+import {OneOffPurchases} from './one-off-purchases';
+import {PeriodTransactionsLink} from './period-transactions-link';
+import {RecurringChanges} from './recurring-changes';
 import {SpendingFigure} from './spending-figure';
 
 export function SpendingTab({
@@ -27,14 +30,21 @@ export function SpendingTab({
     period.start,
     today,
   );
-  if (isError)
-    return <LoadErrorState title="Couldn't load your spending" error={error} onRetry={refetch} />;
   const missing = spending && noData(spending, period);
   if (missing) return <BandMessage title={missing.title}>{missing.detail}</BandMessage>;
   return (
     <>
-      <SpendingFigure period={period} spending={spending} comparison={comparison} />
-      <GroupedSpending {...{spending, period, comparison, today, search, onChange}} />
+      {isError ? (
+        <LoadErrorState title="Couldn't load your spending" error={error} onRetry={refetch} />
+      ) : (
+        <>
+          <SpendingFigure period={period} spending={spending} comparison={comparison} />
+          <GroupedSpending {...{spending, period, comparison, today, search, onChange}} />
+        </>
+      )}
+      <OneOffPurchases period={period} today={today} />
+      {period.interval === 'month' && <RecurringChanges month={period.at} today={today} />}
+      <PeriodTransactionsLink period={period} today={today} />
     </>
   );
 }

@@ -26,7 +26,7 @@ export const insightsSearchSchema = z.object({
 
 export type InsightsSearch = z.infer<typeof insightsSearchSchema>;
 
-/** A category's and a month's page: the category's period, and the comparison to go back to Insights with. */
+/** A category's page: its period, and the comparison to go back to Insights with. */
 export const insightsSubPageSearchSchema = z.object({
   /** `month`, `6m`, `all`, a month or a year; the last 12 months without it. */
   period: z

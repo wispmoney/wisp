@@ -2,7 +2,11 @@ import type {StandsOutItem} from '@wisp/contracts';
 
 import {shortDate} from '@/features/accounts/utils/account-freshness';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
-import {formatAmount} from '@/features/banking/utils/recurring-format';
+import {
+  formatAmount,
+  newSeriesTitle,
+  priceChangeTitle,
+} from '@/features/banking/utils/recurring-format';
 import {categoryLabel, wholeCents} from '@/features/dashboard/utils/format';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 
@@ -25,15 +29,15 @@ export function standsOutWords(
       };
     }
     case 'PRICE_RISE': {
-      const {name, latestAmount, currency: own} = item.series;
+      const {latestAmount, currency: own} = item.series;
       return {
-        title: `${name} went up ${formatMoney(item.priceChange.amount, own)}`,
+        title: priceChangeTitle(item.series, item.priceChange),
         detail: `Now ${formatMoney(latestAmount, own)} since ${shortDate(item.priceChange.since, now)}`,
       };
     }
     case 'NEW_SERIES':
       return {
-        title: `New recurring payment: ${item.series.name}`,
+        title: newSeriesTitle(item.series.name),
         detail: `${formatAmount(item.series)} · first on ${shortDate(item.firstDate, now)}`,
       };
     case 'ONE_OFF': {

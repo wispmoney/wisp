@@ -27,10 +27,11 @@ import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
 import {useInsightsHistory} from '../api/use-insights-history';
-import type {InsightsSubPageSearch} from '../types/insights-search';
+import type {InsightsSearch, InsightsSubPageSearch} from '../types/insights-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
 import {insightsSearch, periodSearch} from '../utils/insights-links';
 import {formatPeriodSpan, periodMonths, periodOptions} from '../utils/insights-period';
+import {insightsPeriod} from '../utils/spending-period';
 import {CategoryBars} from './category-bars';
 import {InsightsBackLink} from './insights-back-link';
 import {InsightsGate} from './insights-gate';
@@ -115,12 +116,16 @@ function CategoryReport({
   const {period, from, to} = periodMonths(search.period?.toString(), firstMonth, thisMonth);
   const options = periodOptions(firstMonth, thisMonth, period);
   const kept = {...periodSearch(period), compare: search.compare};
+  const monthSearch = (month: string): InsightsSearch => ({
+    period: insightsPeriod(month, today),
+    compare: search.compare,
+  });
   const end = monthDates(to).to;
   const range = {from: `${from}-01`, to: end < today ? end : today};
   const figures = breakdowns
     ? categoryBars(breakdowns.categories, category, from, to, {
         monthHref: (month) =>
-          router.buildLocation({to: '/insights/months/$month', params: {month}, search: kept}).href,
+          router.buildLocation({to: '/insights', search: monthSearch(month)}).href,
         yearHref: (year) =>
           router.buildLocation({
             to: '/insights/categories/$category',
@@ -132,7 +137,7 @@ function CategoryReport({
   const open = (bar: CategoryBar) =>
     void navigate(
       bar.unit === 'month'
-        ? {to: '/insights/months/$month', params: {month: bar.key}, search: kept}
+        ? {to: '/insights', search: monthSearch(bar.key)}
         : {
             to: '/insights/categories/$category',
             params: {category},

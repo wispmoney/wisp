@@ -18,6 +18,8 @@ export const dashboardQueryKeys = {
   summary: (month: string, asOf: string) => ['bank-dashboard', 'summary', month, asOf] as const,
   periodSpending: (interval: string, period: string, asOf: string) =>
     ['bank-dashboard', 'period-spending', interval, period, asOf] as const,
+  oneOffPurchases: (interval: string, period: string, asOf: string) =>
+    ['bank-dashboard', 'one-off-purchases', interval, period, asOf] as const,
   reviewCounts: ['bank-dashboard', 'review-counts'] as const,
   spendingPace: (asOf: string) => ['bank-dashboard', 'spending-pace', asOf] as const,
   standsOutRoot: ['bank-dashboard', 'stands-out'] as const,
