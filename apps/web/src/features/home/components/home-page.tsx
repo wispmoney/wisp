@@ -1,7 +1,9 @@
 import type {BankConnection} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
+import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {SectionSkeleton} from '@/components/shared/page-section';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {
@@ -17,7 +19,7 @@ import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useLatestTransactions} from '../api/use-home-reads';
 import {awaitingFirstFetch, isOnFirstFetch, onFirstFetch, withData} from '../utils/first-fetch';
 import {greeting} from '../utils/greeting';
-import {DataOnItsWay} from './data-on-its-way';
+import {latestRows} from '../utils/section-counts';
 import {HomeSections} from './home-sections';
 import {NoDataHome} from './no-data-home';
 
@@ -71,7 +73,14 @@ function FirstFetch({connections, children}: {connections: BankConnection[]; chi
   // Without the newest transactions to say whether any exist, some other data is taken as in.
   const hasTransactions = isError || (data && data.total > 0);
   return awaitingFirstFetch(connections, hasTransactions) ? (
-    <DataOnItsWay connections={connections.filter(isOnFirstFetch)} />
+    <>
+      <DataOnItsWay page='Home' connections={connections.filter(isOnFirstFetch)} />
+      <SectionSkeleton
+        title='Latest transactions'
+        count={latestRows({standsOut: 0, due: 1})}
+        still
+      />
+    </>
   ) : (
     children
   );

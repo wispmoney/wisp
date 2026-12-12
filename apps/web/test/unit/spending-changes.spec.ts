@@ -23,6 +23,7 @@ const spendingOf = (usual: string | null, previous: string): PeriodSpending => (
   },
   total: {spending: '2040.00', usual, previous: '2000.00', lastYear: null},
   categories: [],
+  unspentCategories: [],
 });
 const row = {
   spending: '140.00',
@@ -57,8 +58,22 @@ test('without a usual yet, the total is compared and a row says nothing but that
 
 test('nothing is new in the period the data starts in, nor where the owner’s comparison leaves a row out', () => {
   const isNew = {...row, usual: null, isNew: true};
-  const started = {...spendingOf(null, '10000.00'), firstDate: '2026-10-04'};
+  const alone = spendingOf(null, '0.00');
+  const started = {
+    ...alone,
+    firstDate: '2026-10-04',
+    comparisons: {...alone.comparisons, previous: null},
+  };
   expect(rowChange(isNew, started, 'usual')).toBeNull();
+  // Earlier months the data covers, without a transaction in them: the one before, or older ones.
+  const covered = spendingOf('0.00', '0.00').comparisons;
+  for (const comparisons of [
+    {...covered, usual: null},
+    {...covered, previous: null},
+  ])
+    expect(
+      rowChange({...isNew, usual: comparisons.usual && '0.00'}, {...started, comparisons}, 'usual'),
+    ).toEqual({cents: 14_000, isNew: true});
   expect(rowChange(isNew, spendingOf('2000.00', '2000.00'), 'usual')).toBeNull();
 });
 

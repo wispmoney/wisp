@@ -23,7 +23,7 @@ import {
 	BANKING_RECURRING_SERIES_NOT_FOUND,
 } from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
-import {safeErrorName} from '../banking.utils';
+import {addDays, safeErrorName} from '../banking.utils';
 import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
@@ -43,6 +43,7 @@ import {
 	detectUndatedRecurringSeries,
 	expectedDatesThrough,
 	paymentMonth,
+	toDayNumber,
 } from './recurring-series-detection';
 import {isOrdinaryRetailExpense} from './recurring-series-eligibility';
 import {RecurringSeriesHide} from './recurring-series-hide.entity';
@@ -97,8 +98,11 @@ const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 
 export type RecurringBills = {
 	transactionIds: string[];
-	/** The newest payment of each bill that has not ended, which names the payee it is paid to now. */
-	latestTransactionIds: string[];
+	/**
+	 * Each bill that has not ended: its newest payment, which names the payee it is paid to now, and the day from which
+	 * a payment there is nearer its next one.
+	 */
+	due: Array<{latestTransactionId: string; from: string}>;
 	/** Every bill the owner has not hidden, ended ones included, larger monthly cost first. */
 	shown: DetectedRecurringSeries[];
 	active: DetectedRecurringSeries[];
@@ -241,9 +245,12 @@ export class RecurringSeriesService {
 			.sort((a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key));
 		return {
 			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
-			latestTransactionIds: bills
+			due: bills
 				.filter((entry) => atDate(entry, asOf).status === 'ACTIVE')
-				.map(({transactionIds}) => transactionIds.at(-1)!),
+				.map(({transactionIds, lastDate, nextExpectedDate}) => ({
+					latestTransactionId: transactionIds.at(-1)!,
+					from: addDays(lastDate, Math.ceil((toDayNumber(nextExpectedDate) - toDayNumber(lastDate)) / 2)),
+				})),
 			shown,
 			active: shown.filter(({status}) => status === 'ACTIVE'),
 		};

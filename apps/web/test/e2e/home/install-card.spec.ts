@@ -22,7 +22,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     viewport: {width: 390, height: 844},
   });
 
-  test("Home offers it once below the check row with the browser's steps, Close hides it for good, and Notifications still has Install", async ({
+  test("Home offers it once below the check row with the browser's steps, Close hides it for good, and Notifications has Install", async ({
     page,
   }) => {
     await mockSyntheticHome(page);

@@ -49,14 +49,19 @@ export const SQL_MISSING_BASE_AMOUNT = `(${SQL_COUNTED_IN_TOTALS} AND ${SQL_BASE
 
 /**
  * A payment of one of the owner's recurring bills; binds `recurringBillParameters`. Detection reads booked rows only, so
- * a pending payment to the payee of a bill counts as that bill's while its amount is near the bill's latest, by
- * detection's own share and without its fixed amount: a small bill doubling is as unusual as a big one.
+ * a pending payment to the payee of a bill counts as that bill's when the bill's next payment is nearer than its last,
+ * and its amount is near the last by detection's own share without its fixed amount: a small bill doubling is as unusual
+ * as a big one.
  */
-export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM "bank_transactions" latest WHERE latest."id" = ANY(:latestBillPaymentIds::uuid[]) AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${SPIKE.percent} / 100)))`;
+export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM unnest(:latestBillPaymentIds::uuid[], :billsDueFrom::date[]) bill("paymentId", "dueFrom") JOIN "bank_transactions" latest ON latest."id" = bill."paymentId" WHERE "transaction"."date" >= bill."dueFrom" AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${SPIKE.percent} / 100)))`;
 export const recurringBillParameters = (bills: {
 	transactionIds: readonly string[];
-	latestTransactionIds: readonly string[];
-}) => ({billPaymentIds: bills.transactionIds, latestBillPaymentIds: bills.latestTransactionIds});
+	due: ReadonlyArray<{latestTransactionId: string; from: string}>;
+}) => ({
+	billPaymentIds: bills.transactionIds,
+	latestBillPaymentIds: bills.due.map(({latestTransactionId}) => latestTransactionId),
+	billsDueFrom: bills.due.map(({from}) => from),
+});
 
 /** The SQL form of getMerchantKeyName: the stored merchant key without its direction. */
 export const SQL_MERCHANT_KEY_NAME = `substring("transaction"."merchantKey" from position(':' in "transaction"."merchantKey") + 1)`;

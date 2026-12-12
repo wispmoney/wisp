@@ -19,7 +19,8 @@ export const MERCHANT_LIST_DEFAULT_LIMIT = 50;
 export const MERCHANT_LIST_MAX_LIMIT = 100;
 export const MERCHANT_SEARCH_MAX_LENGTH = 200;
 export const MERCHANT_RANKING_DEFAULT_LIMIT = 50;
-export const MERCHANT_RANKING_MAX_LIMIT = 200;
+/** More than an owner pays in a year, so Insights reads them all at once. */
+export const MERCHANT_RANKING_MAX_LIMIT = 5000;
 
 /**
  * Money with one merchant group in the owner's base currency, as decimal strings with two places. Own transfers and
@@ -126,7 +127,6 @@ export type MerchantRankingQuery = {
 	/** The client's local date, on or after the period's first day. */
 	asOf: string;
 	/** How many of the top groups to leave out, to read on after them. */
-	offset?: number;
 	limit?: number;
 };
 
@@ -154,9 +154,9 @@ export type MerchantRanking = {
 	through: string | null;
 	/** The first days of the periods each comparison averages, oldest first; null without that comparison. */
 	comparedPeriods: Record<SpendingComparison, string[] | null>;
-	/** What went to every ranked group, before `offset` and `limit`. */
+	/** What went to every ranked group, before `limit`. */
 	spending: string;
 	merchants: MerchantRankingItem[];
-	/** Groups with net spending in the period, before `offset` and `limit`. */
+	/** Groups with net spending in the period, before `limit`. */
 	total: number;
 };

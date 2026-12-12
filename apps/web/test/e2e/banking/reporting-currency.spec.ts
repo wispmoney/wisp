@@ -710,7 +710,7 @@ function monthlyStatement({
 }
 
 test.describe('against the API', () => {
-  test('before a main currency is chosen, Home asks for one and still shows what is coming up and the latest transactions', async ({
+  test('before a main currency is chosen, Home asks for one and shows what is coming up and the latest transactions', async ({
     page,
     homePage,
     freshAccount: _account,

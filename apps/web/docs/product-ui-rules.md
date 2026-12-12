@@ -43,7 +43,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Bulk actions (picking rows: `apps/web/DESIGN.md`): the next wider selection is offered beside the count: every row shown, then every matching row past the loaded ones. While rows are picked a press picks a row instead of opening it. An action that can reach other rows asks once ("Just these 3 / Change all 7") and reports the result in a toast.
 - Leave out of totals: a switch in a transaction's details, not on internal movements, and Leave out for picked rows. A left-out row stays listed, muted, its amount struck through and "Left out" under it; Cash flow › Left out of totals filters them. Every total skips it; balances keep it.
 - Account panel: an account opens in the rail (a sheet on phones) at `/accounts?accountId=`, where `/accounts/$accountId` leads. Name renames in place; under the hide switch, Remove takes an imported account alone, a synced one with its bank. A hidden account leaves the list until Show N hidden; its transactions stay, marked like left-out rows, and totals skip them. Removing an imported account lists what goes with it and offers Hide it instead.
-- Optional columns keep their grid track: render an empty cell so the next column starts at the same x in every state. The amount column has a fixed width, so no row's figure moves the columns before it; their text is cut short instead.
+- Optional columns keep their grid track: render an empty cell so the next column starts at the same x in every state. In the Transactions table the amount column has a fixed width, so no row's figure moves the columns before it; their text is cut short.
 
 ## Filters and pickers
 

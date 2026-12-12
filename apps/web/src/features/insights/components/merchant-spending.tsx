@@ -1,9 +1,9 @@
 import {linkOptions} from '@tanstack/react-router';
 import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
-import {type ComponentProps, useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
+import {ListFooterButton} from '@/components/shared/load-more';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {Button} from '@/components/ui/button';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {toCents} from '@/features/dashboard/utils/money';
 import {useMerchantLogoStyle} from '@/hooks/use-merchant-logo-style';
@@ -79,7 +79,7 @@ export function MerchantSpending({
         />
         {remembered > TOP_MERCHANTS && (
           <div aria-hidden='true' className='invisible mt-1'>
-            <AllMerchantsButton count={remembered} />
+            <ListFooterButton>All {remembered.toLocaleString()} merchants</ListFooterButton>
           </div>
         )}
       </>
@@ -137,23 +137,16 @@ export function MerchantSpending({
       />
       {!all && count > TOP_MERCHANTS && (
         <div className='mt-1'>
-          <AllMerchantsButton
-            count={count}
+          <ListFooterButton
             onClick={({detail}) => {
               focusAdded.current = detail === 0;
               setAll(true);
             }}
-          />
+          >
+            All {count.toLocaleString()} merchants
+          </ListFooterButton>
         </div>
       )}
     </div>
-  );
-}
-
-function AllMerchantsButton({count, ...props}: {count: number} & ComponentProps<typeof Button>) {
-  return (
-    <Button variant='ghost' className='w-full text-muted-foreground max-sm:h-11' {...props}>
-      All {count.toLocaleString()} merchants
-    </Button>
   );
 }

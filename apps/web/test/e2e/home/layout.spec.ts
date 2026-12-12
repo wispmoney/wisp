@@ -944,6 +944,10 @@ for (const [name, data] of Object.entries(insightsData)) {
           .getByRole('listitem')
           .evaluateAll((rows) => rows.map((row) => row.clientHeight));
         expect.soft([...new Set(rowHeights)]).toEqual([60]);
+        const tiles = await transactions
+          .getByTestId('merchant-logo-tile')
+          .evaluateAll((all) => all.map((tile) => (tile as HTMLElement).offsetHeight));
+        expect.soft([...new Set(tiles)]).toEqual([36]);
         const main = await boxOf(spending);
         const side = await boxOf(page.getByRole('complementary', {name: 'Category rail'}));
         if (width >= 1280) expect(side.x).toBeGreaterThan(main.x + main.width);

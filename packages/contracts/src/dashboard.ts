@@ -245,6 +245,8 @@ export type PeriodSpending = {
 	total: ComparedSpending;
 	/** Largest first, refunds last; they add up to the total. One that nets to zero is left out. */
 	categories: PeriodSpendingCategory[];
+	/** Categories with nothing spent in the period and something in a period it is compared with, in no order. */
+	unspentCategories: Array<Pick<PeriodSpendingCategory, 'category'> & ComparedSpending>;
 };
 
 /** `GET /bank-transactions/review-counts`. */

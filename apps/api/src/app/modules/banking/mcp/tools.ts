@@ -22,7 +22,6 @@ import {
 	MAX_RANGE_PERIODS,
 	MERCHANT_GROUP_ID_PATTERN,
 	MERCHANT_LIST_MAX_LIMIT,
-	MERCHANT_RANKING_MAX_LIMIT,
 	MERCHANT_SEARCH_MAX_LENGTH,
 	type MerchantGroup,
 	type MerchantGroupPeriods,
@@ -74,6 +73,8 @@ export interface ToolReader {
 }
 
 const logger = new Logger('McpTools');
+/** Merchants an assistant can read at once: each takes room in its context. */
+const MAX_RANKED_MERCHANTS = 200;
 
 const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) => {
 	const limits = intervals.map((interval) => `${MAX_RANGE_PERIODS[interval]} ${interval}s`);
@@ -288,7 +289,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 				interval: z.enum(CASH_FLOW_INTERVALS),
 				period: z.iso.date(),
 				asOf: z.iso.date().optional(),
-				limit: z.int().min(1).max(MERCHANT_RANKING_MAX_LIMIT).optional(),
+				limit: z.int().min(1).max(MAX_RANKED_MERCHANTS).optional(),
 			}),
 			annotations,
 		},

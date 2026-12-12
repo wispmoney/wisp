@@ -34,6 +34,8 @@ type RowView = {
   title: string;
   detail: string;
   action: ReactNode;
+  /** The action is a filled button. */
+  filled?: boolean;
   onClose?: () => void;
 };
 
@@ -84,6 +86,7 @@ function NeedRow({need}: {need: Need}) {
           title={`Reconnect ${need.connection.aspspName}`}
           detail='Its access ended, so it no longer syncs'
           action={<Reconnect connection={need.connection} />}
+          filled
         />
       );
     case 'import':
@@ -95,6 +98,7 @@ function NeedRow({need}: {need: Need}) {
           title={`Import your ${need.name} statement`}
           detail={`Last imported ${need.days.toLocaleString()} days ago`}
           action={<Import />}
+          filled
         />
       );
     case 'uncategorized':
@@ -155,7 +159,6 @@ function Reconnect({connection}: {connection: BankConnection}) {
     <Button
       variant='tonal'
       size='sm'
-      className='mr-2'
       disabled={isStarting}
       onClick={() => void reconnect(connection)}
     >
@@ -167,7 +170,7 @@ function Reconnect({connection}: {connection: BankConnection}) {
 function Import() {
   const {openImport} = useAddData();
   return (
-    <Button variant='tonal' size='sm' className='mr-2' onClick={(event) => openImport(event)}>
+    <Button variant='tonal' size='sm' onClick={(event) => openImport(event)}>
       Import
     </Button>
   );
@@ -195,6 +198,7 @@ function Row({
   title,
   detail,
   action,
+  filled = false,
   onClose,
 }: RowView & {kind: Need['kind']}) {
   return (
@@ -217,7 +221,10 @@ function Row({
             {detail}
           </span>
         </span>
-        <span className='-mr-2 ml-auto flex items-center'>
+        <span
+          // A text action's and the ×'s own padding meets the edge; a filled button's side does.
+          className={cn('ml-auto flex items-center', !filled && '-mr-2')}
+        >
           {action}
           {onClose && (
             <Button variant='quiet' size='icon' aria-label='Close' onClick={onClose}>

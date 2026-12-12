@@ -65,6 +65,7 @@ export class StandsOutService {
 				from: `${month}-01`,
 				through: asOf,
 				limit: 1,
+				categorizedOnly: true,
 			}),
 		]);
 		const logos = await this.recurringSeriesService.latestPaymentLogos(owner.id, [...risen, ...newSeries]);

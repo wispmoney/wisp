@@ -234,6 +234,23 @@ test('the donut shows the biggest change at rest, and a slice shows itself on th
   await expect(page).toHaveURL('/insights/categories/HOUSING_AND_UTILITIES?period=2026-10');
 });
 
+test('a category with nothing spent is in no list, and the donut names it when it changed most', async ({
+  page,
+}) => {
+  await mockSyntheticHome(page, {
+    history: homeHistory({
+      spending: (month): Record<string, number> =>
+        month === '2026-10'
+          ? {HOUSING_AND_UTILITIES: 1200, SHOPPING: 290}
+          : {HOUSING_AND_UTILITIES: 1200, SHOPPING: 200, GROCERIES: 500},
+    }),
+  });
+  await page.goto('/insights?period=2026-10');
+
+  await expect(page.getByTestId('donut-centre')).toHaveText('Biggest changeGroceries−€500');
+  await expect(rows(page)).toHaveText([/^Housing and utilities/, /^Shopping/]);
+});
+
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true, viewport: {width: 390, height: 844}});
 
@@ -581,21 +598,9 @@ test('grouping by merchant stays in the address, lists every merchant in place a
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await mockSyntheticHome(page);
-  const asked: string[] = [];
-  await page.route('**/merchants/ranking?**', (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    const offset = params.get('offset') ?? '0';
-    asked.push(`${params.get('period')} from ${offset}`);
-    // A sync after the first page lifts a merchant of the second into it: one comes twice, another never.
-    const moved = asked.length === 2;
-    return fulfillJson(
-      route,
-      rankingPage(
-        moved ? SHOPS.map((shop, index) => (index === 200 ? SHOPS[199] : shop)) : SHOPS,
-        params,
-      ),
-    );
-  });
+  await page.route('**/merchants/ranking?**', (route) =>
+    fulfillJson(route, rankingPage(SHOPS, new URL(route.request().url()).searchParams)),
+  );
   await page.goto('/insights?period=2026-10');
   await expect(page.getByRole('radiogroup', {name: 'Group by'}).getByRole('radio')).toHaveText([
     'Category',
@@ -628,13 +633,6 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await expect(list.nth(10).getByRole('link')).toBeFocused();
   expect(await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))])).toEqual(before);
   await expect(list.last()).toContainText('Example Shop 214<1%€1');
-  // The first reading met a sync between its two pages, so the ranking was read again.
-  expect(asked).toEqual([
-    '2026-10-01 from 0',
-    '2026-10-01 from 200',
-    '2026-10-01 from 0',
-    '2026-10-01 from 200',
-  ]);
   await expect(all).toHaveCount(0);
   await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
 
@@ -766,17 +764,17 @@ test('grouping by tag lists each tag with its change and opens its transactions 
   expect(filter.get('filter[date][to]')).toBe('2026-11-05');
 });
 
-test('an address that groups by tag opens categories for an owner without tags, and while the tags can’t be read Tag stays on offer', async ({
-  page,
-}) => {
+test('an address that groups by tag opens categories for an owner without tags', async ({page}) => {
   await mockSyntheticHome(page);
   await page.goto('/insights?by=tag');
   await expect(rows(page).first()).toContainText('Housing and utilities');
   await expect(groupBy(page, 'Category')).toBeChecked();
   await expect(groupBy(page, 'Tag')).toHaveCount(0);
+});
 
+test('Tag is offered while the tags can’t be read', async ({page}) => {
+  await mockSyntheticHome(page);
   await page.route('**/tags', (route) => fulfillJson(route, {message: 'Too Many Requests'}, 429));
-  await page.evaluate(() => localStorage.clear());
   await page.goto('/insights');
   await expect(groupBy(page, 'Tag')).toBeVisible();
 });

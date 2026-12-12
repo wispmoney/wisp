@@ -124,6 +124,9 @@ describe('Period spending', () => {
 					lastYear: null,
 				},
 			],
+			unspentCategories: [
+				{category: 'SHOPPING', spending: '0.00', usual: '10.00', previous: '60.00', lastYear: '0.00'},
+			],
 		} satisfies PeriodSpending);
 		expect((await other.read(OCTOBER)).total.spending).toBe('777.00');
 	});

@@ -38,7 +38,12 @@ export function rowChange(
   if (compared === null && spending.total[comparison] !== null) return null;
   const cents = toCents(row.spending) - toCents(compared ?? '0');
   if (row.isNew) {
-    const hasEarlierData = spending.firstDate !== null && spending.firstDate < spending.start;
+    const {firstDate, start, comparisons} = spending;
+    // Earlier periods can be covered without holding a transaction.
+    const hasEarlierData =
+      (firstDate !== null && firstDate < start) ||
+      comparisons.usual !== null ||
+      comparisons.previous !== null;
     return hasEarlierData ? {cents, isNew: true} : null;
   }
   if (compared === null || row.usual === null) return null;

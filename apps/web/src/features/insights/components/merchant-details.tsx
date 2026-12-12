@@ -32,10 +32,7 @@ export function MerchantDetails({id, onClose}: {id: string | undefined; onClose:
         if (!open) onClose();
       }}
     >
-      <ResponsiveDialogContent
-        dismiss='own'
-        className='max-md:max-h-[90dvh] max-md:overflow-hidden md:w-full md:max-w-md md:p-0'
-      >
+      <ResponsiveDialogContent dismiss='own' ownScroll>
         <ResponsiveDialogTitle className='sr-only'>Merchant</ResponsiveDialogTitle>
         {phone ? (
           // The drawer itself takes no touch scrolling, so its content scrolls in here.

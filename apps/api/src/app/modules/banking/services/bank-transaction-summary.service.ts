@@ -189,6 +189,10 @@ export class BankTransactionSummaryService {
 			earlier.set(row.category, addTo(earlier.get(row.category) ?? new Map<string, bigint>(), from, cents));
 		}
 
+		const spentOn = [...categories.entries()].filter(([, {cents}]) => cents !== 0n);
+		const unspent = [...earlier.entries()].filter(
+			([category]) => !NO_BASELINE_CATEGORIES.has(category) && !categories.get(category)?.cents,
+		);
 		return {
 			baseCurrency: totalsCurrency(owner),
 			interval,
@@ -199,19 +203,20 @@ export class BankTransactionSummaryService {
 			lastCoveredDay: coveredDays.at(-1)?.to ?? null,
 			comparisons: describeComparisons(periods, whole),
 			total: compareSpending(spending, periods, comparedTotal),
-			categories: [...categories.entries()]
-				.filter(([, {cents}]) => cents !== 0n)
-				.sort(compareCategories)
-				.map(([category, {cents, count}]): PeriodSpendingCategory => ({
-					category,
-					count,
-					isNew: !spentBefore.has(category),
-					...compareSpending(
-						cents,
-						NO_BASELINE_CATEGORIES.has(category) ? NO_COMPARISONS : periods,
-						earlier.get(category),
-					),
-				})),
+			categories: spentOn.sort(compareCategories).map(([category, {cents, count}]): PeriodSpendingCategory => ({
+				category,
+				count,
+				isNew: !spentBefore.has(category),
+				...compareSpending(
+					cents,
+					NO_BASELINE_CATEGORIES.has(category) ? NO_COMPARISONS : periods,
+					earlier.get(category),
+				),
+			})),
+			unspentCategories: unspent.map(([category, byPeriod]) => ({
+				category,
+				...compareSpending(0n, periods, byPeriod),
+			})),
 		};
 	}
 

@@ -59,6 +59,11 @@ export function CategorySpending({
       }),
     };
   });
+  // Listed nowhere, but a category that fell to nothing can be the biggest change.
+  const unspent = spending.unspentCategories.map((item) => ({
+    label: categoryLabel(item.category),
+    change: rowChange({...item, isNew: false}, spending, comparison),
+  }));
   // Refunds can take a category below zero; every share is of the rest.
   const spent = rows.filter(({cents}) => cents > 0);
   const total = spent.reduce((sum, {cents}) => sum + cents, 0);
@@ -78,7 +83,7 @@ export function CategorySpending({
     <SpendingShares
       name='Share by category'
       currency={spending.baseCurrency}
-      biggest={biggestChange(rows, spending, comparison)}
+      biggest={biggestChange([...rows, ...unspent], spending, comparison)}
       {...{rows, slices, total}}
     />
   );

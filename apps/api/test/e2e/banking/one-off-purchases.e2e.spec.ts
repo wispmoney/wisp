@@ -87,7 +87,7 @@ describe('One-off purchases', () => {
 		expect(names(await read(agent, {interval: 'month', period: '2026-08-01'}))).toEqual([]);
 	});
 
-	it('leaves out recurring payments, a pending one at about the bill’s price included, uncategorized purchases and money that is no purchase', async () => {
+	it('leaves out recurring payments, a pending one at about the bill’s price included, and money that is no purchase', async () => {
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const rent = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((month) =>
 			bookedRow(`${month}-01`, '-1500.00', {...named('Example Housing'), category: 'HOUSING_AND_UTILITIES'}),
@@ -110,22 +110,28 @@ describe('One-off purchases', () => {
 				category: 'HEALTH',
 				transactionStatus: 'PDNG',
 			}),
-			// A small bill's payee, at nearly twice its price.
+			// Pending near the bill's next day: a small bill's payee, at nearly twice its price.
 			...['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((month) =>
-				bookedRow(`${month}-04`, '-4.00', {...named('Example Papers'), category: 'SERVICES'}),
+				bookedRow(`${month}-01`, '-4.00', {...named('Example Papers'), category: 'SERVICES'}),
 			),
-			bookedRow('2026-10-12', '-7.00', {
+			bookedRow('2026-10-18', '-7.00', {
 				...named('Example Papers'),
 				category: 'SERVICES',
 				transactionStatus: 'PDNG',
 			}),
-			bookedRow('2026-10-17', '-1500.00', {
+			bookedRow('2026-10-18', '-1500.00', {
 				...named('Example Housing'),
 				category: 'HOUSING_AND_UTILITIES',
 				transactionStatus: 'PDNG',
 			}),
 			// Bought from the payee of a bill, at another price than the bill's.
-			bookedRow('2026-10-16', '-4000.00', {
+			bookedRow('2026-10-17', '-4000.00', {
+				...named('Example Housing'),
+				category: 'SHOPPING',
+				transactionStatus: 'PDNG',
+			}),
+			// At about its price, days after the bill was paid.
+			bookedRow('2026-10-12', '-1700.00', {
 				...named('Example Housing'),
 				category: 'SHOPPING',
 				transactionStatus: 'PDNG',
@@ -136,7 +142,7 @@ describe('One-off purchases', () => {
 				category: 'SHOPPING',
 				transactionStatus: 'PDNG',
 			}),
-			bookedRow('2026-10-14', '-1500.00', {
+			bookedRow('2026-10-17', '-1500.00', {
 				...named('Example Housing'),
 				category: 'SHOPPING',
 				currency: 'USD',
@@ -149,14 +155,18 @@ describe('One-off purchases', () => {
 			bookedRow('2026-10-06', '2000.00', {...named('Example Payer'), category: 'INCOME'}),
 			bookedRow('2026-10-07', '-40.00', named('Example Shop')),
 			bookedRow('2026-10-08', '-60.00', {...named('Example Market'), category: null}),
+			bookedRow('2026-10-09', '-50.00', {...named('Example Salon'), category: 'NEEDS_REVIEW'}),
 		]);
 
 		// Far fewer than 60 purchases, so no bar: the biggest show.
 		expect(names(await read(agent, {interval: 'month', period: '2026-10-01', limit: 10}))).toEqual([
 			'Example Housing',
+			'Example Housing',
 			'Example Carpenter',
 			'Example Housing',
 			'Example Gym',
+			'Example Market',
+			'Example Salon',
 			'Example Shop',
 			'Example Papers',
 		]);

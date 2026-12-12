@@ -148,7 +148,7 @@ function CategoryReport({
     void navigate({
       to: '/insights/categories/$category',
       params: {category},
-      search: {...periodSearch(next), compare: search.compare},
+      search: {...periodSearch(next), compare: search.compare, tab: search.tab},
     });
   const span = history ? formatPeriodSpan(from, to) : ' ';
   const currency = history?.currency ?? null;

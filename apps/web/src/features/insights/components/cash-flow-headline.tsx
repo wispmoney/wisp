@@ -3,10 +3,11 @@ import type {SpendingComparison} from '@wisp/contracts';
 import {BandMessage} from '@/components/shared/band-message';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {signed} from '@/features/dashboard/utils/format';
+import {historyFrom} from '@/features/dashboard/utils/history';
 
 import type {useCashFlowHistory} from '../api/use-cash-flow-history';
 import {usePeriodSpending} from '../api/use-period-spending';
-import {comparedLeftOver, leftOverIn} from '../utils/cash-flow-months';
+import {comparedLeftOver, hasData, leftOverIn} from '../utils/cash-flow-months';
 import {noData} from '../utils/no-data';
 import {notableChange} from '../utils/spending-changes';
 import {type SpendingPeriod, comparisonName, countedDay} from '../utils/spending-period';
@@ -52,6 +53,12 @@ export function CashFlowHeadline({
         figure={undefined}
         note={null}
       />
+    );
+  if (!hasData(history, period))
+    return (
+      <BandMessage title={`No cash flow for ${period.label}`}>
+        Cash flow goes back to {historyFrom(today).slice(0, 4)}.
+      </BandMessage>
     );
   const leftOver = leftOverIn(history, period.at);
   const compared = comparedLeftOver(history, spending, comparison);

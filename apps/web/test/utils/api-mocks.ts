@@ -237,6 +237,7 @@ export async function mockEmptyHome(page: Page) {
       comparisons: {usual: null, previous: null, lastYear: null},
       total: {spending: '0.00', usual: null, previous: null, lastYear: null},
       categories: [],
+      unspentCategories: [],
     } satisfies PeriodSpending);
   });
   await page.route('**/bank-transactions/one-off-purchases?**', (route) => {

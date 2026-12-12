@@ -423,6 +423,13 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
             ? {usual: null, previous: null, lastYear: null}
             : against((key) => sameDay(key)[category] ?? 0)),
         })),
+      unspentCategories: Object.keys(before)
+        .filter((category) => !spending[category] && !/^(UNCATEGORIZED|REFUND)$/.test(category))
+        .map((category) => ({
+          category: category as PeriodSpending['categories'][number]['category'],
+          spending: '0.00',
+          ...against((key) => sameDay(key)[category] ?? 0),
+        })),
     };
   };
 
@@ -730,13 +737,12 @@ export const rankedMerchant = (
   ...extra,
 });
 
-/** The ranking of `merchants`, biggest first, as the API pages it. */
+/** The ranking of `merchants`, biggest first, as the API answers. */
 export function rankingPage(
   merchants: MerchantRankingItem[],
   query: URLSearchParams,
 ): MerchantRanking {
   const period = query.get('period') ?? '';
-  const offset = Number(query.get('offset') ?? 0);
   return {
     baseCurrency: 'EUR',
     interval: (query.get('interval') ?? 'month') as MerchantRanking['interval'],
@@ -745,7 +751,7 @@ export function rankingPage(
     through: period,
     comparedPeriods: NOT_COMPARED,
     spending: money(merchants.reduce((total, {spending}) => total + Number(spending), 0)),
-    merchants: merchants.slice(offset, offset + Number(query.get('limit') ?? 50)),
+    merchants: merchants.slice(0, Number(query.get('limit') ?? 50)),
     total: merchants.length,
   };
 }

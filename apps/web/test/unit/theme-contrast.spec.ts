@@ -2,6 +2,10 @@
 import {expect, test} from '@playwright/test';
 
 import {
+  NEUTRAL_SLICE_COLOR,
+  OTHER_SLICE_COLOR,
+} from '../../src/features/insights/utils/spending-slices';
+import {
   type Theme,
   blocks,
   css,
@@ -245,7 +249,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`in the ${theme} theme a slice of any brand's hue stands out from the page, and "Other" is the quietest slice`, () => {
+  test(`in the ${theme} theme a slice of any brand's hue stands out from the page, and so do the grey slices, "Other" the quieter one`, () => {
     const lightness = Number(lookup('--data-brand-lightness', theme));
     const page = utility('content', theme);
     const faint = Array.from({length: 360}, (_, hue) => {
@@ -255,8 +259,12 @@ for (const theme of ['light', 'dark'] as const) {
     }).filter(({ratio}) => ratio < GRAPHIC);
     expect(faint).toEqual([]);
 
-    const neutral = mixOklab(utility('chart-primary', theme), 0.55, page);
-    expect(contrast(utility('chart-secondary', theme), page)).toBeLessThan(contrast(neutral, page));
+    const [neutral, other] = [NEUTRAL_SLICE_COLOR, OTHER_SLICE_COLOR].map((color) => {
+      const [, token, strength] = /var\(--color-([\w-]+)\) (\d+%)/.exec(color) ?? [];
+      return contrast(mixOklab(utility(token, theme), percent(strength), page), page);
+    });
+    expect(other).toBeGreaterThanOrEqual(GRAPHIC);
+    expect(other).toBeLessThan(neutral);
   });
 }
 

@@ -31,7 +31,13 @@ const AMOUNT = `ABS(${SQL_BASE_AMOUNT})`;
 /** Money handed to another person or account buys nothing, and a refund category on a payment marks money back. */
 const SQL_PURCHASE = `("transaction"."creditDebitIndicator" = 'DBIT' AND ("transaction"."category" IS NULL OR "transaction"."category" NOT IN ('TRANSFER_OUT', 'REFUND')))`;
 
-type Period = {from: string; through: string; limit: number};
+type Biggest = {
+	from: string;
+	through: string;
+	limit: number;
+	/** Leaves out payments without a category. */
+	categorizedOnly?: boolean;
+};
 
 @Injectable()
 export class OneOffPurchaseService {
@@ -62,11 +68,11 @@ export class OneOffPurchaseService {
 		return {baseCurrency, interval, start, end, through, purchases};
 	}
 
-	/** The categorized one-off purchases from `from` through `through`, biggest first. */
+	/** The one-off purchases from `from` through `through`, biggest first. */
 	async findBiggest(
 		accountId: Account['id'],
 		bills: RecurringBills,
-		{from, through, limit}: Period,
+		{from, through, limit, categorizedOnly = false}: Biggest,
 	): Promise<BankTransactionResponse[]> {
 		const window = await this.purchases(accountId, bills, oneOffWindowStart(through), through)
 			.select('COUNT(*)::int', 'count')
@@ -78,11 +84,11 @@ export class OneOffPurchaseService {
 		const query = this.purchases(accountId, bills, from, through)
 			.select('"transaction"."id"', 'id')
 			.andWhere(`${AMOUNT} > :bar::numeric`, {bar: oneOffBar(window!)})
-			.andWhere(`NOT ${SQL_NO_USABLE_CATEGORY}`)
 			.orderBy(AMOUNT, 'DESC')
 			.addOrderBy('"transaction"."date"', 'DESC')
 			.addOrderBy('"transaction"."id"', 'ASC')
 			.limit(limit);
+		if (categorizedOnly) query.andWhere(`NOT ${SQL_NO_USABLE_CATEGORY}`);
 		const rows = await query.getRawMany<{id: string}>();
 		return this.bankTransactionService.findByIds(
 			accountId,

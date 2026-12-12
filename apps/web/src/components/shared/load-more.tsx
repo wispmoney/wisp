@@ -1,4 +1,4 @@
-import {useEffect} from 'react';
+import {type ComponentProps, useEffect} from 'react';
 import {toast} from 'sonner';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
@@ -33,14 +33,19 @@ export function LoadMore({query, label = 'Load more'}: {query: NextPage; label?:
 
   if (!hasNextPage) return null;
   return (
-    <Button
-      variant='ghost'
-      className='w-full text-muted-foreground max-sm:h-11'
+    <ListFooterButton
       disabled={isFetchingNextPage}
       aria-busy={isFetchingNextPage || undefined}
       onClick={() => void fetchNextPage()}
     >
       {label}
-    </Button>
+    </ListFooterButton>
   );
+}
+
+/** The full-width button under a list that shows more of it. */
+export function ListFooterButton(
+  props: Omit<ComponentProps<typeof Button>, 'className' | 'variant'>,
+) {
+  return <Button variant='ghost' className='w-full text-muted-foreground max-sm:h-11' {...props} />;
 }

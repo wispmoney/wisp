@@ -1389,7 +1389,7 @@ function addDays(date: string, days: number): string {
 	return new Date(toDayNumber(date) * DAY_MS + Math.round(days) * DAY_MS).toISOString().slice(0, 10);
 }
 
-function toDayNumber(date: string): number {
+export function toDayNumber(date: string): number {
 	return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / DAY_MS;
 }
 

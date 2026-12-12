@@ -60,12 +60,6 @@ export class MerchantRankingQueryDto implements MerchantRankingQuery {
 	@IsOptional()
 	@Transform(transformStrictDecimalInteger)
 	@IsInt()
-	@Min(0)
-	offset?: number;
-
-	@IsOptional()
-	@Transform(transformStrictDecimalInteger)
-	@IsInt()
 	@Min(1)
 	@Max(MERCHANT_RANKING_MAX_LIMIT)
 	limit?: number;

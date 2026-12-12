@@ -145,6 +145,11 @@ test('a month opened from the chart becomes the period, compared as chosen, and 
   await expect(page).toHaveURL(
     '/insights/categories/GROCERIES?period=2025&compare=lastYear&tab=cash',
   );
+  await page.getByRole('radio', {name: '6 months'}).click();
+  await expect(page).toHaveURL(
+    '/insights/categories/GROCERIES?period=6m&compare=lastYear&tab=cash',
+  );
+  await page.goBack();
   await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
   await expect(page).toHaveURL('/insights?tab=cash&period=2025&compare=lastYear');
 });
@@ -227,6 +232,36 @@ for (const {august, line} of [
       line,
     );
   });
+
+test('a period before the cash flow history says how far it goes back', async ({page}) => {
+  const history = homeHistory();
+  await mockSyntheticHome(page, {history});
+  await page.route('**/bank-transactions/period-spending?**', (route) =>
+    fulfillJson(route, {
+      ...history.periodSpendingOf('month', '2026-03-01', '2026-11-05'),
+      firstDate: '2006-01-01',
+    } satisfies PeriodSpending),
+  );
+  await page.goto('/insights?tab=cash&period=2006-12');
+  await expect(page.getByRole('main')).toContainText(
+    'No cash flow for December 2006Cash flow goes back to 2007.',
+  );
+  await expect(leftOver(page)).toHaveCount(0);
+});
+
+test('when the banks can’t be read, Cash flow and Spending still show', async ({page}) => {
+  await mockSyntheticHome(page);
+  await page.route('**/bank-connections', (route) =>
+    route.request().resourceType() === 'document'
+      ? route.fallback()
+      : fulfillJson(route, {message: 'Too Many Requests'}, 429),
+  );
+  await page.goto('/insights?tab=cash&period=2026-03');
+  await expect(leftOver(page)).toContainText('−€500');
+  await page.getByRole('radio', {name: 'Spending'}).click();
+  await expect(page.getByTestId('spending-figure')).toContainText('March 2026');
+  await expect(page.getByRole('region', {name: 'By category'})).toContainText('Groceries');
+});
 
 test('one extreme month is cut at its end, so the other months stay readable', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 1000});

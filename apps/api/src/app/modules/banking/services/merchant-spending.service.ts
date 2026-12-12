@@ -177,7 +177,7 @@ export class MerchantSpendingService {
 	/** Counted and compared like `BankTransactionSummaryService.getPeriodSpending`. */
 	async getRanking(
 		owner: ReportingOwner & CoverageOwner,
-		{interval, period, asOf, offset = 0, limit = MERCHANT_RANKING_DEFAULT_LIMIT}: MerchantRankingQuery,
+		{interval, period, asOf, limit = MERCHANT_RANKING_DEFAULT_LIMIT}: MerchantRankingQuery,
 	): Promise<MerchantRanking> {
 		const {id: accountId} = owner;
 		if (periodStart(period, interval) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
@@ -195,7 +195,7 @@ export class MerchantSpendingService {
 				if (left !== right) return left > right ? -1 : 1;
 				return leftId < rightId ? -1 : 1;
 			});
-		const shown = ranked.slice(offset, offset + limit);
+		const shown = ranked.slice(0, limit);
 		const shownIds = shown.map(([groupId]) => groupId);
 		const [groups, counts] = await Promise.all([
 			this.findGroups(accountId, shownIds).then((found) => this.withLogos(accountId, found)),

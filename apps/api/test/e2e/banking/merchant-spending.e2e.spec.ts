@@ -588,26 +588,20 @@ describe('Merchant spending', () => {
 			});
 		});
 
-		it('reads on past the first ten, with the same count and total on every page', async () => {
+		it('lists as many as asked for, with the count and total of all of them', async () => {
 			const keys = Array.from({length: 13}, (_, index) => `example shop ${String.fromCharCode(97 + index)}`);
 			const {rank} = await ownerWith(
 				keys.map((key, index) => bookedRow('2026-10-02', `-${100 - index}.00`, at(key))),
 			);
-			const names = ({merchants}: MerchantRanking) => merchants.map(({name}) => name);
 
-			const first = await rank({...OCTOBER, limit: '10'});
-			const rest = await rank({...OCTOBER, offset: '10', limit: '200'});
-			expect(names(first)).toEqual(keys.slice(0, 10));
-			expect(names(rest)).toEqual(keys.slice(10));
-			for (const page of [first, rest]) expect(page).toMatchObject({total: 13, spending: '1222.00'});
-			expect(await rank({...OCTOBER, offset: '13'})).toMatchObject({merchants: [], total: 13});
-		});
-
-		it('refuses to read from before the first', async () => {
-			await ownerAgent
-				.get('/merchants/ranking')
-				.query({...OCTOBER, offset: '-1'})
-				.expect(400);
+			for (const [limit, listed] of [
+				['10', keys.slice(0, 10)],
+				['5000', keys],
+			] as const) {
+				const ranking = await rank({...OCTOBER, limit});
+				expect(ranking.merchants.map(({name}) => name)).toEqual(listed);
+				expect(ranking).toMatchObject({total: 13, spending: '1222.00'});
+			}
 		});
 
 		it('refuses a period after the given day, saying why', async () => {
