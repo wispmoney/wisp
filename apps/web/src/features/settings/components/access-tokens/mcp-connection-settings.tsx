@@ -1,12 +1,14 @@
-import {ChevronRight, Plug} from 'lucide-react';
-import {ComponentType, ReactNode, SVGProps, useState} from 'react';
+import {Plug} from 'lucide-react';
+import {ComponentType, ReactNode, SVGProps, useId, useState} from 'react';
 
 import Claude from '@/assets/icons/ai-tools/claude';
 import Cursor from '@/assets/icons/ai-tools/cursor';
 import GitHubCopilot from '@/assets/icons/ai-tools/github-copilot';
 import OpenAI from '@/assets/icons/ai-tools/openai';
+import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
 import {TextAction} from '@/components/shared/text-action';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
+import {cn} from '@/utils/cn';
 
 import {TokenLifetime} from '../../types/create-personal-access-token.dto';
 import {CodeBlock} from './code-block';
@@ -20,16 +22,15 @@ type ToolChoice = {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
 };
 
-const CLAUDE_APP: ToolChoice = {value: 'claude-app', label: 'Claude app', icon: Claude};
-
 /** Claude keeps a token until its connector is added again, so a year spares most reconnecting. */
 const CLAUDE_APP_LIFETIME: TokenLifetime = 365;
 
 /**
- * The most used developer tools that take a Wisp token, the agent apps before the editor tools, each by its maker's
- * monochrome mark (Simple Icons, CC0); Other tool takes a plain glyph.
+ * The Claude app first, for most owners; then the most used developer tools that take a Wisp token, the agent apps
+ * before the editor tools, each by its maker's monochrome mark (Simple Icons, CC0); Other tool takes a plain glyph.
  */
-const DEVELOPER_TOOLS: ToolChoice[] = [
+const TOOLS: ToolChoice[] = [
+  {value: 'claude-app', label: 'Claude app', icon: Claude},
   {value: 'claude-code', label: 'Claude Code', icon: Claude},
   {value: 'codex', label: 'Codex', icon: OpenAI},
   {value: 'copilot', label: 'GitHub Copilot', icon: GitHubCopilot},
@@ -232,6 +233,9 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
 
 export function McpConnectionSettings() {
   const [tool, setTool] = useState<Tool>('claude-app');
+  const [open, setOpen] = useState(false);
+  const headingId = useId();
+  const stepsId = useId();
   const forClaudeApp = tool === 'claude-app';
   const openCreate = useOpenCreateToken();
   const serverUrl = new URL(
@@ -255,55 +259,59 @@ export function McpConnectionSettings() {
 
   return (
     // Closed until asked for: the steps are needed once per tool, the tokens above every visit.
-    <details id='setting-connect-ai-tool' className='group mt-8' data-testid='mcp-connection'>
-      <summary className='flex min-h-11 cursor-pointer touch-manipulation list-none items-center gap-2 border-b border-border/60 py-2 text-body transition-colors hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden'>
-        <ChevronRight
-          aria-hidden='true'
-          className='size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90'
-        />
-        How to connect an AI tool
-      </summary>
-      <div className='space-y-3 py-4'>
-        <p className='text-body-small text-muted-foreground'>
-          Choose your AI tool. Any tool that accepts an access token works.
-        </p>
-        <ToggleGroup
-          type='single'
-          value={tool}
-          onValueChange={(next) => next && setTool(next as Tool)}
-          aria-label='Your AI tool'
-          className='grid grid-cols-3 items-stretch gap-2 md:grid-cols-5'
-        >
-          <ToolItem item={CLAUDE_APP} />
-          <h3 className='col-span-full pt-2 text-label text-muted-foreground'>For developers</h3>
-          {DEVELOPER_TOOLS.map((item) => (
-            <ToolItem key={item.value} item={item} />
-          ))}
-        </ToggleGroup>
-      </div>
-      <ol
-        aria-label='Connection steps'
-        className='divide-y divide-border/60 border-y border-border/60'
-      >
-        {steps.map((step, index) => (
-          <Step key={`${tool}-${index}`} number={index + 1} title={step.title}>
-            {step.body}
-          </Step>
-        ))}
-      </ol>
-    </details>
-  );
-}
-
-function ToolItem({item}: {item: ToolChoice}) {
-  return (
-    <ToggleGroupItem
-      value={item.value}
-      className='h-auto min-h-18 touch-manipulation flex-col gap-1.5 border bg-background px-1.5 py-3 text-center text-body-small leading-tight hover:bg-accent hover:text-foreground active:bg-accent data-[state=on]:border-primary data-[state=on]:wash-selection data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset data-[state=on]:hover:wash-selection-hover [&_svg]:size-6'
+    <section
+      id='setting-connect-ai-tool'
+      aria-labelledby={headingId}
+      className='mt-8'
+      data-testid='mcp-connection'
     >
-      <item.icon aria-hidden='true' />
-      {item.label}
-    </ToggleGroupItem>
+      <div className={GROUP_LINE}>
+        <h3 id={headingId} className={cn(GROUP_TITLE, 'flex-1 whitespace-nowrap')}>
+          Connect an AI tool
+        </h3>
+        <TextAction
+          aria-expanded={open}
+          aria-controls={stepsId}
+          className='-my-1 -mr-2 shrink-0 max-sm:-my-3 pointer-coarse:-my-3'
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Hide steps' : 'Show steps'}
+        </TextAction>
+      </div>
+      <div id={stepsId} hidden={!open}>
+        <div className='space-y-3 py-4'>
+          <p className='text-body-small text-muted-foreground'>
+            Choose your AI tool. Any tool that accepts an access token works.
+          </p>
+          <ToggleGroup
+            type='single'
+            variant='segment'
+            size='segment'
+            value={tool}
+            onValueChange={(next) => next && setTool(next as Tool)}
+            aria-label='Your AI tool'
+            className='w-fit flex-wrap justify-start'
+          >
+            {TOOLS.map((item) => (
+              <ToggleGroupItem key={item.value} value={item.value}>
+                <item.icon aria-hidden='true' />
+                {item.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+        <ol
+          aria-label='Connection steps'
+          className='divide-y divide-border/60 border-y border-border/60'
+        >
+          {steps.map((step, index) => (
+            <Step key={`${tool}-${index}`} number={index + 1} title={step.title}>
+              {step.body}
+            </Step>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }
 

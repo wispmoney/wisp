@@ -145,7 +145,7 @@ export const SETTING_SEARCH_INDEX: readonly SettingSearchEntry[] = [
   {label: 'Transactions per category', section: 'categories', anchor: 'setting-category-counts'},
   {label: 'Your tags', section: 'tags', anchor: 'setting-tags'},
   {label: 'Access tokens', section: 'integrations', anchor: 'setting-access-tokens'},
-  {label: 'How to connect an AI tool', section: 'integrations', anchor: 'setting-connect-ai-tool'},
+  {label: 'Connect an AI tool', section: 'integrations', anchor: 'setting-connect-ai-tool'},
 ];
 
 export function searchSettings(text: string, shown: ReadonlySet<ConditionalSetting>) {

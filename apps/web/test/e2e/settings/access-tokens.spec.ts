@@ -115,7 +115,12 @@ for (const width of [1440, 320]) {
     expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(32, 0);
     const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
     await expect(tools).toBeHidden();
-    await connect.getByText('How to connect an AI tool', {exact: true}).click();
+    await expect(connect.getByRole('heading', {name: 'Connect an AI tool'})).toBeVisible();
+    await connect.getByRole('button', {name: 'Show steps', exact: true}).click();
+    await expect(connect.getByRole('button', {name: 'Hide steps', exact: true})).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     await expect(connect).toContainText(
       'Choose your AI tool. Any tool that accepts an access token works.',
     );
@@ -128,33 +133,9 @@ for (const width of [1440, 320]) {
       /Cursor$/,
       /Other tool$/,
     ]);
-    const forDevelopers = tools.getByRole('heading', {name: 'For developers', exact: true});
-    const [claudeAppBox, developersBox, claudeCodeBox] = await Promise.all([
-      boxOf(tools.getByRole('radio', {name: 'Claude app'})),
-      boxOf(forDevelopers),
-      boxOf(tools.getByRole('radio', {name: 'Claude Code'})),
-    ]);
-    expect(developersBox.y).toBeGreaterThan(claudeAppBox.y + claudeAppBox.height - 1);
-    expect(claudeCodeBox.y).toBeGreaterThan(developersBox.y + developersBox.height - 1);
     await expect(tools.getByRole('radio', {name: 'Claude app'})).toHaveAttribute(
       'aria-checked',
       'true',
-    );
-    const primaryEdge = await page.evaluate(() => {
-      const probe = document.createElement('span');
-      probe.className = 'border border-primary';
-      document.body.append(probe);
-      const color = getComputedStyle(probe).borderTopColor;
-      probe.remove();
-      return color;
-    });
-    await expect(tools.getByRole('radio', {name: 'Claude app'})).toHaveCSS(
-      'border-top-color',
-      primaryEdge,
-    );
-    await expect(tools.getByRole('radio', {name: 'Claude Code'})).not.toHaveCSS(
-      'border-top-color',
-      primaryEdge,
     );
     const serverUrl = new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href;
     const steps = connect.getByRole('list', {name: 'Connection steps'}).getByRole('listitem');
@@ -404,7 +385,7 @@ test('a setup step that cannot be copied says so and keeps its text there to sel
   });
   await page.goto('/settings/integrations');
   const connect = page.getByTestId('mcp-connection');
-  await connect.getByText('How to connect an AI tool', {exact: true}).click();
+  await connect.getByRole('button', {name: 'Show steps', exact: true}).click();
   await connect.getByRole('radio', {name: 'Other tool'}).click();
   await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
   await expect(connect.getByRole('alert')).toHaveText(
