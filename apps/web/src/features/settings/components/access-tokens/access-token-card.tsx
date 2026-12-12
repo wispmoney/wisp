@@ -1,12 +1,12 @@
 import type {PersonalAccessToken} from '@wisp/contracts';
 import {differenceInCalendarDays, isPast, isToday, isYesterday} from 'date-fns';
-import {CircleAlert, KeyRound} from 'lucide-react';
+import {KeyRound} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TextAction} from '@/components/shared/text-action';
-import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {
   ResponsiveDialog,
@@ -123,10 +123,7 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
               </DetailRow>
             </DetailRows>
             {revoke.isError && !wasToasted(revoke.error) && (
-              <Alert role='alert' variant='destructive'>
-                <CircleAlert aria-hidden='true' />
-                <AlertDescription>{REVOKE_FAILED}</AlertDescription>
-              </Alert>
+              <FailureAlert>{REVOKE_FAILED}</FailureAlert>
             )}
           </ResponsiveDialogBody>
           <ResponsiveDialogFooter className='flex gap-4'>

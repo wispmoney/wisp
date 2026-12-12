@@ -1,12 +1,11 @@
 import type {Session} from '@wisp/contracts';
 import {differenceInMinutes, formatDistanceToNowStrict} from 'date-fns';
-import {CircleAlert} from 'lucide-react';
 import {type RefObject, createElement, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TextAction} from '@/components/shared/text-action';
-import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {
   ResponsiveDialog,
@@ -192,10 +191,7 @@ function LogOutSession({
     <>
       {failed && (
         <ResponsiveDialogBody>
-          <Alert variant='destructive' role='alert'>
-            <CircleAlert aria-hidden='true' />
-            <AlertDescription>{LOG_OUT_FAILED}</AlertDescription>
-          </Alert>
+          <FailureAlert>{LOG_OUT_FAILED}</FailureAlert>
         </ResponsiveDialogBody>
       )}
       <ConfirmFooter

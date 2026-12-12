@@ -379,7 +379,6 @@ function mergedTransactionCount(
 /** A field's own inset, so plain values start level with the text in the field between them. */
 const LIKE_FIELD = 'border border-transparent px-3';
 
-/** Picks the tag to keep and shows what the merge does before it runs. */
 function TagMergeForm({tag}: {tag: TagWithCount}) {
   const form = useSettingsForm();
   const mounted = useMounted();

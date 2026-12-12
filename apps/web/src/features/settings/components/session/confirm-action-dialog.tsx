@@ -1,9 +1,8 @@
-import {CircleAlert} from 'lucide-react';
 import {ReactNode, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
-import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button, ButtonProps} from '@/components/ui/button';
 import {
   ResponsiveDialog,
@@ -86,12 +85,9 @@ export function ConfirmActionDialog({
           <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>{description}</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
-        {failed && (
+        {failed && failureMessage && (
           <ResponsiveDialogBody>
-            <Alert role='alert' variant='destructive'>
-              <CircleAlert aria-hidden='true' />
-              <AlertDescription>{failureMessage}</AlertDescription>
-            </Alert>
+            <FailureAlert>{failureMessage}</FailureAlert>
           </ResponsiveDialogBody>
         )}
         <ResponsiveDialogFooter className='flex gap-4'>

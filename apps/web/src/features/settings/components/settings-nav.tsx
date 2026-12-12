@@ -36,7 +36,7 @@ function SectionLink({
 }
 
 const COMING_SOON = <span className='ml-auto text-label font-normal text-faint'>Coming soon</span>;
-/** The section list beside a section, on desktop. */
+
 export function SettingsSectionNav({current}: {current: SettingsView}) {
   const isOperator = useIsOperator();
   return (

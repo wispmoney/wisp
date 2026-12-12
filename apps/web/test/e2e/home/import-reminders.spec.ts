@@ -128,7 +128,8 @@ test.describe('Import reminders', () => {
       // A dropdown on desktop, a sheet that scrolls to every day on phones.
       if (viewport.name === 'phone') {
         const days = page.getByRole('dialog', {name: 'Day of the month'});
-        await days.getByRole('radio').last().scrollIntoViewIfNeeded();
+        await days.getByRole('radio').first().hover();
+        await page.mouse.wheel(0, 3000);
         await expect(days.getByRole('radio').last()).toBeInViewport({ratio: 1});
         await days.getByRole('radio', {name: '12th', exact: true}).click();
       } else {

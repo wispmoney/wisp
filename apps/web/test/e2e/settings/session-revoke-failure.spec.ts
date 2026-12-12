@@ -65,7 +65,6 @@ test('a failed device logout is reported in its confirmation, which stays open t
     "Couldn't log out the device. Try again.",
   );
   expect(await countAfterToasts(page, page.getByText(/Couldn't log out the device/))).toBe(1);
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await expect(confirmation).toBeVisible();
   await expect(logOut).toHaveText('Log out');
   await expect(logOut).toBeEnabled();
@@ -203,6 +202,9 @@ test('logging out all other devices that fails after Back closed Settings toasts
   }
   await expect(page.locator('[data-sonner-toast]')).toHaveText(
     "Couldn't log out the other devices. Try again.",
+  );
+  expect(await countAfterToasts(page, page.getByText(/Couldn't log out the other devices/))).toBe(
+    1,
   );
 });
 

@@ -2,7 +2,6 @@ import type {ComponentProps, ReactNode, Ref} from 'react';
 
 import {cn} from '@/utils/cn';
 
-/** Numbered steps between hairlines: `Step` inside. */
 export function Steps({className, ...props}: ComponentProps<'ol'>) {
   return (
     <ol

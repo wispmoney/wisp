@@ -5,6 +5,7 @@ import {expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
+import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode} from '../../utils/two-factor';
 
 /** Whether anything in the dialog sticks out past its sides, which the page's own width check misses. */
@@ -141,6 +142,12 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByText("That code didn't work. Enter a new one.")).toBeVisible();
     await code.clear();
     await code.fill(authenticatorCode(secret));
+    await page.route('**/auth/two-factor/enable', (route) => route.fulfill({status: 500}));
+    await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
+    const failure = "Couldn't turn on two-factor authentication. Try again.";
+    await expect(setup.getByRole('alert')).toHaveText(failure);
+    expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
+    await page.unroute('**/auth/two-factor/enable');
     // While turning on runs, the setup can't be left: its backup codes would never show.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));

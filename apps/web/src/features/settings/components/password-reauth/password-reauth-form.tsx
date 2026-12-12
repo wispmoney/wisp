@@ -1,12 +1,11 @@
 import type {PasswordReauthRequest} from '@wisp/contracts';
-import {CircleAlert} from 'lucide-react';
 import type {ReactNode} from 'react';
 import type {UseFormReturn} from 'react-hook-form';
 import {toast} from 'sonner';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
-import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {FieldError} from '@/components/ui/field-error';
 import {Form, FormField} from '@/components/ui/form';
@@ -121,12 +120,7 @@ export function PasswordReauthForm({
     </Button>
   );
 
-  const failureAlert = rootError && (
-    <Alert role='alert' variant='destructive'>
-      <CircleAlert aria-hidden='true' />
-      <AlertDescription>{rootError}</AlertDescription>
-    </Alert>
-  );
+  const failureAlert = rootError && <FailureAlert>{rootError}</FailureAlert>;
 
   let content: ReactNode;
   if (layout === 'settings') {

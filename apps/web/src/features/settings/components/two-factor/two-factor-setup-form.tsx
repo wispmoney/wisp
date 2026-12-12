@@ -6,6 +6,7 @@ import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {type UseFormReturn, useForm} from 'react-hook-form';
 import {z} from 'zod';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {GroupHeading} from '@/components/shared/property-list';
 import {TextAction} from '@/components/shared/text-action';
@@ -221,14 +222,11 @@ function AuthenticatorStep({
           </Step>
         </Steps>
         {enable.isError && !isInvalidCode(enable.error) && !wasToasted(enable.error) && (
-          <Alert role='alert' variant='destructive'>
-            <CircleAlert aria-hidden='true' />
-            <AlertDescription>
-              {enable.error.status === 400
-                ? enable.error.message
-                : "Couldn't turn on two-factor authentication. Try again."}
-            </AlertDescription>
-          </Alert>
+          <FailureAlert>
+            {enable.error.status === 400
+              ? enable.error.message
+              : "Couldn't turn on two-factor authentication. Try again."}
+          </FailureAlert>
         )}
         <SettingsFormActions>
           <Button type='submit' disabled={enable.isPending} data-testid='two-factor-enable-submit'>

@@ -761,7 +761,7 @@
   :root {
     --swatch-light: var(--grey-1);
     --swatch-dark: var(--grey-dark-3);
-    --swatch-midnight: #232b66;
+    --swatch-midnight: var(--midnight-9);
   }
 
   /* System follows the device: half of each theme's swatch, split corner to corner. */

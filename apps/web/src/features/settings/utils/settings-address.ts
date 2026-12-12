@@ -141,7 +141,6 @@ export function useShowSettings() {
     });
 }
 
-/** Returns to the page under Settings and its address. */
 export function useCloseSettings() {
   const router = useRouter();
   const navigate = useNavigate();

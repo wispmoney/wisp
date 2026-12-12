@@ -194,27 +194,23 @@ export const useUpdateTag = () => {
 
 export const useMergeTag = () => {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<
-    TagWithCount,
-    HttpError,
-    TagMergeRequest & {id: Tag['id']}
-  >({
+  const {mutateAsync} = useMutation<TagWithCount, HttpError, TagMergeRequest & {id: Tag['id']}>({
     mutationKey: MERGE_TAG_KEY,
     mutationFn: ({id, intoTagId}) =>
       api.post<TagWithCount>(`/tags/${id}/merge`, {intoTagId} satisfies TagMergeRequest),
     onSuccess: () => refreshTagged(queryClient),
   });
-  return {mergeTag: mutateAsync, isPending};
+  return {mergeTag: mutateAsync};
 };
 
 export const useDeleteTag = () => {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<void, HttpError, Tag['id']>({
+  const {mutateAsync} = useMutation<void, HttpError, Tag['id']>({
     mutationKey: DELETE_TAG_KEY,
     mutationFn: (id) => api.delete<void>(`/tags/${id}`),
     onSuccess: () => refreshTagged(queryClient),
   });
-  return {deleteTag: mutateAsync, isPending};
+  return {deleteTag: mutateAsync};
 };
 
 /**

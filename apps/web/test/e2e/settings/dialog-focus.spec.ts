@@ -5,6 +5,7 @@ import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
+import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -342,4 +343,7 @@ test('an export that fails to start after Back closed Settings says so in a toas
   await expect(page.locator('[data-sonner-toast]')).toContainText(
     "Couldn't start the export. Try again.",
   );
+  expect(
+    await countAfterToasts(page, page.getByText("Couldn't start the export. Try again.")),
+  ).toBe(1);
 });

@@ -3,6 +3,7 @@ import {format} from 'date-fns';
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 import {settingsDialog} from '../../utils/settings';
+import {countAfterToasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Password change', () => {
   test.beforeEach(async ({freshAccount: _account, securitySettingsPage, homePage}) => {
@@ -121,7 +122,7 @@ test.describe('a password change that fails', () => {
     await securitySettingsPage.changePassword('example-password', 'another-example-password');
     const form = settingsDialog(page).getByRole('region', {name: 'Change password'});
     await expect(form.getByRole('alert')).toHaveText(message);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.getByText(message))).toBe(1);
 
     let release!: () => void;
     held = new Promise((resolve) => (release = resolve));
@@ -130,5 +131,6 @@ test.describe('a password change that fails', () => {
     await expect(form).toBeHidden();
     release();
     await expect(page.locator('[data-sonner-toast]').filter({hasText: message})).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText(message))).toBe(1);
   });
 });

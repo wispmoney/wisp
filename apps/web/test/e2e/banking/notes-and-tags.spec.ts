@@ -12,6 +12,7 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
+import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -243,7 +244,9 @@ test.describe('notes and tags', () => {
     await page.route('**/tags/*/merge', (route) => route.fulfill({status: 500}));
     await confirm.click();
     await expect(dialog.getByRole('alert')).toHaveText("Couldn't merge the tags. Try again.");
-    await expect(page.getByText("Couldn't merge the tags. Try again.")).toHaveCount(1);
+    expect(
+      await countAfterToasts(page, page.getByText("Couldn't merge the tags. Try again.")),
+    ).toBe(1);
     await page.unroute('**/tags/*/merge');
     // A merge keeps running when its form is closed, and the tag opened again waits for it.
     let finishMerge!: () => void;
@@ -276,6 +279,15 @@ test.describe('notes and tags', () => {
     await expect(confirmation).toContainText(
       'Delete Italy? It will be removed from 4 transactions.',
     );
+    await page.route(`${API_URL}/tags/*`, (route) =>
+      route.request().method() === 'DELETE' ? route.fulfill({status: 500}) : route.fallback(),
+    );
+    await page.getByTestId('delete-tag-confirm').click();
+    await expect(confirmation.getByRole('alert')).toHaveText("Couldn't delete the tag. Try again.");
+    expect(
+      await countAfterToasts(page, page.getByText("Couldn't delete the tag. Try again.")),
+    ).toBe(1);
+    await page.unroute(`${API_URL}/tags/*`);
     await page.keyboard.press('Escape');
     await expect(confirmation).toBeHidden();
     await expect(edit).toBeVisible();
@@ -348,6 +360,9 @@ test.describe('notes and tags', () => {
       release();
     }
     await expect(form.getByRole('alert')).toHaveText("Couldn't create the tag. Try again.");
+    expect(
+      await countAfterToasts(page, page.getByText("Couldn't create the tag. Try again.")),
+    ).toBe(1);
     await expect(name).toHaveValue('Example trip');
     await page.unroute(`${API_URL}/tags`);
     await create.click();
