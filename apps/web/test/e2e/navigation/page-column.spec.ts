@@ -52,7 +52,7 @@ for (const width of [1440, 1280]) {
   test(`keeps the sidebar and content in place across long and short pages at ${width}px`, async ({
     page,
   }) => {
-    await page.setViewportSize({width, height: 800});
+    await page.setViewportSize({width, height: 640});
     await mockPages(page);
 
     // Home is longer than the window; Accounts, with one bank, is not.
@@ -65,7 +65,6 @@ for (const width of [1440, 1280]) {
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Accounts'})
       .click();
-    // Home's Accounts card has a heading of the same name.
     await expect(
       page.getByRole('heading', {name: 'Accounts', exact: true, level: 1}),
     ).toBeVisible();
