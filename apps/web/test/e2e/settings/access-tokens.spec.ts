@@ -131,7 +131,7 @@ for (const width of [1440, 320]) {
       /Codex$/,
       /GitHub Copilot$/,
       /Cursor$/,
-      /Other tool$/,
+      /Other$/,
     ]);
     await expect(tools.getByRole('radio', {name: 'Claude app'})).toHaveAttribute(
       'aria-checked',
@@ -215,7 +215,7 @@ for (const width of [1440, 320]) {
       url: serverUrl,
       headers: {Authorization: 'Bearer ${env:WISP_TOKEN}'},
     });
-    await tools.getByRole('radio', {name: 'Other tool'}).click();
+    await tools.getByRole('radio', {name: 'Other'}).click();
     await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
       serverUrl,
     );
@@ -386,7 +386,7 @@ test('a setup step that cannot be copied says so and keeps its text there to sel
   await page.goto('/settings/integrations');
   const connect = page.getByTestId('mcp-connection');
   await connect.getByRole('button', {name: 'Show steps', exact: true}).click();
-  await connect.getByRole('radio', {name: 'Other tool'}).click();
+  await connect.getByRole('radio', {name: 'Other'}).click();
   await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
   await expect(connect.getByRole('alert')).toHaveText(
     'Could not copy. Select the text and copy it manually.',

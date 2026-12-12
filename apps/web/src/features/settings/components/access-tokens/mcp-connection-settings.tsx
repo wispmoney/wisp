@@ -27,7 +27,7 @@ const CLAUDE_APP_LIFETIME: TokenLifetime = 365;
 
 /**
  * The Claude app first, for most owners; then the most used developer tools that take a Wisp token, the agent apps
- * before the editor tools, each by its maker's monochrome mark (Simple Icons, CC0); Other tool takes a plain glyph.
+ * before the editor tools, each by its maker's monochrome mark (Simple Icons, CC0); Other takes a plain glyph.
  */
 const TOOLS: ToolChoice[] = [
   {value: 'claude-app', label: 'Claude app', icon: Claude},
@@ -35,7 +35,7 @@ const TOOLS: ToolChoice[] = [
   {value: 'codex', label: 'Codex', icon: OpenAI},
   {value: 'copilot', label: 'GitHub Copilot', icon: GitHubCopilot},
   {value: 'cursor', label: 'Cursor', icon: Cursor},
-  {value: 'other', label: 'Other tool', icon: Plug},
+  {value: 'other', label: 'Other', icon: Plug},
 ];
 
 const SAVE_TOKEN = 'export WISP_TOKEN="<your token>"';
