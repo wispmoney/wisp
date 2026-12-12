@@ -20,7 +20,7 @@ import {
   AccountsList,
 } from '@/features/accounts/components/accounts-list';
 import {attentionCount, coveredThroughOf} from '@/features/accounts/utils/account-freshness';
-import {importedBesideSync} from '@/features/accounts/utils/account-groups';
+import {groupAccounts, importedBesideSync} from '@/features/accounts/utils/account-groups';
 import {ownerBanks} from '@/features/accounts/utils/account-labels';
 import type {BalanceRange} from '@/features/accounts/utils/balance-range';
 import {useAddData} from '@/features/add-data/use-add-data';
@@ -36,6 +36,8 @@ import {ReportingCurrencySetup} from '@/features/reporting-currency/components/r
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
+import {useScrolledAbove} from '@/hooks/use-scrolled-above';
+import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
@@ -116,6 +118,9 @@ function AccountsIndex() {
   );
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
   const panelOpen = !!accountId && !isPending && !isError;
+  const total = isPending || isError ? null : groupAccounts(connections, now, bankSync).total;
+  // The pinned title row is 3rem tall from lg, the only widths where it shows the total.
+  const [totalFigure, pastTotal] = useScrolledAbove(48);
   // A removal finishing after its panel has gone closes only the account it was started from.
   const closeAccount = () => {
     if (!accountId || router.state.location.search.accountId !== accountId) return;
@@ -155,7 +160,11 @@ function AccountsIndex() {
       <LoadingBar isPending={isPending} />
       <AppBodyLayout>
         <div data-testid='accounts-page'>
-          <AccountsHeader attention={attentionCount(connections, now, bankSync)} />
+          <AccountsHeader
+            attention={attentionCount(connections, now, bankSync)}
+            total={total ? formatCurrency(total.amount, total.currency) : undefined}
+            showTotal={pastTotal}
+          />
           <div className='mt-4 grid grid-cols-1 gap-4'>
             <ReportingCurrencySetup />
             <AccountsList
@@ -182,6 +191,7 @@ function AccountsIndex() {
               onReview={setJoinFor}
               range={range}
               onRange={onRange}
+              totalRef={totalFigure}
               empty={
                 <AccountsEmpty
                   bankSync={bankSync}

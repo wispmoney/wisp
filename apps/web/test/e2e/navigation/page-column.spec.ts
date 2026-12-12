@@ -169,7 +169,7 @@ test('starts the title and the first line under it at the same heights on Transa
   }
 });
 
-test('keeps the title row of Recurring and Accounts at the top while the page scrolls, with a hairline under it and the label of the section under it pinned below it', async ({
+test('keeps the title row of Recurring and Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and on Accounts the total once its figure scrolls under', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 500});
@@ -237,6 +237,17 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
       };
     });
   expect(centres.logo).toBeCloseTo(centres.bar, 1);
+
+  // Scrolled under the row, the total shows at its right, in line with each bank's total; back at the top it goes.
+  const total = page.getByTestId('accounts-header-total');
+  const figure = await page.getByTestId('accounts-total-figure').textContent();
+  await expect(total).toHaveCSS('opacity', '1');
+  await expect(total).toHaveAttribute('data-total', figure!);
+  const bankTotal = page.locator('[data-pinned-list] > section').nth(1).locator('.numeric').first();
+  const [totalBox, bankTotalBox] = await Promise.all([boxOf(total), boxOf(bankTotal)]);
+  expect(totalBox.x + totalBox.width).toBeCloseTo(bankTotalBox.x + bankTotalBox.width, 1);
+  await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));
+  await expect(total).toHaveCSS('opacity', '0');
 });
 
 test('with twenty years of history, Insights keeps its periods on the title line, scrolling sideways clear of the title', async ({

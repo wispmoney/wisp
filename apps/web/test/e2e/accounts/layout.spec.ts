@@ -465,6 +465,42 @@ test.describe('accounts layout', () => {
       await expect(page.getByTestId('accounts-total-figure')).toHaveText('€1,975,308,643.96');
       await expectTotalHeader(page, width, {besideFigure: width >= 1024});
       await expectNoHorizontalOverflow(page);
+      if (width >= 1024) {
+        // Scrolled under the pinned title row, that total fits on the row beside the title and a bank's warning.
+        // Four more banks of empty accounts give the page room to scroll.
+        const [longest] = data.connections;
+        data.connections = [
+          {...longest, consentValidUntil: new Date(Date.now() - DAY).toISOString()},
+          ...[1, 2, 3, 4].map((n) => ({
+            ...longest,
+            id: `00000000-0000-4000-8000-0000000002c${n}`,
+            aspspName: `Example Bank ${n}`,
+            bankAccounts: longest.bankAccounts.map((account, index) => ({
+              ...account,
+              id: `00000000-0000-4000-8000-0000000002${n}${index}`,
+              currentBalanceAmount: '0',
+              currentBalanceInBaseCurrency: '0',
+            })),
+          })),
+        ];
+        await page.reload();
+        const attention = page.getByTestId('accounts-attention-count');
+        await expect(attention).toBeVisible();
+        await page.setViewportSize({width, height: 500});
+        await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
+        const total = page.getByTestId('accounts-header-total');
+        await expect(total).toHaveCSS('opacity', '1');
+        await expect(total).toHaveAttribute('data-total', '€1,975,308,643.96');
+        const [totalBox, attentionBox, rowBox] = await Promise.all([
+          boxOf(total),
+          boxOf(attention),
+          boxOf(page.locator('main header')),
+        ]);
+        expect(totalBox.x).toBeGreaterThan(attentionBox.x + attentionBox.width);
+        expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+        expect(totalBox.y + totalBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height);
+        await expectNoHorizontalOverflow(page);
+      }
     });
   }
 });

@@ -1,6 +1,6 @@
 import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {CircleAlert, Clock, EyeOff, FileUp, Landmark, RefreshCw} from 'lucide-react';
-import {type MouseEvent, type ReactNode, useId, useState} from 'react';
+import {type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
 
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
@@ -47,7 +47,17 @@ const BANK_HEADING =
 const ACCOUNT_ROW_GRID =
   'min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-(--page-inset) py-2 @max-[17rem]:grid-cols-[auto_minmax(0,1fr)] @2xl:min-h-12 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,3fr)_10rem]';
 
-export function AccountsHeader({attention}: {attention: number}) {
+export function AccountsHeader({
+  attention,
+  total,
+  showTotal,
+}: {
+  attention: number;
+  /** Today's total across all accounts, when it adds up. */
+  total: string | undefined;
+  /** The total's own figure has scrolled under the row. */
+  showTotal: boolean;
+}) {
   return (
     <PageHeader pinned>
       <h1 className='min-w-0 truncate text-page-title'>Accounts</h1>
@@ -72,6 +82,16 @@ export function AccountsHeader({attention}: {attention: number}) {
           </span>
         </Button>
       )}
+      {/* Today's total, drawn as generated content so the page's text holds the figure once. */}
+      {total && (
+        <span
+          aria-hidden='true'
+          data-shown={showTotal || undefined}
+          data-total={total}
+          data-testid='accounts-header-total'
+          className='pointer-events-none ml-auto shrink-0 numeric text-body text-muted-foreground opacity-0 transition-opacity duration-200 not-lg:hidden after:content-[attr(data-total)] data-shown:opacity-100 motion-reduce:transition-none [@media(max-height:30rem)]:hidden'
+        />
+      )}
     </PageHeader>
   );
 }
@@ -93,6 +113,7 @@ export function AccountsList({
   empty,
   range,
   onRange,
+  totalRef,
 }: {
   connections: BankConnection[];
   isPending: boolean;
@@ -112,6 +133,7 @@ export function AccountsList({
   empty: ReactNode;
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
+  totalRef?: Ref<HTMLParagraphElement>;
 }) {
   const [showHidden, setShowHidden] = useState(false);
   const artwork = useBankArtwork(
@@ -150,7 +172,7 @@ export function AccountsList({
 
   return (
     <div className='@container grid grid-cols-1' data-testid='accounts-overview'>
-      <TotalSection total={total} range={range} onRange={onRange} />
+      <TotalSection total={total} range={range} onRange={onRange} figureRef={totalRef} />
       {allEnded && (
         <Alert className='mt-6' data-testid='accounts-reconnect-all'>
           <Clock aria-hidden='true' />
@@ -267,7 +289,7 @@ function BankSection({
   };
 
   return (
-    // Scrolled to, the bank lands with its heading at the heading's pinned place.
+    // The scroll padding keeps room for the heading; taking its height back lands the heading at its pinned place.
     <section
       aria-labelledby={headingId}
       id={id}

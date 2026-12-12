@@ -62,7 +62,7 @@ const DAY_HEADING =
   'flex min-h-8 items-baseline justify-between gap-3 border-b border-border/60 px-4 pt-2 pb-1 text-body-small text-muted-foreground';
 const LIST = 'divide-y divide-border/60';
 // A section scrolled to lands with its label at the label's pinned place, not below the room kept for it.
-const SECTION = '-scroll-mt-8';
+const SECTION_SCROLL_MARGIN = '-scroll-mt-8';
 const ROW_GRID =
   'min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 @2xl:min-h-11 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,4fr)_9rem] @2xl:py-0.5';
 
@@ -369,7 +369,7 @@ function ThisMonth({lists, asOf, ctx}: {lists: RecurringSeriesLists; asOf: strin
           </Section>
         ))}
         {paid.length > 0 && (
-          <section aria-label={`Paid in ${monthName}`} className={SECTION}>
+          <section aria-label={`Paid in ${monthName}`} className={SECTION_SCROLL_MARGIN}>
             <button
               type='button'
               onClick={() => setShowPaid(!showPaid)}
@@ -697,7 +697,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-label={title} className={SECTION}>
+    <section id={id} aria-label={title} className={SECTION_SCROLL_MARGIN}>
       <div className={cn(DAY_HEADING, PINNED_LABEL)}>
         <h2 className={cn('min-w-0 truncate font-medium', tone === 'warning' && 'text-warning')}>
           {title}

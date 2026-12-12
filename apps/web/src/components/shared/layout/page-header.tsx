@@ -1,7 +1,7 @@
-import {type ComponentProps, useCallback, useState} from 'react';
+import type {ComponentProps} from 'react';
 
+import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {cn} from '@/utils/cn';
-import {pageScroller} from '@/utils/page-scroller';
 
 /**
  * The 48px title row of a top-level page. It stands 11px over the title's 26px line (1px of padding answers its
@@ -51,30 +51,4 @@ export function PageHeader({
       />
     </>
   );
-}
-
-function useScrolledAbove() {
-  const [above, setAbove] = useState(false);
-  const ref = useCallback((marker: HTMLElement | null) => {
-    if (!marker) return;
-    let observer: IntersectionObserver | undefined;
-    let root: HTMLElement | null | undefined;
-    const observe = () => {
-      if (observer && pageScroller() === root) return;
-      observer?.disconnect();
-      root = pageScroller();
-      observer = new IntersectionObserver(
-        ([entry]) => setAbove(entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
-        {root},
-      );
-      observer.observe(marker);
-    };
-    observe();
-    window.addEventListener('resize', observe);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', observe);
-    };
-  }, []);
-  return [ref, above] as const;
 }

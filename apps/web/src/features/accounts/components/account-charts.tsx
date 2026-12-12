@@ -1,3 +1,5 @@
+import type {Ref} from 'react';
+
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -11,11 +13,13 @@ export function TotalSection({
   total,
   range,
   onRange,
+  figureRef,
 }: {
   /** Undefined while the accounts load. */
   total: Money | null | undefined;
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
+  figureRef?: Ref<HTMLParagraphElement>;
 }) {
   const view = useBalanceView({range, onRange, waiting: total === undefined});
   const today = total && formatCurrency(total.amount, total.currency);
@@ -35,6 +39,7 @@ export function TotalSection({
           {figure && (
             <div className='mt-1 grid'>
               <p
+                ref={figureRef}
                 className={cn(headlineFigure(widest), '[grid-area:1/1]')}
                 data-testid='accounts-total-figure'
               >

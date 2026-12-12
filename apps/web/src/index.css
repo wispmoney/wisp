@@ -994,6 +994,15 @@
   :is(html, [data-page-scroller]):has([data-pinned-list='bank']) {
     scroll-padding-top: 5.75rem;
   }
+  /* Between md and lg nothing is pinned above the labels. */
+  @media (width >= --theme(--breakpoint-md)) and (width < --theme(--breakpoint-lg)) {
+    [data-page-scroller]:has([data-pinned-list]) {
+      scroll-padding-top: 2rem;
+    }
+    [data-page-scroller]:has([data-pinned-list='bank']) {
+      scroll-padding-top: 2.75rem;
+    }
+  }
   body {
     @apply bg-background font-sans text-body text-foreground;
   }
