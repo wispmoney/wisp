@@ -38,7 +38,7 @@ export function ThemeSwitcher() {
           <ToggleGroupItem key={value} value={value}>
             <span
               aria-hidden='true'
-              className={cn('size-3.5 shrink-0 rounded-full border border-input', swatch)}
+              className={cn('size-5 shrink-0 rounded-full border border-input', swatch)}
             />
             {label}
           </ToggleGroupItem>

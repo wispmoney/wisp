@@ -27,10 +27,10 @@ at its top end. The wordmark sets "wisp" in Manrope ExtraBold, outlined to paths
 it with the symbol, side by side or stacked. The app shows the symbol (`src/assets/logo.tsx`), the
 open sidebar the horizontal lockup.
 
-The app icons use a shaded depth version, everything else the flat one. Keep clear space of one
-front-strip width all round. The split (`split` on the symbol) shows only from 40 px up, never in favicons.
+The app icons use a shaded depth version, everything else the flat one. Keep one front-strip width
+clear around it. The split (`split` on the symbol) shows only from 40 px up, never in favicons.
 
-Logo files are copied from the approved masters: never redraw, recolour or decorate the mark. The
+Logo files copy the approved masters: never redraw, recolour or decorate the mark (Appearance's samples recolour it). The
 icons are listed in `config/app-icons.ts`. The browser's theme colour is each theme's phone page
 colour; the manifest sets none (`docs/pwa.md`).
 

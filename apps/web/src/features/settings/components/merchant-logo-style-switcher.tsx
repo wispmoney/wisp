@@ -1,3 +1,4 @@
+import Logo from '@/assets/logo';
 import {PropertyRow} from '@/components/shared/property-list';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
@@ -9,27 +10,20 @@ const OPTIONS: {value: MerchantLogoStyle; label: string}[] = [
   {value: 'brand', label: 'Brand colours'},
 ];
 
-/** A made-up coffee shop's logo in one style: its category's colours, or its own on its plate. */
+/** Wisp's own logo as a merchant's in each style: a category's colours, or its own on its Midnight tile. */
 function SampleLogo({style}: {style: MerchantLogoStyle}) {
+  const brand = style === 'brand';
   return (
     <span
       aria-hidden='true'
       className={cn(
-        'flex size-4 shrink-0 items-center justify-center rounded-full border',
-        style === 'brand'
-          ? 'border-bank-logo-plate-border bg-(--swatch-coffee-plate) text-(--swatch-coffee-mark)'
-          : BANK_TRANSACTION_CATEGORY_META.EATING_OUT.colorClassName,
+        'flex size-5 shrink-0 items-center justify-center rounded-full border',
+        brand
+          ? 'border-border bg-(--swatch-midnight) bg-clip-padding'
+          : BANK_TRANSACTION_CATEGORY_META.GROCERIES.colorClassName,
       )}
     >
-      <svg viewBox='0 0 24 24' className='size-2.5!'>
-        <path fill='currentColor' d='M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z' />
-        <path
-          fill='none'
-          stroke='currentColor'
-          strokeWidth='2'
-          d='M16 10h1.5a2.25 2.25 0 0 1 0 4.5H15.5'
-        />
-      </svg>
+      <Logo colours={brand ? 'reversed' : 'single'} className='size-3.5!' />
     </span>
   );
 }
