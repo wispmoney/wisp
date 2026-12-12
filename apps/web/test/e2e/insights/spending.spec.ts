@@ -9,7 +9,7 @@ import {
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
-import {boxOf} from '../../utils/layout';
+import {boxOf, storeTheme} from '../../utils/layout';
 
 // Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -413,6 +413,63 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await page.goBack();
   await expect(list.first()).toContainText('Example Shop 1');
 });
+
+for (const theme of ['light', 'dark'] as const)
+  test(`in ${theme}, brand logos give each merchant's slice its logo's hue at one lightness, and category logos one neutral shade`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 1000});
+    await storeTheme(page, theme);
+    await mockSyntheticHome(page);
+    await page.route('**/merchant-logos/**', (route) => route.fulfill({status: 404}));
+    // Two reds, a light yellow, a dark blue, a pale brown, and a logo without enough colour.
+    const colors = ['#cc3322', '#dd2c20', '#ffdd00', '#102a83', '#a08a78', null];
+    const shops = SHOPS.slice(0, 9).map((shop, index) => ({
+      ...shop,
+      logoUrl: index < colors.length ? `/merchant-logos/${shop.id}/v1` : null,
+      logoColor: colors[index] ?? null,
+    }));
+    await page.route('**/merchants/ranking?**', (route) =>
+      fulfillJson(route, rankingPage(shops, new URL(route.request().url()).searchParams)),
+    );
+    const slices = merchants(page).getByRole('group', {name: 'Share by merchant'});
+    const strokes = async () => {
+      await expect(slices.getByRole('link')).toHaveCount(7);
+      return slices
+        .locator('a circle, g circle')
+        .evaluateAll((circles) => circles.map((circle) => getComputedStyle(circle).stroke));
+    };
+
+    await page.goto('/insights?period=2026-10&by=merchant');
+    const [neutral, ...others] = await strokes();
+    const rest = others.pop();
+    expect(new Set(others)).toEqual(new Set([neutral]));
+    expect(rest).not.toBe(neutral);
+
+    await page.evaluate(() => localStorage.setItem('merchant-logo-style', 'brand'));
+    await page.reload();
+    const branded = await strokes();
+    const oklch = branded.slice(0, 5).map((stroke) => {
+      const [lightness, chroma, hue] = stroke
+        .match(/^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/)!
+        .slice(1)
+        .map(Number);
+      return {lightness, chroma, hue};
+    });
+    const lightness = theme === 'light' ? 0.56 : 0.765;
+    expect(oklch.map((color) => color.lightness)).toEqual(Array(5).fill(lightness));
+    // The logos' own OKLCH hues; only the brown is below the cap on chroma.
+    for (const [index, hue] of [30, 29, 98, 266, 61].entries())
+      expect(Math.abs(oklch[index].hue - hue), colors[index]!).toBeLessThan(3);
+    expect(oklch.slice(0, 4).map(({chroma}) => chroma)).toEqual(Array(4).fill(0.13));
+    expect(oklch[4].chroma).toBeLessThan(0.05);
+    expect(branded.slice(5)).toEqual([neutral, neutral, rest]);
+
+    // Two merchants of nearly one colour are still named, by the centre and by their rows.
+    await slices.getByRole('link').nth(1).focus();
+    await expect(page.getByTestId('donut-centre')).toContainText('Example Shop 2');
+    await expect(merchants(page).getByRole('listitem').nth(1)).toContainText('Example Shop 2');
+  });
 
 test('grouping by tag lists each tag with its change and opens its transactions in the period', async ({
   page,

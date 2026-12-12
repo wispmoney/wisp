@@ -14,7 +14,7 @@ import {toCents} from '@/features/dashboard/utils/money';
 import type {InsightsSubPageSearch} from '../types/insights-search';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {rowChange} from '../utils/spending-changes';
-import {spendingSlices} from '../utils/spending-slices';
+import {NEUTRAL_SLICE_COLOR, spendingSlices} from '../utils/spending-slices';
 import type {SpendingRow} from './spending-rows';
 import {SpendingShares, SpendingSharesLoading} from './spending-shares';
 
@@ -69,7 +69,7 @@ export function CategorySpending({
       cents,
       color: isBankTransactionCategory(key)
         ? BANK_TRANSACTION_CATEGORY_META[key].color
-        : 'var(--color-chart-secondary)',
+        : NEUTRAL_SLICE_COLOR,
     })),
     {cents: total, count: spent.length},
     {one: 'category', many: 'categories'},

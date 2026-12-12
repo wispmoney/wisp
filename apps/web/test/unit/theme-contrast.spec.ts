@@ -5,6 +5,7 @@ import {
   type Theme,
   blocks,
   css,
+  fromOklab,
   lookup,
   mixOklab,
   paint,
@@ -232,6 +233,22 @@ for (const theme of ['light', 'dark'] as const) {
       }),
     );
     expect(failures).toEqual([]);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in the ${theme} theme a slice of any brand's hue stands out from the page, and "Other" is the quietest slice`, () => {
+    const lightness = Number(lookup('--data-brand-lightness', theme));
+    const page = utility('content', theme);
+    const faint = Array.from({length: 360}, (_, hue) => {
+      const angle = (hue * Math.PI) / 180;
+      const color = fromOklab([lightness, 0.13 * Math.cos(angle), 0.13 * Math.sin(angle)]);
+      return {hue, ratio: contrast(color, page)};
+    }).filter(({ratio}) => ratio < GRAPHIC);
+    expect(faint).toEqual([]);
+
+    const neutral = mixOklab(utility('chart-primary', theme), 0.55, page);
+    expect(contrast(utility('chart-secondary', theme), page)).toBeLessThan(contrast(neutral, page));
   });
 }
 

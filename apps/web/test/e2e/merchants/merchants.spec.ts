@@ -58,7 +58,7 @@ const EMPLOYER = `k_${'5'.repeat(32)}`;
 const LONG_NAME = 'Example Długoszewska-Przykładowa Catering & Events International Holdings';
 const UNBROKEN_NAME = 'ExampleSuperLongMerchantNameWithoutAnySpacesAtAllBV';
 
-const MOVED = {mainCategory: null, isNew: false, previous: null, lastYear: null};
+const MOVED = {logoColor: null, mainCategory: null, isNew: false, previous: null, lastYear: null};
 
 const ranking: MerchantRanking = {
   baseCurrency: 'EUR',

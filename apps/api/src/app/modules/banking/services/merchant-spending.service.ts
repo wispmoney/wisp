@@ -80,7 +80,7 @@ type VariantRow = {
 
 type SpendingRow = {key: string; date: string; category: BankTransactionCategoryFilterValue; cents: bigint};
 
-type Group = Omit<MerchantGroup, 'baseCurrency'> & {spentCents: bigint};
+type Group = Omit<MerchantGroup, 'baseCurrency'> & {spentCents: bigint; logoColor: string | null};
 
 /**
  * Money paid to and received from one merchant group: every merchant key identified with one company, or a single
@@ -121,7 +121,7 @@ export class MerchantSpendingService {
 		const baseCurrency = totalsCurrency(owner);
 		const [group] = await this.withLogos(accountId, await this.findGroups(accountId, [groupId]));
 		if (!group) throw new NotFoundException(MERCHANT_NOT_FOUND);
-		const {spentCents: _spentCents, ...response} = group;
+		const {spentCents: _spentCents, logoColor: _logoColor, ...response} = group;
 		return {...response, baseCurrency};
 	}
 
@@ -212,6 +212,7 @@ export class MerchantSpendingService {
 					name: group.name,
 					kind: group.kind,
 					logoUrl: group.logoUrl,
+					logoColor: group.logoColor,
 					count: counts.get(groupId) ?? 0,
 					mainCategory: mainCategories.get(groupId) ?? null,
 					isNew: group.firstPaymentDate !== null && group.firstPaymentDate >= start,
@@ -344,7 +345,7 @@ export class MerchantSpendingService {
 
 	private async withLogos(accountId: string, groups: Group[]): Promise<Group[]> {
 		if (groups.length === 0) return groups;
-		const logos = await this.merchantLogoService.getLogoUrls(
+		const logos = await this.merchantLogoService.getLogos(
 			accountId,
 			groups.map((group) => ({
 				id: group.id,
@@ -354,7 +355,11 @@ export class MerchantSpendingService {
 				financialEventType: null,
 			})),
 		);
-		for (const group of groups) group.logoUrl = logos.get(group.id) ?? null;
+		for (const group of groups) {
+			const logo = logos.get(group.id);
+			group.logoUrl = logo?.url ?? null;
+			group.logoColor = logo?.color ?? null;
+		}
 		return groups;
 	}
 
@@ -435,6 +440,7 @@ function toGroup(
 			latest.name,
 		kind,
 		logoUrl: null,
+		logoColor: null,
 		spentCents: paid - refunded,
 		spent: formatCents(paid - refunded),
 		received: formatCents(sum((row) => BigInt(row.received))),

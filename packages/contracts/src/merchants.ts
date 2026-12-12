@@ -133,6 +133,8 @@ export type MerchantRankingQuery = {
 export type MerchantRankingItem = Pick<MerchantGroupListItem, 'id' | 'name' | 'kind' | 'logoUrl'> & {
 	/** Every row of the group in the period, as the filtered transaction list counts them. */
 	count: number;
+	/** The logo's main colour as `#rrggbb`; null without a logo, or when it has too little colour. */
+	logoColor: string | null;
 	/** The category most of its spending in the period went to; null when none of that has a category. */
 	mainCategory: BankTransactionCategory | null;
 	/** Nothing was paid to it before this period. */

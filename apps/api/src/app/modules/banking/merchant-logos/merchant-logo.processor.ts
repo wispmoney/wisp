@@ -3,6 +3,7 @@ import {Job} from 'bullmq';
 
 import {
 	FETCH_MERCHANT_LOGO_JOB,
+	FILL_MERCHANT_LOGO_COLORS_JOB,
 	IDENTIFY_MERCHANTS_JOB,
 	MERCHANT_LOGO_QUEUE,
 	RECONCILE_MERCHANT_LOGOS_JOB,
@@ -28,6 +29,9 @@ export class MerchantLogoProcessor extends WorkerHost {
 				return;
 			case FETCH_MERCHANT_LOGO_JOB:
 				await this.merchantLogoService.fetchLogo((job.data as FetchMerchantLogoJobData).logoId);
+				return;
+			case FILL_MERCHANT_LOGO_COLORS_JOB:
+				await this.merchantLogoService.fillColors();
 				return;
 			case RECONCILE_MERCHANT_LOGOS_JOB:
 				await this.merchantLogoService.reconcile();
