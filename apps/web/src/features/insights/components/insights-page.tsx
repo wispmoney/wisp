@@ -2,9 +2,9 @@ import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {TooltipProvider} from '@/components/ui/tooltip';
-import {useOverview} from '@/features/dashboard/api/use-overview';
 import {useLocalDate} from '@/hooks/use-local-date';
 
+import {useHistoryMonths} from '../api/use-history-months';
 import type {InsightsSearch} from '../types/insights-search';
 import {insightsPeriod, spendingComparison, spendingPeriod} from '../utils/spending-period';
 import {CashFlowTab} from './cash-flow-tab';
@@ -44,7 +44,7 @@ export function InsightsPage({search, onChange, onMerchantClose}: PageProps) {
 
 function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange'>) {
   const today = useLocalDate();
-  const {overview} = useOverview(today);
+  const {history} = useHistoryMonths(today);
   const period = spendingPeriod(search.period, today);
   const comparison = spendingComparison(search.compare, period);
   const setPeriod = (at: string) => onChange({period: insightsPeriod(at, today)});
@@ -70,11 +70,7 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
       </PageHeader>
       <div className='mt-4 grid grid-cols-1 gap-6'>
         <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-          <PeriodStepper
-            period={period}
-            firstMonth={overview?.months[0]?.month}
-            onChange={setPeriod}
-          />
+          <PeriodStepper period={period} firstMonth={history?.months[0]} onChange={setPeriod} />
           <IntervalToggle period={period} today={today} onChange={setPeriod} />
           <ComparisonSelect
             interval={period.interval}

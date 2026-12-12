@@ -10,7 +10,7 @@ import type {
 import {BULK_CATEGORY_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
-import {homeRecurring, mockHistoryEndpoints} from '../../data/home-history.data';
+import {mockHistoryEndpoints} from '../../data/home-history.data';
 import {recurringLists, recurringSeries} from '../../data/recurring.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {
@@ -304,9 +304,8 @@ async function mockSignedIn(page: Page) {
   );
   await mockBankRefresh(page);
   await mockJson(page, '**/bank-connections/aspsps', []);
-  // Insights, where merchants open, reads the history and bills beside them.
+  // Insights, where merchants open, reads the history beside them.
   await mockHistoryEndpoints(page);
-  await mockJson(page, `${API_URL}/recurring-series/summary?**`, homeRecurring().summary);
   await mockBankConnections(page, [
     {
       id: '00000000-0000-4000-8000-000000000002',

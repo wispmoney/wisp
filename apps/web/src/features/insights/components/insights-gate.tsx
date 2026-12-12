@@ -9,7 +9,6 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
-import {useOverview} from '@/features/dashboard/api/use-overview';
 import {
   awaitingFirstFetch,
   isOnFirstFetch,
@@ -26,6 +25,7 @@ import {
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useLocalDate} from '@/hooks/use-local-date';
 
+import {useHistoryMonths} from '../api/use-history-months';
 import {insightsRows} from '../utils/remembered-rows';
 
 const FILLS_IN: readonly FillsIn[] = [
@@ -94,9 +94,9 @@ function FirstFetch({
   waiting: ReactNode;
   children: ReactNode;
 }) {
-  const {overview, isError} = useOverview(useLocalDate());
+  const {history, isError} = useHistoryMonths(useLocalDate());
   // Without the history to say whether any transaction exists, some other data is taken as in.
-  const hasTransactions = isError || (overview ? overview.months.length > 0 : undefined);
+  const hasTransactions = isError || (history ? history.months.length > 0 : undefined);
   return awaitingFirstFetch(connections, hasTransactions) ? waiting : children;
 }
 

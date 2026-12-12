@@ -6,7 +6,6 @@ import {
   type BankTransactionCashFlow,
   type BankTransactionDayTotals,
   type BankTransactionReviewCounts,
-  type BankTransactionSummary,
   type BankTransactionTotals,
   type DataCoverage,
   type MerchantRanking,
@@ -15,7 +14,6 @@ import {
   REPORTING_CURRENCIES,
   type RecurringChanges,
   type RecurringSeriesLists,
-  type RecurringSummary,
   type ReportingCurrency,
   type SpendingPace,
   type StandsOut,
@@ -290,38 +288,6 @@ export async function mockEmptyHome(page: Page) {
       accounts: [],
     } satisfies DataCoverage);
   });
-  await page.route('**/bank-transactions/summary?**', (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    const month = params.get('month') ?? '';
-    return fulfillJson(route, {
-      month,
-      through: params.get('asOf') ?? '',
-      daysInMonth: 30,
-      baseCurrency: null,
-      totals: {spending: '0.00', income: '0.00', net: '0.00', ownTransfers: '0.00'},
-      excluded: {missingBaseAmount: 0},
-      daily: [],
-      baseline: {
-        months: [],
-        daily: [],
-        spendingByThrough: null,
-        spendingRangeByThrough: null,
-        incomeByThrough: null,
-      },
-      categories: [],
-    } satisfies BankTransactionSummary);
-  });
-  await mockJson(page, '**/recurring-series/summary?**', {
-    expenseMonthlyTotal: '0.00',
-    incomeMonthlyTotal: '0.00',
-    upcoming: [],
-    flagged: [],
-    expenseUnconvertedCount: 0,
-    incomeUnconvertedCount: 0,
-    baseCurrency: null,
-    expenseThisMonth: {month: '', paid: '0.00', remaining: '0.00'},
-    incomeThisMonth: {month: '', paid: '0.00', remaining: '0.00'},
-  } satisfies RecurringSummary);
   await mockEmptyRecurringLists(page);
   await page.route('**/bank-transactions?**', (route) =>
     ['fetch', 'xhr'].includes(route.request().resourceType())

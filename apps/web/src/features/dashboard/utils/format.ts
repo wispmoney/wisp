@@ -24,16 +24,6 @@ export function signed(cents: number, currency: string | null) {
   return `${sign}${formatWholeMoney(Math.abs(cents) / 100, currency)}`;
 }
 
-export function signedPct(ratio: number) {
-  const value = Math.round(ratio * 100);
-  return `${signOf(value)}${Math.abs(value)}%`;
-}
-
-export function pct(ratio: number) {
-  const value = Math.round(ratio * 100);
-  return `${value < 0 ? '−' : ''}${Math.abs(value)}%`;
-}
-
 export function wholeCents(cents: number | null, currency: string | null) {
   return cents === null ? '—' : formatWholeMoney(cents / 100, currency);
 }

@@ -1,12 +1,11 @@
 import type {Page} from '@playwright/test';
 
 import {
-  EMPLOYER_LOGO,
   HOME_REVIEW_COUNTS,
-  homeHistory,
+  PAYEE_LOGO,
   homeRecurring,
   homeStandsOut,
-  mockSourceLogo,
+  mockPayeeLogo,
   mockSyntheticHome,
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
@@ -74,13 +73,11 @@ const STAGGER: [string, number][] = [
   ['**/bank-transactions/cash-flow?**', 500],
   ['**/bank-transactions/breakdown?**', 800],
   ['**/bank-transactions/stands-out?**', 1250],
-  ['**/recurring-series/summary?**', 1100],
   ['**/recurring-series?**', 1100],
   ['**/bank-transactions/review-counts', 1400],
   ['**/bank-transactions?**', 1200],
   ['**/merchants/ranking?**', 1300],
-  ['**/bank-transactions/summary?**', 1350],
-  [`**${EMPLOYER_LOGO}/mask-v3`, 1700],
+  [`**${PAYEE_LOGO}/mask-v3`, 1700],
 ];
 
 async function staggerHome(page: Page, held: Promise<void> = Promise.resolve()) {
@@ -92,24 +89,17 @@ async function staggerHome(page: Page, held: Promise<void> = Promise.resolve()) 
     });
 }
 
-/** A Home with logos on the income source and the next payment, so their images load last. */
+/** A Home with logos on its bills, so their images load last. */
 async function mockLoadingHome(page: Page, reviewCounts = HOME_REVIEW_COUNTS) {
-  await mockSyntheticHome(page, {history: homeHistory({sourceLogos: true}), reviewCounts});
-  await mockSourceLogo(page);
+  await mockSyntheticHome(page, {reviewCounts});
+  await mockPayeeLogo(page);
   await mockJson(page, '**/bank-transactions/stands-out?**', homeStandsOut());
   const recurring = homeRecurring();
-  recurring.summary.upcoming = recurring.summary.upcoming.map((payment) => ({
-    ...payment,
-    merchantLogoUrl: EMPLOYER_LOGO,
-  }));
-  await page.route('**/recurring-series/summary?**', (route) =>
-    fulfillJson(route, recurring.summary),
-  );
-  recurring.lists.expenses.series = recurring.lists.expenses.series.map((series) => ({
+  recurring.expenses.series = recurring.expenses.series.map((series) => ({
     ...series,
-    merchantLogoUrl: EMPLOYER_LOGO,
+    merchantLogoUrl: PAYEE_LOGO,
   }));
-  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring.lists));
+  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
 }
 
 async function settledShifts(page: Page) {

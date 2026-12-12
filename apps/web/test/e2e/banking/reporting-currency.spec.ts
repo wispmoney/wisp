@@ -583,8 +583,8 @@ test.describe('fully mocked', () => {
     const recurring = homeRecurring();
     await page.route('**/recurring-series?**', (route) =>
       fulfillJson(route, {
-        expenses: {...recurring.lists.expenses, baseCurrency: null},
-        income: {...recurring.lists.income, baseCurrency: null},
+        expenses: {...recurring.expenses, baseCurrency: null},
+        income: {...recurring.income, baseCurrency: null},
       }),
     );
     await page.route('**/merchants/ranking?**', (route) =>

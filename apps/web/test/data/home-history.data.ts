@@ -8,7 +8,6 @@ import type {
   BankTransactionBreakdownPeriod,
   BankTransactionCashFlow,
   BankTransactionReviewCounts,
-  BankTransactionSummary,
   BankTransactionTotals,
   BankTransactionsResponse,
   DataCoverage,
@@ -23,7 +22,6 @@ import type {
   RecurringSeries,
   RecurringSeriesLine,
   RecurringSeriesLists,
-  RecurringSummary,
   SpendingPace,
   StandsOut,
   TagWithCount,
@@ -127,7 +125,6 @@ export type HomeHistoryOptions = {
   spending?: (month: string) => Record<string, number>;
   income?: (month: string) => Record<string, number>;
   sourceLabels?: Record<string, string>;
-  sourceLogos?: boolean;
   firstMonth?: string;
   covered?: (month: string) => PeriodCoverage | undefined;
 };
@@ -135,7 +132,7 @@ export type HomeHistoryOptions = {
 const pad = (value: number) => String(value).padStart(2, '0');
 const money = (euros: number) => euros.toFixed(2);
 
-export function monthsBetween(from: string, to: string) {
+function monthsBetween(from: string, to: string) {
   const months: string[] = [];
   for (let date = new Date(`${from}-01T00:00:00Z`); date.toISOString().slice(0, 7) <= to;) {
     months.push(date.toISOString().slice(0, 7));
@@ -155,8 +152,7 @@ const RUNNING = HOME_TODAY.slice(0, 7);
 /** Two merchants' groups, which key their sources; any other source has its name as its key and no merchant. */
 export const EMPLOYER = `k_${'e1'.repeat(16)}`;
 export const BONUS_SOURCE = `k_${'b1'.repeat(16)}`;
-/** The employer's logo with `sourceLogos`; the bonus never has one, so it shows its category's icon. */
-export const EMPLOYER_LOGO = `/merchant-logos/00000000-0000-4000-8000-0000000000e1/${'e'.repeat(64)}`;
+export const PAYEE_LOGO = `/merchant-logos/00000000-0000-4000-8000-0000000000e1/${'e'.repeat(64)}`;
 const LOGO_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -285,7 +281,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
   const category = (key: string) => key;
   const source = (key: string) => sourceLabels[key] ?? key;
   const sourceLooks = (key: string): Partial<BankTransactionBreakdownPart> => ({
-    merchantLogoUrl: options.sourceLogos && key === EMPLOYER ? EMPLOYER_LOGO : null,
+    merchantLogoUrl: null,
     category: key === EMPLOYER || key === BONUS_SOURCE ? 'INCOME' : null,
     merchantGroupId: key === EMPLOYER || key === BONUS_SOURCE ? key : null,
   });
@@ -338,53 +334,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       net: money(income - spending),
       count: inRange.length,
       excluded: {missingBaseAmount: 0},
-    };
-  };
-
-  const summaryOf = (month: string, asOf: string): BankTransactionSummary => {
-    const through = month === asOf.slice(0, 7) ? asOf : `${month}-${pad(daysIn(month))}`;
-    const throughDay = Number(through.slice(8));
-    const byDay = (of: string) =>
-      Object.fromEntries(
-        Object.entries(spendingOf(of)).filter(
-          ([key]) => throughDay >= (key === 'HOUSING_AND_UTILITIES' ? 1 : 15),
-        ),
-      );
-    const earlierMonths = monthsBetween(firstMonth, month).slice(-7, -1);
-    const baselineMonths = earlierMonths.length < 2 ? [] : earlierMonths;
-    const spending = spendingOf(month);
-    return {
-      month,
-      through,
-      daysInMonth: daysIn(month),
-      baseCurrency: 'EUR',
-      totals: {
-        spending: money(sum(spending)),
-        income: money(sum(incomeOf(month))),
-        net: money(sum(incomeOf(month)) - sum(spending)),
-        ownTransfers: '0.00',
-      },
-      excluded: {missingBaseAmount: 0},
-      daily: [],
-      baseline: {
-        months: baselineMonths,
-        daily: [],
-        spendingByThrough: null,
-        spendingRangeByThrough: null,
-        incomeByThrough: null,
-      },
-      categories: Object.entries(spending).map(([category, amount]) => ({
-        category: category as BankTransactionSummary['categories'][number]['category'],
-        spending: money(amount),
-        count: 1,
-        baselineAverage:
-          baselineMonths.length === 0
-            ? null
-            : money(
-                baselineMonths.reduce((total, of) => total + (byDay(of)[category] ?? 0), 0) /
-                  baselineMonths.length,
-              ),
-      })),
     };
   };
 
@@ -549,7 +498,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     flow,
     dayEnds,
     totalsBetween,
-    summaryOf,
     periodSpendingOf,
     paceOf,
     coverageOf,
@@ -652,30 +600,7 @@ export function homeRecurring() {
       baseCurrency: 'EUR',
     },
   };
-  const brief = (item: RecurringSeries) => ({
-    key: item.key,
-    name: item.name,
-    direction: item.direction,
-    nextExpectedDate: item.nextExpectedDate,
-    typicalAmount: item.typicalAmount,
-    amountKind: item.amountKind,
-    currency: item.currency,
-    category: item.category,
-    merchantLogoUrl: item.merchantLogoUrl,
-    flags: item.flags,
-  });
-  const summary: RecurringSummary = {
-    expenseMonthlyTotal: '1250.00',
-    incomeMonthlyTotal: '3000.00',
-    expenseThisMonth: lists.expenses.thisMonth,
-    incomeThisMonth: lists.income.thisMonth,
-    upcoming: [expenses[1], expenses[2], expenses[0]].map(brief),
-    flagged: [expenses[1]].map(brief),
-    expenseUnconvertedCount: 0,
-    incomeUnconvertedCount: 0,
-    baseCurrency: 'EUR',
-  };
-  return {lists, summary};
+  return lists;
 }
 
 /**
@@ -923,9 +848,6 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
   await page.route('**/bank-transactions/cash-flow?**', (route) =>
     fulfillJson(route, history.flow),
   );
-  await page.route('**/bank-transactions/summary?**', (route) =>
-    fulfillJson(route, history.summaryOf(params(route).get('month')!, params(route).get('asOf')!)),
-  );
   await page.route('**/bank-transactions/period-spending?**', (route) =>
     fulfillJson(
       route,
@@ -962,10 +884,7 @@ export async function mockHomeHistory(
   await mockHistoryEndpoints(page, history);
   await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
   const recurring = homeRecurring();
-  await page.route('**/recurring-series/summary?**', (route) =>
-    fulfillJson(route, recurring.summary),
-  );
-  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring.lists));
+  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
   await page.route('**/merchants/ranking?**', (route) =>
     fulfillJson(route, homeRanking(params(route))),
   );
@@ -996,8 +915,8 @@ export async function mockHomeHistory(
   });
 }
 
-export async function mockSourceLogo(page: Page) {
-  await page.route(`**${EMPLOYER_LOGO}/mask-v3`, (route) =>
+export async function mockPayeeLogo(page: Page) {
+  await page.route(`**${PAYEE_LOGO}/mask-v3`, (route) =>
     route.fulfill({status: 200, contentType: 'image/png', body: LOGO_PNG}),
   );
 }

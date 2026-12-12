@@ -121,7 +121,7 @@ function recurringLists(
   bills: Partial<RecurringSeries>[],
   income: Partial<RecurringSeries>[] = [],
 ) {
-  const {lists} = homeRecurring();
+  const lists = homeRecurring();
   const [, , base] = lists.expenses.series;
   const fill =
     (direction: RecurringSeries['direction']) =>

@@ -149,8 +149,8 @@ async function mockWorstHome(page: Page) {
     typicalAmount: '48123.45',
   });
   // One late bill and nine due, each with a long name and a large amount.
-  const bill = recurring.lists.expenses.series[2];
-  recurring.lists.expenses.series = Array.from({length: 10}, (_, index) =>
+  const bill = recurring.expenses.series[2];
+  recurring.expenses.series = Array.from({length: 10}, (_, index) =>
     long({
       ...bill,
       key: `${index}`.padStart(32, 'f'),
@@ -164,7 +164,7 @@ async function mockWorstHome(page: Page) {
       },
     }),
   );
-  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring.lists));
+  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
   // A line of each kind with long names and large amounts; the category has the longest label.
   const standsOut = homeStandsOut();
   await mockJson(page, '**/bank-transactions/stands-out?**', {
@@ -718,7 +718,6 @@ const insightsData = {
         amount: '15.00',
       },
     ] satisfies RecurringChange[],
-    bills: '1250.00',
     merchants: [
       insightsMerchant(MARKET_ID, 'Example Market', '500.00', 9),
       insightsMerchant(`k_${'e5'.repeat(16)}`, 'Example Landlord', '1200.00', 1),
@@ -745,7 +744,6 @@ const insightsData = {
             amount: '1234567.89',
           };
     }),
-    bills: '1234567.89',
     merchants: [
       insightsMerchant(
         MARKET_ID,
@@ -784,10 +782,6 @@ for (const [name, data] of Object.entries(insightsData)) {
       await storeTheme(page, theme);
       await mockSyntheticHome(page, {history: data.history()});
       await mockPeriodLists(page, {purchases: () => data.purchases, changes: () => data.changes});
-      const recurring = homeRecurring().summary;
-      await page.route('**/recurring-series/summary?**', (route) =>
-        fulfillJson(route, {...recurring, expenseMonthlyTotal: data.bills}),
-      );
       await page.route('**/merchants?**', (route) =>
         fulfillJson(route, {
           baseCurrency: 'EUR',
