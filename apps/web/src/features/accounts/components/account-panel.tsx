@@ -13,6 +13,7 @@ import {toast} from 'sonner';
 import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
 import {PanelCornerButton} from '@/components/shared/panel-corner-button';
 import {
+  PROPERTY_FIELD,
   PropertyHeader,
   PropertyList,
   PropertyRow,
@@ -305,7 +306,7 @@ function NameRow({account, connection}: {account: BankAccount; connection: BankC
 
   return (
     <PropertyRow label='Name' htmlFor={id}>
-      <div className='relative'>
+      <div className={cn('relative', PROPERTY_FIELD)}>
         <input
           id={id}
           value={draft}

@@ -5,7 +5,7 @@ import {toast} from 'sonner';
 
 import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
-import {PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {PROPERTY_FIELD, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {fieldVariants} from '@/components/ui/field';
@@ -73,7 +73,7 @@ function Note({transaction}: {transaction: BankTransaction}) {
 
   return (
     <PropertyRow label='Note' htmlFor={id} align='start'>
-      <div className='relative'>
+      <div className={cn('relative', PROPERTY_FIELD)}>
         <textarea
           id={id}
           value={draft}

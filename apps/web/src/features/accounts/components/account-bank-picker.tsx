@@ -10,7 +10,7 @@ import {toast} from 'sonner';
 
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
-import {PropertyRow} from '@/components/shared/property-list';
+import {PROPERTY_FIELD, PropertyRow} from '@/components/shared/property-list';
 import {
   Command,
   CommandEmpty,
@@ -110,33 +110,35 @@ export function AccountBankPicker({
   return (
     <PropertyRow label='Bank' htmlFor={id}>
       <SavingAnnouncement saving={saving} />
-      {sheet ? (
-        <Drawer open={open} onOpenChange={openChange}>
-          <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-          <PickerSheetContent
-            ref={escapeRef}
-            onEscapeKeyDown={escapeToTopmost}
-            data-testid='account-bank-sheet'
-            title='Bank'
-            description='Choose the bank this account is held at, or type its name'
-          >
-            <div className='flex h-[78dvh] min-h-0 flex-col'>{choices}</div>
-          </PickerSheetContent>
-        </Drawer>
-      ) : (
-        <Popover open={open} onOpenChange={openChange}>
-          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          <PopoverContent
-            align='start'
-            className='w-(--radix-popover-trigger-width) min-w-64 p-0'
-            onOpenAutoFocus={(event) => {
-              if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
-            }}
-          >
-            {choices}
-          </PopoverContent>
-        </Popover>
-      )}
+      <div className={PROPERTY_FIELD}>
+        {sheet ? (
+          <Drawer open={open} onOpenChange={openChange}>
+            <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+            <PickerSheetContent
+              ref={escapeRef}
+              onEscapeKeyDown={escapeToTopmost}
+              data-testid='account-bank-sheet'
+              title='Bank'
+              description='Choose the bank this account is held at, or type its name'
+            >
+              <div className='flex h-[78dvh] min-h-0 flex-col'>{choices}</div>
+            </PickerSheetContent>
+          </Drawer>
+        ) : (
+          <Popover open={open} onOpenChange={openChange}>
+            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+            <PopoverContent
+              align='start'
+              className='w-(--radix-popover-trigger-width) min-w-64 p-0'
+              onOpenAutoFocus={(event) => {
+                if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
+              }}
+            >
+              {choices}
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
     </PropertyRow>
   );
 }

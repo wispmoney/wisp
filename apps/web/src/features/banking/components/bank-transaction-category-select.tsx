@@ -4,7 +4,7 @@ import {toast} from 'sonner';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {PickerTrigger} from '@/components/shared/picker-trigger';
-import {PropertyRow} from '@/components/shared/property-list';
+import {PROPERTY_FIELD, PropertyRow} from '@/components/shared/property-list';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
@@ -59,12 +59,6 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       return sourceLabel ?? statusLabel;
     return statusLabel;
   };
-  // A message that asks the owner to act gets its own line; any other state sits quietly inside the field.
-  const needsAction =
-    !busy &&
-    (uncategorized ||
-      transaction.categoryStatus === 'FAILED' ||
-      (transaction.categoryStatus === 'SKIPPED' && !sourceLabel));
   const sheet = !useHasRail();
 
   const save = async (category: BankTransactionCategory) => {
@@ -125,7 +119,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       className={cn(uncategorized && 'border-warning')}
     >
       {triggerValue()}
-      {!needsAction && <FieldHint text={statusText()} />}
+      {(!uncategorized || busy) && <FieldHint text={statusText()} />}
     </PickerTrigger>
   );
 
@@ -136,7 +130,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       align='start'
       data-testid='bank-transaction-category-control'
     >
-      <>
+      <div className={PROPERTY_FIELD}>
         {sheet ? (
           <BankTransactionCategorySheet
             trigger={trigger}
@@ -168,14 +162,11 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
           role='status'
           aria-live='polite'
           data-testid='bank-transaction-category-status'
-          className={cn(
-            needsAction ? 'mt-1 block px-3 text-label' : 'sr-only',
-            uncategorized && !busy ? 'font-medium text-warning' : 'text-muted-foreground',
-          )}
+          className='sr-only'
         >
           {statusText()}
         </span>
-      </>
+      </div>
     </PropertyRow>
   );
 }
@@ -185,13 +176,15 @@ const SHORT_HINTS: Record<string, string> = {
   'From your history': 'History',
   'Checking other transactions…': 'Checking…',
   'Category not applicable': 'Not applicable',
+  'Categorization failed. Choose a category.': 'Failed',
+  'AI categorization is off. Choose a category.': 'AI off',
 };
 
 const HINT = 'text-label whitespace-nowrap text-muted-foreground after:content-[attr(data-text)]';
 
 /**
- * The category's source in the field's free space: whole, in short, or left out, never cut. Drawn as generated content,
- * so the field's text stays its category; the status line under the field says it to assistive tech.
+ * The category's source or state in the field's free space: whole, in short, or left out, never cut. Drawn as
+ * generated content, so the field's text stays its category; a status line beside the field says it to assistive tech.
  */
 function FieldHint({text}: {text: string}) {
   const short = text.startsWith('Waiting until') ? 'Waiting' : (SHORT_HINTS[text] ?? text);
