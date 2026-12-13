@@ -485,9 +485,10 @@ test.describe('Home sections', () => {
           ...consentEndingIn('00000000-0000-4000-8000-0000000000d3', 10),
           aspspName: 'Example Later Bank',
         },
-        // This evening.
         {
-          ...consentEndingIn('00000000-0000-4000-8000-0000000000d5', 0.25),
+          ...HOME_CONNECTION,
+          id: '00000000-0000-4000-8000-0000000000d5',
+          consentValidUntil: '2026-11-05T19:00:00.000Z',
           aspspName: 'Example Evening Bank',
         },
       ],
