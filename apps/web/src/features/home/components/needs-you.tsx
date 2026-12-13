@@ -90,6 +90,18 @@ function NeedRow({need}: {need: Need}) {
           filled
         />
       );
+    case 'ending':
+      return (
+        <Row
+          kind={need.kind}
+          icon={CircleAlert}
+          urgent
+          title={`Reconnect ${need.connection.aspspName}`}
+          detail={`Its access ends ${need.ends}`}
+          action={<Reconnect connection={need.connection} />}
+          filled
+        />
+      );
     case 'import':
       return (
         <Row

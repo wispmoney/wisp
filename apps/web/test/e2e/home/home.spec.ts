@@ -143,6 +143,12 @@ const due = (...dates: string[]) => ({
   due: dates.map((date) => ({date, amount: null, late: date < '2026-11-05'})),
 });
 
+const consentEndingIn = (id: string, days: number): BankConnection => ({
+  ...HOME_CONNECTION,
+  id,
+  consentValidUntil: new Date(HOME_NOW.getTime() + days * 24 * 60 * 60 * 1000).toISOString(),
+});
+
 test.describe('Home sections', () => {
   test.use({
     storageState: {cookies: [], origins: []},
@@ -166,8 +172,8 @@ test.describe('Home sections', () => {
     await expect(homePage.paceNote).toHaveText('About the same as usual by 5 Nov');
     await expect(homePage.balanceFigure).toHaveText('€24,300');
     await expect(homePage.balance).toHaveText(/^Balance€/);
-    // The phone bill on the 14th; the late energy bill and the rent on 1 December are not in it.
-    await expect(homePage.balanceNote).toHaveText('€15 due by 19 Nov');
+    // The late energy bill of €35 and the phone bill on the 14th; the rent on 1 December is not in it.
+    await expect(homePage.balanceNote).toHaveText('€50 due by 19 Nov');
     await expect(homePage.section('Needs you').getByRole('listitem')).toHaveText([
       '3 uncategorized transactionsChoose their categoriesCategorize',
     ]);
@@ -400,7 +406,7 @@ test.describe('Home sections', () => {
     await expect(homePage.section('Coming up')).toHaveCount(0);
   });
 
-  test('due by adds up the bills in the main currency, and Coming up shows six rows with the late ones as one', async ({
+  test('due by adds up the late and coming bills in the main currency, and Coming up shows six rows with the late ones as one', async ({
     page,
     homePage,
   }) => {
@@ -408,26 +414,32 @@ test.describe('Home sections', () => {
     const pound = {name: 'Example Abroad', currency: 'GBP', typicalAmount: '90.00'};
     let lists = recurringLists(
       [
-        {name: 'Example Late', thisMonth: due('2026-11-02', '2026-11-04')},
+        {name: 'Example Late', typicalAmount: '40.00', thisMonth: due('2026-11-02', '2026-11-04')},
         {
           name: 'Example Weekly',
           typicalAmount: '10.00',
           thisMonth: due('2026-11-05', '2026-11-12', '2026-11-19', '2026-11-26'),
         },
         {name: 'Example Gym', typicalAmount: '20.50', thisMonth: due('2026-11-06')},
-        {...pound, thisMonth: due('2026-11-07')},
+        {...pound, thisMonth: due('2026-11-03', '2026-11-07')},
         {name: 'Example Phone', thisMonth: due('2026-11-18')},
       ],
-      [{name: 'Example Employer', typicalAmount: '3000.00', thisMonth: due('2026-11-13')}],
+      [
+        {
+          name: 'Example Employer',
+          typicalAmount: '3000.00',
+          thisMonth: due('2026-11-01', '2026-11-13'),
+        },
+      ],
     );
     await page.route('**/recurring-series?**', (route) => fulfillJson(route, lists));
     await page.goto('/');
 
-    // Three weekly payments of €10, the gym's €20.50 and the phone's €15.
-    await expect(homePage.balanceNote).toHaveText('€66 due by 19 Nov');
+    // Two late payments of €40, three weekly ones of €10, the gym's €20.50 and the phone's €15.
+    await expect(homePage.balanceNote).toHaveText('€146 due by 19 Nov');
     const coming = homePage.section('Coming up');
     await expect(coming.getByRole('listitem')).toHaveText([
-      '2 late payments',
+      '4 late payments',
       'Example WeeklyToday€10.00',
       'Example GymTomorrow€20.50',
       'Example AbroadSat 7 Nov£90.00',
@@ -440,14 +452,40 @@ test.describe('Home sections', () => {
     await page.reload();
     await expect(coming.getByRole('listitem')).toHaveText(['Example AbroadSat 7 Nov£90.00']);
     await expect(homePage.balanceNote).toHaveText('Nothing due in EUR by 19 Nov');
+
+    for (const [late, note] of [
+      [recurringLists([{thisMonth: due('2026-11-04')}]), '€15 due by 19 Nov'],
+      [recurringLists([{...pound, thisMonth: due('2026-11-04')}]), 'Nothing due in EUR by 19 Nov'],
+      [recurringLists([], [{thisMonth: due('2026-11-04')}]), 'Nothing due soon'],
+    ] as const) {
+      lists = late;
+      await page.reload();
+      await expect(coming.getByRole('listitem')).toHaveText(['1 late payment']);
+      await expect(homePage.balanceNote).toHaveText(note);
+    }
   });
 
-  test('Needs you lists a bank to reconnect first, and Reconnect goes to the bank', async ({
+  test('Needs you lists a bank that stopped, then one whose access ends soon, and Reconnect goes to the bank', async ({
     page,
     homePage,
   }) => {
     await mockSyntheticHome(page, {
-      connections: [{...HOME_CONNECTION, status: 'EXPIRED', syncStatus: 'EXPIRED'}],
+      connections: [
+        {
+          ...consentEndingIn('00000000-0000-4000-8000-0000000000d1', 3),
+          aspspName: 'Sample Bank',
+          syncStatus: 'RATE_LIMITED',
+        },
+        // Refused by the bank before the date its access was to end.
+        {
+          ...consentEndingIn('00000000-0000-4000-8000-0000000000d2', 3),
+          syncStatus: 'EXPIRED',
+        },
+        {
+          ...consentEndingIn('00000000-0000-4000-8000-0000000000d3', 10),
+          aspspName: 'Example Later Bank',
+        },
+      ],
     });
     const bank = 'https://bank.example.com/authorize';
     await page.route(bank, (route) =>
@@ -462,11 +500,18 @@ test.describe('Home sections', () => {
     const needs = homePage.section('Needs you').getByRole('listitem');
     await expect(needs).toHaveText([
       'Reconnect Example BankIts access ended, so it no longer syncsReconnect',
+      'Reconnect Sample BankIts access ends in 3 daysReconnect',
       /^3 uncategorized/,
     ]);
-    await needs.first().getByRole('button', {name: 'Reconnect'}).click();
-    await expect(page).toHaveURL(bank);
-    expect(started).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
+    for (const index of [0, 1]) {
+      await page.goto('/');
+      await needs.nth(index).getByRole('button', {name: 'Reconnect'}).click();
+      await expect(page).toHaveURL(bank);
+    }
+    expect(started).toEqual([
+      {aspspName: 'Example Bank', aspspCountry: 'NL'},
+      {aspspName: 'Sample Bank', aspspCountry: 'NL'},
+    ]);
   });
 });
 
@@ -501,7 +546,7 @@ test.describe('Home navigation badges', () => {
     await expect(page).toHaveURL(/\/transactions/);
   });
 
-  test('without bank sync, a bank left from before flags nothing, asks for nothing and dates its balance', async ({
+  test('without bank sync, banks left from before flag nothing, ask for nothing and date their balance', async ({
     page,
     homePage,
   }) => {
@@ -511,7 +556,12 @@ test.describe('Home navigation badges', () => {
       syncStatus: 'EXPIRED',
       lastSuccessfulSyncAt: '2025-10-14T09:00:00.000Z',
     };
-    await mockSyntheticHome(page, {connections: [leftover]});
+    await mockSyntheticHome(page, {
+      connections: [
+        leftover,
+        {...consentEndingIn('00000000-0000-4000-8000-0000000000d4', 3), bankAccounts: []},
+      ],
+    });
     await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
     await page.goto('/');
 
@@ -525,11 +575,6 @@ test.describe('Home navigation badges', () => {
     await expect(homePage.balanceFigure).toHaveText('€24,300');
   });
 
-  const consentEndingIn = (id: string, days: number): BankConnection => ({
-    ...HOME_CONNECTION,
-    id,
-    consentValidUntil: new Date(HOME_NOW.getTime() + days * 24 * 60 * 60 * 1000).toISOString(),
-  });
   const expired: BankConnection = {
     ...HOME_CONNECTION,
     id: '00000000-0000-4000-8000-0000000000c9',
