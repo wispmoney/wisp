@@ -559,7 +559,7 @@ test.describe('on a touch phone', () => {
     const title = header.getByRole('heading', {name: 'Transactions', level: 1});
     const totals = page.getByTestId('transactions-totals-footer');
     const tabBar = page.getByTestId('app-tab-bar');
-    const scroller = page.locator('[data-page-scroller]');
+    const scroller = pageScroller(page);
     const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
     await expect(page.getByTestId('ledger-day-label').first()).toBeVisible();
     await expect(totals).toBeVisible();
@@ -764,7 +764,8 @@ test.describe('on an Android phone', () => {
     });
     expect(colours.page).not.toBe('rgba(0, 0, 0, 0)');
     expect(colours.bar).toBe(colours.page);
-    expect(await phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
+    // The new inset takes a frame or two to settle.
+    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
   });
 });
 

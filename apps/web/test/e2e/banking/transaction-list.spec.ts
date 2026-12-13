@@ -3040,14 +3040,14 @@ for (const theme of ['light', 'dark'] as const) {
             .evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
           expect(heading.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
           const field = inspector.getByRole('combobox', {name: 'Transaction category'});
-          const [edge, fill, warning] = await field.evaluate((element) => {
+          const [edge, warning] = await field.evaluate((element) => {
             const probe = document.createElement('span');
             probe.className = 'text-warning';
             element.append(probe);
             const colour = getComputedStyle(probe).color;
             probe.remove();
             const style = getComputedStyle(element);
-            return [style.borderTopColor, style.backgroundColor, colour];
+            return [style.borderTopColor, colour];
           });
           if (index === 2) {
             expect(edge, `uncategorized outline at ${width}px`).toBe(warning);
@@ -3059,15 +3059,18 @@ for (const theme of ['light', 'dark'] as const) {
             expect((await boxOf(control)).height).toBe((await boxOf(account)).height);
           } else expect(edge, `${figure} field edge at ${width}px`).not.toBe(warning);
           const clear = 'rgba(0, 0, 0, 0)';
-          expect(fill, `${figure} category fill at ${width}px`).toBe(clear);
+          // The click that opened the row can leave the pointer over a field.
+          await page.mouse.move(0, 0);
+          await expect(field, `${figure} category fill at ${width}px`).toHaveCSS(
+            'background-color',
+            clear,
+          );
           const quiet = [
             field,
             inspector.getByRole('textbox', {name: 'Note'}),
             inspector.getByRole('button', {name: 'Add tag'}),
           ];
           if (index === 1) {
-            // The click that opened the row can leave the pointer over a field.
-            await page.mouse.move(0, 0);
             for (const control of quiet) {
               await expect(control).toHaveCSS('background-color', clear);
               if (width < 1440) continue;
