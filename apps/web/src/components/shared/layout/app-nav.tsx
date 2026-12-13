@@ -311,7 +311,7 @@ export function AppPhoneHeader() {
       className='group/header z-10 flex min-h-12 shrink-0 items-center border-b border-transparent bg-background transition-colors duration-200 [--page-inset:--spacing(4)] has-data-stuck:border-border has-data-sub-page-bar:border-border has-data-sub-page-bar:px-1 has-[[data-frame-slot]:empty]:not-has-[[role=status]]:hidden motion-reduce:transition-none md:hidden'
     >
       <div ref={useContext(SetTopSlotContext)} data-frame-slot='' className='contents' />
-      <div className='ml-auto flex h-12 items-center self-start not-has-[[role=status]]:hidden group-not-has-data-sub-page-bar/header:pr-4'>
+      <div className='ml-auto flex h-12 items-center self-start not-has-[[role=status]]:hidden group-not-has-data-sub-page-bar/header:pr-4 group-has-data-sub-page-bar/header:h-11 group-has-data-sub-page-bar/header:self-center'>
         <OfflineStatus />
       </div>
     </header>

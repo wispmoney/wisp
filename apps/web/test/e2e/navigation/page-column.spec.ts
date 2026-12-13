@@ -134,17 +134,24 @@ for (const width of [320, 390]) {
   });
 }
 
-test("going offline on a 320px phone leaves Insights' title row its two lines", async ({page}) => {
-  await page.setViewportSize({width: 320, height: 844});
-  await mockPages(page);
-  await page.goto('/insights');
-  await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
-  const header = page.getByTestId('app-phone-header');
-  const before = await boxOf(header);
-  await page.context().setOffline(true);
-  await expect(header.getByRole('status')).toBeVisible();
-  expect(layoutShifts(before, await boxOf(header))).toEqual([]);
-});
+for (const [name, path] of [
+  ['Insights', '/insights'],
+  ['a category', '/insights/categories/GROCERIES'],
+] as const)
+  test(`going offline on a 320px phone keeps the height of the bar over ${name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 320, height: 844});
+    await mockPages(page);
+    await page.goto(path);
+    const header = page.getByTestId('app-phone-header');
+    await expect(header.getByRole('heading', {level: 1})).toBeVisible();
+    await expectLoaded(page);
+    const before = await boxOf(header);
+    await page.context().setOffline(true);
+    await expect(header.getByRole('status')).toBeVisible();
+    expect(layoutShifts(before, await boxOf(header))).toEqual([]);
+  });
 
 const titleAndFirstLine = (page: Page) =>
   page.locator('main h1').evaluate((heading) => {

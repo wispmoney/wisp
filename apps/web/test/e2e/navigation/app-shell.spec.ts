@@ -11,6 +11,7 @@ import {
   expectNoHorizontalOverflow,
   expectTheme,
   layoutShifts,
+  pageScroller,
   storeTheme,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
@@ -159,7 +160,7 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     if (label === 'Insights' || label === 'Recurring') {
       const [title, inside] = await Promise.all([
         boxOf(page.getByRole('heading', {level: 1})),
-        boxOf(page.locator('[data-page-scroller]')),
+        boxOf(pageScroller(page)),
       ]);
       expect({top: title.y - inside.y, left: title.x - inside.x}, label).toEqual({
         top: 24,
@@ -455,7 +456,7 @@ test.describe('on a tablet', () => {
 const phoneFrame = async (page: Page) => {
   const [header, scroller, tabBar] = await Promise.all([
     boxOf(page.getByTestId('app-phone-header')),
-    boxOf(page.locator('[data-page-scroller]')),
+    boxOf(pageScroller(page)),
     boxOf(page.getByTestId('app-tab-bar')),
   ]);
   return {
@@ -628,7 +629,7 @@ test.describe('on a touch phone', () => {
     const header = page.getByTestId('app-phone-header');
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();
     await expect(header).toBeHidden();
-    expect((await boxOf(page.locator('[data-page-scroller]'))).y).toBe(0);
+    expect((await boxOf(pageScroller(page))).y).toBe(0);
     await context.setOffline(true);
     await expect(header.getByRole('status')).toBeInViewport({ratio: 1});
     await context.setOffline(false);
