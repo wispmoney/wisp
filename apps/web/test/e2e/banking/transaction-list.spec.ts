@@ -3073,6 +3073,11 @@ for (const theme of ['light', 'dark'] as const) {
               if (width < 1440) continue;
               await control.hover();
               await expect(control).not.toHaveCSS('background-color', clear);
+              await page.mouse.move(0, 0);
+              await expect(control).toHaveCSS('background-color', clear);
+              await page.keyboard.press('Tab');
+              await control.focus();
+              await expect(control).not.toHaveCSS('background-color', clear);
             }
           }
           const summary = inspector.getByTestId('transaction-history');
@@ -3302,7 +3307,10 @@ for (const theme of ['light', 'dark'] as const) {
               const value = inspector.getByTestId('transaction-account').getByRole('definition');
               const tag = inspector.getByTestId('transaction-tags').getByRole('listitem').first();
               const dot = await boxOf(tag.locator('[aria-hidden]').first());
-              expect(Math.abs(dot.x - (await boxOf(value)).x), `tag at ${width}px`).toBeLessThan(1);
+              const {x} = await boxOf(value);
+              expect(Math.abs(dot.x - x), `tag at ${width}px`).toBeLessThan(1);
+              const icon = await boxOf(field.locator('svg').first());
+              expect(Math.abs(icon.x - x), `category icon at ${width}px`).toBeLessThan(1);
               expect(
                 await inspector.evaluate((element) => element.scrollWidth <= element.clientWidth),
               ).toBe(true);

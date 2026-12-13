@@ -147,7 +147,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   };
 
   const trigger = (
-    <Button variant='quiet' size='sm'>
+    <Button variant='quiet' size='sm' className='h-8'>
       {/* Cancels the icon's own blank edge. */}
       <Plus aria-hidden='true' className='-ml-0.75' />
       Add tag
