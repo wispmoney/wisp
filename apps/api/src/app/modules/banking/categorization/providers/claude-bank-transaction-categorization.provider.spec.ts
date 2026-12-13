@@ -869,7 +869,18 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 
 		it('sends the name and place of a payment in a foreign currency without its amount, rate or fees', async () => {
 			const {provider, create} = setup();
-			create.mockResolvedValue(merchantResponse([]));
+			create.mockResolvedValue(
+				merchantResponse([
+					{
+						correlationId: '0',
+						kind: 'BUSINESS',
+						brand: 'Example Shop',
+						company: null,
+						domain: 'shop.example.test',
+						domainConfident: true,
+					},
+				]),
+			);
 			const payment = toBankTransactionCategorizationInput(
 				createBankTransaction({
 					counterpartyName: 'Example Shop JPY 750 1EUR=160,25 JPY',
@@ -878,18 +889,16 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				}),
 			);
 
-			await provider
-				.identifyMerchants(
-					[
-						{
-							...merchant(),
-							name: toMerchantIdentificationName(payment)!,
-							location: toCategorizationSearch(payment)!.merchantLocation,
-						},
-					],
-					ACCOUNT_ID,
-				)
-				.catch(() => undefined);
+			await provider.identifyMerchants(
+				[
+					{
+						...merchant(),
+						name: toMerchantIdentificationName(payment)!,
+						location: toCategorizationSearch(payment)!.merchantLocation,
+					},
+				],
+				ACCOUNT_ID,
+			);
 
 			expect(JSON.parse(create.mock.calls[0][0].messages[0].content).merchants).toEqual([
 				{...merchant('0'), name: 'Example Shop', location: 'Sampletown Japan'},

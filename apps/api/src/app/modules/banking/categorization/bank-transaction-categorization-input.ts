@@ -52,19 +52,26 @@ const LONG_NUMERIC_IDENTIFIER_PATTERN = /\b\d{6,}\b/g;
 const REDACTED_IDENTIFIER_LABEL_PATTERN =
 	/\b(?:iban|bic|swift|account|acct|rekening|reference|ref|order|invoice|mandate|identifier|id|pas|nr|card|phone|telephone|mobile|tel|fax)\b(?:\s+(?:no\.?|number|num|nr\.?))?\s*[:#=_-]?\s*\[REDACTED\]/gi;
 const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
-const CURRENCY = `(?:${Intl.supportedValuesOf('currency').join('|')})`;
-const WHOLE_NUMBER = String.raw`\d[\d.,]*(?:[ '’]\d{3}(?!\d)[\d.,]*)*`;
-const DECIMAL_NUMBER = String.raw`${WHOLE_NUMBER}[.,]\d+`;
-// Numbers with decimals go first: in "14U32 USD 50.00" the currency belongs to the number after it.
-const AMOUNT_PATTERNS = [DECIMAL_NUMBER, WHOLE_NUMBER].flatMap((number) => [
-	new RegExp(String.raw`(?:\b${CURRENCY}|[€$£¥])\s?${number}`, 'g'),
-	new RegExp(String.raw`(?<![\d.,])${number}\s?(?:${CURRENCY}\b|[€$£¥])`, 'g'),
-]);
+// After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees.
+const COUNTRY_LABEL_PATTERN = /(?:^|[,\s])Land\s*:\s*/i;
+// A name such as "EXAMPLE LAND: THE PARK" has no country code after the label.
+const COUNTRY_TAIL_PATTERN = /(?:^|[,\s])Land\s*:\s*([A-Z]{3})\b.*$/i;
 // "1 EUR=1.0948 USD" and the fees after it.
 const EXCHANGE_RATE_TAIL_PATTERN = /\b\d+\s?[A-Z]{3}\s?=.*$/;
-// After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees. A name
-// such as "Example Land: Indoor Park" has no country code there.
-const CARD_COUNTRY_TAIL_PATTERN = /(?:^|[,\s])L(?:and|AND)\s*:\s*([A-Z]{3})(?:\s*$|\s+[A-Z]{3}\s?[\d[].*$)/;
+const GROUPED_DIGITS = String.raw`\d+(?:[ '’]\d{3}(?!\d))*`;
+// An amount, rate, fee or date, whatever stands beside it: merchant names hardly ever hold a decimal number.
+const DECIMAL_NUMBER_PATTERN = new RegExp(String.raw`${GROUPED_DIGITS}(?:[.,]\d+)+`, 'g');
+// Codes that are also words in merchant names ("24/7 ALL ACCESS", "TOP 40"); their amounts are printed with decimals.
+const WORD_CURRENCY_CODES = new Set(['ALL', 'BAM', 'COP', 'CUP', 'GEL', 'MAD', 'MOP', 'PEN', 'SOS', 'TOP', 'TRY']);
+const CURRENCY = `(?:${Intl.supportedValuesOf('currency')
+	.filter((code) => !WORD_CURRENCY_CODES.has(code))
+	.join('|')})`;
+// A currency between two numbers takes both, since either can be the amount.
+const WHOLE_AMOUNT_PATTERN = new RegExp(
+	String.raw`(?:${GROUPED_DIGITS}\s?)?(?:(?<!\p{L})${CURRENCY}|\p{Sc})\s?[-+]?${GROUPED_DIGITS}|${GROUPED_DIGITS}\s?(?:${CURRENCY}\b|\p{Sc})`,
+	'gu',
+);
+const CURRENCY_PATTERN = new RegExp(String.raw`\b${CURRENCY}\b|\p{Sc}`, 'gu');
 
 type BankTransactionCategorizationTransaction = Pick<
 	BankTransaction,
@@ -170,13 +177,13 @@ function getWebSearchMerchantDetails(input: BankTransactionCategorizationInput):
 		normalizeNullableText(input.bankTransactionDescription);
 	const providerLocation = formatBankTransactionLocation(input.merchantLocation);
 	if (providerLocation) return {merchantName, merchantLocation: providerLocation, merchantCountry: null};
-	const place = description?.replace(/\s+/g, ' ').match(CARD_LOCATION_PATTERN)?.[1]?.trim() ?? null;
-	const countryCode = place?.match(CARD_COUNTRY_TAIL_PATTERN)?.[1];
+	const [place, afterLabel] =
+		description?.replace(/\s+/g, ' ').match(CARD_LOCATION_PATTERN)?.[1]?.split(COUNTRY_LABEL_PATTERN) ?? [];
 
 	return {
 		merchantName,
-		merchantLocation: place,
-		merchantCountry: countryCode ? countryNameFromAlpha3(countryCode) : null,
+		merchantLocation: normalizeNullableText(place),
+		merchantCountry: countryNameFromAlpha3(afterLabel?.match(/^[A-Z]{3}\b/i)?.[0] ?? ''),
 	};
 }
 
@@ -286,11 +293,7 @@ function sanitizeWebSearchMerchantName(
 				.replace(EMAIL_PATTERN, ' ')
 				.replace(DOMAIN_PATTERN, (domain) => domain.replace(/\/.*$/, ''))
 		: normalized.replace(URL_PATTERN, ' ').replace(EMAIL_PATTERN, ' ').replace(DOMAIN_PATTERN, ' ');
-	const withoutPaymentTail = withoutAddresses
-		.replace(/\s+/g, ' ')
-		.replace(CARD_COUNTRY_TAIL_PATTERN, ' ')
-		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ');
-	const sanitized = AMOUNT_PATTERNS.reduce((text, pattern) => text.replace(pattern, ' '), withoutPaymentTail)
+	const sanitized = withoutAmounts(withoutAddresses.replace(/\s+/g, ' '))
 		.replace(IBAN_PATTERN, ' ')
 		.replace(LABELED_MIXED_ALPHANUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(LABELED_NUMERIC_MIXED_IDENTIFIER_PATTERN, ' ')
@@ -307,6 +310,14 @@ function sanitizeWebSearchMerchantName(
 		.trim();
 
 	return sanitized.length > 0 ? truncate(sanitized, MAX_WEB_SEARCH_MERCHANT_NAME_LENGTH) : null;
+}
+
+function withoutAmounts(text: string): string {
+	const withoutTail = text
+		.replace(COUNTRY_TAIL_PATTERN, (tail, code: string) => (countryNameFromAlpha3(code) ? ' ' : tail))
+		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ');
+	const withoutNumbers = withoutTail.replace(DECIMAL_NUMBER_PATTERN, ' ').replace(WHOLE_AMOUNT_PATTERN, ' ');
+	return withoutNumbers === withoutTail ? withoutTail : withoutNumbers.replace(CURRENCY_PATTERN, ' ');
 }
 
 function containsSearchTerm(value: string, term: string): boolean {
