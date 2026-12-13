@@ -64,7 +64,7 @@ describe('BraveWebSearchClient', () => {
 			createBankTransaction({
 				counterpartyName: null,
 				description:
-					'BEA, Google Pay Example Shop,PAS999 NR:TEST12345, 04.09.26/19:00 Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP KOSTEN EUR0,15 ACHTERAF BEREKEND',
+					'BEA, Google Pay Example Shop Ref:ABC123,Order:XYZ456,PAS999 NR:TEST12345, 04.09.26/19:00 Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP KOSTEN EUR0,15 ACHTERAF BEREKEND',
 			}),
 		);
 

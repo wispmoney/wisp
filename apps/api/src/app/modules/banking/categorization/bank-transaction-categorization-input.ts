@@ -54,8 +54,9 @@ const REDACTED_IDENTIFIER_LABEL_PATTERN =
 const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
 // After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees.
 const COUNTRY_LABEL_PATTERN = /(?:^|[,\s])Land\s*:\s*/i;
-// A name such as "EXAMPLE LAND: CAN DO" has no amount after the three letters.
-const COUNTRY_TAIL_PATTERN = /(?:^|[,\s])L(?:and|AND)\s*:\s*[A-Z]{3}\b(?:\s*$|.*[\d[].*$)/;
+// A name such as "Example Land: The 2nd Floor" has no amount right after the three letters.
+const COUNTRY_TAIL_PATTERN =
+	/(?:^|[,\s])Land\s*:\s*[A-Z]{3}(?:\s*$|\s+(?:[A-Z]{3}\s?)?[-+−]?[.,]?(?:\d[\d.,]*(?![\d.,\p{L}])|\[REDACTED\]).*$)/iu;
 // "1 EUR=1.0948 USD" and the fees after it.
 const EXCHANGE_RATE_TAIL_PATTERN = /\b\d+\s?[A-Z]{3}\s?=.*$/;
 const GROUPED_DIGITS = String.raw`\d+(?:[ '’]\d{3}(?!\d))*`;
@@ -86,7 +87,7 @@ const CURRENCY = `(?:${Intl.supportedValuesOf('currency')
 	.join('|')})`;
 // A currency between two numbers takes both, since either can be the amount.
 const WHOLE_AMOUNT_PATTERN = new RegExp(
-	String.raw`(?:${GROUPED_DIGITS}\s?)?(?:(?<!\p{L})${CURRENCY}|\p{Sc})\s?[:=]?\s?[-+]?${GROUPED_DIGITS}|${GROUPED_DIGITS}\s?(?:${CURRENCY}\b|\p{Sc})`,
+	String.raw`(?:${GROUPED_DIGITS}\s?)?(?:(?<!\p{L})${CURRENCY}|\p{Sc})\s?[:=]?\s?[-+−]?[.,]?${GROUPED_DIGITS}|${GROUPED_DIGITS}\s?(?:${CURRENCY}\b|\p{Sc})`,
 	'giu',
 );
 const CURRENCY_PATTERN = new RegExp(String.raw`\b${CURRENCY}\b|\p{Sc}`, 'gu');
@@ -312,7 +313,7 @@ function sanitizeWebSearchMerchantName(
 				.replace(DOMAIN_PATTERN, (domain) => domain.replace(/\/.*$/, ''))
 		: normalized.replace(URL_PATTERN, ' ').replace(EMAIL_PATTERN, ' ').replace(DOMAIN_PATTERN, ' ');
 	const singleSpaced = withoutAddresses.replace(/\s+/g, ' ');
-	const withoutNumbers = singleSpaced
+	const redacted = singleSpaced
 		.replace(COUNTRY_TAIL_PATTERN, ' ')
 		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ')
 		.replace(IBAN_PATTERN, ' ')
@@ -326,7 +327,7 @@ function sanitizeWebSearchMerchantName(
 		.replace(DECIMAL_NUMBER_PATTERN, ' ')
 		.replace(WHOLE_AMOUNT_PATTERN, ' ');
 	// A currency is bank text only where a number went; a name such as "SEK Travel" keeps it.
-	const sanitized = (withoutNumbers === singleSpaced ? singleSpaced : withoutNumbers.replace(CURRENCY_PATTERN, ' '))
+	const sanitized = (redacted === singleSpaced ? singleSpaced : redacted.replace(CURRENCY_PATTERN, ' '))
 		.replace(/\[REDACTED\]/gi, ' ')
 		.replace(LONG_DIGIT_PATTERN, ' ')
 		.replace(/(?:^|\s)\.{1,}(?=\s|$)/g, ' ')
