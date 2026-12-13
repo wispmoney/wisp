@@ -5,7 +5,7 @@ import {toast} from 'sonner';
 
 import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
-import {PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {PROPERTY_FIELD, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {fieldVariants} from '@/components/ui/field';
@@ -73,7 +73,7 @@ function Note({transaction}: {transaction: BankTransaction}) {
 
   return (
     <PropertyRow label='Note' htmlFor={id} align='start'>
-      <div className='relative'>
+      <div className={cn('relative', PROPERTY_FIELD)}>
         <textarea
           id={id}
           value={draft}
@@ -91,7 +91,7 @@ function Note({transaction}: {transaction: BankTransaction}) {
             if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save();
           }}
           className={cn(
-            fieldVariants({variant: 'muted'}),
+            fieldVariants({variant: 'quiet'}),
             'block field-sizing-content min-h-8 w-full resize-none py-1.25 text-base wrap-anywhere placeholder:text-body placeholder:text-muted-foreground max-md:placeholder:leading-6 max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
             FIELD_SAVE_STATE_ROOM,
           )}
@@ -147,12 +147,9 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   };
 
   const trigger = (
-    <Button
-      variant='outline'
-      size='sm'
-      className='h-8 rounded-full border-transparent bg-muted font-normal text-muted-foreground hover:bg-accent hover:text-foreground max-sm:h-11 pointer-coarse:h-11'
-    >
-      <Plus aria-hidden='true' />
+    <Button variant='quiet' size='sm' className='h-8'>
+      {/* Cancels the icon's own blank edge. */}
+      <Plus aria-hidden='true' className='-ml-0.75' />
       Add tag
     </Button>
   );
@@ -167,7 +164,8 @@ function Tags({transaction}: {transaction: BankTransaction}) {
 
   return (
     <PropertyRow label='Tags' align='start' data-testid='transaction-tags'>
-      <ul aria-label='Tags' className='flex flex-wrap gap-2'>
+      {/* A pill's padding to the left, so its dot or icon lines up with the other rows' values. */}
+      <ul aria-label='Tags' className='-ml-2.5 flex flex-wrap items-center gap-2'>
         {transaction.tags.map((tag) => (
           <li key={tag.id} className='min-w-0'>
             <TagPill tag={tag} size='field'>

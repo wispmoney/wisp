@@ -4,7 +4,7 @@ import {toast} from 'sonner';
 
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {PickerTrigger} from '@/components/shared/picker-trigger';
-import {PropertyRow} from '@/components/shared/property-list';
+import {PROPERTY_FIELD, PropertyRow} from '@/components/shared/property-list';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
@@ -59,11 +59,12 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       return sourceLabel ?? statusLabel;
     return statusLabel;
   };
-  // A message that asks the owner to act gets its own line; any other state sits quietly inside the field.
+  // A re-check that left its old category asks the owner to act, so it gets its own line; any other state sits quietly
+  // inside the field. An uncategorized row's field already asks for a category.
   const needsAction =
     !busy &&
-    (uncategorized ||
-      transaction.categoryStatus === 'FAILED' ||
+    !uncategorized &&
+    (transaction.categoryStatus === 'FAILED' ||
       (transaction.categoryStatus === 'SKIPPED' && !sourceLabel));
   const sheet = !useHasRail();
 
@@ -105,7 +106,12 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   };
   const triggerValue = () => {
     if (selectedCategory)
-      return <BankTransactionCategoryOption category={selectedCategory} tileClassName='size-5' />;
+      return (
+        <BankTransactionCategoryOption
+          category={selectedCategory}
+          tileClassName='-ml-0.75 size-5'
+        />
+      );
     if (uncategorized)
       return <span className='truncate text-muted-foreground'>Choose a category</span>;
     return (
@@ -117,6 +123,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   };
   const trigger = (
     <PickerTrigger
+      variant='quiet'
       id={selectId}
       aria-expanded={open}
       aria-label='Transaction category'
@@ -125,7 +132,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       className={cn(uncategorized && 'border-warning')}
     >
       {triggerValue()}
-      {!needsAction && <FieldHint text={statusText()} />}
+      {(!uncategorized || busy) && !needsAction && <FieldHint text={statusText()} />}
     </PickerTrigger>
   );
 
@@ -136,7 +143,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       align='start'
       data-testid='bank-transaction-category-control'
     >
-      <>
+      <div className={PROPERTY_FIELD}>
         {sheet ? (
           <BankTransactionCategorySheet
             trigger={trigger}
@@ -168,14 +175,13 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
           role='status'
           aria-live='polite'
           data-testid='bank-transaction-category-status'
-          className={cn(
-            needsAction ? 'mt-1 block px-3 text-label' : 'sr-only',
-            uncategorized && !busy ? 'font-medium text-warning' : 'text-muted-foreground',
-          )}
+          className={
+            needsAction ? 'mt-1 block px-3.25 text-label text-muted-foreground' : 'sr-only'
+          }
         >
           {statusText()}
         </span>
-      </>
+      </div>
     </PropertyRow>
   );
 }

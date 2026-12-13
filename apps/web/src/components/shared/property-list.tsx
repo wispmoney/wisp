@@ -14,6 +14,9 @@ export const GROUP_LINE =
 /** A properties panel value's height, a field's (44px on touch), so every row is as tall as one with a field. */
 export const PROPERTY_VALUE_HEIGHT = 'min-h-8 max-sm:min-h-11 pointer-coarse:min-h-11';
 
+/** Wraps a row's field: its box starts early by its padding and border, so its text lines up with the other rows' values. */
+export const PROPERTY_FIELD = '-ml-[calc(--spacing(3)+1px)] min-w-0';
+
 type PropertyHeaderProps = {
   /** What the panel shows, as an icon and a label ("Transaction") above the amount. */
   kind?: {icon: LucideIcon; label: string};

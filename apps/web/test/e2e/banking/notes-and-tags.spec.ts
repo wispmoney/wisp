@@ -478,6 +478,12 @@ test.describe('notes and tags', () => {
       await expectNoHorizontalOverflow(page);
       const box = await tags.boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+      const value = await sheet
+        .getByTestId('transaction-account')
+        .getByRole('definition')
+        .boundingBox();
+      const dot = await tags.locator('li').first().locator('[aria-hidden]').first().boundingBox();
+      expect(Math.abs(dot!.x - value!.x), "a tag's dot lines up with the values").toBeLessThan(1);
 
       await addTag.click();
       await expect(picker).toBeVisible();

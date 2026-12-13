@@ -23,7 +23,7 @@ export function PickerTrigger({
 }: Omit<ComponentProps<'button'>, 'type' | 'role'> & {
   busy?: boolean;
   /** `outline` in a form of other fields; `text` at the end of a group's heading line, beside no other field. */
-  variant?: 'muted' | 'outline' | 'text';
+  variant?: 'muted' | 'outline' | 'quiet' | 'text';
 }) {
   return (
     <button
@@ -38,6 +38,7 @@ export function PickerTrigger({
         variant === 'text' ? FIELD_AS_TEXT : fieldVariants({variant}),
         'group flex min-w-0 items-center justify-between gap-2 text-left hover:bg-accent aria-disabled:cursor-not-allowed aria-disabled:not-has-data-saving:opacity-50',
         variant !== 'text' && 'h-8 text-body data-[state=open]:border-ring',
+        variant === 'quiet' && 'data-[state=open]:bg-muted',
         className,
       )}
       {...props}

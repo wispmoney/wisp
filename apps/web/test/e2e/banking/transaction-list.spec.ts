@@ -36,6 +36,7 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
+  fieldTextStart,
   isRound,
   pageScroller,
   storeTheme,
@@ -1142,6 +1143,11 @@ test('a row that keeps its category says when its re-check failed; a row skipped
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
   await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
   await expect(status).toHaveText('Categorization failed. Choose a category.');
+  const field = rail.getByRole('combobox', {name: 'Transaction category'});
+  await animationsSettled(rail);
+  const [statusBox, fieldBox] = [await boxOf(status), await boxOf(field)];
+  expect(statusBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
+  expect(statusBox.width).toBeGreaterThan(100);
 
   await page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByRole('button').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
@@ -3033,7 +3039,6 @@ for (const theme of ['light', 'dark'] as const) {
             .first()
             .evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
           expect(heading.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
-          // Only an uncategorized row outlines its category field, in the colour of the words under it.
           const field = inspector.getByRole('combobox', {name: 'Transaction category'});
           const [edge, fill, warning] = await field.evaluate((element) => {
             const probe = document.createElement('span');
@@ -3049,12 +3054,32 @@ for (const theme of ['light', 'dark'] as const) {
             await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText(
               'Uncategorized',
             );
-            await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveCSS(
-              'color',
-              warning,
-            );
+            const control = inspector.getByTestId('bank-transaction-category-control');
+            const account = inspector.getByTestId('transaction-account');
+            expect((await boxOf(control)).height).toBe((await boxOf(account)).height);
           } else expect(edge, `${figure} field edge at ${width}px`).not.toBe(warning);
-          expect(fill).not.toBe('rgba(0, 0, 0, 0)');
+          const clear = 'rgba(0, 0, 0, 0)';
+          expect(fill, `${figure} category fill at ${width}px`).toBe(clear);
+          const quiet = [
+            field,
+            inspector.getByRole('textbox', {name: 'Note'}),
+            inspector.getByRole('button', {name: 'Add tag'}),
+          ];
+          if (index === 1) {
+            // The click that opened the row can leave the pointer over a field.
+            await page.mouse.move(0, 0);
+            for (const control of quiet) {
+              await expect(control).toHaveCSS('background-color', clear);
+              if (width < 1440) continue;
+              await control.hover();
+              await expect(control).not.toHaveCSS('background-color', clear);
+              await page.mouse.move(0, 0);
+              await expect(control).toHaveCSS('background-color', clear);
+              await page.keyboard.press('Tab');
+              await control.focus();
+              await expect(control).not.toHaveCSS('background-color', clear);
+            }
+          }
           const summary = inspector.getByTestId('transaction-history');
           const merchantLink = inspector.getByTestId('merchant-link');
           const seriesLink = inspector.getByTestId('recurring-series');
@@ -3275,6 +3300,41 @@ for (const theme of ['light', 'dark'] as const) {
           await expect(leftOut).toHaveText('Leave out of totals');
           leftOutHeights.push((await boxOf(leftOut)).height);
           await expectNoHorizontalOverflow(page);
+          // Last, as switching the text size back redraws the charts.
+          if (index === 0) {
+            const dotLinedUp = async () => {
+              await animationsSettled(inspector);
+              const value = inspector.getByTestId('transaction-account').getByRole('definition');
+              const tag = inspector.getByTestId('transaction-tags').getByRole('listitem').first();
+              const dot = await boxOf(tag.locator('[aria-hidden]').first());
+              const {x} = await boxOf(value);
+              expect(Math.abs(dot.x - x), `tag at ${width}px`).toBeLessThan(1);
+              const icon = await boxOf(field.locator('svg').first());
+              expect(Math.abs(icon.x - x), `category icon at ${width}px`).toBeLessThan(1);
+              expect(
+                await inspector.evaluate((element) => element.scrollWidth <= element.clientWidth),
+              ).toBe(true);
+            };
+            await dotLinedUp();
+            await atLargeText(page, dotLinedUp);
+          }
+          if (index === 2) {
+            const account = inspector.getByTestId('transaction-account');
+            const linedUp = async () => {
+              await animationsSettled(inspector);
+              const value = (await boxOf(account.getByRole('definition'))).x;
+              const note = inspector.getByRole('textbox', {name: 'Note'});
+              const plus = inspector.getByRole('button', {name: 'Add tag'}).locator('svg path');
+              for (const [what, x] of [
+                ['category', (await boxOf(field.getByText('Choose a category'))).x],
+                ['note', await fieldTextStart(note)],
+                ['Add tag', (await boxOf(plus.first())).x],
+              ] as const)
+                expect(Math.abs(x - value), `${what} text at ${width}px`).toBeLessThan(1);
+            };
+            await linedUp();
+            await atLargeText(page, linedUp);
+          }
           await page.keyboard.press('Escape');
           await expect(page).not.toHaveURL(/transactionId/);
         }
