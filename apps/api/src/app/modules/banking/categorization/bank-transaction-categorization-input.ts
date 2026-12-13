@@ -54,22 +54,40 @@ const REDACTED_IDENTIFIER_LABEL_PATTERN =
 const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
 // After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees.
 const COUNTRY_LABEL_PATTERN = /(?:^|[,\s])Land\s*:\s*/i;
-// A name such as "EXAMPLE LAND: THE PARK" has no country code after the label.
-const COUNTRY_TAIL_PATTERN = /(?:^|[,\s])Land\s*:\s*([A-Z]{3})\b.*$/i;
+// A name such as "EXAMPLE LAND: CAN DO" has no amount after the three letters.
+const COUNTRY_TAIL_PATTERN = /(?:^|[,\s])L(?:and|AND)\s*:\s*[A-Z]{3}\b(?:\s*$|.*[\d[].*$)/;
 // "1 EUR=1.0948 USD" and the fees after it.
 const EXCHANGE_RATE_TAIL_PATTERN = /\b\d+\s?[A-Z]{3}\s?=.*$/;
 const GROUPED_DIGITS = String.raw`\d+(?:[ '’]\d{3}(?!\d))*`;
-// An amount, rate, fee or date, whatever stands beside it: merchant names hardly ever hold a decimal number.
-const DECIMAL_NUMBER_PATTERN = new RegExp(String.raw`${GROUPED_DIGITS}(?:[.,]\d+)+`, 'g');
-// Codes that are also words in merchant names ("24/7 ALL ACCESS", "TOP 40"); their amounts are printed with decimals.
-const WORD_CURRENCY_CODES = new Set(['ALL', 'BAM', 'COP', 'CUP', 'GEL', 'MAD', 'MOP', 'PEN', 'SOS', 'TOP', 'TRY']);
+// An amount, rate, fee or date, whatever stands beside it: merchant names hardly ever hold a decimal number. Identifier
+// redaction can have taken one side of the point already.
+const DECIMAL_NUMBER_PATTERN = new RegExp(
+	String.raw`(?:${GROUPED_DIGITS}|(?<![\p{L}\d]))(?:[.,](?:\d+|\[REDACTED\]))+`,
+	'gu',
+);
+// Codes that are also words or names in merchant names ("24/7 ALL ACCESS", "TOP 40"); their amounts are printed with decimals.
+const WORD_CURRENCY_CODES = new Set([
+	'ALL',
+	'BAM',
+	'BOB',
+	'COP',
+	'CUP',
+	'GEL',
+	'MAD',
+	'MOP',
+	'PEN',
+	'RON',
+	'SOS',
+	'TOP',
+	'TRY',
+]);
 const CURRENCY = `(?:${Intl.supportedValuesOf('currency')
 	.filter((code) => !WORD_CURRENCY_CODES.has(code))
 	.join('|')})`;
 // A currency between two numbers takes both, since either can be the amount.
 const WHOLE_AMOUNT_PATTERN = new RegExp(
-	String.raw`(?:${GROUPED_DIGITS}\s?)?(?:(?<!\p{L})${CURRENCY}|\p{Sc})\s?[-+]?${GROUPED_DIGITS}|${GROUPED_DIGITS}\s?(?:${CURRENCY}\b|\p{Sc})`,
-	'gu',
+	String.raw`(?:${GROUPED_DIGITS}\s?)?(?:(?<!\p{L})${CURRENCY}|\p{Sc})\s?[:=]?\s?[-+]?${GROUPED_DIGITS}|${GROUPED_DIGITS}\s?(?:${CURRENCY}\b|\p{Sc})`,
+	'giu',
 );
 const CURRENCY_PATTERN = new RegExp(String.raw`\b${CURRENCY}\b|\p{Sc}`, 'gu');
 
@@ -293,16 +311,23 @@ function sanitizeWebSearchMerchantName(
 				.replace(EMAIL_PATTERN, ' ')
 				.replace(DOMAIN_PATTERN, (domain) => domain.replace(/\/.*$/, ''))
 		: normalized.replace(URL_PATTERN, ' ').replace(EMAIL_PATTERN, ' ').replace(DOMAIN_PATTERN, ' ');
-	const sanitized = withoutAmounts(withoutAddresses.replace(/\s+/g, ' '))
+	const singleSpaced = withoutAddresses.replace(/\s+/g, ' ');
+	const withoutNumbers = singleSpaced
+		.replace(COUNTRY_TAIL_PATTERN, ' ')
+		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ')
 		.replace(IBAN_PATTERN, ' ')
 		.replace(LABELED_MIXED_ALPHANUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(LABELED_NUMERIC_MIXED_IDENTIFIER_PATTERN, ' ')
 		.replace(LABELED_GROUPED_NUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(LABELED_IDENTIFIER_PATTERN, ' ')
 		.replace(REDACTED_IDENTIFIER_LABEL_PATTERN, ' ')
-		.replace(/\[REDACTED\]/gi, ' ')
 		.replace(FORMATTED_NUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(UNLABELED_ALPHANUMERIC_IDENTIFIER_PATTERN, ' ')
+		.replace(DECIMAL_NUMBER_PATTERN, ' ')
+		.replace(WHOLE_AMOUNT_PATTERN, ' ');
+	// A currency is bank text only where a number went; a name such as "SEK Travel" keeps it.
+	const sanitized = (withoutNumbers === singleSpaced ? singleSpaced : withoutNumbers.replace(CURRENCY_PATTERN, ' '))
+		.replace(/\[REDACTED\]/gi, ' ')
 		.replace(LONG_DIGIT_PATTERN, ' ')
 		.replace(/(?:^|\s)\.{1,}(?=\s|$)/g, ' ')
 		.replace(/[,:;|]+/g, ' ')
@@ -310,14 +335,6 @@ function sanitizeWebSearchMerchantName(
 		.trim();
 
 	return sanitized.length > 0 ? truncate(sanitized, MAX_WEB_SEARCH_MERCHANT_NAME_LENGTH) : null;
-}
-
-function withoutAmounts(text: string): string {
-	const withoutTail = text
-		.replace(COUNTRY_TAIL_PATTERN, (tail, code: string) => (countryNameFromAlpha3(code) ? ' ' : tail))
-		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ');
-	const withoutNumbers = withoutTail.replace(DECIMAL_NUMBER_PATTERN, ' ').replace(WHOLE_AMOUNT_PATTERN, ' ');
-	return withoutNumbers === withoutTail ? withoutTail : withoutNumbers.replace(CURRENCY_PATTERN, ' ');
 }
 
 function containsSearchTerm(value: string, term: string): boolean {

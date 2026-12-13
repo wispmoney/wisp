@@ -438,28 +438,38 @@ describe('bank transaction categorization input', () => {
 	});
 
 	it.each([
-		'BEA, SQ*,PAS999 NR:TEST12345, 04.09.26/19:00 Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP',
-		'EXAMPLE SHOP >SAMPLETOWN 06.10.2026 14U32 USD 50.00 1 EUR=1.234 USD',
-		'Example Shop 1.234,56 USD Sampletown',
-		'Example Shop €12.50 Sampletown',
-		'Example Shop EUR12,50 Sampletown',
-		'EXAMPLE SHOP >SAMPLETOWN 06.10.2026 14U32 JPY 750 1 EUR=160.25 JPY',
-		'Example Shop KWD 12.345 Sampletown',
-		'Example Shop USD 1 250.50 Sampletown',
-		'Example Shop 750 JPY Sampletown',
-		'Example Shop Sampletown USD 50,00 Koers 1,234',
-		'Example Shop 75 USD 2.50 EUR Sampletown',
-		'Example Shop GBP -250 Sampletown',
-		'Example Shop ₹78.50 Sampletown',
-		'Example Shop ₹780 Sampletown',
-		'Example Shop 12,50 EUR 3 Sampletown',
-		'Example Shop Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP\nECB Koers=5,23 OPSLAG=1,78% KOSTEN EUR0,15',
-	])('keeps the amount and exchange rate of %j out of the search and keeps the place', (description) => {
+		[
+			'BEA, SQ*,PAS999 NR:TEST12345, 04.09.26/19:00 Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP',
+			'BEA SQ* 00 Sampletown United Kingdom',
+		],
+		['EXAMPLE SHOP >SAMPLETOWN 06.10.2026 14U32 USD 50.00 1 EUR=1.234 USD', 'EXAMPLE SHOP >SAMPLETOWN'],
+		['EXAMPLE SHOP >SAMPLETOWN 06.10.2026 14U32 JPY 750 1 EUR=160.25 JPY', 'EXAMPLE SHOP >SAMPLETOWN'],
+		['Example Shop 1.234,56 USD Sampletown', 'Example Shop Sampletown'],
+		['Example Shop €12.50 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop EUR12,50 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop KWD 12.345 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop USD 1 250.50 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop 750 JPY Sampletown', 'Example Shop Sampletown'],
+		['Example Shop 75 USD 2.50 EUR Sampletown', 'Example Shop Sampletown'],
+		['Example Shop GBP -250 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop ₹78.50 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop ₹780 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop usd 75 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop USD .50 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop JPY: 750 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop 555.010-123 Sampletown', 'Example Shop Sampletown'],
+		[
+			'Example Shop Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP\nECB Koers=5,23 OPSLAG=1,78% KOSTEN EUR0,15',
+			'Example Shop Sampletown',
+		],
+		['Example Shop Sampletown, Land: QQQ USD 12,00 1EUR=1,1000 USD', 'Example Shop Sampletown'],
+		['Example Shop 12,50 EUR 3 Sampletown', 'Example Shop Sampletown'],
+		['Example Shop Sampletown USD 50,00 Koers 1,234', 'Example Shop Sampletown Koers'],
+		['Example Shop Sampletown Koers 160,234567', 'Example Shop Sampletown Koers'],
+	])('searches %j as %j, without its amounts, rates and references', (description, searchQuery) => {
 		const input = toBankTransactionCategorizationInput(createTransaction({counterpartyName: null, description}));
 
-		const query = toCategorizationSearch(input)?.searchQuery;
-		expect(query).toMatch(/sampletown/i);
-		expect(query).not.toMatch(/20|50|12|56|15|23|78|\d{3}|75|USD|GBP|EUR|JPY|KWD|€|₹|land|opslag/i);
+		expect(toCategorizationSearch(input)?.searchQuery).toBe(searchQuery);
 	});
 
 	it('names the place once when the merchant name already holds it', () => {
@@ -648,6 +658,10 @@ describe('bank transaction categorization input', () => {
 		['Example-shop.com', null, 'Example-shop.com'],
 		['www.example-shop.com/orders/ABC123456 via Example Pay', null, 'example-shop.com via Example Pay'],
 		['EXAMPLE LAND: THE INDOOR PARK', null, 'EXAMPLE LAND THE INDOOR PARK'],
+		['EXAMPLE LAND: CAN DO IT', null, 'EXAMPLE LAND CAN DO IT'],
+		['Example Land: Can You Escape 2', null, 'Example Land Can You Escape 2'],
+		['SEK Travel Sampletown', null, 'SEK Travel Sampletown'],
+		['BOB 24 Example Shop', null, 'BOB 24 Example Shop'],
 		['Card payment', 'Example Shop Land: GBR GBP 20,00 1EUR=0,8450 GBP\nKoers=5,23 OPSLAG=1,78%', 'Example Shop'],
 		['04.09.26 KFC Sampletown', null, 'KFC Sampletown'],
 		['Example 24/7 ALL ACCESS FITNESS', null, 'Example 24/7 ALL ACCESS FITNESS'],
