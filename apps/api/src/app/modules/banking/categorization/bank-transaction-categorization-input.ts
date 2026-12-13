@@ -6,6 +6,7 @@ import {formatBankTransactionLocation, normalizeBankTransactionLocation} from '.
 import {normalizeBankTransactionType} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {truncate} from '../banking.utils';
+import {countryNameFromAlpha3} from '../country-name';
 import {
 	BankTransactionCategorizationInput,
 	CATEGORIZATION_HASHED_FIELDS,
@@ -51,6 +52,13 @@ const LONG_NUMERIC_IDENTIFIER_PATTERN = /\b\d{6,}\b/g;
 const REDACTED_IDENTIFIER_LABEL_PATTERN =
 	/\b(?:iban|bic|swift|account|acct|rekening|reference|ref|order|invoice|mandate|identifier|id|pas|nr|card|phone|telephone|mobile|tel|fax)\b(?:\s+(?:no\.?|number|num|nr\.?))?\s*[:#=_-]?\s*\[REDACTED\]/gi;
 const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
+// After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees.
+const CARD_COUNTRY_PATTERN = /(?:^|[,\s])Land\s*:\s*([A-Z]{3})\b/i;
+const CARD_COUNTRY_TAIL_PATTERN = /(?:^|[,\s])Land\s*:.*$/i;
+const AMOUNT_PATTERN =
+	/(?:\b[A-Z]{3}\s?|[€$£]\s?)\d[\d.,]*[.,]\d{2}\b|(?<![\d.,])\d[\d.,]*[.,]\d{2}\s?(?:[A-Z]{3}\b|[€$£])/g;
+// "1 EUR=1.0948 USD" and the fees after it.
+const EXCHANGE_RATE_TAIL_PATTERN = /\b\d+\s?[A-Z]{3}\s?=.*$/;
 
 type BankTransactionCategorizationTransaction = Pick<
 	BankTransaction,
@@ -117,10 +125,13 @@ export function toCategorizationSearch(
 	const merchantDetails = getWebSearchMerchantDetails(input);
 	const merchantName = sanitizeWebSearchMerchantName(merchantDetails.merchantName);
 	if (!merchantName) return null;
-	const merchantLocation = sanitizeWebSearchMerchantName(merchantDetails.merchantLocation);
+	const place = sanitizeWebSearchMerchantName(merchantDetails.merchantLocation);
+	const {merchantCountry} = merchantDetails;
+	const merchantLocation = [place, merchantCountry].filter(Boolean).join(' ') || null;
 	const searchTerms = [
 		merchantName,
-		merchantLocation && !containsSearchTerm(merchantName, merchantLocation) ? merchantLocation : null,
+		place && !containsSearchTerm(merchantName, place) ? place : null,
+		merchantCountry,
 	].filter(Boolean);
 	const searchQuery =
 		truncate(searchTerms.join(' '), BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH) ?? merchantName;
@@ -143,6 +154,7 @@ export function toMerchantIdentificationName(input: BankTransactionCategorizatio
 function getWebSearchMerchantDetails(input: BankTransactionCategorizationInput): {
 	merchantName: string | null;
 	merchantLocation: string | null;
+	merchantCountry: string | null;
 } {
 	const counterpartyName = normalizeNullableText(input.counterpartyName);
 	const description = normalizeNullableText(input.description);
@@ -150,12 +162,16 @@ function getWebSearchMerchantDetails(input: BankTransactionCategorizationInput):
 		counterpartyName ??
 		(description ? getBankTransactionDisplayDescription({description, counterpartyName: null}) : null) ??
 		normalizeNullableText(input.bankTransactionDescription);
-	const merchantLocation =
-		formatBankTransactionLocation(input.merchantLocation) ??
-		description?.match(CARD_LOCATION_PATTERN)?.[1]?.trim() ??
-		null;
+	const providerLocation = formatBankTransactionLocation(input.merchantLocation);
+	if (providerLocation) return {merchantName, merchantLocation: providerLocation, merchantCountry: null};
+	const place = description?.match(CARD_LOCATION_PATTERN)?.[1]?.trim() ?? null;
+	const countryCode = place?.match(CARD_COUNTRY_PATTERN)?.[1];
 
-	return {merchantName, merchantLocation};
+	return {
+		merchantName,
+		merchantLocation: place,
+		merchantCountry: countryCode ? countryNameFromAlpha3(countryCode) : null,
+	};
 }
 
 /**
@@ -265,6 +281,9 @@ function sanitizeWebSearchMerchantName(
 				.replace(DOMAIN_PATTERN, (domain) => domain.replace(/\/.*$/, ''))
 		: normalized.replace(URL_PATTERN, ' ').replace(EMAIL_PATTERN, ' ').replace(DOMAIN_PATTERN, ' ');
 	const sanitized = withoutAddresses
+		.replace(CARD_COUNTRY_TAIL_PATTERN, ' ')
+		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ')
+		.replace(AMOUNT_PATTERN, ' ')
 		.replace(IBAN_PATTERN, ' ')
 		.replace(LABELED_MIXED_ALPHANUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(LABELED_NUMERIC_MIXED_IDENTIFIER_PATTERN, ' ')

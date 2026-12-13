@@ -365,6 +365,86 @@ describe('bank transaction categorization input', () => {
 		});
 	});
 
+	it.each([
+		{
+			name: 'the place and the country',
+			tail: 'Sampletown, Land: FRA',
+			merchantLocation: 'Sampletown France',
+			searchQuery: 'Example Shop Sampletown France',
+		},
+		{
+			name: 'neither the amount nor the exchange rate and fee of a foreign currency payment',
+			tail: 'SAMPLETOWN, Land: ROU RON 114,99 1EUR=5,1426 RON ECB Koers=5,2343004 OPSLAG=1,78% KOSTEN 0,15EUR ACHTERAF BEREKEND',
+			merchantLocation: 'SAMPLETOWN Romania',
+			searchQuery: 'Example Shop SAMPLETOWN Romania',
+		},
+		{
+			name: 'only the country when the place is a web address',
+			tail: 'example.com/CP, Land: GBR GBP 20,00 1EUR=0,8450 GBP KOSTEN EUR0,15 ACHTERAF BEREKEND',
+			merchantLocation: 'United Kingdom',
+			searchQuery: 'Example Shop United Kingdom',
+		},
+		{
+			name: "Romania for the bank's older code",
+			tail: 'Sampletown, Land: ROM RON 11,00 1EUR=4,8672 RON',
+			merchantLocation: 'Sampletown Romania',
+			searchQuery: 'Example Shop Sampletown Romania',
+		},
+		{
+			name: 'only the place when the country code is unknown',
+			tail: 'Sampletown, Land: QQQ USD 12,00 1EUR=1,1000 USD',
+			merchantLocation: 'Sampletown',
+			searchQuery: 'Example Shop Sampletown',
+		},
+		{
+			name: 'only the country when the bank prints no place',
+			tail: 'Land: GBR GBP 20,00 1EUR=0,8450 GBP KOSTEN EUR0,15',
+			merchantLocation: 'United Kingdom',
+			searchQuery: 'Example Shop United Kingdom',
+		},
+		{
+			name: 'no amount when the country label is spaced',
+			tail: 'Sampletown, Land : GBR GBP 20,00',
+			merchantLocation: 'Sampletown United Kingdom',
+			searchQuery: 'Example Shop Sampletown United Kingdom',
+		},
+	])('searches a card payment abroad with $name', ({tail, merchantLocation, searchQuery}) => {
+		const input = toBankTransactionCategorizationInput(
+			createTransaction({
+				counterpartyName: null,
+				description: `BEA, Google Pay Example Shop,PAS999 NR:TEST12345, 04.09.26/19:00 ${tail}`,
+			}),
+		);
+
+		expect(toCategorizationSearch(input)).toEqual({merchantName: 'Example Shop', merchantLocation, searchQuery});
+	});
+
+	it.each([
+		'BEA, SQ*,PAS999 NR:TEST12345, 04.09.26/19:00 Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP',
+		'EXAMPLE SHOP >SAMPLETOWN 06.10.2026 14U32 USD 50.00 1 EUR=1.234 USD',
+		'Example Shop 1.234,56 USD Sampletown',
+		'Example Shop €12.50 Sampletown',
+		'Example Shop EUR12,50 Sampletown',
+	])('keeps the amount and exchange rate of %j out of the search and keeps the place', (description) => {
+		const input = toBankTransactionCategorizationInput(createTransaction({counterpartyName: null, description}));
+
+		const query = toCategorizationSearch(input)?.searchQuery;
+		expect(query).toMatch(/sampletown/i);
+		expect(query).not.toMatch(/20|50|56|234|845|USD|GBP|EUR|€|land/i);
+	});
+
+	it('names the place once when the merchant name already holds it', () => {
+		const input = toBankTransactionCategorizationInput(
+			createTransaction({
+				counterpartyName: null,
+				description:
+					'BEA, Google Pay Example Shop Sampletown,PAS999 NR:TEST12345, 04.09.26/19:00 Sampletown, Land: FRA',
+			}),
+		);
+
+		expect(toCategorizationSearch(input)?.searchQuery).toBe('Example Shop Sampletown France');
+	});
+
 	it('keeps the location when a counterparty name is present', () => {
 		const input = toBankTransactionCategorizationInput(
 			createTransaction({
