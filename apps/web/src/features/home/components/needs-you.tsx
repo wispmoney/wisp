@@ -79,17 +79,6 @@ export function NeedsYou({
 function NeedRow({need}: {need: Need}) {
   switch (need.kind) {
     case 'reconnect':
-      return (
-        <Row
-          kind={need.kind}
-          icon={CircleAlert}
-          urgent
-          title={`Reconnect ${need.connection.aspspName}`}
-          detail='Its access ended, so it no longer syncs'
-          action={<Reconnect connection={need.connection} />}
-          filled
-        />
-      );
     case 'ending':
       return (
         <Row
@@ -97,7 +86,11 @@ function NeedRow({need}: {need: Need}) {
           icon={CircleAlert}
           urgent
           title={`Reconnect ${need.connection.aspspName}`}
-          detail={`Its access ends ${need.ends}`}
+          detail={
+            need.kind === 'ending'
+              ? `Its access ends ${need.ends}`
+              : 'Its access ended, so it no longer syncs'
+          }
           action={<Reconnect connection={need.connection} />}
           filled
         />

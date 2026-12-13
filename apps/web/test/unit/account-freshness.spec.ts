@@ -1,6 +1,7 @@
 // A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
+import {addDays, set} from 'date-fns';
 
 import {accountFreshness} from '../../src/features/accounts/utils/account-freshness';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
@@ -135,7 +136,7 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
 });
 
 test('access that ends within a week asks to reconnect before it stops', () => {
-  const ends = new Date(Date.now() + 3 * DAY - HOUR).toISOString();
+  const ends = set(addDays(Date.now(), 3), {hours: 23, minutes: 30}).toISOString();
   expect(
     accountFreshness({
       connection: {

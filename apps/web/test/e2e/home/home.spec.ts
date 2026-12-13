@@ -485,6 +485,11 @@ test.describe('Home sections', () => {
           ...consentEndingIn('00000000-0000-4000-8000-0000000000d3', 10),
           aspspName: 'Example Later Bank',
         },
+        // This evening.
+        {
+          ...consentEndingIn('00000000-0000-4000-8000-0000000000d5', 0.25),
+          aspspName: 'Example Evening Bank',
+        },
       ],
     });
     const bank = 'https://bank.example.com/authorize';
@@ -501,6 +506,7 @@ test.describe('Home sections', () => {
     await expect(needs).toHaveText([
       'Reconnect Example BankIts access ended, so it no longer syncsReconnect',
       'Reconnect Sample BankIts access ends in 3 daysReconnect',
+      'Reconnect Example Evening BankIts access ends todayReconnect',
       /^3 uncategorized/,
     ]);
     for (const index of [0, 1]) {
