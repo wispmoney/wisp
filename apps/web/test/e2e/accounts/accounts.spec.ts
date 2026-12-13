@@ -1078,6 +1078,88 @@ test.describe('mocked Enable Banking bank connection', () => {
   test.describe('in a fixed time zone', () => {
     test.use({timezoneId: 'Europe/Amsterdam'});
 
+    test('the total counts its change from the first point that holds every account’s money, while its line keeps the earlier points', async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(new Date('2026-12-13T10:00:00Z'));
+      const monthEnds = Array.from({length: 11}, (_, month) =>
+        format(new Date(2026, month + 1, 0), 'yyyy-MM-dd'),
+      );
+      const months = [...monthEnds, '2026-12-13'];
+      const points = (ends: string[], total: (end: string) => [string, number]) =>
+        ends.map((end) => {
+          const [amount, unknownBalances] = total(end);
+          return {
+            start: ends === months ? `${end.slice(0, 7)}-01` : end,
+            end,
+            complete: end < '2026-12-13',
+            total: amount,
+            unknownBalances,
+            accounts: [
+              {
+                id: CHECKING.id,
+                balance: end < '2026-12-01' ? '5000.00' : '5200.00',
+                ownBalance: end < '2026-12-01' ? '5000.00' : '5200.00',
+              },
+            ],
+          };
+        });
+      // A second account, which already held €10,000, has history from September on; €200 comes in during December.
+      let year = points(months, (end) => {
+        if (end < '2026-09-01') return ['5000.00', 1];
+        return [end < '2026-12-01' ? '15000.00' : '15200.00', 0];
+      });
+      const days = points(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'], (end) =>
+        end < '2026-12-12' ? ['5000.00', 1] : [end < '2026-12-13' ? '15000.00' : '14950.00', 0],
+      );
+      const allTime = points(months, (end) =>
+        end < '2026-12-13' ? ['5000.00', 1] : ['15200.00', 0],
+      );
+      await mockAccountsApi(page, () => ({connections: [MOCK_CONNECTION], imports: []}));
+      await page.route(
+        (url) => url.origin === API_URL && url.pathname === '/bank-transactions/balance-trend',
+        (route) => {
+          const query = new URL(route.request().url()).searchParams;
+          const interval = query.get('interval') === 'day' ? 'day' : 'month';
+          const month = query.get('from') === '2026-01-01' ? year : allTime;
+          return fulfillJson(route, {
+            baseCurrency: 'EUR',
+            interval,
+            periods: interval === 'day' ? days : month,
+          } satisfies BankBalanceTrend);
+        },
+      );
+      await page.goto('/accounts');
+      const total = page.getByTestId('accounts-total');
+      const note = total.getByTestId('balance-change');
+      const rows = total.getByRole('table').getByRole('row');
+      const range = total.getByRole('radiogroup', {name: 'Balance range'});
+
+      await expect(note).toHaveText('+€200 since 30 Sep');
+      await expect(rows).toHaveCount(13);
+      await expect(rows.nth(1)).toContainText('€5,000');
+
+      await range.getByRole('radio', {name: '3 months'}).click();
+      await expect(note).toHaveText('−€50 since 12 Dec');
+      await expect(rows).toHaveCount(5);
+
+      // Only the newest point holds both accounts, so nothing compares with it.
+      await range.getByRole('radio', {name: 'All time'}).click();
+      await expect(rows).toHaveCount(13);
+      await expect(note).toHaveCount(0);
+      await expect(page.getByTestId('accounts-total-figure')).toBeVisible();
+
+      await page.goto(`/accounts?accountId=${CHECKING.id}`);
+      await expect(page.getByTestId('account-panel').getByTestId('balance-change')).toHaveText(
+        '+€200 since 31 Jan',
+      );
+
+      // An account that starts from zero leaves no balance unknown, so what it holds is a gain.
+      year = points(months, (end) => [end < '2026-09-01' ? '5000.00' : '15000.00', 0]);
+      await page.goto('/accounts');
+      await expect(note).toHaveText('+€10,000 since 31 Jan');
+    });
+
     test("an account's panel draws and reads out its balance line in the account's own currency, over a range of its own", async ({
       page,
     }) => {

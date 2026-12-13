@@ -1,5 +1,5 @@
 import {useNavigate} from '@tanstack/react-router';
-import {MAX_RANGE_PERIODS} from '@wisp/contracts';
+import {type BankBalanceTrend, MAX_RANGE_PERIODS} from '@wisp/contracts';
 import {addDays, addMonths, endOfMonth, format, parseISO} from 'date-fns';
 import {useState} from 'react';
 
@@ -38,6 +38,19 @@ function trendWindow(range: BalanceRange, today: string) {
 }
 
 /**
+ * The total's points a change can run over: an account whose history starts inside the range may have held money
+ * before, so only totals missing as many such balances as the latest compare with it.
+ */
+function comparablePoints(trend: BankBalanceTrend) {
+  const known = trend.periods.filter(({total}) => total !== null);
+  const latest = known[known.length - 1];
+  return dayBalancePoints({
+    ...trend,
+    periods: known.filter(({unknownBalances}) => unknownBalances === latest.unknownBalances),
+  });
+}
+
+/**
  * The range's balances from the first known one: of every shown account in the reporting currency, or of one account in
  * its own currency.
  */
@@ -53,8 +66,10 @@ function useBalanceLine(range: BalanceRange, account?: ChartAccount, waiting = f
     if (account) return accountBalancePoints(balanceTrend, account.id);
     return accepted(balanceTrend.baseCurrency) ? dayBalancePoints(balanceTrend) : null;
   };
+  const points = line();
   return {
-    points: line(),
+    points,
+    compared: points && balanceTrend && !account ? comparablePoints(balanceTrend) : points,
     source: balanceTrend,
     unit: interval,
     currency: account ? account.currency : (balanceTrend?.baseCurrency ?? null),
@@ -80,7 +95,6 @@ function useDrill(today: string, accountId?: string) {
   };
 }
 
-/** From the line's own first and last points, so it states what the line shows. */
 function change(points: BalancePoint[], currency: string | null, today: string) {
   const known = points.filter((point) => point.balance !== null);
   if (known.length < 2) return null;
@@ -116,7 +130,11 @@ export function useBalanceView({
    */
   waiting?: boolean;
 }) {
-  const {points, source, unit, currency, isError, today} = useBalanceLine(range, account, waiting);
+  const {points, compared, source, unit, currency, isError, today} = useBalanceLine(
+    range,
+    account,
+    waiting,
+  );
   const drill = useDrill(today, account?.id);
   const [scrubbed, setScrubbed] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
@@ -132,7 +150,7 @@ export function useBalanceView({
     : undefined;
   const shownIndex = scrubbed ?? pinned;
   const shown = (shownIndex !== null && points?.[shownIndex]) || null;
-  const delta = points && change(points, currency, today);
+  const delta = compared && change(compared, currency, today);
 
   const note = (() => {
     if (shown) {
