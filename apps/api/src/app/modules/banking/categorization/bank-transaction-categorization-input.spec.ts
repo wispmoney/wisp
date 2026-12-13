@@ -403,6 +403,12 @@ describe('bank transaction categorization input', () => {
 			searchQuery: 'Example Shop United Kingdom',
 		},
 		{
+			name: 'the place and country when the line breaks after the country',
+			tail: 'Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP\nECB Koers=5,23 OPSLAG=1,78%',
+			merchantLocation: 'Sampletown United Kingdom',
+			searchQuery: 'Example Shop Sampletown United Kingdom',
+		},
+		{
 			name: 'no amount when the country label is spaced',
 			tail: 'Sampletown, Land : GBR GBP 20,00',
 			merchantLocation: 'Sampletown United Kingdom',
@@ -425,12 +431,18 @@ describe('bank transaction categorization input', () => {
 		'Example Shop 1.234,56 USD Sampletown',
 		'Example Shop €12.50 Sampletown',
 		'Example Shop EUR12,50 Sampletown',
+		'EXAMPLE SHOP >SAMPLETOWN 06.10.2026 14U32 JPY 750 1 EUR=160.25 JPY',
+		'Example Shop KWD 12.345 Sampletown',
+		'Example Shop USD 1 250.50 Sampletown',
+		'Example Shop 750 JPY Sampletown',
+		'Example Shop 12,50 EUR 3 Sampletown',
+		'Example Shop Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP\nECB Koers=5,23 OPSLAG=1,78% KOSTEN EUR0,15',
 	])('keeps the amount and exchange rate of %j out of the search and keeps the place', (description) => {
 		const input = toBankTransactionCategorizationInput(createTransaction({counterpartyName: null, description}));
 
 		const query = toCategorizationSearch(input)?.searchQuery;
 		expect(query).toMatch(/sampletown/i);
-		expect(query).not.toMatch(/20|50|56|234|845|USD|GBP|EUR|€|land/i);
+		expect(query).not.toMatch(/20|50|12|56|15|23|78|\d{3}|USD|GBP|EUR|JPY|KWD|€|land|koers|opslag/i);
 	});
 
 	it('names the place once when the merchant name already holds it', () => {
@@ -618,6 +630,9 @@ describe('bank transaction categorization input', () => {
 	it.each([
 		['Example-shop.com', null, 'Example-shop.com'],
 		['www.example-shop.com/orders/ABC123456 via Example Pay', null, 'example-shop.com via Example Pay'],
+		['EXAMPLE LAND: THE INDOOR PARK', null, 'EXAMPLE LAND THE INDOOR PARK'],
+		['Card payment', 'Example Shop Land: GBR GBP 20,00 1EUR=0,8450 GBP\nKoers=5,23 OPSLAG=1,78%', 'Example Shop'],
+		['04.09.26 KFC Sampletown', null, 'KFC Sampletown'],
 		['pay.example-gym.test via Example Pay', null, 'pay.example-gym.test via Example Pay'],
 		['Example Shop, mail info@example-shop.test ref 12345678', null, 'Example Shop mail'],
 		// A processor's direct debit names the business it collects for, as the merchant key and display name do.

@@ -7,7 +7,12 @@ import {createServer} from 'node:http';
 import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {ConfigurationService} from '@core/config/config.service';
 
-import {toBankTransactionCategorizationInput} from '../bank-transaction-categorization-input';
+import {createBankTransaction} from '../../../../../../test/fixtures/bank-transaction.fixture';
+import {
+	toBankTransactionCategorizationInput,
+	toCategorizationSearch,
+	toMerchantIdentificationName,
+} from '../bank-transaction-categorization-input';
 import {toInputContract} from '../bank-transaction-categorization-input.schema';
 import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from '../bank-transaction-categorization.constants';
 import {
@@ -860,6 +865,35 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			expect(JSON.parse(request.messages[0].content)).toEqual({
 				merchants: ['0', '1', '2', '3'].map((correlationId) => ({...merchant(), correlationId})),
 			});
+		});
+
+		it('sends the name and place of a payment in a foreign currency without its amount, rate or fees', async () => {
+			const {provider, create} = setup();
+			create.mockResolvedValue(merchantResponse([]));
+			const payment = toBankTransactionCategorizationInput(
+				createBankTransaction({
+					counterpartyName: 'Example Shop JPY 750 1EUR=160,25 JPY',
+					description:
+						'BEA, Google Pay Example Shop,PAS999 NR:TEST12345, 04.09.26/19:00 Sampletown, Land: JPN JPY 750 1EUR=160,25 JPY KOSTEN EUR0,15',
+				}),
+			);
+
+			await provider
+				.identifyMerchants(
+					[
+						{
+							...merchant(),
+							name: toMerchantIdentificationName(payment)!,
+							location: toCategorizationSearch(payment)!.merchantLocation,
+						},
+					],
+					ACCOUNT_ID,
+				)
+				.catch(() => undefined);
+
+			expect(JSON.parse(create.mock.calls[0][0].messages[0].content).merchants).toEqual([
+				{...merchant('0'), name: 'Example Shop', location: 'Sampletown Japan'},
+			]);
 		});
 
 		it.each([

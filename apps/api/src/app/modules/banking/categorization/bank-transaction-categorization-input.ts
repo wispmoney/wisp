@@ -52,13 +52,19 @@ const LONG_NUMERIC_IDENTIFIER_PATTERN = /\b\d{6,}\b/g;
 const REDACTED_IDENTIFIER_LABEL_PATTERN =
 	/\b(?:iban|bic|swift|account|acct|rekening|reference|ref|order|invoice|mandate|identifier|id|pas|nr|card|phone|telephone|mobile|tel|fax)\b(?:\s+(?:no\.?|number|num|nr\.?))?\s*[:#=_-]?\s*\[REDACTED\]/gi;
 const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
-// After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees.
-const CARD_COUNTRY_PATTERN = /(?:^|[,\s])Land\s*:\s*([A-Z]{3})\b/i;
-const CARD_COUNTRY_TAIL_PATTERN = /(?:^|[,\s])Land\s*:.*$/i;
-const AMOUNT_PATTERN =
-	/(?:\b[A-Z]{3}\s?|[€$£]\s?)\d[\d.,]*[.,]\d{2}\b|(?<![\d.,])\d[\d.,]*[.,]\d{2}\s?(?:[A-Z]{3}\b|[€$£])/g;
+const CURRENCY = `(?:${Intl.supportedValuesOf('currency').join('|')})`;
+const WHOLE_NUMBER = String.raw`\d[\d.,]*(?:[ '’]\d{3}(?!\d)[\d.,]*)*`;
+const DECIMAL_NUMBER = String.raw`${WHOLE_NUMBER}[.,]\d+`;
+// Numbers with decimals go first: in "14U32 USD 50.00" the currency belongs to the number after it.
+const AMOUNT_PATTERNS = [DECIMAL_NUMBER, WHOLE_NUMBER].flatMap((number) => [
+	new RegExp(String.raw`(?:\b${CURRENCY}|[€$£¥])\s?${number}`, 'g'),
+	new RegExp(String.raw`(?<![\d.,])${number}\s?(?:${CURRENCY}\b|[€$£¥])`, 'g'),
+]);
 // "1 EUR=1.0948 USD" and the fees after it.
 const EXCHANGE_RATE_TAIL_PATTERN = /\b\d+\s?[A-Z]{3}\s?=.*$/;
+// After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees. A name
+// such as "Example Land: Indoor Park" has no country code there.
+const CARD_COUNTRY_TAIL_PATTERN = /(?:^|[,\s])L(?:and|AND)\s*:\s*([A-Z]{3})(?:\s*$|\s+[A-Z]{3}\s?[\d[].*$)/;
 
 type BankTransactionCategorizationTransaction = Pick<
 	BankTransaction,
@@ -164,8 +170,8 @@ function getWebSearchMerchantDetails(input: BankTransactionCategorizationInput):
 		normalizeNullableText(input.bankTransactionDescription);
 	const providerLocation = formatBankTransactionLocation(input.merchantLocation);
 	if (providerLocation) return {merchantName, merchantLocation: providerLocation, merchantCountry: null};
-	const place = description?.match(CARD_LOCATION_PATTERN)?.[1]?.trim() ?? null;
-	const countryCode = place?.match(CARD_COUNTRY_PATTERN)?.[1];
+	const place = description?.replace(/\s+/g, ' ').match(CARD_LOCATION_PATTERN)?.[1]?.trim() ?? null;
+	const countryCode = place?.match(CARD_COUNTRY_TAIL_PATTERN)?.[1];
 
 	return {
 		merchantName,
@@ -280,10 +286,11 @@ function sanitizeWebSearchMerchantName(
 				.replace(EMAIL_PATTERN, ' ')
 				.replace(DOMAIN_PATTERN, (domain) => domain.replace(/\/.*$/, ''))
 		: normalized.replace(URL_PATTERN, ' ').replace(EMAIL_PATTERN, ' ').replace(DOMAIN_PATTERN, ' ');
-	const sanitized = withoutAddresses
+	const withoutPaymentTail = withoutAddresses
+		.replace(/\s+/g, ' ')
 		.replace(CARD_COUNTRY_TAIL_PATTERN, ' ')
-		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ')
-		.replace(AMOUNT_PATTERN, ' ')
+		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ');
+	const sanitized = AMOUNT_PATTERNS.reduce((text, pattern) => text.replace(pattern, ' '), withoutPaymentTail)
 		.replace(IBAN_PATTERN, ' ')
 		.replace(LABELED_MIXED_ALPHANUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(LABELED_NUMERIC_MIXED_IDENTIFIER_PATTERN, ' ')
