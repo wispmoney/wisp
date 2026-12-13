@@ -3,6 +3,7 @@ import type {ReactNode} from 'react';
 
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
+import {PhoneAddData, PhoneSettings} from '@/components/shared/layout/app-nav';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {SectionSkeleton} from '@/components/shared/page-section';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -33,6 +34,8 @@ export function HomePage() {
         <h1 className='min-w-0 truncate text-page-title'>
           {name ? `${greeting(new Date())}, ${name}` : 'Home'}
         </h1>
+        <PhoneAddData className='ml-auto' />
+        <PhoneSettings className='-mr-3 -ml-1' />
       </PageHeader>
       {/* Not a grid: a pinned grid item can't leave its row. */}
       <div className='flex flex-col gap-8 pt-4'>

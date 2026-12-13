@@ -3583,7 +3583,7 @@ async function everyFilterInForce(page: Page) {
       .poll(() => scroller.evaluate((element) => element.scrollTop))
       .toBeGreaterThan(1000);
     await expect.poll(async () => Math.round((await boxOf(october)).y)).toBe(Math.round(above));
-    // The header pins where the sidebar leaves the phone header out.
+    // On phones the header sits above the scroller instead of pinning in it.
     if ((await toolbar.evaluate((element) => getComputedStyle(element).position)) === 'sticky') {
       expect(Math.round((await boxOf(toolbar)).y)).toBe(Math.round(above - 48));
       await expect(toolbar).toHaveAttribute('data-stuck', 'true');
@@ -3676,11 +3676,14 @@ test('with a larger default font, the phone header stays in reach over the scrol
   await expect(chips).toHaveCount(10);
   const header = page.getByTestId('app-phone-header');
   await expect(header).toBeVisible();
-  await october.evaluate((label) => window.scrollBy(0, label.getBoundingClientRect().top + 200));
+  await pageScroller(page).evaluate(
+    (scroller, by) => scroller.scrollBy(0, by),
+    (await boxOf(october)).y + 200,
+  );
   expect(Math.round((await boxOf(october)).y)).toBe(Math.round((await boxOf(header)).height));
-  const settings = await boxOf(header.getByRole('link', {name: 'Settings'}));
-  await page.mouse.click(settings.x + settings.width / 2, settings.y + settings.height / 2);
-  await expect(page).toHaveURL(/\/settings/);
+  const more = await boxOf(header.getByRole('button', {name: 'More', exact: true}));
+  await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
+  await expect(page.getByRole('menuitem', {name: 'Select'})).toBeVisible();
 });
 
 test('with a larger default font, an open transaction leaves the toolbar in reach', async ({
@@ -3856,14 +3859,14 @@ test.describe('on a phone', () => {
     await touch('touchEnd');
     await expect(summary).toHaveCount(0);
     // Nor is one that slides sideways, where nothing scrolls.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
     await touch('touchStart', first);
     await touch('touchMove', {x: first.x - 40, y: first.y});
     await page.waitForTimeout(600);
     await touch('touchEnd');
     await expect(summary).toHaveCount(0);
 
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
     // A finger held on the row's tile counts as one held anywhere else on the row.
     const tile = await boxOf(listRows(page).nth(1).getByTestId('merchant-logo-tile'));
     await touch('touchStart', {
@@ -4181,8 +4184,7 @@ test('keeps the header to one line, pinned beside the sidebar, and the totals pi
         boxOf(page.getByTestId('app-phone-header')),
         boxOf(page.getByTestId('app-tab-bar')),
       ]);
-      // Tucked under the tab bar's 1px top border, so no seam opens between them.
-      await expectPinned(header.y + header.height, tabBar.y + 1);
+      await expectPinned(header.y + header.height, tabBar.y);
       expect(await toolbarLayout(), `${width}px header`).toMatchObject({
         height: 48,
         rows: 1,

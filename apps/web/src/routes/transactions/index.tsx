@@ -15,12 +15,13 @@ import {
 } from '@wisp/contracts';
 import {parseISO} from 'date-fns';
 import {CircleAlert, CircleCheck, Clock, Layers, Search, X} from 'lucide-react';
-import {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
+import {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
 import {DetailsRail} from '@/components/shared/details-rail';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {PageHeader} from '@/components/shared/layout/page-header';
+import {PhoneFrameBottom, PhoneFrameTop} from '@/components/shared/layout/phone-frame';
 import {LoadMore} from '@/components/shared/load-more';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {SearchInput} from '@/components/shared/search-input';
@@ -359,8 +360,6 @@ function TransactionsPage() {
     </>
   );
 
-  const footerClearance = useFooterClearance();
-  const dockClearance = useFooterClearance({cardOnly: true});
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
   const categorize = (filters.uncategorized || filters.waiting) && toCategorize > 0 && (
@@ -399,7 +398,7 @@ function TransactionsPage() {
       </Button>
     );
   const [searchOpen, setSearchOpen] = useState(false);
-  const toolbar = useRef<HTMLElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
   // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
   // the field's × gets its click. A press that began in the toolbar is theirs to act on, not a reason to close the
   // search.
@@ -421,20 +420,25 @@ function TransactionsPage() {
   const ledger = (
     <div
       data-pinned-list
-      // How far down the day labels pin: under the phone header, the pinned header or the selection line, each 3rem
-      // tall.
+      // How far down the day labels pin: at the top on phones, whose frame holds the title row or the selection line;
+      // wider, under the 3rem selection line, or the title row where it pins.
       className={cn(
-        '[--pinned-top:3rem]',
-        !hasRail && (selectionLine ? 'max-md:[--pinned-top:6rem]' : 'md:[--pinned-top:0px]'),
+        '[--pinned-top:0px]',
+        (hasRail || selectionLine) && 'md:[--pinned-top:3rem]',
         isPending && LOADING_COLUMN,
       )}
     >
       {selectionLine ? (
-        <SelectionLine
-          summary={selectionSummary}
-          onDone={endSelection}
-          className='sticky top-12 z-20 -mx-(--page-inset) -mt-2.75 h-12 border-b bg-background px-(--page-inset) md:top-0 [@media(max-height:30rem)]:static'
-        />
+        <PhoneFrameTop>
+          {/* The frame draws the hairline under what is stuck there. */}
+          <div data-stuck='' className='contents'>
+            <SelectionLine
+              summary={selectionSummary}
+              onDone={endSelection}
+              className='z-20 h-12 bg-background px-(--page-inset) max-md:flex-1 md:sticky md:top-0 md:-mx-(--page-inset) md:-mt-2.75 md:border-b [@media(max-height:30rem)]:static'
+            />
+          </div>
+        </PhoneFrameTop>
       ) : (
         // One line, 48px tall whatever it holds, since the day labels pin that far down.
         <PageHeader
@@ -456,6 +460,7 @@ function TransactionsPage() {
               setSearchOpen(false);
           }}
           data-testid='transactions-toolbar'
+          data-crowded=''
           className='@container'
         >
           <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
@@ -554,53 +559,55 @@ function TransactionsPage() {
           {list}
         </div>
       </div>
-      {picked > 0 ? (
-        <SelectionDock
-          aria-label='Selected transactions'
-          summary={selectionSummary}
-          onClear={endSelection}
-          ref={dockClearance}
-          className={LIST_FOOTER}
-          data-testid='bank-transaction-bulk-bar'
-        >
-          <BulkCategoryAction
-            count={picked}
-            tooMany={tooMany}
-            sheet={!hasRail}
-            isChecking={isCheckingBulk}
-            onPick={pickBulkCategory}
-            step={hasRail ? bulkStep : undefined}
-            onStepClose={() => setBulkDraft(null)}
-          />
-          <BulkLeftOutAction
-            tooMany={tooMany}
-            allLeftOut={allLeftOut}
-            isSaving={isSavingLeftOut}
-            onApply={(leftOutOfTotals) => void applyLeftOut(leftOutOfTotals)}
-          />
-          <BulkTagAction
-            count={picked}
-            tooMany={tooMany}
-            sheet={!hasRail}
-            isSaving={isTagging || isCreatingTag}
-            onPick={(tag) => void applyTag(tag)}
-            onCreate={(name) => void createAndApplyTag(name)}
-          />
-        </SelectionDock>
-      ) : (
-        showTotals && (
-          <div
+      <PhoneFrameBottom inFlow={isPending}>
+        {picked > 0 ? (
+          <SelectionDock
+            aria-label='Selected transactions'
+            summary={selectionSummary}
+            onClear={endSelection}
             ref={footerClearance}
-            className={cn(
-              LIST_FOOTER,
-              '@container flex min-h-11 items-center border-t bg-background px-(--page-inset) py-2.5',
-            )}
-            data-testid='transactions-totals-footer'
+            className={LIST_FOOTER}
+            data-testid='bank-transaction-bulk-bar'
           >
-            <SummaryStrip {...totalsProps} />
-          </div>
-        )
-      )}
+            <BulkCategoryAction
+              count={picked}
+              tooMany={tooMany}
+              sheet={!hasRail}
+              isChecking={isCheckingBulk}
+              onPick={pickBulkCategory}
+              step={hasRail ? bulkStep : undefined}
+              onStepClose={() => setBulkDraft(null)}
+            />
+            <BulkLeftOutAction
+              tooMany={tooMany}
+              allLeftOut={allLeftOut}
+              isSaving={isSavingLeftOut}
+              onApply={(leftOutOfTotals) => void applyLeftOut(leftOutOfTotals)}
+            />
+            <BulkTagAction
+              count={picked}
+              tooMany={tooMany}
+              sheet={!hasRail}
+              isSaving={isTagging || isCreatingTag}
+              onPick={(tag) => void applyTag(tag)}
+              onCreate={(name) => void createAndApplyTag(name)}
+            />
+          </SelectionDock>
+        ) : (
+          showTotals && (
+            <div
+              ref={footerClearance}
+              className={cn(
+                LIST_FOOTER,
+                '@container flex min-h-11 items-center border-t bg-background px-(--page-inset) py-2.5',
+              )}
+              data-testid='transactions-totals-footer'
+            >
+              <SummaryStrip {...totalsProps} />
+            </div>
+          )
+        )}
+      </PhoneFrameBottom>
     </div>
   );
 
@@ -703,20 +710,20 @@ function TransactionsPage() {
 /**
  * Where the list's footer sits, the totals or the dock for picked rows: in the flow after the rows, so scrolled to the
  * end the last one sits above it. Pinned, its negative margin reaches over AppBodyLayout's bottom margin, so it stays
- * on the window's edge there too. On phones it tucks under the tab bar's 1px top border: edge to edge, subpixel
- * rounding at fractional device pixel ratios leaves a hairline the rows show through.
+ * on the window's edge there too. On phones the frame holds it (PhoneFrameBottom), and in short windows it scrolls with
+ * the rows.
  */
 const LIST_FOOTER =
-  'sticky bottom-0 z-20 -mx-(--page-inset) mt-4 -mb-6 max-md:bottom-[calc(--spacing(14)+env(safe-area-inset-bottom))] max-md:-mb-[calc(--spacing(6)+1px)] [@media(max-height:30rem)]:static md:[@media(max-height:30rem)]:mb-0';
+  'z-20 in-data-page-scroller:-mx-(--page-inset) in-data-page-scroller:mt-4 in-data-page-scroller:-mb-6 md:sticky md:bottom-0 [@media(max-height:30rem)]:static md:[@media(max-height:30rem)]:mb-0!';
 
 /**
  * The list's column while it loads, as tall as the page's scroller leaves it, so the placeholder rows fill it and the
  * totals sit where LIST_FOOTER pins them under a long list. What it loses is AppBodyLayout's margins, plus from `md`
- * the content card's 8px margins and hairlines, and on phones the 3rem header and the tab bar's row that the shell
- * reserves.
+ * the content card's 8px margins and hairlines, and on phones the 3rem title row and the tab bar's 3.5rem row
+ * with a hairline each, where the totals wait in the column until the rows arrive.
  */
 const LOADING_COLUMN =
-  'flex min-h-[calc(100svh-(--spacing(16))-1px-1px)] flex-col max-md:min-h-[calc(100svh-(--spacing(38))-1px-env(safe-area-inset-bottom))]';
+  'flex min-h-[calc(100svh-(--spacing(16))-1px-1px)] flex-col max-md:min-h-[calc(100svh-(--spacing(32))-1px-1px-env(safe-area-inset-bottom))]';
 
 function summaryLabel(allMatching: boolean, picked: number) {
   if (picked === 0) return 'Select transactions';
@@ -747,43 +754,30 @@ function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>[
 }
 
 /**
- * Keeps what the keyboard focuses clear of the list's footer, the totals or the dock, which covers the last rows. With
- * `cardOnly`, only inside the content card: vaul won't drag a drawer down while the document behind it is scrolled, so
- * on a phone the dock opening its drawers mustn't scroll the document further.
+ * Keeps what the keyboard focuses clear of the list's footer, the totals or the dock, which covers the last rows where
+ * it pins over them.
  */
-function useFooterClearance({cardOnly = false}: {cardOnly?: boolean} = {}) {
-  return useCallback(
-    (footer: HTMLElement | null) => {
-      if (!footer) return;
-      let root = pageScroller() ?? document.documentElement;
-      const clear = () => {
-        root.style.scrollPaddingBottom = '';
-        root.parentElement?.style.removeProperty(PAGE_END_INSET);
-      };
-      const update = () => {
-        clear();
-        root = pageScroller() ?? document.documentElement;
-        const style = getComputedStyle(footer);
-        if (cardOnly && root === document.documentElement) return;
-        // On short windows the footer scrolls with the list and covers nothing.
-        if (style.position !== 'sticky') return;
-        const covered = footer.offsetHeight + (parseFloat(style.bottom) || 0);
-        root.style.scrollPaddingBottom = `${covered}px`;
-        if (root !== document.documentElement)
-          root.parentElement?.style.setProperty(PAGE_END_INSET, `${covered}px`);
-      };
-      const observer = new ResizeObserver(update);
-      observer.observe(footer);
-      window.addEventListener('resize', update);
-      return () => {
-        observer.disconnect();
-        window.removeEventListener('resize', update);
-        clear();
-      };
-    },
-    [cardOnly],
-  );
-}
+const footerClearance = (footer: HTMLElement | null) => {
+  const scroller = pageScroller();
+  const root = scroller?.parentElement;
+  if (!footer || !scroller || !root) return;
+  const update = () => {
+    // On phones the frame holds the footer, and on short windows it scrolls with the list: either way it covers nothing.
+    const pins = getComputedStyle(footer).position === 'sticky';
+    const covered = pins ? `${footer.offsetHeight}px` : '';
+    scroller.style.scrollPaddingBottom = covered;
+    root.style.setProperty(PAGE_END_INSET, covered);
+  };
+  const observer = new ResizeObserver(update);
+  observer.observe(footer);
+  window.addEventListener('resize', update);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener('resize', update);
+    scroller.style.scrollPaddingBottom = '';
+    root.style.removeProperty(PAGE_END_INSET);
+  };
+};
 
 /** The search box. It holds what is typed, so a keystroke re-renders only the box, and applies it after a pause. */
 function LedgerSearch({

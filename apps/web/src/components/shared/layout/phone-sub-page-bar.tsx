@@ -1,20 +1,11 @@
 import {Link, type LinkProps} from '@tanstack/react-router';
 import {ChevronLeft} from 'lucide-react';
-import {type ReactNode, useContext, useState} from 'react';
+import {useContext} from 'react';
 import {createPortal} from 'react-dom';
 
-import {useIsMobile} from '@/hooks/use-is-mobile';
+import {useHasPhoneFrame} from '@/hooks/use-has-phone-frame';
 
-import {SetSlotContext, SlotContext} from './phone-sub-page-slot';
-
-export function PhoneSubPageSlotProvider({children}: {children: ReactNode}) {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  return (
-    <SetSlotContext.Provider value={setSlot}>
-      <SlotContext.Provider value={slot}>{children}</SlotContext.Provider>
-    </SetSlotContext.Provider>
-  );
-}
+import {TopSlotContext} from './phone-frame-slots';
 
 type PhoneSubPageBarProps = {
   /** The parent page, named for assistive technology ("Back to Insights"). */
@@ -26,9 +17,9 @@ const BACK =
   'grid size-11 shrink-0 place-items-center rounded-md text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-6';
 
 export function PhoneSubPageBar({back, title}: PhoneSubPageBarProps) {
-  const slot = useContext(SlotContext);
-  const isMobile = useIsMobile();
-  if (!slot || !isMobile) return null;
+  const slot = useContext(TopSlotContext);
+  const framed = useHasPhoneFrame();
+  if (!slot || !framed) return null;
   return createPortal(
     // Equal side columns keep the title centred on the screen; when it is too long they shrink to what they hold.
     <div

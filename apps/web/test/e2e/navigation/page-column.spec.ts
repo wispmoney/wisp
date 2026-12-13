@@ -22,11 +22,14 @@ const scrolls = (page: Page) =>
 // CSS locators: an open menu or dialog hides the page from the accessibility tree.
 const column = async (page: Page) => {
   const sidebar = await page.locator('[data-sidebar="sidebar"]').boundingBox();
-  const shellX = sidebar
-    ? sidebar.x + sidebar.width
-    : (await boxOf(page.locator('header a[href="/"]'))).x;
+  const shellX = sidebar ? sidebar.x + sidebar.width : 0;
   // The column holding the page's heading, not the loading bar that lingers beside it after a load.
-  const content = await boxOf(page.locator('main > div').filter({has: page.locator('h1, h2')}));
+  const content = await boxOf(
+    page
+      .getByTestId('page-content')
+      .locator('> div')
+      .filter({has: page.locator('h1, h2')}),
+  );
   return {shellX, contentX: content.x, contentWidth: content.width, top: content.y};
 };
 
@@ -94,14 +97,13 @@ for (const width of [1440, 1280]) {
 }
 
 for (const width of [320, 390]) {
-  test(`starts every page title where Home starts its content on a ${width}px phone`, async ({
-    page,
-  }) => {
+  test(`starts every page title where Home's starts on a ${width}px phone`, async ({page}) => {
     await page.setViewportSize({width, height: 844});
     await mockPages(page);
     await page.goto('/');
     await expect(page.getByTestId('pace-figure')).toBeVisible();
-    const home = await column(page);
+    const {x, y} = await title(page);
+    expect(x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
       ['/transactions', 'Transactions', page.getByTestId('ledger-day-label').first()],
@@ -111,7 +113,7 @@ for (const width of [320, 390]) {
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       await expect(ready).toBeVisible();
       await expectLoaded(page);
-      expect(await title(page), path).toMatchObject({x: 16, y: home.top});
+      expect(await title(page), path).toMatchObject({x, y});
     }
     // A bank to reconnect puts the count of banks needing attention beside the title.
     await mockBankConnections(page, [
@@ -124,7 +126,7 @@ for (const width of [320, 390]) {
       boxOf(page.getByTestId('accounts-attention-count')),
     ]);
     expect(count.y + count.height / 2).toBe(heading.y + heading.height / 2);
-    expect((await title(page)).y).toBe(home.top);
+    expect((await title(page)).y).toBe(y);
   });
 }
 
@@ -189,7 +191,7 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
     await page.goto(path);
     await expectLoaded(page);
     const heading = page.getByRole('heading', {name, exact: true, level: 1});
-    const header = page.locator('main header').filter({has: heading});
+    const header = page.getByTestId('page-title-row').filter({has: heading});
     await expect(header).not.toHaveAttribute('data-stuck');
     const scroller = pageScroller(page);
     await scroller.evaluate((element) => element.scrollBy(0, 300));

@@ -172,7 +172,7 @@ test.describe('saved Home', () => {
     await page.goto('/insights/categories/HOUSING_AND_UTILITIES');
     const viewport = page.viewportSize()!;
     await page.setViewportSize({width: 390, height: 844});
-    const phoneHeader = page.getByRole('banner');
+    const phoneHeader = page.getByTestId('app-phone-header');
     await expect(phoneHeader.getByRole('link', {name: 'Back to Insights'})).toBeVisible();
     const phoneOffline = phoneHeader.getByRole('status').filter({hasText: /^Offline/});
     await expect(phoneOffline).toBeVisible();
@@ -187,6 +187,14 @@ test.describe('saved Home', () => {
     const icon = await boxOf(phoneOffline);
     expect(icon.width).toBeLessThan(20);
     expect(narrow.x + narrow.width).toBeLessThanOrEqual(icon.x);
+    // Home's title row has room for the word after its buttons, without the time.
+    await page.goto('/');
+    const greeting = await boxOf(phoneHeader.getByRole('heading', {level: 1}));
+    const word = await boxOf(phoneOffline);
+    expect(word.width).toBeGreaterThan(40);
+    expect(word.width).toBeLessThan(80);
+    expect(greeting.x + greeting.width).toBeLessThanOrEqual(word.x);
+    expect(word.x + word.width).toBeLessThanOrEqual(320);
     await page.setViewportSize(viewport);
     await page.goto('/');
     await expect(paceFigure(page)).toHaveText('€1,200');

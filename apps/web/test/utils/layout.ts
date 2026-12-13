@@ -42,8 +42,6 @@ export async function expectSubPageHeader(page: Page, title: string) {
   });
   expect(Math.abs(text.centre - text.screen)).toBeLessThanOrEqual(1);
   await expect(header.getByTestId('sub-page-back')).toBeVisible();
-  await expect(header.getByRole('link', {name: 'Wisp home'})).toBeHidden();
-  await expect(header.getByRole('link', {name: 'Settings', exact: true})).toBeHidden();
 }
 
 export async function expectLoaded(scope: Page | Locator) {
@@ -147,9 +145,7 @@ export async function expectNoHorizontalOverflow(page: Page) {
  * document on phones.
  */
 export function pageScroller(page: Page) {
-  return (page.viewportSize()?.width ?? 0) >= 768
-    ? page.locator('[data-page-scroller]')
-    : page.locator('html');
+  return page.locator('[data-page-scroller]');
 }
 
 /**

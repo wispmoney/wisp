@@ -107,9 +107,9 @@ Headline figures (a balance, a transaction's amount) are `numeric` display sizes
 Spacing is Tailwind's 4px scale: card padding `p-4`, cards `gap-3` apart, columns inside a card
 `gap-4` apart. A heading has its description just under, content below, a side action overhanging.
 
-The shell puts one content column beside the sidebar, or under a phone header above a tab bar.
-From `md` content scrolls in a `content` card 8px inside the
-window (`SidebarInset`), 24px in; phones have none. Scrollbars rest at 3:1
+The shell puts one content column beside the sidebar, or on phones between title row and tab bar.
+It scrolls (`SidebarInset`), from `md` in a `content` card 8px inside the
+window, 24px in. Scrollbars rest at 3:1
 (`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
 
@@ -295,7 +295,8 @@ Navigation is a quiet index without breadcrumbs.
 - **Desktop (`md` up):** the shadcn `Sidebar`, collapsing to icons (kept per device), with Add data
   as its one `primary` action, unshipped pages dimmed ("Coming soon" in `faint`) and only Settings
   in its footer.
-- **Phones:** a sticky header and a bottom tab bar, padded for the safe area, with toasts above it.
+- **Phones:** fixed title row and tab bar, padded for the safe area, toasts above.
+  Home's row holds Add data and Settings, Accounts' Add data.
   The open tab has a pill and a semibold label.
   Sub-pages show back and a centred title.
 - **Pages to read:** Help, the privacy notice and Terms use

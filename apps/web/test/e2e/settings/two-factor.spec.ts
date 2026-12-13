@@ -54,7 +54,7 @@ test.describe('Settings: two-factor authentication', () => {
     await page.setViewportSize({width: 320, height: 800});
     await storeTheme(page, 'dark');
     // Opened from a page, so browser Back has a step that would close Settings.
-    await page.goto('/accounts');
+    await page.goto('/');
     await page
       .getByTestId('app-phone-header')
       .getByRole('link', {name: 'Settings', exact: true})

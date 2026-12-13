@@ -515,7 +515,7 @@ test.describe('accounts layout', () => {
         const [totalBox, attentionBox, rowBox] = await Promise.all([
           boxOf(total),
           boxOf(attention),
-          boxOf(page.locator('main header')),
+          boxOf(page.getByTestId('page-title-row')),
         ]);
         expect(totalBox.x).toBeGreaterThan(attentionBox.x + attentionBox.width);
         expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);

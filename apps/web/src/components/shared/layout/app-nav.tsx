@@ -9,7 +9,7 @@ import {
   Settings,
   Target,
 } from 'lucide-react';
-import {useState, useSyncExternalStore} from 'react';
+import {useContext, useState} from 'react';
 
 import Logo, {Wordmark} from '@/assets/logo';
 import {CountBadge} from '@/components/shared/count-badge';
@@ -37,10 +37,11 @@ import {
 } from '@/features/banking/utils/bank-sync-status';
 import {useSettingsView} from '@/features/settings/utils/settings-address';
 import {useBankSync} from '@/hooks/use-current-account';
+import {useHasPhoneFrame} from '@/hooks/use-has-phone-frame';
 import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 
-import {usePhoneSubPageSlotRef} from './phone-sub-page-slot';
+import {SetBottomSlotContext, SetTopSlotContext} from './phone-frame-slots';
 
 type NavItem = {
   /** Names the item's icon motion on the phone tab bar (`data-tab-icon`). */
@@ -277,46 +278,65 @@ export function AppSidebar() {
 const HEADER_ACTION =
   'grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-5';
 
-export function AppPhoneHeader() {
+/** Add data, on phones only: wider, the sidebar holds it. */
+export function PhoneAddData({className}: {className?: string}) {
   const {openMenu: addData} = useAddData();
-  const slotRef = usePhoneSubPageSlotRef();
+  return (
+    <button
+      type='button'
+      onClick={addData}
+      aria-label='Add data'
+      className={cn(HEADER_ACTION, 'shrink-0 md:hidden', className)}
+    >
+      <Plus aria-hidden='true' />
+    </button>
+  );
+}
+
+/** Settings, on phones only: wider, the sidebar holds it. */
+export function PhoneSettings({className}: {className?: string}) {
+  return (
+    <Link
+      to={SETTINGS}
+      aria-label='Settings'
+      className={cn(HEADER_ACTION, 'shrink-0 md:hidden', className)}
+    >
+      <Settings aria-hidden='true' />
+    </Link>
+  );
+}
+
+/** The phone frame's top: the open page's title row, or a sub-page's way back and title. */
+export function AppPhoneHeader() {
   return (
     <header
       data-testid='app-phone-header'
-      className='group/header sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background pr-1 pl-2 has-data-sub-page-bar:pl-1 md:hidden'
+      className='group/header z-10 flex min-h-12 shrink-0 items-center border-b border-transparent bg-background transition-colors duration-200 [--page-inset:--spacing(4)] has-data-stuck:border-border has-data-sub-page-bar:border-border has-data-sub-page-bar:px-1 has-[[data-frame-slot]:empty]:hidden motion-reduce:transition-none md:hidden'
     >
-      <div ref={slotRef} className='contents' />
-      <HomeLink className='size-11 group-has-data-sub-page-bar/header:hidden' />
-      {/* Offline stays on sub-pages too, beside their way back, since their figures may be the saved ones; with
-          nothing to show there, the wrapper leaves the row so its gap doesn't push the centred title aside. */}
-      <div className='ml-auto flex min-w-0 items-center group-has-data-sub-page-bar/header:not-has-[[role=status]]:hidden'>
+      <div ref={useContext(SetTopSlotContext)} data-frame-slot='' className='contents' />
+      <div className='flex items-center not-has-[[role=status]]:hidden group-not-has-data-sub-page-bar/header:pr-4'>
         <OfflineStatus />
-        <span className='flex items-center group-has-data-sub-page-bar/header:hidden'>
-          <button type='button' onClick={addData} aria-label='Add data' className={HEADER_ACTION}>
-            <Plus aria-hidden='true' />
-          </button>
-          <Link to={SETTINGS} aria-label='Settings' className={HEADER_ACTION}>
-            <Settings aria-hidden='true' />
-          </Link>
-        </span>
       </div>
     </header>
   );
 }
 
-/** The tab bar shows below md; this follows the same rem width, so both agree at any default text size. */
-const TAB_BAR = window.matchMedia('(width < 48rem)');
-const subscribeToTabBar = (onChange: () => void) => {
-  TAB_BAR.addEventListener('change', onChange);
-  return () => TAB_BAR.removeEventListener('change', onChange);
-};
+/** The phone frame's bottom, above the tab bar: what a list keeps in view under its rows. */
+export function AppPhoneFooter() {
+  return (
+    <div
+      ref={useContext(SetBottomSlotContext)}
+      className='shrink-0 [--page-inset:--spacing(4)] md:hidden'
+    />
+  );
+}
 
 /**
  * The tab the owner has just moved to while the tab bar shows, until its arrival has played: a tab bar hidden past md
  * and shown again would otherwise start it then.
  */
 function useArrivingTab(active: string | undefined) {
-  const phone = useSyncExternalStore(subscribeToTabBar, () => TAB_BAR.matches);
+  const phone = useHasPhoneFrame();
   const [open, setOpen] = useState(active);
   const [arriving, setArriving] = useState<string>();
   if (active !== open) {
