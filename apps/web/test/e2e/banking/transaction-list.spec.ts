@@ -3056,20 +3056,6 @@ for (const theme of ['light', 'dark'] as const) {
             const control = inspector.getByTestId('bank-transaction-category-control');
             const account = inspector.getByTestId('transaction-account');
             expect((await boxOf(control)).height).toBe((await boxOf(account)).height);
-            const linedUp = async () => {
-              await animationsSettled(inspector);
-              const value = (await boxOf(account.getByRole('definition'))).x;
-              const note = inspector.getByRole('textbox', {name: 'Note'});
-              const plus = inspector.getByRole('button', {name: 'Add tag'}).locator('svg path');
-              for (const [what, x] of [
-                ['category', (await boxOf(field.getByText('Choose a category'))).x],
-                ['note', await fieldTextStart(note)],
-                ['Add tag', (await boxOf(plus.first())).x],
-              ] as const)
-                expect(Math.abs(x - value), `${what} text at ${width}px`).toBeLessThan(1);
-            };
-            await linedUp();
-            await atLargeText(page, linedUp);
           } else expect(edge, `${figure} field edge at ${width}px`).not.toBe(warning);
           expect(fill).not.toBe('rgba(0, 0, 0, 0)');
           const summary = inspector.getByTestId('transaction-history');
@@ -3292,6 +3278,24 @@ for (const theme of ['light', 'dark'] as const) {
           await expect(leftOut).toHaveText('Leave out of totals');
           leftOutHeights.push((await boxOf(leftOut)).height);
           await expectNoHorizontalOverflow(page);
+          // Last, as switching the text size back redraws the charts.
+          if (index === 2) {
+            const account = inspector.getByTestId('transaction-account');
+            const linedUp = async () => {
+              await animationsSettled(inspector);
+              const value = (await boxOf(account.getByRole('definition'))).x;
+              const note = inspector.getByRole('textbox', {name: 'Note'});
+              const plus = inspector.getByRole('button', {name: 'Add tag'}).locator('svg path');
+              for (const [what, x] of [
+                ['category', (await boxOf(field.getByText('Choose a category'))).x],
+                ['note', await fieldTextStart(note)],
+                ['Add tag', (await boxOf(plus.first())).x],
+              ] as const)
+                expect(Math.abs(x - value), `${what} text at ${width}px`).toBeLessThan(1);
+            };
+            await linedUp();
+            await atLargeText(page, linedUp);
+          }
           await page.keyboard.press('Escape');
           await expect(page).not.toHaveURL(/transactionId/);
         }
