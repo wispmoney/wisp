@@ -6,7 +6,7 @@ import {
   type BankImportSummary,
 } from '@wisp/contracts';
 import {format} from 'date-fns';
-import {FileQuestion, FileUp, Landmark, RefreshCw, Trash2} from 'lucide-react';
+import {FileQuestion, FileUp, Landmark, Pencil, RefreshCw, Trash2} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -329,11 +329,17 @@ function NameRow({account, connection}: {account: BankAccount; connection: BankC
             }
           }}
           className={cn(
-            fieldVariants({variant: 'muted'}),
-            'block h-8 w-full text-base max-sm:h-11 md:text-body pointer-coarse:h-11',
-            FIELD_SAVE_STATE_ROOM,
+            fieldVariants({variant: 'quiet'}),
+            'peer block h-8 w-full text-base text-ellipsis max-sm:h-11 md:text-body pointer-coarse:h-11',
+            saveState() === 'idle' ? 'pr-10' : FIELD_SAVE_STATE_ROOM,
           )}
         />
+        {saveState() === 'idle' && (
+          <Pencil
+            aria-hidden='true'
+            className='pointer-events-none absolute inset-y-0 right-3.25 my-auto size-4 opacity-50 peer-focus:hidden'
+          />
+        )}
         <FieldSaveState id={`${id}-status`} state={saveState()} />
       </div>
     </PropertyRow>

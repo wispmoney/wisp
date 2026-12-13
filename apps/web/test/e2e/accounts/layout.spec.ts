@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {BankAccountJoinCandidate, BankConnection, BankImportSummary} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
@@ -434,12 +434,31 @@ test.describe('accounts layout', () => {
           const text = await fieldTextStart(panel.getByRole(role, {name: label}));
           expect(Math.abs(text - value), `${name}: ${label} text`).toBeLessThan(1);
         };
+        const clearUntilUsed = async (field: Locator) => {
+          // The colours don't depend on the data, and this test is near its time limit.
+          if (name === 'demo') return;
+          const clear = 'rgba(0, 0, 0, 0)';
+          await page.mouse.move(0, 0);
+          await expect(field).toHaveCSS('background-color', clear);
+          if (width >= 1024) {
+            await field.hover();
+            await expect(field).not.toHaveCSS('background-color', clear);
+            await page.mouse.move(0, 0);
+            await expect(field).toHaveCSS('background-color', clear);
+          }
+          await page.keyboard.press('Tab');
+          await field.focus();
+          await expect(field).not.toHaveCSS('background-color', clear);
+          await field.blur();
+        };
+        await clearUntilUsed(panel.getByRole('textbox', {name: 'Name'}));
         await linedUp('Name', 'textbox');
         await atLargeText(page, () => linedUp('Name', 'textbox'));
         const fromFile = accounts.find(({balanceSource}) => balanceSource === 'file')!;
         await page.goto(`/accounts?accountId=${fromFile.id}`);
         await expect(panel.getByRole('combobox', {name: 'Bank'})).toBeVisible();
         await animationsSettled(panel);
+        await clearUntilUsed(panel.getByRole('combobox', {name: 'Bank'}));
         await linedUp('Bank', 'combobox');
         await atLargeText(page, () => linedUp('Bank', 'combobox'));
 

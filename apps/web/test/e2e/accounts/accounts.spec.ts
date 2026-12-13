@@ -802,8 +802,11 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(panel.getByRole('button', {name: 'Remove account'})).toHaveCount(0);
     const field = panel.getByRole('textbox', {name: 'Name'});
     await expect(field).toHaveValue('Mock ASPSP savings account');
+    const pencil = panelRow(panel, 'Name').locator('svg');
+    await expect(pencil).toBeVisible();
     // Escape takes back an edit without saving, and leaves the panel open.
     await field.fill('Something else');
+    await expect(pencil).toBeHidden();
     await field.press('Escape');
     await expect(field).toHaveValue('Mock ASPSP savings account');
     await expect(panel).toBeVisible();
@@ -819,6 +822,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await field.focus();
     await field.press('Enter');
     await expect(nameRow.getByRole('status')).toHaveText('Saved');
+    await expect(pencil).toHaveCount(0);
     expect(layoutShifts(before, await nameRow.boundingBox())).toEqual([]);
     await expect(field).toHaveValue('Holiday savings');
     await expect(panel.getByRole('heading', {name: 'Holiday savings'})).toBeVisible();
@@ -1679,7 +1683,12 @@ test.describe('mocked Enable Banking bank connection', () => {
     await picker.click();
     const choices = page.getByRole('listbox');
     await expect(choices.getByRole('option')).toHaveText(['ING', 'Mock ASPSP']);
-    // Each bank shows its logo as on its heading.
+    // Each bank shows its logo as on its heading, with the same corners.
+    const corners = await example
+      .getByTestId('account-bank-logo')
+      .evaluate((logo) => getComputedStyle(logo).borderRadius);
+    for (const logo of await choices.getByTestId('bank-logo').all())
+      await expect(logo).toHaveCSS('border-radius', corners);
     await expect(
       choices.getByRole('option', {name: 'Mock ASPSP'}).locator('img:visible'),
     ).toHaveAttribute('src', mockLogo);
@@ -1693,6 +1702,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await choices.getByRole('option', {name: 'Use "Example Savings Bank"'}).click();
     // A typed bank with no logo shows its initials, as on its heading.
     await expect(picker).toHaveText('ESExample Savings Bank');
+    await expect(picker.getByTestId('bank-logo')).toHaveCSS('border-radius', corners);
     await expect(
       page
         .getByRole('region', {name: 'Example Savings Bank'})
