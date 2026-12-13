@@ -203,7 +203,7 @@ test('Home shows each section as soon as its own data arrives', async ({page, ho
     held.forEach((release) => release());
   }
 
-  await expect(homePage.balanceNote).toHaveText('€15 due by 19 Nov');
+  await expect(homePage.balanceNote).toHaveText('€50 due by 19 Nov');
   await expect(homePage.section('Stands out this month')).toContainText('Example Gym');
   await expect(homePage.section('Coming up')).toContainText('Example Mobile');
   await expect(homePage.section('Latest transactions')).toContainText('Example Shop 1');

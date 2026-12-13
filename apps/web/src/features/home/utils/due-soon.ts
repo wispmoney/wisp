@@ -13,22 +13,22 @@ export const DUE_ROWS = 6;
 export const dueUntil = (today: string) =>
   format(addDays(parseCalendarDate(today), DUE_DAYS), 'yyyy-MM-dd');
 
-/** What is expected from `today` through `dueUntil`, soonest first, and how many payments are late. */
+/** The payments that are late, oldest first, and what is expected from `today` through `dueUntil`, soonest first. */
 export function dueSoon(lists: RecurringSeriesLists, today: string) {
   const until = dueUntil(today);
   const items = [...monthItems(lists), ...nextMonthItems(lists)];
   return {
-    late: items.filter(({kind}) => kind === 'late').length,
+    late: items.filter(({kind}) => kind === 'late'),
     coming: items.filter(({kind, date}) => kind === 'coming' && date >= today && date <= until),
   };
 }
 
-/** The bills among `coming` in `currency`, in cents. Bills in another currency have no amount to add until paid. */
-export const dueTotal = (coming: readonly MonthItem[], currency: string | null) =>
-  coming
+/** The bills among `items` in `currency`, in cents. Bills in another currency have no amount to add until paid. */
+export const dueTotal = (items: readonly MonthItem[], currency: string | null) =>
+  items
     .filter(({series}) => series.direction === 'EXPENSE' && series.currency === currency)
     .reduce((sum, {series}) => sum + toCents(series.typicalAmount), 0);
 
 /** How many rows Coming up takes. */
 export const dueRowCount = ({late, coming}: ReturnType<typeof dueSoon>) =>
-  Math.min(DUE_ROWS, coming.length + (late > 0 ? 1 : 0));
+  Math.min(DUE_ROWS, coming.length + (late.length > 0 ? 1 : 0));

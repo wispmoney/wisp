@@ -49,7 +49,7 @@ export function MonthBand({
   hasLine: boolean;
   connections: BankConnection[] | undefined;
   connectionsFailure: Failure | undefined;
-  /** Bills due soon in the main currency, in cents; null when they could not be read. */
+  /** Late bills and those due soon, in the main currency, in cents; null when they could not be read. */
   due: {cents: number; currency: string | null; otherCurrencies: boolean} | null | undefined;
 }) {
   return (

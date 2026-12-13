@@ -17,6 +17,7 @@ import {createAccount} from '../../data/account.data';
 import {
   BONUS_SOURCE,
   HOME_CONNECTION,
+  HOME_NOW,
   HOME_REVIEW_COUNTS,
   MARKET_ID,
   PHONE_KEY,
@@ -116,6 +117,13 @@ const worstConnections = (): BankConnection[] => [
       currentBalanceAmount: '48123456.78',
       currentBalanceInBaseCurrency: '48123456.78',
     })),
+  },
+  {
+    ...HOME_CONNECTION,
+    id: '00000000-0000-4000-8000-0000000000c2',
+    consentValidUntil: new Date(HOME_NOW.getTime() + 6 * 24 * 60 * 60 * 1000).toISOString(),
+    aspspName: 'Example Cooperative Savings and Loan Association of Luxembourg',
+    bankAccounts: [],
   },
 ];
 
@@ -326,6 +334,7 @@ for (const [name, history, connections] of [
         const needs = homePage.section('Needs you');
         await expect(needs.getByTestId('need-title')).toHaveText([
           'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',
+          'Reconnect Example Cooperative Savings and Loan Association of Luxembourg',
           'Import your Example Joint Household Account With A Very Long Name Number 1 statement',
           'Import your Example Joint Household Account With A Very Long Name Number 2 statement',
           '1,284 uncategorized transactions',
@@ -383,7 +392,7 @@ for (const {height, pinned} of [
     }
     await expect(homePage.paceLine).toBeInViewport({ratio: 1});
     // Going back up with the keyboard, the pinned month covers no focused row.
-    const action = needs.getByRole('button', {name: 'Reconnect'});
+    const action = needs.getByRole('button', {name: 'Reconnect'}).first();
     await action.focus();
     const band = await boxOf(homePage.monthBand);
     await expect

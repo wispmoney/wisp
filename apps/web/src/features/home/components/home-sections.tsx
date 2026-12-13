@@ -90,11 +90,11 @@ export function HomeSections({
   const dueNote = () => {
     if (!due) return recurring.isError ? null : undefined;
     if (!known || mainCurrency === undefined) return undefined;
-    const cents = dueTotal(due.coming, mainCurrency);
+    const items = [...due.late, ...due.coming];
     return {
-      cents,
+      cents: dueTotal(items, mainCurrency),
       currency: mainCurrency,
-      otherCurrencies: due.coming.some(({series}) => series.direction === 'EXPENSE'),
+      otherCurrencies: items.some(({series}) => series.direction === 'EXPENSE'),
     };
   };
 
@@ -143,7 +143,7 @@ export function HomeSections({
         failure={failureOf(recurring)}
         count={counts.due}
       >
-        {(due) => <ComingUp {...due} today={today} />}
+        {(due) => <ComingUp late={due.late.length} coming={due.coming} today={today} />}
       </Section>
       <Section
         title='Latest transactions'

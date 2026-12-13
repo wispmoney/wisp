@@ -46,6 +46,7 @@ export function useNeeds({
     if (!reviewCounts || !banks || (!list && !noReminders)) return undefined;
     return needsOf({
       connections: bankSync ? banks : [],
+      now,
       reminders: list ? reminderToDos(list, banks, now) : NO_REMINDERS,
       counts: reviewCounts,
       waitingClosed,
