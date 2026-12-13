@@ -35,7 +35,7 @@ export function HomePage() {
           {name ? `${greeting(new Date())}, ${name}` : 'Home'}
         </h1>
         <PhoneAddData className='ml-auto' />
-        <PhoneSettings className='-mr-3 -ml-1' />
+        <PhoneSettings className='-mr-2 -ml-2' />
       </PageHeader>
       {/* Not a grid: a pinned grid item can't leave its row. */}
       <div className='flex flex-col gap-8 pt-4'>

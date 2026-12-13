@@ -1,4 +1,11 @@
-import {type ReactNode, useContext, useState, useSyncExternalStore} from 'react';
+import {
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {createPortal} from 'react-dom';
 
 import {useHasPhoneFrame} from '@/hooks/use-has-phone-frame';
@@ -7,6 +14,7 @@ import {
   BottomSlotContext,
   SetBottomSlotContext,
   SetTopSlotContext,
+  type Slot,
   TopSlotContext,
 } from './phone-frame-slots';
 
@@ -30,15 +38,43 @@ const subscribeToShort = (onChange: () => void) => {
   return () => SHORT.removeEventListener('change', onChange);
 };
 
+/**
+ * Renders `children` in place, or in the frame's `slot` while `framed`. They live in one element that moves between the
+ * two, so a phone turned mid-task keeps an open sheet, typed text and focus.
+ */
+function Held({framed, slot, children}: {framed: boolean; slot: Slot; children: ReactNode}) {
+  const place = useRef<HTMLDivElement>(null);
+  const [host] = useState(() => {
+    const element = document.createElement('div');
+    element.className = 'contents';
+    return element;
+  });
+  useLayoutEffect(() => {
+    const home = framed ? slot : place.current;
+    if (!home || host.parentElement === home) return;
+    const focused = host.querySelector<HTMLElement>(':focus');
+    home.append(host);
+    focused?.focus({preventScroll: true});
+  }, [framed, slot, host]);
+  useLayoutEffect(() => () => host.remove(), [host]);
+  return (
+    <>
+      <div ref={place} className='contents' />
+      {createPortal(children, host)}
+    </>
+  );
+}
+
 /** On phones, holds a page's title row above what scrolls; wider, leaves it where it is. */
 export function PhoneFrameTop({children}: {children: ReactNode}) {
-  const slot = useContext(TopSlotContext);
-  if (!useHasPhoneFrame()) return children;
+  const framed = useHasPhoneFrame();
   return (
     <>
       {/* Tells AppBodyLayout the title row has its own space above. */}
-      <div data-framed-title='' hidden />
-      {slot && createPortal(children, slot)}
+      {framed && <div data-framed-title='' hidden />}
+      <Held framed={framed} slot={useContext(TopSlotContext)}>
+        {children}
+      </Held>
     </>
   );
 }
@@ -54,8 +90,11 @@ export function PhoneFrameBottom({
   inFlow?: boolean;
   children: ReactNode;
 }) {
-  const slot = useContext(BottomSlotContext);
   const short = useSyncExternalStore(subscribeToShort, () => SHORT.matches);
-  if (!useHasPhoneFrame() || short || inFlow) return children;
-  return slot && createPortal(children, slot);
+  const framed = useHasPhoneFrame() && !short && !inFlow;
+  return (
+    <Held framed={framed} slot={useContext(BottomSlotContext)}>
+      {children}
+    </Held>
+  );
 }

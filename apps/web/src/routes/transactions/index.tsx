@@ -431,11 +431,11 @@ function TransactionsPage() {
       {selectionLine ? (
         <PhoneFrameTop>
           {/* The frame draws the hairline under what is stuck there. */}
-          <div data-stuck='' className='contents'>
+          <div data-stuck='' data-offline-icon='' className='contents'>
             <SelectionLine
               summary={selectionSummary}
               onDone={endSelection}
-              className='z-20 h-12 bg-background px-(--page-inset) max-md:flex-1 md:sticky md:top-0 md:-mx-(--page-inset) md:-mt-2.75 md:border-b [@media(max-height:30rem)]:static'
+              className='z-20 md:sticky md:top-0 md:-mx-(--page-inset) md:-mt-2.75 [@media(max-height:30rem)]:static'
             />
           </div>
         </PhoneFrameTop>
@@ -460,7 +460,7 @@ function TransactionsPage() {
               setSearchOpen(false);
           }}
           data-testid='transactions-toolbar'
-          data-crowded=''
+          data-offline-icon=''
           className='@container'
         >
           <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
@@ -737,7 +737,7 @@ const sumAmounts = (amounts: string[]) =>
 function TitledNotice({children}: {children: React.ReactNode}) {
   return (
     <>
-      <PageHeader className='mb-4'>
+      <PageHeader data-offline-icon='' className='mb-4'>
         <h1 className='text-page-title'>Transactions</h1>
       </PageHeader>
       {children}

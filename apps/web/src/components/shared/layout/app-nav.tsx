@@ -14,6 +14,7 @@ import {useContext, useState} from 'react';
 import Logo, {Wordmark} from '@/assets/logo';
 import {CountBadge} from '@/components/shared/count-badge';
 import {OfflineStatus} from '@/components/shared/offline-status';
+import {Button} from '@/components/ui/button';
 import {
   Sidebar,
   SidebarAction,
@@ -275,34 +276,30 @@ export function AppSidebar() {
   );
 }
 
-const HEADER_ACTION =
-  'grid size-11 place-items-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-5';
-
 /** Add data, on phones only: wider, the sidebar holds it. */
 export function PhoneAddData({className}: {className?: string}) {
   const {openMenu: addData} = useAddData();
   return (
-    <button
-      type='button'
+    <Button
+      variant='ghost'
+      size='icon'
       onClick={addData}
       aria-label='Add data'
-      className={cn(HEADER_ACTION, 'shrink-0 md:hidden', className)}
+      className={cn('shrink-0 md:hidden', className)}
     >
       <Plus aria-hidden='true' />
-    </button>
+    </Button>
   );
 }
 
 /** Settings, on phones only: wider, the sidebar holds it. */
 export function PhoneSettings({className}: {className?: string}) {
   return (
-    <Link
-      to={SETTINGS}
-      aria-label='Settings'
-      className={cn(HEADER_ACTION, 'shrink-0 md:hidden', className)}
-    >
-      <Settings aria-hidden='true' />
-    </Link>
+    <Button asChild variant='ghost' size='icon' className={cn('shrink-0 md:hidden', className)}>
+      <Link to={SETTINGS} aria-label='Settings'>
+        <Settings aria-hidden='true' />
+      </Link>
+    </Button>
   );
 }
 

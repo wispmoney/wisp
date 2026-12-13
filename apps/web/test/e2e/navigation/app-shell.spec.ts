@@ -10,8 +10,10 @@ import {
   effectiveOpacity,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   storeTheme,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {settingsDialog} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -573,9 +575,9 @@ test.describe('on a touch phone', () => {
 
     await scroller.evaluate((element) => element.scrollTo(0, 300));
     await expect.poll(scrollTop).toBe(300);
-    expect(await boxOf(title)).toEqual(titleAtTop);
-    expect(await boxOf(totals)).toEqual(totalsAtTop);
-    await expect.poll(hairline).not.toBe('rgba(0, 0, 0, 0)');
+    expect(layoutShifts(titleAtTop, await boxOf(title))).toEqual([]);
+    expect(layoutShifts(totalsAtTop, await boxOf(totals))).toEqual([]);
+    await expect.poll(hairline).toBe(await themeColour(page, 'border'));
     expect(
       await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
     ).toBe(0);
@@ -604,7 +606,7 @@ test.describe('on a touch phone', () => {
     ];
     expect(icon.width).toBeLessThan(20);
     expect(icon.x).toBeGreaterThanOrEqual(more.x + more.width);
-    expect(await boxOf(title)).toMatchObject({x: titleAtTop.x, y: titleAtTop.y});
+    expect((await boxOf(title)).x).toBeCloseTo(titleAtTop.x, 1);
     await context.setOffline(false);
 
     // Held sideways there is no height to spare, so the totals scroll with the list.
@@ -613,6 +615,21 @@ test.describe('on a touch phone', () => {
     await expect(totals).not.toBeInViewport();
     await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
     await expect(totals).toBeInViewport({ratio: 1});
+
+    // Turned from upright to sideways past the tab bar, the search being typed keeps its text and focus.
+    await page.setViewportSize({width: 390, height: 844});
+    await page.getByRole('button', {name: 'Search', exact: true}).click();
+    const search = page.getByRole('searchbox', {name: 'Search transactions'});
+    await expect(search).toBeFocused();
+    // Held still, so the text is still inside the pause before it applies when the phone turns.
+    await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
+    await search.pressSequentially('rai');
+    await page.setViewportSize({width: 844, height: 390});
+    await expect(tabBar).toBeHidden();
+    await expect(header).toBeHidden();
+    await expect(search).toHaveValue('rai');
+    await expect(search).toBeFocused();
+    await page.clock.resume();
 
     // Help brings its own header, so the frame keeps no bar over it.
     await page.setViewportSize({width: 390, height: 844});

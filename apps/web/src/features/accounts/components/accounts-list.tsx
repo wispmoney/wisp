@@ -83,7 +83,7 @@ export function AccountsHeader({
           </span>
         </Button>
       )}
-      <PhoneAddData className='-mr-3 ml-auto' />
+      <PhoneAddData className='-mr-2 ml-auto' />
       {/* Today's total, drawn as generated content so the page's text holds the figure once. */}
       {total && (
         <span

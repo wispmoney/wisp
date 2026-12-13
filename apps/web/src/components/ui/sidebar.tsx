@@ -229,8 +229,8 @@ SidebarAction.displayName = 'SidebarAction';
 // Phones have no card: below md it is the frame between the top of the screen and the tab bar, whose 3.5rem row,
 // 1px border and safe area it leaves free. `top` and `bottom` stay put while the page scrolls between them.
 // The viewport is relative so what is placed in it moves with the page. Radix wraps the page in a display:table div
-// that grows to its widest line; `block` keeps it at the card's width. Phones let overscroll through, so pulling down
-// at the top still reloads in the browser.
+// that grows to its widest line; `block` keeps it at the card's width. On phones overscroll reaches the document,
+// which a browser's pull-to-refresh needs.
 const SidebarInset = React.forwardRef<
   HTMLElement,
   React.ComponentProps<'main'> & {top?: React.ReactNode; bottom?: React.ReactNode}

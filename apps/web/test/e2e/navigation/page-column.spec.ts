@@ -102,8 +102,12 @@ for (const width of [320, 390]) {
     await mockPages(page);
     await page.goto('/');
     await expect(page.getByTestId('pace-figure')).toBeVisible();
-    const {x, y} = await title(page);
-    expect(x).toBe(16);
+    const place = async () => {
+      const {x, y} = await title(page);
+      return {x, y};
+    };
+    const home = await place();
+    expect(home.x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
       ['/transactions', 'Transactions', page.getByTestId('ledger-day-label').first()],
@@ -113,7 +117,7 @@ for (const width of [320, 390]) {
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
       await expect(ready).toBeVisible();
       await expectLoaded(page);
-      expect(await title(page), path).toMatchObject({x, y});
+      expect(layoutShifts(home, await place()), path).toEqual([]);
     }
     // A bank to reconnect puts the count of banks needing attention beside the title.
     await mockBankConnections(page, [
@@ -126,7 +130,7 @@ for (const width of [320, 390]) {
       boxOf(page.getByTestId('accounts-attention-count')),
     ]);
     expect(count.y + count.height / 2).toBe(heading.y + heading.height / 2);
-    expect((await title(page)).y).toBe(y);
+    expect(layoutShifts(home, await place())).toEqual([]);
   });
 }
 

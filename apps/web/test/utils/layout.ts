@@ -140,10 +140,7 @@ export async function expectNoHorizontalOverflow(page: Page) {
     .toBe(true);
 }
 
-/**
- * What scrolls the page: the content card's viewport from `md` (768px) up, where the window never scrolls, or the
- * document on phones.
- */
+/** What scrolls the page at every width; behind the app shell the window never does. */
 export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }

@@ -1,6 +1,6 @@
 import {createContext} from 'react';
 
-type Slot = HTMLElement | null;
+export type Slot = HTMLElement | null;
 
 /** Where the phone frame holds what a page pins above and below its scrolling content. */
 export const TopSlotContext = createContext<Slot>(null);
