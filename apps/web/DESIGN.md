@@ -295,8 +295,8 @@ Navigation is a quiet index without breadcrumbs.
 - **Desktop (`md` up):** the shadcn `Sidebar`, collapsing to icons (kept per device), with Add data
   as its one `primary` action, unshipped pages dimmed ("Coming soon" in `faint`) and only Settings
   in its footer.
-- **Phones:** fixed title row and tab bar, padded for the safe area, toasts above.
-  Home's row holds Add data and Settings, Accounts' Add data.
+- **Phones:** fixed title row and tab bar, safe-area padded, toasts above.
+  Home's row has Add data and Settings, Accounts' Add data.
   The open tab has a pill and a semibold label.
   Sub-pages show back and a centred title.
 - **Pages to read:** Help, the privacy notice and Terms use
