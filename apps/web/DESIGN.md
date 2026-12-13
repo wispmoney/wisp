@@ -231,9 +231,9 @@ Details open at their address: a `DetailsRail` card from `lg`, else a `Drawer` o
 ### Properties panel
 
 Details lead with a `PropertyHeader`
-(`src/components/shared/property-list.tsx`): the panel's type (icon and label), the headline amount, then tile and name; nothing below
-sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
-each row. A field in a row is `muted` (`fieldVariants`), borderless on grey, its text level with other values (`PROPERTY_FIELD`); an
+(`src/components/shared/property-list.tsx`): the panel's type (icon and label), the headline amount, then tile and name; no cards
+below. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
+each row. A field in a row is `quiet` (`fieldVariants`; an account's `muted`), grey on hover or focus, text level with others (`PROPERTY_FIELD`); an
 uncategorized row's category takes a `warning` edge. A setting is a `flush` `SwitchRow`
 (`src/components/shared/switch-row.tsx`), any status under it. Sections below are flat
 under `text-label` headings, lists and charts under `text-card-title`; a pinned Close sits on the panel's fill.

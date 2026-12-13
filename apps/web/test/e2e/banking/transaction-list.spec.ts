@@ -3058,7 +3058,23 @@ for (const theme of ['light', 'dark'] as const) {
             const account = inspector.getByTestId('transaction-account');
             expect((await boxOf(control)).height).toBe((await boxOf(account)).height);
           } else expect(edge, `${figure} field edge at ${width}px`).not.toBe(warning);
-          expect(fill).not.toBe('rgba(0, 0, 0, 0)');
+          const clear = 'rgba(0, 0, 0, 0)';
+          expect(fill, `${figure} category fill at ${width}px`).toBe(clear);
+          const quiet = [
+            field,
+            inspector.getByRole('textbox', {name: 'Note'}),
+            inspector.getByRole('button', {name: 'Add tag'}),
+          ];
+          if (index === 1) {
+            // The click that opened the row can leave the pointer over a field.
+            await page.mouse.move(0, 0);
+            for (const control of quiet) {
+              await expect(control).toHaveCSS('background-color', clear);
+              if (width < 1440) continue;
+              await control.hover();
+              await expect(control).not.toHaveCSS('background-color', clear);
+            }
+          }
           const summary = inspector.getByTestId('transaction-history');
           const merchantLink = inspector.getByTestId('merchant-link');
           const seriesLink = inspector.getByTestId('recurring-series');

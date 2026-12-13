@@ -106,7 +106,12 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   };
   const triggerValue = () => {
     if (selectedCategory)
-      return <BankTransactionCategoryOption category={selectedCategory} tileClassName='size-5' />;
+      return (
+        <BankTransactionCategoryOption
+          category={selectedCategory}
+          tileClassName='-ml-0.75 size-5'
+        />
+      );
     if (uncategorized)
       return <span className='truncate text-muted-foreground'>Choose a category</span>;
     return (
@@ -118,6 +123,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
   };
   const trigger = (
     <PickerTrigger
+      variant='quiet'
       id={selectId}
       aria-expanded={open}
       aria-label='Transaction category'

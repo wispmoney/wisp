@@ -91,7 +91,7 @@ function Note({transaction}: {transaction: BankTransaction}) {
             if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save();
           }}
           className={cn(
-            fieldVariants({variant: 'muted'}),
+            fieldVariants({variant: 'quiet'}),
             'block field-sizing-content min-h-8 w-full resize-none py-1.25 text-base wrap-anywhere placeholder:text-body placeholder:text-muted-foreground max-md:placeholder:leading-6 max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
             FIELD_SAVE_STATE_ROOM,
           )}
@@ -147,11 +147,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   };
 
   const trigger = (
-    <Button
-      variant='outline'
-      size='sm'
-      className='h-8 rounded-full border-0 bg-muted font-normal text-muted-foreground hover:bg-accent hover:text-foreground max-sm:h-11 pointer-coarse:h-11'
-    >
+    <Button variant='quiet' size='sm'>
       {/* Cancels the icon's own blank edge. */}
       <Plus aria-hidden='true' className='-ml-0.75' />
       Add tag
@@ -169,7 +165,7 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   return (
     <PropertyRow label='Tags' align='start' data-testid='transaction-tags'>
       {/* A pill's padding to the left, so its dot or icon lines up with the other rows' values. */}
-      <ul aria-label='Tags' className='-ml-2.5 flex flex-wrap gap-2'>
+      <ul aria-label='Tags' className='-ml-2.5 flex flex-wrap items-center gap-2'>
         {transaction.tags.map((tag) => (
           <li key={tag.id} className='min-w-0'>
             <TagPill tag={tag} size='field'>
