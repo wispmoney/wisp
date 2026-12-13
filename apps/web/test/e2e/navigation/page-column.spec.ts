@@ -134,6 +134,18 @@ for (const width of [320, 390]) {
   });
 }
 
+test("going offline on a 320px phone leaves Insights' title row its two lines", async ({page}) => {
+  await page.setViewportSize({width: 320, height: 844});
+  await mockPages(page);
+  await page.goto('/insights');
+  await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
+  const header = page.getByTestId('app-phone-header');
+  const before = await boxOf(header);
+  await page.context().setOffline(true);
+  await expect(header.getByRole('status')).toBeVisible();
+  expect(layoutShifts(before, await boxOf(header))).toEqual([]);
+});
+
 const titleAndFirstLine = (page: Page) =>
   page.locator('main h1').evaluate((heading) => {
     const below = heading.parentElement!.getBoundingClientRect().bottom;

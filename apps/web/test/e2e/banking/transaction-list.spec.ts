@@ -4005,6 +4005,52 @@ test.describe('on a phone', () => {
     }
   });
 
+  test('turning the phone keeps the search being typed', async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await mockLedger(page, history());
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(50);
+    const header = page.getByTestId('app-phone-header');
+    await page.getByRole('button', {name: 'Search', exact: true}).click();
+    const search = page.getByRole('searchbox', {name: 'Search transactions'});
+    await expect(search).toBeFocused();
+    // Held still, so the text is still inside the pause before it applies when the phone turns.
+    await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
+    await search.pressSequentially('rai');
+    await page.setViewportSize({width: 844, height: 390});
+    await expect(header).toBeHidden();
+    await expect(search).toHaveValue('rai');
+    await expect(search).toBeFocused();
+    await page.clock.resume();
+    // Begun in the wide toolbar's own field, it stays open upright.
+    await search.blur();
+    await search.click();
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(header).toBeVisible();
+    await expect(search).toBeVisible();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('rai');
+  });
+
+  test('turning the phone keeps the tag being typed for selected rows', async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await mockLedger(page, history());
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(50);
+    // Sideways the dock moves into the list, with its sheet still open over it.
+    await listRows(page).nth(0).getByRole('checkbox').tap();
+    const dock = page.getByRole('toolbar', {name: 'Selected transactions', includeHidden: true});
+    await dock.getByRole('button', {name: 'Tag'}).click();
+    const tag = page.getByTestId('bulk-tag-sheet').getByRole('combobox');
+    await tag.fill('Rome trip');
+    await page.setViewportSize({width: 667, height: 375});
+    await expect
+      .poll(() => dock.evaluate((element) => !!element.closest('[data-page-scroller]')))
+      .toBe(true);
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveValue('Rome trip');
+  });
+
   test('a row held while the search box is open starts picking, and Done brings the header back with the search in force', async ({
     page,
     browserName,

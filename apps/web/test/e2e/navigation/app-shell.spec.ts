@@ -606,7 +606,8 @@ test.describe('on a touch phone', () => {
     ];
     expect(icon.width).toBeLessThan(20);
     expect(icon.x).toBeGreaterThanOrEqual(more.x + more.width);
-    expect((await boxOf(title)).x).toBeCloseTo(titleAtTop.x, 1);
+    const corner = ({x, y}: {x: number; y: number}) => ({x, y});
+    expect(layoutShifts(corner(titleAtTop), corner(await boxOf(title)))).toEqual([]);
     await context.setOffline(false);
 
     // Held sideways there is no height to spare, so the totals scroll with the list.
@@ -615,28 +616,22 @@ test.describe('on a touch phone', () => {
     await expect(totals).not.toBeInViewport();
     await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
     await expect(totals).toBeInViewport({ratio: 1});
+  });
 
-    // Turned from upright to sideways past the tab bar, the search being typed keeps its text and focus.
+  test('on a phone, Help shows its own header alone, and the offline label above it while Wisp is offline', async ({
+    page,
+    context,
+  }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await page.getByRole('button', {name: 'Search', exact: true}).click();
-    const search = page.getByRole('searchbox', {name: 'Search transactions'});
-    await expect(search).toBeFocused();
-    // Held still, so the text is still inside the pause before it applies when the phone turns.
-    await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
-    await search.pressSequentially('rai');
-    await page.setViewportSize({width: 844, height: 390});
-    await expect(tabBar).toBeHidden();
-    await expect(header).toBeHidden();
-    await expect(search).toHaveValue('rai');
-    await expect(search).toBeFocused();
-    await page.clock.resume();
-
-    // Help brings its own header, so the frame keeps no bar over it.
-    await page.setViewportSize({width: 390, height: 844});
+    await mockPages(page);
     await page.goto('/help');
+    const header = page.getByTestId('app-phone-header');
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();
     await expect(header).toBeHidden();
-    expect((await boxOf(scroller)).y).toBe(0);
+    expect((await boxOf(page.locator('[data-page-scroller]'))).y).toBe(0);
+    await context.setOffline(true);
+    await expect(header.getByRole('status')).toBeInViewport({ratio: 1});
+    await context.setOffline(false);
   });
 });
 

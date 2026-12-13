@@ -45,6 +45,7 @@ export function PageHeader({
           data-testid='page-title-row'
           data-pinned-header={pinned || undefined}
           data-stuck={stuck || undefined}
+          data-wraps={wrap || undefined}
           className={cn(
             PAGE_HEADER,
             pinned && PINNED_PAGE_HEADER,

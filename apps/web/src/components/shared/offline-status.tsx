@@ -26,9 +26,9 @@ export function OfflineStatus() {
     >
       <CloudOff className='size-3.5' aria-hidden />
       {/* Beside a phone's title the label drops its time. It shows as the icon alone where the title row asks
-          (`data-offline-icon`) and below 375px beside a sub-page's centred title, so the page's own controls keep their
+          (`data-offline-icon`) and below 375px beside a sub-page's centred title or a wrapped title row, so the page's own controls keep their
           room. */}
-      <span className='group-has-data-offline-icon/header:sr-only group-has-data-sub-page-bar/header:max-[374px]:sr-only'>
+      <span className='group-has-data-offline-icon/header:sr-only group-has-data-sub-page-bar/header:max-[374px]:sr-only group-has-data-wraps/header:max-[374px]:sr-only'>
         Offline
         {updatedAt > 0 && (
           <span className='max-md:sr-only'>

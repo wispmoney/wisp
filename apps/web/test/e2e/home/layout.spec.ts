@@ -49,6 +49,7 @@ import {
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 
 const layouts = [
   {width: 1440, theme: 'light'},
@@ -386,6 +387,13 @@ for (const {height, pinned} of [
     await homePage.section('Latest transactions').getByRole('link').last().focus();
     await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
     await expect(title).toBeInViewport({ratio: 1});
+    // One hairline, under the lowest pinned row.
+    const [line, none] = [await themeColour(page, 'border'), 'rgba(0, 0, 0, 0)'];
+    await expect(page.getByTestId('page-title-row')).toHaveCSS(
+      'border-bottom-color',
+      pinned ? none : line,
+    );
+    await expect(homePage.monthBand).toHaveCSS('border-bottom-color', pinned ? line : none);
     if (!pinned) {
       await expect(homePage.paceLine).not.toBeInViewport();
       return;

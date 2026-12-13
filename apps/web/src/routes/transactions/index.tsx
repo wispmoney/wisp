@@ -453,6 +453,12 @@ function TransactionsPage() {
           onClick={() => {
             pressedInToolbar.current = false;
           }}
+          // Typing in the wide toolbar's own field, the search stays open when a turned phone narrows it.
+          onFocus={(event) => {
+            // React also bubbles focus here from the filter menu's own search box, outside this row.
+            const ownField = event.currentTarget.contains(event.target);
+            if (ownField && event.target instanceof HTMLInputElement) setSearchOpen(true);
+          }}
           onBlur={(event) => {
             const pressed = pressedInToolbar.current;
             pressedInToolbar.current = false;

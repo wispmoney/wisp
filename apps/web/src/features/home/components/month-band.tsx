@@ -22,11 +22,11 @@ import {PaceLine, PaceLineLoading} from './pace-line';
  * under 40rem tall pins the title alone, to leave room for the rows.
  */
 const PINNED_BAND =
-  '-mx-(--page-inset) -mt-4 -mb-4 border-b border-transparent bg-background px-(--page-inset) pt-4 pb-4 transition-colors duration-200 motion-reduce:transition-none lg:[@media(min-height:40rem)]:sticky lg:[@media(min-height:40rem)]:top-12 lg:[@media(min-height:40rem)]:z-10 lg:[@media(min-height:40rem)]:[[data-stuck]~*_&]:border-border';
+  '-mx-(--page-inset) -mt-4 -mb-4 border-b border-transparent bg-background px-(--page-inset) pt-4 pb-4 transition-colors duration-200 motion-reduce:transition-none lg:[@media(min-height:40rem)]:sticky lg:[@media(min-height:40rem)]:top-12 lg:[@media(min-height:40rem)]:z-10 lg:[@media(min-height:40rem)]:[:has([data-stuck])~*_&]:border-border';
 
 /** Leaves the hairline to the band where both are pinned. */
 export const ABOVE_PINNED_BAND =
-  'lg:[@media(min-height:40rem)]:has-[+*_[data-pinned-band]]:border-transparent!';
+  'lg:[@media(min-height:40rem)]:[:has(+*_[data-pinned-band])>*>&]:border-transparent!';
 
 export type Failure = {error: unknown; retry: () => unknown};
 
