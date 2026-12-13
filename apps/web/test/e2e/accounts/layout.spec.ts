@@ -16,6 +16,7 @@ import {
   expectNoHorizontalOverflow,
   expectPanelBesideCard,
   expectTheme,
+  fieldTextStart,
   pageScroller,
   storeTheme,
   wheelPage,
@@ -423,6 +424,24 @@ test.describe('accounts layout', () => {
           path: testInfo.outputPath(`account-${name}-${width}-${theme}.png`),
           fullPage: width > 640,
         });
+
+        const linedUp = async (label: 'Name' | 'Bank', role: 'textbox' | 'combobox') => {
+          const type = panel
+            .locator('dl > div')
+            .filter({has: page.getByRole('term').getByText('Type', {exact: true})});
+          await animationsSettled(panel);
+          const value = (await boxOf(type.getByRole('definition'))).x;
+          const text = await fieldTextStart(panel.getByRole(role, {name: label}));
+          expect(Math.abs(text - value), `${name}: ${label} text`).toBeLessThan(1);
+        };
+        await linedUp('Name', 'textbox');
+        await atLargeText(page, () => linedUp('Name', 'textbox'));
+        const fromFile = accounts.find(({balanceSource}) => balanceSource === 'file')!;
+        await page.goto(`/accounts?accountId=${fromFile.id}`);
+        await expect(panel.getByRole('combobox', {name: 'Bank'})).toBeVisible();
+        await animationsSettled(panel);
+        await linedUp('Bank', 'combobox');
+        await atLargeText(page, () => linedUp('Bank', 'combobox'));
 
         await page.goto('/settings/data');
         const importRows = page.getByTestId('bank-import-row');

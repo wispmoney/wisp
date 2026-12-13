@@ -59,6 +59,13 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       return sourceLabel ?? statusLabel;
     return statusLabel;
   };
+  // A re-check that left its old category asks the owner to act, so it gets its own line; any other state sits quietly
+  // inside the field. An uncategorized row's field already asks for a category.
+  const needsAction =
+    !busy &&
+    !uncategorized &&
+    (transaction.categoryStatus === 'FAILED' ||
+      (transaction.categoryStatus === 'SKIPPED' && !sourceLabel));
   const sheet = !useHasRail();
 
   const save = async (category: BankTransactionCategory) => {
@@ -119,7 +126,7 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       className={cn(uncategorized && 'border-warning')}
     >
       {triggerValue()}
-      {(!uncategorized || busy) && <FieldHint text={statusText()} />}
+      {(!uncategorized || busy) && !needsAction && <FieldHint text={statusText()} />}
     </PickerTrigger>
   );
 
@@ -162,7 +169,9 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
           role='status'
           aria-live='polite'
           data-testid='bank-transaction-category-status'
-          className='sr-only'
+          className={
+            needsAction ? 'mt-1 block px-3.25 text-label text-muted-foreground' : 'sr-only'
+          }
         >
           {statusText()}
         </span>
@@ -176,15 +185,13 @@ const SHORT_HINTS: Record<string, string> = {
   'From your history': 'History',
   'Checking other transactions…': 'Checking…',
   'Category not applicable': 'Not applicable',
-  'Categorization failed. Choose a category.': 'Failed',
-  'AI categorization is off. Choose a category.': 'AI off',
 };
 
 const HINT = 'text-label whitespace-nowrap text-muted-foreground after:content-[attr(data-text)]';
 
 /**
- * The category's source or state in the field's free space: whole, in short, or left out, never cut. Drawn as
- * generated content, so the field's text stays its category; a status line beside the field says it to assistive tech.
+ * The category's source in the field's free space: whole, in short, or left out, never cut. Drawn as generated content,
+ * so the field's text stays its category; the status line under the field says it to assistive tech.
  */
 function FieldHint({text}: {text: string}) {
   const short = text.startsWith('Waiting until') ? 'Waiting' : (SHORT_HINTS[text] ?? text);

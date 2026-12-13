@@ -36,6 +36,7 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
+  fieldTextStart,
   isRound,
   pageScroller,
   storeTheme,
@@ -1142,7 +1143,10 @@ test('a row that keeps its category says when its re-check failed; a row skipped
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
   await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
   await expect(status).toHaveText('Categorization failed. Choose a category.');
-  await expect(rail.getByTestId('category-field-hint')).toHaveAttribute('data-text', 'Failed');
+  const field = rail.getByRole('combobox', {name: 'Transaction category'});
+  const [statusBox, fieldBox] = [await boxOf(status), await boxOf(field)];
+  expect(statusBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
+  expect(statusBox.width).toBeGreaterThan(100);
 
   await page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByRole('button').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
@@ -3034,7 +3038,6 @@ for (const theme of ['light', 'dark'] as const) {
             .first()
             .evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
           expect(heading.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
-          // Only an uncategorized row outlines its category field, in the warning colour.
           const field = inspector.getByRole('combobox', {name: 'Transaction category'});
           const [edge, fill, warning] = await field.evaluate((element) => {
             const probe = document.createElement('span');
@@ -3050,26 +3053,23 @@ for (const theme of ['light', 'dark'] as const) {
             await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText(
               'Uncategorized',
             );
-            // The row is as tall as its field, and field text starts where the plain values do.
             const control = inspector.getByTestId('bank-transaction-category-control');
             const account = inspector.getByTestId('transaction-account');
             expect((await boxOf(control)).height).toBe((await boxOf(account)).height);
-            const value = await boxOf(account.getByRole('definition'));
-            const placeholder = await boxOf(field.getByText('Choose a category'));
-            expect(Math.abs(placeholder.x - value.x), `category text at ${width}px`).toBeLessThan(
-              1,
-            );
-            const noteText = await inspector
-              .getByRole('textbox', {name: 'Note'})
-              .evaluate((box) => {
-                const {borderLeftWidth, paddingLeft} = getComputedStyle(box);
-                return (
-                  box.getBoundingClientRect().x +
-                  parseFloat(borderLeftWidth) +
-                  parseFloat(paddingLeft)
-                );
-              });
-            expect(Math.abs(noteText - value.x), `note text at ${width}px`).toBeLessThan(1);
+            const linedUp = async () => {
+              await animationsSettled(inspector);
+              const value = (await boxOf(account.getByRole('definition'))).x;
+              const note = inspector.getByRole('textbox', {name: 'Note'});
+              const plus = inspector.getByRole('button', {name: 'Add tag'}).locator('svg path');
+              for (const [what, x] of [
+                ['category', (await boxOf(field.getByText('Choose a category'))).x],
+                ['note', await fieldTextStart(note)],
+                ['Add tag', (await boxOf(plus.first())).x],
+              ] as const)
+                expect(Math.abs(x - value), `${what} text at ${width}px`).toBeLessThan(1);
+            };
+            await linedUp();
+            await atLargeText(page, linedUp);
           } else expect(edge, `${figure} field edge at ${width}px`).not.toBe(warning);
           expect(fill).not.toBe('rgba(0, 0, 0, 0)');
           const summary = inspector.getByTestId('transaction-history');

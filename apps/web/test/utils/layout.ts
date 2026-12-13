@@ -413,3 +413,13 @@ export async function wheelIntoView(page: Page, locator: Locator) {
     expect(await inView()).toBe(true);
   }).toPass();
 }
+
+/** Where a text field's text starts: its box less its border and padding. */
+export function fieldTextStart(field: Locator) {
+  return field.evaluate((element) => {
+    const {borderLeftWidth, paddingLeft} = getComputedStyle(element);
+    return (
+      element.getBoundingClientRect().x + parseFloat(borderLeftWidth) + parseFloat(paddingLeft)
+    );
+  });
+}

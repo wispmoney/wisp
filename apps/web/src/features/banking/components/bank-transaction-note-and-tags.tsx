@@ -150,9 +150,10 @@ function Tags({transaction}: {transaction: BankTransaction}) {
     <Button
       variant='outline'
       size='sm'
-      className='h-8 rounded-full border-transparent bg-muted font-normal text-muted-foreground hover:bg-accent hover:text-foreground max-sm:h-11 pointer-coarse:h-11'
+      className='h-8 rounded-full border-0 bg-muted font-normal text-muted-foreground hover:bg-accent hover:text-foreground max-sm:h-11 pointer-coarse:h-11'
     >
-      <Plus aria-hidden='true' />
+      {/* Cancels the icon's own blank edge. */}
+      <Plus aria-hidden='true' className='-ml-0.75' />
       Add tag
     </Button>
   );
@@ -167,7 +168,8 @@ function Tags({transaction}: {transaction: BankTransaction}) {
 
   return (
     <PropertyRow label='Tags' align='start' data-testid='transaction-tags'>
-      <ul aria-label='Tags' className='flex flex-wrap gap-2'>
+      {/* A pill's padding to the left, so its dot or icon lines up with the other rows' values. */}
+      <ul aria-label='Tags' className='-ml-2.5 flex flex-wrap gap-2'>
         {transaction.tags.map((tag) => (
           <li key={tag.id} className='min-w-0'>
             <TagPill tag={tag} size='field'>
