@@ -438,17 +438,24 @@ test.describe('accounts layout', () => {
           // The colours don't depend on the data, and this test is near its time limit.
           if (name === 'demo') return;
           const clear = 'rgba(0, 0, 0, 0)';
+          const grey = await page.evaluate(() => {
+            const probe = document.body.appendChild(document.createElement('div'));
+            probe.style.backgroundColor = 'var(--muted)';
+            const color = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return color;
+          });
           await page.mouse.move(0, 0);
           await expect(field).toHaveCSS('background-color', clear);
           if (width >= 1024) {
             await field.hover();
-            await expect(field).not.toHaveCSS('background-color', clear);
+            await expect(field).toHaveCSS('background-color', grey);
             await page.mouse.move(0, 0);
             await expect(field).toHaveCSS('background-color', clear);
           }
           await page.keyboard.press('Tab');
           await field.focus();
-          await expect(field).not.toHaveCSS('background-color', clear);
+          await expect(field).toHaveCSS('background-color', grey);
           await field.blur();
         };
         await clearUntilUsed(panel.getByRole('textbox', {name: 'Name'}));
