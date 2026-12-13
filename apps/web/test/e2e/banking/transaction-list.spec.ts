@@ -1144,6 +1144,7 @@ test('a row that keeps its category says when its re-check failed; a row skipped
   await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
   await expect(status).toHaveText('Categorization failed. Choose a category.');
   const field = rail.getByRole('combobox', {name: 'Transaction category'});
+  await animationsSettled(rail);
   const [statusBox, fieldBox] = [await boxOf(status), await boxOf(field)];
   expect(statusBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
   expect(statusBox.width).toBeGreaterThan(100);
@@ -3279,6 +3280,20 @@ for (const theme of ['light', 'dark'] as const) {
           leftOutHeights.push((await boxOf(leftOut)).height);
           await expectNoHorizontalOverflow(page);
           // Last, as switching the text size back redraws the charts.
+          if (index === 0) {
+            const dotLinedUp = async () => {
+              await animationsSettled(inspector);
+              const value = inspector.getByTestId('transaction-account').getByRole('definition');
+              const tag = inspector.getByTestId('transaction-tags').getByRole('listitem').first();
+              const dot = await boxOf(tag.locator('[aria-hidden]').first());
+              expect(Math.abs(dot.x - (await boxOf(value)).x), `tag at ${width}px`).toBeLessThan(1);
+              expect(
+                await inspector.evaluate((element) => element.scrollWidth <= element.clientWidth),
+              ).toBe(true);
+            };
+            await dotLinedUp();
+            await atLargeText(page, dotLinedUp);
+          }
           if (index === 2) {
             const account = inspector.getByTestId('transaction-account');
             const linedUp = async () => {
