@@ -8,19 +8,12 @@ import {CalendarCheck, FileText} from 'lucide-react';
 import {useId} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {getCurrencyFormatter} from '@/utils/format-currency';
 
@@ -60,6 +53,9 @@ export function LayoutPreview({
   const listed = typeof banks === 'string' || failed ? [] : (banks as readonly string[]);
   const currencyField = useId();
   const bankHint = useId();
+  let bankShown: string | undefined;
+  if (banks === 'pending') bankShown = 'Loading your banks…';
+  else if (!bankChoice) bankShown = 'Choose a bank';
 
   return (
     <div className='grid grid-cols-1 gap-5' data-testid='bank-import-layout-preview'>
@@ -93,32 +89,23 @@ export function LayoutPreview({
         ) : (
           <div className='grid gap-1.5'>
             <Label htmlFor={bankField}>Bank</Label>
-            <Select
+            <ResponsiveSelect
+              id={bankField}
+              className='max-sm:h-11'
+              title='Bank'
+              description='The bank this file comes from'
               value={banks === 'pending' ? '' : bankChoice}
+              shown={bankShown}
+              options={[
+                ...listed.map((bank) => ({value: bank, label: bank})),
+                {value: OTHER_BANK, label: 'Other', startsGroup: listed.length > 0},
+              ]}
               onValueChange={onBankChoice}
               disabled={disabled || banks === 'pending'}
-            >
-              <SelectTrigger
-                id={bankField}
-                className='max-sm:h-11'
-                aria-busy={banks === 'pending' ? true : undefined}
-                aria-invalid={bankError && bankChoice !== OTHER_BANK ? true : undefined}
-                aria-describedby={bankChoice === OTHER_BANK ? undefined : bankHint}
-              >
-                <SelectValue
-                  placeholder={banks === 'pending' ? 'Loading your banks…' : 'Choose a bank'}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {listed.map((bank) => (
-                  <SelectItem key={bank} value={bank}>
-                    {bank}
-                  </SelectItem>
-                ))}
-                {listed.length > 0 && <SelectSeparator />}
-                <SelectItem value={OTHER_BANK}>Other</SelectItem>
-              </SelectContent>
-            </Select>
+              aria-busy={banks === 'pending' ? true : undefined}
+              aria-invalid={bankError && bankChoice !== OTHER_BANK ? true : undefined}
+              aria-describedby={bankChoice === OTHER_BANK ? undefined : bankHint}
+            />
             {banks !== 'pending' && bankChoice === OTHER_BANK && (
               <>
                 <Label htmlFor={otherBankField} className='mt-2.5'>
@@ -150,20 +137,18 @@ export function LayoutPreview({
         {currencyNeeded && (
           <div className='grid gap-1.5'>
             <Label htmlFor={currencyField}>Currency</Label>
-            <Select value={currency} onValueChange={onCurrency} disabled={disabled}>
-              <SelectTrigger id={currencyField} className='max-sm:h-11'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[...new Set([...BANK_IMPORT_CURRENCIES, proposal.defaultCurrency])]
-                  .sort()
-                  .map((code) => (
-                    <SelectItem key={code} value={code}>
-                      {code}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
+            <ResponsiveSelect
+              id={currencyField}
+              className='max-sm:h-11'
+              title='Currency'
+              description='The currency of the amounts in this file'
+              value={currency}
+              options={[...new Set([...BANK_IMPORT_CURRENCIES, proposal.defaultCurrency])]
+                .sort()
+                .map((code) => ({value: code, label: code}))}
+              onValueChange={onCurrency}
+              disabled={disabled}
+            />
             <p className='text-body-small text-muted-foreground'>The file doesn&apos;t say.</p>
           </div>
         )}

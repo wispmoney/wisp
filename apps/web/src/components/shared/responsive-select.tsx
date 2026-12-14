@@ -1,4 +1,4 @@
-import {type ComponentProps, useRef, useState} from 'react';
+import {type ComponentProps, Fragment, useRef, useState} from 'react';
 
 import {PickOneList} from '@/components/shared/pick-one-list';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
@@ -8,6 +8,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -31,7 +32,8 @@ type ResponsiveSelectProps = Omit<
   saving?: boolean;
   /** `text` reads as the action at the end of a group's heading line. */
   variant?: 'outline' | 'text';
-  options: readonly {value: string; label: string}[];
+  /** `startsGroup` draws the desktop list's line above the option. */
+  options: readonly {value: string; label: string; startsGroup?: boolean}[];
   onValueChange: (value: string) => void;
 };
 
@@ -67,9 +69,10 @@ export function ResponsiveSelect({
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
+            <Fragment key={option.value}>
+              {option.startsGroup && <SelectSeparator />}
+              <SelectItem value={option.value}>{option.label}</SelectItem>
+            </Fragment>
           ))}
         </SelectContent>
       </Select>

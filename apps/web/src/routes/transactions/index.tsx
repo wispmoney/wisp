@@ -14,7 +14,7 @@ import {
   type Tag,
 } from '@wisp/contracts';
 import {parseISO} from 'date-fns';
-import {CircleAlert, CircleCheck, Clock, Layers, Search, X} from 'lucide-react';
+import {ChevronLeft, CircleAlert, CircleCheck, Clock, Layers, Search} from 'lucide-react';
 import {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
@@ -475,22 +475,22 @@ function TransactionsPage() {
           <div className={cn('flex flex-1', searchOpen && '@max-xl:hidden')}>
             {uncategorizedChip('header')}
           </div>
+          {searchOpen && (
+            <Button
+              variant='ghost'
+              size='icon'
+              className='-ml-3 shrink-0 @xl:hidden [&_svg]:size-6'
+              aria-label='Close search'
+              onClick={closeSearch}
+            >
+              <ChevronLeft aria-hidden='true' />
+            </Button>
+          )}
           <LedgerSearch
             key={searchRun}
             search={filters.search}
             wrapperClassName={cn('@xl:w-64', searchOpen ? '@max-xl:flex-1' : '@max-xl:hidden')}
           />
-          {searchOpen && (
-            <Button
-              variant='ghost'
-              size='icon'
-              className='-mr-2 shrink-0 @xl:hidden'
-              aria-label='Close search'
-              onClick={closeSearch}
-            >
-              <X aria-hidden='true' />
-            </Button>
-          )}
           <div className={cn('-mr-2 flex shrink-0 items-center', searchOpen && '@max-xl:hidden')}>
             <Button
               variant={filters.search ? 'secondary' : 'ghost'}

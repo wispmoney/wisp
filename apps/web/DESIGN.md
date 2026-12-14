@@ -223,7 +223,8 @@ non-default order included: icon and value ("First +2"), a value with a panel ed
 `ResponsiveDialog` is a `Dialog` on desktop (`side`: right `Sheet`) and a bottom `Drawer` on phones.
 One control closes it (`dismiss`): Cancel then confirm on the right (every pair; stacked on phones, confirm on
 top), or only a corner × labelled Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
-Escape, clicking outside and swiping down close any overlay; every bottom overlay is a dragging `Drawer`. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
+Escape, clicking outside and swiping down close any overlay; bottom overlays are dragging `Drawer`s. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
+Phone value pickers are `Drawer`s; a few actions stay a menu.
 
 Details open at their address: a `DetailsRail` card from `lg`, else a `Drawer` or
 `ResponsiveDialog`; a right `Sheet` floats 8px in; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside.
