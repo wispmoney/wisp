@@ -37,6 +37,8 @@ const buttonVariants = cva(
           'relative -mx-1 min-h-0! min-w-0! gap-0.5 rounded-sm px-1 font-normal text-foreground after:absolute after:-inset-x-1 after:-inset-y-3 data-[state=open]:bg-accent',
         icon: 'size-8',
         corner: 'size-9',
+        // A phone bar's way back, its chevron as large as a sub-page's.
+        back: 'size-11 [&_svg]:size-6',
         cornerSheet: 'size-11',
         chip: 'h-8 min-w-0 gap-1.5 rounded-r-none pr-1.5 pl-2.5 font-normal',
         chipRemove: 'size-8 shrink-0 rounded-l-none sm:pointer-fine:w-6',

@@ -15,6 +15,7 @@ import {
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
+import {focusChosen} from '@/utils/focus-chosen';
 import {selectionHaptic} from '@/utils/haptics';
 
 type ResponsiveSelectProps = Omit<
@@ -58,7 +59,13 @@ export function ResponsiveSelect({
 
   if (!isMobile)
     return (
-      <Select disabled={disabled || saving} value={value} onValueChange={onValueChange}>
+      <Select
+        open={open}
+        onOpenChange={setOpen}
+        disabled={disabled || saving}
+        value={value}
+        onValueChange={onValueChange}
+      >
         <SelectTrigger className={cn(variant === 'text' && FIELD_AS_TEXT, className)} {...field}>
           {saving ? (
             <PickerSaving />
@@ -102,13 +109,7 @@ export function ResponsiveSelect({
         onEscapeKeyDown={escapeToTopmost}
         title={title}
         description={description}
-        // Opens on the chosen option, scrolled to in a long list.
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          (event.currentTarget as HTMLElement)
-            .querySelector<HTMLElement>('[aria-checked="true"]')
-            ?.focus();
-        }}
+        onOpenAutoFocus={focusChosen}
       >
         <div
           className='min-h-0 overflow-y-auto overscroll-contain p-2'

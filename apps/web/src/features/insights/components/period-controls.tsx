@@ -19,8 +19,14 @@ import {Separator} from '@/components/ui/separator';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {formatMonth} from '@/features/dashboard/utils/month';
 import {useIsMobile} from '@/hooks/use-is-mobile';
+import {focusChosen} from '@/utils/focus-chosen';
 
-import {type SpendingPeriod, comparisonName, shiftPeriod} from '../utils/spending-period';
+import {
+  type SpendingPeriod,
+  comparisonName,
+  comparisonOptions,
+  shiftPeriod,
+} from '../utils/spending-period';
 
 type PeriodProps = {
   period: SpendingPeriod;
@@ -96,6 +102,7 @@ export function PeriodStepper({
           <PickerSheetContent
             title='Choose a month or year'
             description='The month or year Insights shows'
+            onOpenAutoFocus={focusChosen}
           >
             <div className='min-h-0 overflow-y-auto overscroll-contain p-4'>{choices}</div>
           </PickerSheetContent>
@@ -204,14 +211,9 @@ export function ComparisonMenu({
   value: SpendingComparison;
   onChange: (comparison: SpendingComparison) => void;
 }) {
-  const {interval} = period;
   const [open, setOpen] = useState(false);
   const isMobile = useIsMobile();
-  const options: {value: SpendingComparison; label: string}[] = [
-    {value: 'usual', label: `Usual ${interval}`},
-    {value: 'previous', label: `Previous ${interval}`},
-    ...(interval === 'month' ? [{value: 'lastYear' as const, label: 'Same month last year'}] : []),
-  ];
+  const options = comparisonOptions(period);
   const trigger = (
     <Button
       variant='ghost'
@@ -226,7 +228,11 @@ export function ComparisonMenu({
     return (
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-        <PickerSheetContent title='Compare with' description='What the figures are compared with'>
+        <PickerSheetContent
+          title='Compare with'
+          description='What the figures are compared with'
+          onOpenAutoFocus={focusChosen}
+        >
           <div className='min-h-0 overflow-y-auto overscroll-contain p-2'>
             <PickOneList
               label='Compare with'
@@ -245,7 +251,7 @@ export function ComparisonMenu({
       </Drawer>
     );
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align='start'>
         <DropdownMenuRadioGroup

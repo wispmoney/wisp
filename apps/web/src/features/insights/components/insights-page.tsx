@@ -59,7 +59,7 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
     <>
       <PageHeader pinned wrap>
         <h1 className='min-w-0 truncate text-page-title'>Insights</h1>
-        <div className='@container max-sm:-mr-3 max-sm:min-w-44 max-sm:flex-1 sm:ml-2 sm:w-72'>
+        <div className='@container max-sm:-mr-3 max-sm:min-w-0 max-sm:grow max-sm:basis-44 sm:ml-2 sm:w-72'>
           <PeriodStepper
             period={period}
             firstMonth={history?.months[0]}
@@ -79,7 +79,7 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
             if (next) onChange({tab: next === 'cash' ? 'cash' : undefined});
           }}
           aria-label='Show'
-          className='shrink-0 max-sm:w-full max-sm:*:flex-1 sm:ml-auto'
+          className='shrink-0 max-sm:grid max-sm:w-full max-sm:grid-cols-2 sm:ml-auto'
         >
           <ToggleGroupItem value='spending'>Spending</ToggleGroupItem>
           <ToggleGroupItem value='cash'>Cash flow</ToggleGroupItem>

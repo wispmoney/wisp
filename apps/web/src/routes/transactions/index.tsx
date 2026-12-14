@@ -478,8 +478,8 @@ function TransactionsPage() {
           {searchOpen && (
             <Button
               variant='ghost'
-              size='icon'
-              className='-ml-3 shrink-0 @xl:hidden [&_svg]:size-6'
+              size='back'
+              className='-ml-3 shrink-0 @xl:hidden'
               aria-label='Close search'
               onClick={closeSearch}
             >
@@ -821,8 +821,7 @@ function LedgerSearch({
       placeholder='Search…'
       aria-label='Search transactions'
       wrapperClassName={wrapperClassName}
-      // On phones the bar has 2px over the field, too little for an outline around it.
-      className='max-md:focus-visible:-outline-offset-2'
+      variant='bar'
       data-testid='bank-transactions-search'
     />
   );

@@ -917,6 +917,17 @@ for (const [name, data] of Object.entries(insightsData)) {
         expect.soft((await boxOf(purchase.getByTestId('merchant-logo-tile'))).height).toBe(36);
         await fits();
         await capture(`insights-spending-${view}`);
+        if (width < 640) {
+          const title = await boxOf(page.getByRole('heading', {name: 'Insights', exact: true}));
+          const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year)$/}));
+          const tabs = page.getByLabel('Show', {exact: true}).getByRole('radio');
+          const [spending, cash] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
+          expect.soft(month.y).toBeLessThan(title.y + title.height);
+          expect.soft(spending.y).toBeGreaterThanOrEqual(month.y + month.height);
+          expect.soft(cash.y).toBe(spending.y);
+          expect.soft(Math.abs(cash.width - spending.width)).toBeLessThanOrEqual(1);
+          expect.soft(spending.width).toBeGreaterThan(width / 3);
+        }
         const inside = async () => {
           expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
           // A row's hover reaches past the column on purpose; what it holds stays inside.

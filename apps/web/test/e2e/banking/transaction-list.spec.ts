@@ -4019,6 +4019,7 @@ test.describe('on a phone', () => {
     await page.getByRole('button', {name: 'Search', exact: true}).click();
     const search = page.getByRole('searchbox', {name: 'Search transactions'});
     await expect(search).toBeFocused();
+    await expect(search).toHaveCSS('outline-style', 'solid');
     // The bar is at the screen's top edge, which cuts off anything drawn above it.
     expect(
       await search.evaluate((field) => {

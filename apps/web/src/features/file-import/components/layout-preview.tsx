@@ -91,7 +91,6 @@ export function LayoutPreview({
             <Label htmlFor={bankField}>Bank</Label>
             <ResponsiveSelect
               id={bankField}
-              className='max-sm:h-11'
               title='Bank'
               description='The bank this file comes from'
               value={banks === 'pending' ? '' : bankChoice}
@@ -139,7 +138,6 @@ export function LayoutPreview({
             <Label htmlFor={currencyField}>Currency</Label>
             <ResponsiveSelect
               id={currencyField}
-              className='max-sm:h-11'
               title='Currency'
               description='The currency of the amounts in this file'
               value={currency}

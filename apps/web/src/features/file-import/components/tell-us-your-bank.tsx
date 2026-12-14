@@ -101,7 +101,6 @@ export function TellUsYourBankStep({
             <Label htmlFor={ids.country}>Country</Label>
             <ResponsiveSelect
               id={ids.country}
-              className='max-sm:h-11'
               title='Country'
               description="The bank's country"
               value={draft.country}

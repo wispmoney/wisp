@@ -1253,7 +1253,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(dialog.getByRole('button', {name: 'Looks right'})).toBeEnabled();
   });
 
-  test('a guessed bank the owner does not have starts as Other with the guess typed in, on a phone too', async ({
+  test('on a phone a guessed bank the owner does not have starts as Other with the guess typed in, and another can be picked', async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
@@ -1275,11 +1275,21 @@ test.describe('statement file import on Accounts', () => {
     await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('Other');
     await expect(preview.getByLabel('Bank name')).toHaveValue('example  bank');
     await expectNoHorizontalOverflow(page);
+
+    await preview.getByLabel('Bank', {exact: true}).press('Enter');
+    const banks = page.getByRole('dialog', {name: 'Bank', exact: true});
+    await expect(banks.getByRole('radio')).toHaveText(['ABN AMRO', 'ING', 'Other']);
+    await expect(banks.getByRole('radio', {name: 'Other'})).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(banks.getByRole('radio', {name: 'ING'})).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(banks).toHaveCount(0);
+    await expect(preview.getByLabel('Bank', {exact: true})).toHaveText('ING');
     await dialog.getByRole('button', {name: 'Looks right'}).click();
     await importFound(dialog);
 
     await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    expect(api.confirms).toEqual([{bankName: 'example  bank'}]);
+    expect(api.confirms).toEqual([{bankName: 'ING'}]);
   });
 
   test('Not right discards the proposal and imports nothing; Cancel or closing stops waiting and keeps the files', async ({
