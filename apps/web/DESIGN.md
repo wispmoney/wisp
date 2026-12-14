@@ -209,7 +209,7 @@ of a touch screen while picking, which a held row starts. `SelectionDock`
 narrow its `SelectionLine` replaces the header. An action's question opens over its button. A
 total shows only when exact.
 
-Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
+A bank's logo is a `rounded-md` square, in its own colours on the always-light `bank-logo-plate`.
 
 ### Filters and sort
 
@@ -233,7 +233,7 @@ Details open at their address: a `DetailsRail` card from `lg`, else a `Drawer` o
 Details lead with a `PropertyHeader`
 (`src/components/shared/property-list.tsx`): the panel's type (icon and label), the headline amount, then tile and name; no cards
 below. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
-each row. A field in a row is `quiet` (`fieldVariants`; an account's `muted`), grey on hover or focus, text level with others (`PROPERTY_FIELD`); an
+each row. A field in a row is `quiet` (`fieldVariants`): grey on hover or focus, a pencil ending a name, text aligned (`PROPERTY_FIELD`); an
 uncategorized row's category takes a `warning` edge. A setting is a `flush` `SwitchRow`
 (`src/components/shared/switch-row.tsx`), any status under it. Sections below are flat
 under `text-label` headings, lists and charts under `text-card-title`; a pinned Close sits on the panel's fill.
