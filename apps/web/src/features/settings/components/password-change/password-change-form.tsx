@@ -1,23 +1,31 @@
 import {zodResolver} from '@hookform/resolvers/zod';
+import {useEffect} from 'react';
 import {useForm} from 'react-hook-form';
 
+import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
-import {ResponsiveDialogClose} from '@/components/ui/responsive-dialog';
 import {useTwoFactorEnabled} from '@/hooks/use-current-account';
+import {useFailureReport} from '@/hooks/use-failure-report';
+import {useMounted} from '@/hooks/use-mounted';
 import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useChangePassword} from '../../api/use-change-password';
 import {PasswordChangeDto, passwordChangeDtoSchema} from '../../types/password-change.dto';
+import {SettingsFormActions} from '../settings-form';
+import {useSettingsForm} from '../use-settings-form';
 
-type PasswordChangeFormProps = {
-  setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
-};
+const PASSWORD_CHANGE_FAILED = "Couldn't change your password. Try again.";
 
-export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
+export function PasswordChangeForm() {
+  const {close} = useSettingsForm();
+  const failure = useFailureReport(PASSWORD_CHANGE_FAILED);
+  const {trackOpen} = failure;
+  useEffect(() => trackOpen(true), [trackOpen]);
+  const mounted = useMounted();
   const form = useForm<PasswordChangeDto>({
     resolver: zodResolver(passwordChangeDtoSchema),
     mode: 'onSubmit',
@@ -27,25 +35,25 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
   const twoFactorEnabled = useTwoFactorEnabled();
 
   async function onSubmit({twoFactorCode, ...formData}: PasswordChangeDto) {
-    await changePassword(
-      {...formData, ...twoFactorCodeOrNothing(twoFactorCode)},
-      {
-        onError: (error) => {
-          showReauthFailure(form, error, {
-            passwordField: 'currentPassword',
-            passwordMessage: 'Invalid current password.',
-          });
-        },
-        onSuccess: () => {
-          setIsOpen(false);
-        },
-      },
-    );
+    const reportFailure = failure.attempt();
+    try {
+      await changePassword({...formData, ...twoFactorCodeOrNothing(twoFactorCode)});
+      close();
+    } catch (error) {
+      const shown =
+        mounted.current &&
+        showReauthFailure(form, error, {
+          passwordField: 'currentPassword',
+          passwordMessage: 'Invalid current password.',
+        });
+      if (!shown) reportFailure(error);
+    }
   }
 
   return (
     <Form {...form}>
-      <form className='grid items-start gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
+        {failure.failed && <FailureAlert>{PASSWORD_CHANGE_FAILED}</FailureAlert>}
         <FormField
           control={form.control}
           name='currentPassword'
@@ -56,6 +64,7 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
               label='Current password'
               id='current-password'
               autoComplete='current-password'
+              autoFocus
               disabled={isPending}
             />
           )}
@@ -83,21 +92,14 @@ export function PasswordChangeForm({setIsOpen}: PasswordChangeFormProps) {
             disabled={isPending}
           />
         )}
-        <div className='mt-4 mb-4 flex flex-col justify-end gap-4 md:mb-0 md:flex-row'>
-          <Button
-            type='submit'
-            disabled={isPending}
-            className='order-1 md:order-2'
-            data-testid='change-password-confirm'
-          >
+        <SettingsFormActions>
+          <Button type='submit' disabled={isPending} data-testid='change-password-confirm'>
             {isPending ? <PendingLabel>Changing password…</PendingLabel> : 'Change password'}
           </Button>
-          <ResponsiveDialogClose asChild className='order-2 md:order-1'>
-            <Button variant='outline' type='button'>
-              Cancel
-            </Button>
-          </ResponsiveDialogClose>
-        </div>
+          <Button variant='outline' type='button' onClick={close}>
+            Cancel
+          </Button>
+        </SettingsFormActions>
       </form>
     </Form>
   );

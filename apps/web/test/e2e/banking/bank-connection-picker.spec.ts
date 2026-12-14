@@ -12,7 +12,13 @@ import {
 } from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {addDataButton, openConnect} from '../../utils/bank-picker';
-import {boxOf, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
+import {
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  storeTheme,
+  wheelIntoView,
+} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 test.use({storageState: {cookies: [], origins: []}});
@@ -220,21 +226,26 @@ test.describe('Connect a bank', () => {
         await route.fallback();
       });
 
-      await page.goto('/accounts');
-      const picker = await openConnect(page);
-      await expect.poll(() => bankRequests).toBe(1);
-      const loading = picker.getByRole('status');
-      expect(await loading.ariaSnapshot()).toBe('- status: Loading banks…');
-      const skeleton = picker.getByTestId('bank-step-skeleton');
-      await expect(skeleton.locator('li')).not.toHaveCount(0);
-      const [skeletonCountry, skeletonSearch, skeletonRow] = await Promise.all([
-        boxOf(skeleton.locator(':scope > div').first()),
-        boxOf(skeleton.locator('input')),
-        boxOf(skeleton.locator('li').first()),
-      ]);
-      const height = await sheetHeight(picker);
-
-      releaseBanks();
+      let picker!: Locator;
+      let skeletonBoxes!: Awaited<ReturnType<typeof boxOf>>[];
+      let height!: number;
+      try {
+        await page.goto('/accounts');
+        picker = await openConnect(page);
+        await expect.poll(() => bankRequests).toBe(1);
+        expect(await picker.getByRole('status').ariaSnapshot()).toBe('- status: Loading banks…');
+        const skeleton = picker.getByTestId('bank-step-skeleton');
+        await expect(skeleton.locator('li')).not.toHaveCount(0);
+        skeletonBoxes = await Promise.all([
+          boxOf(skeleton.locator(':scope > div').first()),
+          boxOf(skeleton.locator('input')),
+          boxOf(skeleton.locator('li').first()),
+        ]);
+        height = await sheetHeight(picker);
+      } finally {
+        releaseBanks();
+      }
+      const [skeletonCountry, skeletonSearch, skeletonRow] = skeletonBoxes;
       const country = picker.getByTestId('bank-connection-country');
       await expect(country).toHaveText('NetherlandsChange');
       await expectFlag(country);
@@ -280,9 +291,10 @@ test.describe('Connect a bank', () => {
       await page.evaluate(() => document.documentElement.classList.remove('dark'));
 
       expect(metadataRequests.length).toBeLessThan(12);
-      await picker
-        .getByRole('button', {name: 'Example Regional Bank 12', exact: true})
-        .scrollIntoViewIfNeeded();
+      await wheelIntoView(
+        page,
+        picker.getByRole('button', {name: 'Example Regional Bank 12', exact: true}),
+      );
       await expect
         .poll(() => metadataRequests.some((url) => url.endsWith('/region-11')))
         .toBe(true);
@@ -355,10 +367,13 @@ test.describe('Connect a bank', () => {
       await expectBankConnectionLine(picker);
       const confirm = picker.getByTestId('bank-connection-confirm');
       await expect(confirm).toHaveText('Continue to Esimerkki Pankki');
-      await confirm.click();
-      await expect(confirm).toBeDisabled();
-      await expect(confirm).toHaveText('Taking you to Esimerkki Pankki…');
-      releaseAuthorization();
+      try {
+        await confirm.click();
+        await expect(confirm).toBeDisabled();
+        await expect(confirm).toHaveText('Taking you to Esimerkki Pankki…');
+      } finally {
+        releaseAuthorization();
+      }
       await expect(page).toHaveURL(AUTHORIZATION_URL);
       expect(authorizations).toEqual([{aspspName: 'Esimerkki Pankki', aspspCountry: 'FI'}]);
     });
@@ -413,22 +428,26 @@ test.describe('Connect a bank', () => {
         await connectionsHeld;
         await route.fallback();
       });
-      await page.goto('/accounts');
-      const picker = await openConnect(page);
-      const country = picker.getByTestId('bank-connection-country');
-      // Without connected banks yet, the browser's region is the guess.
-      await expect(country).toHaveText('NetherlandsChange');
-      const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
-      await search.fill('savings');
+      try {
+        await page.goto('/accounts');
+        const picker = await openConnect(page);
+        const country = picker.getByTestId('bank-connection-country');
+        // Without connected banks yet, the browser's region is the guess.
+        await expect(country).toHaveText('NetherlandsChange');
+        const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
+        await search.fill('savings');
 
-      const loaded = page.waitForResponse((response) =>
-        response.url().endsWith('/bank-connections'),
-      );
-      releaseConnections();
-      await loaded;
-      await expect(page.getByTestId('bank-connections-loading')).toHaveCount(0);
-      await expect(country).toHaveText('NetherlandsChange');
-      await expect(search).toHaveValue('savings');
+        const loaded = page.waitForResponse((response) =>
+          response.url().endsWith('/bank-connections'),
+        );
+        releaseConnections();
+        await loaded;
+        await expect(page.getByTestId('bank-connections-loading')).toHaveCount(0);
+        await expect(country).toHaveText('NetherlandsChange');
+        await expect(search).toHaveValue('savings');
+      } finally {
+        releaseConnections();
+      }
     });
   });
 

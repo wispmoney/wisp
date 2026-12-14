@@ -5,7 +5,7 @@ import {bankQueryKeys} from '../../../src/features/banking/api/query-keys';
 import {recurringQueryKeys} from '../../../src/features/banking/api/recurring-query-keys';
 import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION, REFRESH_RESULT, TARGET_ASPSP} from '../../data/bank-connection.data';
-import {mockHistoryEndpoints} from '../../data/home-history.data';
+import {NO_STANDS_OUT, mockHistoryEndpoints} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {
@@ -26,6 +26,8 @@ import {
   routeMockedBankApp,
 } from '../../utils/bank-connections';
 import {createHookHarness} from '../../utils/hook-harness';
+import {settingsDialog} from '../../utils/settings';
+import {countAfterToasts} from '../../utils/toasts';
 
 const CHECKING = MOCK_CONNECTION.bankAccounts[0];
 const FIRST_ACCOUNT_ID = '00000000-0000-4000-8000-000000000a91';
@@ -72,7 +74,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       await page.goto('/accounts');
       // The settled refresh re-reads the saved connections; by then any toast would have shown.
       await expect.poll(() => reads > readsAtRefresh).toBe(true);
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
       await page.clock.runFor(60_000);
       expect(requests).toBe(1);
     });
@@ -95,8 +97,8 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
     await page.goto('/accounts');
     await expect.poll(() => requests).toBe(1);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
-    await expect(page.locator('[data-sonner-toast]')).toContainText("Can't reach Wisp");
+    await expect(page.getByText("Can't reach Wisp")).toBeVisible();
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
     unreachable = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -258,7 +260,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     );
     await page.goto('/accounts');
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
     await expect(page.locator('[data-sonner-toast]')).toContainText(
       'Try again in about 2 minutes.',
     );
@@ -302,7 +304,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       );
       await page.goto('/accounts');
       await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
       await expect(page.locator('[data-sonner-toast]')).toContainText(guidance);
     });
   }
@@ -462,7 +464,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       });
       await page.goto('/accounts');
       await expect(attentionLines(page)).toContainText('Access expired');
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
       const panel = await openAccount(page, CHECKING.id);
       await expect(panel.getByRole('button', {name: 'Reconnect'})).toBeVisible();
     });
@@ -494,7 +496,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       });
       await page.goto('/accounts');
       await expect.poll(() => reads > readsAtRefresh).toBe(true);
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
       await page.clock.runFor(180_000);
       expect(requests).toBe(1);
     });
@@ -517,17 +519,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await mockHistoryEndpoints(page);
     await mockEmptyRecurringLists(page);
     await mockMerchantRanking(page);
-    await mockJson(page, '**/recurring-series/summary?**', {
-      expenseMonthlyTotal: '0.00',
-      incomeMonthlyTotal: '0.00',
-      expenseThisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
-      incomeThisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
-      upcoming: [],
-      flagged: [],
-      expenseUnconvertedCount: 0,
-      incomeUnconvertedCount: 0,
-      baseCurrency: 'EUR',
-    });
+    await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
     await mockJson(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
     await mockJson(page, '**/bank-transactions?**', {transactions: [], total: 0});
     let release!: () => void;
@@ -561,6 +553,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       await homePage.openProfile();
       await expect(homePage.accountEmail).toHaveText('next@example.test');
       await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, next.id]);
+      await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).click();
       await page
         .getByRole('navigation', {name: 'Primary'})
         .getByRole('link', {name: 'Accounts', exact: true})
@@ -595,17 +588,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       await mockHistoryEndpoints(page);
       await mockEmptyRecurringLists(page);
       await mockMerchantRanking(page);
-      await mockJson(page, '**/recurring-series/summary?**', {
-        expenseMonthlyTotal: '0.00',
-        incomeMonthlyTotal: '0.00',
-        expenseThisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
-        incomeThisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
-        upcoming: [],
-        flagged: [],
-        expenseUnconvertedCount: 0,
-        incomeUnconvertedCount: 0,
-        baseCurrency: 'EUR',
-      });
+      await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
       await mockJson(page, '**/bank-transactions?**', {transactions: [], total: 0});
       let reviewCountReads = 0;
       await page.route('**/bank-transactions/review-counts', (route) => {
@@ -632,8 +615,8 @@ test.describe('mocked Enable Banking bank connection', () => {
       try {
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
         await expect.poll(() => reviewCountReads).toBe(1);
-        // Home reads the list once as it mounts, which waits for the reporting currency; count from there.
-        await expect(page.getByRole('region', {name: 'Spending pace'})).toBeVisible();
+        // Home reads the list once as it mounts; count from when its balance is in.
+        await expect(page.getByTestId('balance')).not.toHaveAttribute('aria-busy');
         readsBeforeRun = listReads;
         releases.get(MOCK_CONNECTION.id)!();
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, second.id]);
@@ -804,7 +787,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     // The settled refresh re-reads the saved connections; by then any toast would have shown.
     await expect.poll(() => reads).toBeGreaterThan(readsAtSkip);
     await expect(page.getByTestId('accounts-total')).toBeVisible();
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
   });
 
   test('shows the balances a partial refresh saved without a toast', async ({page}) => {
@@ -829,7 +812,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
     await page.goto('/accounts');
     await expect(page.getByTestId('accounts-total')).toContainText('2,000.00');
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
   });
 });
 
@@ -846,7 +829,6 @@ test.describe('bank-derived caches', () => {
       dashboardQueryKeys.cashFlow('month', '2026-01-01', '2026-10-01', '2026-10-01'),
       dashboardQueryKeys.reviewCounts,
       recurringQueryKeys.lists('2026-10-01'),
-      recurringQueryKeys.summary('2026-10-01'),
     ];
     keys.forEach((key) => client.setQueryData(key, {revision: 0}));
     client.setQueryData(bankQueryKeys.supportedBanks, [TARGET_ASPSP]);

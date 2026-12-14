@@ -138,7 +138,6 @@
   --color-chart-primary: var(--chart-primary);
   --color-chart-secondary: var(--chart-secondary);
   --color-chart-secondary-edge: var(--chart-secondary-edge);
-  --color-chart-heat: var(--chart-heat);
   --color-chart-in: var(--chart-in);
 
   --color-transaction-tile-foreground: var(--transaction-tile-foreground);
@@ -527,8 +526,9 @@
 
     --data-series-primary: var(--grey-10a);
     --data-series-secondary: var(--grey-7);
-    --data-heat: var(--graphite);
     --data-in: var(--green-chart);
+    /* OKLCH lightness of a brand's hue in a chart: the middle of the category colours'. */
+    --data-brand-lightness: 0.56;
 
     --categoryColor-housing: var(--hue-housing);
     --categoryColor-home-improvement: var(--hue-home-improvement);
@@ -615,9 +615,8 @@
 
     --data-series-primary: var(--graphite-dark);
     --data-series-secondary: var(--grey-dark-6);
-    /* Dimmer than graphite, so light text stays readable on the strongest heat cell. */
-    --data-heat: var(--grey-dark-8);
     --data-in: var(--green-dark-11);
+    --data-brand-lightness: 0.765;
 
     --categoryColor-housing: var(--hue-dark-housing);
     --categoryColor-home-improvement: var(--hue-dark-home-improvement);
@@ -710,8 +709,6 @@
     --chart-primary: var(--data-series-primary);
     --chart-secondary: var(--data-series-secondary);
     --chart-secondary-edge: var(--borderColor-emphasis);
-    /* Heat-table cells: this colour at 5–45% behind the cell's amount. */
-    --chart-heat: var(--data-heat);
     --chart-in: var(--data-in);
 
     --transaction-tile-foreground: var(--fgColor-muted);
@@ -756,36 +753,21 @@
     --radius: 0.375rem;
   }
 
-  /* The theme picker's previews: each theme's own roles, whichever theme shows the picker. */
-  .theme-preview-light {
-    --preview-page: var(--grey-2b);
-    --preview-content: var(--grey-1a);
-    --preview-surface: var(--grey-1);
-    --preview-border: var(--grey-5);
-    --preview-text: var(--grey-12);
-    --preview-muted: var(--grey-6);
-    --preview-accent: var(--midnight-9);
-  }
-
-  .theme-preview-dark {
-    --preview-page: var(--grey-dark-1);
-    --preview-content: var(--grey-dark-2);
-    --preview-surface: var(--grey-dark-3);
-    --preview-border: var(--grey-dark-5);
-    --preview-text: var(--grey-dark-12);
-    --preview-muted: var(--grey-dark-6);
-    --preview-accent: var(--midnight-dark-9);
-  }
-
-  /* The merchant-logo picker's brand preview: the colours of three merchants most users pay, a
-     supermarket, a music service and a video service. Brands keep their colours in either theme. */
+  /* Appearance's option swatches: each theme's own surface colour, and the Midnight of Wisp's app-icon tile.
+     They stay the same in either theme. */
   :root {
-    --logo-preview-supermarket: #00ade6;
-    --logo-preview-supermarket-plate: #ffffff;
-    --logo-preview-music: #1ed760;
-    --logo-preview-music-mark: #121212;
-    --logo-preview-video: #e50914;
-    --logo-preview-video-plate: #000000;
+    --swatch-light: var(--grey-1);
+    --swatch-dark: var(--grey-dark-3);
+    --swatch-midnight: var(--midnight-9);
+  }
+
+  /* System follows the device: half of each theme's swatch, split corner to corner. */
+  .swatch-system {
+    background: linear-gradient(
+      135deg,
+      var(--swatch-light) calc(50% - 0.5px),
+      var(--swatch-dark) calc(50% + 0.5px)
+    );
   }
 }
 
@@ -981,26 +963,30 @@
   }
   /* A pinned page header covers the top 3rem of what scrolls into view under it. */
   @media (width >= --theme(--breakpoint-lg)) and (height > 30rem) {
-    :is(html, [data-page-scroller]):has([data-pinned-header]) {
+    [data-page-scroller]:has([data-pinned-header]) {
       scroll-padding-top: 3rem;
     }
   }
-  /* 5rem: the 3rem toolbar or phone header plus the 2rem day label pinned under it. The window scrolls on phones,
-     the content card's viewport from md up. */
-  :is(html, [data-page-scroller]):has([data-pinned-list]) {
-    scroll-padding-top: 5rem;
+  /* Home's title with the month's figures and line pinned under it. */
+  @media (width >= --theme(--breakpoint-lg)) and (height >= 40rem) {
+    [data-page-scroller]:has([data-pinned-band]) {
+      scroll-padding-top: 13rem;
+    }
   }
-  /* Accounts pins its 2.75rem bank headings. */
-  :is(html, [data-page-scroller]):has([data-pinned-list='bank']) {
-    scroll-padding-top: 5.75rem;
+  /* A list's 2rem day labels pin at the top, and Accounts' 2.75rem bank headings. */
+  [data-page-scroller]:has([data-pinned-list]) {
+    scroll-padding-top: 2rem;
   }
-  /* Between md and lg nothing is pinned above the labels. */
-  @media (width >= --theme(--breakpoint-md)) and (width < --theme(--breakpoint-lg)) {
+  [data-page-scroller]:has([data-pinned-list='bank']) {
+    scroll-padding-top: 2.75rem;
+  }
+  /* From lg they pin under the 3rem title row. */
+  @media (width >= --theme(--breakpoint-lg)) {
     [data-page-scroller]:has([data-pinned-list]) {
-      scroll-padding-top: 2rem;
+      scroll-padding-top: 5rem;
     }
     [data-page-scroller]:has([data-pinned-list='bank']) {
-      scroll-padding-top: 2.75rem;
+      scroll-padding-top: 5.75rem;
     }
   }
   body {

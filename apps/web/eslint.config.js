@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
+import playwright from './eslint-rules/playwright.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
@@ -31,6 +32,12 @@ const NO_STILL_TEST_NAME = {
   selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
   message: 'Name the behaviour the test checks now, not that it still holds.',
 };
+const REAL_SCROLL = {
+  selector: "CallExpression[callee.property.name='scrollIntoViewIfNeeded']",
+  message:
+    'Scroll with the mouse wheel or a touch swipe, as people do: this scrolls by script and passes where real scrolling is broken.',
+};
+const TEST_RULES = [NO_STILL_TEST_NAME, REAL_SCROLL];
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
 const THEME_MECHANISM_FILES = [
@@ -131,10 +138,13 @@ export default [
   },
   {
     files: ['test/**/*.{ts,tsx}'],
+    plugins: {'wisp-playwright': playwright},
     rules: {
+      'wisp-playwright/release-in-finally': 'error',
+      'wisp-playwright/count-after-toasts': 'error',
       'no-restricted-syntax': [
         'error',
-        NO_STILL_TEST_NAME,
+        ...TEST_RULES,
         {
           selector: "ObjectExpression > Property[key.name='colorScheme']",
           message: THEME_HELPERS,
@@ -145,7 +155,7 @@ export default [
   },
   {
     files: THEME_MECHANISM_FILES,
-    rules: {'no-restricted-syntax': ['error', NO_STILL_TEST_NAME]},
+    rules: {'no-restricted-syntax': ['error', ...TEST_RULES]},
   },
   {
     files: ['test/e2e/**/*.{ts,tsx}'],

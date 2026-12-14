@@ -13,7 +13,6 @@ import {Account} from '@modules/account/account.entity';
 import {BANKING_TRANSACTION_BREAKDOWN_RANGE} from '../api/constants/banking-messages.constants';
 import type {BankTransactionBreakdownQueryDto} from '../api/dtos/bank-transaction-breakdown-query.dto';
 import {BankTransaction} from '../bank-transaction.entity';
-import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {formatCents, parseCents, periodStarts, periodWindows} from '../summary/bank-transaction-summary';
 import {
@@ -26,17 +25,26 @@ import {
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
 } from './bank-transaction-filters';
+import {MerchantSpendingService} from './merchant-spending.service';
 
 type PartRow = {start: string; key: string; amount: string; count: number};
-type SourceRow = {key: string; label: string; latestId: string; merchantGroupId: string | null};
-type SourceDetails = Pick<BankTransactionBreakdownPart, 'merchantLogoUrl' | 'category' | 'merchantGroupId'>;
+type SourceRow = {
+	key: string;
+	name: string;
+	category: BankTransactionCategory | null;
+	merchantGroupId: string | null;
+};
+type SourceDetails = Pick<BankTransactionBreakdownPart, 'label' | 'merchantLogoUrl' | 'category' | 'merchantGroupId'>;
+
+/** A merchant is one source under all its names; income without a merchant group keeps its own. */
+const SQL_SOURCE_KEY = `COALESCE(${SQL_MERCHANT_GROUP}, ${SQL_INCOME_SOURCE})`;
 
 @Injectable()
 export class BankTransactionHistoryService {
 	constructor(
 		@InjectRepository(BankTransaction)
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
-		private readonly merchantLogoService: MerchantLogoService,
+		private readonly merchantSpendingService: MerchantSpendingService,
 	) {}
 
 	/**
@@ -53,7 +61,7 @@ export class BankTransactionHistoryService {
 		const baseCurrency = totalsCurrency(owner);
 		const starts = periodStarts(interval, from, to, asOf);
 		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_BREAKDOWN_RANGE);
-		const key = by === 'source' ? SQL_INCOME_SOURCE : SQL_CATEGORY_KEY;
+		const key = by === 'source' ? SQL_SOURCE_KEY : SQL_CATEGORY_KEY;
 		const flowQuery = () => {
 			const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
 			if (by === 'allCategories') {
@@ -82,12 +90,12 @@ export class BankTransactionHistoryService {
 			by === 'source'
 				? flowQuery()
 						.select(key, 'key')
-						.addSelect(`mode() WITHIN GROUP (ORDER BY "transaction"."displayDescription")`, 'label')
+						.addSelect(`mode() WITHIN GROUP (ORDER BY "transaction"."displayDescription")`, 'name')
 						.addSelect(
-							`(array_agg("transaction"."id" ORDER BY "transaction"."date" DESC, "transaction"."id" DESC))[1]`,
-							'latestId',
+							`(array_agg("transaction"."category" ORDER BY "transaction"."date" DESC, "transaction"."id" DESC))[1]`,
+							'category',
 						)
-						// A source's rows share their merchant key, and so their group.
+						// A source's rows are all of one group or all of none.
 						.addSelect(`MIN(${SQL_MERCHANT_GROUP})`, 'merchantGroupId')
 						.groupBy('1')
 						.getRawMany<SourceRow>()
@@ -103,7 +111,6 @@ export class BankTransactionHistoryService {
 			partsByStart.set(row.start, [...(partsByStart.get(row.start) ?? []), row]);
 			totalByStart.set(row.start, (totalByStart.get(row.start) ?? 0n) + sign * parseCents(row.amount));
 		}
-		const labelByKey = new Map(sources.map((row) => [row.key, row.label]));
 
 		const periods = periodWindows(interval, starts, to, asOf, firstTransactionDate).map(
 			(window): BankTransactionBreakdownPeriod => {
@@ -119,7 +126,7 @@ export class BankTransactionHistoryService {
 					total: formatCents(totalByStart.get(window.start) ?? 0n),
 					parts: periodParts.map((part) => ({
 						key: part.key,
-						label: labelByKey.get(part.key) ?? part.key,
+						label: part.key,
 						amount: formatCents(part.cents),
 						count: part.count,
 						...details.get(part.key),
@@ -130,31 +137,28 @@ export class BankTransactionHistoryService {
 		return {baseCurrency, interval, by, periods};
 	}
 
-	/** Each source looks like its latest income: that merchant's logo when it has a trusted one, else its category. */
+	/** A merchant has the name and logo its details panel shows; a source without one has its most common name. */
 	private async sourceDetails(
 		accountId: Account['id'],
 		sources: readonly SourceRow[],
 	): Promise<Map<string, SourceDetails>> {
-		const details = new Map<string, SourceDetails>();
-		if (sources.length === 0) return details;
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
-			.select([
-				'transaction.id',
-				'transaction.merchantKey',
-				'transaction.ownTransferEvidence',
-				'transaction.category',
-			])
-			.addSelect('transaction.financialEventType')
-			.andWhere('transaction.id = ANY(:ids)', {ids: sources.map((source) => source.latestId)})
-			.getMany();
-		const logos = await this.merchantLogoService.getLogoUrls(accountId, rows);
-		const byId = new Map(rows.map((row) => [row.id, row]));
-		for (const {key, latestId, merchantGroupId} of sources)
-			details.set(key, {
-				merchantLogoUrl: logos.get(latestId) ?? null,
-				category: (byId.get(latestId)?.category as BankTransactionCategory | null | undefined) ?? null,
-				merchantGroupId,
-			});
-		return details;
+		const merchants = await this.merchantSpendingService.findNamesAndLogos(
+			accountId,
+			sources.flatMap(({merchantGroupId}) => merchantGroupId ?? []),
+		);
+		return new Map(
+			sources.map(({key, name, category, merchantGroupId}) => {
+				const merchant = merchantGroupId ? merchants.get(merchantGroupId) : undefined;
+				return [
+					key,
+					{
+						label: merchant?.name ?? name,
+						merchantLogoUrl: merchant?.logoUrl ?? null,
+						category,
+						merchantGroupId,
+					},
+				];
+			}),
+		);
 	}
 }

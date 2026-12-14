@@ -2,7 +2,8 @@ import {cva} from 'class-variance-authority';
 
 /**
  * A field's box, for `Input` and the hand-built fields beside it (a text box that grows, a button that opens a
- * list). `outline` stands on a page or in a form; `muted` is borderless on grey, in a panel's row or a search box.
+ * list). `outline` stands on a page or in a form; `muted` is borderless on grey, in a search box;
+ * `quiet` shows its grey only under the pointer or with focus, in a panel's row.
  * `group` holds a field and its button side by side in one box.
  */
 export const fieldVariants = cva(
@@ -12,6 +13,7 @@ export const fieldVariants = cva(
       variant: {
         outline: 'border-input bg-background',
         muted: 'border-transparent bg-muted',
+        quiet: 'border-transparent bg-transparent hover:bg-muted focus-visible:bg-muted',
       },
       layout: {
         text: 'px-3',

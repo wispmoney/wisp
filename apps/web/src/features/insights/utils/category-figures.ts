@@ -18,8 +18,8 @@ export type CategoryBar = {
 };
 
 /**
- * One category's spending over the months `from` through `to` (`YYYY-MM`): its total, its bars and a usual month, the
- * mean of the period's complete months. The usual is left out while fewer than two months are complete.
+ * One category's spending over the months `from` through `to` (`YYYY-MM`): its total, its bars and an average month,
+ * the mean of the period's complete months. The average is left out while fewer than two months are complete.
  */
 export function categoryBars(
   periods: BankTransactionBreakdownPeriod[],
@@ -37,14 +37,14 @@ export function categoryBars(
     }));
   const total = months.reduce((sum, point) => sum + point.cents, 0);
   const complete = months.filter((point) => point.complete);
-  const usual =
+  const average =
     complete.length < 2
       ? null
       : Math.round(complete.reduce((sum, point) => sum + point.cents, 0) / complete.length);
   if (months.length <= MONTH_BARS)
     return {
       total,
-      usual,
+      average,
       unit: 'month' as const,
       bars: months.map((point): CategoryBar => ({
         unit: 'month',
@@ -66,7 +66,7 @@ export function categoryBars(
   }
   return {
     total,
-    usual,
+    average,
     unit: 'year' as const,
     bars: [...years.entries()].map(([year, row]): CategoryBar => ({
       unit: 'year',

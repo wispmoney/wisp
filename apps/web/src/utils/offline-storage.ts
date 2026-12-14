@@ -12,6 +12,7 @@ import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {hasLeftPage} from '@/utils/api';
+import {clearKnownSizes} from '@/utils/known-sizes';
 
 const CACHE_KEY = 'wisp-offline-cache';
 export const OFFLINE_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -77,6 +78,7 @@ export function dropSavedData(queryClient: QueryClient) {
   queryClient.removeQueries({predicate: (query) => !isAccountQuery(query)});
   queryClient.setQueryData(CURRENT_ACCOUNT_KEY, null);
   clearOfflineCache();
+  if (!hasLeftPage()) clearKnownSizes();
 }
 
 export function createOfflinePersistence(
@@ -209,11 +211,13 @@ export function createOfflinePersistence(
     maxAge: OFFLINE_MAX_AGE,
     // Raised whenever saved responses lack a field the app reads without a fallback, so data an older build saved is
     // dropped instead of shown.
-    buster: 'wisp-offline-v8',
+    buster: 'wisp-offline-v9',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
       shouldDehydrateQuery: (query) =>
         savedQueryRoots.has(query.queryKey[0]) &&
+        // Read ahead of being opened, so not yet one of the views the owner would look for offline.
+        !(query.meta?.background && savedQueryRoots.get(query.queryKey[0]) === 'recent') &&
         query.state.data != null &&
         Date.now() - query.state.dataUpdatedAt < OFFLINE_MAX_AGE,
     },

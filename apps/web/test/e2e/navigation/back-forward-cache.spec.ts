@@ -75,7 +75,7 @@ async function expectRestoredHiddenByChrome(page: Page) {
 
 async function openProfile(page: Page, account: Account) {
   await page.goto(profilePath);
-  await expect(page.getByTestId('edit-name-button')).toContainText(account.name);
+  await expect(page.getByTestId('current-account-name')).toContainText(account.name);
 }
 
 async function leaveWisp(page: Page) {
@@ -106,14 +106,14 @@ test('Back to Wisp loads it again as the account signed in now, leaving its othe
   await openProfile(otherTab, secondAccount);
 
   await page.goBack({waitUntil: 'commit'});
-  await expect(page.getByTestId('edit-name-button')).toContainText(secondAccount.name);
+  await expect(page.getByTestId('current-account-name')).toContainText(secondAccount.name);
   await expect(page.getByText(firstAccount.name)).toHaveCount(0);
   expect(documents).toEqual([profilePath, '/', profilePath]);
   await expectRestoredHiddenByChrome(page);
 
   await otherTab.bringToFront();
   await expect(otherTab).toHaveURL(profilePath);
-  await expect(otherTab.getByTestId('edit-name-button')).toContainText(secondAccount.name);
+  await expect(otherTab.getByTestId('current-account-name')).toContainText(secondAccount.name);
 });
 
 test('Back to Wisp as another account never shows the data saved for the account it left', async ({
@@ -163,7 +163,7 @@ test('Back to Wisp as another account never shows the data saved for the account
   expect(afterLeaving[0]).toBe('document /accounts');
   await expectRestoredHiddenByChrome(page);
   await new HomePage(page).openProfile();
-  await expect(page.getByTestId('edit-name-button')).toContainText(secondAccount.name);
+  await expect(page.getByTestId('current-account-name')).toContainText(secondAccount.name);
   await expect(page.getByTestId('current-account-email')).toHaveText(secondAccount.email);
 });
 
@@ -195,10 +195,10 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
   });
 
   await expect.poll(() => documents).toEqual([profilePath]);
-  await expect(page.getByTestId('edit-name-button')).toContainText(firstAccount.name);
+  await expect(page.getByTestId('current-account-name')).toContainText(firstAccount.name);
   await otherTab.bringToFront();
   await expect(otherTab).toHaveURL(profilePath);
-  await expect(otherTab.getByTestId('edit-name-button')).toContainText(firstAccount.name);
+  await expect(otherTab.getByTestId('current-account-name')).toContainText(firstAccount.name);
   expect(await otherTab.evaluate(() => localStorage.getItem('wisp-offline-cache'))).not.toBeNull();
 });
 

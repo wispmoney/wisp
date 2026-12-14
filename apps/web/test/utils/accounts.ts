@@ -93,6 +93,7 @@ export function balanceTrend(
       end: date,
       complete: !last,
       total: null,
+      unknownBalances: 0,
       accounts: accounts.map(({id, start, step, rate = 1}) => ({
         id,
         balance: ((start + step * index) * rate).toFixed(2),

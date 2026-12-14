@@ -8,14 +8,11 @@ import {
 	TAG_NAME_MAX_LENGTH,
 	type TagColor,
 	type TagMergeRequest,
-	type TagMonthlyTotalsQuery,
 	type TagSaveRequest,
 	type TagUpdateRequest,
 } from '@wisp/contracts';
 import {Transform} from 'class-transformer';
 import {ArrayMaxSize, IsArray, IsIn, IsString, IsUUID, Length, MaxLength, ValidateIf} from 'class-validator';
-
-import {IsCalendarDate} from '@core/validation/is-calendar-date';
 
 import {BankTransactionBulkSelectionDto} from './bank-transaction-bulk-selection.dto';
 
@@ -35,6 +32,10 @@ export class TagSaveDto implements TagSaveRequest {
 	@IsString()
 	@Length(1, TAG_NAME_MAX_LENGTH)
 	name: string;
+
+	@ValidateIf((dto: TagSaveDto) => dto.color !== undefined)
+	@IsIn(TAG_COLORS)
+	color?: TagColor;
 }
 
 /** A new name, a new colour, or both; a body with neither is refused. */
@@ -53,14 +54,6 @@ export class TagUpdateDto implements TagUpdateRequest {
 export class TagMergeDto implements TagMergeRequest {
 	@IsUUID('4')
 	intoTagId: string;
-}
-
-export class TagMonthlyTotalsQueryDto implements TagMonthlyTotalsQuery {
-	@IsCalendarDate()
-	from: string;
-
-	@IsCalendarDate()
-	to: string;
 }
 
 export class BankTransactionTagsUpdateDto implements BankTransactionTagsUpdate {

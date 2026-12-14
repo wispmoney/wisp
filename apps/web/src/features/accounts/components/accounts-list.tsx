@@ -2,6 +2,7 @@ import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {CircleAlert, Clock, EyeOff, FileUp, Landmark, RefreshCw} from 'lucide-react';
 import {type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
 
+import {PhoneAddData} from '@/components/shared/layout/app-nav';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
@@ -9,7 +10,6 @@ import {TextAction} from '@/components/shared/text-action';
 import {Alert, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';
-import {BankLogo} from '@/features/banking/components/bank-logo';
 import {accountName} from '@/features/banking/utils/bank-account-name';
 import {
   isConnectedBank,
@@ -39,6 +39,7 @@ import type {BalanceRange} from '../utils/balance-range';
 import {TotalSection} from './account-charts';
 import {JoinReviewLine} from './account-join-dialog';
 import {BankLine, BankLineButton} from './bank-line';
+import {BankMark} from './bank-mark';
 
 const money = (value: Money) => formatCurrency(value.amount, value.currency);
 const ATTENTION_ID = 'accounts-attention';
@@ -82,6 +83,7 @@ export function AccountsHeader({
           </span>
         </Button>
       )}
+      <PhoneAddData className='-mr-2 ml-auto' />
       {/* Today's total, drawn as generated content so the page's text holds the figure once. */}
       {total && (
         <span
@@ -297,7 +299,7 @@ function BankSection({
       className='-scroll-mt-11'
     >
       <div className={cn(BANK_HEADING, PINNED_LABEL)}>
-        <BankMark group={group} artwork={artwork} />
+        <BankMark name={group.name} artwork={artwork(group.name, group.connection)} />
         <h2 id={headingId} className='min-w-0 truncate text-body font-medium'>
           {group.name ?? UNKNOWN_BANK}
         </h2>
@@ -362,23 +364,6 @@ function BankSection({
         </ul>
       )}
     </section>
-  );
-}
-
-function BankMark({group, artwork}: {group: BankGroup; artwork: BankArtworkLookup}) {
-  if (!group.name)
-    return (
-      <span aria-hidden='true' className={cn(ACCOUNT_TILE, 'size-7 rounded-md [&_svg]:size-4')}>
-        <Landmark />
-      </span>
-    );
-  return (
-    <BankLogo
-      bank={{name: group.name, ...artwork(group.name, group.connection)}}
-      className='size-7 rounded-md text-caption shadow-none'
-      imageClassName='p-0.5'
-      testId='account-bank-logo'
-    />
   );
 }
 
