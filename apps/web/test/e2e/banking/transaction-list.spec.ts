@@ -4008,7 +4008,9 @@ test.describe('on a phone', () => {
     }
   });
 
-  test('turning the phone keeps the search being typed', async ({page}) => {
+  test('the search box shows its whole focus outline, and turning the phone keeps what is being typed', async ({
+    page,
+  }) => {
     await page.setViewportSize({width: 390, height: 844});
     await mockLedger(page, history());
     await page.goto('/transactions');
@@ -4017,6 +4019,15 @@ test.describe('on a phone', () => {
     await page.getByRole('button', {name: 'Search', exact: true}).click();
     const search = page.getByRole('searchbox', {name: 'Search transactions'});
     await expect(search).toBeFocused();
+    // The bar is at the screen's top edge, which cuts off anything drawn above it.
+    expect(
+      await search.evaluate((field) => {
+        const {outlineWidth, outlineOffset} = getComputedStyle(field);
+        return (
+          field.getBoundingClientRect().top - parseFloat(outlineWidth) - parseFloat(outlineOffset)
+        );
+      }),
+    ).toBeGreaterThanOrEqual(0);
     // Held still, so the text is still inside the pause before it applies when the phone turns.
     await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
     await search.pressSequentially('rai');

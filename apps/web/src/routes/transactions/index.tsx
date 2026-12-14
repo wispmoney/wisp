@@ -821,6 +821,8 @@ function LedgerSearch({
       placeholder='Search…'
       aria-label='Search transactions'
       wrapperClassName={wrapperClassName}
+      // On phones the bar has 2px over the field, too little for an outline around it.
+      className='max-md:focus-visible:-outline-offset-2'
       data-testid='bank-transactions-search'
     />
   );
