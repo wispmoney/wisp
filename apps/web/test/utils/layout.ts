@@ -42,8 +42,6 @@ export async function expectSubPageHeader(page: Page, title: string) {
   });
   expect(Math.abs(text.centre - text.screen)).toBeLessThanOrEqual(1);
   await expect(header.getByTestId('sub-page-back')).toBeVisible();
-  await expect(header.getByRole('link', {name: 'Wisp home'})).toBeHidden();
-  await expect(header.getByRole('link', {name: 'Settings', exact: true})).toBeHidden();
 }
 
 export async function expectLoaded(scope: Page | Locator) {
@@ -142,14 +140,9 @@ export async function expectNoHorizontalOverflow(page: Page) {
     .toBe(true);
 }
 
-/**
- * What scrolls the page: the content card's viewport from `md` (768px) up, where the window never scrolls, or the
- * document on phones.
- */
+/** What scrolls the page at every width; behind the app shell the window never does. */
 export function pageScroller(page: Page) {
-  return (page.viewportSize()?.width ?? 0) >= 768
-    ? page.locator('[data-page-scroller]')
-    : page.locator('html');
+  return page.locator('[data-page-scroller]');
 }
 
 /**

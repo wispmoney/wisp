@@ -57,6 +57,9 @@ for (const width of [1440, 1280, 390, 320]) {
             name: /^Sign-ups per week and accounts activated so far for newsletter/,
           }),
         ).toBeVisible();
+        // The click leaves the pointer over a chart, whose tooltip would slide about while the amounts are measured.
+        await page.mouse.move(0, 0);
+        await expect(page.locator('.recharts-tooltip-wrapper .numeric:visible')).toHaveCount(0);
 
         await expect(page.getByText('of the $100.00 credit from 1 Nov to 30 Nov')).toBeVisible();
         await expect(

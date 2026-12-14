@@ -95,25 +95,6 @@ test.describe('the Transactions count away from Home', () => {
 test.describe('the Wisp mark', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-  test('the phone header mark is 28px inside a 44px home link, centred in its 48px row', async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 390, height: 844});
-    await mockSyntheticHome(page);
-    await page.goto('/insights');
-    const header = await boxOf(page.getByRole('banner'));
-    const link = page.getByRole('banner').getByRole('link', {name: 'Wisp home'});
-    const target = await boxOf(link);
-    const mark = await boxOf(link.locator('svg'));
-    expect(target).toMatchObject({width: 44, height: 44});
-    expect(mark).toMatchObject({width: 28, height: 28});
-    expect(header.height).toBe(48);
-    expect(Math.abs(mark.y + mark.height / 2 - (header.y + 24))).toBeLessThanOrEqual(1);
-
-    await link.click();
-    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
-  });
-
   test('the sidebar shows the logo lockup in a 36px home link, and the symbol alone in the same place when collapsed, where it expands the sidebar', async ({
     page,
   }) => {

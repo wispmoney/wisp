@@ -49,6 +49,7 @@ import {
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 
 const layouts = [
   {width: 1440, theme: 'light'},
@@ -386,6 +387,13 @@ for (const {height, pinned} of [
     await homePage.section('Latest transactions').getByRole('link').last().focus();
     await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
     await expect(title).toBeInViewport({ratio: 1});
+    // One hairline, under the lowest pinned row.
+    const [line, none] = [await themeColour(page, 'border'), 'rgba(0, 0, 0, 0)'];
+    await expect(page.getByTestId('page-title-row')).toHaveCSS(
+      'border-bottom-color',
+      pinned ? none : line,
+    );
+    await expect(homePage.monthBand).toHaveCSS('border-bottom-color', pinned ? line : none);
     if (!pinned) {
       await expect(homePage.paceLine).not.toBeInViewport();
       return;
@@ -909,6 +917,17 @@ for (const [name, data] of Object.entries(insightsData)) {
         expect.soft((await boxOf(purchase.getByTestId('merchant-logo-tile'))).height).toBe(36);
         await fits();
         await capture(`insights-spending-${view}`);
+        if (width < 640) {
+          const title = await boxOf(page.getByRole('heading', {name: 'Insights', exact: true}));
+          const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year)$/}));
+          const tabs = page.getByLabel('Show', {exact: true}).getByRole('radio');
+          const [spending, cash] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
+          expect.soft(month.y).toBeLessThan(title.y + title.height);
+          expect.soft(spending.y).toBeGreaterThanOrEqual(month.y + month.height);
+          expect.soft(cash.y).toBe(spending.y);
+          expect.soft(Math.abs(cash.width - spending.width)).toBeLessThanOrEqual(1);
+          expect.soft(spending.width).toBeGreaterThan(width / 3);
+        }
         const inside = async () => {
           expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
           // A row's hover reaches past the column on purpose; what it holds stays inside.

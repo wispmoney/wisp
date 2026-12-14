@@ -37,7 +37,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Scrolling and secondary disclosures
 
-- Use the shared `ScrollArea` for scrollable content, the content card included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Native scrollers also stay for the phone page (iOS status-bar tap and Back restoration need it), a full-screen phone sheet standing in for it (Categorize), and a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
+- Use the shared `ScrollArea` for scrollable content, the content card included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a full-screen phone sheet (Categorize), and a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling reach the final action.
 - Secondary folds: a ghost Button with a leading chevron; a full-width row in a details panel or a list section's heading.
 - A paged list ends in `LoadMore` (`src/components/shared/load-more.tsx`), which also reports a failed later page; a failed first page shows the list's own error state.

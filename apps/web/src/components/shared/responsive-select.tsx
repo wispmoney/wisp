@@ -1,4 +1,4 @@
-import {type ComponentProps, useRef, useState} from 'react';
+import {type ComponentProps, Fragment, useRef, useState} from 'react';
 
 import {PickOneList} from '@/components/shared/pick-one-list';
 import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
@@ -8,12 +8,14 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
+import {focusChosen} from '@/utils/focus-chosen';
 import {selectionHaptic} from '@/utils/haptics';
 
 type ResponsiveSelectProps = Omit<
@@ -31,7 +33,8 @@ type ResponsiveSelectProps = Omit<
   saving?: boolean;
   /** `text` reads as the action at the end of a group's heading line. */
   variant?: 'outline' | 'text';
-  options: readonly {value: string; label: string}[];
+  /** `startsGroup` draws the desktop list's line above the option. */
+  options: readonly {value: string; label: string; startsGroup?: boolean}[];
   onValueChange: (value: string) => void;
 };
 
@@ -56,7 +59,13 @@ export function ResponsiveSelect({
 
   if (!isMobile)
     return (
-      <Select disabled={disabled || saving} value={value} onValueChange={onValueChange}>
+      <Select
+        open={open}
+        onOpenChange={setOpen}
+        disabled={disabled || saving}
+        value={value}
+        onValueChange={onValueChange}
+      >
         <SelectTrigger className={cn(variant === 'text' && FIELD_AS_TEXT, className)} {...field}>
           {saving ? (
             <PickerSaving />
@@ -67,9 +76,10 @@ export function ResponsiveSelect({
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
+            <Fragment key={option.value}>
+              {option.startsGroup && <SelectSeparator />}
+              <SelectItem value={option.value}>{option.label}</SelectItem>
+            </Fragment>
           ))}
         </SelectContent>
       </Select>
@@ -99,13 +109,7 @@ export function ResponsiveSelect({
         onEscapeKeyDown={escapeToTopmost}
         title={title}
         description={description}
-        // Opens on the chosen option, scrolled to in a long list.
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          (event.currentTarget as HTMLElement)
-            .querySelector<HTMLElement>('[aria-checked="true"]')
-            ?.focus();
-        }}
+        onOpenAutoFocus={focusChosen}
       >
         <div
           className='min-h-0 overflow-y-auto overscroll-contain p-2'

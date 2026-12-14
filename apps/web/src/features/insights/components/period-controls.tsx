@@ -2,7 +2,10 @@ import type {SpendingComparison} from '@wisp/contracts';
 import {ChevronDown, ChevronLeft, ChevronRight} from 'lucide-react';
 import {useState} from 'react';
 
+import {PickOneList} from '@/components/shared/pick-one-list';
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
 import {Button} from '@/components/ui/button';
+import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,8 +18,15 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {Separator} from '@/components/ui/separator';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {formatMonth} from '@/features/dashboard/utils/month';
+import {useIsMobile} from '@/hooks/use-is-mobile';
+import {focusChosen} from '@/utils/focus-chosen';
 
-import {type SpendingPeriod, comparisonName, shiftPeriod} from '../utils/spending-period';
+import {
+  type SpendingPeriod,
+  comparisonName,
+  comparisonOptions,
+  shiftPeriod,
+} from '../utils/spending-period';
 
 type PeriodProps = {
   period: SpendingPeriod;
@@ -37,6 +47,7 @@ export function PeriodStepper({
   onAboutToChange: (at: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
   const first = firstMonth?.slice(0, period.at.length);
   const step = (by: 1 | -1) => {
     const near = (steps: number) => {
@@ -53,8 +64,29 @@ export function PeriodStepper({
       },
     };
   };
+  const trigger = (
+    <Button variant='ghost' size='period'>
+      <span aria-live='polite' className='truncate'>
+        <span className='@max-[16rem]:hidden'>{period.label}</span>
+        {/* Beside the title a small phone leaves no room for a long month's name. */}
+        <span className='@min-[16rem]:hidden'>
+          {period.interval === 'month' ? formatMonth(period.at, 'MMM yyyy') : period.label}
+        </span>
+      </span>
+      <ChevronDown aria-hidden='true' className='text-muted-foreground' />
+    </Button>
+  );
+  const choices = (
+    <PeriodChoices
+      {...{period, firstMonth, today}}
+      onChange={(at) => {
+        onChange(at);
+        setOpen(false);
+      }}
+    />
+  );
   return (
-    <div className='flex min-w-0 items-center'>
+    <div className='flex min-w-0 items-center max-sm:justify-end'>
       <Button
         variant='ghost'
         size='icon'
@@ -64,41 +96,35 @@ export function PeriodStepper({
       >
         <ChevronLeft aria-hidden='true' />
       </Button>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button variant='ghost' size='period'>
-            <span aria-live='polite' className='truncate'>
-              <span className='@max-[16rem]:hidden'>{period.label}</span>
-              {/* Large text on a small phone leaves no room for a long month's name. */}
-              <span className='@min-[16rem]:hidden'>
-                {period.interval === 'month' ? formatMonth(period.at, 'MMM yyyy') : period.label}
-              </span>
-            </span>
-            <ChevronDown aria-hidden='true' className='text-muted-foreground @max-[16rem]:hidden' />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          variant='fitted'
-          collisionPadding={16}
-          aria-label='Choose a month or year'
-          className='w-64 max-sm:w-72'
-        >
-          <ScrollArea
-            type='auto'
-            viewportProps={{className: 'max-h-(--radix-popover-content-available-height)'}}
+      {isMobile ? (
+        <Drawer open={open} onOpenChange={setOpen}>
+          <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+          <PickerSheetContent
+            title='Choose a month or year'
+            description='The month or year Insights shows'
+            onOpenAutoFocus={focusChosen}
           >
-            <div className='p-2'>
-              <PeriodChoices
-                {...{period, firstMonth, today}}
-                onChange={(at) => {
-                  onChange(at);
-                  setOpen(false);
-                }}
-              />
-            </div>
-          </ScrollArea>
-        </PopoverContent>
-      </Popover>
+            <div className='min-h-0 overflow-y-auto overscroll-contain p-4'>{choices}</div>
+          </PickerSheetContent>
+        </Drawer>
+      ) : (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          <PopoverContent
+            variant='fitted'
+            collisionPadding={16}
+            aria-label='Choose a month or year'
+            className='w-64'
+          >
+            <ScrollArea
+              type='auto'
+              viewportProps={{className: 'max-h-(--radix-popover-content-available-height)'}}
+            >
+              <div className='p-2'>{choices}</div>
+            </ScrollArea>
+          </PopoverContent>
+        </Popover>
+      )}
       <Button
         variant='ghost'
         size='icon'
@@ -185,29 +211,58 @@ export function ComparisonMenu({
   value: SpendingComparison;
   onChange: (comparison: SpendingComparison) => void;
 }) {
-  const {interval} = period;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant='ghost'
-          size='inline'
-          aria-label={`Compared with ${comparisonName(period, value)}. Change`}
+  const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const options = comparisonOptions(period);
+  const trigger = (
+    <Button
+      variant='ghost'
+      size='inline'
+      aria-label={`Compared with ${comparisonName(period, value)}. Change`}
+    >
+      {comparisonName(period, value)}
+      <ChevronDown aria-hidden='true' className='text-muted-foreground' />
+    </Button>
+  );
+  if (isMobile)
+    return (
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+        <PickerSheetContent
+          title='Compare with'
+          description='What the figures are compared with'
+          onOpenAutoFocus={focusChosen}
         >
-          {comparisonName(period, value)}
-          <ChevronDown aria-hidden='true' className='text-muted-foreground' />
-        </Button>
-      </DropdownMenuTrigger>
+          <div className='min-h-0 overflow-y-auto overscroll-contain p-2'>
+            <PickOneList
+              label='Compare with'
+              options={options.map((option) => ({
+                key: option.value,
+                label: option.label,
+                isChosen: option.value === value,
+                onChoose: () => {
+                  setOpen(false);
+                  onChange(option.value);
+                },
+              }))}
+            />
+          </div>
+        </PickerSheetContent>
+      </Drawer>
+    );
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align='start'>
         <DropdownMenuRadioGroup
           value={value}
           onValueChange={(next) => onChange(next as SpendingComparison)}
         >
-          <DropdownMenuRadioItem value='usual'>Usual {interval}</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value='previous'>Previous {interval}</DropdownMenuRadioItem>
-          {interval === 'month' && (
-            <DropdownMenuRadioItem value='lastYear'>Same month last year</DropdownMenuRadioItem>
-          )}
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

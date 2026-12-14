@@ -3040,14 +3040,14 @@ for (const theme of ['light', 'dark'] as const) {
             .evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
           expect(heading.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
           const field = inspector.getByRole('combobox', {name: 'Transaction category'});
-          const [edge, fill, warning] = await field.evaluate((element) => {
+          const [edge, warning] = await field.evaluate((element) => {
             const probe = document.createElement('span');
             probe.className = 'text-warning';
             element.append(probe);
             const colour = getComputedStyle(probe).color;
             probe.remove();
             const style = getComputedStyle(element);
-            return [style.borderTopColor, style.backgroundColor, colour];
+            return [style.borderTopColor, colour];
           });
           if (index === 2) {
             expect(edge, `uncategorized outline at ${width}px`).toBe(warning);
@@ -3059,15 +3059,18 @@ for (const theme of ['light', 'dark'] as const) {
             expect((await boxOf(control)).height).toBe((await boxOf(account)).height);
           } else expect(edge, `${figure} field edge at ${width}px`).not.toBe(warning);
           const clear = 'rgba(0, 0, 0, 0)';
-          expect(fill, `${figure} category fill at ${width}px`).toBe(clear);
+          // The click that opened the row can leave the pointer over a field.
+          await page.mouse.move(0, 0);
+          await expect(field, `${figure} category fill at ${width}px`).toHaveCSS(
+            'background-color',
+            clear,
+          );
           const quiet = [
             field,
             inspector.getByRole('textbox', {name: 'Note'}),
             inspector.getByRole('button', {name: 'Add tag'}),
           ];
           if (index === 1) {
-            // The click that opened the row can leave the pointer over a field.
-            await page.mouse.move(0, 0);
             for (const control of quiet) {
               await expect(control).toHaveCSS('background-color', clear);
               if (width < 1440) continue;
@@ -3583,7 +3586,7 @@ async function everyFilterInForce(page: Page) {
       .poll(() => scroller.evaluate((element) => element.scrollTop))
       .toBeGreaterThan(1000);
     await expect.poll(async () => Math.round((await boxOf(october)).y)).toBe(Math.round(above));
-    // The header pins where the sidebar leaves the phone header out.
+    // On phones the header sits above the scroller instead of pinning in it.
     if ((await toolbar.evaluate((element) => getComputedStyle(element).position)) === 'sticky') {
       expect(Math.round((await boxOf(toolbar)).y)).toBe(Math.round(above - 48));
       await expect(toolbar).toHaveAttribute('data-stuck', 'true');
@@ -3676,11 +3679,14 @@ test('with a larger default font, the phone header stays in reach over the scrol
   await expect(chips).toHaveCount(10);
   const header = page.getByTestId('app-phone-header');
   await expect(header).toBeVisible();
-  await october.evaluate((label) => window.scrollBy(0, label.getBoundingClientRect().top + 200));
+  await pageScroller(page).evaluate(
+    (scroller, by) => scroller.scrollBy(0, by),
+    (await boxOf(october)).y + 200,
+  );
   expect(Math.round((await boxOf(october)).y)).toBe(Math.round((await boxOf(header)).height));
-  const settings = await boxOf(header.getByRole('link', {name: 'Settings'}));
-  await page.mouse.click(settings.x + settings.width / 2, settings.y + settings.height / 2);
-  await expect(page).toHaveURL(/\/settings/);
+  const more = await boxOf(header.getByRole('button', {name: 'More', exact: true}));
+  await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
+  await expect(page.getByRole('menuitem', {name: 'Select'})).toBeVisible();
 });
 
 test('with a larger default font, an open transaction leaves the toolbar in reach', async ({
@@ -3856,14 +3862,14 @@ test.describe('on a phone', () => {
     await touch('touchEnd');
     await expect(summary).toHaveCount(0);
     // Nor is one that slides sideways, where nothing scrolls.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
     await touch('touchStart', first);
     await touch('touchMove', {x: first.x - 40, y: first.y});
     await page.waitForTimeout(600);
     await touch('touchEnd');
     await expect(summary).toHaveCount(0);
 
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
     // A finger held on the row's tile counts as one held anywhere else on the row.
     const tile = await boxOf(listRows(page).nth(1).getByTestId('merchant-logo-tile'));
     await touch('touchStart', {
@@ -4000,6 +4006,64 @@ test.describe('on a phone', () => {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
+  });
+
+  test('the search box shows its whole focus outline, and turning the phone keeps what is being typed', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await mockLedger(page, history());
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(50);
+    const header = page.getByTestId('app-phone-header');
+    await page.getByRole('button', {name: 'Search', exact: true}).click();
+    const search = page.getByRole('searchbox', {name: 'Search transactions'});
+    await expect(search).toBeFocused();
+    await expect(search).toHaveCSS('outline-style', 'solid');
+    // The bar is at the screen's top edge, which cuts off anything drawn above it.
+    expect(
+      await search.evaluate((field) => {
+        const {outlineWidth, outlineOffset} = getComputedStyle(field);
+        return (
+          field.getBoundingClientRect().top - parseFloat(outlineWidth) - parseFloat(outlineOffset)
+        );
+      }),
+    ).toBeGreaterThanOrEqual(0);
+    // Held still, so the text is still inside the pause before it applies when the phone turns.
+    await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
+    await search.pressSequentially('rai');
+    await page.setViewportSize({width: 844, height: 390});
+    await expect(header).toBeHidden();
+    await expect(search).toHaveValue('rai');
+    await expect(search).toBeFocused();
+    await page.clock.resume();
+    // Begun in the wide toolbar's own field, it stays open upright.
+    await search.blur();
+    await search.click();
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(header).toBeVisible();
+    await expect(search).toBeVisible();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('rai');
+  });
+
+  test('turning the phone keeps the tag being typed for selected rows', async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await mockLedger(page, history());
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(50);
+    // Sideways the dock moves into the list, with its sheet still open over it.
+    await listRows(page).nth(0).getByRole('checkbox').tap();
+    const dock = page.getByRole('toolbar', {name: 'Selected transactions', includeHidden: true});
+    await dock.getByRole('button', {name: 'Tag'}).click();
+    const tag = page.getByTestId('bulk-tag-sheet').getByRole('combobox');
+    await tag.fill('Rome trip');
+    await page.setViewportSize({width: 667, height: 375});
+    await expect
+      .poll(() => dock.evaluate((element) => !!element.closest('[data-page-scroller]')))
+      .toBe(true);
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveValue('Rome trip');
   });
 
   test('a row held while the search box is open starts picking, and Done brings the header back with the search in force', async ({
@@ -4181,8 +4245,7 @@ test('keeps the header to one line, pinned beside the sidebar, and the totals pi
         boxOf(page.getByTestId('app-phone-header')),
         boxOf(page.getByTestId('app-tab-bar')),
       ]);
-      // Tucked under the tab bar's 1px top border, so no seam opens between them.
-      await expectPinned(header.y + header.height, tabBar.y + 1);
+      await expectPinned(header.y + header.height, tabBar.y);
       expect(await toolbarLayout(), `${width}px header`).toMatchObject({
         height: 48,
         rows: 1,

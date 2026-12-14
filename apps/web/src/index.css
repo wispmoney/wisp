@@ -963,32 +963,30 @@
   }
   /* A pinned page header covers the top 3rem of what scrolls into view under it. */
   @media (width >= --theme(--breakpoint-lg)) and (height > 30rem) {
-    :is(html, [data-page-scroller]):has([data-pinned-header]) {
+    [data-page-scroller]:has([data-pinned-header]) {
       scroll-padding-top: 3rem;
     }
   }
   /* Home's title with the month's figures and line pinned under it. */
   @media (width >= --theme(--breakpoint-lg)) and (height >= 40rem) {
-    :is(html, [data-page-scroller]):has([data-pinned-band]) {
+    [data-page-scroller]:has([data-pinned-band]) {
       scroll-padding-top: 13rem;
     }
   }
-  /* 5rem: the 3rem toolbar or phone header plus the 2rem day label pinned under it. The window scrolls on phones,
-     the content card's viewport from md up. */
-  :is(html, [data-page-scroller]):has([data-pinned-list]) {
-    scroll-padding-top: 5rem;
+  /* A list's 2rem day labels pin at the top, and Accounts' 2.75rem bank headings. */
+  [data-page-scroller]:has([data-pinned-list]) {
+    scroll-padding-top: 2rem;
   }
-  /* Accounts pins its 2.75rem bank headings. */
-  :is(html, [data-page-scroller]):has([data-pinned-list='bank']) {
-    scroll-padding-top: 5.75rem;
+  [data-page-scroller]:has([data-pinned-list='bank']) {
+    scroll-padding-top: 2.75rem;
   }
-  /* Between md and lg nothing is pinned above the labels. */
-  @media (width >= --theme(--breakpoint-md)) and (width < --theme(--breakpoint-lg)) {
+  /* From lg they pin under the 3rem title row. */
+  @media (width >= --theme(--breakpoint-lg)) {
     [data-page-scroller]:has([data-pinned-list]) {
-      scroll-padding-top: 2rem;
+      scroll-padding-top: 5rem;
     }
     [data-page-scroller]:has([data-pinned-list='bank']) {
-      scroll-padding-top: 2.75rem;
+      scroll-padding-top: 5.75rem;
     }
   }
   body {

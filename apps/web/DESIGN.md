@@ -107,9 +107,9 @@ Headline figures (a balance, a transaction's amount) are `numeric` display sizes
 Spacing is Tailwind's 4px scale: card padding `p-4`, cards `gap-3` apart, columns inside a card
 `gap-4` apart. A heading has its description just under, content below, a side action overhanging.
 
-The shell puts one content column beside the sidebar, or under a phone header above a tab bar.
-From `md` content scrolls in a `content` card 8px inside the
-window (`SidebarInset`), 24px in; phones have none. Scrollbars rest at 3:1
+The shell puts one content column beside the sidebar, or on phones between title row and tab bar.
+It scrolls (`SidebarInset`), from `md` in a `content` card 8px inside the
+window, 24px in. Scrollbars rest at 3:1
 (`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
 
@@ -223,7 +223,8 @@ non-default order included: icon and value ("First +2"), a value with a panel ed
 `ResponsiveDialog` is a `Dialog` on desktop (`side`: right `Sheet`) and a bottom `Drawer` on phones.
 One control closes it (`dismiss`): Cancel then confirm on the right (every pair; stacked on phones, confirm on
 top), or only a corner × labelled Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
-Escape, clicking outside and swiping down close any overlay; every bottom overlay is a dragging `Drawer`. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
+Escape, clicking outside and swiping down close any overlay; bottom overlays are dragging `Drawer`s. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
+Phone value pickers are `Drawer`s; a few actions stay a menu.
 
 Details open at their address: a `DetailsRail` card from `lg`, else a `Drawer` or
 `ResponsiveDialog`; a right `Sheet` floats 8px in; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside.
@@ -295,7 +296,7 @@ Navigation is a quiet index without breadcrumbs.
 - **Desktop (`md` up):** the shadcn `Sidebar`, collapsing to icons (kept per device), with Add data
   as its one `primary` action, unshipped pages dimmed ("Coming soon" in `faint`) and only Settings
   in its footer.
-- **Phones:** a sticky header and a bottom tab bar, padded for the safe area, with toasts above it.
+- **Phones:** fixed title row and tab bar, safe-area padded, toasts above.
   The open tab has a pill and a semibold label.
   Sub-pages show back and a centred title.
 - **Pages to read:** Help, the privacy notice and Terms use

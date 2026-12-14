@@ -1,4 +1,9 @@
-import type {BreakdownInterval, PeriodSpending, SpendingComparison} from '@wisp/contracts';
+import {
+  type BreakdownInterval,
+  type PeriodSpending,
+  SPENDING_COMPARISONS,
+  type SpendingComparison,
+} from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
 import {formatMonth, monthDates, shiftMonth} from '@/features/dashboard/utils/month';
@@ -54,6 +59,18 @@ export function spendingComparison(
   return compare === undefined || (compare === 'lastYear' && interval === 'year')
     ? 'usual'
     : compare;
+}
+
+/** What a period can be compared with, named for choosing: a year has no same month last year. */
+export function comparisonOptions({interval}: SpendingPeriod) {
+  const labels: Record<SpendingComparison, string> = {
+    usual: `Usual ${interval}`,
+    previous: `Previous ${interval}`,
+    lastYear: 'Same month last year',
+  };
+  return SPENDING_COMPARISONS.filter((value) => interval === 'month' || value !== 'lastYear').map(
+    (value) => ({value, label: labels[value]}),
+  );
 }
 
 /** The comparison as it follows "than": "usual", "October", "October 2025" or "2025". */

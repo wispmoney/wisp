@@ -1503,6 +1503,8 @@ test.describe('bank transactions of an account without bank sync', () => {
       page.getByText('Import a statement file from your bank and its transactions appear here.'),
     ).toBeVisible();
     await expect(page.getByText(/sync|Connect/)).toHaveCount(0);
+    // The bar over the page is its 48px title row and a hairline, as on every main page.
+    expect((await boxOf(page.getByTestId('app-phone-header'))).height).toBe(49);
     await expectNoHorizontalOverflow(page);
     await page.getByRole('main').getByRole('button', {name: 'Import a file'}).click();
     await expect(

@@ -3,6 +3,7 @@ import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
+import {mockBankConnections, mockEmptyHome} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
@@ -172,7 +173,9 @@ for (const width of [390, 1440]) {
     page,
   }) => {
     await page.setViewportSize({width, height: 850});
-    await page.goto('/help');
+    await mockEmptyHome(page);
+    await mockBankConnections(page, []);
+    await page.goto('/');
     const gear = (
       width < 768 ? page.getByTestId('app-phone-header') : page.getByTestId('app-sidebar')
     ).getByRole('link', {name: 'Settings', exact: true});
@@ -330,8 +333,10 @@ test('an export that fails to start after Back closed Settings says so in a toas
     await held;
     return route.fulfill({status: 500, json: {message: 'Internal server error'}});
   });
+  await mockEmptyHome(page);
+  await mockBankConnections(page, []);
   try {
-    await page.goto('/help');
+    await page.goto('/');
     await page.getByRole('link', {name: 'Settings', exact: true}).first().click();
     await settingsDialog(page).getByRole('link', {name: 'Your data'}).click();
     await page.getByTestId('data-export-button').click();

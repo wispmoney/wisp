@@ -129,13 +129,18 @@ for (const viewport of [
     await expect(section(page, 'Late')).toBeHidden();
     await expect(page.getByRole('button', {name: 'Show 1 hidden'})).toBeVisible();
     // A toast's action answers what happened on the page, so Settings opened over it stays open.
-    await page.getByRole('link', {name: 'Settings', exact: true}).click();
-    await expect(settingsDialog(page)).toBeVisible();
+    // Phones open Settings from Home alone.
+    if (wide) {
+      await page.getByRole('link', {name: 'Settings', exact: true}).click();
+      await expect(settingsDialog(page)).toBeVisible();
+    }
     await page.getByRole('button', {name: 'Undo'}).click();
     await expect(page.getByText('Hidden from recurring payments.')).toBeHidden();
-    await expect(settingsDialog(page)).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(settingsDialog(page)).toBeHidden();
+    if (wide) {
+      await expect(settingsDialog(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(settingsDialog(page)).toBeHidden();
+    }
     await expect(row(section(page, 'Late'), ENERGY)).toBeVisible();
     await expect(figureOf(page)).toContainText('Left to pay in October€117.00');
   });

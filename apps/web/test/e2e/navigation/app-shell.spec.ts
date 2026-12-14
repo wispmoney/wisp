@@ -10,8 +10,11 @@ import {
   effectiveOpacity,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
+  pageScroller,
   storeTheme,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {settingsDialog} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -157,7 +160,7 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     if (label === 'Insights' || label === 'Recurring') {
       const [title, inside] = await Promise.all([
         boxOf(page.getByRole('heading', {level: 1})),
-        boxOf(page.locator('[data-page-scroller]')),
+        boxOf(pageScroller(page)),
       ]);
       expect({top: title.y - inside.y, left: title.x - inside.x}, label).toEqual({
         top: 24,
@@ -449,10 +452,24 @@ test.describe('on a tablet', () => {
   });
 });
 
+/** Where the phone's fixed frame meets: the scroller fills what the title row and the tab bar leave. */
+const phoneFrame = async (page: Page) => {
+  const [header, scroller, tabBar] = await Promise.all([
+    boxOf(page.getByTestId('app-phone-header')),
+    boxOf(pageScroller(page)),
+    boxOf(page.getByTestId('app-tab-bar')),
+  ]);
+  return {
+    top: header.y,
+    underHeader: scroller.y - (header.y + header.height),
+    overTabBar: tabBar.y - (scroller.y + scroller.height),
+  };
+};
+
 test.describe('on a touch phone', () => {
   test.use({hasTouch: true, isMobile: true});
 
-  test('the phone tabs reach every page, marking the open one, with Settings and Add data in the header', async ({
+  test("the phone tabs reach every page, marking the open one, with Settings and Add data in Home's title row", async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
@@ -528,12 +545,94 @@ test.describe('on a touch phone', () => {
     await header.getByRole('link', {name: 'Settings'}).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(0);
-
-    const mainPadding = await page
-      .locator('main')
-      .evaluate((main) => parseFloat(getComputedStyle(main).paddingBottom));
-    expect(mainPadding).toBeGreaterThanOrEqual((await boxOf(tabBar)).height);
     await expectNoHorizontalOverflow(page);
+  });
+
+  test("a phone page scrolls between its title row and the tab bar, opens at its top, and Back returns to a scrolled list's place", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await mockPages(page);
+    await page.goto('/transactions');
+    const header = page.getByTestId('app-phone-header');
+    const title = header.getByRole('heading', {name: 'Transactions', level: 1});
+    const totals = page.getByTestId('transactions-totals-footer');
+    const tabBar = page.getByTestId('app-tab-bar');
+    const scroller = pageScroller(page);
+    const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
+    await expect(page.getByTestId('ledger-day-label').first()).toBeVisible();
+    await expect(totals).toBeVisible();
+    const [titleAtTop, totalsAtTop] = [await boxOf(title), await boxOf(totals)];
+    const hairline = () =>
+      header.evaluate((element) => getComputedStyle(element).borderBottomColor);
+    expect(await hairline()).toBe('rgba(0, 0, 0, 0)');
+    // The totals take the room between the list and the tab bar.
+    expect(await phoneFrame(page)).toEqual({
+      top: 0,
+      underHeader: 0,
+      overTabBar: totalsAtTop.height,
+    });
+
+    await scroller.evaluate((element) => element.scrollTo(0, 300));
+    await expect.poll(scrollTop).toBe(300);
+    expect(layoutShifts(titleAtTop, await boxOf(title))).toEqual([]);
+    expect(layoutShifts(totalsAtTop, await boxOf(totals))).toEqual([]);
+    await expect.poll(hairline).toBe(await themeColour(page, 'border'));
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+    ).toBe(0);
+
+    await tabBar.getByRole('link', {name: 'Accounts'}).click();
+    await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
+    expect(await scrollTop()).toBe(0);
+    expect(await phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
+    await header.getByRole('button', {name: 'Add data'}).click();
+    await expect(page.getByTestId('add-data-sheet')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('add-data-sheet')).toBeHidden();
+    await page.goBack();
+    await expect(totals).toBeVisible();
+    await expect.poll(scrollTop).toBe(300);
+    await tabBar.getByRole('link', {name: /^Transactions/}).click();
+    await expect.poll(scrollTop).toBe(0);
+
+    // Offline, the full title row has room for the icon alone, after its buttons.
+    await context.setOffline(true);
+    const offline = header.getByRole('status').filter({hasText: /^Offline/});
+    await expect(offline).toBeVisible();
+    const [icon, more] = [
+      await boxOf(offline),
+      await boxOf(header.getByRole('button', {name: 'More'})),
+    ];
+    expect(icon.width).toBeLessThan(20);
+    expect(icon.x).toBeGreaterThanOrEqual(more.x + more.width);
+    const corner = ({x, y}: {x: number; y: number}) => ({x, y});
+    expect(layoutShifts(corner(titleAtTop), corner(await boxOf(title)))).toEqual([]);
+    await context.setOffline(false);
+
+    // Held sideways there is no height to spare, so the totals scroll with the list.
+    await page.setViewportSize({width: 667, height: 375});
+    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
+    await expect(totals).not.toBeInViewport();
+    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expect(totals).toBeInViewport({ratio: 1});
+  });
+
+  test('on a phone, Help shows its own header alone, and the offline label above it while Wisp is offline', async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await mockPages(page);
+    await page.goto('/help');
+    const header = page.getByTestId('app-phone-header');
+    await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+    await expect(header).toBeHidden();
+    expect((await boxOf(pageScroller(page))).y).toBe(0);
+    await context.setOffline(true);
+    await expect(header.getByRole('status')).toBeInViewport({ratio: 1});
+    await context.setOffline(false);
   });
 });
 
@@ -665,10 +764,8 @@ test.describe('on an Android phone', () => {
     });
     expect(colours.page).not.toBe('rgba(0, 0, 0, 0)');
     expect(colours.bar).toBe(colours.page);
-    const mainPadding = await page
-      .locator('main')
-      .evaluate((main) => parseFloat(getComputedStyle(main).paddingBottom));
-    expect(mainPadding).toBeGreaterThanOrEqual((await boxOf(tabBar)).height);
+    // The new inset takes a frame or two to settle.
+    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
   });
 });
 

@@ -250,11 +250,13 @@ test.describe('Settings navigation', () => {
 
   test('on a phone, Settings covers the screen over the page its gear is on and drills into each section', async ({
     page,
+    homePage,
   }) => {
+    await mockEmptyHome(page);
     await mockBankRefresh(page);
     await mockBankConnections(page, []);
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto('/accounts');
+    await page.goto('/');
     const header = page.getByTestId('app-phone-header');
     await header.getByRole('link', {name: 'Settings', exact: true}).click();
     await expect(page).toHaveURL(/\/settings$/);
@@ -294,8 +296,8 @@ test.describe('Settings navigation', () => {
 
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
     await expect(dialog).toBeHidden();
-    await expect(page).toHaveURL(/\/accounts$/);
-    await expect(header.getByRole('link', {name: 'Wisp home'})).toBeVisible();
+    await expect(page).toHaveURL(HOME);
+    await expect(homePage.title).toBeVisible();
   });
 
   test('on a phone, a Settings address opened afresh covers the screen and renders Home once Settings closes', async ({

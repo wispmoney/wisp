@@ -55,7 +55,7 @@ open the sheet at the import's first step. No copy calls import a fallback or as
 - **Imports list.** In Settings › Your data (every import), and in an account's panel for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Its confirmation names the imported accounts going with it.
-- **Column preview.** The bank a layout is saved under is a `Select` of the owner's own banks, then
+- **Column preview.** The bank a layout is saved under is a `ResponsiveSelect` of the owner's own banks, then
   **Other** with a "Bank name" input. A failed load of that list is a section `LoadErrorState` and
   no toast (`quiet`), and Looks right stays disabled until it loads. With no guess from Wisp nothing is picked.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its

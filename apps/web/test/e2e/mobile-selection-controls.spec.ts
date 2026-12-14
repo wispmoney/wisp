@@ -259,23 +259,46 @@ test('touch verification-code entry uses readable digits across the phone field'
   await expectNoHorizontalOverflow(page);
 });
 
-test('Insights period choices are finger-sized and select quietly', async ({page}) => {
+test('Insights period and comparison choices are finger-sized and select quietly', async ({
+  page,
+}) => {
   // Insights' reads are all answered here; CI's real API would sign the fake session out.
   await mockSyntheticHome(page);
   await page.goto('/insights');
-  await shownPeriod(page, 'November 2026').tap();
-  const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
-  const year = periods.getByRole('radio', {name: 'All of 2026'});
-  await expect(year).toBeVisible();
-  await animationsSettled(periods);
-  for (const button of await periods.getByRole('radio').all())
-    expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
   for (const name of ['Previous month', 'Next month']) {
     const step = await boxOf(page.getByRole('button', {name}));
     expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
   }
+  await shownPeriod(page, 'Nov 2026').tap();
+  const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
+  const year = periods.getByRole('radio', {name: 'All of 2026'});
+  await expect(periods.getByRole('radio', {name: 'November 2026'})).toBeFocused();
+  await expect(year).toBeVisible();
+  await animationsSettled(periods);
+  for (const button of await periods.getByRole('radio').all())
+    expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
   await year.tap();
   await expect(shownPeriod(page, '2026')).toBeVisible();
+  await page.getByRole('button', {name: /^Compared with/}).tap();
+  const comparisons = page.getByRole('dialog', {name: 'Compare with'});
+  await animationsSettled(comparisons);
+  for (const choice of await comparisons.getByRole('radio').all())
+    expect((await boxOf(choice)).height).toBeGreaterThanOrEqual(44);
+  await expect(comparisons.getByRole('radio', {name: 'Usual year'})).toBeFocused();
+  await comparisons.getByRole('radio', {name: 'Previous year'}).tap();
+  await expect(page).toHaveURL(/compare=previous/);
+  await expect(comparisons).toHaveCount(0);
+
+  const phone = page.viewportSize()!;
+  await page.getByRole('button', {name: /^Compared with/}).tap();
+  await expect(comparisons).toBeVisible();
+  await page.setViewportSize({width: 844, height: 390});
+  await expect(page.getByRole('menuitemradio', {name: 'Previous year'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.setViewportSize(phone);
+  await expect(page.getByRole('button', {name: /^Compared with/})).toBeVisible();
+  await expect(comparisons).toHaveCount(0);
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
     [],
   );
@@ -290,7 +313,7 @@ test('on a short phone a swipe scrolls the period choices to the whole year', as
   await page.setViewportSize({width: 320, height: 400});
   await mockSyntheticHome(page);
   await page.goto('/insights');
-  await shownPeriod(page, 'November 2026').tap();
+  await shownPeriod(page, 'Nov 2026').tap();
   const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
   const year = periods.getByRole('radio', {name: 'All of 2026'});
   await expect(year).not.toBeInViewport({ratio: 1});
@@ -300,6 +323,22 @@ test('on a short phone a swipe scrolls the period choices to the whole year', as
   await expect(year).toBeInViewport({ratio: 1});
   await year.tap();
   await expect(shownPeriod(page, '2026')).toBeVisible();
+});
+
+test('a choice opened upright and dismissed sideways is closed when the phone turns back', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const size = await openExpirationSelect(page);
+  await size.tap();
+  await expect(expirationOption(page, '1 year')).toBeVisible();
+  await page.setViewportSize({width: 844, height: 390});
+  await expect(expirationOption(page, '1 year')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(expirationOption(page, '1 year')).toHaveCount(0);
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(size).toBeVisible();
+  await expect(expirationOption(page, '1 year')).toHaveCount(0);
 });
 
 test('reduced-motion touch selections commit quietly', async ({page}) => {
