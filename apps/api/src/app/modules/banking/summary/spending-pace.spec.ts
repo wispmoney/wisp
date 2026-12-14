@@ -108,6 +108,7 @@ describe('usual pace', () => {
 
 		const pace = buildHomePace({
 			month: '2026-10',
+			asOf: '2026-10-14',
 			lastCoveredDay: '2026-10-14',
 			coveredDays: covered('2025-11-03', '2026-10-14'),
 			spending,
@@ -120,6 +121,21 @@ describe('usual pace', () => {
 		expect(pace.daily.at(-1)).toEqual({day: 14, spending: '5.00', cumulative: '30.00'});
 	});
 
+	it('counts whole months in the usual month, past the last day of a shorter one', () => {
+		const spending = new Map([
+			['2025-12', cents({10: 1000, 30: 4000})],
+			['2026-01', cents({10: 2000, 31: 5000})],
+		]);
+		const pace = buildHomePace({
+			month: '2026-02',
+			asOf: '2026-02-12',
+			lastCoveredDay: '2026-02-12',
+			coveredDays: covered('2025-12-01', '2026-02-12'),
+			spending,
+		});
+		expect(pace.usual).toMatchObject({byLastCoveredDay: '15.00', month: '60.00'});
+	});
+
 	it('shows no usual pace under two complete months', () => {
 		const spending = new Map([
 			['2026-08', cents({20: 5000})],
@@ -129,6 +145,7 @@ describe('usual pace', () => {
 		const pace = (from: string) =>
 			buildHomePace({
 				month: '2026-10',
+				asOf: '2026-10-05',
 				lastCoveredDay: '2026-10-05',
 				coveredDays: covered(from, '2026-10-05'),
 				spending,
@@ -139,7 +156,7 @@ describe('usual pace', () => {
 		expect(pace('2026-08-01').usual).toMatchObject({months: ['2026-08', '2026-09'], byLastCoveredDay: '5.00'});
 	});
 
-	it('cuts this month at the last covered day, marks the days before it nothing covers, and covers none of it when that day is in an earlier month', () => {
+	it('cuts this month at the last covered day, marks the days before today nothing covers, and covers none of it when that day is in an earlier month', () => {
 		const spending = new Map([
 			['2026-08', cents({1: 1000})],
 			['2026-09', cents({1: 3000})],
@@ -148,6 +165,7 @@ describe('usual pace', () => {
 		const through = (lastCoveredDay: string | null) =>
 			buildHomePace({
 				month: '2026-10',
+				asOf: '2026-10-19',
 				lastCoveredDay,
 				coveredDays: lastCoveredDay ? covered('2026-08-01', lastCoveredDay) : [],
 				spending,
@@ -155,18 +173,24 @@ describe('usual pace', () => {
 
 		expect(through('2026-10-15').daily).toHaveLength(15);
 		expect(through('2026-10-15').daily.at(-1)).toEqual({day: 15, spending: '4.00', cumulative: '9.00'});
-		expect(through('2026-10-15').uncovered).toEqual([]);
+		expect(through('2026-10-15').uncovered).toEqual([{from: 16, to: 18}]);
+		// Today's own data may still come in.
+		expect(through('2026-10-18').uncovered).toEqual([]);
 		const gapped = buildHomePace({
 			month: '2026-10',
+			asOf: '2026-10-19',
 			lastCoveredDay: '2026-10-15',
 			coveredDays: [...covered('2026-08-01', '2026-10-05'), ...covered('2026-10-09', '2026-10-15')],
 			spending,
 		});
 		expect(gapped.daily).toHaveLength(15);
-		expect(gapped.uncovered).toEqual([{from: 6, to: 8}]);
+		expect(gapped.uncovered).toEqual([
+			{from: 6, to: 8},
+			{from: 16, to: 18},
+		]);
 		expect(through('2026-09-30')).toEqual({
 			daily: [],
-			uncovered: [],
+			uncovered: [{from: 1, to: 18}],
 			usual: expect.objectContaining({byLastCoveredDay: '0.00', month: '20.00'}),
 		});
 		expect(through(null).daily).toEqual([]);

@@ -70,7 +70,10 @@ export class AccountSettingsPage {
   async chooseTimeZone(search: string, label: string) {
     await this.editTimeZoneButton.click();
     await this.timeZoneSearch.fill(search);
-    await this.page.getByRole('dialog').getByRole('button', {name: label}).click();
+    await this.page
+      .getByRole('dialog', {name: 'Time zone'})
+      .getByRole('button', {name: label})
+      .click();
   }
 
   async requestEmailChange(newEmail: string, currentPassword: string) {

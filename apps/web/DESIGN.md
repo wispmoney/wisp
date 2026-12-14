@@ -27,10 +27,10 @@ at its top end. The wordmark sets "wisp" in Manrope ExtraBold, outlined to paths
 it with the symbol, side by side or stacked. The app shows the symbol (`src/assets/logo.tsx`), the
 open sidebar the horizontal lockup.
 
-The app icons use a shaded depth version, everything else the flat one. Keep clear space of one
-front-strip width all round. The split (`split` on the symbol) shows only from 40 px up, never in favicons.
+The app icons use a shaded depth version, everything else the flat one. Keep one front-strip width
+clear around it. The split (`split` on the symbol) shows only from 40 px up, never in favicons.
 
-Logo files are copied from the approved masters: never redraw, recolour or decorate the mark. The
+Logo files copy the approved masters: never redraw, recolour or decorate the mark (Appearance's samples recolour it). The
 icons are listed in `config/app-icons.ts`. The browser's theme colour is each theme's phone page
 colour; the manifest sets none (`docs/pwa.md`).
 
@@ -67,11 +67,11 @@ popovers, sheets, drawers, dialogs), each lighter, in smaller steps in light. Co
 the days between a chosen date range's Midnight ends sit on `wash-selection`, a shade deeper, and `wash-selection-hover`
 under the pointer. The wash alone marks the selection: a picked item adds its check, and picked
 rows their checked box. All three wash the text colour over whatever is below. Buttons and toggles keep
-`accent`, so they still read as controls.
+`accent`, so they read as controls.
 
 **Contrast.** Every pair the app renders clears WCAG AA in both themes; a new pair goes in
-`test/unit/theme-contrast.spec.ts`. Hairlines (`border`) are decorative and not held to 3:1;
-anything a person operates uses `input`. `faint` clears 3:1 only on cards, so it marks
+`test/unit/theme-contrast.spec.ts`. Decorative hairlines (`border`) are exempt;
+controls use `input`. `faint` clears 3:1 only on cards, so it marks
 decorative icons and never carries text or meaning (a disabled item's label excepted).
 
 Status is never colour alone: pair direction, sync state, categorisation state or an error with
@@ -79,9 +79,10 @@ text, an icon or another cue.
 
 ### Charts and categories
 
-Data series are `chart-primary`, softer than text so charts don't outweigh the figures, and a
-quiet grey whose bars carry an edge at 3:1; money-in marks are `chart-in`. Heat-table cells tint behind their amount,
-dimmer on dark so light text stays readable. Midnight marks only an action; a chart sets a selected period apart by fading the others.
+Data series are `chart-primary`, softer than text, and a quiet grey whose bars carry an edge at 3:1;
+money-in marks are `chart-in`. Merchants share one neutral shade; with brand logos, a slice takes the
+logo's hue at category tone. "Other" is quietest. Midnight marks only an action; a chart sets a
+selected period apart by fading the others (exempt from 3:1).
 
 Each category keeps one colour and icon everywhere, from
 `src/features/banking/utils/bank-transaction-category-meta.ts`; `test/unit/category-colours.spec.ts`
@@ -106,13 +107,13 @@ Headline figures (a balance, a transaction's amount) are `numeric` display sizes
 Spacing is Tailwind's 4px scale: card padding `p-4`, cards `gap-3` apart, columns inside a card
 `gap-4` apart. A heading has its description just under, content below, a side action overhanging.
 
-The shell puts one content column beside the sidebar, or under a phone header above a tab bar;
-Settings uses a narrower one. From `md` content scrolls in a `content` card 8px inside the
-window (`SidebarInset`), 24px in; phones have none. Scrollbars rest at 3:1
+The shell puts one content column beside the sidebar, or on phones between title row and tab bar.
+It scrolls (`SidebarInset`), from `md` in a `content` card 8px inside the
+window, 24px in. Scrollbars rest at 3:1
 (`ScrollArea`).
 Responsive behaviour is structural: tables scroll or become rows; nothing needs hover.
 
-Controls are 32px tall; phone and coarse-pointer targets are at least 44px.
+Controls are 32px tall; phone and coarse-pointer targets at least 44px (a thin donut slice: its row).
 
 The financial record is the subject: no decorative headers, tile mosaics or hero space.
 
@@ -162,22 +163,22 @@ action, in Midnight (empty Accounts: Connect a bank, or without sync Import a fi
 `tonal` fixes or continues items in place: Reconnect, Import a newer file, Review.
 `outline` serves secondary, row and empty-state actions; `ghost`
 serves toolbar and dismiss actions; `destructiveGhost` opens a confirmed removal; `row` is a Show
-more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` a ghost action in muted text; `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
+more footer that spans a flush card; `link` is an action inside text (wrapping sentences: `TEXT_LINK`); `quiet` muted ghost text (`heading` beside a heading); `destructive` confirms a destructive action, `default` a merge. An `icon` button has an `aria-label`. `chip` and `chipRemove` size a filter chip's halves.
 
 `TextAction` (`src/components/shared/text-action.tsx`) is the `sm` ghost button in `primary` text
-for "All", "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text.
+for "Open in Transactions" and each row's Add under a group's outline Add. Pending states pair motion with text, inside the saving field.
 
 ### Toggles and segmented controls
 
-Pick-one buttons are a `ToggleGroup`; chosen preview tiles add a 2px `primary` edge. Separate
-segments (interval, view, amount range, file type) are `segment`, `secondary` when chosen, `segmentFit` sharing a row's width. A
+Pick-one buttons are a `ToggleGroup`. Separate
+segments (interval, view, amount range, file type, theme) are `segment`, `secondary` when chosen, `segmentFit` sharing a row's width. A
 `Checkbox` is a circle, ticked or dashed when mixed; a pick-one list (`PickOneList`) shows a bare tick instead.
 
 ### Cards and grouped surfaces
 
 `Card` (`src/components/ui/card.tsx`) is a flat bordered surface; a table card aligns its header and
-first column with the card's padding. Grouped lists (settings) are one bordered
-list of divided rows; one long feed (Transactions) runs them edge to edge with no card. A card is one
+first column with the card's padding. Grouped rows (Settings) sit under a `PropertyGroup` line with
+no card; Transactions runs them edge to edge with no card; Home's (`PageSection`) have none. A card is one
 record; never nest cards or build statistic-tile collections.
 
 ### Inputs and fields
@@ -189,14 +190,14 @@ Inputs and select triggers match the control height. Errors are plain-language a
 
 Quiet `text-label` headers, dividers, right-aligned `numeric` amounts. Long descriptions truncate
 where the row opens the full view; dialog selection rows wrap, keeping similar names distinct.
-Navigating rows show keyboard focus.
+Navigating rows show focus.
 
 Transaction and recurring rows start with a round tile: the merchant's logo, else the category
 glyph (or brand colours on the `bank-logo-plate`). A tile is one recipe: its colour as the icon, at
-30% as the border, at 10% as the fill. The colour is the category's, else grey (`transaction-tile`). Beside its name a
-category is its bare line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
-no category, a `warning` alert icon when uncategorized; never a tile or a dot. A phone row's second line holds the category, not the account.
-Logo loading: `docs/frontend-conventions.md`. Logos are display only.
+30% as the border, at 10% as the fill. The colour is the category's or grey (`transaction-tile`). A category's own row
+has its tile; beside its name it is a line icon (`BankTransactionCategoryIcon`), grey for a transfer, an exchange or
+no category, a `warning` alert icon when uncategorized; never a dot. A phone row's second line holds the category, not the account.
+Logo loading: `docs/frontend-conventions.md`.
 
 Transactions is a flat list: hairline-divided rows edge to edge under day headings. Two row
 forms: on a wide list one line with a small tile and Category and Account columns; on phones
@@ -208,7 +209,7 @@ of a touch screen while picking, which a held row starts. `SelectionDock`
 narrow its `SelectionLine` replaces the header. An action's question opens over its button. A
 total shows only when exact.
 
-Bank artwork keeps its original colours on the `bank-logo-plate`, a light plate in both themes.
+A bank's logo is a `rounded-md` square, in its own colours on the always-light `bank-logo-plate`.
 
 ### Filters and sort
 
@@ -220,10 +221,10 @@ non-default order included: icon and value ("First +2"), a value with a panel ed
 ### Overlays
 
 `ResponsiveDialog` is a `Dialog` on desktop (`side`: right `Sheet`) and a bottom `Drawer` on phones.
-One control closes it (`dismiss`): Cancel beside the confirm button, or only a corner × labelled
-Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
-Escape, clicking outside and swiping down close any overlay; every bottom overlay is a `Drawer`, so
-it drags. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
+One control closes it (`dismiss`): Cancel then confirm on the right (every pair; stacked on phones, confirm on
+top), or only a corner × labelled Close when there is nothing to confirm; a stepped sheet's × leaves it, a step's Cancel goes back.
+Escape, clicking outside and swiping down close any overlay; bottom overlays are dragging `Drawer`s. Categorize fills a phone (a dialog from `lg`); its other-payments step replaces categories.
+Phone value pickers are `Drawer`s; a few actions stay a menu.
 
 Details open at their address: a `DetailsRail` card from `lg`, else a `Drawer` or
 `ResponsiveDialog`; a right `Sheet` floats 8px in; plain ghost `corner` Close and Back (`PanelCornerButton`), payments opening inside.
@@ -231,11 +232,11 @@ Details open at their address: a `DetailsRail` card from `lg`, else a `Drawer` o
 ### Properties panel
 
 Details lead with a `PropertyHeader`
-(`src/components/shared/property-list.tsx`): the panel's type (icon and label), the headline amount, then tile and name; nothing below
-sits in a card. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
-each row. A field in a row is `muted` (`fieldVariants`), borderless on grey; an uncategorized row's category takes a `warning`
-edge with "Uncategorized" under it. A setting is a `flush` `SwitchRow`
-(`src/components/shared/switch-row.tsx`), one line with no status. Sections below are flat
+(`src/components/shared/property-list.tsx`): the panel's type (icon and label), the headline amount, then tile and name; no cards
+below. Facts are a `PropertyList`: a muted label, its value beside it, a hairline under
+each row. A field in a row is `quiet` (`fieldVariants`): grey on hover or focus, a pencil ending a name, text aligned (`PROPERTY_FIELD`); an
+uncategorized row's category takes a `warning` edge. A setting is a `flush` `SwitchRow`
+(`src/components/shared/switch-row.tsx`), any status under it. Sections below are flat
 under `text-label` headings, lists and charts under `text-card-title`; a pinned Close sits on the panel's fill.
 
 ### Badges
@@ -284,31 +285,31 @@ a large icon on its own.
   nothing yet), never the action.
 - **Gaps.** A one-line gap in a list stays plain muted text.
 - **Actions.** Outline buttons by default; a ghost button for a second, wider way out (Search all
-  dates). The primary button only for the page's only action (Connect a bank, Create token).
+  dates). The primary button only for the page's only action (Connect a bank).
 - **First run.** A list's nothing-yet state may preview static rows in the row shape, hidden from
   assistive technology and never pulsing.
 
 ### Navigation
 
-Navigation is a quiet index without breadcrumbs; the title and active item say where you are.
+Navigation is a quiet index without breadcrumbs.
 
 - **Desktop (`md` up):** the shadcn `Sidebar`, collapsing to icons (kept per device), with Add data
   as its one `primary` action, unshipped pages dimmed ("Coming soon" in `faint`) and only Settings
   in its footer.
-- **Phones:** a sticky header and a bottom tab bar, padded for the safe area, with toasts above it.
+- **Phones:** fixed title row and tab bar, safe-area padded, toasts above.
   The open tab has a pill and a semibold label.
-  Sub-pages show back and a centred title; Settings' back returns where it was opened.
+  Sub-pages show back and a centred title.
 - **Pages to read:** Help, the privacy notice and Terms use
   `src/features/support/components/document-layout.tsx`, not the app shell, in a new tab.
 - **Badges:** the uncategorized count on Transactions, a `warning` dot on Accounts for a bank that needs
   attention; the link's name says what each means.
 
-### Settings lists and forms
+### Settings
 
-Settings are grouped rows built from `src/features/settings/components/settings-group.tsx` and
-`SwitchRow`, with
-the screen rules in `docs/settings-screens.md`. Log out and Delete account are `destructive` rows,
-and account deletion is its own group.
+Settings is a dialog over the current page, 896 by 704px with a 208px section list; on phones,
+full screen, titles in `text-page-title`. Forms open inside it, yes/no confirmations over it
+(`docs/settings-screens.md`). Sections are quiet rows, not cards: `PropertyRow`, `PropertyGroup`,
+`ChangeRow` and flush `SwitchRow`. Log out and Delete account are `destructive`.
 
 ## Writing
 

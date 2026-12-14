@@ -74,7 +74,7 @@ export class Account {
 	@Column({type: 'date', nullable: true})
 	aiAllowanceUpdatedOn: string | null;
 
-	/** Getting started offers setting an import reminder; the migration that added it turned it off for older accounts. */
+	/** Home asks to set an import reminder; the migration that added it turned it off for older accounts. */
 	@Column({type: 'boolean', default: true})
 	importReminderStep: boolean;
 
@@ -89,6 +89,10 @@ export class Account {
 	@Column({type: 'varchar', length: 255})
 	@Exclude()
 	password: string;
+
+	/** When the password was last set; null for an account whose password was set before Wisp kept this. */
+	@Column({type: 'timestamptz', nullable: true})
+	passwordChangedAt: Date | null;
 
 	/** The authenticator app's TOTP secret, encrypted (`TwoFactorService`); null while two-factor authentication is off. */
 	@Column({type: 'varchar', length: 255, nullable: true})

@@ -65,6 +65,7 @@ describe('AuthController - Change password', () => {
 				currentPassword: PW_CHANGE_ACCOUNT_PASSWORD,
 				newPassword: newPassword,
 			};
+			const changedFrom = Date.now();
 
 			await agent
 				.post('/auth/change-password')
@@ -93,7 +94,8 @@ describe('AuthController - Change password', () => {
 				.expect(400);
 			expect(resetResponse.body.message).toBe(PASSWORD_RESET_INVALID_TOKEN);
 			expect(await lateLogin.finish()).toBe(200);
-			await agent.get('/accounts/me').expect(200);
+			const {body: me} = await agent.get('/accounts/me').expect(200);
+			expect(Date.parse(me.passwordChangedAt)).toBeGreaterThanOrEqual(changedFrom);
 			await otherAgent.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);
 			await agent.post('/auth/logout').expect(200);

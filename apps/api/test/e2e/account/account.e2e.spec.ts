@@ -126,7 +126,7 @@ describe('Account controller - /me', () => {
 		it.each([
 			['name is null', {name: null}, /name must be a string/i],
 			['name is empty', {name: ''}, /name must be longer than or equal to 1 characters/i],
-			['name is too long', {name: 'a'.repeat(256)}, /name must be shorter than or equal to 255 characters/i],
+			['name is too long', {name: 'a'.repeat(101)}, /name must be shorter than or equal to 100 characters/i],
 			['name is not a string', {name: 12345}, /name must be a string/i],
 		])('should return 400 Bad Request if %s', async (_case, body, message) => {
 			const response = await verifiedAgent.patch('/accounts/me').send(body).expect(400);

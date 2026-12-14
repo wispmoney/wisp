@@ -37,7 +37,6 @@ export function TwoFactorDisableDialog({open, onOpenChange}: TwoFactorDisableDia
         <PasswordReauthForm
           form={form}
           id='two-factor-disable'
-          passwordLabel='Your password'
           submitLabel='Turn off'
           pendingLabel='Turning off…'
           testId='two-factor-disable-submit'

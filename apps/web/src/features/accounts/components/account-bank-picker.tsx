@@ -8,8 +8,9 @@ import {Check, Plus} from 'lucide-react';
 import {useState} from 'react';
 import {toast} from 'sonner';
 
-import {PickerTrigger} from '@/components/shared/picker-trigger';
-import {PropertyRow} from '@/components/shared/property-list';
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
+import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
+import {PROPERTY_FIELD, PropertyRow} from '@/components/shared/property-list';
 import {
   Command,
   CommandEmpty,
@@ -22,7 +23,6 @@ import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {BankLogo} from '@/features/banking/components/bank-logo';
-import {PickerSheetContent} from '@/features/banking/components/picker-sheet-content';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
@@ -74,23 +74,27 @@ export function AccountBankPicker({
     }
   };
 
+  const value = () => {
+    if (saving) return <PickerSaving />;
+    if (!shown) return <span className='truncate text-muted-foreground'>Choose a bank</span>;
+    return (
+      <span className='flex min-w-0 items-center gap-2'>
+        <BankChoiceLogo name={shown} artwork={artwork} className='size-5' />
+        <span className='truncate'>{shown}</span>
+      </span>
+    );
+  };
   const trigger = (
     <PickerTrigger
       id={id}
+      variant='quiet'
       aria-expanded={open}
       aria-label='Bank'
       busy={saving}
       data-testid='account-bank-picker'
       className='max-sm:h-11 pointer-coarse:h-11'
     >
-      {shown ? (
-        <span className='flex min-w-0 items-center gap-2'>
-          <BankChoiceLogo name={shown} artwork={artwork} className='size-5' />
-          <span className='truncate'>{shown}</span>
-        </span>
-      ) : (
-        <span className='truncate text-muted-foreground'>Choose a bank</span>
-      )}
+      {value()}
     </PickerTrigger>
   );
   const choices = (
@@ -105,42 +109,37 @@ export function AccountBankPicker({
   );
 
   return (
-    <PropertyRow
-      label='Bank'
-      htmlFor={id}
-      status={
-        <span role='status' aria-live='polite' className='block text-label'>
-          {saving ? 'Saving…' : ''}
-        </span>
-      }
-    >
-      {sheet ? (
-        <Drawer open={open} onOpenChange={openChange}>
-          <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-          <PickerSheetContent
-            ref={escapeRef}
-            onEscapeKeyDown={escapeToTopmost}
-            data-testid='account-bank-sheet'
-            title='Bank'
-            description='Choose the bank this account is held at, or type its name'
-          >
-            <div className='flex h-[78dvh] min-h-0 flex-col'>{choices}</div>
-          </PickerSheetContent>
-        </Drawer>
-      ) : (
-        <Popover open={open} onOpenChange={openChange}>
-          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          <PopoverContent
-            align='start'
-            className='w-(--radix-popover-trigger-width) min-w-64 p-0'
-            onOpenAutoFocus={(event) => {
-              if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
-            }}
-          >
-            {choices}
-          </PopoverContent>
-        </Popover>
-      )}
+    <PropertyRow label='Bank' htmlFor={id}>
+      <SavingAnnouncement saving={saving} />
+      <div className={PROPERTY_FIELD}>
+        {sheet ? (
+          <Drawer open={open} onOpenChange={openChange}>
+            <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+            <PickerSheetContent
+              ref={escapeRef}
+              onEscapeKeyDown={escapeToTopmost}
+              data-testid='account-bank-sheet'
+              title='Bank'
+              description='Choose the bank this account is held at, or type its name'
+            >
+              <div className='flex h-[78dvh] min-h-0 flex-col'>{choices}</div>
+            </PickerSheetContent>
+          </Drawer>
+        ) : (
+          <Popover open={open} onOpenChange={openChange}>
+            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+            <PopoverContent
+              align='start'
+              className='w-(--radix-popover-trigger-width) min-w-64 p-0'
+              onOpenAutoFocus={(event) => {
+                if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
+              }}
+            >
+              {choices}
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
     </PropertyRow>
   );
 }
@@ -236,7 +235,7 @@ function BankChoiceLogo({
   return (
     <BankLogo
       bank={{name, ...artwork(name)}}
-      className={cn('rounded-full text-caption shadow-none', className)}
+      className={cn('text-caption shadow-none', className)}
       imageClassName='p-0.5'
     />
   );

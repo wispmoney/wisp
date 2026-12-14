@@ -10,6 +10,8 @@ type BankTransactionCategoryIconProps = {
   activity?: boolean;
   /** An uncategorized row has no category to show; `category` and `activity` are ignored. */
   uncategorized?: boolean;
+  /** In a line of text, before the category's name. */
+  inline?: boolean;
   className?: string;
   iconClassName?: string;
   'data-testid'?: string;
@@ -19,6 +21,7 @@ export function BankTransactionCategoryIcon({
   category,
   activity = false,
   uncategorized = false,
+  inline = false,
   className,
   iconClassName,
   'data-testid': testId,
@@ -33,7 +36,8 @@ export function BankTransactionCategoryIcon({
       aria-hidden='true'
       data-testid={testId}
       className={cn(
-        'inline-flex h-6 w-6 shrink-0 items-center justify-center',
+        'inline-flex shrink-0 items-center justify-center',
+        inline ? 'mr-1 size-3.5 align-[-0.125em]' : 'size-6',
         uncategorized && 'text-warning',
         !meta && !uncategorized && 'text-muted-foreground',
         className,

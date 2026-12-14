@@ -3,7 +3,9 @@ import {Plus, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
-import {PropertyList, PropertyRow} from '@/components/shared/property-list';
+import {FIELD_SAVE_STATE_ROOM, FieldSaveState} from '@/components/shared/field-save-state';
+import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
+import {PROPERTY_FIELD, PropertyList, PropertyRow} from '@/components/shared/property-list';
 import {Button} from '@/components/ui/button';
 import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {fieldVariants} from '@/components/ui/field';
@@ -19,7 +21,6 @@ import {
   useUpdateNote,
   useUpdateTransactionTags,
 } from '../api/use-notes-and-tags';
-import {PickerSheetContent} from './picker-sheet-content';
 import {TagPicker} from './tag-picker';
 import {TagPill} from './tag-pill';
 
@@ -64,45 +65,39 @@ function Note({transaction}: {transaction: BankTransaction}) {
     }
   }, [updateNote, transaction.id]);
   useEffect(() => () => void save(), [save]);
-  const saveStatus = () => {
-    if (isPending) return 'Saving…';
-    if (status === 'saved' && draft.trim() === saved) return 'Saved';
-    return '';
+  const saveState = () => {
+    if (isPending) return 'saving';
+    if (status === 'saved' && draft.trim() === saved) return 'saved';
+    return 'idle';
   };
 
   return (
-    <PropertyRow
-      label='Note'
-      htmlFor={id}
-      align='start'
-      status={
-        // Heard, not shown: a line under the label would make the row taller while it saves. A failed save is toasted.
-        <span id={`${id}-status`} role='status' aria-live='polite' className='sr-only'>
-          {saveStatus()}
-        </span>
-      }
-    >
-      <textarea
-        id={id}
-        value={draft}
-        rows={1}
-        maxLength={BANK_TRANSACTION_NOTE_MAX_LENGTH}
-        placeholder='Add a note'
-        aria-describedby={`${id}-status`}
-        onChange={(event) => {
-          typed.current = event.target.value;
-          setDraft(event.target.value);
-          setStatus('idle');
-        }}
-        onBlur={() => void save()}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save();
-        }}
-        className={cn(
-          fieldVariants({variant: 'muted'}),
-          'block field-sizing-content min-h-8 resize-none py-1.25 text-base wrap-anywhere placeholder:text-body placeholder:text-muted-foreground max-md:placeholder:leading-6 max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
-        )}
-      />
+    <PropertyRow label='Note' htmlFor={id} align='start'>
+      <div className={cn('relative', PROPERTY_FIELD)}>
+        <textarea
+          id={id}
+          value={draft}
+          rows={1}
+          maxLength={BANK_TRANSACTION_NOTE_MAX_LENGTH}
+          placeholder='Add a note'
+          aria-describedby={`${id}-status`}
+          onChange={(event) => {
+            typed.current = event.target.value;
+            setDraft(event.target.value);
+            setStatus('idle');
+          }}
+          onBlur={() => void save()}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save();
+          }}
+          className={cn(
+            fieldVariants({variant: 'quiet'}),
+            'block field-sizing-content min-h-8 w-full resize-none py-1.25 text-base wrap-anywhere placeholder:text-body placeholder:text-muted-foreground max-md:placeholder:leading-6 max-sm:py-2.25 md:text-body pointer-coarse:py-2.25',
+            FIELD_SAVE_STATE_ROOM,
+          )}
+        />
+        <FieldSaveState id={`${id}-status`} state={saveState()} />
+      </div>
     </PropertyRow>
   );
 }
@@ -152,12 +147,9 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   };
 
   const trigger = (
-    <Button
-      variant='outline'
-      size='sm'
-      className='h-8 rounded-full border-transparent bg-muted font-normal text-muted-foreground hover:bg-accent hover:text-foreground max-sm:h-11 pointer-coarse:h-11'
-    >
-      <Plus aria-hidden='true' />
+    <Button variant='quiet' size='sm' className='h-8'>
+      {/* Cancels the icon's own blank edge. */}
+      <Plus aria-hidden='true' className='-ml-0.75' />
       Add tag
     </Button>
   );
@@ -172,7 +164,8 @@ function Tags({transaction}: {transaction: BankTransaction}) {
 
   return (
     <PropertyRow label='Tags' align='start' data-testid='transaction-tags'>
-      <ul aria-label='Tags' className='flex flex-wrap gap-2'>
+      {/* A pill's padding to the left, so its dot or icon lines up with the other rows' values. */}
+      <ul aria-label='Tags' className='-ml-2.5 flex flex-wrap items-center gap-2'>
         {transaction.tags.map((tag) => (
           <li key={tag.id} className='min-w-0'>
             <TagPill tag={tag} size='field'>

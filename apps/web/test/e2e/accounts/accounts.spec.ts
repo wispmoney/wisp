@@ -41,6 +41,7 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
+  layoutShifts,
   pageScroller,
   storeTheme,
   wheelPage,
@@ -792,7 +793,9 @@ test.describe('mocked Enable Banking bank connection', () => {
     page,
   }) => {
     const savingsId = MOCK_CONNECTION.bankAccounts[1].id;
-    const {connections, updates, failNext} = await mockAccountSettings(page, [MOCK_CONNECTION]);
+    const {connections, updates, failNext, holdNext} = await mockAccountSettings(page, [
+      MOCK_CONNECTION,
+    ]);
     await mockAccountsApi(page, () => ({connections: connections()}));
     await page.goto('/accounts');
     await expect(page.getByTestId('accounts-total')).toContainText('1,335.00');
@@ -801,8 +804,11 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(panel.getByRole('button', {name: 'Remove account'})).toHaveCount(0);
     const field = panel.getByRole('textbox', {name: 'Name'});
     await expect(field).toHaveValue('Mock ASPSP savings account');
+    const pencil = panelRow(panel, 'Name').locator('.lucide-pencil');
+    await expect(pencil).toBeVisible();
     // Escape takes back an edit without saving, and leaves the panel open.
     await field.fill('Something else');
+    await expect(pencil).toBeHidden();
     await field.press('Escape');
     await expect(field).toHaveValue('Mock ASPSP savings account');
     await expect(panel).toBeVisible();
@@ -811,9 +817,22 @@ test.describe('mocked Enable Banking bank connection', () => {
     await field.press('Enter');
     await expect(page.getByText("Couldn't rename the account. Try again.")).toBeVisible();
     await expect(field).toHaveValue('  Holiday savings ');
+    // The save state sits inside the field, so the row around it doesn't move.
+    const nameRow = panelRow(panel, 'Name');
+    await animationsSettled(panel);
+    const before = await nameRow.boundingBox();
     await field.focus();
-    await field.press('Enter');
-    await expect(panelRow(panel, 'Name')).toContainText('Saved');
+    const release = holdNext('PATCH');
+    try {
+      await field.press('Enter');
+      await expect(nameRow.getByRole('status')).toHaveText('Saving…');
+      await expect(pencil).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(nameRow.getByRole('status')).toHaveText('Saved');
+    await expect(pencil).toHaveCount(0);
+    expect(layoutShifts(before, await nameRow.boundingBox())).toEqual([]);
     await expect(field).toHaveValue('Holiday savings');
     await expect(panel.getByRole('heading', {name: 'Holiday savings'})).toBeVisible();
     await expect(accountRow(page, savingsId)).toContainText('Holiday savings');
@@ -1072,6 +1091,88 @@ test.describe('mocked Enable Banking bank connection', () => {
   test.describe('in a fixed time zone', () => {
     test.use({timezoneId: 'Europe/Amsterdam'});
 
+    test('the total counts its change from the first point that holds every account’s money, while its line keeps the earlier points', async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(new Date('2026-12-13T10:00:00Z'));
+      const monthEnds = Array.from({length: 11}, (_, month) =>
+        format(new Date(2026, month + 1, 0), 'yyyy-MM-dd'),
+      );
+      const months = [...monthEnds, '2026-12-13'];
+      const points = (ends: string[], total: (end: string) => [string, number]) =>
+        ends.map((end) => {
+          const [amount, unknownBalances] = total(end);
+          return {
+            start: ends === months ? `${end.slice(0, 7)}-01` : end,
+            end,
+            complete: end < '2026-12-13',
+            total: amount,
+            unknownBalances,
+            accounts: [
+              {
+                id: CHECKING.id,
+                balance: end < '2026-12-01' ? '5000.00' : '5200.00',
+                ownBalance: end < '2026-12-01' ? '5000.00' : '5200.00',
+              },
+            ],
+          };
+        });
+      // A second account, which already held €10,000, has history from September on; €200 comes in during December.
+      let year = points(months, (end) => {
+        if (end < '2026-09-01') return ['5000.00', 1];
+        return [end < '2026-12-01' ? '15000.00' : '15200.00', 0];
+      });
+      const days = points(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'], (end) =>
+        end < '2026-12-12' ? ['5000.00', 1] : [end < '2026-12-13' ? '15000.00' : '14950.00', 0],
+      );
+      const allTime = points(months, (end) =>
+        end < '2026-12-13' ? ['5000.00', 1] : ['15200.00', 0],
+      );
+      await mockAccountsApi(page, () => ({connections: [MOCK_CONNECTION], imports: []}));
+      await page.route(
+        (url) => url.origin === API_URL && url.pathname === '/bank-transactions/balance-trend',
+        (route) => {
+          const query = new URL(route.request().url()).searchParams;
+          const interval = query.get('interval') === 'day' ? 'day' : 'month';
+          const month = query.get('from') === '2026-01-01' ? year : allTime;
+          return fulfillJson(route, {
+            baseCurrency: 'EUR',
+            interval,
+            periods: interval === 'day' ? days : month,
+          } satisfies BankBalanceTrend);
+        },
+      );
+      await page.goto('/accounts');
+      const total = page.getByTestId('accounts-total');
+      const note = total.getByTestId('balance-change');
+      const rows = total.getByRole('table').getByRole('row');
+      const range = total.getByRole('radiogroup', {name: 'Balance range'});
+
+      await expect(note).toHaveText('+€200 since 30 Sep');
+      await expect(rows).toHaveCount(13);
+      await expect(rows.nth(1)).toContainText('€5,000');
+
+      await range.getByRole('radio', {name: '3 months'}).click();
+      await expect(note).toHaveText('−€50 since 12 Dec');
+      await expect(rows).toHaveCount(5);
+
+      // Only the newest point holds both accounts, so nothing compares with it.
+      await range.getByRole('radio', {name: 'All time'}).click();
+      await expect(rows).toHaveCount(13);
+      await expect(note).toHaveCount(0);
+      await expect(page.getByTestId('accounts-total-figure')).toBeVisible();
+
+      await page.goto(`/accounts?accountId=${CHECKING.id}`);
+      await expect(page.getByTestId('account-panel').getByTestId('balance-change')).toHaveText(
+        '+€200 since 31 Jan',
+      );
+
+      // An account that starts from zero leaves no balance unknown, so what it holds is a gain.
+      year = points(months, (end) => [end < '2026-09-01' ? '5000.00' : '15000.00', 0]);
+      await page.goto('/accounts');
+      await expect(note).toHaveText('+€10,000 since 31 Jan');
+    });
+
     test("an account's panel draws and reads out its balance line in the account's own currency, over a range of its own", async ({
       page,
     }) => {
@@ -1210,18 +1311,17 @@ test.describe('mocked Enable Banking bank connection', () => {
       await page.goto(`/accounts?accountId=${account.id}`);
       const panel = page.getByTestId('account-panel');
       const chart = panel.locator('[data-slot="chart"]');
-      await chart.scrollIntoViewIfNeeded();
 
       // One curve, solid up to the covered day and faint and dashed after it.
-      const lines = await chart
-        .locator('path.recharts-area-curve:not([stroke="none"])')
-        .evaluateAll((paths) =>
-          paths.map((path) => ({
-            d: path.getAttribute('d'),
-            dashed: path.getAttribute('stroke-dasharray') !== null,
-            opacity: path.getAttribute('stroke-opacity'),
-          })),
-        );
+      const curves = chart.locator('path.recharts-area-curve:not([stroke="none"])');
+      await expect(curves).toHaveCount(2);
+      const lines = await curves.evaluateAll((paths) =>
+        paths.map((path) => ({
+          d: path.getAttribute('d'),
+          dashed: path.getAttribute('stroke-dasharray') !== null,
+          opacity: path.getAttribute('stroke-opacity'),
+        })),
+      );
       expect(lines.map(({dashed, opacity}) => ({dashed, opacity}))).toEqual([
         {dashed: false, opacity: null},
         {dashed: true, opacity: '0.4'},
@@ -1592,7 +1692,11 @@ test.describe('mocked Enable Banking bank connection', () => {
     await picker.click();
     const choices = page.getByRole('listbox');
     await expect(choices.getByRole('option')).toHaveText(['ING', 'Mock ASPSP']);
-    // Each bank shows its logo as on its heading.
+    const corners = await example
+      .getByTestId('account-bank-logo')
+      .evaluate((logo) => getComputedStyle(logo).borderRadius);
+    for (const logo of await choices.getByTestId('bank-logo').all())
+      await expect(logo).toHaveCSS('border-radius', corners);
     await expect(
       choices.getByRole('option', {name: 'Mock ASPSP'}).locator('img:visible'),
     ).toHaveAttribute('src', mockLogo);
@@ -1606,6 +1710,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await choices.getByRole('option', {name: 'Use "Example Savings Bank"'}).click();
     // A typed bank with no logo shows its initials, as on its heading.
     await expect(picker).toHaveText('ESExample Savings Bank');
+    await expect(picker.getByTestId('bank-logo')).toHaveCSS('border-radius', corners);
     await expect(
       page
         .getByRole('region', {name: 'Example Savings Bank'})
@@ -1760,7 +1865,7 @@ test.describe('mocked Enable Banking bank connection', () => {
           "For days that are in both, Wisp keeps Mock ASPSP's transactions, with your categories, notes and tags.",
       );
       // The question confirms the connection, so no toast covers it.
-      await expect(page.getByText('Bank connection added')).toHaveCount(0);
+      expect(await countAfterToasts(page, page.getByText('Bank connection added'))).toBe(0);
       const entries = dialog.getByTestId('join-pairs').locator(':scope > li');
       await expect(entries).toHaveCount(3);
       await expectListCentred(dialog);
@@ -2047,10 +2152,11 @@ test.describe('account loading errors', () => {
 
   test('shows a retryable error when accounts cannot load', async ({page}) => {
     let connectionRequests = 0;
-    let answerRetry = () => {};
+    let answerRetry!: () => void;
+    const retryHeld = new Promise<void>((resolve) => (answerRetry = resolve));
     await routeBankConnectionsApi(page, async (route) => {
       connectionRequests += 1;
-      if (connectionRequests > 1) await new Promise<void>((resolve) => (answerRetry = resolve));
+      if (connectionRequests > 1) await retryHeld;
       await fulfillJson(route, {message: 'Service unavailable'}, 503);
     });
 
@@ -2063,10 +2169,13 @@ test.describe('account loading errors', () => {
     await expect(alert).toContainText(/503 · \d{2}:\d{2}/);
     expect(connectionRequests).toBe(1);
 
-    await alert.getByRole('button', {name: 'Try again'}).click();
-    await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
-    await expect.poll(() => connectionRequests).toBe(2);
-    answerRetry();
+    try {
+      await alert.getByRole('button', {name: 'Try again'}).click();
+      await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
+      await expect.poll(() => connectionRequests).toBe(2);
+    } finally {
+      answerRetry();
+    }
     await expect(alert.getByRole('button', {name: 'Try again'})).toBeEnabled();
     await expect(alert).toContainText(/503 · \d{2}:\d{2}/);
   });
@@ -2238,6 +2347,12 @@ async function mockAccountSettings(page: Page, initial: BankConnection[]) {
   const updates: unknown[] = [];
   const removals: {path: string; body: unknown}[] = [];
   const failNext = new Set<string>();
+  const held = new Map<string, Promise<void>>();
+  const holdNext = (method: string) => {
+    let release = () => {};
+    held.set(method, new Promise((resolve) => (release = resolve)));
+    return () => release();
+  };
   await page.route(
     (url) =>
       url.origin === API_URL && /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/.test(url.pathname),
@@ -2246,6 +2361,9 @@ async function mockAccountSettings(page: Page, initial: BankConnection[]) {
       const path = new URL(request.url()).pathname;
       const accountId = path.slice(path.lastIndexOf('/') + 1);
       const failing = failNext.delete(request.method());
+      const hold = held.get(request.method());
+      held.delete(request.method());
+      await hold;
       if (request.method() === 'DELETE') {
         removals.push({path, body: request.postDataJSON()});
         if (failing)
@@ -2279,5 +2397,5 @@ async function mockAccountSettings(page: Page, initial: BankConnection[]) {
       return fulfillJson(route, account);
     },
   );
-  return {connections: () => state, updates, removals, failNext};
+  return {connections: () => state, updates, removals, failNext, holdNext};
 }
