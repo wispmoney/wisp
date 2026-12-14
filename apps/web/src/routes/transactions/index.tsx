@@ -743,10 +743,10 @@ const sumAmounts = (amounts: string[]) =>
 function TitledNotice({children}: {children: React.ReactNode}) {
   return (
     <>
-      <PageHeader data-offline-icon='' className='mb-4'>
+      <PageHeader data-offline-icon=''>
         <h1 className='text-page-title'>Transactions</h1>
       </PageHeader>
-      {children}
+      <div className='mt-4'>{children}</div>
     </>
   );
 }
