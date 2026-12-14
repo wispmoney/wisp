@@ -866,9 +866,11 @@ jobs:
               if: env.HAS_BUGSINK_TOKEN == 'true'
               env:
                   SENTRY_AUTH_TOKEN: ${{ secrets.BUGSINK_AUTH_TOKEN }}
+                  SENTRY_URL: https://wispmoney.bugsink.com
+                  SENTRY_CLI_NO_TELEMETRY: '1'
               run: |
-                  docker run --rm -e SENTRY_AUTH_TOKEN "wisp-web-builder:$SOURCE_SHA" \
-                      npx sentry-cli --url https://wispmoney.bugsink.com sourcemaps upload \
+                  docker run --rm -e SENTRY_AUTH_TOKEN -e SENTRY_URL -e SENTRY_CLI_NO_TELEMETRY "wisp-web-builder:$SOURCE_SHA" \
+                      npx sentry sourcemap upload \
                       --org wisp --project web --release "$SOURCE_SHA" /sourcemaps
 
     ci:

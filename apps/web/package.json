@@ -86,7 +86,6 @@
     "@eslint/js": "^9.39.5",
     "@faker-js/faker": "^10.6.0",
     "@playwright/test": "^1.65.1",
-    "@sentry/cli": "3.8.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@tanstack/eslint-plugin-query": "^5.108.4",
     "@tanstack/router-cli": "^1.168.0",
@@ -111,6 +110,7 @@
     "postcss": "^8.5.34",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "sentry": "4.6.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3",
     "vite": "^8.4.0"
