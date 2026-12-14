@@ -289,7 +289,6 @@ test('Insights period and comparison choices are finger-sized and select quietly
   await expect(page).toHaveURL(/compare=previous/);
   await expect(comparisons).toHaveCount(0);
 
-  // Open while the phone turns, then closed there, it is still closed when the phone turns back.
   const phone = page.viewportSize()!;
   await page.getByRole('button', {name: /^Compared with/}).tap();
   await expect(comparisons).toBeVisible();
@@ -324,6 +323,22 @@ test('on a short phone a swipe scrolls the period choices to the whole year', as
   await expect(year).toBeInViewport({ratio: 1});
   await year.tap();
   await expect(shownPeriod(page, '2026')).toBeVisible();
+});
+
+test('a choice opened upright and dismissed sideways is closed when the phone turns back', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const size = await openExpirationSelect(page);
+  await size.tap();
+  await expect(expirationOption(page, '1 year')).toBeVisible();
+  await page.setViewportSize({width: 844, height: 390});
+  await expect(expirationOption(page, '1 year')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(expirationOption(page, '1 year')).toHaveCount(0);
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(size).toBeVisible();
+  await expect(expirationOption(page, '1 year')).toHaveCount(0);
 });
 
 test('reduced-motion touch selections commit quietly', async ({page}) => {

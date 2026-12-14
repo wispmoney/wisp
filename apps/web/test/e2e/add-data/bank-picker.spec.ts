@@ -169,11 +169,11 @@ test.describe('the bank picker in Add data', () => {
     await expect(send).toBeDisabled();
 
     await sheet.getByLabel('Bank name').fill('Example Regional Bank');
-    await sheet.getByRole('combobox', {name: 'Country'}).click();
+    await sheet.getByRole('combobox', {name: 'Country'}).press('Enter');
     await page
       .getByRole('dialog', {name: 'Country', exact: true})
       .getByRole('radio', {name: 'Netherlands'})
-      .click();
+      .press('Enter');
     const fileTypes = sheet.getByRole('group', {name: 'Files it lets you download'});
     // Sent in the list's order, whatever order they are pressed in.
     await fileTypes.getByRole('button', {name: 'Excel'}).click();
