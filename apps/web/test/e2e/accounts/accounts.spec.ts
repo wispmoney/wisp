@@ -793,7 +793,9 @@ test.describe('mocked Enable Banking bank connection', () => {
     page,
   }) => {
     const savingsId = MOCK_CONNECTION.bankAccounts[1].id;
-    const {connections, updates, failNext} = await mockAccountSettings(page, [MOCK_CONNECTION]);
+    const {connections, updates, failNext, holdNext} = await mockAccountSettings(page, [
+      MOCK_CONNECTION,
+    ]);
     await mockAccountsApi(page, () => ({connections: connections()}));
     await page.goto('/accounts');
     await expect(page.getByTestId('accounts-total')).toContainText('1,335.00');
@@ -802,8 +804,11 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(panel.getByRole('button', {name: 'Remove account'})).toHaveCount(0);
     const field = panel.getByRole('textbox', {name: 'Name'});
     await expect(field).toHaveValue('Mock ASPSP savings account');
+    const pencil = panelRow(panel, 'Name').locator('.lucide-pencil');
+    await expect(pencil).toBeVisible();
     // Escape takes back an edit without saving, and leaves the panel open.
     await field.fill('Something else');
+    await expect(pencil).toBeHidden();
     await field.press('Escape');
     await expect(field).toHaveValue('Mock ASPSP savings account');
     await expect(panel).toBeVisible();
@@ -817,8 +822,16 @@ test.describe('mocked Enable Banking bank connection', () => {
     await animationsSettled(panel);
     const before = await nameRow.boundingBox();
     await field.focus();
-    await field.press('Enter');
+    const release = holdNext('PATCH');
+    try {
+      await field.press('Enter');
+      await expect(nameRow.getByRole('status')).toHaveText('Saving…');
+      await expect(pencil).toHaveCount(0);
+    } finally {
+      release();
+    }
     await expect(nameRow.getByRole('status')).toHaveText('Saved');
+    await expect(pencil).toHaveCount(0);
     expect(layoutShifts(before, await nameRow.boundingBox())).toEqual([]);
     await expect(field).toHaveValue('Holiday savings');
     await expect(panel.getByRole('heading', {name: 'Holiday savings'})).toBeVisible();
@@ -1679,7 +1692,11 @@ test.describe('mocked Enable Banking bank connection', () => {
     await picker.click();
     const choices = page.getByRole('listbox');
     await expect(choices.getByRole('option')).toHaveText(['ING', 'Mock ASPSP']);
-    // Each bank shows its logo as on its heading.
+    const corners = await example
+      .getByTestId('account-bank-logo')
+      .evaluate((logo) => getComputedStyle(logo).borderRadius);
+    for (const logo of await choices.getByTestId('bank-logo').all())
+      await expect(logo).toHaveCSS('border-radius', corners);
     await expect(
       choices.getByRole('option', {name: 'Mock ASPSP'}).locator('img:visible'),
     ).toHaveAttribute('src', mockLogo);
@@ -1693,6 +1710,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await choices.getByRole('option', {name: 'Use "Example Savings Bank"'}).click();
     // A typed bank with no logo shows its initials, as on its heading.
     await expect(picker).toHaveText('ESExample Savings Bank');
+    await expect(picker.getByTestId('bank-logo')).toHaveCSS('border-radius', corners);
     await expect(
       page
         .getByRole('region', {name: 'Example Savings Bank'})
@@ -2329,6 +2347,12 @@ async function mockAccountSettings(page: Page, initial: BankConnection[]) {
   const updates: unknown[] = [];
   const removals: {path: string; body: unknown}[] = [];
   const failNext = new Set<string>();
+  const held = new Map<string, Promise<void>>();
+  const holdNext = (method: string) => {
+    let release = () => {};
+    held.set(method, new Promise((resolve) => (release = resolve)));
+    return () => release();
+  };
   await page.route(
     (url) =>
       url.origin === API_URL && /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/.test(url.pathname),
@@ -2337,6 +2361,9 @@ async function mockAccountSettings(page: Page, initial: BankConnection[]) {
       const path = new URL(request.url()).pathname;
       const accountId = path.slice(path.lastIndexOf('/') + 1);
       const failing = failNext.delete(request.method());
+      const hold = held.get(request.method());
+      held.delete(request.method());
+      await hold;
       if (request.method() === 'DELETE') {
         removals.push({path, body: request.postDataJSON()});
         if (failing)
@@ -2370,5 +2397,5 @@ async function mockAccountSettings(page: Page, initial: BankConnection[]) {
       return fulfillJson(route, account);
     },
   );
-  return {connections: () => state, updates, removals, failNext};
+  return {connections: () => state, updates, removals, failNext, holdNext};
 }

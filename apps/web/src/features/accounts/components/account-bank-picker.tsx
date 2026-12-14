@@ -87,6 +87,7 @@ export function AccountBankPicker({
   const trigger = (
     <PickerTrigger
       id={id}
+      variant='quiet'
       aria-expanded={open}
       aria-label='Bank'
       busy={saving}
@@ -234,7 +235,7 @@ function BankChoiceLogo({
   return (
     <BankLogo
       bank={{name, ...artwork(name)}}
-      className={cn('rounded-full text-caption shadow-none', className)}
+      className={cn('text-caption shadow-none', className)}
       imageClassName='p-0.5'
     />
   );
