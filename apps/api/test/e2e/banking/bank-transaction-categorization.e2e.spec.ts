@@ -473,7 +473,12 @@ describe('Bank transaction categorization integration', () => {
 			categoryStatus: 'PENDING' as const,
 			...overrides,
 		});
-		await fixtures.createTransactions(stranger.bankAccount, [past('Example Rides', '2026-08-01')]);
+		// The model's category needs two payments to count, so every row a rule leaves out comes as a pair.
+		const pair = (description: string, date: string, overrides: Partial<BankTransaction> = {}) => [
+			past(description, date, overrides),
+			past(description, date, overrides),
+		];
+		await fixtures.createTransactions(stranger.bankAccount, pair('Example Rides', '2026-08-01'));
 		await fixtures.createTransactions(otherBankAccount, [
 			past('Example Rides', '2026-08-01', {category: 'EATING_OUT', categorySource: 'MANUAL'}),
 			past('Example Rides', '2026-08-02', {category: 'EATING_OUT', categorySource: 'MANUAL'}),
@@ -482,42 +487,46 @@ describe('Bank transaction categorization integration', () => {
 		await fixtures.createTransactions(bankAccount, [
 			past('Example Rides', '2026-08-04', {category: 'TRANSPORTATION'}),
 			past('Example Rides', '2026-08-05', {category: 'TRANSPORTATION', categorySource: 'MANUAL'}),
-			// In no hint: in review, later than the row, over 24 months old, and a refund.
-			past('Example Rides', '2026-08-06', {category: 'NEEDS_REVIEW'}),
-			past('Example Rides', '2026-09-11', {category: 'TRAVEL'}),
-			past('Example Rides', '2024-09-01', {category: 'TRAVEL'}),
-			past('Example Rides', '2026-08-07', {amount: '9.00', creditDebitIndicator: 'CRDT', category: 'REFUND'}),
-			// An earlier payment to the branch itself that is still in review says nothing about it.
+			...pair('Example Rides', '2026-08-06', {category: 'NEEDS_REVIEW'}),
+			...pair('Example Rides', '2026-09-11', {category: 'TRAVEL'}),
+			...pair('Example Rides', '2024-09-01', {category: 'INSURANCE'}),
+			...pair('Example Rides', '2026-08-07', {amount: '9.00', creditDebitIndicator: 'CRDT', category: 'REFUND'}),
+			past('Example Rides', '2026-08-08', {category: 'SERVICES', transactionStatus: 'PDNG'}),
+			past('Example Rides', '2026-08-08', {category: 'SERVICES', amount: '-9.50'}),
 			past('Example Rides B.V.*Exampletown', '2026-09-01', {category: 'NEEDS_REVIEW'}),
-			past('Example Market', '2026-08-01', {category: 'GROCERIES'}),
-			past('Example Market North', '2026-08-01', {category: 'SHOPPING'}),
-			past('Example Market North', '2026-08-02', {category: 'SHOPPING'}),
+			...pair('Example Market', '2026-08-01', {category: 'GROCERIES'}),
+			...pair('Example Market North', '2026-08-02', {category: 'SHOPPING'}),
 			past('Example Market North', '2026-08-03', {category: 'TRAVEL'}),
-			past('Example Market North Pier', '2026-08-01', {category: 'NEEDS_REVIEW'}),
+			...pair('Example Market North Pier', '2026-08-01', {category: 'NEEDS_REVIEW'}),
 			past('Example Market North Pier', '2026-08-02', {category: 'ENTERTAINMENT'}),
-			past('Example Bakery', '2026-08-01', {category: 'GROCERIES'}),
-			past('Example Bakery Station', '2026-08-01', {category: 'EATING_OUT'}),
-			past('Example Friend', '2026-08-01', {category: 'TRANSFER_OUT'}),
-			past('Example Kiosk', '2026-08-01', {category: 'SHOPPING', categorySource: 'MANUAL'}),
+			...pair('Example Bakery', '2026-08-01', {category: 'GROCERIES'}),
+			past('Example Bakery Station', '2026-07-01', {category: 'EATING_OUT', amount: '-3.00'}),
+			...Array.from({length: 6}, () => past('Example Bakery Station', '2026-08-01', {category: 'NEEDS_REVIEW'})),
+			...pair('Example Friend', '2026-08-01', {category: 'TRANSFER_OUT'}),
+			...pair('Transfer to Example Person', '2026-08-01', {category: 'GIFTS_AND_DONATIONS'}),
+			past('Example Kiosk Ref 12345678', '2026-08-01', {category: 'SHOPPING', categorySource: 'MANUAL'}),
 		]);
-		const [branch, nestedBranch, pickedOnce, knownBranch, person, longerWord] = await fixtures.createTransactions(
-			bankAccount,
-			[
-				waiting('Example Rides B.V.*Exampletown'),
-				waiting('Example Market North Pier 7'),
-				waiting('Example Kiosk Central'),
-				waiting('Example Bakery Station'),
-				// Rows of one batch each keep their own dates' window.
-				waiting('Example Friend Senior', {bookingDate: '2026-08-20', valueDate: '2026-08-20'}),
-				waiting('Example Ridesharing', {bookingDate: '2026-09-30', valueDate: '2026-09-30'}),
-			],
-		);
+		const [branch, nestedBranch, pickedOnce, ...withoutRelated] = await fixtures.createTransactions(bankAccount, [
+			waiting('Example Rides B.V.*Exampletown'),
+			waiting('Example Market North Pier 7'),
+			waiting('Example Kiosk Ref 12345678 Central'),
+			waiting('Example Bakery Station'),
+			waiting('Example Person Plumbing'),
+			waiting('Example Friend Senior', {bookingDate: '2024-08-20', valueDate: '2024-08-20'}),
+			waiting('Example Friend Junior'),
+			waiting('Example Ridesharing', {bookingDate: '2026-09-30', valueDate: '2026-09-30'}),
+		]);
 
-		await app
-			.get(CategorizationPipeline)
-			.processTransactionJob(
-				[branch, nestedBranch, pickedOnce, knownBranch, person, longerWord].map(({id}) => id),
-			);
+		const ids = [branch, nestedBranch, pickedOnce, ...withoutRelated].map(({id}) => id);
+		await app.get(CategorizationScheduler).enqueueForTransactions(ids);
+		await Promise.all(
+			ids.map((id) =>
+				waitFor(
+					() => bankTransactionRepository.findOneByOrFail({id}),
+					(row) => row.categoryStatus === 'COMPLETED',
+				),
+			),
+		);
 
 		const inputs = new Map(
 			categorizeSpy.mock.calls.flatMap(([transactions]) =>
@@ -532,21 +541,17 @@ describe('Bank transaction categorization integration', () => {
 				{category: 'EATING_OUT', source: 'MANUAL', sameAccount: false, count: 3},
 			],
 		});
-		// The longest name with a usable category wins; one the model chose for a single payment is not usable.
 		expect(inputs.get(nestedBranch.id)?.relatedMerchant).toEqual({
 			name: 'example market north',
 			payments: [{category: 'SHOPPING', source: 'AI', sameAccount: true, count: 2}],
 		});
-		// One choice by the owner is enough.
 		expect(inputs.get(pickedOnce.id)?.relatedMerchant).toEqual({
-			name: 'example kiosk',
+			name: 'example kiosk ref [REDACTED]',
 			payments: [{category: 'SHOPPING', source: 'MANUAL', sameAccount: true, count: 1}],
 		});
-		// A merchant with history of its own needs no other's.
-		expect(inputs.get(knownBranch.id)).toMatchObject({counterpartyHistory: [{category: 'EATING_OUT'}]});
-		for (const row of [knownBranch, person, longerWord]) {
-			expect(inputs.has(row.id)).toBe(true);
-			expect(inputs.get(row.id)?.relatedMerchant).toBeUndefined();
+		for (const {id} of withoutRelated) {
+			expect(inputs.has(id)).toBe(true);
+			expect(inputs.get(id)?.relatedMerchant).toBeUndefined();
 		}
 	});
 

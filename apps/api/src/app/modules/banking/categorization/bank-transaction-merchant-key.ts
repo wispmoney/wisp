@@ -116,7 +116,7 @@ const MAX_LEADING_NAME_WORDS = 8;
  */
 export function getLeadingMerchantKeys(merchantKey: string): string[] {
 	const {direction, name} = parseMerchantKey(merchantKey);
-	return [...name.matchAll(/[\s*]+/g)]
+	return [...name.matchAll(/[\s*,/-]+/g)]
 		.slice(0, MAX_LEADING_NAME_WORDS)
 		.map(({index}) => name.slice(0, index))
 		.filter((leading) => leading.length >= MIN_LEADING_NAME_LENGTH)
