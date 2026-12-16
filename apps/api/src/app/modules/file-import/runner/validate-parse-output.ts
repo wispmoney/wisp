@@ -267,6 +267,8 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 		skipAfter: whole(sample.skipAfter, 0, Number.MAX_SAFE_INTEGER),
 		rowsBelow: whole(sample.rowsBelow, 0, Number.MAX_SAFE_INTEGER),
 		header,
+		continuationColumn:
+			sample.continuationColumn === null ? null : whole(sample.continuationColumn, 0, columnCount - 1),
 		rowCount: whole(sample.rowCount, 1, Number.MAX_SAFE_INTEGER),
 		masked: {
 			header: maskedHeader,

@@ -5,6 +5,7 @@ import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES, buildLayout, mappingOf} from 
 import {LayoutAnswer, layoutAnswerSchema} from './mapper/layout-mapper.contract';
 import {validateCsvLayout} from './parsers/csv-layout';
 import {readCsvLayout} from './parsers/csv-layout-reader';
+import {parseFile} from './parsers/parse-file';
 import {sampleTable} from './parsers/table-sample';
 import {MAX_REQUEST_BYTES} from './runner/parse-runner.protocol';
 
@@ -533,6 +534,66 @@ describe('buildLayout', () => {
 			expect(validation.layout.oneAccountColumn).toBe(column);
 			expect(() => readCsvLayout(file, [validation.layout], {owned: true})).toThrow('several_accounts');
 		}
+	});
+
+	it('reads a transaction written over several lines as one row, its text joined', () => {
+		// Société Générale writes the rest of a payment's text on lines that fill the text column only, the last row's too.
+		const file = fixture('continuation-lines-synthetic.csv');
+		const proposed = propose(file, {
+			valueDate: 5,
+			amount: {kind: 'debitCredit', moneyOutColumn: 2, moneyInColumn: 3},
+			decimalMark: ',',
+			thousandsSeparator: ' ',
+			currency: {column: 4},
+			description: [1],
+			account: {line: 1},
+		});
+
+		const expectedRows = (lastDescription: string) =>
+			[
+				['2026-10-02', '-12.50', 'DBIT', 'CARTE X0000 01/10 EXAMPLE SHOP'],
+				[
+					'2026-10-05',
+					'2500.00',
+					'CRDT',
+					'VIR RECU    0000000001S DE: EXAMPLE EMPLOYER MOTIF: Example salary REF: EX 10',
+				],
+				['2026-10-09', '-62.10', 'DBIT', lastDescription],
+			].map(([date, amount, creditDebitIndicator, description]) => ({
+				bookingDate: date,
+				valueDate: date,
+				transactionDate: null,
+				amount,
+				creditDebitIndicator,
+				currency: 'EUR',
+				balanceAfter: null,
+				bankReference: null,
+				counterpartyName: null,
+				counterpartyIban: null,
+				remittanceInformation: null,
+				description,
+				bankTransactionCode: null,
+				bankTransactionSubCode: null,
+				referenceNumber: null,
+			}));
+		const read = (bytes: Buffer) =>
+			parseFile(bytes, [proposed.layout]).statements.map(({accountIban, entriesSkipped, rows}) => ({
+				accountIban,
+				entriesSkipped,
+				rows,
+			}));
+		const account = {accountIban: 'FR1420041010050500013M02606', entriesSkipped: 0};
+
+		expect(read(file)).toEqual([
+			{
+				...account,
+				rows: expectedRows('PRELEVEMENT 0000000002 DE: EXAMPLE ENERGY DATE: 09/10/2026 19:08'),
+			},
+		]);
+		const oneLineLess = file.toString('utf8').replace('"";"DATE: 09/10/2026 19:08";"";"";"";"";""\n', '');
+		expect(read(Buffer.from(oneLineLess))).toEqual([
+			{...account, rows: expectedRows('PRELEVEMENT 0000000002 DE: EXAMPLE ENERGY')},
+		]);
 	});
 
 	it('never saves a padded title or name line as the layout header, or as the header the proposal records', () => {

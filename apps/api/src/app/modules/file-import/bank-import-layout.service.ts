@@ -571,6 +571,7 @@ export function buildLayout(
 			...(answer.counterpartyAccount === null ? {} : {counterpartyIban: answer.counterpartyAccount}),
 			...(answer.pending === null ? {} : {pendingColumn: answer.pending}),
 			description: answer.description,
+			...(sample.continuationColumn === null ? {} : {continuationColumn: sample.continuationColumn}),
 		},
 	};
 }

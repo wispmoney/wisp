@@ -551,6 +551,76 @@ describe("an owner's saved layouts", () => {
 		});
 	});
 
+	it('join the lines that carry on a row to its description, and skip a pending row with its lines', () => {
+		const layout: CsvLayout = {...HEADERLESS, counterpartyName: 3, pendingColumn: 2, continuationColumn: 3};
+		const read = (...lines: string[]) =>
+			readCsvLayout(file([...lines, ''].join('\n')), [layout], {
+				owned: true,
+				today: '2026-11-13',
+			})?.statements.map(({entriesSkipped, rows}) => [
+				entriesSkipped,
+				rows.map(({amount, counterpartyName, description}) => [amount, counterpartyName, description]),
+			]);
+
+		expect(
+			read(
+				'2026-10-02;-12.50;EUR;Transfer',
+				';;;To: Example Landlord',
+				';;;Ref: 10/2026',
+				'2026-10-03;-4.20;pending;Card payment',
+				';;;Example Cafe',
+				'2026-10-04;-8.40;EUR;Card transakcja nierozliczona',
+				';;;Example Shop',
+				'2026-10-04;-9.90;EUR;Card',
+				';;;transakcja nierozliczona',
+				'2026-10-05;2500.00;EUR;Salary',
+			),
+		).toEqual([
+			[
+				3,
+				[
+					['-12.50', 'Transfer', 'Transfer To: Example Landlord Ref: 10/2026'],
+					['2500.00', 'Salary', 'Salary'],
+				],
+			],
+		]);
+	});
+
+	it('refuse a file that ends in a line carrying on a row where the layout skips a footer', () => {
+		const layout: CsvLayout = {...HEADERLESS, skipAfter: 1, continuationColumn: 3};
+		const rows = '2026-10-02;-12.50;EUR;Transfer\n;;;Ref 10\n';
+
+		expect(ROWS_OF(layout, `${rows}Total;-12.50;;\n`)?.[0].rows).toHaveLength(1);
+		expect(ownedRefusal(`${rows};;;Ref 42\n`, [layout])).toEqual({code: 'layout_not_mappable', layout: null});
+	});
+
+	it.each([
+		{name: 'no row above it', lines: ['Date;Amount;Currency;Text', ';;;Ref 1', '2026-10-02;-12.50;EUR;Shop']},
+		{
+			name: 'an amount besides its text',
+			lines: ['Date;Amount;Currency;Text', '2026-10-02;-12.50;EUR;Shop', ';-4.20;;Cafe'],
+		},
+		{
+			name: 'text in another column',
+			lines: ['Date;Amount;Currency;Text', '2026-10-02;-12.50;EUR;Shop', ';;Total;'],
+		},
+		{
+			name: 'another width than the row above it',
+			lines: ['Date;Amount;Currency;Text', '2026-10-02;-12.50;EUR;Shop', ';;;Ref 1;'],
+		},
+	])('refuse a line without a date that has $name', ({lines}) => {
+		const layout: CsvLayout = {
+			...HEADERLESS,
+			recognize: {header: ['Date', 'Amount', 'Currency', 'Text']},
+			continuationColumn: 3,
+		};
+
+		expect(ownedRefusal([...lines, ''].join('\n'), [layout])).toEqual({
+			code: 'layout_not_recognized',
+			layout: 'learned-headerless',
+		});
+	});
+
 	it("read the other party from the payer's columns on money in and the payee's on money out", () => {
 		// Oberbank: payer and payee each with a name and an account; the holder fills one side of every row.
 		const layout: CsvLayout = {

@@ -397,6 +397,99 @@ describe('sampleTable', () => {
 		expect(sampleTable(fixture('mbank-totals-cp1250-synthetic.csv'))).toMatchObject({rowsAbove: 0, rowCount: 3});
 	});
 
+	it("leaves the lines that carry on a row, the last one's too, out of the row count and the masked sample", () => {
+		const file = (...lines: string[]) => Buffer.from(['Date;Amount;Currency;Branch;Text', ...lines, ''].join('\n'));
+		const row = (day: string, text: string) => `2026-10-${day};-12.50;EUR;Main;${text}`;
+		const sample = sampleTable(
+			file(row('02', 'Transfer'), ';;;;To: Example', ';;;;Ref 10', row('05', 'Transfer'), ';;;;To: Example'),
+		)!;
+
+		expect(sample).toMatchObject({
+			header: ['Date', 'Amount', 'Currency', 'Branch', 'Text'],
+			continuationColumn: 4,
+			rowsAbove: 0,
+			skipAfter: 0,
+			rowCount: 2,
+		});
+		expect(sample.masked.rows).toEqual([
+			['9999-99-99', '-99.99', 'EUR', 'Aaaa', 'Aaaaaaaa'],
+			['9999-99-99', '-99.99', 'EUR', 'Aaaa', 'Aaaaaaaa'],
+		]);
+		expect(sample.masked.columns[4].shapes).toEqual(['Aaaaaaaa']);
+	});
+
+	it.each([
+		{
+			name: 'fill different columns',
+			lines: [
+				'2026-10-02;-12.50;EUR;Shop',
+				';;;Ref 1',
+				'2026-10-05;-4.20;EUR;Cafe',
+				';;Note;',
+				'2026-10-06;-1.00;EUR;Bar',
+			],
+		},
+		{
+			name: 'follow a row without text in their column',
+			lines: ['2026-10-02;-12.50;EUR;', ';;;Card 1', '2026-10-05;-4.20;EUR;Cafe'],
+		},
+		{
+			name: 'stand above the first row too',
+			lines: [';;;10000001', '2026-10-02;-12.50;EUR;Shop', ';;;Ref 1', '2026-10-05;-4.20;EUR;Cafe'],
+		},
+		{
+			name: 'stand between the last row and a total',
+			lines: ['2026-10-02;-12.50;EUR;Shop', ';;;Example closing line', 'Total;-12.50;;'],
+		},
+		{
+			name: 'stand only below the last row, as a closing line does',
+			lines: ['2026-10-02;-12.50;EUR;Shop', '2026-10-05;-4.20;EUR;Cafe', ';;;Example closing line'],
+		},
+	])('takes no line for the rest of a row when such lines $name', ({lines}) => {
+		expect(
+			sampleTable(Buffer.from(['Date;Amount;Currency;Text', ...lines, ''].join('\n')))?.continuationColumn,
+		).toBeNull();
+	});
+
+	it.each([
+		{
+			name: 'carries on its text',
+			last: '2026-10-05;;Transfer;-4.20;EUR;;',
+			below: ';;To: Example;;;;',
+			rowsBelow: 1,
+		},
+		{name: 'holds the only text', last: '2026-10-05;;;-4.20;EUR;;', below: ';;To: Example;;;;', rowsBelow: 1},
+		{
+			name: 'stands beside another',
+			last: '2026-10-05;;Transfer;-4.20;EUR;;',
+			below: ';Closing;Example;;;;',
+			rowsBelow: 0,
+		},
+		{
+			name: 'has a word in the date column, as a footer does',
+			last: '2026-10-05;;Transfer;-4.20;EUR;;',
+			below: 'Example closing line;;;;;;',
+			rowsBelow: 0,
+		},
+	])('counts a lone text below the last row as $rowsBelow rows when it $name', ({last, below, rowsBelow}) => {
+		const text = [
+			'Date;Note;Text;Amount;Currency;Type;Branch',
+			'2026-10-02;Example;Shop;-12.50;EUR;Card;Main',
+			last,
+			below,
+			'',
+		].join('\n');
+
+		expect(sampleTable(Buffer.from(text))).toMatchObject({rowsBelow, skipAfter: 1, rowCount: 2});
+	});
+
+	it('counts a lone text below the last row as a row in a table whose first column holds text', () => {
+		const text =
+			'Text;Date;Amount;Currency\nShop;2026-10-02;-12.50;EUR\nTransfer;2026-10-05;-4.20;EUR\nTo: Example;;;\n';
+
+		expect(sampleTable(Buffer.from(text))).toMatchObject({rowsBelow: 1, rowCount: 2});
+	});
+
 	it('reads a sparse row at either end of the table as a row, not as padding', () => {
 		const sparse = (rows: string[]) =>
 			Buffer.from(['Date;Amount;Description;Category;Notes;Tags', ...rows, ''].join('\n'));
