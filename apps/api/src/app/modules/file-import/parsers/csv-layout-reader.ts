@@ -271,11 +271,20 @@ function readTable(
 ): CsvLayoutRead | 'severalAccounts' | null {
 	const end = records.length - (layout.skipAfter ?? 0);
 	if (end < start) return null;
-	// A payment may be named like a balance line (`SALDO FINALE`), but then it has a value date where the file states one.
-	const balanceLine = (cells: readonly TableCell[]) =>
-		cells.some(({text}) => isBalanceLineText(text)) &&
-		(layout.valueDate === undefined || (cells[layout.valueDate]?.text ?? '').trim() === '');
-	const lines = records.slice(start, end).filter((cells) => !balanceLine(cells));
+	const table = records.slice(start, end);
+	const width = rowWidthOf(table);
+	const textColumns = new Set(
+		[...layout.description, layout.counterpartyName].filter((column) => typeof column === 'number'),
+	);
+	// Not in a built-in layout: none writes balance lines, and a Wisp export's text may be the owner's own words.
+	const namedBalance = (cells: readonly TableCell[]) =>
+		!!options.owned &&
+		fitsRow(cells, layout, width) &&
+		isBalanceLineText([...textColumns].map((column) => cells[column]?.text ?? '').join(' '));
+	// A payment may carry the same name (a transfer of a `closing balance`): only an empty value date tells them apart.
+	const {valueDate} = layout;
+	if (valueDate === undefined && table.some(namedBalance)) return null;
+	const lines = table.filter((cells) => !namedBalance(cells) || (cells[valueDate!]?.text ?? '').trim() !== '');
 	const pending = (cells: readonly TableCell[]) =>
 		(layout.pendingColumn !== undefined && isPendingWord(cells[layout.pendingColumn]?.text ?? '')) ||
 		(layout.pendingSuffix !== undefined &&
@@ -284,7 +293,6 @@ function readTable(
 			PENDING_SUFFIXES.some((suffix) => (cells[column]?.text ?? '').trim().toLowerCase().endsWith(suffix)),
 		);
 	// A pending row is a row of the table all the same: one of another width is not skipped but refused.
-	const width = rowWidthOf(lines);
 	const body = lines.filter((cells) => !pending(cells) || !fitsRow(cells, layout, width));
 	const statements = readRows(body, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;

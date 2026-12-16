@@ -109,7 +109,12 @@ const BALANCE_LINE_TEXTS: ReadonlySet<string> = new Set([
 ]);
 
 export function isBalanceLineText(value: string): boolean {
-	return BALANCE_LINE_TEXTS.has(value.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').toLowerCase());
+	return BALANCE_LINE_TEXTS.has(
+		value
+			.replace(/[^\p{L}\p{N}]+/gu, ' ')
+			.trim()
+			.toLowerCase(),
+	);
 }
 
 export function isPendingWord(value: string): boolean {
