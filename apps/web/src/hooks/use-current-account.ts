@@ -40,7 +40,7 @@ export const currentAccountQuery = {
 export const useBankSync = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.bankSyncEnabled !== false;
 
-/** Whether Getting started has the import reminder step; accounts made before it existed finished setup without it. */
+/** Whether Home asks to set an import reminder; accounts made before reminders existed are not asked. */
 export const useImportReminderStep = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.importReminderStep === true;
 

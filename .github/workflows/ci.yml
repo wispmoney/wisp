@@ -102,7 +102,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -229,7 +229,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -259,7 +259,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -286,7 +286,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -343,7 +343,7 @@ jobs:
 
             - name: Setup Node.js 26.x
               if: env.HAS_KEY == 'true'
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -374,7 +374,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -485,7 +485,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -518,7 +518,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -578,7 +578,7 @@ jobs:
               run: docker compose -f docker-compose.e2e.yml up -d
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -673,7 +673,7 @@ jobs:
               run: docker compose -f docker-compose.e2e.yml up -d
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -748,7 +748,7 @@ jobs:
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
-              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
               with:
                   node-version: 26.x
                   cache: 'npm'
@@ -772,7 +772,9 @@ jobs:
             # Retries keep the job green when a test fails and then passes, so list those tests where they are seen.
             - name: List flaky tests
               continue-on-error: true
-              run: node scripts/list-flaky-tests.mjs merged-report.json >> "$GITHUB_STEP_SUMMARY"
+              run: |
+                  set -euo pipefail
+                  node scripts/list-flaky-tests.mjs merged-report.json | tee -a "$GITHUB_STEP_SUMMARY"
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:

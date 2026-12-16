@@ -38,7 +38,7 @@ async function dropOnPage(page: Page, file: {name: string; content: string}) {
     data.items.add(new File([content], name));
     return data;
   }, file);
-  const column = page.locator('main');
+  const column = page.getByTestId('page-content');
   await column.dispatchEvent('dragenter', {dataTransfer: transfer});
   await expect(page.getByTestId('bank-import-page-drop')).toContainText('Drop to import');
   await column.dispatchEvent('dragover', {dataTransfer: transfer});

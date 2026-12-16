@@ -3,6 +3,7 @@ import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
 import {FileQuestion} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import {BandMessage} from '@/components/shared/band-message';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {shownFailure} from '@/components/shared/load-failure';
 import {LoadMore} from '@/components/shared/load-more';
@@ -22,23 +23,38 @@ import {monthDates} from '@/features/dashboard/utils/month';
 import {useGetMerchants} from '@/features/merchants/api/use-get-merchants';
 import {MerchantRow} from '@/features/merchants/components/merchant-row';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 
 import {useCategoryTransactions} from '../api/use-category-transactions';
+import {useHistoryMonths} from '../api/use-history-months';
 import {useInsightsHistory} from '../api/use-insights-history';
-import type {InsightsPeriodSearch} from '../types/insights-search';
+import {usePeriodSpending} from '../api/use-period-spending';
+import type {InsightsSearch, InsightsSubPageSearch} from '../types/insights-search';
 import {type CategoryBar, categoryBars} from '../utils/category-figures';
-import {periodSearch} from '../utils/insights-links';
-import {formatPeriodSpan, periodMonths, periodOptions} from '../utils/insights-period';
-import {CategoryBars} from './category-bars';
+import {insightsSearch, periodSearch} from '../utils/insights-links';
+import {
+  calendarPeriod,
+  formatPeriodSpan,
+  periodMonths,
+  periodOptions,
+} from '../utils/insights-period';
+import {noData} from '../utils/no-data';
+import {insightsPeriod, spendingPeriod} from '../utils/spending-period';
+import {CategoryBars, CategoryBarsLoading} from './category-bars';
 import {InsightsBackLink} from './insights-back-link';
-import {InsightsGate} from './insights-page';
+import {InsightsGate} from './insights-gate';
 import {PeriodPicker} from './period-picker';
 
 const TOP = 6;
 
-export function CategoryPage({category, search}: {category: string; search: InsightsPeriodSearch}) {
+export function CategoryPage({
+  category,
+  search,
+}: {
+  category: string;
+  search: InsightsSubPageSearch;
+}) {
   const title = <CategoryTitle category={category} search={search} />;
   return (
     // One provider for the page, so moving between figures shows the next tip without a new delay.
@@ -54,11 +70,11 @@ export function CategoryPage({category, search}: {category: string; search: Insi
             <h1 className='mb-3 text-page-title max-md:hidden'>Category not found</h1>
             <StateMessage
               icon={FileQuestion}
-              title='There is no such category'
-              description='The address names a category that does not exist.'
+              title='No category at this address'
+              description='Check the address, or choose a category in Insights.'
             >
               <Button variant='outline' asChild>
-                <Link to='/insights' search={search}>
+                <Link to='/insights' search={insightsSearch(search)}>
                   Open Insights
                 </Link>
               </Button>
@@ -76,8 +92,9 @@ function CategoryTitle({
   span,
 }: {
   category: string;
-  search: InsightsPeriodSearch;
-  span?: string;
+  search: InsightsSubPageSearch;
+  /** Null while it loads. */
+  span?: string | null;
 }) {
   return (
     <header className='grid justify-items-start gap-1'>
@@ -85,7 +102,9 @@ function CategoryTitle({
       <div>
         <h1 className='text-page-title max-md:hidden'>{categoryLabel(category)}</h1>
         {span !== undefined && (
-          <p className='mt-0.5 text-body-small text-muted-foreground'>{span}</p>
+          <p className='mt-0.5 text-body-small text-muted-foreground'>
+            {span ?? <TextBone className='w-[13em]' />}
+          </p>
         )}
       </div>
     </header>
@@ -97,72 +116,114 @@ function CategoryReport({
   search,
 }: {
   category: BankTransactionCategoryFilterValue;
-  search: InsightsPeriodSearch;
+  search: InsightsSubPageSearch;
 }) {
   const today = useLocalDate();
   const thisMonth = today.slice(0, 7);
-  const history = useInsightsHistory(today);
-  const {overview, breakdowns} = history;
+  const {history} = useHistoryMonths(today);
   const navigate = useNavigate();
   const router = useRouter();
-  const firstMonth = overview?.months[0]?.month ?? thisMonth;
+  const firstMonth = history?.months[0] ?? thisMonth;
   const {period, from, to} = periodMonths(search.period?.toString(), firstMonth, thisMonth);
-  const options = periodOptions(firstMonth, thisMonth);
-  const kept = periodSearch(period);
+  const options = periodOptions(firstMonth, thisMonth, period);
   const end = monthDates(to).to;
-  const range = {from: `${from}-01`, to: end < today ? end : today};
-  const figures = breakdowns
-    ? categoryBars(breakdowns.categories, category, from, to, {
+  const lastDay = end < today ? end : today;
+  const calendar = calendarPeriod(period, thisMonth);
+  const counted = usePeriodSpending(
+    calendar?.interval ?? 'month',
+    calendar?.start ?? `${thisMonth}-01`,
+    today,
+    !!history && !!calendar,
+  );
+  // Insights counts a month or year through its last covered day, so this page of it stops there too.
+  const through = (calendar && counted.spending?.through) ?? lastDay;
+  const waiting = !history || (!!calendar && !counted.spending);
+  const read = useInsightsHistory(today, through < lastDay ? through : undefined);
+  const categories = waiting ? null : read.categories;
+  const kept = {...periodSearch(period), compare: search.compare, tab: search.tab};
+  const monthSearch = (month: string): InsightsSearch => ({
+    period: insightsPeriod(month),
+    compare: search.compare,
+  });
+  const oneMonth = calendar?.interval === 'month';
+  const range = waiting ? null : {from: `${from}-01`, to: through};
+  const figures = categories
+    ? categoryBars(categories, category, from, to, {
         monthHref: (month) =>
-          router.buildLocation({to: '/insights/months/$month', params: {month}, search: kept}).href,
+          router.buildLocation({to: '/insights', search: monthSearch(month)}).href,
         yearHref: (year) =>
           router.buildLocation({
             to: '/insights/categories/$category',
             params: {category},
-            search: periodSearch(year),
+            search: {...kept, ...periodSearch(year)},
           }).href,
       })
     : null;
   const open = (bar: CategoryBar) =>
     void navigate(
       bar.unit === 'month'
-        ? {to: '/insights/months/$month', params: {month: bar.key}, search: kept}
+        ? {to: '/insights', search: monthSearch(bar.key)}
         : {
             to: '/insights/categories/$category',
             params: {category},
-            search: periodSearch(bar.key),
+            search: {...kept, ...periodSearch(bar.key)},
           },
     );
   const setPeriod = (next: string) =>
     void navigate({
       to: '/insights/categories/$category',
       params: {category},
-      search: periodSearch(next),
+      search: {...periodSearch(next), compare: search.compare, tab: search.tab},
     });
-  const span = overview ? formatPeriodSpan(from, to) : ' ';
-  const currency = overview?.currency ?? null;
+  const span = waiting ? null : formatPeriodSpan(from, through.slice(0, 7));
+  const currency = history?.currency ?? null;
 
-  if (history.isError || (!breakdowns && history.breakdownsError))
+  if (read.isError || counted.isError || (!categories && read.categoriesError))
     return (
       <>
         <CategoryTitle category={category} search={search} span={span} />
         <LoadErrorState
-          title={`Couldn't load ${categoryLabel(category).toLowerCase()}`}
+          title="Couldn't load this category"
           error={shownFailure([
-            ...(history.isError ? [history.error] : []),
-            ...(breakdowns ? [] : [history.breakdownsError]),
+            ...(read.isError ? [read.error] : []),
+            ...(counted.isError ? [counted.error] : []),
+            ...(categories ? [] : [read.categoriesError]),
           ])}
-          onRetry={() => Promise.all([history.refetch(), history.refetchBreakdowns()])}
+          onRetry={() =>
+            Promise.all([
+              read.refetch(),
+              read.refetchCategories(),
+              ...(calendar ? [counted.refetch()] : []),
+            ])
+          }
         />
       </>
     );
 
+  const missing =
+    calendar &&
+    counted.spending &&
+    noData(
+      counted.spending,
+      spendingPeriod(insightsPeriod(calendar.interval === 'year' ? period : from), today),
+    );
+  const header = (
+    <div className='grid gap-3'>
+      <CategoryTitle category={category} search={search} span={span} />
+      <PeriodPicker options={options} value={period} onChange={setPeriod} />
+    </div>
+  );
+  if (missing)
+    return (
+      <div className='grid gap-4'>
+        {header}
+        <BandMessage title={missing.title}>{missing.detail}</BandMessage>
+      </div>
+    );
+
   return (
     <div className='grid gap-4'>
-      <div className='grid gap-3'>
-        <CategoryTitle category={category} search={search} span={span} />
-        <PeriodPicker options={options} value={period} onChange={setPeriod} />
-      </div>
+      {header}
       <div className='grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_20rem]'>
         <div className='grid min-w-0 gap-3'>
           <Card
@@ -174,32 +235,35 @@ function CategoryReport({
             <h2 className='text-card-title'>Spending</h2>
             <dl className='grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3'>
               <Figure label='Spent'>{figures && wholeCents(figures.total, currency)}</Figure>
-              {(!figures || figures.usual !== null) && (
-                <Figure label='Usual month'>
-                  {figures?.usual != null && wholeCents(figures.usual, currency)}
+              {(figures ? figures.average !== null : !oneMonth) && (
+                <Figure label='Average month'>
+                  {figures?.average != null && wholeCents(figures.average, currency)}
                 </Figure>
               )}
             </dl>
-            {figures ? (
-              figures.bars.length > 1 && (
-                <CategoryBars
-                  bars={figures.bars}
-                  usual={figures.unit === 'month' ? figures.usual : null}
-                  currency={currency}
-                  onOpen={open}
-                />
-              )
-            ) : (
-              <div aria-hidden='true' className='h-52 animate-pulse rounded-md bg-muted' />
-            )}
+            {figures
+              ? figures.bars.length > 1 && (
+                  <CategoryBars
+                    bars={figures.bars}
+                    average={figures.unit === 'month' ? figures.average : null}
+                    currency={currency}
+                    onOpen={open}
+                  />
+                )
+              : !oneMonth && <CategoryBarsLoading />}
           </Card>
-          <CategoryTransactions category={category} range={overview ? range : null} />
+          <CategoryTransactions category={category} range={range} />
         </div>
-        <aside aria-label='Category rail' className='grid min-w-0 gap-3'>
+        <aside aria-label='Category details' className='grid min-w-0 gap-3'>
           <CategoryMerchants
             category={category}
-            range={overview ? range : null}
-            onSelect={(merchant) => void navigate({to: '/insights', search: {...kept, merchant}})}
+            range={range}
+            onSelect={(merchant) =>
+              void navigate({
+                to: '/insights',
+                search: {...insightsSearch({...kept, tab: undefined}), merchant},
+              })
+            }
           />
         </aside>
       </div>
@@ -233,7 +297,7 @@ function CategoryMerchants({
     TOP,
     category,
   );
-  const accepted = useFiguresCurrencyAccepted();
+  const accepted = useSettledCurrencyAccepted();
   const page = data?.pages[0];
   // Another period's merchants, or ones in another currency, never stand under this period.
   const waiting =
@@ -301,7 +365,7 @@ function CategoryTransactions({
       {range ? (
         <TransactionPages
           drill={categoryDrill(category, range.from, range.to, missingBaseAmounts)}
-          empty={`No ${categoryLabel(category).toLowerCase()} in this period.`}
+          empty={`No ${categoryLabel(category)} transactions in this period.`}
         />
       ) : (
         <>
@@ -318,7 +382,7 @@ function TransactionsSkeleton() {
     <div aria-busy='true'>
       <LoadingLabel>Loading transactions</LoadingLabel>
       <ul aria-hidden='true' className='divide-y divide-border/60 px-2 pb-2'>
-        <TileRowsSkeleton count={5} />
+        <TileRowsSkeleton count={8} />
       </ul>
     </div>
   );

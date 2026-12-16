@@ -26,6 +26,6 @@ Keep the token in the client's secret store, its process or user environment, or
 
 ## Tools
 
-Tools, their inputs and limits are registered in `src/app/modules/banking/mcp/` from the same `@wisp/contracts` limits as REST; `src/app/modules/banking/mcp/tools.spec.ts` pins strict inputs and the reader each tool calls. Annotations mark every tool read-only, but clients may ignore them: server and API authorization enforce read-only access.
+Tools, their inputs and limits are registered in `src/app/modules/banking/mcp/` from the same `@wisp/contracts` limits as REST, except that the merchant ranking returns fewer rows, which would fill the assistant's context; `src/app/modules/banking/mcp/tools.spec.ts` pins strict inputs and the reader each tool calls. Annotations mark every tool read-only, but clients may ignore them: server and API authorization enforce read-only access.
 
 Search pages are bounded with no fetch-all loop, so sums across all matches come from `transaction_totals` with the same filters, never from summing pages. While `baseCurrency` is null the server's instructions tell clients not to present figures as totals, and `list_accounts` never invents a grand balance across currencies.

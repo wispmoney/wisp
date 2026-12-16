@@ -13,8 +13,7 @@ const COARSE_POINTER =
 const NativeScrollContext = React.createContext<((horizontal: boolean) => void) | null>(null);
 
 type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
-  viewportProps?: React.ComponentPropsWithoutRef<'div'> &
-    Record<`data-${string}`, string | undefined>;
+  viewportProps?: React.ComponentProps<'div'> & Record<`data-${string}`, string | undefined>;
   /** The vertical bar's own class and style, for an area whose bar must clear what is pinned over it. */
   scrollbarProps?: Pick<
     React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,

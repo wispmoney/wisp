@@ -135,6 +135,11 @@ describe('Import reminders', () => {
 		expect(await runAt(at('2027-03-05'), email)).toHaveLength(2);
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true});
 		expect(await runAt(at('2027-04-05'), email)).toHaveLength(2);
+		// The shared day moves for a stopped reminder too, which stays stopped.
+		const moved = await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 6}).expect(200);
+		expect(moved.body).toMatchObject({day: 6, paused: true});
+		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true});
 
 		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-04-20', 'Example Market'), at('2027-04-22'));
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: false});

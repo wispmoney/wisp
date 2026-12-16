@@ -1,7 +1,11 @@
 import {faker} from '@faker-js/faker';
+import type {Page} from '@playwright/test';
 
 import {expect, test} from '../../fixtures';
+import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
+
+const nameForm = (page: Page) => settingsDialog(page).getByRole('region', {name: 'Change name'});
 
 test.describe('Account Settings: Name change', () => {
   // A fresh account per test, so renaming never touches the seeded accounts other specs use.
@@ -10,34 +14,46 @@ test.describe('Account Settings: Name change', () => {
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
   });
 
-  test('Edit name opens with the cursor after the name, and the edited name persists after reload', async ({
+  test('Change name opens inside Settings under Back and its title, Back leaves the name as it was, and a saved name persists after reload', async ({
     page,
     accountSettingsPage,
     homePage,
   }) => {
     const oldName = (await homePage.accountName.textContent())!;
     const newName = `${oldName} Example`;
+    const form = nameForm(page);
+    const title = settingsDialog(page).locator('header h2');
+
     await accountSettingsPage.editNameButton.click();
-    await expect(
-      page.getByRole('dialog', {
-        name: 'Edit name',
-        description: 'Shown across the app and used to greet you in emails.',
-      }),
-    ).toBeVisible();
+    await expect(form).toBeVisible();
+    // The form's title takes the section's place in the header, after Back.
+    await expect(title).toHaveText('Change name');
+    await expect(form).toContainText('Shown across the app and used to greet you in emails.');
+    await expect(accountSettingsPage.editNameButton).toBeHidden();
+    await expect(accountSettingsPage.nameInput).toBeFocused();
+    await page.keyboard.type(' Draft');
+    await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
+    await expect(form).toBeHidden();
+    await expect(title).toHaveText('Profile');
+    await expect(homePage.accountName).toHaveText(oldName);
+    await expect(accountSettingsPage.editNameButton).toBeFocused();
+
+    await accountSettingsPage.editNameButton.click();
+    await expect(accountSettingsPage.nameInput).toHaveValue(oldName);
     await expect(accountSettingsPage.nameInput).toBeFocused();
     await page.keyboard.type(' Example');
     await expect(accountSettingsPage.nameInput).toHaveValue(newName);
     await accountSettingsPage.saveNameButton.click();
 
     await expect(page.getByText('Name saved.')).toBeVisible();
-    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(form).toBeHidden();
     await expect(homePage.accountName).toHaveText(newName);
 
     await page.reload();
     await expect(homePage.accountName).toHaveText(newName);
   });
 
-  test('reports a rate-limited save once and keeps the dialog open', async ({
+  test('reports a rate-limited save once and keeps the form open', async ({
     page,
     accountSettingsPage,
   }) => {
@@ -49,11 +65,12 @@ test.describe('Account Settings: Name change', () => {
     await accountSettingsPage.changeName('Example Name');
 
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(1);
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByText('Saving name…')).toHaveCount(0);
+    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
+    await expect(nameForm(page)).toBeVisible();
   });
 
-  test('reports a failed save once: inside the open dialog, keeping the edit, or as a toast once it has closed', async ({
+  test('reports a failed save once: inside the open form, keeping the edit, or as a toast once it has closed', async ({
     page,
     accountSettingsPage,
   }) => {
@@ -66,20 +83,19 @@ test.describe('Account Settings: Name change', () => {
     });
     await accountSettingsPage.changeName('Example Name');
 
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('alert')).toHaveText("Couldn't save your name. Try again.");
+    const form = nameForm(page);
+    await expect(form.getByRole('alert')).toHaveText("Couldn't save your name. Try again.");
     expect(
       await countAfterToasts(page, page.getByText("Couldn't save your name. Try again.")),
     ).toBe(1);
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
     await expect(accountSettingsPage.nameInput).toHaveValue('Example Name');
 
     hold = new Promise<void>((resolve) => (release = resolve));
     try {
       await accountSettingsPage.saveNameButton.click();
-      await expect(dialog.getByRole('alert')).toHaveCount(0);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeHidden();
+      await expect(form.getByRole('alert')).toHaveCount(0);
+      await settingsDialog(page).getByRole('button', {name: 'Back to Profile'}).click();
+      await expect(form).toBeHidden();
     } finally {
       release();
     }
@@ -94,7 +110,7 @@ test.describe('Account Settings: Name change', () => {
   test('should show error for empty name', async ({page, accountSettingsPage}) => {
     await accountSettingsPage.changeName('');
     await expect(page.getByText('Please enter your name.')).toBeVisible();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(nameForm(page)).toBeVisible();
   });
 
   test('should show error for whitespace-only name', async ({page, accountSettingsPage}) => {
@@ -103,13 +119,13 @@ test.describe('Account Settings: Name change', () => {
     await expect(page.getByTestId('name-input')).toBeFocused();
   });
 
-  test('should show error for name longer than 255 characters', async ({
+  test('should show error for name longer than 100 characters', async ({
     page,
     accountSettingsPage,
   }) => {
-    const longName = faker.string.alphanumeric(256);
+    const longName = faker.string.alphanumeric(101);
     await accountSettingsPage.changeName(longName);
 
-    await expect(page.getByText('Name must be less than 256 characters.')).toBeVisible();
+    await expect(page.getByText('Use 100 characters or fewer.')).toBeVisible();
   });
 });

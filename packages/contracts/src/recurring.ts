@@ -174,6 +174,41 @@ export type RecurringSeriesLists = {
 	income: RecurringSeriesList;
 };
 
+/** What a line about one change or event of a series shows of it. */
+export type RecurringSeriesLine = Pick<
+	RecurringSeries,
+	| 'key'
+	| 'name'
+	| 'direction'
+	| 'currency'
+	| 'amountKind'
+	| 'typicalAmount'
+	| 'latestAmount'
+	| 'category'
+	| 'merchantLogoUrl'
+>;
+
+/** `GET /recurring-series/changes` query. */
+export type RecurringChangesQuery = {
+	/** `YYYY-MM`. */
+	month: string;
+	/** The client's local date; a running month counts through this day. */
+	asOf: string;
+};
+
+/** A bill that changed in a month. `amount` is its price from then on, which a later change leaves as it is. */
+export type RecurringChange =
+	/** Only a fixed price changes. */
+	| {kind: 'PRICE_CHANGE'; series: RecurringSeriesLine; priceChange: RecurringPriceChange; amount: string}
+	/** `firstDate`: the series' first payment. A variable amount is its usual one. */
+	| {kind: 'NEW_SERIES'; series: RecurringSeriesLine; firstDate: string; amount: string};
+
+/**
+ * `GET /recurring-series/changes`: the bills whose price changed in a month, then the ones first paid in it, each with
+ * the larger monthly cost first. Ended bills count, hidden ones don't.
+ */
+export type RecurringChanges = {month: string; changes: RecurringChange[]};
+
 /** What a summary shows of a counted series: its next payment and flags. */
 export type RecurringSeriesBrief = Pick<
 	RecurringSeries,

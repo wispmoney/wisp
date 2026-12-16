@@ -23,7 +23,7 @@ import {
 	BANKING_RECURRING_SERIES_NOT_FOUND,
 } from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
-import {safeErrorName} from '../banking.utils';
+import {addDays, safeErrorName} from '../banking.utils';
 import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
@@ -43,6 +43,7 @@ import {
 	detectUndatedRecurringSeries,
 	expectedDatesThrough,
 	paymentMonth,
+	toDayNumber,
 } from './recurring-series-detection';
 import {isOrdinaryRetailExpense} from './recurring-series-eligibility';
 import {RecurringSeriesHide} from './recurring-series-hide.entity';
@@ -54,7 +55,7 @@ const REFUND = 'REFUND' satisfies BankTransactionCategory;
  * `recurring-series-detection`, `recurring-payee-identity`, `recurring-continuation` or `recurring-series-eligibility`,
  * or the payload shape in `toPayload`. Stored detections from other rules are not reused.
  */
-export const RECURRING_DETECTION_RULES_VERSION = '16';
+export const RECURRING_DETECTION_RULES_VERSION = '17';
 const UPCOMING_COUNT = 3;
 /** Above this many change notes, a read folds the owner's notes into one; their sum stays the same. */
 const CHANGE_NOTES_FOLDED_AFTER = 32;
@@ -94,6 +95,18 @@ const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 		'merchantKind',
 	],
 ];
+
+export type RecurringBills = {
+	transactionIds: string[];
+	/**
+	 * Each bill that has not ended: its newest payment, which names the payee it is paid to now, and the day from which
+	 * a payment there is nearer its next one.
+	 */
+	due: Array<{latestTransactionId: string; from: string}>;
+	/** Every bill the owner has not hidden, ended ones included, larger monthly cost first. */
+	shown: DetectedRecurringSeries[];
+	active: DetectedRecurringSeries[];
+};
 
 type Continuation = {
 	linked: boolean;
@@ -219,7 +232,32 @@ export class RecurringSeriesService {
 		return paid;
 	}
 
-	private async latestPaymentLogos(
+	/**
+	 * The owner's recurring bills: every payment one claims, hidden and ended ones included since hiding only tidies the
+	 * Recurring page, and the shown series.
+	 */
+	async findBills(accountId: Account['id'], asOf: string): Promise<RecurringBills> {
+		const {detected, hidesBySeries} = await this.readState(accountId);
+		const bills = detected.filter(({direction}) => direction === 'EXPENSE');
+		const shown = bills
+			.filter((entry) => !isHidden(entry, hidesBySeries.get(entry.key) ?? []))
+			.map((entry) => atDate(entry, asOf))
+			.sort((a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key));
+		return {
+			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
+			due: bills
+				.filter((entry) => atDate(entry, asOf).status === 'ACTIVE')
+				.map(({transactionIds, lastDate, nextExpectedDate}) => ({
+					latestTransactionId: transactionIds.at(-1)!,
+					from: addDays(lastDate, Math.ceil((toDayNumber(nextExpectedDate) - toDayNumber(lastDate)) / 2)),
+				})),
+			shown,
+			active: shown.filter(({status}) => status === 'ACTIVE'),
+		};
+	}
+
+	/** Logo paths by series key, for the series whose latest payment has a trusted one. */
+	async latestPaymentLogos(
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
 	): Promise<Map<string, string>> {
@@ -709,7 +747,7 @@ function toResponse(
 		status: entry.status,
 		flags: entry.flags,
 		priceChange: entry.priceChange,
-		priceHistory: entry.priceHistory,
+		priceHistory: entry.priceHistory?.map(({amount, from, to, count}) => ({amount, from, to, count})) ?? null,
 		hidden,
 		continuation,
 		category: entry.category,

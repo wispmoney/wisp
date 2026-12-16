@@ -6,30 +6,47 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
+import {Suspense} from 'react';
 
-import {AppPhoneHeader, AppSidebar, AppTabBar} from '@/components/shared/layout/app-nav';
+import {
+  AppPhoneFooter,
+  AppPhoneHeader,
+  AppSidebar,
+  AppTabBar,
+} from '@/components/shared/layout/app-nav';
 import {ContentThemeColor} from '@/components/shared/layout/content-theme-color';
-import {PhoneSubPageSlotProvider} from '@/components/shared/layout/phone-sub-page-bar';
+import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
 import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
-import {APP_TITLE} from '@/utils/page-title';
+import {
+  SettingsDialog,
+  preloadSettings,
+  useNoteAppShown,
+  useSettingsView,
+  validateSettingsSearch,
+} from '@/features/settings/utils/settings-address';
+import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
   isAuthenticated: boolean;
   isEmailVerified: boolean;
 }>()({
   component: Root,
-  head: () => ({meta: [{title: APP_TITLE}]}),
-  beforeLoad: ({location}) => openRetiredDialogLinks(location),
+  head: appHead,
+  validateSearch: validateSettingsSearch,
+  beforeLoad: ({location}) => {
+    openRetiredDialogLinks(location);
+    void preloadSettings(location);
+  },
 });
 
 /**
  * Links that open a merchant (`?merchants=open`, `?merchant=`) or a recurring series (`?recurring=open`, `?series=`)
  * over any page land on Insights or Recurring, with that merchant or series open. A month opened over Home or
- * Insights (`?month=YYYY-MM`) lands on its own page.
+ * Insights (`?month=YYYY-MM`) lands on Insights for that month.
  */
 function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
   const {recurring, series, merchants, merchant, month} = search as Record<string, unknown>;
@@ -39,7 +56,7 @@ function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
     typeof month === 'string' &&
     MONTH_PATTERN.test(month)
   )
-    throw redirect({to: '/insights/months/$month', params: {month}, replace: true});
+    throw redirect({to: '/insights', search: {period: month}, replace: true});
   if (page !== '/recurring' && (recurring === 'open' || typeof series === 'string'))
     throw redirect({
       to: '/recurring',
@@ -54,8 +71,19 @@ function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
     });
 }
 
+function Settings() {
+  const view = useSettingsView();
+  if (!view) return null;
+  return (
+    <Suspense>
+      <SettingsDialog view={view} />
+    </Suspense>
+  );
+}
+
 function Root() {
   const {isAuthenticated, isEmailVerified} = Route.useRouteContext();
+  useNoteAppShown();
 
   if (!isAuthenticated || !isEmailVerified) {
     return (
@@ -75,23 +103,22 @@ function Root() {
       <ContentThemeColor />
       <AddDataProvider>
         <AppSidebar />
-        <SidebarInset>
-          <PhoneSubPageSlotProvider>
-            <AppPhoneHeader />
+        <PhoneFrameProvider>
+          <SidebarInset top={<AppPhoneHeader />} bottom={<AppPhoneFooter />}>
             {/* Desktop has no header, so the offline label sits above the column's top-right corner. */}
             <div className='absolute top-2 right-4 z-10 max-md:hidden'>
               <OfflineStatus />
             </div>
-            {/* Reserves the tab bar's 3.5rem row plus its 1px top border. */}
             {/* Relative for the overlay that files dragged over any page show. */}
-            <main className='relative min-w-0 max-md:pb-[calc(--spacing(14)+1px+env(safe-area-inset-bottom))]'>
+            <div data-testid='page-content' className='relative min-w-0'>
               <AddDataDrop />
               <Outlet />
-            </main>
-          </PhoneSubPageSlotProvider>
-        </SidebarInset>
+            </div>
+          </SidebarInset>
+        </PhoneFrameProvider>
         <AppTabBar />
         <DeviceAlerts />
+        <Settings />
         {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}
       </AddDataProvider>
     </SidebarProvider>

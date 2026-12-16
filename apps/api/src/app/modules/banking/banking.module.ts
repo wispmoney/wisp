@@ -35,6 +35,7 @@ import {BankTransactionFxRate} from './bank-transaction-fx-rate.entity';
 import {BankTransaction} from './bank-transaction.entity';
 import {BankTransactionCategorizationModule} from './categorization/bank-transaction-categorization.module';
 import {MerchantLogoModule} from './merchant-logos/merchant-logo.module';
+import {RecurringChangesService} from './recurring/recurring-changes.service';
 import {RecurringContinuationUnlink} from './recurring/recurring-continuation-unlink.entity';
 import {RecurringSeriesHide} from './recurring/recurring-series-hide.entity';
 import {RecurringSeriesService} from './recurring/recurring-series.service';
@@ -68,8 +69,10 @@ import {FxRateService} from './services/fx-rate.service';
 import {ImportedRowRecordsRegistry} from './services/imported-row-records';
 import {McpReaderService} from './services/mcp-reader.service';
 import {MerchantSpendingService} from './services/merchant-spending.service';
+import {OneOffPurchaseService} from './services/one-off-purchase.service';
 import {OwnTransferService} from './services/own-transfer.service';
 import {ReportingCurrencyService} from './services/reporting-currency.service';
+import {StandsOutService} from './services/stands-out.service';
 import {BankTransactionTag} from './tags/bank-transaction-tag.entity';
 import {Tag} from './tags/tag.entity';
 import {TagService} from './tags/tag.service';
@@ -128,6 +131,7 @@ import {TagService} from './tags/tag.service';
 		DataCoverageService,
 		BankTransactionHistoryService,
 		MerchantSpendingService,
+		OneOffPurchaseService,
 		BankTransactionAmountConversionService,
 		BankTransactionAmountConversionQueueService,
 		BankTransactionAmountConversionProcessor,
@@ -137,8 +141,10 @@ import {TagService} from './tags/tag.service';
 		BankConnectionAlertService,
 		BankConnectionAlertProcessor,
 		PushAlertProcessor,
+		RecurringChangesService,
 		RecurringSeriesService,
 		ReportingCurrencyService,
+		StandsOutService,
 		TagService,
 	],
 	exports: [

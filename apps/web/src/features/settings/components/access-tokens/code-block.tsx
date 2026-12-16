@@ -39,9 +39,7 @@ export function CodeBlock({label, code}: {label: string; code: string}) {
         <div className='border-t p-2'>
           <Alert variant='destructive' role='alert'>
             <CircleAlert aria-hidden='true' />
-            <AlertDescription>
-              Could not copy. Select the text and copy it manually.
-            </AlertDescription>
+            <AlertDescription>Couldn&apos;t copy. Select the text and copy it.</AlertDescription>
           </Alert>
         </div>
       )}

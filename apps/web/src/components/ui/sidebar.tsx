@@ -226,44 +226,50 @@ SidebarAction.displayName = 'SidebarAction';
 
 // `--color-background` is overridden rather than `--background`: custom properties resolve where they are declared
 // (`:root`), so only the Tailwind colour name reaches the utilities inside the card.
-// Phones have no card: below md the scroll area lets its content overflow and the window scrolls. The viewport is
-// relative so what is placed in it moves with the page. Radix wraps the page in a display:table div that grows to its
-// widest line; `block` keeps it at the card's width.
-const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
-  ({className, children, ...props}, ref) => {
-    return (
-      <div
-        ref={ref}
-        data-sidebar='inset'
-        className={cn(
-          'relative flex w-full min-w-0 flex-1 flex-col bg-background',
-          'md:my-2 md:mr-2 md:h-[calc(100svh-(--spacing(4)))] md:overflow-hidden md:rounded-lg md:border md:[--color-background:var(--color-content)]',
-          'transition-[margin] duration-200 ease-out motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108',
-          className,
-        )}
-        {...props}
+// Phones have no card: below md it is the frame between the top of the screen and the tab bar, whose 3.5rem row,
+// 1px border and safe area it leaves free. `top` and `bottom` stay put while the page scrolls between them.
+// The viewport is relative so what is placed in it moves with the page. Radix wraps the page in a display:table div
+// that grows to its widest line; `block` keeps it at the card's width. On phones overscroll reaches the document,
+// which a browser's pull-to-refresh needs.
+const SidebarInset = React.forwardRef<
+  HTMLElement,
+  React.ComponentProps<'main'> & {top?: React.ReactNode; bottom?: React.ReactNode}
+>(({className, children, top, bottom, ...props}, ref) => {
+  return (
+    <main
+      ref={ref}
+      data-sidebar='inset'
+      className={cn(
+        'relative flex w-full min-w-0 flex-1 flex-col bg-background',
+        'max-md:h-[calc(100dvh-(--spacing(14))-1px-env(safe-area-inset-bottom))] max-md:flex-none max-md:overflow-hidden',
+        'md:my-2 md:mr-2 md:h-[calc(100svh-(--spacing(4)))] md:overflow-hidden md:rounded-lg md:border md:[--color-background:var(--color-content)]',
+        'transition-[margin] duration-200 ease-out motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108',
+        className,
+      )}
+      {...props}
+    >
+      {top}
+      <ScrollArea
+        type='auto'
+        className='min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:block!'
+        viewportProps={{
+          'data-page-scroller': '',
+          className: 'relative overscroll-contain max-md:overscroll-auto',
+        }}
+        // Above the page's sticky bars, so they never cover the bar or its thumb.
+        scrollbarProps={{
+          className: 'z-30',
+          style: {
+            bottom: `calc(var(--radix-scroll-area-corner-height) + var(${PAGE_END_INSET}, 0px))`,
+          },
+        }}
       >
-        <ScrollArea
-          type='auto'
-          className='flex-1 max-md:overflow-visible md:min-h-0 [&>[data-radix-scroll-area-viewport]>div]:block!'
-          viewportProps={{
-            'data-page-scroller': '',
-            className: 'relative overscroll-contain max-md:h-auto max-md:overflow-visible!',
-          }}
-          // Above the page's sticky bars, so they never cover the bar or its thumb.
-          scrollbarProps={{
-            className: 'z-30',
-            style: {
-              bottom: `calc(var(--radix-scroll-area-corner-height) + var(${PAGE_END_INSET}, 0px))`,
-            },
-          }}
-        >
-          {children}
-        </ScrollArea>
-      </div>
-    );
-  },
-);
+        {children}
+      </ScrollArea>
+      {bottom}
+    </main>
+  );
+});
 SidebarInset.displayName = 'SidebarInset';
 
 /**
@@ -351,27 +357,50 @@ const SidebarMenuButton = React.forwardRef<
   React.ComponentProps<'button'> & {
     asChild?: boolean;
     isActive?: boolean;
+    /** On a muted panel beside white content, light lifts the active item onto the content's white. */
+    lifted?: boolean;
+    /** Ends something, such as Log out. */
+    destructive?: boolean;
     tooltip?: string;
   }
->(({asChild = false, isActive = false, tooltip, className, ...props}, ref) => {
-  const Comp = asChild ? Slot : 'button';
+>(
+  (
+    {
+      asChild = false,
+      isActive = false,
+      lifted = false,
+      destructive = false,
+      tooltip,
+      className,
+      ...props
+    },
+    ref,
+  ) => {
+    const Comp = asChild ? Slot : 'button';
 
-  const button = (
-    <Comp
-      ref={ref}
-      data-sidebar='menu-button'
-      data-active={isActive}
-      className={cn(SIDEBAR_MENU_BUTTON, className)}
-      {...props}
-    />
-  );
+    const button = (
+      <Comp
+        ref={ref}
+        data-sidebar='menu-button'
+        data-active={isActive}
+        className={cn(
+          SIDEBAR_MENU_BUTTON,
+          lifted &&
+            'data-[active=true]:bg-popover data-[active=true]:text-foreground dark:data-[active=true]:bg-sidebar-accent',
+          destructive && 'text-destructive hover:text-destructive',
+          className,
+        )}
+        {...props}
+      />
+    );
 
-  if (!tooltip) {
-    return button;
-  }
+    if (!tooltip) {
+      return button;
+    }
 
-  return <SidebarTooltip label={tooltip}>{button}</SidebarTooltip>;
-});
+    return <SidebarTooltip label={tooltip}>{button}</SidebarTooltip>;
+  },
+);
 SidebarMenuButton.displayName = 'SidebarMenuButton';
 
 /** Names a sidebar control beside it while the sidebar is collapsed to icons. */

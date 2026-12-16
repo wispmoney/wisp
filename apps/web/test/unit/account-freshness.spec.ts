@@ -1,6 +1,7 @@
 // A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
+import {mock} from 'node:test';
 
 import {accountFreshness} from '../../src/features/accounts/utils/account-freshness';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
@@ -135,22 +136,22 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
 });
 
 test('access that ends within a week asks to reconnect before it stops', () => {
-  const ends = new Date(Date.now() + 3 * DAY - HOUR).toISOString();
-  expect(
-    accountFreshness({
-      connection: {
+  mock.timers.enable({apis: ['Date'], now: NOW});
+  try {
+    expect(
+      freshness({
         ...MOCK_CONNECTION,
-        consentValidUntil: ends,
-        lastSuccessfulSyncAt: new Date().toISOString(),
-      },
-      now: Date.now(),
-      bankSync: true,
-    }),
-  ).toEqual({
-    tone: 'warning',
-    label: 'Access ends in 3 days',
-    detail: 'reconnect to keep syncing',
-    action: 'reconnect',
-    soon: true,
-  });
+        consentValidUntil: new Date(2026, 10, 29, 23, 30).toISOString(),
+        lastSuccessfulSyncAt: new Date(NOW).toISOString(),
+      }),
+    ).toEqual({
+      tone: 'warning',
+      label: 'Access ends in 3 days',
+      detail: 'reconnect to keep syncing',
+      action: 'reconnect',
+      soon: true,
+    });
+  } finally {
+    mock.timers.reset();
+  }
 });
