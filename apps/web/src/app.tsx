@@ -1,5 +1,4 @@
 import {RouterProvider} from '@tanstack/react-router';
-import {motion} from 'framer-motion';
 import {CloudOff, RotateCw, WifiOff} from 'lucide-react';
 import React, {useEffect} from 'react';
 
@@ -96,13 +95,10 @@ export function App() {
 function LoadingScreen() {
   return (
     <div className='flex h-screen w-screen items-center justify-center bg-background'>
-      <motion.div
-        initial={{scale: 0.9, opacity: 0}}
-        animate={{scale: 1.3, opacity: 1}}
-        transition={{duration: 3, ease: 'easeOut', delay: 0.5}}
-      >
+      {/* Motion starts a fade at opacity 0.001, which browsers count as the first paint; CSS starts it at 0. */}
+      <div className='animate-loading-logo'>
         <Logo split className='h-20 w-20 text-primary' />
-      </motion.div>
+      </div>
     </div>
   );
 }
