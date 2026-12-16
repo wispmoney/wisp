@@ -397,7 +397,7 @@ describe('sampleTable', () => {
 		expect(sampleTable(fixture('mbank-totals-cp1250-synthetic.csv'))).toMatchObject({rowsAbove: 0, rowCount: 3});
 	});
 
-	it("counts and masks the lines that carry on a row as part of it, not as rows, the last row's too", () => {
+	it("leaves the lines that carry on a row, the last one's too, out of the row count and the masked sample", () => {
 		const file = (...lines: string[]) => Buffer.from(['Date;Amount;Currency;Branch;Text', ...lines, ''].join('\n'));
 		const row = (day: string, text: string) => `2026-10-${day};-12.50;EUR;Main;${text}`;
 		const sample = sampleTable(
@@ -438,6 +438,10 @@ describe('sampleTable', () => {
 			lines: [';;;10000001', '2026-10-02;-12.50;EUR;Shop', ';;;Ref 1', '2026-10-05;-4.20;EUR;Cafe'],
 		},
 		{
+			name: 'stand between the last row and a total',
+			lines: ['2026-10-02;-12.50;EUR;Shop', ';;;Example closing line', 'Total;-12.50;;'],
+		},
+		{
 			name: 'stand only below the last row, as a closing line does',
 			lines: ['2026-10-02;-12.50;EUR;Shop', '2026-10-05;-4.20;EUR;Cafe', ';;;Example closing line'],
 		},
@@ -445,6 +449,25 @@ describe('sampleTable', () => {
 		expect(
 			sampleTable(Buffer.from(['Date;Amount;Currency;Text', ...lines, ''].join('\n')))?.continuationColumn,
 		).toBeNull();
+	});
+
+	it('counts a line below the last row that could carry it on as a row, so its text is never dropped', () => {
+		const file = (last: string) =>
+			Buffer.from(
+				[
+					'Date;Note;Text;Amount;Currency;Type;Branch',
+					'2026-10-02;Example;Shop;-12.50;EUR;Card;Main',
+					'2026-10-05;;Transfer;-4.20;EUR;;',
+					last,
+					'',
+				].join('\n'),
+			);
+
+		expect(sampleTable(file(';;To: Example;;;;'))).toMatchObject({rowsBelow: 1, rowCount: 2});
+		// A closing line fills the first column, or one the last row leaves empty.
+		for (const closing of ['Example closing line;;;;;;', ';Example closing line;;;;;']) {
+			expect(sampleTable(file(closing))?.rowsBelow).toBe(0);
+		}
 	});
 
 	it('reads a sparse row at either end of the table as a row, not as padding', () => {

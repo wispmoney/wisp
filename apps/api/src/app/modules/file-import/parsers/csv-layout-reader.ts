@@ -149,7 +149,11 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		const rows = texts.slice(start, end);
 		const outside = rowsOfTable(rows, Math.max(csvLayoutColumnCount(layout), ...rows.map(({length}) => length)));
 		const above = 'header' in recognize ? outside.above : outside.below;
-		return texts.slice(0, skipBefore).some(above) || texts.slice(Math.max(start, end)).some(outside.below);
+		return (
+			texts.slice(0, skipBefore).some(above) ||
+			texts.slice(Math.max(start, end)).some(outside.below) ||
+			records.slice(Math.max(start, end)).some((cells) => carriesOn(cells, layout))
+		);
 	};
 	if ('header' in recognize) {
 		const expected = [...(recognize.preamble ?? []), recognize.header];
@@ -270,7 +274,7 @@ function readTable(
 ): CsvLayoutRead | 'severalAccounts' | null {
 	const end = records.length - (layout.skipAfter ?? 0);
 	if (end < start) return null;
-	const lines = withContinuations(records.slice(start, end), layout);
+	const groups = withContinuations(records.slice(start, end), layout);
 	const pending = (cells: readonly TableCell[]) =>
 		(layout.pendingColumn !== undefined && isPendingWord(cells[layout.pendingColumn]?.text ?? '')) ||
 		(layout.pendingSuffix !== undefined &&
@@ -279,35 +283,46 @@ function readTable(
 			PENDING_SUFFIXES.some((suffix) => (cells[column]?.text ?? '').trim().toLowerCase().endsWith(suffix)),
 		);
 	// A pending row is a row of the table all the same: one of another width is not skipped but refused.
-	const width = rowWidthOf(lines);
-	const body = lines.filter((cells) => !pending(cells) || !fitsRow(cells, layout, width));
+	const width = rowWidthOf(groups.map(([row]) => row));
+	// Read line by line: the text joined on would hide a pending marker at the end of the row's own.
+	const body = groups
+		.filter((lines) => !lines.some(pending) || !fitsRow(lines[0], layout, width))
+		.map((lines) => joined(lines, layout));
 	const statements = readRows(body, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
 	if (options.owned && !plausible(statements, options.today ?? new Date().toISOString().slice(0, 10))) return null;
-	if (statements.length > 0) statements[0].entriesSkipped = lines.length - body.length;
+	if (statements.length > 0) statements[0].entriesSkipped = groups.length - body.length;
 	return {layout, statements, dateCheck: options.owned ? dateCheck(body, layout) : null};
 }
 
-/**
- * The rows, each with the text of the continuation lines below it, so a pending row takes its lines with it. A
- * continuation line with no row above it, or of another width than that row, stays a line of its own, which does not
- * read.
- */
-function withContinuations(lines: readonly TableCell[][], layout: CsvLayout): readonly TableCell[][] {
-	const {continuationColumn: column} = layout;
-	if (column === undefined) return lines;
-	const rows: TableCell[][] = [];
+/** Each row with the continuation lines below it. */
+function withContinuations(lines: readonly TableCell[][], layout: CsvLayout): TableCell[][][] {
+	const groups: TableCell[][][] = [];
 	for (const line of lines) {
-		const row = rows.at(-1);
-		const continues = onlyFilledColumn(line.map(({text}) => text)) === column;
-		if (!row?.[column] || !continues || (layout.source !== 'xlsx' && line.length !== row.length)) {
-			rows.push(line);
-			continue;
-		}
-		const text = [row[column].text.trim(), line[column].text.trim()].filter(Boolean).join(' ');
-		rows[rows.length - 1] = row.with(column, {text, number: false});
+		const group = groups.at(-1);
+		const sameWidth = layout.source === 'xlsx' || line.length === group?.[0].length;
+		if (group && sameWidth && carriesOn(line, layout)) group.push(line);
+		else groups.push([line]);
 	}
-	return rows;
+	return groups;
+}
+
+function carriesOn(line: readonly TableCell[], {continuationColumn}: CsvLayout): boolean {
+	return continuationColumn !== undefined && onlyFilledColumn(line.map(({text}) => text)) === continuationColumn;
+}
+
+function joined([row, ...continuations]: readonly TableCell[][], layout: CsvLayout): TableCell[] {
+	const {continuationColumn: column} = layout;
+	if (column === undefined || continuations.length === 0) return row;
+	const text = [row, ...continuations]
+		.map((cells) => cells[column]?.text.trim())
+		.filter(Boolean)
+		.join(' ');
+	const cells = Array.from(
+		{length: Math.max(row.length, column + 1)},
+		(_, index): TableCell => row[index] ?? {text: '', number: false},
+	);
+	return cells.with(column, {text, number: false});
 }
 
 function plausible(statements: readonly NormalizedStatement[], today: string): boolean {

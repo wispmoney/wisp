@@ -569,17 +569,29 @@ describe("an owner's saved layouts", () => {
 				';;;Ref: 10/2026',
 				'2026-10-03;-4.20;pending;Card payment',
 				';;;Example Cafe',
+				'2026-10-04;-8.40;EUR;Card transakcja nierozliczona',
+				';;;Example Shop',
+				'2026-10-04;-9.90;EUR;Card',
+				';;;transakcja nierozliczona',
 				'2026-10-05;2500.00;EUR;Salary',
 			),
 		).toEqual([
 			[
-				1,
+				3,
 				[
 					['-12.50', 'Transfer To: Example Landlord Ref: 10/2026'],
 					['2500.00', 'Salary'],
 				],
 			],
 		]);
+	});
+
+	it('refuse a file that ends in a line carrying on a row where the layout skips a footer', () => {
+		const layout: CsvLayout = {...HEADERLESS, skipAfter: 1, continuationColumn: 3};
+		const rows = '2026-10-02;-12.50;EUR;Transfer\n;;;Ref 10\n';
+
+		expect(ROWS_OF(layout, `${rows}Total;-12.50;;\n`)?.[0].rows).toHaveLength(1);
+		expect(ownedRefusal(`${rows};;;Ref 42\n`, [layout])).toEqual({code: 'layout_not_mappable', layout: null});
 	});
 
 	it.each([

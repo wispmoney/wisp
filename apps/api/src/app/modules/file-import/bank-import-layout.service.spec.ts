@@ -5,6 +5,7 @@ import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES, buildLayout, mappingOf} from 
 import {LayoutAnswer, layoutAnswerSchema} from './mapper/layout-mapper.contract';
 import {validateCsvLayout} from './parsers/csv-layout';
 import {readCsvLayout} from './parsers/csv-layout-reader';
+import {parseFile} from './parsers/parse-file';
 import {sampleTable} from './parsers/table-sample';
 import {MAX_REQUEST_BYTES} from './runner/parse-runner.protocol';
 
@@ -554,12 +555,52 @@ describe('buildLayout', () => {
 			['2026-10-05', '2500.00', 'VIR RECU    0000000001S DE: EXAMPLE EMPLOYER MOTIF: Example salary REF: EX 10'],
 			['2026-10-09', '-62.10', 'PRELEVEMENT 0000000002 DE: EXAMPLE ENERGY DATE: 09/10/2026 19:08'],
 		]);
-		// A later file whose last payment has other lines below it reads with the saved layout.
 		const later = file.toString('utf8').replace('"";"DATE: 09/10/2026 19:08";"";"";"";"";""\n', '');
-		expect(
-			readCsvLayout(Buffer.from(later), [proposed.layout], {owned: true, today: '2026-11-15'})?.statements[0]
-				.rows,
-		).toHaveLength(3);
+		const row = {
+			transactionDate: null,
+			currency: 'EUR',
+			balanceAfter: null,
+			bankReference: null,
+			counterpartyName: null,
+			counterpartyIban: null,
+			remittanceInformation: null,
+			bankTransactionCode: null,
+			bankTransactionSubCode: null,
+			referenceNumber: null,
+		};
+		expect(parseFile(Buffer.from(later), [proposed.layout]).statements).toEqual([
+			expect.objectContaining({
+				accountIban: 'FR1420041010050500013M02606',
+				accountCurrency: 'EUR',
+				entriesSkipped: 0,
+				rows: [
+					{
+						...row,
+						bookingDate: '2026-10-02',
+						valueDate: '2026-10-02',
+						amount: '-12.50',
+						creditDebitIndicator: 'DBIT',
+						description: 'CARTE X0000 01/10 EXAMPLE SHOP',
+					},
+					{
+						...row,
+						bookingDate: '2026-10-05',
+						valueDate: '2026-10-05',
+						amount: '2500.00',
+						creditDebitIndicator: 'CRDT',
+						description: 'VIR RECU    0000000001S DE: EXAMPLE EMPLOYER MOTIF: Example salary REF: EX 10',
+					},
+					{
+						...row,
+						bookingDate: '2026-10-09',
+						valueDate: '2026-10-09',
+						amount: '-62.10',
+						creditDebitIndicator: 'DBIT',
+						description: 'PRELEVEMENT 0000000002 DE: EXAMPLE ENERGY',
+					},
+				],
+			}),
+		]);
 	});
 
 	it('never saves a padded title or name line as the layout header, or as the header the proposal records', () => {
