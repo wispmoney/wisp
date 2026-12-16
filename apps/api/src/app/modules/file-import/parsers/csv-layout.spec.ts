@@ -137,6 +137,11 @@ describe('validateCsvLayout', () => {
 			error: 'amountStyle: missing thousandsSeparator',
 		},
 		{name: 'an unknown date format', value: {...OWNED, dateFormat: 'D/M/Y'}, error: 'dateFormat'},
+		{
+			name: 'a continuation column that holds no description',
+			value: {...OWNED, continuationColumn: 0},
+			error: 'continuationColumn',
+		},
 		{name: 'a pending column outside the row', value: {...OWNED, pendingColumn: 6}, error: 'pendingColumn'},
 		{
 			name: 'one counterparty column for both directions',

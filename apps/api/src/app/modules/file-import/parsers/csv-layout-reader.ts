@@ -15,7 +15,7 @@ import {CSV_LAYOUTS} from './csv-layouts';
 import {type DateSystem, isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
-import {rowsOfTable, withoutEmptyLines} from './table-sample';
+import {onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
@@ -270,7 +270,7 @@ function readTable(
 ): CsvLayoutRead | 'severalAccounts' | null {
 	const end = records.length - (layout.skipAfter ?? 0);
 	if (end < start) return null;
-	const lines = records.slice(start, end);
+	const lines = withContinuations(records.slice(start, end), layout);
 	const pending = (cells: readonly TableCell[]) =>
 		(layout.pendingColumn !== undefined && isPendingWord(cells[layout.pendingColumn]?.text ?? '')) ||
 		(layout.pendingSuffix !== undefined &&
@@ -286,6 +286,28 @@ function readTable(
 	if (options.owned && !plausible(statements, options.today ?? new Date().toISOString().slice(0, 10))) return null;
 	if (statements.length > 0) statements[0].entriesSkipped = lines.length - body.length;
 	return {layout, statements, dateCheck: options.owned ? dateCheck(body, layout) : null};
+}
+
+/**
+ * The rows, each with the text of the continuation lines below it, so a pending row takes its lines with it. A
+ * continuation line with no row above it, or of another width than that row, stays a line of its own, which does not
+ * read.
+ */
+function withContinuations(lines: readonly TableCell[][], layout: CsvLayout): readonly TableCell[][] {
+	const {continuationColumn: column} = layout;
+	if (column === undefined) return lines;
+	const rows: TableCell[][] = [];
+	for (const line of lines) {
+		const row = rows.at(-1);
+		const continues = onlyFilledColumn(line.map(({text}) => text)) === column;
+		if (!row?.[column] || !continues || (layout.source !== 'xlsx' && line.length !== row.length)) {
+			rows.push(line);
+			continue;
+		}
+		const text = [row[column].text.trim(), line[column].text.trim()].filter(Boolean).join(' ');
+		rows[rows.length - 1] = row.with(column, {text, number: false});
+	}
+	return rows;
 }
 
 function plausible(statements: readonly NormalizedStatement[], today: string): boolean {

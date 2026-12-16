@@ -1,0 +1,15 @@
+"EXAMPLE COMPANY          "
+"FR14 2004 1010 0505 0001 3M02 606";"Compte Courant"
+"Example Branch"
+"Solde au";"09/10/2026"
+"Solde";"2 425,40";"EUR"
+
+Date;Nature de l'opération;Débit;Crédit;Devise;Date de valeur;Libellé interbancaire
+"02/10/2026";"CARTE X0000 01/10 EXAMPLE SHOP";"-12,50";"";"EUR";"02/10/2026";"PAIEMENT CARTE"
+"05/10/2026";"VIR RECU    0000000001S";"";"2 500,00";"EUR";"05/10/2026";"VIREMENT RECU"
+"";"DE: EXAMPLE EMPLOYER";"";"";"";"";""
+"";"MOTIF: Example salary";"";"";"";"";""
+"";"REF: EX 10";"";"";"";"";""
+"09/10/2026";"PRELEVEMENT 0000000002";"-62,10";"";"EUR";"09/10/2026";""
+"";"DE: EXAMPLE ENERGY";"";"";"";"";""
+"";"DATE: 09/10/2026 19:08";"";"";"";"";""

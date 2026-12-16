@@ -28,6 +28,11 @@ export type TableSample = {
 	/** Lines below the table that look like rows, such as a last row cut short; not mapped either. */
 	rowsBelow: number;
 	header: string[] | null;
+	/**
+	 * The column whose text goes on in the lines below a row, which fill nothing else; null when no line between two
+	 * rows does. Those lines are neither counted nor masked as rows.
+	 */
+	continuationColumn: number | null;
 	rowCount: number;
 	masked: MaskedTable;
 };
@@ -50,22 +55,29 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 	if (columnCount < 2 || columnCount > MAX_LAYOUT_COLUMNS) return null;
 	const padded = (row: readonly string[]) => text && paddedLine(row, columnCount);
 	// Rows start below the run's last header that is not padding, as titles, account lines and balances may sit above it
-	// in lines of the table's width; a line above it that could be a row is counted, not dropped (`rowsAbove`).
+	// in lines of the table's width; a line above it that could be a row is counted, not dropped (`rowsAbove`). A line
+	// of one cell names no columns.
 	const run = records.slice(table.start, table.end);
-	const lastHeader = run.findLastIndex((row) => looksLikeHeader(row) && !padded(row));
+	const lastHeader = run.findLastIndex(
+		(row) => looksLikeHeader(row) && onlyFilledColumn(row) === null && !padded(row),
+	);
 	const firstRow = run.findIndex((row, index) => index > lastHeader && row.some(looksLikeValue) && !padded(row));
 	if (firstRow === -1) return null;
+	const continuationColumn = continuationColumnOf(run.slice(firstRow));
+	const continues = (row: readonly string[]) =>
+		continuationColumn !== null && onlyFilledColumn(row) === continuationColumn;
 	let end = table.end;
 	// The last line is below the table when it is padding, or holds a word where the lines above it all hold a date
 	// (`Kontostand`).
 	while (
 		end - 1 > table.start + firstRow &&
+		!continues(records[end - 1]) &&
 		(padded(records[end - 1]) ||
 			!rowsOfTable(records.slice(table.start + firstRow, end - 1), columnCount).fitsDateColumns(records[end - 1]))
 	) {
 		end--;
 	}
-	const rows = records.slice(table.start + firstRow, end);
+	const rows = records.slice(table.start + firstRow, end).filter((row) => !continues(row));
 	const headerLine = table.start + firstRow - 1;
 	const above = records[headerLine];
 	// A padded line (a title, a holder's name) is never the header: a header's cells are sent as written.
@@ -87,6 +99,7 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		skipAfter: records.length - end,
 		rowsBelow: records.slice(end).filter(outside.below).length,
 		header,
+		continuationColumn,
 		rowCount: rows.length,
 		masked: maskTable({
 			header,
@@ -140,6 +153,28 @@ function namesDate(cell: string): boolean {
 				DATE_WORDS.has(word) ||
 				DATE_WORD_ENDINGS.some((ending) => word.length > ending.length && word.endsWith(ending)),
 		);
+}
+
+/** The one column a line fills; null when it fills none or several. */
+export function onlyFilledColumn(cells: readonly string[]): number | null {
+	const column = cells.findIndex((cell) => cell.trim() !== '');
+	return column !== -1 && cells.slice(column + 1).every((cell) => cell.trim() === '') ? column : null;
+}
+
+/**
+ * The column whose text goes on in the lines below a row: every line between two rows that fills one column fills
+ * this one, and so does the row above it. Such lines only below the last row could as well be a closing line, so
+ * they show nothing.
+ */
+function continuationColumnOf(rows: readonly (readonly string[])[]): number | null {
+	const filled = rows.map(onlyFilledColumn);
+	const between = filled.slice(0, filled.lastIndexOf(null));
+	const column = between.find((only) => only !== null) ?? null;
+	if (column === null || between[0] !== null) return null;
+	const continued = between.every(
+		(only, index) => only === null || (only === column && (rows[index - 1][column] ?? '').trim() !== ''),
+	);
+	return continued ? column : null;
 }
 
 function filledWidth(cells: readonly string[]): number {

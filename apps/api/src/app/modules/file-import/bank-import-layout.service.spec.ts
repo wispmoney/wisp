@@ -535,6 +535,33 @@ describe('buildLayout', () => {
 		}
 	});
 
+	it('reads a transaction written over several lines as one row, its text joined', () => {
+		// Société Générale writes the rest of a payment's text on lines that fill the text column only, the last row's too.
+		const file = fixture('continuation-lines-synthetic.csv');
+		const proposed = propose(file, {
+			valueDate: 5,
+			amount: {kind: 'debitCredit', moneyOutColumn: 2, moneyInColumn: 3},
+			decimalMark: ',',
+			thousandsSeparator: ' ',
+			currency: {column: 4},
+			description: [1],
+			account: {line: 1},
+		});
+
+		expect(proposed.statements?.map(({accountIban}) => accountIban)).toEqual(['FR1420041010050500013M02606']);
+		expect(proposed.rows?.map(({bookingDate, amount, description}) => [bookingDate, amount, description])).toEqual([
+			['2026-10-02', '-12.50', 'CARTE X0000 01/10 EXAMPLE SHOP'],
+			['2026-10-05', '2500.00', 'VIR RECU    0000000001S DE: EXAMPLE EMPLOYER MOTIF: Example salary REF: EX 10'],
+			['2026-10-09', '-62.10', 'PRELEVEMENT 0000000002 DE: EXAMPLE ENERGY DATE: 09/10/2026 19:08'],
+		]);
+		// A later file whose last payment has other lines below it reads with the saved layout.
+		const later = file.toString('utf8').replace('"";"DATE: 09/10/2026 19:08";"";"";"";"";""\n', '');
+		expect(
+			readCsvLayout(Buffer.from(later), [proposed.layout], {owned: true, today: '2026-11-15'})?.statements[0]
+				.rows,
+		).toHaveLength(3);
+	});
+
 	it('never saves a padded title or name line as the layout header, or as the header the proposal records', () => {
 		const rows = ['05.10.2026;-12,50;EUR;Shop;Ref;X', '06.10.2026;-4,20;EUR;Cafe;Ref;Y'];
 		for (const lines of [

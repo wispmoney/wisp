@@ -397,6 +397,56 @@ describe('sampleTable', () => {
 		expect(sampleTable(fixture('mbank-totals-cp1250-synthetic.csv'))).toMatchObject({rowsAbove: 0, rowCount: 3});
 	});
 
+	it("counts and masks the lines that carry on a row as part of it, not as rows, the last row's too", () => {
+		const file = (...lines: string[]) => Buffer.from(['Date;Amount;Currency;Branch;Text', ...lines, ''].join('\n'));
+		const row = (day: string, text: string) => `2026-10-${day};-12.50;EUR;Main;${text}`;
+		const sample = sampleTable(
+			file(row('02', 'Transfer'), ';;;;To: Example', ';;;;Ref 10', row('05', 'Transfer'), ';;;;To: Example'),
+		)!;
+
+		expect(sample).toMatchObject({
+			header: ['Date', 'Amount', 'Currency', 'Branch', 'Text'],
+			continuationColumn: 4,
+			rowsAbove: 0,
+			skipAfter: 0,
+			rowCount: 2,
+		});
+		expect(sample.masked.rows).toEqual([
+			['9999-99-99', '-99.99', 'EUR', 'Aaaa', 'Aaaaaaaa'],
+			['9999-99-99', '-99.99', 'EUR', 'Aaaa', 'Aaaaaaaa'],
+		]);
+		expect(sample.masked.columns[4].shapes).toEqual(['Aaaaaaaa']);
+	});
+
+	it.each([
+		{
+			name: 'fill different columns',
+			lines: [
+				'2026-10-02;-12.50;EUR;Shop',
+				';;;Ref 1',
+				'2026-10-05;-4.20;EUR;Cafe',
+				';;Note;',
+				'2026-10-06;-1.00;EUR;Bar',
+			],
+		},
+		{
+			name: 'follow a row without text in their column',
+			lines: ['2026-10-02;-12.50;EUR;', ';;;Card 1', '2026-10-05;-4.20;EUR;Cafe'],
+		},
+		{
+			name: 'stand above the first row too',
+			lines: [';;;10000001', '2026-10-02;-12.50;EUR;Shop', ';;;Ref 1', '2026-10-05;-4.20;EUR;Cafe'],
+		},
+		{
+			name: 'stand only below the last row, as a closing line does',
+			lines: ['2026-10-02;-12.50;EUR;Shop', '2026-10-05;-4.20;EUR;Cafe', ';;;Example closing line'],
+		},
+	])('takes no line for the rest of a row when such lines $name', ({lines}) => {
+		expect(
+			sampleTable(Buffer.from(['Date;Amount;Currency;Text', ...lines, ''].join('\n')))?.continuationColumn,
+		).toBeNull();
+	});
+
 	it('reads a sparse row at either end of the table as a row, not as padding', () => {
 		const sparse = (rows: string[]) =>
 			Buffer.from(['Date;Amount;Description;Category;Notes;Tags', ...rows, ''].join('\n'));
