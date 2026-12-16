@@ -75,7 +75,6 @@ type RelatedMerchantRow = {
 
 const MIN_AI_RELATED_PAYMENTS = 2;
 
-/** Whether a payment says something about the merchants whose names start with its own. */
 function isRelatedEvidence({category, description, transactionStatus}: RelatedMerchantRow): boolean {
 	// A transfer's payee is a person, and a person and a business can share the start of a name.
 	if (category === 'TRANSFER_IN' || category === 'TRANSFER_OUT' || isTransferDescription(description)) return false;
