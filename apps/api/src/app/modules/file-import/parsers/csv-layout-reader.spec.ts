@@ -551,80 +551,84 @@ describe("an owner's saved layouts", () => {
 		});
 	});
 
-	it.each([
-		{
-			name: 'leave out a balance line in any case, between stray punctuation',
-			line: '2026-10-01;;900.00;|Closing Balance:;',
-			rows: 1,
-		},
-		{
-			name: 'read a row with other text besides the name of a balance line',
-			line: '2026-10-01;;900.00;Closing balance;Example Person',
-			counterpartyName: 4,
-			rows: 2,
-		},
-		{
-			name: 'read a row whose text only starts like a balance line',
-			line: '2026-10-01;;900.00;Saldo finale fattura 12;',
-			rows: 2,
-		},
-		{
-			name: 'read a row named like a balance line that has a value date',
-			line: '2026-10-01;2026-10-01;900.00;Saldo finale;',
-			rows: 2,
-		},
-		{
-			name: 'read a row named like a balance line in a column the layout does not read',
-			line: '2026-10-01;;900.00;Example refund;Closing balance',
-			rows: 2,
-		},
-	])('$name', ({line, rows, ...columns}) => {
+	describe('with lines named like an opening or closing balance', () => {
 		const layout: CsvLayout = {
 			...HEADERLESS,
-			recognize: {header: ['Date', 'Value date', 'Amount', 'Text', 'Note']},
+			recognize: {header: ['Date', 'Value date', 'Amount', 'Text', 'Note', 'Status']},
 			currency: {fixed: 'EUR'},
 			valueDate: 1,
 			amount: {kind: 'signed', column: 2},
-			...columns,
+			pendingColumn: 5,
 		};
-		const read = readCsvLayout(
-			file(`Date;Value date;Amount;Text;Note\n${line}\n2026-10-02;2026-10-02;-12.50;Shop;\n`),
-			[layout],
-			{owned: true, today: '2026-11-13'},
-		);
+		const shop = '2026-10-02;2026-10-02;-12.50;Shop;;';
+		const cafe = '2026-10-03;2026-10-03;-4.20;Cafe;;';
+		const text = (...lines: string[]) => ['Date;Value date;Amount;Text;Note;Status', ...lines, ''].join('\n');
+		const read = (lines: string[], read: CsvLayout, owned = true) =>
+			readCsvLayout(file(text(...lines)), [read], {owned, today: '2026-11-13'})?.statements.map(
+				({entriesSkipped, rows}) => [entriesSkipped, rows.map(({amount}) => amount)],
+			);
 
-		expect(read?.statements[0].rows).toHaveLength(rows);
-		expect(read?.statements[0].entriesSkipped).toBe(0);
-	});
-
-	it('refuse a file whose balance line no value date tells apart from a payment', () => {
-		const text = fixture('balance-synthetic.csv');
-		const layout: CsvLayout = {...BALANCE};
-		delete layout.balance;
-		const closing = `${text.trimEnd()}\n06/03/2026,Closing balance,,2122.40,2122.40\n`;
-
-		expect(ROWS_OF(layout, text)?.[0].rows).toHaveLength(4);
-		expect(ownedRefusal(closing, [layout])).toEqual({code: 'layout_not_recognized', layout: 'learned-balance'});
-	});
-
-	it('refuse a file whose balance line is cut short, and leave balance lines to built-in layouts as rows', () => {
-		const layout: CsvLayout = {
-			...HEADERLESS,
-			recognize: {header: ['Date', 'Value date', 'Amount', 'Text', 'Note']},
-			currency: {fixed: 'EUR'},
-			valueDate: 1,
-			amount: {kind: 'signed', column: 2},
-		};
-		const text = (balanceLine: string) =>
-			`Date;Value date;Amount;Text;Note\n${balanceLine}\n2026-10-02;2026-10-02;-12.50;Shop;\n`;
-
-		expect(ownedRefusal(text('2026-10-01;;900.00;Saldo finale'), [layout])).toEqual({
-			code: 'layout_not_recognized',
-			layout: 'learned-headerless',
+		it.each<{name: string; lines: string[]; columns?: Partial<CsvLayout>; rows: [number, string[]]}>([
+			{
+				name: 'leave out the first and last line, in any case and between stray punctuation',
+				lines: ['2026-10-01;;900.00;|Opening Balance:;;', shop, cafe, '2026-10-31;;883.30;CLOSING BALANCE;;'],
+				rows: [0, ['-12.50', '-4.20']],
+			},
+			{
+				name: 'read a longer text as a payment',
+				lines: ['2026-10-01;;900.00;Saldo finale fattura 12;;', shop],
+				rows: [0, ['900.00', '-12.50']],
+			},
+			{
+				name: 'read a line with a value date as a payment',
+				lines: ['2026-10-01;2026-10-01;900.00;Saldo finale;;', shop],
+				rows: [0, ['900.00', '-12.50']],
+			},
+			{
+				name: 'read a line that also names the other party as a payment',
+				lines: ['2026-10-01;;900.00;Closing balance;Example Person;', shop],
+				columns: {counterpartyName: 4},
+				rows: [0, ['900.00', '-12.50']],
+			},
+			{
+				name: 'leave out a line named in the column of the payer or the payee',
+				lines: ['2026-10-01;;900.00;;Opening balance;', shop, '2026-10-31;;-883.30;Closing balance;;'],
+				columns: {description: [], counterpartyName: {moneyIn: 4, moneyOut: 3}},
+				rows: [0, ['-12.50']],
+			},
+			{
+				name: 'skip a pending line as any pending row',
+				lines: [shop, '2026-10-05;;900.00;Closing balance;;Pending', cafe],
+				rows: [1, ['-12.50', '-4.20']],
+			},
+		])('$name', ({lines, columns, rows}) => {
+			expect(read(lines, {...layout, ...columns})).toEqual([rows]);
 		});
-		expect(
-			readCsvLayout(file(text('2026-10-01;;900.00;Saldo finale;')), [layout])?.statements[0].rows,
-		).toHaveLength(2);
+
+		it.each<{name: string; lines: string[]; columns?: Partial<CsvLayout>}>([
+			{name: 'stands between two rows', lines: [shop, '2026-10-05;;900.00;Closing balance;;', cafe]},
+			{
+				name: 'is not the only one without a value date',
+				lines: [shop, '2026-10-03;;-4.20;Cafe;;', '2026-10-31;;883.30;Closing balance;;'],
+			},
+			{
+				name: 'is in a file whose layout maps no value date',
+				lines: [shop, '2026-10-31;;883.30;Closing balance;;'],
+				columns: {valueDate: undefined},
+			},
+			{name: 'is cut short', lines: [shop, '2026-10-31;;883.30;Closing balance']},
+		])('refuse a file where such a line $name', ({lines, columns}) => {
+			expect(ownedRefusal(text(...lines), [{...layout, ...columns}])).toEqual({
+				code: 'layout_not_recognized',
+				layout: 'learned-headerless',
+			});
+		});
+
+		it('leave them as rows to a built-in layout', () => {
+			expect(read([shop, '2026-10-31;;883.30;Closing balance;;'], layout, false)).toEqual([
+				[0, ['-12.50', '883.30']],
+			]);
+		});
 	});
 
 	it("read the other party from the payer's columns on money in and the payee's on money out", () => {

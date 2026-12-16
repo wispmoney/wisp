@@ -5,6 +5,7 @@ import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES, buildLayout, mappingOf} from 
 import {LayoutAnswer, layoutAnswerSchema} from './mapper/layout-mapper.contract';
 import {validateCsvLayout} from './parsers/csv-layout';
 import {readCsvLayout} from './parsers/csv-layout-reader';
+import {parseFile} from './parsers/parse-file';
 import {sampleTable} from './parsers/table-sample';
 import {MAX_REQUEST_BYTES} from './runner/parse-runner.protocol';
 
@@ -563,6 +564,7 @@ describe('buildLayout', () => {
 		// The public sample this shape comes from has a stray `|` in each balance line.
 		const stray = file.toString('utf8').replace('1.240,50;', '1.240,50|;').replace('SALDO FINALE', '|SALDO FINALE');
 		expect(propose(Buffer.from(stray), answer).rows).toEqual(proposed.rows);
+		expect(parseFile(file, [proposed.layout]).statements.flatMap(({rows}) => rows)).toEqual(proposed.rows);
 	});
 
 	it('never saves a padded title or name line as the layout header, or as the header the proposal records', () => {

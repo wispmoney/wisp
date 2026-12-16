@@ -271,20 +271,7 @@ function readTable(
 ): CsvLayoutRead | 'severalAccounts' | null {
 	const end = records.length - (layout.skipAfter ?? 0);
 	if (end < start) return null;
-	const table = records.slice(start, end);
-	const width = rowWidthOf(table);
-	const textColumns = new Set(
-		[...layout.description, layout.counterpartyName].filter((column) => typeof column === 'number'),
-	);
-	// Not in a built-in layout: none writes balance lines, and a Wisp export's text may be the owner's own words.
-	const namedBalance = (cells: readonly TableCell[]) =>
-		!!options.owned &&
-		fitsRow(cells, layout, width) &&
-		isBalanceLineText([...textColumns].map((column) => cells[column]?.text ?? '').join(' '));
-	// A payment may carry the same name (a transfer of a `closing balance`): only an empty value date tells them apart.
-	const {valueDate} = layout;
-	if (valueDate === undefined && table.some(namedBalance)) return null;
-	const lines = table.filter((cells) => !namedBalance(cells) || (cells[valueDate!]?.text ?? '').trim() !== '');
+	const lines = records.slice(start, end);
 	const pending = (cells: readonly TableCell[]) =>
 		(layout.pendingColumn !== undefined && isPendingWord(cells[layout.pendingColumn]?.text ?? '')) ||
 		(layout.pendingSuffix !== undefined &&
@@ -293,12 +280,38 @@ function readTable(
 			PENDING_SUFFIXES.some((suffix) => (cells[column]?.text ?? '').trim().toLowerCase().endsWith(suffix)),
 		);
 	// A pending row is a row of the table all the same: one of another width is not skipped but refused.
-	const body = lines.filter((cells) => !pending(cells) || !fitsRow(cells, layout, width));
+	const width = rowWidthOf(lines);
+	const entries = lines.filter((cells) => !pending(cells) || !fitsRow(cells, layout, width));
+	// No built-in layout writes balance lines, and a Wisp export's text may be the owner's own words.
+	const wellFormed = entries.every((cells) => fitsRow(cells, layout, width));
+	const body = options.owned && wellFormed ? withoutBalanceLines(entries, layout) : entries;
+	if (!body) return null;
 	const statements = readRows(body, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
 	if (options.owned && !plausible(statements, options.today ?? new Date().toISOString().slice(0, 10))) return null;
-	if (statements.length > 0) statements[0].entriesSkipped = lines.length - body.length;
+	if (statements.length > 0) statements[0].entriesSkipped = lines.length - entries.length;
 	return {layout, statements, dateCheck: options.owned ? dateCheck(body, layout) : null};
+}
+
+/**
+ * The entries without the opening and closing balance (`isBalanceLineText`). A payment can carry the same name (a
+ * transfer of a `closing balance`), and some banks leave a payment's value date empty, so only a first or last line
+ * that alone has no value date is a balance. Null when a line could be either.
+ */
+function withoutBalanceLines(entries: readonly TableCell[][], layout: CsvLayout): readonly TableCell[][] | null {
+	const {valueDate} = layout;
+	const otherParty = layout.counterpartyName ?? [];
+	const textColumns = new Set([
+		...layout.description,
+		...(typeof otherParty === 'number' ? [otherParty] : Object.values(otherParty)),
+	]);
+	const valueDated = (cells: readonly TableCell[]) =>
+		valueDate !== undefined && (cells[valueDate]?.text ?? '').trim() !== '';
+	const named = (cells: readonly TableCell[]) =>
+		!valueDated(cells) && isBalanceLineText([...textColumns].map((column) => cells[column]?.text ?? '').join(' '));
+	if (!entries.some(named)) return entries;
+	const rows = entries.slice(named(entries[0]) ? 1 : 0, named(entries[entries.length - 1]) ? -1 : undefined);
+	return rows.every(valueDated) ? rows : null;
 }
 
 function plausible(statements: readonly NormalizedStatement[], today: string): boolean {
