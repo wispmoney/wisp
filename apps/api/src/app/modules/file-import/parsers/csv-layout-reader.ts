@@ -284,18 +284,23 @@ function readTable(
 		);
 	// A pending row is a row of the table all the same: one of another width is not skipped but refused.
 	const width = rowWidthOf(groups.map(([row]) => row));
-	// Read line by line: the text joined on would hide a pending marker at the end of the row's own.
-	const body = groups
-		.filter((lines) => !lines.some(pending) || !fitsRow(lines[0], layout, width))
-		.map((lines) => joined(lines, layout));
+	const body = groups.filter((lines) => !lines.some(pending) || !fitsRow(lines[0], layout, width));
 	const statements = readRows(body, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
 	if (options.owned && !plausible(statements, options.today ?? new Date().toISOString().slice(0, 10))) return null;
 	if (statements.length > 0) statements[0].entriesSkipped = groups.length - body.length;
-	return {layout, statements, dateCheck: options.owned ? dateCheck(body, layout) : null};
+	return {
+		layout,
+		statements,
+		dateCheck: options.owned
+			? dateCheck(
+					body.map(([row]) => row),
+					layout,
+				)
+			: null,
+	};
 }
 
-/** Each row with the continuation lines below it. */
 function withContinuations(lines: readonly TableCell[][], layout: CsvLayout): TableCell[][][] {
 	const groups: TableCell[][][] = [];
 	for (const line of lines) {
@@ -309,20 +314,6 @@ function withContinuations(lines: readonly TableCell[][], layout: CsvLayout): Ta
 
 function carriesOn(line: readonly TableCell[], {continuationColumn}: CsvLayout): boolean {
 	return continuationColumn !== undefined && onlyFilledColumn(line.map(({text}) => text)) === continuationColumn;
-}
-
-function joined([row, ...continuations]: readonly TableCell[][], layout: CsvLayout): TableCell[] {
-	const {continuationColumn: column} = layout;
-	if (column === undefined || continuations.length === 0) return row;
-	const text = [row, ...continuations]
-		.map((cells) => cells[column]?.text.trim())
-		.filter(Boolean)
-		.join(' ');
-	const cells = Array.from(
-		{length: Math.max(row.length, column + 1)},
-		(_, index): TableCell => row[index] ?? {text: '', number: false},
-	);
-	return cells.with(column, {text, number: false});
 }
 
 function plausible(statements: readonly NormalizedStatement[], today: string): boolean {
@@ -361,16 +352,17 @@ function dateCheck(body: readonly TableCell[][], layout: CsvLayout): CsvLayoutRe
 }
 
 function readRows(
-	records: readonly TableCell[][],
+	body: readonly TableCell[][][],
 	above: readonly TableCell[][],
 	layout: CsvLayout,
 	width: RowWidth,
 ): NormalizedStatement[] | 'severalAccounts' | null {
+	const records = body.map(([row]) => row);
 	let rows: ReadRow[];
 	try {
 		const lineIban = layout.accountIbanLine === undefined ? null : ibanOnLine(above[layout.accountIbanLine]);
 		const debitsNegative = writesDebitsNegative(records, layout);
-		rows = records.map((cells) => readRow(cells, layout, lineIban, debitsNegative, width));
+		rows = body.map((lines) => readRow(lines, layout, lineIban, debitsNegative, width));
 		// Rows that read but name more than one account would mix those accounts in one statement; a row naming none,
 		// such as a card statement's payment, names no other.
 		const {oneAccountColumn} = layout;
@@ -477,7 +469,7 @@ function rowWidthOf(rows: readonly (readonly TableCell[])[]): RowWidth {
 }
 
 function readRow(
-	row: readonly TableCell[],
+	[row, ...continuations]: readonly TableCell[][],
 	layout: CsvLayout,
 	lineIban: string | null,
 	debitsNegative: boolean,
@@ -524,7 +516,13 @@ function readRow(
 		stated && layout.balance?.when === 'before'
 			? {units: stated.units + amount.units, scale: stated.scale}
 			: stated;
-	const description = layout.description.map(textCell).filter(Boolean).join(' ');
+	const description = layout.description
+		.flatMap((column) => [
+			textCell(column),
+			...(column === layout.continuationColumn ? continuations.map((line) => line[column].text.trim()) : []),
+		])
+		.filter(Boolean)
+		.join(' ');
 
 	return {
 		iban,

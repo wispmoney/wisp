@@ -78,8 +78,6 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		continuationColumn !== null && onlyFilledColumn(row) === continuationColumn;
 	while (end < table.end && continues(records[end])) end++;
 	const rows = records.slice(table.start + firstRow, end).filter((row) => !continues(row));
-	// Without a line between two rows to show it, text below the last row may be its rest or a closing line.
-	const mayCarryOn = end < table.end && mayCarryOnRow(records[end], rows[rows.length - 1]);
 	const headerLine = table.start + firstRow - 1;
 	const above = records[headerLine];
 	// A padded line (a title, a holder's name) is never the header: a header's cells are sent as written.
@@ -90,6 +88,9 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		(firstRow > 0 || (text && above.length < columnCount && above.length >= Math.max(...rows.map(filledWidth))));
 	const start = hasHeader ? headerLine : table.start + firstRow;
 	const outside = rowsOfTable(rows, columnCount);
+	// Without a line between two rows to show it, a lone text below the last row may be its rest or a closing line.
+	const mayCarryOn =
+		end < table.end && onlyFilledColumn(records[end]) !== null && outside.fitsDateColumns(records[end]);
 	if (records.slice(end).some((row) => row.length === columnCount && outside.below(row))) return null;
 	const header = hasHeader ? records[headerLine].map((value) => value.replace(/\ufeff/g, '').trim()) : null;
 	return {
@@ -177,12 +178,6 @@ function continuationColumnOf(rows: readonly (readonly string[])[]): number | nu
 		(only, index) => only === null || (only === column && (rows[index - 1][column] ?? '').trim() !== ''),
 	);
 	return continued ? column : null;
-}
-
-/** Whether a line below the last row fills only a column that row has text in, other than the first, as a footer does. */
-function mayCarryOnRow(line: readonly string[], lastRow: readonly string[]): boolean {
-	const column = onlyFilledColumn(line);
-	return column !== null && column > 0 && (lastRow[column] ?? '').trim() !== '';
 }
 
 function filledWidth(cells: readonly string[]): number {

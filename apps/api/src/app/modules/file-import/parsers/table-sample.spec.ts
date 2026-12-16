@@ -451,23 +451,43 @@ describe('sampleTable', () => {
 		).toBeNull();
 	});
 
-	it('counts a line below the last row that could carry it on as a row, so its text is never dropped', () => {
-		const file = (last: string) =>
-			Buffer.from(
-				[
-					'Date;Note;Text;Amount;Currency;Type;Branch',
-					'2026-10-02;Example;Shop;-12.50;EUR;Card;Main',
-					'2026-10-05;;Transfer;-4.20;EUR;;',
-					last,
-					'',
-				].join('\n'),
-			);
+	it.each([
+		{
+			name: 'carries on its text',
+			last: '2026-10-05;;Transfer;-4.20;EUR;;',
+			below: ';;To: Example;;;;',
+			rowsBelow: 1,
+		},
+		{name: 'holds the only text', last: '2026-10-05;;;-4.20;EUR;;', below: ';;To: Example;;;;', rowsBelow: 1},
+		{
+			name: 'stands beside another',
+			last: '2026-10-05;;Transfer;-4.20;EUR;;',
+			below: ';Closing;Example;;;;',
+			rowsBelow: 0,
+		},
+		{
+			name: 'has a word in the date column, as a footer does',
+			last: '2026-10-05;;Transfer;-4.20;EUR;;',
+			below: 'Example closing line;;;;;;',
+			rowsBelow: 0,
+		},
+	])('counts a lone text below the last row as $rowsBelow rows when it $name', ({last, below, rowsBelow}) => {
+		const text = [
+			'Date;Note;Text;Amount;Currency;Type;Branch',
+			'2026-10-02;Example;Shop;-12.50;EUR;Card;Main',
+			last,
+			below,
+			'',
+		].join('\n');
 
-		expect(sampleTable(file(';;To: Example;;;;'))).toMatchObject({rowsBelow: 1, rowCount: 2});
-		// A closing line fills the first column, or one the last row leaves empty.
-		for (const closing of ['Example closing line;;;;;;', ';Example closing line;;;;;']) {
-			expect(sampleTable(file(closing))?.rowsBelow).toBe(0);
-		}
+		expect(sampleTable(Buffer.from(text))).toMatchObject({rowsBelow, skipAfter: 1, rowCount: 2});
+	});
+
+	it('counts a lone text below the last row as a row in a table whose first column holds text', () => {
+		const text =
+			'Text;Date;Amount;Currency\nShop;2026-10-02;-12.50;EUR\nTransfer;2026-10-05;-4.20;EUR\nTo: Example;;;\n';
+
+		expect(sampleTable(Buffer.from(text))).toMatchObject({rowsBelow: 1, rowCount: 2});
 	});
 
 	it('reads a sparse row at either end of the table as a row, not as padding', () => {

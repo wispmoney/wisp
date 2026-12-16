@@ -552,14 +552,14 @@ describe("an owner's saved layouts", () => {
 	});
 
 	it('join the lines that carry on a row to its description, and skip a pending row with its lines', () => {
-		const layout: CsvLayout = {...HEADERLESS, pendingColumn: 2, continuationColumn: 3};
+		const layout: CsvLayout = {...HEADERLESS, counterpartyName: 3, pendingColumn: 2, continuationColumn: 3};
 		const read = (...lines: string[]) =>
 			readCsvLayout(file([...lines, ''].join('\n')), [layout], {
 				owned: true,
 				today: '2026-11-13',
 			})?.statements.map(({entriesSkipped, rows}) => [
 				entriesSkipped,
-				rows.map(({amount, description}) => [amount, description]),
+				rows.map(({amount, counterpartyName, description}) => [amount, counterpartyName, description]),
 			]);
 
 		expect(
@@ -579,8 +579,8 @@ describe("an owner's saved layouts", () => {
 			[
 				3,
 				[
-					['-12.50', 'Transfer To: Example Landlord Ref: 10/2026'],
-					['2500.00', 'Salary'],
+					['-12.50', 'Transfer', 'Transfer To: Example Landlord Ref: 10/2026'],
+					['2500.00', 'Salary', 'Salary'],
 				],
 			],
 		]);
