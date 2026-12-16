@@ -80,7 +80,11 @@ function extractTransferPayeeName(description: string | null, direction: string)
 /** Whether the merchant key comes from a "Transfer to/from" description, which names a person, not a merchant. */
 export function isTransferDescriptionMerchantKey(transaction: MerchantKeyText): boolean {
 	const description = normalizeBankTransactionText(transaction.description);
-	return !getEntityName(transaction, description) && /^transfer (?:to|from)\s+\S/i.test(description ?? '');
+	return !getEntityName(transaction, description) && isTransferDescription(description);
+}
+
+export function isTransferDescription(description: string | null | undefined): boolean {
+	return /^transfer (?:to|from)\s+\S/i.test(normalizeBankTransactionText(description) ?? '');
 }
 
 // A card merchant comes first, then an explicitly collected business, then the counterparty without its processor tail.

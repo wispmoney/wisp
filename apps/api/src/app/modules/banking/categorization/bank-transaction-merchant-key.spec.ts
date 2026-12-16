@@ -13,7 +13,7 @@ it.each([
 	['EXPENSE:example b.v.*exampletown', ['EXPENSE:example b.v.', 'EXPENSE:example']],
 	['INCOME:example *music', ['INCOME:example']],
 	['EXPENSE:the example shop', ['EXPENSE:the example']],
-	['EXPENSE:example shop-north/pier', ['EXPENSE:example shop-north', 'EXPENSE:example shop', 'EXPENSE:example']],
+	['EXPENSE:example-shop/north, pier', ['EXPENSE:example-shop/north', 'EXPENSE:example-shop', 'EXPENSE:example']],
 	['EXPENSE:exampleshop', []],
 	[
 		'EXPENSE:a b c d e f g h i j k l m n',

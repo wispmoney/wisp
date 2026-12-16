@@ -188,7 +188,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			...input(),
 			ownerBank: {name: 'Example Bank', country: 'NL'},
 			relatedMerchant: {
-				name: 'example shop',
+				name: 'example shop ref [REDACTED]',
 				payments: [{category: 'EATING_OUT' as const, source: 'MANUAL' as const, sameAccount: true, count: 2}],
 			},
 			counterpartyHistory: [

@@ -27,7 +27,7 @@ import {
 	getLeadingMerchantKeys,
 	getMerchantKeyName,
 	getMerchantKeysForName,
-	isTransferDescriptionMerchantKey,
+	isTransferDescription,
 } from './bank-transaction-merchant-key';
 import type {ClaimedTransaction} from './categorization-row-store.service';
 import {counterpartyPaymentSql} from './category-fields';
@@ -69,15 +69,18 @@ type RelatedMerchantRow = {
 	category: BankTransactionCategory;
 	source: 'MANUAL' | 'HISTORY' | 'AI';
 	description: string | null;
-	counterpartyName: string | null;
+	transactionStatus: string | null;
 	date: string;
 };
 
 const MIN_AI_RELATED_PAYMENTS = 2;
 
-/** A transfer's payee is a person, and a person and a business can share the start of a name. */
-function isPaymentToPerson(row: RelatedMerchantRow): boolean {
-	return row.category === 'TRANSFER_IN' || row.category === 'TRANSFER_OUT' || isTransferDescriptionMerchantKey(row);
+/** Whether a payment says something about the merchants whose names start with its own. */
+function isRelatedEvidence({category, description, transactionStatus}: RelatedMerchantRow): boolean {
+	// A transfer's payee is a person, and a person and a business can share the start of a name.
+	if (category === 'TRANSFER_IN' || category === 'TRANSFER_OUT' || isTransferDescription(description)) return false;
+	// A card hold can stay beside its booked payment, which would count one purchase twice.
+	return transactionStatus?.trim().toUpperCase() !== 'PDNG';
 }
 
 export function transactionDateSql(alias = 'transaction'): string {
@@ -176,7 +179,7 @@ export class CategorizationContextLoader {
 		for (const {transaction} of batch) {
 			const accountId = transaction.bankAccount?.bankConnection?.accountId;
 			const ownDate = ownTransactionDate(transaction);
-			if (!accountId || !ownDate || !transaction.merchantKey || isTransferDescriptionMerchantKey(transaction))
+			if (!accountId || !ownDate || !transaction.merchantKey || isTransferDescription(transaction.description))
 				continue;
 			const keys = getLeadingMerchantKeys(transaction.merchantKey);
 			if (keys.length === 0) continue;
@@ -190,7 +193,14 @@ export class CategorizationContextLoader {
 					const ownDates = entries.map(({ownDate}) => ownDate).sort();
 					const rows = await this.loadRelatedMerchantRows(
 						accountId,
-						[...new Set(entries.flatMap(({transaction, keys}) => [transaction.merchantKey!, ...keys]))],
+						[
+							...new Set(
+								entries.flatMap(({transaction, keys}) => [
+									...counterpartyMerchantKeys(transaction),
+									...keys,
+								]),
+							),
+						],
 						{
 							from: monthsBefore(ownDates[0], COUNTERPARTY_HISTORY_MONTHS),
 							to: ownDates[ownDates.length - 1],
@@ -200,10 +210,11 @@ export class CategorizationContextLoader {
 						const from = monthsBefore(ownDate, COUNTERPARTY_HISTORY_MONTHS);
 						const earlier = rows.filter(({date}) => date >= from && date <= ownDate);
 						// `counterpartyHistory` is capped, so rows in review can crowd the merchant's own category out of it.
-						if (earlier.some(({merchantKey}) => merchantKey === transaction.merchantKey)) continue;
+						const ownKeys = counterpartyMerchantKeys(transaction);
+						if (earlier.some(({merchantKey}) => ownKeys.includes(merchantKey))) continue;
 						for (const key of keys) {
 							const payments = toRelatedPayments(
-								earlier.filter((row) => row.merchantKey === key && !isPaymentToPerson(row)),
+								earlier.filter((row) => row.merchantKey === key && isRelatedEvidence(row)),
 								transaction.bankAccountId,
 							);
 							const name = toHistoryNote({
@@ -230,28 +241,24 @@ export class CategorizationContextLoader {
 		{from, to}: {from: string; to: string},
 	): Promise<RelatedMerchantRow[]> {
 		const date = transactionDateSql();
-		return (
-			this.ownerHistoryQuery(accountId)
-				.select('transaction.merchantKey', 'merchantKey')
-				.addSelect('transaction.bankAccountId', 'bankAccountId')
-				.addSelect('transaction.category', 'category')
-				.addSelect('transaction.categorySource', 'source')
-				.addSelect('transaction.description', 'description')
-				.addSelect('transaction.counterpartyName', 'counterpartyName')
-				.addSelect(`${date}::text`, 'date')
-				// A card hold can stay beside its booked payment, which would count one purchase twice.
-				.andWhere(`UPPER(transaction."transactionStatus") IS DISTINCT FROM 'PDNG'`)
-				.andWhere('transaction."merchantKey" IN (:...relatedMerchantKeys)', {relatedMerchantKeys: merchantKeys})
-				.andWhere('transaction."categoryStatus" = :completed', {completed: 'COMPLETED'})
-				.andWhere('transaction."categorySource" IN (:...relatedSources)', {
-					relatedSources: ['MANUAL', 'HISTORY', 'AI'],
-				})
-				.andWhere('transaction.category IN (:...relatedCategories)', {
-					relatedCategories: REUSABLE_MANUAL_CATEGORIES,
-				})
-				.andWhere(`${date} BETWEEN :relatedFrom AND :relatedTo`, {relatedFrom: from, relatedTo: to})
-				.getRawMany<RelatedMerchantRow>()
-		);
+		return this.ownerHistoryQuery(accountId)
+			.select('transaction.merchantKey', 'merchantKey')
+			.addSelect('transaction.bankAccountId', 'bankAccountId')
+			.addSelect('transaction.category', 'category')
+			.addSelect('transaction.categorySource', 'source')
+			.addSelect('transaction.description', 'description')
+			.addSelect('transaction.transactionStatus', 'transactionStatus')
+			.addSelect(`${date}::text`, 'date')
+			.andWhere('transaction."merchantKey" IN (:...relatedMerchantKeys)', {relatedMerchantKeys: merchantKeys})
+			.andWhere('transaction."categoryStatus" = :completed', {completed: 'COMPLETED'})
+			.andWhere('transaction."categorySource" IN (:...relatedSources)', {
+				relatedSources: ['MANUAL', 'HISTORY', 'AI'],
+			})
+			.andWhere('transaction.category IN (:...relatedCategories)', {
+				relatedCategories: REUSABLE_MANUAL_CATEGORIES,
+			})
+			.andWhere(`${date} BETWEEN :relatedFrom AND :relatedTo`, {relatedFrom: from, relatedTo: to})
+			.getRawMany<RelatedMerchantRow>();
 	}
 
 	private async loadSameAmountPayments(

@@ -488,12 +488,13 @@ describe('Bank transaction categorization integration', () => {
 			past('Example Rides', '2026-08-04', {category: 'TRANSPORTATION'}),
 			past('Example Rides', '2026-08-05', {category: 'TRANSPORTATION', categorySource: 'MANUAL'}),
 			...pair('Example Rides', '2026-08-06', {category: 'NEEDS_REVIEW'}),
+			...pair('Example Rides', '2026-08-06', {category: 'HEALTH', categoryStatus: 'PENDING'}),
 			...pair('Example Rides', '2026-09-11', {category: 'TRAVEL'}),
 			...pair('Example Rides', '2024-09-01', {category: 'INSURANCE'}),
 			...pair('Example Rides', '2026-08-07', {amount: '9.00', creditDebitIndicator: 'CRDT', category: 'REFUND'}),
 			past('Example Rides', '2026-08-08', {category: 'SERVICES', transactionStatus: 'PDNG'}),
 			past('Example Rides', '2026-08-08', {category: 'SERVICES', amount: '-9.50'}),
-			past('Example Rides B.V.*Exampletown', '2026-09-01', {category: 'NEEDS_REVIEW'}),
+			...pair('Example Rides B.V.*Exampletown', '2026-09-01', {category: 'NEEDS_REVIEW'}),
 			...pair('Example Market', '2026-08-01', {category: 'GROCERIES'}),
 			...pair('Example Market North', '2026-08-02', {category: 'SHOPPING'}),
 			past('Example Market North', '2026-08-03', {category: 'TRAVEL'}),
@@ -502,8 +503,24 @@ describe('Bank transaction categorization integration', () => {
 			...pair('Example Bakery', '2026-08-01', {category: 'GROCERIES'}),
 			past('Example Bakery Station', '2026-07-01', {category: 'EATING_OUT', amount: '-3.00'}),
 			...Array.from({length: 6}, () => past('Example Bakery Station', '2026-08-01', {category: 'NEEDS_REVIEW'})),
+			...pair('Example Florist', '2026-08-01', {category: 'SHOPPING'}),
+			past('Example Florist Station', '2026-07-01', {
+				amount: '9.00',
+				creditDebitIndicator: 'CRDT',
+				category: 'REFUND',
+			}),
+			...Array.from({length: 4}, () =>
+				past('Example Florist Station', '2026-08-01', {
+					amount: '9.00',
+					creditDebitIndicator: 'CRDT',
+					category: 'NEEDS_REVIEW',
+				}),
+			),
 			...pair('Example Friend', '2026-08-01', {category: 'TRANSFER_OUT'}),
-			...pair('Transfer to Example Person', '2026-08-01', {category: 'GIFTS_AND_DONATIONS'}),
+			...pair('Transfer to Example Person', '2026-08-01', {
+				counterpartyName: 'Example Person',
+				category: 'GIFTS_AND_DONATIONS',
+			}),
 			past('Example Kiosk Ref 12345678', '2026-08-01', {category: 'SHOPPING', categorySource: 'MANUAL'}),
 		]);
 		const [branch, nestedBranch, pickedOnce, ...withoutRelated] = await fixtures.createTransactions(bankAccount, [
@@ -511,6 +528,7 @@ describe('Bank transaction categorization integration', () => {
 			waiting('Example Market North Pier 7'),
 			waiting('Example Kiosk Ref 12345678 Central'),
 			waiting('Example Bakery Station'),
+			waiting('Example Florist Station'),
 			waiting('Example Person Plumbing'),
 			waiting('Example Friend Senior', {bookingDate: '2024-08-20', valueDate: '2024-08-20'}),
 			waiting('Example Friend Junior'),
