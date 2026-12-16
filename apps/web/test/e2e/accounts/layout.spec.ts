@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {BankAccountJoinCandidate, BankConnection, BankImportSummary} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
@@ -16,10 +16,12 @@ import {
   expectNoHorizontalOverflow,
   expectPanelBesideCard,
   expectTheme,
+  fieldTextStart,
   pageScroller,
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
+import {overSettings} from '../../utils/settings';
 
 const DAY = 24 * 60 * 60 * 1000;
 const account = MOCK_CONNECTION.bankAccounts[0];
@@ -423,6 +425,50 @@ test.describe('accounts layout', () => {
           fullPage: width > 640,
         });
 
+        const linedUp = async (label: 'Name' | 'Bank', role: 'textbox' | 'combobox') => {
+          const type = panel
+            .locator('dl > div')
+            .filter({has: page.getByRole('term').getByText('Type', {exact: true})});
+          await animationsSettled(panel);
+          const value = (await boxOf(type.getByRole('definition'))).x;
+          const text = await fieldTextStart(panel.getByRole(role, {name: label}));
+          expect(Math.abs(text - value), `${name}: ${label} text`).toBeLessThan(1);
+        };
+        const clearUntilUsed = async (field: Locator) => {
+          // The colours don't depend on the data, and this test is near its time limit.
+          if (name === 'demo') return;
+          const clear = 'rgba(0, 0, 0, 0)';
+          const grey = await page.evaluate(() => {
+            const probe = document.body.appendChild(document.createElement('div'));
+            probe.style.backgroundColor = 'var(--muted)';
+            const color = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return color;
+          });
+          await page.mouse.move(0, 0);
+          await expect(field).toHaveCSS('background-color', clear);
+          if (width >= 1024) {
+            await field.hover();
+            await expect(field).toHaveCSS('background-color', grey);
+            await page.mouse.move(0, 0);
+            await expect(field).toHaveCSS('background-color', clear);
+          }
+          await page.keyboard.press('Tab');
+          await field.focus();
+          await expect(field).toHaveCSS('background-color', grey);
+          await field.blur();
+        };
+        await clearUntilUsed(panel.getByRole('textbox', {name: 'Name'}));
+        await linedUp('Name', 'textbox');
+        await atLargeText(page, () => linedUp('Name', 'textbox'));
+        const fromFile = accounts.find(({balanceSource}) => balanceSource === 'file')!;
+        await page.goto(`/accounts?accountId=${fromFile.id}`);
+        await expect(panel.getByRole('combobox', {name: 'Bank'})).toBeVisible();
+        await animationsSettled(panel);
+        await clearUntilUsed(panel.getByRole('combobox', {name: 'Bank'}));
+        await linedUp('Bank', 'combobox');
+        await atLargeText(page, () => linedUp('Bank', 'combobox'));
+
         await page.goto('/settings/data');
         const importRows = page.getByTestId('bank-import-row');
         await expect(importRows).toHaveCount(data.imports.length);
@@ -435,8 +481,9 @@ test.describe('accounts layout', () => {
         }
         await expectNoHorizontalOverflow(page);
         await importRows.first().click();
-        const summary = page.getByRole('dialog').getByTestId('bank-import-summary');
+        const summary = overSettings(page).getByTestId('bank-import-summary');
         await expect(summary).toBeVisible();
+        await animationsSettled(summary);
         const summaryBox = await boxOf(summary);
         for (const part of await summary.locator('dd, li').all()) {
           const box = await boxOf(part);
@@ -494,7 +541,7 @@ test.describe('accounts layout', () => {
         const [totalBox, attentionBox, rowBox] = await Promise.all([
           boxOf(total),
           boxOf(attention),
-          boxOf(page.locator('main header')),
+          boxOf(page.getByTestId('page-title-row')),
         ]);
         expect(totalBox.x).toBeGreaterThan(attentionBox.x + attentionBox.width);
         expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);

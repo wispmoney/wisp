@@ -6,6 +6,7 @@ import {formatBankTransactionLocation, normalizeBankTransactionLocation} from '.
 import {normalizeBankTransactionType} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {truncate} from '../banking.utils';
+import {countryNameFromAlpha3} from '../country-name';
 import {
 	BankTransactionCategorizationInput,
 	CATEGORIZATION_HASHED_FIELDS,
@@ -51,6 +52,45 @@ const LONG_NUMERIC_IDENTIFIER_PATTERN = /\b\d{6,}\b/g;
 const REDACTED_IDENTIFIER_LABEL_PATTERN =
 	/\b(?:iban|bic|swift|account|acct|rekening|reference|ref|order|invoice|mandate|identifier|id|pas|nr|card|phone|telephone|mobile|tel|fax)\b(?:\s+(?:no\.?|number|num|nr\.?))?\s*[:#=_-]?\s*\[REDACTED\]/gi;
 const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
+// After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees.
+const COUNTRY_LABEL_PATTERN = /(?:^|[,\s])Land\s*:\s*/i;
+// A name such as "Example Land: The 2nd Floor" has no amount right after the three letters.
+const COUNTRY_TAIL_PATTERN =
+	/(?:^|[,\s])Land\s*:\s*[A-Z]{3}(?:\s*$|\s+(?:[A-Z]{3}\s?)?[-+−]?[.,]?(?:\d[\d.,]*(?![\d.,\p{L}])|\[REDACTED\]).*$)/iu;
+// "1 EUR=1.0948 USD" and the fees after it.
+const EXCHANGE_RATE_TAIL_PATTERN = /\b\d+\s?[A-Z]{3}\s?=.*$/;
+const GROUPED_DIGITS = String.raw`\d+(?:[ '’]\d{3}(?!\d))*`;
+// An amount, rate, fee or date, whatever stands beside it: merchant names hardly ever hold a decimal number. Identifier
+// redaction can have taken one side of the point already.
+const DECIMAL_NUMBER_PATTERN = new RegExp(
+	String.raw`(?:${GROUPED_DIGITS}|(?<![\p{L}\d]))(?:[.,](?:\d+|\[REDACTED\]))+`,
+	'gu',
+);
+// Codes that are also words or names in merchant names ("24/7 ALL ACCESS", "TOP 40"); their amounts are printed with decimals.
+const WORD_CURRENCY_CODES = new Set([
+	'ALL',
+	'BAM',
+	'BOB',
+	'COP',
+	'CUP',
+	'GEL',
+	'MAD',
+	'MOP',
+	'PEN',
+	'RON',
+	'SOS',
+	'TOP',
+	'TRY',
+]);
+const CURRENCY = `(?:${Intl.supportedValuesOf('currency')
+	.filter((code) => !WORD_CURRENCY_CODES.has(code))
+	.join('|')})`;
+// A currency between two numbers takes both, since either can be the amount.
+const WHOLE_AMOUNT_PATTERN = new RegExp(
+	String.raw`(?:${GROUPED_DIGITS}\s?)?(?:(?<!\p{L})${CURRENCY}|\p{Sc})\s?[:=]?\s?[-+−]?[.,]?${GROUPED_DIGITS}|${GROUPED_DIGITS}\s?(?:${CURRENCY}\b|\p{Sc})`,
+	'giu',
+);
+const CURRENCY_PATTERN = new RegExp(String.raw`\b${CURRENCY}\b|\p{Sc}`, 'gu');
 
 type BankTransactionCategorizationTransaction = Pick<
 	BankTransaction,
@@ -117,10 +157,13 @@ export function toCategorizationSearch(
 	const merchantDetails = getWebSearchMerchantDetails(input);
 	const merchantName = sanitizeWebSearchMerchantName(merchantDetails.merchantName);
 	if (!merchantName) return null;
-	const merchantLocation = sanitizeWebSearchMerchantName(merchantDetails.merchantLocation);
+	const place = sanitizeWebSearchMerchantName(merchantDetails.merchantLocation);
+	const {merchantCountry} = merchantDetails;
+	const merchantLocation = [place, merchantCountry].filter(Boolean).join(' ') || null;
 	const searchTerms = [
 		merchantName,
-		merchantLocation && !containsSearchTerm(merchantName, merchantLocation) ? merchantLocation : null,
+		place && !containsSearchTerm(merchantName, place) ? place : null,
+		merchantCountry,
 	].filter(Boolean);
 	const searchQuery =
 		truncate(searchTerms.join(' '), BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH) ?? merchantName;
@@ -143,6 +186,7 @@ export function toMerchantIdentificationName(input: BankTransactionCategorizatio
 function getWebSearchMerchantDetails(input: BankTransactionCategorizationInput): {
 	merchantName: string | null;
 	merchantLocation: string | null;
+	merchantCountry: string | null;
 } {
 	const counterpartyName = normalizeNullableText(input.counterpartyName);
 	const description = normalizeNullableText(input.description);
@@ -150,12 +194,16 @@ function getWebSearchMerchantDetails(input: BankTransactionCategorizationInput):
 		counterpartyName ??
 		(description ? getBankTransactionDisplayDescription({description, counterpartyName: null}) : null) ??
 		normalizeNullableText(input.bankTransactionDescription);
-	const merchantLocation =
-		formatBankTransactionLocation(input.merchantLocation) ??
-		description?.match(CARD_LOCATION_PATTERN)?.[1]?.trim() ??
-		null;
+	const providerLocation = formatBankTransactionLocation(input.merchantLocation);
+	if (providerLocation) return {merchantName, merchantLocation: providerLocation, merchantCountry: null};
+	const [place, afterLabel] =
+		description?.replace(/\s+/g, ' ').match(CARD_LOCATION_PATTERN)?.[1]?.split(COUNTRY_LABEL_PATTERN) ?? [];
 
-	return {merchantName, merchantLocation};
+	return {
+		merchantName,
+		merchantLocation: normalizeNullableText(place),
+		merchantCountry: countryNameFromAlpha3(afterLabel?.match(/^[A-Z]{3}\b/i)?.[0] ?? ''),
+	};
 }
 
 /**
@@ -264,16 +312,23 @@ function sanitizeWebSearchMerchantName(
 				.replace(EMAIL_PATTERN, ' ')
 				.replace(DOMAIN_PATTERN, (domain) => domain.replace(/\/.*$/, ''))
 		: normalized.replace(URL_PATTERN, ' ').replace(EMAIL_PATTERN, ' ').replace(DOMAIN_PATTERN, ' ');
-	const sanitized = withoutAddresses
+	const singleSpaced = withoutAddresses.replace(/\s+/g, ' ');
+	const redacted = singleSpaced
+		.replace(COUNTRY_TAIL_PATTERN, ' ')
+		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ')
 		.replace(IBAN_PATTERN, ' ')
 		.replace(LABELED_MIXED_ALPHANUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(LABELED_NUMERIC_MIXED_IDENTIFIER_PATTERN, ' ')
 		.replace(LABELED_GROUPED_NUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(LABELED_IDENTIFIER_PATTERN, ' ')
 		.replace(REDACTED_IDENTIFIER_LABEL_PATTERN, ' ')
-		.replace(/\[REDACTED\]/gi, ' ')
 		.replace(FORMATTED_NUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(UNLABELED_ALPHANUMERIC_IDENTIFIER_PATTERN, ' ')
+		.replace(DECIMAL_NUMBER_PATTERN, ' ')
+		.replace(WHOLE_AMOUNT_PATTERN, ' ');
+	// A currency is bank text only where a number went; a name such as "SEK Travel" keeps it.
+	const sanitized = (redacted === singleSpaced ? singleSpaced : redacted.replace(CURRENCY_PATTERN, ' '))
+		.replace(/\[REDACTED\]/gi, ' ')
 		.replace(LONG_DIGIT_PATTERN, ' ')
 		.replace(/(?:^|\s)\.{1,}(?=\s|$)/g, ' ')
 		.replace(/[,:;|]+/g, ' ')

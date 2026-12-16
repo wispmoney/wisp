@@ -25,7 +25,7 @@ export function PeriodPicker({
     <ScrollArea
       ref={ref}
       type='auto'
-      className='-mx-(--page-inset) has-[[data-orientation=horizontal][data-state=visible]]:pb-3'
+      className='-mx-(--page-inset) has-[[data-orientation=horizontal][data-state=visible]]:pb-3 max-sm:pointer-fine:pb-3'
       viewportProps={{className: 'px-(--page-inset)'}}
     >
       <ToggleGroup

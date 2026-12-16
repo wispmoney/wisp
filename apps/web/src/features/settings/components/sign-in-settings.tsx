@@ -1,48 +1,73 @@
+import {format, parseISO} from 'date-fns';
 import {useRef, useState} from 'react';
 
-import {useTwoFactorEnabled} from '@/hooks/use-current-account';
+import {PropertyList} from '@/components/shared/property-list';
+import {useCurrentAccount, useTwoFactorEnabled} from '@/hooks/use-current-account';
 
-import {PasswordChangeDialog} from './password-change/password-change-dialog';
-import {SettingsGroup, SettingsList, SettingsRowButton} from './settings-group';
+import {ChangeRow} from './change-row';
+import {PasswordChangeForm} from './password-change/password-change-form';
 import {TwoFactorDisableDialog} from './two-factor/two-factor-disable-dialog';
-import {TwoFactorSetupDialog} from './two-factor/two-factor-setup-dialog';
+import {TwoFactorSetupForm} from './two-factor/two-factor-setup-form';
+import {useSettingsForm} from './use-settings-form';
 
 export function SignInSettings() {
   const twoFactorEnabled = useTwoFactorEnabled();
-  // Which dialog opened is fixed at opening: turning two-factor authentication on flips the row while its backup codes still show.
-  const [dialog, setDialog] = useState<'setup' | 'disable'>('setup');
-  const [open, setOpen] = useState(false);
+  const passwordChangedAt = useCurrentAccount({skipFetch: true}).currentAccount?.passwordChangedAt;
+  const form = useSettingsForm();
+  const [disabling, setDisabling] = useState(false);
   const [opening, setOpening] = useState(0);
-  const row = useRef<HTMLButtonElement>(null);
+  const twoFactorButton = useRef<HTMLButtonElement>(null);
 
-  const changeOpen = (nextOpen: boolean) => {
-    setOpen(nextOpen);
-    if (!nextOpen) row.current?.focus();
+  const changeDisabling = (open: boolean) => {
+    setDisabling(open);
+    if (!open) twoFactorButton.current?.focus();
   };
 
   return (
-    <SettingsGroup id='sign-in-heading' title='Login'>
-      <SettingsList>
-        <PasswordChangeDialog
-          trigger={<SettingsRowButton label='Password' data-testid='change-password-button' />}
-        />
-        <SettingsRowButton
-          ref={row}
-          label='Two-factor authentication'
-          value={twoFactorEnabled ? <span className='text-success'>On</span> : 'Off'}
+    <>
+      <PropertyList>
+        <ChangeRow
+          id='setting-password'
+          label='Password'
+          data-testid='change-password-button'
+          onChange={(event) =>
+            form.open(
+              {title: 'Change password', content: <PasswordChangeForm />},
+              event.currentTarget,
+            )
+          }
+        >
+          {passwordChangedAt ? (
+            `Last changed ${format(parseISO(passwordChangedAt), 'd MMM yyyy')}`
+          ) : (
+            <span aria-hidden='true' className='tracking-widest text-muted-foreground'>
+              ••••••••
+            </span>
+          )}
+        </ChangeRow>
+        <ChangeRow
+          id='setting-two-factor'
+          label='Two-factor'
+          action={twoFactorEnabled ? 'Turn off' : 'Turn on'}
+          actionLabel={`${twoFactorEnabled ? 'Turn off' : 'Turn on'} two-factor authentication`}
+          actionRef={twoFactorButton}
           data-testid='two-factor-button'
-          onClick={() => {
-            setOpening((count) => count + 1);
-            setDialog(twoFactorEnabled ? 'disable' : 'setup');
-            setOpen(true);
+          onChange={(event) => {
+            if (twoFactorEnabled) {
+              setOpening((count) => count + 1);
+              setDisabling(true);
+            } else {
+              form.open(
+                {title: 'Two-factor setup', content: <TwoFactorSetupForm />},
+                event.currentTarget,
+              );
+            }
           }}
-        />
-      </SettingsList>
-      {dialog === 'setup' ? (
-        <TwoFactorSetupDialog key={opening} open={open} onOpenChange={changeOpen} />
-      ) : (
-        <TwoFactorDisableDialog key={opening} open={open} onOpenChange={changeOpen} />
-      )}
-    </SettingsGroup>
+        >
+          <span data-testid='two-factor-state'>{twoFactorEnabled ? 'On' : 'Off'}</span>
+        </ChangeRow>
+      </PropertyList>
+      <TwoFactorDisableDialog key={opening} open={disabling} onOpenChange={changeDisabling} />
+    </>
   );
 }

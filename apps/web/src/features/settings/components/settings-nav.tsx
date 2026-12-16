@@ -1,162 +1,140 @@
 import {Link} from '@tanstack/react-router';
 import {ChartColumn, ChevronRight, LogOut} from 'lucide-react';
 
-import {buttonVariants} from '@/components/ui/button';
-import {SupportBanner} from '@/features/support/components/support-banner';
+import {GROUP_LINE, GROUP_TITLE} from '@/components/shared/property-list';
+import {SidebarMenuButton} from '@/components/ui/sidebar';
 import {useIsOperator} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
 import {cn} from '@/utils/cn';
 
 import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
+import type {SettingsView} from '../utils/settings-address';
 
-/** Pages to read, which open in a new tab as the website's pages will. */
-const DOCUMENT_LINKS = [
-  {href: '/help', label: 'Help'},
-  {href: '/privacy', label: 'Privacy notice'},
-  {href: '/terms', label: 'Terms'},
-] as const;
-
-/** Help, the privacy notice and Terms, in a new tab: small links on desktop, one row of full-width buttons on phones. */
-function DocumentLinks({className, buttons = false}: {className?: string; buttons?: boolean}) {
+/** Opens a section in place, keeping the page underneath: Back closes Settings rather than walking through sections. */
+function SectionLink({
+  section,
+  current,
+  ...props
+}: {
+  section: SettingsSection;
+  className?: string;
+  current?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <ul
-      aria-label='About Wisp'
-      className={cn(buttons ? 'grid grid-cols-3 gap-2' : 'flex flex-wrap gap-x-4', className)}
-    >
-      {DOCUMENT_LINKS.map(({href, label}) => (
-        <li key={href}>
-          <a
-            href={href}
-            target='_blank'
-            rel='noreferrer'
-            className={
-              buttons
-                ? cn(
-                    buttonVariants({variant: 'ghost'}),
-                    'h-11 w-full px-1 text-body-small text-muted-foreground',
-                  )
-                : 'inline-flex min-h-8 items-center text-body-small text-muted-foreground underline decoration-muted underline-offset-4 hover:text-foreground hover:decoration-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center'
-            }
-          >
-            {label}
-            <span className='sr-only'> (opens in a new tab)</span>
-          </a>
-        </li>
-      ))}
-    </ul>
+    <Link
+      to='.'
+      search={(previous: Record<string, unknown>) => ({...previous, settings: section.key})}
+      mask={{to: section.to}}
+      state={(previous) => previous}
+      replace
+      resetScroll={false}
+      aria-current={current ? 'page' : undefined}
+      {...props}
+    />
   );
 }
 
-const COMING_SOON = <span className='ml-auto text-label text-muted-foreground'>Coming soon</span>;
-/** A group's label, shown above it; the list it labels carries the same name for assistive technology. */
-const GROUP_LABEL = 'text-body-small font-medium text-muted-foreground';
+const COMING_SOON = <span className='ml-auto text-label font-normal text-faint'>Coming soon</span>;
 
-/** Every row keeps a transparent hairline so all icons share one column. */
-export function SettingsSectionNav({current}: {current: SettingsSection | undefined}) {
+export function SettingsSectionNav({current}: {current: SettingsView}) {
   const isOperator = useIsOperator();
   return (
-    <div className='sticky top-8'>
-      <nav aria-label='Settings sections' className='flex flex-col gap-4'>
-        {SETTINGS_GROUPS.map((group) => (
-          <div key={group.label}>
-            <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-2.5 pb-1')}>
-              {group.label}
-            </p>
-            <ul className='flex flex-col gap-0.5' aria-label={group.label}>
-              {group.sections.map((section) => {
-                if ('upcoming' in section) {
-                  return (
-                    <li
-                      key={section.label}
-                      aria-disabled='true'
-                      className='flex h-8 items-center gap-3 border border-transparent px-2.5 text-body text-muted-foreground [&>svg]:size-4 [&>svg]:shrink-0'
-                    >
-                      <section.icon aria-hidden='true' className='opacity-60' />
-                      <span className='min-w-0 truncate opacity-60'>{section.label}</span>
-                      {COMING_SOON}
-                    </li>
-                  );
-                }
-                const active = section === current;
+    <nav aria-label='Settings sections' className='flex flex-1 flex-col gap-4'>
+      {SETTINGS_GROUPS.map((group) => (
+        <div key={group.label}>
+          <p aria-hidden='true' className={cn(GROUP_TITLE, 'px-2.5 pb-1')}>
+            {group.label}
+          </p>
+          <ul className='flex flex-col gap-0.5' aria-label={group.label}>
+            {group.sections.map((section) => {
+              if ('upcoming' in section) {
                 return (
-                  <li key={section.to}>
-                    <Link
-                      to={section.to}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0',
-                        active && 'border-border bg-card font-medium text-foreground',
-                      )}
-                    >
-                      <section.icon aria-hidden='true' />
-                      <span className='min-w-0 truncate'>{section.label}</span>
-                    </Link>
+                  <li key={section.label} aria-disabled='true'>
+                    <SidebarMenuButton asChild>
+                      <div aria-disabled='true'>
+                        <section.icon aria-hidden='true' className='opacity-60' />
+                        <span className='min-w-0 truncate opacity-60'>{section.label}</span>
+                        {COMING_SOON}
+                      </div>
+                    </SidebarMenuButton>
                   </li>
                 );
-              })}
-            </ul>
-          </div>
-        ))}
-        {isOperator && (
-          <ul className='flex flex-col gap-0.5' aria-label='Operator'>
-            <li>
-              <Link
-                to='/stats'
-                className='flex h-8 items-center gap-3 rounded-md border border-transparent px-2.5 text-body text-muted-foreground transition-colors hover:wash-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 [&>svg]:size-4 [&>svg]:shrink-0'
-              >
+              }
+              const active = section.key === current;
+              return (
+                <li key={section.to}>
+                  <SidebarMenuButton asChild lifted isActive={active}>
+                    <SectionLink section={section} current={active}>
+                      <section.icon aria-hidden='true' />
+                      <span className='min-w-0 truncate'>{section.label}</span>
+                    </SectionLink>
+                  </SidebarMenuButton>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      {isOperator && (
+        <ul className='flex flex-col gap-0.5' aria-label='Operator'>
+          <li>
+            <SidebarMenuButton asChild>
+              <Link to='/stats'>
                 <ChartColumn aria-hidden='true' />
                 <span className='min-w-0 truncate'>Stats</span>
               </Link>
-            </li>
-          </ul>
-        )}
-        <LogOutAction className='flex h-8 w-full items-center gap-3 rounded-md border border-transparent px-2.5 text-body hover:wash-hover pointer-coarse:min-h-11 [&>svg]:size-4' />
-        <DocumentLinks className='px-2.5' />
-      </nav>
-    </div>
+            </SidebarMenuButton>
+          </li>
+        </ul>
+      )}
+      <div className='mt-auto border-t pt-3'>
+        <SidebarMenuButton asChild destructive>
+          <LogOutAction />
+        </SidebarMenuButton>
+      </div>
+    </nav>
   );
 }
 
-const ROW = 'flex min-h-13 items-center gap-3 px-4 py-2';
+/** Its content lines up with the page's own edge; only the pressed wash reaches past it. */
+const ROW = '-mx-2 flex min-h-13 items-center gap-3 rounded-md px-2 py-2';
+const LINK_ROW = cn(
+  ROW,
+  'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+);
 /** The section's icon, bare in a 20px column so the labels line up. */
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
+/** The section list Settings opens on, on phones; a section opens in its place. */
 export function SettingsSectionList() {
   const isOperator = useIsOperator();
   return (
     <nav aria-label='Settings sections' className='space-y-6'>
-      <SupportBanner />
       {SETTINGS_GROUPS.map((group) => (
         <div key={group.label}>
-          <p aria-hidden='true' className={cn(GROUP_LABEL, 'px-4 pb-2')}>
+          <p aria-hidden='true' className={cn(GROUP_LINE, GROUP_TITLE)}>
             {group.label}
           </p>
-          <ul
-            className='divide-y overflow-hidden rounded-lg border bg-card'
-            aria-label={group.label}
-          >
+          <ul className='divide-y divide-border/60' aria-label={group.label}>
             {group.sections.map((section) =>
               'upcoming' in section ? (
-                <li key={section.label} aria-disabled='true' className={ROW}>
-                  <section.icon aria-hidden='true' className={cn(ICON, 'opacity-60')} />
-                  <span className='min-w-0 flex-1 text-body font-medium opacity-60'>
-                    {section.label}
-                  </span>
-                  {COMING_SOON}
+                <li key={section.label} aria-disabled='true'>
+                  <div className={ROW}>
+                    <section.icon aria-hidden='true' className={cn(ICON, 'opacity-60')} />
+                    <span className='min-w-0 flex-1 text-body font-medium opacity-60'>
+                      {section.label}
+                    </span>
+                    {COMING_SOON}
+                  </div>
                 </li>
               ) : (
                 <li key={section.to}>
-                  <Link
-                    to={section.to}
-                    className={cn(
-                      ROW,
-                      'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                    )}
-                  >
+                  <SectionLink section={section} className={LINK_ROW}>
                     <section.icon aria-hidden='true' className={ICON} />
                     <span className='min-w-0 flex-1 text-body font-medium'>{section.label}</span>
                     <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
-                  </Link>
+                  </SectionLink>
                 </li>
               ),
             )}
@@ -164,15 +142,9 @@ export function SettingsSectionList() {
         </div>
       ))}
       {isOperator && (
-        <ul className='divide-y overflow-hidden rounded-lg border bg-card' aria-label='Operator'>
+        <ul aria-label='Operator'>
           <li>
-            <Link
-              to='/stats'
-              className={cn(
-                ROW,
-                'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-              )}
-            >
+            <Link to='/stats' className={LINK_ROW}>
               <ChartColumn aria-hidden='true' className={ICON} />
               <span className='min-w-0 flex-1 text-body font-medium'>Stats</span>
               <ChevronRight className='size-4 shrink-0 text-faint' aria-hidden='true' />
@@ -180,20 +152,21 @@ export function SettingsSectionList() {
           </li>
         </ul>
       )}
-      <div className='overflow-hidden rounded-lg border bg-card'>
-        <LogOutAction
-          className={cn(ROW, 'press-feedback w-full font-medium hover:wash-hover [&>svg]:size-5')}
-        />
-      </div>
-      <DocumentLinks buttons />
+      <LogOutAction
+        className={cn(
+          ROW,
+          'press-feedback w-[calc(100%+(--spacing(4)))] font-medium hover:wash-hover [&>svg]:size-5',
+        )}
+      />
     </nav>
   );
 }
 
-function LogOutAction({className}: {className: string}) {
+function LogOutAction({className, ...props}: {className?: string}) {
   const {logOut, isPending} = useLogOut();
   return (
     <button
+      {...props}
       type='button'
       onClick={() => void logOut()}
       disabled={isPending}

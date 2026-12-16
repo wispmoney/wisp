@@ -9,6 +9,7 @@ import {ConfigurationService} from '@core/config/config.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {
 	FETCH_MERCHANT_LOGO_JOB,
+	FILL_MERCHANT_LOGO_COLORS_JOB,
 	IDENTIFY_MERCHANTS_JOB,
 	MERCHANT_LOGO_QUEUE,
 	MERCHANT_LOGO_RECONCILE_SCHEDULER_ID,
@@ -38,6 +39,7 @@ import {ClaudeBankTransactionCategorizationProvider} from '../categorization/pro
 import merchantContract from '../categorization/providers/claude-merchant-contract.json';
 import {LogoDevClient} from './logo-dev.client';
 import {toMerchantDomain} from './merchant-domain';
+import {findLogoColor} from './merchant-logo-color';
 import {MERCHANT_LOGO_STATUSES, MerchantLogo} from './merchant-logo.entity';
 import {
 	Homepage,
@@ -59,6 +61,8 @@ export type FetchMerchantLogoJobData = {logoId: string};
 export type MerchantLogoJobData = IdentifyMerchantsJobData | FetchMerchantLogoJobData | Record<string, never>;
 
 const BATCH_SIZE = merchantContract.maxMerchants;
+/** Logos per fill-in job, so merchants and logos waiting in the same queue get their turn between two of them. */
+const COLOR_BATCH_SIZE = 20;
 const MAX_ATTEMPTS = 3;
 const RECONCILE_INTERVAL_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -126,12 +130,9 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			},
 			{enabled: this.canAcquire(), configurationService: this.configurationService, logger: this.logger},
 		);
-		if (!scheduled) return;
-		try {
-			await this.queue.add(RECONCILE_MERCHANT_LOGOS_JOB, {}, {removeOnComplete: true, removeOnFail: true});
-		} catch (error) {
-			this.logger.warn(`Merchant logo reconcile enqueue failed: ${safeErrorName(error)}`);
-		}
+		if (this.isEnabled() && this.configurationService.get('NODE_ENV') !== 'test')
+			await this.enqueueSafely(FILL_MERCHANT_LOGO_COLORS_JOB);
+		if (scheduled) await this.enqueueSafely(RECONCILE_MERCHANT_LOGOS_JOB);
 	}
 
 	/** Never fails the sync; the hourly reconcile picks up anything missed, such as a row that stopped being an own transfer. */
@@ -158,6 +159,9 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			take: 200,
 		});
 		for (const {id} of due) await this.enqueueLogo(id);
+		// During a rollout the previous version's worker can take the start's job without doing it, or store a logo
+		// without its colour.
+		await this.enqueueSafely(FILL_MERCHANT_LOGO_COLORS_JOB);
 	}
 
 	async identifyMerchants(merchantIds: readonly string[]): Promise<void> {
@@ -279,10 +283,13 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			// Without its homepage the site is read again sooner, so its own names can confirm it; when logo.dev could
 			// not answer yet, it is asked again when it said.
 			const refreshMs = askLogoDevAfterMs ?? (homepage ? READY_REFRESH_MS : MISSING_RECHECK_MS);
+			const version = createHash('sha256').update(icon.png).digest('hex');
 			await this.logos.update(logo.id, {
 				status: READY,
 				image: icon.png,
-				version: createHash('sha256').update(icon.png).digest('hex'),
+				version,
+				mainColor: await this.findColor(logo.id, icon.png),
+				mainColorVersion: version,
 				sourceUrl: icon.source,
 				sourceSize: icon.size,
 				monochrome: icon.monochrome,
@@ -307,23 +314,52 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		});
 	}
 
+	/**
+	 * Works out the colour of a few stored logos that have none for their current image, then queues itself while more
+	 * remain. A logo without a usable colour is marked as done too, so the fill-in ends, and a stopped one goes on from
+	 * where it was.
+	 */
+	async fillColors(): Promise<void> {
+		if (!this.isEnabled()) return;
+		const logos = await this.logos
+			.createQueryBuilder('logo')
+			.select(['logo.id', 'logo.version'])
+			.where('logo.status = :ready AND logo.version IS NOT NULL', {ready: READY})
+			.andWhere('logo.mainColorVersion IS DISTINCT FROM logo.version')
+			.limit(COLOR_BATCH_SIZE)
+			.getMany();
+		for (const {id, version} of logos) {
+			const stored = await this.logos.findOne({select: {id: true, image: true}, where: {id, version: version!}});
+			// Replaced since it was listed, which brought its own colour.
+			if (!stored) continue;
+			const mainColor = stored.image && (await this.findColor(id, stored.image));
+			await this.logos.update({id, version: version!}, {mainColor, mainColorVersion: version});
+		}
+		if (logos.length === COLOR_BATCH_SIZE) await this.enqueueSafely(FILL_MERCHANT_LOGO_COLORS_JOB);
+	}
+
+	async getLogoUrls(...query: Parameters<MerchantLogoService['getLogos']>): Promise<Map<string, string>> {
+		const logos = await this.getLogos(...query);
+		return new Map([...logos].map(([id, {url}]) => [id, url]));
+	}
+
 	/** Own transfers and currency exchanges move the owner's own money, so they never show a merchant's logo. */
-	async getLogoUrls(
+	async getLogos(
 		accountId: string,
 		transactions: readonly Pick<
 			BankTransaction,
 			'id' | 'merchantKey' | 'ownTransferEvidence' | 'financialEventType'
 		>[],
-	): Promise<Map<string, string>> {
-		const urls = new Map<string, string>();
-		if (!this.isEnabled()) return urls;
+	): Promise<Map<string, {url: string; color: string | null}>> {
+		const shown = new Map<string, {url: string; color: string | null}>();
+		if (!this.isEnabled()) return shown;
 		const merchantRows = transactions.filter(
 			({ownTransferEvidence, financialEventType}) => !ownTransferEvidence && !financialEventType,
 		);
 		const keys = [...new Set(merchantRows.map(({merchantKey}) => getMerchantKeyName(merchantKey)))].filter(
 			(key): key is string => key !== null,
 		);
-		if (!keys.length) return urls;
+		if (!keys.length) return shown;
 		// The listed merchants, plus the owner's other merchants with a logo, which may share a brand with them.
 		const merchants = await this.merchants
 			.createQueryBuilder('merchant')
@@ -339,12 +375,21 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			)
 			.getMany();
 		const chosen = chooseMerchantLogos(merchants);
+		const colors = new Map(
+			merchants.flatMap(({logo}) =>
+				logo && logo.mainColorVersion === logo.version ? [[logo.id, logo.mainColor] as const] : [],
+			),
+		);
 		for (const transaction of merchantRows) {
 			const key = getMerchantKeyName(transaction.merchantKey);
 			const logo = key ? chosen.get(key) : undefined;
-			if (logo) urls.set(transaction.id, logoPath(logo.id, logo.version));
+			if (logo)
+				shown.set(transaction.id, {
+					url: logoPath(logo.id, logo.version),
+					color: colors.get(logo.id) ?? null,
+				});
 		}
-		return urls;
+		return shown;
 	}
 
 	/** The PNG for a logo one of the owner's merchants shows; anything else is not found. */
@@ -453,6 +498,24 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			return {...(await encodeMerchantLogo(response.bytes)), source: response.url};
 		} catch {
 			return null;
+		}
+	}
+
+	/** An image that can't be read has no colour, and is not tried again until the logo changes. */
+	private async findColor(logoId: string, image: Buffer): Promise<string | null> {
+		try {
+			return await findLogoColor(image);
+		} catch (error) {
+			this.logger.warn(`Merchant logo ${logoId} has no readable colour: ${safeErrorName(error)}`);
+			return null;
+		}
+	}
+
+	private async enqueueSafely(jobName: string): Promise<void> {
+		try {
+			await this.queue.add(jobName, {}, {removeOnComplete: true, removeOnFail: true});
+		} catch (error) {
+			this.logger.warn(`Merchant logo job ${jobName} enqueue failed: ${safeErrorName(error)}`);
 		}
 	}
 

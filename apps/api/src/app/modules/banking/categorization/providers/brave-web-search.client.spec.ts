@@ -2,6 +2,8 @@ import {Logger} from '@nestjs/common';
 
 import {ConfigurationService} from '@core/config/config.service';
 
+import {createBankTransaction} from '../../../../../../test/fixtures/bank-transaction.fixture';
+import {toBankTransactionCategorizationInput, toCategorizationSearch} from '../bank-transaction-categorization-input';
 import {
 	BraveWebSearchClient,
 	BraveWebSearchError,
@@ -54,6 +56,22 @@ describe('BraveWebSearchClient', () => {
 		const logged = JSON.stringify(logSpy.mock.calls);
 		expect(logged).toContain('results 1');
 		expect(logged).not.toMatch(/Example|synthetic-brave-key/);
+	});
+
+	it('sends only the merchant, place and country of a payment in a foreign currency', async () => {
+		fetchSpy.mockResolvedValue(Response.json({web: {results: []}}));
+		const input = toBankTransactionCategorizationInput(
+			createBankTransaction({
+				counterpartyName: null,
+				description:
+					'BEA, Google Pay Example Shop Ref:ABC123,Order:XYZ456,PAS999 NR:TEST12345, 04.09.26/19:00 Sampletown, Land: GBR GBP 20,00 1EUR=0,8450 GBP KOSTEN EUR0,15 ACHTERAF BEREKEND',
+			}),
+		);
+
+		await client().search(toCategorizationSearch(input)!.searchQuery, 'NL');
+
+		const [url] = fetchSpy.mock.calls[0] as [URL];
+		expect(url.searchParams.get('q')).toBe('Example Shop Sampletown United Kingdom');
 	});
 
 	it.each([

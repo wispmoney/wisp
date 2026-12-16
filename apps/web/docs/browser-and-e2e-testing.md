@@ -32,7 +32,7 @@ A mocked spec is a UI integration test, not full-stack coverage: report it separ
 
 ## Flaky tests
 
-CI retries a failed test twice, so a test that fails and then passes leaves the run green. The `Web E2E tests` job lists every such test, with its first error, in its run summary. A flake is fixed at its cause, in the test or in the product, found from the first attempt's error; the trace (`on-first-retry`) records the retry, not the failure. Each attempt's merged report is its own artifact (`playwright-report-attempt-<n>`), so a rerun keeps the failed try's error and its page snapshot (`error-context`). Raising a timeout, adding retries or sleeps, skipping or loosening a tolerance without a measured reason is not a fix.
+CI retries a failed test twice, so a test that fails and then passes leaves the run green. The `Web E2E tests` job lists every such test, with its first error, in its run summary and log. A flake is fixed at its cause, in the test or in the product, found from the first attempt's error; the trace (`on-first-retry`) records the retry, not the failure. Each attempt's merged report is its own artifact (`playwright-report-attempt-<n>`), so a rerun keeps the failed try's error and its page snapshot (`error-context`). Raising a timeout, adding retries or sleeps, skipping or loosening a tolerance without a measured reason is not a fix.
 
 - The router changes the address first and keeps the previous page on screen while the next page's code loads. An early `page.goto` can abort the import in WebKit. Wisp suppresses chunk recovery for that departure. Wait for something only the new page renders before navigating away, as `HomePage.expectToBeOnPage` and `LoginPage.expectToBeOnPage` do.
 - To read a failed try's page snapshot: `gh run download <run> -n playwright-report-attempt-<n>`, then open the report. A shard's blob report (`playwright-blob-<shard>`) holds it too for one day, until that shard reruns.
@@ -62,7 +62,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Sessions, polling and offline
 
 - A rendered row does not prove every authenticated request has finished: a late rolling-session `Set-Cookie` can restore cookies removed by `context.clearCookies()`. To test that race, hold a real response from `route.fetch()` across the cookie removal before `route.fulfill({response})`, and assert the protected request returns 401. Delaying `route.continue()` sends an unauthenticated request and cannot test it.
-- Test reconnect session rejection on a protected route without its own data queries, such as `/settings/appearance`: other pages' requests produce their own 401 redirect and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
+- Test reconnect session rejection on `/help`, which has no data queries: other pages' requests (Home's, behind Settings) redirect on their own 401 and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
 - In polling tests, a request count does not prove the response or derived queries have settled. Keep the installed clock running with `page.clock.resume()` while awaiting polls, and assert the refreshed UI too.
 - Offline specs need the service worker, which only a production build registers (see `docs/env-boundaries.md`).
 

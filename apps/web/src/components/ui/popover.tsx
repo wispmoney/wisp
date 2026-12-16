@@ -17,13 +17,20 @@ PopoverSurface.displayName = 'PopoverSurface';
 
 const CONTENT = {
   surface: cn(SURFACE, 'w-72 p-4'),
+  fitted: cn(
+    SURFACE,
+    'w-auto max-w-(--radix-popover-content-available-width) overflow-hidden [&_[data-radix-scroll-area-viewport]>div]:block!',
+  ),
   bare: 'w-auto',
 };
 
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> & {
-    /** `bare` is as wide as what it holds and draws no box of its own: its `PopoverSurface`s do. */
+    /**
+     * `fitted` and `bare` are as wide as what they hold. `fitted` leaves the padding to its `ScrollArea`; `bare` draws no
+     * box of its own, its `PopoverSurface`s do.
+     */
     variant?: keyof typeof CONTENT;
   }
 >(({className, align = 'center', sideOffset = 4, variant = 'surface', ...props}, ref) => (

@@ -1,5 +1,7 @@
 import {SVGProps} from 'react';
 
+import {cn} from '@/utils/cn';
+
 // eslint-disable-next-line design/tokens -- the logo's Midnight is a fixed brand colour, not a theme role
 const MIDNIGHT = '#232B66';
 // eslint-disable-next-line design/tokens -- Dusky appears only in the logo, as a fixed brand colour
@@ -17,16 +19,29 @@ const SPLIT_BACK_STRIP = [
   'M207.38 40.00 220.07 40.00 211.21 103.00 196.27 103.00Z',
   'M224.57 40.00 237.26 40.00 226.15 103.00 211.21 103.00Z',
 ];
+const FRONT_STRIPS = [
+  'M18.74 40.00 64.74 40.00 111.90 216.00 65.90 216.00Z',
+  'M113.06 40.00 159.06 40.00 206.22 216.00 160.22 216.00Z',
+];
+const REVERSED_FRONT_STRIPS = [
+  'M19.20 40.00 64.28 40.00 111.44 216.00 66.36 216.00Z',
+  'M113.52 40.00 158.60 40.00 205.76 216.00 160.68 216.00Z',
+];
 const PLAIN_BACK_STRIP = 'M178.73 202.49 208.60 202.49 237.26 40.00 207.38 40.00Z';
 
 type LogoProps = SVGProps<SVGSVGElement> & {
   /** Adds the split, which blurs below 40 px. */
   split?: boolean;
+  /**
+   * The colours it is drawn in: the theme's own version, the reversed one for a Midnight tile in either theme, or the
+   * text colour with paler back strips, as a merchant's logo looks in its category's colour.
+   */
+  colours?: 'theme' | 'reversed' | 'single';
 };
 
 // The Wisp symbol, copied from the masters `wisp-w-symbol.svg` and `wisp-w-symbol-small.svg` (light) and their
 // `-reversed` versions (dark). The reversed front strips are thinner so they look the same weight on dark.
-const Logo = ({split = false, ...props}: LogoProps) => {
+const Logo = ({split = false, colours = 'theme', ...props}: LogoProps) => {
   const backStrips = [FIRST_BACK_STRIP, ...(split ? SPLIT_BACK_STRIP : [PLAIN_BACK_STRIP])];
   return (
     <svg
@@ -38,20 +53,31 @@ const Logo = ({split = false, ...props}: LogoProps) => {
       aria-hidden='true'
       {...props}
     >
-      <g className='dark:hidden'>
-        {backStrips.map((d) => (
-          <path key={d} fill={DUSKY} d={d} />
-        ))}
-        <path fill={MIDNIGHT} d='M18.74 40.00 64.74 40.00 111.90 216.00 65.90 216.00Z' />
-        <path fill={MIDNIGHT} d='M113.06 40.00 159.06 40.00 206.22 216.00 160.22 216.00Z' />
-      </g>
-      <g className='hidden dark:inline'>
-        {backStrips.map((d) => (
-          <path key={d} fill={ROSE} d={d} />
-        ))}
-        <path fill={BLUSH} d='M19.20 40.00 64.28 40.00 111.44 216.00 66.36 216.00Z' />
-        <path fill={BLUSH} d='M113.52 40.00 158.60 40.00 205.76 216.00 160.68 216.00Z' />
-      </g>
+      {colours !== 'reversed' && (
+        <g className={cn(colours === 'theme' && 'dark:hidden')}>
+          {backStrips.map((d) => (
+            <path
+              key={d}
+              fill={colours === 'single' ? 'currentColor' : DUSKY}
+              opacity={colours === 'single' ? 0.55 : undefined}
+              d={d}
+            />
+          ))}
+          {FRONT_STRIPS.map((d) => (
+            <path key={d} fill={colours === 'single' ? 'currentColor' : MIDNIGHT} d={d} />
+          ))}
+        </g>
+      )}
+      {colours !== 'single' && (
+        <g className={cn(colours === 'theme' && 'hidden dark:inline')}>
+          {backStrips.map((d) => (
+            <path key={d} fill={ROSE} d={d} />
+          ))}
+          {REVERSED_FRONT_STRIPS.map((d) => (
+            <path key={d} fill={BLUSH} d={d} />
+          ))}
+        </g>
+      )}
     </svg>
   );
 };

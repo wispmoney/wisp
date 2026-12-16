@@ -35,8 +35,20 @@ function endChartInspection(area: Element | null) {
     ?.dispatchEvent(new window.MouseEvent('mouseout', {bubbles: true}));
 }
 
+/** How a chart's readout is shown at a horizontal position, and put away. */
+type Inspection = {
+  show: (area: HTMLDivElement | null, x: number) => void;
+  hide: (area: HTMLDivElement | null) => void;
+};
+
+const RECHARTS: Inspection = {show: inspectChartAt, hide: endChartInspection};
+
 /** Touch inspects only while held; a tap remains the chart's normal click action. */
-export function useChartTouch() {
+export function useChartTouch(inspection = RECHARTS) {
+  const latest = useRef(inspection);
+  useLayoutEffect(() => {
+    latest.current = inspection;
+  });
   const ref = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
@@ -47,8 +59,8 @@ export function useChartTouch() {
   // Recharts handles mouse/touch-move, but not pointer events or stationary touch-down.
   // Bridge inspection coordinates through its normal mouse event path, including a hold; a finger on the axis
   // labels inspects the month above it.
-  const point = (x: number) => inspectChartAt(ref.current, x);
-  const leave = () => endChartInspection(ref.current);
+  const point = (x: number) => latest.current.show(ref.current, x);
+  const leave = () => latest.current.hide(ref.current);
 
   const finish = useCallback(() => {
     if (gesture.current) clearTimeout(gesture.current.timer);

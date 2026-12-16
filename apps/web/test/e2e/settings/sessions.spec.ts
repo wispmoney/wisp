@@ -3,6 +3,7 @@ import {BrowserContext, Page} from '@playwright/test';
 import {API_URL, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 test.describe('Account Settings: Sessions', () => {
   let page2: Page;
@@ -29,19 +30,21 @@ test.describe('Account Settings: Sessions', () => {
     context2 = undefined;
   });
 
-  test('logs another session out from its details at once, ending it on that device', async ({
+  test('logs another device out after a confirmation over Settings that shows which device it is, ending it on that device', async ({
     page,
     securitySettingsPage,
   }) => {
     const otherSessionCard = securitySettingsPage.otherSessionCards.first();
-    await otherSessionCard.click();
-    const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('heading')).toHaveText(/ on /);
-    await expect(sheet.getByText(/^Active /)).toBeVisible();
-    await sheet.getByTestId('revoke-session-button').click();
+    await expect(otherSessionCard).toContainText(/ on .*Active /);
+    await otherSessionCard.getByRole('button', {name: /^Log out .+ on .+/}).click();
+    const confirmation = overSettings(page);
+    await expect(confirmation.getByRole('heading')).toHaveText(/^Log out .+ on .+\?$/);
+    await expect(confirmation.getByText(/^Active /)).toBeVisible();
+    await expect(confirmation.getByText('IP address', {exact: true})).toBeVisible();
+    await confirmation.getByTestId('revoke-session-button').click();
 
-    // No confirmation: that device can sign in again.
-    await expect(sheet).toBeHidden();
+    await expect(confirmation).toBeHidden();
+    await expect(settingsDialog(page)).toBeVisible();
     await expect(securitySettingsPage.sessionRevokeSuccessToast).toBeVisible();
     await expect(otherSessionCard).not.toBeVisible();
 
@@ -49,33 +52,38 @@ test.describe('Account Settings: Sessions', () => {
     await loginPage2.expectToBeOnPage();
   });
 
-  test('lists this device first and logs out every other session after a confirmation', async ({
+  test('lists this device first and logs out every other device after a confirmation', async ({
     securitySettingsPage,
     page: page1,
   }) => {
-    await expect(securitySettingsPage.sessionsDescription).toHaveText(
-      '2 devices logged in to your account.',
-    );
+    const devices = page1.getByRole('region', {name: 'Logged-in devices'});
+    await expect(devices.getByRole('listitem')).toHaveCount(2);
     await expect(securitySettingsPage.sessionCards.first()).toHaveAttribute(
       'data-current-session',
       'true',
     );
+    await expect(securitySettingsPage.sessionCards.first()).toContainText('This device');
+
+    // The confirmation opens over Settings; Escape closes only the confirmation.
+    const confirmation = overSettings(page1);
+    await securitySettingsPage.revokeAllButton.click();
+    await expect(confirmation.getByText('Log out every device except this one?')).toBeVisible();
+    await page1.keyboard.press('Escape');
+    await expect(confirmation).toBeHidden();
+    await expect(settingsDialog(page1)).toBeVisible();
+    await expect(securitySettingsPage.revokeAllButton).toBeFocused();
+    await expect(securitySettingsPage.sessionCards).toHaveCount(2);
 
     await securitySettingsPage.revokeAllButton.click();
-    await expect(
-      page1.getByRole('dialog').getByText('Log out every session except this one?'),
-    ).toBeVisible();
     await securitySettingsPage.revokeAllButtonConfirm.click();
 
+    await expect(page1.getByText('Other devices logged out.', {exact: true})).toBeVisible();
     await expect(securitySettingsPage.currentSessionCard).toBeVisible();
     await expect(securitySettingsPage.sessionCards).toHaveCount(1);
-    await expect(securitySettingsPage.sessionsDescription).toHaveText(
-      '1 device logged in to your account.',
-    );
     await expect(securitySettingsPage.revokeAllButton).not.toBeVisible();
   });
 
-  test('logs this device out from its details', async ({
+  test('logs this device out after its confirmation', async ({
     securitySettingsPage,
     loginPage: loginPage1,
   }) => {

@@ -9,6 +9,7 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
+  pageScroller,
   storeTheme,
   swipeDrawerDown,
 } from '../../utils/layout';
@@ -181,14 +182,15 @@ test.describe('bulk category', () => {
     await expect(bar.getByRole('button', {name: 'Category'})).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
-    await page.evaluate(() => window.scrollTo(0, 300));
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    const pageScroll = await page.evaluate(() => window.scrollY);
+    const scrollTop = () => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
+    await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 300));
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+    const pageScroll = await scrollTop();
     await bar.getByRole('button', {name: 'Category'}).click();
     const sheet = page.getByTestId('bulk-category-sheet');
     await swipeDrawerDown(page, sheet);
     await expect(sheet).toBeHidden();
-    expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
+    expect(await scrollTop()).toBe(pageScroll);
     await expect(count).toContainText('3 selected');
     await bar.getByRole('button', {name: 'Category'}).click();
     await expect(sheet.getByRole('heading')).toHaveText('Category for 3');

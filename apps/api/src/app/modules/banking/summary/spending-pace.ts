@@ -1,7 +1,7 @@
 /**
  * Pure spending-pace math: a month's spending added up day by day, against earlier months added up the same way. The
- * month summary compares with the months before it; Home's usual pace with the complete months before this one. Money
- * is integer cents (`bigint`) throughout and leaves through `formatCents`.
+ * month summary and Home compare with the same usual months, the complete ones before it. Money is integer cents
+ * (`bigint`) throughout and leaves through `formatCents`.
  */
 import {
 	type BaselineDay,
@@ -13,7 +13,8 @@ import {
 	type UsualPace,
 } from '@wisp/contracts';
 
-import {averageCents, daysInMonth, formatCents, previousMonths} from './bank-transaction-summary';
+import {averageCents, daysInMonth, formatCents} from './bank-transaction-summary';
+import {completePeriodsBefore} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
 
@@ -57,22 +58,15 @@ export function summarizeBaseline(totals: readonly bigint[]): BaselineTotal {
  * one run of covered days holds whole, from the 1st to the last day, however long ago.
  */
 export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]): string[] {
-	const complete: string[] = [];
-	const before = previousMonths(month, 1)[0];
-	for (const range of [...coveredDays].reverse()) {
-		const newest = range.to.slice(0, 7) < before ? range.to.slice(0, 7) : before;
-		for (let earlier = newest; earlier >= range.from.slice(0, 7);) {
-			const last = `${earlier}-${daysInMonth(earlier)}`;
-			if (range.from <= `${earlier}-01` && last <= range.to) complete.unshift(earlier);
-			if (complete.length === USUAL_PACE_MONTHS) return complete;
-			earlier = previousMonths(earlier, 1)[0];
-		}
-	}
-	return complete;
+	return completePeriodsBefore(`${month}-01`, 'month', coveredDays, USUAL_PACE_MONTHS).map((start) =>
+		start.slice(0, 7),
+	);
 }
 
 export type HomePaceInput = {
 	month: string;
+	/** Today, a day of `month`. */
+	asOf: string;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
 	/** Spending by month (`YYYY-MM`) and day; days after the last covered day are ignored. */
@@ -83,7 +77,7 @@ export type HomePaceInput = {
  * Each earlier month is added up through the same day of the month. No usual pace while fewer than
  * `MIN_USUAL_PACE_MONTHS` complete months exist.
  */
-export function buildHomePace({month, lastCoveredDay, coveredDays, spending}: HomePaceInput): {
+export function buildHomePace({month, asOf, lastCoveredDay, coveredDays, spending}: HomePaceInput): {
 	daily: SpendingPaceDay[];
 	uncovered: Array<{from: number; to: number}>;
 	usual: UsualPace | null;
@@ -101,7 +95,10 @@ export function buildHomePace({month, lastCoveredDay, coveredDays, spending}: Ho
 				? []
 				: months.map((earlier) => ({days: daysInMonth(earlier), daily: spending.get(earlier) ?? new Map()})),
 	});
-	const uncovered = uncoveredDays(month, throughDay, coveredDays);
+	const usualTotals = months.map((earlier) =>
+		[...(spending.get(earlier)?.values() ?? [])].reduce((sum, cents) => sum + cents, 0n),
+	);
+	const uncovered = uncoveredDays(month, Math.max(throughDay, Number(asOf.slice(8)) - 1), coveredDays);
 	if (pace.baseline.length === 0) return {daily: pace.daily, uncovered, usual: null};
 	return {
 		daily: pace.daily,
@@ -110,18 +107,19 @@ export function buildHomePace({month, lastCoveredDay, coveredDays, spending}: Ho
 			months,
 			daily: pace.baseline,
 			byLastCoveredDay: throughDay === 0 ? formatCents(0n) : pace.baseline[throughDay - 1].average,
-			month: pace.baseline[monthDays - 1].average,
+			// Not the last point of the line, which leaves out the last days of months longer than this one.
+			month: formatCents(averageCents(usualTotals)),
 		},
 	};
 }
 
 function uncoveredDays(
 	month: string,
-	throughDay: number,
+	lastDay: number,
 	coveredDays: readonly DateRange[],
 ): Array<{from: number; to: number}> {
 	const runs: Array<{from: number; to: number}> = [];
-	for (const day of days(throughDay)) {
+	for (const day of days(lastDay)) {
 		const date = `${month}-${String(day).padStart(2, '0')}`;
 		if (coveredDays.some((range) => range.from <= date && date <= range.to)) continue;
 		const last = runs.at(-1);

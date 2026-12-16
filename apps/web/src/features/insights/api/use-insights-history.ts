@@ -1,39 +1,37 @@
-import {shownFailure} from '@/components/shared/load-failure';
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
-import {useOverview} from '@/features/dashboard/api/use-overview';
-import {historyFrom} from '@/features/dashboard/utils/overview';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {historyFrom} from '@/features/dashboard/utils/history';
+import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+
+import {useHistoryMonths} from './use-history-months';
 
 /**
- * The whole history Insights cuts each period from, as of the local date `today`: balances and cash flow by month
- * ({@link useOverview}), and spending by category and income by source by month. Read once, so switching the period
- * asks for nothing new.
+ * The whole history a category's page cuts each period from, as of the local date `today`: {@link useHistoryMonths}
+ * and spending by category, by month, through `to`. Read once, so switching the period asks for nothing new, unless the
+ * data of one stops early.
  */
-export function useInsightsHistory(today: string) {
-  const history = useOverview(today);
-  const from = historyFrom(today);
-  const categories = useGetBankTransactionBreakdown('month', 'category', from, today, today);
-  const sources = useGetBankTransactionBreakdown('month', 'source', from, today, today);
-  const accepted = useFiguresCurrencyAccepted();
-  const currency = history.overview?.currency;
-  // Breakdowns read on the other side of a currency change than the history wait for their refetch.
-  const breakdowns =
-    history.overview &&
-    categories.breakdown &&
-    sources.breakdown &&
-    categories.breakdown.baseCurrency === currency &&
-    sources.breakdown.baseCurrency === currency &&
-    (history.overview.months.length === 0 || accepted(currency))
-      ? {categories: categories.breakdown.periods, sources: sources.breakdown.periods}
+export function useInsightsHistory(today: string, to = today) {
+  const {history, ...read} = useHistoryMonths(today);
+  const {breakdown, isError, error, refetch} = useGetBankTransactionBreakdown(
+    'month',
+    'category',
+    historyFrom(today),
+    to,
+    today,
+  );
+  const accepted = useSettledCurrencyAccepted();
+  // A breakdown read on the other side of a currency change than the history waits for its refetch.
+  const categories =
+    history &&
+    breakdown &&
+    breakdown.baseCurrency === history.currency &&
+    (history.months.length === 0 || accepted(history.currency))
+      ? breakdown.periods
       : null;
-  const failed = [categories, sources].filter((query) => query.isError);
   return {
-    ...history,
-    breakdowns,
-    breakdownsError:
-      !breakdowns && failed.length > 0
-        ? shownFailure(failed.map((query) => query.error))
-        : undefined,
-    refetchBreakdowns: () => Promise.all(failed.map((query) => query.refetch())),
+    ...read,
+    history,
+    categories,
+    categoriesError: !categories && isError ? error : undefined,
+    refetchCategories: refetch,
   };
 }

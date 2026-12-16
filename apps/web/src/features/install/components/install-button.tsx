@@ -82,7 +82,7 @@ function HomeScreenSteps({
       </span>
     </>,
     <>
-      Tap <span className='font-medium'>Add</span>. It then opens from its own icon.
+      Tap <span className='font-medium'>Add</span>.
     </>,
   ];
   return (
@@ -118,8 +118,8 @@ function HomeScreenSteps({
           {/* Before iOS 16.4 only Safari adds to the Home Screen; later, every browser's Share menu does. */}
           {(iosVersion() ?? Infinity) < 1604 && (
             <p className='text-body-small text-muted-foreground'>
-              On this iOS version, only Safari can do this. Using another browser? Open this page in
-              Safari.
+              On this iOS version, only Safari can do this. If you use another browser, open this
+              page in Safari.
             </p>
           )}
         </ResponsiveDialogBody>

@@ -90,6 +90,7 @@ async function readBar(page: Page) {
   const chart = page.getByTestId('recurring-chart');
   const part = chart.getByTestId('recurring-bar-segment').first();
   if (!(await part.count())) return;
+  // eslint-disable-next-line no-restricted-syntax -- only places the page for measuring; its scrolling is not under test
   await chart.scrollIntoViewIfNeeded();
   const before = await boxOf(page.getByTestId('recurring-figure'));
   await part.hover();
@@ -345,7 +346,9 @@ for (const {width, text} of [
     const parts = () =>
       page.locator('main').evaluate((main) => {
         // Measured from under the header: its late count, which can wrap it, is known only once the list loads.
-        const top = main.querySelector('header')!.getBoundingClientRect().bottom;
+        const top = main
+          .querySelector('[data-testid="page-title-row"]')!
+          .getBoundingClientRect().bottom;
         const box = (element: Element | null | undefined) => {
           if (!element) return null;
           const {x, y, width, height} = element.getBoundingClientRect();

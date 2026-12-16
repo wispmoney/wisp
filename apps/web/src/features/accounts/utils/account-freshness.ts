@@ -148,8 +148,8 @@ function timeAgo(ms: number) {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
-function daysUntil(value: string, now: number) {
-  const days = Math.ceil((Date.parse(value) - now) / DAY);
+export function daysUntil(value: string, now: number) {
+  const days = differenceInCalendarDays(new Date(value), now);
   if (days <= 0) return 'today';
   if (days === 1) return 'tomorrow';
   return `in ${days} days`;
