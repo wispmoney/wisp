@@ -9,6 +9,7 @@ import {
 	PENDING_SUFFIXES,
 	csvLayoutColumnCount,
 	decodeTable,
+	isBalanceLineText,
 	isPendingWord,
 } from './csv-layout';
 import {CSV_LAYOUTS} from './csv-layouts';
@@ -270,7 +271,11 @@ function readTable(
 ): CsvLayoutRead | 'severalAccounts' | null {
 	const end = records.length - (layout.skipAfter ?? 0);
 	if (end < start) return null;
-	const lines = records.slice(start, end);
+	// A payment may be named like a balance line (`SALDO FINALE`), but then it has a value date where the file states one.
+	const balanceLine = (cells: readonly TableCell[]) =>
+		cells.some(({text}) => isBalanceLineText(text)) &&
+		(layout.valueDate === undefined || (cells[layout.valueDate]?.text ?? '').trim() === '');
+	const lines = records.slice(start, end).filter((cells) => !balanceLine(cells));
 	const pending = (cells: readonly TableCell[]) =>
 		(layout.pendingColumn !== undefined && isPendingWord(cells[layout.pendingColumn]?.text ?? '')) ||
 		(layout.pendingSuffix !== undefined &&

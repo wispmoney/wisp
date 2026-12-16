@@ -21,9 +21,10 @@ Rules any layout follows (`src/app/modules/file-import/parsers/csv-layout.ts`):
 
 - A counterparty cell holding a BIC, a space and an IBAN (as Triodos writes it) is read as that IBAN. On a card export the settlement date is the booking date and the purchase date the transaction date.
 - A layout can take the other party from payer and payee columns by direction (DKB, Oberbank, Intesa): the payer's on money in, the payee's on money out, since the account holder fills the other side.
-- Text layouts read UTF-8, Windows-1252, Windows-1250 and UTF-16LE after its byte order mark; the table finder picks Windows-1250 when that reading gives letters where Windows-1252 gives symbols. Dates may name the month, end in a dot or carry a UTC offset, and an amount may start with a spreadsheet's apostrophe.
+- Dates may name the month, end in a dot or carry a UTC offset, and an amount may start with a spreadsheet's apostrophe.
 - An amount or balance that writes a currency code (`-12,50 PLN`) must write the row's currency, or the layout does not read the file.
-- Rows the bank marks as not booked yet, by a status column, a date cell (`PENDING_WORDS`) or a description ending (`PENDING_SUFFIXES`, as mBank ends a card payment's), are skipped and counted, never imported as booked, so a layout the column mapper builds does this too.
+- An opening or closing balance among the rows (BancoPosta) is left out: a cell holds exactly such a name and the line has no value date. Longer text is a payment's (`SALDO FATTURA`).
+- Rows the bank marks as not booked yet, by a status column, a date cell (`PENDING_WORDS`) or a description ending (`PENDING_SUFFIXES`, as mBank ends a card payment's), are skipped and counted, never imported as booked.
 
 Not read: QIF, PDF, old binary `.xls` (ABN AMRO's Excel download is one; its CAMT.053 and TXT are read). The built-in CSV layouts rest on public descriptions and samples (`test/fixtures/file-import/SOURCES.md`); none has been checked against a current export.
 

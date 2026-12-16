@@ -551,6 +551,47 @@ describe("an owner's saved layouts", () => {
 		});
 	});
 
+	it.each([
+		{
+			name: 'leave out a balance line in any case, between stray punctuation',
+			line: '2026-10-01;;900.00;|Closing Balance:',
+			rows: 1,
+		},
+		{
+			name: 'leave out a balance line of a file without a value date column',
+			line: '2026-10-01;;900.00;Saldo finale',
+			valueDate: undefined,
+			rows: 1,
+		},
+		{
+			name: 'read a row whose text only starts like a balance line',
+			line: '2026-10-01;;900.00;Saldo finale fattura 12',
+			rows: 2,
+		},
+		{
+			name: 'read a row named like a balance line that has a value date',
+			line: '2026-10-01;2026-10-01;900.00;Saldo finale',
+			rows: 2,
+		},
+	])('$name', ({line, rows, ...dates}) => {
+		const layout: CsvLayout = {
+			...HEADERLESS,
+			recognize: {header: ['Date', 'Value date', 'Amount', 'Text']},
+			currency: {fixed: 'EUR'},
+			valueDate: 1,
+			amount: {kind: 'signed', column: 2},
+			...dates,
+		};
+		const read = readCsvLayout(
+			file(`Date;Value date;Amount;Text\n${line}\n2026-10-02;2026-10-02;-12.50;Shop\n`),
+			[layout],
+			{owned: true, today: '2026-11-13'},
+		);
+
+		expect(read?.statements[0].rows).toHaveLength(rows);
+		expect(read?.statements[0].entriesSkipped).toBe(0);
+	});
+
 	it("read the other party from the payer's columns on money in and the payee's on money out", () => {
 		// Oberbank: payer and payee each with a name and an account; the holder fills one side of every row.
 		const layout: CsvLayout = {

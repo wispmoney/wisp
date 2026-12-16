@@ -535,6 +535,31 @@ describe('buildLayout', () => {
 		}
 	});
 
+	it('leaves out the opening and closing balance a bank writes as the first and last line of the table', () => {
+		const proposed = propose(fixture('bancoposta-balance-lines-synthetic.csv'), {
+			dateFormat: 'DD/MM/YY',
+			valueDate: 1,
+			amount: {kind: 'debitCredit', moneyOutColumn: 2, moneyInColumn: 3},
+			decimalMark: ',',
+			thousandsSeparator: '.',
+			currency: {code: 'EUR'},
+			description: [4],
+		});
+
+		expect(
+			proposed.rows?.map(({bookingDate, valueDate, amount, description}) => [
+				bookingDate,
+				valueDate,
+				amount,
+				description,
+			]),
+		).toEqual([
+			['2026-10-02', '2026-10-02', '-12.50', 'PAGAMENTO EXAMPLE SHOP'],
+			['2026-10-05', '2026-10-05', '2500.00', 'BONIFICO A VOSTRO FAVORE EXAMPLE EMPLOYER'],
+			['2026-10-09', '2026-10-09', '-62.10', 'SALDO FATTURA EXAMPLE ENERGY'],
+		]);
+	});
+
 	it('never saves a padded title or name line as the layout header, or as the header the proposal records', () => {
 		const rows = ['05.10.2026;-12,50;EUR;Shop;Ref;X', '06.10.2026;-4,20;EUR;Cafe;Ref;Y'];
 		for (const lines of [
