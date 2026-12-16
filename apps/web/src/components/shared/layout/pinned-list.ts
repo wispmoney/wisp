@@ -1,8 +1,8 @@
 /**
- * A list whose section labels pin while the page scrolls, with `data-pinned-list` on it: under the phone header,
- * at the top from `md` and under the pinned `PageHeader` from `lg`.
+ * A list whose section labels pin while the page scrolls, with `data-pinned-list` on it: at the top of what
+ * scrolls, and under the pinned `PageHeader` from `lg`.
  */
-export const PINNED_LIST = '[--pinned-top:3rem] md:max-lg:[--pinned-top:0px]';
+export const PINNED_LIST = '[--pinned-top:0px] lg:[--pinned-top:3rem]';
 
 /** A section label in a pinned list. */
 export const PINNED_LABEL =

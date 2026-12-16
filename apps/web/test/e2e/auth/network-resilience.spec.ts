@@ -13,6 +13,7 @@ import {
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
@@ -32,7 +33,7 @@ const readCache = (page: Page) =>
     (key) => JSON.parse(localStorage.getItem(key) ?? 'null') as SavedCache | null,
     CACHE_KEY,
   );
-const savedStatus = (page: Page) => page.getByRole('status').filter({hasText: /^Offline/});
+const savedStatus = (page: Page) => page.locator('[role="status"]:visible', {hasText: /^Offline/});
 const unreachableHeading = (page: Page) => page.getByRole('heading', {name: "Can't reach Wisp"});
 const serverSessionStatus = async (page: Page) =>
   (await page.request.get(`${API_URL}/accounts/me`)).status();
@@ -578,10 +579,13 @@ test('two reconnecting tabs finish a pending logout only once', async ({
     await held;
     await route.fulfill({response});
   });
-  await context.setOffline(false);
-  await expect.poll(() => logoutLocks(page)).toEqual({held: 1, pending: 1});
-  await expect.poll(() => requests).toBe(1);
-  release();
+  try {
+    await context.setOffline(false);
+    await expect.poll(() => logoutLocks(page)).toEqual({held: 1, pending: 1});
+    await expect.poll(() => requests).toBe(1);
+  } finally {
+    release();
+  }
   await expect.poll(() => logoutLocks(page)).toEqual({held: 0, pending: 0});
   expect(requests).toBe(1);
   for (const tab of [page, other])
@@ -613,18 +617,20 @@ test('an account save finishing after logout in another tab does not restore sav
     await saveReleased;
     await route.fulfill({json: {...current, name: 'Late example'}});
   });
-  await name.fill('Late example');
-  await page.getByTestId('save-name-button').click();
-  await expect.poll(() => saveHeld).toBe(true);
+  try {
+    await name.fill('Late example');
+    await page.getByTestId('save-name-button').click();
+    await expect.poll(() => saveHeld).toBe(true);
 
-  const other = await context.newPage();
-  await other.goto('/');
-  await new HomePage(other).logOut();
-  await expect(other).toHaveURL(/\/login$/);
-  await expect.poll(() => readCache(page)).toBe(null);
-  await expect(homePage.accountName).not.toBeVisible();
-
-  releaseSave();
+    const other = await context.newPage();
+    await other.goto('/');
+    await new HomePage(other).logOut();
+    await expect(other).toHaveURL(/\/login$/);
+    await expect.poll(() => readCache(page)).toBe(null);
+    await expect(homePage.accountName).not.toBeVisible();
+  } finally {
+    releaseSave();
+  }
   await expect(nameSaveOutcome(page)).toBeVisible();
   await flushPersistence(page);
   expect(await readCache(page)).toBe(null);
@@ -653,22 +659,24 @@ test('a save finishing after logout and a new login does not sign out the new ac
     // The previous account's session has ended by the time the save is answered.
     await fulfillJson(route, {message: 'Unauthorized'}, 401);
   });
-  await name.fill('Late example');
-  await page.getByTestId('save-name-button').click();
-  await expect.poll(() => saveHeld).toBe(true);
-  // The dialog may close while the save is pending; its outcome arrives as a toast.
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await homePage.logOut();
-  // Log in on the page that is open: reloading it would cancel the held save.
-  await loginPage.emailInput.fill(next.email);
-  await loginPage.passwordInput.fill(next.password);
-  await loginPage.submitButton.click();
-  await homePage.openProfile();
-  await expect(homePage.accountEmail).toHaveText(next.email);
-  await expect.poll(() => readCache(page)).not.toBe(null);
-
-  releaseSave();
+  try {
+    await name.fill('Late example');
+    await page.getByTestId('save-name-button').click();
+    await expect.poll(() => saveHeld).toBe(true);
+    // The dialog may close while the save is pending; its outcome arrives as a toast.
+    await page.keyboard.press('Escape');
+    await expect(overSettings(page)).toBeHidden();
+    await homePage.logOut();
+    // Log in on the page that is open: reloading it would cancel the held save.
+    await loginPage.emailInput.fill(next.email);
+    await loginPage.passwordInput.fill(next.password);
+    await loginPage.submitButton.click();
+    await homePage.openProfile();
+    await expect(homePage.accountEmail).toHaveText(next.email);
+    await expect.poll(() => readCache(page)).not.toBe(null);
+  } finally {
+    releaseSave();
+  }
   // A 401 that signs out is handled, and the saved data removed, before the save reports failure.
   await expect(nameSaveOutcome(page)).toHaveText(/Couldn't save your name/);
   expect(await readCache(page)).not.toBe(null);
@@ -773,21 +781,25 @@ test('a session check answered after a logout in another tab does not sign that 
     await checkReleased;
     await route.fulfill({response});
   });
-  void other.goto('/');
-  await expect.poll(() => !!heldCheck).toBe(true);
+  try {
+    void other.goto('/');
+    await expect.poll(() => !!heldCheck).toBe(true);
 
-  await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
-  await expect.poll(() => readCache(page)).not.toBe(null);
-  await homePage.logOut();
-  await expect(page).toHaveURL(/\/login$/);
-  // The other tab asks again after the logout instead of waiting for the held check.
-  await expect.poll(() => checks).toBe(2);
-  await expect(other).toHaveURL(/\/login$/);
+    await page.goto('/');
+    await expect(homePage.sidebar).toBeVisible();
+    await expect.poll(() => readCache(page)).not.toBe(null);
+    await homePage.logOut();
+    await expect(page).toHaveURL(/\/login$/);
+    // The other tab asks again after the logout instead of waiting for the held check.
+    await expect.poll(() => checks).toBe(2);
+    await expect(other).toHaveURL(/\/login$/);
 
-  const checkFinished = other.waitForEvent('requestfinished', (r) => r === heldCheck);
-  releaseCheck();
-  await checkFinished;
+    const checkFinished = other.waitForEvent('requestfinished', (r) => r === heldCheck);
+    releaseCheck();
+    await checkFinished;
+  } finally {
+    releaseCheck();
+  }
   await flushPersistence(other);
   await expect(other).toHaveURL(/\/login$/);
   await expect(otherHome.sidebar).toBeHidden();
@@ -819,7 +831,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
   ).toBeVisible();
   expect(writes).toBe(0);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(overSettings(page)).toBeHidden();
   await context.setOffline(false);
   await expect(savedStatus(page)).not.toBeVisible({timeout: 15000});
   const account = await page.request.get(`${API_URL}/accounts/me`);
@@ -837,6 +849,9 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await page.goto('/transactions');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
+  // Offline before the replies are staged: one landing as the connection drops makes the page read everything again.
+  await context.setOffline(true);
+  await expect(savedStatus(page)).toBeVisible();
   let releaseAccount!: () => void;
   const accountReleased = new Promise<void>((resolve) => (releaseAccount = resolve));
   let markAccountHeld!: (request: Request) => void;
@@ -847,21 +862,23 @@ test('a session check started before a real 401 cannot restore saved data', asyn
     await accountReleased;
     await route.fulfill({response});
   });
-  // Reconnecting refetches the session and the page together; the page's 401 lands first, while
-  // the session check's successful reply is still held.
-  await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
-    await accountHeld;
-    await fulfillJson(route, {message: 'Unauthorized'}, 401);
-  });
-  await context.setOffline(true);
-  await expect(savedStatus(page)).toBeVisible();
-  await context.setOffline(false);
-  await expect(page).toHaveURL(/\/login$/);
-  await expect.poll(() => readCache(page)).toBe(null);
-  const heldCheck = await accountHeld;
-  const checkFinished = page.waitForEvent('requestfinished', (r) => r === heldCheck);
-  releaseAccount();
-  await checkFinished;
+  try {
+    // Reconnecting refetches the session and the page together; the page's 401 lands first, while
+    // the session check's successful reply is still held.
+    await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
+      await accountHeld;
+      await fulfillJson(route, {message: 'Unauthorized'}, 401);
+    });
+    await context.setOffline(false);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect.poll(() => readCache(page)).toBe(null);
+    const heldCheck = await accountHeld;
+    const checkFinished = page.waitForEvent('requestfinished', (r) => r === heldCheck);
+    releaseAccount();
+    await checkFinished;
+  } finally {
+    releaseAccount();
+  }
   await flushPersistence(page);
   expect(await readCache(page)).toBe(null);
   await expect(page).toHaveURL(/\/login$/);
@@ -887,12 +904,16 @@ test('confirms a saved session before routing on an online reload', async ({
     await checkReleased;
     await route.fulfill({response});
   });
-  await page.reload();
-  await expect.poll(() => checkHeld).toBe(true);
-  await expect(page.getByRole('heading', {name: 'Theme', exact: true})).toHaveCount(0);
-  await expect(homePage.sidebar).toBeHidden();
-
-  releaseCheck();
+  try {
+    await page.reload();
+    await expect.poll(() => checkHeld).toBe(true);
+    await expect(
+      settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true}),
+    ).toHaveCount(0);
+    await expect(homePage.sidebar).toBeHidden();
+  } finally {
+    releaseCheck();
+  }
   await expect(page).toHaveURL(/\/login$/);
   await expect(new LoginPage(page).submitButton).toBeVisible();
   await expect.poll(() => readCache(page)).toBe(null);
@@ -906,8 +927,8 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
     homePage,
   }) => {
     test.setTimeout(30000);
-    // Appearance has no data queries that could independently redirect on a 401.
-    await page.goto('/settings/appearance');
+    // Help has no data queries that could independently redirect on a 401.
+    await page.goto('/help');
     await expect(homePage.sidebar).toBeVisible();
     await waitForOfflineShell(page);
     await expect.poll(() => readCache(page)).not.toBe(null);
@@ -920,7 +941,7 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
       );
     await page.reload();
     await expect(savedStatus(page)).toBeVisible();
-    await expect(page.getByRole('heading', {name: 'Theme', exact: true})).toBeVisible();
+    await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
     expect(await page.evaluate(() => navigator.onLine)).toBe(outage !== 'browser offline');
     expect((await logOutOnServer(page)).status()).toBe(200);
 

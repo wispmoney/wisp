@@ -73,7 +73,12 @@ export function SelectionLine({
   className?: string;
 }) {
   return (
-    <div className={cn('flex min-w-0 items-center gap-1', className)}>
+    <div
+      className={cn(
+        'flex h-12 min-w-0 items-center gap-1 bg-background px-(--page-inset) max-md:flex-1 md:border-b',
+        className,
+      )}
+    >
       <SummaryText summary={summary} className='flex-1 text-body' />
       {summary.selectMore && (
         <TextAction onClick={summary.selectMore.onSelect}>{summary.selectMore.label}</TextAction>

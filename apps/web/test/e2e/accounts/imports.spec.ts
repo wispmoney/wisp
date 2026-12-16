@@ -17,6 +17,7 @@ import {
   mockSetBalance,
 } from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {overSettings, settingsDialog} from '../../utils/settings';
 
 test.describe('imports in Settings and on Accounts', () => {
   test.use({
@@ -57,7 +58,6 @@ test.describe('imports in Settings and on Accounts', () => {
         rowsDoubtful: 0,
         createdAt: '2026-11-11T08:00:00.000Z',
       }),
-      // Older imports, past the five that show before Show all.
       ...Array.from({length: 19}, (_, index) => {
         const day = String(index + 1).padStart(2, '0');
         return importSummary({
@@ -92,12 +92,9 @@ test.describe('imports in Settings and on Accounts', () => {
     const group = page.getByRole('region', {name: 'Imports'});
     const list = group.getByTestId('bank-imports-list');
     const rows = list.getByTestId('bank-import-row');
-    await expect(rows).toHaveCount(5);
+    await expect(rows).toHaveCount(21);
     await expect(rows.nth(1)).toContainText('1 file · nothing new');
     await expect(rows.nth(1)).toContainText('Yesterday');
-    await group.getByRole('button', {name: 'Show all 21'}).click();
-    await expect(rows).toHaveCount(21);
-    await expect(group.getByRole('button', {name: /^Show all/})).toHaveCount(0);
 
     await rows.first().click();
     const summary = page.getByRole('dialog', {name: 'Imported 3 files'});
@@ -145,7 +142,7 @@ test.describe('imports in Settings and on Accounts', () => {
       .getByRole('button', {name: 'Review 3 possible duplicates'})
       .click();
     await expect(
-      page.getByRole('dialog').getByRole('heading', {name: 'Review 3 possible duplicates'}),
+      overSettings(page).getByRole('heading', {name: 'Review 3 possible duplicates'}),
     ).toBeVisible();
   });
 
@@ -170,7 +167,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await page.goto('/settings/data');
 
     await page.getByTestId('bank-import-row').click();
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
     await dialog
       .getByRole('list', {name: 'Went to'})
       .getByRole('link', {name: 'Example Card · EUR'})
@@ -201,7 +198,7 @@ test.describe('imports in Settings and on Accounts', () => {
     });
     await page.goto('/settings/data');
     const rows = page.getByTestId('bank-import-row');
-    const dialog = page.getByRole('dialog');
+    const dialog = overSettings(page);
 
     await rows.nth(0).click();
     await dialog.getByRole('button', {name: '2 rows not added'}).click();
@@ -233,7 +230,12 @@ test.describe('imports in Settings and on Accounts', () => {
     await reread;
     await expect(summary).toBeHidden();
     await expect(page.getByTestId('bank-import-row')).toHaveCount(0);
-    await expect(page.getByRole('region', {name: 'Imports'})).toContainText('No imports yet');
+    const imports = page.getByRole('region', {name: 'Imports'});
+    await expect(imports).toContainText(
+      'No imports yet. Import a statement file from your bank to add its transactions.',
+    );
+    await settingsDialog(page).getByRole('button', {name: 'Import a file'}).click();
+    await expect(overSettings(page)).toBeVisible();
   });
 
   test("an account's panel lists only the imports that wrote to it, removable from their summary, with the next file to import", async ({

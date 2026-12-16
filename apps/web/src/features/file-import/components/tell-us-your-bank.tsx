@@ -8,19 +8,13 @@ import {CircleCheck, CloudOff} from 'lucide-react';
 import {useId, useState} from 'react';
 
 import {PendingLabel} from '@/components/shared/pending-label';
+import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {StateMessage} from '@/components/shared/state-message';
 import {StepFrame} from '@/components/shared/step-frame';
 import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {wasToasted} from '@/utils/api';
 import {browserRegion} from '@/utils/countries';
@@ -105,22 +99,16 @@ export function TellUsYourBankStep({
           </div>
           <div className='grid gap-1.5'>
             <Label htmlFor={ids.country}>Country</Label>
-            <Select
+            <ResponsiveSelect
+              id={ids.country}
+              title='Country'
+              description="The bank's country"
               value={draft.country}
+              shown={draft.country ? undefined : 'Choose a country'}
+              options={PICKER_COUNTRY_OPTIONS.map(({code, label}) => ({value: code, label}))}
               onValueChange={(country) => setDraft({...draft, country})}
               disabled={isPending}
-            >
-              <SelectTrigger id={ids.country} className='max-sm:h-11'>
-                <SelectValue placeholder='Choose a country' />
-              </SelectTrigger>
-              <SelectContent>
-                {PICKER_COUNTRY_OPTIONS.map((country) => (
-                  <SelectItem key={country.code} value={country.code}>
-                    {country.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </div>
           <div className='grid gap-1.5'>
             <span id={ids.files} className='text-label'>

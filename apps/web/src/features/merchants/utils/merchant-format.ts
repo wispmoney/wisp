@@ -1,6 +1,6 @@
-import type {MerchantGroup, MerchantRankingItem} from '@wisp/contracts';
+import type {MerchantGroup} from '@wisp/contracts';
 
-import {formatMoney, toCents} from '@/features/dashboard/utils/money';
+import {toCents} from '@/features/dashboard/utils/money';
 
 const DAY_MS = 86_400_000;
 
@@ -19,19 +19,6 @@ export function formatFrequency(
   if (gap < 10) return per(7, 'week', 'About weekly');
   if (gap < 45) return per(30.44, 'month', 'About monthly');
   return per(365.25, 'year', 'About yearly');
-}
-
-export function formatUsualComparison(
-  item: Pick<MerchantRankingItem, 'spent' | 'usual'>,
-  currency: string | null,
-) {
-  if (item.usual === null) return null;
-  const usual = toCents(item.usual);
-  if (usual <= 0) return 'usually nothing';
-  if (usual < 2000) return `usually ${formatMoney(item.usual, currency)}`;
-  const difference = toCents(item.spent) - usual;
-  if (Math.abs(difference) * 100 < usual * 25) return 'about usual';
-  return `${difference > 0 ? '+' : '−'}${Math.round((Math.abs(difference) / usual) * 100)}% vs usual`;
 }
 
 /** A payee that only ever paid the owner: its figures are what came in. */

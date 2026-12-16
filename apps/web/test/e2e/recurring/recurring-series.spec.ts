@@ -307,13 +307,14 @@ async function openSeries(page: Page, key: string) {
 async function expectToastStyle(page: Page, action: string, width: number) {
   const toast = page.locator('[data-sonner-toast]').filter({hasText: action}).last();
   const style = await toast.evaluate((element) => {
-    const button = element.querySelector('[data-button]')!;
+    const button = element.querySelector<HTMLElement>('[data-button]')!;
     return {
       font: getComputedStyle(element).fontFamily.split(',')[0].replace(/"/g, ''),
       size: getComputedStyle(element).fontSize,
       radius: getComputedStyle(element).borderRadius,
       buttonSize: getComputedStyle(button).fontSize,
-      buttonHeight: button.getBoundingClientRect().height,
+      // The toast moves in under a transform, which a bounding box would include.
+      buttonHeight: button.offsetHeight,
     };
   });
   expect(style).toEqual({

@@ -24,31 +24,6 @@ export function signed(cents: number, currency: string | null) {
   return `${sign}${formatWholeMoney(Math.abs(cents) / 100, currency)}`;
 }
 
-export function signedPct(ratio: number) {
-  const value = Math.round(ratio * 100);
-  return `${signOf(value)}${Math.abs(value)}%`;
-}
-
-export function pct(ratio: number) {
-  const value = Math.round(ratio * 100);
-  return `${value < 0 ? '−' : ''}${Math.abs(value)}%`;
-}
-
-/**
- * The rem a character of a `text-body` figure takes, rounded up from about 0.46rem so there is some to spare. A table
- * whose figures can be semibold uses {@link BOLD_FIGURE_CHAR}.
- */
-export const FIGURE_CHAR = 0.5;
-export const BOLD_FIGURE_CHAR = 0.55;
-
-export function figureColumnWidth(
-  texts: string[],
-  {perChar, padding, min = 0}: {perChar: number; padding: number; min?: number},
-) {
-  const longest = Math.max(0, ...texts.map((text) => text.length));
-  return `${Math.max(min, Math.ceil((longest * perChar + padding) * 4) / 4)}rem`;
-}
-
 export function wholeCents(cents: number | null, currency: string | null) {
   return cents === null ? '—' : formatWholeMoney(cents / 100, currency);
 }

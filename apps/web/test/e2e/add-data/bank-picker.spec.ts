@@ -129,7 +129,7 @@ test.describe('the bank picker in Add data', () => {
   test('a file whose columns cannot be worked out leads to Tell us your bank, which sends no file', async ({
     page,
   }) => {
-    await page.setViewportSize({width: 1440, height: 900});
+    await page.setViewportSize({width: 390, height: 844});
     const api = await mockFileImport(page, {
       mapper: true,
       uploads: [refused({code: 'layout_unknown', file: 1})],
@@ -169,8 +169,11 @@ test.describe('the bank picker in Add data', () => {
     await expect(send).toBeDisabled();
 
     await sheet.getByLabel('Bank name').fill('Example Regional Bank');
-    await sheet.getByRole('combobox', {name: 'Country'}).click();
-    await page.getByRole('option', {name: 'Netherlands'}).click();
+    await sheet.getByRole('combobox', {name: 'Country'}).press('Enter');
+    await page
+      .getByRole('dialog', {name: 'Country', exact: true})
+      .getByRole('radio', {name: 'Netherlands'})
+      .press('Enter');
     const fileTypes = sheet.getByRole('group', {name: 'Files it lets you download'});
     // Sent in the list's order, whatever order they are pressed in.
     await fileTypes.getByRole('button', {name: 'Excel'}).click();

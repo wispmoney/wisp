@@ -44,6 +44,14 @@ function random(seed: number) {
 		chance: (probability: number) => next() < probability,
 		pick: <T>(values: readonly T[]) => values[Math.floor(next() * values.length)],
 		integer: (max: number) => Math.floor(next() * max),
+		uuid: () => {
+			const hex = Array.from({length: 4}, () =>
+				Math.floor(next() * 2 ** 32)
+					.toString(16)
+					.padStart(8, '0'),
+			).join('');
+			return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+		},
 	};
 }
 
@@ -73,6 +81,10 @@ describe('Own-transfer recompute', () => {
 			])),
 		];
 		const generator = random(20261113);
+		// Row ids settle ties between competing pairs, so they come from a seed too.
+		const rowIds = random(20261114);
+		const createRow = (account: (typeof accounts)[number], values: DeepPartial<BankTransaction>) =>
+			fixtures.createTransaction(account, {...values, id: rowIds.uuid()});
 		const named = `SEPA Overboeking Naam: ${HOLDER} Omschrijving: savings`;
 		const day = (offset: number) => new Date(Date.UTC(2026, 0, 1 + offset)).toISOString().slice(0, 10);
 		const rowValues = (offset = generator.integer(28)): DeepPartial<BankTransaction> => {
@@ -124,7 +136,7 @@ describe('Own-transfer recompute', () => {
 				]);
 			}
 			const created = [];
-			for (const [account, values] of rows) created.push(await fixtures.createTransaction(account, values));
+			for (const [account, values] of rows) created.push(await createRow(account, values));
 			return created.map(({id}) => id);
 		};
 		const snapshot = async () => ({
@@ -165,7 +177,7 @@ describe('Own-transfer recompute', () => {
 				],
 				[accounts[1], {amount: pendingAmount, transactionStatus: 'BOOK'}],
 			] as const) {
-				const transaction = await fixtures.createTransaction(account, {
+				const transaction = await createRow(account, {
 					...values,
 					creditDebitIndicator: values.amount.startsWith('-') ? 'DBIT' : 'CRDT',
 					bookingDate: pendingDate,

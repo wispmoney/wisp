@@ -42,6 +42,17 @@ export class MerchantLogo {
 	@Column({type: 'boolean', default: false})
 	monochrome: boolean;
 
+	/** The image's main colour as `#rrggbb`; null when it has too little colour or could not be read. */
+	@Column({type: 'varchar', length: 7, nullable: true})
+	mainColor: string | null;
+
+	/**
+	 * The `version` that `mainColor` was worked out from. Any other value, null included, means the current image's
+	 * colour is still to be worked out.
+	 */
+	@Column({type: 'varchar', length: 64, nullable: true})
+	mainColorVersion: string | null;
+
 	@Column({type: 'int', default: 0})
 	attempts: number;
 

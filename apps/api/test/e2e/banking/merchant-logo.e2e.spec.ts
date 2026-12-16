@@ -13,7 +13,11 @@ import TestAgent from 'supertest/lib/agent';
 import {In, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {MERCHANT_LOGO_QUEUE, MERCHANT_LOGO_RECONCILE_SCHEDULER_ID} from '@core/queue/queue.constants';
+import {
+	FILL_MERCHANT_LOGO_COLORS_JOB,
+	MERCHANT_LOGO_QUEUE,
+	MERCHANT_LOGO_RECONCILE_SCHEDULER_ID,
+} from '@core/queue/queue.constants';
 import {REDIS} from '@core/redis/redis.constants';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankTransactionCategorizationUnavailableError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
@@ -663,9 +667,8 @@ describe('Merchant logos', () => {
 			config.set('NODE_ENV', 'development');
 			await service.onApplicationBootstrap();
 			expect(await queue.getJobSchedulers()).toEqual([]);
-			const counts = await queue.getJobCounts('waiting', 'active', 'delayed');
-			expect(Object.values(counts).every((count) => count === 0)).toBe(true);
-			expect(await queue.getWaitingCount()).toBe(0);
+			const jobs = await queue.getJobs(['waiting', 'active', 'delayed']);
+			expect(jobs.map(({name}) => name)).toEqual([FILL_MERCHANT_LOGO_COLORS_JOB]);
 		} finally {
 			config.set('NODE_ENV', 'test');
 			config.set('MERCHANT_LOGOS_CACHED_ONLY', false);

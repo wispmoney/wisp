@@ -26,17 +26,17 @@ Routes set their tab title with `pageHead` (`src/utils/page-title.ts`); one with
 
 `src/utils/installed-app.ts` keeps Chrome's `beforeinstallprompt` event from start-up (`keepInstallPrompt` in `src/main.tsx`), so the browser shows no banner of its own and Wisp's Install buttons open its dialog; the event is spent once opened. On iPhone and iPad no page can install, so the buttons show the browser's Share › Add to Home Screen steps instead, pointing to Safari before iOS 16.4, the only browser that could add to the Home Screen there (`src/features/install/`). Neither shows while Wisp runs installed (`display-mode: standalone` or `navigator.standalone`).
 
-- Home's To do offers the install on phones once there is data, below the check row. Its × hides it for good on this device.
-- Settings › Notifications offers it under This device: in place of the switch where notifications need the installed app, and below the switch elsewhere.
+- Home's Needs you offers the install on phones once there is data, as its last row. Its Close hides it for good on this device.
+- Settings › Appearance offers it as its App row. Settings › Notifications offers it in place of the Bank connections switch where notifications need the installed app.
 
 ## Push alerts and the app badge
 
 `sw.js` also handles `push` and `notificationclick` (`config/offline-shell.ts`). A click opens only URLs on this origin under the base path; anything else opens the start page.
 
-- Settings › Notifications asks for permission only from its This device switch; browsers refuse a prompt that no click started. `src/features/notifications/utils/push-device.ts` decides what the device supports: iPhone and iPad need a Home Screen app on iOS 16.4 or later, and Android asks for the installed app.
+- Settings › Notifications asks for permission only from its Bank connections switch; browsers refuse a prompt that no click started. `src/features/notifications/utils/push-device.ts` decides what the device supports: iPhone and iPad need a Home Screen app on iOS 16.4 or later, and Android asks for the installed app. An account without bank sync gets no switch, because bank connections are the only topic; on iPhone and iPad it then has no way to allow the badge either.
 - While Wisp is open, the badge is the review-counts `uncategorized` (the Transactions tab's count) and clears at sign-out. The Badging API exists in installed desktop Chrome and Edge and in iOS Home Screen apps with notification permission; Android Chrome has none.
 - Logging out unsubscribes the browser; the API also removes that session's subscriptions. A browser that is still subscribed registers itself with the session again when Wisp opens, so a session that expired does not end its alerts.
-- A browser that lost its subscription while notifications stay allowed (clearing site data on Android does that) subscribes again without a prompt once a signed-in Wisp has loaded the alert settings, and when bank alerts are turned back on. Turn off in Settings stores a flag in `localStorage` that stops this until the switch is turned on again; logging out does not, so signing back in resumes alerts. A failed attempt stays silent and leaves the device off (iPhone and iPad may refuse outside a click), and an attempt that logout interrupts registers nothing.
+- A browser that lost its subscription while notifications stay allowed (clearing site data on Android does that) subscribes again without a prompt once a signed-in Wisp has loaded the alert settings. One switch covers the permission, this browser's subscription and the account's choice: turning it on also turns the account's choice back on, and turning it off ends only this device's alerts. Off stores a flag in `localStorage` that stops this until the switch is turned on again; logging out does not, so signing back in resumes alerts. A failed attempt stays silent and leaves the device off (iPhone and iPad may refuse outside a click), and an attempt that logout interrupts registers nothing.
 - `test/e2e/settings/notification-alerts.spec.ts` drives the worker through Chromium DevTools in full Chromium (the headless shell denies notifications); WebKit skips it.
 
 ## Verifying a served build

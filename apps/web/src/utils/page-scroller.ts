@@ -3,8 +3,7 @@ import type {AnyRouter, ParsedLocation, RouterHistory} from '@tanstack/react-rou
 export const PAGE_SCROLLER = '[data-page-scroller]';
 
 export function pageScroller(): HTMLElement | null {
-  const viewport = document.querySelector<HTMLElement>(PAGE_SCROLLER);
-  return viewport && getComputedStyle(viewport).overflowY !== 'visible' ? viewport : null;
+  return document.querySelector<HTMLElement>(PAGE_SCROLLER);
 }
 
 /**
@@ -26,7 +25,7 @@ export function keepInPlace(row: HTMLElement) {
   const top = row.getBoundingClientRect().top;
   const observer = new ResizeObserver(() => {
     const moved = row.getBoundingClientRect().top - top;
-    if (row.isConnected && Math.abs(moved) > 1) (pageScroller() ?? window).scrollBy(0, moved);
+    if (row.isConnected && Math.abs(moved) > 1) pageScroller()?.scrollBy(0, moved);
   });
   const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
   const startedAt = performance.now();
@@ -42,7 +41,7 @@ export function keepInPlace(row: HTMLElement) {
   };
   const timer = window.setTimeout(stop, 1000);
   stopKeeping = stop;
-  observer.observe(row.closest('main') ?? document.body);
+  observer.observe(pageScroller()?.firstElementChild ?? document.body);
   for (const event of events) window.addEventListener(event, onInput, {passive: true});
 }
 
@@ -62,7 +61,7 @@ export function keepRowInView(rows: string, opened?: HTMLElement | null) {
 const pageScrollTops = new Map<string, number>();
 let heldScrollTop: number | undefined;
 
-/** The next move within this page, a return through history included, leaves the content card where it is now. */
+/** The next move within this page, a return through history included, leaves the page where it is now. */
 export function holdPageScroll() {
   heldScrollTop = pageScroller()?.scrollTop;
 }
@@ -70,7 +69,7 @@ export function holdPageScroll() {
 const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
 
 /**
- * Back and Forward return the content card to where it was left; every other move starts at the top
+ * Back and Forward return the page to where it was left; every other move starts at the top
  * (`scrollToTopSelectors`), except one that passes `resetScroll: false` or follows `holdPageScroll`, such as opening
  * or closing details beside a list. The router's own scroll restoration would also carry every other scroller's
  * position, such as an open details body, over to the next entry.
