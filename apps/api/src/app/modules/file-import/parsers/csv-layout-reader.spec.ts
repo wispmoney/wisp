@@ -616,6 +616,15 @@ describe("an owner's saved layouts", () => {
 				lines: [shop, '2026-10-31;;883.30;Closing balance;;'],
 				columns: {valueDate: undefined},
 			},
+			{
+				name: 'is the last but for a pending row',
+				lines: [shop, '2026-10-05;;25.00;Closing balance;;', '2026-10-06;;-4.20;Cafe;;Pending'],
+			},
+			{
+				name: 'fills a cell besides its date, amount and name',
+				lines: [shop, '2026-10-31;;25.00;Closing balance;125.00;'],
+			},
+			{name: "writes another currency's code", lines: [shop, '2026-10-31;;883.30 USD;Closing balance;;']},
 			{name: 'is cut short', lines: [shop, '2026-10-31;;883.30;Closing balance']},
 		])('refuse a file where such a line $name', ({lines, columns}) => {
 			expect(ownedRefusal(text(...lines), [{...layout, ...columns}])).toEqual({

@@ -419,7 +419,7 @@ function layoutOf(value: unknown): CsvLayout {
 	return validated;
 }
 
-function amountColumns(amount: CsvAmount): number[] {
+export function amountColumns(amount: CsvAmount): number[] {
 	if (amount.kind === 'debitCredit') return [amount.debitColumn, amount.creditColumn];
 	if (amount.kind === 'direction') return [amount.column, amount.directionColumn];
 	return [amount.column];

@@ -7,6 +7,7 @@ import {
 	CsvLayout,
 	CsvTextEncoding,
 	PENDING_SUFFIXES,
+	amountColumns,
 	csvLayoutColumnCount,
 	decodeTable,
 	isBalanceLineText,
@@ -284,7 +285,7 @@ function readTable(
 	const entries = lines.filter((cells) => !pending(cells) || !fitsRow(cells, layout, width));
 	// No built-in layout writes balance lines, and a Wisp export's text may be the owner's own words.
 	const wellFormed = entries.every((cells) => fitsRow(cells, layout, width));
-	const body = options.owned && wellFormed ? withoutBalanceLines(entries, layout) : entries;
+	const body = options.owned && wellFormed ? withoutBalanceLines(lines, entries, layout) : entries;
 	if (!body) return null;
 	const statements = readRows(body, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
@@ -294,24 +295,37 @@ function readTable(
 }
 
 /**
- * The entries without the opening and closing balance (`isBalanceLineText`). A payment can carry the same name (a
- * transfer of a `closing balance`), and some banks leave a payment's value date empty, so only a first or last line
- * that alone has no value date is a balance. Null when a line could be either.
+ * A payment can be named like a balance (a transfer of a `closing balance`), and some banks leave a payment's value
+ * date empty. So a balance is only a first or last line of the table, pending rows included, that fills nothing but
+ * its date, amount and name in a table whose other rows all have a value date. Null when a line could be either.
  */
-function withoutBalanceLines(entries: readonly TableCell[][], layout: CsvLayout): readonly TableCell[][] | null {
-	const {valueDate} = layout;
+function withoutBalanceLines(
+	lines: readonly TableCell[][],
+	entries: readonly TableCell[][],
+	layout: CsvLayout,
+): readonly TableCell[][] | null {
+	const {bookingDate, valueDate, currency} = layout;
 	const otherParty = layout.counterpartyName ?? [];
 	const textColumns = new Set([
 		...layout.description,
 		...(typeof otherParty === 'number' ? [otherParty] : Object.values(otherParty)),
 	]);
-	const valueDated = (cells: readonly TableCell[]) =>
-		valueDate !== undefined && (cells[valueDate]?.text ?? '').trim() !== '';
-	const named = (cells: readonly TableCell[]) =>
+	const balanceColumns = new Set([bookingDate, ...amountColumns(layout.amount), ...textColumns]);
+	const blank = (cell: TableCell | undefined) => (cell?.text ?? '').trim() === '';
+	const valueDated = (cells: readonly TableCell[]) => valueDate !== undefined && !blank(cells[valueDate]);
+	const namedBalance = (cells: readonly TableCell[]) =>
 		!valueDated(cells) && isBalanceLineText([...textColumns].map((column) => cells[column]?.text ?? '').join(' '));
-	if (!entries.some(named)) return entries;
-	const rows = entries.slice(named(entries[0]) ? 1 : 0, named(entries[entries.length - 1]) ? -1 : undefined);
-	return rows.every(valueDated) ? rows : null;
+	const onlyBalance = (cells: readonly TableCell[]) =>
+		(cells === lines[0] || cells === lines[lines.length - 1]) &&
+		cells.every((cell, column) => balanceColumns.has(column) || blank(cell)) &&
+		!(
+			'fixed' in currency &&
+			moneyColumns(layout).some((column) => namesOtherCurrency(cells[column], currency.fixed))
+		);
+	const named = entries.filter(namedBalance);
+	if (named.length === 0) return entries;
+	const rows = entries.filter((cells) => !named.includes(cells));
+	return named.every(onlyBalance) && rows.every(valueDated) ? rows : null;
 }
 
 function plausible(statements: readonly NormalizedStatement[], today: string): boolean {

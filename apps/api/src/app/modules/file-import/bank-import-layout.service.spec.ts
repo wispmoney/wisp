@@ -536,7 +536,7 @@ describe('buildLayout', () => {
 		}
 	});
 
-	it('leaves out the opening and closing balance a bank writes as the first and last line of the table', () => {
+	describe('with the opening and closing balance as the first and last line of the table', () => {
 		const answer: Partial<LayoutAnswer> = {
 			dateFormat: 'DD/MM/YY',
 			valueDate: 1,
@@ -547,24 +547,38 @@ describe('buildLayout', () => {
 			description: [4],
 		};
 		const file = fixture('bancoposta-balance-lines-synthetic.csv');
-		const proposed = propose(file, answer);
 
-		expect(
-			proposed.rows?.map(({bookingDate, valueDate, amount, description}) => [
-				bookingDate,
-				valueDate,
-				amount,
-				description,
-			]),
-		).toEqual([
-			['2026-10-02', '2026-10-02', '-12.50', 'PAGAMENTO EXAMPLE SHOP'],
-			['2026-10-05', '2026-10-05', '2500.00', 'BONIFICO A VOSTRO FAVORE EXAMPLE EMPLOYER'],
-			['2026-10-09', '2026-10-09', '-62.10', 'SALDO FATTURA EXAMPLE ENERGY'],
-		]);
-		// The public sample this shape comes from has a stray `|` in each balance line.
-		const stray = file.toString('utf8').replace('1.240,50;', '1.240,50|;').replace('SALDO FINALE', '|SALDO FINALE');
-		expect(propose(Buffer.from(stray), answer).rows).toEqual(proposed.rows);
-		expect(parseFile(file, [proposed.layout]).statements.flatMap(({rows}) => rows)).toEqual(proposed.rows);
+		it('proposes the rows between them', () => {
+			const proposed = propose(file, answer);
+
+			expect(
+				proposed.rows?.map(({bookingDate, valueDate, amount, description}) => [
+					bookingDate,
+					valueDate,
+					amount,
+					description,
+				]),
+			).toEqual([
+				['2026-10-02', '2026-10-02', '-12.50', 'PAGAMENTO EXAMPLE SHOP'],
+				['2026-10-05', '2026-10-05', '2500.00', 'BONIFICO A VOSTRO FAVORE EXAMPLE EMPLOYER'],
+				['2026-10-09', '2026-10-09', '-62.10', 'SALDO FATTURA EXAMPLE ENERGY'],
+			]);
+		});
+
+		it('proposes the same rows when a balance line has a stray `|`, as in the public sample', () => {
+			const stray = file
+				.toString('utf8')
+				.replace('1.240,50;', '1.240,50|;')
+				.replace('SALDO FINALE', '|SALDO FINALE');
+
+			expect(propose(Buffer.from(stray), answer).rows).toEqual(propose(file, answer).rows);
+		});
+
+		it('reads the rows it proposed through the saved layout', () => {
+			const {layout, rows} = propose(file, answer);
+
+			expect(parseFile(file, [layout]).statements.flatMap((statement) => statement.rows)).toEqual(rows);
+		});
 	});
 
 	it('never saves a padded title or name line as the layout header, or as the header the proposal records', () => {
