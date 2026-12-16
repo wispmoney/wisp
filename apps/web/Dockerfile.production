@@ -24,7 +24,7 @@ ENV VITE_API_URL=$VITE_API_URL \
 # Debug ids tie each script to its source map. The maps move to /sourcemaps, which the CI `Web image` job uploads to
 # the error tracker from this stage; the served files keep none.
 RUN npm run build \
-    && npx sentry-cli sourcemaps inject dist \
+    && SENTRY_CLI_NO_TELEMETRY=1 npx sentry sourcemap inject dist \
     && mkdir /sourcemaps \
     && cp -R dist/. /sourcemaps/ \
     && find dist -name '*.map' -delete
