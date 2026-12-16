@@ -92,7 +92,16 @@ export class CategorizationPipeline {
 			this.contextLoader.loadManualCategoryHistory(claimedBatch),
 			this.contextLoader.loadPaymentHistory(claimedBatch),
 		]);
+		const relatedMerchants = await this.contextLoader.loadRelatedMerchants(
+			claimedBatch.filter(
+				({transaction: {id}}) =>
+					!manualHistory.has(id) &&
+					!paymentHistory.get(id)?.counterpartyHistory?.some(({category}) => category !== 'NEEDS_REVIEW') &&
+					!paymentHistory.get(id)?.sameAmountPayments,
+			),
+		);
 		const batch = claimedBatch.map((claimed): ClaimedTransaction => {
+			const relatedMerchant = relatedMerchants.get(claimed.transaction.id);
 			const connection = claimed.transaction.bankAccount?.bankConnection;
 			const previousManualCategories = manualHistory.get(claimed.transaction.id);
 			return {
@@ -102,6 +111,7 @@ export class CategorizationPipeline {
 					...(connection && {ownerBank: {name: connection.aspspName, country: connection.aspspCountry}}),
 					...(previousManualCategories && {previousManualCategories}),
 					...paymentHistory.get(claimed.transaction.id),
+					...(relatedMerchant && {relatedMerchant}),
 				},
 			};
 		});

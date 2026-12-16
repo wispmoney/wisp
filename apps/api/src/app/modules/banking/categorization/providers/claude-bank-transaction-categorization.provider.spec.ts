@@ -187,6 +187,10 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		const transaction = {
 			...input(),
 			ownerBank: {name: 'Example Bank', country: 'NL'},
+			relatedMerchant: {
+				name: 'example shop',
+				payments: [{category: 'EATING_OUT' as const, source: 'MANUAL' as const, sameAccount: true, count: 2}],
+			},
 			counterpartyHistory: [
 				{
 					date: '2026-08-01',
@@ -431,8 +435,8 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			.digest('hex')
 			.slice(0, 16);
 		expect({version: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION, promptHash}).toEqual({
-			version: 'bank-transaction-categorization-v24',
-			promptHash: '618573c703731fcb',
+			version: 'bank-transaction-categorization-v25',
+			promptHash: 'c57bc4298c1c6216',
 		});
 	});
 

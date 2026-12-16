@@ -7,6 +7,7 @@ export type {
 	CounterpartyHistoryEntry,
 	OwnerBank,
 	PreviousManualCategory,
+	RelatedMerchant,
 	SameAmountPayment,
 } from './bank-transaction-categorization-input.schema';
 

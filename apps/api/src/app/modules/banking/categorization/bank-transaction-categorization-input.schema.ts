@@ -22,6 +22,7 @@ export const MAX_SAME_AMOUNT_AI_PAYMENTS = 10;
 export const MAX_COUNTERPARTY_HISTORY_SAME_DIRECTION = 6;
 export const MAX_COUNTERPARTY_HISTORY_OPPOSITE_DIRECTION = 4;
 export const COUNTERPARTY_HISTORY_MONTHS = 24;
+export const MAX_RELATED_MERCHANT_PAYMENT_GROUPS = 8;
 
 const text = z.string().max(MAX_FIELD_LENGTH);
 const nullableText = text.nullable();
@@ -74,6 +75,25 @@ const counterpartyHistoryEntrySchema = z
 	.object({date: text, amount: text, currency: text, direction, category})
 	.strict();
 
+const relatedMerchantSchema = z
+	.object({
+		name: text,
+		payments: z
+			.array(
+				z
+					.object({
+						category,
+						source: z.enum(['MANUAL', 'AI']),
+						sameAccount: z.boolean(),
+						count: z.number().int().positive(),
+					})
+					.strict(),
+			)
+			.min(1)
+			.max(MAX_RELATED_MERCHANT_PAYMENT_GROUPS),
+	})
+	.strict();
+
 /** Hints from the owner's bank and history. They are context for the model, never part of the input hash. */
 const hintFields = {
 	/** The bank that holds the owner's account and its country, which tell which local businesses are likely. */
@@ -103,6 +123,12 @@ const hintFields = {
 		.array(counterpartyHistoryEntrySchema)
 		.max(MAX_COUNTERPARTY_HISTORY_SAME_DIRECTION + MAX_COUNTERPARTY_HISTORY_OPPOSITE_DIRECTION)
 		.optional(),
+	/**
+	 * Only for a merchant without categorized history of its own: the merchant whose name starts this one's, with the
+	 * categories of its payments in the same direction within the months before this one. `sameAccount` payments left
+	 * the bank account this transaction is on. The two can be different businesses.
+	 */
+	relatedMerchant: relatedMerchantSchema.optional(),
 };
 
 const categorizationInputSchema = z.object({correlationId: text, ...classifiedFields, ...hintFields}).strict();
@@ -140,6 +166,7 @@ export type MerchantSearch = z.infer<typeof merchantSearchSchema>;
 export type PreviousManualCategory = z.infer<typeof previousManualCategorySchema>;
 export type SameAmountPayment = z.infer<typeof sameAmountPaymentSchema>;
 export type OwnerBank = z.infer<typeof ownerBankSchema>;
+export type RelatedMerchant = z.infer<typeof relatedMerchantSchema>;
 export type CounterpartyHistoryEntry = z.infer<typeof counterpartyHistoryEntrySchema>;
 
 type ClassifiedField = keyof typeof classifiedFields;

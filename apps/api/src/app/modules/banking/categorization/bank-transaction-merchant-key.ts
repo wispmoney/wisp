@@ -104,6 +104,26 @@ export function getMerchantKeysForName(name: string): string[] {
 	return Object.values(BANK_TRANSACTION_DIRECTIONS).map((direction) => `${direction}:${name}`);
 }
 
+// A shorter first word ("The", "Le", "Da") starts the names of unrelated businesses.
+const MIN_LEADING_NAME_LENGTH = 4;
+// Merchant names are short; a longer key is a bank's free text.
+const MAX_LEADING_NAME_WORDS = 8;
+
+/**
+ * The keys of merchants whose whole name starts this one's, longest first: a bank can add a branch, a city or a legal
+ * entity to a name ("Example" and "Example B.V.*Exampletown"). They can also be different businesses, so the keys only
+ * find hints and never join merchants.
+ */
+export function getLeadingMerchantKeys(merchantKey: string): string[] {
+	const {direction, name} = parseMerchantKey(merchantKey);
+	return [...name.matchAll(/[\s*]+/g)]
+		.slice(0, MAX_LEADING_NAME_WORDS)
+		.map(({index}) => name.slice(0, index))
+		.filter((leading) => leading.length >= MIN_LEADING_NAME_LENGTH)
+		.reverse()
+		.map((leading) => `${direction}:${leading}`);
+}
+
 // Keeps the full name when the strip would leave fewer than two words, because "via" or "by" can then be part of the
 // name itself ("Example by Night") and a single remaining word would merge unrelated merchants.
 function stripProcessorTail(name: string): string {
