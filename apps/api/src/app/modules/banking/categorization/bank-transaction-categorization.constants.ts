@@ -1,4 +1,4 @@
-export const BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION = 'bank-transaction-categorization-v24';
+export const BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION = 'bank-transaction-categorization-v25';
 /** Only rows the owner selected in a correction preview. */
 export const BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROMPT_VERSION = 'bank-transaction-manual-follow-up-v2';
 export const BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROVIDER = 'manual-history';

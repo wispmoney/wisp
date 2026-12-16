@@ -27,7 +27,7 @@ import {CategorizationScheduler} from '@modules/banking/categorization/categoriz
 import {BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
+import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {
 	CATEGORIZATION_E2E_AI_TRANSACTION_ID,
@@ -453,6 +453,125 @@ describe('Bank transaction categorization integration', () => {
 		expect(inputs.get(CATEGORIZATION_E2E_SHARED_IBAN_OTHER_MERCHANT_TRANSACTION_ID)?.counterpartyHistory).toEqual([
 			entry('2026-09-10', '-14.00', 'EXPENSE', 'ENTERTAINMENT'),
 		]);
+	});
+
+	it('sends the history of the merchant whose name starts a new merchant name, unless that merchant has its own', async () => {
+		const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const stranger = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const fixtures = new BankingFixtures(app);
+		const otherBankAccount = await fixtures.createBankAccount(connection);
+		const past = (description: string, date: string, overrides: Partial<BankTransaction> = {}) => ({
+			...bookedRow(date, '-9.00'),
+			description,
+			...overrides,
+		});
+		const waiting = (description: string, overrides: Partial<BankTransaction> = {}) => ({
+			...bookedRow('2026-09-10', '-9.00'),
+			description,
+			category: null,
+			categorySource: null,
+			categoryStatus: 'PENDING' as const,
+			...overrides,
+		});
+		// The model's category needs two payments to count, so every row a rule leaves out comes as a pair.
+		const pair = (description: string, date: string, overrides: Partial<BankTransaction> = {}) => [
+			past(description, date, overrides),
+			past(description, date, overrides),
+		];
+		await fixtures.createTransactions(stranger.bankAccount, pair('Example Rides', '2026-08-01'));
+		await fixtures.createTransactions(otherBankAccount, [
+			past('Example Rides', '2026-08-01', {category: 'EATING_OUT', categorySource: 'MANUAL'}),
+			past('Example Rides', '2026-08-02', {category: 'EATING_OUT', categorySource: 'MANUAL'}),
+			past('Example Rides', '2026-08-03', {category: 'EATING_OUT', categorySource: 'HISTORY'}),
+		]);
+		await fixtures.createTransactions(bankAccount, [
+			past('Example Rides', '2026-08-04', {category: 'TRANSPORTATION'}),
+			past('Example Rides', '2026-08-05', {category: 'TRANSPORTATION', categorySource: 'MANUAL'}),
+			...pair('Example Rides', '2026-08-06', {category: 'NEEDS_REVIEW'}),
+			...pair('Example Rides', '2026-08-06', {category: 'HEALTH', categoryStatus: 'PENDING'}),
+			...pair('Example Rides', '2026-09-11', {category: 'TRAVEL'}),
+			...pair('Example Rides', '2024-09-01', {category: 'INSURANCE'}),
+			...pair('Example Rides', '2026-08-07', {amount: '9.00', creditDebitIndicator: 'CRDT', category: 'REFUND'}),
+			past('Example Rides', '2026-08-08', {category: 'SERVICES', transactionStatus: 'PDNG '}),
+			past('Example Rides', '2026-08-08', {category: 'SERVICES', amount: '-9.50'}),
+			...pair('Example Rides B.V.*Exampletown', '2026-09-01', {category: 'NEEDS_REVIEW'}),
+			...pair('Example Market', '2026-08-01', {category: 'GROCERIES'}),
+			...pair('Example Market North', '2026-08-02', {category: 'SHOPPING'}),
+			past('Example Market North', '2026-08-03', {category: 'TRAVEL'}),
+			...pair('Example Market North Pier', '2026-08-01', {category: 'NEEDS_REVIEW'}),
+			past('Example Market North Pier', '2026-08-02', {category: 'ENTERTAINMENT'}),
+			...pair('Example Bakery', '2026-08-01', {category: 'GROCERIES'}),
+			past('Example Bakery Station', '2026-07-01', {category: 'EATING_OUT', amount: '-3.00'}),
+			...Array.from({length: 6}, () => past('Example Bakery Station', '2026-08-01', {category: 'NEEDS_REVIEW'})),
+			...pair('Example Florist', '2026-08-01', {category: 'SHOPPING'}),
+			past('Example Florist Station', '2026-07-01', {
+				amount: '9.00',
+				creditDebitIndicator: 'CRDT',
+				category: 'REFUND',
+			}),
+			...Array.from({length: 4}, () =>
+				past('Example Florist Station', '2026-08-01', {
+					amount: '9.00',
+					creditDebitIndicator: 'CRDT',
+					category: 'NEEDS_REVIEW',
+				}),
+			),
+			...pair('Example Friend', '2026-08-01', {category: 'TRANSFER_OUT'}),
+			...pair('Transfer to Example Person', '2026-08-01', {
+				counterpartyName: 'Example Person',
+				category: 'GIFTS_AND_DONATIONS',
+			}),
+			past('Example Kiosk Ref 12345678', '2026-08-01', {category: 'SHOPPING', categorySource: 'MANUAL'}),
+		]);
+		const [branch, nestedBranch, pickedOnce, ...withoutRelated] = await fixtures.createTransactions(bankAccount, [
+			waiting('Example Rides B.V.*Exampletown'),
+			waiting('Example Market North Pier 7'),
+			waiting('Example Kiosk Ref 12345678 Central'),
+			waiting('Example Bakery Station'),
+			waiting('Example Florist Station'),
+			waiting('Example Person Plumbing'),
+			waiting('Transfer to Example Market Person', {counterpartyName: 'Example Market Person'}),
+			waiting('Example Friend Senior', {bookingDate: '2024-08-20', valueDate: '2024-08-20'}),
+			waiting('Example Friend Junior'),
+			waiting('Example Ridesharing', {bookingDate: '2026-09-30', valueDate: '2026-09-30'}),
+		]);
+
+		const ids = [branch, nestedBranch, pickedOnce, ...withoutRelated].map(({id}) => id);
+		await app.get(CategorizationScheduler).enqueueForTransactions(ids);
+		await Promise.all(
+			ids.map((id) =>
+				waitFor(
+					() => bankTransactionRepository.findOneByOrFail({id}),
+					(row) => row.categoryStatus === 'COMPLETED',
+				),
+			),
+		);
+
+		const inputs = new Map(
+			categorizeSpy.mock.calls.flatMap(([transactions]) =>
+				transactions.map((input) => [input.correlationId, input]),
+			),
+		);
+		expect(inputs.get(branch.id)?.relatedMerchant).toEqual({
+			name: 'example rides',
+			payments: [
+				{category: 'TRANSPORTATION', source: 'AI', sameAccount: true, count: 1},
+				{category: 'TRANSPORTATION', source: 'MANUAL', sameAccount: true, count: 1},
+				{category: 'EATING_OUT', source: 'MANUAL', sameAccount: false, count: 3},
+			],
+		});
+		expect(inputs.get(nestedBranch.id)?.relatedMerchant).toEqual({
+			name: 'example market north',
+			payments: [{category: 'SHOPPING', source: 'AI', sameAccount: true, count: 2}],
+		});
+		expect(inputs.get(pickedOnce.id)?.relatedMerchant).toEqual({
+			name: 'example kiosk ref [REDACTED]',
+			payments: [{category: 'SHOPPING', source: 'MANUAL', sameAccount: true, count: 1}],
+		});
+		for (const {id} of withoutRelated) {
+			expect(inputs.has(id)).toBe(true);
+			expect(inputs.get(id)?.relatedMerchant).toBeUndefined();
+		}
 	});
 
 	it("sends the owner's one-off manual choice in the next row's hint, for the model to weigh", async () => {

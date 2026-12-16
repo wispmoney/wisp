@@ -12,6 +12,7 @@ import {
 	MAX_COUNTERPARTY_HISTORY_OPPOSITE_DIRECTION,
 	MAX_COUNTERPARTY_HISTORY_SAME_DIRECTION,
 	MAX_MANUAL_CATEGORY_EXAMPLES,
+	MAX_RELATED_MERCHANT_PAYMENT_GROUPS,
 	MAX_SAME_AMOUNT_AI_PAYMENTS,
 	MAX_SAME_AMOUNT_MANUAL_PAYMENTS,
 	MIN_SAME_AMOUNT_PAYMENTS,
@@ -19,9 +20,15 @@ import {
 import {
 	CounterpartyHistoryEntry,
 	PreviousManualCategory,
+	RelatedMerchant,
 	SameAmountPayment,
 } from './bank-transaction-categorization.types';
-import {getMerchantKeyName, getMerchantKeysForName} from './bank-transaction-merchant-key';
+import {
+	getLeadingMerchantKeys,
+	getMerchantKeyName,
+	getMerchantKeysForName,
+	isTransferDescription,
+} from './bank-transaction-merchant-key';
 import type {ClaimedTransaction} from './categorization-row-store.service';
 import {counterpartyPaymentSql} from './category-fields';
 import {ManualCategoryCounts, REUSABLE_MANUAL_CATEGORIES} from './manual-category-follow-up';
@@ -55,6 +62,25 @@ type CounterpartyRow = {
 	category: BankTransactionCategory;
 	date: string;
 };
+
+type RelatedMerchantRow = {
+	merchantKey: string;
+	bankAccountId: string;
+	category: BankTransactionCategory;
+	source: 'MANUAL' | 'HISTORY' | 'AI';
+	description: string | null;
+	transactionStatus: string | null;
+	date: string;
+};
+
+const MIN_AI_RELATED_PAYMENTS = 2;
+
+function isRelatedEvidence({category, description, transactionStatus}: RelatedMerchantRow): boolean {
+	// A transfer's payee is a person, and a person and a business can share the start of a name.
+	if (category === 'TRANSFER_IN' || category === 'TRANSFER_OUT' || isTransferDescription(description)) return false;
+	// A card hold can stay beside its booked payment, which would count one purchase twice.
+	return transactionStatus?.trim().toUpperCase() !== 'PDNG';
+}
 
 export function transactionDateSql(alias = 'transaction'): string {
 	return `COALESCE(${alias}."transactionDate", ${alias}."bookingDate", ${alias}."valueDate")`;
@@ -145,6 +171,93 @@ export class CategorizationContextLoader {
 			return new Map();
 		}
 		return historyByTransaction;
+	}
+
+	async loadRelatedMerchants(batch: readonly ClaimedTransaction[]): Promise<Map<string, RelatedMerchant>> {
+		const batchByAccount = new Map<string, {transaction: BankTransaction; ownDate: string; keys: string[]}[]>();
+		for (const {transaction} of batch) {
+			const accountId = transaction.bankAccount?.bankConnection?.accountId;
+			const ownDate = ownTransactionDate(transaction);
+			if (!accountId || !ownDate || !transaction.merchantKey || isTransferDescription(transaction.description))
+				continue;
+			const keys = getLeadingMerchantKeys(transaction.merchantKey);
+			if (keys.length === 0) continue;
+			batchByAccount.set(accountId, [...(batchByAccount.get(accountId) ?? []), {transaction, ownDate, keys}]);
+		}
+
+		const relatedByTransaction = new Map<string, RelatedMerchant>();
+		try {
+			await Promise.all(
+				[...batchByAccount].map(async ([accountId, entries]) => {
+					const ownDates = entries.map(({ownDate}) => ownDate).sort();
+					const rows = await this.loadRelatedMerchantRows(
+						accountId,
+						[
+							...new Set(
+								entries.flatMap(({transaction, keys}) => [
+									...counterpartyMerchantKeys(transaction),
+									...keys,
+								]),
+							),
+						],
+						{
+							from: monthsBefore(ownDates[0], COUNTERPARTY_HISTORY_MONTHS),
+							to: ownDates[ownDates.length - 1],
+						},
+					);
+					for (const {transaction, ownDate, keys} of entries) {
+						const from = monthsBefore(ownDate, COUNTERPARTY_HISTORY_MONTHS);
+						const earlier = rows.filter(({date}) => date >= from && date <= ownDate);
+						// `counterpartyHistory` is capped, so rows in review can crowd the merchant's own category out of it.
+						const ownKeys = counterpartyMerchantKeys(transaction);
+						if (earlier.some(({merchantKey}) => ownKeys.includes(merchantKey))) continue;
+						for (const key of keys) {
+							const payments = toRelatedPayments(
+								earlier.filter((row) => row.merchantKey === key && isRelatedEvidence(row)),
+								transaction.bankAccountId,
+							);
+							const name = toHistoryNote({
+								description: getMerchantKeyName(key),
+								remittanceInformation: null,
+							});
+							if (payments.length === 0 || !name) continue;
+							relatedByTransaction.set(transaction.id, {name, payments});
+							break;
+						}
+					}
+				}),
+			);
+		} catch (error) {
+			this.logger.warn(`Related merchant lookup failed: ${safeErrorName(error)}`);
+			return new Map();
+		}
+		return relatedByTransaction;
+	}
+
+	private async loadRelatedMerchantRows(
+		accountId: string,
+		merchantKeys: readonly string[],
+		{from, to}: {from: string; to: string},
+	): Promise<RelatedMerchantRow[]> {
+		const date = transactionDateSql();
+		return this.ownerHistoryQuery(accountId)
+			.select('transaction.merchantKey', 'merchantKey')
+			.addSelect('transaction.bankAccountId', 'bankAccountId')
+			.addSelect('transaction.category', 'category')
+			.addSelect('transaction.categorySource', 'source')
+			.addSelect('transaction.description', 'description')
+			.addSelect('transaction.transactionStatus', 'transactionStatus')
+			.addSelect(`${date}::text`, 'date')
+			.andWhere('transaction."merchantKey" IN (:...relatedMerchantKeys)', {relatedMerchantKeys: merchantKeys})
+			.andWhere('transaction."categoryStatus" = :completed', {completed: 'COMPLETED'})
+			.andWhere('transaction."categorySource" IN (:...relatedSources)', {
+				relatedSources: ['MANUAL', 'HISTORY', 'AI'],
+			})
+			.andWhere('transaction.category IN (:...relatedCategories)', {
+				relatedCategories: REUSABLE_MANUAL_CATEGORIES,
+			})
+			.andWhere(`${date} BETWEEN :relatedFrom AND :relatedTo`, {relatedFrom: from, relatedTo: to})
+			.getRawMany<RelatedMerchantRow>();
 	}
 
 	private async loadSameAmountPayments(
@@ -409,6 +522,37 @@ function toCounterpartyHistory(
 		});
 	}
 	return history;
+}
+
+/**
+ * Payments on the transaction's own bank account first, then the most frequent. A category counts when the owner chose
+ * it or the model chose it for several payments: one wrong answer would otherwise spread to every branch of a chain.
+ */
+function toRelatedPayments(rows: readonly RelatedMerchantRow[], bankAccountId: string): RelatedMerchant['payments'] {
+	const groups = new Map<string, RelatedMerchant['payments'][number]>();
+	for (const row of rows) {
+		const sameAccount = row.bankAccountId === bankAccountId;
+		// HISTORY is a choice the owner applied from another of the merchant's payments.
+		const source = row.source === 'AI' ? 'AI' : 'MANUAL';
+		const key = JSON.stringify([sameAccount, row.category, source]);
+		const group = groups.get(key) ?? {category: row.category, source, sameAccount, count: 0};
+		group.count += 1;
+		groups.set(key, group);
+	}
+	const usable = ({category}: RelatedMerchant['payments'][number]) => {
+		const sameCategory = rows.filter((row) => row.category === category);
+		return sameCategory.length >= MIN_AI_RELATED_PAYMENTS || sameCategory.some(({source}) => source !== 'AI');
+	};
+	return [...groups.values()]
+		.filter(usable)
+		.sort(
+			(left, right) =>
+				Number(right.sameAccount) - Number(left.sameAccount) ||
+				right.count - left.count ||
+				left.category.localeCompare(right.category) ||
+				left.source.localeCompare(right.source),
+		)
+		.slice(0, MAX_RELATED_MERCHANT_PAYMENT_GROUPS);
 }
 
 /** The transaction's merchant key in both directions, so payments to and from the counterparty both match. */

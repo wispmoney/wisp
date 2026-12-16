@@ -1,4 +1,4 @@
-import {getBankTransactionMerchantKey, parseMerchantKey} from './bank-transaction-merchant-key';
+import {getBankTransactionMerchantKey, getLeadingMerchantKeys, parseMerchantKey} from './bank-transaction-merchant-key';
 
 it.each<[string, {direction: string; name: string}]>([
 	['EXPENSE:example shop', {direction: 'EXPENSE', name: 'example shop'}],
@@ -6,6 +6,28 @@ it.each<[string, {direction: string; name: string}]>([
 	['EXPENSE:automatic-recurring:example', {direction: 'EXPENSE', name: 'automatic-recurring:example'}],
 ])('parses the direction and full name of %s', (key, expected) => {
 	expect(parseMerchantKey(key)).toEqual(expected);
+});
+
+it.each([
+	['EXPENSE:example shop north pier', ['EXPENSE:example shop north', 'EXPENSE:example shop', 'EXPENSE:example']],
+	['EXPENSE:example b.v.*exampletown', ['EXPENSE:example b.v.', 'EXPENSE:example']],
+	['INCOME:example *music', ['INCOME:example']],
+	['EXPENSE:the example shop', ['EXPENSE:the example']],
+	['EXPENSE:example-shop/north, pier', ['EXPENSE:example-shop/north', 'EXPENSE:example-shop', 'EXPENSE:example']],
+	['EXPENSE:exampleshop', []],
+	[
+		'EXPENSE:a b c d e f g h i j k l m n',
+		[
+			'EXPENSE:a b c d e f g h',
+			'EXPENSE:a b c d e f g',
+			'EXPENSE:a b c d e f',
+			'EXPENSE:a b c d e',
+			'EXPENSE:a b c d',
+			'EXPENSE:a b c',
+		],
+	],
+])('lists the merchant keys whose whole words start %s, longest first', (key, expected) => {
+	expect(getLeadingMerchantKeys(key)).toEqual(expected);
 });
 
 describe('getBankTransactionMerchantKey', () => {
