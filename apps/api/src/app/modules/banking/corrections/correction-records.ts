@@ -149,22 +149,23 @@ export async function findCorrection(
 }
 
 /**
- * Whether the owner's newest correction changed a category of this merchant. Rows are recorded only for that one; a
- * caller older than it and still within its hour finds it within its hour too.
+ * Whether the owner's newest correction is within its hour and still holds a recorded category row of this merchant.
+ * Rows are kept only for that one, and only until it is undone or an edit since takes them out.
  */
 export async function isMerchantCorrectionOpen(
 	manager: EntityManager,
 	ownerId: Account['id'],
 	merchantKey: string,
+	now: Date,
 ): Promise<boolean> {
 	const rows = await manager.query<unknown[]>(
 		`SELECT 1 FROM "correction_undo_rows" recorded
 		JOIN "correction_undos" undo ON undo."id" = recorded."undoId"
 		JOIN "bank_transactions" transaction ON transaction."id" = recorded."transactionId"
-		WHERE undo."accountId" = $1 AND recorded."role" IS NOT NULL AND transaction."merchantKey" = $2
-			AND ${ownedBankAccountSql('$1', 'transaction."bankAccountId"')}
+		WHERE undo."accountId" = $1 AND undo."createdAt" > $3 AND recorded."role" IS NOT NULL
+			AND transaction."merchantKey" = $2 AND ${ownedBankAccountSql('$1', 'transaction."bankAccountId"')}
 		LIMIT 1`,
-		[ownerId, merchantKey],
+		[ownerId, merchantKey, new Date(now.getTime() - UNDO_WINDOW_MS)],
 	);
 	return rows.length > 0;
 }

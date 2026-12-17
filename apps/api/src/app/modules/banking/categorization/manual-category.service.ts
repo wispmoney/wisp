@@ -18,7 +18,6 @@ import {
 	lockOwnerCorrections,
 	recordCorrection,
 } from '../corrections/correction-records';
-import {CorrectionUndo} from '../corrections/correction-undo.entity';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {AccountHistoryWriterService} from '../services/account-history-writer.service';
 import {createBankTransactionCategorizationInputHash} from './bank-transaction-categorization-input';
@@ -380,9 +379,10 @@ export class ManualCategoryService {
 	 * When the choices disagree, or no reusable choice is left (for example after a correction to NEEDS_REVIEW),
 	 * selected rows that were filled from history go back to the model. Every selected id is checked against the same
 	 * rules as the preview, so a stale or foreign id changes nothing. Queued retries read the owner's current choices.
-	 * A retry carrying an undo reference changes nothing once that correction is undone, can no longer be undone, or is
-	 * gone; nor while a newer correction of the same merchant can still be undone: the result would rest on a choice its
-	 * undo takes back.
+	 * A retry carrying an undo reference changes nothing once that correction is undone or its record is gone (a day
+	 * after its hour). Past its hour it still applies, unrecorded. Once replaced, it changes nothing while the owner's
+	 * newest correction is within its hour and still holds a recorded row of the same merchant: the result would rest on
+	 * a choice that undo takes back.
 	 */
 	async processManualCategoryFollowUp({
 		accountId,
@@ -395,20 +395,15 @@ export class ManualCategoryService {
 			await lockOwnerCorrections(manager, accountId);
 			const now = this.clock.now();
 			const undo = undoId ? await findCorrection(manager, accountId, undoId) : null;
-			if (undoId && !canStillApply(undo, now)) return NO_FOLLOW_UP;
-			if (undo?.replacedAt && (await isMerchantCorrectionOpen(manager, accountId, merchantKey)))
+			if (undoId && (!undo || undo.restored !== null)) return NO_FOLLOW_UP;
+			if (undo?.replacedAt && (await isMerchantCorrectionOpen(manager, accountId, merchantKey, now)))
 				return NO_FOLLOW_UP;
 			const followed = await this.writeMerchantFollowUp(manager, accountId, merchantKey, transactionIds);
-			if (undo && !undo.replacedAt) await addCorrectedRows(manager, accountId, undo.id, followed.rows);
+			if (undo && canBeUndone(undo, now)) await addCorrectedRows(manager, accountId, undo.id, followed.rows);
 			return followed;
 		});
 		if (recheckIds.length > 0) await this.scheduler.enqueueForTransactions(recheckIds);
 	}
-}
-
-/** Undone, expired or deleted by cleanup, the correction takes no more rows. A replaced one still can. */
-function canStillApply(undo: CorrectionUndo | null, now: Date): boolean {
-	return undo !== null && canBeUndone({...undo, replacedAt: null}, now);
 }
 
 async function returnIds(write: UpdateQueryBuilder<BankTransaction>): Promise<Set<string>> {

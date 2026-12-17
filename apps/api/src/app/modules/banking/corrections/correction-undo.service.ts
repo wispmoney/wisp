@@ -106,11 +106,29 @@ export class CorrectionUndoService implements OnModuleInit {
 		const undo = await this.findOwned(manager, ownerId, undoId);
 		const answeredMeanwhile = this.answered(undo);
 		if (answeredMeanwhile) return {result: answeredMeanwhile, waitingIds: []};
-		const missing = (await this.findSyncedConnectionIds(manager, ownerId, undoId)).filter(
-			(id) => !heldConnectionIds.includes(id),
+		const recorded = await manager
+			.getRepository(CorrectionUndoRow)
+			.createQueryBuilder('recorded')
+			.innerJoin('recorded.undo', 'undo')
+			.where('recorded.undoId = :undoId AND undo.accountId = :ownerId', {undoId, ownerId})
+			.getMany();
+		const rows = await lockOwnedTransactions(
+			manager,
+			ownerId,
+			recorded.map(({transactionId}) => transactionId),
 		);
+		// Read from the locked rows: a retry may have recorded rows, or a join moved one to another bank, since the
+		// leases were taken, and neither can change them now.
+		const missing = [
+			...new Set(
+				rows
+					.map(({bankAccount}) => bankAccount.bankConnection)
+					.filter(({provider}) => provider !== BANK_CONNECTION_PROVIDERS.FILE)
+					.map(({id}) => id),
+			),
+		].filter((id) => !heldConnectionIds.includes(id));
 		if (missing.length > 0) throw new LeasesMissing(missing);
-		const restored = await restoreRows(manager, ownerId, undo);
+		const restored = await restoreRows(manager, ownerId, undo, recorded, rows);
 		await manager.query(
 			`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
 			WHERE undo."id" = recorded."undoId" AND undo."id" = $1 AND undo."accountId" = $2`,
@@ -181,18 +199,9 @@ async function restoreRows(
 	manager: EntityManager,
 	ownerId: Account['id'],
 	{id: undoId, correction}: CorrectionUndo,
+	recorded: readonly CorrectionUndoRow[],
+	rows: readonly BankTransaction[],
 ): Promise<Restored> {
-	const recorded = await manager
-		.getRepository(CorrectionUndoRow)
-		.createQueryBuilder('recorded')
-		.innerJoin('recorded.undo', 'undo')
-		.where('recorded.undoId = :undoId AND undo.accountId = :ownerId', {undoId, ownerId})
-		.getMany();
-	const rows = await lockOwnedTransactions(
-		manager,
-		ownerId,
-		recorded.map(({transactionId}) => transactionId),
-	);
 	if (correction!.kind === 'CATEGORY') return restoreCategories(manager, ownerId, undoId, recorded, rows);
 	const ids = rows.map(({id}) => id);
 	if (correction!.kind === 'TAG') {

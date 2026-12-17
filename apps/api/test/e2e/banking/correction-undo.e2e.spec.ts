@@ -23,6 +23,7 @@ import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/cate
 import {lockOwnerCorrections} from '@modules/banking/corrections/correction-records';
 import {CorrectionUndoService} from '@modules/banking/corrections/correction-undo.service';
 import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
+import {recomputeOwnTransfersAndCategories} from '@modules/banking/own-transfer/own-transfer-category';
 import {lockReportingCurrencyForChange} from '@modules/banking/reporting-currency';
 import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
 import {BankingConnectionLockService} from '@modules/banking/services/banking-connection-lock.service';
@@ -550,6 +551,60 @@ describe('Undo a correction', () => {
 		}
 	});
 
+	it('keeps a row in the correction when the owner saves its own-transfer choice unchanged', async () => {
+		const {agent, ids} = await seed({shop: modelRow('2026-09-10', '-10.00')});
+		const saved = await agent
+			.patch('/bank-transactions/bulk-left-out-of-totals')
+			.send({transactionIds: [ids.shop], leftOutOfTotals: true})
+			.expect(200);
+		// Recognition doesn't count the row, so unmarking it keeps no decision.
+		await agent.patch(`/bank-transactions/${ids.shop}/own-transfer`).send({override: 'UNMARKED'}).expect(200);
+
+		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 0});
+	});
+
+	it('leaves both legs of an own transfer alone after the owner unmarked one of them', async () => {
+		const {owner, agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(bankAccount.id, {name: 'Jane Example'});
+		const savings = await fixtures.createBankAccount(await fixtures.createConnection(owner), {
+			name: 'Jane Example',
+		});
+		const outgoing = await fixtures.createTransaction(bankAccount, {
+			bookingDate: '2026-08-12',
+			valueDate: '2026-08-12',
+			amount: '-75.00',
+			amountInBaseCurrency: '-75.00',
+			description: 'SEPA Overboeking Naam: Jane Example Omschrijving: Savings',
+			counterpartyName: 'Jane Example',
+		});
+		const incoming = await fixtures.createTransaction(savings, {
+			bookingDate: '2026-08-13',
+			valueDate: '2026-08-13',
+			amount: '75.00',
+			amountInBaseCurrency: '75.00',
+			creditDebitIndicator: 'CRDT',
+			description: 'Payment from Jane Example',
+		});
+		await app.get(DataSource).transaction((manager) => recomputeOwnTransfersAndCategories(manager, owner.id));
+		const legs = [outgoing.id, incoming.id];
+		const counterpartOf = async (id: string) =>
+			(await fixtures.transactions.findOneByOrFail({id})).ownTransferCounterpartId;
+		expect(await counterpartOf(incoming.id)).toBe(outgoing.id);
+		const {body: tag} = await agent.post('/tags').send({name: 'Example savings'}).expect(201);
+		const saved = await agent
+			.patch('/bank-transactions/bulk-tag')
+			.send({transactionIds: legs, tagId: tag.id})
+			.expect(200);
+		await agent.patch(`/bank-transactions/${outgoing.id}/own-transfer`).send({override: 'UNMARKED'}).expect(200);
+		// Recognition pairs the other leg with nothing now.
+		expect(await counterpartOf(incoming.id)).toBeNull();
+
+		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 0, skipped: 2});
+
+		const {body: other} = await agent.get(`/bank-transactions/${incoming.id}`).expect(200);
+		expect(other.tags).toEqual([expect.objectContaining({id: tag.id})]);
+	});
+
 	/**
 	 * The database refuses to fill this row from history until `recover`, so the queue keeps retrying. `retry` lifts the
 	 * fault and waits until the queue has run the queued follow-up, which it deletes once done.
@@ -638,7 +693,7 @@ describe('Undo a correction', () => {
 		expect(await stored()).toEqual(before);
 	});
 
-	it.each([{gone: 'undone'}, {gone: 'undone and cleaned up'}, {gone: 'past its hour'}])(
+	it.each([{gone: 'undone'}, {gone: 'undone and cleaned up'}])(
 		'changes nothing on a retry once the correction is $gone',
 		async ({gone}) => {
 			const {agent, ids, stored} = await seedFollowUp();
@@ -648,10 +703,9 @@ describe('Undo a correction', () => {
 				.patch(`/bank-transactions/${ids.corrected}/category`)
 				.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
 				.expect(200);
+			await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 0, skipped: 0});
 			const now = jest.spyOn(app.get(Clock), 'now');
 			try {
-				if (gone === 'past its hour') now.mockReturnValue(new Date(Date.now() + 61 * 60_000));
-				else await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 0, skipped: 0});
 				if (gone === 'undone and cleaned up') {
 					now.mockReturnValue(new Date(Date.now() + 26 * 60 * 60_000));
 					await app.get(CorrectionUndoService).deleteOld();
@@ -667,69 +721,91 @@ describe('Undo a correction', () => {
 		},
 	);
 
-	it('holds the sync lease of every bank it restores, rows a retry recorded while it waited included', async () => {
-		const {owner, agent, ids, read, stored} = await seed({corrected: modelRow('2026-09-10', '-10.00')});
-		const otherBank = await fixtures.createConnection(owner);
-		const follower = await fixtures.createTransaction(
-			await fixtures.createBankAccount(otherBank),
-			modelRow('2026-09-09', '-11.00'),
-		);
-		const readFollower = async () => {
-			const {updatedAt: _, ...row} = await fixtures.transactions.findOneByOrFail({id: follower.id});
-			return row;
-		};
-		const before = {...(await stored()), follower: await readFollower()};
-		const {recover} = await failFollowUpOf(follower.id);
+	it.each([
+		{past: 'its correction', newer: null, follower: 'TRAVEL'},
+		{past: 'a newer correction of its merchant', newer: 'HEALTH', follower: 'HEALTH'},
+	] as const)('applies a retried follow-up, unrecorded, once $past is past its hour', async ({newer, follower}) => {
+		const {agent, ids, read} = await seedFollowUp();
+		const {retry} = await failFollowUpOf(ids.follower);
 		const saved = await agent
 			.patch(`/bank-transactions/${ids.corrected}/category`)
-			.send({category: 'TRAVEL', applyToTransactionIds: [follower.id]})
+			.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
 			.expect(200);
-		const dataSource = app.get(DataSource);
-		const leases = app.get(BankingConnectionLockService);
-		const sync = await leases.acquire(otherBank.id);
-		const acquire = leases.acquire.bind(leases);
-		let asked!: () => void;
-		const undoAsks = new Promise<void>((resolve) => (asked = resolve));
-		const lease = jest.spyOn(leases, 'acquire').mockImplementation(async (connectionId, ...rest) => {
-			if (connectionId === otherBank.id) asked();
-			return acquire(connectionId, ...rest);
-		});
-		const corrections = dataSource.createQueryRunner();
-		await corrections.startTransaction();
-		let undone: Promise<unknown> = Promise.resolve();
+		if (newer)
+			await agent.patch(`/bank-transactions/${ids.corrected}/category`).send({category: newer}).expect(200);
+		const now = jest.spyOn(app.get(Clock), 'now');
 		try {
-			await lockOwnerCorrections(corrections.manager, owner.id);
-			await recover();
-			// The retry waits for the owner's corrections, then the undo behind it.
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting === 1,
-				20_000,
-			);
-			undone = agent
-				.post(undoPath(saved.body.undoId))
-				.expect(200, {restored: 2, skipped: 0})
-				.then(() => undefined);
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting === 2,
-			);
-			await corrections.commitTransaction();
-
-			await undoAsks;
-			expect(await readFollower()).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
-			expect(await read('corrected')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
+			now.mockReturnValue(new Date(Date.now() + 61 * 60_000));
+			await retry();
 		} finally {
-			if (corrections.isTransactionActive) await corrections.rollbackTransaction();
-			await corrections.release();
-			sync.stop();
-			await sync.release();
-			lease.mockRestore();
+			now.mockRestore();
 		}
-		await undone;
 
-		expect({...(await stored()), follower: await readFollower()}).toEqual(before);
+		expect(await read('follower')).toMatchObject({category: follower, categorySource: 'HISTORY'});
+		expect(await recorded(saved.body.undoId)).toMatchObject({rows: 0});
 	});
+
+	it.each([{since: 'a retry recorded a row'}, {since: 'a join moved the row'}])(
+		'holds the sync lease of every bank it restores, at a bank where $since while it waited',
+		async ({since}) => {
+			const {owner, agent, ids, read, stored} = await seed({corrected: modelRow('2026-09-10', '-10.00')});
+			const otherBank = await fixtures.createConnection(owner);
+			const otherAccount = await fixtures.createBankAccount(otherBank);
+			const follower = await fixtures.createTransaction(otherAccount, modelRow('2026-09-09', '-11.00'));
+			const readFollower = async () => {
+				const {updatedAt: _, ...row} = await fixtures.transactions.findOneByOrFail({id: follower.id});
+				return row;
+			};
+			const retried = since === 'a retry recorded a row';
+			const fault = retried ? await failFollowUpOf(follower.id) : null;
+			const before = {...(await stored()), follower: await readFollower()};
+			const saved = await agent
+				.patch(`/bank-transactions/${ids.corrected}/category`)
+				.send({category: 'TRAVEL', applyToTransactionIds: retried ? [follower.id] : []})
+				.expect(200);
+			const dataSource = app.get(DataSource);
+			const leases = app.get(BankingConnectionLockService);
+			const sync = await leases.acquire(otherBank.id);
+			const corrections = dataSource.createQueryRunner();
+			await corrections.startTransaction();
+			try {
+				await lockOwnerCorrections(corrections.manager, owner.id);
+				if (fault) {
+					await fault.recover();
+					// The retry waits for the owner's corrections, and the undo behind it.
+					await waitFor(
+						() => lockWaits(dataSource),
+						(waiting) => waiting === 1,
+						20_000,
+					);
+				}
+				const undo = agent.post(undoPath(saved.body.undoId)).then((response) => response);
+				await waitFor(
+					() => lockWaits(dataSource),
+					(waiting) => waiting === (fault ? 2 : 1),
+				);
+				// As a join moves an imported row to the synced account that stands in for it.
+				if (!fault) await fixtures.transactions.update(ids.corrected, {bankAccountId: otherAccount.id});
+				await corrections.commitTransaction();
+
+				// A sync holds that bank for longer than the undo waits.
+				expect((await undo).status).toBe(409);
+				expect(await read('corrected')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
+				if (fault) expect(await readFollower()).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
+			} finally {
+				if (corrections.isTransactionActive) await corrections.rollbackTransaction();
+				await corrections.release();
+				sync.stop();
+				await sync.release();
+			}
+
+			await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: fault ? 2 : 1, skipped: 0});
+
+			const {corrected, follower: followerNow} = {...(await stored()), follower: await readFollower()};
+			expect(followerNow).toEqual(before.follower);
+			expect({...corrected, bankAccountId: before.corrected.bankAccountId}).toEqual(before.corrected);
+		},
+	);
 
 	it.each([
 		{newer: 'the same merchant', row: 'corrected' as const, follower: {category: 'SHOPPING', categorySource: 'AI'}},
