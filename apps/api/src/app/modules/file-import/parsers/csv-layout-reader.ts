@@ -192,8 +192,8 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 }
 
 /**
- * The rows with their cells past the header joined onto the last column. Null when a row so joined may hide what it
- * is: a balance line, named in a cell of its own, or a row an unquoted delimiter shifts, its amount moved right.
+ * Null when a joined row could hide what it is: a balance line, named in a cell of its own, or a row an unquoted
+ * delimiter shifts, its amount moved right.
  */
 function withSpilledText(records: TableCell[][] | null, start: number, layout: CsvLayout): TableCell[][] | null {
 	if (!layout.textSpills || !records) return records;
@@ -204,8 +204,11 @@ function withSpilledText(records: TableCell[][] | null, start: number, layout: C
 		row.some(
 			(cell, column) =>
 				balanceLineOf(cell.text) !== null ||
-				// Spilled text may hold a reference, so a bare whole number there is no amount.
-				(column >= afterMoney && (column < last || /[-+().,]/.test(cell.text)) && readsAsAmount(cell, layout)),
+				// Spilled text may hold a reference, so a bare whole number there is no amount, unless one delimiter
+				// would have moved the amount to that cell.
+				(column >= afterMoney &&
+					(column < last || column === afterMoney || !/^\d+$/.test(cell.text.trim())) &&
+					readsAsAmount(cell, layout)),
 		);
 	if (records.some((row, line) => spills(row, line) && unclear(row))) return null;
 	return records.map((row, line) =>

@@ -340,20 +340,25 @@ describe('sampleTable', () => {
 		const SPILLING = ['2026-03-02;-12.50;EUR;Example;one;two', '2026-03-03;-4.20;EUR;Example;one'];
 		const sampled = (...rows: string[]) => sampleTable(Buffer.from([HEADER, ...rows, ''].join('\n')));
 
-		it('joins their cells past the header when most rows have some, in differing numbers', () => {
-			expect(sampled(...SPILLING, '2026-03-04;-1.00;EUR;Example')).toMatchObject({
+		it('joins and masks their cells past the header when most rows have some, in differing numbers', () => {
+			const sample = sampled(...SPILLING, '2026-03-04;-1.00;EUR;Example')!;
+
+			expect(sample).toMatchObject({
 				textSpills: true,
 				columnCount: 4,
 				rowCount: 3,
 				header: HEADER.split(';'),
 			});
+			expect(JSON.stringify(toMapperInput(sample))).not.toMatch(/Example|one|two/);
 		});
 
-		it('keeps a cell every row has as a column the header does not name', () => {
-			expect(sampled('2026-03-02;-12.50;EUR;Example;7.50', '2026-03-03;-4.20;EUR;Example;3.30')).toMatchObject({
-				textSpills: false,
-				columnCount: 5,
-			});
+		it.each([
+			{name: 'filled in every row', last: '1.10'},
+			{name: 'empty in one row', last: ''},
+		])('keeps a cell every row has, $name, as a column the header does not name', ({last}) => {
+			const rows = ['7.50', '3.30', last].map((cell, day) => `2026-03-0${day + 2};-12.50;EUR;Example;${cell}`);
+
+			expect(sampled(...rows)).toMatchObject({textSpills: false, columnCount: 5});
 		});
 
 		it('finds no table when the last row is cut short', () => {

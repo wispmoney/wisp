@@ -904,12 +904,43 @@ describe('buildLayout', () => {
 				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;Example;(19);"Example";"Example Shop"',
 			},
 			{
+				name: 'such a row whose whole amount writes its currency',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;Example;19 EUR;"Example";"Example Shop"',
+			},
+			{
 				name: 'such a row that ends in an empty cell',
 				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19,50;"Example";',
 			},
 		])('refuses a file with $name through the saved layout', ({row}) => {
 			const {layout} = propose(file, {...answer, description: [9]});
 			const later = Buffer.concat([file, Buffer.from(`${row}\r\n`)]);
+
+			expect(() => parseFile(later, [layout])).toThrow('layout_not_recognized');
+		});
+
+		it.each([
+			{name: 'one delimiter into the last column', between: [], shifted: 'A3;45;19;Example'},
+			{
+				name: 'two delimiters into a column between the amount and the last one',
+				between: ['Ort', 'Art'],
+				shifted: 'A3;45;Example;19;Ort;Art;Example',
+			},
+		])('refuses a whole amount shifted by $name', ({between, shifted}) => {
+			const row = (...cells: string[]) => cells.join(';');
+			const rows = lines(
+				row('Datum', 'Waehrung', 'Referenz', 'Betrag', ...between, 'Text'),
+				row('2026-10-02', 'EUR', 'A1', '-12,50', ...between, 'Example', 'Shop'),
+				row('2026-10-03', 'EUR', 'A2', '-4,20', ...between, 'Example', 'Cafe', '12345'),
+			);
+			const {layout} = propose(Buffer.from(rows), {
+				...answer,
+				bookingDate: 0,
+				valueDate: null,
+				amount: {kind: 'signed', column: 3},
+				currency: {column: 1},
+				description: [4 + between.length],
+			});
+			const later = Buffer.from(`${rows}2026-10-04;EUR;${shifted}\n`);
 
 			expect(() => parseFile(later, [layout])).toThrow('layout_not_recognized');
 		});

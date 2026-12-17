@@ -330,10 +330,10 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 
 /**
  * The lines with each row's cells past the header joined onto its last column, when most rows below the header run past
- * it, by differing numbers of filled cells (livebank writes each line of a payment's text in a cell of its own). Null
- * when they do not: a few wider rows hold a stray delimiter, and cells past the header that every row has are a column
- * it does not name. A line narrower than the header may be a row cut short, so such a file is none either. A comma separated file is
- * never one, as an amount with an unquoted decimal comma makes a row wider too.
+ * it, by differing numbers of cells (livebank writes each line of a payment's text in a cell of its own). Null when
+ * they do not: a few wider rows hold a stray delimiter, and cells past the header that every row has are a column it
+ * does not name. A line narrower than the header may be a row cut short, so such a file is none either. A comma
+ * separated file is never one, as an amount with an unquoted decimal comma makes a row wider too.
  */
 function withSpilledText(records: string[][]): string[][] | null {
 	const headerLine = records.findLastIndex((row) => looksLikeHeader(row));
@@ -341,7 +341,11 @@ function withSpilledText(records: string[][]): string[][] | null {
 	const rows = records.slice(headerLine + 1);
 	if (width < 2 || rows.length === 0 || rows.some((row) => row.length < width)) return null;
 	const filled = rows.map(filledWidth);
-	if (new Set(filled).size === 1 || filled.filter((cells) => cells > width).length * 2 <= rows.length) return null;
+	if (
+		new Set(rows.map((row) => row.length)).size === 1 ||
+		filled.filter((cells) => cells > width).length * 2 <= rows.length
+	)
+		return null;
 	const joined = rows.map((row) => [...row.slice(0, width - 1), joinSpilled(row.slice(width - 1))]);
 	// A line left without values could pass for the header, whose cells are sent as written.
 	return joined.every(looksLikeRow) ? [...records.slice(0, headerLine + 1), ...joined] : null;
