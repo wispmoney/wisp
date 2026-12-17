@@ -326,3 +326,16 @@ test('a proposed layout in words names the rows a payer or payee column is read 
     'Dates written DD.MM.YYYY',
   ]);
 });
+
+test('a proposed layout in words says when positive amounts are money out', () => {
+  expect(
+    mappingInWords({
+      columns: [{field: 'amount', column: 7, header: 'Belopp'}],
+      amount: 'positiveOut',
+      direction: null,
+      balance: null,
+      accountLine: null,
+      dateFormat: 'YYYY-MM-DD',
+    }),
+  ).toEqual(['Amount: column 7, positive for money out', 'Dates written YYYY-MM-DD']);
+});

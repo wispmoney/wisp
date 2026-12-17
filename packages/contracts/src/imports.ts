@@ -399,8 +399,11 @@ export type BankImportLayoutColumn = {
 
 export type BankImportLayoutMapping = {
 	columns: BankImportLayoutColumn[];
-	/** One signed amount, an unsigned amount and a direction, or money out and money in in two columns. */
-	amount: 'signed' | 'direction' | 'debitCredit';
+	/**
+	 * One signed amount (negative for money out, or positive for `positiveOut`), an unsigned amount and a direction, or
+	 * money out and money in in two columns.
+	 */
+	amount: 'signed' | 'positiveOut' | 'direction' | 'debitCredit';
 	/** For `direction`: the values that mean money out and money in. */
 	direction: {moneyOut: string; moneyIn: string} | null;
 	/** For a balance column: whether it is the balance after the row or before it. */

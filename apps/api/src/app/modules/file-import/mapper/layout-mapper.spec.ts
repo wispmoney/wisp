@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {ConfigurationService} from '@core/config/config.service';
 
+import {createWorkbook} from '../../../../../test/fixtures/statement-file.fixture';
 import {sampleTable} from '../parsers/table-sample';
 import {LAYOUT_MAPPER_TIMEOUT_MS, LayoutMapper, LayoutMapperError} from './layout-mapper';
 import {
@@ -119,6 +120,55 @@ describe('LayoutMapper', () => {
 		expect(LAYOUT_MAPPER_INSTRUCTIONS).toMatch(/columns lists/);
 		for (const value of FIXTURE_CONTENT) expect(body).not.toContain(value);
 		for (const value of FIXTURE_CONTENT) expect(lines.join('\n')).not.toContain(value);
+	});
+
+	it('sends a card statement workbook masked, its total line, holder and card number included', async () => {
+		const {mapper, create} = setup();
+		create.mockResolvedValue(reply(JSON.stringify(ANSWER)));
+		const workbook = readFileSync(
+			join(__dirname, '../../../../../test/fixtures/file-import/sj-prio-total-row-synthetic.xlsx'),
+		);
+
+		await mapper.mapLayout(toMapperInput(sampleTable(workbook)!), ACCOUNT_ID);
+
+		const [request] = create.mock.calls[0] as [{messages: {content: string}[]}];
+		const sent = JSON.parse(request.messages[0].content) as {
+			linesAbove: {cells: string[]}[];
+			linesBelow: string[][];
+		};
+		expect(sent.linesAbove[1].cells).toEqual(['Aaaaaaaaaa 999999******9999', '', 'Aaaaaaa Aaaaaa']);
+		expect(sent.linesBelow).toEqual([['Aaaaaa aaaaaa', '', '', '', '', '', '999.9']]);
+		for (const value of ['Example', 'Person', 'Totalt', '000000', '46297', '125.5', '387.2']) {
+			expect(request.messages[0].content).not.toContain(value);
+		}
+	});
+
+	it.each([
+		{
+			name: 'less than half the lines below it start with a date, the total counted',
+			rows: [
+				['Datum', 'Example Person', 'Belopp'],
+				[46297, 'Example Shop', 125.5],
+				['pending', 'Example Cafe', 48.3],
+				['Totalt belopp', null, 125.5],
+			],
+		},
+		{
+			name: 'only the total has a date under a heading that names one',
+			rows: [
+				['Trans.', 'Value date', 'Example Person'],
+				['2026-10-02', null, -12.5],
+				['Period total', '2026-10-31', -12.5],
+			],
+		},
+	])('sends a workbook header masked when $name', async ({rows}) => {
+		const {mapper, create} = setup();
+		create.mockResolvedValue(reply(JSON.stringify(ANSWER)));
+
+		await mapper.mapLayout(toMapperInput(sampleTable(createWorkbook(rows))!), ACCOUNT_ID);
+
+		expect(create).toHaveBeenCalledTimes(1);
+		expect(JSON.stringify(create.mock.calls[0])).not.toContain('Person');
 	});
 
 	it.each([

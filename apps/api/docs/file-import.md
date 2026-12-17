@@ -57,13 +57,13 @@ An imported-files account's balance is an anchor plus the rows booked after the 
 
 For a table no reader claims, one Anthropic API call with no tools and a fixed answer schema proposes a layout (`src/app/modules/file-import/mapper/layout-mapper.ts`). A proposal that does not validate or read the whole file is never offered. Every billed reply writes a usage record under the uploader's account, as categorization's calls do (`docs/categorization.md` § Calls and failure handling).
 
-Before any call, a table with lines above or below it that look like rows (cells like values, or a last row cut short) is refused with `layout_not_mappable`: a layout skipping those lines would silently drop them from every later file. For the same reason a saved layout that would skip such lines is passed over. Oversized headers and model inputs are refused too (`src/app/modules/file-import/mapper/layout-mapper.contract.ts`).
+Before any call, a table with lines above or below it that look like rows (cells like values, or a last row cut short) is refused with `layout_not_mappable`: a layout skipping them would silently drop rows. A line with a word where rows hold dates (a total) is none, unless it means pending or replaces a workbook's day number beside another date. Reading a workbook also refuses skipped lines with booking dates. Saved layouts that would skip rows are passed over.
 
 `src/app/modules/file-import/parsers/table-mask.ts` decides everything the model may learn: masked headers, a few masked rows and per-column masked shapes, with only currency codes and direction or status words sent as written. No other row value is, because in a short export a repeated name looks like a direction column. A header naming a date over a date column is sent as written, except its cells holding a numeral (an account number in a title line); any other header is masked like a row, because a holder's details line above a headerless table can pass for a header. Masking that costs no accuracy stays; showing more needs a measured gain on synthetic exports. AI features send what they need to work well, nothing more.
 
 A saved layout without header or account can read another bank's export of its shape, so a drop without a chosen account asks which account (its bank's fitting ones first), with each file's first rows as read.
 
-Proposals and saved layouts are limited per user. Proposals store the header and column shapes, never row content. Learned layouts are never shared between users; a layout worth sharing is added to `src/app/modules/file-import/parsers/csv-layouts.ts` by a change like any other.
+Proposals and saved layouts are limited per user. Proposals store the header and column shapes, never row content. Learned layouts are never shared between users.
 
 ## Picked bank, misses and bank requests
 

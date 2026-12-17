@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
+import {createWorkbook} from '../../../../test/fixtures/statement-file.fixture';
 import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES, buildLayout, mappingOf} from './bank-import-layout.service';
 import {LayoutAnswer, layoutAnswerSchema} from './mapper/layout-mapper.contract';
 import {validateCsvLayout} from './parsers/csv-layout';
@@ -594,6 +595,242 @@ describe('buildLayout', () => {
 		expect(read(Buffer.from(oneLineLess))).toEqual([
 			{...account, rows: expectedRows('PRELEVEMENT 0000000002 DE: EXAMPLE ENERGY')},
 		]);
+	});
+
+	describe('with a card statement workbook: day numbers for dates, positive purchases and a total row', () => {
+		const HEADER = ['Datum', 'Bokfört', 'Specifikation', 'Ort', 'Valuta', 'Utl.belopp/moms', 'Belopp'];
+		const answer: Partial<LayoutAnswer> = {
+			amount: {kind: 'positiveOut', column: 6},
+			description: [2],
+		};
+		const row = (bookingDate: string, amount: string, description: string) => ({
+			bookingDate,
+			valueDate: null,
+			transactionDate: null,
+			amount,
+			creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
+			currency: 'EUR',
+			balanceAfter: null,
+			bankReference: null,
+			counterpartyName: null,
+			counterpartyIban: null,
+			remittanceInformation: null,
+			description,
+			bankTransactionCode: null,
+			bankTransactionSubCode: null,
+			referenceNumber: null,
+		});
+
+		it('reads every field of the rows above the total, a purchase as money out and a refund as money in', () => {
+			const file = fixture('sj-prio-total-row-synthetic.xlsx');
+			const proposed = propose(file, {...answer, bookingDate: 1, transactionDate: 0});
+			const rows = [
+				row('2026-10-02', '-125.50', 'Example Grocer'),
+				row('2026-10-05', '48.30', 'Example Refund'),
+				row('2026-10-09', '-310.00', 'Example Shop'),
+			];
+
+			expect(proposed.layout.skipAfter).toBe(1);
+			expect(proposed.mapping).toMatchObject({amount: 'positiveOut', direction: null});
+			expect(proposed.mapping.columns.filter(({field}) => /date/i.test(field))).toEqual([
+				{field: 'date', column: 1, header: 'Datum'},
+			]);
+			expect(proposed.rows).toEqual(rows);
+			expect(parseFile(file, [proposed.layout]).statements.map((statement) => statement.rows)).toEqual([rows]);
+		});
+
+		describe('whose settlement dates have no year', () => {
+			const booked = {...answer, bookingDate: 1, transactionDate: 0};
+			const file = (...settled: (string | null)[]) =>
+				createWorkbook([
+					HEADER,
+					...settled.map((date, index) => [
+						46297 + index,
+						date,
+						'Example Shop',
+						'Exampleville',
+						null,
+						0,
+						12.5,
+					]),
+					['Totalt belopp', null, null, null, null, null, 12.5],
+				]);
+
+			it('skips a row not settled yet, when proposing the layout and through the saved one', () => {
+				const rows = [row('2026-10-02', '-12.50', 'Example Shop'), row('2026-10-04', '-12.50', 'Example Shop')];
+				const pending = file('10-03', 'pending', '10-06');
+
+				expect(propose(pending, booked).rows).toEqual(rows);
+				const [statement] = parseFile(pending, [propose(file('10-03'), booked).layout]).statements;
+				expect(statement).toMatchObject({rows, entriesSkipped: 1});
+			});
+
+			it.each([
+				{name: 'a blank', date: null},
+				{name: 'another word', date: 'Example'},
+			])('refuses a file with $name for one, when proposing the layout and through the saved one', ({date}) => {
+				const unsettled = file('10-03', date, '10-06');
+
+				expect(() => propose(unsettled, booked)).toThrow('layout_not_recognized');
+				expect(() => parseFile(unsettled, [propose(file('10-03'), booked).layout])).toThrow(
+					'layout_not_recognized',
+				);
+			});
+		});
+
+		it('reads the rows above a total row that adds up two columns', () => {
+			const file = createWorkbook([
+				HEADER,
+				[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
+				['Totalt belopp', null, null, null, null, 4.2, 125.5],
+			]);
+
+			expect(propose(file, answer).rows).toEqual([row('2026-10-02', '-125.50', 'Example Grocer')]);
+		});
+
+		it.each([
+			{name: 'written whole', last: [46300, '10-06', 'Example Cafe', 'Exampleville', null, 0, 48.3]},
+			{name: 'cut short', last: [46300, null, 'Example Cafe']},
+		])(
+			'refuses a file through its saved layout when it ends in a transaction $name instead of a total',
+			({last}) => {
+				const {layout} = propose(fixture('sj-prio-total-row-synthetic.xlsx'), answer);
+				const file = createWorkbook([
+					...Array.from({length: layout.skipBefore!}, () => ['Example']),
+					HEADER,
+					[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
+					last,
+				]);
+
+				expect(() => parseFile(file, [layout])).toThrow('layout_not_mappable');
+			},
+		);
+
+		it.each([
+			{
+				name: 'a word under a heading that names no date',
+				rows: [
+					['Datum', 'Referens', 'Belopp'],
+					['2026-10-02', 46297, 125.5],
+					['2026-10-05', 'Example', 48.3],
+				],
+			},
+			{
+				name: 'a word under a heading that reads like a date',
+				rows: [
+					['Datum', 'Booking reference', 'Belopp'],
+					[46297, 51001, 125.5],
+					[46300, 'Example', 48.3],
+				],
+			},
+			{
+				name: 'a pending row above it',
+				rows: [
+					['Datum', 'Booking reference', 'Belopp'],
+					[46297, 51001, 125.5],
+					['pending', 51002, 20],
+					[46300, 'Example', 48.3],
+				],
+			},
+		])('counts a last row with $name as a row', ({rows}) => {
+			expect(sampleTable(createWorkbook(rows))).toMatchObject({skipAfter: 0, rowCount: rows.length - 1});
+		});
+
+		it('offers no reading that skips a last row with a booking date under a heading that names none', () => {
+			const file = createWorkbook([
+				['Trans.', 'Booking reference', 'Belopp'],
+				[46297, 51001, 125.5],
+				[46300, 'Example', 48.3],
+			]);
+
+			expect(() => propose(file, {amount: {kind: 'positiveOut', column: 2}, description: [1]})).toThrow(
+				'layout_not_mappable',
+			);
+		});
+
+		it('reads the rows above a total that is a whole five-digit number', () => {
+			const file = createWorkbook([
+				['Datum', 'Specifikation', 'Belopp'],
+				[46297, 'Example Shop', 25000],
+				['Totalt belopp', null, 25000],
+			]);
+
+			expect(propose(file, {amount: {kind: 'positiveOut', column: 2}, description: [1]}).rows).toEqual([
+				row('2026-10-02', '-25000.00', 'Example Shop'),
+			]);
+		});
+
+		it('refuses a file that ends in a transaction through a layout that skips a total, whatever its other cells hold', () => {
+			const heading = ['Booking date', 'Booking reference', 'Amount'];
+			const first = [46297, '2026-10-02', 125.5];
+			const {layout} = propose(createWorkbook([heading, first, ['Total', null, 125.5]]), {
+				amount: {kind: 'positiveOut', column: 2},
+				description: [1],
+			});
+
+			expect(() => parseFile(createWorkbook([heading, first, [46300, 'ABC', 48.3]]), [layout])).toThrow(
+				'layout_not_mappable',
+			);
+		});
+
+		it('refuses a file with a transaction above its header through a layout that skips a title there', () => {
+			const table = [
+				['Trans.', 'Booking reference', 'Amount'],
+				[46297, 51001, -12.5],
+			];
+			const {layout} = propose(createWorkbook([['Example statement'], ...table]), {
+				amount: {kind: 'signed', column: 2},
+				description: [1],
+			});
+
+			expect(parseFile(createWorkbook([['Example statement'], ...table]), [layout]).statements).toHaveLength(1);
+			expect(() => parseFile(createWorkbook([[46296, 'ABC', -48.3], ...table]), [layout])).toThrow(
+				'layout_not_mappable',
+			);
+		});
+
+		it('reads the booked rows above a total when a pending row says so in the date column', () => {
+			const file = createWorkbook([
+				['Datum', 'Specifikation', 'Belopp'],
+				[46297, 'Example Grocer', 125.5],
+				['pending', 'Example Cafe', 48.3],
+				['Totalt belopp', null, 125.5],
+			]);
+
+			expect(
+				propose(file, {
+					amount: {kind: 'positiveOut', column: 2},
+					description: [1],
+					pending: 0,
+				}).rows,
+			).toEqual([row('2026-10-02', '-125.50', 'Example Grocer')]);
+		});
+
+		it('refuses a file that ends in a lone date in its last column through a layout that skips a total', () => {
+			const rows = [
+				['Specifikation', 'Belopp', 'Datum'],
+				['Example Grocer', 125.5, 46297],
+			];
+			const {layout} = propose(createWorkbook([...rows, [null, 125.5, 'Totalt']]), {
+				amount: {kind: 'positiveOut', column: 1},
+				bookingDate: 2,
+				description: [0],
+			});
+
+			expect(() => parseFile(createWorkbook([...rows, [null, null, 46300]]), [layout])).toThrow(
+				'layout_not_mappable',
+			);
+		});
+
+		it('takes a total that names the end of its period for no row where dates are written as text', () => {
+			const file = createWorkbook([
+				['Booking date', 'Value date', 'Amount'],
+				['2026-10-02', '2026-10-03', -12.5],
+				['Period total', '2026-10-31', -12.5],
+			]);
+
+			expect(sampleTable(file)).toMatchObject({skipAfter: 1, rowsBelow: 0, rowCount: 1});
+		});
 	});
 
 	describe('with the opening and closing balance as the first and last line of the table', () => {

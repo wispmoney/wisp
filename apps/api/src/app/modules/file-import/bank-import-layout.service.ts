@@ -450,6 +450,7 @@ const MASKED_IBAN_IN_TEXT = /(?<![Aa9])[Aa]{2}99(?:(?: [Aa9]{4}){2,7}(?: [Aa9]{1
 /** An old account number, digits only, which the reader leaves out of a counterparty account. */
 const MASKED_ACCOUNT_NUMBER = /^9+$/;
 const MASKED_BIC_AND_IBAN = /^[A9]{8}(?:[A9]{3})? [Aa]{2}99[Aa9]{11,30}$/;
+const MASKED_DATE_WITHOUT_YEAR = /^9{1,2}[./-]9{1,2}\.?$/;
 
 /**
  * The answer without the columns and line its values cannot fill, judged by the sample's masked shapes: an account
@@ -541,6 +542,16 @@ export function buildLayout(
 	if (answer.currency && 'code' in answer.currency && !currencyShown(answer.currency.code, sample.masked)) {
 		answer.currency = null;
 	}
+	const datesWithoutYear = sample.masked.columns[answer.bookingDate]?.shapes.some((dateShape) =>
+		MASKED_DATE_WITHOUT_YEAR.test(dateShape),
+	);
+	const dates =
+		datesWithoutYear && answer.transactionDate !== null
+			? {bookingDate: answer.transactionDate, yearlessSettlementDate: answer.bookingDate}
+			: {
+					bookingDate: answer.bookingDate,
+					...(answer.transactionDate === null ? {} : {transactionDate: answer.transactionDate}),
+				};
 	return {
 		currencyNeeded: answer.currency === null,
 		layout: {
@@ -562,9 +573,8 @@ export function buildLayout(
 				? {oneAccountColumn: proposed.account.column}
 				: {}),
 			currency: layoutCurrency(answer.currency, defaultCurrency),
-			bookingDate: answer.bookingDate,
+			...dates,
 			...(answer.valueDate === null ? {} : {valueDate: answer.valueDate}),
-			...(answer.transactionDate === null ? {} : {transactionDate: answer.transactionDate}),
 			amount: layoutAmount(answer.amount),
 			...(answer.balance ? {balance: answer.balance} : {}),
 			...(answer.counterpartyName === null ? {} : {counterpartyName: answer.counterpartyName}),
@@ -583,7 +593,7 @@ function layoutCurrency(currency: LayoutAnswer['currency'], defaultCurrency: str
 }
 
 function layoutAmount(amount: LayoutAnswer['amount']) {
-	if (amount.kind === 'signed') return {kind: 'signed', column: amount.column};
+	if (amount.kind === 'signed' || amount.kind === 'positiveOut') return amount;
 	if (amount.kind === 'direction') {
 		return {
 			kind: 'direction',

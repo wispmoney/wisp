@@ -63,13 +63,18 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 	);
 	const firstRow = run.findIndex((row, index) => index > lastHeader && row.some(looksLikeValue) && !padded(row));
 	if (firstRow === -1) return null;
+	const headerLine = table.start + firstRow - 1;
+	const above = records[headerLine];
+	const workbookHeader = !text && firstRow > 0 && looksLikeHeader(above) ? above : null;
 	let end = table.end;
 	// The last line is below the table when it is padding, or holds a word where the lines above it all hold a date
 	// (`Kontostand`).
 	while (
 		end - 1 > table.start + firstRow &&
 		(padded(records[end - 1]) ||
-			!rowsOfTable(records.slice(table.start + firstRow, end - 1), columnCount).fitsDateColumns(records[end - 1]))
+			!rowsOfTable(records.slice(table.start + firstRow, end - 1), columnCount, workbookHeader).fitsDateColumns(
+				records[end - 1],
+			))
 	) {
 		end--;
 	}
@@ -78,8 +83,6 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		continuationColumn !== null && onlyFilledColumn(row) === continuationColumn;
 	while (end < table.end && continues(records[end])) end++;
 	const rows = records.slice(table.start + firstRow, end).filter((row) => !continues(row));
-	const headerLine = table.start + firstRow - 1;
-	const above = records[headerLine];
 	// A padded line (a title, a holder's name) is never the header: a header's cells are sent as written.
 	const hasHeader =
 		headerLine >= 0 &&
@@ -87,11 +90,13 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		!padded(above) &&
 		(firstRow > 0 || (text && above.length < columnCount && above.length >= Math.max(...rows.map(filledWidth))));
 	const start = hasHeader ? headerLine : table.start + firstRow;
-	const outside = rowsOfTable(rows, columnCount);
+	const outside = rowsOfTable(rows, columnCount, workbookHeader);
 	// Without a line between two rows to show it, a lone text below the last row may be its rest or a closing line.
 	const mayCarryOn =
 		end < table.end && onlyFilledColumn(records[end]) !== null && outside.fitsDateColumns(records[end]);
 	if (records.slice(end).some((row) => row.length === columnCount && outside.below(row))) return null;
+	// A workbook's total line may hold dates or words of its own, so it can only keep a header masked.
+	const tableLines = text ? [rows] : [rows, records.slice(headerLine + 1, table.end)];
 	const header = hasHeader ? records[headerLine].map((value) => value.replace(/\ufeff/g, '').trim()) : null;
 	return {
 		shape,
@@ -106,7 +111,8 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		rowCount: rows.length,
 		masked: maskTable({
 			header,
-			headerAsWritten: header !== null && headerNamesDate(header, rows, columnCount, !text),
+			headerAsWritten:
+				header !== null && tableLines.every((lines) => headerNamesDate(header, lines, columnCount, !text)),
 			linesAbove: records.slice(0, start).map((cells, line) => ({line, cells})),
 			rows,
 			linesBelow: records.slice(end),
@@ -200,28 +206,51 @@ function paddedLine(cells: readonly string[], columnCount: number): boolean {
  * (`looksLikeRow`), less padded lines and lines whose cell in a date column (one every row above fills with a date
  * only) is a word of two letters or more, such as `Kontostand` on a balance line. A placeholder such as `--` is no
  * word, and a pending word (`offen`) is a row's. Above a header, a line narrower than the table (a summary line of
- * another table) is no row either (`above`); elsewhere one is (`below`, a row cut short).
+ * another table) is no row either (`above`); elsewhere one is (`below`, a row cut short). A workbook may store its
+ * dates as day counts, which any number can look like, so there they count only under a `workbookHeader` naming a date.
  */
 export function rowsOfTable(
 	rows: readonly (readonly string[])[],
 	columnCount: number,
+	workbookHeader: readonly string[] | null,
 ): {
 	above: (cells: readonly string[]) => boolean;
 	below: (cells: readonly string[]) => boolean;
 	fitsDateColumns: (cells: readonly string[]) => boolean;
 } {
+	const isDate = (cell: string, column: number) =>
+		DATE_SHAPE.test(cell) || (SERIAL_DATE.test(cell) && namesDate(workbookHeader?.[column] ?? ''));
 	const dateColumns = Array.from({length: columnCount}, (_, column) => column).filter((column) => {
 		const filled = rows.map((row) => (row[column] ?? '').trim()).filter((cell) => cell !== '');
-		return filled.length > 0 && filled.every((cell) => DATE_SHAPE.test(cell));
+		const pending = (cell: string) => workbookHeader !== null && isPendingWord(cell);
+		return (
+			filled.some((cell) => isDate(cell, column)) && filled.every((cell) => isDate(cell, column) || pending(cell))
+		);
 	});
+	// A column of five-digit references can pass for day counts, so a word in one marks no line that holds a date.
+	const dayCountColumns = dateColumns.filter((column) =>
+		rows.some((row) => SERIAL_DATE.test((row[column] ?? '').trim())),
+	);
+	const hasDateInDateColumn = (cells: readonly string[]) =>
+		dateColumns.some((column) => isDate((cells[column] ?? '').trim(), column));
 	const fitsDateColumns = (cells: readonly string[]) =>
 		dateColumns.every((column) => {
 			const cell = (cells[column] ?? '').trim();
-			return !/\p{L}{2}/u.test(cell) || DATE_SHAPE.test(cell) || isPendingWord(cell);
+			return (
+				!/\p{L}{2}/u.test(cell) ||
+				DATE_SHAPE.test(cell) ||
+				isPendingWord(cell) ||
+				(dayCountColumns.includes(column) && hasDateInDateColumn(cells))
+			);
 		});
-	// A line cut short with a date where the rows have one is a row too, though it holds only one value.
+	// A line cut short with a date where the rows have one is a row too, though it holds only one value. A workbook row
+	// ends at its last filled cell, so one cut short there can have the table's width.
 	const cutShort = (cells: readonly string[]) =>
-		cells.length < columnCount && dateColumns.some((column) => DATE_SHAPE.test((cells[column] ?? '').trim()));
+		dateColumns.some(
+			(column) =>
+				isDate((cells[column] ?? '').trim(), column) &&
+				(cells.length < columnCount || dayCountColumns.includes(column)),
+		);
 	const below = (cells: readonly string[]) =>
 		(looksLikeRow(cells) || cutShort(cells)) && !paddedLine(cells, columnCount) && fitsDateColumns(cells);
 	return {above: (cells) => cells.length >= columnCount && below(cells), below, fitsDateColumns};

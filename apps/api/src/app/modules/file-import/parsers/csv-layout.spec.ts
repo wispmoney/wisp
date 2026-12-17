@@ -85,6 +85,8 @@ describe('validateCsvLayout', () => {
 		expect(validateCsvLayout(headerless)).toEqual({ok: true, layout: headerless});
 		const pending = {...OWNED, pendingColumn: 0};
 		expect(validateCsvLayout(pending)).toEqual({ok: true, layout: pending});
+		const yearless = {...OWNED, yearlessSettlementDate: 1};
+		expect(validateCsvLayout(yearless)).toEqual({ok: true, layout: yearless});
 		const byDirection = {
 			...OWNED,
 			counterpartyName: {moneyIn: 2, moneyOut: 3},
@@ -136,6 +138,11 @@ describe('validateCsvLayout', () => {
 			value: {...OWNED, amountStyle: {}},
 			error: 'amountStyle: missing thousandsSeparator',
 		},
+		{
+			name: 'a positive money out column outside the row',
+			value: {...OWNED, amount: {kind: 'positiveOut', column: 6}},
+			error: 'amount.column',
+		},
 		{name: 'an unknown date format', value: {...OWNED, dateFormat: 'D/M/Y'}, error: 'dateFormat'},
 		{
 			name: 'a continuation column that holds no description',
@@ -143,6 +150,11 @@ describe('validateCsvLayout', () => {
 			error: 'continuationColumn',
 		},
 		{name: 'a pending column outside the row', value: {...OWNED, pendingColumn: 6}, error: 'pendingColumn'},
+		{
+			name: 'a settlement date outside the row',
+			value: {...OWNED, yearlessSettlementDate: 6},
+			error: 'yearlessSettlementDate',
+		},
 		{
 			name: 'one counterparty column for both directions',
 			value: {...OWNED, counterpartyName: {moneyIn: 2, moneyOut: 2}},

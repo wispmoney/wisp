@@ -69,6 +69,12 @@ type CsvLayoutColumns = {
 	 */
 	pendingColumn?: number;
 	/**
+	 * A card statement's settlement date written without a year (`10-03`), where `bookingDate` is the purchase date.
+	 * A row with a pending word there is skipped like a pending row; any other row must hold a day and month, since a
+	 * purchase without a settlement date may not be booked yet.
+	 */
+	yearlessSettlementDate?: number;
+	/**
 	 * A row whose cell in this column ends with this text (a description the bank ends with `transakcja nierozliczona`
 	 * until the payment settles) is not booked yet: skipped like a pending row.
 	 */
@@ -216,6 +222,8 @@ export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number];
 
 export type CsvAmount =
 	| {kind: 'signed'; column: number}
+	/** One signed column as a card statement may write it: a purchase is positive, a refund or repayment negative. */
+	| {kind: 'positiveOut'; column: number}
 	| {kind: 'direction'; column: number; directionColumn: number; debit: string; credit: string}
 	/**
 	 * Money out and money in in two columns, exactly one of them filled in each row. Money in is read by its sign as
@@ -291,6 +299,7 @@ function layoutOf(value: unknown): CsvLayout {
 			'counterpartyName',
 			'counterpartyIban',
 			'pendingColumn',
+			'yearlessSettlementDate',
 			'pendingSuffix',
 			'continuationColumn',
 			'bankTransactionCode',
@@ -421,6 +430,7 @@ function layoutOf(value: unknown): CsvLayout {
 		...defined('counterpartyName', byDirection(layout.counterpartyName, 'counterpartyName')),
 		...defined('counterpartyIban', byDirection(layout.counterpartyIban, 'counterpartyIban')),
 		...defined('pendingColumn', optionalColumn(layout.pendingColumn, 'pendingColumn')),
+		...defined('yearlessSettlementDate', optionalColumn(layout.yearlessSettlementDate, 'yearlessSettlementDate')),
 		...(layout.pendingSuffix === undefined ? {} : {pendingSuffix: pendingSuffixOf(layout.pendingSuffix, column)}),
 		description: layout.description.map((value: unknown) => column(value, 'description')),
 		...defined('continuationColumn', continuationColumn),
@@ -484,7 +494,7 @@ function recognitionOf(value: unknown): CsvLayout['recognize'] {
 
 function amountOf(value: unknown, column: (value: unknown, name: string) => number): CsvAmount {
 	const kind = record(value, 'amount', {required: ['kind'], optional: []}, true).kind;
-	if (kind === 'signed') {
+	if (kind === 'signed' || kind === 'positiveOut') {
 		const amount = record(value, 'amount', {required: ['kind', 'column'], optional: []});
 		return {kind, column: column(amount.column, 'amount.column')};
 	}

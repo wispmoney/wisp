@@ -17,7 +17,7 @@ import {CSV_LAYOUTS} from './csv-layouts';
 import {type DateSystem, isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
-import {onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
+import {looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
@@ -149,12 +149,22 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		const texts = records.map((cells) => cells.map(({text}) => text));
 		const end = texts.length - skipAfter;
 		const rows = texts.slice(start, end);
-		const outside = rowsOfTable(rows, Math.max(csvLayoutColumnCount(layout), ...rows.map(({length}) => length)));
+		const columnCount = Math.max(csvLayoutColumnCount(layout), ...rows.map(({length}) => length));
+		const outside = rowsOfTable(rows, columnCount, workbook && 'header' in recognize ? recognize.header : null);
 		const above = 'header' in recognize ? outside.above : outside.below;
 		return (
 			texts.slice(0, skipBefore).some(above) ||
+			(workbook &&
+				records
+					.slice(0, skipBefore)
+					.some(
+						(cells, line) =>
+							cells.length >= columnCount && looksLikeRow(texts[line]) && hasBookingDate(cells, layout),
+					)) ||
 			texts.slice(Math.max(start, end)).some(outside.below) ||
-			records.slice(Math.max(start, end)).some((cells) => carriesOn(cells, layout))
+			records
+				.slice(Math.max(start, end))
+				.some((cells) => carriesOn(cells, layout) || (workbook && hasBookingDate(cells, layout)))
 		);
 	};
 	if ('header' in recognize) {
@@ -278,7 +288,9 @@ function readTable(
 	if (end < start) return null;
 	const groups = withContinuations(records.slice(start, end), layout);
 	const pending = (cells: readonly TableCell[]) =>
-		(layout.pendingColumn !== undefined && isPendingWord(cells[layout.pendingColumn]?.text ?? '')) ||
+		[layout.pendingColumn, layout.yearlessSettlementDate].some(
+			(column) => column !== undefined && isPendingWord(cells[column]?.text ?? ''),
+		) ||
 		(layout.pendingSuffix !== undefined &&
 			(cells[layout.pendingSuffix.column]?.text ?? '').endsWith(layout.pendingSuffix.text)) ||
 		layout.description.some((column) =>
@@ -535,6 +547,8 @@ function rowWidthOf(rows: readonly (readonly TableCell[])[]): RowWidth {
 	return {common: widths.size === 1 ? [...widths][0] : null, rows: rows.length};
 }
 
+const YEARLESS_DATE = /^\d{1,2}[./-]\d{1,2}\.?$/;
+
 function readRow(
 	[row, ...continuations]: readonly TableCell[][],
 	layout: CsvLayout,
@@ -556,6 +570,9 @@ function readRow(
 	const optionalDate = (column: number | undefined) =>
 		column === undefined || cell(column) === '' ? null : date(column);
 
+	if (layout.yearlessSettlementDate !== undefined && !YEARLESS_DATE.test(cell(layout.yearlessSettlementDate))) {
+		throw new RowProblem();
+	}
 	let iban: string | null = lineIban;
 	let otherId: string | null = null;
 	if (layout.accountIban !== undefined && layout.accountIbanMayBeBlank && cell(layout.accountIban) === '') {
@@ -634,6 +651,10 @@ function sideOf(column: number | CsvByDirection | undefined, units: bigint): num
 function readAmount(cells: readonly TableCell[], layout: CsvLayout, debitsNegative: boolean): Decimal {
 	const {amount} = layout;
 	if (amount.kind === 'signed') return parseAmount(cells[amount.column], layout, true);
+	if (amount.kind === 'positiveOut') {
+		const {units, scale} = parseAmount(cells[amount.column], layout, true);
+		return {units: -units, scale};
+	}
 	if (amount.kind === 'direction') {
 		const unsigned = parseAmount(cells[amount.column], layout, false);
 		const direction = cells[amount.directionColumn].text.trim();
@@ -703,14 +724,20 @@ function thousandsGroups(whole: string, separator: string | null): string[] {
 }
 
 function readDate(cell: TableCell, layout: CsvLayout): string {
-	if (cell.number) {
-		const date = serialDate(Number(cell.text), cell.dateSystem);
-		if (!date) throw new RowProblem();
-		return date;
-	}
-	const date = tryParseDate(cell.text.trim(), layout.dateFormat);
+	const date = dateOf(cell, layout);
 	if (!date) throw new RowProblem();
 	return date;
+}
+
+function dateOf(cell: TableCell, layout: CsvLayout): string | null {
+	return cell.number
+		? serialDate(Number(cell.text), cell.dateSystem)
+		: tryParseDate(cell.text.trim(), layout.dateFormat);
+}
+
+function hasBookingDate(cells: readonly TableCell[], layout: CsvLayout): boolean {
+	const cell = cells[layout.bookingDate];
+	return cell !== undefined && dateOf(cell, layout) !== null;
 }
 
 function tryParseDate(text: string, format: CsvDateFormat, today = new Date()): string | null {
