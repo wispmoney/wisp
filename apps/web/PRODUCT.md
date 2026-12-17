@@ -23,9 +23,18 @@ The question they come with: am I spending more than usual, and why?
 Bank sync through Enable Banking stays current by itself. Statement files fill in history that sync doesn't reach and banks without it. An account can use either or both. Enable Banking's UK coverage is weak; don't assume it.
 
 - Opening the signed-in app refreshes the banks that are due while saved data stays on screen. It has no button, progress text or toast, because failed syncs retry by themselves. Expired consent shows at once, and a failing sync after 24 hours, when the person is also emailed.
-- An account without bank sync gets an app built around files: no screen offers to connect a bank or mentions live sync, and empty states ask for a statement file. Nothing is upsold.
+- Bank sync is a paid feature, importing files is free (Free and paid, below).
 - Import is behind `FILE_IMPORT_ENABLED` on the API, its column mapper behind `FILE_IMPORT_MAPPER_ENABLED`. Screens: `docs/file-import.md`; rules: `apps/api/docs/file-import.md`.
 - What a bank sent is never questioned. Questions to the person concern only rows from files.
+
+## Free and paid
+
+Everyone has the same app: the same pages, figures and controls. Bank sync is the only thing that needs a subscription.
+
+- A paid feature is visible where it belongs, such as "Connect a bank" beside importing a file. Someone without a subscription who uses it goes to the Plan page, which says what it does and what it costs. While it can't be bought, that page says it isn't available yet and offers importing.
+- Nothing else asks for money: no banners, no locks or badges on controls, no interruptions, and no price before someone reaches for the feature.
+- Free is complete, not a trial. Importing, every page and every correction work fully without paying.
+- When a subscription ends, syncing stops and everything already in Wisp stays.
 
 ## What each page answers
 
@@ -47,7 +56,7 @@ A figure, chart or setting belongs on the page whose question it answers. A new 
 
 **Upcoming.** Expected bills and income. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank.
 
-**Accounts.** Accounts by bank. A hidden account leaves the lists and totals but keeps its transactions. Removing an imported account says what goes with it and offers hiding instead. After a bank is approved, Wisp asks once whether imported accounts are the same ones; joining can't be undone.
+**Accounts.** Accounts by bank. A hidden account leaves the lists and totals but keeps its transactions. Removing an imported account says what goes with it and offers hiding instead. After a bank is approved, Wisp asks once whether imported accounts are the same ones. Joining them can be undone for an hour on the joined account.
 
 **Settings.** Includes expiring, revocable, read-only access for AI tools. It has no data clean-up controls.
 
