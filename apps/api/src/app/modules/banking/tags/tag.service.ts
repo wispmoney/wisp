@@ -257,7 +257,7 @@ export class TagService {
 	}
 
 	/**
-	 * Adds the owner's tag to the owner's rows with these ids and returns how many it tagged, so a rerun tags none. A tag
+	 * Adds the owner's tag to the owner's rows with these ids and returns the ids it tagged, so a rerun tags none. A tag
 	 * that is not the owner's refuses the request (404).
 	 */
 	async tagTransactions(
@@ -265,10 +265,10 @@ export class TagService {
 		accountId: Account['id'],
 		transactionIds: readonly string[],
 		tagId: string,
-	): Promise<number> {
+	): Promise<string[]> {
 		await assertOwnedTags(manager, accountId, [tagId]);
 		// INSERT … RETURNING answers with the inserted rows alone.
-		const rows = await manager.query<unknown[]>(
+		const rows = await manager.query<Array<{transactionId: string}>>(
 			`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 			SELECT transaction."id", $2 FROM "bank_transactions" transaction
 			JOIN "bank_accounts" account ON account."id" = transaction."bankAccountId"
@@ -278,7 +278,7 @@ export class TagService {
 			RETURNING "transactionId"`,
 			[transactionIds, tagId, accountId],
 		);
-		return rows.length;
+		return rows.map(({transactionId}) => transactionId);
 	}
 }
 

@@ -9,6 +9,7 @@ import type {
 	BankTransactionCategory,
 	BankTransactionCategoryImpact,
 	BankTransactionCategoryImpactTransaction,
+	BankTransactionCategoryUpdateResult,
 	BankTransactionCounterpart,
 	BankTransactionOwnTransfer,
 	BankTransactionRecurring,
@@ -33,11 +34,13 @@ import {getBankTransactionCashFlowTreatment} from '../bank-transaction-financial
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
+import {lockOwnerCorrections, recordCorrection} from '../corrections/correction-records';
 import {findExportedTransactions, toTransactionsCsv} from '../export/transactions-csv';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {TagService} from '../tags/tag.service';
+import {AccountHistoryWriterService} from './account-history-writer.service';
 import {
 	SQL_MERCHANT_GROUP,
 	applyBankTransactionFilters,
@@ -66,6 +69,7 @@ export class BankTransactionService {
 		private readonly recurringSeriesService: RecurringSeriesService,
 		private readonly merchantLogoService: MerchantLogoService,
 		private readonly tagService: TagService,
+		private readonly accountHistoryWriter: AccountHistoryWriterService,
 	) {}
 
 	async findAll(accountId: Account['id'], queryParams: BankTransactionQueryDto): Promise<BankTransactionsResponse> {
@@ -185,18 +189,19 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		id: BankTransaction['id'],
 		category: BankTransactionCategory,
-		applyToTransactionIds?: readonly string[],
-	): Promise<BankTransactionResponse> {
+		applyToTransactionIds: readonly string[] = [],
+	): Promise<BankTransactionCategoryUpdateResult> {
 		const transaction = await this.findOwnedTransaction(accountId, id);
 		const saved = await this.manualCategoryService.setManualCategory(
 			accountId,
 			transaction,
 			category,
 			applyToTransactionIds,
+			(work) => this.writeCorrection(accountId, work),
 		);
 		if (!saved) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
 		const [response] = await this.toResponses(accountId, [transaction]);
-		return response;
+		return {...response, undoId: saved.undoId};
 	}
 
 	async updateOwnTransferOverride(
@@ -233,16 +238,25 @@ export class BankTransactionService {
 		leftOutOfTotals: boolean,
 	): Promise<BankTransactionBulkLeftOutOfTotalsResult> {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		const updated = await this.bankTransactionRepository.manager.transaction(async (manager) => {
+		return this.writeCorrection(accountId, async (manager) => {
+			await lockOwnerCorrections(manager, accountId);
 			const selected = await findSelectedTransactions(manager, accountId, resolved);
-			return writeLeftOutOfTotals(
+			const changedIds = await writeLeftOutOfTotals(
 				manager,
 				accountId,
 				selected.map(({id}) => id),
 				leftOutOfTotals,
 			);
+			return {
+				updated: changedIds.length,
+				undoId: await recordCorrection(
+					manager,
+					accountId,
+					{kind: 'LEFT_OUT_OF_TOTALS', leftOutOfTotals},
+					changedIds.map((transactionId) => ({transactionId})),
+				),
+			};
 		});
-		return {updated};
 	}
 
 	async updateNote(
@@ -284,16 +298,30 @@ export class BankTransactionService {
 		tagId: string,
 	): Promise<BankTransactionBulkTagResult> {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		const updated = await this.bankTransactionRepository.manager.transaction(async (manager) => {
+		return this.writeCorrection(accountId, async (manager) => {
+			await lockOwnerCorrections(manager, accountId);
 			const selected = await findSelectedTransactions(manager, accountId, resolved);
-			return this.tagService.tagTransactions(
+			const taggedIds = await this.tagService.tagTransactions(
 				manager,
 				accountId,
 				selected.map(({id}) => id),
 				tagId,
 			);
+			return {
+				updated: taggedIds.length,
+				undoId: await recordCorrection(
+					manager,
+					accountId,
+					{kind: 'TAG', tagId},
+					taggedIds.map((transactionId) => ({transactionId})),
+				),
+			};
 		});
-		return {updated};
+	}
+
+	/** Takes no sync lease: each of these writes only its own columns, so it never waits for a running sync. */
+	private writeCorrection<T>(accountId: Account['id'], work: (manager: EntityManager) => Promise<T>): Promise<T> {
+		return this.accountHistoryWriter.write(accountId, {}, ({manager}) => work(manager));
 	}
 
 	private async findOwnedTransaction(accountId: Account['id'], id: BankTransaction['id']) {
@@ -447,14 +475,14 @@ export class BankTransactionService {
 	}
 }
 
-/** Sets the flag on the owner's rows with these ids; returns how many it changed, so a rerun writes none. */
+/** Sets the flag on the owner's rows with these ids; returns the ids it changed, so a rerun writes none. */
 async function writeLeftOutOfTotals(
 	manager: EntityManager,
 	accountId: Account['id'],
 	ids: readonly string[],
 	leftOutOfTotals: boolean,
-): Promise<number> {
-	const [rows] = await manager.query<[unknown[], number]>(
+): Promise<string[]> {
+	const [rows] = await manager.query<[Array<{id: string}>, number]>(
 		`UPDATE "bank_transactions" transaction SET "leftOutOfTotals" = $1
 		FROM "bank_accounts" account, "bank_connections" connection
 		WHERE transaction."id" = ANY($2::uuid[]) AND account."id" = transaction."bankAccountId"
@@ -463,7 +491,7 @@ async function writeLeftOutOfTotals(
 		RETURNING transaction."id"`,
 		[leftOutOfTotals, ids, accountId],
 	);
-	return rows.length;
+	return rows.map(({id}) => id);
 }
 
 export function toCategoryImpactTransaction(row: BankTransaction): BankTransactionCategoryImpactTransaction {

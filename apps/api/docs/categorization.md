@@ -11,7 +11,7 @@ PostgreSQL is the record; BullMQ only schedules work.
 
 - A sync change to a hashed field sends a row back to `PENDING` unless it is `MANUAL`, keeping its category until the new one lands; a change to anything else keeps category and status. A row that stops being an own transfer goes back to `PENDING` with no category.
 
-- The worker claims a job's `PENDING`, `FAILED` and `SKIPPED` rows in one guarded update and every write is conditional on id, expected input hash and non-manual source, so a stale job cannot overwrite newer data.
+- The worker claims a job's `PENDING`, `FAILED` and `SKIPPED` rows in one guarded update and every write is conditional on id, claim time, input hash and non-manual source, so a stale job cannot overwrite newer data.
 - A row keeps its category, even one given for an older input, until a new one is applied: neither a claim nor a failed call clears it.
 - A stale `PROCESSING` claim counts as abandoned and can be claimed again (`src/app/modules/banking/categorization/category-fields.ts`). The worker renews the claims of the rows still waiting before every model call after the first, so a second worker never takes a long batch.
 - A database commit and a Redis enqueue are not atomic: the hourly sweep re-enqueues rows still waiting, including rows written without an enqueue.

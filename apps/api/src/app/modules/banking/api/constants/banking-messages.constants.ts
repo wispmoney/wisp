@@ -49,6 +49,7 @@ export const BANKING_REFRESH_CONTEXT_UNAVAILABLE =
 	'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.';
 
 export const BANKING_TRANSACTION_NOT_FOUND = 'Bank transaction not found.';
+export const CORRECTION_NOT_FOUND = 'Change not found.';
 export const BANKING_RECURRING_SERIES_NOT_FOUND = 'Recurring payment not found.';
 export const BANKING_RECURRING_CONTINUATION_CHANGED = 'This recurring payment changed. Try again.';
 export const BANKING_RECURRING_SERIES_KEY_INVALID = 'Recurring payment key must be 32 lowercase hex characters.';

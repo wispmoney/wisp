@@ -8,6 +8,7 @@ import {
 	BANK_CONNECTION_ALERT_QUEUE,
 	BANK_CONNECTION_SYNC_QUEUE,
 	BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE,
+	CORRECTION_UNDO_QUEUE,
 } from '@core/queue/queue.constants';
 import {RedisModule} from '@core/redis/redis.module';
 import {Account} from '@modules/account/account.entity';
@@ -34,6 +35,10 @@ import {BankSyncRun} from './bank-sync-run.entity';
 import {BankTransactionFxRate} from './bank-transaction-fx-rate.entity';
 import {BankTransaction} from './bank-transaction.entity';
 import {BankTransactionCategorizationModule} from './categorization/bank-transaction-categorization.module';
+import {CorrectionUndoRow} from './corrections/correction-undo-row.entity';
+import {CorrectionUndo} from './corrections/correction-undo.entity';
+import {CorrectionUndoCleanupProcessor} from './corrections/correction-undo.processor';
+import {CorrectionUndoService} from './corrections/correction-undo.service';
 import {MerchantLogoModule} from './merchant-logos/merchant-logo.module';
 import {RecurringChangesService} from './recurring/recurring-changes.service';
 import {RecurringContinuationUnlink} from './recurring/recurring-continuation-unlink.entity';
@@ -93,10 +98,13 @@ import {TagService} from './tags/tag.service';
 			RecurringSnapshot,
 			Tag,
 			BankTransactionTag,
+			CorrectionUndo,
+			CorrectionUndoRow,
 		]),
 		BullModule.registerQueue({name: BANK_CONNECTION_SYNC_QUEUE}),
 		BullModule.registerQueue({name: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE}),
 		BullModule.registerQueue({name: BANK_CONNECTION_ALERT_QUEUE}),
+		BullModule.registerQueue({name: CORRECTION_UNDO_QUEUE}),
 		EmailModule,
 		OperatorAlertModule,
 		AccountModule,
@@ -127,6 +135,8 @@ import {TagService} from './tags/tag.service';
 		BankingSyncProcessor,
 		BankTransactionService,
 		BulkCategoryService,
+		CorrectionUndoService,
+		CorrectionUndoCleanupProcessor,
 		BankTransactionSummaryService,
 		DataCoverageService,
 		BankTransactionHistoryService,

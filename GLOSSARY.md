@@ -5,7 +5,7 @@ Wisp shows people their spending and income across the bank accounts they connec
 ## Language
 
 **Account-history writer**:
-The one way a write to an owner's transaction history (a sync, an import, a doubtful or never-sent row, a removed import) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
+The one way a write to an owner's transaction history (a sync, an import, a doubtful or never-sent row, a removed import, a correction or its undo) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
 _Avoid_: import transaction, sync transaction, lock helper
 
 **Activated account**:
@@ -167,6 +167,10 @@ _Avoid_: linked account, connected account
 **Tag**:
 A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). A transaction can carry several; filtering by a tag lists its transactions with their total. Each tag has one of eight tag colours, kept apart from the category colours; a new tag takes the colour the owner's tags use least, the earlier one in the palette on a tie. Merging a tag into another gives its transactions the kept tag (once, if they had both), including imported rows sync removed when they are added back, and deletes it. Deleting a tag takes it off every transaction and leaves the transactions. Not the same as a source tag.
 _Avoid_: label, group, project
+
+**Undo**:
+Taking back an owner's newest correction, within an hour: a category with the transactions that followed it, or a tag or leaving out of totals put on several at once. Each transaction still as the correction left it returns to its earlier state, including where its category came from; one changed or deleted since is left alone and counted as skipped.
+_Avoid_: revert, rollback, restore
 
 **Two-factor authentication**:
 An owner's choice that login asks, after the password, for a code from an authenticator app or one of 10 backup codes, each code working once. The same code is asked again with the password before a risky action (the re-ask).

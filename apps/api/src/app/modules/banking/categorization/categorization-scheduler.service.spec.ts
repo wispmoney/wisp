@@ -1,6 +1,7 @@
 import {Logger} from '@nestjs/common';
 
 import {
+	APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
 	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
 	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
 	BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
@@ -178,5 +179,45 @@ describe('CategorizationScheduler reconciliation schedule', () => {
 
 		expect(queue.removeJobScheduler).toHaveBeenCalledWith(BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID);
 		expect(queue.upsertJobScheduler).not.toHaveBeenCalled();
+	});
+});
+
+describe('CategorizationScheduler manual category follow-up', () => {
+	const followUp = {accountId: 'account-1', merchantKey: 'EXPENSE:example shop', transactionIds: ['sibling-1']};
+
+	it('queues each follow-up as its own job, retried with backoff', async () => {
+		const {scheduler, queue} = createCategorizationServices();
+
+		await scheduler.enqueueManualCategoryFollowUp(followUp);
+
+		expect(queue.add).toHaveBeenCalledTimes(1);
+		const [name, data, opts] = queue.add.mock.calls[0];
+		expect(name).toBe(APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB);
+		expect(data).toEqual(followUp);
+		expect(opts).toMatchObject({attempts: 8});
+		// No fixed job id: a retained failed or running job with the same id would swallow this one.
+		expect(opts).not.toHaveProperty('jobId');
+	});
+
+	it('does not hold the request open while Redis is unreachable', async () => {
+		jest.useFakeTimers();
+		try {
+			const {scheduler, queue} = createCategorizationServices();
+			queue.add.mockReturnValueOnce(new Promise(() => undefined));
+
+			const queued = scheduler.enqueueManualCategoryFollowUp(followUp);
+			await jest.advanceTimersByTimeAsync(2_000);
+
+			await expect(queued).resolves.toBeUndefined();
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('does not fail the request when the follow-up cannot be queued', async () => {
+		const {scheduler, queue} = createCategorizationServices();
+		queue.add.mockRejectedValueOnce(new Error('redis down'));
+
+		await expect(scheduler.enqueueManualCategoryFollowUp(followUp)).resolves.toBeUndefined();
 	});
 });

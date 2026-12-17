@@ -229,7 +229,7 @@ describe('Leave out of totals', () => {
 			.send({transactionIds: [shop.id, market.id, transfer.id], leftOutOfTotals: true})
 			.expect(200);
 
-		expect(picked.body).toEqual({updated: 3});
+		expect(picked.body).toEqual({updated: 3, undoId: expect.any(String)});
 		expect(await totals()).toMatchObject({spending: '30.00', income: '2000.00'});
 		// An own transfer left out leaves the money moved between accounts too.
 		expect(await ownTransfers()).toBe('0.00');
@@ -243,13 +243,14 @@ describe('Leave out of totals', () => {
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({filter: {search: 'Example Gym'}, leftOutOfTotals: true})
 			.expect(200);
-		expect(filtered.body).toEqual({updated: gym.length});
+		expect(filtered.body).toEqual({updated: gym.length, undoId: expect.any(String)});
 		expect(await totals()).toMatchObject({spending: '0.00', income: '2000.00'});
 
-		await agent
+		const countedAgain = await agent
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({filter: {cashFlows: ['LEFT_OUT']}, leftOutOfTotals: false})
-			.expect(200, {updated: gym.length + 3});
+			.expect(200);
+		expect(countedAgain.body).toEqual({updated: gym.length + 3, undoId: expect.any(String)});
 		expect(await totals()).toEqual(before);
 		expect(await ownTransfers()).toBe('100.00');
 	});

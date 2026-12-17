@@ -21,6 +21,7 @@ export type SeededOwner = {
 	merchantGroupId: string;
 	seriesKey: string;
 	tagId: string;
+	undoId: string;
 	exportId: string;
 	/** `/merchant-logos/<logo id>/<version>`. */
 	logoPath: string;
@@ -443,6 +444,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			path: '/bank-transactions/bulk-tag',
 			body: {transactionIds: [b.transactionId], tagId: a.tagId},
 		}),
+		status: 404,
+	},
+	{
+		route: 'post /bank-transactions/undo/:undoId',
+		request: (a) => ({path: `/bank-transactions/undo/${a.undoId}`}),
 		status: 404,
 	},
 

@@ -520,12 +520,6 @@ describe('CategorizationPipeline', () => {
 		});
 		const update = repository.createQueryBuilder.mock.results.at(-1)?.value;
 		expect(update.set).toHaveBeenLastCalledWith(expect.objectContaining({categoryStatus: 'PENDING'}));
-		expect(update.andWhere).toHaveBeenCalledWith('"categoryStatus" = :expectedStatus', {
-			expectedStatus: 'PROCESSING',
-		});
-		expect(update.andWhere).toHaveBeenCalledWith('"categoryInputHash" = :inputHash', {
-			inputHash: transaction.categoryInputHash,
-		});
 	});
 
 	it('keeps a same-input category and its metadata pending when routes are unavailable', async () => {

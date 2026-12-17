@@ -42,8 +42,9 @@ const MAX_ERROR_LENGTH = 500;
 
 /**
  * Reads and writes the categorization columns of transaction rows. Every write is guarded: it skips owner-set,
- * own-transfer and financial-event rows (see `category-fields.ts`) and rows whose input changed since they were read, so a stale worker never
- * overwrites newer data.
+ * own-transfer and financial-event rows (see `category-fields.ts`) and rows whose input changed since they were read, so
+ * a stale worker never overwrites newer data. A claim is known by its `categoryUpdatedAt`, so a worker whose row was
+ * taken back to an earlier state and claimed again no longer holds it.
  */
 @Injectable()
 export class CategorizationRowStore {
@@ -93,11 +94,11 @@ export class CategorizationRowStore {
 	/** A row that was deleted, became a currency exchange or an own transfer, or changed input is no longer held. */
 	async renewClaims(batch: readonly ClaimedTransaction[]): Promise<Set<string>> {
 		if (batch.length === 0) return new Set();
-		const result = await this.guardedUpdate(modelClaimRenewalValues(), claimedInputs(batch))
-			.andWhere('"categoryStatus" = :processingStatus', {processingStatus: 'PROCESSING'})
-			.returning('id')
-			.execute();
-		return new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
+		const renewal = modelClaimRenewalValues();
+		const result = await this.heldUpdate(renewal, batch).returning('id').execute();
+		const heldIds = new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
+		for (const {transaction} of batch) if (heldIds.has(transaction.id)) Object.assign(transaction, renewal);
+		return heldIds;
 	}
 
 	/**
@@ -106,8 +107,7 @@ export class CategorizationRowStore {
 	 */
 	async leaveForOwner(batch: readonly ClaimedTransaction[], accountId: string): Promise<Set<string>> {
 		if (batch.length === 0) return new Set();
-		const result = await this.guardedUpdate(skippedValues(), claimedInputs(batch))
-			.andWhere('"categoryStatus" = :processingStatus', {processingStatus: 'PROCESSING'})
+		const result = await this.heldUpdate(skippedValues(), batch)
 			.andWhere(aiCategorizationOffSql({forAccount: true}), {accountId})
 			.returning('id')
 			.execute();
@@ -117,9 +117,7 @@ export class CategorizationRowStore {
 	/** Returns held rows unsent to the pending rows, so the scheduler can stamp them waiting. */
 	async handBack(batch: readonly ClaimedTransaction[]): Promise<void> {
 		if (batch.length === 0) return;
-		await this.guardedUpdate({categoryStatus: 'PENDING', categoryUpdatedAt: new Date()}, claimedInputs(batch))
-			.andWhere('"categoryStatus" = :processingStatus', {processingStatus: 'PROCESSING'})
-			.execute();
+		await this.heldUpdate({categoryStatus: 'PENDING', categoryUpdatedAt: new Date()}, batch).execute();
 	}
 
 	/** Resolves whether the result was applied: a guard can refuse it when the row changed since its claim. */
@@ -129,12 +127,7 @@ export class CategorizationRowStore {
 		source: BankTransactionCategorizationSource | null = 'AI',
 	): Promise<boolean> {
 		const completionValues = modelCompletionValues(values, source, claimed.inputHash);
-		const applied = await this.updateWithGuard(
-			claimed.transaction.id,
-			claimed.inputHash,
-			completionValues,
-			'PROCESSING',
-		);
+		const applied = await this.updateHeld(claimed, completionValues);
 		if (applied) Object.assign(claimed.transaction, completionValues);
 		return applied;
 	}
@@ -148,10 +141,9 @@ export class CategorizationRowStore {
 		const safeMessage = safeFailureMessage(error);
 		const categoryStatus = error instanceof BankTransactionCategorizationUnavailableError ? 'PENDING' : 'FAILED';
 		await Promise.all(
-			batch.map(async ({transaction, inputHash}) => {
+			batch.map(async (claimed) => {
 				const values = modelFailureValues(categoryStatus, safeMessage);
-				const failed = await this.updateWithGuard(transaction.id, inputHash, values, 'PROCESSING');
-				if (failed) Object.assign(transaction, values);
+				if (await this.updateHeld(claimed, values)) Object.assign(claimed.transaction, values);
 			}),
 		);
 	}
@@ -197,18 +189,21 @@ export class CategorizationRowStore {
 			.andWhere(modelCategorizableSql());
 	}
 
-	private async updateWithGuard(
-		id: string,
-		inputHash: string,
-		values: CategoryFieldsUpdate,
-		status?: string,
-	): Promise<boolean> {
-		const query = this.guardedUpdate(values, {sql: 'id = :id', parameters: {id}}).andWhere(
-			'"categoryInputHash" = :inputHash',
-			{inputHash},
+	/** Only the rows the worker still holds by its own claim. */
+	private heldUpdate(values: CategoryFieldsUpdate, batch: readonly ClaimedTransaction[]) {
+		return this.guardedUpdate(values, claimedInputs(batch)).andWhere(
+			`"categoryStatus" = 'PROCESSING' AND ("id", "categoryUpdatedAt") IN (
+				SELECT * FROM unnest(CAST(:heldIds AS uuid[]), CAST(:claimedAt AS timestamptz[]))
+			)`,
+			{
+				heldIds: batch.map(({transaction}) => transaction.id),
+				claimedAt: batch.map(({transaction}) => transaction.categoryUpdatedAt),
+			},
 		);
-		if (status) query.andWhere('"categoryStatus" = :expectedStatus', {expectedStatus: status});
-		const result = await query.execute();
+	}
+
+	private async updateHeld(claimed: ClaimedTransaction, values: CategoryFieldsUpdate): Promise<boolean> {
+		const result = await this.heldUpdate(values, [claimed]).execute();
 		return (result.affected ?? 0) > 0;
 	}
 }
