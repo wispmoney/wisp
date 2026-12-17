@@ -200,16 +200,20 @@ function withSpilledText(records: TableCell[][] | null, start: number, layout: C
 	const last = csvLayoutColumnCount(layout) - 1;
 	const afterMoney = Math.max(...moneyColumns(layout)) + 1;
 	const spills = (row: readonly TableCell[], line: number) => line >= start && row.length > last + 1;
-	const unclear = (row: readonly TableCell[]) =>
-		row.some(
+	const unclear = (row: readonly TableCell[]) => {
+		// Spilled text may hold a bare number, such as a reference, which is no amount when the amount cell writes
+		// decimals: what a delimiter moves there from a text is a piece of that text.
+		const wholeAmount = moneyColumns(layout).some(
+			(column) => /\d/.test(row[column].text) && !row[column].text.includes(layout.decimalMark),
+		);
+		return row.some(
 			(cell, column) =>
 				balanceLineOf(cell.text) !== null ||
-				// Spilled text may hold a reference, so a bare whole number there is no amount, unless one delimiter
-				// would have moved the amount to that cell.
 				(column >= afterMoney &&
-					(column < last || column === afterMoney || !/^\d+$/.test(cell.text.trim())) &&
+					(wholeAmount || !/^\d+$/.test(cell.text.trim())) &&
 					readsAsAmount(cell, layout)),
 		);
+	};
 	if (records.some((row, line) => spills(row, line) && unclear(row))) return null;
 	return records.map((row, line) =>
 		spills(row, line)

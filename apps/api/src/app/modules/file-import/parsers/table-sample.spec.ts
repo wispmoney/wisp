@@ -349,6 +349,7 @@ describe('sampleTable', () => {
 				rowCount: 3,
 				header: HEADER.split(';'),
 			});
+			expect(sample.masked.rows.map((row) => row[3])).toEqual(['Aaaaaaa aaa aaa', 'Aaaaaaa aaa', 'Aaaaaaa']);
 		});
 
 		it.each([

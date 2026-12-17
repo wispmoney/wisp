@@ -920,6 +920,12 @@ describe('buildLayout', () => {
 
 		it.each([
 			{name: 'one delimiter into the last column', between: [], shifted: 'A3;45;19;Example'},
+			{name: 'two delimiters past the last column', between: [], shifted: 'A3;45;Example;19;Example'},
+			{
+				name: 'two delimiters into the last column',
+				between: ['Art'],
+				shifted: 'A3;45;Example;19;Art;Example',
+			},
 			{
 				name: 'two delimiters into a column between the amount and the last one',
 				between: ['Ort', 'Art'],
