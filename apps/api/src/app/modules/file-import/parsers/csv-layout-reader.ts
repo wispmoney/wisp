@@ -193,15 +193,20 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 
 /**
  * The rows with their cells past the header joined onto the last column. Null when a row so joined may hide what it
- * is: a balance line, named in a cell of its own, or a row an unquoted delimiter shifts, its amount in a text column.
+ * is: a balance line, named in a cell of its own, or a row an unquoted delimiter shifts, its amount moved right.
  */
 function withSpilledText(records: TableCell[][] | null, start: number, layout: CsvLayout): TableCell[][] | null {
 	if (!layout.textSpills || !records) return records;
 	const last = csvLayoutColumnCount(layout) - 1;
+	const afterMoney = Math.max(...moneyColumns(layout)) + 1;
 	const spills = (row: readonly TableCell[], line: number) => line >= start && row.length > last + 1;
 	const unclear = (row: readonly TableCell[]) =>
-		row.some(({text}) => balanceLineOf(text) !== null) ||
-		layout.description.some((column) => writesAmount(row[column], layout));
+		row.some(
+			(cell, column) =>
+				balanceLineOf(cell.text) !== null ||
+				// Spilled text may hold a reference, so a bare whole number there is no amount.
+				(column >= afterMoney && (column < last || /[-+().,]/.test(cell.text)) && readsAsAmount(cell, layout)),
+		);
 	if (records.some((row, line) => spills(row, line) && unclear(row))) return null;
 	return records.map((row, line) =>
 		spills(row, line)
@@ -210,9 +215,7 @@ function withSpilledText(records: TableCell[][] | null, start: number, layout: C
 	);
 }
 
-/** A whole number without a sign is no amount here: a text column may hold a reference. */
-function writesAmount(cell: TableCell, layout: CsvLayout): boolean {
-	if (!cell.text.includes(layout.decimalMark) && !/[+-]/.test(cell.text)) return false;
+function readsAsAmount(cell: TableCell, layout: CsvLayout): boolean {
 	try {
 		parseAmount(cell, layout, true);
 		return true;

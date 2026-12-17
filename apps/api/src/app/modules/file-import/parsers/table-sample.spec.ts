@@ -360,14 +360,10 @@ describe('sampleTable', () => {
 			expect(sampled(...SPILLING, '2026-03-04;-1.00')).toBeNull();
 		});
 
-		it('masks the name on a line whose values are all past the header', () => {
-			const sample = sampled(
-				'Date unavailable;Example Person;;123;Internal memo',
-				...SPILLING,
-				'2026-03-04;-1.00;EUR;A',
-			);
+		it('finds no table when a line has all its values past the header, as it could pass for the header', () => {
+			const unclear = 'Date unavailable;Example Person;;123;Internal memo';
 
-			expect(JSON.stringify(sample?.masked ?? null)).not.toContain('Person');
+			expect(sampled(unclear, ...SPILLING, '2026-03-04;-1.00;EUR;Example')).toBeNull();
 		});
 	});
 

@@ -896,15 +896,19 @@ describe('buildLayout', () => {
 				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19,50;"Example";"Example Shop"',
 			},
 			{
-				name: 'such a row whose amount has no decimals',
-				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19;"Example";"Example Shop"',
+				name: 'such a row whose amount is a whole number',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;19;"Example";"Example Shop"',
+			},
+			{
+				name: 'a row two unquoted delimiters shift, its amount in the last column',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;Example;(19);"Example";"Example Shop"',
 			},
 			{
 				name: 'such a row that ends in an empty cell',
 				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19,50;"Example";',
 			},
 		])('refuses a file with $name through the saved layout', ({row}) => {
-			const {layout} = propose(file, answer);
+			const {layout} = propose(file, {...answer, description: [9]});
 			const later = Buffer.concat([file, Buffer.from(`${row}\r\n`)]);
 
 			expect(() => parseFile(later, [layout])).toThrow('layout_not_recognized');
