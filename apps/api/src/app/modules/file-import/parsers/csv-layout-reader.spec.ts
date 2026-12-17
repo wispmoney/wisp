@@ -638,11 +638,57 @@ describe("an owner's saved layouts", () => {
 				({entriesSkipped, rows}) => [entriesSkipped, rows.map(({amount}) => amount)],
 			);
 
+		const opening = '2026-10-01;;900.00;Opening balance;;';
+		const closing = '2026-10-31;;883.30;Closing balance;;';
+
 		it.each<{name: string; lines: string[]; columns?: Partial<CsvLayout>; rows: [number, string[]]}>([
 			{
-				name: 'leave out the first and last line, in any case and between stray punctuation',
-				lines: ['2026-10-01;;900.00;|Opening Balance:;;', shop, cafe, '2026-10-31;;883.30;CLOSING BALANCE;;'],
+				name: 'leave out the two lines around rows that add up, in any case and between stray punctuation',
+				lines: ['2026-10-01;;900.00;|Opening Balance:;;', shop, cafe, '2026-10-31;;883.30|;CLOSING BALANCE;;'],
 				rows: [0, ['-12.50', '-4.20']],
+			},
+			{
+				name: 'leave them out of a file that lists the newest first',
+				lines: [closing, cafe, shop, opening],
+				rows: [0, ['-4.20', '-12.50']],
+			},
+			{
+				name: 'leave them out where other rows have no value date either',
+				lines: [opening, shop, '2026-10-03;;-4.20;Cafe;;', closing],
+				rows: [0, ['-12.50', '-4.20']],
+			},
+			{
+				name: 'leave them out when their name fills both text columns',
+				lines: [
+					'2026-10-01;;900.00;Opening balance;Opening balance;',
+					shop,
+					cafe,
+					'2026-10-31;;883.30;Closing balance;Closing balance;',
+				],
+				columns: {counterpartyName: 4},
+				rows: [0, ['-12.50', '-4.20']],
+			},
+			{
+				name: 'leave them out when their name is in a column the layout does not read',
+				lines: [opening, shop, cafe, closing],
+				columns: {description: []},
+				rows: [0, ['-12.50', '-4.20']],
+			},
+			{
+				name: 'leave them out when their name is in the column of the payer or the payee',
+				lines: ['2026-10-01;;10.00;;Opening balance;', shop, '2026-10-31;;-2.50;Closing balance;;'],
+				columns: {description: [], counterpartyName: {moneyIn: 4, moneyOut: 3}},
+				rows: [0, ['-12.50']],
+			},
+			{
+				name: 'leave them out of an overdrawn account whose only row is money in',
+				lines: [
+					'2026-10-01;;900.00;Opening balance;;',
+					'2026-10-02;2026-10-02;;Refund;16.70;',
+					'2026-10-31;;883.30;Closing balance;;',
+				],
+				columns: {amount: {kind: 'debitCredit', debitColumn: 2, creditColumn: 4}},
+				rows: [0, ['16.70']],
 			},
 			{
 				name: 'read a longer text as a payment',
@@ -661,26 +707,8 @@ describe("an owner's saved layouts", () => {
 				rows: [0, ['900.00', '-12.50']],
 			},
 			{
-				name: 'leave out a line named in the column of the payer or the payee',
-				lines: ['2026-10-01;;900.00;;Opening balance;', shop, '2026-10-31;;-883.30;Closing balance;;'],
-				columns: {description: [], counterpartyName: {moneyIn: 4, moneyOut: 3}},
-				rows: [0, ['-12.50']],
-			},
-			{
-				name: 'leave out a line named in a column the layout does not read',
-				lines: [shop, '2026-10-31;;883.30;Closing balance;;'],
-				columns: {description: []},
-				rows: [0, ['-12.50']],
-			},
-			{
-				name: 'read a line whose name is spread over two columns as a payment',
-				lines: ['2026-10-01;;900.00;Closing;Balance;', shop],
-				columns: {counterpartyName: 4},
-				rows: [0, ['900.00', '-12.50']],
-			},
-			{
-				name: 'skip a pending line as any pending row',
-				lines: [shop, '2026-10-05;;900.00;Closing balance;;Pending', cafe],
+				name: 'skip a pending line as any pending row, outside the sum',
+				lines: [opening, shop, '2026-10-05;;900.00;Closing balance;;Pending', cafe, closing],
 				rows: [1, ['-12.50', '-4.20']],
 			},
 		])('$name', ({lines, columns, rows}) => {
@@ -688,39 +716,23 @@ describe("an owner's saved layouts", () => {
 		});
 
 		it.each<{name: string; lines: string[]; columns?: Partial<CsvLayout>}>([
-			{name: 'stands between two rows', lines: [shop, '2026-10-05;;900.00;Closing balance;;', cafe]},
+			{name: 'do not add up with the rows', lines: [opening, shop, closing]},
+			{name: 'are only one', lines: [shop, cafe, closing]},
+			{name: 'are both an opening balance', lines: [opening, shop, cafe, closing.replace('Closing', 'Opening')]},
+			{name: 'add up but have a row above them', lines: [cafe, opening, shop, closing]},
+			{name: 'add up but have a row below them', lines: [opening, shop, closing, cafe]},
+			{name: 'add up but have a third between them', lines: [opening, shop, closing, cafe, closing]},
+			{name: 'have no date', lines: [opening, shop, cafe, ';;883.30;Closing balance;;']},
+			{name: 'have no amount', lines: [opening, shop, cafe, '2026-10-31;;ref-883.30;Closing balance;;']},
 			{
-				name: 'is not the only one without a value date',
-				lines: [shop, '2026-10-03;;-4.20;Cafe;;', '2026-10-31;;883.30;Closing balance;;'],
+				name: 'are in another currency than the rows',
+				lines: [opening, shop, cafe, closing].map((line, index) =>
+					line.replace(/;$/, index % 3 === 0 ? ';USD' : ';EUR'),
+				),
+				columns: {currency: {column: 5}, pendingColumn: undefined},
 			},
-			{
-				name: 'is in a file whose layout maps no value date',
-				lines: [shop, '2026-10-31;;883.30;Closing balance;;'],
-				columns: {valueDate: undefined},
-			},
-			{
-				name: 'is the last but for a pending row',
-				lines: [shop, '2026-10-05;;25.00;Closing balance;;', '2026-10-06;;-4.20;Cafe;;Pending'],
-			},
-			{
-				name: 'fills a cell besides its date, amount and name',
-				lines: [shop, '2026-10-31;;25.00;Closing balance;125.00;'],
-			},
-			{
-				name: 'says whether it is money in or out',
-				lines: ['2026-10-02;2026-10-02;12.50;Shop;Debit;', '2026-10-31;;25.00;Closing balance;Debit;'],
-				columns: {amount: {kind: 'direction', column: 2, directionColumn: 4, debit: 'Debit', credit: 'Credit'}},
-			},
-			{
-				name: 'has text on the next line',
-				lines: [shop, '2026-10-31;;883.30;Closing balance;;', ';;;invoice 12;;'],
-				columns: {continuationColumn: 3},
-			},
-			{name: 'has no date', lines: [shop, ';;883.30;Closing balance;;']},
-			{name: 'has no amount', lines: [shop, '2026-10-31;;;Closing balance;;']},
-			{name: "writes another currency's code", lines: [shop, '2026-10-31;;883.30 USD;Closing balance;;']},
-			{name: 'is cut short', lines: [shop, '2026-10-31;;883.30;Closing balance']},
-		])('refuse a file where such a line $name', ({lines, columns}) => {
+			{name: 'are cut short', lines: [opening, shop, cafe, '2026-10-31;;883.30;Closing balance']},
+		])('refuse a file where they $name', ({lines, columns}) => {
 			expect(ownedRefusal(text(...lines), [{...layout, ...columns}])).toEqual({
 				code: 'layout_not_recognized',
 				layout: 'learned-headerless',

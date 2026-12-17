@@ -23,7 +23,7 @@ Rules any layout follows (`src/app/modules/file-import/parsers/csv-layout.ts`):
 - A layout can take the other party from payer and payee columns by direction (DKB, Oberbank, Intesa), since the account holder fills the other side.
 - An amount or balance that writes a currency code (`-12,50 PLN`) must write the row's currency, or the layout does not read the file.
 - A transaction written over several lines (Société Générale) is one row: a line filling only the description column carries on the row above. The layout must have been learned from a file with such a line between two rows, as one only below the last row could be a closing line.
-- An opening or closing balance among the table's lines (BancoPosta) is left out by a saved layout only with no sign of a payment, as a payment can carry that name.
+- An opening and closing balance as the table's first and last lines (BancoPosta) are left out when the rows add up; otherwise the file is refused, as a payment can carry that name.
 - Rows the bank marks as not booked yet, by a status column, a date cell (`PENDING_WORDS`) or a description ending (`PENDING_SUFFIXES`, as mBank ends a card payment's), are skipped and counted, never imported as booked.
 
 Not read: QIF, PDF, old binary `.xls` (ABN AMRO's Excel download is one; its CAMT.053 and TXT are read). The built-in CSV layouts rest on public descriptions and samples (`test/fixtures/file-import/SOURCES.md`); none has been checked against a current export.
