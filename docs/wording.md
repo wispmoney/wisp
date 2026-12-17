@@ -19,7 +19,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 - The person is "you". Wisp is "Wisp", never "we" or "I".
 - Spending is never good or bad. Say more, less or the same.
 - Serious things (deleting, losing access, security) use the same voice with more facts, not more warning words.
-- A paid feature says what it does and what it costs where someone asks for it, and nowhere else.
+- Free and paid users see the same app. A paid feature says what it does and what it costs where someone reaches for it, and nowhere else.
 
 ## Writing it
 
@@ -30,7 +30,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 - Active voice. Name who does it when that matters.
 - No "not just X, but Y", no lists of three for rhythm, no closing line that adds nothing.
 - No metaphors. Say the literal thing.
-- "May" is the only hedge, once. Leave out "simply", "just", "easily" and "manually".
+- Hedge only with a reason: "about" for an estimate ("about €63"), "may" once for an outcome Wisp can't know. Leave out "simply", "easily" and "manually".
 - No dashes or parentheses as punctuation, and no colon joining two sentences.
 - Sentence case everywhere. Straight quotes. "…" is one character.
 
@@ -39,7 +39,8 @@ By kind of text:
 - **Buttons** name the result: "Show 6 transactions", "Delete account". Not "OK", "Submit" or "Yes".
 - **Labels, buttons and table headings** are words, not sentences, and have no full stop.
 - **Titles** of empty and failed states say what is missing or failed, without a full stop. The line under it gives the cause and the next step.
-- **Emails and notifications** start with what happened and which bank or account it is about. One link, one thing to do.
+- **Emails** start with what happened and which bank or account it is about. One link, one thing to do.
+- **Push notifications** say what happened without naming a bank, account or amount (`apps/api/docs/banking-invariants.md`).
 - **AI tool descriptions** say what the tool returns and its limits, in whole sentences.
 
 ## Names
@@ -48,11 +49,11 @@ By kind of text:
 - Log in and log out (never sign in), Try again (never Retry), Too many requests, Choose (never Pick), Delete for what can't be undone.
 - Name a feature by its use and an item by convention (tab `Integrations`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
 - Never name Wisp's bank-data, AI or logo providers, except the registered provider in `apps/web/src/components/shared/bank-connection-line.tsx`, and the privacy notice. The person's own banks, export formats and AI tools may be named.
-- Leave Wisp out of descriptions ("Bills and income found in your history").
 
 ## Failures and waiting
 
-- Failures read "Couldn't …", not "Unable to" or "could not be …". They may name Wisp as the actor ("Wisp couldn't read this file").
+- Failures read "Couldn't …", not "Unable to" or "could not be …".
+- Name Wisp only as the one that failed ("Wisp couldn't read this file"). Other text leaves it out: "Converting amounts, which can take a minute.", "Bills and income found in your history".
 - Say what the person can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported").
 - Say "Try again in a moment." for a short wait. Name a duration only when the server gives a real one (`formatRetryAfter`).
 - No "Please" before "try again".
@@ -60,4 +61,4 @@ By kind of text:
 
 ## Checking
 
-Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`: quotes, "…", "Please try again" and its `TERMS`. A newly settled name goes into `TERMS` together with this file or the glossary. The rest is checked in review, so read new text against this file before opening a PR.
+Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The rest is checked in review, so read new text against this file before opening a PR.

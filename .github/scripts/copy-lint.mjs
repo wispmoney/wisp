@@ -3,7 +3,7 @@
  *
  * - copy/text: an ESLint rule over string literals, template literals and JSX text, so comments and
  *   identifiers never match. It refuses curly quotes, "..." in place of "…", "Please try again", and
- *   each avoided word in `TERMS`. A newly settled name goes here and in that file together.
+ *   each avoided word in `TERMS`. A newly settled name goes here and in that file or `GLOSSARY.md` together.
  * - Run directly with file paths, it applies the same checks to whole files, such as the email
  *   templates no lint reads: `node .github/scripts/copy-lint.mjs <file>…`.
  *
