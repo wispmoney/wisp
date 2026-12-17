@@ -221,14 +221,17 @@ export function rowsOfTable(
 		const filled = rows.map((row) => (row[column] ?? '').trim()).filter((cell) => cell !== '');
 		return filled.length > 0 && filled.every((cell) => isDate(cell, column));
 	});
+	const holdsDate = (cells: readonly string[]) =>
+		dateColumns.some((column) => isDate((cells[column] ?? '').trim(), column));
 	const fitsDateColumns = (cells: readonly string[]) =>
+		// A workbook's column of five-digit references can pass for dates, so a line with a date is a row there.
+		(workbookHeader !== null && holdsDate(cells)) ||
 		dateColumns.every((column) => {
 			const cell = (cells[column] ?? '').trim();
 			return !/\p{L}{2}/u.test(cell) || DATE_SHAPE.test(cell) || isPendingWord(cell);
 		});
 	// A line cut short with a date where the rows have one is a row too, though it holds only one value.
-	const cutShort = (cells: readonly string[]) =>
-		cells.length < columnCount && dateColumns.some((column) => isDate((cells[column] ?? '').trim(), column));
+	const cutShort = (cells: readonly string[]) => cells.length < columnCount && holdsDate(cells);
 	const below = (cells: readonly string[]) =>
 		(looksLikeRow(cells) || cutShort(cells)) && !paddedLine(cells, columnCount) && fitsDateColumns(cells);
 	return {above: (cells) => cells.length >= columnCount && below(cells), below, fitsDateColumns};

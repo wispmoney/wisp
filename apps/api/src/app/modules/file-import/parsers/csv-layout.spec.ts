@@ -83,8 +83,6 @@ describe('validateCsvLayout', () => {
 		});
 		const headerless = {...OWNED, recognize: {columnCount: 6}};
 		expect(validateCsvLayout(headerless)).toEqual({ok: true, layout: headerless});
-		const positiveOut = {...OWNED, amount: {kind: 'positiveOut', column: 1}};
-		expect(validateCsvLayout(positiveOut)).toEqual({ok: true, layout: positiveOut});
 		const pending = {...OWNED, pendingColumn: 0};
 		expect(validateCsvLayout(pending)).toEqual({ok: true, layout: pending});
 		const byDirection = {

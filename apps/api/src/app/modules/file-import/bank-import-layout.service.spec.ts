@@ -622,15 +622,18 @@ describe('buildLayout', () => {
 		});
 
 		it('reads every field of the rows above the total, a purchase as money out and a refund as money in', () => {
-			const proposed = propose(fixture('sj-prio-total-row-synthetic.xlsx'), answer);
-
-			expect(proposed.layout.skipAfter).toBe(1);
-			expect(proposed.mapping).toMatchObject({amount: 'positiveOut', direction: null});
-			expect(proposed.rows).toEqual([
+			const file = fixture('sj-prio-total-row-synthetic.xlsx');
+			const proposed = propose(file, answer);
+			const rows = [
 				row('2026-10-02', '-125.50', 'Example Grocer'),
 				row('2026-10-05', '48.30', 'Example Refund'),
 				row('2026-10-09', '-310.00', 'Example Shop'),
-			]);
+			];
+
+			expect(proposed.layout.skipAfter).toBe(1);
+			expect(proposed.mapping).toMatchObject({amount: 'positiveOut', direction: null});
+			expect(proposed.rows).toEqual(rows);
+			expect(parseFile(file, [proposed.layout]).statements.map((statement) => statement.rows)).toEqual([rows]);
 		});
 
 		it('reads the rows above a total row that adds up two columns', () => {
@@ -644,25 +647,31 @@ describe('buildLayout', () => {
 		});
 
 		it.each([
-			{name: 'whole', last: [46300, '10-06', 'Example Cafe', 'Exampleville', null, 0, 48.3]},
+			{name: 'written whole', last: [46300, '10-06', 'Example Cafe', 'Exampleville', null, 0, 48.3]},
 			{name: 'cut short', last: [46300, null, 'Example Cafe']},
-		])('refuses a later file without the total rather than skip its last row, $name', ({last}) => {
-			const {layout} = propose(fixture('sj-prio-total-row-synthetic.xlsx'), answer);
-			const file = createWorkbook([
-				...Array.from({length: layout.skipBefore!}, () => ['Example']),
-				HEADER,
-				[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
-				last,
-			]);
+		])(
+			'refuses a file through its saved layout when it ends in a transaction $name instead of a total',
+			({last}) => {
+				const {layout} = propose(fixture('sj-prio-total-row-synthetic.xlsx'), answer);
+				const file = createWorkbook([
+					...Array.from({length: layout.skipBefore!}, () => ['Example']),
+					HEADER,
+					[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
+					last,
+				]);
 
-			expect(() => parseFile(file, [layout])).toThrow('layout_not_mappable');
-		});
+				expect(() => parseFile(file, [layout])).toThrow('layout_not_mappable');
+			},
+		);
 
-		it('counts a last row with a word in a number column whose header names no date as a row', () => {
+		it.each([
+			{name: 'whose heading names no date', heading: 'Referens', date: '2026-10-05'},
+			{name: 'whose heading reads like a date, next to a date', heading: 'Booking reference', date: 46300},
+		])('counts a last row with a word in a number column $name as a row', ({heading, date}) => {
 			const file = createWorkbook([
-				['Datum', 'Referens', 'Belopp'],
-				['2026-10-03', 46297, 125.5],
-				['2026-10-06', 'Example', 48.3],
+				['Datum', heading, 'Belopp'],
+				[typeof date === 'number' ? 46297 : '2026-10-02', 46297, 125.5],
+				[date, 'Example', 48.3],
 			]);
 
 			expect(sampleTable(file)).toMatchObject({skipAfter: 0, rowCount: 2});
