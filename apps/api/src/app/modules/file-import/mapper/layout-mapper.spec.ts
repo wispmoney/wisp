@@ -121,6 +121,27 @@ describe('LayoutMapper', () => {
 		for (const value of FIXTURE_CONTENT) expect(lines.join('\n')).not.toContain(value);
 	});
 
+	it('sends a card statement workbook masked, its total line, holder and card number included', async () => {
+		const {mapper, create} = setup();
+		create.mockResolvedValue(reply(JSON.stringify(ANSWER)));
+		const workbook = readFileSync(
+			join(__dirname, '../../../../../test/fixtures/file-import/sj-prio-total-row-synthetic.xlsx'),
+		);
+
+		await mapper.mapLayout(toMapperInput(sampleTable(workbook)!), ACCOUNT_ID);
+
+		const [request] = create.mock.calls[0] as [{messages: {content: string}[]}];
+		const sent = JSON.parse(request.messages[0].content) as {
+			linesAbove: {cells: string[]}[];
+			linesBelow: string[][];
+		};
+		expect(sent.linesAbove[1].cells).toEqual(['Aaaaaaaaaa 999999******9999', '', 'Aaaaaaa Aaaaaa']);
+		expect(sent.linesBelow).toEqual([['Aaaaaa aaaaaa', '', '', '', '', '', '999.9']]);
+		for (const value of ['Example', 'Person', 'Totalt', '000000', '46297', '125.5', '387.2']) {
+			expect(request.messages[0].content).not.toContain(value);
+		}
+	});
+
 	it.each([
 		{name: 'text that is not JSON', response: reply('The date is in column 1.')},
 		{name: 'an answer outside the schema', response: reply(JSON.stringify({...ANSWER, bookingDate: 'Datum'}))},

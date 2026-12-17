@@ -221,17 +221,30 @@ export function rowsOfTable(
 		const filled = rows.map((row) => (row[column] ?? '').trim()).filter((cell) => cell !== '');
 		return filled.length > 0 && filled.every((cell) => isDate(cell, column));
 	});
-	const holdsDate = (cells: readonly string[]) =>
-		dateColumns.some((column) => isDate((cells[column] ?? '').trim(), column));
+	// Any five-digit number can pass for a day count, so such a column proves no line with a possible date a footer.
+	const dayCountColumns = dateColumns.filter((column) =>
+		rows.some((row) => SERIAL_DATE.test((row[column] ?? '').trim())),
+	);
+	const mayHoldDate = (cells: readonly string[]) =>
+		cells.some((cell) => DATE_SHAPE.test(cell.trim()) || SERIAL_DATE.test(cell.trim()));
 	const fitsDateColumns = (cells: readonly string[]) =>
-		// A workbook's column of five-digit references can pass for dates, so a line with a date is a row there.
-		(workbookHeader !== null && holdsDate(cells)) ||
 		dateColumns.every((column) => {
 			const cell = (cells[column] ?? '').trim();
-			return !/\p{L}{2}/u.test(cell) || DATE_SHAPE.test(cell) || isPendingWord(cell);
+			return (
+				!/\p{L}{2}/u.test(cell) ||
+				DATE_SHAPE.test(cell) ||
+				isPendingWord(cell) ||
+				(dayCountColumns.includes(column) && mayHoldDate(cells))
+			);
 		});
-	// A line cut short with a date where the rows have one is a row too, though it holds only one value.
-	const cutShort = (cells: readonly string[]) => cells.length < columnCount && holdsDate(cells);
+	// A line cut short with a date where the rows have one is a row too, though it holds only one value. A workbook row
+	// ends at its last filled cell, so one cut short there can have the table's width.
+	const cutShort = (cells: readonly string[]) =>
+		dateColumns.some(
+			(column) =>
+				isDate((cells[column] ?? '').trim(), column) &&
+				(cells.length < columnCount || dayCountColumns.includes(column)),
+		);
 	const below = (cells: readonly string[]) =>
 		(looksLikeRow(cells) || cutShort(cells)) && !paddedLine(cells, columnCount) && fitsDateColumns(cells);
 	return {above: (cells) => cells.length >= columnCount && below(cells), below, fitsDateColumns};

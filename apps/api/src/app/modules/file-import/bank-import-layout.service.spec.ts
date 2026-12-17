@@ -665,16 +665,67 @@ describe('buildLayout', () => {
 		);
 
 		it.each([
-			{name: 'whose heading names no date', heading: 'Referens', date: '2026-10-05'},
-			{name: 'whose heading reads like a date, next to a date', heading: 'Booking reference', date: 46300},
-		])('counts a last row with a word in a number column $name as a row', ({heading, date}) => {
+			{
+				name: 'a word under a heading that names no date',
+				rows: [
+					['Datum', 'Referens', 'Belopp'],
+					['2026-10-02', 46297, 125.5],
+					['2026-10-05', 'Example', 48.3],
+				],
+			},
+			{
+				name: 'a word under a heading that reads like a date',
+				rows: [
+					['Datum', 'Booking reference', 'Belopp'],
+					[46297, 51001, 125.5],
+					[46300, 'Example', 48.3],
+				],
+			},
+			{
+				name: 'its date under a heading that names none',
+				rows: [
+					['Trans.', 'Booking reference', 'Belopp'],
+					[46297, 51001, 125.5],
+					[46300, 'Example', 48.3],
+				],
+			},
+			{
+				name: 'a pending row above it',
+				rows: [
+					['Datum', 'Booking reference', 'Belopp'],
+					[46297, 51001, 125.5],
+					['pending', 51002, 20],
+					[46300, 'Example', 48.3],
+				],
+			},
+		])('counts a last row with $name as a row', ({rows}) => {
+			expect(sampleTable(createWorkbook(rows))).toMatchObject({skipAfter: 0, rowCount: rows.length - 1});
+		});
+
+		it('refuses a file that ends in a lone date in its last column through a layout that skips a total', () => {
+			const rows = [
+				['Specifikation', 'Belopp', 'Datum'],
+				['Example Grocer', 125.5, 46297],
+			];
+			const {layout} = propose(createWorkbook([...rows, [null, 125.5, 'Totalt']]), {
+				amount: {kind: 'positiveOut', column: 1},
+				bookingDate: 2,
+				description: [0],
+			});
+
+			expect(() => parseFile(createWorkbook([...rows, [null, null, 46300]]), [layout])).toThrow(
+				'layout_not_mappable',
+			);
+		});
+
+		it('takes a total that names the end of its period for no row where dates are written as text', () => {
 			const file = createWorkbook([
-				['Datum', heading, 'Belopp'],
-				[typeof date === 'number' ? 46297 : '2026-10-02', 46297, 125.5],
-				[date, 'Example', 48.3],
+				['Booking date', 'Value date', 'Amount'],
+				['2026-10-02', '2026-10-03', -12.5],
+				['Period total', '2026-10-31', -12.5],
 			]);
 
-			expect(sampleTable(file)).toMatchObject({skipAfter: 0, rowCount: 2});
+			expect(sampleTable(file)).toMatchObject({skipAfter: 1, rowsBelow: 0, rowCount: 1});
 		});
 	});
 
