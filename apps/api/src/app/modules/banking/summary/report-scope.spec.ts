@@ -239,7 +239,7 @@ describe('earlier months usual averages', () => {
 			['2026-07'],
 			['2026-03', '2026-04', '2026-05', '2026-06', '2026-08', '2026-09'],
 		],
-	])('%s', async (_name, accounts, stored, uncovered, months) => {
+	])('%s', async (_name, accounts, stored, expectedLookup, months) => {
 		const asked: Array<readonly string[]> = [];
 		const findStored = async (askedMonths: readonly string[]) => {
 			asked.push(askedMonths);
@@ -247,6 +247,6 @@ describe('earlier months usual averages', () => {
 		};
 
 		expect(await usualMonths(commonDayReport(accounts, AS_OF), '2026-10', findStored)).toEqual(months);
-		expect(asked).toEqual(uncovered.length > 0 ? [uncovered] : []);
+		expect(asked).toEqual(expectedLookup.length > 0 ? [expectedLookup] : []);
 	});
 });

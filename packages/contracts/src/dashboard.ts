@@ -319,8 +319,8 @@ export const MIN_USUAL_PERIODS = MIN_USUAL_PACE_MONTHS;
 /**
  * The usual pace: the average of the complete months before this one (the newest `USUAL_PACE_MONTHS` at most), each
  * month's spending added up day by day. A shorter month holds its last day's total to the end of this one. With a
- * scope, a month after the first covered day is complete unless one account's own data misses days of it, and a month
- * with neither a covered day nor a transaction stays out.
+ * scope, a month from the first covered day through the last is complete unless one account's own data misses days of
+ * it, and a month with neither a covered day nor a transaction stays out.
  */
 export type UsualPace = {
 	/** `YYYY-MM`, oldest first. */

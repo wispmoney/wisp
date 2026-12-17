@@ -645,7 +645,7 @@ export class BankTransactionSummaryService {
 		return selectFlows(this.createFlowQuery(accountId, from, to)).getRawMany<FlowRow>();
 	}
 
-	/** The rows of the month and of its usual months. A usual month can lose its only transaction before they are read. */
+	/** A usual month can lose its only transaction between the two reads; averaging it then would count it as zero. */
 	private async readMonths(accountId: string, report: Report, month: string, to: string) {
 		const months = await this.reportScopeService.findUsualMonths(accountId, report, month);
 		const rows = await this.findMonthRows(accountId, `${months.at(0) ?? month}-01`, to, report.bankAccountIds);
