@@ -38,7 +38,6 @@ import {MerchantSpendingService} from './merchant-spending.service';
 import {ReportScopeService} from './report-scope.service';
 
 type PartRow = {start: string; key: string; amount: string; count: number};
-/** Without a key, the rows the breakdown doesn't count. */
 type StoredRow = Omit<PartRow, 'key'> & {key: string | null; missingBaseAmount: number};
 type SourceRow = {
 	key: string;
@@ -51,7 +50,6 @@ type SourceDetails = Pick<BankTransactionBreakdownPart, 'label' | 'merchantLogoU
 /** A merchant is one source under all its names; income without a merchant group keeps its own. */
 const SQL_SOURCE_KEY = `COALESCE(${SQL_MERCHANT_GROUP}, ${SQL_INCOME_SOURCE})`;
 
-/** The rows each breakdown is of, whether or not their amount is converted. */
 const COUNTED_SQL: Record<BankTransactionBreakdownQueryDto['by'], string> = {
 	category: SQL_SPENDING,
 	source: SQL_INCOME,
@@ -88,20 +86,14 @@ export class BankTransactionHistoryService {
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const description = report.describe({start: starts[0], end: to});
 		const days = {from: starts[0], to: description.through ?? addDays(starts[0], -1)};
-		const {breakdown, missingByStart} = await this.buildBreakdown(
-			owner,
-			query,
-			starts,
-			days,
-			report.bankAccountIds,
-		);
+		const {breakdown, storedPeriods} = await this.buildBreakdown(owner, query, starts, days, report.bankAccountIds);
 		return {
 			...breakdown,
 			periods: breakdown.periods.map((period) => {
 				const {start} = period;
 				const end = period.end < days.to ? period.end : days.to;
-				const excluded = {missingBaseAmount: missingByStart.get(start) ?? 0};
-				if (!isKnown(report.count({start, end: period.end}), missingByStart.has(start)))
+				const excluded = storedPeriods.get(start) ?? {missingBaseAmount: 0};
+				if (!isKnown(report.count({start, end: period.end}), storedPeriods.has(start)))
 					return {...period, complete: false, total: null, excluded};
 				return {
 					...period,
@@ -129,7 +121,7 @@ export class BankTransactionHistoryService {
 		starts: readonly string[],
 		days: DateRange,
 		bankAccountIds?: Report['bankAccountIds'],
-	): Promise<{breakdown: BankTransactionBreakdown; missingByStart: ReadonlyMap<string, number>}> {
+	): Promise<{breakdown: BankTransactionBreakdown; storedPeriods: ReadonlyMap<string, {missingBaseAmount: number}>}> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const key = by === 'source' ? SQL_SOURCE_KEY : SQL_CATEGORY_KEY;
@@ -178,9 +170,10 @@ export class BankTransactionHistoryService {
 		// Base amounts have two decimals, so a period's total is exactly the sum of its parts.
 		const totalByStart = new Map<string, bigint>();
 		const partsByStart = new Map<string, PartRow[]>();
-		const missingByStart = new Map<string, number>();
+		const storedPeriods = new Map<string, {missingBaseAmount: number}>();
 		for (const {key: part, ...row} of rows) {
-			missingByStart.set(row.start, (missingByStart.get(row.start) ?? 0) + row.missingBaseAmount);
+			const missing = storedPeriods.get(row.start)?.missingBaseAmount ?? 0;
+			storedPeriods.set(row.start, {missingBaseAmount: missing + row.missingBaseAmount});
 			if (part === null) continue;
 			partsByStart.set(row.start, [...(partsByStart.get(row.start) ?? []), {...row, key: part}]);
 			totalByStart.set(row.start, (totalByStart.get(row.start) ?? 0n) + sign * parseCents(row.amount));
@@ -208,7 +201,7 @@ export class BankTransactionHistoryService {
 				};
 			},
 		);
-		return {breakdown: {baseCurrency, interval, by, periods}, missingByStart};
+		return {breakdown: {baseCurrency, interval, by, periods}, storedPeriods};
 	}
 
 	/** A merchant has the name and logo its details panel shows; a source without one has its most common name. */

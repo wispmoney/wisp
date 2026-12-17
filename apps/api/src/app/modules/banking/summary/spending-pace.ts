@@ -69,7 +69,6 @@ export type HomePaceInput = {
 	asOf: string;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
-	/** The earlier months to average, oldest first. */
 	usualMonths?: readonly string[];
 	/** Spending by month (`YYYY-MM`) and day; days after the last covered day are ignored. */
 	spending: ReadonlyMap<string, DailyCents>;

@@ -10,7 +10,7 @@ import type {
 	ScopedSpendingPace,
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
-import {Repository} from 'typeorm';
+import {DataSource, Repository} from 'typeorm';
 
 import {
 	BANKING_ACCOUNT_NOT_FOUND,
@@ -506,6 +506,38 @@ describe('Report scope', () => {
 		const months = ['2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-09'];
 		expect(await summaryOf(person, '2026-10')).toMatchObject({baseline: {months, spendingByThrough: '4.17'}});
 		expect(await paceOf(person)).toMatchObject({usual: {months, month: '4.17'}});
+	});
+
+	it.each([
+		['with a scope', () => scopeOf()],
+		['without a scope', () => ({})],
+	])('reads only the month asked for while too few earlier months are known, %s', async (_name, scope) => {
+		const {agent: person, connection, bankAccount: stopped} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(
+			{id: stopped.id},
+			{syncCoveredFrom: '2026-01-01', transactionsFetchedThrough: '2026-01-31'},
+		);
+		const started = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
+		await fixtures.createTransactions(stopped, [bookedRow('2026-01-05', '-10.00')]);
+		await fixtures.createTransactions(started, [bookedRow('2026-10-01', '-6.00')]);
+		const log = jest.spyOn(app.get(DataSource).logger, 'logQuery');
+
+		try {
+			const summary = await get<object>(SUMMARY, {month: '2026-10', asOf: AS_OF, ...scope()}, person);
+			const pace = await get<object>(PACE, {asOf: AS_OF, ...scope()}, person);
+
+			expect(summary).toMatchObject({totals: {spending: '6.00'}, baseline: {months: []}});
+			expect(pace).toMatchObject({spending: '6.00', usual: null});
+			const firstDays = log.mock.calls
+				.filter(([sql]) => sql.includes('AS "flow"'))
+				.map(
+					([, parameters]) =>
+						(parameters as unknown[]).filter((value) => /^\d{4}-\d\d-\d\d$/.test(String(value))).sort()[0],
+				);
+			expect(firstDays).toEqual(['2026-10-01', '2026-10-01']);
+		} finally {
+			log.mockRestore();
+		}
 	});
 
 	it('answers every requested period for an account with coverage and no transactions', async () => {

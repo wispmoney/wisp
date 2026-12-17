@@ -3,7 +3,7 @@ import type {ReportScopeQuery} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {BANKING_ACCOUNT_NOT_FOUND, REPORT_HIDDEN_ACCOUNT} from '../api/constants/banking-messages.constants';
-import {type Report, type ScopedReport, commonDayReport, ownerWideReport} from '../summary/report-scope';
+import {type Report, type ScopedReport, commonDayReport, ownerWideReport, usualMonths} from '../summary/report-scope';
 import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
 
 @Injectable()
@@ -34,6 +34,22 @@ export class ReportScopeService {
 			shown.filter(({bankAccountId}) => chosen.has(bankAccountId)),
 			asOf,
 		);
+	}
+
+	findUsualMonths(report: Report, month: string): Promise<string[]> {
+		return usualMonths(report, month, async (months) => {
+			const rows = await this.dataSource.manager.query<Array<{month: string}>>(
+				`SELECT "month" FROM unnest($2::text[]) "month"
+				WHERE EXISTS (
+					SELECT 1 FROM "bank_transactions" "transaction"
+					WHERE "transaction"."bankAccountId" = ANY($1::uuid[])
+						AND "transaction"."date" >= ("month" || '-01')::date
+						AND "transaction"."date" < ("month" || '-01')::date + interval '1 month'
+				)`,
+				[report.bankAccountIds, months],
+			);
+			return new Set(rows.map((row) => row.month));
+		});
 	}
 
 	private async countHidden(owner: CoverageOwner, bankAccountIds: string[]): Promise<number> {

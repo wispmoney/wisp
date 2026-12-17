@@ -216,10 +216,28 @@ describe('earlier months usual averages', () => {
 			[],
 			[],
 		],
-	])('%s', (_name, accounts, stored, months) => {
-		const usual = usualMonths(commonDayReport(accounts, AS_OF), '2026-10');
+		['a single complete month is too few', [account('only', ['2026-08-02', '2026-10-18'])], [], []],
+	])('%s', async (_name, accounts, stored, months) => {
+		const findStored = async (asked: readonly string[]) => new Set(stored.filter((month) => asked.includes(month)));
 
-		expect(usual.known(new Set(stored))).toEqual(months);
-		expect(usual.oldest === null || usual.oldest <= months[0]).toBe(true);
+		expect(await usualMonths(commonDayReport(accounts, AS_OF), '2026-10', findStored)).toEqual(months);
+	});
+
+	it('asks only about uncovered months newer than the six covered ones it needs', async () => {
+		const accounts = [
+			account('oldest', ['2025-01-01', '2025-03-31']),
+			account('older', ['2025-06-01', '2026-06-30']),
+			account('new', ['2026-08-01', AS_OF]),
+		];
+		const asked: Array<readonly string[]> = [];
+		const findStored = async (months: readonly string[]) => {
+			asked.push(months);
+			return new Set<string>();
+		};
+
+		await usualMonths(commonDayReport([current], AS_OF), '2026-10', findStored);
+		expect(asked).toEqual([]);
+		await usualMonths(commonDayReport(accounts, AS_OF), '2026-10', findStored);
+		expect(asked).toEqual([['2026-07']]);
 	});
 });

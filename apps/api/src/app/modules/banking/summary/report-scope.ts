@@ -2,7 +2,13 @@
  * Which accounts and days a report counts, and which earlier days it may be compared with. Every report asks one
  * `Report` for them, so a total, its chart and its transactions stop at the same day.
  */
-import {type DateRange, MAX_DAYS_BEHIND, type ReportScope, USUAL_PACE_MONTHS} from '@wisp/contracts';
+import {
+	type DateRange,
+	MAX_DAYS_BEHIND,
+	MIN_USUAL_PACE_MONTHS,
+	type ReportScope,
+	USUAL_PACE_MONTHS,
+} from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
 import {mergeRanges, withoutGaps} from './date-ranges';
@@ -47,28 +53,27 @@ export function isKnown({through, covered}: CountedPeriod, stored: boolean): boo
 }
 
 /**
- * The earlier months the usual pace of `month` averages: the newest `USUAL_PACE_MONTHS` complete and known ones, oldest
- * first. Which are known depends on what they store, so read from the 1st of `oldest` and ask `known` with the months
- * found to store a transaction.
+ * The earlier months the usual pace of `month` averages, oldest first: the newest `USUAL_PACE_MONTHS` complete and known
+ * ones, none while there are fewer than `MIN_USUAL_PACE_MONTHS`. `findStored` is asked which of the months no day is
+ * covered of store a transaction, and only when the answer can change the result.
  */
-export function usualMonths(
+export async function usualMonths(
 	report: Report,
 	month: string,
-): {oldest: string | null; known(stored: ReadonlySet<string>): string[]} {
+	findStored: (months: readonly string[]) => Promise<ReadonlySet<string>>,
+): Promise<string[]> {
 	const start = `${month}-01`;
 	const {comparableDays} = report.count({start, end: periodEnd(start, 'month')});
 	const complete = completePeriodsBefore(start, 'month', comparableDays, Infinity).map((first) => ({
 		month: first.slice(0, 7),
 		counted: report.count({start: first, end: periodEnd(first, 'month')}),
 	}));
-	const known = (stored: ReadonlySet<string>) =>
-		complete
-			.filter((earlier) => isKnown(earlier.counted, stored.has(earlier.month)))
-			.slice(-USUAL_PACE_MONTHS)
-			.map((earlier) => earlier.month);
-	const covered = known(new Set());
-	const oldest = covered.length === USUAL_PACE_MONTHS ? covered[0] : complete.at(0)?.month;
-	return {oldest: oldest ?? null, known};
+	const oldest = complete.filter(({counted}) => counted.covered).at(-USUAL_PACE_MONTHS)?.month ?? '';
+	const needed = complete.filter((earlier) => earlier.month >= oldest);
+	const uncovered = needed.filter(({counted}) => !counted.covered).map((earlier) => earlier.month);
+	const stored = uncovered.length > 0 ? await findStored(uncovered) : new Set<string>();
+	const known = needed.filter((earlier) => isKnown(earlier.counted, stored.has(earlier.month)));
+	return known.length < MIN_USUAL_PACE_MONTHS ? [] : known.slice(-USUAL_PACE_MONTHS).map((earlier) => earlier.month);
 }
 
 /** Every account, through the newest day any of them covers. */
