@@ -4,7 +4,7 @@ What Wisp is for, what it promises and what its screens show. How it looks and b
 
 ## Who it is for
 
-People with accounts at one or more banks, in any country Enable Banking covers, who want to know where their money goes. They open Wisp on a phone for a quick answer and on a computer for longer work. Each person owns their account and its data. Sign-up is meant to be open.
+People with accounts at one or more banks, in any country Enable Banking covers, who want to know where their money goes. They open Wisp on a phone for quick answers, on a computer for longer work. Each person owns their data. Sign-up is meant to be open.
 
 The question they come with: am I spending more than usual, and why?
 
@@ -15,7 +15,7 @@ The question they come with: am I spending more than usual, and why?
 - **Nothing is invented.** An unknown figure is blank with a reason; zero means zero. No prediction, coverage or bank support is implied that the data can't back.
 - **Mistakes are cheap.** A correction shows its effect before it is saved and can be undone.
 - **Wisp only reads.** It never starts a payment or changes anything at a bank. Categories, tags and notes are Wisp's own.
-- **Privacy, security and correct figures come before growth.**
+- **Privacy, security and correct figures** come before growth.
 - **It works for everyone.** WCAG 2.2 AA on every screen, by touch, mouse, keyboard and screen reader. Where a design falls short of it, accessibility wins.
 
 ## Where data comes from
@@ -46,7 +46,7 @@ Everyone has the same app: the same pages, figures and controls. Bank sync is th
 | Upcoming     | What is due next?                             |
 | Accounts     | What do I have, and is it up to date?         |
 
-A figure, chart or setting belongs on the page whose question it answers. A new summary needs the decision it helps someone make.
+A figure belongs on the page whose question it answers, and needs a decision it helps someone make.
 
 **Home.** Spending against usual through the common covered day, the balance with its date, and what needs attention: a bank to reconnect, uncategorized transactions. A bank that holds the total back is named and can be left out for this look. People can reorder and hide the lower sections. Without data, the page keeps its shape with blank figures and says how to add an account.
 
@@ -86,4 +86,4 @@ Only for something the person must act on. Push covers reconnecting a bank and a
 
 - The product is Wisp, trade name Wisp Money.
 - Public copy speaks to the whole EU, leads with what Wisp does rather than privacy, and names no bank.
-- Wisp has no testimonials, customers, benchmarks or certificates to show. Never make any up.
+- Never make up testimonials, customers, benchmarks or certificates.
