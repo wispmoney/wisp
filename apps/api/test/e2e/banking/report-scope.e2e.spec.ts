@@ -16,6 +16,7 @@ import {
 	BANKING_ACCOUNT_NOT_FOUND,
 	REPORT_HIDDEN_ACCOUNT,
 } from '@modules/banking/api/constants/banking-messages.constants';
+import {ReportScopeService} from '@modules/banking/services/report-scope.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
@@ -511,34 +512,78 @@ describe('Report scope', () => {
 	it.each([
 		['with a scope', () => scopeOf()],
 		['without a scope', () => ({})],
-	])('reads only the month asked for while too few earlier months are known, %s', async (_name, scope) => {
-		const {agent: person, connection, bankAccount: stopped} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await fixtures.bankAccounts.update(
-			{id: stopped.id},
-			{syncCoveredFrom: '2026-01-01', transactionsFetchedThrough: '2026-01-31'},
-		);
-		const started = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
-		await fixtures.createTransactions(stopped, [bookedRow('2026-01-05', '-10.00')]);
-		await fixtures.createTransactions(started, [bookedRow('2026-10-01', '-6.00')]);
-		const log = jest.spyOn(app.get(DataSource).logger, 'logQuery');
+	])(
+		'totals only the rows of the month asked for while too few earlier months are known, %s',
+		async (_name, scope) => {
+			const {
+				agent: person,
+				connection,
+				bankAccount: stopped,
+			} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update(
+				{id: stopped.id},
+				{syncCoveredFrom: '2026-01-01', transactionsFetchedThrough: '2026-01-31'},
+			);
+			const started = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
+			await fixtures.createTransactions(stopped, [bookedRow('2026-01-05', '-10.00')]);
+			await fixtures.createTransactions(started, [bookedRow('2026-10-01', '-6.00')]);
+			const log = jest.spyOn(app.get(DataSource).logger, 'logQuery');
 
-		try {
-			const summary = await get<object>(SUMMARY, {month: '2026-10', asOf: AS_OF, ...scope()}, person);
-			const pace = await get<object>(PACE, {asOf: AS_OF, ...scope()}, person);
+			try {
+				const summary = await get<object>(SUMMARY, {month: '2026-10', asOf: AS_OF, ...scope()}, person);
+				const pace = await get<object>(PACE, {asOf: AS_OF, ...scope()}, person);
 
-			expect(summary).toMatchObject({totals: {spending: '6.00'}, baseline: {months: []}});
-			expect(pace).toMatchObject({spending: '6.00', usual: null});
-			const firstDays = log.mock.calls
-				.filter(([sql]) => sql.includes('AS "flow"'))
-				.map(
-					([, parameters]) =>
-						(parameters as unknown[]).filter((value) => /^\d{4}-\d\d-\d\d$/.test(String(value))).sort()[0],
-				);
-			expect(firstDays).toEqual(['2026-10-01', '2026-10-01']);
-		} finally {
-			log.mockRestore();
-		}
-	});
+				expect(summary).toMatchObject({totals: {spending: '6.00'}, baseline: {months: []}});
+				expect(pace).toMatchObject({spending: '6.00', usual: null});
+				const firstDays = log.mock.calls
+					.filter(([sql]) => sql.includes('AS "flow"'))
+					.map(
+						([, parameters]) =>
+							(parameters as unknown[])
+								.filter((value) => /^\d{4}-\d\d-\d\d$/.test(String(value)))
+								.sort()[0],
+					);
+				expect(firstDays).toEqual(['2026-10-01', '2026-10-01']);
+			} finally {
+				log.mockRestore();
+			}
+		},
+	);
+
+	it.each([
+		[SUMMARY, {month: '2026-10', asOf: AS_OF}, {baseline: {months: [], spendingByThrough: null}}],
+		[PACE, {asOf: AS_OF}, {usual: null}],
+	])(
+		'compares nothing in %s when a month’s only transaction is deleted during the request',
+		async (path, query, expected) => {
+			const {
+				agent: person,
+				connection,
+				bankAccount: stopped,
+			} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update(
+				{id: stopped.id},
+				{syncCoveredFrom: '2026-06-20', transactionsFetchedThrough: '2026-06-25'},
+			);
+			const started = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
+			const [only] = await fixtures.createTransactions(stopped, [bookedRow('2026-07-05', '-10.00')]);
+			await fixtures.createTransactions(started, [bookedRow('2026-09-01', '-6.00')]);
+			const service = app.get(ReportScopeService);
+			const findUsualMonths = service.findUsualMonths.bind(service);
+			const months = jest.spyOn(service, 'findUsualMonths').mockImplementation(async (...args) => {
+				const found = await findUsualMonths(...args);
+				expect(found).toEqual(['2026-07', '2026-09']);
+				await fixtures.transactions.delete(only.id);
+				return found;
+			});
+
+			try {
+				expect(await get<object>(path, {...query, ...scopeOf()}, person)).toMatchObject(expected);
+			} finally {
+				months.mockRestore();
+			}
+		},
+	);
 
 	it('answers every requested period for an account with coverage and no transactions', async () => {
 		const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});

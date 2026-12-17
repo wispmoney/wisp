@@ -181,19 +181,27 @@ describe('earlier months usual averages', () => {
 	const split = [account('stale', ['2026-02-01', '2026-06-10']), account('new', ['2026-08-20', AS_OF])];
 
 	it.each([
-		['one account that covers them all', [current], [], SIX_MONTHS],
-		['a new account beside it', [current, account('new', ['2026-08-10', '2026-10-18'])], [], SIX_MONTHS],
-		['an abandoned account beside it', [current, account('stale', ['2026-01-01', '2026-06-10'])], [], SIX_MONTHS],
+		['one account that covers them all', [current], [], [], SIX_MONTHS],
+		['a new account beside it', [current, account('new', ['2026-08-10', '2026-10-18'])], [], [], SIX_MONTHS],
+		[
+			'an abandoned account beside it',
+			[current, account('stale', ['2026-01-01', '2026-06-10'])],
+			[],
+			[],
+			SIX_MONTHS,
+		],
 		[
 			'an earlier gap takes its month out',
 			[current, account('gapped', ['2026-01-01', '2026-07-09'], ['2026-07-20', '2026-10-18'])],
 			[],
+			[],
 			['2026-03', '2026-04', '2026-05', '2026-06', '2026-08', '2026-09'],
 		],
-		['data that starts mid-month', [account('only', ['2026-07-02', '2026-10-18'])], [], ['2026-08', '2026-09']],
+		['data that starts mid-month', [account('only', ['2026-07-02', '2026-10-18'])], [], [], ['2026-08', '2026-09']],
 		[
 			'a month one account ends in and another starts in',
 			[account('stale', ['2026-06-01', '2026-07-10']), account('new', ['2026-07-20', '2026-10-18'])],
+			[],
 			[],
 			['2026-06', '2026-07', '2026-08', '2026-09'],
 		],
@@ -201,12 +209,14 @@ describe('earlier months usual averages', () => {
 			'a month between two accounts that stores nothing is unknown',
 			split,
 			[],
+			['2026-07'],
 			['2026-03', '2026-04', '2026-05', '2026-06', '2026-08', '2026-09'],
 		],
-		['a month between two accounts that stores a transaction', split, ['2026-07'], SIX_MONTHS],
+		['a month between two accounts that stores a transaction', split, ['2026-07'], ['2026-07'], SIX_MONTHS],
 		[
 			'a month that stores a transaction before the first month covered whole',
 			[account('stale', ['2026-06-20', '2026-06-25']), account('new', ['2026-08-01', '2026-10-18'])],
+			['2026-07'],
 			['2026-07'],
 			['2026-07', '2026-08', '2026-09'],
 		],
@@ -215,29 +225,28 @@ describe('earlier months usual averages', () => {
 			[account('gapped', ['2026-01-01', '2026-10-03'], ['2026-10-07', '2026-10-18'])],
 			[],
 			[],
+			[],
 		],
-		['a single complete month is too few', [account('only', ['2026-08-02', '2026-10-18'])], [], []],
-	])('%s', async (_name, accounts, stored, months) => {
-		const findStored = async (asked: readonly string[]) => new Set(stored.filter((month) => asked.includes(month)));
-
-		expect(await usualMonths(commonDayReport(accounts, AS_OF), '2026-10', findStored)).toEqual(months);
-	});
-
-	it('asks only about uncovered months newer than the six covered ones it needs', async () => {
-		const accounts = [
-			account('oldest', ['2025-01-01', '2025-03-31']),
-			account('older', ['2025-06-01', '2026-06-30']),
-			account('new', ['2026-08-01', AS_OF]),
-		];
+		['a single complete month is too few', [account('only', ['2026-08-02', '2026-10-18'])], [], [], []],
+		[
+			'an uncovered month older than the six needed is not asked about',
+			[
+				account('oldest', ['2025-01-01', '2025-03-31']),
+				account('older', ['2025-06-01', '2026-06-30']),
+				account('new', ['2026-08-01', AS_OF]),
+			],
+			[],
+			['2026-07'],
+			['2026-03', '2026-04', '2026-05', '2026-06', '2026-08', '2026-09'],
+		],
+	])('%s', async (_name, accounts, stored, uncovered, months) => {
 		const asked: Array<readonly string[]> = [];
-		const findStored = async (months: readonly string[]) => {
-			asked.push(months);
-			return new Set<string>();
+		const findStored = async (askedMonths: readonly string[]) => {
+			asked.push(askedMonths);
+			return new Set(stored);
 		};
 
-		await usualMonths(commonDayReport([current], AS_OF), '2026-10', findStored);
-		expect(asked).toEqual([]);
-		await usualMonths(commonDayReport(accounts, AS_OF), '2026-10', findStored);
-		expect(asked).toEqual([['2026-07']]);
+		expect(await usualMonths(commonDayReport(accounts, AS_OF), '2026-10', findStored)).toEqual(months);
+		expect(asked).toEqual(uncovered.length > 0 ? [uncovered] : []);
 	});
 });

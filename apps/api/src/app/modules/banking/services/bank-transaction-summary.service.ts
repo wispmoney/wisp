@@ -53,7 +53,7 @@ import {
 	periodStarts,
 	periodWindows,
 } from '../summary/bank-transaction-summary';
-import {type Report, isKnown} from '../summary/report-scope';
+import {type Report, averagedMonths, isKnown} from '../summary/report-scope';
 import {
 	type ComparisonPeriods,
 	NO_COMPARISONS,
@@ -149,11 +149,9 @@ export class BankTransactionSummaryService {
 		const month = asOf.slice(0, 7);
 		const monthStart = `${month}-01`;
 		const {lastCoveredDay, coveredDays} = report;
-		const months = await this.reportScopeService.findUsualMonths(report, month);
-		const from = `${months.at(0) ?? month}-01`;
 		// Through the last covered day; only the earlier months when it lies before this month.
 		const to = lastCoveredDay && lastCoveredDay >= monthStart ? lastCoveredDay : addDays(monthStart, -1);
-		const rows = from <= to ? await this.findMonthRows(owner.id, from, to, report.bankAccountIds) : [];
+		const {rows, usualMonths, stored} = await this.readMonths(owner.id, report, month, to);
 
 		const spending = new Map<string, Map<number, bigint>>();
 		let income = 0n;
@@ -173,7 +171,7 @@ export class BankTransactionSummaryService {
 			asOf,
 			lastCoveredDay,
 			coveredDays,
-			usualMonths: months,
+			usualMonths,
 			spending,
 		});
 		return {
@@ -188,7 +186,7 @@ export class BankTransactionSummaryService {
 				income: formatCents(income),
 				usual: pace.usual,
 			},
-			stored: rows.some((row) => row.month === month),
+			stored,
 			missingBaseAmount,
 		};
 	}
@@ -319,11 +317,13 @@ export class BankTransactionSummaryService {
 		const throughDay = through ? Number(through.slice(8)) : 0;
 		const ended = through === monthEnd && monthEnd < asOf;
 
-		const baselineMonths = through ? await this.reportScopeService.findUsualMonths(report, month) : [];
-		// Without a covered day the range ends before it starts and finds nothing.
-		const to = through ?? addDays(monthStart, -1);
-		const from = `${baselineMonths.at(0) ?? month}-01`;
-		const rows = await this.findMonthRows(accountId, from, to, report.bankAccountIds);
+		const {
+			rows,
+			usualMonths: baselineMonths,
+			stored,
+		} = through
+			? await this.readMonths(accountId, report, month, through)
+			: {rows: [], usualMonths: [], stored: false};
 
 		const daily = new Map<number, bigint>();
 		const categories = new Map<BankTransactionCategoryFilterValue, CategoryTotal>();
@@ -423,7 +423,7 @@ export class BankTransactionSummaryService {
 							: null,
 				})),
 		};
-		return {summary, stored: rows.some((row) => row.month === month)};
+		return {summary, stored};
 	}
 
 	async getCashFlow(
@@ -643,6 +643,14 @@ export class BankTransactionSummaryService {
 
 	private findFlows(accountId: string, from: string, to: string): Promise<FlowRow[]> {
 		return selectFlows(this.createFlowQuery(accountId, from, to)).getRawMany<FlowRow>();
+	}
+
+	/** The rows of the month and of its usual months. A usual month can lose its only transaction before they are read. */
+	private async readMonths(accountId: string, report: Report, month: string, to: string) {
+		const months = await this.reportScopeService.findUsualMonths(accountId, report, month);
+		const rows = await this.findMonthRows(accountId, `${months.at(0) ?? month}-01`, to, report.bankAccountIds);
+		const stored = new Set(rows.map((row) => row.month));
+		return {rows, usualMonths: averagedMonths(report, months, stored), stored: stored.has(month)};
 	}
 
 	/** Every row the list gives, in one statement: a total and what it leaves out agree while amounts are being converted. */

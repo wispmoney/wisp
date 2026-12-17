@@ -36,17 +36,19 @@ export class ReportScopeService {
 		);
 	}
 
-	findUsualMonths(report: Report, month: string): Promise<string[]> {
+	findUsualMonths(accountId: string, report: Report, month: string): Promise<string[]> {
 		return usualMonths(report, month, async (months) => {
 			const rows = await this.dataSource.manager.query<Array<{month: string}>>(
-				`SELECT "month" FROM unnest($2::text[]) "month"
+				`SELECT "month" FROM unnest($3::text[]) "month"
 				WHERE EXISTS (
 					SELECT 1 FROM "bank_transactions" "transaction"
-					WHERE "transaction"."bankAccountId" = ANY($1::uuid[])
+					JOIN "bank_accounts" bank_account ON bank_account."id" = "transaction"."bankAccountId"
+					JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+					WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[])
 						AND "transaction"."date" >= ("month" || '-01')::date
 						AND "transaction"."date" < ("month" || '-01')::date + interval '1 month'
 				)`,
-				[report.bankAccountIds, months],
+				[accountId, report.bankAccountIds, months],
 			);
 			return new Set(rows.map((row) => row.month));
 		});

@@ -63,17 +63,24 @@ export async function usualMonths(
 	findStored: (months: readonly string[]) => Promise<ReadonlySet<string>>,
 ): Promise<string[]> {
 	const start = `${month}-01`;
-	const {comparableDays} = report.count({start, end: periodEnd(start, 'month')});
-	const complete = completePeriodsBefore(start, 'month', comparableDays, Infinity).map((first) => ({
-		month: first.slice(0, 7),
-		counted: report.count({start: first, end: periodEnd(first, 'month')}),
-	}));
-	const oldest = complete.filter(({counted}) => counted.covered).at(-USUAL_PACE_MONTHS)?.month ?? '';
-	const needed = complete.filter((earlier) => earlier.month >= oldest);
-	const uncovered = needed.filter(({counted}) => !counted.covered).map((earlier) => earlier.month);
-	const stored = uncovered.length > 0 ? await findStored(uncovered) : new Set<string>();
-	const known = needed.filter((earlier) => isKnown(earlier.counted, stored.has(earlier.month)));
-	return known.length < MIN_USUAL_PACE_MONTHS ? [] : known.slice(-USUAL_PACE_MONTHS).map((earlier) => earlier.month);
+	const {comparableDays} = countMonth(report, month);
+	const complete = completePeriodsBefore(start, 'month', comparableDays, Infinity).map((first) => first.slice(0, 7));
+	const isCovered = (earlier: string) => countMonth(report, earlier).covered;
+	const oldest = complete.filter(isCovered).at(-USUAL_PACE_MONTHS) ?? '';
+	const needed = complete.filter((earlier) => earlier >= oldest);
+	const uncovered = needed.filter((earlier) => !isCovered(earlier));
+	return averagedMonths(report, needed, uncovered.length > 0 ? await findStored(uncovered) : new Set());
+}
+
+/** The newest `USUAL_PACE_MONTHS` known ones of `months`; none when they are too few to average. */
+export function averagedMonths(report: Report, months: readonly string[], stored: ReadonlySet<string>): string[] {
+	const known = months.filter((month) => isKnown(countMonth(report, month), stored.has(month)));
+	return known.length < MIN_USUAL_PACE_MONTHS ? [] : known.slice(-USUAL_PACE_MONTHS);
+}
+
+function countMonth(report: Report, month: string): CountedPeriod {
+	const start = `${month}-01`;
+	return report.count({start, end: periodEnd(start, 'month')});
 }
 
 /** Every account, through the newest day any of them covers. */
