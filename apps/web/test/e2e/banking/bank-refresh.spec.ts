@@ -49,7 +49,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     {
       name: 'an unauthorized bank connection',
       status: 409,
-      message: 'Bank connection is not authorized.',
+      message: "This bank connection isn't active. Reconnect the bank.",
     },
     {
       name: 'an unavailable API',

@@ -65,8 +65,8 @@ const PROPOSED_LAYOUT_ID = 'proposed';
 const PROPOSED_BANK = 'Proposed';
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
-export const LAYOUT_PROPOSAL_NOT_FOUND = 'Proposal not found.';
-export const LAYOUT_PROPOSAL_DECIDED = 'This proposal has already been decided.';
+export const LAYOUT_PROPOSAL_NOT_FOUND = 'Preview not found.';
+export const LAYOUT_PROPOSAL_DECIDED = 'You already answered this preview.';
 export const LAYOUT_NOT_FOUND = 'Layout not found.';
 export const INVALID_BANK_NAME = 'Name the bank in 1 to 60 characters.';
 export const INVALID_CURRENCY = 'Choose the currency of this file.';

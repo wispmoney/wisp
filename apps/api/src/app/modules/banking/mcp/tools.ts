@@ -93,7 +93,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	const server = new McpServer(
 		{name: 'wisp', version: '0.1.0'},
 		{
-			instructions: `Combined money figures are in the response's baseCurrency, the owner's reporting currency. When baseCurrency is null, Wisp has no reporting currency yet or is still converting amounts into a new one. Do not present those figures as totals. Amounts with their own currency field are always in that currency. ${BANK_DATA_NOTICE}`,
+			instructions: `Combined money figures are in the response's baseCurrency, the owner's main currency. When baseCurrency is null, the owner has no main currency yet or Wisp is still converting amounts into a new one. Do not present those figures as totals. Amounts with their own currency field are always in that currency. ${BANK_DATA_NOTICE}`,
 		},
 	);
 	const annotations = {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true};
@@ -120,7 +120,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_recurring',
 		{
-			description: `Read recurring bills and income with their monthly totals, and how many series each total leaves out because a payment isn't converted yet. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read recurring bills and income with their monthly totals, and how many recurring payments each total leaves out because a payment isn't converted yet. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
 			annotations,
 		},
@@ -129,7 +129,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'recurring_summary',
 		{
-			description: `Read recurring monthly totals, how many series each total leaves out because a payment isn't converted yet, the next three payments, and bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read recurring monthly totals, how many recurring payments each total leaves out because a payment isn't converted yet, the next three payments, and bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
 			annotations,
 		},
@@ -222,7 +222,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'transaction_totals',
 		{
-			description: `Read exact spending, income and what was left over, as decimal strings, across ALL matching transactions. The reply also gives their count and missingBaseAmount, the number of matches left out because they have no base-currency amount. Totals are in the base currency, not a sum of one page. ${SPENDING_RULES} ${BANK_DATA_NOTICE}`,
+			description: `Read exact spending, income and what was left over, as decimal strings, across all matching transactions, not a sum of one page. The reply also gives their count and missingBaseAmount, the number of matches left out because they have no amount in the main currency yet. Totals are in the main currency. ${SPENDING_RULES} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({filters: filtersSchema.optional()}),
 			annotations,
 		},
@@ -231,7 +231,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'get_transaction',
 		{
-			description: `Get a single owner-scoped transaction by UUIDv4. ${BANK_DATA_NOTICE}`,
+			description: `Read one of the owner's transactions by its UUIDv4 id. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({id: z.uuidv4()}),
 			annotations,
 		},
@@ -265,7 +265,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_merchants',
 		{
-			description: `List merchant groups with all-time spent, received and count, most spent first. A group is a brand, or a single merchant such as a person. Use it to find merchant ids by name. ${BANK_DATA_NOTICE}`,
+			description: `List merchants with all-time spent, received and count, most spent first. A merchant is anyone the owner pays or is paid by, such as a brand or a person, and the names it goes by on statements make one merchant. Use it to find merchant ids by name. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				search: z
 					.string()
@@ -300,7 +300,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'get_merchant',
 		{
-			description: `Read the all-time totals of one merchant group: paid, refunded, average payment, first and last date, and merchant variants. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${BANK_DATA_NOTICE}`,
+			description: `Read the all-time totals of one merchant, with what was paid and refunded, the average payment, the first and last date, and its variants, the names it goes by on statements. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({id: merchantId}),
 			annotations,
 		},
@@ -309,7 +309,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'merchant_periods',
 		{
-			description: `Read how much the owner spent at and received from one merchant group per week, month or year. The id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${SPENDING_RULES} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
+			description: `Read how much the owner spent at and received from one merchant per week, month or year. The id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${SPENDING_RULES} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				id: merchantId,
 				interval: z.enum(CASH_FLOW_INTERVALS),
@@ -325,7 +325,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_accounts',
 		{
-			description: `List bank connections, accounts, balances, base currency and when each connection last synced. ${BANK_DATA_NOTICE}`,
+			description: `List bank connections, accounts, balances, the main currency and when each connection last synced. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({}),
 			annotations,
 		},
