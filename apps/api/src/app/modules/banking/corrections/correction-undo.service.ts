@@ -21,18 +21,25 @@ import {createBankTransactionCategorizationInputHash} from '../categorization/ba
 import {isManualCategorySource} from '../categorization/bank-transaction-categorization.types';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {restoredCategorySql} from '../categorization/category-fields';
+import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {AccountHistoryWriterService} from '../services/account-history-writer.service';
 import {BANK_CONNECTION_PROVIDERS} from '../services/banking-sync.constants';
-import {findCorrection, lockOwnedTransactions, lockOwnerCorrections} from './correction-records';
+import {UNDO_WINDOW_MS, findCorrection, lockOwnedTransactions, lockOwnerCorrections} from './correction-records';
 import {CorrectionUndoRefusedException} from './correction-undo-refused.exception';
 import {CorrectionUndoRow} from './correction-undo-row.entity';
 import {CorrectionUndo} from './correction-undo.entity';
 
-const UNDO_WINDOW_MS = 60 * 60 * 1000;
 /** How long a reference that can't be used any more is still answered with the reason. */
 const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
 
 type Restored = {count: number; waitingIds: string[]};
+
+/** Rows a retry recorded while the undo waited are at banks it holds no sync lease for. */
+class LeasesMissing extends Error {
+	constructor(readonly connectionIds: string[]) {
+		super('Undo needs more sync leases');
+	}
+}
 
 @Injectable()
 export class CorrectionUndoService implements OnModuleInit {
@@ -67,30 +74,19 @@ export class CorrectionUndoService implements OnModuleInit {
 		// Before any lock, so another owner's reference is answered 404 and nothing else.
 		const answered = this.answered(await this.findOwned(this.dataSource.manager, ownerId, undoId));
 		if (answered) return answered;
-		const syncedConnectionIds = await this.findSyncedConnectionIds(ownerId, undoId);
-
-		const {result, waitingIds} = await this.accountHistoryWriter.write(
-			ownerId,
-			{syncedConnectionIds},
-			async ({manager}) => {
-				await lockOwnerCorrections(manager, ownerId);
-				const undo = await this.findOwned(manager, ownerId, undoId);
-				const answeredMeanwhile = this.answered(undo);
-				if (answeredMeanwhile) return {result: answeredMeanwhile, waitingIds: []};
-				const restored = await restoreRows(manager, ownerId, undo);
-				await manager.query(
-					`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
-					WHERE undo."id" = recorded."undoId" AND undo."id" = $1 AND undo."accountId" = $2`,
-					[undoId, ownerId],
+		let syncedConnectionIds = await this.findSyncedConnectionIds(this.dataSource.manager, ownerId, undoId);
+		let undone: {result: BankTransactionUndoResult; waitingIds: string[]} | null = null;
+		while (!undone) {
+			try {
+				undone = await this.accountHistoryWriter.write(ownerId, {syncedConnectionIds}, ({manager}) =>
+					this.restoreLocked(manager, ownerId, undoId, syncedConnectionIds),
 				);
-				await manager.update(
-					CorrectionUndo,
-					{id: undoId, accountId: ownerId},
-					{restored: restored.count, correction: null},
-				);
-				return {result: toResult(undo.changed, restored.count), waitingIds: restored.waitingIds};
-			},
-		);
+			} catch (error) {
+				if (!(error instanceof LeasesMissing)) throw error;
+				syncedConnectionIds = [...syncedConnectionIds, ...error.connectionIds];
+			}
+		}
+		const {result, waitingIds} = undone;
 		// The write is committed: a failed enqueue leaves the rows waiting for the scheduler's sweep.
 		try {
 			await this.scheduler.enqueueForTransactions(waitingIds, undoId);
@@ -98,6 +94,34 @@ export class CorrectionUndoService implements OnModuleInit {
 			this.logger.warn(`Enqueueing rows an undo returned to waiting failed: ${safeErrorName(error)}`);
 		}
 		return result;
+	}
+
+	private async restoreLocked(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		undoId: CorrectionUndo['id'],
+		heldConnectionIds: readonly string[],
+	): Promise<{result: BankTransactionUndoResult; waitingIds: string[]}> {
+		await lockOwnerCorrections(manager, ownerId);
+		const undo = await this.findOwned(manager, ownerId, undoId);
+		const answeredMeanwhile = this.answered(undo);
+		if (answeredMeanwhile) return {result: answeredMeanwhile, waitingIds: []};
+		const missing = (await this.findSyncedConnectionIds(manager, ownerId, undoId)).filter(
+			(id) => !heldConnectionIds.includes(id),
+		);
+		if (missing.length > 0) throw new LeasesMissing(missing);
+		const restored = await restoreRows(manager, ownerId, undo);
+		await manager.query(
+			`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
+			WHERE undo."id" = recorded."undoId" AND undo."id" = $1 AND undo."accountId" = $2`,
+			[undoId, ownerId],
+		);
+		await manager.update(
+			CorrectionUndo,
+			{id: undoId, accountId: ownerId},
+			{restored: restored.count, correction: null},
+		);
+		return {result: toResult(undo.changed, restored.count), waitingIds: restored.waitingIds};
 	}
 
 	async deleteOld(): Promise<void> {
@@ -131,8 +155,12 @@ export class CorrectionUndoService implements OnModuleInit {
 		return null;
 	}
 
-	private async findSyncedConnectionIds(ownerId: Account['id'], undoId: string): Promise<string[]> {
-		const rows = await this.dataSource.query<Array<{id: string}>>(
+	private async findSyncedConnectionIds(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		undoId: string,
+	): Promise<string[]> {
+		const rows = await manager.query<Array<{id: string}>>(
 			`SELECT DISTINCT connection."id" FROM "correction_undo_rows" recorded
 			JOIN "bank_transactions" transaction ON transaction."id" = recorded."transactionId"
 			JOIN "bank_accounts" bank_account ON bank_account."id" = transaction."bankAccountId"
@@ -171,7 +199,7 @@ async function restoreRows(
 		const [removed] = await manager.query<[unknown[], number]>(
 			`DELETE FROM "bank_transaction_tags" tagged USING "tags" tag
 			WHERE tag."id" = tagged."tagId" AND tag."id" = $1 AND tag."accountId" = $3
-				AND tagged."transactionId" = ANY($2::uuid[])
+				AND tagged."transactionId" = ANY($2::uuid[]) AND ${ownedTransactionSql('$3', 'tagged."transactionId"')}
 			RETURNING tagged."transactionId"`,
 			[correction!.tagId, ids, ownerId],
 		);
@@ -180,17 +208,11 @@ async function restoreRows(
 	const [counted] = await manager.query<[unknown[], number]>(
 		`UPDATE "bank_transactions" transaction SET "leftOutOfTotals" = NOT $1::boolean
 		WHERE transaction."id" = ANY($2::uuid[]) AND transaction."leftOutOfTotals" = $1
-			AND ${ownedRowSql('transaction', '$3')}
+			AND ${ownedBankAccountSql('$3', 'transaction."bankAccountId"')}
 		RETURNING transaction."id"`,
 		[correction!.leftOutOfTotals, ids, ownerId],
 	);
 	return {count: counted.length, waitingIds: []};
-}
-
-function ownedRowSql(alias: string, ownerId: string): string {
-	return `${alias}."bankAccountId" IN (SELECT bank_account."id" FROM "bank_accounts" bank_account
-		JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-		WHERE connection."accountId" = ${ownerId})`;
 }
 
 async function restoreCategories(
@@ -211,7 +233,7 @@ async function restoreCategories(
 		FROM "correction_undo_rows" recorded
 		CROSS JOIN LATERAL jsonb_populate_record(NULL::"bank_transactions", recorded."before") earlier
 		WHERE recorded."undoId" = $1 AND recorded."transactionId" = current."id" AND current."id" = ANY($2::uuid[])
-			AND ${ownedRowSql('current', '$4')}
+			AND ${ownedBankAccountSql('$4', 'current."bankAccountId"')}
 		RETURNING current."id", current."categoryStatus"`,
 		[undoId, asLeft.map(({id}) => id), inputChangedIds, ownerId],
 	);

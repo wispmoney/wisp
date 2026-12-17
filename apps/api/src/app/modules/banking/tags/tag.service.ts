@@ -22,7 +22,8 @@ import {
 } from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
-import {leaveRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
+import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
+import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
 	SQL_BASE_AMOUNT,
@@ -169,15 +170,14 @@ export class TagService {
 		return this.tagRepository.manager.transaction(async (manager) => {
 			await assertOwnedTags(manager, accountId, [id, intoId]);
 			await lockOwnerCorrections(manager, accountId);
-			// Transactions, then tags: the order a transaction's tag write takes them. A bulk add of the kept tag can
-			// still deadlock with this; Postgres aborts one and a retry works.
+			// Transactions, then tags: the order a transaction's tag write takes them.
 			const lockTagged = () =>
 				manager.query<Array<{id: string}>>(
 					`SELECT "id" FROM "bank_transactions" WHERE "id" IN (
 						SELECT tagged."transactionId" FROM "bank_transaction_tags" tagged
 						JOIN "tags" tag ON tag."id" = tagged."tagId"
 						WHERE tagged."tagId" = $2 AND tag."accountId" = $1
-					) ORDER BY "id" FOR UPDATE`,
+					) AND ${ownedBankAccountSql('$1')} ORDER BY "id" FOR UPDATE`,
 					[accountId, id],
 				);
 			await lockTagged();
@@ -186,21 +186,20 @@ export class TagService {
 				[accountId, id, intoId],
 			);
 			if (owned.length !== 2) throw new NotFoundException(TAG_NOT_FOUND);
-			// A bulk tag add that committed while this waited on the tags has rows the first lock didn't hold.
+			// An import that gave rows the tag while this waited on the tags has rows the first lock didn't hold.
 			const tagged = await lockTagged();
 			await manager.query(
 				`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 				SELECT tagged."transactionId", $3 FROM "bank_transaction_tags" tagged
 				JOIN "tags" tag ON tag."id" = tagged."tagId"
 				WHERE tagged."tagId" = $2 AND tag."accountId" = $1
+					AND ${ownedTransactionSql('$1', 'tagged."transactionId"')}
 				ON CONFLICT DO NOTHING`,
 				[accountId, id, intoId],
 			);
-			// They carry the kept tag in place of the merged one now, whether or not a bulk add gave it to them first.
-			await leaveRowsOutOfUndo(
+			await leaveEditedRowsOutOfUndo(
 				manager,
 				accountId,
-				{kind: 'TAG', tagIds: [intoId]},
 				tagged.map((row) => row.id),
 			);
 			await this.importedRowRecords.records.replaceSavedTag(manager, accountId, id, intoId);
@@ -212,8 +211,22 @@ export class TagService {
 
 	/** Deleting a tag takes it off every transaction that carries it. */
 	async delete(accountId: Account['id'], id: Tag['id']): Promise<void> {
-		const result = await this.tagRepository.delete({id, accountId});
-		if (!result.affected) throw new NotFoundException(TAG_NOT_FOUND);
+		await assertOwnedTags(this.tagRepository.manager, accountId, [id]);
+		await this.tagRepository.manager.transaction(async (manager) => {
+			await lockOwnerCorrections(manager, accountId);
+			const tagged = await manager.query<Array<{transactionId: string}>>(
+				`SELECT tagged."transactionId" FROM "bank_transaction_tags" tagged
+				WHERE tagged."tagId" = $2 AND ${ownedTransactionSql('$1', 'tagged."transactionId"')}`,
+				[accountId, id],
+			);
+			const result = await manager.getRepository(Tag).delete({id, accountId});
+			if (!result.affected) throw new NotFoundException(TAG_NOT_FOUND);
+			await leaveEditedRowsOutOfUndo(
+				manager,
+				accountId,
+				tagged.map((row) => row.transactionId),
+			);
+		});
 	}
 
 	/** Each transaction's tags by name; every id is the owner's row, which the caller has read already. */
@@ -259,23 +272,23 @@ export class TagService {
 			[transactionId, accountId],
 		);
 		await assertOwnedTags(manager, accountId, ids);
-		const [removed] = await manager.query<[Array<{tagId: string}>, number]>(
+		const [removed] = await manager.query<[unknown[], number]>(
 			`DELETE FROM "bank_transaction_tags" tagged USING "tags" tag
 			WHERE tag."id" = tagged."tagId" AND tag."accountId" = $3
 				AND tagged."transactionId" = $1 AND NOT (tagged."tagId" = ANY($2::uuid[]))
+				AND ${ownedTransactionSql('$3', 'tagged."transactionId"')}
 			RETURNING tagged."tagId"`,
 			[transactionId, ids, accountId],
 		);
-		await manager.query(
+		const added = await manager.query<unknown[]>(
 			`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
-			SELECT $1, tag."id" FROM "tags" tag WHERE tag."accountId" = $3 AND tag."id" = ANY($2::uuid[])
-			ON CONFLICT DO NOTHING`,
+			SELECT $1, tag."id" FROM "tags" tag
+			WHERE tag."accountId" = $3 AND tag."id" = ANY($2::uuid[]) AND ${ownedTransactionSql('$3', '$1::uuid')}
+			ON CONFLICT DO NOTHING
+			RETURNING "tagId"`,
 			[transactionId, ids, accountId],
 		);
-		// A tag added here was taken off first if a bulk add had given it, so the removed ones are all that matter.
-		await leaveRowsOutOfUndo(manager, accountId, {kind: 'TAG', tagIds: removed.map(({tagId}) => tagId)}, [
-			transactionId,
-		]);
+		if (removed.length + added.length > 0) await leaveEditedRowsOutOfUndo(manager, accountId, [transactionId]);
 	}
 
 	/**

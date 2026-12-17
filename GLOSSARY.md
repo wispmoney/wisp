@@ -169,7 +169,7 @@ A label an owner makes and puts on any of their transactions, across categories,
 _Avoid_: label, group, project
 
 **Undo**:
-Taking back an owner's newest correction, within an hour: a category with the transactions that followed it, or a tag or leaving out of totals put on several at once. Each transaction still as the correction left it returns to its earlier state, including where its category came from; one changed since, even back to the same value, or deleted is left alone and counted as skipped.
+Taking back an owner's newest correction, within an hour: a category with the transactions that followed it, or a tag or leaving out of totals put on several at once. Each transaction returns to its earlier state, including where its category came from. One the owner edited since in any way (even back to the same value), one deleted, and one whose category changed since by other means is left alone and counted as skipped. A change from the bank, such as a new description, doesn't stop it.
 _Avoid_: revert, rollback, restore
 
 **Two-factor authentication**:

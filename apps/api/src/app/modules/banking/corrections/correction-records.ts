@@ -6,10 +6,19 @@ import type {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {createBankTransactionCategorizationInputHash} from '../categorization/bank-transaction-categorization-input';
 import {type StoredCategoryFields, storedCategoryFields} from '../categorization/category-fields';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {CorrectionUndo} from './correction-undo.entity';
 
 export type Correction =
 	{kind: 'CATEGORY'} | {kind: 'TAG'; tagId: string} | {kind: 'LEFT_OUT_OF_TOTALS'; leftOutOfTotals: boolean};
+
+/** How long the owner's newest correction can be undone. */
+export const UNDO_WINDOW_MS = 60 * 60 * 1000;
+
+/** Whether the owner can still undo this correction at `now`. */
+export function canBeUndone({restored, replacedAt, createdAt}: CorrectionUndo, now: Date): boolean {
+	return restored === null && replacedAt === null && createdAt.getTime() + UNDO_WINDOW_MS > now.getTime();
+}
 
 /** `CHOICE` took the owner's category, `APPLIED` followed it, `RECHECKED` went back to the model. */
 export type CorrectedRowRole = 'CHOICE' | 'APPLIED' | 'RECHECKED';
@@ -139,7 +148,10 @@ export async function findCorrection(
 	return manager.getRepository(CorrectionUndo).findOneBy({id: undoId, accountId: ownerId});
 }
 
-/** Whether the correction the owner can undo now changed a category of this merchant. */
+/**
+ * Whether the owner's newest correction changed a category of this merchant. Rows are recorded only for that one; a
+ * caller older than it and still within its hour finds it within its hour too.
+ */
 export async function isMerchantCorrectionOpen(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -150,6 +162,7 @@ export async function isMerchantCorrectionOpen(
 		JOIN "correction_undos" undo ON undo."id" = recorded."undoId"
 		JOIN "bank_transactions" transaction ON transaction."id" = recorded."transactionId"
 		WHERE undo."accountId" = $1 AND recorded."role" IS NOT NULL AND transaction."merchantKey" = $2
+			AND ${ownedBankAccountSql('$1', 'transaction."bankAccountId"')}
 		LIMIT 1`,
 		[ownerId, merchantKey],
 	);
@@ -157,21 +170,19 @@ export async function isMerchantCorrectionOpen(
 }
 
 /**
- * Takes rows whose tag or flag the owner has changed since out of the correction that set it, so its undo skips them
- * even when they hold the same value again. The caller holds `lockOwnerCorrections`, or an undo could already have read
- * them. A category needs none of this: every change of one by hand is a correction itself.
+ * Takes rows the owner has edited since, in any field, out of the correction, so its undo skips them even when they
+ * hold the same value again. The caller holds `lockOwnerCorrections`, or an undo could already have read them. A category
+ * picked by hand needs none of this: it is a correction itself and replaces the one before.
  */
-export async function leaveRowsOutOfUndo(
+export async function leaveEditedRowsOutOfUndo(
 	manager: EntityManager,
 	ownerId: Account['id'],
-	changed: {kind: 'TAG'; tagIds: readonly string[]} | {kind: 'LEFT_OUT_OF_TOTALS'},
 	transactionIds: readonly string[],
 ): Promise<void> {
+	if (transactionIds.length === 0) return;
 	await manager.query(
 		`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
-		WHERE undo."id" = recorded."undoId" AND undo."accountId" = $1 AND recorded."transactionId" = ANY($2::uuid[])
-			AND undo."correction" ->> 'kind' = $3
-			AND ($4::text[] IS NULL OR undo."correction" ->> 'tagId' = ANY($4::text[]))`,
-		[ownerId, transactionIds, changed.kind, changed.kind === 'TAG' ? changed.tagIds : null],
+		WHERE undo."id" = recorded."undoId" AND undo."accountId" = $1 AND recorded."transactionId" = ANY($2::uuid[])`,
+		[ownerId, [...transactionIds]],
 	);
 }

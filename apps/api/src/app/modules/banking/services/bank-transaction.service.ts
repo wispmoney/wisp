@@ -36,7 +36,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
 import {
 	type Correction,
-	leaveRowsOutOfUndo,
+	leaveEditedRowsOutOfUndo,
 	lockOwnerCorrections,
 	recordCorrection,
 } from '../corrections/correction-records';
@@ -231,7 +231,7 @@ export class BankTransactionService {
 		await this.bankTransactionRepository.manager.transaction(async (manager) => {
 			await lockOwnerCorrections(manager, accountId);
 			const changedIds = await writeLeftOutOfTotals(manager, accountId, [id], leftOutOfTotals);
-			await leaveRowsOutOfUndo(manager, accountId, {kind: 'LEFT_OUT_OF_TOTALS'}, changedIds);
+			await leaveEditedRowsOutOfUndo(manager, accountId, changedIds);
 		});
 		return this.findById(accountId, id);
 	}
@@ -259,14 +259,23 @@ export class BankTransactionService {
 		note: string | null,
 	): Promise<BankTransactionResponse> {
 		await this.findOwnedTransaction(accountId, id);
-		await this.bankTransactionRepository.manager.query(
-			`UPDATE "bank_transactions" transaction SET "note" = $1
-			FROM "bank_accounts" account, "bank_connections" connection
-			WHERE transaction."id" = $2 AND account."id" = transaction."bankAccountId"
-				AND connection."id" = account."bankConnectionId" AND connection."accountId" = $3
-				AND transaction."note" IS DISTINCT FROM $1`,
-			[note, id, accountId],
-		);
+		await this.bankTransactionRepository.manager.transaction(async (manager) => {
+			await lockOwnerCorrections(manager, accountId);
+			const [changed] = await manager.query<[Array<{id: string}>, number]>(
+				`UPDATE "bank_transactions" transaction SET "note" = $1
+				FROM "bank_accounts" account, "bank_connections" connection
+				WHERE transaction."id" = $2 AND account."id" = transaction."bankAccountId"
+					AND connection."id" = account."bankConnectionId" AND connection."accountId" = $3
+					AND transaction."note" IS DISTINCT FROM $1
+				RETURNING transaction."id"`,
+				[note, id, accountId],
+			);
+			await leaveEditedRowsOutOfUndo(
+				manager,
+				accountId,
+				changed.map((row) => row.id),
+			);
+		});
 		return this.findById(accountId, id);
 	}
 
