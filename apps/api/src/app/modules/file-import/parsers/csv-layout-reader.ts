@@ -7,7 +7,6 @@ import {
 	CsvLayout,
 	CsvTextEncoding,
 	PENDING_SUFFIXES,
-	amountColumns,
 	csvLayoutColumnCount,
 	decodeTable,
 	isBalanceLineText,
@@ -296,36 +295,41 @@ function readTable(
 
 /**
  * A payment can be named like a balance (a transfer of a `closing balance`), and some banks leave a payment's value
- * date empty. So a balance is only a first or last line of the table, pending rows included, that fills nothing but
- * its date, amount and name in a table whose other rows all have a value date. Null when a line could be either.
+ * date empty. Dropping one loses money without a trace, so any sign of a payment refuses the file instead.
  */
 function withoutBalanceLines(
 	lines: readonly TableCell[][],
 	entries: readonly TableCell[][],
 	layout: CsvLayout,
 ): readonly TableCell[][] | null {
-	const {bookingDate, valueDate, currency} = layout;
+	const {bookingDate, valueDate, amount, currency} = layout;
 	const otherParty = layout.counterpartyName ?? [];
 	const textColumns = new Set([
 		...layout.description,
 		...(typeof otherParty === 'number' ? [otherParty] : Object.values(otherParty)),
 	]);
-	const balanceColumns = new Set([bookingDate, ...amountColumns(layout.amount), ...textColumns]);
-	const blank = (cell: TableCell | undefined) => (cell?.text ?? '').trim() === '';
-	const valueDated = (cells: readonly TableCell[]) => valueDate !== undefined && !blank(cells[valueDate]);
-	const namedBalance = (cells: readonly TableCell[]) =>
-		!valueDated(cells) && isBalanceLineText([...textColumns].map((column) => cells[column]?.text ?? '').join(' '));
+	const amounts = amount.kind === 'debitCredit' ? [amount.debitColumn, amount.creditColumn] : [amount.column];
+	const filled = (cell: TableCell | undefined) => (cell?.text ?? '').trim() !== '';
+	const valueDated = (cells: readonly TableCell[]) => valueDate !== undefined && filled(cells[valueDate]);
+	const namedBalance = (cells: readonly TableCell[]) => {
+		const texts = cells.filter((cell, column) => textColumns.has(column) && filled(cell));
+		// With its mapped text empty, a line may still carry the name in a column the layout does not read.
+		const names = texts.length > 0 ? texts : cells;
+		return !valueDated(cells) && texts.length <= 1 && names.some(({text}) => isBalanceLineText(text));
+	};
 	const onlyBalance = (cells: readonly TableCell[]) =>
 		(cells === lines[0] || cells === lines[lines.length - 1]) &&
-		cells.every((cell, column) => balanceColumns.has(column) || blank(cell)) &&
-		!(
-			'fixed' in currency &&
-			moneyColumns(layout).some((column) => namesOtherCurrency(cells[column], currency.fixed))
-		);
-	const named = entries.filter(namedBalance);
-	if (named.length === 0) return entries;
-	const rows = entries.filter((cells) => !named.includes(cells));
-	return named.every(onlyBalance) && rows.every(valueDated) ? rows : null;
+		dateOf(cells[bookingDate], layout) !== null &&
+		amounts.some((column) => /\d/.test(cells[column]?.text ?? '')) &&
+		cells.every(
+			(cell, column) =>
+				column === bookingDate || amounts.includes(column) || !filled(cell) || isBalanceLineText(cell.text),
+		) &&
+		!('fixed' in currency && amounts.some((column) => namesOtherCurrency(cells[column], currency.fixed)));
+	const balances = entries.filter(namedBalance);
+	if (balances.length === 0) return entries;
+	const rows = entries.filter((cells) => !balances.includes(cells));
+	return balances.every(onlyBalance) && rows.every(valueDated) ? rows : null;
 }
 
 function plausible(statements: readonly NormalizedStatement[], today: string): boolean {
@@ -641,14 +645,15 @@ function thousandsGroups(whole: string, separator: string | null): string[] {
 }
 
 function readDate(cell: TableCell, layout: CsvLayout): string {
-	if (cell.number) {
-		const date = serialDate(Number(cell.text), cell.dateSystem);
-		if (!date) throw new RowProblem();
-		return date;
-	}
-	const date = tryParseDate(cell.text.trim(), layout.dateFormat);
+	const date = dateOf(cell, layout);
 	if (!date) throw new RowProblem();
 	return date;
+}
+
+function dateOf(cell: TableCell, layout: CsvLayout): string | null {
+	return cell.number
+		? serialDate(Number(cell.text), cell.dateSystem)
+		: tryParseDate(cell.text.trim(), layout.dateFormat);
 }
 
 function tryParseDate(text: string, format: CsvDateFormat, today = new Date()): string | null {

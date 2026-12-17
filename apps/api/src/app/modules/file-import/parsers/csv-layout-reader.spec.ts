@@ -597,6 +597,18 @@ describe("an owner's saved layouts", () => {
 				rows: [0, ['-12.50']],
 			},
 			{
+				name: 'leave out a line named in a column the layout does not read',
+				lines: [shop, '2026-10-31;;883.30;Closing balance;;'],
+				columns: {description: []},
+				rows: [0, ['-12.50']],
+			},
+			{
+				name: 'read a line whose name is spread over two columns as a payment',
+				lines: ['2026-10-01;;900.00;Closing;Balance;', shop],
+				columns: {counterpartyName: 4},
+				rows: [0, ['900.00', '-12.50']],
+			},
+			{
 				name: 'skip a pending line as any pending row',
 				lines: [shop, '2026-10-05;;900.00;Closing balance;;Pending', cafe],
 				rows: [1, ['-12.50', '-4.20']],
@@ -624,6 +636,13 @@ describe("an owner's saved layouts", () => {
 				name: 'fills a cell besides its date, amount and name',
 				lines: [shop, '2026-10-31;;25.00;Closing balance;125.00;'],
 			},
+			{
+				name: 'says whether it is money in or out',
+				lines: ['2026-10-02;2026-10-02;12.50;Shop;Debit;', '2026-10-31;;25.00;Closing balance;Debit;'],
+				columns: {amount: {kind: 'direction', column: 2, directionColumn: 4, debit: 'Debit', credit: 'Credit'}},
+			},
+			{name: 'has no date', lines: [shop, ';;883.30;Closing balance;;']},
+			{name: 'has no amount', lines: [shop, '2026-10-31;;;Closing balance;;']},
 			{name: "writes another currency's code", lines: [shop, '2026-10-31;;883.30 USD;Closing balance;;']},
 			{name: 'is cut short', lines: [shop, '2026-10-31;;883.30;Closing balance']},
 		])('refuse a file where such a line $name', ({lines, columns}) => {

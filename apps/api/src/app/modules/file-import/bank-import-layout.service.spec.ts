@@ -574,10 +574,35 @@ describe('buildLayout', () => {
 			expect(propose(Buffer.from(stray), answer).rows).toEqual(propose(file, answer).rows);
 		});
 
-		it('reads the rows it proposed through the saved layout', () => {
-			const {layout, rows} = propose(file, answer);
+		it('reads every field of those rows through the saved layout', () => {
+			const none = {
+				transactionDate: null,
+				balanceAfter: null,
+				bankReference: null,
+				counterpartyName: null,
+				counterpartyIban: null,
+				remittanceInformation: null,
+				bankTransactionCode: null,
+				bankTransactionSubCode: null,
+				referenceNumber: null,
+				currency: 'EUR',
+			};
+			const row = (date: string, amount: string, creditDebitIndicator: string, description: string) => ({
+				...none,
+				bookingDate: date,
+				valueDate: date,
+				amount,
+				creditDebitIndicator,
+				description,
+			});
 
-			expect(parseFile(file, [layout]).statements.flatMap((statement) => statement.rows)).toEqual(rows);
+			expect(parseFile(file, [propose(file, answer).layout]).statements.map(({rows}) => rows)).toEqual([
+				[
+					row('2026-10-02', '-12.50', 'DBIT', 'PAGAMENTO EXAMPLE SHOP'),
+					row('2026-10-05', '2500.00', 'CRDT', 'BONIFICO A VOSTRO FAVORE EXAMPLE EMPLOYER'),
+					row('2026-10-09', '-62.10', 'DBIT', 'SALDO FATTURA EXAMPLE ENERGY'),
+				],
+			]);
 		});
 	});
 
