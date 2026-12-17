@@ -39,7 +39,7 @@ By kind of text:
 - **Buttons** name the result: "Show 6 transactions", "Delete account". Not "OK", "Submit" or "Yes".
 - **Labels, buttons and table headings** are words, not sentences, and have no full stop.
 - **Titles** of empty and failed states say what is missing or failed, without a full stop. The line under it gives the cause and the next step.
-- **Emails** start with what happened and which bank or account it is about. One link, one thing to do.
+- **Emails** start with what happened, and name the bank or account when it is about one. One link, one thing to do.
 - **Push notifications** say what happened without naming a bank, account or amount (`apps/api/docs/banking-invariants.md`).
 - **AI tool descriptions** say what the tool returns and its limits, in whole sentences.
 
@@ -53,7 +53,7 @@ By kind of text:
 ## Failures and waiting
 
 - Failures read "Couldn't …", not "Unable to" or "could not be …".
-- Name Wisp only as the one that failed ("Wisp couldn't read this file"). Other text leaves it out: "Converting amounts, which can take a minute.", "Bills and income found in your history".
+- Name Wisp where it is the one that failed or is busy ("Wisp couldn't read this file", "Wisp is busy right now"), and as the app's name in titles. Other text leaves it out: "Converting amounts, which can take a minute.", "Bills and income found in your history".
 - Say what the person can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported").
 - Say "Try again in a moment." for a short wait. Name a duration only when the server gives a real one (`formatRetryAfter`).
 - No "Please" before "try again".

@@ -87,7 +87,6 @@ module.exports = [
 		},
 	},
 	{
-		// The files that hold text people or their AI tools read (docs/wording.md).
 		files: [
 			'src/app/modules/banking/api/constants/**/*.ts',
 			'src/app/modules/banking/alerts/**/*.ts',
