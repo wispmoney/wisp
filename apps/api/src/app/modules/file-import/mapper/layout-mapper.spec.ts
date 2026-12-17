@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {ConfigurationService} from '@core/config/config.service';
 
+import {createWorkbook} from '../../../../../test/fixtures/statement-file.fixture';
 import {sampleTable} from '../parsers/table-sample';
 import {LAYOUT_MAPPER_TIMEOUT_MS, LayoutMapper, LayoutMapperError} from './layout-mapper';
 import {
@@ -140,6 +141,17 @@ describe('LayoutMapper', () => {
 		for (const value of ['Example', 'Person', 'Totalt', '000000', '46297', '125.5', '387.2']) {
 			expect(request.messages[0].content).not.toContain(value);
 		}
+	});
+
+	it('sends a workbook header masked when less than half the lines below it start with a date, its total counted', () => {
+		const workbook = createWorkbook([
+			['Datum', 'Example Person', 'Belopp'],
+			[46297, 'Example Shop', 125.5],
+			['pending', 'Example Cafe', 48.3],
+			['Totalt belopp', null, 125.5],
+		]);
+
+		expect(JSON.stringify(toMapperInput(sampleTable(workbook)!))).not.toContain('Person');
 	});
 
 	it.each([

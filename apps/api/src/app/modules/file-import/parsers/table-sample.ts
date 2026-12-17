@@ -109,7 +109,9 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		rowCount: rows.length,
 		masked: maskTable({
 			header,
-			headerAsWritten: header !== null && headerNamesDate(header, rows, columnCount, !text),
+			headerAsWritten:
+				header !== null &&
+				headerNamesDate(header, text ? rows : records.slice(headerLine + 1, table.end), columnCount, !text),
 			linesAbove: records.slice(0, start).map((cells, line) => ({line, cells})),
 			rows,
 			linesBelow: records.slice(end),
@@ -224,12 +226,12 @@ export function rowsOfTable(
 			filled.some((cell) => isDate(cell, column)) && filled.every((cell) => isDate(cell, column) || pending(cell))
 		);
 	});
-	// Any five-digit number can pass for a day count, so such a column proves no line with a possible date a footer.
+	// A column of five-digit references can pass for day counts, so a word in one marks no line that holds a date.
 	const dayCountColumns = dateColumns.filter((column) =>
 		rows.some((row) => SERIAL_DATE.test((row[column] ?? '').trim())),
 	);
-	const mayHoldDate = (cells: readonly string[]) =>
-		cells.some((cell) => DATE_SHAPE.test(cell.trim()) || SERIAL_DATE.test(cell.trim()));
+	const holdsDate = (cells: readonly string[]) =>
+		dateColumns.some((column) => isDate((cells[column] ?? '').trim(), column));
 	const fitsDateColumns = (cells: readonly string[]) =>
 		dateColumns.every((column) => {
 			const cell = (cells[column] ?? '').trim();
@@ -237,7 +239,7 @@ export function rowsOfTable(
 				!/\p{L}{2}/u.test(cell) ||
 				DATE_SHAPE.test(cell) ||
 				isPendingWord(cell) ||
-				(dayCountColumns.includes(column) && mayHoldDate(cells))
+				(dayCountColumns.includes(column) && holdsDate(cells))
 			);
 		});
 	// A line cut short with a date where the rows have one is a row too, though it holds only one value. A workbook row

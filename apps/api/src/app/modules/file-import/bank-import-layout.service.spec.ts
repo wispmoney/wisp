@@ -682,14 +682,6 @@ describe('buildLayout', () => {
 				],
 			},
 			{
-				name: 'its date under a heading that names none',
-				rows: [
-					['Trans.', 'Booking reference', 'Belopp'],
-					[46297, 51001, 125.5],
-					[46300, 'Example', 48.3],
-				],
-			},
-			{
 				name: 'a pending row above it',
 				rows: [
 					['Datum', 'Booking reference', 'Belopp'],
@@ -700,6 +692,30 @@ describe('buildLayout', () => {
 			},
 		])('counts a last row with $name as a row', ({rows}) => {
 			expect(sampleTable(createWorkbook(rows))).toMatchObject({skipAfter: 0, rowCount: rows.length - 1});
+		});
+
+		it('offers no reading that skips a last row with a booking date under a heading that names none', () => {
+			const file = createWorkbook([
+				['Trans.', 'Booking reference', 'Belopp'],
+				[46297, 51001, 125.5],
+				[46300, 'Example', 48.3],
+			]);
+
+			expect(() => propose(file, {amount: {kind: 'positiveOut', column: 2}, description: [1]})).toThrow(
+				'layout_not_mappable',
+			);
+		});
+
+		it('reads the rows above a total that is a whole five-digit number', () => {
+			const file = createWorkbook([
+				['Datum', 'Specifikation', 'Belopp'],
+				[46297, 'Example Shop', 25000],
+				['Totalt belopp', null, 25000],
+			]);
+
+			expect(propose(file, {amount: {kind: 'positiveOut', column: 2}, description: [1]}).rows).toEqual([
+				row('2026-10-02', '-25000.00', 'Example Shop'),
+			]);
 		});
 
 		it('refuses a file that ends in a transaction through a layout that skips a total, whatever its other cells hold', () => {
