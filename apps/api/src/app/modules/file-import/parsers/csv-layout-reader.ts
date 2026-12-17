@@ -323,7 +323,7 @@ function carriesOn(line: readonly TableCell[], {continuationColumn}: CsvLayout):
 	return continuationColumn !== undefined && onlyFilledColumn(line.map(({text}) => text)) === continuationColumn;
 }
 
-/** The balance a line without a value date names as its only text, in a column the layout reads if one is filled. */
+/** BancoPosta leaves the value date of its balance lines empty. */
 function namedBalance(cells: readonly TableCell[], layout: CsvLayout): BalanceLine | null {
 	const filled = (column: number | undefined) => column !== undefined && (cells[column]?.text ?? '').trim() !== '';
 	if (filled(layout.valueDate)) return null;
@@ -340,11 +340,11 @@ function namedBalance(cells: readonly TableCell[], layout: CsvLayout): BalanceLi
 	return others.length === 0 ? name : null;
 }
 
-type Balances = {opening: TableCell[][]; closing: TableCell[][]};
+type Balances = {opening: TableCell[]; closing: TableCell[]};
 
 /**
  * A payment can be named like a balance (a transfer of a `closing balance`), so the lines so named are balances only
- * as a pair around the whole table that adds up with its rows (`readRows`). Null when they can't be.
+ * as a pair around the whole table that adds up with its rows (`readRows`).
  */
 function balancesAround(
 	groups: readonly TableCell[][][],
@@ -353,8 +353,10 @@ function balancesAround(
 ): Balances | 'none' | null {
 	if (named.length === 0) return 'none';
 	if (named.length !== 2 || named[0] !== groups[0] || named[1] !== groups[groups.length - 1]) return null;
-	const opening = named.find(([row]) => namedBalance(row, layout) === 'opening');
-	const closing = named.find(([row]) => namedBalance(row, layout) === 'closing');
+	if (named.some(({length}) => length > 1)) return null;
+	const lines = named.map(([line]) => line);
+	const opening = lines.find((line) => namedBalance(line, layout) === 'opening');
+	const closing = lines.find((line) => namedBalance(line, layout) === 'closing');
 	return opening && closing ? {opening, closing} : null;
 }
 
@@ -404,13 +406,14 @@ function readRows(
 	let rows: ReadRow[];
 	try {
 		const lineIban = layout.accountIbanLine === undefined ? null : ibanOnLine(above[layout.accountIbanLine]);
-		const stated =
-			balances === 'none' ? [] : [balances.opening, balances.closing].map((lines) => lines.map(unpiped));
-		const debitsNegative = writesDebitsNegative([...records, ...stated.map(([row]) => row)], layout);
+		const stated = balances === 'none' ? [] : [balances.opening, balances.closing].map(unpiped);
+		const debitsNegative = writesDebitsNegative(records, layout);
+		// Balances signed unlike the rows could add up with the wrong sign.
+		if (debitsNegative && !writesDebitsNegative(stated, layout)) throw new RowProblem();
 		const read = (lines: readonly TableCell[][]) => readRow(lines, layout, lineIban, debitsNegative, width);
 		rows = body.map(read);
 		if (stated.length > 0) {
-			const [opening, closing] = stated.map(read);
+			const [opening, closing] = stated.map((line) => read([line]));
 			const total = rows.reduce((sum, {units}) => sum + units, opening.units);
 			if (total !== closing.units || new Set([opening, closing, ...rows].map(accountKey)).size > 1) {
 				throw new RowProblem();
@@ -421,7 +424,9 @@ function readRows(
 		const {oneAccountColumn} = layout;
 		if (
 			oneAccountColumn !== undefined &&
-			new Set(records.map((cells) => (cells[oneAccountColumn]?.text ?? '').trim()).filter(Boolean)).size > 1
+			new Set(
+				[...records, ...stated].map((cells) => (cells[oneAccountColumn]?.text ?? '').trim()).filter(Boolean),
+			).size > 1
 		) {
 			throw new SeveralAccounts();
 		}

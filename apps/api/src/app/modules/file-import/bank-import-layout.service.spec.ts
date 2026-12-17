@@ -635,7 +635,7 @@ describe('buildLayout', () => {
 		});
 
 		it('reads every field of those rows through the saved layout', () => {
-			const none = {
+			const commonFields = {
 				transactionDate: null,
 				balanceAfter: null,
 				bankReference: null,
@@ -648,7 +648,7 @@ describe('buildLayout', () => {
 				currency: 'EUR',
 			};
 			const row = (date: string, amount: string, creditDebitIndicator: string, description: string) => ({
-				...none,
+				...commonFields,
 				bookingDate: date,
 				valueDate: date,
 				amount,

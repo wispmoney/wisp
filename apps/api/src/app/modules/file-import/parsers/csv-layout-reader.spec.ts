@@ -681,14 +681,14 @@ describe("an owner's saved layouts", () => {
 				rows: [0, ['-12.50']],
 			},
 			{
-				name: 'leave them out of an overdrawn account whose only row is money in',
+				name: 'leave them out of an overdrawn account, with the balances in the money out column',
 				lines: [
 					'2026-10-01;;900.00;Opening balance;;',
-					'2026-10-02;2026-10-02;;Refund;16.70;',
-					'2026-10-31;;883.30;Closing balance;;',
+					'2026-10-02;2026-10-02;12.50;Shop;;',
+					'2026-10-31;;912.50;Closing balance;;',
 				],
 				columns: {amount: {kind: 'debitCredit', debitColumn: 2, creditColumn: 4}},
-				rows: [0, ['16.70']],
+				rows: [0, ['-12.50']],
 			},
 			{
 				name: 'read a longer text as a payment',
@@ -732,10 +732,35 @@ describe("an owner's saved layouts", () => {
 				columns: {currency: {column: 5}, pendingColumn: undefined},
 			},
 			{name: 'are cut short', lines: [opening, shop, cafe, '2026-10-31;;883.30;Closing balance']},
+			{
+				name: 'add up but have more text on the line below',
+				lines: [opening, shop, cafe, closing, ';;;Invoice 42;;'],
+				columns: {continuationColumn: 3},
+			},
+			{
+				name: 'are unsigned in a money out column whose rows are negative',
+				lines: [
+					'2026-10-01;;100.00;Opening balance;;',
+					'2026-10-02;2026-10-02;-10.00;Shop;;',
+					'2026-10-31;;90.00;Closing balance;;',
+				],
+				columns: {amount: {kind: 'debitCredit', debitColumn: 2, creditColumn: 4}},
+			},
 		])('refuse a file where they $name', ({lines, columns}) => {
 			expect(ownedRefusal(text(...lines), [{...layout, ...columns}])).toEqual({
 				code: 'layout_not_recognized',
 				layout: 'learned-headerless',
+			});
+		});
+
+		it('refuse a file whose balance lines name another account than its rows', () => {
+			const lines = [opening, shop, cafe, closing].map((line, index) =>
+				line.replace(/;;$/, index % 3 === 0 ? ';EXAMPLE-A;' : ';EXAMPLE-B;'),
+			);
+
+			expect(ownedRefusal(text(...lines), [{...layout, oneAccountColumn: 4}])).toEqual({
+				code: 'several_accounts',
+				layout: null,
 			});
 		});
 
