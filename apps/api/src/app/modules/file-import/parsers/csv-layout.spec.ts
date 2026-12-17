@@ -83,6 +83,8 @@ describe('validateCsvLayout', () => {
 		});
 		const headerless = {...OWNED, recognize: {columnCount: 6}};
 		expect(validateCsvLayout(headerless)).toEqual({ok: true, layout: headerless});
+		const positiveOut = {...OWNED, amount: {kind: 'positiveOut', column: 1}};
+		expect(validateCsvLayout(positiveOut)).toEqual({ok: true, layout: positiveOut});
 		const pending = {...OWNED, pendingColumn: 0};
 		expect(validateCsvLayout(pending)).toEqual({ok: true, layout: pending});
 		const byDirection = {
@@ -135,6 +137,11 @@ describe('validateCsvLayout', () => {
 			name: 'an amount style without its separator',
 			value: {...OWNED, amountStyle: {}},
 			error: 'amountStyle: missing thousandsSeparator',
+		},
+		{
+			name: 'a positive money out column outside the row',
+			value: {...OWNED, amount: {kind: 'positiveOut', column: 6}},
+			error: 'amount.column',
 		},
 		{name: 'an unknown date format', value: {...OWNED, dateFormat: 'D/M/Y'}, error: 'dateFormat'},
 		{

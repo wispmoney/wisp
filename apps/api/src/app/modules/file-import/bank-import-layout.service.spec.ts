@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
+import {createWorkbook} from '../../../../test/fixtures/statement-file.fixture';
 import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES, buildLayout, mappingOf} from './bank-import-layout.service';
 import {LayoutAnswer, layoutAnswerSchema} from './mapper/layout-mapper.contract';
 import {validateCsvLayout} from './parsers/csv-layout';
@@ -594,6 +595,78 @@ describe('buildLayout', () => {
 		expect(read(Buffer.from(oneLineLess))).toEqual([
 			{...account, rows: expectedRows('PRELEVEMENT 0000000002 DE: EXAMPLE ENERGY')},
 		]);
+	});
+
+	describe('with a card statement workbook: day numbers for dates, positive purchases and a total row', () => {
+		const HEADER = ['Datum', 'Bokfört', 'Specifikation', 'Ort', 'Valuta', 'Utl.belopp/moms', 'Belopp'];
+		const answer: Partial<LayoutAnswer> = {
+			amount: {kind: 'positiveOut', column: 6},
+			description: [2],
+		};
+		const row = (bookingDate: string, amount: string, description: string) => ({
+			bookingDate,
+			valueDate: null,
+			transactionDate: null,
+			amount,
+			creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
+			currency: 'EUR',
+			balanceAfter: null,
+			bankReference: null,
+			counterpartyName: null,
+			counterpartyIban: null,
+			remittanceInformation: null,
+			description,
+			bankTransactionCode: null,
+			bankTransactionSubCode: null,
+			referenceNumber: null,
+		});
+
+		it('reads every field of the rows above the total, a purchase as money out and a refund as money in', () => {
+			const proposed = propose(fixture('sj-prio-total-row-synthetic.xlsx'), answer);
+
+			expect(proposed.layout.skipAfter).toBe(1);
+			expect(proposed.mapping).toMatchObject({amount: 'positiveOut', direction: null});
+			expect(proposed.rows).toEqual([
+				row('2026-10-02', '-125.50', 'Example Grocer'),
+				row('2026-10-05', '48.30', 'Example Refund'),
+				row('2026-10-09', '-310.00', 'Example Shop'),
+			]);
+		});
+
+		it('reads the rows above a total row that adds up two columns', () => {
+			const file = createWorkbook([
+				HEADER,
+				[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
+				['Totalt belopp', null, null, null, null, 4.2, 125.5],
+			]);
+
+			expect(propose(file, answer).rows).toEqual([row('2026-10-02', '-125.50', 'Example Grocer')]);
+		});
+
+		it.each([
+			{name: 'whole', last: [46300, '10-06', 'Example Cafe', 'Exampleville', null, 0, 48.3]},
+			{name: 'cut short', last: [46300, null, 'Example Cafe']},
+		])('refuses a later file without the total rather than skip its last row, $name', ({last}) => {
+			const {layout} = propose(fixture('sj-prio-total-row-synthetic.xlsx'), answer);
+			const file = createWorkbook([
+				...Array.from({length: layout.skipBefore!}, () => ['Example']),
+				HEADER,
+				[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
+				last,
+			]);
+
+			expect(() => parseFile(file, [layout])).toThrow('layout_not_mappable');
+		});
+
+		it('counts a last row with a word in a number column whose header names no date as a row', () => {
+			const file = createWorkbook([
+				['Datum', 'Referens', 'Belopp'],
+				['2026-10-03', 46297, 125.5],
+				['2026-10-06', 'Example', 48.3],
+			]);
+
+			expect(sampleTable(file)).toMatchObject({skipAfter: 0, rowCount: 2});
+		});
 	});
 
 	describe('with the opening and closing balance as the first and last line of the table', () => {

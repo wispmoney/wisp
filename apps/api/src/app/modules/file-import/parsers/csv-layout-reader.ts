@@ -149,7 +149,11 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		const texts = records.map((cells) => cells.map(({text}) => text));
 		const end = texts.length - skipAfter;
 		const rows = texts.slice(start, end);
-		const outside = rowsOfTable(rows, Math.max(csvLayoutColumnCount(layout), ...rows.map(({length}) => length)));
+		const outside = rowsOfTable(
+			rows,
+			Math.max(csvLayoutColumnCount(layout), ...rows.map(({length}) => length)),
+			workbook && 'header' in recognize ? recognize.header : null,
+		);
 		const above = 'header' in recognize ? outside.above : outside.below;
 		return (
 			texts.slice(0, skipBefore).some(above) ||
@@ -634,6 +638,10 @@ function sideOf(column: number | CsvByDirection | undefined, units: bigint): num
 function readAmount(cells: readonly TableCell[], layout: CsvLayout, debitsNegative: boolean): Decimal {
 	const {amount} = layout;
 	if (amount.kind === 'signed') return parseAmount(cells[amount.column], layout, true);
+	if (amount.kind === 'positiveOut') {
+		const {units, scale} = parseAmount(cells[amount.column], layout, true);
+		return {units: -units, scale};
+	}
 	if (amount.kind === 'direction') {
 		const unsigned = parseAmount(cells[amount.column], layout, false);
 		const direction = cells[amount.directionColumn].text.trim();

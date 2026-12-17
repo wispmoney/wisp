@@ -47,6 +47,8 @@ export function mappingInWords(mapping: BankImportLayoutMapping): string[] {
     const words = `${name}: ${columnsInWords(columns)}`;
     if (field === 'amount' && mapping.amount === 'signed')
       return `${words}, negative for money out`;
+    if (field === 'amount' && mapping.amount === 'positiveOut')
+      return `${words}, positive for money out`;
     if (field === 'direction' && mapping.direction)
       return `${words}, "${mapping.direction.moneyOut}" for money out and "${mapping.direction.moneyIn}" for money in`;
     if (field === 'balance' && mapping.balance)

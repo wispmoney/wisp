@@ -583,7 +583,7 @@ function layoutCurrency(currency: LayoutAnswer['currency'], defaultCurrency: str
 }
 
 function layoutAmount(amount: LayoutAnswer['amount']) {
-	if (amount.kind === 'signed') return {kind: 'signed', column: amount.column};
+	if (amount.kind === 'signed' || amount.kind === 'positiveOut') return amount;
 	if (amount.kind === 'direction') {
 		return {
 			kind: 'direction',

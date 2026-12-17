@@ -216,6 +216,8 @@ export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number];
 
 export type CsvAmount =
 	| {kind: 'signed'; column: number}
+	/** One signed column as a card statement may write it: a purchase is positive, a refund or repayment negative. */
+	| {kind: 'positiveOut'; column: number}
 	| {kind: 'direction'; column: number; directionColumn: number; debit: string; credit: string}
 	/**
 	 * Money out and money in in two columns, exactly one of them filled in each row. Money in is read by its sign as
@@ -484,7 +486,7 @@ function recognitionOf(value: unknown): CsvLayout['recognize'] {
 
 function amountOf(value: unknown, column: (value: unknown, name: string) => number): CsvAmount {
 	const kind = record(value, 'amount', {required: ['kind'], optional: []}, true).kind;
-	if (kind === 'signed') {
+	if (kind === 'signed' || kind === 'positiveOut') {
 		const amount = record(value, 'amount', {required: ['kind', 'column'], optional: []});
 		return {kind, column: column(amount.column, 'amount.column')};
 	}
