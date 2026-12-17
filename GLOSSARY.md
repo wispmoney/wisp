@@ -36,6 +36,10 @@ _Avoid_: institution key, bank code
 An account's permission to connect banks and have them synced. Accounts made before file-first sign-up keep it; new accounts get the server's default (off) and import statement files. Taking it away ends every bank access the account gave and keeps all its data.
 _Avoid_: live sync tier, banking enabled, integration
 
+**Common covered day**:
+The earliest of the last covered days of the accounts a scoped report counts; its totals stop there, so a late bank's missing days never look like days without spending. An out-of-date account takes no part, unless all of them are out of date: then it is the newest of their covered days. A period after it has unknown totals, not zero, and so does one with neither a covered day nor a transaction of any kind. Reports without a report scope stop at the last covered day instead.
+_Avoid_: cut-off date, sync date
+
 **Data coverage**:
 The days an owner's data has come in for, per shown account (a hidden one covers nothing): from its first transaction (or the earlier day its sync recorded covering) through its own last covered day, the newest day its sync fetched transactions for or its newest imported statement runs to. Only gaps something recorded are left out: missing entries between two imported statements (until the bank's sync covers those days), and the days before a reconnect's sync took over. A gap nothing records counts as covered. The newest covered day across accounts is the **last covered day**; a day after it is not in yet, which is not the same as a day with no spending.
 _Avoid_: freshness, sync range, data gap
@@ -96,6 +100,14 @@ _Avoid_: reporting currency (in the UI), base currency, currency for totals
 Anyone an owner pays or is paid by, income included. The names it goes by on statements make one merchant. Its panel shows what went to and came from it and lists every payment; Insights opens it, and so does the Merchant row in a transaction's details. Code and the API call it a merchant group.
 _Avoid_: payment history, payee, counterparty
 
+**Missing days**:
+In a scoped report, the days inside its period that an account's data coverage leaves out, between the account's first and last covered days. Spending on both sides of them counts, the period is compared with nothing, and no later period is compared with it. Days before an account's first covered day or after an out-of-date account's last are not missing days, even when no account covers them.
+_Avoid_: gap, hole
+
+**New account**:
+In a scoped report, an account whose first covered day is inside the report's period, or after the start of the oldest period it is compared with. It counts from that day, and the usual pace stays.
+_Avoid_: recent account
+
 **Not counted**:
 An account the account counts leave out, such as the owner's own and test accounts. Deleting it leaves no anonymous tally.
 _Avoid_: excluded, internal account
@@ -111,6 +123,10 @@ _Avoid_: large purchase, big expense, outlier
 **Operator**:
 The account that runs Wisp, set by ops and never through the app. It opens the stats page only from a session that passed two-factor authentication.
 _Avoid_: admin, superuser
+
+**Out-of-date account**:
+In a scoped report, an account whose last covered day is too long before the report's date (`MAX_DAYS_BEHIND`), or that has no data. Its transactions count, but it doesn't hold the common covered day back, and the days after its last covered day are not missing days.
+_Avoid_: stale account, inactive account, late account
 
 **Own transfer**:
 A transaction that moves money between two of an owner's own accounts. Wisp recognizes it or the owner marks or unmarks it; a choice that gives the answer Wisp already gives is not kept, so Wisp's pairing applies. It counts in no spending or income total.
@@ -135,6 +151,10 @@ _Avoid_: price alert, subscription change
 **Recurring payment**:
 A series of payments to or from one merchant that Wisp finds repeating on a rhythm, such as monthly or yearly, listed on Recurring with when the next one is due. The owner can hide one with "Hide from recurring bills and totals", which folds it away on Recurring and takes it out of Recurring's totals only; its transactions still count everywhere else. One that stopped is ended. Code and the API call it a recurring series.
 _Avoid_: subscription, standing order
+
+**Report scope**:
+What a request limits a report to: the owner's shown accounts it counts, and counting through the common covered day. The summary, the spending pace, the breakdown and the transaction list take one; the answer names the days and accounts it counted.
+_Avoid_: view, account filter
 
 **Returning account**:
 An activated account that, at least 21 days after its activation day, added rows with an import it kept, or opened the app within the last 30 days.
@@ -181,7 +201,7 @@ An owner's transactions that wait for them to pick a category: those the AI coul
 _Avoid_: to check, to review, needs review, needs attention, not categorized
 
 **Usual pace**:
-How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, and a year with the newest three complete years before it, shown once two exist.
+How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. In a report with a report scope, only missing days inside one account's own data break a month after the first covered day, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, and a year with the newest three complete years before it, shown once two exist.
 _Avoid_: baseline, typical spending, average month
 
 **Verified bank**:

@@ -59,6 +59,8 @@ export const PERIOD_SPENDING_FUTURE_PERIOD = "The period can't start after the g
 export const BANKING_BALANCE_TREND_RANGE = rangeMessage('balance trend', BALANCE_TREND_INTERVALS);
 export const BANKING_TRANSACTION_CASH_FLOW_RANGE = rangeMessage('cash flow', CASH_FLOW_INTERVALS);
 export const BANKING_TRANSACTION_BREAKDOWN_RANGE = rangeMessage('breakdown', BREAKDOWN_INTERVALS);
+export const REPORT_HIDDEN_ACCOUNT =
+	"A hidden account can't be in a report. Turn off Hide from lists and totals first.";
 export const MERCHANT_NOT_FOUND = 'Merchant not found.';
 export const REPORTING_CURRENCY_UNSUPPORTED = "Wisp can't convert amounts into this currency.";
 export const MERCHANT_GROUP_ID_INVALID = 'Merchant id must be b_ or k_ followed by 32 lowercase hex characters.';

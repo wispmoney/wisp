@@ -16,6 +16,8 @@ import type {
 	BankTransaction as BankTransactionResponse,
 	BankTransactionSortField,
 	BankTransactionsResponse,
+	ReportScopeQuery,
+	ScopedBankTransactionsResponse,
 } from '@wisp/contracts';
 import {EntityManager, Repository} from 'typeorm';
 
@@ -44,16 +46,20 @@ import {findExportedTransactions, toTransactionsCsv} from '../export/transaction
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
+import type {Report} from '../summary/report-scope';
 import {TagService} from '../tags/tag.service';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {
 	SQL_MERCHANT_GROUP,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery as createLedgerQuery,
+	filterDates,
+	limitToReportAccounts,
 } from './bank-transaction-filters';
 import {findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 import {findOwnedConnection} from './find-owned-connection';
 import {OwnTransferService} from './own-transfer.service';
+import {ReportScopeService} from './report-scope.service';
 
 const SORT_COLUMNS: Record<BankTransactionSortField, string> = {
 	date: 'transaction.date',
@@ -75,9 +81,36 @@ export class BankTransactionService {
 		private readonly merchantLogoService: MerchantLogoService,
 		private readonly tagService: TagService,
 		private readonly accountHistoryWriter: AccountHistoryWriterService,
+		private readonly reportScopeService: ReportScopeService,
 	) {}
 
-	async findAll(accountId: Account['id'], queryParams: BankTransactionQueryDto): Promise<BankTransactionsResponse> {
+	async findScoped(
+		accountId: Account['id'],
+		{filter, ...query}: BankTransactionQueryDto,
+		scope: ReportScopeQuery,
+		asOf: string,
+	): Promise<ScopedBankTransactionsResponse> {
+		const report = await this.reportScopeService.scoped({id: accountId}, scope, asOf);
+		const date = filterDates(filter);
+		const period = {start: date?.from ?? null, end: date?.to ?? asOf};
+		const {through} = report.count(period);
+		return {
+			...(through
+				? await this.findAll(
+						accountId,
+						{...query, filter: {...filter, date: {from: date?.from, to: through}}},
+						report.bankAccountIds,
+					)
+				: {transactions: [], total: 0}),
+			scope: report.describe(period),
+		};
+	}
+
+	async findAll(
+		accountId: Account['id'],
+		queryParams: BankTransactionQueryDto,
+		bankAccountIds?: Report['bankAccountIds'],
+	): Promise<BankTransactionsResponse> {
 		const pageIndex = queryParams.pagination?.pageIndex ?? DEFAULT_BANK_TRANSACTION_PAGE_INDEX;
 		const pageSize = queryParams.pagination?.pageSize ?? DEFAULT_BANK_TRANSACTION_PAGE_SIZE;
 		const query = this.createOwnerScopedQuery(accountId);
@@ -87,6 +120,7 @@ export class BankTransactionService {
 			? await this.recurringSeriesService.findTransactionIds(accountId, seriesKey)
 			: undefined;
 		applyBankTransactionFilters(query, queryParams.filter, recurringIds);
+		limitToReportAccounts(query, bankAccountIds);
 
 		const sortField = queryParams.sort?.by ?? 'date';
 		const sortOrder = queryParams.sort?.order ?? 'DESC';

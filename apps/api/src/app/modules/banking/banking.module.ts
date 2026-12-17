@@ -72,6 +72,7 @@ import {McpReaderService} from './services/mcp-reader.service';
 import {MerchantSpendingService} from './services/merchant-spending.service';
 import {OneOffPurchaseService} from './services/one-off-purchase.service';
 import {OwnTransferService} from './services/own-transfer.service';
+import {ReportScopeService} from './services/report-scope.service';
 import {ReportingCurrencyService} from './services/reporting-currency.service';
 import {StandsOutService} from './services/stands-out.service';
 import {BankTransactionTag} from './tags/bank-transaction-tag.entity';
@@ -131,6 +132,7 @@ import {TagService} from './tags/tag.service';
 		CorrectionUndoCleanupProcessor,
 		BankTransactionSummaryService,
 		DataCoverageService,
+		ReportScopeService,
 		BankTransactionHistoryService,
 		MerchantSpendingService,
 		OneOffPurchaseService,

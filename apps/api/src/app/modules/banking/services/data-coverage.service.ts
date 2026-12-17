@@ -5,6 +5,7 @@ import {DataSource} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 
 import {addDays} from '../banking.utils';
+import {mergeRanges, withoutGaps} from '../summary/date-ranges';
 import {BANK_CONNECTION_PROVIDERS, UNFINISHED_AUTHORIZATION_STATUSES} from './banking-sync.constants';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
@@ -114,38 +115,10 @@ export class DataCoverageService {
 					to: addDays(account.syncCoveredFrom, -1),
 				});
 			// Days sync has since fetched completely are in, whatever an earlier statement left out.
-			const ranges = withoutGaps({from, to: through}, gaps, asOf);
+			const ranges = withoutGaps(mergeRanges([{from, to: through}], asOf), gaps);
 			return {bankAccountId: account.id, source, ranges: mergeRanges(sync ? [...ranges, sync] : ranges, asOf)};
 		});
 	}
-}
-
-function withoutGaps(span: DateRange, gaps: readonly DateRange[], asOf: string): DateRange[] {
-	let ranges = mergeRanges([span], asOf);
-	for (const gap of gaps) {
-		if (gap.from > gap.to) continue;
-		ranges = ranges.flatMap((range) => {
-			if (gap.to < range.from || gap.from > range.to) return [range];
-			const parts: DateRange[] = [];
-			if (gap.from > range.from) parts.push({from: range.from, to: addDays(gap.from, -1)});
-			if (gap.to < range.to) parts.push({from: addDays(gap.to, 1), to: range.to});
-			return parts;
-		});
-	}
-	return ranges;
-}
-
-function mergeRanges(ranges: readonly DateRange[], asOf: string): DateRange[] {
-	const merged: DateRange[] = [];
-	for (const range of [...ranges].sort((a, b) => a.from.localeCompare(b.from))) {
-		if (range.from > asOf) continue;
-		const to = range.to < asOf ? range.to : asOf;
-		const last = merged.at(-1);
-		if (last && range.from <= addDays(last.to, 1)) {
-			if (to > last.to) last.to = to;
-		} else merged.push({from: range.from, to});
-	}
-	return merged;
 }
 
 function oldest(days: ReadonlyArray<string | null>): string | null {

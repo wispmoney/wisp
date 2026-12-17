@@ -1,4 +1,5 @@
 import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
+import type {ReportScope, ReportScopeQuery} from './dashboard.js';
 import type {RecurringCadence, RecurringSeriesStatus} from './recurring.js';
 import type {Tag} from './tags.js';
 
@@ -258,6 +259,19 @@ export type BankTransactionsQuery = BankTransactionTotalsQuery & {
 	pagination?: {pageIndex?: number; pageSize?: number};
 	sort?: {by: BankTransactionSortField; order: SortOrder};
 };
+
+/**
+ * `GET /bank-transactions` query with a scope: the filtered rows of the scope's accounts through its last counted day,
+ * none when nothing in the filter's dates is counted.
+ */
+export type ScopableBankTransactionsQuery = BankTransactionsQuery & {
+	scope?: ReportScopeQuery;
+	/** The client's local date; required with a scope. */
+	asOf?: string;
+};
+
+/** `GET /bank-transactions` with a scope. */
+export type ScopedBankTransactionsResponse = BankTransactionsResponse & {scope: ReportScope};
 
 /** `GET /bank-transactions/:id/category-impact` query. */
 export type BankTransactionCategoryImpactQuery = {category: BankTransactionCategory};
