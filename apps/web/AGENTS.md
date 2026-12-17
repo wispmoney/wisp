@@ -6,10 +6,9 @@ Paths are relative to `apps/web` unless they start at the repository root.
 
 - `docs/browser-and-e2e-testing.md`: before writing or running Playwright specs, mocking routes, testing dialogs, drawers, dates or search limits. Shared test helpers: `docs/e2e-helpers.md`.
 - `docs/env-boundaries.md`: before changing `VITE_*` values, `NODE_ENV`, `docker-compose.e2e.yml`, the API image, Nginx or `Dockerfile.production`, or when local E2E setup fails.
-- `docs/frontend-conventions.md`: before changing feedback/toasts, merchant logo tiles, phone layouts, scrolling, copy, query caches or `src/components/ui`. Settings screens: `docs/settings-screens.md`.
-- `docs/product-ui-rules.md`: before deciding what a screen, card, chart, list or filter shows.
+- `docs/frontend-conventions.md`: before changing components, feedback/toasts, merchant logo tiles, phone layouts, scrolling, charts, Settings, copy, addresses or query caches.
 - `docs/pwa.md`: the manifest, icons, base path or offline shell. `docs/file-import.md`: the statement file import's screens in the Add data sheet.
-- `DESIGN.md`: read before any UI change (colours, type, sizes, components, patterns); it is the design system's single document. `PRODUCT.md`: product scope and product rules.
+- `PRODUCT.md`: before deciding what a screen, figure, list or filter shows. `DESIGN.md`: before any change to how Wisp looks or behaves.
 
 ## Commands and traps
 
