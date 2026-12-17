@@ -1,0 +1,66 @@
+import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
+import type {ReportScopeQuery} from '@wisp/contracts';
+import {DataSource} from 'typeorm';
+
+import {BANKING_ACCOUNT_NOT_FOUND, REPORT_HIDDEN_ACCOUNT} from '../api/constants/banking-messages.constants';
+import {type Report, type ScopedReport, commonDayReport, ownerWideReport, usualMonths} from '../summary/report-scope';
+import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
+
+@Injectable()
+export class ReportScopeService {
+	constructor(
+		private readonly dataSource: DataSource,
+		private readonly dataCoverageService: DataCoverageService,
+	) {}
+
+	async ownerWide(owner: CoverageOwner, asOf: string): Promise<Report> {
+		return ownerWideReport(await this.dataCoverageService.findCoveredDays(owner, asOf), asOf);
+	}
+
+	async scoped(owner: CoverageOwner, scope: ReportScopeQuery, asOf: string): Promise<ScopedReport> {
+		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf);
+		const shown = [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
+		if (!scope.bankAccountIds) return commonDayReport(shown, asOf);
+
+		// Validation takes a UUID in either case; PostgreSQL writes it in lower case.
+		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
+		const unknown = [...chosen].filter((id) => !accounts.has(id));
+		if (unknown.length > 0) {
+			const hidden = await this.countHidden(owner, unknown);
+			if (hidden < unknown.length) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+			throw new BadRequestException(REPORT_HIDDEN_ACCOUNT);
+		}
+		return commonDayReport(
+			shown.filter(({bankAccountId}) => chosen.has(bankAccountId)),
+			asOf,
+		);
+	}
+
+	findUsualMonths(accountId: string, report: Report, month: string): Promise<string[]> {
+		return usualMonths(report, month, async (months) => {
+			const rows = await this.dataSource.manager.query<Array<{month: string}>>(
+				`SELECT "month" FROM unnest($3::text[]) "month"
+				WHERE EXISTS (
+					SELECT 1 FROM "bank_transactions" "transaction"
+					JOIN "bank_accounts" bank_account ON bank_account."id" = "transaction"."bankAccountId"
+					JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+					WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[])
+						AND "transaction"."date" >= ("month" || '-01')::date
+						AND "transaction"."date" < ("month" || '-01')::date + interval '1 month'
+				)`,
+				[accountId, report.bankAccountIds, months],
+			);
+			return new Set(rows.map((row) => row.month));
+		});
+	}
+
+	private async countHidden(owner: CoverageOwner, bankAccountIds: string[]): Promise<number> {
+		const [{count}] = await this.dataSource.manager.query<[{count: number}]>(
+			`SELECT COUNT(*)::int AS "count" FROM "bank_accounts" bank_account
+			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+			WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[]) AND bank_account."isHidden"`,
+			[owner.id, bankAccountIds],
+		);
+		return count;
+	}
+}
