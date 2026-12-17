@@ -93,8 +93,10 @@ describe('validateCsvLayout', () => {
 		expect(validateCsvLayout(byDirection)).toEqual({ok: true, layout: byDirection});
 	});
 
+	const SPILLING = {...OWNED, amount: {kind: 'signed', column: 2}, description: [5], textSpills: true};
+
 	it.each([
-		{name: 'spilling text', layout: {...OWNED, description: [5], textSpills: true}},
+		{name: 'spilling text', layout: SPILLING},
 		{name: 'settlement dates without a year', layout: {...OWNED, yearlessSettlementDate: 1}},
 	])("accepts an owner's layout with $name", ({layout}) => {
 		expect(validateCsvLayout(layout)).toEqual({ok: true, layout});
@@ -156,17 +158,22 @@ describe('validateCsvLayout', () => {
 		},
 		{
 			name: 'spilling text whose last column is no description',
-			value: {...OWNED, textSpills: true},
+			value: {...SPILLING, description: []},
 			error: 'textSpills',
 		},
 		{
 			name: 'spilling text in a comma separated file',
-			value: {...OWNED, delimiter: ',', description: [5], textSpills: true},
+			value: {...SPILLING, delimiter: ','},
 			error: 'textSpills',
 		},
 		{
 			name: 'spilling text without a header to spill past',
-			value: {...OWNED, recognize: {columnCount: 6}, description: [5], textSpills: true},
+			value: {...SPILLING, recognize: {columnCount: 6}},
+			error: 'textSpills',
+		},
+		{
+			name: 'spilling text beside amounts in two columns',
+			value: {...SPILLING, amount: OWNED.amount},
 			error: 'textSpills',
 		},
 		{name: 'a pending column outside the row', value: {...OWNED, pendingColumn: 6}, error: 'pendingColumn'},

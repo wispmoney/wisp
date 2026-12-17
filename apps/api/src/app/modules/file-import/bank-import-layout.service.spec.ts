@@ -951,6 +951,26 @@ describe('buildLayout', () => {
 			expect(() => parseFile(later, [layout])).toThrow('layout_not_recognized');
 		});
 
+		it('refuses a file with money out and money in columns, where a stray delimiter would turn one into the other', () => {
+			const rows = lines(
+				'Datum;Waehrung;Referenz;Soll;Haben;Text',
+				'2026-10-02;EUR;A1;12,50;;Example;Shop',
+				'2026-10-03;EUR;A2;4,20;;Example;Cafe;Note',
+				'2026-10-04;EUR;A3;;19,00;Example;Shop',
+			);
+
+			expect(() =>
+				propose(Buffer.from(rows), {
+					...answer,
+					bookingDate: 0,
+					valueDate: null,
+					amount: {kind: 'debitCredit', moneyOutColumn: 3, moneyInColumn: 4},
+					currency: {column: 1},
+					description: [5],
+				}),
+			).toThrow('layout_not_recognized');
+		});
+
 		it('refuses the file when the last column is no description', () => {
 			expect(() => propose(file, {...answer, description: [8]})).toThrow('layout_not_recognized');
 		});

@@ -87,7 +87,8 @@ type CsvLayoutColumns = {
 	continuationColumn?: number;
 	/**
 	 * A row's cells past the header carry on the text of its last column, one of `description` (livebank). Never in a
-	 * comma separated file, where an amount with an unquoted decimal comma makes a row wider too.
+	 * comma separated file, where an amount with an unquoted decimal comma makes a row wider too, nor beside money out
+	 * and money in columns, where a stray delimiter makes a row wider and moves an amount from one to the other.
 	 */
 	textSpills?: true;
 	bankTransactionCode?: number;
@@ -453,6 +454,7 @@ function layoutOf(value: unknown): CsvLayout {
 		...(layout.textSpills ? {textSpills: true as const} : {}),
 		...defined('bankTransactionCode', optionalColumn(layout.bankTransactionCode, 'bankTransactionCode')),
 	};
+	if (validated.textSpills && validated.amount.kind === 'debitCredit') throw new LayoutProblem('textSpills');
 	if ('columnCount' in recognize && !checksAThirdColumn(validated, recognize)) {
 		throw new LayoutProblem('recognize.columnCount');
 	}

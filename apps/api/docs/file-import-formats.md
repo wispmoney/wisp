@@ -23,10 +23,10 @@ Rules any layout follows (`src/app/modules/file-import/parsers/csv-layout.ts`):
 - A layout can take the other party from payer and payee columns by direction (DKB, Oberbank, Intesa): the holder fills the other side.
 - An amount or balance that writes a currency code (`-12,50 PLN`) must write the row's currency, or the layout does not read the file.
 - A transaction written over several lines (Société Générale) is one row: a line filling only the description column carries on the row above. The layout must come from a file with such a line between two rows: one below the last row could be a closing line.
-- The mapper joins cells past the header onto the last column, a description, when most rows have some, in differing numbers (livebank); never in comma separated files, where decimal commas widen rows. Saved, it always joins, refusing rows that may hide balances or amounts.
+- Cells past the header join the last column, a description, when most rows have some, in varying numbers (livebank); never in comma separated files or beside two amount columns, where stray delimiters mislead. Saved layouts always join, refusing rows that may hide balances or amounts.
 - A saved layout omits opening and closing balance lines without value dates (BancoPosta) at the table's ends if account, signs and sums match the rows, otherwise refusing the file: payments can be so named.
 - Rows the bank marks as not booked yet, by a status column, a date cell (`PENDING_WORDS`) or a description ending (`PENDING_SUFFIXES`, as mBank ends a card payment's), are skipped and counted, never imported as booked.
 
-Not read: QIF, PDF, old binary `.xls` (ABN AMRO's Excel download is one; its CAMT.053 and TXT are read). The built-in CSV layouts rest on public descriptions and samples (`test/fixtures/file-import/SOURCES.md`); none has been checked against a current export.
+Not read: QIF, PDF, old binary `.xls` (ABN AMRO's Excel download; its CAMT.053 and TXT are read). The built-in CSV layouts rest on public descriptions and samples (`test/fixtures/file-import/SOURCES.md`); none has been checked against a current export.
 
 Adding a bank's CSV export is a new entry in `src/app/modules/file-import/parsers/csv-layouts.ts` and its real file in the corpus (`real-file-corpus.md`), not a new parser; unit tests fail until the layout has a synthetic fixture in `test/fixtures/file-import/expected.json`, a SOURCES.md row and a `BANK_LIST` entry. Write a parser only where columns can't describe the file.
