@@ -1,19 +1,21 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {BankTransactionCategory} from '@wisp/contracts';
-import {EntityManager, Repository, UpdateQueryBuilder} from 'typeorm';
+import {EntityManager, Repository, SelectQueryBuilder, UpdateQueryBuilder} from 'typeorm';
 
 import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
 import {
-	type CorrectedRow,
+	type CorrectedCategoryRow,
 	addCorrectedRows,
 	correctedCategoryRow,
 	findCorrection,
+	isMerchantCorrectionOpen,
 	lockOwnedTransactions,
 	lockOwnerCorrections,
 	recordCorrection,
 } from '../corrections/correction-records';
+import {AccountHistoryWriterService} from '../services/account-history-writer.service';
 import {createBankTransactionCategorizationInputHash} from './bank-transaction-categorization-input';
 import {
 	BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROMPT_VERSION,
@@ -38,6 +40,15 @@ export type ManualCategoryPreview = {
 	total: number;
 };
 
+type WrittenFollowUp = {
+	/** How many rows the follow-up is for, the ones it found as it would leave them included. */
+	matched: number;
+	rows: CorrectedCategoryRow[];
+	recheckIds: string[];
+};
+
+const NO_FOLLOW_UP: WrittenFollowUp = {matched: 0, rows: [], recheckIds: []};
+
 @Injectable()
 export class ManualCategoryService {
 	private readonly logger = new Logger(ManualCategoryService.name);
@@ -47,6 +58,7 @@ export class ManualCategoryService {
 		private readonly repository: Repository<BankTransaction>,
 		private readonly contextLoader: CategorizationContextLoader,
 		private readonly scheduler: CategorizationScheduler,
+		private readonly accountHistoryWriter: AccountHistoryWriterService,
 	) {}
 
 	/** The follow-up is planned from the owner's choices as they would be once the correction is saved. */
@@ -59,8 +71,7 @@ export class ManualCategoryService {
 		if (!merchantKey) return {followUp: null, transactions: [], total: 0};
 		const counts = (
 			await this.contextLoader.loadManualCategoryCounts(accountId, [merchantKey], {
-				transactionIds: [transaction.id],
-				category,
+				correction: {transactionIds: [transaction.id], category},
 			})
 		).get(merchantKey);
 		const followUp = planManualCategoryFollowUp(counts, this.scheduler.isEnabled());
@@ -93,6 +104,7 @@ export class ManualCategoryService {
 
 	/** A merchant whose choices then disagree is rechecked, or left alone with AI categorization off. */
 	async planBulkCategory(
+		manager: EntityManager,
 		accountId: string,
 		selected: readonly Pick<BankTransaction, 'id' | 'merchantKey'>[],
 		category: BankTransactionCategory,
@@ -101,8 +113,8 @@ export class ManualCategoryService {
 		const followUps = {category, applyMerchantKeys: [] as string[], recheckMerchantKeys: [] as string[]};
 		if (merchantKeys.length === 0) return followUps;
 		const counts = await this.contextLoader.loadManualCategoryCounts(accountId, merchantKeys, {
-			transactionIds: selected.map(({id}) => id),
-			category,
+			correction: {transactionIds: selected.map(({id}) => id), category},
+			manager,
 		});
 		for (const merchantKey of merchantKeys) {
 			const followUp = planManualCategoryFollowUp(counts.get(merchantKey), this.scheduler.isEnabled());
@@ -141,120 +153,132 @@ export class ManualCategoryService {
 		return {transactions, total};
 	}
 
-	/** Follow-up rows are checked again against their rules, so a row that changed since the preview is left alone. */
+	/**
+	 * Follow-ups are planned here, under the caller's correction lock, so they follow the choices already saved; a row
+	 * that changed since the preview is left alone.
+	 */
 	async writeBulkCategory(
 		manager: EntityManager,
 		accountId: string,
 		selected: readonly BankTransaction[],
-		followUps: BulkCategoryFollowUps,
+		category: BankTransactionCategory,
 		followUpIds: readonly string[],
 	): Promise<{updated: number; recheckIds: string[]; undoId?: string}> {
-		const choices = await this.writeChoices(manager, accountId, selected, followUps.category);
-		const followed = await this.writeFollowUps(
-			manager,
-			accountId,
-			followUps,
-			selected.map(({id}) => id),
-			followUpIds,
-		);
+		const choices = await this.writeChoices(manager, accountId, selected, category);
+		const followed = await this.writeBulkFollowUps(manager, accountId, selected, category, followUpIds);
 		return {
-			updated: choices.updated + followed.rows.length,
+			updated: selected.length + followed.matched,
 			recheckIds: followed.recheckIds,
-			undoId: await recordCorrection(manager, accountId, {kind: 'CATEGORY', category: followUps.category}, [
-				...choices.rows,
-				...followed.rows,
-			]),
+			undoId: await recordCorrection(manager, accountId, {kind: 'CATEGORY'}, [...choices, ...followed.rows]),
 		};
 	}
 
-	/** Gives the rows, which the caller has locked, the owner's category. */
+	/** Gives the rows, which the caller has locked, the owner's category. One that has it already is not written. */
 	private async writeChoices(
 		manager: EntityManager,
 		accountId: string,
 		selected: readonly BankTransaction[],
 		category: BankTransactionCategory,
-	): Promise<{updated: number; rows: CorrectedRow[]}> {
+	): Promise<CorrectedCategoryRow[]> {
+		const changed = selected.filter(
+			(row) => !isManualCategorySource(row.categorySource) || row.category !== category,
+		);
+		if (changed.length === 0) return [];
 		// One statement for the whole selection, however large: each row takes its own input hash from the map.
 		const inputHashes = Object.fromEntries(
-			selected.map((transaction) => [transaction.id, createBankTransactionCategorizationInputHash(transaction)]),
+			changed.map((transaction) => [transaction.id, createBankTransactionCategorizationInputHash(transaction)]),
 		);
 		const rowInputHashSql = () => 'CAST(:inputHashes AS jsonb) ->> CAST("id" AS text)';
-		const result = await manager
-			.getRepository(BankTransaction)
-			.createQueryBuilder()
-			.update(BankTransaction)
-			.set({
-				...manualCategoryValues(category, ''),
-				categoryInputHash: rowInputHashSql,
-				categoryAppliedInputHash: rowInputHashSql,
-			})
-			.where('id = ANY(:selectedIds)', {selectedIds: selected.map(({id}) => id)})
-			.andWhere(
-				`"bankAccountId" IN (
-					SELECT bank_account.id FROM bank_accounts bank_account
-					INNER JOIN bank_connections connection ON connection.id = bank_account."bankConnectionId"
-					WHERE connection."accountId" = :accountId
-				)`,
-				{accountId},
-			)
+		await updateOwnedRows(manager, accountId, changed, {
+			...manualCategoryValues(category, ''),
+			categoryInputHash: rowInputHashSql,
+			categoryAppliedInputHash: rowInputHashSql,
+		})
 			.setParameter('inputHashes', JSON.stringify(inputHashes))
 			.execute();
-		return {
-			updated: result.affected ?? 0,
-			// Choosing the same category again changes nothing to take back.
-			rows: selected
-				.filter((row) => !isManualCategorySource(row.categorySource) || row.category !== category)
-				.map((row) => correctedCategoryRow(row, 'CHOICE')),
-		};
+		return changed.map((row) => correctedCategoryRow(row, {role: 'CHOICE', category}));
 	}
 
-	private async writeFollowUps(
+	private async writeBulkFollowUps(
 		manager: EntityManager,
 		accountId: string,
-		followUps: BulkCategoryFollowUps,
-		selectedIds: readonly string[],
+		selected: readonly BankTransaction[],
+		category: BankTransactionCategory,
 		transactionIds: readonly string[],
-	): Promise<{rows: CorrectedRow[]; recheckIds: string[]}> {
-		if (transactionIds.length === 0) return {rows: [], recheckIds: []};
+	): Promise<WrittenFollowUp> {
+		if (transactionIds.length === 0) return NO_FOLLOW_UP;
+		const followUps = await this.planBulkCategory(manager, accountId, selected, category);
 		const locked = await lockOwnedTransactions(manager, accountId, transactionIds);
-		const candidates = {accountId, selectedIds, transactionIds};
-		const applied =
-			followUps.applyMerchantKeys.length > 0
-				? await this.writeFollowUp(
-						locked,
-						{action: 'APPLY', category: followUps.category},
-						whereBulkCategoryFollowUpCandidates(manager.createQueryBuilder().update(BankTransaction), {
-							...candidates,
-							followUps: {...followUps, recheckMerchantKeys: []},
-						}),
-					)
-				: [];
-		const rechecked =
-			followUps.recheckMerchantKeys.length > 0
-				? await this.writeFollowUp(
-						locked,
-						{action: 'RECHECK'},
-						whereBulkCategoryFollowUpCandidates(manager.createQueryBuilder().update(BankTransaction), {
-							...candidates,
-							followUps: {...followUps, applyMerchantKeys: []},
-						}),
-					)
-				: [];
+		const candidates = {accountId, selectedIds: selected.map(({id}) => id), transactionIds};
+		const applied = await this.writeFollowUp(
+			manager,
+			accountId,
+			locked,
+			{action: 'APPLY', category},
+			whereBulkCategoryFollowUpCandidates(selectTransactionIds(manager), {
+				...candidates,
+				followUps: {...followUps, recheckMerchantKeys: []},
+			}),
+		);
+		const rechecked = await this.writeFollowUp(
+			manager,
+			accountId,
+			locked,
+			{action: 'RECHECK'},
+			whereBulkCategoryFollowUpCandidates(selectTransactionIds(manager), {
+				...candidates,
+				followUps: {...followUps, applyMerchantKeys: []},
+			}),
+		);
 		return {
-			rows: [...applied, ...rechecked],
-			recheckIds: rechecked.map(({transactionId}) => transactionId),
+			matched: applied.matched + rechecked.matched,
+			rows: [...applied.rows, ...rechecked.rows],
+			recheckIds: rechecked.recheckIds,
 		};
 	}
 
-	/** Returns the rows `query` changed, as they were in `locked`. */
+	/** Planned from the choices as `manager` sees them, the correction's own included. */
+	private async writeMerchantFollowUp(
+		manager: EntityManager,
+		accountId: string,
+		merchantKey: string,
+		transactionIds: readonly string[],
+	): Promise<WrittenFollowUp> {
+		const counts = await this.contextLoader.loadManualCategoryCounts(accountId, [merchantKey], {manager});
+		const followUp = planManualCategoryFollowUp(counts.get(merchantKey), this.scheduler.isEnabled());
+		if (!followUp) return NO_FOLLOW_UP;
+		return this.writeFollowUp(
+			manager,
+			accountId,
+			await lockOwnedTransactions(manager, accountId, transactionIds),
+			followUp,
+			whereManualCategoryFollowUpCandidates(selectTransactionIds(manager), {
+				accountId,
+				merchantKey,
+				followUp,
+				transactionIds,
+			}),
+		);
+	}
+
+	/** A row already waiting for the model matches a recheck without being written. */
 	private async writeFollowUp(
+		manager: EntityManager,
+		accountId: string,
 		locked: readonly BankTransaction[],
 		followUp: ManualCategoryFollowUp,
-		query: UpdateQueryBuilder<BankTransaction>,
-	): Promise<CorrectedRow[]> {
-		const result = await query
-			.set(
-				followUp.action === 'APPLY'
+		candidates: SelectQueryBuilder<BankTransaction>,
+	): Promise<WrittenFollowUp> {
+		const matchedIds = new Set((await candidates.getMany()).map(({id}) => id));
+		const matched = locked.filter(({id}) => matchedIds.has(id));
+		const apply = followUp.action === 'APPLY';
+		const changed = apply ? matched : matched.filter(({categoryStatus}) => categoryStatus !== 'PENDING');
+		if (changed.length > 0)
+			await updateOwnedRows(
+				manager,
+				accountId,
+				changed,
+				apply
 					? historyCategoryValues(
 							followUp.category,
 							BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROVIDER,
@@ -262,52 +286,49 @@ export class ManualCategoryService {
 						)
 					: // The category stays until the model replaces it, so a failed enqueue never leaves a row empty.
 						historyRecheckValues(),
-			)
-			.returning(['id'])
-			.execute();
-		const changedIds = new Set((result.raw as {id: string}[]).map(({id}) => id));
-		return locked
-			.filter(({id}) => changedIds.has(id))
-			.map((row) => correctedCategoryRow(row, followUp.action === 'APPLY' ? 'APPLIED' : 'RECHECKED'));
+			).execute();
+		return {
+			matched: matched.length,
+			rows: changed.map((row) =>
+				correctedCategoryRow(
+					row,
+					apply ? {role: 'APPLIED', category: followUp.category} : {role: 'RECHECKED', category: null},
+				),
+			),
+			recheckIds: apply ? [] : matched.map(({id}) => id),
+		};
 	}
 
 	/**
 	 * Rows that are not selected keep their category and are not remembered, so a later correction offers them again.
-	 * The owner's choice is kept even when the follow-up fails; the follow-up is then queued and retried with backoff.
-	 * `write` runs the work in one account-history write. Resolves null when the owner no longer has the row.
+	 * The owner's choice is kept even when the follow-up fails; the follow-up is then queued and retried with backoff,
+	 * under an undo reference that is returned even when the save itself changed nothing. Resolves null when the owner
+	 * no longer has the row.
 	 */
 	async setManualCategory(
 		accountId: string,
 		transaction: BankTransaction,
 		category: BankTransactionCategory,
 		followUpTransactionIds: readonly string[],
-		write: <T>(work: (manager: EntityManager) => Promise<T>) => Promise<T>,
 	): Promise<{undoId?: string} | null> {
 		const {merchantKey} = transaction;
-		const transactionIds = merchantKey
-			? [...new Set(followUpTransactionIds)].filter((id) => id !== transaction.id)
-			: [];
-		const followUps =
-			transactionIds.length > 0
-				? await this.tryFollowUp(() => this.planBulkCategory(accountId, [transaction], category))
-				: null;
-		const saved = await write(async (manager) => {
+		const transactionIds = [...new Set(followUpTransactionIds)].filter((id) => id !== transaction.id);
+		const saved = await this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
 			const selected = await lockOwnedTransactions(manager, accountId, [transaction.id]);
 			if (selected.length === 0) return null;
-			const choice = await this.writeChoices(manager, accountId, selected, category);
-			// A savepoint: a failed statement would otherwise abort the owner's choice with it.
+			const choices = await this.writeChoices(manager, accountId, selected, category);
 			const followed =
-				followUps &&
-				(await this.tryFollowUp(() =>
-					manager.transaction((savepoint) =>
-						this.writeFollowUps(savepoint, accountId, followUps, [transaction.id], transactionIds),
-					),
-				));
-			const undoId = await recordCorrection(manager, accountId, {kind: 'CATEGORY', category}, [
-				...choice.rows,
-				...(followed?.rows ?? []),
-			]);
+				merchantKey && transactionIds.length > 0
+					? await this.tryMerchantFollowUp(manager, accountId, merchantKey, transactionIds)
+					: NO_FOLLOW_UP;
+			const undoId = await recordCorrection(
+				manager,
+				accountId,
+				{kind: 'CATEGORY'},
+				[...choices, ...(followed?.rows ?? [])],
+				{changesFollow: followed === null},
+			);
 			return {undoId, followed};
 		});
 		if (!saved) return null;
@@ -317,15 +338,27 @@ export class ManualCategoryService {
 		);
 		const {undoId, followed} = saved;
 		if (followed) await this.enqueueRechecked(followed.recheckIds);
-		else if (merchantKey && transactionIds.length > 0)
-			await this.scheduler.enqueueManualCategoryFollowUp({accountId, merchantKey, transactionIds, undoId});
+		else
+			await this.scheduler.enqueueManualCategoryFollowUp({
+				accountId,
+				merchantKey: merchantKey!,
+				transactionIds,
+				undoId,
+			});
 		return {undoId};
 	}
 
-	/** Null when the follow-up failed; the owner's choice stands without it. */
-	private async tryFollowUp<T>(followUp: () => Promise<T>): Promise<T | null> {
+	/** Null when the follow-up failed. Its savepoint keeps a failed statement from aborting the owner's choice. */
+	private async tryMerchantFollowUp(
+		manager: EntityManager,
+		accountId: string,
+		merchantKey: string,
+		transactionIds: readonly string[],
+	): Promise<WrittenFollowUp | null> {
 		try {
-			return await followUp();
+			return await manager.transaction((savepoint) =>
+				this.writeMerchantFollowUp(savepoint, accountId, merchantKey, transactionIds),
+			);
 		} catch (error) {
 			this.logger.warn(`Applying a manual category to the same merchant failed: ${safeErrorName(error)}`);
 			return null;
@@ -344,8 +377,9 @@ export class ManualCategoryService {
 	/**
 	 * When the choices disagree, or no reusable choice is left (for example after a correction to NEEDS_REVIEW),
 	 * selected rows that were filled from history go back to the model. Every selected id is checked against the same
-	 * rules as the preview, so a stale or foreign id changes nothing. Queued retries read the owner's current choices,
-	 * so a late retry applies the latest state; one whose correction was undone changes nothing.
+	 * rules as the preview, so a stale or foreign id changes nothing. Queued retries read the owner's current choices.
+	 * One whose correction was undone changes nothing, and neither does one whose merchant a newer correction that can
+	 * still be undone covers: the result would rest on a choice its undo takes back.
 	 */
 	async processManualCategoryFollowUp({
 		accountId,
@@ -354,27 +388,41 @@ export class ManualCategoryService {
 		undoId,
 	}: ManualCategoryFollowUpJobData): Promise<void> {
 		if (transactionIds.length === 0) return;
-		const rows = await this.repository.manager.transaction(async (manager) => {
+		const {recheckIds} = await this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
 			const undo = undoId ? await findCorrection(manager, accountId, undoId) : null;
-			if (undo && undo.restored !== null) return [];
-			const counts = await this.contextLoader.loadManualCategoryCounts(accountId, [merchantKey]);
-			const followUp = planManualCategoryFollowUp(counts.get(merchantKey), this.scheduler.isEnabled());
-			if (!followUp) return [];
-			const changed = await this.writeFollowUp(
-				await lockOwnedTransactions(manager, accountId, transactionIds),
-				followUp,
-				whereManualCategoryFollowUpCandidates(manager.createQueryBuilder().update(BankTransaction), {
-					accountId,
-					merchantKey,
-					followUp,
-					transactionIds,
-				}),
-			);
-			if (undo && !undo.replacedAt) await addCorrectedRows(manager, accountId, undo.id, changed);
-			return changed;
+			if (undo && undo.restored !== null) return NO_FOLLOW_UP;
+			if (undo?.replacedAt && (await isMerchantCorrectionOpen(manager, accountId, merchantKey)))
+				return NO_FOLLOW_UP;
+			const followed = await this.writeMerchantFollowUp(manager, accountId, merchantKey, transactionIds);
+			if (undo && !undo.replacedAt) await addCorrectedRows(manager, accountId, undo.id, followed.rows);
+			return followed;
 		});
-		const recheckIds = rows.filter(({role}) => role === 'RECHECKED').map(({transactionId}) => transactionId);
 		if (recheckIds.length > 0) await this.scheduler.enqueueForTransactions(recheckIds);
 	}
+}
+
+function selectTransactionIds(manager: EntityManager): SelectQueryBuilder<BankTransaction> {
+	return manager.getRepository(BankTransaction).createQueryBuilder('transaction').select('transaction.id');
+}
+
+function updateOwnedRows(
+	manager: EntityManager,
+	accountId: string,
+	rows: readonly BankTransaction[],
+	values: Parameters<UpdateQueryBuilder<BankTransaction>['set']>[0],
+): UpdateQueryBuilder<BankTransaction> {
+	return manager
+		.createQueryBuilder()
+		.update(BankTransaction)
+		.set(values)
+		.where('id = ANY(:writtenIds)', {writtenIds: rows.map(({id}) => id)})
+		.andWhere(
+			`"bankAccountId" IN (
+				SELECT bank_account.id FROM bank_accounts bank_account
+				INNER JOIN bank_connections connection ON connection.id = bank_account."bankConnectionId"
+				WHERE connection."accountId" = :accountId
+			)`,
+			{accountId},
+		);
 }

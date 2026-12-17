@@ -12,7 +12,6 @@ import {Account} from '@modules/account/account.entity';
 
 import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
 import {BankTransaction} from '../bank-transaction.entity';
-import type {BulkCategoryFollowUps} from '../categorization/manual-category-follow-up';
 import {ManualCategoryService} from '../categorization/manual-category.service';
 import {lockOwnedTransactions, lockOwnerCorrections} from '../corrections/correction-records';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
@@ -39,7 +38,12 @@ export class BulkCategoryService {
 	): Promise<BankTransactionBulkCategoryPreview> {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
 		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
-		const followUps = await this.manualCategoryService.planBulkCategory(accountId, selected, category);
+		const followUps = await this.manualCategoryService.planBulkCategory(
+			this.repository.manager,
+			accountId,
+			selected,
+			category,
+		);
 		const {transactions, total} = await this.manualCategoryService.findBulkCategoryFollowUps(
 			accountId,
 			followUps,
@@ -71,7 +75,12 @@ export class BulkCategoryService {
 	): Promise<BankTransactionBulkCategoryResult> {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
 		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
-		const followUps = await this.manualCategoryService.planBulkCategory(accountId, selected, category);
+		const followUps = await this.manualCategoryService.planBulkCategory(
+			this.repository.manager,
+			accountId,
+			selected,
+			category,
+		);
 		const followUpRows =
 			scope === 'ALL'
 				? (
@@ -95,7 +104,7 @@ export class BulkCategoryService {
 					manager,
 					accountId,
 					resolved,
-					followUps,
+					category,
 					followUpRows.map(({id}) => id),
 				),
 		);
@@ -107,7 +116,7 @@ export class BulkCategoryService {
 		manager: EntityManager,
 		accountId: Account['id'],
 		selection: ResolvedBulkSelection,
-		followUps: BulkCategoryFollowUps,
+		category: BankTransactionCategory,
 		followUpIds: readonly string[],
 	) {
 		await lockOwnerCorrections(manager, accountId);
@@ -117,7 +126,7 @@ export class BulkCategoryService {
 			accountId,
 			matched.map(({id}) => id),
 		);
-		return this.manualCategoryService.writeBulkCategory(manager, accountId, selected, followUps, followUpIds);
+		return this.manualCategoryService.writeBulkCategory(manager, accountId, selected, category, followUpIds);
 	}
 }
 

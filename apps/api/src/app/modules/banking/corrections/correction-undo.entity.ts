@@ -22,8 +22,9 @@ export class CorrectionUndo {
 	@JoinColumn({name: 'accountId', foreignKeyConstraintName: 'fk_correction_undos_account'})
 	account?: Account;
 
-	@Column({type: 'jsonb'})
-	correction: Correction;
+	/** Null once it can't be undone any more. */
+	@Column({type: 'jsonb', nullable: true})
+	correction: Correction | null;
 
 	/** How many rows the correction changed; a row deleted since is gone from `CorrectionUndoRow` but still counts. */
 	@Column({type: 'integer', default: 0})

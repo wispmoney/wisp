@@ -34,7 +34,12 @@ import {getBankTransactionCashFlowTreatment} from '../bank-transaction-financial
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
-import {lockOwnerCorrections, recordCorrection} from '../corrections/correction-records';
+import {
+	type Correction,
+	leaveRowsOutOfUndo,
+	lockOwnerCorrections,
+	recordCorrection,
+} from '../corrections/correction-records';
 import {findExportedTransactions, toTransactionsCsv} from '../export/transactions-csv';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
@@ -197,7 +202,6 @@ export class BankTransactionService {
 			transaction,
 			category,
 			applyToTransactionIds,
-			(work) => this.writeCorrection(accountId, work),
 		);
 		if (!saved) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
 		const [response] = await this.toResponses(accountId, [transaction]);
@@ -224,7 +228,11 @@ export class BankTransactionService {
 		leftOutOfTotals: boolean,
 	): Promise<BankTransactionResponse> {
 		await this.findOwnedTransaction(accountId, id);
-		await writeLeftOutOfTotals(this.bankTransactionRepository.manager, accountId, [id], leftOutOfTotals);
+		await this.bankTransactionRepository.manager.transaction(async (manager) => {
+			await lockOwnerCorrections(manager, accountId);
+			const changedIds = await writeLeftOutOfTotals(manager, accountId, [id], leftOutOfTotals);
+			await leaveRowsOutOfUndo(manager, accountId, {kind: 'LEFT_OUT_OF_TOTALS'}, changedIds);
+		});
 		return this.findById(accountId, id);
 	}
 
@@ -237,26 +245,12 @@ export class BankTransactionService {
 		selection: BulkSelection,
 		leftOutOfTotals: boolean,
 	): Promise<BankTransactionBulkLeftOutOfTotalsResult> {
-		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		return this.writeCorrection(accountId, async (manager) => {
-			await lockOwnerCorrections(manager, accountId);
-			const selected = await findSelectedTransactions(manager, accountId, resolved);
-			const changedIds = await writeLeftOutOfTotals(
-				manager,
-				accountId,
-				selected.map(({id}) => id),
-				leftOutOfTotals,
-			);
-			return {
-				updated: changedIds.length,
-				undoId: await recordCorrection(
-					manager,
-					accountId,
-					{kind: 'LEFT_OUT_OF_TOTALS', leftOutOfTotals},
-					changedIds.map((transactionId) => ({transactionId})),
-				),
-			};
-		});
+		return this.correctSelection(
+			accountId,
+			selection,
+			{kind: 'LEFT_OUT_OF_TOTALS', leftOutOfTotals},
+			(manager, ids) => writeLeftOutOfTotals(manager, accountId, ids, leftOutOfTotals),
+		);
 	}
 
 	async updateNote(
@@ -282,6 +276,7 @@ export class BankTransactionService {
 		tagIds: readonly string[],
 	): Promise<BankTransactionResponse> {
 		await this.findOwnedTransaction(accountId, id);
+		await this.tagService.assertOwned(accountId, tagIds);
 		await this.bankTransactionRepository.manager.transaction((manager) =>
 			this.tagService.setTransactionTags(manager, accountId, id, tagIds),
 		);
@@ -297,31 +292,42 @@ export class BankTransactionService {
 		selection: BulkSelection,
 		tagId: string,
 	): Promise<BankTransactionBulkTagResult> {
+		await this.tagService.assertOwned(accountId, [tagId]);
+		return this.correctSelection(accountId, selection, {kind: 'TAG', tagId}, (manager, ids) =>
+			this.tagService.tagTransactions(manager, accountId, ids, tagId),
+		);
+	}
+
+	/**
+	 * `write` returns the ids it changed. Takes no sync lease: it writes only columns sync leaves alone, so it never
+	 * waits for a running sync.
+	 */
+	private async correctSelection(
+		accountId: Account['id'],
+		selection: BulkSelection,
+		correction: Correction,
+		write: (manager: EntityManager, transactionIds: readonly string[]) => Promise<string[]>,
+	): Promise<{updated: number; undoId?: string}> {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		return this.writeCorrection(accountId, async (manager) => {
+		// Before any shared lock, so a row that is not the owner's is answered 404 at once.
+		await findSelectedTransactions(this.bankTransactionRepository.manager, accountId, resolved);
+		return this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
 			const selected = await findSelectedTransactions(manager, accountId, resolved);
-			const taggedIds = await this.tagService.tagTransactions(
+			const changedIds = await write(
 				manager,
-				accountId,
 				selected.map(({id}) => id),
-				tagId,
 			);
 			return {
-				updated: taggedIds.length,
+				updated: changedIds.length,
 				undoId: await recordCorrection(
 					manager,
 					accountId,
-					{kind: 'TAG', tagId},
-					taggedIds.map((transactionId) => ({transactionId})),
+					correction,
+					changedIds.map((transactionId) => ({transactionId})),
 				),
 			};
 		});
-	}
-
-	/** Takes no sync lease: each of these writes only its own columns, so it never waits for a running sync. */
-	private writeCorrection<T>(accountId: Account['id'], work: (manager: EntityManager) => Promise<T>): Promise<T> {
-		return this.accountHistoryWriter.write(accountId, {}, ({manager}) => work(manager));
 	}
 
 	private async findOwnedTransaction(accountId: Account['id'], id: BankTransaction['id']) {

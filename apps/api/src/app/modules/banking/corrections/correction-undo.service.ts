@@ -1,6 +1,6 @@
 import {InjectQueue} from '@nestjs/bullmq';
 import {Injectable, Logger, NotFoundException, OnModuleInit} from '@nestjs/common';
-import type {BankTransactionCategory, BankTransactionUndoResult} from '@wisp/contracts';
+import type {BankTransactionUndoResult} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {DataSource, EntityManager} from 'typeorm';
 
@@ -78,8 +78,16 @@ export class CorrectionUndoService implements OnModuleInit {
 				const answeredMeanwhile = this.answered(undo);
 				if (answeredMeanwhile) return {result: answeredMeanwhile, waitingIds: []};
 				const restored = await restoreRows(manager, ownerId, undo);
-				await manager.delete(CorrectionUndoRow, {undoId});
-				await manager.update(CorrectionUndo, {id: undoId, accountId: ownerId}, {restored: restored.count});
+				await manager.query(
+					`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
+					WHERE undo."id" = recorded."undoId" AND undo."id" = $1 AND undo."accountId" = $2`,
+					[undoId, ownerId],
+				);
+				await manager.update(
+					CorrectionUndo,
+					{id: undoId, accountId: ownerId},
+					{restored: restored.count, correction: null},
+				);
 				return {result: toResult(undo.changed, restored.count), waitingIds: restored.waitingIds};
 			},
 		);
@@ -97,6 +105,10 @@ export class CorrectionUndoService implements OnModuleInit {
 		await this.dataSource.query(
 			`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
 			WHERE undo."id" = recorded."undoId" AND undo."createdAt" <= $1`,
+			[new Date(now - UNDO_WINDOW_MS)],
+		);
+		await this.dataSource.query(
+			`UPDATE "correction_undos" SET "correction" = NULL WHERE "createdAt" <= $1 AND "correction" IS NOT NULL`,
 			[new Date(now - UNDO_WINDOW_MS)],
 		);
 		await this.dataSource.query(`DELETE FROM "correction_undos" WHERE "createdAt" <= $1`, [
@@ -142,39 +154,54 @@ async function restoreRows(
 	ownerId: Account['id'],
 	{id: undoId, correction}: CorrectionUndo,
 ): Promise<Restored> {
-	const recorded = await manager.findBy(CorrectionUndoRow, {undoId});
+	const recorded = await manager
+		.getRepository(CorrectionUndoRow)
+		.createQueryBuilder('recorded')
+		.innerJoin('recorded.undo', 'undo')
+		.where('recorded.undoId = :undoId AND undo.accountId = :ownerId', {undoId, ownerId})
+		.getMany();
 	const rows = await lockOwnedTransactions(
 		manager,
 		ownerId,
 		recorded.map(({transactionId}) => transactionId),
 	);
-	if (correction.kind === 'CATEGORY') return restoreCategories(manager, undoId, correction.category, recorded, rows);
+	if (correction!.kind === 'CATEGORY') return restoreCategories(manager, ownerId, undoId, recorded, rows);
 	const ids = rows.map(({id}) => id);
-	if (correction.kind === 'TAG') {
+	if (correction!.kind === 'TAG') {
 		const [removed] = await manager.query<[unknown[], number]>(
-			`DELETE FROM "bank_transaction_tags" WHERE "tagId" = $1 AND "transactionId" = ANY($2::uuid[])
-			RETURNING "transactionId"`,
-			[correction.tagId, ids],
+			`DELETE FROM "bank_transaction_tags" tagged USING "tags" tag
+			WHERE tag."id" = tagged."tagId" AND tag."id" = $1 AND tag."accountId" = $3
+				AND tagged."transactionId" = ANY($2::uuid[])
+			RETURNING tagged."transactionId"`,
+			[correction!.tagId, ids, ownerId],
 		);
 		return {count: removed.length, waitingIds: []};
 	}
 	const [counted] = await manager.query<[unknown[], number]>(
-		`UPDATE "bank_transactions" SET "leftOutOfTotals" = NOT $1::boolean
-		WHERE "id" = ANY($2::uuid[]) AND "leftOutOfTotals" = $1 RETURNING "id"`,
-		[correction.leftOutOfTotals, ids],
+		`UPDATE "bank_transactions" transaction SET "leftOutOfTotals" = NOT $1::boolean
+		WHERE transaction."id" = ANY($2::uuid[]) AND transaction."leftOutOfTotals" = $1
+			AND ${ownedRowSql('transaction', '$3')}
+		RETURNING transaction."id"`,
+		[correction!.leftOutOfTotals, ids, ownerId],
 	);
 	return {count: counted.length, waitingIds: []};
 }
 
+function ownedRowSql(alias: string, ownerId: string): string {
+	return `${alias}."bankAccountId" IN (SELECT bank_account."id" FROM "bank_accounts" bank_account
+		JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+		WHERE connection."accountId" = ${ownerId})`;
+}
+
 async function restoreCategories(
 	manager: EntityManager,
+	ownerId: Account['id'],
 	undoId: string,
-	category: BankTransactionCategory,
 	recorded: readonly CorrectionUndoRow[],
 	rows: readonly BankTransaction[],
 ): Promise<Restored> {
 	const recordedById = new Map(recorded.map((row) => [row.transactionId, row]));
-	const asLeft = rows.filter((row) => isAsLeft(row, recordedById.get(row.id)!, category));
+	const asLeft = rows.filter((row) => isAsLeft(row, recordedById.get(row.id)!));
 	const inputChangedIds = asLeft
 		.filter((row) => createBankTransactionCategorizationInputHash(row) !== recordedById.get(row.id)!.inputHash)
 		.map(({id}) => id);
@@ -184,8 +211,9 @@ async function restoreCategories(
 		FROM "correction_undo_rows" recorded
 		CROSS JOIN LATERAL jsonb_populate_record(NULL::"bank_transactions", recorded."before") earlier
 		WHERE recorded."undoId" = $1 AND recorded."transactionId" = current."id" AND current."id" = ANY($2::uuid[])
+			AND ${ownedRowSql('current', '$4')}
 		RETURNING current."id", current."categoryStatus"`,
-		[undoId, asLeft.map(({id}) => id), inputChangedIds],
+		[undoId, asLeft.map(({id}) => id), inputChangedIds, ownerId],
 	);
 	return {
 		count: restored.length,
@@ -199,7 +227,7 @@ async function restoreCategories(
  * Whether nothing but the correction decided the row's category. The model's answer to a row the correction sent back to
  * it is part of the correction; a transfer or exchange recognized since is not.
  */
-function isAsLeft(row: BankTransaction, {role, before}: CorrectionUndoRow, category: BankTransactionCategory): boolean {
+function isAsLeft(row: BankTransaction, {role, category, before}: CorrectionUndoRow): boolean {
 	if (
 		row.ownTransferEvidence !== before!.ownTransferEvidence ||
 		row.financialEventType !== before!.financialEventType

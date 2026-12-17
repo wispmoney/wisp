@@ -11,7 +11,7 @@ export class AddCorrectionUndos20261217090000 implements MigrationInterface {
 			CREATE TABLE IF NOT EXISTS "correction_undos" (
 				"id" uuid NOT NULL DEFAULT uuid_generate_v4(),
 				"accountId" uuid NOT NULL,
-				"correction" jsonb NOT NULL,
+				"correction" jsonb,
 				"changed" integer NOT NULL DEFAULT 0,
 				"restored" integer,
 				"replacedAt" TIMESTAMP WITH TIME ZONE,
@@ -31,6 +31,7 @@ export class AddCorrectionUndos20261217090000 implements MigrationInterface {
 				"undoId" uuid NOT NULL,
 				"transactionId" uuid NOT NULL,
 				"role" varchar(16),
+				"category" varchar(64),
 				"inputHash" varchar(64),
 				"before" jsonb,
 				CONSTRAINT "pk_correction_undo_rows" PRIMARY KEY ("undoId", "transactionId"),

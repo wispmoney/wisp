@@ -189,7 +189,6 @@ export class CategorizationRowStore {
 			.andWhere(modelCategorizableSql());
 	}
 
-	/** Only the rows the worker still holds by its own claim. */
 	private heldUpdate(values: CategoryFieldsUpdate, batch: readonly ClaimedTransaction[]) {
 		return this.guardedUpdate(values, claimedInputs(batch)).andWhere(
 			`"categoryStatus" = 'PROCESSING' AND ("id", "categoryUpdatedAt") IN (

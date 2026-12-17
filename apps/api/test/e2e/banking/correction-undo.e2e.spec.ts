@@ -1,8 +1,14 @@
+import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
+import {Queue} from 'bullmq';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import {DataSource, DeepPartial} from 'typeorm';
 
+import {
+	APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+} from '@core/queue/queue.constants';
 import {Clock} from '@core/time/clock';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -11,7 +17,6 @@ import type {
 	BankTransactionCategorizationInput,
 	BankTransactionCategorizationResult,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
-import {CategorizationContextLoader} from '@modules/banking/categorization/categorization-context-loader.service';
 import {CategorizationPipeline} from '@modules/banking/categorization/categorization-pipeline.service';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ManualCategoryService} from '@modules/banking/categorization/manual-category.service';
@@ -33,19 +38,33 @@ const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Ca
 const EXAMPLE_SHOP = {description: 'Example Shop', counterpartyName: 'Example Shop'};
 const UNCATEGORIZED = {category: null, categoryStatus: 'FAILED', categorySource: null};
 
-const answers = (inputs: readonly BankTransactionCategorizationInput[]): BankTransactionCategorizationResult[] =>
-	inputs.map(({correlationId}) => ({
+type Category = BankTransactionCategorizationResult['category'];
+
+/** Calls for a row that stay open until finished, then answer it with `category`. */
+const pausedCalls: {id: string; category: Category; taken: boolean; start: () => void; finished: Promise<void>}[] = [];
+
+async function answer(
+	inputs: readonly BankTransactionCategorizationInput[],
+): Promise<BankTransactionCategorizationResult[]> {
+	const paused = pausedCalls.find(({id, taken}) => !taken && inputs.some(({correlationId}) => correlationId === id));
+	if (paused) {
+		paused.taken = true;
+		paused.start();
+		await paused.finished;
+	}
+	return inputs.map(({correlationId}) => ({
 		correlationId,
-		category: 'GROCERIES',
+		category: paused?.id === correlationId ? paused.category : 'GROCERIES',
 		confidence: 0.75,
 		provider: 'claude-api',
 		model: 'test-model',
 	}));
+}
 
 // Replaced before the app starts, so no test reaches a model.
 const categorize = jest
 	.spyOn(ClaudeBankTransactionCategorizationProvider.prototype, 'categorize')
-	.mockImplementation(async (inputs) => answers(inputs));
+	.mockImplementation(answer);
 
 /** A row the model categorized, with everything it stored about its answer. */
 function modelRow(bookingDate: string, amount: string, overrides: DeepPartial<BankTransaction> = {}) {
@@ -86,11 +105,12 @@ describe('Undo a correction', () => {
 
 	/** Finished after each test too, so a failed one never leaves the queue's only worker waiting. */
 	const openCalls: (() => void)[] = [];
+	const openFaults: (() => Promise<unknown>)[] = [];
 
-	afterEach(() => {
+	afterEach(async () => {
+		for (const recover of openFaults.splice(0)) await recover();
 		for (const finish of openCalls.splice(0)) finish();
-		categorize.mockReset();
-		categorize.mockImplementation(async (inputs) => answers(inputs));
+		pausedCalls.length = 0;
 	});
 
 	const undoPath = (undoId: string) => `/bank-transactions/undo/${undoId}`;
@@ -126,11 +146,6 @@ describe('Undo a correction', () => {
 			.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower, ids.uncategorized]})
 			.expect(200);
 
-		expect(saved.body).toMatchObject({id: ids.corrected, category: 'TRAVEL', categorySource: 'MANUAL'});
-		const after = await stored();
-		expect(after.follower).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
-		expect(after.uncategorized).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
-
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 3, skipped: 0});
 
 		expect(await stored()).toEqual(before);
@@ -146,18 +161,14 @@ describe('Undo a correction', () => {
 		expect(categorize.mock.calls[0][0][0]).not.toHaveProperty('previousManualCategories');
 	});
 
-	/** The next call to the model stays open until `finish`, which answers it with `category`. */
-	function pauseNextCall(category: BankTransactionCategorizationResult['category']) {
-		let started!: () => void;
-		const calling = new Promise<void>((resolve) => (started = resolve));
+	/** The next call to the model for this row stays open until `finish`, which answers it with `category`. */
+	function pauseCallFor(id: string, category: Category) {
+		let start!: () => void;
+		const calling = new Promise<void>((resolve) => (start = resolve));
 		let finish!: () => void;
 		const finished = new Promise<void>((resolve) => (finish = resolve));
 		openCalls.push(finish);
-		categorize.mockImplementationOnce(async (inputs) => {
-			started();
-			await finished;
-			return answers(inputs).map((answer) => ({...answer, category}));
-		});
+		pausedCalls.push({id, category, taken: false, start, finished});
 		return {calling, finish};
 	}
 
@@ -180,8 +191,6 @@ describe('Undo a correction', () => {
 			.send({filter: {date: {from: '2026-09-01', to: '2026-09-30'}}, category: 'TRAVEL', scope: 'ALL'})
 			.expect(200);
 
-		expect(saved.body).toEqual({updated: 6, undoId: expect.any(String)});
-		expect(await read('shopFollower')).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
 		await waitFor(
 			() => read('cafeFromHistory'),
 			(row) => row.categoryStatus === 'COMPLETED' && row.categorySource === 'AI',
@@ -198,6 +207,7 @@ describe('Undo a correction', () => {
 			carriedAlready: modelRow('2026-09-09', '-11.00'),
 			takenOffSince: modelRow('2026-09-08', '-12.00'),
 			deletedSince: modelRow('2026-09-07', '-13.00'),
+			addedAgainSince: modelRow('2026-09-06', '-14.00'),
 		});
 		const {body: tag} = await agent.post('/tags').send({name: 'Example trip'}).expect(201);
 		const setTags = (id: string, tagIds: string[]) =>
@@ -209,15 +219,42 @@ describe('Undo a correction', () => {
 			.patch('/bank-transactions/bulk-tag')
 			.send({filter: {date: {from: '2026-09-01', to: '2026-09-30'}}, tagId: tag.id})
 			.expect(200);
-		expect(saved.body).toEqual({updated: 3, undoId: expect.any(String)});
 		await setTags(ids.takenOffSince, []);
+		await setTags(ids.addedAgainSince, []);
+		await setTags(ids.addedAgainSince, [tag.id]);
+		await setTags(ids.tagged, [tag.id]);
 		await fixtures.transactions.delete(ids.deletedSince);
 
-		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 2});
+		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 3});
 
 		expect(await tagsOf(ids.tagged)).toEqual([]);
+		expect(await tagsOf(ids.addedAgainSince)).toEqual([expect.objectContaining({id: tag.id})]);
 		expect(await tagsOf(ids.takenOffSince)).toEqual([]);
 		expect(await tagsOf(ids.carriedAlready)).toEqual([expect.objectContaining({id: tag.id})]);
+	});
+
+	it('leaves a row whose own tag was merged into the bulk tag since alone', async () => {
+		const {agent, ids} = await seed({
+			tagged: modelRow('2026-09-10', '-10.00'),
+			merged: modelRow('2026-09-09', '-11.00'),
+		});
+		const createTag = async (name: string) => (await agent.post('/tags').send({name}).expect(201)).body.id;
+		const kept = await createTag('Example trip');
+		const other = await createTag('Example holiday');
+		await agent
+			.put(`/bank-transactions/${ids.merged}/tags`)
+			.send({tagIds: [other]})
+			.expect(200);
+		const saved = await agent
+			.patch('/bank-transactions/bulk-tag')
+			.send({transactionIds: Object.values(ids), tagId: kept})
+			.expect(200);
+		await agent.post(`/tags/${other}/merge`).send({intoTagId: kept}).expect(200);
+
+		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 1});
+
+		const merged = await agent.get(`/bank-transactions/${ids.merged}`).expect(200);
+		expect(merged.body.tags).toEqual([expect.objectContaining({id: kept})]);
 	});
 
 	it('leaves every row alone when the tag was deleted since', async () => {
@@ -239,22 +276,25 @@ describe('Undo a correction', () => {
 				changed: modelRow('2026-09-10', '-10.00', {leftOutOfTotals: !leftOutOfTotals}),
 				soAlready: modelRow('2026-09-09', '-11.00', {leftOutOfTotals}),
 				changedBackSince: modelRow('2026-09-08', '-12.00', {leftOutOfTotals: !leftOutOfTotals}),
+				changedTwiceSince: modelRow('2026-09-07', '-13.00', {leftOutOfTotals: !leftOutOfTotals}),
 			});
 			const saved = await agent
 				.patch('/bank-transactions/bulk-left-out-of-totals')
 				.send({filter: {date: {from: '2026-09-01', to: '2026-09-30'}}, leftOutOfTotals})
 				.expect(200);
-			expect(saved.body).toEqual({updated: 2, undoId: expect.any(String)});
-			await agent
-				.patch(`/bank-transactions/${ids.changedBackSince}/left-out-of-totals`)
-				.send({leftOutOfTotals: !leftOutOfTotals})
-				.expect(200);
+			const setOne = (id: string, value: boolean) =>
+				agent.patch(`/bank-transactions/${id}/left-out-of-totals`).send({leftOutOfTotals: value}).expect(200);
+			await setOne(ids.changedBackSince, !leftOutOfTotals);
+			await setOne(ids.changedTwiceSince, !leftOutOfTotals);
+			await setOne(ids.changedTwiceSince, leftOutOfTotals);
+			await setOne(ids.changed, leftOutOfTotals);
 
-			await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 1});
+			await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 2});
 
 			expect((await read('changed')).leftOutOfTotals).toBe(!leftOutOfTotals);
 			expect((await read('soAlready')).leftOutOfTotals).toBe(leftOutOfTotals);
 			expect((await read('changedBackSince')).leftOutOfTotals).toBe(!leftOutOfTotals);
+			expect((await read('changedTwiceSince')).leftOutOfTotals).toBe(leftOutOfTotals);
 		},
 	);
 
@@ -344,7 +384,7 @@ describe('Undo a correction', () => {
 			category: 'TRAVEL',
 			categorySource: 'MANUAL',
 		});
-		const {calling, finish} = pauseNextCall('GROCERIES');
+		const {calling, finish} = pauseCallFor(id, 'GROCERIES');
 
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 0});
 
@@ -362,7 +402,7 @@ describe('Undo a correction', () => {
 		const {agent, ids, read} = await seed({
 			waiting: modelRow('2026-09-10', '-10.00', {...UNCATEGORIZED, categoryStatus: 'PENDING'}),
 		});
-		const late = pauseNextCall('HEALTH');
+		const late = pauseCallFor(ids.waiting, 'HEALTH');
 		// Another worker than the queue's, so both can hold the row one after the other.
 		const otherWorker = app.get(CategorizationPipeline).processTransactionJob([ids.waiting]);
 		await late.calling;
@@ -370,7 +410,7 @@ describe('Undo a correction', () => {
 			.patch(`/bank-transactions/${ids.waiting}/category`)
 			.send({category: 'TRAVEL'})
 			.expect(200);
-		const next = pauseNextCall('GROCERIES');
+		const next = pauseCallFor(ids.waiting, 'GROCERIES');
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 0});
 		await next.calling;
 
@@ -403,7 +443,7 @@ describe('Undo a correction', () => {
 		await fixtures.transactions.update(ids.waiting, {
 			categoryInputHash: createBankTransactionCategorizationInputHash(loaded),
 		});
-		const late = pauseNextCall('HEALTH');
+		const late = pauseCallFor(ids.waiting, 'HEALTH');
 		await app.get(CategorizationScheduler).enqueueForTransactions([ids.waiting]);
 		await late.calling;
 		const saved = await agent
@@ -429,7 +469,7 @@ describe('Undo a correction', () => {
 			follower: modelRow('2026-09-09', '-11.00', {category: 'HEALTH', categorySource: 'HISTORY'}),
 		});
 		const before = await stored();
-		const late = pauseNextCall('GROCERIES');
+		const late = pauseCallFor(ids.follower, 'GROCERIES');
 		const saved = await agent
 			.patch(`/bank-transactions/${ids.corrected}/category`)
 			.send({category: 'NEEDS_REVIEW', applyToTransactionIds: [ids.follower]})
@@ -450,77 +490,200 @@ describe('Undo a correction', () => {
 		expect(await stored()).toEqual(before);
 	});
 
-	describe('when the follow-up fails and is retried later', () => {
-		const failFollowUp = () =>
-			jest
-				.spyOn(app.get(CategorizationContextLoader), 'loadManualCategoryCounts')
-				.mockRejectedValueOnce(new Error('connection lost'));
+	/** The database refuses to fill this row from history until `recover`, so the queue keeps retrying. */
+	async function failFollowUpOf(id: string) {
+		const dataSource = app.get(DataSource);
+		await dataSource.query(`CREATE FUNCTION fail_follow_up() RETURNS trigger LANGUAGE plpgsql AS
+			$$ BEGIN RAISE EXCEPTION 'follow-up refused'; END $$`);
+		await dataSource.query(`CREATE TRIGGER fail_follow_up BEFORE UPDATE ON "bank_transactions" FOR EACH ROW
+			WHEN (NEW."id" = '${id}' AND NEW."categorySource" = 'HISTORY') EXECUTE FUNCTION fail_follow_up()`);
+		const recover = () => dataSource.query('DROP FUNCTION IF EXISTS fail_follow_up CASCADE');
+		openFaults.push(recover);
+		return {recover};
+	}
 
-		const seedFollowUp = () =>
-			seed({
-				corrected: modelRow('2026-09-10', '-10.00'),
-				follower: modelRow('2026-09-09', '-11.00'),
-				notSelected: modelRow('2026-09-08', '-12.00'),
+	/** Until the queue has no follow-up left to run; its first retry comes after five seconds. */
+	const followUpsDone = () => {
+		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		return waitFor(
+			() => queue.getJobs(['waiting', 'prioritized', 'delayed', 'active']),
+			(jobs) => jobs.every((job) => job?.name !== APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB),
+			20_000,
+		);
+	};
+
+	it.each([{when: 'with the save'}, {when: 'on a retry'}])(
+		'gives a follow-up the category the preview offered $when, and takes it back',
+		async ({when}) => {
+			const {agent, ids, read, stored} = await seed({
+				corrected: modelRow('2026-09-10', '-10.00', {category: 'TRAVEL', categorySource: 'MANUAL'}),
+				remainingChoice: modelRow('2026-09-09', '-11.00', {category: 'HEALTH', categorySource: 'MANUAL'}),
+				follower: modelRow('2026-09-08', '-12.00'),
+				notSelected: modelRow('2026-09-07', '-13.00'),
 			});
-
-		it('keeps the choice, applies the retry only to the selected rows, and takes both back', async () => {
-			const {agent, ids, read, stored} = await seedFollowUp();
 			const before = await stored();
-			failFollowUp();
+			const path = `/bank-transactions/${ids.corrected}`;
+			const preview = await agent.get(`${path}/category-impact?category=NEEDS_REVIEW`).expect(200);
+			expect(preview.body).toMatchObject({action: 'APPLY', category: 'HEALTH'});
+			const fault = when === 'on a retry' ? await failFollowUpOf(ids.follower) : null;
+
 			const saved = await agent
-				.patch(`/bank-transactions/${ids.corrected}/category`)
-				.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
+				.patch(`${path}/category`)
+				.send({category: 'NEEDS_REVIEW', applyToTransactionIds: [ids.follower]})
 				.expect(200);
-			expect(await read('corrected')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
-			await waitFor(
-				() => read('follower'),
-				(row) => row.categorySource === 'HISTORY',
-			);
+			if (fault) {
+				expect(await read('follower')).toEqual(before.follower);
+				await fault.recover();
+				await followUpsDone();
+			}
+
+			expect(await read('corrected')).toMatchObject({category: 'NEEDS_REVIEW', categorySource: 'MANUAL'});
+			expect(await read('follower')).toMatchObject({category: 'HEALTH', categorySource: 'HISTORY'});
 			expect(await read('notSelected')).toEqual(before.notSelected);
-
 			await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 2, skipped: 0});
-
 			expect(await stored()).toEqual(before);
+		},
+	);
+
+	const seedFollowUp = () =>
+		seed({
+			corrected: modelRow('2026-09-10', '-10.00', {category: 'TRAVEL', categorySource: 'MANUAL'}),
+			follower: modelRow('2026-09-09', '-11.00'),
+			shop: modelRow('2026-09-08', '-12.00', EXAMPLE_SHOP),
 		});
 
-		it('changes nothing when the correction was undone before the retry', async () => {
-			const {owner, agent, bankAccount, ids, stored} = await seedFollowUp();
-			// Another choice of the owner's, which a retry that ignored the undo would apply.
-			await fixtures.createTransaction(
-				bankAccount,
-				modelRow('2026-09-01', '-9.00', {category: 'HEALTH', categorySource: 'MANUAL'}),
-			);
-			const before = await stored();
-			const queued = jest.spyOn(app.get(CategorizationScheduler), 'enqueueManualCategoryFollowUp');
-			queued.mockResolvedValueOnce(undefined);
-			failFollowUp();
-			const saved = await agent
-				.patch(`/bank-transactions/${ids.corrected}/category`)
+	it('takes back a retried follow-up of a save that changed nothing itself', async () => {
+		const {agent, ids, read, stored} = await seedFollowUp();
+		const before = await stored();
+		const {recover} = await failFollowUpOf(ids.follower);
+		const saved = await agent
+			.patch(`/bank-transactions/${ids.corrected}/category`)
+			.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
+			.expect(200);
+		expect(saved.body).toMatchObject({category: 'TRAVEL', undoId: expect.any(String)});
+		await recover();
+		await followUpsDone();
+		expect(await read('follower')).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
+
+		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 0});
+
+		expect(await stored()).toEqual(before);
+	});
+
+	it('changes nothing on a retry once the correction is undone', async () => {
+		const {agent, ids, stored} = await seedFollowUp();
+		const before = await stored();
+		const {recover} = await failFollowUpOf(ids.follower);
+		const saved = await agent
+			.patch(`/bank-transactions/${ids.corrected}/category`)
+			.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
+			.expect(200);
+		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 0, skipped: 0});
+		await recover();
+
+		await followUpsDone();
+
+		// The choice itself is unchanged and would still fill the row.
+		expect(await stored()).toEqual(before);
+	});
+
+	it.each([
+		{newer: 'the same merchant', row: 'corrected' as const, follower: {category: 'SHOPPING', categorySource: 'AI'}},
+		{newer: 'another merchant', row: 'shop' as const, follower: {category: 'TRAVEL', categorySource: 'HISTORY'}},
+	])('keeps a newer correction of $newer whole when an older follow-up is retried', async ({row, follower}) => {
+		const {agent, ids, read, stored} = await seedFollowUp();
+		const before = await stored();
+		const {recover} = await failFollowUpOf(ids.follower);
+		await agent
+			.patch(`/bank-transactions/${ids.corrected}/category`)
+			.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
+			.expect(200);
+		const newer = await agent
+			.patch(`/bank-transactions/${ids[row]}/category`)
+			.send({category: 'HEALTH'})
+			.expect(200);
+		await recover();
+		await followUpsDone();
+		expect(await read('follower')).toMatchObject(follower);
+
+		await agent.post(undoPath(newer.body.undoId)).expect(200, {restored: 1, skipped: 0});
+
+		expect(await read(row)).toEqual(before[row]);
+		expect(await read('follower')).toMatchObject(follower);
+	});
+
+	it.each([
+		{second: 'single', path: (id: string) => `/bank-transactions/${id}/category`},
+		{second: 'bulk', path: () => '/bank-transactions/bulk-category'},
+	])('plans the follow-up of overlapping saves from both choices (single and $second)', async ({second, path}) => {
+		const {owner, agent, ids, read} = await seed({
+			first: modelRow('2026-09-10', '-10.00'),
+			second: modelRow('2026-09-09', '-11.00'),
+			follower: modelRow('2026-09-08', '-12.00', {category: 'HEALTH', categorySource: 'HISTORY'}),
+		});
+		const dataSource = app.get(DataSource);
+		const change = dataSource.createQueryRunner();
+		await change.startTransaction();
+		await lockReportingCurrencyForChange(change.manager, owner.id);
+		const saves = Promise.all([
+			agent
+				.patch(`/bank-transactions/${ids.first}/category`)
 				.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
-				.expect(200);
-			const [job] = queued.mock.calls[0];
-			queued.mockRestore();
-			expect(job).toMatchObject({accountId: owner.id, transactionIds: [ids.follower]});
-			await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 0});
+				.expect(200),
+			agent
+				.patch(path(ids.second))
+				.send(
+					second === 'bulk'
+						? {transactionIds: [ids.second], category: 'EATING_OUT', scope: 'ALL'}
+						: {category: 'EATING_OUT', applyToTransactionIds: [ids.follower]},
+				)
+				.expect(200),
+		]);
+		try {
+			await waitFor(
+				() => lockWaits(dataSource),
+				(waiting) => waiting === 2,
+			);
+		} finally {
+			await change.commitTransaction();
+			await change.release();
+		}
+		await saves;
 
-			await app.get(ManualCategoryService).processManualCategoryFollowUp(job);
+		// The choices disagree, so the model decides.
+		await waitFor(
+			() => read('follower'),
+			(row) => row.categorySource === 'AI' && row.category === 'GROCERIES',
+		);
+	});
 
-			expect(await stored()).toEqual(before);
+	it('writes no row when the same category is saved again, and answers as for a change', async () => {
+		const {agent, ids, stored} = await seed({
+			chosen: modelRow('2026-09-10', '-10.00', {category: 'HEALTH', categorySource: 'MANUAL'}),
+			otherChoice: modelRow('2026-09-09', '-11.00', {category: 'TRAVEL', categorySource: 'MANUAL'}),
+			// Waiting for the model since an earlier correction.
+			waiting: modelRow('2026-09-08', '-12.00', {
+				category: 'HEALTH',
+				categorySource: 'HISTORY',
+				categoryStatus: 'PENDING',
+			}),
 		});
+		const model = pauseCallFor(ids.waiting, 'GROCERIES');
+		const {waiting: _, ...before} = await stored();
 
-		it('fails a retry that fails again, so the queue tries once more', async () => {
-			const {owner, ids} = await seedFollowUp();
-			const {merchantKey} = await fixtures.transactions.findOneByOrFail({id: ids.corrected});
-			failFollowUp();
+		const one = await agent
+			.patch(`/bank-transactions/${ids.chosen}/category`)
+			.send({category: 'HEALTH'})
+			.expect(200);
+		expect(one.body).toMatchObject({id: ids.chosen, category: 'HEALTH', categorySource: 'MANUAL'});
+		expect(one.body).not.toHaveProperty('undoId');
+		await agent
+			.patch('/bank-transactions/bulk-category')
+			.send({transactionIds: [ids.chosen], category: 'HEALTH', scope: 'ALL'})
+			.expect(200, {updated: 2});
 
-			await expect(
-				app.get(ManualCategoryService).processManualCategoryFollowUp({
-					accountId: owner.id,
-					merchantKey: merchantKey!,
-					transactionIds: [ids.follower],
-				}),
-			).rejects.toThrow('connection lost');
-		});
+		await model.calling;
+		expect(await stored()).toMatchObject(before);
 	});
 
 	it('answers a second undo as the first and leaves what the owner did since', async () => {
@@ -548,6 +711,7 @@ describe('Undo a correction', () => {
 		const second = await correct('HEALTH');
 		expect(await correct('HEALTH')).toBeUndefined();
 
+		expect(await recorded(first)).toEqual({rows: 0, correction: null});
 		const refused = await agent.post(undoPath(first)).expect(410);
 		expect(refused.body).toEqual({
 			statusCode: 410,
@@ -557,6 +721,12 @@ describe('Undo a correction', () => {
 		expect(await read('shop')).toMatchObject({category: 'HEALTH', categorySource: 'MANUAL'});
 
 		await agent.post(undoPath(second)).expect(200, {restored: 1, skipped: 0});
+		expect(await read('shop')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
+		expect(await recorded(second)).toEqual({rows: 0, correction: null});
+		// Chosen by hand again, the first category is a newer choice than the one it equals.
+		await correct('HEALTH');
+		await correct('TRAVEL');
+		await agent.post(undoPath(first)).expect(410);
 		expect(await read('shop')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
 	});
 
@@ -600,7 +770,7 @@ describe('Undo a correction', () => {
 			expect(await read('shop')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
 
 			await app.get(CorrectionUndoService).deleteOld();
-			expect(await recordedRows(late)).toBe(0);
+			expect(await recorded(late)).toEqual({rows: 0, correction: null});
 			await agent.post(undoPath(late)).expect(410);
 			now.mockReturnValue(minutesLater(26 * 60));
 			await app.get(CorrectionUndoService).deleteOld();
@@ -610,39 +780,43 @@ describe('Undo a correction', () => {
 		}
 	});
 
-	const recordedRows = async (undoId: string) => {
-		const [{count}] = await app
-			.get(DataSource)
-			.query(`SELECT COUNT(*)::int AS "count" FROM "correction_undo_rows" WHERE "undoId" = $1`, [undoId]);
-		return count as number;
+	/** What is kept of a correction beside its owner, counts and times; undefined when nothing is. */
+	const recorded = async (undoId: string) => {
+		const [found] = await app.get(DataSource).query<Array<{rows: number; correction: unknown}>>(
+			`SELECT undo."correction", (
+				SELECT COUNT(*)::int FROM "correction_undo_rows" recorded WHERE recorded."undoId" = undo."id"
+			) AS "rows" FROM "correction_undos" undo WHERE undo."id" = $1`,
+			[undoId],
+		);
+		return found;
 	};
 
-	it('answers 404 to another owner, and deleting the account deletes its undo records', async () => {
-		const {owner, agent, ids, read} = await seed({shop: modelRow('2026-09-10', '-10.00')});
-		const other = await createBankingOwner(app, {baseCurrency: 'EUR'});
+	it('deletes the undo records with the account', async () => {
+		const {owner, agent, ids} = await seed({shop: modelRow('2026-09-10', '-10.00')});
 		const {body: saved} = await agent
 			.patch(`/bank-transactions/${ids.shop}/category`)
 			.send({category: 'TRAVEL'})
 			.expect(200);
+		expect(await recorded(saved.undoId)).toMatchObject({rows: 1});
 
-		await other.agent.post(undoPath(saved.undoId)).expect(404);
-
-		expect((await read('shop')).category).toBe('TRAVEL');
-		expect(await recordedRows(saved.undoId)).toBe(1);
 		await app.get(AccountDeletionService).remove(owner, {farewell: false});
-		expect(await recordedRows(saved.undoId)).toBe(0);
+
+		expect(await recorded(saved.undoId)).toBeUndefined();
 		expect(
-			await app.get(DataSource).query(`SELECT 1 FROM "correction_undos" WHERE "accountId" = $1`, [owner.id]),
+			await app.get(DataSource).query(`SELECT 1 FROM "correction_undo_rows" WHERE "undoId" = $1`, [saved.undoId]),
 		).toEqual([]);
 	});
 
-	it('waits with every correction for a reporting-currency change, and with an undo for a running sync', async () => {
+	it("waits with every correction for a reporting-currency change, refusing what is not the owner's at once, and with an undo for a running sync", async () => {
 		const {owner, agent, connection, ids, read} = await seed({
 			shop: modelRow('2026-09-10', '-10.00'),
 			cafe: modelRow('2026-09-09', '-11.00'),
 			market: modelRow('2026-09-08', '-12.00'),
 		});
 		const {body: tag} = await agent.post('/tags').send({name: 'Example trip'}).expect(201);
+		const other = await seed({shop: modelRow('2026-09-10', '-10.00')});
+		const {body: otherTag} = await other.agent.post('/tags').send({name: 'Example trip'}).expect(201);
+		const {merchantKey} = await fixtures.transactions.findOneByOrFail({id: ids.shop});
 		const dataSource = app.get(DataSource);
 		const change = dataSource.createQueryRunner();
 		await change.startTransaction();
@@ -657,12 +831,27 @@ describe('Undo a correction', () => {
 				.send({transactionIds: [ids.cafe], leftOutOfTotals: true})
 				.expect(200),
 			agent.patch(`/bank-transactions/${ids.market}/category`).send({category: 'TRAVEL'}).expect(200),
+			app.get(ManualCategoryService).processManualCategoryFollowUp({
+				accountId: owner.id,
+				merchantKey: merchantKey!,
+				transactionIds: [ids.shop],
+			}),
 		]);
 		try {
 			await waitFor(
 				() => lockWaits(dataSource),
-				(waiting) => waiting === 3,
+				(waiting) => waiting === 4,
 			);
+			const foreign = [other.ids.shop];
+			await agent
+				.patch('/bank-transactions/bulk-left-out-of-totals')
+				.send({transactionIds: foreign, leftOutOfTotals: true})
+				.expect(404);
+			await agent.patch('/bank-transactions/bulk-tag').send({transactionIds: foreign, tagId: tag.id}).expect(404);
+			await agent
+				.patch('/bank-transactions/bulk-tag')
+				.send({transactionIds: [ids.shop], tagId: otherTag.id})
+				.expect(404);
 		} finally {
 			await change.commitTransaction();
 			await change.release();

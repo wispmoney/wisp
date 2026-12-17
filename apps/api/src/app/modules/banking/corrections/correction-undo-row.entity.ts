@@ -25,6 +25,10 @@ export class CorrectionUndoRow {
 	@Column({type: 'varchar', length: 16, nullable: true})
 	role: CorrectedRowRole | null;
 
+	/** The category the row was given; null when it went back to the model. */
+	@Column({type: 'varchar', length: 64, nullable: true})
+	category: string | null;
+
 	/** The row's categorization input when corrected, so undo knows whether a sync changed it since. */
 	@Column({type: 'varchar', length: 64, nullable: true})
 	inputHash: string | null;

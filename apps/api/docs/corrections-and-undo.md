@@ -1,25 +1,27 @@
 # Corrections and undo
 
-Rules for code in `src/app/modules/banking/corrections/` and for anything that changes what a correction writes. How a correction reaches other rows is in `docs/derived-data-writes.md`.
+Constraints behind `src/app/modules/banking/corrections/`. How a correction reaches other rows is in `docs/derived-data-writes.md`; what each kind records and when a row is skipped is in `src/app/modules/banking/corrections/correction-records.ts` and `src/app/modules/banking/corrections/correction-undo.service.ts`.
 
-## What is recorded
+## Locks
 
-- A category (single or bulk), a bulk tag and a bulk leave-out record the rows they really changed, in the transaction that changes them. A category also records each row's category fields from before.
-- Single tag edits, notes and the single leave-out switch are not recorded, so the correction before them can still be undone.
-- Every correction and undo locks the owner's account row before any transaction row. An owner's corrections therefore run one after another, and recording one replaces the one before. The lock is `FOR NO KEY UPDATE`: a sync inserting rows that reference the account holds a key share lock, which `FOR UPDATE` would wait for.
-- A follow-up retried from the queue adds its rows to the correction it belongs to, and changes nothing once that is undone.
+- Every correction, undo, single tag or leave-out edit and tag merge locks the owner's account row before any transaction row, so they run one after another. A follow-up is planned under that lock: planned earlier, two overlapping saves would each miss the other's choice.
+- The lock is `FOR NO KEY UPDATE`: a sync inserting rows that reference the account holds a key share lock, which `FOR UPDATE` would wait for.
+- Undo takes the sync leases of the rows' banks, as a bulk category does, and answers 409 when a sync holds one too long. The other corrections take none, so they don't wait for a running sync.
 
-## What undo restores
+## Edits after a correction
 
-- Only a row still as the correction left it. A row recognized since as an own transfer or an exchange, one whose tag or flag has changed, and a deleted one are skipped and counted.
-- The model's answer to a row the correction sent back to it is part of the correction, so undo replaces it.
-- A row that was `PROCESSING` returns to `PENDING`, and so does one whose categorization input a sync changed since, with the new input's hash.
+A tag or flag can return to the value the correction set, which the row alone can't show. So a write that changes one takes its row out of the recorded correction in the same transaction, and a new write path for tags or flags must do the same. Every category picked by hand is a correction itself and replaces the one before.
+
+## Retried follow-ups
+
+- A save whose follow-up failed returns an undo reference even when it changed nothing itself, so the retry has a correction to add its rows to.
+- The retry changes nothing once that correction is undone. It also changes nothing while a newer correction of the same merchant can be undone: its result would rest on a choice that undo takes back.
 
 ## Late model answers
 
 - A worker's claim is known by the row's `categoryUpdatedAt`, which renewing moves on. After an undo returns a row to waiting and another worker claims it, hash and status match the first worker's claim too; only the claim time refuses its answer.
 - Rows returned to waiting are enqueued under a job id of the undo's own. The id of an identical batch can belong to a job that is still running and whose answer will be refused.
 
-## Sync leases
+## Retention
 
-Undo takes the leases of the rows' banks, as a bulk category does, and answers 409 when a sync holds one too long. The other corrections take none, so they don't wait for a running sync.
+A correction that can't be undone any more keeps only its owner, counts and times, for a day after its hour, so its reference is answered with the reason instead of 404.

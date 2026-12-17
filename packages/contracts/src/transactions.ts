@@ -296,8 +296,8 @@ export type BankTransactionCategoryImpact = {
 
 /**
  * In the answer of a correction that can be undone: send `undoId` to `POST /bank-transactions/undo/:undoId` to take the
- * whole correction back. Absent when the request changed nothing. Only the owner's newest correction can be undone, for
- * one hour.
+ * whole correction back. Absent when the request changed nothing and nothing is left to change; present while follow-ups
+ * wait for a retry, even when no transaction changed yet. Only the owner's newest correction can be undone, for one hour.
  */
 export type BankTransactionUndoReference = {undoId?: string};
 

@@ -41,7 +41,7 @@ export type ManualCategoryFollowUpJobData = {
 	merchantKey: string;
 	/** The rows the owner selected in the correction preview; only these may change. */
 	transactionIds: string[];
-	/** The correction's undo reference, when one was recorded: an undone correction changes nothing more. */
+	/** The correction's undo reference; an undone correction changes nothing more. */
 	undoId?: string;
 };
 export type BankTransactionCategorizationQueueData =

@@ -45,7 +45,7 @@ import {RecurringContinuationUnlink} from './recurring/recurring-continuation-un
 import {RecurringSeriesHide} from './recurring/recurring-series-hide.entity';
 import {RecurringSeriesService} from './recurring/recurring-series.service';
 import {RecurringSnapshot} from './recurring/recurring-snapshot.entity';
-import {AccountHistoryWriterService} from './services/account-history-writer.service';
+import {AccountHistoryModule} from './services/account-history.module';
 import {AspspCatalogService} from './services/aspsp-catalog.service';
 import {BankAccountJoinService} from './services/bank-account-join.service';
 import {BankAccountSettingsService} from './services/bank-account-settings.service';
@@ -57,11 +57,9 @@ import {BankTransactionAmountConversionProcessor} from './services/bank-transact
 import {BankTransactionAmountConversionQueueService} from './services/bank-transaction-amount-conversion.queue.service';
 import {BankTransactionAmountConversionService} from './services/bank-transaction-amount-conversion.service';
 import {BankTransactionHistoryService} from './services/bank-transaction-history.service';
-import {BankTransactionPersistenceService} from './services/bank-transaction-persistence.service';
 import {BankTransactionSummaryService} from './services/bank-transaction-summary.service';
 import {BankTransactionService} from './services/bank-transaction.service';
 import {BankingAuthorizationStateModule} from './services/banking-authorization-state.module';
-import {BankingConnectionLockService} from './services/banking-connection-lock.service';
 import {BankingConsentRevocationModule} from './services/banking-consent-revocation.module';
 import {BankingSyncQueueService} from './services/banking-sync-queue.service';
 import {BankingSyncProcessor} from './services/banking-sync.processor';
@@ -69,9 +67,7 @@ import {BankingSyncService} from './services/banking-sync.service';
 import {BulkCategoryService} from './services/bulk-category.service';
 import {DataCoverageService} from './services/data-coverage.service';
 import {DerivedDataRefreshService} from './services/derived-data-refresh.service';
-import {FileAccountBalanceService} from './services/file-account-balance.service';
 import {FxRateService} from './services/fx-rate.service';
-import {ImportedRowRecordsRegistry} from './services/imported-row-records';
 import {McpReaderService} from './services/mcp-reader.service';
 import {MerchantSpendingService} from './services/merchant-spending.service';
 import {OneOffPurchaseService} from './services/one-off-purchase.service';
@@ -111,25 +107,21 @@ import {TagService} from './tags/tag.service';
 		RedisModule,
 		BankingAuthorizationStateModule,
 		BankingConsentRevocationModule,
+		AccountHistoryModule,
 		BankTransactionCategorizationModule,
 		MerchantLogoModule,
 		NotificationsModule,
 	],
 	providers: [
-		AccountHistoryWriterService,
 		AspspCatalogService,
 		BankAccountJoinService,
 		BankAccountSettingsService,
 		BankAuthorizationService,
 		BankConnectionQueryService,
-		FileAccountBalanceService,
 		BankConnectionRemovalService,
 		BankSyncCapabilityService,
 		BankLogoService,
 		McpReaderService,
-		BankingConnectionLockService,
-		BankTransactionPersistenceService,
-		ImportedRowRecordsRegistry,
 		BankingSyncService,
 		BankingSyncQueueService,
 		BankingSyncProcessor,
@@ -158,14 +150,10 @@ import {TagService} from './tags/tag.service';
 		TagService,
 	],
 	exports: [
-		AccountHistoryWriterService,
 		BankSyncCapabilityService,
-		BankTransactionPersistenceService,
-		ImportedRowRecordsRegistry,
-		FileAccountBalanceService,
-		BankingConnectionLockService,
 		ReportingCurrencyService,
 		DerivedDataRefreshService,
+		AccountHistoryModule,
 		BankTransactionCategorizationModule,
 		MerchantLogoModule,
 	],
