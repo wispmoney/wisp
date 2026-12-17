@@ -581,6 +581,8 @@ export function buildLayout(
 			...(answer.counterpartyAccount === null ? {} : {counterpartyIban: answer.counterpartyAccount}),
 			...(answer.pending === null ? {} : {pendingColumn: answer.pending}),
 			description: answer.description,
+			// Spilled text of a column that is no description leaves the rows too wide to read.
+			...(sample.textSpills && answer.description.includes(sample.columnCount - 1) ? {textSpills: true} : {}),
 			...(sample.continuationColumn === null ? {} : {continuationColumn: sample.continuationColumn}),
 		},
 	};

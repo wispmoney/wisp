@@ -833,6 +833,82 @@ describe('buildLayout', () => {
 		});
 	});
 
+	describe('with text that spills into cells past the header', () => {
+		const answer: Partial<LayoutAnswer> = {
+			dateFormat: 'YYYY-MM-DD',
+			bookingDate: 2,
+			valueDate: 3,
+			amount: {kind: 'signed', column: 7},
+			decimalMark: ',',
+			thousandsSeparator: '.',
+			currency: {column: 6},
+			description: [8, 9],
+		};
+		const file = fixture('livebank-spilling-text-synthetic.csv');
+
+		it('reads every field of its rows, the spilled text joined, when proposing the layout and through the saved one', () => {
+			const row = (bookingDate: string, valueDate: string, amount: string, description: string) => ({
+				bookingDate,
+				valueDate,
+				transactionDate: null,
+				amount,
+				creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
+				currency: 'EUR',
+				balanceAfter: null,
+				bankReference: null,
+				counterpartyName: null,
+				counterpartyIban: null,
+				remittanceInformation: null,
+				description,
+				bankTransactionCode: null,
+				bankTransactionSubCode: null,
+				referenceNumber: null,
+			});
+			const rows = [
+				row(
+					'2026-10-09',
+					'2026-10-09',
+					'150.00',
+					'Datenträger-Umsatz Example Person Example gift REF: EXAMPLE0001',
+				),
+				row(
+					'2026-10-07',
+					'2026-10-08',
+					'0.00',
+					'Verständigung Example notice Bonuszins 0,60 % ab 01.10.2026 Basiszins 0,50 % unverändert. Gesamtzinssatz 1,10 % Details: example.com',
+				),
+				row('2026-10-05', '2026-10-05', '-1100.00', 'Internetauftrag Example rent'),
+				row(
+					'2026-10-02',
+					'2026-10-02',
+					'5000.00',
+					'Datenträger-Umsatz Example Employer Example salary REF: EXAMPLE0002',
+				),
+			];
+			const proposed = propose(file, answer);
+
+			expect(proposed.rows).toEqual(rows);
+			expect(parseFile(file, [proposed.layout]).statements.map((statement) => statement.rows)).toEqual([rows]);
+		});
+
+		it('refuses the file when the last column is no description', () => {
+			expect(() => propose(file, {...answer, description: [8]})).toThrow('layout_not_recognized');
+		});
+
+		it('finds no table in a comma separated file, where an amount with an unquoted decimal comma makes a row wider too', () => {
+			const commas = Buffer.from(
+				lines(
+					'Datum,Betrag,Name,Text',
+					'2026-10-02,-12,50,Shop,Note',
+					'2026-10-05,-4,Cafe,Note',
+					'2026-10-06,-7,10,Cafe,Note',
+				),
+			);
+
+			expect(sampleTable(commas)).toBeNull();
+		});
+	});
+
 	describe('with the opening and closing balance as the first and last line of the table', () => {
 		const answer: Partial<LayoutAnswer> = {
 			dateFormat: 'DD/MM/YY',

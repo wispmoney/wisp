@@ -33,6 +33,8 @@ export type TableSample = {
 	 * rows does. Those lines are neither counted nor masked as rows.
 	 */
 	continuationColumn: number | null;
+	/** Rows run past the header, the last column's text going on in the cells there; those are joined onto it. */
+	textSpills: boolean;
 	rowCount: number;
 	masked: MaskedTable;
 };
@@ -108,6 +110,7 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		rowsBelow: records.slice(end).filter(outside.below).length + (mayCarryOn ? 1 : 0),
 		header,
 		continuationColumn,
+		textSpills: table.textSpills,
 		rowCount: rows.length,
 		masked: maskTable({
 			header,
@@ -275,7 +278,7 @@ function looksLikeHeader(row: readonly string[]): boolean {
 	return row.some((cell) => LETTER.test(cell.replace(/\ufeff/g, ''))) && !row.some(looksLikeValue);
 }
 
-type FoundTable = {shape: TableShape; records: string[][]; start: number; end: number};
+type FoundTable = {shape: TableShape; records: string[][]; start: number; end: number; textSpills: boolean};
 
 function findTable(bytes: Uint8Array): FoundTable | null {
 	if (!isZip(bytes)) return textTable(bytes);
@@ -296,16 +299,60 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 				continue;
 			}
 			if (splitsQuotedCells(records, delimiter, quote) || joinsQuotedCells(records, delimiter, quote)) continue;
+			const spilled = delimiter === ',' ? null : withSpilledText(records);
+			if (spilled) records = spilled;
 			const run = longestRun(records);
 			if (!run) continue;
 			const columns = records[run.start].length;
 			const length = run.end - run.start;
 			if (!best || length > best.length || (length === best.length && columns > best.columns)) {
-				best = {shape: {source: 'text', delimiter, quote, encoding}, records, ...run, length, columns};
+				best = {
+					shape: {source: 'text', delimiter, quote, encoding},
+					records,
+					...run,
+					length,
+					columns,
+					textSpills: spilled !== null,
+				};
 			}
 		}
 	}
-	return best && {shape: best.shape, records: best.records, start: best.start, end: best.end};
+	return (
+		best && {
+			shape: best.shape,
+			records: best.records,
+			start: best.start,
+			end: best.end,
+			textSpills: best.textSpills,
+		}
+	);
+}
+
+/**
+ * The lines with each row's cells past the header joined onto its last column, when most rows below the header run past
+ * it, by differing numbers of filled cells (livebank writes each line of a payment's text in a cell of its own). Null
+ * when they do not: a few wider rows hold a stray delimiter, and cells past the header that every row has are a column
+ * it does not name. A line narrower than the header may be a row cut short, so such a file is none either. A comma separated file is
+ * never one, as an amount with an unquoted decimal comma makes a row wider too.
+ */
+function withSpilledText(records: string[][]): string[][] | null {
+	const headerLine = records.findLastIndex((row) => looksLikeHeader(row));
+	const width = records[headerLine]?.length ?? 0;
+	const rows = records.slice(headerLine + 1);
+	if (width < 2 || rows.length === 0 || rows.some((row) => row.length < width)) return null;
+	const filled = rows.map(filledWidth);
+	if (new Set(filled).size === 1 || filled.filter((cells) => cells > width).length * 2 <= rows.length) return null;
+	return [
+		...records.slice(0, headerLine + 1),
+		...rows.map((row) => [...row.slice(0, width - 1), joinSpilled(row.slice(width - 1))]),
+	];
+}
+
+export function joinSpilled(cells: readonly string[]): string {
+	return cells
+		.map((cell) => cell.trim())
+		.filter(Boolean)
+		.join(' ');
 }
 
 export function withoutEmptyLines<T extends string | {text: string}>(records: T[][]): T[][] {
@@ -382,5 +429,5 @@ function workbookTable(bytes: Uint8Array): FoundTable | null {
 	let end = start + 1;
 	while (end < records.length && records[end].length >= 2) end++;
 	if (end - start < 2) return null;
-	return {shape: {source: 'xlsx'}, records, start, end};
+	return {shape: {source: 'xlsx'}, records, start, end, textSpills: false};
 }

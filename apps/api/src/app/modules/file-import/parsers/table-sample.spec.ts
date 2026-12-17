@@ -335,6 +335,25 @@ describe('sampleTable', () => {
 		}
 	});
 
+	it('joins cells past the header only when most rows have some, in differing numbers, and no line is cut short', () => {
+		const header = 'Date;Amount;Currency;Note';
+		const spilling = ['2026-03-02;-12.50;EUR;Example;one;two', '2026-03-03;-4.20;EUR;Example;one'];
+		const sampled = (...rows: string[]) => sampleTable(Buffer.from([header, ...rows, ''].join('\n')));
+
+		expect(sampled(...spilling, '2026-03-04;-1.00;EUR;Example')).toMatchObject({
+			textSpills: true,
+			columnCount: 4,
+			rowCount: 3,
+			header: header.split(';'),
+		});
+		// Every row has the cell: a column the header does not name.
+		expect(sampled('2026-03-02;-12.50;EUR;Example;7.50', '2026-03-03;-4.20;EUR;Example;3.30')).toMatchObject({
+			textSpills: false,
+			columnCount: 5,
+		});
+		expect(sampled(...spilling, '2026-03-04;-1.00')).toBeNull();
+	});
+
 	it('finds no table when rows of its width follow a line of another width, which skipping would drop', () => {
 		const text = [
 			'Date;Amount;Currency;Note',

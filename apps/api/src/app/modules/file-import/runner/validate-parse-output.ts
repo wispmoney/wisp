@@ -255,6 +255,7 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 		if (!cells.every(allowed)) throw new ParseRefusal('parse_failed');
 		return cells;
 	};
+	if (typeof sample.textSpills !== 'boolean') throw new ParseRefusal('parse_failed');
 	const list = (value: unknown, max: number) => {
 		if (!Array.isArray(value) || value.length > max) throw new ParseRefusal('parse_failed');
 		return value as unknown[];
@@ -269,6 +270,7 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 		header,
 		continuationColumn:
 			sample.continuationColumn === null ? null : whole(sample.continuationColumn, 0, columnCount - 1),
+		textSpills: sample.textSpills,
 		rowCount: whole(sample.rowCount, 1, Number.MAX_SAFE_INTEGER),
 		masked: {
 			header: maskedHeader,

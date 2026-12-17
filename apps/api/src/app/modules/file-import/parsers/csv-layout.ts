@@ -85,6 +85,11 @@ type CsvLayoutColumns = {
 	 * (Société Générale writes a transfer's payer and reference so).
 	 */
 	continuationColumn?: number;
+	/**
+	 * A row's cells past the header carry on the text of its last column, one of `description` (livebank). Never in a
+	 * comma separated file, where an amount with an unquoted decimal comma makes a row wider too.
+	 */
+	textSpills?: true;
 	bankTransactionCode?: number;
 };
 
@@ -302,6 +307,7 @@ function layoutOf(value: unknown): CsvLayout {
 			'yearlessSettlementDate',
 			'pendingSuffix',
 			'continuationColumn',
+			'textSpills',
 			'bankTransactionCode',
 		],
 	});
@@ -389,6 +395,16 @@ function layoutOf(value: unknown): CsvLayout {
 	if (continuationColumn !== undefined && !layout.description.includes(continuationColumn)) {
 		throw new LayoutProblem('continuationColumn');
 	}
+	if (
+		layout.textSpills !== undefined &&
+		(layout.textSpills !== true ||
+			workbook ||
+			layout.delimiter === ',' ||
+			!('header' in recognize) ||
+			!layout.description.includes(recognize.header.length - 1))
+	) {
+		throw new LayoutProblem('textSpills');
+	}
 	const valueDate = optionalColumn(layout.valueDate, 'valueDate');
 	const transactionDate = optionalColumn(layout.transactionDate, 'transactionDate');
 	const validated: CsvLayout = {
@@ -434,6 +450,7 @@ function layoutOf(value: unknown): CsvLayout {
 		...(layout.pendingSuffix === undefined ? {} : {pendingSuffix: pendingSuffixOf(layout.pendingSuffix, column)}),
 		description: layout.description.map((value: unknown) => column(value, 'description')),
 		...defined('continuationColumn', continuationColumn),
+		...(layout.textSpills ? {textSpills: true as const} : {}),
 		...defined('bankTransactionCode', optionalColumn(layout.bankTransactionCode, 'bankTransactionCode')),
 	};
 	if ('columnCount' in recognize && !checksAThirdColumn(validated, recognize)) {
