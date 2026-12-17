@@ -198,20 +198,21 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 function withSpilledText(records: TableCell[][] | null, start: number, layout: CsvLayout): TableCell[][] | null {
 	if (!layout.textSpills || !records) return records;
 	const last = csvLayoutColumnCount(layout) - 1;
-	const spills = (row: readonly TableCell[], line: number) => line >= start && trimRow([...row]).length > last + 1;
+	const spills = (row: readonly TableCell[], line: number) => line >= start && row.length > last + 1;
 	const unclear = (row: readonly TableCell[]) =>
 		row.some(({text}) => balanceLineOf(text) !== null) ||
-		layout.description.some((column) => writesDecimals(row[column], layout));
+		layout.description.some((column) => writesAmount(row[column], layout));
 	if (records.some((row, line) => spills(row, line) && unclear(row))) return null;
 	return records.map((row, line) =>
-		line < start || row.length <= last + 1
-			? row
-			: [...row.slice(0, last), {text: joinSpilled(row.slice(last).map(({text}) => text)), number: false}],
+		spills(row, line)
+			? [...row.slice(0, last), {text: joinSpilled(row.slice(last).map(({text}) => text)), number: false}]
+			: row,
 	);
 }
 
-function writesDecimals(cell: TableCell, layout: CsvLayout): boolean {
-	if (!cell.text.includes(layout.decimalMark)) return false;
+/** A whole number without a sign is no amount here: a text column may hold a reference. */
+function writesAmount(cell: TableCell, layout: CsvLayout): boolean {
+	if (!cell.text.includes(layout.decimalMark) && !/[+-]/.test(cell.text)) return false;
 	try {
 		parseAmount(cell, layout, true);
 		return true;

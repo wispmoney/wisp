@@ -865,12 +865,7 @@ describe('buildLayout', () => {
 				referenceNumber: null,
 			});
 			const rows = [
-				row(
-					'2026-10-09',
-					'2026-10-09',
-					'150.00',
-					'Datenträger-Umsatz Example Person Example gift REF: EXAMPLE0001',
-				),
+				row('2026-10-09', '2026-10-09', '150.00', 'Datenträger-Umsatz Example Person REF: EXAMPLE0001'),
 				row(
 					'2026-10-07',
 					'2026-10-08',
@@ -899,6 +894,14 @@ describe('buildLayout', () => {
 			{
 				name: 'a row an unquoted delimiter shifts, its amount in a text column',
 				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19,50;"Example";"Example Shop"',
+			},
+			{
+				name: 'such a row whose amount has no decimals',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19;"Example";"Example Shop"',
+			},
+			{
+				name: 'such a row that ends in an empty cell',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19,50;"Example";',
 			},
 		])('refuses a file with $name through the saved layout', ({row}) => {
 			const {layout} = propose(file, answer);

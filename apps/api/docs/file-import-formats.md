@@ -23,7 +23,7 @@ Rules any layout follows (`src/app/modules/file-import/parsers/csv-layout.ts`):
 - A layout can take the other party from payer and payee columns by direction (DKB, Oberbank, Intesa): the holder fills the other side.
 - An amount or balance that writes a currency code (`-12,50 PLN`) must write the row's currency, or the layout does not read the file.
 - A transaction written over several lines (Société Générale) is one row: a line filling only the description column carries on the row above. The layout must come from a file with such a line between two rows: one below the last row could be a closing line.
-- When most rows run past the header by differing widths (livebank), a mapper layout joins those cells onto the last column, a description; never in comma separated files, where decimal commas widen rows.
+- The mapper joins cells past the header onto the last column when most rows have some, in differing numbers (livebank). Its layout always does; a row that may hide a balance or amount refuses the file.
 - A saved layout omits opening and closing balance lines without value dates (BancoPosta) at the table's ends if account, signs and sums match the rows, otherwise refusing the file: payments can be so named.
 - Rows the bank marks as not booked yet, by a status column, a date cell (`PENDING_WORDS`) or a description ending (`PENDING_SUFFIXES`, as mBank ends a card payment's), are skipped and counted, never imported as booked.
 

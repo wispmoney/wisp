@@ -1,5 +1,5 @@
 Kontonummer;Auszugsnummer;Buchungsdatum;Valutadatum;Umsatzzeit;Zahlungsreferenz;Waehrung;Betrag;Buchungstext;Umsatztext
-00000000;1;2026-10-09;2026-10-09;2026-10-09-08.21.36.000001;"";EUR;150,00;"Datenträger-Umsatz";Example Person;"Example gift";"REF: EXAMPLE0001"
+00000000;1;2026-10-09;2026-10-09;2026-10-09-08.21.36.000001;"";EUR;150,00;"Datenträger-Umsatz";Example Person;"REF: EXAMPLE0001"
 00000000;1;2026-10-07;2026-10-08;2026-10-07-09.08.26.000002;"";EUR;0,00;"Verständigung";"Example notice";"Bonuszins 0,60 % ab 01.10.2026";"Basiszins 0,50 % unverändert.";"Gesamtzinssatz 1,10 %";"Details: example.com"
 00000000;1;2026-10-05;2026-10-05;2026-10-05-10.09.26.000003;"";EUR;-1.100,00;"Internetauftrag";"Example rent"
 00000000;1;2026-10-02;2026-10-02;2026-10-02-06.31.12.000004;"";EUR;5.000,00;"Datenträger-Umsatz";"Example Employer";"Example salary";"REF: EXAMPLE0002"

@@ -360,7 +360,7 @@ describe('sampleTable', () => {
 			expect(sampled(...SPILLING, '2026-03-04;-1.00')).toBeNull();
 		});
 
-		it('never takes a line whose values are all past the header for the header', () => {
+		it('masks the name on a line whose values are all past the header', () => {
 			const sample = sampled(
 				'Date unavailable;Example Person;;123;Internal memo',
 				...SPILLING,
