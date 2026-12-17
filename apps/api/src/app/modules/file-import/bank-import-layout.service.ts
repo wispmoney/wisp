@@ -458,22 +458,15 @@ const MASKED_DATE_WITHOUT_YEAR = /^9{1,2}[./-]9{1,2}\.?$/;
  * IBAN, a counterparty account column holding something other than IBANs and old account numbers, and a balance
  * column holding one value on every row (the balance when the file was made, not one after each row). Such a file
  * then names no account and is asked about by bank and currency, rather than refused. A non-IBAN account column is
- * still checked to hold one account (`oneAccountColumn` in `buildLayout`), so a file of several is refused. A card
- * statement may write the settlement date without a year; its rows are then booked on the purchase date.
+ * still checked to hold one account (`oneAccountColumn` in `buildLayout`), so a file of several is refused.
  */
-function withReadableColumns(answer: LayoutAnswer, sample: TableSample): LayoutAnswer {
+function withReadableAccounts(answer: LayoutAnswer, sample: TableSample): LayoutAnswer {
 	const holds = (columns: number | {moneyIn: number; moneyOut: number}, fits: (shape: string) => boolean) =>
 		(typeof columns === 'number' ? [columns] : [columns.moneyIn, columns.moneyOut]).every((column) =>
 			(sample.masked.columns[column]?.shapes ?? []).every((shape) => shape === '' || fits(shape)),
 		);
 	const iban = (shape: string) => MASKED_IBAN.test(shape.replace(/ /g, ''));
-	const {account, counterpartyAccount, balance, transactionDate} = answer;
-	const bookingShapes = sample.masked.columns[answer.bookingDate]?.shapes ?? [];
-	// A row without a settlement date may not be booked yet, so one blank keeps the file refused.
-	const bookedOnPurchase =
-		transactionDate !== null &&
-		bookingShapes.length > 0 &&
-		bookingShapes.every((shape) => MASKED_DATE_WITHOUT_YEAR.test(shape));
+	const {account, counterpartyAccount, balance} = answer;
 	const accountReadable =
 		account === null ||
 		('column' in account
@@ -490,7 +483,6 @@ function withReadableColumns(answer: LayoutAnswer, sample: TableSample): LayoutA
 		);
 	return {
 		...answer,
-		...(bookedOnPurchase ? {bookingDate: transactionDate, transactionDate: null} : {}),
 		account: accountReadable ? account : null,
 		counterpartyAccount: counterpartyReadable ? counterpartyAccount : null,
 		balance: balance && sample.masked.columns[balance.column]?.sameValue ? null : balance,
@@ -544,12 +536,22 @@ export function buildLayout(
 	defaultCurrency: string,
 ): {layout: unknown; currencyNeeded: boolean} | null {
 	const {shape} = sample;
-	const answer = withReadableColumns(proposed, sample);
+	const answer = withReadableAccounts(proposed, sample);
 	if (answer.currency && 'code' in answer.currency && !IMPORT_CURRENCY_CODES.has(answer.currency.code)) return null;
 	// A code the file never showed the model is a guess: the owner picks the currency instead.
 	if (answer.currency && 'code' in answer.currency && !currencyShown(answer.currency.code, sample.masked)) {
 		answer.currency = null;
 	}
+	const datesWithoutYear = sample.masked.columns[answer.bookingDate]?.shapes.some((dateShape) =>
+		MASKED_DATE_WITHOUT_YEAR.test(dateShape),
+	);
+	const dates =
+		datesWithoutYear && answer.transactionDate !== null
+			? {bookingDate: answer.transactionDate, yearlessSettlementDate: answer.bookingDate}
+			: {
+					bookingDate: answer.bookingDate,
+					...(answer.transactionDate === null ? {} : {transactionDate: answer.transactionDate}),
+				};
 	return {
 		currencyNeeded: answer.currency === null,
 		layout: {
@@ -571,9 +573,8 @@ export function buildLayout(
 				? {oneAccountColumn: proposed.account.column}
 				: {}),
 			currency: layoutCurrency(answer.currency, defaultCurrency),
-			bookingDate: answer.bookingDate,
+			...dates,
 			...(answer.valueDate === null ? {} : {valueDate: answer.valueDate}),
-			...(answer.transactionDate === null ? {} : {transactionDate: answer.transactionDate}),
 			amount: layoutAmount(answer.amount),
 			...(answer.balance ? {balance: answer.balance} : {}),
 			...(answer.counterpartyName === null ? {} : {counterpartyName: answer.counterpartyName}),

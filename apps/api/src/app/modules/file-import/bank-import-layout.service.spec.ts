@@ -623,7 +623,7 @@ describe('buildLayout', () => {
 
 		it('reads every field of the rows above the total, a purchase as money out and a refund as money in', () => {
 			const file = fixture('sj-prio-total-row-synthetic.xlsx');
-			const proposed = propose(file, answer);
+			const proposed = propose(file, {...answer, bookingDate: 1, transactionDate: 0});
 			const rows = [
 				row('2026-10-02', '-125.50', 'Example Grocer'),
 				row('2026-10-05', '48.30', 'Example Refund'),
@@ -632,34 +632,50 @@ describe('buildLayout', () => {
 
 			expect(proposed.layout.skipAfter).toBe(1);
 			expect(proposed.mapping).toMatchObject({amount: 'positiveOut', direction: null});
+			expect(proposed.mapping.columns.filter(({field}) => /date/i.test(field))).toEqual([
+				{field: 'date', column: 1, header: 'Datum'},
+			]);
 			expect(proposed.rows).toEqual(rows);
 			expect(parseFile(file, [proposed.layout]).statements.map((statement) => statement.rows)).toEqual([rows]);
 		});
 
-		it('dates a row by its purchase when the booked date names no year', () => {
-			const file = fixture('sj-prio-total-row-synthetic.xlsx');
-			const proposed = propose(file, {...answer, bookingDate: 1, transactionDate: 0});
+		describe('whose settlement dates have no year', () => {
+			const booked = {...answer, bookingDate: 1, transactionDate: 0};
+			const file = (...settled: (string | null)[]) =>
+				createWorkbook([
+					HEADER,
+					...settled.map((date, index) => [
+						46297 + index,
+						date,
+						'Example Shop',
+						'Exampleville',
+						null,
+						0,
+						12.5,
+					]),
+					['Totalt belopp', null, null, null, null, null, 12.5],
+				]);
 
-			expect(proposed.rows).toEqual([
-				row('2026-10-02', '-125.50', 'Example Grocer'),
-				row('2026-10-05', '48.30', 'Example Refund'),
-				row('2026-10-09', '-310.00', 'Example Shop'),
-			]);
-			expect(proposed.mapping?.columns.filter(({field}) => /date/i.test(field))).toEqual([
-				{field: 'date', column: 1, header: 'Datum'},
-			]);
-		});
+			it('skips a row not settled yet, when proposing the layout and through the saved one', () => {
+				const rows = [row('2026-10-02', '-12.50', 'Example Shop'), row('2026-10-04', '-12.50', 'Example Shop')];
+				const pending = file('10-03', 'pending', '10-06');
 
-		it('refuses a file whose yearless booked date is blank on a row, which may not be booked yet', () => {
-			const file = createWorkbook([
-				HEADER,
-				[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
-				[46300, null, 'Example Cafe', 'Exampleville', null, 0, 48.3],
-			]);
+				expect(propose(pending, booked).rows).toEqual(rows);
+				const [statement] = parseFile(pending, [propose(file('10-03'), booked).layout]).statements;
+				expect(statement).toMatchObject({rows, entriesSkipped: 1});
+			});
 
-			expect(() => propose(file, {...answer, bookingDate: 1, transactionDate: 0})).toThrow(
-				'layout_not_recognized',
-			);
+			it.each([
+				{name: 'a blank', date: null},
+				{name: 'another word', date: 'Example'},
+			])('refuses a file with $name for one, when proposing the layout and through the saved one', ({date}) => {
+				const unsettled = file('10-03', date, '10-06');
+
+				expect(() => propose(unsettled, booked)).toThrow('layout_not_recognized');
+				expect(() => parseFile(unsettled, [propose(file('10-03'), booked).layout])).toThrow(
+					'layout_not_recognized',
+				);
+			});
 		});
 
 		it('reads the rows above a total row that adds up two columns', () => {

@@ -288,7 +288,9 @@ function readTable(
 	if (end < start) return null;
 	const groups = withContinuations(records.slice(start, end), layout);
 	const pending = (cells: readonly TableCell[]) =>
-		(layout.pendingColumn !== undefined && isPendingWord(cells[layout.pendingColumn]?.text ?? '')) ||
+		[layout.pendingColumn, layout.yearlessSettlementDate].some(
+			(column) => column !== undefined && isPendingWord(cells[column]?.text ?? ''),
+		) ||
 		(layout.pendingSuffix !== undefined &&
 			(cells[layout.pendingSuffix.column]?.text ?? '').endsWith(layout.pendingSuffix.text)) ||
 		layout.description.some((column) =>
@@ -545,6 +547,8 @@ function rowWidthOf(rows: readonly (readonly TableCell[])[]): RowWidth {
 	return {common: widths.size === 1 ? [...widths][0] : null, rows: rows.length};
 }
 
+const YEARLESS_DATE = /^\d{1,2}[./-]\d{1,2}\.?$/;
+
 function readRow(
 	[row, ...continuations]: readonly TableCell[][],
 	layout: CsvLayout,
@@ -566,6 +570,9 @@ function readRow(
 	const optionalDate = (column: number | undefined) =>
 		column === undefined || cell(column) === '' ? null : date(column);
 
+	if (layout.yearlessSettlementDate !== undefined && !YEARLESS_DATE.test(cell(layout.yearlessSettlementDate))) {
+		throw new RowProblem();
+	}
 	let iban: string | null = lineIban;
 	let otherId: string | null = null;
 	if (layout.accountIban !== undefined && layout.accountIbanMayBeBlank && cell(layout.accountIban) === '') {
