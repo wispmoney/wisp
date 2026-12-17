@@ -392,3 +392,86 @@ export type DataCoverage = {
 	lastCoveredDay: string | null;
 	accounts: DataCoverageAccount[];
 };
+
+/**
+ * How far a scoped report counts. `commonCoveredDay`: through the earliest of its accounts' last covered days, leaving
+ * aside an account more than `MAX_DAYS_BEHIND` days behind `asOf` or without data.
+ */
+export const REPORT_COUNT_THROUGH = ['commonCoveredDay'] as const;
+export type ReportCountThrough = (typeof REPORT_COUNT_THROUGH)[number];
+/** An account whose last covered day is further than this behind the request's date is out of date. */
+export const MAX_DAYS_BEHIND = 35;
+
+/** What a report covers, sent as `scope[...]` query parameters. Without it a report answers for every account. */
+export type ReportScopeQuery = {
+	countThrough: ReportCountThrough;
+	/**
+	 * The accounts to count; left out, every shown one. An empty selection is refused (400), so a client with nothing
+	 * selected sends it empty (`scope[bankAccountIds]=`) rather than leaving it out. A hidden account is refused (400),
+	 * and one that is not the owner's answers 404.
+	 */
+	bankAccountIds?: string[];
+};
+export type Scopable<Query> = Query & {scope?: ReportScopeQuery};
+
+/** What a scoped report counted: the transactions of `bankAccountIds` dated `from` through `through`, whether or not a day among them is covered. */
+export type ReportScope = {
+	bankAccountIds: string[];
+	/** The first day asked for; null when the request named none. */
+	from: string | null;
+	/**
+	 * The last day counted: the period's own last, or the last day the accounts all cover when that is earlier. Null when
+	 * the period starts after that day. A total is null then, and also for a period with neither a covered day nor a
+	 * counted transaction: unknown, not zero.
+	 */
+	through: string | null;
+	/** The accounts whose last covered day ends the count before the period does, or before `asOf` while it runs. */
+	heldBackBy: Array<{bankAccountId: string; coveredThrough: string}>;
+	/**
+	 * The accounts too far behind to hold the count back; their transactions count. When every account is, the newest of
+	 * their covered days ends the count. `coveredThrough` is null for an account without data.
+	 */
+	outOfDate: Array<{bankAccountId: string; coveredThrough: string | null}>;
+	/** The accounts whose first covered day is in the period, or between it and the start of the oldest one compared with. */
+	newAccounts: Array<{bankAccountId: string; coveredFrom: string}>;
+	/**
+	 * The runs of days inside the period an account's data misses, none after the last day the accounts all cover. With
+	 * any, both sides count and nothing is compared. Days before an account's first or after an out-of-date account's last are not missing.
+	 */
+	missingDays: Array<{bankAccountId: string} & DateRange>;
+};
+
+type Unknown<Totals> = {[Key in keyof Totals]: Totals[Key] | null};
+
+/** `GET /bank-transactions/summary` with a scope: `through` and every total are null when the month is unknown. */
+export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals'> & {
+	totals: Unknown<BankTransactionSummary['totals']>;
+	scope: ReportScope;
+};
+
+/**
+ * `GET /bank-transactions/spending-pace` with a scope: `lastCoveredDay` is the last day its accounts all cover, and the
+ * totals are null when that day is before this month.
+ */
+export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income'> &
+	Unknown<Pick<SpendingPace, 'spending' | 'income'>> & {
+		/** Rows this month through the last covered day left out of the totals. */
+		excluded: {missingBaseAmount: number};
+		scope: ReportScope;
+	};
+
+export type ScopedBankTransactionBreakdownPeriod = Omit<BankTransactionBreakdownPeriod, 'total'> & {
+	/** Null when the period is unknown. */
+	total: string | null;
+	/** Rows in the period left out of `total`. */
+	excluded: {missingBaseAmount: number};
+};
+
+/**
+ * `GET /bank-transactions/breakdown` with a scope. It has every period asked for, each ending at its last day counted,
+ * and one is complete once it is over, counted to its last day and the data has all its days.
+ */
+export type ScopedBankTransactionBreakdown = Omit<BankTransactionBreakdown, 'periods'> & {
+	periods: ScopedBankTransactionBreakdownPeriod[];
+	scope: ReportScope;
+};

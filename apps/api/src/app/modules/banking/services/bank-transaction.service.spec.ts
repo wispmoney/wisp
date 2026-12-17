@@ -15,6 +15,7 @@ import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {TagService} from '../tags/tag.service';
 import {BankTransactionService} from './bank-transaction.service';
 import {OwnTransferService} from './own-transfer.service';
+import {ReportScopeService} from './report-scope.service';
 
 function createTransaction(): BankTransaction {
 	return {
@@ -59,18 +60,35 @@ function createQueryBuilder<T extends ObjectLiteral>(): SelectQueryBuilder<T> & 
 	};
 }
 
-function createService(
-	repository: unknown,
-	connectionRepository: Repository<BankConnection> = {} as Repository<BankConnection>,
-): BankTransactionService {
+function createService(dependencies: {bankTransactionRepository: unknown; bankConnectionRepository?: unknown}) {
+	const {
+		bankTransactionRepository,
+		bankConnectionRepository,
+		ownTransferService,
+		manualCategoryService,
+		recurringSeriesService,
+		merchantLogoService,
+		tagService,
+		reportScopeService,
+	} = {
+		bankConnectionRepository: {},
+		ownTransferService: {},
+		manualCategoryService: {},
+		recurringSeriesService: {},
+		merchantLogoService: {getLogoUrls: async () => new Map()},
+		tagService: {findForTransactions: async () => new Map()},
+		reportScopeService: {},
+		...dependencies,
+	};
 	return new BankTransactionService(
-		connectionRepository,
-		repository as Repository<BankTransaction>,
-		{} as OwnTransferService,
-		{} as ManualCategoryService,
-		{} as RecurringSeriesService,
-		{getLogoUrls: async () => new Map()} as unknown as MerchantLogoService,
-		{findForTransactions: async () => new Map()} as unknown as TagService,
+		bankConnectionRepository as Repository<BankConnection>,
+		bankTransactionRepository as Repository<BankTransaction>,
+		ownTransferService as OwnTransferService,
+		manualCategoryService as ManualCategoryService,
+		recurringSeriesService as RecurringSeriesService,
+		merchantLogoService as unknown as MerchantLogoService,
+		tagService as unknown as TagService,
+		reportScopeService as ReportScopeService,
 	);
 }
 
@@ -80,7 +98,7 @@ describe('BankTransactionService display descriptions', () => {
 		const queryBuilder = createQueryBuilder<BankTransaction>();
 		queryBuilder.getOne.mockResolvedValue(transaction);
 		const repository = {createQueryBuilder: jest.fn().mockReturnValue(queryBuilder)};
-		const service = createService(repository);
+		const service = createService({bankTransactionRepository: repository});
 
 		const response = await service.findById('account-id', transaction.id);
 
@@ -95,9 +113,10 @@ describe('BankTransactionService display descriptions', () => {
 		const queryBuilder = createQueryBuilder<BankTransaction>();
 		queryBuilder.getManyAndCount.mockResolvedValue([[transaction], 1]);
 		const repository = {createQueryBuilder: jest.fn().mockReturnValue(queryBuilder)};
-		const service = createService(repository, {
-			findOne: jest.fn().mockResolvedValue({id: 'connection-id'}),
-		} as unknown as Repository<BankConnection>);
+		const service = createService({
+			bankTransactionRepository: repository,
+			bankConnectionRepository: {findOne: jest.fn().mockResolvedValue({id: 'connection-id'})},
+		});
 
 		const response = await service.findAllByConnectionId('account-id', 'connection-id', 10);
 
@@ -121,7 +140,7 @@ describe('BankTransactionService display descriptions', () => {
 		const queryBuilder = createQueryBuilder<BankTransaction>();
 		queryBuilder.getOne.mockResolvedValue(transaction);
 		const repository = {createQueryBuilder: jest.fn().mockReturnValue(queryBuilder)};
-		const service = createService(repository);
+		const service = createService({bankTransactionRepository: repository});
 
 		const response = await service.findById('account-id', transaction.id);
 
@@ -146,9 +165,10 @@ describe('BankTransactionService display descriptions', () => {
 		const queryBuilder = createQueryBuilder<BankTransaction>();
 		queryBuilder.getManyAndCount.mockResolvedValue([[transaction], 1]);
 		const repository = {createQueryBuilder: jest.fn().mockReturnValue(queryBuilder)};
-		const service = createService(repository, {
-			findOne: jest.fn().mockResolvedValue({id: 'connection-id'}),
-		} as unknown as Repository<BankConnection>);
+		const service = createService({
+			bankTransactionRepository: repository,
+			bankConnectionRepository: {findOne: jest.fn().mockResolvedValue({id: 'connection-id'})},
+		});
 
 		const response = await service.findAllByConnectionId('account-id', 'connection-id', 10);
 

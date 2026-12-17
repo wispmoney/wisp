@@ -1,0 +1,600 @@
+import {INestApplication} from '@nestjs/common';
+import {getRepositoryToken} from '@nestjs/typeorm';
+import type {
+	BankTransaction,
+	BankTransactionTotals,
+	ReportScope,
+	ScopedBankTransactionBreakdown,
+	ScopedBankTransactionSummary,
+	ScopedBankTransactionsResponse,
+	ScopedSpendingPace,
+} from '@wisp/contracts';
+import TestAgent from 'supertest/lib/agent';
+import {Repository} from 'typeorm';
+
+import {REPORT_HIDDEN_ACCOUNT} from '@modules/banking/api/constants/banking-messages.constants';
+import {BankImport} from '@modules/file-import/bank-import.entity';
+
+import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
+import {getApp} from '../../setup/e2e.setup';
+import {createBankingOwner} from '../../utils/banking-utils';
+
+const LIST = '/bank-transactions';
+const SUMMARY = `${LIST}/summary`;
+const PACE = `${LIST}/spending-pace`;
+const BREAKDOWN = `${LIST}/breakdown`;
+const TOTALS = `${LIST}/totals`;
+const AS_OF = '2026-10-18';
+const OCTOBER = {from: '2026-10-01', to: '2026-10-31'};
+const USUAL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
+const NO_TOTALS = {spending: null, income: null, net: null, ownTransfers: null};
+
+type AccountName = 'current' | 'late' | 'stale' | 'new' | 'gapped' | 'hidden';
+
+const cents = (amount: string) => Math.round(Number(amount) * 100);
+const euros = (value: number) => (value / 100).toFixed(2);
+
+describe('Report scope', () => {
+	let app: INestApplication;
+	let fixtures: BankingFixtures;
+	let agent: TestAgent;
+	let ids: Record<AccountName, string>;
+	let strangerAccountId: string;
+
+	beforeAll(async () => {
+		app = getApp();
+		fixtures = new BankingFixtures(app);
+		const {
+			owner,
+			connection,
+			bankAccount: current,
+			...household
+		} = await createBankingOwner(app, {
+			baseCurrency: 'EUR',
+		});
+		agent = household.agent;
+		strangerAccountId = (await createBankingOwner(app, {baseCurrency: 'EUR'})).bankAccount.id;
+
+		await fixtures.bankAccounts.update({id: current.id}, {transactionsFetchedThrough: AS_OF});
+		const account = (name: string, transactionsFetchedThrough: string, isHidden = false) =>
+			fixtures.createBankAccount(connection, {name, transactionsFetchedThrough, isHidden});
+		const late = await account('Late', '2026-10-14');
+		const stale = await account('Stale', '2026-08-20');
+		const added = await account('New', AS_OF);
+		const gapped = await account('Gapped', AS_OF);
+		const hidden = await account('Hidden', AS_OF, true);
+		ids = {
+			current: current.id,
+			late: late.id,
+			stale: stale.id,
+			new: added.id,
+			gapped: gapped.id,
+			hidden: hidden.id,
+		};
+
+		await fixtures.createTransactions(current, [
+			bookedRow('2026-01-01', '-1.00'),
+			...USUAL_MONTHS.flatMap((month) => [
+				bookedRow(`${month}-05`, '-100.00'),
+				bookedRow(`${month}-20`, '-50.00'),
+			]),
+			bookedRow('2026-10-01', '2000.00', {category: 'INCOME'}),
+			bookedRow('2026-10-02', '-30.00'),
+			bookedRow('2026-10-03', '-7.00', {currency: 'USD', amountInBaseCurrency: null}),
+			bookedRow('2026-10-15', '-20.00'),
+		]);
+		await fixtures.createTransactions(late, [
+			bookedRow('2026-01-02', '-10.00'),
+			bookedRow('2026-10-10', '-12.00', {category: 'GROCERIES'}),
+		]);
+		await fixtures.createTransactions(stale, [
+			bookedRow('2026-01-03', '-10.00'),
+			bookedRow('2026-05-10', '-60.00'),
+			// After the account's last covered day.
+			bookedRow('2026-10-05', '-5.00'),
+		]);
+		await fixtures.createTransactions(added, [bookedRow('2026-10-06', '-40.00')]);
+		await fixtures.createTransactions(gapped, [
+			bookedRow('2026-01-04', '-10.00'),
+			bookedRow('2026-10-02', '-9.00'),
+			bookedRow('2026-10-12', '-11.00'),
+		]);
+		await fixtures.createTransactions(hidden, [bookedRow('2026-10-08', '-999.00')]);
+		await app.get<Repository<BankImport>>(getRepositoryToken(BankImport)).save({
+			accountId: owner.id,
+			bankConnectionId: connection.id,
+			fileHash: 'report-scope-gap',
+			format: 'camt053',
+			filesCount: 2,
+			rowsParsed: 2,
+			rowsAdded: 2,
+			rowsAlreadyPresent: 0,
+			dateFrom: '2026-10-02',
+			dateTo: '2026-10-12',
+			bankAccountIds: [gapped.id],
+			createdBankAccountIds: [],
+			statementGaps: [
+				// The statements either side of it run through the 4th and from the 8th.
+				{
+					bankAccountId: gapped.id,
+					from: '2026-10-04',
+					to: '2026-10-08',
+					amount: '-5.00',
+					currency: 'EUR',
+				},
+			],
+		});
+	});
+
+	/** Without names, every shown account. Superagent writes a list of one without its brackets, so the keys have them. */
+	const scopeOf = (...names: AccountName[]) => ({
+		'scope[countThrough]': 'commonCoveredDay',
+		...(names.length > 0 && {'scope[bankAccountIds][]': names.map((name) => ids[name])}),
+	});
+
+	async function get<T>(path: string, query: object): Promise<T> {
+		return (await agent.get(path).query(query).expect(200)).body as T;
+	}
+	const getSummary = (names: AccountName[], month = '2026-10', asOf = AS_OF) =>
+		get<ScopedBankTransactionSummary>(SUMMARY, {month, asOf, ...scopeOf(...names)});
+	const getPace = (names: AccountName[], asOf = AS_OF) => get<ScopedSpendingPace>(PACE, {asOf, ...scopeOf(...names)});
+	const getBreakdown = (names: AccountName[], range = {from: '2026-08-01', to: AS_OF}, by = 'category') =>
+		get<ScopedBankTransactionBreakdown>(BREAKDOWN, {
+			interval: 'month',
+			by,
+			...range,
+			asOf: range.to,
+			...scopeOf(...names),
+		});
+
+	async function listAll(names: AccountName[], date?: {from?: string; to?: string}, asOf = AS_OF) {
+		const rows: BankTransaction[] = [];
+		for (let pageIndex = 0; ; pageIndex++) {
+			const page = await get<ScopedBankTransactionsResponse>(LIST, {
+				asOf,
+				...scopeOf(...names),
+				pagination: {pageIndex, pageSize: 5},
+				...(date && {filter: {date}}),
+			});
+			rows.push(...page.transactions);
+			if (rows.length >= page.total) return {rows, pages: pageIndex + 1, scope: page.scope};
+		}
+	}
+	const sum = (rows: BankTransaction[], counted: (amount: number) => boolean) =>
+		euros(
+			rows
+				.map(({amountInBaseCurrency}) => cents(amountInBaseCurrency ?? '0'))
+				.filter(counted)
+				.reduce((total, amount) => total + Math.abs(amount), 0),
+		);
+	const spent = (rows: BankTransaction[]) => sum(rows, (amount) => amount < 0);
+	const received = (rows: BankTransaction[]) => sum(rows, (amount) => amount > 0);
+
+	type Expected = {spending: string; income: string; through: string; pages: number};
+	async function reconcile(names: AccountName[], {spending, income, through, pages}: Expected) {
+		const summary = await getSummary(names);
+		const pace = await getPace(names);
+		const breakdown = await getBreakdown(names);
+		const incomeBreakdown = await getBreakdown(names, undefined, 'source');
+		const list = await listAll(names, OCTOBER);
+
+		expect(list.pages).toBe(pages);
+		expect({spending: spent(list.rows), income: received(list.rows)}).toEqual({spending, income});
+		expect(summary).toMatchObject({through, totals: {spending, income}});
+		expect(pace).toMatchObject({lastCoveredDay: through, spending, income});
+		expect(breakdown.periods.at(-1)).toMatchObject({start: '2026-10-01', end: through, total: spending});
+		expect(incomeBreakdown.periods.at(-1)).toMatchObject({end: through, total: income});
+		expect(summary.scope).toMatchObject({from: '2026-10-01', through});
+		expect(pace.scope).toEqual(summary.scope);
+		expect(list.scope).toMatchObject({...summary.scope, newAccounts: list.scope.newAccounts});
+		expect(breakdown.scope).toMatchObject({from: '2026-08-01', through, heldBackBy: summary.scope.heldBackBy});
+
+		const {bankAccountIds, from, through: to} = summary.scope;
+		expect(
+			await get<BankTransactionTotals>(TOTALS, {
+				'filter[bankAccountIds][]': bankAccountIds,
+				filter: {date: {from, to}},
+			}),
+		).toMatchObject({spending, income, excluded: summary.excluded});
+
+		const september = await listAll(names, {from: '2026-09-01', to: '2026-09-30'});
+		expect(breakdown.periods.find(({start}) => start === '2026-09-01')?.total).toBe(spent(september.rows));
+		return {summary, pace, breakdown, incomeBreakdown};
+	}
+
+	it('stops at the late bank’s day, names the accounts behind it and keeps the usual line beside a new account', async () => {
+		const {summary, pace} = await reconcile(['current', 'late', 'stale', 'new'], {
+			spending: '87.00',
+			income: '2000.00',
+			through: '2026-10-14',
+			pages: 2,
+		});
+
+		expect(summary.scope).toEqual({
+			bankAccountIds: expect.arrayContaining([ids.current, ids.late, ids.stale, ids.new]),
+			from: '2026-10-01',
+			through: '2026-10-14',
+			heldBackBy: [{bankAccountId: ids.late, coveredThrough: '2026-10-14'}],
+			outOfDate: [{bankAccountId: ids.stale, coveredThrough: '2026-08-20'}],
+			newAccounts: [{bankAccountId: ids.new, coveredFrom: '2026-10-06'}],
+			missingDays: [],
+		});
+		// 100.00 by the 14th each month, and the stale account's 60.00 in May.
+		expect(summary.baseline).toMatchObject({months: USUAL_MONTHS, spendingByThrough: '110.00'});
+		expect(summary.categories).toEqual([
+			{category: 'SHOPPING', spending: '75.00', count: 3, baselineAverage: '110.00'},
+			{category: 'GROCERIES', spending: '12.00', count: 1, baselineAverage: '0.00'},
+		]);
+		expect(pace.daily).toHaveLength(14);
+		expect(pace.uncovered).toEqual([{from: 15, to: 17}]);
+		expect(pace.usual).toMatchObject({months: USUAL_MONTHS, byLastCoveredDay: '110.00', month: '160.00'});
+	});
+
+	it('counts every shown account on both sides of a statement gap, names its days and compares nothing', async () => {
+		const {summary, pace, breakdown} = await reconcile([], {
+			spending: '107.00',
+			income: '2000.00',
+			through: '2026-10-14',
+			pages: 2,
+		});
+		const missingDays = [{bankAccountId: ids.gapped, from: '2026-10-05', to: '2026-10-07'}];
+
+		expect(summary.scope.missingDays).toEqual(missingDays);
+		expect(summary.scope.bankAccountIds).not.toContain(ids.hidden);
+		expect(summary.baseline).toEqual({
+			months: [],
+			daily: [],
+			spendingByThrough: null,
+			spendingRangeByThrough: null,
+			incomeByThrough: null,
+		});
+		expect(summary.categories.map(({baselineAverage}) => baselineAverage)).toEqual([null, null]);
+		expect(pace.usual).toBeNull();
+		expect(pace.uncovered).toEqual([
+			{from: 5, to: 7},
+			{from: 15, to: 17},
+		]);
+		expect(breakdown.scope.missingDays).toEqual(missingDays);
+	});
+
+	it('takes usual from the one chosen account and says how many amounts have no exchange rate', async () => {
+		const {summary, pace, breakdown, incomeBreakdown} = await reconcile(['current'], {
+			spending: '50.00',
+			income: '2000.00',
+			through: '2026-10-18',
+			pages: 1,
+		});
+		const everyRow = await getBreakdown(['current'], undefined, 'allCategories');
+		const excluded = {missingBaseAmount: 1};
+
+		expect(summary.baseline).toMatchObject({months: USUAL_MONTHS, spendingByThrough: '100.00'});
+		expect(pace.usual).toMatchObject({month: '150.00'});
+		expect(pace.excluded).toEqual(excluded);
+		expect(
+			breakdown.periods.map(({start, complete, excluded: left}) => ({start, complete, excluded: left})),
+		).toEqual([
+			{start: '2026-08-01', complete: true, excluded: {missingBaseAmount: 0}},
+			{start: '2026-09-01', complete: true, excluded: {missingBaseAmount: 0}},
+			{start: '2026-10-01', complete: false, excluded},
+		]);
+		expect(everyRow.periods.at(-1)!.excluded).toEqual(excluded);
+
+		const endsToday = await getBreakdown(['current'], {from: '2026-09-01', to: '2026-09-30'});
+		expect(endsToday.periods).toMatchObject([{end: '2026-09-30', complete: false, total: '150.00'}]);
+		expect(incomeBreakdown.periods.at(-1)!.excluded).toEqual({missingBaseAmount: 0});
+	});
+
+	it.each<[string, AccountName[], Expected]>([
+		['the late bank', ['late'], {spending: '12.00', income: '0.00', through: '2026-10-14', pages: 1}],
+		[
+			'the new and the gapped account',
+			['new', 'gapped'],
+			{spending: '60.00', income: '0.00', through: '2026-10-18', pages: 1},
+		],
+	])('gives the same total as its transactions for %s', async (_name, names, expected) => {
+		await reconcile(names, expected);
+	});
+
+	it('takes an account id in either case and counts it once', async () => {
+		const query = {asOf: AS_OF, ...scopeOf('late'), 'scope[bankAccountIds][]': [ids.late.toUpperCase(), ids.late]};
+
+		expect((await get<ScopedSpendingPace>(PACE, query)).scope.bankAccountIds).toEqual([ids.late]);
+	});
+
+	it('leaves a period after the last day the accounts all cover unknown and names the late account', async () => {
+		const asOf = '2026-11-03';
+		const names: AccountName[] = ['current', 'late'];
+		const summary = await getSummary(names, '2026-11', asOf);
+		const pace = await getPace(names, asOf);
+		const breakdown = await getBreakdown(names, {from: '2026-10-01', to: asOf});
+		const list = await listAll(names, {from: '2026-11-01'}, asOf);
+		const heldBackBy = [{bankAccountId: ids.late, coveredThrough: '2026-10-14'}];
+
+		expect(summary).toMatchObject({
+			through: null,
+			totals: NO_TOTALS,
+			baseline: {months: [], spendingByThrough: null},
+			categories: [],
+			scope: {from: '2026-11-01', through: null, heldBackBy},
+		});
+		expect(pace).toMatchObject({spending: null, income: null, daily: [], scope: {through: null, heldBackBy}});
+		expect(breakdown.periods).toEqual([
+			expect.objectContaining({start: '2026-10-01', end: '2026-10-14', complete: false, total: '42.00'}),
+			{start: '2026-11-01', end: asOf, complete: false, total: null, parts: [], excluded: {missingBaseAmount: 0}},
+		]);
+		expect(list).toMatchObject({rows: [], scope: {through: null, heldBackBy}});
+	});
+
+	it('counts through the newest covered day when every chosen account is out of date', async () => {
+		const august = await getSummary(['stale'], '2026-08');
+		const october = await getSummary(['stale']);
+		const outOfDate = [{bankAccountId: ids.stale, coveredThrough: '2026-08-20'}];
+
+		expect(august).toMatchObject({through: '2026-08-20', totals: {spending: '0.00'}, scope: {outOfDate}});
+		expect(october).toMatchObject({through: null, totals: NO_TOTALS, scope: {outOfDate, heldBackBy: outOfDate}});
+	});
+
+	const summaryOf = async (person: TestAgent, month: string, asOf = AS_OF) => {
+		const {body} = await person
+			.get(SUMMARY)
+			.query({month, asOf, ...scopeOf()})
+			.expect(200);
+		return body as ScopedBankTransactionSummary;
+	};
+	const breakdownOf = async (person: TestAgent, from: string, to: string, by = 'category', asOf = AS_OF) => {
+		const {body} = await person
+			.get(BREAKDOWN)
+			.query({interval: 'month', by, from, to, asOf, ...scopeOf()})
+			.expect(200);
+		return body as ScopedBankTransactionBreakdown;
+	};
+	const listOf = async (person: TestAgent, from: string, to: string, asOf = AS_OF) => {
+		const {body} = await person
+			.get(LIST)
+			.query({asOf, ...scopeOf(), filter: {date: {from, to}}, pagination: {pageSize: 50}})
+			.expect(200);
+		return (body as ScopedBankTransactionsResponse).transactions;
+	};
+	const totalOf = ({periods}: ScopedBankTransactionBreakdown) =>
+		euros(periods.reduce((total, period) => total + cents(period.total ?? '0'), 0));
+
+	it('counts what is stored on days without coverage inside the range, and calls an account new while a compared month is older', async () => {
+		const {agent: person, connection, bankAccount: stopped} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(
+			{id: stopped.id},
+			{syncCoveredFrom: '2026-05-01', transactionsFetchedThrough: '2026-06-20'},
+		);
+		const started = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
+		await fixtures.createTransactions(stopped, [
+			bookedRow('2026-06-05', '-10.00'),
+			// Past the account's last covered day, where no other account has data.
+			bookedRow('2026-06-25', '-4.00'),
+			bookedRow('2026-07-03', '-2.00'),
+		]);
+		await fixtures.createTransactions(started, [bookedRow('2026-08-01', '-6.00')]);
+
+		const wide = await breakdownOf(person, '2026-04-01', '2026-08-31');
+		expect(wide.periods).toMatchObject([
+			{start: '2026-04-01', end: '2026-04-30', complete: false, total: null, parts: []},
+			{start: '2026-05-01', end: '2026-05-31', complete: true, total: '0.00', parts: []},
+			{start: '2026-06-01', end: '2026-06-30', complete: false, total: '14.00'},
+			{start: '2026-07-01', end: '2026-07-31', complete: false, total: '2.00'},
+			{start: '2026-08-01', end: '2026-08-31', complete: true, total: '6.00'},
+		]);
+		expect(totalOf(wide)).toBe('22.00');
+		expect(spent(await listOf(person, '2026-04-01', '2026-08-31'))).toBe('22.00');
+
+		// Alone, each month gives the figure it has in the longer range.
+		for (const [month, lastDay, spending] of [
+			['2026-04', '30', null],
+			['2026-06', '30', '14.00'],
+			['2026-07', '31', '2.00'],
+		] as const) {
+			const range = [`${month}-01`, `${month}-${lastDay}`] as const;
+			const summary = await summaryOf(person, month);
+			const alone = await breakdownOf(person, ...range);
+
+			expect(summary.totals.spending).toBe(spending);
+			expect(alone.periods).toEqual(wide.periods.filter(({start}) => start === range[0]));
+			expect(alone.periods[0].total).toBe(spending);
+			expect(spent(await listOf(person, ...range))).toBe(spending ?? '0.00');
+			expect(alone.scope).toEqual(summary.scope);
+			expect(summary.scope).toMatchObject({through: range[1], missingDays: []});
+		}
+		expect(await summaryOf(person, '2026-04')).toMatchObject({
+			through: null,
+			totals: NO_TOTALS,
+			daily: [],
+			baseline: {months: [], daily: [], spendingByThrough: null},
+			categories: [],
+		});
+
+		// On 30 June the account is only ten days behind, so its last covered day ends the month in every read.
+		const asOf = '2026-06-30';
+		const pace = await person
+			.get(PACE)
+			.query({asOf, ...scopeOf()})
+			.expect(200);
+		const running = await breakdownOf(person, '2026-06-01', asOf, 'category', asOf);
+		expect(pace.body).toMatchObject({spending: '10.00', scope: {through: '2026-06-20'}});
+		expect((await summaryOf(person, '2026-06', asOf)).totals.spending).toBe('10.00');
+		expect(running.periods).toMatchObject([{end: '2026-06-20', complete: false, total: '10.00'}]);
+		expect(spent(await listOf(person, '2026-06-01', asOf, asOf))).toBe('10.00');
+
+		const halfAugust = await breakdownOf(person, '2026-08-01', '2026-08-15');
+		expect(halfAugust.periods).toMatchObject([{end: '2026-08-15', complete: false, total: '6.00'}]);
+
+		// No account covers the whole of June or July, so October is compared with May, August and September.
+		const newAccounts = [{bankAccountId: started.id, coveredFrom: '2026-08-01'}];
+		const months = ['2026-05', '2026-08', '2026-09'];
+		expect(await summaryOf(person, '2026-10')).toMatchObject({baseline: {months}, scope: {newAccounts}});
+		const october = await person
+			.get(PACE)
+			.query({asOf: AS_OF, ...scopeOf()})
+			.expect(200);
+		expect(october.body).toMatchObject({usual: {months}, scope: {newAccounts}});
+	});
+
+	it('gives June one figure in every read, on its last day and inside June to August later', async () => {
+		const {agent: person, connection, bankAccount: current} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const coverage = {syncCoveredFrom: '2026-01-01', transactionsFetchedThrough: AS_OF};
+		await fixtures.bankAccounts.update({id: current.id}, coverage);
+		const stopped = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: '2026-05-10'});
+		await fixtures.createTransactions(current, [
+			bookedRow('2026-06-05', '-10.00'),
+			bookedRow('2026-07-03', '-2.00'),
+		]);
+		await fixtures.createTransactions(stopped, [bookedRow('2026-06-25', '-4.00')]);
+		const june = ['2026-06-01', '2026-06-30'] as const;
+
+		const pace = await person
+			.get(PACE)
+			.query({asOf: june[1], ...scopeOf()})
+			.expect(200);
+		expect(pace.body).toMatchObject({spending: '14.00', scope: {through: june[1]}});
+		for (const asOf of [june[1], AS_OF]) {
+			expect((await summaryOf(person, '2026-06', asOf)).totals.spending).toBe('14.00');
+			expect((await breakdownOf(person, ...june, 'category', asOf)).periods[0].total).toBe('14.00');
+			expect(spent(await listOf(person, ...june, asOf))).toBe('14.00');
+		}
+		const wide = await breakdownOf(person, june[0], '2026-08-31');
+		expect(wide.periods.map(({total}) => total)).toEqual(['14.00', '2.00', '0.00']);
+		const listed = await listOf(person, june[0], '2026-08-31');
+		expect(spent(listed.filter(({bookingDate}) => bookingDate?.startsWith('2026-06')))).toBe('14.00');
+	});
+
+	it('knows a month without a covered day from any transaction a partial sync stored in it', async () => {
+		const {agent: person, connection, bankAccount: partial} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update({id: partial.id}, {transactionsFetchedThrough: '2026-06-20'});
+		const started = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
+		await fixtures.createTransactions(partial, [
+			bookedRow('2026-06-01', '-10.00'),
+			bookedRow('2026-07-10', '40.00', {category: 'INCOME'}),
+			bookedRow('2026-08-10', '-7.00', {currency: 'USD', amountInBaseCurrency: null}),
+			bookedRow('2026-09-10', '-25.00'),
+		]);
+		await fixtures.createTransactions(started, [bookedRow('2026-10-01', '-6.00')]);
+
+		const breakdown = await breakdownOf(person, '2026-06-01', AS_OF);
+		const incomeBreakdown = await breakdownOf(person, '2026-06-01', AS_OF, 'source');
+
+		const spending = ['10.00', '0.00', '0.00', '25.00', '6.00'];
+		const income = ['0.00', '40.00', '0.00', '0.00', '0.00'];
+		expect(breakdown.periods.map(({total}) => total)).toEqual(spending);
+		expect(incomeBreakdown.periods.map(({total}) => total)).toEqual(income);
+		expect(breakdown.periods.map(({complete}) => complete)).toEqual([false, false, false, false, false]);
+		expect(breakdown.periods.map(({excluded}) => excluded.missingBaseAmount)).toEqual([0, 0, 1, 0, 0]);
+		expect(spent(await listOf(person, '2026-06-01', AS_OF))).toBe('41.00');
+		for (const [index, month] of ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].entries()) {
+			expect((await summaryOf(person, month)).totals).toMatchObject({
+				spending: spending[index],
+				income: income[index],
+			});
+		}
+	});
+
+	it('answers every requested period for an account with coverage and no transactions', async () => {
+		const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredFrom: '2026-09-01', transactionsFetchedThrough: '2026-09-30'},
+		);
+
+		expect(await breakdownOf(person, '2026-08-01', AS_OF)).toMatchObject({
+			periods: [
+				{start: '2026-08-01', complete: false, total: null},
+				{start: '2026-09-01', complete: true, total: '0.00'},
+				{start: '2026-10-01', complete: false, total: null},
+			],
+			scope: {heldBackBy: [{bankAccountId: bankAccount.id, coveredThrough: '2026-09-30'}]},
+		});
+	});
+
+	it('lists the scope’s rows from the first one when the filter names no dates', async () => {
+		const {rows, scope} = await listAll(['late', 'new']);
+
+		expect(rows.map(({date}) => date)).toEqual(['2026-10-10', '2026-10-06', '2026-01-02']);
+		expect(scope).toMatchObject({from: null, through: '2026-10-14', newAccounts: []});
+	});
+
+	it.each([
+		['summary', `${SUMMARY}?month=2026-10&asOf=${AS_OF}`],
+		['spending pace', `${PACE}?asOf=${AS_OF}`],
+		['breakdown', `${BREAKDOWN}?interval=month&by=category&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
+		['transaction list', `${LIST}?asOf=${AS_OF}`],
+	])('refuses a selection the %s can’t count', async (_name, url) => {
+		const rule = 'scope[countThrough]=commonCoveredDay';
+		const ask = (query: string) => agent.get(`${url}&${query}`);
+
+		await ask(`${rule}&scope[bankAccountIds]=`).expect(400);
+		await ask(`${rule}&scope[bankAccountIds][]=`).expect(400);
+		await ask(`scope[bankAccountIds][]=${ids.current}`).expect(400);
+		await ask('scope=').expect(400);
+		await ask(`scope[0][countThrough]=commonCoveredDay`).expect(400);
+		const own = `${rule}&scope[bankAccountIds][]=${ids.current}`;
+		await ask(`${own}&scope[bankAccountIds][]=${strangerAccountId}`).expect(404);
+		const hidden = await ask(`${own}&scope[bankAccountIds][]=${ids.hidden}`).expect(400);
+		expect(hidden.body.message).toBe(REPORT_HIDDEN_ACCOUNT);
+	});
+
+	it('needs the date with a scoped list', async () => {
+		await agent.get(LIST).query(scopeOf()).expect(400);
+	});
+
+	it('answers without a scope through the newest day any account covers', async () => {
+		const summary = await get<ScopedBankTransactionSummary & {scope?: ReportScope}>(SUMMARY, {
+			month: '2026-10',
+			asOf: AS_OF,
+		});
+		const pace = await get<object>(PACE, {asOf: AS_OF});
+		const breakdown = await get<ScopedBankTransactionBreakdown>(BREAKDOWN, {
+			interval: 'month',
+			by: 'category',
+			from: '2026-10-01',
+			to: AS_OF,
+			asOf: AS_OF,
+		});
+		const list = await get<object>(LIST, {asOf: AS_OF, pagination: {pageSize: 5}});
+
+		expect(summary).toMatchObject({
+			through: AS_OF,
+			totals: {spending: '127.00', income: '2000.00', net: '1873.00', ownTransfers: '0.00'},
+			excluded: {missingBaseAmount: 1},
+			baseline: {months: USUAL_MONTHS, spendingByThrough: '110.00'},
+		});
+		expect(Object.keys(summary)).not.toContain('scope');
+		expect(Object.keys(pace).sort()).toEqual(
+			[
+				'baseCurrency',
+				'daily',
+				'daysInMonth',
+				'income',
+				'lastCoveredDay',
+				'month',
+				'spending',
+				'uncovered',
+				'usual',
+			].sort(),
+		);
+		expect(pace).toMatchObject({lastCoveredDay: AS_OF, spending: '127.00', uncovered: []});
+		expect(breakdown).toEqual({
+			baseCurrency: 'EUR',
+			interval: 'month',
+			by: 'category',
+			periods: [
+				{
+					start: '2026-10-01',
+					end: AS_OF,
+					complete: false,
+					total: '127.00',
+					parts: [
+						{key: 'SHOPPING', label: 'SHOPPING', amount: '115.00', count: 6},
+						{key: 'GROCERIES', label: 'GROCERIES', amount: '12.00', count: 1},
+					],
+				},
+			],
+		});
+		expect(Object.keys(list).sort()).toEqual(['total', 'transactions']);
+		expect(list).toMatchObject({total: 27});
+	});
+});

@@ -69,6 +69,8 @@ export type HomePaceInput = {
 	asOf: string;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
+	/** The covered days the usual months are taken from, when not all of them may be. */
+	comparableDays?: readonly DateRange[];
 	/** Spending by month (`YYYY-MM`) and day; days after the last covered day are ignored. */
 	spending: ReadonlyMap<string, DailyCents>;
 };
@@ -77,7 +79,14 @@ export type HomePaceInput = {
  * Each earlier month is added up through the same day of the month. No usual pace while fewer than
  * `MIN_USUAL_PACE_MONTHS` complete months exist.
  */
-export function buildHomePace({month, asOf, lastCoveredDay, coveredDays, spending}: HomePaceInput): {
+export function buildHomePace({
+	month,
+	asOf,
+	lastCoveredDay,
+	coveredDays,
+	comparableDays = coveredDays,
+	spending,
+}: HomePaceInput): {
 	daily: SpendingPaceDay[];
 	uncovered: Array<{from: number; to: number}>;
 	usual: UsualPace | null;
@@ -85,7 +94,7 @@ export function buildHomePace({month, asOf, lastCoveredDay, coveredDays, spendin
 	const monthDays = daysInMonth(month);
 	// A last covered day before this month leaves none of it covered.
 	const throughDay = lastCoveredDay?.startsWith(month) ? Number(lastCoveredDay.slice(8)) : 0;
-	const months = usualPaceMonths(month, coveredDays);
+	const months = usualPaceMonths(month, comparableDays);
 	const pace = buildSpendingPace({
 		daysInMonth: monthDays,
 		throughDay,

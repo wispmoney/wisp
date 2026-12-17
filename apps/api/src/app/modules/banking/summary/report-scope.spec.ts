@@ -1,0 +1,210 @@
+import type {DateRange} from '@wisp/contracts';
+
+import {commonDayReport} from './report-scope';
+import {usualPaceMonths} from './spending-pace';
+
+const AS_OF = '2026-10-18';
+const OCTOBER = {start: '2026-10-01', end: '2026-10-31'};
+
+const account = (bankAccountId: string, ...ranges: Array<[from: string, to: string]>) => ({
+	bankAccountId,
+	ranges: ranges.map(([from, to]): DateRange => ({from, to})),
+});
+const current = account('current', ['2026-01-01', '2026-10-18']);
+
+describe('common covered day', () => {
+	it.each([
+		['the late bank ends it', [current, account('late', ['2026-01-01', '2026-10-14'])], '2026-10-14', ['late'], []],
+		['nobody is behind', [current], '2026-10-18', [], []],
+		[
+			'35 days behind still ends it',
+			[current, account('late', ['2026-01-01', '2026-09-13'])],
+			'2026-09-13',
+			['late'],
+			[],
+		],
+		[
+			'36 days behind does not',
+			[current, account('stale', ['2026-01-01', '2026-09-12'])],
+			'2026-10-18',
+			[],
+			['stale'],
+		],
+		['an account without data does not', [current, account('empty')], '2026-10-18', [], ['empty']],
+		[
+			'every account is out of date, so the newest of their days ends it',
+			[account('old', ['2026-01-01', '2026-05-31']), account('older', ['2026-01-01', '2026-03-31'])],
+			'2026-05-31',
+			['old'],
+			['old', 'older'],
+		],
+		['no account has data', [account('empty')], null, [], ['empty']],
+	])('%s', (_name, accounts, day, heldBackBy, outOfDate) => {
+		const report = commonDayReport(accounts, AS_OF);
+		const scope = report.describe(OCTOBER);
+
+		expect(report.lastCoveredDay).toBe(day);
+		expect(scope.heldBackBy.map(({bankAccountId}) => bankAccountId)).toEqual(heldBackBy);
+		expect(scope.outOfDate.map(({bankAccountId}) => bankAccountId)).toEqual(outOfDate);
+	});
+
+	it('counts a past period to its end when every account covers it', () => {
+		const report = commonDayReport([current, account('late', ['2026-01-01', '2026-10-14'])], AS_OF);
+
+		expect(report.describe({start: '2026-09-01', end: '2026-09-30'})).toMatchObject({
+			through: '2026-09-30',
+			heldBackBy: [],
+		});
+	});
+
+	it('counts nothing of a period that starts after the common covered day', () => {
+		const report = commonDayReport([account('late', ['2026-01-01', '2026-09-30'])], AS_OF);
+
+		expect(report.count(OCTOBER)).toMatchObject({through: null, covered: false});
+	});
+
+	it.each([
+		['is over before the first day of data', [account('new', ['2026-11-02', '2026-11-05'])]],
+		['lies inside a gap', [account('gapped', ['2026-01-01', '2026-09-20'], ['2026-11-01', '2026-11-05'])]],
+	])('counts a period that %s to its end and says no day of it is covered', (_name, accounts) => {
+		expect(commonDayReport(accounts, '2026-11-05').count(OCTOBER)).toMatchObject({
+			through: '2026-10-31',
+			covered: false,
+		});
+	});
+
+	it('counts a past period to its end after a stale account stops, without missing days', () => {
+		const report = commonDayReport(
+			[account('stale', ['2026-01-01', '2026-06-20']), account('new', ['2026-08-01', '2026-10-18'])],
+			AS_OF,
+		);
+
+		expect(report.count({start: '2026-06-01', end: '2026-06-30'})).toMatchObject({
+			through: '2026-06-30',
+			covered: true,
+			missingDays: [],
+		});
+	});
+
+	it('names missing days at the end and at the start of a past period and compares neither', () => {
+		const report = commonDayReport([account('gapped', ['2026-01-01', '2026-08-24'], ['2026-09-06', AS_OF])], AS_OF);
+
+		expect(report.count({start: '2026-08-01', end: '2026-08-31'})).toEqual({
+			through: '2026-08-31',
+			covered: true,
+			comparableDays: [],
+			missingDays: [{bankAccountId: 'gapped', from: '2026-08-25', to: '2026-08-31'}],
+		});
+		expect(report.count({start: '2026-09-01', end: '2026-09-30'})).toEqual({
+			through: '2026-09-30',
+			covered: true,
+			comparableDays: [],
+			missingDays: [{bankAccountId: 'gapped', from: '2026-09-01', to: '2026-09-05'}],
+		});
+	});
+
+	it('counts nothing while no account has data', () => {
+		expect(commonDayReport([account('empty')], AS_OF).count(OCTOBER)).toMatchObject({
+			through: null,
+			covered: false,
+		});
+	});
+
+	it('names every missing day up to the end when the period has no start', () => {
+		const report = commonDayReport([account('gapped', ['2026-01-01', '2026-08-24'], ['2026-09-06', AS_OF])], AS_OF);
+
+		expect(report.count({start: null, end: '2026-09-30'})).toMatchObject({
+			through: '2026-09-30',
+			covered: true,
+			missingDays: [{bankAccountId: 'gapped', from: '2026-08-25', to: '2026-09-05'}],
+		});
+	});
+
+	it('names the missing days inside the period, not those before an account starts or after a stale one stops', () => {
+		const report = commonDayReport(
+			[
+				account('gapped', ['2026-01-01', '2026-10-03'], ['2026-10-07', '2026-10-18']),
+				account('new', ['2026-10-05', '2026-10-18']),
+				account('stale', ['2026-01-01', '2026-06-10'], ['2026-06-15', '2026-07-20']),
+			],
+			AS_OF,
+		);
+
+		expect(report.describe(OCTOBER)).toMatchObject({
+			through: '2026-10-18',
+			missingDays: [{bankAccountId: 'gapped', from: '2026-10-04', to: '2026-10-06'}],
+		});
+		expect(report.describe({start: '2026-07-01', end: '2026-08-31'}).missingDays).toEqual([]);
+		expect(report.describe({start: '2026-10-05', end: '2026-10-31'}).missingDays).toEqual([
+			{bankAccountId: 'gapped', from: '2026-10-05', to: '2026-10-06'},
+		]);
+	});
+
+	it('cuts missing days at the last day counted, and names none in a period after it', () => {
+		const report = commonDayReport(
+			[
+				account('late', ['2026-01-01', '2026-09-30']),
+				account('gapped', ['2026-01-01', '2026-09-24'], ['2026-10-06', '2026-10-18']),
+			],
+			AS_OF,
+		);
+
+		expect(report.describe({start: '2026-09-01', end: '2026-09-30'}).missingDays).toEqual([
+			{bankAccountId: 'gapped', from: '2026-09-25', to: '2026-09-30'},
+		]);
+		expect(report.describe(OCTOBER)).toMatchObject({through: null, missingDays: []});
+	});
+
+	it('marks an account new while it starts inside the report or after the oldest compared period starts', () => {
+		const report = commonDayReport([current, account('new', ['2026-08-10', '2026-10-18'])], AS_OF);
+		const names = (...args: Parameters<typeof report.describe>) =>
+			report.describe(...args).newAccounts.map(({bankAccountId}) => bankAccountId);
+
+		expect(names(OCTOBER)).toEqual([]);
+		expect(names(OCTOBER, '2026-08-01')).toEqual(['new']);
+		expect(names(OCTOBER, '2026-08-10')).toEqual([]);
+		expect(names({start: '2026-07-01', end: '2026-07-31'}, '2026-03-01')).toEqual([]);
+	});
+
+	it('marks an account new that starts inside the period after the last day counted', () => {
+		const report = commonDayReport(
+			[account('late', ['2026-01-01', '2026-10-14']), account('new', ['2026-10-16', '2026-10-18'])],
+			AS_OF,
+		);
+
+		expect(report.describe(OCTOBER)).toMatchObject({
+			through: '2026-10-14',
+			newAccounts: [{bankAccountId: 'new', coveredFrom: '2026-10-16'}],
+		});
+	});
+});
+
+describe('earlier periods that count', () => {
+	const usual = (accounts: Parameters<typeof commonDayReport>[0]) =>
+		usualPaceMonths('2026-10', commonDayReport(accounts, AS_OF).count(OCTOBER).comparableDays);
+	const SIX_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
+
+	it.each([
+		['one account that covers them all', [current], SIX_MONTHS],
+		['a new account beside it', [current, account('new', ['2026-08-10', '2026-10-18'])], SIX_MONTHS],
+		['an abandoned account beside it', [current, account('stale', ['2026-01-01', '2026-06-10'])], SIX_MONTHS],
+		[
+			'an earlier gap takes its month out',
+			[current, account('gapped', ['2026-01-01', '2026-07-09'], ['2026-07-20', '2026-10-18'])],
+			['2026-03', '2026-04', '2026-05', '2026-06', '2026-08', '2026-09'],
+		],
+		['data that starts mid-month', [account('only', ['2026-07-02', '2026-10-18'])], ['2026-08', '2026-09']],
+		[
+			'no account covered July',
+			[account('stale', ['2026-04-01', '2026-06-30']), account('new', ['2026-08-01', '2026-10-18'])],
+			['2026-04', '2026-05', '2026-06', '2026-08', '2026-09'],
+		],
+		[
+			'a gap inside the period itself',
+			[account('gapped', ['2026-01-01', '2026-10-03'], ['2026-10-07', '2026-10-18'])],
+			[],
+		],
+	])('%s', (_name, accounts, months) => {
+		expect(usual(accounts)).toEqual(months);
+	});
+});
