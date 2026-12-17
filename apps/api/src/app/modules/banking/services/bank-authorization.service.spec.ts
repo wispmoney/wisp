@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 
-import {BANKING_SERVICE_UNAVAILABLE} from '../api/constants/banking-messages.constants';
+import {BANKING_INTEGRATION_OFF} from '../api/constants/banking-messages.constants';
 import {BankConnection} from '../bank-connection.entity';
 import {BankAuthorizationService} from './bank-authorization.service';
 
@@ -57,7 +57,7 @@ describe('BankAuthorizationService disabled integration', () => {
 
 		await expect(
 			service.startAuthorization('account-id', {aspspName: 'Example Bank', aspspCountry: 'NL'} as never),
-		).rejects.toMatchObject({status: 503, message: BANKING_SERVICE_UNAVAILABLE});
+		).rejects.toMatchObject({status: 503, message: BANKING_INTEGRATION_OFF});
 		await expect(service.handleCallback({state: 'state', code: 'code'})).resolves.toBe('error');
 
 		expect(bankConnectionRepository.findOne).not.toHaveBeenCalled();

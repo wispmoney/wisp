@@ -14,7 +14,8 @@ function rangeMessage(subject: string, intervals: readonly BalanceTrendInterval[
 	return `The ${subject} range must run forward, end by the given date and cover at most ${limits.join(', ')} or ${last}.`;
 }
 
-export const BANKING_SERVICE_UNAVAILABLE = "Bank sync isn't available right now. Try again in a moment.";
+export const BANKING_SERVICE_UNAVAILABLE = "Wisp can't connect or sync banks right now. Try again in a moment.";
+export const BANKING_INTEGRATION_OFF = "Bank sync isn't available. Import a statement file instead.";
 export const BANKING_INTERNAL_ERROR = "Couldn't process the bank connection.";
 export const BANKING_SUPPORTED_BANKS_UNAVAILABLE = "Couldn't load the list of banks.";
 export const BANKING_AUTHORIZATION_START_FAILED = "Couldn't start connecting the bank.";
@@ -36,7 +37,7 @@ export const BANKING_ACCOUNT_BANK_FROM_CONNECTION = "A synced account's bank com
 export const BANKING_ACCOUNT_JOIN_UNAVAILABLE = 'These accounts can no longer be joined. Reload and try again.';
 export const BANKING_ACCOUNT_JOIN_REPEATED = 'An account can be joined into one account only.';
 export const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
-export const BANKING_CONSENT_EXPIRED = "The bank's access has ended. Reconnect the bank.";
+export const BANKING_CONSENT_EXPIRED = "Wisp's access to this bank has ended. Reconnect the bank.";
 
 export const BANKING_PARTIAL_SYNC_ERROR = "Wisp couldn't sync some of this bank's data.";
 export const BANKING_FAILED_SYNC_ERROR = "Wisp couldn't sync this bank.";

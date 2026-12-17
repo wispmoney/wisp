@@ -4603,7 +4603,7 @@ describe('Bank imports', () => {
 			code: 'legacy_xls_not_supported',
 			file: 1,
 			message:
-				"Wisp can't read old Excel .xls files. Download the statement again as CAMT.053, MT940, CSV or an Excel .xlsx file.",
+				"This is an old Excel .xls file, which Wisp can't read. Download the statement again as CAMT.053, MT940, CSV or an Excel .xlsx file.",
 		},
 		{
 			name: 'a PDF statement',
@@ -4612,7 +4612,7 @@ describe('Bank imports', () => {
 			code: 'pdf_not_supported',
 			file: 2,
 			message:
-				"Wisp can't read PDF statements yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
+				"This is a PDF statement, which Wisp can't read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
 		},
 		{
 			name: "a file with a bank's CSV header whose dates are written another way",

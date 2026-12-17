@@ -66,11 +66,15 @@ const PROPOSED_BANK = 'Proposed';
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
 export const LAYOUT_PROPOSAL_NOT_FOUND = 'Preview not found.';
-export const LAYOUT_PROPOSAL_DECIDED = 'You already answered this preview.';
+export const LAYOUT_PROPOSAL_CLOSED = 'This preview is no longer open.';
+export const LAYOUT_PROPOSAL_PENDING = "Wisp hasn't worked out this file's columns yet.";
+export const LAYOUT_PROPOSAL_UNUSABLE = "Wisp can't use this preview anymore. Work out the columns again.";
 export const LAYOUT_NOT_FOUND = 'Layout not found.';
 export const INVALID_BANK_NAME = 'Name the bank in 1 to 60 characters.';
 export const INVALID_CURRENCY = 'Choose the currency of this file.';
 export const CURRENCY_NOT_ASKED = 'This file states its currency.';
+const unanswerableProposal = ({status}: BankImportLayoutProposal) =>
+	new ConflictException(status === 'proposed' ? LAYOUT_PROPOSAL_PENDING : LAYOUT_PROPOSAL_CLOSED);
 /** A bank whose built-in files name no account: a layout under its name would share its imported-files accounts. */
 const reservedBankName = (bank: string) =>
 	`${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`;
@@ -99,7 +103,7 @@ export class BankImportLayoutService {
 			.getRepository(BankImportLayoutProposal)
 			.findOne({where: {id: proposalId, accountId: ownerId}});
 		if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
-		if (proposal.status !== 'proposed' || !proposal.layout) throw new ConflictException(LAYOUT_PROPOSAL_DECIDED);
+		if (proposal.status !== 'proposed' || !proposal.layout) throw unanswerableProposal(proposal);
 		const {layout} = proposal;
 		const [connections, layouts, fileAccounts] = await Promise.all([
 			this.dataSource.getRepository(BankConnection).find({
@@ -305,7 +309,7 @@ export class BankImportLayoutService {
 				...(proposal.currencyNeeded ? {currency: {fixed: request.currency}} : {}),
 			});
 			// Only a layout stored by an older build of these checks gets here.
-			if (!validation.ok) throw new ConflictException(LAYOUT_PROPOSAL_DECIDED);
+			if (!validation.ok) throw new ConflictException(LAYOUT_PROPOSAL_UNUSABLE);
 			if (Buffer.byteLength(JSON.stringify(validation.layout)) > MAX_SAVED_LAYOUT_BYTES) {
 				throw new BankImportRefusalException('layout_not_mappable');
 			}
@@ -388,7 +392,7 @@ export class BankImportLayoutService {
 			lock: {mode: 'pessimistic_write'},
 		});
 		if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
-		if (proposal.status !== 'proposed' || !proposal.layout) throw new ConflictException(LAYOUT_PROPOSAL_DECIDED);
+		if (proposal.status !== 'proposed' || !proposal.layout) throw unanswerableProposal(proposal);
 		if (proposal.expiresAt.getTime() <= Date.now()) throw new BankImportRefusalException('layout_proposal_expired');
 		return proposal as BankImportLayoutProposal & {layout: CsvLayout};
 	}

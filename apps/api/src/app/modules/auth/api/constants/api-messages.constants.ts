@@ -1,4 +1,5 @@
-export const PASSWORD_RESET_CONFIRMATION = 'If an account uses this email, Wisp sent a password reset link to it.';
+export const PASSWORD_RESET_CONFIRMATION =
+	'If an account uses this email, Wisp is sending a password reset link to it.';
 export const PASSWORD_RESET_INVALID_TOKEN = 'This password reset link is invalid or has expired. Ask for a new one.';
 export const PASSWORD_RESET_SUCCESS = 'New password saved.';
 export const PASSWORD_CHANGE_SUCCESS = 'Password changed.';

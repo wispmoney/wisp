@@ -21,6 +21,7 @@ import {
 	CASH_FLOW_INTERVALS,
 	MAX_RANGE_PERIODS,
 	MERCHANT_GROUP_ID_PATTERN,
+	MERCHANT_LIST_DEFAULT_LIMIT,
 	MERCHANT_LIST_MAX_LIMIT,
 	MERCHANT_SEARCH_MAX_LENGTH,
 	type MerchantGroup,
@@ -82,6 +83,9 @@ const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) => 
 	return `A range covers at most ${limits.join(', ')} or ${last}, and to must be on or before asOf.`;
 };
 
+const UNCONVERTED_RECURRING =
+	"Each total also gives how many recurring payments it leaves out because one of their payments isn't converted into the main currency yet.";
+
 /** What spending and income count, as `SQL_COUNTED_IN_TOTALS` and `SQL_SPENDING` define them. */
 const SPENDING_RULES =
 	'Spending and income leave out own transfers, currency exchanges, and transactions left out of totals or on hidden accounts. Refunds reduce spending.';
@@ -120,7 +124,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_recurring',
 		{
-			description: `Read recurring bills and income with their monthly totals, and how many recurring payments each total leaves out because a payment isn't converted yet. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read recurring bills and income with their monthly totals. ${UNCONVERTED_RECURRING} ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
 			annotations,
 		},
@@ -129,7 +133,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'recurring_summary',
 		{
-			description: `Read recurring monthly totals, how many recurring payments each total leaves out because a payment isn't converted yet, the next three payments, and bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read the monthly totals of recurring bills and income. ${UNCONVERTED_RECURRING} The reply also lists the next three payments, and bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
 			annotations,
 		},
@@ -222,7 +226,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'transaction_totals',
 		{
-			description: `Read exact spending, income and what was left over, as decimal strings, across all matching transactions, not a sum of one page. The reply also gives their count and missingBaseAmount, the number of matches left out because they have no amount in the main currency yet. Totals are in the main currency. ${SPENDING_RULES} ${BANK_DATA_NOTICE}`,
+			description: `Read exact spending, income and what was left over, as decimal strings, across all matching transactions, not a sum of one page. Totals are in the main currency. count is the number of matches. excluded.missingBaseAmount counts the matches that would count in these totals but have no amount in the main currency yet, so they are left out. ${SPENDING_RULES} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({filters: filtersSchema.optional()}),
 			annotations,
 		},
@@ -265,7 +269,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_merchants',
 		{
-			description: `List merchants with all-time spent, received and count, most spent first. A merchant is anyone the owner pays or is paid by, such as a brand or a person, and the names it goes by on statements make one merchant. Use it to find merchant ids by name. ${BANK_DATA_NOTICE}`,
+			description: `List merchants with all-time spent, received and count, most spent first. A merchant is anyone the owner pays or is paid by, such as a brand or a person. The names it goes by on statements make one merchant. Each reply is one page of at most ${MERCHANT_LIST_MAX_LIMIT} merchants, ${MERCHANT_LIST_DEFAULT_LIMIT} by default. total is the number of merchants that match, and offset reads the next page. Use it to find merchant ids by name. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				search: z
 					.string()
@@ -300,7 +304,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'get_merchant',
 		{
-			description: `Read the all-time totals of one merchant, with what was paid and refunded, the average payment, the first and last date, and its variants, the names it goes by on statements. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${BANK_DATA_NOTICE}`,
+			description: `Read the all-time totals of one merchant. They are what was paid and refunded, the average payment, and the first and last date. variants lists the names the merchant goes by on statements. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({id: merchantId}),
 			annotations,
 		},

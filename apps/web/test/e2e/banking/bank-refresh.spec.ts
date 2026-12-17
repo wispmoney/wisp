@@ -452,7 +452,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       ]);
       await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) => {
         expired = true;
-        const errorMessage = "The bank's access has ended. Reconnect the bank.";
+        const errorMessage = "Wisp's access to this bank has ended. Reconnect the bank.";
         return outcome === 'conflict'
           ? fulfillJson(route, {message: errorMessage}, 409)
           : fulfillJson(route, {

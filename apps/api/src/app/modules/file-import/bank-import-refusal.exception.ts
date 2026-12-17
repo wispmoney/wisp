@@ -44,12 +44,12 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	legacy_xls_not_supported: {
 		status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
 		message:
-			"Wisp can't read old Excel .xls files. Download the statement again as CAMT.053, MT940, CSV or an Excel .xlsx file.",
+			"This is an old Excel .xls file, which Wisp can't read. Download the statement again as CAMT.053, MT940, CSV or an Excel .xlsx file.",
 	},
 	pdf_not_supported: {
 		status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
 		message:
-			"Wisp can't read PDF statements yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
+			"This is a PDF statement, which Wisp can't read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
 	},
 	file_too_large: {status: HttpStatus.PAYLOAD_TOO_LARGE, message: 'A file can be at most 10 MB.'},
 	drop_too_large: {

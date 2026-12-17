@@ -66,7 +66,7 @@ describe('decideSyncRunOutcome', () => {
 			'the session ended',
 			[session(providerError('EXPIRED_SESSION', 401))],
 			'FAILED',
-			"The bank's access has ended. Reconnect the bank.",
+			"Wisp's access to this bank has ended. Reconnect the bank.",
 		],
 		[
 			'the bank rate-limited a call after another succeeded',

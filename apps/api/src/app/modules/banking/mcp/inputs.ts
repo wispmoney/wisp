@@ -23,7 +23,7 @@ export const filtersSchema = z.strictObject({
 			`Search must contain at most ${BANK_TRANSACTION_SEARCH_MAX_LENGTH} characters.`,
 		)
 		.describe(
-			`At most ${BANK_TRANSACTION_SEARCH_MAX_LENGTH} characters, counted like the API MaxLength validator. A surrogate pair or presentation sequence counts as one character.`,
+			`Search text of at most ${BANK_TRANSACTION_SEARCH_MAX_LENGTH} characters. An emoji or another character made of several code points counts as one.`,
 		)
 		.optional(),
 	categories: z.array(z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES)).optional(),
