@@ -69,8 +69,8 @@ export type HomePaceInput = {
 	asOf: string;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
-	/** The covered days the usual months are taken from, when not all of them may be. */
-	comparableDays?: readonly DateRange[];
+	/** The earlier months to average, oldest first. */
+	usualMonths?: readonly string[];
 	/** Spending by month (`YYYY-MM`) and day; days after the last covered day are ignored. */
 	spending: ReadonlyMap<string, DailyCents>;
 };
@@ -84,7 +84,7 @@ export function buildHomePace({
 	asOf,
 	lastCoveredDay,
 	coveredDays,
-	comparableDays = coveredDays,
+	usualMonths: months = usualPaceMonths(month, coveredDays),
 	spending,
 }: HomePaceInput): {
 	daily: SpendingPaceDay[];
@@ -94,7 +94,6 @@ export function buildHomePace({
 	const monthDays = daysInMonth(month);
 	// A last covered day before this month leaves none of it covered.
 	const throughDay = lastCoveredDay?.startsWith(month) ? Number(lastCoveredDay.slice(8)) : 0;
-	const months = usualPaceMonths(month, comparableDays);
 	const pace = buildSpendingPace({
 		daysInMonth: monthDays,
 		throughDay,
@@ -113,7 +112,7 @@ export function buildHomePace({
 		daily: pace.daily,
 		uncovered,
 		usual: {
-			months,
+			months: [...months],
 			daily: pace.baseline,
 			byLastCoveredDay: throughDay === 0 ? formatCents(0n) : pace.baseline[throughDay - 1].average,
 			// Not the last point of the line, which leaves out the last days of months longer than this one.

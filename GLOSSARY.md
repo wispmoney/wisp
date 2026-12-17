@@ -37,7 +37,7 @@ An account's permission to connect banks and have them synced. Accounts made bef
 _Avoid_: live sync tier, banking enabled, integration
 
 **Common covered day**:
-The earliest of the last covered days of the accounts a scoped report counts; its totals stop there, so a late bank's missing days never look like days without spending. An out-of-date account takes no part, unless all of them are out of date: then it is the newest of their covered days. A period after it has unknown totals, not zero, and so does one with neither a covered day nor a transaction. Reports without a report scope stop at the last covered day instead.
+The earliest of the last covered days of the accounts a scoped report counts; its totals stop there, so a late bank's missing days never look like days without spending. An out-of-date account takes no part, unless all of them are out of date: then it is the newest of their covered days. A period after it has unknown totals, not zero, and so does one with neither a covered day nor a transaction of any kind. Reports without a report scope stop at the last covered day instead.
 _Avoid_: cut-off date, sync date
 
 **Data coverage**:
@@ -101,7 +101,7 @@ Anyone an owner pays or is paid by, income included. The names it goes by on sta
 _Avoid_: payment history, payee, counterparty
 
 **Missing days**:
-In a scoped report, the days inside its period that an account's data coverage leaves out, between the account's first and last covered days. Spending on both sides of them counts, and the period is compared with nothing.
+In a scoped report, the days inside its period that an account's data coverage leaves out, between the account's first and last covered days. Spending on both sides of them counts, the period is compared with nothing, and no later period is compared with it. Days before an account's first covered day or after an out-of-date account's last are not missing days, even when no account covers them.
 _Avoid_: gap, hole
 
 **New account**:

@@ -422,7 +422,7 @@ export type ReportScope = {
 	/**
 	 * The last day counted: the period's own last, or the last day the accounts all cover when that is earlier. Null when
 	 * the period starts after that day. A total is null then, and also for a period with neither a covered day nor a
-	 * counted transaction: unknown, not zero.
+	 * transaction of any kind in the scoped list: unknown, not zero. Such a period is in no usual figure either.
 	 */
 	through: string | null;
 	/** The accounts whose last covered day ends the count before the period does, or before `asOf` while it runs. */
@@ -435,8 +435,9 @@ export type ReportScope = {
 	/** The accounts whose first covered day is in the period, or between it and the start of the oldest one compared with. */
 	newAccounts: Array<{bankAccountId: string; coveredFrom: string}>;
 	/**
-	 * The runs of days inside the period an account's data misses, none after the last day the accounts all cover. With
-	 * any, both sides count and nothing is compared. Days before an account's first or after an out-of-date account's last are not missing.
+	 * The runs of days inside the period missing between an account's first covered day and its last, none after the last day the accounts all cover. With
+	 * any, both sides count and nothing is compared. Days before an account's first or after an out-of-date account's last
+	 * are not missing and leave an earlier period complete, even when no account covers them.
 	 */
 	missingDays: Array<{bankAccountId: string} & DateRange>;
 };
@@ -469,7 +470,8 @@ export type ScopedBankTransactionBreakdownPeriod = Omit<BankTransactionBreakdown
 
 /**
  * `GET /bank-transactions/breakdown` with a scope. It has every period asked for, each ending at its last day counted,
- * and one is complete once it is over, counted to its last day and the data has all its days.
+ * and one is complete once it is over, counted to its last day, known and without missing days, from the first day any of
+ * the accounts covers.
  */
 export type ScopedBankTransactionBreakdown = Omit<BankTransactionBreakdown, 'periods'> & {
 	periods: ScopedBankTransactionBreakdownPeriod[];

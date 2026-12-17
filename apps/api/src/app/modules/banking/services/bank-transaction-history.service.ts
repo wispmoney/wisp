@@ -19,14 +19,16 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {formatCents, parseCents, periodStarts, periodWindows} from '../summary/bank-transaction-summary';
-import type {Report} from '../summary/report-scope';
+import {type Report, isKnown} from '../summary/report-scope';
 import {periodCoverage, periodEnd} from '../summary/spending-comparison';
 import {
 	SQL_BASE_AMOUNT,
 	SQL_CATEGORY_KEY,
+	SQL_INCOME,
 	SQL_INCOME_SOURCE,
 	SQL_MERCHANT_GROUP,
 	SQL_PERIOD_START,
+	SQL_SPENDING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
@@ -36,6 +38,8 @@ import {MerchantSpendingService} from './merchant-spending.service';
 import {ReportScopeService} from './report-scope.service';
 
 type PartRow = {start: string; key: string; amount: string; count: number};
+/** Without a key, the rows the breakdown doesn't count. */
+type StoredRow = Omit<PartRow, 'key'> & {key: string | null; missingBaseAmount: number};
 type SourceRow = {
 	key: string;
 	name: string;
@@ -46,6 +50,14 @@ type SourceDetails = Pick<BankTransactionBreakdownPart, 'label' | 'merchantLogoU
 
 /** A merchant is one source under all its names; income without a merchant group keeps its own. */
 const SQL_SOURCE_KEY = `COALESCE(${SQL_MERCHANT_GROUP}, ${SQL_INCOME_SOURCE})`;
+
+/** The rows each breakdown is of, whether or not their amount is converted. */
+const COUNTED_SQL: Record<BankTransactionBreakdownQueryDto['by'], string> = {
+	category: SQL_SPENDING,
+	source: SQL_INCOME,
+	// Every row the list's category filter matches: a category, else uncategorized unless a financial event.
+	allCategories: `("transaction"."category" IS NOT NULL OR "transaction"."financialEventType" IS NULL)`,
+};
 
 @Injectable()
 export class BankTransactionHistoryService {
@@ -68,41 +80,36 @@ export class BankTransactionHistoryService {
 		owner: ReportingOwner & CoverageOwner,
 		{scope, ...query}: Scopable<BankTransactionBreakdownQueryDto>,
 	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown> {
-		const {interval, by, from, to, asOf} = query;
+		const {interval, from, to, asOf} = query;
 		const starts = periodStarts(interval, from, to, asOf);
 		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_BREAKDOWN_RANGE);
-		if (!scope) return this.buildBreakdown(owner, query, starts, {from: starts[0], to});
+		if (!scope) return (await this.buildBreakdown(owner, query, starts, {from: starts[0], to})).breakdown;
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {bankAccountIds} = report;
 		const description = report.describe({start: starts[0], end: to});
 		const days = {from: starts[0], to: description.through ?? addDays(starts[0], -1)};
-		const [breakdown, counts, countedPeriods] = await Promise.all([
-			this.buildBreakdown(owner, query, starts, days, bankAccountIds),
-			this.createBreakdownQuery(owner.id, {interval, by}, days, bankAccountIds)
-				.select(SQL_PERIOD_START, 'start')
-				.addSelect(`COUNT(*) FILTER (WHERE ${SQL_BASE_AMOUNT} IS NULL)::int`, 'missingBaseAmount')
-				.groupBy('1')
-				.getRawMany<{start: string; missingBaseAmount: number}>(),
-			this.findCountedPeriods(owner.id, interval, days, bankAccountIds),
-		]);
-		const missingByStart = new Map(counts.map(({start, missingBaseAmount}) => [start, missingBaseAmount]));
+		const {breakdown, missingByStart} = await this.buildBreakdown(
+			owner,
+			query,
+			starts,
+			days,
+			report.bankAccountIds,
+		);
 		return {
 			...breakdown,
 			periods: breakdown.periods.map((period) => {
 				const {start} = period;
 				const end = period.end < days.to ? period.end : days.to;
-				// Stored rows count on days no account covers; only a period with neither is unknown.
-				const known = start <= days.to && (countedPeriods.has(start) || report.count({start, end}).covered);
 				const excluded = {missingBaseAmount: missingByStart.get(start) ?? 0};
-				if (!known) return {...period, complete: false, total: null, excluded};
+				if (!isKnown(report.count({start, end: period.end}), missingByStart.has(start)))
+					return {...period, complete: false, total: null, excluded};
 				return {
 					...period,
 					end,
 					complete:
 						end === periodEnd(start, interval) &&
 						end < asOf &&
-						periodCoverage(start, end, report.coveredDays) === 'whole',
+						periodCoverage(start, end, report.completeDays) === 'whole',
 					excluded,
 				};
 			}),
@@ -122,28 +129,37 @@ export class BankTransactionHistoryService {
 		starts: readonly string[],
 		days: DateRange,
 		bankAccountIds?: Report['bankAccountIds'],
-	): Promise<BankTransactionBreakdown> {
+	): Promise<{breakdown: BankTransactionBreakdown; missingByStart: ReadonlyMap<string, number>}> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const key = by === 'source' ? SQL_SOURCE_KEY : SQL_CATEGORY_KEY;
-		const flowQuery = () => {
-			const query = this.createBreakdownQuery(accountId, {interval, by}, days, bankAccountIds);
-			return by === 'allCategories' ? query : query.andWhere(`${SQL_BASE_AMOUNT} IS NOT NULL`);
+		const counted = COUNTED_SQL[by];
+		const inParts = by === 'allCategories' ? counted : `(${counted} AND ${SQL_BASE_AMOUNT} IS NOT NULL)`;
+		const storedQuery = () => {
+			const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
+			applyBankTransactionFilters(query, {date: days});
+			return query.setParameter('interval', interval);
 		};
+		const partsQuery = () => storedQuery().andWhere(inParts);
 
-		const [historyStart, parts, sources] = await Promise.all([
+		const [historyStart, rows, sources] = await Promise.all([
 			// A scoped report answers for every period asked for.
 			bankAccountIds ? starts[0] : findFirstTransactionDate(this.bankTransactionRepository, accountId),
-			flowQuery()
+			// One statement, so a total and what it leaves out agree while amounts are being converted.
+			(bankAccountIds ? storedQuery() : partsQuery())
 				.select(SQL_PERIOD_START, 'start')
-				.addSelect(key, 'key')
+				.addSelect(`CASE WHEN ${inParts} THEN ${key} END`, 'key')
 				.addSelect(`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}), 0), 2)::text`, 'amount')
 				.addSelect('COUNT(*)::int', 'count')
+				.addSelect(
+					`COUNT(*) FILTER (WHERE ${counted} AND ${SQL_BASE_AMOUNT} IS NULL)::int`,
+					'missingBaseAmount',
+				)
 				.groupBy('1')
 				.addGroupBy('2')
-				.getRawMany<PartRow>(),
+				.getRawMany<StoredRow>(),
 			by === 'source'
-				? flowQuery()
+				? partsQuery()
 						.select(key, 'key')
 						.addSelect(`mode() WITHIN GROUP (ORDER BY "transaction"."displayDescription")`, 'name')
 						.addSelect(
@@ -162,8 +178,11 @@ export class BankTransactionHistoryService {
 		// Base amounts have two decimals, so a period's total is exactly the sum of its parts.
 		const totalByStart = new Map<string, bigint>();
 		const partsByStart = new Map<string, PartRow[]>();
-		for (const row of parts) {
-			partsByStart.set(row.start, [...(partsByStart.get(row.start) ?? []), row]);
+		const missingByStart = new Map<string, number>();
+		for (const {key: part, ...row} of rows) {
+			missingByStart.set(row.start, (missingByStart.get(row.start) ?? 0) + row.missingBaseAmount);
+			if (part === null) continue;
+			partsByStart.set(row.start, [...(partsByStart.get(row.start) ?? []), {...row, key: part}]);
 			totalByStart.set(row.start, (totalByStart.get(row.start) ?? 0n) + sign * parseCents(row.amount));
 		}
 
@@ -189,43 +208,7 @@ export class BankTransactionHistoryService {
 				};
 			},
 		);
-		return {baseCurrency, interval, by, periods};
-	}
-
-	/** The periods storing spending or income, whichever the breakdown is of, so its months are as known as the summary's. */
-	private async findCountedPeriods(
-		accountId: Account['id'],
-		interval: BankTransactionBreakdownQueryDto['interval'],
-		date: DateRange,
-		bankAccountIds: Report['bankAccountIds'],
-	): Promise<Set<string>> {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
-		applyBankTransactionFilters(query, {date, cashFlows: ['SPENDING', 'INCOME']});
-		const rows = await query
-			.select(SQL_PERIOD_START, 'start')
-			.distinct()
-			.setParameter('interval', interval)
-			.getRawMany<{start: string}>();
-		return new Set(rows.map(({start}) => start));
-	}
-
-	/** Rows without a base-currency amount are among them. */
-	private createBreakdownQuery(
-		accountId: Account['id'],
-		{interval, by}: Pick<BankTransactionBreakdownQueryDto, 'interval' | 'by'>,
-		date: DateRange,
-		bankAccountIds: Report['bankAccountIds'],
-	) {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
-		applyBankTransactionFilters(query, {
-			date,
-			...(by !== 'allCategories' && {cashFlows: [by === 'category' ? 'SPENDING' : 'INCOME']}),
-		});
-		if (by === 'allCategories') {
-			// Every row the list's category filter matches: a category, else uncategorized unless a financial event.
-			query.andWhere(`("transaction"."category" IS NOT NULL OR "transaction"."financialEventType" IS NULL)`);
-		}
-		return query.setParameter('interval', interval);
+		return {breakdown: {baseCurrency, interval, by, periods}, missingByStart};
 	}
 
 	/** A merchant has the name and logo its details panel shows; a source without one has its most common name. */

@@ -2,11 +2,11 @@
  * Which accounts and days a report counts, and which earlier days it may be compared with. Every report asks one
  * `Report` for them, so a total, its chart and its transactions stop at the same day.
  */
-import {type DateRange, MAX_DAYS_BEHIND, type ReportScope} from '@wisp/contracts';
+import {type DateRange, MAX_DAYS_BEHIND, type ReportScope, USUAL_PACE_MONTHS} from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
 import {mergeRanges, withoutGaps} from './date-ranges';
-import {countedThrough, hasGap, periodCoverage} from './spending-comparison';
+import {completePeriodsBefore, countedThrough, hasGap, periodCoverage, periodEnd} from './spending-comparison';
 
 export type AccountCoverage = {bankAccountId: string; ranges: readonly DateRange[]};
 /** Both ends included; a null start reaches back to the first transaction. */
@@ -14,9 +14,9 @@ export type ReportPeriod = {start: string | null; end: string};
 export type CountedPeriod = {
 	/** The last day counted; null when counting stops before the period. */
 	through: string | null;
-	/** Whether any day of it up to then is covered. Without one, a period that stores nothing is unknown, not zero. */
+	/** Whether any day of it up to then is covered. */
 	covered: boolean;
-	/** The covered days earlier periods are compared on, for `completePeriodsBefore`; none when nothing may be. */
+	/** The days that hold the earlier periods it may be compared with, for `completePeriodsBefore`; none without a comparison. */
 	comparableDays: readonly DateRange[];
 };
 
@@ -32,9 +32,44 @@ export type Report = {
 
 export type ScopedReport = Report & {
 	bankAccountIds: readonly string[];
+	/**
+	 * From the first covered day to the last, without any account's missing days: an earlier period is complete when they
+	 * hold all of it. They include the days between one account's last and another's first, which no account covers.
+	 */
+	completeDays: readonly DateRange[];
 	/** `oldestStart` is the first day of the oldest period it compares with. */
 	describe(period: ReportPeriod, oldestStart?: string): ReportScope;
 };
+
+/** A period's totals are known once a day of it is covered or the list gives a transaction for it; else unknown, not zero. */
+export function isKnown({through, covered}: CountedPeriod, stored: boolean): boolean {
+	return through !== null && (covered || stored);
+}
+
+/**
+ * The earlier months the usual pace of `month` averages: the newest `USUAL_PACE_MONTHS` complete and known ones, oldest
+ * first. Which are known depends on what they store, so read from the 1st of `oldest` and ask `known` with the months
+ * found to store a transaction.
+ */
+export function usualMonths(
+	report: Report,
+	month: string,
+): {oldest: string | null; known(stored: ReadonlySet<string>): string[]} {
+	const start = `${month}-01`;
+	const {comparableDays} = report.count({start, end: periodEnd(start, 'month')});
+	const complete = completePeriodsBefore(start, 'month', comparableDays, Infinity).map((first) => ({
+		month: first.slice(0, 7),
+		counted: report.count({start: first, end: periodEnd(first, 'month')}),
+	}));
+	const known = (stored: ReadonlySet<string>) =>
+		complete
+			.filter((earlier) => isKnown(earlier.counted, stored.has(earlier.month)))
+			.slice(-USUAL_PACE_MONTHS)
+			.map((earlier) => earlier.month);
+	const covered = known(new Set());
+	const oldest = covered.length === USUAL_PACE_MONTHS ? covered[0] : complete.at(0)?.month;
+	return {oldest: oldest ?? null, known};
+}
 
 /** Every account, through the newest day any of them covers. */
 export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string): Report {
@@ -60,6 +95,7 @@ export function commonDayReport(accounts: readonly AccountCoverage[], asOf: stri
 		return last ? [{bankAccountId, coveredFrom: ranges[0].from, coveredThrough: last.to}] : [];
 	});
 	const inDate = covered.filter(({coveredThrough}) => coveredThrough >= oldestInDate);
+	const inDateIds = new Set(inDate.map(({bankAccountId}) => bankAccountId));
 	const days = (inDate.length > 0 ? inDate : covered).map(({coveredThrough}) => coveredThrough).sort();
 	const lastCoveredDay = (inDate.length > 0 ? days.at(0) : days.at(-1)) ?? null;
 
@@ -77,13 +113,14 @@ export function commonDayReport(accounts: readonly AccountCoverage[], asOf: stri
 			)
 		: [];
 	const coveredDays = withoutGaps(anyCovered, gaps);
+	const completeDays = lastCoveredDay ? withoutGaps([{from: anyCovered[0].from, to: lastCoveredDay}], gaps) : [];
 
 	const count = ({start, end}: ReportPeriod) => {
 		// Sorts before every day.
 		const from = start ?? '';
 		const through = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
 		if (!lastCoveredDay || through < from)
-			return {through: null, covered: false, comparableDays: coveredDays, missingDays: []};
+			return {through: null, covered: false, comparableDays: completeDays, missingDays: []};
 		const missingDays = gaps
 			.filter((gap) => gap.from <= through && gap.to >= from)
 			.map((gap) => ({
@@ -94,7 +131,7 @@ export function commonDayReport(accounts: readonly AccountCoverage[], asOf: stri
 		return {
 			through,
 			covered: periodCoverage(from, through, anyCovered) !== 'none',
-			comparableDays: missingDays.length > 0 ? [] : coveredDays,
+			comparableDays: missingDays.length > 0 ? [] : completeDays,
 			missingDays,
 		};
 	};
@@ -103,6 +140,7 @@ export function commonDayReport(accounts: readonly AccountCoverage[], asOf: stri
 		bankAccountIds,
 		lastCoveredDay,
 		coveredDays,
+		completeDays,
 		count,
 		describe(period, oldestStart) {
 			const {through, missingDays} = count(period);
@@ -117,10 +155,9 @@ export function commonDayReport(accounts: readonly AccountCoverage[], asOf: stri
 						? [{bankAccountId, coveredThrough}]
 						: [],
 				),
-				outOfDate: accounts.flatMap(({bankAccountId, ranges}) => {
-					const coveredThrough = ranges.at(-1)?.to ?? null;
-					return coveredThrough && coveredThrough >= oldestInDate ? [] : [{bankAccountId, coveredThrough}];
-				}),
+				outOfDate: accounts
+					.filter(({bankAccountId}) => !inDateIds.has(bankAccountId))
+					.map(({bankAccountId, ranges}) => ({bankAccountId, coveredThrough: ranges.at(-1)?.to ?? null})),
 				newAccounts: covered.flatMap(({bankAccountId, coveredFrom}) =>
 					oldest && coveredFrom > oldest && coveredFrom <= period.end ? [{bankAccountId, coveredFrom}] : [],
 				),

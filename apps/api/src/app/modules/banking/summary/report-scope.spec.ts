@@ -1,7 +1,6 @@
 import type {DateRange} from '@wisp/contracts';
 
-import {commonDayReport} from './report-scope';
-import {usualPaceMonths} from './spending-pace';
+import {commonDayReport, usualMonths} from './report-scope';
 
 const AS_OF = '2026-10-18';
 const OCTOBER = {start: '2026-10-01', end: '2026-10-31'};
@@ -14,12 +13,20 @@ const current = account('current', ['2026-01-01', '2026-10-18']);
 
 describe('common covered day', () => {
 	it.each([
-		['the late bank ends it', [current, account('late', ['2026-01-01', '2026-10-14'])], '2026-10-14', ['late'], []],
-		['nobody is behind', [current], '2026-10-18', [], []],
+		[
+			'the late bank ends it',
+			[current, account('late', ['2026-01-01', '2026-10-14'])],
+			'2026-10-14',
+			'2026-10-14',
+			['late'],
+			[],
+		],
+		['nobody is behind', [current], '2026-10-18', '2026-10-18', [], []],
 		[
 			'35 days behind still ends it',
 			[current, account('late', ['2026-01-01', '2026-09-13'])],
 			'2026-09-13',
+			null,
 			['late'],
 			[],
 		],
@@ -27,23 +34,26 @@ describe('common covered day', () => {
 			'36 days behind does not',
 			[current, account('stale', ['2026-01-01', '2026-09-12'])],
 			'2026-10-18',
+			'2026-10-18',
 			[],
 			['stale'],
 		],
-		['an account without data does not', [current, account('empty')], '2026-10-18', [], ['empty']],
+		['an account without data does not', [current, account('empty')], '2026-10-18', '2026-10-18', [], ['empty']],
 		[
 			'every account is out of date, so the newest of their days ends it',
 			[account('old', ['2026-01-01', '2026-05-31']), account('older', ['2026-01-01', '2026-03-31'])],
 			'2026-05-31',
+			null,
 			['old'],
 			['old', 'older'],
 		],
-		['no account has data', [account('empty')], null, [], ['empty']],
-	])('%s', (_name, accounts, day, heldBackBy, outOfDate) => {
+		['no account has data', [account('empty')], null, null, [], ['empty']],
+	])('%s', (_name, accounts, day, through, heldBackBy, outOfDate) => {
 		const report = commonDayReport(accounts, AS_OF);
 		const scope = report.describe(OCTOBER);
 
 		expect(report.lastCoveredDay).toBe(day);
+		expect(report.count(OCTOBER)).toMatchObject({through, covered: through !== null});
 		expect(scope.heldBackBy.map(({bankAccountId}) => bankAccountId)).toEqual(heldBackBy);
 		expect(scope.outOfDate.map(({bankAccountId}) => bankAccountId)).toEqual(outOfDate);
 	});
@@ -55,12 +65,6 @@ describe('common covered day', () => {
 			through: '2026-09-30',
 			heldBackBy: [],
 		});
-	});
-
-	it('counts nothing of a period that starts after the common covered day', () => {
-		const report = commonDayReport([account('late', ['2026-01-01', '2026-09-30'])], AS_OF);
-
-		expect(report.count(OCTOBER)).toMatchObject({through: null, covered: false});
 	});
 
 	it.each([
@@ -100,13 +104,6 @@ describe('common covered day', () => {
 			covered: true,
 			comparableDays: [],
 			missingDays: [{bankAccountId: 'gapped', from: '2026-09-01', to: '2026-09-05'}],
-		});
-	});
-
-	it('counts nothing while no account has data', () => {
-		expect(commonDayReport([account('empty')], AS_OF).count(OCTOBER)).toMatchObject({
-			through: null,
-			covered: false,
 		});
 	});
 
@@ -179,32 +176,50 @@ describe('common covered day', () => {
 	});
 });
 
-describe('earlier periods that count', () => {
-	const usual = (accounts: Parameters<typeof commonDayReport>[0]) =>
-		usualPaceMonths('2026-10', commonDayReport(accounts, AS_OF).count(OCTOBER).comparableDays);
+describe('earlier months usual averages', () => {
 	const SIX_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
+	const split = [account('stale', ['2026-02-01', '2026-06-10']), account('new', ['2026-08-20', AS_OF])];
 
 	it.each([
-		['one account that covers them all', [current], SIX_MONTHS],
-		['a new account beside it', [current, account('new', ['2026-08-10', '2026-10-18'])], SIX_MONTHS],
-		['an abandoned account beside it', [current, account('stale', ['2026-01-01', '2026-06-10'])], SIX_MONTHS],
+		['one account that covers them all', [current], [], SIX_MONTHS],
+		['a new account beside it', [current, account('new', ['2026-08-10', '2026-10-18'])], [], SIX_MONTHS],
+		['an abandoned account beside it', [current, account('stale', ['2026-01-01', '2026-06-10'])], [], SIX_MONTHS],
 		[
 			'an earlier gap takes its month out',
 			[current, account('gapped', ['2026-01-01', '2026-07-09'], ['2026-07-20', '2026-10-18'])],
+			[],
 			['2026-03', '2026-04', '2026-05', '2026-06', '2026-08', '2026-09'],
 		],
-		['data that starts mid-month', [account('only', ['2026-07-02', '2026-10-18'])], ['2026-08', '2026-09']],
+		['data that starts mid-month', [account('only', ['2026-07-02', '2026-10-18'])], [], ['2026-08', '2026-09']],
 		[
-			'no account covered July',
-			[account('stale', ['2026-04-01', '2026-06-30']), account('new', ['2026-08-01', '2026-10-18'])],
-			['2026-04', '2026-05', '2026-06', '2026-08', '2026-09'],
+			'a month one account ends in and another starts in',
+			[account('stale', ['2026-06-01', '2026-07-10']), account('new', ['2026-07-20', '2026-10-18'])],
+			[],
+			['2026-06', '2026-07', '2026-08', '2026-09'],
+		],
+		[
+			'a month between two accounts that stores nothing is unknown',
+			split,
+			[],
+			['2026-03', '2026-04', '2026-05', '2026-06', '2026-08', '2026-09'],
+		],
+		['a month between two accounts that stores a transaction', split, ['2026-07'], SIX_MONTHS],
+		[
+			'a month that stores a transaction before the first month covered whole',
+			[account('stale', ['2026-06-20', '2026-06-25']), account('new', ['2026-08-01', '2026-10-18'])],
+			['2026-07'],
+			['2026-07', '2026-08', '2026-09'],
 		],
 		[
 			'a gap inside the period itself',
 			[account('gapped', ['2026-01-01', '2026-10-03'], ['2026-10-07', '2026-10-18'])],
 			[],
+			[],
 		],
-	])('%s', (_name, accounts, months) => {
-		expect(usual(accounts)).toEqual(months);
+	])('%s', (_name, accounts, stored, months) => {
+		const usual = usualMonths(commonDayReport(accounts, AS_OF), '2026-10');
+
+		expect(usual.known(new Set(stored))).toEqual(months);
+		expect(usual.oldest === null || usual.oldest <= months[0]).toBe(true);
 	});
 });
