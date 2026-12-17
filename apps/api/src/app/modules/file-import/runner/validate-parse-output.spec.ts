@@ -202,6 +202,7 @@ describe('validateSampleOutput', () => {
 			skipAfter: 0,
 			rowsBelow: 0,
 			header: ['Datum', 'Bedrag', 'Af Bij'],
+			continuationColumn: 2,
 			rowCount: 2,
 			masked: {
 				header: ['Datum', 'Bedrag', 'Af Bij'],

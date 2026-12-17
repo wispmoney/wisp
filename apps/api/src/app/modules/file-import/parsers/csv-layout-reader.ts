@@ -16,7 +16,7 @@ import {CSV_LAYOUTS} from './csv-layouts';
 import {type DateSystem, isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
-import {rowsOfTable, withoutEmptyLines} from './table-sample';
+import {onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
@@ -150,7 +150,11 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		const rows = texts.slice(start, end);
 		const outside = rowsOfTable(rows, Math.max(csvLayoutColumnCount(layout), ...rows.map(({length}) => length)));
 		const above = 'header' in recognize ? outside.above : outside.below;
-		return texts.slice(0, skipBefore).some(above) || texts.slice(Math.max(start, end)).some(outside.below);
+		return (
+			texts.slice(0, skipBefore).some(above) ||
+			texts.slice(Math.max(start, end)).some(outside.below) ||
+			records.slice(Math.max(start, end)).some((cells) => carriesOn(cells, layout))
+		);
 	};
 	if ('header' in recognize) {
 		const expected = [...(recognize.preamble ?? []), recognize.header];
@@ -271,7 +275,7 @@ function readTable(
 ): CsvLayoutRead | 'severalAccounts' | null {
 	const end = records.length - (layout.skipAfter ?? 0);
 	if (end < start) return null;
-	const lines = records.slice(start, end);
+	const groups = withContinuations(records.slice(start, end), layout);
 	const pending = (cells: readonly TableCell[]) =>
 		(layout.pendingColumn !== undefined && isPendingWord(cells[layout.pendingColumn]?.text ?? '')) ||
 		(layout.pendingSuffix !== undefined &&
@@ -280,17 +284,41 @@ function readTable(
 			PENDING_SUFFIXES.some((suffix) => (cells[column]?.text ?? '').trim().toLowerCase().endsWith(suffix)),
 		);
 	// A pending row is a row of the table all the same: one of another width is not skipped but refused.
-	const width = rowWidthOf(lines);
-	const entries = lines.filter((cells) => !pending(cells) || !fitsRow(cells, layout, width));
+	const width = rowWidthOf(groups.map(([row]) => row));
+	const entries = groups.filter((lines) => !lines.some(pending) || !fitsRow(lines[0], layout, width));
 	// No built-in layout writes balance lines, and a Wisp export's text may be the owner's own words.
-	const wellFormed = entries.every((cells) => fitsRow(cells, layout, width));
-	const body = options.owned && wellFormed ? withoutBalanceLines(lines, entries, layout) : entries;
+	const wellFormed = entries.every(([row]) => fitsRow(row, layout, width));
+	const body = options.owned && wellFormed ? withoutBalanceLines(groups, entries, layout) : entries;
 	if (!body) return null;
 	const statements = readRows(body, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
 	if (options.owned && !plausible(statements, options.today ?? new Date().toISOString().slice(0, 10))) return null;
-	if (statements.length > 0) statements[0].entriesSkipped = lines.length - entries.length;
-	return {layout, statements, dateCheck: options.owned ? dateCheck(body, layout) : null};
+	if (statements.length > 0) statements[0].entriesSkipped = groups.length - entries.length;
+	return {
+		layout,
+		statements,
+		dateCheck: options.owned
+			? dateCheck(
+					body.map(([row]) => row),
+					layout,
+				)
+			: null,
+	};
+}
+
+function withContinuations(lines: readonly TableCell[][], layout: CsvLayout): TableCell[][][] {
+	const groups: TableCell[][][] = [];
+	for (const line of lines) {
+		const group = groups.at(-1);
+		const sameWidth = layout.source === 'xlsx' || line.length === group?.[0].length;
+		if (group && sameWidth && carriesOn(line, layout)) group.push(line);
+		else groups.push([line]);
+	}
+	return groups;
+}
+
+function carriesOn(line: readonly TableCell[], {continuationColumn}: CsvLayout): boolean {
+	return continuationColumn !== undefined && onlyFilledColumn(line.map(({text}) => text)) === continuationColumn;
 }
 
 /**
@@ -298,10 +326,10 @@ function readTable(
  * date empty. Dropping one loses money without a trace, so any sign of a payment refuses the file instead.
  */
 function withoutBalanceLines(
-	lines: readonly TableCell[][],
-	entries: readonly TableCell[][],
+	groups: readonly TableCell[][][],
+	entries: readonly TableCell[][][],
 	layout: CsvLayout,
-): readonly TableCell[][] | null {
+): readonly TableCell[][][] | null {
 	const {bookingDate, valueDate, amount, currency} = layout;
 	const otherParty = layout.counterpartyName ?? [];
 	const textColumns = new Set([
@@ -311,25 +339,30 @@ function withoutBalanceLines(
 	const amounts = amount.kind === 'debitCredit' ? [amount.debitColumn, amount.creditColumn] : [amount.column];
 	const filled = (cell: TableCell | undefined) => (cell?.text ?? '').trim() !== '';
 	const valueDated = (cells: readonly TableCell[]) => valueDate !== undefined && filled(cells[valueDate]);
-	const namedBalance = (cells: readonly TableCell[]) => {
+	const namedBalance = ([cells]: readonly TableCell[][]) => {
 		const texts = cells.filter((cell, column) => textColumns.has(column) && filled(cell));
 		// With its mapped text empty, a line may still carry the name in a column the layout does not read.
 		const names = texts.length > 0 ? texts : cells;
 		return !valueDated(cells) && texts.length <= 1 && names.some(({text}) => isBalanceLineText(text));
 	};
-	const onlyBalance = (cells: readonly TableCell[]) =>
-		(cells === lines[0] || cells === lines[lines.length - 1]) &&
-		dateOf(cells[bookingDate], layout) !== null &&
-		amounts.some((column) => /\d/.test(cells[column]?.text ?? '')) &&
-		cells.every(
-			(cell, column) =>
-				column === bookingDate || amounts.includes(column) || !filled(cell) || isBalanceLineText(cell.text),
-		) &&
-		!('fixed' in currency && amounts.some((column) => namesOtherCurrency(cells[column], currency.fixed)));
+	const onlyBalance = (group: readonly TableCell[][]) => {
+		const [cells] = group;
+		return (
+			(group === groups[0] || group === groups[groups.length - 1]) &&
+			group.length === 1 &&
+			dateOf(cells[bookingDate], layout) !== null &&
+			amounts.some((column) => /\d/.test(cells[column]?.text ?? '')) &&
+			cells.every(
+				(cell, column) =>
+					column === bookingDate || amounts.includes(column) || !filled(cell) || isBalanceLineText(cell.text),
+			) &&
+			!('fixed' in currency && amounts.some((column) => namesOtherCurrency(cells[column], currency.fixed)))
+		);
+	};
 	const balances = entries.filter(namedBalance);
 	if (balances.length === 0) return entries;
-	const rows = entries.filter((cells) => !balances.includes(cells));
-	return balances.every(onlyBalance) && rows.every(valueDated) ? rows : null;
+	const rows = entries.filter((group) => !balances.includes(group));
+	return balances.every(onlyBalance) && rows.every(([cells]) => valueDated(cells)) ? rows : null;
 }
 
 function plausible(statements: readonly NormalizedStatement[], today: string): boolean {
@@ -368,16 +401,17 @@ function dateCheck(body: readonly TableCell[][], layout: CsvLayout): CsvLayoutRe
 }
 
 function readRows(
-	records: readonly TableCell[][],
+	body: readonly TableCell[][][],
 	above: readonly TableCell[][],
 	layout: CsvLayout,
 	width: RowWidth,
 ): NormalizedStatement[] | 'severalAccounts' | null {
+	const records = body.map(([row]) => row);
 	let rows: ReadRow[];
 	try {
 		const lineIban = layout.accountIbanLine === undefined ? null : ibanOnLine(above[layout.accountIbanLine]);
 		const debitsNegative = writesDebitsNegative(records, layout);
-		rows = records.map((cells) => readRow(cells, layout, lineIban, debitsNegative, width));
+		rows = body.map((lines) => readRow(lines, layout, lineIban, debitsNegative, width));
 		// Rows that read but name more than one account would mix those accounts in one statement; a row naming none,
 		// such as a card statement's payment, names no other.
 		const {oneAccountColumn} = layout;
@@ -484,7 +518,7 @@ function rowWidthOf(rows: readonly (readonly TableCell[])[]): RowWidth {
 }
 
 function readRow(
-	row: readonly TableCell[],
+	[row, ...continuations]: readonly TableCell[][],
 	layout: CsvLayout,
 	lineIban: string | null,
 	debitsNegative: boolean,
@@ -531,7 +565,13 @@ function readRow(
 		stated && layout.balance?.when === 'before'
 			? {units: stated.units + amount.units, scale: stated.scale}
 			: stated;
-	const description = layout.description.map(textCell).filter(Boolean).join(' ');
+	const description = layout.description
+		.flatMap((column) => [
+			textCell(column),
+			...(column === layout.continuationColumn ? continuations.map((line) => line[column].text.trim()) : []),
+		])
+		.filter(Boolean)
+		.join(' ');
 
 	return {
 		iban,

@@ -74,6 +74,11 @@ type CsvLayoutColumns = {
 	 */
 	pendingSuffix?: {column: number; text: string};
 	description: number[];
+	/**
+	 * A line that fills only this column, one of `description`, is no row: it carries on the text of the row above it
+	 * (Société Générale writes a transfer's payer and reference so).
+	 */
+	continuationColumn?: number;
 	bankTransactionCode?: number;
 };
 
@@ -285,6 +290,7 @@ function layoutOf(value: unknown): CsvLayout {
 			'counterpartyIban',
 			'pendingColumn',
 			'pendingSuffix',
+			'continuationColumn',
 			'bankTransactionCode',
 		],
 	});
@@ -368,6 +374,10 @@ function layoutOf(value: unknown): CsvLayout {
 	if (accountIbanLine !== undefined && (accountIban !== undefined || accountIbanLine >= (skipBefore ?? 0))) {
 		throw new LayoutProblem('accountIbanLine');
 	}
+	const continuationColumn = optionalColumn(layout.continuationColumn, 'continuationColumn');
+	if (continuationColumn !== undefined && !layout.description.includes(continuationColumn)) {
+		throw new LayoutProblem('continuationColumn');
+	}
 	const valueDate = optionalColumn(layout.valueDate, 'valueDate');
 	const transactionDate = optionalColumn(layout.transactionDate, 'transactionDate');
 	const validated: CsvLayout = {
@@ -411,6 +421,7 @@ function layoutOf(value: unknown): CsvLayout {
 		...defined('pendingColumn', optionalColumn(layout.pendingColumn, 'pendingColumn')),
 		...(layout.pendingSuffix === undefined ? {} : {pendingSuffix: pendingSuffixOf(layout.pendingSuffix, column)}),
 		description: layout.description.map((value: unknown) => column(value, 'description')),
+		...defined('continuationColumn', continuationColumn),
 		...defined('bankTransactionCode', optionalColumn(layout.bankTransactionCode, 'bankTransactionCode')),
 	};
 	if ('columnCount' in recognize && !checksAThirdColumn(validated, recognize)) {

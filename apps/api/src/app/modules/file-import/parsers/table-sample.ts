@@ -25,9 +25,14 @@ export type TableSample = {
 	 */
 	rowsAbove: number;
 	skipAfter: number;
-	/** Lines below the table that look like rows, such as a last row cut short; not mapped either. */
+	/** Lines below the table that look like rows or the rest of one, such as a last row cut short; not mapped either. */
 	rowsBelow: number;
 	header: string[] | null;
+	/**
+	 * The column whose text goes on in the lines below a row, which fill nothing else; null when no line between two
+	 * rows does. Those lines are neither counted nor masked as rows.
+	 */
+	continuationColumn: number | null;
 	rowCount: number;
 	masked: MaskedTable;
 };
@@ -50,9 +55,12 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 	if (columnCount < 2 || columnCount > MAX_LAYOUT_COLUMNS) return null;
 	const padded = (row: readonly string[]) => text && paddedLine(row, columnCount);
 	// Rows start below the run's last header that is not padding, as titles, account lines and balances may sit above it
-	// in lines of the table's width; a line above it that could be a row is counted, not dropped (`rowsAbove`).
+	// in lines of the table's width; a line above it that could be a row is counted, not dropped (`rowsAbove`). A line
+	// of one cell names no columns.
 	const run = records.slice(table.start, table.end);
-	const lastHeader = run.findLastIndex((row) => looksLikeHeader(row) && !padded(row));
+	const lastHeader = run.findLastIndex(
+		(row) => looksLikeHeader(row) && onlyFilledColumn(row) === null && !padded(row),
+	);
 	const firstRow = run.findIndex((row, index) => index > lastHeader && row.some(looksLikeValue) && !padded(row));
 	if (firstRow === -1) return null;
 	let end = table.end;
@@ -65,7 +73,11 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 	) {
 		end--;
 	}
-	const rows = records.slice(table.start + firstRow, end);
+	const continuationColumn = continuationColumnOf(records.slice(table.start + firstRow, end));
+	const continues = (row: readonly string[]) =>
+		continuationColumn !== null && onlyFilledColumn(row) === continuationColumn;
+	while (end < table.end && continues(records[end])) end++;
+	const rows = records.slice(table.start + firstRow, end).filter((row) => !continues(row));
 	const headerLine = table.start + firstRow - 1;
 	const above = records[headerLine];
 	// A padded line (a title, a holder's name) is never the header: a header's cells are sent as written.
@@ -76,6 +88,9 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		(firstRow > 0 || (text && above.length < columnCount && above.length >= Math.max(...rows.map(filledWidth))));
 	const start = hasHeader ? headerLine : table.start + firstRow;
 	const outside = rowsOfTable(rows, columnCount);
+	// Without a line between two rows to show it, a lone text below the last row may be its rest or a closing line.
+	const mayCarryOn =
+		end < table.end && onlyFilledColumn(records[end]) !== null && outside.fitsDateColumns(records[end]);
 	if (records.slice(end).some((row) => row.length === columnCount && outside.below(row))) return null;
 	const header = hasHeader ? records[headerLine].map((value) => value.replace(/\ufeff/g, '').trim()) : null;
 	return {
@@ -85,8 +100,9 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		// A narrower line above a header is another table's; with no header between, it is a row cut short.
 		rowsAbove: records.slice(0, start).filter(hasHeader ? outside.above : outside.below).length,
 		skipAfter: records.length - end,
-		rowsBelow: records.slice(end).filter(outside.below).length,
+		rowsBelow: records.slice(end).filter(outside.below).length + (mayCarryOn ? 1 : 0),
 		header,
+		continuationColumn,
 		rowCount: rows.length,
 		masked: maskTable({
 			header,
@@ -140,6 +156,28 @@ function namesDate(cell: string): boolean {
 				DATE_WORDS.has(word) ||
 				DATE_WORD_ENDINGS.some((ending) => word.length > ending.length && word.endsWith(ending)),
 		);
+}
+
+/** The one column a line fills; null when it fills none or several. */
+export function onlyFilledColumn(cells: readonly string[]): number | null {
+	const column = cells.findIndex((cell) => cell.trim() !== '');
+	return column !== -1 && cells.slice(column + 1).every((cell) => cell.trim() === '') ? column : null;
+}
+
+/**
+ * The column whose text goes on in the lines below a row: every line between two rows that fills one column fills
+ * this one, and so does the row above it. Such lines only below the last row could as well be a closing line, so
+ * they show nothing.
+ */
+function continuationColumnOf(rows: readonly (readonly string[])[]): number | null {
+	const onlyColumns = rows.map(onlyFilledColumn);
+	const between = onlyColumns.slice(0, onlyColumns.lastIndexOf(null));
+	const column = between.find((only) => only !== null) ?? null;
+	if (column === null || between[0] !== null) return null;
+	const continued = between.every(
+		(only, index) => only === null || (only === column && (rows[index - 1][column] ?? '').trim() !== ''),
+	);
+	return continued ? column : null;
 }
 
 function filledWidth(cells: readonly string[]): number {
