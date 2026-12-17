@@ -26,7 +26,7 @@ test('a template names each problem with its file', () => {
     `${target}: Use straight quotes and apostrophes in UI text.`,
     `${target}: Use "…" (one character) instead of "...".`,
     `${target}: Retry copy says "Try again", without "Please".`,
-    `${target}: "sign in": the UI calls this "log in or log out" (frontend-conventions.md, Copy).`,
+    `${target}: "sign in": the UI calls this "log in or log out" (docs/wording.md).`,
   ]);
 });
 
