@@ -143,6 +143,30 @@ describe('LayoutMapper', () => {
 		}
 	});
 
+	it('sends text that spills past the header masked, in every cell it fills', async () => {
+		const {mapper, create} = setup();
+		create.mockResolvedValue(reply(JSON.stringify(ANSWER)));
+		const file = readFileSync(
+			join(__dirname, '../../../../../test/fixtures/file-import/livebank-spilling-text-synthetic.csv'),
+		);
+
+		await mapper.mapLayout(toMapperInput(sampleTable(file)!), ACCOUNT_ID);
+
+		const request = JSON.stringify(create.mock.calls[0]);
+		expect(request).toContain('Umsatztext');
+		for (const value of [
+			'Example',
+			'EXAMPLE0001',
+			'Bonuszins',
+			'Gesamtzinssatz',
+			'00000000',
+			'1.100,00',
+			'2026-10-05',
+		]) {
+			expect(request).not.toContain(value);
+		}
+	});
+
 	it.each([
 		{
 			name: 'less than half the lines below it start with a date, the total counted',

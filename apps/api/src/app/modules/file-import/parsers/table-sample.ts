@@ -329,11 +329,10 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 }
 
 /**
- * The lines with each row's cells past the header joined onto its last column, when most rows below the header run past
- * it, by differing numbers of cells (livebank writes each line of a payment's text in a cell of its own). Null when
- * they do not: a few wider rows hold a stray delimiter, and cells past the header that every row has are a column it
- * does not name. A line narrower than the header may be a row cut short, so such a file is none either. A comma
- * separated file is never one, as an amount with an unquoted decimal comma makes a row wider too.
+ * Null unless the rows write text past the header, as livebank does with each line of a payment's text in a cell of its
+ * own. A few wider rows hold a stray delimiter, cells past the header that every row has are a column it does not name,
+ * and a line narrower than the header may be a row cut short. In a comma separated file an amount with an unquoted
+ * decimal comma makes a row wider too.
  */
 function withSpilledText(records: string[][]): string[][] | null {
 	const headerLine = records.findLastIndex((row) => looksLikeHeader(row));

@@ -340,7 +340,7 @@ describe('sampleTable', () => {
 		const SPILLING = ['2026-03-02;-12.50;EUR;Example;one;two', '2026-03-03;-4.20;EUR;Example;one'];
 		const sampled = (...rows: string[]) => sampleTable(Buffer.from([HEADER, ...rows, ''].join('\n')));
 
-		it('joins and masks their cells past the header when most rows have some, in differing numbers', () => {
+		it('joins their cells past the header when most rows have some, in differing numbers', () => {
 			const sample = sampled(...SPILLING, '2026-03-04;-1.00;EUR;Example')!;
 
 			expect(sample).toMatchObject({
@@ -349,7 +349,6 @@ describe('sampleTable', () => {
 				rowCount: 3,
 				header: HEADER.split(';'),
 			});
-			expect(JSON.stringify(toMapperInput(sample))).not.toMatch(/Example|one|two/);
 		});
 
 		it.each([
