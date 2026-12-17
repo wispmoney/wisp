@@ -636,6 +636,32 @@ describe('buildLayout', () => {
 			expect(parseFile(file, [proposed.layout]).statements.map((statement) => statement.rows)).toEqual([rows]);
 		});
 
+		it('dates a row by its purchase when the booked date names no year', () => {
+			const file = fixture('sj-prio-total-row-synthetic.xlsx');
+			const proposed = propose(file, {...answer, bookingDate: 1, transactionDate: 0});
+
+			expect(proposed.rows).toEqual([
+				row('2026-10-02', '-125.50', 'Example Grocer'),
+				row('2026-10-05', '48.30', 'Example Refund'),
+				row('2026-10-09', '-310.00', 'Example Shop'),
+			]);
+			expect(proposed.mapping?.columns.filter(({field}) => /date/i.test(field))).toEqual([
+				{field: 'date', column: 1, header: 'Datum'},
+			]);
+		});
+
+		it('refuses a file whose yearless booked date is blank on a row, which may not be booked yet', () => {
+			const file = createWorkbook([
+				HEADER,
+				[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
+				[46300, null, 'Example Cafe', 'Exampleville', null, 0, 48.3],
+			]);
+
+			expect(() => propose(file, {...answer, bookingDate: 1, transactionDate: 0})).toThrow(
+				'layout_not_recognized',
+			);
+		});
+
 		it('reads the rows above a total row that adds up two columns', () => {
 			const file = createWorkbook([
 				HEADER,
