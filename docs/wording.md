@@ -53,7 +53,7 @@ By kind of text:
 ## Failures and waiting
 
 - Failures read "Couldn't …", not "Unable to" or "could not be …".
-- Name Wisp where it is the one that failed or is busy ("Wisp couldn't read this file", "Wisp is busy right now"), and as the app's name in titles. Other text leaves it out: "Converting amounts, which can take a minute.", "Bills and income found in your history".
+- Name Wisp where the sentence needs it: as the one that failed or is busy ("Wisp couldn't read this file", "Wisp is busy right now"), or as the app's own name (titles, "Wisp's official addresses"). Leave it out where the sentence works without it: "Converting amounts, which can take a minute.", "Bills and income found in your history".
 - Say what the person can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported").
 - Say "Try again in a moment." for a short wait. Name a duration only when the server gives a real one (`formatRetryAfter`).
 - No "Please" before "try again".
