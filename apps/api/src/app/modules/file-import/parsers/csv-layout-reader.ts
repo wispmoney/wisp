@@ -326,7 +326,7 @@ function carriesOn(line: readonly TableCell[], {continuationColumn}: CsvLayout):
 /** BancoPosta leaves the value date of its balance lines empty. */
 function namedBalance(cells: readonly TableCell[], layout: CsvLayout): BalanceLine | null {
 	const filled = (column: number | undefined) => column !== undefined && (cells[column]?.text ?? '').trim() !== '';
-	if (filled(layout.valueDate)) return null;
+	if (layout.valueDate !== layout.bookingDate && filled(layout.valueDate)) return null;
 	const otherParty = layout.counterpartyName ?? [];
 	const textColumns = [
 		...layout.description,

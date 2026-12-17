@@ -658,6 +658,12 @@ describe("an owner's saved layouts", () => {
 				rows: [0, ['-12.50', '-4.20']],
 			},
 			{
+				name: 'leave them out when the layout reads the booking date as the value date too',
+				lines: [opening, shop, cafe, closing],
+				columns: {valueDate: 0},
+				rows: [0, ['-12.50', '-4.20']],
+			},
+			{
 				name: 'leave them out when their name fills both text columns',
 				lines: [
 					'2026-10-01;;900.00;Opening balance;Opening balance;',
@@ -715,7 +721,7 @@ describe("an owner's saved layouts", () => {
 			expect(read(lines, {...layout, ...columns})).toEqual([rows]);
 		});
 
-		it.each<{name: string; lines: string[]; columns?: Partial<CsvLayout>}>([
+		it.each<{name: string; lines: string[]; columns?: Partial<CsvLayout>; refused?: object}>([
 			{name: 'do not add up with the rows', lines: [opening, shop, closing]},
 			{name: 'are only one', lines: [shop, cafe, closing]},
 			{name: 'are both an opening balance', lines: [opening, shop, cafe, closing.replace('Closing', 'Opening')]},
@@ -746,22 +752,27 @@ describe("an owner's saved layouts", () => {
 				],
 				columns: {amount: {kind: 'debitCredit', debitColumn: 2, creditColumn: 4}},
 			},
-		])('refuse a file where they $name', ({lines, columns}) => {
-			expect(ownedRefusal(text(...lines), [{...layout, ...columns}])).toEqual({
-				code: 'layout_not_recognized',
-				layout: 'learned-headerless',
-			});
-		});
-
-		it('refuse a file whose balance lines name another account than its rows', () => {
-			const lines = [opening, shop, cafe, closing].map((line, index) =>
-				line.replace(/;;$/, index % 3 === 0 ? ';EXAMPLE-A;' : ';EXAMPLE-B;'),
+			{
+				name: 'are unsigned in a money out column that no row fills',
+				lines: [
+					'2026-10-01;;900.00;Opening balance;;',
+					'2026-10-02;2026-10-02;;Refund;16.70;',
+					'2026-10-31;;883.30;Closing balance;;',
+				],
+				columns: {amount: {kind: 'debitCredit', debitColumn: 2, creditColumn: 4}},
+			},
+			{
+				name: 'name another account than the rows',
+				lines: [opening, shop, cafe, closing].map((line, index) =>
+					line.replace(/;;$/, index % 3 === 0 ? ';EXAMPLE-A;' : ';EXAMPLE-B;'),
+				),
+				columns: {oneAccountColumn: 4},
+				refused: {code: 'several_accounts', layout: null},
+			},
+		])('refuse a file where they $name', ({lines, columns, refused}) => {
+			expect(ownedRefusal(text(...lines), [{...layout, ...columns}])).toEqual(
+				refused ?? {code: 'layout_not_recognized', layout: 'learned-headerless'},
 			);
-
-			expect(ownedRefusal(text(...lines), [{...layout, oneAccountColumn: 4}])).toEqual({
-				code: 'several_accounts',
-				layout: null,
-			});
 		});
 
 		it('leave them as rows to a built-in layout', () => {
