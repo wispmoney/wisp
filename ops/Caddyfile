@@ -19,8 +19,8 @@ app.wispmoney.com {
 	reverse_proxy web:8080
 }
 
-# The bare domain forwards to the app until the public site takes it.
-wispmoney.com {
+# The bare domain and www forward to the app until the public site takes it.
+wispmoney.com, www.wispmoney.com {
 	import hsts
 	redir https://app.wispmoney.com{uri}
 }

@@ -78,9 +78,9 @@ Every production unit's failure runs `failure-email.sh` (enforced by `test-backu
 
 ### Public entry
 
-Caddy (`caddy` in `production.compose.yml`, configured by `Caddyfile`) publishes ports 80 and 443 on every host address and is the only way in from the internet. It gets and renews Let's Encrypt certificates for the app and bare domains, proxies the app domain to web and redirects the bare domain there. Caddy sends `Strict-Transport-Security`; web's Nginx sends every other security header. HTTP/3 is off, so the host firewall needs TCP 80 and 443 only. Web's loopback port stays for the deploy's health checks. Until launch, Caddy answers `403` to `/api/auth/signup` and below; deleting that rule opens sign-up.
+Caddy (`caddy` in `production.compose.yml`, configured by `Caddyfile`) publishes ports 80 and 443 on every host address and is the only way in from the internet. It gets and renews Let's Encrypt certificates for the app, bare and `www` domains, proxies the app domain to web and redirects the other two there. Caddy sends `Strict-Transport-Security`; web's Nginx sends every other security header. HTTP/3 is off, so the host firewall needs TCP 80 and 443 only. Web's loopback port stays for the deploy's health checks. Until launch, Caddy answers `403` to `/api/auth/signup` and below; deleting that rule opens sign-up.
 
-Certificates are issued once both names resolve to the host; until then Caddy retries. A `Caddyfile` change reaches Caddy after `sudo ops/install.sh production` and `docker compose -p wisp-production exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+Caddy retries each name's certificate until the name resolves to the host. A `Caddyfile` change reaches Caddy after `sudo ops/install.sh production` and `docker compose -p wisp-production exec caddy caddy reload --config /etc/caddy/Caddyfile`.
 
 ### New host
 
