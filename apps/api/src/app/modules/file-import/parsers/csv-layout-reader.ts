@@ -17,7 +17,7 @@ import {CSV_LAYOUTS} from './csv-layouts';
 import {type DateSystem, isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
-import {onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
+import {looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
@@ -149,14 +149,18 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		const texts = records.map((cells) => cells.map(({text}) => text));
 		const end = texts.length - skipAfter;
 		const rows = texts.slice(start, end);
-		const outside = rowsOfTable(
-			rows,
-			Math.max(csvLayoutColumnCount(layout), ...rows.map(({length}) => length)),
-			workbook && 'header' in recognize ? recognize.header : null,
-		);
+		const columnCount = Math.max(csvLayoutColumnCount(layout), ...rows.map(({length}) => length));
+		const outside = rowsOfTable(rows, columnCount, workbook && 'header' in recognize ? recognize.header : null);
 		const above = 'header' in recognize ? outside.above : outside.below;
 		return (
 			texts.slice(0, skipBefore).some(above) ||
+			(workbook &&
+				records
+					.slice(0, skipBefore)
+					.some(
+						(cells, line) =>
+							cells.length >= columnCount && looksLikeRow(texts[line]) && hasBookingDate(cells, layout),
+					)) ||
 			texts.slice(Math.max(start, end)).some(outside.below) ||
 			records
 				.slice(Math.max(start, end))

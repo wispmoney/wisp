@@ -95,6 +95,8 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 	const mayCarryOn =
 		end < table.end && onlyFilledColumn(records[end]) !== null && outside.fitsDateColumns(records[end]);
 	if (records.slice(end).some((row) => row.length === columnCount && outside.below(row))) return null;
+	// A workbook's total line may hold dates or words of its own, so it can only keep a header masked.
+	const tableLines = text ? [rows] : [rows, records.slice(headerLine + 1, table.end)];
 	const header = hasHeader ? records[headerLine].map((value) => value.replace(/\ufeff/g, '').trim()) : null;
 	return {
 		shape,
@@ -110,8 +112,7 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		masked: maskTable({
 			header,
 			headerAsWritten:
-				header !== null &&
-				headerNamesDate(header, text ? rows : records.slice(headerLine + 1, table.end), columnCount, !text),
+				header !== null && tableLines.every((lines) => headerNamesDate(header, lines, columnCount, !text)),
 			linesAbove: records.slice(0, start).map((cells, line) => ({line, cells})),
 			rows,
 			linesBelow: records.slice(end),
@@ -230,7 +231,7 @@ export function rowsOfTable(
 	const dayCountColumns = dateColumns.filter((column) =>
 		rows.some((row) => SERIAL_DATE.test((row[column] ?? '').trim())),
 	);
-	const holdsDate = (cells: readonly string[]) =>
+	const hasDateInDateColumn = (cells: readonly string[]) =>
 		dateColumns.some((column) => isDate((cells[column] ?? '').trim(), column));
 	const fitsDateColumns = (cells: readonly string[]) =>
 		dateColumns.every((column) => {
@@ -239,7 +240,7 @@ export function rowsOfTable(
 				!/\p{L}{2}/u.test(cell) ||
 				DATE_SHAPE.test(cell) ||
 				isPendingWord(cell) ||
-				(dayCountColumns.includes(column) && holdsDate(cells))
+				(dayCountColumns.includes(column) && hasDateInDateColumn(cells))
 			);
 		});
 	// A line cut short with a date where the rows have one is a row too, though it holds only one value. A workbook row

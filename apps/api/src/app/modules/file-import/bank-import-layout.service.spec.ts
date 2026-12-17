@@ -731,6 +731,22 @@ describe('buildLayout', () => {
 			);
 		});
 
+		it('refuses a file with a transaction above its header through a layout that skips a title there', () => {
+			const table = [
+				['Trans.', 'Booking reference', 'Amount'],
+				[46297, 51001, -12.5],
+			];
+			const {layout} = propose(createWorkbook([['Example statement'], ...table]), {
+				amount: {kind: 'signed', column: 2},
+				description: [1],
+			});
+
+			expect(parseFile(createWorkbook([['Example statement'], ...table]), [layout]).statements).toHaveLength(1);
+			expect(() => parseFile(createWorkbook([[46296, 'ABC', -48.3], ...table]), [layout])).toThrow(
+				'layout_not_mappable',
+			);
+		});
+
 		it('reads the booked rows above a total when a pending row says so in the date column', () => {
 			const file = createWorkbook([
 				['Datum', 'Specifikation', 'Belopp'],

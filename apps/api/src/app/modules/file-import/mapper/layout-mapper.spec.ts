@@ -143,15 +143,32 @@ describe('LayoutMapper', () => {
 		}
 	});
 
-	it('sends a workbook header masked when less than half the lines below it start with a date, its total counted', () => {
-		const workbook = createWorkbook([
-			['Datum', 'Example Person', 'Belopp'],
-			[46297, 'Example Shop', 125.5],
-			['pending', 'Example Cafe', 48.3],
-			['Totalt belopp', null, 125.5],
-		]);
+	it.each([
+		{
+			name: 'less than half the lines below it start with a date, the total counted',
+			rows: [
+				['Datum', 'Example Person', 'Belopp'],
+				[46297, 'Example Shop', 125.5],
+				['pending', 'Example Cafe', 48.3],
+				['Totalt belopp', null, 125.5],
+			],
+		},
+		{
+			name: 'only the total has a date under a heading that names one',
+			rows: [
+				['Trans.', 'Value date', 'Example Person'],
+				['2026-10-02', null, -12.5],
+				['Period total', '2026-10-31', -12.5],
+			],
+		},
+	])('sends a workbook header masked when $name', async ({rows}) => {
+		const {mapper, create} = setup();
+		create.mockResolvedValue(reply(JSON.stringify(ANSWER)));
 
-		expect(JSON.stringify(toMapperInput(sampleTable(workbook)!))).not.toContain('Person');
+		await mapper.mapLayout(toMapperInput(sampleTable(createWorkbook(rows))!), ACCOUNT_ID);
+
+		expect(create).toHaveBeenCalledTimes(1);
+		expect(JSON.stringify(create.mock.calls[0])).not.toContain('Person');
 	});
 
 	it.each([
