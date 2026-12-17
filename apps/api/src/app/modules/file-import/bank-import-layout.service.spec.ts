@@ -702,6 +702,36 @@ describe('buildLayout', () => {
 			expect(sampleTable(createWorkbook(rows))).toMatchObject({skipAfter: 0, rowCount: rows.length - 1});
 		});
 
+		it('refuses a file that ends in a transaction through a layout that skips a total, whatever its other cells hold', () => {
+			const heading = ['Booking date', 'Booking reference', 'Amount'];
+			const first = [46297, '2026-10-02', 125.5];
+			const {layout} = propose(createWorkbook([heading, first, ['Total', null, 125.5]]), {
+				amount: {kind: 'positiveOut', column: 2},
+				description: [1],
+			});
+
+			expect(() => parseFile(createWorkbook([heading, first, [46300, 'ABC', 48.3]]), [layout])).toThrow(
+				'layout_not_mappable',
+			);
+		});
+
+		it('reads the booked rows above a total when a pending row says so in the date column', () => {
+			const file = createWorkbook([
+				['Datum', 'Specifikation', 'Belopp'],
+				[46297, 'Example Grocer', 125.5],
+				['pending', 'Example Cafe', 48.3],
+				['Totalt belopp', null, 125.5],
+			]);
+
+			expect(
+				propose(file, {
+					amount: {kind: 'positiveOut', column: 2},
+					description: [1],
+					pending: 0,
+				}).rows,
+			).toEqual([row('2026-10-02', '-125.50', 'Example Grocer')]);
+		});
+
 		it('refuses a file that ends in a lone date in its last column through a layout that skips a total', () => {
 			const rows = [
 				['Specifikation', 'Belopp', 'Datum'],

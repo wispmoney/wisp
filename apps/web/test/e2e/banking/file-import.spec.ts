@@ -1143,6 +1143,14 @@ test.describe('statement file import on Accounts', () => {
             bankName: null,
             currencyNeeded: true,
             dateCheck: {written: '03/04/2026', date: '2026-04-03'},
+            mapping: {
+              ...layoutProposal().mapping,
+              columns: [
+                {field: 'date', column: 1, header: 'Datum'},
+                {field: 'amount', column: 7, header: 'Belopp'},
+              ],
+              amount: 'positiveOut',
+            },
             preview: {
               ...layoutProposal().preview,
               firstRows: layoutProposal().preview.firstRows.map((row, index) => ({
@@ -1172,6 +1180,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(preview.getByTestId('bank-import-date-check')).toContainText(
       'Wisp read 03/04/2026 as 3 April 2026',
     );
+    await expect(preview).toContainText('Amount: column 7, positive for money out');
     const confirm = dialog.getByRole('button', {name: 'Looks right'});
     const bank = preview.getByLabel('Bank', {exact: true});
     await expect(bank).toHaveText('Choose a bank');

@@ -219,7 +219,10 @@ export function rowsOfTable(
 		DATE_SHAPE.test(cell) || (SERIAL_DATE.test(cell) && namesDate(workbookHeader?.[column] ?? ''));
 	const dateColumns = Array.from({length: columnCount}, (_, column) => column).filter((column) => {
 		const filled = rows.map((row) => (row[column] ?? '').trim()).filter((cell) => cell !== '');
-		return filled.length > 0 && filled.every((cell) => isDate(cell, column));
+		const pending = (cell: string) => workbookHeader !== null && isPendingWord(cell);
+		return (
+			filled.some((cell) => isDate(cell, column)) && filled.every((cell) => isDate(cell, column) || pending(cell))
+		);
 	});
 	// Any five-digit number can pass for a day count, so such a column proves no line with a possible date a footer.
 	const dayCountColumns = dateColumns.filter((column) =>

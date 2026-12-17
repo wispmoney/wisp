@@ -158,7 +158,9 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		return (
 			texts.slice(0, skipBefore).some(above) ||
 			texts.slice(Math.max(start, end)).some(outside.below) ||
-			records.slice(Math.max(start, end)).some((cells) => carriesOn(cells, layout))
+			records
+				.slice(Math.max(start, end))
+				.some((cells) => carriesOn(cells, layout) || (workbook && hasBookingDate(cells, layout)))
 		);
 	};
 	if ('header' in recognize) {
@@ -711,14 +713,20 @@ function thousandsGroups(whole: string, separator: string | null): string[] {
 }
 
 function readDate(cell: TableCell, layout: CsvLayout): string {
-	if (cell.number) {
-		const date = serialDate(Number(cell.text), cell.dateSystem);
-		if (!date) throw new RowProblem();
-		return date;
-	}
-	const date = tryParseDate(cell.text.trim(), layout.dateFormat);
+	const date = dateOf(cell, layout);
 	if (!date) throw new RowProblem();
 	return date;
+}
+
+function dateOf(cell: TableCell, layout: CsvLayout): string | null {
+	return cell.number
+		? serialDate(Number(cell.text), cell.dateSystem)
+		: tryParseDate(cell.text.trim(), layout.dateFormat);
+}
+
+function hasBookingDate(cells: readonly TableCell[], layout: CsvLayout): boolean {
+	const cell = cells[layout.bookingDate];
+	return cell !== undefined && dateOf(cell, layout) !== null;
 }
 
 function tryParseDate(text: string, format: CsvDateFormat, today = new Date()): string | null {
