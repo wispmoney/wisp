@@ -4,7 +4,7 @@
 
 The build emits `manifest.webmanifest` from `pwaManifestPlugin` in `vite.config.ts`, using `VITE_BASE_PATH` for `id`, `start_url`, `scope` and every icon `src`. It overwrites `public/manifest.webmanifest`, which is a root-path copy for `vite dev`. Icon lists come from `config/app-icons.ts` (`PWA_ICONS` for the manifest, `PAGE_ICONS` for `index.html`). When changing names, colours or icons, change the plugin and `config/app-icons.ts`, and keep `public/manifest.webmanifest` in step.
 
-The icons are the logo masters' web set, copied unchanged (DESIGN.md, Logo). `icon-192.png` is also the push notification icon.
+The icons are the logo masters' web set, copied unchanged (DESIGN.md, Logo and icons). `icon-192.png` is also the push notification icon.
 
 The manifest has no `theme_color`. Chrome on Android colours an installed app's navigation bar (the strip under the gesture bar) with it, and a manifest colour has no dark variant, so the bar would stay light in dark mode; without one it follows the phone's light or dark setting. The status bar takes the page's `theme-color` tags in `index.html`, one per colour scheme; on a phone the signed-in app puts its content colour ahead of them (`src/components/shared/layout/content-theme-color.tsx`), since its page takes that colour there. Chrome keeps an installed app's manifest colours until it updates the app, which can take days. Reinstalling picks up a change only once the new offline shell serves the manifest: the old worker keeps serving its cached copy until every Wisp page it controls has closed.
 

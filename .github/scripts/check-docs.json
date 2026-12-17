@@ -43,7 +43,7 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 2700
+      "words": 1500
     },
     {
       "pattern": "**/PRODUCT.md",
@@ -51,11 +51,7 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 1900
-    },
-    {
-      "pattern": "apps/web/docs/product-ui-rules.md",
-      "words": 1660
+      "words": 2400
     },
     {
       "pattern": "apps/web/docs/file-import.md",
@@ -72,10 +68,6 @@
     {
       "pattern": "apps/web/docs/e2e-helpers.md",
       "words": 360
-    },
-    {
-      "pattern": "apps/web/docs/settings-screens.md",
-      "words": 440
     },
     {
       "pattern": "apps/web/docs/browser-and-e2e-testing.md",

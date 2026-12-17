@@ -1,53 +1,80 @@
 # Product
 
-## Users
+What Wisp is for, what it promises and what its screens show. How it looks and behaves is in `DESIGN.md`, how the code is written in `docs/frontend-conventions.md`, and the meaning of each term in the root `GLOSSARY.md`.
 
-Wisp is for anyone with accounts at a bank Enable Banking covers, in any country; sign-up is open. Each user owns their account and its data and may use several bank accounts and devices. Success means being able to pull up current banking information whenever needed and use it to understand spending and financial habits.
+## Who it is for
 
-## Product Purpose
+People with accounts at one or more banks, in any country Enable Banking covers, who want to know where their money goes. They open Wisp on a phone for a quick answer and on a computer for longer work. Each person owns their account and its data. Sign-up is meant to be open.
 
-Wisp is a personal finance application for tracking real financial data across connected bank accounts. It should make current account information, balances, and transactions easy to retrieve and inspect, then support richer understanding through transaction categorization with user-controlled manual correction, and spending and habit statistics.
+The question they come with: am I spending more than usual, and why?
 
-The product is useful when it gives each user a dependable, always-available view of their finances.
+## What it promises
 
-## Positioning
+- **The answer comes first.** This month's spending against usual, and the day it counts through, without a tap.
+- **Every figure leads to its transactions**, and their total is the figure.
+- **Nothing is invented.** An unknown figure is blank with a reason; zero means zero. No prediction, coverage or bank support is implied that the data can't back.
+- **Mistakes are cheap.** A correction shows its effect before it is saved and can be undone.
+- **Wisp only reads.** It never starts a payment or changes anything at a bank. Categories, tags and notes are Wisp's own.
+- **Privacy, security and correct figures come before growth.**
+- **It works for everyone.** WCAG 2.2 AA on every screen, by touch, mouse, keyboard and screen reader. Where a design falls short of it, accessibility wins.
 
-Wisp is a read-only financial record for each user, on any of their devices. It takes real bank data two ways. Live sync through Enable Banking is the main path where it is available, because it stays current by itself. Statement files the user imports are the other path: for history that sync does not reach, and for banks or accounts without live sync. An account can have either or both.
+## Where data comes from
 
-## Operating Context
+Bank sync through Enable Banking stays current by itself. Statement files fill in history that sync doesn't reach and banks without it. An account can use either or both. Enable Banking's UK coverage is weak; don't assume it.
 
-- Enable Banking is the live-sync integration. Its UK coverage is weak; don't assume it.
+- Opening the signed-in app refreshes the banks that are due while saved data stays on screen. It has no button, progress text or toast, because failed syncs retry by themselves. Expired consent shows at once, and a failing sync after 24 hours, when the person is also emailed.
+- An account without bank sync gets an app built around files: no screen offers to connect a bank or mentions live sync, and empty states ask for a statement file. Nothing is upsold.
+- Import is behind `FILE_IMPORT_ENABLED` on the API, its column mapper behind `FILE_IMPORT_MAPPER_ENABLED`. Screens: `docs/file-import.md`; rules: `apps/api/docs/file-import.md`.
+- What a bank sent is never questioned. Questions to the person concern only rows from files.
 
-## Capabilities and Constraints
+## What each page answers
 
-- Banking connects real bank accounts through Enable Banking, syncs them in the background and shows read-only transaction lists and details with automatic category suggestions and manual correction.
-- Opening the verified, signed-in app in the foreground refreshes eligible bank connections while saved data remains visible. Returning from a hidden app starts a fresh opening; route changes, ordinary focus, polling and reconnect do not trigger bank refreshes. The refresh runs quietly: there is no Refresh button and no inline progress or result text, and its outcome raises no toast of its own, since failed, incomplete and rate-limited syncs retry on their own; only shared problems such as a lost connection or an expired session do. Each bank's line on Accounts shows expired consent at once, and a failing sync only once the bank has gone 24 hours without a fully successful sync, the same point at which the user is emailed. Foreground work stops when the app hides or the session changes; requests are never queued or automatically replayed. A completed refresh updates saved banking and derived financial views, including partial or failed ingestion.
-- An account without bank sync (`GLOSSARY.md`) gets a file-first app: no screen offers to connect a bank or mentions live sync, Add data opens the import, empty states ask for a statement file, the app asks banks for nothing when it opens, and banks left from before show as plain accounts with no access, sync or reconnect state. There is no upsell to live sync.
-- The application is read-only toward banks. Transaction categories are Wisp metadata and may be suggested automatically or corrected manually; Wisp must not initiate payments or mutate bank-account data.
-- Statement file import sits behind `FILE_IMPORT_ENABLED` on the API (with it off, Accounts and Settings show nothing of it) and its column mapper behind `FILE_IMPORT_MAPPER_ENABLED`. Behavior: [`apps/api/docs/file-import.md`](../api/docs/file-import.md) and [`docs/file-import.md`](docs/file-import.md).
-- Accounts lists accounts by bank (`GLOSSARY.md`, Bank identity): a synced bank holds its synced accounts, then the imported accounts whose bank has its name; other imported accounts group under their bank's name, and those whose statements named no bank under Unknown bank, last. The owner can change an imported account's bank. After a bank's approval, Wisp asks once whether to join the imported accounts that may be the same accounts; joining can't be undone.
-- Home answers how this month is going: spending against the usual pace up to the last day the data covers, the balance and the bills due soon, what needs the user, and what stands out this month. It is not a general prediction engine; the years live in Insights.
-- Insights splits a month's or year's spending by category, by merchant or, for an owner with tags, by tag. Every row is compared like the total. A tag's share is of the whole period's spending, as a transaction can carry several. Below the split it names the period's one-off purchases and, for a month, its recurring changes.
-- Merchant details total what was paid to a merchant or person, grouping merchant names that share an identified brand. They open in the Insights rail, at their own address.
-- Integrations provides expiring, revocable, read-only access tokens and a hosted Streamable HTTP MCP endpoint; clients connect with the server URL and a bearer token.
-- Privacy, security, and financial-data correctness take priority over growth.
-- Currency scope and the accessibility target are open decisions.
+| Page         | Question                                      |
+| ------------ | --------------------------------------------- |
+| Home         | How is this month going, and what needs me?   |
+| Transactions | Which payments are these, and are they right? |
+| Trends       | How does my spending change, and on what?     |
+| Upcoming     | What is due next?                             |
+| Accounts     | What do I have, and is it up to date?         |
 
-## Brand Commitments
+A figure, chart or setting belongs on the page whose question it answers. A new summary needs the decision it helps someone make.
 
-- The product is named **Wisp**.
-- The brand identity (name, logo, palette, typography) is defined in `DESIGN.md`, which is the binding reference for visual work.
-- Wisp has no legal, testimonial, customer, benchmark, or other proof assets. Never fabricate them.
+**Home.** Spending against usual through the common covered day, the balance with its date, and what needs attention: a bank to reconnect, uncategorized transactions. A bank that holds the total back is named and can be left out for this look. People can reorder and hide the lower sections. Without data, the page keeps its shape with blank figures and says how to add an account.
 
-## Product Principles
+**Transactions.** One list for everything. A figure elsewhere opens it with that figure's accounts, dates and spending rule as visible filters. The list, its total, its counts, picked rows and export use the same filters.
 
-- Bank sync is authoritative and never asks the user about what it fetched; questions to the user concern only rows from imported files.
-- Recurring payments keep merchant identity apart from payment-stream continuity: no fuzzy name matching, alias registry, merchant-specific code or manual combine control.
-- Notifications interrupt only for what the user must act on: push covers reconnecting a bank and stopped sync, and email covers the import reminders the user turns on for imported accounts. Wisp sends no spending, large-transaction, low-balance, budget or digest alerts.
-- Settings and Profile have no data-cleanup controls.
-- Public copy outside the app addresses the whole EU, leads with product value rather than privacy, and never names a specific bank.
-- Never imply bank coverage, financial insight, or prediction quality that the integration and data cannot support.
+**Trends.** One period applies to every figure. Spending splits by category, merchant or tag. A tag's share is of all spending, because a transaction can carry several.
 
-## Accessibility & Inclusion
+**Upcoming.** Expected bills and income. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank.
 
-No product-specific accessibility standard or user need is set; the target standard is an open decision. Interface work preserves standard web accessibility and usable access across personal devices.
+**Accounts.** Accounts by bank. A hidden account leaves the lists and totals but keeps its transactions. Removing an imported account says what goes with it and offers hiding instead. After a bank is approved, Wisp asks once whether imported accounts are the same ones; joining can't be undone.
+
+**Settings.** Includes expiring, revocable, read-only access for AI tools. It has no data clean-up controls.
+
+## Rules for figures
+
+- A total and its comparison cover the same days. Usual is read on the same day of the month, never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
+- Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
+- With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
+- Words before percentages: "€40 more than usual".
+- Each figure appears once on a screen. Headline words match how the figure is computed.
+- Weekly comparisons use the median of earlier full weeks, because one week with rent distorts an average.
+- A row left out of totals stays listed, muted and labelled. Balances still count it.
+- The amount filter compares size in the main currency, whichever way the money went. A transaction without an exchange rate never matches.
+- Recurring payments keep who was paid apart from which series it is. No guessing by similar names, no rules for one merchant.
+
+## Corrections
+
+- A change applies to one transaction. Similar ones are offered separately with a count, and none is picked in advance.
+- Nothing is written before the person confirms. The result says how many changed.
+- The newest category change, or bulk tag or leave-out change, can be undone for an hour while the page stays open. Every other reversible choice, such as hiding, has a lasting way back where it was made.
+
+## Messages Wisp sends
+
+Only for something the person must act on. Push covers reconnecting a bank and a sync that stopped. Email also covers import reminders people turn on. There are no spending, balance, budget or digest alerts.
+
+## Brand and claims
+
+- The product is Wisp, trade name Wisp Money.
+- Public copy speaks to the whole EU, leads with what Wisp does rather than privacy, and names no bank.
+- Wisp has no testimonials, customers, benchmarks or certificates to show. Never make any up.

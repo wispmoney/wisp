@@ -243,7 +243,7 @@
 }
 
 /*
-  Colour, in three layers (DESIGN.md, Foundations, Colour):
+  Colour, in three layers (DESIGN.md, Colour):
   Scales: raw 12-step colours for both themes. Only the role layer reads them.
   Roles, named by job: light values on :root, dark values under .dark.
   shadcn names and our additions, which point at roles. Only these become Tailwind utilities.

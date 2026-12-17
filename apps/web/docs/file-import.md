@@ -1,6 +1,6 @@
 # File import screens
 
-The statement file import's screens, in the Add data sheet. The design rules they follow are in `DESIGN.md` (Alerts); the API behind them is `apps/api/docs/file-import.md`.
+The statement file import's screens, in the Add data sheet. The design rules they follow are in `DESIGN.md`; the API behind them is `apps/api/docs/file-import.md`.
 
 Statement file import runs in the Add data sheet, on any signed-in page, and only while the
 deployment has it on: the import list answering is the switch, and until it does the app shows
