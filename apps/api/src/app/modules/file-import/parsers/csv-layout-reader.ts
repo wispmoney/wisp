@@ -2,11 +2,13 @@ import {unguardFormula} from '../../banking/export/wisp-export-header';
 import {normalizeIban} from '../../banking/own-transfer/iban';
 import {readCsv} from './csv';
 import {
+	BalanceLine,
 	CsvByDirection,
 	CsvDateFormat,
 	CsvLayout,
 	CsvTextEncoding,
 	PENDING_SUFFIXES,
+	balanceLineOf,
 	csvLayoutColumnCount,
 	decodeTable,
 	isPendingWord,
@@ -284,11 +286,16 @@ function readTable(
 		);
 	// A pending row is a row of the table all the same: one of another width is not skipped but refused.
 	const width = rowWidthOf(groups.map(([row]) => row));
-	const body = groups.filter((lines) => !lines.some(pending) || !fitsRow(lines[0], layout, width));
-	const statements = readRows(body, records.slice(0, layout.skipBefore ?? 0), layout, width);
+	const entries = groups.filter((lines) => !lines.some(pending) || !fitsRow(lines[0], layout, width));
+	// No built-in layout writes balance lines, and a Wisp export's text may be the owner's own words.
+	const named = options.owned ? entries.filter(([row]) => namedBalance(row, layout)) : [];
+	const body = entries.filter((lines) => !named.includes(lines));
+	const balances = balancesAround(groups, named, layout);
+	if (!balances) return null;
+	const statements = readRows(body, balances, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
 	if (options.owned && !plausible(statements, options.today ?? new Date().toISOString().slice(0, 10))) return null;
-	if (statements.length > 0) statements[0].entriesSkipped = groups.length - body.length;
+	if (statements.length > 0) statements[0].entriesSkipped = groups.length - entries.length;
 	return {
 		layout,
 		statements,
@@ -314,6 +321,43 @@ function withContinuations(lines: readonly TableCell[][], layout: CsvLayout): Ta
 
 function carriesOn(line: readonly TableCell[], {continuationColumn}: CsvLayout): boolean {
 	return continuationColumn !== undefined && onlyFilledColumn(line.map(({text}) => text)) === continuationColumn;
+}
+
+/** BancoPosta leaves the value date of its balance lines empty. */
+function namedBalance(cells: readonly TableCell[], layout: CsvLayout): BalanceLine | null {
+	const filled = (column: number | undefined) => column !== undefined && (cells[column]?.text ?? '').trim() !== '';
+	if (layout.valueDate !== layout.bookingDate && filled(layout.valueDate)) return null;
+	const otherParty = layout.counterpartyName ?? [];
+	const textColumns = [
+		...layout.description,
+		...(typeof otherParty === 'number' ? [otherParty] : Object.values(otherParty)),
+	].filter(filled);
+	const [name = null, ...others] = new Set(
+		textColumns.length > 0
+			? textColumns.map((column) => balanceLineOf(cells[column].text))
+			: cells.map(({text}) => balanceLineOf(text)).filter((line) => line !== null),
+	);
+	return others.length === 0 ? name : null;
+}
+
+type Balances = {opening: TableCell[]; closing: TableCell[]};
+
+/**
+ * A payment can be named like a balance (a transfer of a `closing balance`), so the lines so named are balances only
+ * as a pair around the whole table that adds up with its rows (`readRows`).
+ */
+function balancesAround(
+	groups: readonly TableCell[][][],
+	named: readonly TableCell[][][],
+	layout: CsvLayout,
+): Balances | 'none' | null {
+	if (named.length === 0) return 'none';
+	if (named.length !== 2 || named[0] !== groups[0] || named[1] !== groups[groups.length - 1]) return null;
+	if (named.some(({length}) => length > 1)) return null;
+	const lines = named.map(([line]) => line);
+	const opening = lines.find((line) => namedBalance(line, layout) === 'opening');
+	const closing = lines.find((line) => namedBalance(line, layout) === 'closing');
+	return opening && closing ? {opening, closing} : null;
 }
 
 function plausible(statements: readonly NormalizedStatement[], today: string): boolean {
@@ -353,6 +397,7 @@ function dateCheck(body: readonly TableCell[][], layout: CsvLayout): CsvLayoutRe
 
 function readRows(
 	body: readonly TableCell[][][],
+	balances: Balances | 'none',
 	above: readonly TableCell[][],
 	layout: CsvLayout,
 	width: RowWidth,
@@ -361,14 +406,27 @@ function readRows(
 	let rows: ReadRow[];
 	try {
 		const lineIban = layout.accountIbanLine === undefined ? null : ibanOnLine(above[layout.accountIbanLine]);
+		const stated = balances === 'none' ? [] : [balances.opening, balances.closing].map(unpiped);
 		const debitsNegative = writesDebitsNegative(records, layout);
-		rows = body.map((lines) => readRow(lines, layout, lineIban, debitsNegative, width));
+		// Balances signed unlike the rows could add up with the wrong sign.
+		if (debitsNegative && !writesDebitsNegative(stated, layout)) throw new RowProblem();
+		const read = (lines: readonly TableCell[][]) => readRow(lines, layout, lineIban, debitsNegative, width);
+		rows = body.map(read);
+		if (stated.length > 0) {
+			const [opening, closing] = stated.map((line) => read([line]));
+			const total = rows.reduce((sum, {units}) => sum + units, opening.units);
+			if (total !== closing.units || new Set([opening, closing, ...rows].map(accountKey)).size > 1) {
+				throw new RowProblem();
+			}
+		}
 		// Rows that read but name more than one account would mix those accounts in one statement; a row naming none,
 		// such as a card statement's payment, names no other.
 		const {oneAccountColumn} = layout;
 		if (
 			oneAccountColumn !== undefined &&
-			new Set(records.map((cells) => (cells[oneAccountColumn]?.text ?? '').trim()).filter(Boolean)).size > 1
+			new Set(
+				[...records, ...stated].map((cells) => (cells[oneAccountColumn]?.text ?? '').trim()).filter(Boolean),
+			).size > 1
 		) {
 			throw new SeveralAccounts();
 		}
@@ -379,7 +437,7 @@ function readRows(
 	}
 	const groups = new Map<string, ReadRow[]>();
 	for (const row of rows) {
-		const key = JSON.stringify([row.iban, row.otherId, row.currency]);
+		const key = accountKey(row);
 		const group = groups.get(key);
 		if (group) group.push(row);
 		else groups.set(key, [row]);
@@ -404,6 +462,15 @@ function readRows(
 			({iban: _iban, otherId: _otherId, units: _units, balance: _balance, ...row}) => row,
 		),
 	}));
+}
+
+function accountKey({iban, otherId, currency}: ReadRow): string {
+	return JSON.stringify([iban, otherId, currency]);
+}
+
+/** The public BancoPosta sample has a stray `|` in the cells of its balance lines. */
+function unpiped(line: readonly TableCell[]): TableCell[] {
+	return line.map((cell) => ({...cell, text: cell.text.replaceAll('|', '')}));
 }
 
 function ibanOnLine(line: readonly TableCell[] | undefined): string {

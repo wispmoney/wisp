@@ -107,6 +107,23 @@ export const PENDING_WORDS: ReadonlySet<string> = new Set([
  */
 export const PENDING_SUFFIXES: readonly string[] = ['transakcja nierozliczona'];
 
+/** What a bank writes as the whole text of an opening or closing balance line among a table's rows (BancoPosta). */
+const BALANCE_LINE_TEXTS = {
+	opening: ['saldo iniziale', 'saldo inicial', 'solde initial', 'opening balance', 'anfangssaldo', 'beginsaldo'],
+	closing: ['saldo finale', 'saldo final', 'solde final', 'closing balance', 'endsaldo', 'eindsaldo'],
+} as const;
+
+export type BalanceLine = keyof typeof BALANCE_LINE_TEXTS;
+
+export function balanceLineOf(value: string): BalanceLine | null {
+	const text = value
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
+		.trim()
+		.toLowerCase();
+	const lines: readonly BalanceLine[] = ['opening', 'closing'];
+	return lines.find((line) => (BALANCE_LINE_TEXTS[line] as readonly string[]).includes(text)) ?? null;
+}
+
 export function isPendingWord(value: string): boolean {
 	return PENDING_WORDS.has(value.trim().toLowerCase());
 }

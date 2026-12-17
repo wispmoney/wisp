@@ -1,6 +1,6 @@
 # Statement file formats
 
-The readers in `src/app/modules/file-import/parsers/`, for the import described in `file-import.md`. `src/app/modules/file-import/parsers/parse-file.ts` picks one by content; the user's own saved layouts learned by the mapper come after the built-in ones. Each reader is the file named after its format.
+The readers in `src/app/modules/file-import/parsers/`, for the import described in `file-import.md`. `src/app/modules/file-import/parsers/parse-file.ts` picks one by content; the user's own saved layouts learned by the mapper come after the built-in ones.
 
 What the standard readers take from the text, by general rule and never per bank:
 
@@ -21,9 +21,9 @@ Rules any layout follows (`src/app/modules/file-import/parsers/csv-layout.ts`):
 
 - A counterparty cell holding a BIC, a space and an IBAN (Triodos) is read as that IBAN. On a card export the settlement date is the booking date and the purchase date the transaction date.
 - A layout can take the other party from payer and payee columns by direction (DKB, Oberbank, Intesa), since the account holder fills the other side.
-- Dates may name the month, end in a dot or carry a UTC offset, and an amount may start with a spreadsheet's apostrophe.
 - An amount or balance that writes a currency code (`-12,50 PLN`) must write the row's currency, or the layout does not read the file.
 - A transaction written over several lines (Société Générale) is one row: a line filling only the description column carries on the row above. The layout must have been learned from a file with such a line between two rows, as one only below the last row could be a closing line.
+- A saved layout omits opening and closing balance lines without value dates (BancoPosta) at the table's ends if account, signs and sums match the rows, otherwise refusing the file: payments can be so named.
 - Rows the bank marks as not booked yet, by a status column, a date cell (`PENDING_WORDS`) or a description ending (`PENDING_SUFFIXES`, as mBank ends a card payment's), are skipped and counted, never imported as booked.
 
 Not read: QIF, PDF, old binary `.xls` (ABN AMRO's Excel download is one; its CAMT.053 and TXT are read). The built-in CSV layouts rest on public descriptions and samples (`test/fixtures/file-import/SOURCES.md`); none has been checked against a current export.
