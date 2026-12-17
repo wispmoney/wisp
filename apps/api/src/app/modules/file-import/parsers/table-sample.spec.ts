@@ -335,23 +335,40 @@ describe('sampleTable', () => {
 		}
 	});
 
-	it('joins cells past the header only when most rows have some, in differing numbers, and no line is cut short', () => {
-		const header = 'Date;Amount;Currency;Note';
-		const spilling = ['2026-03-02;-12.50;EUR;Example;one;two', '2026-03-03;-4.20;EUR;Example;one'];
-		const sampled = (...rows: string[]) => sampleTable(Buffer.from([header, ...rows, ''].join('\n')));
+	describe('with rows that run past the header', () => {
+		const HEADER = 'Date;Amount;Currency;Note';
+		const SPILLING = ['2026-03-02;-12.50;EUR;Example;one;two', '2026-03-03;-4.20;EUR;Example;one'];
+		const sampled = (...rows: string[]) => sampleTable(Buffer.from([HEADER, ...rows, ''].join('\n')));
 
-		expect(sampled(...spilling, '2026-03-04;-1.00;EUR;Example')).toMatchObject({
-			textSpills: true,
-			columnCount: 4,
-			rowCount: 3,
-			header: header.split(';'),
+		it('joins their cells past the header when most rows have some, in differing numbers', () => {
+			expect(sampled(...SPILLING, '2026-03-04;-1.00;EUR;Example')).toMatchObject({
+				textSpills: true,
+				columnCount: 4,
+				rowCount: 3,
+				header: HEADER.split(';'),
+			});
 		});
-		// Every row has the cell: a column the header does not name.
-		expect(sampled('2026-03-02;-12.50;EUR;Example;7.50', '2026-03-03;-4.20;EUR;Example;3.30')).toMatchObject({
-			textSpills: false,
-			columnCount: 5,
+
+		it('keeps a cell every row has as a column the header does not name', () => {
+			expect(sampled('2026-03-02;-12.50;EUR;Example;7.50', '2026-03-03;-4.20;EUR;Example;3.30')).toMatchObject({
+				textSpills: false,
+				columnCount: 5,
+			});
 		});
-		expect(sampled(...spilling, '2026-03-04;-1.00')).toBeNull();
+
+		it('finds no table when the last row is cut short', () => {
+			expect(sampled(...SPILLING, '2026-03-04;-1.00')).toBeNull();
+		});
+
+		it('never takes a line whose values are all past the header for the header', () => {
+			const sample = sampled(
+				'Date unavailable;Example Person;;123;Internal memo',
+				...SPILLING,
+				'2026-03-04;-1.00;EUR;A',
+			);
+
+			expect(JSON.stringify(sample?.masked ?? null)).not.toContain('Person');
+		});
 	});
 
 	it('finds no table when rows of its width follow a line of another width, which skipping would drop', () => {

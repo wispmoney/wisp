@@ -342,10 +342,9 @@ function withSpilledText(records: string[][]): string[][] | null {
 	if (width < 2 || rows.length === 0 || rows.some((row) => row.length < width)) return null;
 	const filled = rows.map(filledWidth);
 	if (new Set(filled).size === 1 || filled.filter((cells) => cells > width).length * 2 <= rows.length) return null;
-	return [
-		...records.slice(0, headerLine + 1),
-		...rows.map((row) => [...row.slice(0, width - 1), joinSpilled(row.slice(width - 1))]),
-	];
+	const joined = rows.map((row) => [...row.slice(0, width - 1), joinSpilled(row.slice(width - 1))]);
+	// A line left without values could pass for the header, whose cells are sent as written.
+	return joined.every(looksLikeRow) ? [...records.slice(0, headerLine + 1), ...joined] : null;
 }
 
 export function joinSpilled(cells: readonly string[]): string {

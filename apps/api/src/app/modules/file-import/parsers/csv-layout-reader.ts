@@ -191,14 +191,34 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 	return read ? {read} : null;
 }
 
+/**
+ * The rows with their cells past the header joined onto the last column. Null when a row so joined may hide what it
+ * is: a balance line, named in a cell of its own, or a row an unquoted delimiter shifts, its amount in a text column.
+ */
 function withSpilledText(records: TableCell[][] | null, start: number, layout: CsvLayout): TableCell[][] | null {
 	if (!layout.textSpills || !records) return records;
 	const last = csvLayoutColumnCount(layout) - 1;
+	const spills = (row: readonly TableCell[], line: number) => line >= start && trimRow([...row]).length > last + 1;
+	const unclear = (row: readonly TableCell[]) =>
+		row.some(({text}) => balanceLineOf(text) !== null) ||
+		layout.description.some((column) => writesDecimals(row[column], layout));
+	if (records.some((row, line) => spills(row, line) && unclear(row))) return null;
 	return records.map((row, line) =>
 		line < start || row.length <= last + 1
 			? row
 			: [...row.slice(0, last), {text: joinSpilled(row.slice(last).map(({text}) => text)), number: false}],
 	);
+}
+
+function writesDecimals(cell: TableCell, layout: CsvLayout): boolean {
+	if (!cell.text.includes(layout.decimalMark)) return false;
+	try {
+		parseAmount(cell, layout, true);
+		return true;
+	} catch (error) {
+		if (error instanceof RowProblem) return false;
+		throw error;
+	}
 }
 
 /** Text lines whose every cell is empty (a line padded with delimiters) are no lines, as blank lines are not. */

@@ -891,6 +891,22 @@ describe('buildLayout', () => {
 			expect(parseFile(file, [proposed.layout]).statements.map((statement) => statement.rows)).toEqual([rows]);
 		});
 
+		it.each([
+			{
+				name: 'a balance line whose name is followed by more text',
+				row: '00000000;1;2026-10-01;;;"";EUR;85,00;"Example";"Closing balance";"Example note"',
+			},
+			{
+				name: 'a row an unquoted delimiter shifts, its amount in a text column',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19,50;"Example";"Example Shop"',
+			},
+		])('refuses a file with $name through the saved layout', ({row}) => {
+			const {layout} = propose(file, answer);
+			const later = Buffer.concat([file, Buffer.from(`${row}\r\n`)]);
+
+			expect(() => parseFile(later, [layout])).toThrow('layout_not_recognized');
+		});
+
 		it('refuses the file when the last column is no description', () => {
 			expect(() => propose(file, {...answer, description: [8]})).toThrow('layout_not_recognized');
 		});

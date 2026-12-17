@@ -85,16 +85,19 @@ describe('validateCsvLayout', () => {
 		expect(validateCsvLayout(headerless)).toEqual({ok: true, layout: headerless});
 		const pending = {...OWNED, pendingColumn: 0};
 		expect(validateCsvLayout(pending)).toEqual({ok: true, layout: pending});
-		const spilling = {...OWNED, description: [5], textSpills: true};
-		expect(validateCsvLayout(spilling)).toEqual({ok: true, layout: spilling});
-		const yearless = {...OWNED, yearlessSettlementDate: 1};
-		expect(validateCsvLayout(yearless)).toEqual({ok: true, layout: yearless});
 		const byDirection = {
 			...OWNED,
 			counterpartyName: {moneyIn: 2, moneyOut: 3},
 			counterpartyIban: {moneyIn: 4, moneyOut: 5},
 		};
 		expect(validateCsvLayout(byDirection)).toEqual({ok: true, layout: byDirection});
+	});
+
+	it.each([
+		{name: 'spilling text', layout: {...OWNED, description: [5], textSpills: true}},
+		{name: 'settlement dates without a year', layout: {...OWNED, yearlessSettlementDate: 1}},
+	])("accepts an owner's layout with $name", ({layout}) => {
+		expect(validateCsvLayout(layout)).toEqual({ok: true, layout});
 	});
 
 	it.each([
