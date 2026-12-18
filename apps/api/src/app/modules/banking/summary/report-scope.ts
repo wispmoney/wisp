@@ -1,7 +1,3 @@
-/**
- * Which accounts and days a report counts, and which earlier days it may be compared with. Every report asks one
- * `Report` for them, so a total, its chart and its transactions stop at the same day.
- */
 import {
 	type CashFlowInterval,
 	type DateRange,
@@ -29,48 +25,31 @@ import {
 } from './spending-comparison';
 
 export type AccountCoverage = {bankAccountId: string; ranges: readonly DateRange[]};
-/** Both ends included; a null start reaches back to the first transaction. */
 export type ReportPeriod = {start: string | null; end: string};
 export type CountedPeriod = {
-	/** The last day counted; null when counting stops before the period. */
 	through: string | null;
-	/** Whether any day of it up to then is covered. */
 	covered: boolean;
-	/** The days that hold the earlier periods it may be compared with, for `completePeriodsBefore`; none without a comparison. */
 	comparableDays: readonly DateRange[];
 };
 
 export type Report = {
-	/** Undefined for all of the owner's. */
 	bankAccountIds: readonly string[] | undefined;
 	calendar: Calendar;
-	/** The last day any period counts; null without data. */
 	lastCoveredDay: string | null;
-	/** The days up to it the data covers. */
 	coveredDays: readonly DateRange[];
 	count(period: ReportPeriod): CountedPeriod;
 };
 
 export type ScopedReport = Report & {
 	bankAccountIds: readonly string[];
-	/**
-	 * From the first covered day to the last, without any account's missing days: an earlier period is complete when they
-	 * hold all of it. They include the days between one account's last and another's first, which no account covers.
-	 */
 	completeDays: readonly DateRange[];
-	/** `oldestStart` is the first day of the oldest period it compares with. */
 	describe(period: ReportPeriod, oldestStart?: string): ReportScope;
 };
 
-/** A period's totals are known once a day of it is covered or the list gives a transaction for it; else unknown, not zero. */
 export function isKnown({through, covered}: CountedPeriod, stored: boolean): boolean {
 	return through !== null && (covered || stored);
 }
 
-/**
- * One period of a scoped report over a range, `end` being its last day up to the range's end: the last day it counts,
- * and whether it is complete, over and counted to its last day without missing days. An unknown one keeps its `end`.
- */
 export function countWindow(
 	report: ScopedReport,
 	{start, end}: ReportPeriod & {start: string},
@@ -89,11 +68,6 @@ export function countWindow(
 
 export type FindStoredPeriods = (periods: readonly DateRange[]) => Promise<ReadonlySet<string>>;
 
-/**
- * `comparePeriod` for a scoped report: the period counts through its last counted day, and an earlier one is compared
- * with only when it is complete and known, the newest `USUAL_PERIODS` of them for usual. `findStored` is asked about the
- * periods no day is covered of, and only when the answer can change the result.
- */
 export async function compareReportPeriod(
 	report: Report,
 	{grid, period, asOf}: {grid: PeriodGrid; period: string; asOf: string},
@@ -144,11 +118,6 @@ export async function compareReportPeriod(
 	};
 }
 
-/**
- * The earlier months the usual pace of `month` averages, oldest first: the newest `USUAL_PACE_MONTHS` complete and known
- * ones, none while there are fewer than `MIN_USUAL_PACE_MONTHS`. `findStored` is asked which of the months no day is
- * covered of store a transaction, and only when the answer can change the result.
- */
 export async function usualMonths(
 	report: Report,
 	month: string,
@@ -166,7 +135,6 @@ export async function usualMonths(
 	return averagedMonths(report, needed, uncovered.length > 0 ? await findStored(uncovered) : new Set());
 }
 
-/** The newest `USUAL_PACE_MONTHS` known ones of `months`; none when they are too few to average. */
 export function averagedMonths(report: Report, months: readonly string[], stored: ReadonlySet<string>): string[] {
 	const known = months.filter((month) => isKnown(countMonth(report, month), stored.has(month)));
 	return known.length < MIN_USUAL_PACE_MONTHS ? [] : known.slice(-USUAL_PACE_MONTHS);
@@ -196,7 +164,8 @@ export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string)
 	};
 }
 
-/** Through the last day the accounts all cover, leaving aside the ones too far behind. */
+const BEFORE_EVERY_DATE = '';
+
 export function commonDayReport(
 	accounts: readonly AccountCoverage[],
 	asOf: string,
@@ -230,8 +199,7 @@ export function commonDayReport(
 	const completeDays = lastCoveredDay ? withoutGaps([{from: anyCovered[0].from, to: lastCoveredDay}], gaps) : [];
 
 	const count = ({start, end}: ReportPeriod) => {
-		// Sorts before every day.
-		const from = start ?? '';
+		const from = start ?? BEFORE_EVERY_DATE;
 		const through = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
 		if (!lastCoveredDay || through < from)
 			return {through: null, covered: false, comparableDays: completeDays, missingDays: []};

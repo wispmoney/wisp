@@ -11,7 +11,6 @@ import {ToolReader, createToolServer} from './tools';
 const ID = '00000000-0000-4000-8000-000000000001';
 const MERCHANT = `k_${'0123456789abcdef'.repeat(2)}`;
 
-/** The smallest valid input for each tool; the override cases add one unknown field to it. */
 const VALID_INPUTS: Record<string, Record<string, unknown>> = {
 	list_accounts: {},
 	list_recurring: {},
@@ -245,7 +244,6 @@ describe('MCP tool registration', () => {
 		for (const [name, args, method, readerArgs] of cases) {
 			calls = [];
 			expect(json(await call(name, args))).toEqual(body);
-			// Optional inputs the caller left out reach the reader as absent, so the API defaults apply.
 			expect(JSON.parse(JSON.stringify(calls))).toEqual([[method, readerArgs]]);
 		}
 

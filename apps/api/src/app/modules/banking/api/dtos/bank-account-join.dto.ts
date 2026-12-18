@@ -2,7 +2,6 @@ import type {BankAccountJoinPair, BankAccountJoinRequest} from '@wisp/contracts'
 import {Type} from 'class-transformer';
 import {ArrayMaxSize, IsArray, IsUUID, ValidateNested} from 'class-validator';
 
-/** More pairs than any owner's accounts make; joins run one transaction each. */
 const MAX_PAIRS = 100;
 
 class BankAccountJoinPairDto implements BankAccountJoinPair {
