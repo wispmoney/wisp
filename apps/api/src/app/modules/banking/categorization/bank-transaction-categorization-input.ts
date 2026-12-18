@@ -42,11 +42,9 @@ const UNLABELED_ALPHANUMERIC_IDENTIFIER_PATTERN =
 const OPAQUE_IDENTIFIER_PATTERN =
 	/\b(?=[A-Z0-9_-]{12,}\b)(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d[A-Z0-9_-]*\d[A-Z0-9_-]*\d)[A-Z0-9_-]+\b/gi;
 // Banks sometimes glue a merchant word to a reference ("ExampleREF0012345"); keep that word, redact the rest.
-// Four or more letters, so a short letter run at the start of a random ID ("Abc123DEF456") stays redacted.
 const GLUED_LEADING_WORD_PATTERN = /^([A-Z][a-z]{3,})(?=[A-Z0-9_-]+$)/;
 const LONG_DIGIT_PATTERN = /\b\d{4,}\b/g;
 // A whole merchant name that is one long upper-case code with a digit, like an 18-character transit card tap ID.
-// 16+ characters keeps one-word names with a short number ("PLAYSTATION5") searchable.
 const BARE_IDENTIFIER_PATTERN = /^(?=\S*\d)(?=\S*[A-Z])[A-Z0-9]{16,}$/;
 const LONG_NUMERIC_IDENTIFIER_PATTERN = /\b\d{6,}\b/g;
 const REDACTED_IDENTIFIER_LABEL_PATTERN =
@@ -54,19 +52,15 @@ const REDACTED_IDENTIFIER_LABEL_PATTERN =
 const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
 // After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees.
 const COUNTRY_LABEL_PATTERN = /(?:^|[,\s])Land\s*:\s*/i;
-// A name such as "Example Land: The 2nd Floor" has no amount right after the three letters.
 const COUNTRY_TAIL_PATTERN =
 	/(?:^|[,\s])Land\s*:\s*[A-Z]{3}(?:\s*$|\s+(?:[A-Z]{3}\s?)?[-+−]?[.,]?(?:\d[\d.,]*(?![\d.,\p{L}])|\[REDACTED\]).*$)/iu;
 // "1 EUR=1.0948 USD" and the fees after it.
 const EXCHANGE_RATE_TAIL_PATTERN = /\b\d+\s?[A-Z]{3}\s?=.*$/;
 const GROUPED_DIGITS = String.raw`\d+(?:[ '’]\d{3}(?!\d))*`;
-// An amount, rate, fee or date, whatever stands beside it: merchant names hardly ever hold a decimal number. Identifier
-// redaction can have taken one side of the point already.
 const DECIMAL_NUMBER_PATTERN = new RegExp(
 	String.raw`(?:${GROUPED_DIGITS}|(?<![\p{L}\d]))(?:[.,](?:\d+|\[REDACTED\]))+`,
 	'gu',
 );
-// Codes that are also words or names in merchant names ("24/7 ALL ACCESS", "TOP 40"); their amounts are printed with decimals.
 const WORD_CURRENCY_CODES = new Set([
 	'ALL',
 	'BAM',
@@ -85,7 +79,6 @@ const WORD_CURRENCY_CODES = new Set([
 const CURRENCY = `(?:${Intl.supportedValuesOf('currency')
 	.filter((code) => !WORD_CURRENCY_CODES.has(code))
 	.join('|')})`;
-// A currency between two numbers takes both, since either can be the amount.
 const WHOLE_AMOUNT_PATTERN = new RegExp(
 	String.raw`(?:${GROUPED_DIGITS}\s?)?(?:(?<!\p{L})${CURRENCY}|\p{Sc})\s?[:=]?\s?[-+−]?[.,]?${GROUPED_DIGITS}|${GROUPED_DIGITS}\s?(?:${CURRENCY}\b|\p{Sc})`,
 	'giu',
@@ -150,7 +143,6 @@ export function toBankTransactionCategorizationInput(
 	};
 }
 
-/** Null when no merchant text survives sanitizing, such as a card line that names only a tap identifier. */
 export function toCategorizationSearch(
 	input: BankTransactionCategorizationInput,
 ): {merchantName: string; merchantLocation: string | null; searchQuery: string} | null {
@@ -171,11 +163,6 @@ export function toCategorizationSearch(
 	return {merchantName, merchantLocation, searchQuery};
 }
 
-/**
- * The merchant name for identifying a merchant's brand: the business a payment processor collects for when its direct
- * debit names one, as the merchant key does, else the web-search name. Hostnames are kept, since a statement's
- * "example.com" or "pay.example.com via Processor" names the business by its site. Identifiers stay removed.
- */
 export function toMerchantIdentificationName(input: BankTransactionCategorizationInput): string | null {
 	return sanitizeWebSearchMerchantName(
 		extractProcessorCollectedBusinessName(input) ?? getWebSearchMerchantDetails(input).merchantName,
@@ -206,11 +193,6 @@ function getWebSearchMerchantDetails(input: BankTransactionCategorizationInput):
 	};
 }
 
-/**
- * The hash of the fields that can change what a transaction is: the input minus its correlation id, history hints and
- * dates, with the amount reduced to its sign. A pending payment that books, or a card hold that settles at another
- * amount, keeps its hash and so its category.
- */
 export function createBankTransactionCategorizationInputHash(
 	value: BankTransaction | BankTransactionCategorizationInput,
 ): string {
@@ -223,7 +205,6 @@ export function createBankTransactionCategorizationInputHash(
 	const hashInput: Record<string, unknown> = {};
 	for (const field of CATEGORIZATION_HASHED_FIELDS) {
 		const fieldValue = field === 'amount' ? amountSign(input.amount) : input[field];
-		// An absent location is left out rather than hashed as null.
 		if (field === 'merchantLocation' && !fieldValue) continue;
 		hashInput[field] = fieldValue;
 	}
@@ -231,7 +212,6 @@ export function createBankTransactionCategorizationInputHash(
 	return createHash('sha256').update(JSON.stringify(hashInput)).digest('hex');
 }
 
-/** The sanitized note of an earlier payment, so the model can see whether it stated its purpose. */
 export function toHistoryNote(transaction: {
 	remittanceInformation: string | null;
 	description: string | null;
@@ -326,7 +306,6 @@ function sanitizeWebSearchMerchantName(
 		.replace(UNLABELED_ALPHANUMERIC_IDENTIFIER_PATTERN, ' ')
 		.replace(DECIMAL_NUMBER_PATTERN, ' ')
 		.replace(WHOLE_AMOUNT_PATTERN, ' ');
-	// A currency is bank text only where a number went; a name such as "SEK Travel" keeps it.
 	const sanitized = (redacted === singleSpaced ? singleSpaced : redacted.replace(CURRENCY_PATTERN, ' '))
 		.replace(/\[REDACTED\]/gi, ' ')
 		.replace(LONG_DIGIT_PATTERN, ' ')
@@ -362,7 +341,6 @@ function normalizeMerchantCategoryCode(value: string | null | undefined): string
 	return normalized !== null && /^\d{4}$/.test(normalized) ? normalized : null;
 }
 
-/** "-", "0" or "+"; an amount that is not a plain decimal is hashed as it is. */
 function amountSign(value: string): string {
 	const normalized = normalizeRequiredText(value);
 	const match = normalized.match(/^([+-]?)(\d+)(?:\.(\d+))?$/);

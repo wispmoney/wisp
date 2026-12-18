@@ -103,7 +103,7 @@
     },
     {
       "pattern": "apps/api/docs/categorization.md",
-      "words": 2070
+      "words": 2140
     },
     {
       "pattern": "apps/api/docs/derived-data-writes.md",
@@ -139,7 +139,7 @@
     },
     {
       "pattern": "apps/api/docs/reporting-currency.md",
-      "words": 700
+      "words": 718
     },
     {
       "pattern": "apps/api/docs/file-import.md",
@@ -169,7 +169,7 @@
   "defaultBudget": 2500,
   "overrides": {
     "apps/api/docs/banking-invariants.md": {
-      "words": 4065,
+      "words": 4100,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
     }
   },

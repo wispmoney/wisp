@@ -29,17 +29,12 @@ export class BraveWebSearchError extends Error {
 
 type BraveResponse = {web?: {results?: {title?: unknown; url?: unknown; description?: unknown}[]}};
 
-/**
- * Brave's web search API, asked with the code-built merchant query only. Returns the top results as plain text, which
- * the categorizing call reads and Wisp never stores. Throws on any failure; the caller decides without a search.
- */
 @Injectable()
 export class BraveWebSearchClient {
 	private readonly logger = new Logger(BraveWebSearchClient.name);
 
 	constructor(private readonly configurationService: ConfigurationService) {}
 
-	/** Searches from `country` (the owner's bank country, ISO 3166 alpha-2) when Brave supports it, else worldwide. */
 	async search(query: string, country?: string): Promise<MerchantSearchResult[]> {
 		const key = this.configurationService.get('BRAVE_SEARCH_API_KEY');
 		if (!key) throw new BraveWebSearchError('not_configured');
@@ -62,7 +57,6 @@ export class BraveWebSearchClient {
 			throw new BraveWebSearchError(response.status);
 		}
 		const results = toMerchantSearchResults(await response.json());
-		// Counts only: never the query or the results.
 		this.logger.log(`Brave web search: ${Date.now() - startedAt} ms, results ${results.length}`);
 		return results;
 	}

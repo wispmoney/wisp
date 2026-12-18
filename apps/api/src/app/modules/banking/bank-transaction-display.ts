@@ -47,7 +47,7 @@ export function extractStructuredCounterpartyName(description: string): string |
 	return match?.[1]?.trim() || null;
 }
 
-// Payment processors collect for unrelated businesses. Keep the catalog shared by display and merchant identity.
+// Payment processors collect for unrelated businesses.
 const PAYMENT_PROCESSOR_NAME_PATTERN =
 	/^(?:stichting\s+)?(?:paypal|mollie|adyen|stripe|klarna|tikkie|buckaroo|sumup|worldline|ccv|multisafepay|pay\.nl|riverty|afterpay|ginger payments)\b/i;
 
@@ -55,7 +55,6 @@ export function isPaymentProcessorName(name: string): boolean {
 	return PAYMENT_PROCESSOR_NAME_PATTERN.test(name);
 }
 
-// A leading legal business, optionally followed by a locality, before the invoice/reference colon.
 const REMITTANCE_NARRATIVE_PREFIX_PATTERN =
 	/^(?:invoice|factuur|payment|betaling|reference|kenmerk|order|periode|period)\b/i;
 const DIRECT_DEBIT_LEGAL_FORM =
@@ -66,11 +65,7 @@ const DIRECT_DEBIT_BUSINESS_PATTERN = new RegExp(
 );
 const DIRECT_DEBIT_LEGAL_FORM_PATTERN = new RegExp(`\\s+${DIRECT_DEBIT_LEGAL_FORM}(?=[\\s,]|$)`, 'gi');
 
-/**
- * A processor's structured SEPA direct-debit remittance can explicitly name the collecting business. Only the
- * leading legal entity is evidence: never search an arbitrary note, nor include the locality or invoice tail.
- * A real counterparty takes precedence over remittance evidence. Source fields are never changed.
- */
+/** A processor's structured SEPA direct-debit remittance can explicitly name the collecting business. */
 export function extractProcessorCollectedBusinessName({
 	description,
 	counterpartyName,
@@ -86,7 +81,6 @@ export function extractProcessorCollectedBusinessName({
 	if (counterparty && !isPaymentProcessorName(counterparty)) return null;
 	const remittance = text.match(/\bomschrijving:\s*(.*?)(?=\s+(?:kenmerk|machtiging|iban|bic|naam):|$)/i)?.[1];
 	if (!remittance || REMITTANCE_NARRATIVE_PREFIX_PATTERN.test(remittance)) return null;
-	// More than one legal entity before the reference separator is ambiguous, not a business plus a locality.
 	if (remittance.split(':', 1)[0].match(DIRECT_DEBIT_LEGAL_FORM_PATTERN)?.length !== 1) return null;
 	const businessName = remittance.match(DIRECT_DEBIT_BUSINESS_PATTERN)?.[1] ?? null;
 	return businessName && !isPaymentProcessorName(businessName) ? businessName : null;
@@ -96,10 +90,7 @@ export const CARD_PREFIX_PATTERN = /^(?:bea|gea),\s*(?:(?:google|apple|garmin|fi
 const CARD_DETAILS_PATTERN = /,\s*pas\s*\d+.*$|\s+nr:.*$|,\s*\d{2}[./]\d{2}[./]\d{2}\/.*$/i;
 const PAYMENT_PROCESSOR_PREFIX_PATTERN = /^(?:bck|ccv|sumup|sq|zettle|iz|msp)\s?\*\s*/i;
 
-/**
- * Returns the merchant from an ABN AMRO card line ("BEA, Google Pay BCK*Example Rail 201,PAS123 NR:..., 01.02.26/10:00
- * CITY" -> "Example Rail 201"): drops the wallet prefix, card details, booking time and payment-processor prefix.
- */
+/** An ABN AMRO card line: "BEA, Google Pay BCK*Example Rail 201,PAS123 NR:..., 01.02.26/10:00 CITY". */
 export function extractCardMerchantName(description: string): string | null {
 	if (!CARD_PREFIX_PATTERN.test(description)) return null;
 	return normalizeBankTransactionText(
