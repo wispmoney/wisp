@@ -26,11 +26,10 @@ export const currentAccountQuery = {
   retry: false,
 };
 
-const ACCOUNTS_SAVED_BEFORE_BANK_SYNC_WAS_REPORTED_HAVE_IT = true;
+const BANK_SYNC_WHEN_UNREPORTED = true;
 
 export const useBankSync = () =>
-  useCurrentAccount({skipFetch: true}).currentAccount?.bankSyncEnabled ??
-  ACCOUNTS_SAVED_BEFORE_BANK_SYNC_WAS_REPORTED_HAVE_IT;
+  useCurrentAccount({skipFetch: true}).currentAccount?.bankSyncEnabled ?? BANK_SYNC_WHEN_UNREPORTED;
 
 export const useImportReminderStep = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.importReminderStep === true;
@@ -42,6 +41,8 @@ export const useIsOperator = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.isOperator === true;
 
 export const useCurrentAccount = ({skipFetch = false} = {}) => {
+  // TanStack Query re-renders only for the fields read here; one that changes when a refetch merely starts would
+  // push this stale account into the router context while a caller is about to navigate.
   const {data, isPending, error, refetch, dataUpdatedAt} = useQuery<Account, HttpError>({
     ...currentAccountQuery,
     enabled: !skipFetch,

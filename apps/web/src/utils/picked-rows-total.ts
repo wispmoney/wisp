@@ -10,10 +10,10 @@ type TotalledRow = Pick<
   | 'cashFlowTreatment'
 >;
 
-export const countsInTotals = (row: TotalledRow) =>
+const countsInTotals = (row: TotalledRow) =>
   !row.leftOutOfTotals && !row.bankAccountHidden && row.cashFlowTreatment !== 'INTERNAL';
 
-const sumAmountsInCents = (amounts: string[]) =>
+const sumToTheCent = (amounts: string[]) =>
   amounts.reduce((cents, amount) => cents + Math.round(Number(amount) * 100), 0) / 100;
 
 export function pickedRowsTotal(
@@ -24,8 +24,8 @@ export function pickedRowsTotal(
   if (rows.length === 0) return null;
   const [currency, ...otherCurrencies] = new Set(rows.map((row) => row.currency));
   if (otherCurrencies.length === 0)
-    return {amount: sumAmountsInCents(rows.map((row) => row.amount)), currency};
+    return {amount: sumToTheCent(rows.map((row) => row.amount)), currency};
   const baseAmounts = rows.map((row) => row.amountInBaseCurrency);
   if (!reportingCurrency || baseAmounts.some((amount) => amount === null)) return null;
-  return {amount: sumAmountsInCents(baseAmounts as string[]), currency: reportingCurrency};
+  return {amount: sumToTheCent(baseAmounts as string[]), currency: reportingCurrency};
 }
