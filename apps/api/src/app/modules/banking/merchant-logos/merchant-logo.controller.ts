@@ -17,6 +17,7 @@ export class MerchantLogoController {
 		private readonly masks: MerchantLogoMaskService,
 	) {}
 
+	// docs/merchant-logos.md, "Serving": the logo's owner is checked before any mask lookup.
 	@Get(':logoId/:version/:algorithm')
 	@Throttle({default: {limit: 1200, ttl: minutes(1)}})
 	async getMask(

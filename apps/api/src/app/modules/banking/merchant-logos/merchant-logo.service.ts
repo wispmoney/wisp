@@ -249,7 +249,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			if (logoDev.status === 'later') askLogoDevAfterMs = logoDev.retryAfterMs;
 			if (logoDev.status === 'found' && logoDev.size >= MIN_ICON_SIZE) {
 				const image = await this.fetchIconFrom(logoDev.url);
-				// logo.dev always enlarges the download to the requested size.
 				if (image) icon = {...image, size: logoDev.size, source: logoDev.url.split('?')[0]};
 			}
 			if (keepConfirmed && (icon?.size ?? 0) < (logo.sourceSize ?? 0)) icon = null;
