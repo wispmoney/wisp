@@ -251,11 +251,8 @@ export class EmailVerifierService {
 		return {pending: {email: pending.email, expiresAt: new Date(Date.now() + expiresInMs).toISOString()}};
 	}
 
-	/** Under the account lock, so a confirmation already checking the link finishes before the link is gone. */
 	async cancelEmailChange(accountId: Account['id']): Promise<void> {
-		await this.accountService.withLockedAccount(accountId, async () => {
-			await this.redisClient.del(emailChangeKey(this.REDIS_KEY, accountId));
-		});
+		await this.redisClient.del(emailChangeKey(this.REDIS_KEY, accountId));
 	}
 
 	private _createUrl(path: string, params: Record<string, string>) {

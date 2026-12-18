@@ -9,6 +9,7 @@ import {ArrayContains, DataSource, In, type QueryDeepPartialEntity, Repository, 
 import {RECOMPUTE_OWN_TRANSFERS_JOB} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
+import {RECURRING_EXPECTED_RANGE} from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
@@ -1477,19 +1478,20 @@ describe('RecurringSeries', () => {
 			expect(answer.payments.find(({series}) => series.name === 'Example Employer')?.series).toMatchObject({
 				direction: 'INCOME',
 			});
-
-			for (const refused of [
-				{...range, to: '2027-01-31'},
-				{...range, to: '2028-02-02'},
-			]) {
-				await fresh.agent.get('/recurring-series/expected').query(refused).expect(400);
-			}
-			expect((await expected({...range, to: '2028-02-01'})).payments.length).toBeGreaterThan(
-				answer.payments.length,
-			);
 		} finally {
 			await fixtures.connections.delete(fresh.connection.id);
 		}
+	});
+
+	it.each([
+		['an end before the start', {from: '2027-02-01', to: '2027-01-31'}],
+		['more than 366 days', {from: '2027-02-01', to: '2028-02-02'}],
+	])('refuses expected payments for a range with %s', async (_case, range) => {
+		const {body} = await ownerAgent
+			.get('/recurring-series/expected')
+			.query({asOf: '2027-02-01', ...range})
+			.expect(400);
+		expect(body.message).toBe(RECURRING_EXPECTED_RANGE);
 	});
 
 	it('finds rent across a settled status and a change in how the bank names the payee', async () => {

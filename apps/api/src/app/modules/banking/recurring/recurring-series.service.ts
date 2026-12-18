@@ -53,6 +53,7 @@ import {
 	type UndatedRecurringSeries,
 	atDate,
 	detectUndatedRecurringSeries,
+	expectedDatesBetween,
 	expectedDatesThrough,
 	paymentMonth,
 	seriesFrom,
@@ -239,8 +240,11 @@ export class RecurringSeriesService {
 		const days = toDayNumber(query.to) - toDayNumber(query.from) + 1;
 		if (days < 1 || days > RECURRING_EXPECTED_MAX_DAYS) throw new BadRequestException(RECURRING_EXPECTED_RANGE);
 		if (!scope) return this.readExpected(owner, query);
-		const {counted, described} = await this.countMonth(owner, query.asOf, scope);
-		return {...(await this.readExpected(owner, query, counted)), scope: described};
+		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
+		const period = {start: null, end: query.asOf};
+		const {through} = report.count(period);
+		const counted = {bankAccountIds: report.bankAccountIds, through: through ?? query.asOf};
+		return {...(await this.readExpected(owner, query, counted)), scope: report.describe(period)};
 	}
 
 	private async readExpected(
@@ -257,9 +261,11 @@ export class RecurringSeriesService {
 		const payments = series
 			.flatMap((entry) => {
 				const brief = toBrief(toResponse(entry, false, null, logos.get(entry.key) ?? null, NO_MONTHS));
-				return expectedDatesThrough(entry, to)
-					.filter((date) => date >= from)
-					.map((date) => ({date, cents: entry.usualBaseAmount, brief}));
+				return expectedDatesBetween(entry, from, to).map((date) => ({
+					date,
+					cents: entry.usualBaseAmount,
+					brief,
+				}));
 			})
 			.sort((a, b) => a.date.localeCompare(b.date) || a.brief.key.localeCompare(b.brief.key));
 		const total = (direction: RecurringSeriesDirection) =>
@@ -282,7 +288,6 @@ export class RecurringSeriesService {
 		};
 	}
 
-	/** The series a read counts: the scope's, each through its last counted day, or every series through `asOf`. */
 	private async readCounted(accountId: Account['id'], asOf: string, counted?: CountedMonth) {
 		const read = await this.readState(accountId);
 		const chosen = await this.paidLatestFrom(accountId, read.detected, counted?.bankAccountIds);

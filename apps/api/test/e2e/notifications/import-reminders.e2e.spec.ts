@@ -6,6 +6,7 @@ import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
+import {ConfigurationService} from '@core/config/config.service';
 import {Clock} from '@core/time/clock';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 import {IMPORT_REMINDER_SUBJECT, ImportReminderService} from '@modules/import-reminders/import-reminder.service';
@@ -113,6 +114,17 @@ describe('Import reminders', () => {
 		});
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 28});
 		expect(await reminderOf(owner.agent, owner.second)).toMatchObject({day: null});
+		// With file import off, no job sends reminders.
+		const config = app.get(ConfigurationService);
+		const configured = config.get.bind(config);
+		const off = jest
+			.spyOn(config, 'get')
+			.mockImplementation((key) => (key === 'FILE_IMPORT_ENABLED' ? false : configured(key)));
+		try {
+			expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 28, nextEmailDate: null});
+		} finally {
+			off.mockRestore();
+		}
 
 		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: null}).expect(200);
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: null});
@@ -153,8 +165,10 @@ describe('Import reminders', () => {
 		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true});
 
-		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-04-20', 'Example Market'), at('2027-04-22'));
-		now.mockReturnValue(at('2027-04-22'));
+		// 23:30 on the owner's clock, so 14 days later the day's last run, at 23:05, still comes too soon.
+		const lateImport = new Date('2027-04-21T21:30:00Z');
+		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-04-20', 'Example Market'), lateImport);
+		now.mockReturnValue(lateImport);
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({
 			day: 5,
 			paused: false,
@@ -162,6 +176,7 @@ describe('Import reminders', () => {
 		});
 		// 13 days after that import the day passes without an email, and it counts toward nothing.
 		expect(await runAt(at('2027-05-05'), email)).toHaveLength(2);
+		expect(await runAt(new Date('2027-05-05T21:05:00Z'), email)).toHaveLength(2);
 		expect(await runAt(at('2027-06-05'), email)).toHaveLength(3);
 		expect(await runAt(at('2027-07-05'), email)).toHaveLength(4);
 		expect(await runAt(at('2027-08-05'), email)).toHaveLength(4);

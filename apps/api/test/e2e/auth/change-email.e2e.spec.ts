@@ -369,6 +369,20 @@ describe('AuthController - Change email', () => {
 			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
 		});
 
+		it.each(REJECTED_ORIGINS)(
+			'refuses to cancel the change with a %s Origin and keeps its link',
+			async (_kind, origin) => {
+				const cancel = agent.delete('/auth/change-email');
+				if (origin === undefined) cancel.unset('Origin');
+				else cancel.set('Origin', origin);
+				await cancel.expect(403);
+
+				expect(await pendingChange(agent)).toMatchObject({email: newEmailAddress});
+				await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
+				accountEmail = newEmailAddress;
+			},
+		);
+
 		it('should fail with 400 Bad Request for an invalid token', async () => {
 			const response = await verifyChange(agent, {token: randomUUID(), email: newEmailAddress}).expect(400);
 			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);

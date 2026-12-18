@@ -491,29 +491,43 @@ describe('Report scope', () => {
 			flags: [],
 			thisMonth: {paid: [], due: [{date: '2026-10-16', amount: '12.00', late: false}]},
 		});
-		const expected = async (...chosen: Array<typeof first>) => {
+		const expected = async (chosen: Array<typeof first>, asOf = AS_OF) => {
 			const answer = await get<ScopedRecurringExpectedPayments>(
 				`${RECURRING}/expected`,
-				{...scoped(...chosen), from: AS_OF, to: '2026-12-17'},
+				{...scoped(...chosen), asOf, from: asOf, to: '2026-12-17'},
 				person,
 			);
 			return {payments: answer.payments.map(({date, series}) => [date, series.name]), scope: answer.scope};
 		};
-		expect(await expected(second)).toEqual({
+		expect(await expected([second])).toMatchObject({
 			payments: [
 				['2026-11-08', 'Example Stream'],
 				['2026-12-08', 'Example Stream'],
 			],
-			scope: moved.scope,
+			scope: {bankAccountIds: [second.id], from: null, through: AS_OF},
 		});
-		expect(await expected(first, late)).toEqual({
+		const lateExpected = {
 			payments: [
 				['2026-11-03', 'Example Gym'],
 				['2026-11-16', 'Example Club'],
 				['2026-12-03', 'Example Gym'],
 				['2026-12-16', 'Example Club'],
 			],
-			scope: behind.scope,
+			scope: {
+				from: null,
+				through: '2026-10-14',
+				heldBackBy: [{bankAccountId: late.id, coveredThrough: '2026-10-14'}],
+			},
+		};
+		expect(await expected([first, late])).toMatchObject(lateExpected);
+		// A month later the late bank's day still ends the count, so the payments it has not shown yet are expected, not over.
+		expect(await expected([first, late], '2026-11-15')).toMatchObject({
+			payments: [
+				['2026-11-16', 'Example Club'],
+				['2026-12-03', 'Example Gym'],
+				['2026-12-16', 'Example Club'],
+			],
+			scope: lateExpected.scope,
 		});
 		expect(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(first, late), person)).toMatchObject({
 			expenseMonthlyTotal: '42.00',

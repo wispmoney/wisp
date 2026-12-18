@@ -14,7 +14,7 @@ import {
 	IMPORT_REMINDER_SCHEDULER_ID,
 	SEND_IMPORT_REMINDERS_JOB,
 } from '@core/queue/queue.constants';
-import {dateInTimeZone} from '@core/time/app-time-zone';
+import {dateInTimeZone, instantInTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
@@ -25,6 +25,8 @@ const IMPORT_REMINDER_NOT_FOUND = 'This reminder no longer exists.';
 const REMINDER_OFF_PATH = '/reminder-off';
 /** Reminders go out from this hour on the owner's clock, so none arrives at night. */
 const SEND_FROM_HOUR = 9;
+/** The hourly job runs at this minute past each hour. */
+const SEND_MINUTE = 5;
 /** A reminder day this soon after an import into the account sends nothing and counts nothing: the owner just did it. */
 const RECENT_IMPORT_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -75,8 +77,8 @@ function accountName(row: DueRow): string {
 }
 
 /**
- * The first reminder day from today on the owner's clock on which `sendDue` emails: not one it already emailed on, nor
- * one before the recent-import pause ends. Days run from 1 to 28, so every month has one.
+ * The first reminder day from today on the owner's clock on which `sendDue` emails: one with an hourly run still to come
+ * after the recent-import pause ends, and not one it already emailed on. Days run from 1 to 28, so every month has one.
  */
 function nextEmailDate(
 	{
@@ -89,12 +91,12 @@ function nextEmailDate(
 ): string {
 	const today = dateInTimeZone(now, timeZone);
 	const sentToday = sentAt !== null && dateInTimeZone(sentAt, timeZone) === today;
-	const pausedUntil =
-		lastImportedAt && dateInTimeZone(new Date(lastImportedAt.getTime() + RECENT_IMPORT_DAYS * DAY_MS), timeZone);
+	const firstSend = Math.max(now.getTime(), (lastImportedAt?.getTime() ?? 0) + RECENT_IMPORT_DAYS * DAY_MS);
 	const [year, month] = today.split('-').map(Number);
 	for (let offset = 0; ; offset++) {
 		const date = new Date(Date.UTC(year, month - 1 + offset, day)).toISOString().slice(0, 10);
-		if (date < today || (date === today && sentToday) || (pausedUntil && date < pausedUntil)) continue;
+		const lastRun = instantInTimeZone(date, `23:${String(SEND_MINUTE).padStart(2, '0')}`, timeZone);
+		if ((date === today && sentToday) || lastRun.getTime() < firstSend) continue;
 		return date;
 	}
 }
@@ -118,13 +120,21 @@ export class ImportReminderService implements OnModuleInit {
 	async onModuleInit(): Promise<void> {
 		await bootstrapJobScheduler(
 			this.queue,
-			{schedulerId: IMPORT_REMINDER_SCHEDULER_ID, jobName: SEND_IMPORT_REMINDERS_JOB, pattern: '5 * * * *'},
 			{
-				enabled: this.configurationService.get('FILE_IMPORT_ENABLED') === true,
+				schedulerId: IMPORT_REMINDER_SCHEDULER_ID,
+				jobName: SEND_IMPORT_REMINDERS_JOB,
+				pattern: `${SEND_MINUTE} * * * *`,
+			},
+			{
+				enabled: this.scheduled(),
 				configurationService: this.configurationService,
 				logger: this.logger,
 			},
 		);
+	}
+
+	private scheduled(): boolean {
+		return this.configurationService.get('FILE_IMPORT_ENABLED') === true;
 	}
 
 	async list(accountId: Account['id']): Promise<ImportReminder[]> {
@@ -235,7 +245,7 @@ export class ImportReminderService implements OnModuleInit {
 				now.getTime() - lastImportedAt.getTime() > STATEMENT_OUT_OF_DATE_DAYS * DAY_MS,
 			day,
 			paused,
-			nextEmailDate: day === null || paused ? null : nextEmailDate({...row, day}, now),
+			nextEmailDate: day === null || paused || !this.scheduled() ? null : nextEmailDate({...row, day}, now),
 		};
 	}
 

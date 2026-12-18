@@ -28,6 +28,29 @@ export function dateInTimeZone(instant: Date, timeZone: string): string {
 	return format.format(instant);
 }
 
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** The instant `timeZone`'s clock shows `time` (`HH:MM`) on `date`; a time a clock change skips or repeats is off by that change. */
+export function instantInTimeZone(date: string, time: string, timeZone: string): Date {
+	let format = dateTimeFormats.get(timeZone);
+	if (!format) {
+		format = new Intl.DateTimeFormat('en-CA', {
+			timeZone,
+			hourCycle: 'h23',
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit',
+			hour: '2-digit',
+			minute: '2-digit',
+		});
+		dateTimeFormats.set(timeZone, format);
+	}
+	const wall = Date.parse(`${date}T${time}:00Z`);
+	const parts = Object.fromEntries(format.formatToParts(new Date(wall)).map(({type, value}) => [type, value]));
+	const shown = Date.parse(`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:00Z`);
+	return new Date(wall - (shown - wall));
+}
+
 export function dateInAppTimeZone(instant: Date): string {
 	return dateInTimeZone(instant, APP_TIME_ZONE);
 }
