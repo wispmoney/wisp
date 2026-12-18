@@ -109,6 +109,15 @@ Defined in `src/app/modules/banking/services/bank-transaction-filters.ts`; read 
 - A total and what it leaves out come from one statement, so they agree during conversion.
 - The ledger (order, days, filter) and all totals use `date`: transaction, else booking, else value date.
 
+## Stands out
+
+Limits are in `src/app/modules/banking/summary/stands-out.ts`.
+
+- Every spending limit is a share of the owner's own spending, never an amount of money, so it holds for any income and currency.
+- A category is compared with the same days of the owner's complete earlier periods of the same kind, and needs several of them (`MIN_COMPARED_PERIODS`): a custom range, compared with one range, names no category. Recurring payments are left out, so a bill paid a few days early or late makes no line.
+- A claim must hold with uncategorized spending counted in, or a period the AI hasn't reached would look low.
+- A "below" claim waits until most of the period has passed, since a usual purchase may still come, and stops at the last day every account the category is usually paid from covers.
+
 ## Alerts
 
 - `src/app/modules/banking/alerts/` raises bank alerts (consent ending, sync broken) by email and push. "Successful" means a SUCCEEDED run: `lastSyncedAt` also advances for PARTIAL runs. `GET /bank-connections` returns that time as `lastSuccessfulSyncAt`, and the web app warns about a failing sync on the same threshold. Each alert is recorded once per episode (the connection's marker columns), in the transaction that queues its jobs. Job ids derive from that identity, so a rolled-back marker, a retry or an overlapping scan never sends twice.

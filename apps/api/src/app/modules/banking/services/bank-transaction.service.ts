@@ -59,7 +59,7 @@ import {
 import {findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 import {findOwnedConnection} from './find-owned-connection';
 import {OwnTransferService} from './own-transfer.service';
-import {type ReportOwner, ReportScopeService} from './report-scope.service';
+import {type ReportOwner, ReportScopeService, reportPeriod, scopePeriod} from './report-scope.service';
 
 const SORT_COLUMNS: Record<BankTransactionSortField, string> = {
 	date: 'transaction.date',
@@ -93,17 +93,20 @@ export class BankTransactionService {
 		const {id: accountId} = owner;
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const date = filterDates(filter);
-		const period = {start: date?.from ?? null, end: date?.to ?? asOf};
-		const {through} = report.count(period);
+		const period = scopePeriod(scope)
+			? reportPeriod(scope, report.calendar, asOf, asOf)
+			: {start: date?.from ?? null, end: date?.to ?? asOf};
+		const listed = {start: later(date?.from, period.start), end: earlier(date?.to, period.end)};
+		const {through} = report.count(listed);
 		return {
 			...(through
 				? await this.findAll(
 						accountId,
-						{...query, filter: {...filter, date: {from: date?.from, to: through}}},
+						{...query, filter: {...filter, date: {from: listed.start ?? undefined, to: through}}},
 						report.bankAccountIds,
 					)
 				: {transactions: [], total: 0}),
-			scope: report.describe(period),
+			scope: report.describe(listed),
 		};
 	}
 
@@ -541,4 +544,12 @@ function toCategorizationFields(
 		categoryStatus: (transaction.categoryStatus ?? 'PENDING') as BankTransactionCategorizationStatus,
 		categorySource: (transaction.categorySource as BankTransactionCategorizationSource | null) ?? null,
 	};
+}
+
+function later(day: string | undefined, other: string | null): string | null {
+	return day !== undefined && (other === null || day > other) ? day : other;
+}
+
+function earlier(day: string | undefined, other: string): string {
+	return day !== undefined && day < other ? day : other;
 }
