@@ -8,6 +8,7 @@ import {
 	ServiceUnavailableException,
 } from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
+import type {BankConnectionStatus} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {DataSource, EntityManager, In, Like, Not, Repository} from 'typeorm';
 
@@ -468,8 +469,8 @@ export class BankAuthorizationService {
 	}
 
 	private async updatePendingAuthorization(
-		criteria: {id: string; accountId: string; status: string; authorizationStateHash: string},
-		status: string,
+		criteria: {id: string; accountId: string; status: BankConnectionStatus; authorizationStateHash: string},
+		status: BankConnectionStatus,
 		manager?: EntityManager,
 	): Promise<boolean> {
 		const repository = manager ? manager.getRepository(BankConnection) : this.bankConnectionRepository;
