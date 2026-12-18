@@ -701,6 +701,7 @@ describe('Report scope', () => {
 		expect(summary.scope.bankAccountIds).not.toContain(ids.hidden);
 		expect(summary.baseline).toEqual({
 			months: [],
+			periods: [],
 			daily: [],
 			spendingByThrough: null,
 			spendingRangeByThrough: null,
@@ -1043,10 +1044,10 @@ describe('Report scope', () => {
 			const [only] = await fixtures.createTransactions(stopped, [bookedRow('2026-07-05', '-10.00')]);
 			await fixtures.createTransactions(started, [bookedRow('2026-09-01', '-6.00')]);
 			const service = app.get(ReportScopeService);
-			const findUsualMonths = service.findUsualMonths.bind(service);
-			const months = jest.spyOn(service, 'findUsualMonths').mockImplementation(async (...args) => {
-				const found = await findUsualMonths(...args);
-				expect(found).toEqual(['2026-07', '2026-09']);
+			const findUsualPeriods = service.findUsualPeriods.bind(service);
+			const months = jest.spyOn(service, 'findUsualPeriods').mockImplementation(async (...args) => {
+				const found = await findUsualPeriods(...args);
+				expect(found).toEqual(['2026-07-01', '2026-09-01']);
 				await fixtures.transactions.delete(only.id);
 				return found;
 			});

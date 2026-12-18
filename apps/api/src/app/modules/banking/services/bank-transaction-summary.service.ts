@@ -4,18 +4,22 @@ import {
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankBalanceTrend,
 	type BankBalanceTrendPeriod,
+	type BankBalanceTrendQuery,
 	type BankTransactionCashFlow,
 	type BankTransactionCashFlowPeriod,
+	type BankTransactionCashFlowQuery,
 	type BankTransactionCategoryFilterValue,
 	type BankTransactionCounts,
 	type BankTransactionDayTotals,
 	type BankTransactionReviewCounts,
 	type BankTransactionSummary,
 	type BankTransactionSummaryCategory,
+	type BankTransactionSummaryQuery,
 	type BankTransactionTotals,
 	type CashFlowInterval,
 	type DateRange,
 	type HomeReadQuery,
+	type PeriodScopable,
 	type PeriodSpending,
 	type PeriodSpendingCategory,
 	type PeriodSpendingQuery,
@@ -28,6 +32,7 @@ import {
 	type ScopedSpendingPace,
 	type SpendingComparison,
 	type SpendingPace,
+	type UsualPace,
 } from '@wisp/contracts';
 import {Repository, SelectQueryBuilder} from 'typeorm';
 
@@ -39,12 +44,8 @@ import {
 	BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH,
 	PERIOD_SPENDING_FUTURE_PERIOD,
 } from '../api/constants/banking-messages.constants';
-import type {
-	BankBalanceTrendQueryDto,
-	BankTransactionCashFlowQueryDto,
-} from '../api/dtos/bank-transaction-cash-flow-query.dto';
+import type {BankTransactionCashFlowQueryDto} from '../api/dtos/bank-transaction-cash-flow-query.dto';
 import type {BankTransactionTotalsQueryDto} from '../api/dtos/bank-transaction-query.dto';
-import type {BankTransactionSummaryQueryDto} from '../api/dtos/bank-transaction-summary-query.dto';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
@@ -56,16 +57,19 @@ import {
 	parseCents,
 	periodStarts,
 	periodWindows,
+	windowsFrom,
 } from '../summary/bank-transaction-summary';
-import {CALENDAR_MONTHS, dayOfMonth, monthLength, monthOf, monthStart, periodGrid} from '../summary/calendar';
 import {
-	type Report,
-	averagedMonths,
-	compareReportPeriod,
-	countWindow,
-	isKnown,
-	monthPeriod,
-} from '../summary/report-scope';
+	CALENDAR_MONTHS,
+	type PeriodGrid,
+	calendarGrid,
+	dayOfPeriod,
+	monthStart,
+	periodEndIn,
+	periodGrid,
+	periodLength,
+} from '../summary/calendar';
+import {type Report, averagedPeriods, compareReportPeriod, countWindow, isKnown} from '../summary/report-scope';
 import {
 	type ComparedPeriod,
 	type ComparisonPeriods,
@@ -100,7 +104,15 @@ import {
 } from './bank-transaction-filters';
 import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES} from './banking-sync.constants';
 import {DataCoverageService} from './data-coverage.service';
-import {type ReportOwner, ReportScopeService, reportCalendar} from './report-scope.service';
+import {
+	type PeriodKeys,
+	type ReportOwner,
+	ReportScopeService,
+	askedPeriod,
+	chartRange,
+	reportCalendar,
+	reportPeriod,
+} from './report-scope.service';
 
 /** Keys whose month-to-month average says nothing useful. */
 const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue>(['REFUND', BANK_TRANSACTION_UNCATEGORIZED]);
@@ -142,19 +154,23 @@ export class BankTransactionSummaryService {
 		{asOf, scope}: Scopable<HomeReadQuery>,
 	): Promise<SpendingPace | ScopedSpendingPace> {
 		if (!scope) {
-			return (await this.buildPace(owner, asOf, await this.reportScopeService.ownerWide(owner, asOf))).pace;
+			const {pace} = await this.buildPace(owner, asOf, await this.reportScopeService.ownerWide(owner, asOf), {
+				grid: calendarGrid('month'),
+				start: monthStart(asOf.slice(0, 7), CALENDAR_MONTHS),
+			});
+			return {...pace, usual: pace.usual && withoutPeriods(pace.usual)};
 		}
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {pace, stored, missingBaseAmount} = await this.buildPace(owner, asOf, report);
-		const period = monthPeriod(pace.month, report.calendar);
+		const {grid, start, end} = reportPeriod(scope, report.calendar, asOf, asOf);
+		const {pace, stored, missingBaseAmount} = await this.buildPace(owner, asOf, report, {grid, start});
+		const period = {start, end};
 		return {
 			...pace,
 			...(!isKnown(report.count(period), stored) && {spending: null, income: null}),
+			interval: grid.interval,
+			...period,
 			excluded: {missingBaseAmount},
-			scope: report.describe(
-				period,
-				pace.usual ? monthStart(pace.usual.months[0], report.calendar) : period.start,
-			),
+			scope: report.describe(period, pace.usual?.periods[0] ?? start),
 		};
 	}
 
@@ -163,43 +179,39 @@ export class BankTransactionSummaryService {
 		owner: ReportingOwner,
 		asOf: string,
 		report: Report,
-	): Promise<{pace: SpendingPace; stored: boolean; missingBaseAmount: number}> {
-		const {lastCoveredDay, coveredDays, calendar} = report;
-		const month = monthOf(asOf, calendar);
-		const {start} = monthPeriod(month, calendar);
-		// Through the last covered day; only the earlier months when it lies before this month.
-		const to = lastCoveredDay && lastCoveredDay >= start ? lastCoveredDay : addDays(start, -1);
-		const {rows, usualMonths, stored} = await this.readMonths(owner.id, report, month, to);
+		{grid, start}: {grid: PeriodGrid; start: string},
+	): Promise<{
+		pace: Omit<SpendingPace, 'usual'> & Pick<ScopedSpendingPace, 'usual'>;
+		stored: boolean;
+		missingBaseAmount: number;
+	}> {
+		const {lastCoveredDay, coveredDays} = report;
+		const end = periodEndIn(grid, start);
+		const last = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
+		const to = lastCoveredDay && lastCoveredDay >= start ? last : addDays(start, -1);
+		const {rows, usual, stored} = await this.readPeriods(owner.id, report, grid, start, to);
 
 		const spending = new Map<string, Map<number, bigint>>();
 		let income = 0n;
 		let missingBaseAmount = 0;
 		for (const row of rows) {
-			const rowMonth = monthOf(row.date, calendar);
-			if (rowMonth === month) missingBaseAmount += row.missingBaseAmount;
+			const rowStart = grid.startOf(row.date);
+			if (rowStart === start) missingBaseAmount += row.missingBaseAmount;
 			if (!row.flow) continue;
 			const cents = parseCents(row.amount);
 			if (row.flow === 'INCOME') {
-				if (rowMonth === month) income += cents;
+				if (rowStart === start) income += cents;
 				continue;
 			}
-			const byDay = spending.get(rowMonth) ?? new Map<number, bigint>();
-			spending.set(rowMonth, addTo(byDay, dayOfMonth(row.date, calendar), -cents));
+			const byDay = spending.get(rowStart) ?? new Map<number, bigint>();
+			spending.set(rowStart, addTo(byDay, dayOfPeriod(rowStart, row.date), -cents));
 		}
-		const pace = buildHomePace({
-			month,
-			asOf,
-			lastCoveredDay,
-			coveredDays,
-			usualMonths,
-			spending,
-			calendar,
-		});
+		const pace = buildHomePace({grid, start, asOf, lastCoveredDay, coveredDays, usualStarts: usual, spending});
 		return {
 			pace: {
 				baseCurrency: totalsCurrency(owner),
-				month,
-				daysInMonth: monthLength(month, calendar),
+				month: start.slice(0, 7),
+				daysInMonth: periodLength(grid, start),
 				lastCoveredDay,
 				daily: pace.daily,
 				uncovered: pace.uncovered,
@@ -218,12 +230,13 @@ export class BankTransactionSummaryService {
 	): Promise<PeriodSpending>;
 	async getPeriodSpending(
 		owner: ReportingOwner & ReportOwner,
-		query: Scopable<PeriodSpendingQuery>,
+		query: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
 	): Promise<PeriodSpending | ScopedPeriodSpending>;
 	async getPeriodSpending(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...query}: Scopable<PeriodSpendingQuery>,
+		{scope, ...own}: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
 	): Promise<PeriodSpending | ScopedPeriodSpending> {
+		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		if (grid.startOf(period) > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
@@ -331,32 +344,37 @@ export class BankTransactionSummaryService {
 
 	async getSummary(
 		owner: ReportingOwner & ReportOwner,
-		query: BankTransactionSummaryQueryDto & {scope?: undefined},
+		query: BankTransactionSummaryQuery & {scope?: undefined},
 	): Promise<BankTransactionSummary>;
 	async getSummary(
 		owner: ReportingOwner & ReportOwner,
-		query: Scopable<BankTransactionSummaryQueryDto>,
+		query: PeriodScopable<BankTransactionSummaryQuery, 'month'>,
 	): Promise<BankTransactionSummary | ScopedBankTransactionSummary>;
 	async getSummary(
 		owner: ReportingOwner & ReportOwner,
-		{month, asOf, scope}: Scopable<BankTransactionSummaryQueryDto>,
+		{month, asOf, scope}: PeriodScopable<BankTransactionSummaryQuery, 'month'>,
 	): Promise<BankTransactionSummary | ScopedBankTransactionSummary> {
-		const period = monthPeriod(month, reportCalendar(owner, scope));
-		if (asOf < period.start) throw new BadRequestException(BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH);
+		const calendar = reportCalendar(owner, scope);
+		const {grid, start, end} = reportPeriod(scope, calendar, asOf, month ? monthStart(month, calendar) : asOf);
+		if (asOf < start) throw new BadRequestException(BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH);
 		if (!scope) {
-			return (await this.buildSummary(owner, {month, asOf}, await this.reportScopeService.ownerWide(owner, asOf)))
-				.summary;
+			const report = await this.reportScopeService.ownerWide(owner, asOf);
+			return (await this.buildSummary(owner, {grid, start, asOf}, report)).summary;
 		}
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {summary, stored} = await this.buildSummary(owner, {month, asOf}, report);
+		const {summary, usual, stored} = await this.buildSummary(owner, {grid, start, asOf}, report);
+		const period = {start, end};
+		const scoped = {interval: grid.interval, ...period};
 		if (!isKnown(report.count(period), stored)) {
 			return {
 				...summary,
+				...scoped,
 				through: null,
 				totals: {spending: null, income: null, net: null, ownTransfers: null},
 				daily: [],
 				baseline: {
 					months: [],
+					periods: [],
 					daily: [],
 					spendingByThrough: null,
 					spendingRangeByThrough: null,
@@ -367,48 +385,46 @@ export class BankTransactionSummaryService {
 		}
 		return {
 			...summary,
-			scope: report.describe(period, monthStart(summary.baseline.months.at(0) ?? month, report.calendar)),
+			...scoped,
+			baseline: {...summary.baseline, periods: usual},
+			scope: report.describe(period, usual[0] ?? start),
 		};
 	}
 
-	/** Counted and compared through the last covered day, like `getPeriodSpending`. */
 	private async buildSummary(
 		owner: ReportingOwner,
-		{month, asOf}: BankTransactionSummaryQueryDto,
+		{grid, start, asOf}: {grid: PeriodGrid; start: string; asOf: string},
 		report: Report,
-	): Promise<{summary: BankTransactionSummary; stored: boolean}> {
+	): Promise<{summary: BankTransactionSummary; usual: string[]; stored: boolean}> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
-		const {calendar} = report;
-		const monthDays = monthLength(month, calendar);
-		const period = monthPeriod(month, calendar);
-		const {through} = report.count(period);
-		const throughDay = through ? dayOfMonth(through, calendar) : 0;
-		const ended = through === period.end && period.end < asOf;
+		const periodDays = periodLength(grid, start);
+		const end = periodEndIn(grid, start);
+		const {through} = report.count({start, end});
+		const throughDay = through ? dayOfPeriod(start, through) : 0;
+		const ended = through === end && end < asOf;
 
 		const {
 			rows,
-			usualMonths: baselineMonths,
+			usual: baselinePeriods,
 			stored,
 		} = through
-			? await this.readMonths(accountId, report, month, through)
-			: {rows: [], usualMonths: [], stored: false};
+			? await this.readPeriods(accountId, report, grid, start, through)
+			: {rows: [], usual: [], stored: false};
 
 		const daily = new Map<number, bigint>();
 		const categories = new Map<BankTransactionCategoryFilterValue, CategoryTotal>();
 		let income = 0n;
 		let ownTransfers = 0n;
 		let missingBaseAmount = 0;
-		const baselineDaily = new Map(
-			baselineMonths.map((baselineMonth) => [baselineMonth, new Map<number, bigint>()]),
-		);
+		const baselineDaily = new Map(baselinePeriods.map((earlier) => [earlier, new Map<number, bigint>()]));
 		const baselineCategories = new Map<BankTransactionCategoryFilterValue, Map<string, bigint>>();
 		const baselineIncome = new Map<string, bigint>();
 
 		for (const row of rows) {
-			const rowMonth = monthOf(row.date, calendar);
-			const day = dayOfMonth(row.date, calendar);
-			const viewed = rowMonth === month;
+			const rowStart = grid.startOf(row.date);
+			const day = dayOfPeriod(rowStart, row.date);
+			const viewed = rowStart === start;
 			if (viewed) {
 				ownTransfers += parseCents(row.ownTransfers);
 				missingBaseAmount += row.missingBaseAmount;
@@ -417,7 +433,7 @@ export class BankTransactionSummaryService {
 			const cents = parseCents(row.amount);
 			if (row.flow === 'INCOME') {
 				if (viewed) income += cents;
-				else if (ended || day <= throughDay) addTo(baselineIncome, rowMonth, cents);
+				else if (ended || day <= throughDay) addTo(baselineIncome, rowStart, cents);
 				continue;
 			}
 			const spending = -cents;
@@ -427,44 +443,43 @@ export class BankTransactionSummaryService {
 				categories.set(row.category, {cents: total.cents + spending, count: total.count + row.count});
 				continue;
 			}
-			const monthDaily = baselineDaily.get(rowMonth);
-			// Months between the complete ones are read too.
-			if (!monthDaily) continue;
-			addTo(monthDaily, day, spending);
+			const periodDaily = baselineDaily.get(rowStart);
+			if (!periodDaily) continue;
+			addTo(periodDaily, day, spending);
 			if (ended || day <= throughDay) {
-				const byMonth = baselineCategories.get(row.category) ?? new Map<string, bigint>();
-				baselineCategories.set(row.category, addTo(byMonth, rowMonth, spending));
+				const byPeriod = baselineCategories.get(row.category) ?? new Map<string, bigint>();
+				baselineCategories.set(row.category, addTo(byPeriod, rowStart, spending));
 			}
 		}
 
 		const pace = buildSpendingPace({
-			daysInMonth: monthDays,
+			daysInMonth: periodDays,
 			throughDay,
 			daily,
-			baseline: baselineMonths.map((baselineMonth) => ({
-				days: monthLength(baselineMonth, calendar),
-				daily: baselineDaily.get(baselineMonth)!,
+			baseline: baselinePeriods.map((earlier) => ({
+				days: periodLength(grid, earlier),
+				daily: baselineDaily.get(earlier)!,
 			})),
 		});
 		const spending = [...daily.values()].reduce((sum, value) => sum + value, 0n);
-		const baselineAverage = (byMonth: ReadonlyMap<string, bigint> | undefined) =>
-			formatCents(averageCents(baselineMonths.map((baselineMonth) => byMonth?.get(baselineMonth) ?? 0n)));
-		const hasBaseline = baselineMonths.length > 0;
+		const baselineAverage = (byPeriod: ReadonlyMap<string, bigint> | undefined) =>
+			formatCents(averageCents(baselinePeriods.map((earlier) => byPeriod?.get(earlier) ?? 0n)));
+		const hasBaseline = baselinePeriods.length > 0;
 		const usualSpending = () => {
 			if (!hasBaseline) return null;
 			if (!ended) return pace.baseline[throughDay - 1];
 			return summarizeBaseline(
-				baselineMonths.map((baselineMonth) =>
-					[...baselineDaily.get(baselineMonth)!.values()].reduce((sum, value) => sum + value, 0n),
+				baselinePeriods.map((earlier) =>
+					[...baselineDaily.get(earlier)!.values()].reduce((sum, value) => sum + value, 0n),
 				),
 			);
 		};
 		const compared = usualSpending();
 
 		const summary: BankTransactionSummary = {
-			month,
+			month: start.slice(0, 7),
 			through,
-			daysInMonth: monthDays,
+			daysInMonth: periodDays,
 			baseCurrency,
 			totals: {
 				spending: formatCents(spending),
@@ -475,7 +490,7 @@ export class BankTransactionSummaryService {
 			excluded: {missingBaseAmount},
 			daily: pace.daily,
 			baseline: {
-				months: baselineMonths,
+				months: grid.interval === 'month' ? baselinePeriods.map((earlier) => earlier.slice(0, 7)) : [],
 				daily: pace.baseline,
 				spendingByThrough: compared?.average ?? null,
 				spendingRangeByThrough:
@@ -494,56 +509,63 @@ export class BankTransactionSummaryService {
 							: null,
 				})),
 		};
-		return {summary, stored};
+		return {summary, usual: baselinePeriods, stored};
 	}
 
 	async getCashFlow(
 		owner: ReportingOwner & ReportOwner,
-		query: BankTransactionCashFlowQueryDto & {scope?: undefined},
+		query: BankTransactionCashFlowQuery & {scope?: undefined},
 	): Promise<BankTransactionCashFlow>;
 	async getCashFlow(
 		owner: ReportingOwner & ReportOwner,
-		query: Scopable<BankTransactionCashFlowQueryDto>,
+		query: PeriodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>,
 	): Promise<BankTransactionCashFlow | ScopedBankTransactionCashFlow>;
 	async getCashFlow(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...query}: Scopable<BankTransactionCashFlowQueryDto>,
+		{scope, ...query}: PeriodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>,
 	): Promise<BankTransactionCashFlow | ScopedBankTransactionCashFlow> {
-		const {interval, from, to, asOf} = query;
+		const {interval, asOf} = query;
 		const calendar = reportCalendar(owner, scope);
+		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_CASH_FLOW_RANGE);
-		if (!scope) return this.buildCashFlow(owner, query, starts);
+		if (!scope) return this.buildCashFlow(owner, {interval, from, to, asOf}, starts);
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const description = report.describe({start: starts[0], end: to});
-		const days = {from: starts[0], to: description.through ?? addDays(starts[0], -1)};
+		const firstDay = first ?? starts[0];
+		const description = report.describe({start: firstDay, end: to});
+		const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
 		const rows = await this.findPeriodRows(owner.id, interval, days, report);
 		const byStart = new Map(rows.map((row) => [row.start, row]));
+		const windows = windowsFrom(periodWindows(interval, starts, to, asOf, starts[0], calendar), firstDay);
 		return {
 			baseCurrency: totalsCurrency(owner),
 			interval,
-			periods: periodWindows(interval, starts, to, asOf, starts[0], calendar).map(
-				(window): ScopedBankTransactionCashFlowPeriod => {
-					const row = byStart.get(window.start);
-					const {known, ...counted} = countWindow(report, window, {interval, asOf}, row !== undefined);
-					const spending = -parseCents(row?.spending ?? '0');
-					const income = parseCents(row?.income ?? '0');
-					return {
-						...window,
-						...counted,
-						covered: periodCoverage(
-							window.start,
-							periodEnd(window.start, interval, calendar),
-							report.coveredDays,
-						),
-						spending: known ? formatCents(spending) : null,
-						income: known ? formatCents(income) : null,
-						net: known ? formatCents(income - spending) : null,
-						excluded: {missingBaseAmount: row?.missingBaseAmount ?? 0},
-					};
-				},
-			),
+			periods: windows.map(({from: windowFrom, ...window}): ScopedBankTransactionCashFlowPeriod => {
+				const row = byStart.get(window.start);
+				const {known, ...counted} = countWindow(
+					report,
+					{...window, from: windowFrom},
+					{interval, asOf},
+					row !== undefined,
+				);
+				const spending = -parseCents(row?.spending ?? '0');
+				const income = parseCents(row?.income ?? '0');
+				return {
+					...window,
+					...counted,
+					start: windowFrom,
+					covered: periodCoverage(
+						windowFrom,
+						periodEnd(window.start, interval, calendar),
+						report.coveredDays,
+					),
+					spending: known ? formatCents(spending) : null,
+					income: known ? formatCents(income) : null,
+					net: known ? formatCents(income - spending) : null,
+					excluded: {missingBaseAmount: row?.missingBaseAmount ?? 0},
+				};
+			}),
 			scope: description,
 		};
 	}
@@ -593,39 +615,46 @@ export class BankTransactionSummaryService {
 	 */
 	async getBalanceTrend(
 		owner: ReportingOwner & ReportOwner,
-		query: BankBalanceTrendQueryDto & {scope?: undefined},
+		query: BankBalanceTrendQuery & {scope?: undefined},
 	): Promise<BankBalanceTrend>;
 	async getBalanceTrend(
 		owner: ReportingOwner & ReportOwner,
-		query: Scopable<BankBalanceTrendQueryDto>,
+		query: PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>,
 	): Promise<BankBalanceTrend | ScopedBankBalanceTrend>;
 	async getBalanceTrend(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...query}: Scopable<BankBalanceTrendQueryDto>,
+		{scope, ...query}: PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>,
 	): Promise<BankBalanceTrend | ScopedBankBalanceTrend> {
-		const {interval, from, to, asOf} = query;
-		const starts = periodStarts(interval, from, to, asOf, reportCalendar(owner, scope));
+		const {interval, asOf} = query;
+		const calendar = reportCalendar(owner, scope);
+		const {from, to, first} = chartRange(query, scope, calendar);
+		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw new BadRequestException(BANKING_BALANCE_TREND_RANGE);
-		if (!scope) return this.buildBalanceTrend(owner, query, starts, to);
+		if (!scope) return this.buildBalanceTrend(owner, {interval, asOf}, starts, to);
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const description = report.describe({start: starts[0], end: to});
+		const firstDay = first ?? starts[0];
+		const description = report.describe({start: firstDay, end: to});
 		const {through} = description;
 		const trend = through
 			? await this.buildBalanceTrend(
 					owner,
-					query,
+					{interval, asOf},
 					starts.filter((start) => start <= through),
 					through,
 					report,
 				)
 			: {baseCurrency: totalsCurrency(owner), interval, periods: []};
-		return {...trend, scope: description};
+		return {
+			...trend,
+			periods: windowsFrom(trend.periods, firstDay).map(({from: start, ...period}) => ({...period, start})),
+			scope: description,
+		};
 	}
 
 	private async buildBalanceTrend(
 		owner: ReportingOwner,
-		{interval, asOf}: BankBalanceTrendQueryDto,
+		{interval, asOf}: Pick<BankBalanceTrendQuery, 'interval' | 'asOf'>,
 		starts: readonly string[],
 		lastDay: string,
 		{bankAccountIds, calendar}: Pick<Report, 'bankAccountIds' | 'calendar'> = {
@@ -826,13 +855,12 @@ export class BankTransactionSummaryService {
 		return selectFlows(this.createFlowQuery(accountId, from, to)).getRawMany<FlowRow>();
 	}
 
-	/** A usual month can lose its only transaction between the two reads; averaging it then would count it as zero. */
-	private async readMonths(accountId: string, report: Report, month: string, to: string) {
-		const months = await this.reportScopeService.findUsualMonths(accountId, report, month);
-		const from = monthStart(months.at(0) ?? month, report.calendar);
-		const rows = await this.findMonthRows(accountId, from, to, report.bankAccountIds);
-		const stored = new Set(rows.map((row) => monthOf(row.date, report.calendar)));
-		return {rows, usualMonths: averagedMonths(report, months, stored), stored: stored.has(month)};
+	/** A usual period can lose its only transaction between the two reads; averaging it then would count it as zero. */
+	private async readPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string, to: string) {
+		const periods = await this.reportScopeService.findUsualPeriods(accountId, report, grid, start);
+		const rows = await this.findMonthRows(accountId, periods.at(0) ?? start, to, report.bankAccountIds);
+		const stored = new Set(rows.map((row) => grid.startOf(row.date)));
+		return {rows, usual: averagedPeriods(report, grid, periods, stored), stored: stored.has(start)};
 	}
 
 	/** Every row the list gives, in one statement: a total and what it leaves out agree while amounts are being converted. */
@@ -929,6 +957,10 @@ function describeComparisons(
 		return compared && {periods: compared, wholePeriod: averageSpending(compared, whole)};
 	};
 	return {usual: describe('usual'), previous: describe('previous'), lastYear: describe('lastYear')};
+}
+
+function withoutPeriods({periods: _periods, ...usual}: UsualPace & {periods: string[]}): UsualPace {
+	return usual;
 }
 
 function sumBalances(rows: Array<{balance: string | null}>): string | null {

@@ -13,9 +13,10 @@ import {
 	type UsualPace,
 } from '@wisp/contracts';
 
+import {addDays} from '../banking.utils';
 import {averageCents, formatCents} from './bank-transaction-summary';
-import {CALENDAR_MONTHS, type Calendar, calendarGrid, dateOfDay, dayOfMonth, monthLength, monthStart} from './calendar';
-import {completePeriodsBefore} from './spending-comparison';
+import {type PeriodGrid, type PeriodStart, calendarGrid, dayOfPeriod, periodEndIn, periodLength} from './calendar';
+import {completePeriodsBefore, usualPeriods} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
 
@@ -65,55 +66,50 @@ export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]
 }
 
 export type HomePaceInput = {
-	month: string;
-	/** Today, a day of `month`. */
+	grid: PeriodGrid;
+	start: string;
 	asOf: string;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
-	usualMonths?: readonly string[];
-	spending: ReadonlyMap<string, DailyCents>;
-	calendar?: Calendar;
+	usualStarts?: readonly PeriodStart[];
+	spending: ReadonlyMap<PeriodStart, DailyCents>;
 };
 
-/**
- * Each earlier month is added up through the same day of the month. No usual pace while fewer than
- * `MIN_USUAL_PACE_MONTHS` complete months exist.
- */
 export function buildHomePace({
-	month,
+	grid,
+	start,
 	asOf,
 	lastCoveredDay,
 	coveredDays,
-	usualMonths: months = usualPaceMonths(month, coveredDays),
+	usualStarts = completePeriodsBefore(start, grid, coveredDays, usualPeriods(grid.interval)),
 	spending,
-	calendar = CALENDAR_MONTHS,
 }: HomePaceInput): {
 	daily: SpendingPaceDay[];
 	uncovered: Array<{from: number; to: number}>;
-	usual: UsualPace | null;
+	usual: (UsualPace & {periods: string[]}) | null;
 } {
-	const monthDays = monthLength(month, calendar);
-	const start = monthStart(month, calendar);
-	// A last covered day before this month leaves none of it covered.
-	const throughDay = lastCoveredDay && lastCoveredDay >= start ? dayOfMonth(lastCoveredDay, calendar) : 0;
+	const length = periodLength(grid, start);
+	const end = periodEndIn(grid, start);
+	const last = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
+	const throughDay = lastCoveredDay && lastCoveredDay >= start ? dayOfPeriod(start, last) : 0;
 	const pace = buildSpendingPace({
-		daysInMonth: monthDays,
+		daysInMonth: length,
 		throughDay,
-		daily: spending.get(month) ?? new Map(),
+		daily: spending.get(start) ?? new Map(),
 		baseline:
-			months.length < MIN_USUAL_PACE_MONTHS
+			usualStarts.length < MIN_USUAL_PACE_MONTHS
 				? []
-				: months.map((earlier) => ({
-						days: monthLength(earlier, calendar),
+				: usualStarts.map((earlier) => ({
+						days: periodLength(grid, earlier),
 						daily: spending.get(earlier) ?? new Map(),
 					})),
 	});
-	const usualTotals = months.map((earlier) =>
+	const usualTotals = usualStarts.map((earlier) =>
 		[...(spending.get(earlier)?.values() ?? [])].reduce((sum, cents) => sum + cents, 0n),
 	);
 	const uncovered = uncoveredDays(
-		{month, calendar},
-		Math.max(throughDay, dayOfMonth(asOf, calendar) - 1),
+		start,
+		Math.min(length, Math.max(throughDay, dayOfPeriod(start, asOf) - 1)),
 		coveredDays,
 	);
 	if (pace.baseline.length === 0) return {daily: pace.daily, uncovered, usual: null};
@@ -121,23 +117,23 @@ export function buildHomePace({
 		daily: pace.daily,
 		uncovered,
 		usual: {
-			months: [...months],
+			months: grid.interval === 'month' ? usualStarts.map((earlier) => earlier.slice(0, 7)) : [],
+			periods: [...usualStarts],
 			daily: pace.baseline,
 			byLastCoveredDay: throughDay === 0 ? formatCents(0n) : pace.baseline[throughDay - 1].average,
-			// Not the last point of the line, which leaves out the last days of months longer than this one.
 			month: formatCents(averageCents(usualTotals)),
 		},
 	};
 }
 
 function uncoveredDays(
-	{month, calendar}: {month: string; calendar: Calendar},
+	start: string,
 	lastDay: number,
 	coveredDays: readonly DateRange[],
 ): Array<{from: number; to: number}> {
 	const runs: Array<{from: number; to: number}> = [];
 	for (const day of days(lastDay)) {
-		const date = dateOfDay(month, day, calendar);
+		const date = addDays(start, day - 1);
 		if (coveredDays.some((range) => range.from <= date && date <= range.to)) continue;
 		const last = runs.at(-1);
 		if (last && last.to === day - 1) last.to = day;

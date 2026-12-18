@@ -1,8 +1,8 @@
 import {BadRequestException, ConflictException, Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
+	type PeriodScopable,
 	type PeriodSpendingQuery,
-	type Scopable,
 	type ScopedTagSpending,
 	type TagColor,
 	type Tag as TagResponse,
@@ -34,7 +34,13 @@ import {
 } from '../services/bank-transaction-filters';
 import {DataCoverageService} from '../services/data-coverage.service';
 import {ImportedRowRecordsRegistry} from '../services/imported-row-records';
-import {type ReportOwner, ReportScopeService, reportCalendar} from '../services/report-scope.service';
+import {
+	type PeriodKeys,
+	type ReportOwner,
+	ReportScopeService,
+	askedPeriod,
+	reportCalendar,
+} from '../services/report-scope.service';
 import {formatCents} from '../summary/bank-transaction-summary';
 import {periodGrid} from '../summary/calendar';
 import {type Report, compareReportPeriod} from '../summary/report-scope';
@@ -63,12 +69,13 @@ export class TagService {
 	): Promise<TagSpending>;
 	async getSpending(
 		owner: ReportingOwner & ReportOwner,
-		query: Scopable<PeriodSpendingQuery>,
+		query: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
 	): Promise<TagSpending | ScopedTagSpending>;
 	async getSpending(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...query}: Scopable<PeriodSpendingQuery>,
+		{scope, ...own}: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
 	): Promise<TagSpending | ScopedTagSpending> {
+		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		if (grid.startOf(period) > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);

@@ -10,11 +10,15 @@ import {IsIn} from 'class-validator';
 
 import {IsCalendarDate} from '@core/validation/is-calendar-date';
 
+import {IsOwnPeriodField} from './period-query.dto';
+
 /** The local dates every period query takes: the range and the owner's today. Each query adds its interval. */
 export abstract class PeriodRangeQueryDto {
+	@IsOwnPeriodField()
 	@IsCalendarDate()
 	from: string;
 
+	@IsOwnPeriodField()
 	@IsCalendarDate()
 	to: string;
 

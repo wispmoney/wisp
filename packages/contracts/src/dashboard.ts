@@ -428,6 +428,15 @@ export type ReportCountThrough = (typeof REPORT_COUNT_THROUGH)[number];
 /** An account whose last covered day is further than this behind the request's date is out of date. */
 export const MAX_DAYS_BEHIND = 35;
 
+/** A report's period: a week, month, quarter or year, or a custom range of days. */
+export type ReportPeriodQuery = {
+	interval: PeriodInterval;
+	/** Any day in the period; the first day of a custom range. */
+	period: string;
+	/** The last day of a custom range, on or after `period`; only with `custom`. */
+	to?: string;
+};
+
 /** What a report covers, sent as `scope[...]` query parameters. Without it a report answers for every account. */
 export type ReportScopeQuery = {
 	countThrough: ReportCountThrough;
@@ -437,8 +446,18 @@ export type ReportScopeQuery = {
 	 * and one that is not the owner's answers 404.
 	 */
 	bankAccountIds?: string[];
-};
+} & Partial<ReportPeriodQuery>;
+/**
+ * A report query that takes a scope. When the scope carries a period (`scope[interval]` and `scope[period]`), every
+ * read counts that period and its own period fields are refused (400), so a total, its chart, breakdown and
+ * transactions can't be asked for different days: the summary's `month`, the compared reads' `interval`, `period`
+ * and `to`, and the charts' `from` and `to`, whose periods (`interval`) then split it, the first and last cut to its
+ * days. Recurring payments keep calendar months and ignore it.
+ */
 export type Scopable<Query> = Query & {scope?: ReportScopeQuery};
+/** `Scopable<Query>` whose `Keys` are left out when the scope carries the period. */
+export type PeriodScopable<Query, Keys extends keyof Query> = Omit<Query, Keys> &
+	Partial<Pick<Query, Keys>> & {scope?: ReportScopeQuery};
 
 /** What a scoped report counted: the transactions of `bankAccountIds` dated `from` through `through`, whether or not a day among them is covered. */
 export type ReportScope = {
@@ -470,20 +489,37 @@ export type ReportScope = {
 
 export type Unknown<Totals> = {[Key in keyof Totals]: Totals[Key] | null};
 
-/** `GET /bank-transactions/summary` with a scope: `through` and every total are null when the month is unknown. */
-export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals'> & {
-	totals: Unknown<BankTransactionSummary['totals']>;
-	scope: ReportScope;
-};
+/**
+ * The period a scoped summary, spending pace or stands out answers for: the owner's month, or the scope's period. Then
+ * `month` is the calendar month its first day is in, `daysInMonth` its number of days, and day numbers count from its
+ * first day.
+ */
+export type ScopedPeriod = {interval: PeriodInterval; start: string; end: string};
 
 /**
- * `GET /bank-transactions/spending-pace` with a scope: `lastCoveredDay` is the last day its accounts all cover, and the
+ * `GET /bank-transactions/summary` with a scope: `through` and every total are null when the period is unknown. Its
+ * usual is the newest complete periods of its kind before it (`USUAL_PERIODS`); a custom range has none.
+ */
+export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals' | 'baseline'> &
+	ScopedPeriod & {
+		totals: Unknown<BankTransactionSummary['totals']>;
+		/** `months` lists the usual months of a month only; `periods` the first days of the usual periods of any kind. */
+		baseline: BankTransactionSummary['baseline'] & {periods: string[]};
+		scope: ReportScope;
+	};
+
+/**
+ * `GET /bank-transactions/spending-pace` with a scope, for the owner's month `asOf` is in or the scope's period:
+ * `lastCoveredDay` is the last day its accounts all cover, and the
  * totals are null when that day is before this month.
  */
-export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income'> &
-	Unknown<Pick<SpendingPace, 'spending' | 'income'>> & {
-		/** Rows this month through the last covered day left out of the totals. */
+export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income' | 'usual'> &
+	Unknown<Pick<SpendingPace, 'spending' | 'income'>> &
+	ScopedPeriod & {
+		/** Rows this period through the last covered day left out of the totals. */
 		excluded: {missingBaseAmount: number};
+		/** As in the scoped summary's `baseline`: `months` for a month only, `periods` for any kind. */
+		usual: (UsualPace & {periods: string[]}) | null;
 		scope: ReportScope;
 	};
 

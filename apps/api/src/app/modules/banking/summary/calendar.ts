@@ -4,6 +4,9 @@ import {addDays} from '../banking.utils';
 
 export type Calendar = {monthStartDay: number};
 
+/** A period's first day, `YYYY-MM-DD`. */
+export type PeriodStart = string;
+
 export const CALENDAR_MONTHS: Calendar = {monthStartDay: 1};
 
 export type PeriodGrid = {
@@ -54,6 +57,14 @@ export function periodGrid(
 
 export function periodEndIn(grid: PeriodGrid, start: string): string {
 	return addDays(grid.next(start), -1);
+}
+
+export function periodLength(grid: PeriodGrid, start: string): number {
+	return daysBetween(start, grid.next(start));
+}
+
+export function dayOfPeriod(start: string, date: string): number {
+	return daysBetween(start, date) + 1;
 }
 
 export function addMonths(month: string, count: number): string {

@@ -4,6 +4,7 @@ import {
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionCategory,
 	type BankTransactionCategoryFilterValue,
+	type DateRange,
 	MERCHANT_LIST_DEFAULT_LIMIT,
 	MERCHANT_RANKING_DEFAULT_LIMIT,
 	type MerchantGroup,
@@ -18,7 +19,8 @@ import {
 	type MerchantRanking,
 	type MerchantRankingItem,
 	type MerchantRankingQuery,
-	type Scopable,
+	type PeriodScopable,
+	type ScopedMerchantGroupPeriods,
 	type ScopedMerchantRanking,
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
@@ -30,13 +32,20 @@ import {
 } from '../api/constants/banking-messages.constants';
 import {CARD_PREFIX_PATTERN, normalizeBankTransactionText} from '../bank-transaction-display';
 import {BankTransaction} from '../bank-transaction.entity';
+import {addDays} from '../banking.utils';
 import {getBankTransactionMerchantKey, getMerchantKeyName} from '../categorization/bank-transaction-merchant-key';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
-import {divideRounded, formatCents, periodStarts, periodWindows} from '../summary/bank-transaction-summary';
+import {
+	divideRounded,
+	formatCents,
+	periodStarts,
+	periodWindows,
+	windowsFrom,
+} from '../summary/bank-transaction-summary';
 import {CALENDAR_MONTHS, periodGrid} from '../summary/calendar';
-import {type Report, compareReportPeriod} from '../summary/report-scope';
+import {type Report, compareReportPeriod, countWindow} from '../summary/report-scope';
 import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {
 	SQL_BASE_AMOUNT,
@@ -54,7 +63,14 @@ import {
 	sqlMerchantGroupName,
 } from './bank-transaction-filters';
 import {DataCoverageService} from './data-coverage.service';
-import {type ReportOwner, ReportScopeService, reportCalendar} from './report-scope.service';
+import {
+	type PeriodKeys,
+	type ReportOwner,
+	ReportScopeService,
+	askedPeriod,
+	chartRange,
+	reportCalendar,
+} from './report-scope.service';
 
 /** Each amount rounded to minor units before summing; monetary SQL results are never converted to Number. */
 const CENTS = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
@@ -134,42 +150,96 @@ export class MerchantSpendingService {
 	}
 
 	async getPeriods(
-		owner: ReportingOwner,
+		owner: ReportingOwner & ReportOwner,
 		groupId: string,
-		{interval, from, to, asOf}: MerchantGroupPeriodsQuery,
-	): Promise<MerchantGroupPeriods> {
+		query: MerchantGroupPeriodsQuery & {scope?: undefined},
+	): Promise<MerchantGroupPeriods>;
+	async getPeriods(
+		owner: ReportingOwner & ReportOwner,
+		groupId: string,
+		query: PeriodScopable<MerchantGroupPeriodsQuery, 'from' | 'to'>,
+	): Promise<MerchantGroupPeriods | ScopedMerchantGroupPeriods>;
+	async getPeriods(
+		owner: ReportingOwner & ReportOwner,
+		groupId: string,
+		{scope, ...query}: PeriodScopable<MerchantGroupPeriodsQuery, 'from' | 'to'>,
+	): Promise<MerchantGroupPeriods | ScopedMerchantGroupPeriods> {
 		const {id: accountId} = owner;
+		const {interval, asOf} = query;
 		const baseCurrency = totalsCurrency(owner);
-		const starts = periodStarts(interval, from, to, asOf);
+		const calendar = reportCalendar(owner, scope);
+		const {from, to, first} = chartRange(query, scope, calendar);
+		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw new BadRequestException(MERCHANT_PERIODS_RANGE);
 		const [exists, firstTransactionDate] = await Promise.all([
 			this.groupExists(accountId, groupId),
 			findFirstTransactionDate(this.bankTransactionRepository, accountId),
 		]);
 		if (!exists) throw new NotFoundException(MERCHANT_NOT_FOUND);
+		const findTotals = async (days: DateRange, report?: Pick<Report, 'bankAccountIds' | 'calendar'>) => {
+			const totalsQuery = createOwnerScopedQuery(
+				this.bankTransactionRepository,
+				accountId,
+				report?.bankAccountIds,
+			);
+			applyBankTransactionFilters(totalsQuery, {date: days, merchantGroup: groupId});
+			const rows = await selectPeriodStart(totalsQuery, interval, report?.calendar ?? CALENDAR_MONTHS)
+				.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
+				.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
+				.addSelect('COUNT(*)::int', 'count')
+				.groupBy('1')
+				.getRawMany<{start: string; spent: string; received: string; count: number}>();
+			return new Map(rows.map((row) => [row.start, row]));
+		};
+		const amounts = (row: {spent: string; received: string} | undefined) => ({
+			spent: formatCents(BigInt(row?.spent ?? '0')),
+			received: formatCents(BigInt(row?.received ?? '0')),
+		});
 
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
-		applyBankTransactionFilters(query, {date: {from: starts[0], to}, merchantGroup: groupId});
-		const rows = await selectPeriodStart(query, interval, CALENDAR_MONTHS)
-			.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
-			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
-			.addSelect('COUNT(*)::int', 'count')
-			.groupBy('1')
-			.getRawMany<{start: string; spent: string; received: string; count: number}>();
-		const totals = new Map(rows.map((row) => [row.start, row]));
+		if (!scope) {
+			const totals = await findTotals({from: starts[0], to});
+			const periods = periodWindows(interval, starts, to, asOf, firstTransactionDate).map(
+				(window): MerchantGroupPeriod => {
+					const row = totals.get(window.start);
+					return {...window, ...amounts(row), count: row?.count ?? 0};
+				},
+			);
+			return {baseCurrency, interval, periods};
+		}
 
-		const periods = periodWindows(interval, starts, to, asOf, firstTransactionDate).map(
-			(window): MerchantGroupPeriod => {
+		const report = await this.reportScopeService.scoped(owner, scope, asOf);
+		const firstDay = first ?? starts[0];
+		const description = report.describe({start: firstDay, end: to});
+		const windows = windowsFrom(periodWindows(interval, starts, to, asOf, starts[0], calendar), firstDay);
+		const [totals, stored] = await Promise.all([
+			findTotals({from: firstDay, to: description.through ?? addDays(firstDay, -1)}, report),
+			this.reportScopeService.findStoredPeriods(
+				accountId,
+				report,
+				windows.map((window) => ({from: window.from, to: window.end})),
+			),
+		]);
+		return {
+			baseCurrency,
+			interval,
+			periods: windows.map(({from: windowFrom, ...window}) => {
 				const row = totals.get(window.start);
+				const {known, ...counted} = countWindow(
+					report,
+					{...window, from: windowFrom},
+					{interval, asOf},
+					stored.has(windowFrom),
+				);
 				return {
 					...window,
-					spent: formatCents(BigInt(row?.spent ?? '0')),
-					received: formatCents(BigInt(row?.received ?? '0')),
-					count: row?.count ?? 0,
+					...counted,
+					start: windowFrom,
+					...(known ? amounts(row) : {spent: null, received: null}),
+					count: known ? (row?.count ?? 0) : 0,
 				};
-			},
-		);
-		return {baseCurrency, interval, periods};
+			}),
+			scope: description,
+		};
 	}
 
 	/** Counted and compared like `BankTransactionSummaryService.getPeriodSpending`. */
@@ -179,12 +249,13 @@ export class MerchantSpendingService {
 	): Promise<MerchantRanking>;
 	async getRanking(
 		owner: ReportingOwner & ReportOwner,
-		query: Scopable<MerchantRankingQuery>,
+		query: PeriodScopable<MerchantRankingQuery, PeriodKeys>,
 	): Promise<MerchantRanking | ScopedMerchantRanking>;
 	async getRanking(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...query}: Scopable<MerchantRankingQuery>,
+		{scope, ...own}: PeriodScopable<MerchantRankingQuery, PeriodKeys>,
 	): Promise<MerchantRanking | ScopedMerchantRanking> {
+		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		if (grid.startOf(period) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);

@@ -5,13 +5,18 @@ import {
 	type BankTransactionCashFlowQuery,
 	type BankTransactionSummaryQuery,
 	type HomeReadQuery,
+	type MerchantGroupPeriodsQuery,
 	type MerchantRankingQuery,
 	type OneOffPurchasesQuery,
+	PERIOD_INTERVALS,
+	type PeriodInterval,
+	type PeriodScopable,
 	type PeriodSpendingQuery,
 	REPORT_COUNT_THROUGH,
 	type RecurringExpectedQuery,
 	type RecurringSeriesQuery,
 	type ReportCountThrough,
+	type ReportPeriodQuery,
 	type ReportScopeQuery,
 	type Scopable,
 	type ScopableBankTransactionsQuery,
@@ -28,6 +33,7 @@ import {BankTransactionSummaryQueryDto} from './bank-transaction-summary-query.d
 import {HomeReadQueryDto} from './home-read-query.dto';
 import {MerchantRankingQueryDto} from './merchant-query.dto';
 import {OneOffPurchasesQueryDto} from './one-off-purchases-query.dto';
+import {IsCustomPeriodEnd} from './period-query.dto';
 import {PeriodSpendingQueryDto} from './period-spending-query.dto';
 import {RecurringExpectedQueryDto, RecurringSeriesQueryDto} from './recurring-series.dto';
 
@@ -39,6 +45,21 @@ export class ReportScopeQueryDto implements ReportScopeQuery {
 	@IsArray()
 	@IsUUID('4', {each: true})
 	bankAccountIds?: string[];
+
+	@ValidateIf(hasPeriod)
+	@IsIn(PERIOD_INTERVALS)
+	interval?: PeriodInterval;
+
+	@ValidateIf(hasPeriod)
+	@IsCalendarDate()
+	period?: string;
+
+	@IsCustomPeriodEnd()
+	to?: string;
+}
+
+function hasPeriod({interval, period, to}: ReportScopeQueryDto): boolean {
+	return interval !== undefined || period !== undefined || to !== undefined;
 }
 
 const IsReportScope = () =>
@@ -52,7 +73,7 @@ const IsReportScope = () =>
 
 export class ScopableSummaryQueryDto
 	extends BankTransactionSummaryQueryDto
-	implements Scopable<BankTransactionSummaryQuery>
+	implements PeriodScopable<BankTransactionSummaryQuery, 'month'>
 {
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
@@ -65,7 +86,7 @@ export class ScopableSpendingPaceQueryDto extends HomeReadQueryDto implements Sc
 
 export class ScopableBreakdownQueryDto
 	extends BankTransactionBreakdownQueryDto
-	implements Scopable<BankTransactionBreakdownQuery>
+	implements PeriodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>
 {
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
@@ -73,23 +94,40 @@ export class ScopableBreakdownQueryDto
 
 export class ScopableCashFlowQueryDto
 	extends BankTransactionCashFlowQueryDto
-	implements Scopable<BankTransactionCashFlowQuery>
+	implements PeriodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>
 {
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
 }
 
-export class ScopableBalanceTrendQueryDto extends BankBalanceTrendQueryDto implements Scopable<BankBalanceTrendQuery> {
+export class ScopableBalanceTrendQueryDto
+	extends BankBalanceTrendQueryDto
+	implements PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>
+{
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
 }
 
-export class ScopablePeriodSpendingQueryDto extends PeriodSpendingQueryDto implements Scopable<PeriodSpendingQuery> {
+export class ScopablePeriodSpendingQueryDto
+	extends PeriodSpendingQueryDto
+	implements PeriodScopable<PeriodSpendingQuery, keyof ReportPeriodQuery>
+{
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
 }
 
-export class ScopableMerchantRankingQueryDto extends MerchantRankingQueryDto implements Scopable<MerchantRankingQuery> {
+export class ScopableMerchantRankingQueryDto
+	extends MerchantRankingQueryDto
+	implements PeriodScopable<MerchantRankingQuery, keyof ReportPeriodQuery>
+{
+	@IsReportScope()
+	scope?: ReportScopeQueryDto;
+}
+
+export class ScopableMerchantPeriodsQueryDto
+	extends BankTransactionCashFlowQueryDto
+	implements PeriodScopable<MerchantGroupPeriodsQuery, 'from' | 'to'>
+{
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
 }
@@ -99,7 +137,10 @@ export class ScopableStandsOutQueryDto extends HomeReadQueryDto implements Scopa
 	scope?: ReportScopeQueryDto;
 }
 
-export class ScopableOneOffPurchasesQueryDto extends OneOffPurchasesQueryDto implements Scopable<OneOffPurchasesQuery> {
+export class ScopableOneOffPurchasesQueryDto
+	extends OneOffPurchasesQueryDto
+	implements PeriodScopable<OneOffPurchasesQuery, keyof ReportPeriodQuery>
+{
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
 }
