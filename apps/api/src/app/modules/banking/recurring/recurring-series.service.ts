@@ -371,6 +371,7 @@ export class RecurringSeriesService {
 		const series = detected.find((entry) => entry.key === seriesKey);
 		if (!series) throw new NotFoundException(BANKING_RECURRING_SERIES_NOT_FOUND);
 		await this.hideRepository.manager.transaction(async (manager) => {
+			// docs/banking-invariants.md, "Concurrency patterns used here": user answers that must not race.
 			await manager.query('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
 			const hides = await manager.find(RecurringSeriesHide, {where: {accountId}});
 			const superseded = assignHides(detected, hides).get(seriesKey) ?? [];
@@ -397,6 +398,7 @@ export class RecurringSeriesService {
 			throw new NotFoundException(BANKING_RECURRING_SERIES_NOT_FOUND);
 		}
 		await this.unlinkRepository.manager.transaction(async (manager) => {
+			// docs/banking-invariants.md, "Concurrency patterns used here": user answers that must not race.
 			await manager.query('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
 			const current = await manager.find(RecurringContinuationUnlink, {select: {id: true}, where: {accountId}});
 			if (current.length !== unlinkIds.size || current.some(({id}) => !unlinkIds.has(id))) {
@@ -836,16 +838,17 @@ function assignHides(
 ): Map<string, RecurringSeriesHide[]> {
 	const result = new Map<string, RecurringSeriesHide[]>();
 	for (const hide of hides) {
-		const owner = detected.find(({key}) => key === hide.seriesKey) ?? mostSharedPaymentsOwner(detected, hide);
-		if (!owner) continue;
-		const assigned = result.get(owner.key) ?? [];
+		const hiddenSeries =
+			detected.find(({key}) => key === hide.seriesKey) ?? seriesSharingMostPayments(detected, hide);
+		if (!hiddenSeries) continue;
+		const assigned = result.get(hiddenSeries.key) ?? [];
 		assigned.push(hide);
-		result.set(owner.key, assigned);
+		result.set(hiddenSeries.key, assigned);
 	}
 	return result;
 }
 
-function mostSharedPaymentsOwner(
+function seriesSharingMostPayments(
 	detected: readonly UndatedRecurringSeries[],
 	hide: RecurringSeriesHide,
 ): UndatedRecurringSeries | undefined {
