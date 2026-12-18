@@ -335,7 +335,7 @@ describe('MCP tool registration', () => {
 
 	it.each([
 		[400, 'Wisp API HTTP 400: Wisp refused this request. Check the tool input.'],
-		[401, 'Wisp API HTTP 401: The access token was refused or has expired.'],
+		[401, 'Wisp API HTTP 401: Wisp refused this access token. It may have expired.'],
 		[
 			403,
 			"Wisp API HTTP 403: This access token can't read this. Check the token's scope and the account's access.",

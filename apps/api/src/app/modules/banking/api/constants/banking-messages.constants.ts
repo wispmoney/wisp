@@ -14,7 +14,7 @@ function rangeMessage(subject: string, intervals: readonly BalanceTrendInterval[
 	return `The ${subject} range must run forward, end by the given date and cover at most ${limits.join(', ')} or ${last}.`;
 }
 
-export const BANKING_SERVICE_UNAVAILABLE = "Wisp can't connect or sync banks right now. Try again in a moment.";
+export const BANKING_SERVICE_UNAVAILABLE = 'Wisp is busy right now. Try again in a moment.';
 export const BANKING_INTEGRATION_OFF = "Bank sync isn't available. Import a statement file instead.";
 export const BANKING_INTERNAL_ERROR = "Couldn't process the bank connection.";
 export const BANKING_SUPPORTED_BANKS_UNAVAILABLE = "Couldn't load the list of banks.";

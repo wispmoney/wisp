@@ -360,7 +360,7 @@ describe('Bank import column mapper', () => {
 		expect(await missesOf(other.owner)).toEqual([]);
 	});
 
-	it('discards a rejected proposal and refuses to confirm one that is closed, unread, unusable or an hour old', async () => {
+	it('discards a rejected proposal and refuses to confirm or reject one an hour old', async () => {
 		const {owner, agent} = await createOwner();
 		mapLayout.mockResolvedValue(ANSWER.balance);
 
@@ -371,21 +371,6 @@ describe('Bank import column mapper', () => {
 		const closed = await confirm(agent, rejected.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(409);
 		expect(closed.body.message).toBe(LAYOUT_PROPOSAL_CLOSED);
 		expect((await drop(agent, BALANCE_CSV).expect(422)).body).toMatchObject({code: 'layout_unknown'});
-
-		// A proposal whose columns the model has not worked out yet has no layout to confirm.
-		const unread = await propose(agent, BALANCE_CSV).expect(201);
-		await proposals.update({id: unread.body.id}, {layout: null});
-		const pending = await confirm(agent, unread.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(409);
-		expect(pending.body.message).toBe(LAYOUT_PROPOSAL_PENDING);
-
-		// A layout stored by an older build that today's checks refuse is never saved.
-		const outdated = await propose(agent, BALANCE_CSV).expect(201);
-		const {layout} = await proposals.findOneByOrFail({id: outdated.body.id});
-		await proposals.update({id: outdated.body.id}, {layout: {...layout!, delimiter: 'tab' as never}});
-		const unusable = await confirm(agent, outdated.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(
-			409,
-		);
-		expect(unusable.body.message).toBe(LAYOUT_PROPOSAL_UNUSABLE);
 
 		const expired = await propose(agent, BALANCE_CSV).expect(201);
 		await proposals.update({id: expired.body.id}, {expiresAt: new Date(Date.now() - 1000)});
@@ -398,6 +383,31 @@ describe('Bank import column mapper', () => {
 			.expect(410);
 		expect(notRejected.body).toMatchObject({code: 'layout_proposal_expired'});
 		expect(await proposals.findOneByOrFail({id: expired.body.id})).toMatchObject({status: 'proposed'});
+		expect(await layouts.countBy({accountId: owner.id})).toBe(0);
+	});
+
+	it('refuses to confirm a proposal whose columns are not worked out yet', async () => {
+		const {owner, agent} = await createOwner();
+		mapLayout.mockResolvedValue(ANSWER.balance);
+		const proposed = await propose(agent, BALANCE_CSV).expect(201);
+		await proposals.update({id: proposed.body.id}, {layout: null});
+
+		const refused = await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(409);
+
+		expect(refused.body.message).toBe(LAYOUT_PROPOSAL_PENDING);
+		expect(await layouts.countBy({accountId: owner.id})).toBe(0);
+	});
+
+	it('refuses to confirm a stored layout that the current checks reject, and saves no layout', async () => {
+		const {owner, agent} = await createOwner();
+		mapLayout.mockResolvedValue(ANSWER.balance);
+		const proposed = await propose(agent, BALANCE_CSV).expect(201);
+		const {layout} = await proposals.findOneByOrFail({id: proposed.body.id});
+		await proposals.update({id: proposed.body.id}, {layout: {...layout!, delimiter: 'tab' as never}});
+
+		const refused = await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(409);
+
+		expect(refused.body.message).toBe(LAYOUT_PROPOSAL_UNUSABLE);
 		expect(await layouts.countBy({accountId: owner.id})).toBe(0);
 	});
 

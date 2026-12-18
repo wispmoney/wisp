@@ -73,8 +73,12 @@ export const LAYOUT_NOT_FOUND = 'Layout not found.';
 export const INVALID_BANK_NAME = 'Name the bank in 1 to 60 characters.';
 export const INVALID_CURRENCY = 'Choose the currency of this file.';
 export const CURRENCY_NOT_ASKED = 'This file states its currency.';
-const unanswerableProposal = ({status}: BankImportLayoutProposal) =>
-	new ConflictException(status === 'proposed' ? LAYOUT_PROPOSAL_PENDING : LAYOUT_PROPOSAL_CLOSED);
+function assertOpenProposal(
+	proposal: BankImportLayoutProposal,
+): asserts proposal is BankImportLayoutProposal & {layout: CsvLayout} {
+	if (proposal.status === 'proposed' && proposal.layout) return;
+	throw new ConflictException(proposal.status === 'proposed' ? LAYOUT_PROPOSAL_PENDING : LAYOUT_PROPOSAL_CLOSED);
+}
 /** A bank whose built-in files name no account: a layout under its name would share its imported-files accounts. */
 const reservedBankName = (bank: string) =>
 	`${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`;
@@ -103,7 +107,7 @@ export class BankImportLayoutService {
 			.getRepository(BankImportLayoutProposal)
 			.findOne({where: {id: proposalId, accountId: ownerId}});
 		if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
-		if (proposal.status !== 'proposed' || !proposal.layout) throw unanswerableProposal(proposal);
+		assertOpenProposal(proposal);
 		const {layout} = proposal;
 		const [connections, layouts, fileAccounts] = await Promise.all([
 			this.dataSource.getRepository(BankConnection).find({
@@ -392,9 +396,9 @@ export class BankImportLayoutService {
 			lock: {mode: 'pessimistic_write'},
 		});
 		if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
-		if (proposal.status !== 'proposed' || !proposal.layout) throw unanswerableProposal(proposal);
+		assertOpenProposal(proposal);
 		if (proposal.expiresAt.getTime() <= Date.now()) throw new BankImportRefusalException('layout_proposal_expired');
-		return proposal as BankImportLayoutProposal & {layout: CsvLayout};
+		return proposal;
 	}
 
 	/** A refusal of the proposal's one file, counted in the logs by its code alone. */

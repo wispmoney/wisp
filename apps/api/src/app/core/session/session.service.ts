@@ -15,7 +15,6 @@ import {
 	ALL_OTHER_SESSIONS_REVOKED,
 	CANNOT_REVOKE_CURRENT_SESSION,
 	INVALID_SESSION,
-	NO_OTHER_SESSIONS_TO_REVOKE,
 	SESSION_REVOKE_SUCCESS,
 } from './api-messages.constants';
 import {AuthenticatedSession} from './authenticated-session.interface';
@@ -215,7 +214,7 @@ export class SessionService {
 			({id, data}) => id !== keeper && (data.generation ?? 0) < generation,
 		);
 		if (ended.length === 0) {
-			return {message: NO_OTHER_SESSIONS_TO_REVOKE};
+			return {message: ALL_OTHER_SESSIONS_REVOKED};
 		}
 
 		const pipeline = this.redisClient.pipeline();

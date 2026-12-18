@@ -83,9 +83,6 @@ const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) => 
 	return `A range covers at most ${limits.join(', ')} or ${last}, and to must be on or before asOf.`;
 };
 
-const UNCONVERTED_RECURRING =
-	"Each total also gives how many recurring payments it leaves out because one of their payments isn't converted into the main currency yet.";
-
 /** What spending and income count, as `SQL_COUNTED_IN_TOTALS` and `SQL_SPENDING` define them. */
 const SPENDING_RULES =
 	'Spending and income leave out own transfers, currency exchanges, and transactions left out of totals or on hidden accounts. Refunds reduce spending.';
@@ -124,7 +121,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_recurring',
 		{
-			description: `Read recurring bills and income with their monthly totals. ${UNCONVERTED_RECURRING} ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read recurring bills and income, each list with its monthly total. unconvertedCount is the number of recurring payments left out of monthlyTotal because one of their payments isn't converted into the main currency yet. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
 			annotations,
 		},
@@ -133,7 +130,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'recurring_summary',
 		{
-			description: `Read the monthly totals of recurring bills and income. ${UNCONVERTED_RECURRING} The reply also lists the next three payments, and bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read the monthly totals of recurring bills and income. expenseUnconvertedCount and incomeUnconvertedCount are the recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or overdue payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
 			annotations,
 		},
@@ -269,7 +266,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'list_merchants',
 		{
-			description: `List merchants with all-time spent, received and count, most spent first. A merchant is anyone the owner pays or is paid by, such as a brand or a person. The names it goes by on statements make one merchant. Each reply is one page of at most ${MERCHANT_LIST_MAX_LIMIT} merchants, ${MERCHANT_LIST_DEFAULT_LIMIT} by default. total is the number of merchants that match, and offset reads the next page. Use it to find merchant ids by name. ${BANK_DATA_NOTICE}`,
+			description: `List merchants with all-time spent, received and count, most spent first. A merchant is anyone the owner pays or is paid by, such as a brand or a person. The names it goes by on statements make one merchant. limit sets the page size, at most ${MERCHANT_LIST_MAX_LIMIT} and ${MERCHANT_LIST_DEFAULT_LIMIT} by default. offset is the number of merchants to skip, so the next page starts at offset plus limit. total is the number of merchants that match. Use it to find merchant ids by name. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				search: z
 					.string()
@@ -304,7 +301,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'get_merchant',
 		{
-			description: `Read the all-time totals of one merchant. They are what was paid and refunded, the average payment, and the first and last date. variants lists the names the merchant goes by on statements. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${BANK_DATA_NOTICE}`,
+			description: `Read one merchant's all-time figures: what was paid and refunded, the average payment, and the first and last dates. variants lists the names the merchant goes by on statements. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({id: merchantId}),
 			annotations,
 		},
