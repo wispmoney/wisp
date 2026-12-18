@@ -240,6 +240,13 @@ test.describe('Settings: two-factor authentication', () => {
     await expectNoHorizontalOverflow(page);
     expect(await scrollsSideways(turnOff)).toBe(false);
     await backupCode.fill(backupCodes[0]);
+    const turnOffPassword = turnOff.getByLabel('Current password', {exact: true});
+    await turnOffPassword.fill('example-wrong-password');
+    await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
+    const wrongPassword = 'That password is wrong. Try again.';
+    await expect(turnOff.getByText(wrongPassword, {exact: true})).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText(wrongPassword, {exact: true}))).toBe(1);
+    await turnOffPassword.fill(freshAccount.password);
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
     await expect(turnOff).toBeHidden();
     await expect(settings).toBeVisible();

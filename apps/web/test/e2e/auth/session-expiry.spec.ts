@@ -67,10 +67,9 @@ test.describe('auth errors during a session', () => {
     });
     await page.getByTestId('bank-transactions-search').fill('coffee');
 
-    await expect(page.getByText('Email not verified', {exact: true})).toBeVisible();
-    expect(await countAfterToasts(page, page.getByText('Email not verified', {exact: true}))).toBe(
-      1,
-    );
+    const prompt = page.getByText('Email not verified', {exact: true});
+    await expect(prompt).toBeVisible();
+    expect(await countAfterToasts(page, prompt)).toBe(1);
     await expect(page).toHaveURL(/\/verify-email$/);
     await expect(verifyEmailPage.pageTitle).toBeVisible();
     await unverified.dispose();
