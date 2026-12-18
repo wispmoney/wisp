@@ -23,8 +23,10 @@ export const IMPORT_REMINDER_SUBJECT = 'Time to import your bank statement';
 const IMPORT_REMINDER_NOT_FOUND = 'This reminder no longer exists.';
 const REMINDER_OFF_PATH = '/reminder-off';
 const SEND_FROM_HOUR = 9;
+const SEND_MINUTE = 5;
 const RECENT_IMPORT_DAYS = 14;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 
 type ReminderRow = {
@@ -32,6 +34,8 @@ type ReminderRow = {
 	day: number | null;
 	unanswered: number;
 	lastImportedAt: Date | null;
+	sentAt: Date | null;
+	timeZone: string;
 };
 
 type DueRow = {
@@ -67,6 +71,33 @@ function accountName(row: DueRow): string {
 	return 'your imported account';
 }
 
+// Every time zone's day has ended by noon UTC the next day.
+function lastRunOn(date: string, timeZone: string): number {
+	let run = Date.parse(`${date}T12:00:00Z`) + DAY_MS + SEND_MINUTE * 60 * 1000;
+	while (dateInTimeZone(new Date(run), timeZone) > date) run -= HOUR_MS;
+	return run;
+}
+
+function nextEmailDate(
+	{
+		day,
+		lastImportedAt,
+		sentAt,
+		timeZone,
+	}: Pick<ReminderRow, 'lastImportedAt' | 'sentAt' | 'timeZone'> & {day: number},
+	now: Date,
+): string {
+	const today = dateInTimeZone(now, timeZone);
+	const sentToday = sentAt !== null && dateInTimeZone(sentAt, timeZone) === today;
+	const firstSend = Math.max(now.getTime(), (lastImportedAt?.getTime() ?? 0) + RECENT_IMPORT_DAYS * DAY_MS);
+	const [year, month] = today.split('-').map(Number);
+	for (let offset = 0; ; offset++) {
+		const date = new Date(Date.UTC(year, month - 1 + offset, day)).toISOString().slice(0, 10);
+		if ((date === today && sentToday) || lastRunOn(date, timeZone) < firstSend) continue;
+		return date;
+	}
+}
+
 @Injectable()
 export class ImportReminderService implements OnModuleInit {
 	private readonly logger = new Logger(ImportReminderService.name);
@@ -82,13 +113,21 @@ export class ImportReminderService implements OnModuleInit {
 	async onModuleInit(): Promise<void> {
 		await bootstrapJobScheduler(
 			this.queue,
-			{schedulerId: IMPORT_REMINDER_SCHEDULER_ID, jobName: SEND_IMPORT_REMINDERS_JOB, pattern: '5 * * * *'},
 			{
-				enabled: this.configurationService.get('FILE_IMPORT_ENABLED') === true,
+				schedulerId: IMPORT_REMINDER_SCHEDULER_ID,
+				jobName: SEND_IMPORT_REMINDERS_JOB,
+				pattern: `${SEND_MINUTE} * * * *`,
+			},
+			{
+				enabled: this.scheduled(),
 				configurationService: this.configurationService,
 				logger: this.logger,
 			},
 		);
+	}
+
+	private scheduled(): boolean {
+		return this.configurationService.get('FILE_IMPORT_ENABLED') === true;
 	}
 
 	async list(accountId: Account['id']): Promise<ImportReminder[]> {
@@ -171,24 +210,30 @@ export class ImportReminderService implements OnModuleInit {
 		return this.dataSource.query<ReminderRow[]>(
 			`SELECT a."id", a."importReminderDay" AS "day", a."importRemindersUnanswered" AS "unanswered",
 				(SELECT max(i."createdAt") FROM "bank_imports" i
-					WHERE i."accountId" = $1 AND a."id" = ANY(i."bankAccountIds")) AS "lastImportedAt"
+					WHERE i."accountId" = $1 AND a."id" = ANY(i."bankAccountIds")) AS "lastImportedAt",
+				a."importReminderSentAt" AS "sentAt", o."timeZone"
 			FROM "bank_accounts" a
 			JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
+			JOIN "accounts" o ON o."id" = c."accountId"
 			WHERE c."accountId" = $1 AND c."provider" = $2 AND NOT a."isHidden" AND ($3::uuid IS NULL OR a."id" = $3)
 			ORDER BY a."createdAt", a."id"`,
 			[accountId, BANK_CONNECTION_PROVIDERS.FILE, bankAccountId ?? null],
 		);
 	}
 
-	private toReminder({id, day, unanswered, lastImportedAt}: ReminderRow): ImportReminder {
+	private toReminder(row: ReminderRow): ImportReminder {
+		const {id, day, unanswered, lastImportedAt} = row;
+		const now = this.clock.now();
+		const paused = day !== null && unanswered >= IMPORT_REMINDERS_UNANSWERED_LIMIT;
 		return {
 			bankAccountId: id,
 			lastImportedAt: lastImportedAt?.toISOString() ?? null,
 			outOfDate:
 				lastImportedAt !== null &&
-				this.clock.now().getTime() - lastImportedAt.getTime() > STATEMENT_OUT_OF_DATE_DAYS * DAY_MS,
+				now.getTime() - lastImportedAt.getTime() > STATEMENT_OUT_OF_DATE_DAYS * DAY_MS,
 			day,
-			paused: day !== null && unanswered >= IMPORT_REMINDERS_UNANSWERED_LIMIT,
+			paused,
+			nextEmailDate: day === null || paused || !this.scheduled() ? null : nextEmailDate({...row, day}, now),
 		};
 	}
 

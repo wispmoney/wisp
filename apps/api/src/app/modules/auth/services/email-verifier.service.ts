@@ -1,4 +1,5 @@
 import {BadRequestException, Inject, Injectable, Logger} from '@nestjs/common';
+import type {PendingEmailChange as PendingEmailChangeResponse} from '@wisp/contracts';
 import Redis from 'ioredis';
 import ms from 'ms';
 import crypto from 'node:crypto';
@@ -194,7 +195,7 @@ export class EmailVerifierService {
 				throw new BadRequestException(EMAIL_INVALID_TOKEN);
 			}
 
-			if (await this.accountService.emailExists(newEmail)) {
+			if (await this.accountService.emailExists(newEmail, repository)) {
 				throw new BadRequestException(EMAIL_INVALID_TOKEN);
 			}
 			try {
@@ -224,6 +225,21 @@ export class EmailVerifierService {
 		}
 		return {message: EMAIL_CHANGE_SUCCESS};
 	}
+	async findPendingEmailChange(accountId: Account['id']): Promise<PendingEmailChangeResponse> {
+		const key = emailChangeKey(this.REDIS_KEY, accountId);
+		const pending = await this._getPendingEmailChange(key);
+		// Negative once the key expired between the two reads.
+		const expiresInMs = pending ? await this.redisClient.pttl(key) : -1;
+		if (!pending || expiresInMs < 0) return {pending: null};
+		return {pending: {email: pending.email, expiresAt: new Date(Date.now() + expiresInMs).toISOString()}};
+	}
+
+	async cancelEmailChange(accountId: Account['id']): Promise<void> {
+		await this.accountService.withLockedAccount(accountId, async () => {
+			await this.redisClient.del(emailChangeKey(this.REDIS_KEY, accountId));
+		});
+	}
+
 	private _createUrl(path: string, params: Record<string, string>) {
 		return createWebUrl(path, this.WEB_BASE_URL, params);
 	}

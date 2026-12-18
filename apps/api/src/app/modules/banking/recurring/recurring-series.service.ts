@@ -1,21 +1,26 @@
-import {ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {BadRequestException, ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {
-	BankTransactionCategory,
-	BankTransactionRecurring,
-	RecurringContinuation,
-	RecurringNextMonth,
-	RecurringSeries,
-	RecurringSeriesBrief,
-	RecurringSeriesDirection,
-	RecurringSeriesList,
-	RecurringSeriesLists,
-	RecurringSeriesThisMonth,
-	RecurringSummary,
-	RecurringThisMonth,
-	ReportScopeQuery,
-	ScopedRecurringSeriesLists,
-	ScopedRecurringSummary,
+import {
+	type BankTransactionCategory,
+	type BankTransactionRecurring,
+	RECURRING_EXPECTED_MAX_DAYS,
+	type RecurringContinuation,
+	type RecurringExpectedPayment,
+	type RecurringExpectedPayments,
+	type RecurringExpectedQuery,
+	type RecurringNextMonth,
+	type RecurringSeries,
+	type RecurringSeriesBrief,
+	type RecurringSeriesDirection,
+	type RecurringSeriesList,
+	type RecurringSeriesLists,
+	type RecurringSeriesThisMonth,
+	type RecurringSummary,
+	type RecurringThisMonth,
+	type ReportScopeQuery,
+	type ScopedRecurringExpectedPayments,
+	type ScopedRecurringSeriesLists,
+	type ScopedRecurringSummary,
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
@@ -24,6 +29,7 @@ import {Account} from '@modules/account/account.entity';
 import {
 	BANKING_RECURRING_CONTINUATION_CHANGED,
 	BANKING_RECURRING_SERIES_NOT_FOUND,
+	RECURRING_EXPECTED_RANGE,
 } from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays, safeErrorName} from '../banking.utils';
@@ -46,6 +52,7 @@ import {
 	type UndatedRecurringSeries,
 	atDate,
 	detectUndatedRecurringSeries,
+	expectedDatesBetween,
 	expectedDatesThrough,
 	paymentMonth,
 	seriesFrom,
@@ -221,20 +228,92 @@ export class RecurringSeriesService {
 		};
 	}
 
+	async expected(
+		owner: ReportingOwner,
+		query: RecurringExpectedQuery,
+		scope?: undefined,
+	): Promise<RecurringExpectedPayments>;
+	async expected(
+		owner: ReportingOwner & ReportOwner,
+		query: RecurringExpectedQuery,
+		scope?: ReportScopeQuery,
+	): Promise<RecurringExpectedPayments | ScopedRecurringExpectedPayments>;
+	async expected(
+		owner: ReportingOwner & ReportOwner,
+		query: RecurringExpectedQuery,
+		scope?: ReportScopeQuery,
+	): Promise<RecurringExpectedPayments | ScopedRecurringExpectedPayments> {
+		const days = toDayNumber(query.to) - toDayNumber(query.from) + 1;
+		if (days < 1 || days > RECURRING_EXPECTED_MAX_DAYS) throw new BadRequestException(RECURRING_EXPECTED_RANGE);
+		if (!scope) return this.readExpected(owner, query, {bankAccountIds: undefined, through: query.asOf});
+		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
+		const period = {start: null, end: query.asOf};
+		const {through} = report.count(period);
+		const counted = through
+			? {bankAccountIds: report.bankAccountIds, through}
+			: {bankAccountIds: [], through: query.asOf};
+		return {...(await this.readExpected(owner, query, counted)), scope: report.describe(period)};
+	}
+
+	private async readExpected(
+		owner: ReportingOwner,
+		{asOf, from, to}: RecurringExpectedQuery,
+		counted: CountedThrough,
+	): Promise<RecurringExpectedPayments> {
+		const {detected, hidesBySeries, through} = await this.readCounted(owner.id, asOf, counted);
+		const series = detected
+			.filter((entry) => !isHidden(entry, hidesBySeries.get(entry.key) ?? []))
+			.map((entry) => atDate(entry, through))
+			.filter(({status}) => status === 'ACTIVE');
+		const logos = await this.latestPaymentLogos(owner.id, series);
+		const payments = series
+			.flatMap((entry) => {
+				const brief = toBrief(toResponse(entry, false, null, logos.get(entry.key) ?? null, NO_MONTHS));
+				return expectedDatesBetween(entry, from, to).map((date) => ({
+					date,
+					cents: entry.usualBaseAmount,
+					brief,
+				}));
+			})
+			.sort((a, b) => a.date.localeCompare(b.date) || a.brief.key.localeCompare(b.brief.key));
+		const total = (direction: RecurringSeriesDirection) =>
+			formatCents(
+				payments
+					.filter(({brief}) => brief.direction === direction)
+					.reduce((sum, {cents}) => sum + (cents ?? 0n), 0n),
+			);
+		return {
+			from,
+			to,
+			payments: payments.map(({date, cents, brief}): RecurringExpectedPayment => ({
+				date,
+				amount: cents === null ? null : formatCents(cents),
+				series: brief,
+			})),
+			expenseTotal: total('EXPENSE'),
+			incomeTotal: total('INCOME'),
+			baseCurrency: totalsCurrency(owner),
+		};
+	}
+
+	private async readCounted(accountId: Account['id'], asOf: string, counted?: CountedThrough) {
+		const read = await this.readState(accountId);
+		const chosen = await this.paidLatestFrom(accountId, read.detected, counted?.bankAccountIds);
+		return {
+			...read,
+			detected: counted ? await this.countedThrough(accountId, chosen, counted.through) : chosen,
+			through: counted?.through ?? asOf,
+		};
+	}
+
 	private async readLists(
 		owner: ReportingOwner,
 		asOf: string,
-		counted?: CountedMonth,
+		counted?: CountedThrough,
 	): Promise<RecurringSeriesLists> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
-		const read = await this.readState(accountId);
-		const chosen = await this.paidLatestFrom(accountId, read.detected, counted?.bankAccountIds);
-		const state = {
-			...read,
-			detected: counted ? await this.countedThrough(accountId, chosen, counted.through) : chosen,
-		};
-		const through = counted?.through ?? asOf;
+		const {through, ...state} = await this.readCounted(accountId, asOf, counted);
 		const [paid, logos] = await Promise.all([
 			this.paidByMonth(accountId, state.detected, asOf, through),
 			this.latestPaymentLogos(accountId, state.detected),
@@ -387,7 +466,7 @@ export class RecurringSeriesService {
 		return {...(await this.summarize(owner, asOf, counted)), scope: described};
 	}
 
-	private async summarize(owner: ReportingOwner, asOf: string, month?: CountedMonth): Promise<RecurringSummary> {
+	private async summarize(owner: ReportingOwner, asOf: string, month?: CountedThrough): Promise<RecurringSummary> {
 		const baseCurrency = totalsCurrency(owner);
 		const {expenses, income} = await this.readLists(owner, asOf, month);
 		const counted = ({hidden, status}: RecurringSeries) => !hidden && status === 'ACTIVE';
@@ -724,11 +803,13 @@ function listFor(
 	};
 }
 
+const NO_MONTHS = {thisMonth: null, nextMonth: null};
+
 /** A payment in base-currency cents; null until converted, or when a series has no usual base amount yet. */
 type MonthPayment = {date: string; cents: bigint | null};
 type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[]};
 type PaidByMonth = {thisMonth: Map<string, MonthPayment[]>; nextMonth: Map<string, MonthPayment[]>};
-type CountedMonth = {bankAccountIds: Report['bankAccountIds']; through: string};
+type CountedThrough = {bankAccountIds: Report['bankAccountIds']; through: string};
 
 function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string, through: string): SeriesMonth {
 	return {
