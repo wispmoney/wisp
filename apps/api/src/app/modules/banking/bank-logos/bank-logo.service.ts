@@ -16,6 +16,8 @@ const DAY = 86400;
 const PREFIX = `bank-logo:${BANK_LOGO_VERSION}:`;
 const missing = () => new NotFoundException('Bank logo not found.');
 
+const MAX_CONCURRENT_LOGO_LOADS = 4;
+
 @Injectable()
 export class BankLogoService {
 	private readonly cache: LogoCache;
@@ -88,7 +90,7 @@ export class BankLogoService {
 		const previous = await this.redis.get(sourceKey);
 		const cached = previous && (await this.redis.getBuffer(PREFIX + previous));
 		if (cached) return previous;
-		if (this.active >= 4) await new Promise<void>((resolve) => this.waiting.push(resolve));
+		if (this.active >= MAX_CONCURRENT_LOGO_LOADS) await new Promise<void>((resolve) => this.waiting.push(resolve));
 		this.active++;
 		try {
 			const {bytes} = await this.fetcher.fetch(source, {accept: 'image/*', maxBytes: 1024 * 1024});

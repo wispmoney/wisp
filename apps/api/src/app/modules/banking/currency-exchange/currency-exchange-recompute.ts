@@ -5,9 +5,9 @@ import {
 	BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
 	detectCurrencyExchangeMarker,
 } from '../bank-transaction-financial-event';
-import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray} from '../banking.utils';
+import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray, sortInLockOrder} from '../banking.utils';
 import {categoryResetSql} from '../categorization/category-fields';
-import {type OwnTransferSqlExecutor, sortInLockOrder} from '../own-transfer/own-transfer-recompute';
+import {type OwnTransferSqlExecutor} from '../own-transfer/own-transfer-recompute';
 import {
 	CurrencyExchangeCandidate,
 	CurrencyExchangeLeg,
@@ -51,13 +51,13 @@ const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
 export async function recomputeCurrencyExchanges(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
-	{bankIdentityExists = true}: {bankIdentityExists?: boolean} = {},
+	{bankIdentityColumnExists = true}: {bankIdentityColumnExists?: boolean} = {},
 ): Promise<CurrencyExchangeRecomputeResult> {
 	await executor.query(`SELECT pg_advisory_xact_lock(hashtext('currency-exchange:' || $1))`, [ownerId]);
 
 	const rows = (await executor.query(
 		`SELECT transaction."id", account."bankConnectionId" AS "connectionId", connection."provider",
-			${bankIdentityExists ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}, transaction."bankAccountId",
+			${bankIdentityColumnExists ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}, transaction."bankAccountId",
 			to_char(COALESCE(transaction."bookingDate", transaction."transactionDate"), 'YYYY-MM-DD') AS "date",
 			transaction."creditDebitIndicator" AS "indicator", transaction."amount"::text AS "amount",
 			transaction."currency", account."currency" AS "accountCurrency", transaction."description",

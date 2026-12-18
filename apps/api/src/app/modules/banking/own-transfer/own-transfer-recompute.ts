@@ -1,7 +1,7 @@
 import {bankGroupOf} from '../bank-group';
-import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray} from '../banking.utils';
+import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray, sortInLockOrder} from '../banking.utils';
 import {verifyIbanAgainstIdentificationHash} from './iban';
-import {OwnTransferAccount, OwnTransferTransaction, compareIds, detectOwnTransfers} from './own-transfer-detection';
+import {OwnTransferAccount, OwnTransferTransaction, detectOwnTransfers} from './own-transfer-detection';
 
 export type OwnTransferSqlExecutor = {
 	query(sql: string, parameters?: unknown[]): Promise<unknown>;
@@ -52,11 +52,6 @@ const SCOPED_TRANSACTIONS_SQL = `WITH "changed" AS (
 		AND transaction."amount" IN ("amounts"."magnitude", -"amounts"."magnitude")
 		AND upper(transaction."currency") = "amounts"."currency"`;
 
-// docs/banking-invariants.md, "Concurrency patterns used here": recomputes write rows in id order.
-export function sortInLockOrder(rows: Array<{id: string}>): void {
-	rows.sort((first, second) => compareIds(first.id, second.id));
-}
-
 export async function lockOwnTransfers(executor: OwnTransferSqlExecutor, ownerId: string): Promise<void> {
 	await executor.query(`SELECT pg_advisory_xact_lock(hashtext('own-transfer:' || $1))`, [ownerId]);
 }
@@ -65,12 +60,12 @@ export async function recomputeOwnTransfers(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
 	scope?: OwnTransferRecomputeScope,
-	{bankIdentityExists = true}: {bankIdentityExists?: boolean} = {},
+	{bankIdentityColumnExists = true}: {bankIdentityColumnExists?: boolean} = {},
 ): Promise<OwnTransferRecomputeResult> {
 	if (scope?.transactionIds.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
 	await lockOwnTransfers(executor, ownerId);
 
-	const accounts = await loadAccounts(executor, ownerId, bankIdentityExists);
+	const accounts = await loadAccounts(executor, ownerId, bankIdentityColumnExists);
 	if (accounts.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
 
 	const accountIds = accounts.map(({id}) => id);
@@ -144,12 +139,12 @@ export async function recognizesOwnTransfer(
 async function loadAccounts(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
-	bankIdentityExists: boolean,
+	bankIdentityColumnExists: boolean,
 ): Promise<AccountRow[]> {
 	return (await executor.query(
 		`SELECT account."id", account."currency", account."iban", account."name" AS "holderName",
 			account."identificationHash", account."bankConnectionId" AS "connectionId", connection."provider",
-			${bankIdentityExists ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}
+			${bankIdentityColumnExists ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}
 		FROM "bank_accounts" account
 		JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
 		WHERE connection."accountId" = $1`,
