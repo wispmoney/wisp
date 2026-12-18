@@ -1412,7 +1412,6 @@ describe('RecurringSeries', () => {
 		const months = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01'];
 		try {
 			await fixtures.createTransactions(fresh.bankAccount, [
-				// Billed on the month's last day.
 				...['2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31'].map((date) =>
 					bookedRow(date, '-40.00', named('Example Power')),
 				),
@@ -1423,14 +1422,11 @@ describe('RecurringSeries', () => {
 						named('Example Lessons'),
 					),
 				),
-				// Due on the 1st; February's rent was paid early, on 29 January.
 				...[...months.map((month) => `${month}-01`), '2027-01-29'].map((date) =>
 					bookedRow(date, '-500.00', named('Example Rentals')),
 				),
-				// January's payment is late.
 				...months.slice(0, 5).map((month) => bookedRow(`${month}-28`, '-30.00', named('Example Water'))),
 				...months.map((month) => bookedRow(`${month}-15`, '-20.00', named('Example Internet'))),
-				// Ended in December.
 				...months.slice(0, 4).map((month) => bookedRow(`${month}-10`, '-15.00', named('Example Magazine'))),
 				...months.map((month) =>
 					bookedRow(`${month}-25`, '2500.00', {...named('Example Employer'), category: 'INCOME'}),

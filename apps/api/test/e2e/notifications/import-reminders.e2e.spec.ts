@@ -153,7 +153,6 @@ describe('Import reminders', () => {
 		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true});
 
-		// 23:30 on the owner's clock, so 14 days later the day's last run, at 23:05, still comes too soon.
 		const lateImport = new Date('2027-04-21T21:30:00Z');
 		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-04-20', 'Example Market'), lateImport);
 		now.mockReturnValue(lateImport);
@@ -189,7 +188,6 @@ describe('Import reminders', () => {
 		await EmailUtils.clearEmails(MAILPIT_API_URL);
 		const owner = await ownerWithTwoAccounts('America/St_Johns');
 		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
-		// 23:20 on the owner's clock; the hourly job runs at 5 past each UTC hour, so that day's last run is at 23:35.
 		const lateImport = new Date('2027-01-23T02:50:00Z');
 		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-01-20', 'Example Market'), lateImport);
 		now.mockReturnValue(lateImport);
