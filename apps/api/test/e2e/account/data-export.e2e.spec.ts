@@ -40,7 +40,6 @@ async function transactionsOf(agent: TestAgent): Promise<BankTransaction[]> {
 const ledger = (transactions: readonly BankTransaction[]) =>
 	transactions.map(({date, amount, currency}) => `${date} ${Number(amount).toFixed(2)} ${currency}`).sort();
 
-/** Each account's ledger and total, by the account's name. */
 const byAccount = (transactions: readonly BankTransaction[]) =>
 	Object.fromEntries(
 		[...new Set(transactions.map(({bankAccountName}) => bankAccountName))].map((name) => {
@@ -88,7 +87,6 @@ describe('Export all data', () => {
 			),
 		);
 		const [bankAccountId] = (await transactionsOf(owner.agent)).map((transaction) => transaction.bankAccountId);
-		// Two accounts without an IBAN, in the same currency at the same bank.
 		await importFile(
 			owner.agent,
 			Buffer.from(
@@ -123,7 +121,6 @@ describe('Export all data', () => {
 			.send({tagIds: [tag.id]})
 			.expect(200);
 
-		// The password is asked again first.
 		await owner.agent.post('/data-exports').send({}).expect(400);
 		const refused = await owner.agent.post('/data-exports').send({password: 'example-wrong-password'}).expect(401);
 		expect(refused.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
@@ -158,7 +155,6 @@ describe('Export all data', () => {
 		expect(Object.keys(files).sort()).toEqual(['wisp-data.json', 'wisp-transactions.csv']);
 		const csv = files['wisp-transactions.csv'];
 		expect(csv).toContain(`"Winter tyres, ""both""","Example car"`);
-		// Text a spreadsheet would run as a formula starts with an apostrophe.
 		expect(csv).toContain(`"'=Example Bakery"`);
 		const data = JSON.parse(files['wisp-data.json']);
 		expect(data.account).toMatchObject({
@@ -181,12 +177,10 @@ describe('Export all data', () => {
 		});
 		expect(JSON.stringify(data)).not.toMatch(/password|twoFactor|providerSessionId|importReminderToken/i);
 
-		// Another account can neither see nor download it.
 		expect((await other.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 		await other.agent.get(`/data-exports/${ready.id}/file`).expect(404);
 		await request(httpServer).get(`/data-exports/${ready.id}/file`).expect(401);
 
-		// The CSV imports into a fresh account as the same accounts, with the same rows and totals and the text as it was.
 		await importFile(other.agent, Buffer.from(csv, 'utf8'));
 		const reimported = await transactionsOf(other.agent);
 		expect(byAccount(reimported)).toEqual(byAccount(imported));
@@ -195,7 +189,6 @@ describe('Export all data', () => {
 		expect(descriptions(reimported)).toEqual(descriptions(imported));
 		expect(descriptions(reimported)).toEqual(expect.arrayContaining(['=Example Bakery', '+Example Refund']));
 
-		// After 24 hours the file is gone.
 		const clock = app.get(Clock);
 		jest.spyOn(clock, 'now').mockReturnValue(new Date(new Date(ready.expiresAt!).getTime() + 1));
 		await owner.agent.get(`/data-exports/${ready.id}/file`).expect(404);
@@ -220,7 +213,6 @@ describe('Export all data', () => {
 			),
 		);
 
-		// A row the AI could not place goes by the name the owner knows it by.
 		await app
 			.get(DataSource)
 			.getRepository(BankTransactionRow)

@@ -43,6 +43,7 @@
 - Share repeated setup mechanics and required record fields, not the inputs and assertions that explain a scenario. Keep dates, amounts, category states and ownership explicit when the behavior depends on them.
 - Keep a helper in its spec when only that spec uses it. Move it into `test/utils` or `test/fixtures` when multiple specs need the same contract; do not build generic repository or provider mocks around unrelated tests.
 - Split a spec along feature boundaries only when the resulting setup is clearer. Each API E2E file boots its own application and schema, so splitting is not a test-speed optimization.
+- A test of what a categorization sweep sends runs in its own spec file, so no other test's waiting rows are in the database.
 
 ## Web E2E against this API
 

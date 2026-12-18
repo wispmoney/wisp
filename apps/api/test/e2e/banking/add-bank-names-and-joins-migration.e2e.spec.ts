@@ -5,7 +5,7 @@ import {BankImport} from '@modules/file-import/bank-import.entity';
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddBankNamesAndJoins20261213090000';
 
@@ -79,7 +79,7 @@ describe('AddBankNamesAndJoins migration', () => {
 			expect(await runner.hasColumn('bank_accounts', 'bankName')).toBe(false);
 			expect(await runner.hasColumn('bank_imports', 'accountLastDays')).toBe(false);
 			expect(await runner.hasTable('bank_account_kept_apart')).toBe(false);
-			const fingerprints = await tableFingerprinter(
+			const fingerprints = await fingerprinterOverPreMigrationColumns(
 				runner,
 				['bank_accounts', 'bank_connections', 'bank_transactions', 'bank_imports'],
 				['bankName', 'accountLastDays'],
@@ -103,7 +103,6 @@ describe('AddBankNamesAndJoins migration', () => {
 						{bankAccountId: fromConnection.id, date: '2026-03-09'},
 						{bankAccountId: builtIn.id, date: '2026-03-20'},
 					].sort((a, b) => a.bankAccountId.localeCompare(b.bankAccountId)),
-					// One account's last day is the import's own.
 					[oneAccount.id]: [],
 				},
 			};
@@ -138,7 +137,6 @@ describe('AddBankNamesAndJoins migration', () => {
 	});
 });
 
-/** How many `bank_accounts` and `bank_imports` rows `work` updates, counted by triggers the caller's transaction rolls back. */
 async function countWrites(runner: QueryRunner, work: () => Promise<void>): Promise<number> {
 	await runner.query(`CREATE TABLE "migration_test_writes" ("id" uuid)`);
 	await runner.query(

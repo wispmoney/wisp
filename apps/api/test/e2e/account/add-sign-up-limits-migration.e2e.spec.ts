@@ -7,7 +7,6 @@ import {MAILPIT_API_URL} from '../../utils/email-utils';
 const MIGRATION_NAME = 'AddSignUpLimits20261202120000';
 const TABLES = ['accounts', 'operator_settings', 'sign_up_days'];
 
-/** Columns with their types, defaults and nullability, and the constraints, as the database describes them. */
 async function schemaOf(runner: QueryRunner) {
 	const columns = await runner.query(
 		`SELECT table_name, column_name, data_type, character_maximum_length, column_default, is_nullable

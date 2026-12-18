@@ -97,7 +97,6 @@ describe('Brave search budgets', () => {
 		return {id, agent};
 	}
 
-	/** Imports one card payment for each merchant, so each one is its own lookup. */
 	async function importMerchants(agent: TestAgent, iban: string, names: readonly string[]): Promise<void> {
 		const entries = names.map((info, index) => ({
 			amount: '10.00',
@@ -179,7 +178,6 @@ describe('Brave search budgets', () => {
 	it("starts no further model call in a free account's job once free spend reaches the pool, and lets the rest wait for the next credit period", async () => {
 		setToday('2026-07-15');
 		const {id, agent} = await createAccount();
-		// The first call's spend takes free accounts to the pool.
 		create.mockImplementationOnce((async (request: MessageCreateParamsNonStreaming) => {
 			await usageRecords.insert({
 				accountId: id,

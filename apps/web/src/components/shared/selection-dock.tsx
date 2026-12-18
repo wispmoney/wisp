@@ -7,19 +7,11 @@ import {cn} from '@/utils/cn';
 import {TextAction} from './text-action';
 
 type SelectionSummary = {
-  /** How many rows are picked: "3 selected", "All 576 selected". */
   label: string;
-  /** What the picked rows add up to, or a limit they are over; left out when neither is known. */
   detail?: string | null;
-  /** The next wider selection (every row shown, then every row that matches), while there is one. */
   selectMore?: {label: string; onSelect: () => void} | null;
 };
 
-/**
- * The actions for the rows picked in a list, docked under it in place of the list's footer. Where the list has a rail
- * (`lg` up) the dock also says what is picked and clears it; narrower, a `SelectionLine` at the top of the list does
- * that and the dock holds the actions alone, spread across the screen.
- */
 export function SelectionDock({
   'aria-label': ariaLabel,
   summary,
@@ -59,10 +51,6 @@ export function SelectionDock({
   );
 }
 
-/**
- * What is picked, on one line that takes the list header's place while rows are being picked on a screen too narrow
- * for the dock to say it: the count and total, the next wider selection and Done.
- */
 export function SelectionLine({
   summary,
   onDone,

@@ -21,7 +21,6 @@ describe('Period spending', () => {
 		fixtures = new BankingFixtures(app);
 	});
 
-	/** An owner whose account's transactions were last fetched completely through `fetchedThrough`. */
 	async function ownerWith(rows: ReturnType<typeof bookedRow>[], fetchedThrough = AS_OF) {
 		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update({id: owner.bankAccount.id}, {transactionsFetchedThrough: fetchedThrough});
@@ -32,11 +31,9 @@ describe('Period spending', () => {
 	}
 
 	const HISTORY = [
-		// History starts mid-September 2025, so October 2025 is its first complete month.
 		bookedRow('2025-09-10', '-5.00', {category: 'GROCERIES'}),
 		bookedRow('2025-10-10', '-40.00', {category: 'GROCERIES'}),
 		bookedRow('2025-10-25', '-60.00', {category: 'GROCERIES'}),
-		// Older than the six months usual counts.
 		bookedRow('2026-03-05', '-999.00', {category: 'TRAVEL'}),
 		...USUAL_MONTHS.flatMap((month) => [
 			bookedRow(`${month}-05`, '-30.00', {category: 'GROCERIES'}),
@@ -57,7 +54,6 @@ describe('Period spending', () => {
 			bookedRow('2026-10-06', '3.00', {category: 'REFUND'}),
 			bookedRow('2026-10-07', '-4.00', {category: null}),
 			bookedRow('2026-10-08', '2000.00', {category: 'INCOME'}),
-			// Neither a left-out row nor an own transfer counts, nor a day after the given one.
 			bookedRow('2026-10-09', '-100.00', {category: 'HEALTH', leftOutOfTotals: true}),
 			bookedRow('2026-10-09', '-100.00', {category: null, ownTransferEvidence: 'IBAN'}),
 			bookedRow('2026-10-19', '-1000.00', {category: 'GROCERIES'}),
@@ -105,7 +101,6 @@ describe('Period spending', () => {
 					previous: '0.00',
 					lastYear: '0.00',
 				},
-				// What a month holds of either says nothing about the next.
 				{
 					category: 'UNCATEGORIZED',
 					count: 1,
@@ -144,7 +139,6 @@ describe('Period spending', () => {
 			comparisons: {
 				usual: {periods: ['2026-03-01', ...USUAL_MONTHS.slice(0, 5).map((month) => `${month}-01`)]},
 				previous: {periods: ['2026-08-01']},
-				// History starts on 10 September 2025, so that month is not whole.
 				lastYear: null,
 			},
 			total: {spending: '700.00', usual: '199.83', previous: '40.00', lastYear: null},
@@ -155,7 +149,6 @@ describe('Period spending', () => {
 			through: '2026-09-20',
 			total: {spending: '690.00', previous: '30.00'},
 		});
-		// Nothing of October is in yet, so there is nothing to compare.
 		expect(await read(OCTOBER)).toMatchObject({
 			through: null,
 			lastCoveredDay: '2026-09-20',
@@ -166,7 +159,6 @@ describe('Period spending', () => {
 
 	it('leaves a month with missing days out of usual, and compares it with nothing', async () => {
 		const {read, bankAccount} = await ownerWith(HISTORY);
-		// A reconnect whose bank sent nothing between 6 and 9 August.
 		await fixtures.bankAccounts.update(
 			{id: bankAccount.id},
 			{syncCoveredFrom: '2026-08-10', syncCoveredThrough: AS_OF},
@@ -186,7 +178,6 @@ describe('Period spending', () => {
 			total: {usual: null, previous: null, lastYear: null},
 		});
 
-		// The data stops on 20 August, after the same gap.
 		await fixtures.bankAccounts.update(
 			{id: bankAccount.id},
 			{syncCoveredThrough: '2026-08-20', transactionsFetchedThrough: '2026-08-20'},
@@ -201,7 +192,6 @@ describe('Period spending', () => {
 		const {read, bankAccount} = await ownerWith(
 			HISTORY.filter(({bookingDate}) => bookingDate! < '2026-04-20' || bookingDate! >= '2026-06-05'),
 		);
-		// A reconnect whose bank sent nothing between 5 April and 5 June.
 		await fixtures.bankAccounts.update(
 			{id: bankAccount.id},
 			{syncCoveredFrom: '2026-06-05', syncCoveredThrough: AS_OF},
@@ -245,7 +235,6 @@ describe('Period spending', () => {
 			comparisons: {usual: {periods: ['2022-01-01', '2023-01-01']}},
 			total: {spending: '330.00', usual: '180.00'},
 		});
-		// 2022 is the only complete year before 2023: one is not usual, but it is the previous one.
 		expect(await read({interval: 'year', period: '2023-01-01', asOf: AS_OF})).toMatchObject({
 			through: '2023-12-31',
 			comparisons: {usual: null},

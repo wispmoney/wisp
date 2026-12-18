@@ -69,12 +69,10 @@ describe('bank logo delivery', () => {
 		expect([...(await sharp(image.body).raw().toBuffer()).subarray(0, 4)]).toEqual([0, 20, 90, 255]);
 		await agent.get(METADATA).expect(200);
 		expect(fetchImage).toHaveBeenCalledTimes(1);
-		// An evicted derivative is rebuilt from the registered source, at the same immutable URL.
 		const hash = metadata.body.url.split('/').at(-1);
 		await app.get<Redis>(REDIS).del(`bank-logo:colour-v2:${hash}`);
 		await agent.get(metadata.body.url).expect(200);
 		expect(fetchImage).toHaveBeenCalledTimes(2);
-		// The picker lists live; logo sources come from the shared country catalog, downloaded once.
 		expect(getAspsps.mock.calls.map(([country]) => country)).toEqual([undefined, 'XX']);
 		const bad = await agent.get(metadata.body.url.replace(/[0-9a-f]{64}/, 'f'.repeat(64))).expect(404);
 		expect(bad.headers['cache-control']).toBeUndefined();

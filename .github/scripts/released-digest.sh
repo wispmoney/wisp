@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Print the digest a public GHCR image tag points at, so later steps can pull exactly that image.
-#
-#   released-digest.sh wispmoney/api main
 set -euo pipefail
 repo=$1 tag=$2
 token=$(curl -fsS -m 30 "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r .token)

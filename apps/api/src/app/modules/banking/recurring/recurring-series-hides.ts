@@ -4,10 +4,6 @@ import type {Account} from '@modules/account/account.entity';
 
 import type {BankAccount} from '../bank-account.entity';
 
-/**
- * Hides keep following their payments when rows of the account are removed: each removed row's id is replaced by the
- * row standing in for it, or dropped when none does. Runs in the caller's transaction, locking the hides it changes.
- */
 export async function replaceHiddenSeriesPayments(
 	manager: EntityManager,
 	ownerId: Account['id'],

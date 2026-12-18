@@ -12,7 +12,6 @@ const ONE_OFFS = '/bank-transactions/one-off-purchases';
 const AS_OF = '2026-10-18';
 const YEAR_OF_MONTHS = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'];
 
-/** `count` purchases of 11.00, 12.00, ... spread over the months, each at a payee of its own so none recurs. */
 const smallPurchases = (count: number) =>
 	Array.from({length: count}, (_, index) =>
 		bookedRow(
@@ -46,14 +45,12 @@ describe('One-off purchases', () => {
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const other = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.createTransactions(bankAccount, [
-			// 95 purchases up to 105.00; with the five below, the top 5% of 100 are exactly those five.
 			...smallPurchases(95),
 			bookedRow('2026-02-10', '-900.00', named('Example Furniture')),
 			bookedRow('2026-09-10', '-300.00', named('Example Cycles')),
 			bookedRow('2026-10-02', '-250.00', named('Example Cameras')),
 			bookedRow('2026-10-03', '-400.00', named('Example Travel')),
 			bookedRow('2026-10-04', '-120.00', named('Example Garden')),
-			// Older than the 12 months: they neither raise the bar nor show.
 			...Array.from({length: 20}, (_, day) =>
 				bookedRow(`2025-10-${String((day % 15) + 1).padStart(2, '0')}`, '-5000.00', named(`Older Shop ${day}`)),
 			),
@@ -101,7 +98,6 @@ describe('One-off purchases', () => {
 		];
 		await fixtures.createTransactions(bankAccount, [
 			...rent,
-			// A membership that ended in August, then a day there at about its price.
 			...['2026-04', '2026-05', '2026-06', '2026-07', '2026-08'].map((month) =>
 				bookedRow(`${month}-03`, '-900.00', {...named('Example Gym'), category: 'HEALTH'}),
 			),
@@ -110,7 +106,6 @@ describe('One-off purchases', () => {
 				category: 'HEALTH',
 				transactionStatus: 'PDNG',
 			}),
-			// Pending near the bill's next day: a small bill's payee, at nearly twice its price.
 			...['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((month) =>
 				bookedRow(`${month}-01`, '-4.00', {...named('Example Papers'), category: 'SERVICES'}),
 			),
@@ -124,19 +119,16 @@ describe('One-off purchases', () => {
 				category: 'HOUSING_AND_UTILITIES',
 				transactionStatus: 'PDNG',
 			}),
-			// Bought from the payee of a bill, at another price than the bill's.
 			bookedRow('2026-10-17', '-4000.00', {
 				...named('Example Housing'),
 				category: 'SHOPPING',
 				transactionStatus: 'PDNG',
 			}),
-			// At about its price, days after the bill was paid.
 			bookedRow('2026-10-12', '-1700.00', {
 				...named('Example Housing'),
 				category: 'SHOPPING',
 				transactionStatus: 'PDNG',
 			}),
-			// At the bill's price, from another payee and in another currency.
 			bookedRow('2026-10-15', '-1500.00', {
 				...named('Example Carpenter'),
 				category: 'SHOPPING',
@@ -158,7 +150,6 @@ describe('One-off purchases', () => {
 			bookedRow('2026-10-09', '-50.00', {...named('Example Salon'), category: 'NEEDS_REVIEW'}),
 		]);
 
-		// Far fewer than 60 purchases, so no bar: the biggest show.
 		expect(names(await read(agent, {interval: 'month', period: '2026-10-01', limit: 10}))).toEqual([
 			'Example Housing',
 			'Example Housing',

@@ -27,17 +27,13 @@ const buttonVariants = cva(
       size: {
         default: 'h-8 px-3',
         sm: 'h-7 px-2.5',
-        // Keeps a heading's line; on touch the target reaches past it.
         heading: 'justify-end -mr-1.5 h-5 px-1.5 max-sm:-my-3 pointer-coarse:-my-3',
         wrapping: 'h-auto min-h-7 px-2 text-left whitespace-normal',
-        // A period as a title that opens the others, as wide as the longest month so what is beside it stays put.
         period: 'h-8 w-[11.5em] min-w-0 gap-1 px-1.5 text-body',
-        // A word of a sentence: it keeps the line's height, and its target reaches past it.
         inline:
           'relative -mx-1 min-h-0! min-w-0! gap-0.5 rounded-sm px-1 font-normal text-foreground after:absolute after:-inset-x-1 after:-inset-y-3 data-[state=open]:bg-accent',
         icon: 'size-8',
         corner: 'size-9',
-        // A phone bar's way back, its chevron as large as a sub-page's.
         back: 'size-11 focus-visible:-outline-offset-2 [&_svg]:size-6',
         cornerSheet: 'size-11',
         chip: 'h-8 min-w-0 gap-1.5 rounded-r-none pr-1.5 pl-2.5 font-normal',

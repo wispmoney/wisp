@@ -18,10 +18,6 @@ import {createVerifiedAccount} from './auth-utils';
 import {MAILPIT_API_URL} from './email-utils';
 import {waitFor} from './wait-utils';
 
-/**
- * A real verified owner with one empty bank account; transaction history stays with the scenario. A base currency
- * passed here counts as one the owner chose.
- */
 export async function createBankingOwner(
 	app: INestApplication,
 	{baseCurrency}: {baseCurrency: Account['baseCurrency']},
@@ -36,7 +32,6 @@ export async function createBankingOwner(
 	return {owner, agent: fresh.agent, connection, bankAccount};
 }
 
-/** What a mocked transaction fetch resolves to: these rows, plus how many unreadable rows the provider sent. */
 export function fetchedTransactions(
 	transactions: EnableBankingTransaction[],
 	unparseableCount = 0,
@@ -44,7 +39,6 @@ export function fetchedTransactions(
 	return {transactions, unparseableCount};
 }
 
-/** The pending provider deletes whose decrypted reference is `reference`. */
 export async function pendingProviderDeletes(
 	app: INestApplication,
 	reference: string,
@@ -59,10 +53,6 @@ export async function pendingProviderDeletes(
 		.map(({reference: _encrypted, ...row}) => row);
 }
 
-/**
- * Runs one pending provider delete sweep through the real queue and worker, with the clock `ahead` milliseconds on: by
- * default just past a new row's first wait.
- */
 export async function sweepPendingProviderDeletes(
 	app: INestApplication,
 	ahead = CONSENT_REVOCATION_TIMEOUT_MS + 1_000,

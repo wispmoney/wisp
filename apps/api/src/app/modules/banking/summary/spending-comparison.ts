@@ -27,7 +27,6 @@ import {
 	periodEndIn,
 } from './calendar';
 
-/** The first days of the periods each comparison averages, oldest first; null without that comparison. */
 export type ComparisonPeriods = Record<SpendingComparison, string[] | null>;
 
 export const NO_COMPARISONS: ComparisonPeriods = {usual: null, previous: null, lastYear: null};
@@ -36,7 +35,6 @@ export function periodEnd(start: string, interval: CashFlowInterval, calendar: C
 	return addDays(nextPeriodStart(start, interval, calendar), -1);
 }
 
-/** The last day of a period that its data covers; null when it covers none. */
 export function countedThrough(start: string, end: string, coveredDays: readonly DateRange[]): string | null {
 	const last = coveredDays.findLast((range) => range.from <= end && start <= range.to);
 	if (!last) return null;
@@ -48,10 +46,6 @@ export function periodCoverage(start: string, end: string, coveredDays: readonly
 	return coveredDays.some((range) => range.from <= end && start <= range.to) ? 'part' : 'none';
 }
 
-/**
- * Over but missing days before its last covered one: its total is of fewer days than those it would be held against. A
- * period that still runs keeps its comparison, as its missing days may yet come in.
- */
 export function hasGap(
 	{start, end, through, asOf}: {start: string; end: string; through: string; asOf: string},
 	coveredDays: readonly DateRange[],
@@ -70,10 +64,6 @@ export function lastYearStart(start: string, grid: PeriodGrid): string | null {
 	return grid.startOf(lastDayOfCalendarMonth(addMonths(start.slice(0, 7), -12)));
 }
 
-/**
- * The newest `limit` periods before `start` that one run of covered days holds whole, however long ago, as their first
- * days, oldest first.
- */
 export function completePeriodsBefore(
 	start: string,
 	grid: PeriodGrid,
@@ -134,18 +124,14 @@ function sameMonthAndDayIn(earlier: string, grid: PeriodGrid, through: string): 
 	return dateOfDay(target, Math.min(dayOfMonth(through, calendar), monthLength(target, calendar)), calendar);
 }
 
-/** A period, the days of it that count, and the earlier periods it is compared with. */
 export type ComparedPeriod = {
 	interval: PeriodInterval;
 	grid: PeriodGrid;
 	start: string;
 	end: string;
-	/** The last day counted; null when no data reaches the period. */
 	through: string | null;
-	/** Over and covered to its last day, so it is compared with whole periods rather than through the same day. */
 	ended: boolean;
 	periods: ComparisonPeriods;
-	/** The first day to read: the earliest compared period's, or its own. */
 	from: string;
 };
 
@@ -169,12 +155,10 @@ export function comparedStarts(periods: ComparisonPeriods): Set<string> {
 	return new Set(SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []));
 }
 
-/** Whether a day of an earlier period counts against the period: any, or up to the same day while it runs. */
 export function isCompared({grid, through, ended}: ComparedPeriod, date: string): boolean {
 	return ended || (through !== null && date <= sameDayIn(grid.startOf(date), grid, through));
 }
 
-/** Spending by key: in the period, and by first day in the earlier ones it is compared with. */
 export function addUpSpending<K>(
 	period: ComparedPeriod,
 	rows: ReadonlyArray<{key: K; date: string; cents: bigint}>,
@@ -195,7 +179,6 @@ export function addUpSpending<K>(
 	return {current, earlier};
 }
 
-/** Averages what each comparison's periods spent, from their spending by first day. */
 export function compareSpending(
 	spending: bigint,
 	periods: ComparisonPeriods,

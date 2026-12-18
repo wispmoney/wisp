@@ -39,14 +39,11 @@ import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {registeredRoutes} from '../../utils/registered-routes';
 import {CROSS_ACCOUNT_CALLS, CrossAccountCall, PUSH_KEYS, SeededOwner, layoutFile} from './cross-account-routes';
 
-// Every feature a route can sit behind is on, so each route reaches its ownership check.
 enableFileImportMapperE2e();
 enableMerchantLogosE2e();
 enableWebPushE2e();
-// Replaced before the app starts, so no test reaches a model.
 const mapLayout = jest.spyOn(LayoutMapper.prototype, 'mapLayout');
 
-/** The rows each table holds for one account, `$1`; a new table needs an entry or a place in `SHARED_TABLES`. */
 const OWNED_ROWS: Record<string, string> = {
 	accounts: 't.id = $1',
 	personal_access_tokens: 't."accountId" = $1',
@@ -80,11 +77,6 @@ const OWNED_ROWS: Record<string, string> = {
 	bank_account_join_undo_rows: 't."undoId" IN (SELECT id FROM bank_account_join_undos WHERE "accountId" = $1)',
 	data_exports: 't."accountId" = $1',
 };
-/**
- * Tables no account owns: exchange rates, logos (shared by every merchant with that domain), the operator's settings
- * and log of control changes (read only by operator routes), the daily sign-up counts, the anonymous tally of deleted
- * accounts, real-user speed samples, provider references still to delete (read by no route) and TypeORM's own.
- */
 const SHARED_TABLES = [
 	'account_tallies',
 	'bank_transaction_fx_rates',
@@ -182,7 +174,6 @@ describe('Cross-account access', () => {
 
 	afterAll(() => jest.restoreAllMocks());
 
-	/** One verified owner with a row in every table it can own, its names marked with `label`. */
 	async function seedOwner(label: string): Promise<Owner> {
 		const fresh = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const agent = fresh.agent;
@@ -210,7 +201,6 @@ describe('Cross-account access', () => {
 			.send({bankName: `${label} Example Bank`, country: 'NL', fileTypes: ['csv']})
 			.expect(204);
 
-		// A synced bank with a sync run and its balances.
 		const connection = await fixtures.createConnection(account, {aspspName: `${label} Example Bank`});
 		const bankAccount = await fixtures.createBankAccount(connection, {name: `${label} Example Account`});
 		await fixtures.createBalances(bankAccount, await fixtures.createSyncRun(connection), [{}]);
@@ -219,7 +209,6 @@ describe('Cross-account access', () => {
 			bookedRow('2026-10-01', '-12.00', {description: `${label} Example Shop`}),
 		);
 
-		// An imported statement with a monthly payment, and two rows of it kept for the owner to answer.
 		const imported = (
 			await agent
 				.post('/bank-imports')
@@ -293,7 +282,6 @@ describe('Cross-account access', () => {
 			}),
 		]);
 
-		// A saved layout from one column-mapper answer, and an answer still waiting to be confirmed.
 		const propose = (description: string) =>
 			agent
 				.post('/bank-imports/layout-proposals')
@@ -322,7 +310,6 @@ describe('Cross-account access', () => {
 			costUsd: '0.003000000',
 		});
 
-		// The monthly payment as a hidden recurring series, and an answer about two histories.
 		const recurring = (await agent.get('/recurring-series?asOf=2026-10-18').expect(200)).body;
 		const seriesKey: string = recurring.expenses.series.find(({name}: {name: string}) => name.includes(label)).key;
 		await agent.patch(`/recurring-series/${seriesKey}/hidden`).send({hidden: true}).expect(204);
@@ -332,7 +319,6 @@ describe('Cross-account access', () => {
 			newerTransactionIds: [transaction.id],
 		});
 
-		// A note and a tag on the first imported payment.
 		const tagId: string = (
 			await agent
 				.post('/tags')
@@ -348,7 +334,6 @@ describe('Cross-account access', () => {
 			.send({note: `${label} example note about the gym`})
 			.expect(200);
 
-		// A correction the owner can undo.
 		const undoId: string = (
 			await agent
 				.patch('/bank-transactions/bulk-left-out-of-totals')
@@ -367,7 +352,6 @@ describe('Cross-account access', () => {
 			[joinUndoId, transaction.id],
 		);
 
-		// The gym's merchant with a logo of its own domain.
 		await settle();
 		const merchantGroupId: string = (await agent.get('/merchants').expect(200)).body.merchants.find(
 			({name}: {name: string}) => name.includes(`${label} Example Gym`),
@@ -388,7 +372,6 @@ describe('Cross-account access', () => {
 				{status: 'IDENTIFIED', domain: logo.domain, domainConfident: true, logoId: logo.id},
 			);
 
-		// An "Export all data" file, built.
 		const exportId: string = (
 			await agent.post('/data-exports').send({password: fresh.credentials.password}).expect(202)
 		).body.id;
@@ -424,7 +407,6 @@ describe('Cross-account access', () => {
 		};
 	}
 
-	/** Waits until no queue has a job running or waiting, so background work has finished writing. */
 	async function settle() {
 		const names = Object.entries(queues)
 			.filter(([name]) => name.endsWith('_QUEUE'))
@@ -453,7 +435,6 @@ describe('Cross-account access', () => {
 		return rows;
 	}
 
-	/** Every string a stored row holds, at any depth of its JSON. */
 	function stringsOf(row: string): string[] {
 		const strings: string[] = [];
 		const walk = (value: unknown) => {
@@ -465,7 +446,6 @@ describe('Cross-account access', () => {
 		return strings;
 	}
 
-	/** The other owner's request, signed in again first when an earlier call ended its session. */
 	async function send(call: CrossAccountCall) {
 		const method = call.route.split(' ')[0] as 'get' | 'post' | 'put' | 'patch' | 'delete' | 'head';
 		const sent = call.request(owner, other);

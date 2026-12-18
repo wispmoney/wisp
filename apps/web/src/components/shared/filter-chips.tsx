@@ -6,33 +6,17 @@ import {ScrollArea, ScrollBar} from '@/components/ui/scroll-area';
 
 import {FilterPanel} from './filter-menu';
 
-/** One filter in force, or an order other than the list's own. */
 export type FilterChip = {
-  /** One per filter, whatever its value: the chip keeps its place, and its open panel, while the value changes. */
   key: string;
   icon?: LucideIcon;
-  /** What the chip shows: its value, or the first of several and how many more ("Groceries +2"). */
   label: string;
-  /** Every value, for the tooltip and the buttons' names; the label unless given. */
   full?: string;
-  /** What the buttons' names call it ("Remove filter: Groceries"): `filter` unless given. */
   noun?: string;
-  /** The panel that edits it; a chip without one can only be removed. */
   panel?: Parameters<typeof FilterPanel>[0]['item'];
-  /**
-   * False for a filter with nothing set, whose chip shows only while its panel is open: a filter emptied from its
-   * chip keeps the panel under the hand, and the chip goes when the panel closes.
-   */
   inForce?: boolean;
   onRemove: () => void;
 };
 
-/**
- * What narrows or orders a list, as chips: the value opens that filter's panel, the × removes it. A chip without a
- * panel shows its value as plain text. Unless `wrap`, they
- * keep one line that scrolls sideways: ten filters never push the rows off a phone's screen, and a list that narrows
- * never rewraps them and moves the rows under them. A chip cut short shows every value on hover.
- */
 export function FilterChips({
   'aria-label': ariaLabel,
   chips,
@@ -44,11 +28,8 @@ export function FilterChips({
 }: {
   'aria-label': string;
   chips: FilterChip[];
-  /** Removes every chip; offered once there are two. */
   onClear: () => void;
-  /** The closing button of a chip's panel on a phone (see `FilterPanel`). */
   confirmLabel: string;
-  /** Wrapped onto as many lines as they need, where the list never narrows under them. */
   wrap?: boolean;
   testId?: string;
   panelTestId?: string;
@@ -107,7 +88,6 @@ export function FilterChips({
                   </Button>
                 </FilterPanel>
               ) : (
-                // The value button's box without its hover or press, so it doesn't pass for one.
                 <span
                   className={buttonVariants({
                     variant: 'ghost',
@@ -144,7 +124,6 @@ export function FilterChips({
 
   if (wrap) return list;
   return (
-    // The padding keeps focus outlines whole and the overlay scrollbar off the chips.
     <ScrollArea className='-mx-1 -mt-1 -mb-3 min-w-0 flex-1 mask-r-from-[calc(100%-2rem)] has-focus-visible:mask-none [&>[data-radix-scroll-area-viewport]]:overscroll-x-contain'>
       {list}
       <ScrollBar orientation='horizontal' />

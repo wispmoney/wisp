@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Move an image tag forward to the image built from a commit on the checked-out history.
-#
-#   move-tag.sh <owner>/<app> <tag> <commit>       # CI: point :main at this run's tested commit
-#   move-tag.sh <owner>/<app> <tag> <source tag>   # release: point :release where :main points
-#
-# Retags ghcr.io/<owner>/<app>:sha-<commit> as <tag> (no rebuild). The tag only moves forward:
-# it is kept when it already points at a newer commit, and an image built from a commit off this
-# history (or without a revision label) fails. An absent tag is created. The commit must be on
-# the checked-out history (main), so a source tag pointing elsewhere is never released.
-# Needs full git history and a registry login.
 set -Eeuo pipefail
 shopt -s inherit_errexit
 

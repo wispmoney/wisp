@@ -7,7 +7,7 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 describe('StoreSkippedCategorizationStatus migration', () => {
 	it('stores rows skipped with AI categorization off as SKIPPED, leaves real failures and other data alone, writes nothing on a rerun, and reverts', async () => {
@@ -53,11 +53,11 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 					return {category, categoryStatus, categoryLastError};
 				}),
 			);
-		// xmin changes on every write to a row, so an unchanged xmin proves a rerun left the rows alone.
+		// xmin changes on every write to a row.
 		const rowVersions = () =>
 			dataSource.query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<unknown[]>;
 		const before = await rows();
-		const fingerprints = await tableFingerprinter(
+		const fingerprints = await fingerprinterOverPreMigrationColumns(
 			dataSource,
 			['accounts', 'bank_accounts', 'bank_connections', 'bank_history_changes', 'bank_transactions'],
 			['categoryStatus', 'categoryLastError'],

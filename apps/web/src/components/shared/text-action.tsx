@@ -4,11 +4,8 @@ import {Button, type ButtonProps} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
 
 type TextActionProps = Omit<ButtonProps, 'variant' | 'size'> & {
-  /** Deletes or revokes what its row is about. */
   destructive?: boolean;
-  /** Keeps a short label on its row's right edge, where a touch target is wider than the label. */
   atEnd?: boolean;
-  /** `wrapping` lets a long label take several lines. */
   size?: 'sm' | 'wrapping';
 };
 

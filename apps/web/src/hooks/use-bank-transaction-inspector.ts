@@ -6,18 +6,12 @@ import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    /**
-     * History index of the entry where the details first showed: a row opened from the list, or a link from another
-     * page. Rows opened beside it and links inside its details carry it on. 0 marks the list changed beside the
-     * details, which Close keeps.
-     */
     transactionOpenedAt?: number;
   }
 }
 
 type Shown = {index: number; view: string};
 
-/** Link options that open another row's details beside the same list: Close still returns to that list. */
 export const besideList = (transactionId: string) => ({
   search: <Search extends object>(prev: Search) => ({...prev, transactionId}),
   state: (prev: HistoryState) => ({transactionOpenedAt: prev.transactionOpenedAt}),
@@ -27,11 +21,6 @@ export const besideList = (transactionId: string) => ({
 const viewOf = (search: Record<string, unknown>) =>
   hashKey([{...search, transactionId: undefined}]);
 
-/**
- * Opens a row's details and closes them. Close returns to the entry before the details first showed (the list a row
- * was opened from, or the page a link came from), past rows opened since; once the list itself changed beside the
- * details, Close keeps that list and leaves the details in place.
- */
 export function useBankTransactionInspector() {
   const navigate = useNavigate({from: '/transactions/'});
   const router = useRouter();
@@ -48,7 +37,6 @@ export function useBankTransactionInspector() {
       return;
     }
     shownRef.current ??= {index, view};
-    // Marked in the entry itself, so Close does the same after a reload or a return through history too.
     const {location: current} = router.history;
     if (current.state.transactionOpenedAt === undefined)
       router.history.replace(current.href, {
@@ -63,7 +51,6 @@ export function useBankTransactionInspector() {
     transactionTriggerRef.current = trigger;
     keepInPlace(trigger);
     const {state} = router.history.location;
-    // A row opened while another is open beside the list keeps that one's opener, so Close returns to the list.
     const opener = isOpen ? state.transactionOpenedAt : state.__TSR_index + 1;
     void navigate({
       resetScroll: false,
@@ -81,7 +68,6 @@ export function useBankTransactionInspector() {
     keepRowInView('main [data-testid^="bank-transaction-row-"]', trigger);
     const openedAt = state.transactionOpenedAt ?? 0;
     if (openedAt > 0) {
-      // Return to the entry before the details first showed, then restore focus once its trap is gone.
       const unsubscribe = router.subscribe('onResolved', () => {
         unsubscribe();
         pendingCloseRef.current = null;

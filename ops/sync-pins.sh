@@ -1,17 +1,7 @@
 #!/usr/bin/env bash
-# Copy image-pin bumps for the installed production Compose files from main.
-#
-#   sync-pins.sh   # as root, run by wisp-sync-pins.service before every deploy
-#
-# A file is replaced only when every changed line is a tag@digest `image:` line for the same
-# image, major version and variant that moves forward (a higher version, or a rebuild of the
-# same tag), where the new digest is the one Docker Hub currently serves for the new tag.
-# Anything else, including a downgrade, waits for `sudo ops/install.sh production`.
-# Exits 1 once per new pending change (and once when main has been unreachable for 6 hours),
-# so the host's failure alert fires once instead of every run.
 set -Eeuo pipefail
 umask 022
-# The PIN pattern is the security boundary; keep its character ranges ASCII-only.
+# Outside the C locale, regex character ranges can match non-ASCII characters.
 export LC_ALL=C
 
 REPO_URL=https://github.com/wispmoney/wisp
@@ -21,16 +11,15 @@ STATE=${STATE_DIRECTORY:-/var/lib/wisp-sync-pins}
 declare -A FILES=(
     [ops/production.compose.yml]=${SYNC_PINS_ETC:-/etc/wisp/compose}/production.compose.yml
 )
+# README.md, "Production": why PIN stays ASCII-only.
 PIN='^( +)image: ([a-z0-9._/-]+):([A-Za-z0-9._-]+)@(sha256:[0-9a-f]{64})$'
 
 log() { echo "wisp-sync-pins: $*"; }
 
 suffix() { [[ $1 == *-* ]] && echo "${1#*-}"; }
 
-# Version part of a tag: v1.104.1-trixie -> 1.104.1
 version() { local v=${1#v}; echo "${v%%-*}"; }
 
-# Digest Docker Hub serves for image:tag right now. Other registries are not supported.
 current_digest() {
     local repo=$1 token
     [[ ${repo%%/*} != *[.:]* || $repo != */* ]] || return 1
@@ -43,7 +32,6 @@ current_digest() {
         tr -d '\r' | awk 'tolower($1) == "docker-content-digest:" { print $2 }'
 }
 
-# Succeeds when the only differences are forward pin moves of the same image, major and variant.
 pin_only_change() {
     local -a old new
     local i indent image tag digest new_tag new_digest
@@ -57,17 +45,14 @@ pin_only_change() {
         [[ ${new[i]} =~ $PIN ]] || return 1
         [[ ${BASH_REMATCH[1]} == "$indent" && ${BASH_REMATCH[2]} == "$image" ]] || return 1
         new_tag=${BASH_REMATCH[3]} new_digest=${BASH_REMATCH[4]}
-        # Same major version and same variant suffix (e.g. -trixie never becomes -alpine).
         [[ ${tag%%[.-]*} == "${new_tag%%[.-]*}" ]] || return 1
         [[ $(suffix "$tag") == "$(suffix "$new_tag")" ]] || return 1
-        # Only forward: a higher version, or a rebuild of the same tag.
         if [[ $new_tag == "$tag" ]]; then
             [[ $new_digest != "$digest" ]] || return 1
         else
             [[ $(version "$tag") != "$(version "$new_tag")" ]] || return 1
             [[ $(printf '%s\n' "$(version "$tag")" "$(version "$new_tag")" | sort -V | tail -1) == "$(version "$new_tag")" ]] || return 1
         fi
-        # The tag text alone proves nothing: the digest must be what Docker Hub serves for it now.
         [[ $(current_digest "$image" "$new_tag") == "$new_digest" ]] || return 1
     done
 }
@@ -85,14 +70,12 @@ fetch() {
     fi
     local path
     for path in "${!FILES[@]}"; do
-        # Worst case stays far below the unit's TimeoutStartSec, so failures reach the state logic.
         curl --fail --silent --show-error --max-time 15 --retry 1 --max-filesize 1M --output "$tmp/${path##*/}" "$SOURCE/$path" || return 1
     done
 }
 
 if ! fetch; then
     log 'could not fetch the Compose files from main; nothing changed'
-    # Alert once when main has been unreachable for 6 hours; brief outages stay quiet.
     if [[ ! -e $STATE/last-fetch ]]; then
         touch "$STATE/last-fetch"
         exit 0

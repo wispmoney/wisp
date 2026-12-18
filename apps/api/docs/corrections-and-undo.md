@@ -6,6 +6,7 @@ Constraints behind `src/app/modules/banking/corrections/` and the undo of a join
 
 - Every correction, undo and owner edit of rows (note, tags, leaving out, own transfer, a tag merge or delete) locks the owner's account row before any transaction row, so they run one after another. A follow-up is planned under that lock: planned earlier, two overlapping saves would each miss the other's choice.
 - The lock is `FOR NO KEY UPDATE`: a sync inserting rows that reference the account holds a key share lock, which `FOR UPDATE` would wait for.
+- A tag merge locks the rows carrying the merged tag before both tags, the order a row's tag write takes them, then locks those rows again to hold any an import tagged while it waited.
 - Undo takes the sync leases of the rows' banks, as a bulk category does, and answers 409 when a sync holds one too long. Undo checks the banks again once it has locked the rows: a retry may have recorded rows at another bank, or an account join moved one there, while it waited. It then starts again with that bank's lease too. The lock order stays leases, owner account row, transaction rows. The other corrections take none, so they don't wait for a running sync.
 
 ## Edits after a correction

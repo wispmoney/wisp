@@ -3,25 +3,18 @@ import * as React from 'react';
 
 import {cn} from '@/utils/cn';
 
-// Radix hides the native bar on every device and draws its own, which touch screens neither need nor drag. A touch
-// screen keeps a plain native scroller with its overlay bar instead. Read once: a device's primary pointer doesn't
-// change while a page is open, and switching later would remount everything inside.
+// Radix hides the native bar on every device and draws its own, which touch screens neither need nor drag.
 const COARSE_POINTER =
   typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
-/** Lets a horizontal `ScrollBar` inside a native scroller turn on its sideways scrolling. */
 const NativeScrollContext = React.createContext<((horizontal: boolean) => void) | null>(null);
 
 type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
   viewportProps?: React.ComponentProps<'div'> & Record<`data-${string}`, string | undefined>;
-  /** The vertical bar's own class and style, for an area whose bar must clear what is pinned over it. */
   scrollbarProps?: Pick<
     React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,
     'className' | 'style'
-  >; /**
-   * Sits inside a scroll area marked `data-scroll-outer`: while that one shows its own bar, this bar moves in beside it
-   * so both can be dragged. Bars of scroll areas further out don't move it.
-   */
+  >;
   nested?: boolean;
 };
 
@@ -60,8 +53,6 @@ const ScrollArea = React.forwardRef<
 });
 ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName;
 
-// The same shape as Radix's (root, viewport, a wrapper round the content) and the same viewport attribute, so styles
-// and code that reach the viewport or its wrapper work on either.
 const NativeScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
   (
     {
@@ -111,8 +102,7 @@ const ScrollBar = React.forwardRef<
       orientation={orientation}
       className={cn(
         'group/bar flex touch-none justify-end select-none',
-        // Radix sizes the thumb's cross axis from these variables; the bar sets them so the thumb widens inward from
-        // the edge while the bar is hovered or dragged, macOS-style, and its 10px hit strip stays the same.
+        // Radix sizes the thumb's cross axis from these variables.
         orientation === 'vertical' &&
           'w-2.5 py-px [--radix-scroll-area-thumb-width:0.375rem] hover:[--radix-scroll-area-thumb-width:0.625rem] active:[--radix-scroll-area-thumb-width:0.625rem]',
         orientation === 'horizontal' &&

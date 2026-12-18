@@ -98,8 +98,6 @@ describe('Joining imported accounts into synced ones', () => {
 
 	it('offers an imported account with the IBAN and currency of a newly synced one, joins it with the bank’s rows winning and the owner’s edits kept, keeps their shared import with the account left behind, and never offers a pair kept apart again', async () => {
 		const {owner, agent} = await createOwner();
-		// Before connecting the bank, the owner imports its statements, with another account's, and a Revolut export
-		// that names no IBAN.
 		const statement = (
 			await drop(
 				agent,
@@ -143,7 +141,6 @@ describe('Joining imported accounts into synced ones', () => {
 			.send({tagIds: [tag.id]})
 			.expect(200);
 
-		// Then connects both banks: their accounts as a first sync stores them, final for 9 March to 22 April.
 		const bank = await fixtures.createConnection(owner, {nextSyncAt: new Date('2030-01-01T00:00:00.000Z')});
 		const synced = await fixtures.createBankAccount(bank, {
 			iban: EXAMPLE_IBAN,
@@ -184,7 +181,6 @@ describe('Joining imported accounts into synced ones', () => {
 		);
 		expect(offered).toHaveLength(2);
 		expect(await candidatesOf(other.agent)).toEqual([]);
-		// Not answering changes nothing: both accounts stay, and so does the question.
 		expect(await rowsOf(importedId)).toHaveLength(3);
 		expect(await candidatesOf(agent)).toHaveLength(2);
 
@@ -198,8 +194,6 @@ describe('Joining imported accounts into synced ones', () => {
 			.expect(204);
 
 		expect(await fixtures.bankAccounts.findOneBy({id: importedId})).toBeNull();
-		// The bank's row stands in for the imported one and carries the owner's edits; the row from before sync
-		// covers anything moves over; the one the bank never sent on a final day goes, to be added back if wanted.
 		const joined = await rowsOf(synced.id);
 		expect(joined.map(({bookingDate, amount, importId}) => [bookingDate, amount, importId])).toEqual([
 			['2026-02-10', '-10.00000000', statement.id],
@@ -222,16 +216,13 @@ describe('Joining imported accounts into synced ones', () => {
 		expect(listed.find(({id}) => id === statement.id)!.accounts.map(({id}) => id)).toEqual(
 			expect.arrayContaining([synced.id, leftId]),
 		);
-		// The import still holds the other account's rows, so it stays filed with the imported files.
 		const files = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
 		expect(await imports.findOneByOrFail({id: statement.id})).toMatchObject({bankConnectionId: files.id});
 
-		// The pair kept apart stays apart, and is never offered again.
 		expect(await rowsOf(revolutImportedId)).toHaveLength(1);
 		expect(await rowsOf(revolutSynced.id)).toHaveLength(0);
 		expect(await candidatesOf(agent)).toEqual([]);
 
-		// Removing the bank later leaves the other account its import: its rows, closing balance and covered days.
 		await agent
 			.delete(`/bank-connections/${bank.id}`)
 			.set('Origin', ORIGIN)
@@ -255,7 +246,6 @@ describe('Joining imported accounts into synced ones', () => {
 	});
 
 	it('offers an imported account without an IBAN each synced account of its bank, currency and type that no IBAN match holds, keeps them all apart, or joins it into one, moving every row while sync covers none of its days', async () => {
-		// Owners each import a Revolut export, then connect Revolut with a current and a savings account in euros.
 		async function revolutOwner(more: Array<{name: string; cashAccountType: string}> = []) {
 			const {owner, agent} = await createOwner();
 			const imported = (
@@ -278,7 +268,6 @@ describe('Joining imported accounts into synced ones', () => {
 		}
 		const apart = await revolutOwner();
 		const {agent, imported, importedId, revolut, current: synced, savings} = await revolutOwner();
-		// A payment the bank already sent, weeks later.
 		await fixtures.createTransactions(synced, [bookedRow('2026-03-28', '-5.00')]);
 		const toCurrent = {importedAccountId: importedId, syncedAccountId: synced.id};
 		const toSavings = {importedAccountId: importedId, syncedAccountId: savings.id};
@@ -291,7 +280,6 @@ describe('Joining imported accounts into synced ones', () => {
 		);
 		expect(offered).toHaveLength(2);
 
-		// An imported savings account (one kept from a removed bank keeps its type) is offered only the savings account.
 		const typed = await revolutOwner([{name: 'Card', cashAccountType: 'CARD'}]);
 		await fixtures.bankAccounts.update({id: typed.importedId}, {cashAccountType: 'SVGS'});
 		expect(await candidatesOf(typed.agent)).toEqual([
@@ -302,7 +290,6 @@ describe('Joining imported accounts into synced ones', () => {
 			}),
 		]);
 
-		// A synced account another import matches by IBAN is offered by IBAN only, until that pair is kept apart.
 		const matched = await revolutOwner();
 		const statement = (
 			await drop(
@@ -318,7 +305,6 @@ describe('Joining imported accounts into synced ones', () => {
 				),
 			)
 		).body as BankImportSummary;
-		// The bank reports the IBAN the statement named once the import is stored.
 		await fixtures.bankAccounts.update({id: matched.current.id}, {iban: EXAMPLE_IBAN});
 		const byIban = {importedAccountId: statement.accounts[0].id, syncedAccountId: matched.current.id};
 		const fromRevolut = {importedAccountId: matched.importedId};
@@ -341,7 +327,6 @@ describe('Joining imported accounts into synced ones', () => {
 			]),
 		);
 
-		// Keeping both pairs apart stores both, and neither is offered again.
 		await apart.agent
 			.post(JOIN)
 			.set('Origin', ORIGIN)
@@ -366,7 +351,6 @@ describe('Joining imported accounts into synced ones', () => {
 		expect(await candidatesOf(apart.agent)).toEqual([]);
 		expect(await rowsOf(apart.importedId)).toHaveLength(3);
 
-		// One account joins one account only.
 		await agent
 			.post(JOIN)
 			.set('Origin', ORIGIN)
@@ -374,8 +358,6 @@ describe('Joining imported accounts into synced ones', () => {
 			.expect(400);
 		expect(await rowsOf(importedId)).toHaveLength(3);
 
-		// Joining it into the current account, with the savings pair unticked, joins it and stores no pair: the
-		// imported account is gone.
 		await agent
 			.post(JOIN)
 			.set('Origin', ORIGIN)
@@ -392,7 +374,6 @@ describe('Joining imported accounts into synced ones', () => {
 		]);
 		expect(new Set(joined.map(({stableIdentityKey}) => stableIdentityKey)).size).toBe(4);
 		expect(await rowsOf(savings.id)).toEqual([]);
-		// Its import now names only the bank's account, and goes with that bank.
 		expect(await imports.findOneByOrFail({id: imported.id})).toMatchObject({
 			bankAccountIds: [synced.id],
 			bankConnectionId: revolut.id,
@@ -438,7 +419,6 @@ describe('Joining imported accounts into synced ones', () => {
 		const second = {importedAccountId: exampleId, syncedAccountId: exampleSynced.id};
 		const third = {importedAccountId: otherId, syncedAccountId: otherSynced.id};
 		expect(await candidatesOf(agent)).toHaveLength(3);
-		// Another tab keeps the second pair apart while the first joins.
 		const writer = app.get(AccountHistoryWriterService);
 		const write = writer.write.bind(writer);
 		let writes = 0;
@@ -453,7 +433,6 @@ describe('Joining imported accounts into synced ones', () => {
 			}
 			return write(...args);
 		});
-		// The refresh after the first join fails too: the refusal is still the answer.
 		const refresh = jest
 			.spyOn(app.get(DerivedDataRefreshService), 'refresh')
 			.mockRejectedValue(new Error('refresh failed'));
