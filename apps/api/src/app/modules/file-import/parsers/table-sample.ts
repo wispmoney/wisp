@@ -109,7 +109,7 @@ function headerNamesDate(
 	return Array.from({length: columnCount}, (_, column) => column).some((column) => {
 		const filled = rows.map((row) => (row[column] ?? '').trim()).filter((cell) => cell !== '');
 		const dates = filled.filter((cell) => DATE_SHAPE.test(cell) || (workbook && SERIAL_DATE.test(cell))).length;
-		// Pending rows may say `offen` or `Ej bokfört` where the others have a date.
+		// CSV: pending rows may say `offen` or `Ej bokfört` where the others have a date.
 		return dates > 0 && dates * 2 >= filled.length && namesDate(header[column] ?? '');
 	});
 }
@@ -194,7 +194,7 @@ export function rowsOfTable(
 				(dayCountColumns.includes(column) && hasDateInDateColumn(cells))
 			);
 		});
-	// A workbook row ends at its last filled cell.
+	// XLSX: a workbook row ends at its last filled cell.
 	const cutShort = (cells: readonly string[]) =>
 		dateColumns.some(
 			(column) =>

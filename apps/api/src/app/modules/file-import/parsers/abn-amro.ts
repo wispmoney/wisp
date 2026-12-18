@@ -1,11 +1,11 @@
 import {ibanRemainder, isValidIban, normalizeIban} from '../../banking/own-transfer/iban';
 
-/** The BIC ABN AMRO writes as the header of each MT940 statement. */
+/** ABN AMRO: writes this BIC as the header of each MT940 statement. */
 export const ABN_AMRO_BIC = 'ABNANL2A';
 
 /**
- * The IBAN of an ABN AMRO account number, as ABN AMRO's own exports write it (no IBAN, up to 10 digits): `NL`,
- * the check digits, `ABNA` and the number padded to 10 digits.
+ * ABN AMRO: its own exports write an account number (no IBAN, up to 10 digits), whose IBAN is `NL`, the check digits,
+ * `ABNA` and the number padded to 10 digits.
  */
 export function abnAmroIban(accountNumber: string): string | null {
 	if (!/^\d{1,10}$/.test(accountNumber)) return null;
@@ -34,7 +34,7 @@ const SEPA_LABEL = /(?<=^|\s)(IBAN|BIC|Naam|Omschrijving|Kenmerk|Machtiging|Inca
 const NOT_PROVIDED = 'NOTPROVIDED';
 
 /**
- * The counterparty ABN AMRO writes into the description of its MT940 and TXT exports, in one of two shapes:
+ * ABN AMRO: writes the counterparty into the description of its MT940 and TXT exports, in one of two shapes:
  * `/TRTP/…/IBAN/…/NAME/…/REMI/…/EREF/…` (split on the known keys only, since a value may hold `/`), or
  * `SEPA …  IBAN: …  Naam: …  Omschrijving: …` (labels in any case, values with runs of spaces collapsed). Any other
  * text (card payments, bank fees) names no counterparty.
@@ -67,7 +67,7 @@ export function splitOnKeys(text: string, keys: RegExp, clean: (value: string) =
 	const values = new Map<string, string>();
 	for (const [index, match] of matches.entries()) {
 		const key = match[1].toUpperCase();
-		// The slash that closes a value opens the next key.
+		// ABN AMRO: the slash that closes a value opens the next key.
 		const end = matches[index + 1]?.index ?? text.length;
 		if (!values.has(key)) values.set(key, clean(text.slice(match.index + match[0].length, end)));
 	}

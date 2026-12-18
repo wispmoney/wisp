@@ -475,7 +475,7 @@ function bankNameOf(value: string | null): string | null {
 	return name || null;
 }
 
-/** A masked IBAN, compact or in blocks of four: two letters, two digits and 11 to 30 letters or digits. */
+/** IBAN: two letters, two digits and 11 to 30 letters or digits, compact or in blocks of four; here masked. */
 const MASKED_IBAN = /^[Aa]{2}99[Aa9]{11,30}$/;
 const MASKED_IBAN_IN_TEXT = /(?<![Aa9])[Aa]{2}99(?:(?: [Aa9]{4}){2,7}(?: [Aa9]{1,4})?|[Aa9]{11,30})(?![Aa9])/;
 const MASKED_ACCOUNT_NUMBER = /^9+$/;

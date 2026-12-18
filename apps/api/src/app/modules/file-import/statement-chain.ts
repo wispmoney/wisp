@@ -57,8 +57,8 @@ export function joinStatements(statements: readonly NormalizedStatement[]): Join
 }
 
 /**
- * Revolut's exports and ABN AMRO's TXT export list oldest first, and MT940 statement lines nearly always run from the
- * opening to the closing balance. CAMT, OFX and bank CSV files come in either order.
+ * Revolut: its exports list oldest first, as do ABN AMRO's TXT export and nearly all MT940 statements. CAMT, OFX and
+ * bank CSV files come in either order.
  */
 export const OLDEST_FIRST_FORMATS: ReadonlySet<StatementFormat> = new Set([
 	'revolutCsv',

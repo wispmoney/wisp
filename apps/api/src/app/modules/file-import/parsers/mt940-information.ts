@@ -3,9 +3,12 @@ import {DescriptionFields, splitOnKeys} from './abn-amro';
 
 export type InformationFields = DescriptionFields & {description: string | null};
 
-/** The German (DK) layout: a three-digit transaction code, then subfields `?nn`, `?` or another separator. */
+/**
+ * MT940: the German (DK) layout of `:86:` is a three-digit transaction code, then subfields `?nn`, `?` or another
+ * separator.
+ */
 const GERMAN_LAYOUT = /^\d{3}([^\p{L}\p{N}\s/.,:+\-'()])\d{2}/u;
-/** A purpose or name subfield this long is full, so the next one continues it without a space. */
+/** MT940: a German purpose or name subfield this long is full, so the next one continues it without a space. */
 const GERMAN_SUBFIELD_WIDTH = 27;
 const GERMAN_PURPOSE = /^(2\d|6[0-3])$/;
 const GERMAN_NAME = /^3[23]$/;
@@ -13,7 +16,10 @@ const GERMAN_POSTING_TEXT = '00';
 const GERMAN_ACCOUNT = '31';
 const SEPA_KEYWORD = /^(EREF|KREF|MREF|CRED|DEBT|SVWZ|ABWA|ABWE|COAM|OAMT|IBAN|BIC)\+/;
 
-/** The codes of the SWIFT-style layout (`/EREF/…/CNTP/…/REMI/…`), as the field guides of SWIFT and its banks name them. */
+/**
+ * MT940: the codes of the SWIFT-style layout (`/EREF/…/CNTP/…/REMI/…`), as the field guides of SWIFT and its banks
+ * name them.
+ */
 const SLASH_KEYS = [
 	'EREF',
 	'KREF',
@@ -47,7 +53,7 @@ const SLASH_KEY = new RegExp(`/(${SLASH_KEYS.join('|')})/`, 'g');
 const SLASH_START = new RegExp(`^/?(${SLASH_KEYS.join('|')})/`);
 const LEADING_ACCOUNT = /^([A-Z]{2}\d{2}[A-Z0-9]{11,30})(?:\s+(.*))?$/;
 /**
- * The Polish keywords that name the other party in free text, up to the next `;`: the payer of a credit (`OD:`,
+ * MT940: Polish keywords name the other party in free text, up to the next `;`: the payer of a credit (`OD:`,
  * `Nadawca:`) and the payee of a debit (`DLA:`, `Odbiorca:`). The other direction's keyword names the account holder.
  */
 const PARTY_KEYWORDS = {
@@ -57,7 +63,7 @@ const PARTY_KEYWORDS = {
 const NOT_PROVIDED = 'NOTPROVIDED';
 
 /**
- * The counterparty and text of an MT940 `:86:` field (its lines, the first without the tag) in one of the three
+ * MT940: the counterparty and text of an `:86:` field (its lines, the first without the tag) in one of the three
  * published layouts banks use:
  *
  * - German `?nn` subfields (DK): posting text in `?00`, purpose in `?20` to `?29` and `?60` to `?63` with SEPA
@@ -85,7 +91,7 @@ function germanFields(text: string, separator: string): InformationFields {
 		.slice(1)
 		.map((part) => ({code: part.slice(0, 2), value: part.slice(2)}));
 	const values = (pattern: RegExp) => subfields.filter(({code}) => pattern.test(code)).map(({value}) => value);
-	// A SEPA keyword starts a subfield of its own; any other subfield continues the element before it.
+	// MT940: a SEPA keyword starts a subfield of its own; any other subfield continues the element before it.
 	const elements: {keyword: string | null; subfields: string[]}[] = [];
 	for (const value of values(GERMAN_PURPOSE)) {
 		const keyword = SEPA_KEYWORD.exec(value)?.[1] ?? null;
@@ -125,9 +131,10 @@ function clean(text: string | null | undefined): string | null {
 function slashFields(text: string, credit: boolean): InformationFields {
 	const cleanValue = (value: string) => value.replace(/\/+$/, '').trim();
 	const values = splitOnKeys(text, SLASH_KEY, cleanValue);
-	// CNTP is account/BIC/name/city.
+	// MT940: CNTP is account/BIC/name/city.
 	const counterparty = values.get('CNTP')?.split('/') ?? [];
-	// Without a NAME code, the payer (credit) or payee (debit) code holds the name, then `?` and the city or account.
+	// MT940: without a NAME code, the payer (credit) or payee (debit) code holds the name, then `?` and the city or
+	// account.
 	const party = values
 		.get(credit ? 'ORDP' : 'BENM')
 		?.split('?')[0]
@@ -149,7 +156,7 @@ function slashFields(text: string, credit: boolean): InformationFields {
 	};
 }
 
-/** `/REMI/` holds the text, or `USTD//text` (unstructured) or `STRD/issuer type/reference` (structured). */
+/** MT940: `/REMI/` holds the text, or `USTD//text` (unstructured) or `STRD/issuer type/reference` (structured). */
 function remittance(value: string | undefined): string | null {
 	if (!value) return null;
 	const unstructured = /^USTD\/+(.*)$/s.exec(value);

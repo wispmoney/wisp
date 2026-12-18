@@ -6,10 +6,6 @@ export const namesNoAccount = (
 ): boolean =>
 	(layout.accountIban === undefined || layout.accountIbanMayBeBlank === true) && layout.accountIbanLine === undefined;
 
-/**
- * The bank CSV exports Wisp reads, each established from a public description and sample of the export (see
- * `test/fixtures/file-import/SOURCES.md`).
- */
 export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	{
 		id: 'ing-nl',
@@ -260,7 +256,8 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		encoding: 'windows-1252',
 		decimalMark: ',',
 		dateFormat: 'YYYY-MM-DD',
-		// The first column is the current account the card is paid from, not the card: the file names no account.
+		// Rabobank: the first column is the current account the card is paid from, not the card: the file names no
+		// account.
 		currency: {column: 1},
 		bookingDate: 7,
 		amount: {kind: 'signed', column: 8},
@@ -426,7 +423,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	{
 		id: 'asn-nl',
 		bank: 'ASN Bank',
-		// SNS and RegioBank accounts keep their bank codes under ASN Bank, in the same export.
+		// ASN Bank: SNS and RegioBank accounts keep their bank codes under ASN Bank, in the same export.
 		recognize: {columnCount: 19, accountBankCodes: ['ASNB', 'SNSB', 'RBRB']},
 		delimiter: ',',
 		quote: "'",
@@ -460,7 +457,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		currency: {fixed: 'EUR'},
 		amount: {kind: 'direction', column: 2, directionColumn: 3, debit: 'Debet', credit: 'Credit'},
 		counterpartyName: 4,
-		// The other party's BIC and IBAN in one cell.
+		// Triodos Bank: the other party's BIC and IBAN in one cell.
 		counterpartyIban: 5,
 		bankTransactionCode: 6,
 		description: [7],
@@ -503,7 +500,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		amount: {kind: 'signed', column: 14},
 		counterpartyName: 11,
 		counterpartyIban: 12,
-		// Info says "Umsatz vorgemerkt" on a payment not booked yet.
+		// Sparkasse: Info says "Umsatz vorgemerkt" on a payment not booked yet.
 		pendingColumn: 16,
 		description: [3, 4],
 	},
@@ -570,7 +567,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
 		dateFormat: 'DD.MM.YY',
-		// The first column is the card, not an account: the file names no account.
+		// Sparkasse: the first column is the card, not an account: the file names no account.
 		currency: {column: 7},
 		bookingDate: 2,
 		transactionDate: 1,
@@ -635,7 +632,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1252',
-		// Umsatzanzeige, the IBAN, account name, bank, customer, period, sort order and a note.
+		// ING: Umsatzanzeige, the IBAN, account name, bank, customer, period, sort order and a note.
 		skipBefore: 8,
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
@@ -665,7 +662,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1252',
-		// As `ing-de`, with a Saldo (balance) line after the period.
+		// ING: as `ing-de`, with a Saldo (balance) line after the period.
 		skipBefore: 9,
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
@@ -707,7 +704,8 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1252',
-		// The account and customer number (no IBAN), the period, the last balance and a note: the file names no account.
+		// Deutsche Bank: the account and customer number (no IBAN), the period, the last balance and a note: the file
+		// names no account.
 		skipBefore: 4,
 		skipAfter: 1,
 		decimalMark: ',',
@@ -760,7 +758,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
 		dateFormat: 'DD.MM.YYYY',
-		// The account of the product (Produkt) each row belongs to.
+		// Deutsche Bank: the account of the product (Produkt) each row belongs to.
 		accountIban: 4,
 		currency: {fixed: 'EUR'},
 		bookingDate: 0,
@@ -796,7 +794,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1252',
-		// Umsätze, the account's heading and line (with its IBAN), the period, the last balance and a note.
+		// Postbank: Umsätze, the account's heading and line (with its IBAN), the period, the last balance and a note.
 		skipBefore: 6,
 		skipAfter: 1,
 		decimalMark: ',',
@@ -861,7 +859,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
 		dateFormat: 'DD.MM.YYYY',
-		// The Auftraggeberkonto columns are the account holder's own account, in the file's name too.
+		// Commerzbank: the Auftraggeberkonto columns are the account holder's own account, in the file's name too.
 		accountIban: 8,
 		currency: {column: 5},
 		bookingDate: 0,
@@ -891,7 +889,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1252',
-		// The account and its IBAN, then the balance.
+		// DKB: the account and its IBAN, then the balance.
 		skipBefore: 2,
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
@@ -901,7 +899,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		bookingDate: 0,
 		valueDate: 1,
 		amount: {kind: 'signed', column: 8},
-		// The holder is the payer on money out and the payee on money in; the IBAN is the other party's.
+		// DKB: the holder is the payer on money out and the payee on money in; the IBAN is the other party's.
 		counterpartyName: {moneyIn: 3, moneyOut: 4},
 		counterpartyIban: 7,
 		pendingColumn: 2,
@@ -978,7 +976,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1252',
-		// The account's name and the period.
+		// comdirect: the account's name and the period.
 		skipBefore: 1,
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
@@ -987,7 +985,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		bookingDate: 0,
 		valueDate: 1,
 		amount: {kind: 'signed', column: 4},
-		// A payment not booked yet is dated "offen".
+		// comdirect: a payment not booked yet is dated "offen".
 		pendingColumn: 0,
 		description: [2, 3],
 	},
@@ -996,7 +994,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		bank: 'Targobank',
 		recognize: {columnCount: 7},
 		delimiter: ';',
-		// The account's IBAN is written in single quotes.
+		// Targobank: the account's IBAN is written in single quotes.
 		quote: "'",
 		encoding: 'windows-1252',
 		decimalMark: ',',
@@ -1015,7 +1013,8 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1252',
-		// The holder, the account number (no IBAN), a summary table of one row and its note: the file names no account.
+		// Sparda-Bank: the holder, the account number (no IBAN), a summary table of one row and its note: the file
+		// names no account.
 		skipBefore: 6,
 		skipAfter: 1,
 		decimalMark: ',',
@@ -1046,7 +1045,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	{
 		id: 'raiffeisen-at-elba',
 		bank: 'Raiffeisen Austria',
-		// ELBA's export has no header and names no account.
+		// Raiffeisen Austria: ELBA's export has no header and names no account.
 		recognize: {columnCount: 7},
 		delimiter: ';',
 		quote: '"',
@@ -1087,7 +1086,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
 		dateFormat: 'DD.MM.YYYY',
-		// The card number: one card per file.
+		// easybank: the card number: one card per file.
 		oneAccountColumn: 0,
 		description: [1],
 		bookingDate: 2,
@@ -1105,7 +1104,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
 		dateFormat: 'DD.MM.YYYY',
-		// An account number, not an IBAN: one account per file.
+		// ING Austria: an account number, not an IBAN: one account per file.
 		oneAccountColumn: 0,
 		description: [1],
 		bookingDate: 2,
@@ -1148,7 +1147,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	{
 		id: 'intesa-sanpaolo-it',
 		bank: 'Intesa Sanpaolo',
-		// The download Intesa calls Excel: text, with the search filters above the table.
+		// Intesa Sanpaolo: the download Intesa calls Excel: text, with the search filters above the table.
 		recognize: {
 			header: [
 				'Data',
@@ -1172,7 +1171,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		dateFormat: 'DD/MM/YYYY',
 		bookingDate: 0,
 		description: [1, 2],
-		// The account or card by its number, not an IBAN: one per file.
+		// Intesa Sanpaolo: the account or card by its number, not an IBAN: one per file.
 		oneAccountColumn: 3,
 		currency: {column: 6},
 		amount: {kind: 'signed', column: 7},
@@ -1196,7 +1195,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	{
 		id: 'unicredit-it-two-line-header',
 		bank: 'UniCredit',
-		// The account line and a header split over two lines are skipped.
+		// UniCredit: the account line and a header split over two lines are skipped.
 		recognize: {columnCount: 5},
 		skipBefore: 3,
 		delimiter: ';',
@@ -1215,7 +1214,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		id: 'unicredit-it-balances',
 		bank: 'UniCredit',
 		recognize: {header: ['Data registrazione', 'Data Valuta', 'Causale', 'Descrizione', 'Importo (EUR)']},
-		// The account and balance lines above the table, and the update time below it.
+		// UniCredit: the account and balance lines above the table, and the update time below it.
 		skipBefore: 3,
 		skipAfter: 1,
 		delimiter: ';',
@@ -1246,7 +1245,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		bookingDate: 0,
 		amount: {kind: 'debitCredit', debitColumn: 2, creditColumn: 1},
 		description: [3, 4],
-		// Stato says "Autorizzato" on a card payment not booked yet.
+		// FinecoBank: Stato says "Autorizzato" on a card payment not booked yet.
 		pendingColumn: 5,
 	},
 	{
@@ -1273,7 +1272,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		bank: 'FinecoBank',
 		recognize: {header: ['Data', 'Entrate', 'Uscite', 'Descrizione', 'Descrizione_Completa', 'Stato']},
 		source: 'xlsx',
-		// The account number, its holder, the period and a title: the file names no account.
+		// FinecoBank: the account number, its holder, the period and a title: the file names no account.
 		skipBefore: 4,
 		decimalMark: '.',
 		amountStyle: {thousandsSeparator: null},
@@ -1282,7 +1281,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		bookingDate: 0,
 		amount: {kind: 'debitCredit', debitColumn: 2, creditColumn: 1},
 		description: [3, 4],
-		// Stato says "Autorizzato" on a card payment not booked yet.
+		// FinecoBank: Stato says "Autorizzato" on a card payment not booked yet.
 		pendingColumn: 5,
 	},
 	{
@@ -1386,7 +1385,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
 		dateFormat: 'DD/MM/YYYY',
-		// The first column is the card, empty on a repayment row: the file names no account.
+		// KBC: the first column is the card, empty on a repayment row: the file names no account.
 		currency: {column: 8},
 		bookingDate: 4,
 		transactionDate: 3,
@@ -1419,7 +1418,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1252',
-		// The search filters, the last balance and its time.
+		// Belfius: the search filters, the last balance and its time.
 		skipBefore: 11,
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
@@ -1457,7 +1456,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: '.'},
 		dateFormat: 'DD/MM/YYYY',
-		// An account number, not an IBAN: one account per file.
+		// ING Belgium: an account number, not an IBAN: one account per file.
 		oneAccountColumn: 0,
 		currency: {column: 7},
 		bookingDate: 4,
@@ -1496,7 +1495,8 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		bookingDate: 1,
 		valueDate: 2,
 		amount: {kind: 'signed', column: 3},
-		// Tegenpartij holds the other party's IBAN on a transfer and the payment's kind on a card payment: not read.
+		// BNP Paribas Fortis: Tegenpartij holds the other party's IBAN on a transfer and the payment's kind on a card
+		// payment: not read.
 		counterpartyName: 8,
 		description: [9, 10],
 	},
@@ -1507,7 +1507,8 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1252',
-		// The account number (no IBAN), its type and currency, the date and the balance: the file names no account.
+		// La Banque Postale: the account number (no IBAN), its type and currency, the date and the balance: the file
+		// names no account.
 		skipBefore: 6,
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: ' '},
@@ -1524,17 +1525,17 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		delimiter: ';',
 		quote: '"',
 		encoding: 'windows-1250',
-		// The bank's address, the customer, the period, the filters, a note and the totals per currency: the file
-		// names no account.
+		// mBank: the bank's address, the customer, the period, the filters, a note and the totals per currency: the
+		// file names no account.
 		skipBefore: 17,
 		decimalMark: ',',
-		// Amounts end in their currency code (`-12,50 PLN`).
+		// mBank: amounts end in their currency code (`-12,50 PLN`).
 		amountStyle: {thousandsSeparator: ' '},
 		dateFormat: 'YYYY-MM-DD',
 		currency: {fixed: 'PLN'},
 		bookingDate: 0,
 		amount: {kind: 'signed', column: 4},
-		// A card payment not settled yet ends its description with this; the bank may still change or drop it.
+		// mBank: a card payment not settled yet ends its description with this; the bank may still change or drop it.
 		pendingSuffix: {column: 1, text: 'transakcja nierozliczona'},
 		description: [1],
 	},
@@ -1563,7 +1564,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		decimalMark: '.',
 		amountStyle: {thousandsSeparator: null},
 		dateFormat: 'DD/MM/YYYY',
-		// A sort code and account number, not an IBAN: one account per file.
+		// AIB: a sort code and account number, not an IBAN: one account per file.
 		oneAccountColumn: 0,
 		currency: {column: 8},
 		bookingDate: 1,
@@ -1583,7 +1584,8 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		decimalMark: ',',
 		amountStyle: {thousandsSeparator: ' '},
 		dateFormat: 'YYYY/MM/DD',
-		// Avsändare and Mottagare hold Swedish account numbers, the holder's on one side: the file names no account.
+		// Nordea: Avsändare and Mottagare hold Swedish account numbers, the holder's on one side: the file names no
+		// account.
 		currency: {column: 7},
 		bookingDate: 0,
 		amount: {kind: 'signed', column: 1},
@@ -1596,7 +1598,8 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		bank: 'Handelsbanken',
 		recognize: {header: ['Reskontradatum', 'Transaktionsdatum', 'Text', 'Belopp', 'Saldo']},
 		source: 'xlsx',
-		// The bank, the time of the export, the account, its kind and the period: the file names no account.
+		// Handelsbanken: the bank, the time of the export, the account, its kind and the period: the file names no
+		// account.
 		skipBefore: 5,
 		decimalMark: '.',
 		amountStyle: {thousandsSeparator: null},

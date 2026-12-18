@@ -64,7 +64,7 @@ function readRows(worksheet: Element, sharedStrings: readonly string[]): (XlsxCe
 			const column = reference ? columnIndex(reference[1]) : cells.length;
 			if (column < cells.length) throw new ParseRefusal('parse_failed');
 			const value = cellValue(cell, sharedStrings);
-			// Spreadsheet apps write formatting-only cells far to the right of the data.
+			// XLSX: spreadsheet apps write formatting-only cells far to the right of the data.
 			if (column >= MAX_LAYOUT_COLUMNS) {
 				if (value !== null) throw new ParseRefusal('parse_failed');
 				continue;
@@ -89,7 +89,7 @@ function cellValue(cell: Element, sharedStrings: readonly string[]): XlsxCell | 
 	}
 	if (type === 'str') return {type: 'string', value};
 	if (type === 'n') return {type: 'number', value};
-	// Booleans, errors and ISO dates never appear in a statement export.
+	// XLSX: boolean, error and ISO date cells never appear in a statement export.
 	throw new ParseRefusal('parse_failed');
 }
 
@@ -98,7 +98,7 @@ function readSharedStrings(table: Element | undefined): string[] {
 	return children(table, 'si').map(richText);
 }
 
-/** The text of a string item: its own `t`, or the `t` of each run; phonetic hints are left out. */
+/** XLSX: a string item's text is its own `t`, or the `t` of each run; phonetic hints are left out. */
 function richText(item: Element | null): string {
 	const own = child(item, 't');
 	if (own) return own.textContent ?? '';
@@ -107,7 +107,7 @@ function richText(item: Element | null): string {
 		.join('');
 }
 
-/** A relationship's target as a zip entry name; targets are relative to `xl/` unless absolute. */
+/** XLSX: relationship targets are relative to `xl/` unless absolute. */
 function partPath(relationship: Element | undefined): string | null {
 	const target = relationship?.getAttribute('Target');
 	if (!target) return null;
@@ -121,7 +121,7 @@ function columnIndex(letters: string): number {
 	return index - 1;
 }
 
-/** A workbook part's root element; parts are UTF-8 XML. */
+/** XLSX: workbook parts are UTF-8 XML. */
 function readPart(content: Buffer): Element {
 	let xml: string;
 	try {
