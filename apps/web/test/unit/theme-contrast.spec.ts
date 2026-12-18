@@ -372,14 +372,22 @@ const CONTEXTS: Context[] = (['light', 'dark'] as const).flatMap((theme) => [
   {theme, wide: true},
 ]);
 const contextName = ({theme, wide}: Context) => `${theme} theme, ${wide ? 'desktop' : 'phone'}`;
-const GROUNDS = ['paper', 'surface', 'tint', 'row-hover', 'row-selected', 'row-selected-hover'];
+const GROUNDS = [
+  'paper',
+  'surface',
+  'tint',
+  'row-hover',
+  'row-selected',
+  'row-selected-hover',
+  'row-selected-press',
+];
 
 const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
   {fg: 'ink', on: GROUNDS, min: TEXT, job: 'text'},
   {fg: 'ink-soft', on: GROUNDS, min: TEXT, job: 'secondary text'},
   {
     fg: 'ink-quiet',
-    on: GROUNDS,
+    on: GROUNDS.filter((ground) => ground !== 'row-selected-press'),
     min: TEXT,
     job: 'second lines, captions and a disabled text button',
   },

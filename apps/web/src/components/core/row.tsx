@@ -28,7 +28,7 @@ export function Row({
       aria-current={selected || undefined}
       className={cn(
         'grid min-h-row w-full grid-cols-[minmax(0,1fr)_max-content] items-center gap-row-gap',
-        'row-surface cursor-pointer text-left font-text text-row text-ink tabular-nums disabled:cursor-default disabled:opacity-50',
+        'group/row row-surface cursor-pointer text-left font-text text-row text-ink tabular-nums disabled:cursor-default disabled:opacity-50',
         className,
       )}
       {...props}
@@ -38,7 +38,9 @@ export function Row({
         <span className='min-w-0'>
           <span className='block truncate'>{title}</span>
           {detail && (
-            <span className='mt-0.75 block truncate text-detail text-ink-quiet'>{detail}</span>
+            <span className='mt-0.75 block truncate text-detail text-ink-quiet group-[[aria-current=true]:active:enabled]/row:text-ink-soft'>
+              {detail}
+            </span>
           )}
         </span>
       </span>

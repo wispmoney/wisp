@@ -61,6 +61,12 @@ const paint = (property: keyof Painted, value: Themed) => ({
   lightWide: {[property]: value.lightWide},
   darkWide: {[property]: value.darkWide},
 });
+const TRANSPARENT: Themed = {
+  light: 'transparent',
+  dark: 'transparent',
+  lightWide: 'transparent',
+  darkWide: 'transparent',
+};
 const paints = (...painted: ReturnType<typeof paint>[]) =>
   painted.reduce(
     (all, one) => ({
@@ -89,6 +95,12 @@ export const COLOURS: Record<string, Themed> = {
     dark: '#2d2429',
     lightWide: '#eee4e8',
     darkWide: '#30272c',
+  },
+  'row-selected-press': {
+    light: '#e5d8dd',
+    dark: '#352d31',
+    lightWide: '#e6dbdf',
+    darkWide: '#392f35',
   },
   bone: {light: '#eae7e7', dark: '#252324', lightWide: '#ebe8e9', darkWide: '#292629'},
   spending: {light: '#c13360', dark: '#ff93ad', lightWide: '#c13360', darkWide: '#ff93ad'},
@@ -326,15 +338,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'icon',
       both: {width: 44, height: 44, borderRadius: '999px'},
       wide: {width: 36, height: 36, borderRadius: '8px'},
-      ...paints(
-        paint('backgroundColor', {
-          light: 'transparent',
-          dark: 'transparent',
-          lightWide: 'transparent',
-          darkWide: 'transparent',
-        }),
-        paint('color', INK),
-      ),
+      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', INK)),
     },
     {sample: 'icon', part: 'svg', both: {width: 21, height: 21}, wide: {width: 18, height: 18}},
     {sample: 'icon-hover', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
@@ -380,12 +384,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'row',
       both: {height: 64, columnGap: 12, fontSize: 15.36},
       wide: {height: 51, columnGap: 11, fontSize: 13.76},
-      ...paints(paint('color', INK), {
-        light: {backgroundColor: 'transparent'},
-        dark: {backgroundColor: 'transparent'},
-        lightWide: {backgroundColor: 'transparent'},
-        darkWide: {backgroundColor: 'transparent'},
-      }),
+      ...paints(paint('color', INK), paint('backgroundColor', TRANSPARENT)),
     },
     {
       sample: 'row',
@@ -415,12 +414,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'row-disabled',
       part: '::before',
-      ...paint('backgroundColor', {
-        light: 'transparent',
-        dark: 'transparent',
-        lightWide: 'transparent',
-        darkWide: 'transparent',
-      }),
+      ...paint('backgroundColor', TRANSPARENT),
     },
     {sample: 'row-disabled-open', both: {opacity: '0.5'}},
     {sample: 'row-disabled-open', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
@@ -429,6 +423,21 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'row-selected-hover',
       part: '::before',
       ...paint('backgroundColor', COLOURS['row-selected-hover']),
+    },
+    {
+      sample: 'row-selected-press',
+      part: '::before',
+      ...paint('backgroundColor', COLOURS['row-selected-press']),
+    },
+    {
+      sample: 'row-selected-press',
+      part: ':scope > span:first-child > span:not([aria-hidden]) > span:last-child',
+      ...paint('color', COLOURS['ink-soft']),
+    },
+    {
+      sample: 'row-selected-hover',
+      part: ':scope > span:first-child > span:not([aria-hidden]) > span:last-child',
+      ...paint('color', INK_QUIET),
     },
     {sample: 'row-incoming', part: ':scope > span:last-child', ...paint('color', COLOURS.positive)},
     {sample: 'row-long', both: {height: 64}, wide: {height: 51}},

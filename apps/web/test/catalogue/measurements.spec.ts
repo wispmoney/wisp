@@ -374,21 +374,23 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
-for (const width of [390, 1280]) {
-  for (const theme of ['light', 'dark'] as const) {
-    test.describe(`pressing on a touch screen, ${theme} theme at ${width}px`, () => {
-      test.use({viewport: {width, height: 900}, hasTouch: true, isMobile: true});
+const INPUTS = {touch: {hasTouch: true, isMobile: true}, mouse: {hasTouch: false, isMobile: false}};
 
-      // Headless Chromium never sets :active from synthetic touches.
-      test('every control draws its press; a disabled or waiting one draws none', async ({
-        page,
-      }) => {
-        await openCatalogue(page, theme);
-        const unanswered = await page
-          .locator('button:not([data-force]), a:not([data-force])')
-          .evaluateAll((controls) => {
-            const look = (control: Element) =>
-              [null, '::before', '::after']
+for (const [input, device] of Object.entries(INPUTS)) {
+  for (const width of [390, 1280]) {
+    for (const theme of ['light', 'dark'] as const) {
+      test.describe(`pressing by ${input}, ${theme} theme at ${width}px`, () => {
+        test.use({viewport: {width, height: 900}, ...device});
+
+        // Headless Chromium never sets :active from synthetic touches.
+        test('every control draws its press apart from rest and hover; a disabled or waiting one draws none', async ({
+          page,
+        }) => {
+          await openCatalogue(page, theme);
+          const unanswered = await page.locator('button, a').evaluateAll((controls, mouse) => {
+            const look = (control: Element, force: string) => {
+              control.setAttribute('data-force', force);
+              return [null, '::before', '::after']
                 .map((pseudo) => {
                   const style = getComputedStyle(control, pseudo);
                   return [style.scale, style.opacity, style.filter, style.backgroundColor].join(
@@ -396,20 +398,25 @@ for (const width of [390, 1280]) {
                   );
                 })
                 .join(' | ');
+            };
             return controls.flatMap((control) => {
               const name = (control as HTMLElement).dataset.sample ?? control.textContent?.trim();
+              const forced = control.getAttribute('data-force');
               const inert = control.matches(':disabled, [aria-disabled="true"]');
-              const atRest = look(control);
-              control.setAttribute('data-force', 'press');
-              const pressed = look(control);
-              control.removeAttribute('data-force');
-              if (inert && pressed !== atRest) return [`${name} reacts`];
-              if (!inert && pressed === atRest) return [`${name} shows no press`];
+              const atRest = look(control, '');
+              const hovered = mouse ? look(control, 'hover') : atRest;
+              const pressed = look(control, mouse ? 'hover press' : 'press');
+              if (forced === null) control.removeAttribute('data-force');
+              else control.setAttribute('data-force', forced);
+              if (inert) return pressed !== atRest || hovered !== atRest ? [`${name} reacts`] : [];
+              if (pressed === atRest) return [`${name} shows no press`];
+              if (mouse && pressed === hovered) return [`${name} presses like it hovers`];
               return [];
             });
-          });
-        expect(unanswered).toEqual([]);
+          }, input === 'mouse');
+          expect(unanswered).toEqual([]);
+        });
       });
-    });
+    }
   }
 }

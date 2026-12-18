@@ -39,6 +39,7 @@ const COLOURS = [
   'row-hover',
   'row-selected',
   'row-selected-hover',
+  'row-selected-press',
   'bone',
   'spending',
   'usual',
@@ -556,6 +557,17 @@ export function Catalogue() {
             <Row
               data-sample='row-selected-hover'
               data-force='hover'
+              selected
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Open, pressed'>
+            <Row
+              data-sample='row-selected-press'
+              data-force='hover press'
               selected
               leading={<Mark icon={<ShoppingBasket />} />}
               title='Example Shop'

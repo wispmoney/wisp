@@ -249,6 +249,7 @@
   --color-row-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-paper));
   --color-row-selected: #f6e8ed;
   --color-row-selected-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-row-selected));
+  --color-row-selected-press: color-mix(in srgb, var(--color-ink) 8%, var(--color-row-selected));
   --color-bone: color-mix(in srgb, var(--color-ink-quiet) 14%, var(--color-paper));
   --color-spending: #c13360;
   --color-usual: #887782;
@@ -452,7 +453,7 @@
     --row-fill: var(--color-row-selected);
   }
   &[aria-current='true']:active:enabled {
-    --row-fill: var(--color-row-selected-hover);
+    --row-fill: var(--color-row-selected-press);
   }
 }
 
