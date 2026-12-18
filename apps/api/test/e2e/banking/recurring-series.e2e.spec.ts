@@ -1478,6 +1478,11 @@ describe('RecurringSeries', () => {
 			expect(answer.payments.find(({series}) => series.name === 'Example Employer')?.series).toMatchObject({
 				direction: 'INCOME',
 			});
+			const earlier = await expected({asOf: '2027-01-20', from: '2027-01-20', to: '2027-02-10'});
+			expect(earlier.payments.map(({date, series}) => [date, series.name])).toContainEqual([
+				'2027-01-31',
+				'Example Power',
+			]);
 			const year = await expected({...range, to: '2028-02-01'});
 			expect(year.payments.map(({date, series}) => [date, series.name])).toContainEqual([
 				'2028-01-31',

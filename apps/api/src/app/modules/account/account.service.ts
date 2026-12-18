@@ -67,8 +67,8 @@ export class AccountService {
 		return result.affected === 1;
 	}
 
-	emailExists(email: Account['email']): Promise<boolean> {
-		return this.accountRepository.existsBy({email});
+	emailExists(email: Account['email'], repository = this.accountRepository): Promise<boolean> {
+		return repository.existsBy({email});
 	}
 
 	hashPassword(password: string): Promise<Account['password']> {

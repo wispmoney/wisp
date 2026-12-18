@@ -209,7 +209,8 @@ export class EmailVerifierService {
 				throw new BadRequestException(EMAIL_INVALID_TOKEN);
 			}
 
-			if (await this.accountService.emailExists(newEmail)) {
+			// On the lock's own connection: requests waiting on this lock hold the others.
+			if (await this.accountService.emailExists(newEmail, repository)) {
 				throw new BadRequestException(EMAIL_INVALID_TOKEN);
 			}
 			try {

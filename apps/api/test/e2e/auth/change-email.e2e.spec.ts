@@ -99,6 +99,33 @@ describe('AuthController - Change email', () => {
 		return agent.post('/auth/change-email/verify').set('Origin', webOrigin).send(body);
 	}
 
+	/** Holds the next confirmation inside its check of the address, under the account lock, until released. */
+	function pauseEmailCheck(accounts: AccountService) {
+		let entered!: () => void;
+		let release!: () => void;
+		const reached = new Promise<void>((resolve) => {
+			entered = resolve;
+		});
+		const released = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const emailExists = accounts.emailExists.bind(accounts);
+		const spy = jest.spyOn(accounts, 'emailExists').mockImplementationOnce(async (...args) => {
+			const exists = await emailExists(...args);
+			entered();
+			await released;
+			return exists;
+		});
+		return {
+			entered: reached,
+			release,
+			restore: () => {
+				release();
+				spy.mockRestore();
+			},
+		};
+	}
+
 	it('has no route that checks whether an address is taken', async () => {
 		await verifiedAgent.head(`/auth/change-email/check?email=${encodeURIComponent(existingEmail)}`).expect(404);
 	});
@@ -259,24 +286,10 @@ describe('AuthController - Change email', () => {
 			const account = await accounts.findByEmail(accountEmail);
 			expect(account).not.toBeNull();
 			const newerEmail = uniqueEmail();
-			let release!: () => void;
-			let entered!: () => void;
-			const enteredValidation = new Promise<void>((resolve) => {
-				entered = resolve;
-			});
-			const continueValidation = new Promise<void>((resolve) => {
-				release = resolve;
-			});
-			const emailExists = accounts.emailExists.bind(accounts);
-			const spy = jest.spyOn(accounts, 'emailExists').mockImplementationOnce(async (email) => {
-				const exists = await emailExists(email);
-				entered();
-				await continueValidation;
-				return exists;
-			});
+			const check = pauseEmailCheck(accounts);
 			try {
 				const confirming = verifier.verifyEmailChange(account!, token, newEmailAddress);
-				await enteredValidation;
+				await check.entered;
 				let requestCompleted = false;
 				const requesting = verifier
 					.requestEmailChange(account!, newerEmail, EMAIL_CHANGE_ACCOUNT_PASSWORD, undefined)
@@ -296,7 +309,7 @@ describe('AuthController - Change email', () => {
 					if (!requestCompleted && !waitingOnLock) await new Promise((resolve) => setTimeout(resolve, 10));
 				}
 				expect(requestCompleted || waitingOnLock).toBe(true);
-				release();
+				check.release();
 				await Promise.all([confirming, requesting]);
 				accountEmail = newEmailAddress;
 				const newerToken = await EmailUtils.getToken(newerEmail, mailpitApiUrl);
@@ -304,8 +317,7 @@ describe('AuthController - Change email', () => {
 				await expectAccountEmail(newerEmail);
 				accountEmail = newerEmail;
 			} finally {
-				release();
-				spy.mockRestore();
+				check.restore();
 			}
 		});
 
@@ -373,45 +385,31 @@ describe('AuthController - Change email', () => {
 		it('answers a cancel sent while a confirmation is checking the link once the change is made', async () => {
 			const app = getApp();
 			const accounts = app.get(AccountService);
-			const account = await accounts.findByEmail(accountEmail);
-			let release!: () => void;
-			let entered!: () => void;
-			const enteredValidation = new Promise<void>((resolve) => {
-				entered = resolve;
-			});
-			const continueValidation = new Promise<void>((resolve) => {
-				release = resolve;
-			});
-			const emailExists = accounts.emailExists.bind(accounts);
-			const spy = jest.spyOn(accounts, 'emailExists').mockImplementationOnce(async (email) => {
-				const exists = await emailExists(email);
-				entered();
-				await continueValidation;
-				return exists;
-			});
+			if (!httpServer.listening) await app.listen(0, '127.0.0.1');
+			const check = pauseEmailCheck(accounts);
 			try {
-				const confirming = app.get(EmailVerifierService).verifyEmailChange(account!, token, newEmailAddress);
-				await enteredValidation;
+				const confirming = verifyChange(agent, {token, email: newEmailAddress}).then(({status}) => status);
+				await check.entered;
 				const cancelling = agent
 					.delete('/auth/change-email')
 					.set('Origin', webOrigin)
-					.then(({status}) => status);
+					.then(async ({status}) => ({
+						status,
+						changed: (await accounts.findByEmail(newEmailAddress)) !== null,
+					}));
+				await waitFor(
+					() => lockWaits(app.get(DataSource)),
+					(waiting) => waiting === 1,
+				);
+				check.release();
 
-				expect(
-					await waitFor(
-						() => lockWaits(app.get(DataSource)),
-						(waiting) => waiting === 1,
-					),
-				).toBe(1);
-				release();
-				await confirming;
-				expect(await cancelling).toBe(204);
+				expect(await confirming).toBe(200);
+				expect(await cancelling).toEqual({status: 204, changed: true});
 				accountEmail = newEmailAddress;
-				await expectAccountEmail(newEmailAddress);
 				expect(await pendingChange(agent)).toBeNull();
 			} finally {
-				release();
-				spy.mockRestore();
+				check.restore();
+				await new Promise((resolve) => httpServer.close(resolve));
 			}
 		});
 

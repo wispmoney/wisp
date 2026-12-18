@@ -239,7 +239,7 @@ export class RecurringSeriesService {
 	): Promise<RecurringExpectedPayments | ScopedRecurringExpectedPayments> {
 		const days = toDayNumber(query.to) - toDayNumber(query.from) + 1;
 		if (days < 1 || days > RECURRING_EXPECTED_MAX_DAYS) throw new BadRequestException(RECURRING_EXPECTED_RANGE);
-		if (!scope) return this.readExpected(owner, query);
+		if (!scope) return this.readExpected(owner, query, {bankAccountIds: undefined, through: query.asOf});
 		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
 		const period = {start: null, end: query.asOf};
 		const {through} = report.count(period);
