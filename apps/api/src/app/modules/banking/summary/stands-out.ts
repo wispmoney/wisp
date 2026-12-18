@@ -1,7 +1,3 @@
-/**
- * Pure rules for what stands out on Home this month. Every limit is relative to the owner's own figures, never an amount
- * of money. Money is integer cents (`bigint`) throughout.
- */
 import {
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionCategory,
@@ -18,58 +14,39 @@ import type {PriceRun} from '../recurring/recurring-series-detection';
 import {averageCents, formatCents, parseCents} from './bank-transaction-summary';
 import {type Calendar, dateOfDay, dayOfMonth, monthLength, monthStart} from './calendar';
 
-/** With fewer complete months than this, no category is compared. */
 const MIN_COMPARED_MONTHS = 3;
 const MAX_ABOVE = 2;
 const MAX_BELOW = 1;
-/** Above: over the highest compared month by more than this, ... */
 const ABOVE_HIGHEST_PERCENT = 10n;
-/** ... over their average by at least this, ... */
 const ABOVE_AVERAGE_PERCENT = 25n;
-/** ... and by at least this share of the usual monthly spending. */
 const ABOVE_MONTHLY_PERCENT = 2n;
-/** Below: no claim before this day of the month, while a usual purchase may simply still come. */
 const BELOW_FROM_DAY = 20;
-/** Below: under the lowest compared month by more than this, ... */
 const BELOW_LOWEST_PERCENT = 10n;
-/** ... at most this share of the average, ... */
 const BELOW_AVERAGE_PERCENT = 50n;
-/** ... and only for a category whose average is at least this share of the usual monthly spending. */
 const BELOW_MONTHLY_PERCENT = 4n;
-/** How long a price rise and a new recurring payment stand out. */
 const PRICE_RISE_DAYS = 45;
 const NEW_SERIES_DAYS = 60;
 
 const NO_CATEGORY = new Set<BankTransactionCategoryFilterValue>(['REFUND', BANK_TRANSACTION_UNCATEGORIZED]);
 
-/** One day's spending of one category on one account. */
 export type CategoryDaySpending = {
 	month: string;
 	day: number;
 	category: BankTransactionCategoryFilterValue;
 	bankAccountId: string;
-	/** Whether a recurring bill claims it. */
 	recurring: boolean;
 	cents: bigint;
 };
 
 export type CategoryComparison = {
-	/** This month, `YYYY-MM`. */
 	month: string;
 	calendar: Calendar;
 	lastCoveredDay: string | null;
-	/** The complete months to compare with. */
 	months: readonly string[];
-	/** The days each account's data covers. */
 	accounts: ReadonlyMap<string, readonly DateRange[]>;
 	spending: readonly CategoryDaySpending[];
 };
 
-/**
- * The categories far above or below the same days of the owner's own earlier months, largest gap first. Recurring
- * payments are left out, so a bill a few days early or late makes no line. Uncategorized spending could belong to any
- * category: a claim has to hold with it counted in, so months the AI has not reached yet don't look low.
- */
 export function findCategoriesStandingOut({
 	month,
 	calendar,
@@ -114,7 +91,6 @@ export function findCategoriesStandingOut({
 			continue;
 		}
 
-		// An account this category is usually paid from may be behind the others: compare up to the day it has reached.
 		const payers = new Set(
 			rows.filter((row) => months.includes(row.month)).map(({bankAccountId}) => bankAccountId),
 		);
@@ -168,7 +144,6 @@ function coveredDaysFromMonthStart(
 		: monthLength(month, calendar);
 }
 
-/** How far the price on `asOf` is above the lowest one before it, counting only prices of the last `PRICE_RISE_DAYS`. */
 export function recentPriceRise(history: readonly PriceRun[], asOf: string): PriceChangeWithin | null {
 	const runs = history.filter((run) => run.from <= asOf);
 	const from = addDays(asOf, -PRICE_RISE_DAYS);
@@ -184,7 +159,6 @@ export function isFirstPaidRecently(firstDate: string, asOf: string): boolean {
 	return firstDate >= addDays(asOf, -NEW_SERIES_DAYS) && firstDate <= asOf;
 }
 
-/** The lines to show, most telling kind first. */
 export function pickStandsOut({
 	categories,
 	priceRises,

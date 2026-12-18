@@ -67,7 +67,6 @@ export class BankTransactionPaginationQueryDto implements NonNullable<BankTransa
 }
 
 export class BankTransactionSortQueryDto implements NonNullable<BankTransactionsQuery['sort']> {
-	// Older clients sort by `bookingDate`.
 	@Transform(({value}: {value: unknown}) => (value === 'bookingDate' ? 'date' : value))
 	@IsIn(BANK_TRANSACTION_SORT_FIELDS)
 	by: BankTransactionSortField;
@@ -177,19 +176,16 @@ export class BankTransactionFilterQueryDto implements BankTransactionFilter {
 	@MaxLength(BANK_TRANSACTION_SEARCH_MAX_LENGTH)
 	incomeSource?: string;
 
-	/** Only the rows the review counts count as uncategorized; sent as `true`. */
 	@IsOptional()
 	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
 	@IsIn([true])
 	uncategorized?: true;
 
-	/** Older links' name for `uncategorized`. */
 	@IsOptional()
 	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
 	@IsIn([true])
 	needsAttention?: true;
 
-	/** Only the rows the review counts count as waiting; sent as `true`. */
 	@IsOptional()
 	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
 	@IsIn([true])

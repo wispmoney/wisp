@@ -1,4 +1,3 @@
-/** Only static messages may cross the tool boundary. */
 export class ToolReadError extends Error {
 	constructor(status: number) {
 		const messages: Record<number, string> = {

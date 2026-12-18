@@ -111,7 +111,6 @@ export class BankTransactionController {
 		@CurrentAccount() account: Account,
 		@Query() {scope, asOf, ...query}: ScopableTransactionsQueryDto,
 	): Promise<BankTransactionsResponse | ScopedBankTransactionsResponse> {
-		// Validation requires `asOf` beside a scope.
 		if (scope && asOf) return this.bankTransactionService.findScoped(account, query, scope, asOf);
 		return this.bankTransactionService.findAll(account.id, query);
 	}
@@ -127,7 +126,6 @@ export class BankTransactionController {
 		return this.bankTransactionSummaryService.getTotals(account, query);
 	}
 
-	/** The Transactions list's filter as Wisp's own CSV, downloaded as a file. */
 	@Get('export')
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
 	async exportCsv(

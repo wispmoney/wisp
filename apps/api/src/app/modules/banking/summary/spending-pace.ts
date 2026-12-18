@@ -1,8 +1,3 @@
-/**
- * Pure spending-pace math: a month's spending added up day by day, against earlier months added up the same way. The
- * month summary and Home compare with the same usual months, the complete ones before it. Money is integer cents
- * (`bigint`) throughout and leaves through `formatCents`.
- */
 import {
 	type BaselineDay,
 	type BaselineTotal,
@@ -23,7 +18,6 @@ export type SpendingPaceInput = {
 	daysInMonth: number;
 	throughDay: number;
 	daily: DailyCents;
-	/** Earlier months to compare with, each with its own length so shorter months stop at their last day. */
 	baseline: ReadonlyArray<{days: number; daily: DailyCents}>;
 };
 
@@ -44,7 +38,6 @@ export function buildSpendingPace(input: SpendingPaceInput): {daily: SpendingPac
 	return {daily, baseline};
 }
 
-/** Average and observed low-high band; callers supply at least one baseline month. */
 export function summarizeBaseline(totals: readonly bigint[]): BaselineTotal {
 	const hasBand = totals.length > 1;
 	return {
@@ -54,10 +47,6 @@ export function summarizeBaseline(totals: readonly bigint[]): BaselineTotal {
 	};
 }
 
-/**
- * The complete months the usual pace of `month` averages, oldest first: the newest `USUAL_PACE_MONTHS` before it that
- * one run of covered days holds whole, from the 1st to the last day, however long ago.
- */
 export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]): string[] {
 	return completePeriodsBefore(`${month}-01`, calendarGrid('month'), coveredDays, USUAL_PACE_MONTHS).map((start) =>
 		start.slice(0, 7),
@@ -66,7 +55,6 @@ export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]
 
 export type HomePaceInput = {
 	month: string;
-	/** Today, a day of `month`. */
 	asOf: string;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
@@ -75,10 +63,6 @@ export type HomePaceInput = {
 	calendar?: Calendar;
 };
 
-/**
- * Each earlier month is added up through the same day of the month. No usual pace while fewer than
- * `MIN_USUAL_PACE_MONTHS` complete months exist.
- */
 export function buildHomePace({
 	month,
 	asOf,
@@ -94,7 +78,6 @@ export function buildHomePace({
 } {
 	const monthDays = monthLength(month, calendar);
 	const start = monthStart(month, calendar);
-	// A last covered day before this month leaves none of it covered.
 	const throughDay = lastCoveredDay && lastCoveredDay >= start ? dayOfMonth(lastCoveredDay, calendar) : 0;
 	const pace = buildSpendingPace({
 		daysInMonth: monthDays,
@@ -124,7 +107,6 @@ export function buildHomePace({
 			months: [...months],
 			daily: pace.baseline,
 			byLastCoveredDay: throughDay === 0 ? formatCents(0n) : pace.baseline[throughDay - 1].average,
-			// Not the last point of the line, which leaves out the last days of months longer than this one.
 			month: formatCents(averageCents(usualTotals)),
 		},
 	};
