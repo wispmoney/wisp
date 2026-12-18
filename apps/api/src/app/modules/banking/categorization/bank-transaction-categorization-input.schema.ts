@@ -6,13 +6,7 @@ import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from '@core/queue/queue.cons
 import {BANK_TRANSACTION_DIRECTIONS, CREDIT_DEBIT_INDICATORS} from '../bank-transaction-direction';
 import {BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH} from './bank-transaction-categorization.constants';
 
-/**
- * The one definition of what Wisp sends the model about a transaction. It yields the TypeScript types, the fields the
- * provider serializes, the fields the input hash covers, and the JSON Schema of a request (`input` in
- * `providers/claude-categorization-contract.json`, written by `npm run contract:input`).
- */
-
-/** Longest text of one field. Lengths count UTF-16 code units, as zod and JavaScript do. */
+// Lengths count UTF-16 code units, as zod and JavaScript do.
 const MAX_FIELD_LENGTH = 8192;
 export const MAX_MANUAL_CATEGORY_EXAMPLES = 5;
 export const MAX_HISTORY_NOTE_LENGTH = 200;
@@ -32,10 +26,6 @@ const category = z.enum(BANK_TRANSACTION_CATEGORIES);
 
 const locationSchema = z.object({city: nullableText, region: nullableText, country: nullableText}).strict();
 
-/**
- * The fields of a transaction the model sees, in serialized order. The input hash covers the ones that can change what
- * the transaction is ({@link CATEGORIZATION_HASHED_FIELDS}).
- */
 const classifiedFields = {
 	transactionDate: nullableText,
 	bookingDate: nullableText,
@@ -94,46 +84,23 @@ const relatedMerchantSchema = z
 	})
 	.strict();
 
-/** Hints from the owner's bank and history. They are context for the model, never part of the input hash. */
 const hintFields = {
-	/** The bank that holds the owner's account and its country, which tell which local businesses are likely. */
 	ownerBank: ownerBankSchema.optional(),
-	/**
-	 * Every category the owner chose manually for the same merchant, most frequent first, with how often and the
-	 * amounts, currencies, dates and notes of their most recent choices. Only a hint for the model; never applied
-	 * without it.
-	 */
 	previousManualCategories: z.array(previousManualCategorySchema).max(BANK_TRANSACTION_CATEGORIES.length).optional(),
-	/**
-	 * Earlier completed payments to the same payee with exactly this amount and currency: the owner's picks newest
-	 * first, then the two oldest AI rows per category. Lets the model reuse a consistent payment's category, such as
-	 * monthly rent to a person.
-	 */
 	sameAmountPayments: z
 		.array(sameAmountPaymentSchema)
 		.min(MIN_SAME_AMOUNT_PAYMENTS)
 		.max(MAX_SAME_AMOUNT_MANUAL_PAYMENTS + MAX_SAME_AMOUNT_AI_PAYMENTS)
 		.optional(),
-	/**
-	 * Earlier categorized payments in either direction with the same counterparty (the same IBAN or merchant name)
-	 * within the months before this one, newest first per direction, leaving out those in `sameAmountPayments`.
-	 * Reveals recurring bills, refunds and money paid back.
-	 */
 	counterpartyHistory: z
 		.array(counterpartyHistoryEntrySchema)
 		.max(MAX_COUNTERPARTY_HISTORY_SAME_DIRECTION + MAX_COUNTERPARTY_HISTORY_OPPOSITE_DIRECTION)
 		.optional(),
-	/**
-	 * Only for a merchant without categorized history of its own: the merchant whose name starts this one's, with the
-	 * categories of its payments in the same direction within the months before this one. `sameAccount` payments left
-	 * the bank account this transaction is on. The two can be different businesses.
-	 */
 	relatedMerchant: relatedMerchantSchema.optional(),
 };
 
 const categorizationInputSchema = z.object({correlationId: text, ...classifiedFields, ...hintFields}).strict();
 
-/** The one web search query a call may run: sanitized merchant text, never identifiers, amounts or dates. */
 const searchQuerySchema = nonBlankText.max(BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH);
 
 export const MAX_MERCHANT_SEARCH_RESULTS = 5;
@@ -148,10 +115,6 @@ const merchantSearchResultSchema = z
 	})
 	.strict();
 
-/**
- * The top web results for a row group's code-built merchant query, sent beside the transactions in a second
- * categorizing call when the first one asked for a lookup.
- */
 const merchantSearchSchema = z
 	.object({
 		query: searchQuerySchema,
@@ -159,7 +122,6 @@ const merchantSearchSchema = z
 	})
 	.strict();
 
-/** Build it with `toBankTransactionCategorizationInput`, which normalizes the fields the hash and the model see. */
 export type BankTransactionCategorizationInput = z.infer<typeof categorizationInputSchema>;
 export type MerchantSearchResult = z.infer<typeof merchantSearchResultSchema>;
 export type MerchantSearch = z.infer<typeof merchantSearchSchema>;
@@ -171,28 +133,18 @@ export type CounterpartyHistoryEntry = z.infer<typeof counterpartyHistoryEntrySc
 
 type ClassifiedField = keyof typeof classifiedFields;
 
-/**
- * Fields that never change what a transaction is, so they stay out of the input hash: a pending payment that books
- * changes its dates, and a final amount can differ from a card hold. The hash keeps the amount's sign instead.
- */
 const UNHASHED_FIELDS: readonly ClassifiedField[] = ['transactionDate', 'bookingDate', 'valueDate'];
 
-/** The fields the input hash covers, in hashed order. `amount` is hashed as its sign only. */
 export const CATEGORIZATION_HASHED_FIELDS = (Object.keys(classifiedFields) as ClassifiedField[]).filter(
 	(field) => !UNHASHED_FIELDS.includes(field),
 );
 
-/**
- * The fields of `input` the model may see, in schema order, nested hints included: anything else is dropped, and so
- * are optional fields that are absent, null or empty.
- */
 export function toCategorizationRequestTransaction(
 	input: BankTransactionCategorizationInput,
 ): BankTransactionCategorizationInput {
 	return pickFields(categorizationInputSchema, input) as BankTransactionCategorizationInput;
 }
 
-/** The request limits, as stored under `input` in `providers/claude-categorization-contract.json`. */
 export function toInputContract() {
 	return {
 		input: {
