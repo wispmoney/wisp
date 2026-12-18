@@ -4,9 +4,10 @@ import {
 	type BankTransactionBreakdown,
 	type BankTransactionBreakdownPart,
 	type BankTransactionBreakdownPeriod,
+	type BankTransactionBreakdownQuery,
 	type BankTransactionCategory,
 	type DateRange,
-	type Scopable,
+	type PeriodScopable,
 	type ScopedBankTransactionBreakdown,
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
@@ -18,7 +19,7 @@ import type {BankTransactionBreakdownQueryDto} from '../api/dtos/bank-transactio
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
-import {formatCents, parseCents, periodStarts, periodWindows} from '../summary/bank-transaction-summary';
+import {formatCents, parseCents, periodStarts, periodWindows, windowsFrom} from '../summary/bank-transaction-summary';
 import {CALENDAR_MONTHS} from '../summary/calendar';
 import {type Report, countWindow} from '../summary/report-scope';
 import {
@@ -34,7 +35,7 @@ import {
 	selectPeriodStart,
 } from './bank-transaction-filters';
 import {MerchantSpendingService} from './merchant-spending.service';
-import {type ReportOwner, ReportScopeService, reportCalendar} from './report-scope.service';
+import {type ReportOwner, ReportScopeService, chartRange, reportCalendar} from './report-scope.service';
 
 type PartRow = {start: string; key: string; amount: string; count: number};
 type StoredRow = Omit<PartRow, 'key'> & {key: string | null; missingBaseAmount: number};
@@ -67,36 +68,40 @@ export class BankTransactionHistoryService {
 
 	async getBreakdown(
 		owner: ReportingOwner & ReportOwner,
-		query: BankTransactionBreakdownQueryDto & {scope?: undefined},
+		query: BankTransactionBreakdownQuery & {scope?: undefined},
 	): Promise<BankTransactionBreakdown>;
 	async getBreakdown(
 		owner: ReportingOwner & ReportOwner,
-		query: Scopable<BankTransactionBreakdownQueryDto>,
+		query: PeriodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>,
 	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown>;
 	async getBreakdown(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...query}: Scopable<BankTransactionBreakdownQueryDto>,
+		{scope, ...query}: PeriodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>,
 	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown> {
-		const {interval, from, to, asOf} = query;
-		const starts = periodStarts(interval, from, to, asOf, reportCalendar(owner, scope));
+		const {interval, by, asOf} = query;
+		const calendar = reportCalendar(owner, scope);
+		const {from, to, first} = chartRange(query, scope, calendar);
+		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_BREAKDOWN_RANGE);
-		if (!scope) return (await this.buildBreakdown(owner, query, starts, {from: starts[0], to})).breakdown;
+		const range = {interval, by, to, asOf};
+		if (!scope) return (await this.buildBreakdown(owner, range, starts, {from: starts[0], to})).breakdown;
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const description = report.describe({start: starts[0], end: to});
-		const days = {from: starts[0], to: description.through ?? addDays(starts[0], -1)};
-		const {breakdown, storedPeriods} = await this.buildBreakdown(owner, query, starts, days, report);
+		const firstDay = first ?? starts[0];
+		const description = report.describe({start: firstDay, end: to});
+		const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
+		const {breakdown, storedPeriods} = await this.buildBreakdown(owner, range, starts, days, report);
 		return {
 			...breakdown,
-			periods: breakdown.periods.map((period) => {
+			periods: windowsFrom(breakdown.periods, firstDay).map(({from: periodFrom, ...period}) => {
 				const excluded = storedPeriods.get(period.start) ?? {missingBaseAmount: 0};
 				const {known, ...counted} = countWindow(
 					report,
-					period,
+					{...period, from: periodFrom},
 					{interval, asOf},
 					storedPeriods.has(period.start),
 				);
-				return {...period, ...counted, ...(!known && {total: null}), excluded};
+				return {...period, ...counted, start: periodFrom, ...(!known && {total: null}), excluded};
 			}),
 			scope: description,
 		};
@@ -110,7 +115,7 @@ export class BankTransactionHistoryService {
 	 */
 	private async buildBreakdown(
 		owner: ReportingOwner,
-		{interval, by, to, asOf}: BankTransactionBreakdownQueryDto,
+		{interval, by, to, asOf}: Omit<BankTransactionBreakdownQuery, 'from'>,
 		starts: readonly string[],
 		days: DateRange,
 		{bankAccountIds, calendar}: Pick<Report, 'bankAccountIds' | 'calendar'> = {

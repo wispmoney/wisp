@@ -26,7 +26,7 @@ This repository and everything attached to it (commits, PRs, comments, CI logs, 
 
 ## Comments
 
-Comment only (1) behaviour forced by something outside Wisp: a bank file format, provider, browser or library; (2) doc comments on exported `packages/contracts` shapes; (3) a link to an issue or a doc section for a rule the code can't express. Say an invariant of Wisp's own code (lock order, why a step runs first, a money rule) with a name, type, helper or test; where none can, write it in the area's doc (`apps/api/docs/banking-invariants.md` for banking) and link that heading. Never describe what the code does or its history. When unsure, leave it out. Every eslint-disable gives `-- reason`.
+Comment only (1) behaviour forced by something outside Wisp: a bank file format, provider, browser or library; (2) doc comments on exported `packages/contracts` shapes; (3) a link to an issue or a doc section for a rule the code can't express. Say an invariant of Wisp's own code (lock order, why a step runs first, a money rule) with a name, type, helper or test; where none can, write it in the area's doc (`apps/api/docs/banking-invariants.md` for banking) and link that heading. Never describe what the code does or its history. When unsure, leave it out.
 
 ## Docs
 
