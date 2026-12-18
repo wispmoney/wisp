@@ -8,9 +8,7 @@ import {BankImport} from '@modules/file-import/bank-import.entity';
 import {BankingFixtures, bookedRow} from './banking-fixtures';
 import {HOME_ACCOUNT_EMAIL} from './seed.constants';
 
-/** April to September 2026: the six complete months the usual pace of October averages. */
 const USUAL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
-/** Groceries on the 5th, 12th and 20th of each usual month, varying a little month to month. */
 const GROCERIES = [
 	['-62.40', '-48.10', '-81.25'],
 	['-55.00', '-51.30', '-77.80'],
@@ -22,11 +20,6 @@ const GROCERIES = [
 
 const payee = (name: string, category: string | null) => ({counterpartyName: name, description: name, category});
 
-/**
- * Seeds the owner Home's flow reads, seen on 20 October 2026: a synced current account whose transactions were last
- * fetched on 14 October, with history from March, so April to September are six complete months; and an imported-files
- * savings account whose newest import runs to 2 October. October holds two rows to check. Nothing changes its data.
- */
 export async function seedHomeData(app: INestApplicationContext) {
 	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
 	const imports = app.get<Repository<BankImport>>(getRepositoryToken(BankImport));

@@ -34,10 +34,6 @@ type BankEvent = {
 type NewBank = {key: string; label: string; countries: string[]; accounts: number; hasLayout: boolean};
 type MissedBank = {bankId: string; misses: number; accounts: number};
 
-/**
- * Redis keeps the banks already emailed and the last send, so a late or failed run is caught up by the next one.
- * Counts and bank names only.
- */
 @Injectable()
 export class BankCoverageDigestService implements OnModuleInit {
 	private readonly logger = new Logger(BankCoverageDigestService.name);

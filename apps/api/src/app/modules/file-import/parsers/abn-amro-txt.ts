@@ -21,8 +21,7 @@ export function looksLikeAbnAmroTxt(bytes: Uint8Array): boolean {
 
 /**
  * Reads ABN AMRO's TXT export (latin-1, tab-separated, no header, oldest first): account number, currency, date,
- * balance before, balance after, date again, amount, description. One statement per account and currency, in the
- * order the file first names them. Each row's balances must add up.
+ * balance before, balance after, date again, amount, description.
  */
 export function parseAbnAmroTxt(bytes: Uint8Array): NormalizedStatement[] {
 	const statements = new Map<string, NormalizedStatement>();

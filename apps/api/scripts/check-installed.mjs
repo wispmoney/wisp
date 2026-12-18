@@ -1,6 +1,3 @@
-// Fails at once when node_modules differs from package-lock.json, so a stale checkout stops before the E2E
-// stack starts or the contracts build runs. Every locked package counts, including transitive ones; an optional
-// package that npm skipped on this platform is left out, and the linked contracts package is rebuilt instead.
 import {readFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';

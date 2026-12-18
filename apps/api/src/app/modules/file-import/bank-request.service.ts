@@ -12,7 +12,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export class BankRequestService {
 	constructor(private readonly dataSource: DataSource) {}
 
-	/** Counted under the owner's row lock, so two requests at once cannot both pass the limit. */
 	async create(ownerId: Account['id'], request: CreateBankRequest): Promise<void> {
 		await this.dataSource.transaction(async (manager) => {
 			await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [ownerId]);
@@ -23,7 +22,6 @@ export class BankRequestService {
 				order: {createdAt: 'ASC'},
 			});
 			if (recent.length >= BANK_REQUEST_MAX_PER_DAY) {
-				// The oldest of the day's requests leaves the window first.
 				const retryAt = new Date(recent[recent.length - BANK_REQUEST_MAX_PER_DAY].createdAt.getTime() + DAY_MS);
 				throw new HttpException(
 					{

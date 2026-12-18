@@ -1,6 +1,5 @@
 import type {CreditDebitIndicator} from '@wisp/contracts';
 
-/** Refusals a parser can reach on its own; the parent adds size, timeout and account refusals. */
 export const PARSE_REFUSAL_CODES = [
 	'unsupported_format',
 	'legacy_xls_not_supported',
@@ -27,10 +26,6 @@ export class ParseRefusal extends Error {
 	}
 }
 
-/**
- * One booked entry as the file states it. Amounts are decimal strings, signed (negative for a debit);
- * dates are `YYYY-MM-DD`.
- */
 export type NormalizedRow = {
 	bookingDate: string | null;
 	valueDate: string | null;
@@ -52,11 +47,6 @@ export type NormalizedRow = {
 export const STATEMENT_FORMATS = ['camt053', 'mt940', 'abnAmroTxt', 'revolutCsv', 'revolutXlsx', 'csv', 'ofx'] as const;
 export type StatementFormat = (typeof STATEMENT_FORMATS)[number];
 
-/**
- * Banks whose files name no account; the owner's account at that bank is found by currency instead. A built-in
- * CSV layout whose files name no account (`NO_ACCOUNT_LAYOUT_BANKS`), and an owner's saved one under the bank name the
- * owner gave it, work the same way.
- */
 export const STATEMENT_BANKS = ['Revolut'] as const;
 
 export const FORMAT_BANKS: Partial<Record<StatementFormat, string>> = {
@@ -65,13 +55,11 @@ export const FORMAT_BANKS: Partial<Record<StatementFormat, string>> = {
 	revolutXlsx: 'Revolut',
 };
 
-/** A balance a statement states: the decimal string as of the end of `date` (`YYYY-MM-DD`), signed. */
 export type StatementBalance = {date: string; amount: string};
 
 export const BIC = /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
 export const INSTITUTION_BIC = /^[A-Z]{6}[A-Z0-9]{2}$/;
 
-/** The institution of a written BIC (`INSTITUTION_BIC`), so copies with and without a branch name one bank. */
 export function institutionBic(bic: string | null): string | null {
 	return bic && BIC.test(bic) ? bic.slice(0, 8) : null;
 }

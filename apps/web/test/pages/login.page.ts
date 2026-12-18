@@ -25,7 +25,6 @@ export class LoginPage {
     await this.page.goto('/login');
   }
 
-  /** Waits for the form too, for the reason in `HomePage.expectToBeOnPage`. */
   async expectToBeOnPage() {
     const url = '/login';
     await this.page.waitForURL(url);

@@ -26,6 +26,7 @@ const TEXT_FIELDS: readonly string[] = [
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_BANK_FIELD,
 ];
+const MAX_TEXT_FIELD_BYTES = 16 * 1024;
 const MAX_UPLOAD_BYTES = MAX_DROP_BYTES + MULTIPART_ALLOWANCE_BYTES;
 const BUSY_RETRY_AFTER_SECONDS = 10;
 const FILES_SEEN = Symbol('bankImportFilesSeen');
@@ -33,11 +34,7 @@ const RELEASE_SLOT = Symbol('bankImportReleaseSlot');
 
 type UploadRequest = Request & {[FILES_SEEN]?: number; [RELEASE_SLOT]?: ReleaseUploadSlot};
 
-/**
- * Feeds the body to busboy like multer does, counting it on the way. Once it passes `MAX_UPLOAD_BYTES` the upload is
- * refused at once: busboy stops (multer then drops the files read so far) and the slot is free for the next upload
- * while multer discards the rest of the body. The count does not trust a declared length, which can be missing.
- */
+/** Once busboy stops, multer drops the files read so far and discards the rest of the body. */
 function countingStreamHandler(request: UploadRequest, busboy: Writable) {
 	let received = 0;
 	const count = (chunk: Buffer) => {
@@ -57,15 +54,12 @@ function countingStreamHandler(request: UploadRequest, busboy: Writable) {
 
 // Without a storage or destination, multer keeps each file in memory as a buffer.
 const Upload = FilesInterceptor(BANK_IMPORT_FILES_FIELD, MAX_FILES_PER_DROP + 1, {
-	// The routes read a few short text fields; more fields are refused instead of collected in memory. 16 KB holds an
-	// account choice for every currency a bank offers, and a corrected mapping that sends every heading back.
 	limits: {
 		fileSize: MAX_FILE_BYTES,
 		files: MAX_FILES_PER_DROP + 1,
 		fields: TEXT_FIELDS.length,
-		fieldSize: 16 * 1024,
+		fieldSize: MAX_TEXT_FIELD_BYTES,
 	},
-	// Counts files as they arrive, so a size refusal can name the file by its position.
 	fileFilter: (request, file, accept) => {
 		const counted = request as UploadRequest;
 		const seen = (counted[FILES_SEEN] ?? 0) + 1;
@@ -79,7 +73,6 @@ const Upload = FilesInterceptor(BANK_IMPORT_FILES_FIELD, MAX_FILES_PER_DROP + 1,
 	streamHandler: countingStreamHandler,
 } as MulterOptions);
 
-/** Resolves once the rest of the body is read and dropped, so the client can read the refusal it was sent. */
 function discardBody(request: Request): Promise<void> {
 	return new Promise((resolve) => {
 		if (request.readableEnded || request.destroyed) return resolve();
@@ -90,11 +83,6 @@ function discardBody(request: Request): Promise<void> {
 	});
 }
 
-/**
- * Nothing reaches disk. Each upload holds one of the queue's slots until its import has finished or failed, so no more
- * drops are held in memory at once than the queue has slots. A drop declared too large is refused without waiting for
- * a slot, its body read and dropped so the client can read the refusal.
- */
 @Injectable()
 export class BankImportUploadInterceptor implements NestInterceptor {
 	protected readonly textFields: readonly string[] = TEXT_FIELDS;
@@ -138,7 +126,6 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 		}
 	}
 
-	/** Waits for a slot before multer reads a byte; a client that leaves while waiting leaves the queue too. */
 	private async waitForSlot(request: Request, response: Response): Promise<ReleaseUploadSlot> {
 		const left = new AbortController();
 		const onClose = () => left.abort();

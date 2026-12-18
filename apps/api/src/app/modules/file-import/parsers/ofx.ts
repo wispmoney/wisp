@@ -5,11 +5,10 @@ import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance} from
 
 const SNIFF_BYTES = 4096;
 const CURRENCY = /^[A-Z]{3}$/;
-/** `YYYYMMDD`, then optionally `HHMMSS[.XXX]` and a `[offset:zone]`; only the date part is used. */
+/** `YYYYMMDD`, then optionally `HHMMSS[.XXX]` and a `[offset:zone]`. */
 const OFX_DATE =
 	/^(\d{4})(\d{2})(\d{2})(?:\d{4}(?:\d{2}(?:\.\d{1,3})?)?)?(?:\s*\[[+-]?\d{1,2}(?:\.\d{1,2})?(?::[A-Za-z]{1,8})?\])?$/;
 const TAG_NAME = /^[A-Za-z][A-Za-z0-9._]*$/;
-/** How the file begins: the 1.x header, the 2.x declarations, or the root element itself. */
 const OFX_PROLOGUE = /^(?:OFXHEADER\s*:|(?:<\?xml\b[^>]*\?>\s*)?<\?OFX\b|<OFX\s*>)/i;
 /** HTTP-style header lines a download can keep above the OFX header (`Content-Type: application/x-ofx`). */
 const DOWNLOAD_HEADER_LINES = /^(?:\s*(?!OFXHEADER\s*:)[A-Za-z][A-Za-z0-9-]*:[^\r\n]*\r?\n){1,5}/i;
@@ -35,18 +34,13 @@ const READ_AGGREGATES = new Set([
 const ENTITIES: Record<string, string> = {lt: '<', gt: '>', amp: '&', quot: '"', apos: "'"};
 const CDATA_START = '<![CDATA[';
 const CDATA_END = ']]>';
-/** The statements whose end tag may close a transaction list left open, and what such a list holds. */
 const STATEMENTS = new Set(['STMTRS', 'CCSTMTRS']);
 const TRANSACTION_LIST = 'BANKTRANLIST';
 const TRANSACTION_LIST_MEMBERS = new Set(['DTSTART', 'DTEND', 'STMTTRN']);
 
 type OfxElement = {name: string; children: OfxElement[]; value: string | null};
 
-/**
- * A quick look at how the file begins, after any download header lines: the OFX 1.x header (`OFXHEADER:`), the OFX
- * 2.x processing instruction (`<?OFX`, after an optional XML declaration) or an `<OFX>` root. QFX files are OFX files
- * with extra vendor elements.
- */
+/** QFX files are OFX files with extra vendor elements. */
 export function looksLikeOfx(bytes: Uint8Array): boolean {
 	const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, SNIFF_BYTES))
 		.toString('latin1')
@@ -54,12 +48,6 @@ export function looksLikeOfx(bytes: Uint8Array): boolean {
 	return OFX_PROLOGUE.test(head.replace(DOWNLOAD_HEADER_LINES, '').trimStart());
 }
 
-/**
- * Reads the bank statements (`STMTRS`) and card statements (`CCSTMTRS`) of an OFX or QFX file, version 1.x (SGML,
- * leaf elements left unclosed) or 2.x (XML), into one normalized statement each. Elements Wisp does not use,
- * including vendor elements, are skipped. Markup declarations (a DTD, entities, comments) are refused; CDATA is
- * text as written, and elsewhere only the predefined and numeric character references are decoded. A statement without a currency is `parse_failed`.
- */
 export function parseOfx(bytes: Uint8Array): NormalizedStatement[] {
 	const root = parseOfxTree(decode(bytes));
 	const statements = [
@@ -121,7 +109,6 @@ function parseOfxTree(text: string): OfxElement {
 			index = cdataEnd + CDATA_END.length;
 			continue;
 		}
-		// A declaration or comment outside CDATA.
 		if (text.startsWith('<!', tagStart)) throw new ParseRefusal('parse_failed');
 		const content = pending.trim();
 		pending = '';
@@ -142,11 +129,9 @@ function parseOfxTree(text: string): OfxElement {
 			const name = tag.slice(1).trim().toUpperCase();
 			const position = open.findLastIndex((element) => element.name === name);
 			if (position === -1) throw new ParseRefusal('parse_failed');
-			// Innermost first, so elements move up through every empty leaf they were read into.
 			for (let inner = open.length - 1; inner > position; inner--) {
 				const element = open[inner];
 				const parent = open[inner - 1].children;
-				// Anything open between the list and the statement is an empty leaf, or an aggregate refused below.
 				if (element.name === TRANSACTION_LIST && STATEMENTS.has(name)) {
 					const after = element.children.filter((member) => !TRANSACTION_LIST_MEMBERS.has(member.name));
 					element.children = element.children.filter((member) => TRANSACTION_LIST_MEMBERS.has(member.name));
@@ -173,7 +158,6 @@ function parseOfxTree(text: string): OfxElement {
 	return root;
 }
 
-/** Decodes `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;` and numeric references once; any other `&` stays as written. */
 function decodeReferences(value: string): string {
 	return value.replace(/&(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z]+);/gi, (reference, name: string) => {
 		if (!name.startsWith('#')) return ENTITIES[name.toLowerCase()] ?? reference;
@@ -212,11 +196,6 @@ function parseStatement(statement: OfxElement, accountElement: 'BANKACCTFROM' | 
 	};
 }
 
-/**
- * The ledger balance as the statement's closing balance, when it reads as an amount and is dated on or after every
- * transaction's booking day: one dated earlier may leave the later transactions out, and a missing balance is better
- * than a wrong one.
- */
 function ledgerBalance(ledger: OfxElement | null, rows: readonly NormalizedRow[]): StatementBalance | null {
 	const amountText = value(ledger, 'BALAMT');
 	const asOf = date(value(ledger, 'DTASOF'));
@@ -235,7 +214,7 @@ function parseTransaction(transaction: OfxElement, currency: string): Normalized
 	return {
 		bookingDate,
 		valueDate: null,
-		// Only the posting date books the transaction; an unreadable user date is left out.
+		// Only the posting date books the transaction.
 		transactionDate: optionalDate(value(transaction, 'DTUSER')),
 		amount: formatUnits(amount.units, amountScale(amount)),
 		creditDebitIndicator: amount.units < 0n ? 'DBIT' : 'CRDT',
@@ -252,7 +231,6 @@ function parseTransaction(transaction: OfxElement, currency: string): Normalized
 	};
 }
 
-/** The date part of an OFX date and time as written, without moving it by the zone offset. */
 function date(text: string | null): string | null {
 	if (text === null) return null;
 	const parts = OFX_DATE.exec(text);

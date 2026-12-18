@@ -4,7 +4,6 @@ export class AddBankImports20261111230000 implements MigrationInterface {
 	name = 'AddBankImports20261111230000';
 
 	async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(`CREATE TABLE IF NOT EXISTS "bank_imports" (
 			"id" uuid NOT NULL DEFAULT uuid_generate_v4(),

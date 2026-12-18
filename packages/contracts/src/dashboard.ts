@@ -175,7 +175,7 @@ export type BankTransactionBreakdownPart = {
 	count: number;
 	/** Sources only: the merchant's logo, null without a merchant or a trusted one. */
 	merchantLogoUrl?: string | null;
-	/** Sources only: the latest income's category, the icon shown without a logo. */
+	/** Sources only: the latest income's category. */
 	category?: BankTransactionCategory | null;
 	/**
 	 * Sources only: the merchant group the list's `merchantGroup` filter takes. A group is one source, whatever names it
