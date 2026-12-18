@@ -18,10 +18,6 @@ export type BankConnectionAlertState = Pick<
 	'status' | 'consentValidUntil' | 'createdAt' | 'consentExpiringAlertFor' | 'consentFinalAlertFor' | 'syncAlertFor'
 > & {lastSuccessfulSyncAt: Date | null};
 
-/**
- * Markers hold the value they warned about: the consent end date, or the last successful sync (creation, for a
- * connection that never synced). A reauthorization or successful sync stores a new value and starts a new episode.
- */
 export function getDueBankConnectionAlerts(connection: BankConnectionAlertState, now: Date): BankConnectionAlert[] {
 	const alerts: BankConnectionAlert[] = [];
 	const consentAlert = getDueConsentAlert(connection, now);

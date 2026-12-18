@@ -197,7 +197,7 @@ describe('One-off purchases', () => {
 
 	it.each([
 		['a period after the date', {period: '2026-11-01'}],
-		['a week', {interval: 'week'}],
+		['an unknown interval', {interval: 'fortnight'}],
 		['too many rows', {limit: 51}],
 	])('refuses %s', async (_, query) => {
 		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});

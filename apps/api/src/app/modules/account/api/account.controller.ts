@@ -36,13 +36,14 @@ export class AccountController {
 
 	@Patch('me')
 	async update(
-		@Body() {name, timeZone, aiCategorizationEnabled}: AccountUpdateDto,
+		@Body() {name, timeZone, aiCategorizationEnabled, monthStartDay}: AccountUpdateDto,
 		@CurrentAccount() account: Account,
 	): Promise<AccountResponse> {
 		const updates = {
 			...(name !== undefined && {name}),
 			...(timeZone !== undefined && {timeZone}),
 			...(aiCategorizationEnabled !== undefined && {aiCategorizationEnabled}),
+			...(monthStartDay !== undefined && {monthStartDay}),
 		};
 		if (Object.keys(updates).length === 0) return toAccountResponse(account);
 		const saved = await this.accountService.updateSettings(account.id, updates);

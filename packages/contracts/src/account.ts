@@ -27,6 +27,11 @@ export type Account = {
 	 * Whether Home asks the owner to set an import reminder. Accounts made before reminders existed are never asked.
 	 */
 	importReminderStep: boolean;
+	/**
+	 * The day of the month the owner's months start on, 1 to 31: a month starts on it, or on the last day of a month too
+	 * short for it, and ends the day before the next one starts. Reports with a report scope follow it.
+	 */
+	monthStartDay: number;
 	createdAt: string;
 	updatedAt: string;
 };
@@ -40,7 +45,12 @@ export type AccountUpdateRequest = {
 	/** An IANA name the API supports, or `UTC`; anything else is a 400. */
 	timeZone?: string;
 	aiCategorizationEnabled?: boolean;
+	/** A whole number from `MONTH_START_DAY_MIN` to `MONTH_START_DAY_MAX`. */
+	monthStartDay?: number;
 };
+
+export const MONTH_START_DAY_MIN = 1;
+export const MONTH_START_DAY_MAX = 31;
 
 /** `GET /accounts/me/ai-allowance`: how many transactions the AI may still categorize for the account. */
 export type AiAllowance = {
