@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import type {FetchQueryOptions} from '@tanstack/react-query';
+import {expect, test} from 'vitest';
 
 import {createHookHarness} from '../utils/hook-harness';
 

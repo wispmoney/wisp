@@ -1,6 +1,6 @@
-import {expect, test} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
 import {mock} from 'node:test';
+import {expect, test} from 'vitest';
 
 import {accountFreshness} from '../../src/features/accounts/utils/account-freshness';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';

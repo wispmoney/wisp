@@ -1,4 +1,3 @@
-import {expect, test} from '@playwright/test';
 import {BANK_TRANSACTION_CATEGORIES} from '@wisp/contracts';
 import {
   ChartColumn,
@@ -10,6 +9,7 @@ import {
   Settings,
   Target,
 } from 'lucide-react';
+import {expect, test} from 'vitest';
 
 import {BANK_TRANSACTION_CATEGORY_META} from '../../src/features/banking/utils/bank-transaction-category-meta';
 import {resolve} from '../utils/theme-css';

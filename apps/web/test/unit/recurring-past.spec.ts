@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {pastSeries} from '../../src/features/banking/utils/recurring-month';
 

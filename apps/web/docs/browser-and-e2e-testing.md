@@ -1,10 +1,10 @@
 # Browser and E2E testing
 
-Recipes and traps for the Playwright suite under `test/`. Environment setup is in `docs/env-boundaries.md`; the shared helpers and the rules for reusing fixtures are in `docs/e2e-helpers.md`.
+Recipes and traps for the web tests. Rendering tests are Playwright specs in `test/e2e`; pure-module specs in `test/unit` run in Vitest (`npm run test:unit`), with no browser or stack. Environment setup: `docs/env-boundaries.md`. Shared helpers and fixture reuse: `docs/e2e-helpers.md`.
 
 ## Which specs need the stack
 
-There are two kinds of spec:
+Playwright specs come in two kinds:
 
 - **Seeded specs** log in as seeded users through the `setup` project (`test/auth.setup.ts`) or create accounts through the real API (`freshAccount`). They need the E2E stack.
 - **Fully mocked specs** answer every API call with `page.route` and declare `test.use({storageState: {cookies: [], origins: []}})`. List them with `git grep -l "storageState: {cookies: \[\], origins: \[\]}" test`. They run without Docker:
@@ -15,7 +15,7 @@ npm run test:e2e:specs -- <spec> --project=chromium --no-deps
 
 `test:e2e:specs` runs against the stack already up; it neither resets nor seeds it.
 
-Without `--no-deps` the `setup` project needs the seeded API. A seeded spec run with `--no-deps` fails at once with ENOENT on `playwright/.auth/*.json`.
+A seeded spec needs the `setup` project and the seeded API: with `--no-deps` it fails at once with ENOENT on `playwright/.auth/*.json`.
 
 A mocked spec is a UI integration test, not full-stack coverage: report it separately from seeded runs, and prove backend behaviour in the seeded suite or in `apps/api`.
 
@@ -32,10 +32,10 @@ A mocked spec is a UI integration test, not full-stack coverage: report it separ
 
 ## Flaky tests
 
-CI retries a failed test twice, so a test that fails and then passes leaves the run green. The `Web E2E tests` job lists every such test, with its first error, in its run summary and log. A flake is fixed at its cause, in the test or in the product, found from the first attempt's error; the trace (`on-first-retry`) records the retry, not the failure. Each attempt's merged report is its own artifact (`playwright-report-attempt-<n>`), so a rerun keeps the failed try's error and its page snapshot (`error-context`). Raising a timeout, adding retries or sleeps, skipping or loosening a tolerance without a measured reason is not a fix.
+CI retries a failed test twice, so a test that fails and then passes leaves the run green. The `Web E2E tests` job lists every such test, with its first error, in its run summary and log. A flake is fixed at its cause, in the test or in the product, found from the first attempt's error; the trace (`on-first-retry`) records the retry, not the failure. Raising a timeout, adding retries or sleeps, skipping or loosening a tolerance without a measured reason is not a fix.
 
 - The router changes the address first and keeps the previous page on screen while the next page's code loads. An early `page.goto` can abort the import in WebKit. Wisp suppresses chunk recovery for that departure. Wait for something only the new page renders before navigating away, as `HomePage.expectToBeOnPage` and `LoginPage.expectToBeOnPage` do.
-- To read a failed try's page snapshot: `gh run download <run> -n playwright-report-attempt-<n>`, then open the report. A shard's blob report (`playwright-blob-<shard>`) holds it too for one day, until that shard reruns.
+- Each attempt's report is its own artifact, so a rerun keeps the failed try's error and page snapshot (`error-context`): `gh run download <run> -n playwright-report-attempt-<n>`, then open the report. A shard's blob report (`playwright-blob-<shard>`) holds it too for one day, until that shard reruns.
 - CPU throttling rarely reproduces a race between a user action and React's next render. Send the action from a `MutationObserver` in the same task the element appears in, then once with `setTimeout(…, 0)`: a race goes red on the first only. `test/e2e/banking/file-import.spec.ts` ("lists the supported files") presses Escape this way.
 
 ## Contracts to assert exactly
@@ -46,7 +46,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 ## Fixtures and RED runs
 
-- Playwright doesn't typecheck: a fixture field the client type lacks (`satisfies <Type>`) fails only `tsc -b`. Add the type field first.
+- Neither runner typechecks: a fixture field the client type lacks (`satisfies <Type>`) fails only `tsc -b`. Add the type field first.
 - `test/` is compiled with `tsconfig.app.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
 - Prove RED in a separate worktree checked out at origin/main, with only the new or changed spec copied in; a spec that passes there is not testing the change. Order assertions so the one specific to the change fails first.
 - A RED run of a seeded spec leaves state behind (extra sessions, changed data). Reset the stack before the GREEN run.
