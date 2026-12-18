@@ -7,15 +7,20 @@ import {
   tagArcColor,
 } from '../../src/features/insights/utils/spending-slices';
 import {
+  type Context,
   type Theme,
   blocks,
   css,
+  designBlocks,
+  designColour,
   fromOklab,
   lookup,
   mixOklab,
+  mixed,
   paint,
   translucent,
   utility,
+  utilityRule,
 } from '../utils/theme-css';
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -355,9 +360,78 @@ test('Tailwind colours reach the scales only through the role layer', () => {
   }
   for (const block of [blocks.root, blocks.dark]) {
     for (const [property, value] of block) {
-      if (isRaw(value) && !isScale(property))
+      if (isRaw(value) && !isScale(property) && !designBlocks.values.has(property))
         leaks.push(`${property} holds a raw colour outside the scales`);
     }
   }
   expect(leaks).toEqual([]);
+});
+
+const CONTEXTS: Context[] = (['light', 'dark'] as const).flatMap((theme) => [
+  {theme, wide: false},
+  {theme, wide: true},
+]);
+const contextName = ({theme, wide}: Context) => `${theme} theme, ${wide ? 'desktop' : 'phone'}`;
+const GROUNDS = [
+  'paper',
+  'surface',
+  'tint',
+  'row-hover',
+  'row-selected',
+  'row-selected-hover',
+  'row-selected-press',
+];
+
+const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
+  {fg: 'ink', on: GROUNDS, min: TEXT, job: 'text'},
+  {fg: 'ink-soft', on: GROUNDS, min: TEXT, job: 'secondary text'},
+  {
+    fg: 'ink-quiet',
+    on: GROUNDS.filter((ground) => ground !== 'row-selected-press'),
+    min: TEXT,
+    job: 'second lines, captions and a disabled text button',
+  },
+  {fg: 'action', on: GROUNDS, min: TEXT, job: 'text buttons, badges and editable values'},
+  {fg: 'positive', on: GROUNDS, min: TEXT, job: 'money in'},
+  {fg: 'negative', on: GROUNDS, min: TEXT, job: 'more than usual'},
+  {fg: 'on-action', on: ['action'], min: TEXT, job: 'the filled button’s label'},
+  {fg: 'action', on: GROUNDS, min: GRAPHIC, job: 'the focus outline'},
+  {fg: 'spending', on: ['paper'], min: GRAPHIC, job: 'the spending line'},
+  {fg: 'usual', on: ['paper'], min: GRAPHIC, job: 'the usual line'},
+];
+
+for (const context of CONTEXTS) {
+  test(`every design colour pair is readable: ${contextName(context)}`, () => {
+    const failures = designPairs.flatMap(({fg, on, min, job}) =>
+      on.flatMap((ground) => {
+        const ratio = contrast(designColour(fg, context), designColour(ground, context));
+        return ratio < min
+          ? [`${fg} on ${ground} (${job}): ${ratio.toFixed(2)}:1, needs ${min}:1`]
+          : [];
+      }),
+    );
+    expect(failures).toEqual([]);
+  });
+}
+
+for (const context of CONTEXTS) {
+  test(`a toned mark's icon stands out from its fill: ${contextName(context)}`, () => {
+    const mark = utilityRule('mark-tone');
+    const failures = ['positive', 'negative', 'spending', 'action'].flatMap((tone) => {
+      const tonedBy = () => designColour(tone, context);
+      const ratio = contrast(
+        mixed(mark.get('color')!, context, tonedBy),
+        mixed(mark.get('background-color')!, context, tonedBy),
+      );
+      return ratio < GRAPHIC ? [`${tone}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
+    });
+    expect(failures).toEqual([]);
+  });
+}
+
+test('every design colour has a value in the dark theme of its own', () => {
+  const colours = [...designBlocks.values.keys()].filter(
+    (property) => property.startsWith('--color-') && /^#/.test(designBlocks.values.get(property)!),
+  );
+  expect(colours.filter((property) => !designBlocks.dark.has(property))).toEqual([]);
 });

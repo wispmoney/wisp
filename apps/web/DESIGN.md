@@ -3,10 +3,10 @@
 Why Wisp looks and behaves as it does, for anyone who changes a screen. It holds reasons and rules, not numbers:
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
-- **Components** live in code, each shown in every state on the catalogue page, a development-only page of the app.
-- **Expected measurements** are browser tests that compare both with what the browser draws.
+- **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
+- **Expected measurements** (`test/catalogue`) are browser tests that compare both with what the browser draws, at phone and desktop width in both themes.
 
-Until a value, a component or the catalogue page named here exists in code, follow this doc and add it with the first change that needs it. A screen that isn't built from these yet keeps its old components until it is rebuilt.
+Until a value or a component named here exists in code, follow this doc and add it with the first change that needs it. A screen that isn't built from these yet keeps its old components until it is rebuilt.
 
 ## The idea
 
@@ -19,7 +19,7 @@ A phone is the first design, not a small desktop. It is held in one hand, often 
 - **Neutrals** are near-white and near-black with a trace of warmth. Depth comes from small steps between page, surface and overlay.
 - **Mulberry** means "you can act on this" or "this is where you are". It is never decoration, so people learn to trust it.
 - **Both themes are finished designs.** Each is tuned on its own; dark is not light inverted.
-- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus sign. Amber and red are for problems.
+- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus sign. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
 - **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, with its contrast checked.
@@ -37,7 +37,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Corners are rounder on phones, where things are pressed by a thumb, and tighter on desktop.
 - Shadow belongs to what truly floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Layout changes once, at 1000 px. Target size follows the input device, so a wide touch screen still gets targets of at least 44 px.
+- Layout changes once, at 1000 px. On a touch screen every control takes presses across 44 px or more, drawn at its usual size; its focus ring traces that area.
 
 ## Finding your way
 
@@ -105,6 +105,7 @@ Few. A sentence stays only if it helps someone choose, understand a consequence 
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes and custom focus rings in components. An exception is a disable comment with its reason.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes and custom focus rings in components, and keeps the older colours, type styles and corners out of rebuilt components. An exception is a disable comment with its reason.
 - Browser tests check sizes, spacing, type and colours, sideways overflow, contrast and accessibility.
 - A deliberate change updates the value, the component, the catalogue and the expected measurement together.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Its measurements run in the `catalogue` Playwright project, `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

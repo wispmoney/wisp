@@ -533,6 +533,17 @@ jobs:
             - name: Check entry JavaScript size
               run: node scripts/check-entry-size.mjs dist
 
+            # The fonts' licence asks to travel with them.
+            - name: Check what the build ships
+              run: |
+                  if [ -e dist/catalogue.html ] || grep -rl 'data-sample' dist; then
+                      echo "The production build contains the catalogue page."
+                      exit 1
+                  fi
+                  for font in geist newsreader inter; do
+                      test -s "dist/licenses/$font.txt" || { echo "dist/licenses/$font.txt is missing."; exit 1; }
+                  done
+
             - name: Probe Nginx security headers
               run: bash scripts/wisp-web-security-headers-test.sh
 

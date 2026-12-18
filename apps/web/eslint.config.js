@@ -117,6 +117,11 @@ export default [
     },
   },
   {
+    files: ['src/components/core/**/*.{ts,tsx}', 'src/catalogue/**/*.{ts,tsx}'],
+    plugins: {design},
+    rules: {'design/values': 'error'},
+  },
+  {
     files: ['src/utils/toast-request.ts'],
     rules: {
       'no-restricted-properties': ['error', NO_ACTIVE_ELEMENT],

@@ -130,6 +130,7 @@ ruleTester.run('design/bans', design.rules.bans, {
       name: 'an outline for focus',
       code: `const a = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';`,
     },
+    {name: 'the hit area and its focus ring', code: `const a = 'hit-area';`},
     {
       name: 'a ring marking a selected state',
       code: `const a = 'data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset';`,
@@ -208,6 +209,42 @@ ruleTester.run('design/bans', design.rules.bans, {
       name: 'a text colour on a destructive fill in a template',
       code: 'const a = <Button variant="destructive" className={`${wide} text-primary-foreground`} />;',
       errors: [{messageId: 'destructiveText'}],
+    },
+  ],
+});
+
+ruleTester.run('design/values', design.rules.values, {
+  valid: [
+    {
+      name: 'design values',
+      code: `const a = <p className="bg-surface text-row text-ink-quiet rounded-input font-text" />;`,
+    },
+    {
+      name: 'design values behind variants and with an opacity',
+      code: `const a = 'hover:bg-row-hover wide:text-action/80 hit-area';`,
+    },
+    {name: 'layout and spacing', code: `const a = 'flex gap-3 px-edge min-h-row';`},
+  ],
+  invalid: [
+    {
+      name: 'an older colour role',
+      code: `const a = <p className="text-muted-foreground" />;`,
+      errors: [{messageId: 'older', data: {value: 'text-muted-foreground'}}],
+    },
+    {
+      name: 'older values behind variants',
+      code: `const a = 'hover:bg-accent dark:border-border';`,
+      errors: [{messageId: 'older'}, {messageId: 'older'}],
+    },
+    {
+      name: 'an older type style',
+      code: `const a = 'text-body-small';`,
+      errors: [{messageId: 'older'}],
+    },
+    {
+      name: 'the older face and corners',
+      code: `const a = 'font-sans rounded-lg';`,
+      errors: [{messageId: 'older'}, {messageId: 'older'}],
     },
   ],
 });

@@ -7,7 +7,7 @@ export const css = readFileSync(new URL('../../src/index.css', import.meta.url),
 
 export type Theme = 'light' | 'dark';
 
-function declarations(name: string) {
+function declarations(name: string, media?: string) {
   const found = new Map<string, string>();
   const stack: string[] = [];
   let text = '';
@@ -20,7 +20,11 @@ function declarations(name: string) {
       text = '';
     } else if (char === ';') {
       const match = text.trim().match(/^(--[\w-]+\*?)\s*:\s*([\s\S]+)$/);
-      if (match && stack[stack.length - 1] === name) found.set(match[1], match[2].trim());
+      const inMedia = stack.filter((block) => block.startsWith('@media'));
+      const where = media
+        ? inMedia.length === 1 && stack[stack.length - 2] === media
+        : !inMedia.length;
+      if (match && stack[stack.length - 1] === name && where) found.set(match[1], match[2].trim());
       text = '';
     } else {
       text += char;
@@ -34,6 +38,69 @@ export const blocks = {
   root: declarations(':root'),
   dark: declarations('.dark'),
 };
+
+const WIDE = '@media (width >= 1000px)';
+export const designBlocks = {
+  values: declarations('@theme static'),
+  wide: declarations(':root', WIDE),
+  dark: declarations('.dark'),
+  darkWide: declarations('.dark', WIDE),
+};
+
+export type Context = {theme: Theme; wide: boolean};
+
+function designLookup(property: string, {theme, wide}: Context) {
+  const layers = [
+    wide && theme === 'dark' ? designBlocks.darkWide : undefined,
+    theme === 'dark' ? designBlocks.dark : undefined,
+    wide ? designBlocks.wide : undefined,
+    designBlocks.values,
+  ];
+  for (const layer of layers) {
+    const value = layer?.get(property);
+    if (value !== undefined) return value;
+  }
+  throw new Error(`${property} is not a design value`);
+}
+
+const channelsOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+const MIX = /^color-mix\(in srgb, var\(--([\w-]+)\) ([\d.]+)%, var\(--color-([\w-]+)\)\)$/;
+
+/** `color-mix(in srgb, var(--a) n%, var(--color-b))` resolved as `#rrggbb`, with `var(--a)` given by `top`. */
+export function mixed(value: string, context: Context, top: (name: string) => string): string {
+  const mix = value.match(MIX);
+  if (!mix) throw new Error(`"${value}" is not a colour this test reads`);
+  const share = Number(mix[2]) / 100;
+  const [above, below] = [top(mix[1]), designColour(mix[3], context)].map(channelsOf);
+  return `#${above
+    .map((channel, i) => Math.round(channel * share + below[i] * (1 - share)))
+    .map((channel) => channel.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+export function designColour(name: string, context: Context): string {
+  const value = designLookup(`--color-${name}`, context);
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+  const reference = value.match(/^var\(--color-([\w-]+)\)$/);
+  if (reference) return designColour(reference[1], context);
+  return mixed(value, context, (variable) =>
+    designColour(variable.replace(/^color-/, ''), context),
+  );
+}
+
+/** The declarations of `@utility name` in index.css. */
+export function utilityRule(name: string) {
+  const body = css.match(new RegExp(`@utility ${name} \\{([^}]*)\\}`))?.[1];
+  if (!body) throw new Error(`@utility ${name} not found`);
+  return new Map(
+    body
+      .split(';')
+      .map((line) => line.trim().match(/^([\w-]+):\s*(.+)$/))
+      .filter((match) => match !== null)
+      .map((match) => [match[1], match[2]]),
+  );
+}
 
 export function lookup(property: string, theme: Theme) {
   return (

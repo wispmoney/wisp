@@ -60,5 +60,5 @@ open the sheet at the import's first step. No copy calls import a fallback or as
   no toast (`quiet`), and Looks right stays disabled until it loads. With no guess from Wisp nothing is picked.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its
   statements named none; the panel's Bank picker changes it) and runs to its own last covered day.
-  After 35 days a bank of only imported accounts turns amber and asks for a newer file; beside sync
+  After 35 days a bank of only imported accounts shows a warning and asks for a newer file; beside sync
   the date stays muted.
