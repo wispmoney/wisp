@@ -90,12 +90,13 @@ export async function unsubscribeDevice(): Promise<string | null> {
 }
 
 const TURNED_OFF_KEY = 'wisp-device-alerts-off';
+const UNREADABLE_CHOICE_STAYS_OFF = true;
 
 export function isDeviceTurnedOff() {
   try {
     return localStorage.getItem(TURNED_OFF_KEY) === 'true';
   } catch {
-    return true;
+    return UNREADABLE_CHOICE_STAYS_OFF;
   }
 }
 

@@ -22,6 +22,10 @@ export function periodDrill(from: string, to: string): BankTransactionDrillSearc
   return {date: dateRange(from, to)};
 }
 
+function onlyRowsInTotals(hasMissingBaseAmounts: boolean): BankTransactionDrillSearch {
+  return hasMissingBaseAmounts ? {baseAmount: 'PRESENT'} : {};
+}
+
 export function flowDrill(
   flow: 'SPENDING' | 'INCOME',
   from: string,
@@ -31,7 +35,7 @@ export function flowDrill(
   return {
     ...periodDrill(from, to),
     cashFlows: [flow],
-    ...(hasMissingBaseAmounts ? {baseAmount: 'PRESENT' as const} : {}),
+    ...onlyRowsInTotals(hasMissingBaseAmounts),
   };
 }
 

@@ -18,6 +18,7 @@ import {
   useNotificationSettings,
 } from './use-notifications';
 
+// docs/pwa.md, "Push alerts and the app badge": when a lost subscription is restored.
 /** Clearing site data on Android removes the push subscription and keeps the permission. */
 export function useRestoreDeviceSubscription(confirmed: boolean) {
   const queryClient = useQueryClient();
@@ -36,8 +37,8 @@ export function useRestoreDeviceSubscription(confirmed: boolean) {
   useEffect(() => {
     if (!publicKey) return;
     let stopped = false;
-    const signal = getSessionSignal();
-    const isStopped = () => stopped || signal.aborted;
+    const sessionEnded = getSessionSignal();
+    const isStopped = () => stopped || sessionEnded.aborted;
     void (async () => {
       if (getPushSupport() !== 'supported' || Notification.permission !== 'granted') return;
       if (isDeviceTurnedOff() || (await getDeviceSubscription())) return;

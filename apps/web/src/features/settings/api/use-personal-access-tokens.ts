@@ -9,6 +9,8 @@ import {toast} from 'sonner';
 
 import {HttpError, api} from '@/utils/api';
 
+import {handOverOutsideCache} from './hand-over-outside-cache';
+
 const TOKENS_QUERY_KEY = ['personal-access-tokens'] as const;
 const RESOURCE = '/personal-access-tokens';
 
@@ -22,12 +24,13 @@ export function usePersonalAccessTokens() {
 export function useCreatePersonalAccessToken(onCreated: (token: string) => void) {
   const queryClient = useQueryClient();
   return useMutation<void, HttpError, PersonalAccessTokenCreateRequest>({
-    mutationFn: async (dto) => {
-      const created = await api.post<CreatedPersonalAccessToken>(RESOURCE, dto, {
-        expectUnauthorized: INVALID_PASSWORD_CODE,
-      });
-      onCreated(created.token);
-    },
+    mutationFn: handOverOutsideCache(
+      (dto: PersonalAccessTokenCreateRequest) =>
+        api.post<CreatedPersonalAccessToken>(RESOURCE, dto, {
+          expectUnauthorized: INVALID_PASSWORD_CODE,
+        }),
+      (created) => onCreated(created.token),
+    ),
     onSuccess: () => {
       void queryClient.invalidateQueries({queryKey: TOKENS_QUERY_KEY});
     },
