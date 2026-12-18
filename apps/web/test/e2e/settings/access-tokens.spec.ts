@@ -1,3 +1,5 @@
+import type {CodedErrorResponse} from '@wisp/contracts';
+
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {createHookHarness} from '../../utils/hook-harness';
@@ -491,7 +493,7 @@ test('a failed creation preserves the name for retry and clears the error when d
           error: 'Unauthorized',
           message: 'Synthetic refusal',
           code: 'invalid_password',
-        },
+        } satisfies CodedErrorResponse<'invalid_password'>,
       });
     return fail === 'refused'
       ? route.fulfill({status: 400, json: {message: 'Synthetic failure'}})
