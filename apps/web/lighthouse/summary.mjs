@@ -19,6 +19,7 @@ const median = (values) => {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle] + sorted[middle + 1]) / 2;
 };
 const valuesOf = (lhrs, auditId) => lhrs.map((lhr) => lhr.audits[auditId]?.numericValue);
+const NO_VALUE = 'no value';
 const format = (auditId, value) =>
   auditId === 'cumulative-layout-shift' ? value.toFixed(3) : `${Math.round(value)} ms`;
 
@@ -49,7 +50,9 @@ const rows = [...runsByPath].map(([path, lhrs]) => {
     return `| ${path} | ${lhrs.length} | ${METRICS.map(() => 'no budget').join(' | ')} |`;
   }
   const cells = METRICS.map(([auditId]) => {
-    const value = median(valuesOf(lhrs, auditId));
+    const values = valuesOf(lhrs, auditId).filter((value) => value !== undefined);
+    if (!values.length) return NO_VALUE;
+    const value = median(values);
     const [level, {maxNumericValue: budget}] = assertions[auditId];
     if (value <= budget) return `${format(auditId, value)} ✅ / ${format(auditId, budget)}`;
     if (level === 'warn') warned = true;
@@ -77,7 +80,7 @@ const runValues = [...runsByPath].map(
     `${path}: ${METRICS.map(
       ([auditId, name]) =>
         `${name} ${valuesOf(lhrs, auditId)
-          .map((value) => (value === undefined ? 'no value' : format(auditId, value)))
+          .map((value) => (value === undefined ? NO_VALUE : format(auditId, value)))
           .join(', ')}`,
     ).join('; ')}`,
 );
