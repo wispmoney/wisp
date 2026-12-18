@@ -12,18 +12,14 @@ import {CorrectionUndo} from './correction-undo.entity';
 export type Correction =
 	{kind: 'CATEGORY'} | {kind: 'TAG'; tagId: string} | {kind: 'LEFT_OUT_OF_TOTALS'; leftOutOfTotals: boolean};
 
-/** How long the owner's newest correction can be undone. */
 export const UNDO_WINDOW_MS = 60 * 60 * 1000;
 
-/** Whether the owner can still undo this correction at `now`. */
 export function canBeUndone({restored, replacedAt, createdAt}: CorrectionUndo, now: Date): boolean {
 	return restored === null && replacedAt === null && createdAt.getTime() + UNDO_WINDOW_MS > now.getTime();
 }
 
-/** `CHOICE` took the owner's category, `APPLIED` followed it, `RECHECKED` went back to the model. */
 export type CorrectedRowRole = 'CHOICE' | 'APPLIED' | 'RECHECKED';
 
-/** The category columns undo puts back, and the labels that must not have changed since. */
 export type RowBeforeCategory = StoredCategoryFields &
 	Pick<BankTransaction, 'ownTransferEvidence' | 'financialEventType'>;
 
@@ -31,44 +27,33 @@ type CorrectedRow = {transactionId: string};
 
 export type CorrectedCategoryRow = CorrectedRow & {
 	role: CorrectedRowRole;
-	/** The category the correction gave the row; a follow-up's can differ from the owner's choice. */
 	category: BankTransactionCategory | null;
 	inputHash: string;
 	before: RowBeforeCategory;
 };
 
-/**
- * Taken before touching a row by every correction and undo, and by every edit that takes a row out of a correction, so
- * an owner's corrections run one after another and one of them is the newest. Account deletion locks the same row first;
- * foreign keys to the account don't wait for it.
- */
 export async function lockOwnerCorrections(manager: EntityManager, ownerId: Account['id']): Promise<void> {
 	await manager.query(`SELECT 1 FROM "accounts" WHERE "id" = $1 FOR NO KEY UPDATE`, [ownerId]);
 }
 
-/** The owner's rows as they are now, locked until commit, so what is recorded is what the correction changed. */
 export async function lockOwnedTransactions(
 	manager: EntityManager,
 	ownerId: Account['id'],
 	transactionIds: readonly string[],
 ): Promise<BankTransaction[]> {
 	if (transactionIds.length === 0) return [];
-	return (
-		manager
-			.getRepository(BankTransaction)
-			.createQueryBuilder('transaction')
-			// The bank's name is part of the categorization input.
-			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
-			.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
-			.where('connection."accountId" = :ownerId', {ownerId})
-			.andWhere('transaction.id = ANY(:transactionIds)', {transactionIds})
-			.orderBy('transaction.id')
-			.setLock('pessimistic_write', undefined, ['transaction'])
-			.getMany()
-	);
+	return manager
+		.getRepository(BankTransaction)
+		.createQueryBuilder('transaction')
+		.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
+		.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
+		.where('connection."accountId" = :ownerId', {ownerId})
+		.andWhere('transaction.id = ANY(:transactionIds)', {transactionIds})
+		.orderBy('transaction.id')
+		.setLock('pessimistic_write', undefined, ['transaction'])
+		.getMany();
 }
 
-/** `row` is the row before the correction wrote it. */
 export function correctedCategoryRow(
 	row: BankTransaction,
 	given: Pick<CorrectedCategoryRow, 'role' | 'category'>,
@@ -85,11 +70,6 @@ export function correctedCategoryRow(
 	};
 }
 
-/**
- * Records a correction in the transaction that makes it, in place of the owner's earlier one, and returns its undo
- * reference. A correction that changed nothing is not recorded, so the earlier one can still be undone, unless
- * `changesFollow` says a retry will still change rows for it.
- */
 export async function recordCorrection(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -116,7 +96,6 @@ export async function recordCorrection(
 	return id;
 }
 
-/** A row the correction already holds keeps the state recorded first. */
 export async function addCorrectedRows(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -148,10 +127,6 @@ export async function findCorrection(
 	return manager.getRepository(CorrectionUndo).findOneBy({id: undoId, accountId: ownerId});
 }
 
-/**
- * Whether the owner's newest correction is within its hour and still holds a recorded category row of this merchant.
- * Rows are kept only for that one, and only until it is undone or an edit since takes them out.
- */
 export async function isMerchantCorrectionOpen(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -170,11 +145,6 @@ export async function isMerchantCorrectionOpen(
 	return rows.length > 0;
 }
 
-/**
- * Takes rows the owner has edited since, in any field, out of the correction, so its undo skips them even when they
- * hold the same value again. The caller holds `lockOwnerCorrections`, or an undo could already have read them. A category
- * picked by hand needs none of this: it is a correction itself and replaces the one before.
- */
 export async function leaveEditedRowsOutOfUndo(
 	manager: EntityManager,
 	ownerId: Account['id'],

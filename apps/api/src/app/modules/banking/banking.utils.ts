@@ -142,3 +142,11 @@ export function buildPostgresValuesList(
 		.join(', ');
 	return {sql, parameters};
 }
+
+// docs/banking-invariants.md, "Concurrency patterns used here": lock order.
+export function sortInLockOrder(rows: Array<{id: string}>): void {
+	rows.sort((first, second) => {
+		if (first.id === second.id) return 0;
+		return first.id < second.id ? -1 : 1;
+	});
+}
