@@ -3,6 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 
 const URL_KEYS = ['VITE_API_URL', 'VITE_APP_URL', 'VITE_EMAIL_UI_URL'] as const;
+// docs/env-boundaries.md, "Vite values": where the E2E stack's addresses come from.
 const ownStack =
   existsSync(`${import.meta.dirname}/.env.development.local`) ||
   Object.keys(process.env).some((key) => key.startsWith('WISP_E2E_'));
@@ -46,6 +47,7 @@ const mainFlowSpecs = [
 
 export default defineConfig({
   webServer: {
+    // ../../docs/ci-and-images.md, "What each job covers": no typecheck here.
     command: `npx tsr generate && npx vite build && npx vite preview --port ${previewPort} --strictPort`,
     url: appUrl.href,
     reuseExistingServer: !process.env.CI,

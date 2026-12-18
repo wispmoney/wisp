@@ -130,6 +130,7 @@ export default [
     },
   },
   {
+    // ../../docs/wording.md, "Checking": why tests are left out.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
     plugins: {copy},

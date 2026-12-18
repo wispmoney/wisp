@@ -54,6 +54,7 @@ export default defineConfig(({mode}) => {
       pwaManifestPlugin(basePath),
       offlineShellPlugin(basePath),
     ],
+    // docs/env-boundaries.md, "Production image": hidden source maps.
     build: {target: browserTargets(), sourcemap: 'hidden'},
     resolve: {
       alias: {
