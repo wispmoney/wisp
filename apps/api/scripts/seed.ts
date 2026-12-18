@@ -3,6 +3,7 @@ import {DataSource, QueryRunner} from 'typeorm';
 
 import {AppModule} from '../src/app.module';
 import {installSchemaExtras} from '../src/app/core/database/synchronized-schema-extras';
+import {OperatorSettings} from '../src/app/core/operator-settings/operator-settings.entity';
 import {seedAccounts} from './seed-data/seed-accounts';
 import {seedBankingData} from './seed-data/seed-banking-data';
 import {seedBulkCategoryData} from './seed-data/seed-bulk-category-data';
@@ -19,6 +20,7 @@ async function seed() {
 
 	console.log('Seeding database...');
 	await seedAccounts(app);
+	await liftSignUpDailyLimit(app.get(DataSource));
 	await seedBankingData(app);
 	await seedOwnTransferData(app);
 	await seedBulkCategoryData(app);
@@ -29,6 +31,14 @@ async function seed() {
 	console.log('Seeding complete.');
 	await app.close();
 	process.exit(0);
+}
+
+const SEEDED_SIGN_UP_DAILY_LIMIT = 1_000_000;
+
+async function liftSignUpDailyLimit(dataSource: DataSource) {
+	await dataSource
+		.getRepository(OperatorSettings)
+		.upsert({id: 1, signUpDailyLimit: SEEDED_SIGN_UP_DAILY_LIMIT}, ['id']);
 }
 
 async function bootstrap() {

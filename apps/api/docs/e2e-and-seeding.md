@@ -31,7 +31,7 @@
 
 - API E2E setup boots the application and runs `seedAccounts` for each spec file. It does not load the full banking dataset: create the rows a spec depends on with `BankingFixtures`.
 - `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. Tests that change account data use the account dedicated to that flow, not the shared `VERIFIED` one; scenarios that need their own banking totals use an isolated user.
-- `npm run db:seed` and API-backed web E2E run the full seed (`scripts/seed.ts`). `apps/web/test/auth.setup.ts` only logs those accounts in; it does not seed.
+- `npm run db:seed` and API-backed web E2E run the full seed (`scripts/seed.ts`). It lifts the daily sign-up limit for per-test accounts.
 - `seedBankingData` is a full synthetic dataset with fixed row IDs, not a per-user fixture factory: do not make feature assertions depend on its exact contents.
 - Data a test counts as a whole goes under its own user (as in `scripts/seed-data/seed-recurring-data.ts`), so default pagination fixtures keep their counts.
 
