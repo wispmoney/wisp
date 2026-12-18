@@ -30,7 +30,6 @@ describe('BankTransactionAmountConversionQueueService', () => {
 		expect(remove).toHaveBeenCalledTimes(1);
 		expect(queue.add).toHaveBeenCalledTimes(1);
 		expect(queue.upsertJobScheduler).toHaveBeenCalledTimes(2);
-		// The whole-history own-transfer recompute runs daily at a fixed UTC hour.
 		expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
 			OWN_TRANSFER_RECOMPUTE_SCHEDULER_ID,
 			{pattern: '0 3 * * *', tz: 'UTC'},

@@ -31,9 +31,7 @@ export class EnableBankingClientError extends Error {
 		public readonly code: string,
 		public readonly providerStatus?: number,
 		public readonly retryAfterSeconds?: number,
-		/** Whether the response carried a Retry-After header, even one too far off or malformed to use. */
 		public readonly retryAfterPresent = retryAfterSeconds !== undefined,
-		/** The transaction pages fetched before a later page failed, so they can still be imported. */
 		public readonly partialTransactions?: EnableBankingTransactionsResult,
 	) {
 		super(code);
@@ -58,7 +56,6 @@ export class EnableBankingClient {
 			return;
 		}
 
-		// The config schema requires the Enable Banking settings while the integration is enabled.
 		this.apiUrl = (config.get('ENABLE_BANKING_API_URL') as string).replace(/\/$/, '');
 		this.applicationId = config.get('ENABLE_BANKING_APPLICATION_ID') as string;
 		const privateKeyPath = config.get('ENABLE_BANKING_PRIVATE_KEY_PATH');
@@ -182,7 +179,6 @@ export class EnableBankingClient {
 		let unparseableCount = 0;
 		let continuationKey: string | undefined;
 		const seenContinuationKeys = new Set<string>();
-		// A failure after the first page keeps what was fetched, so the caller can import it.
 		const fail = (error: unknown): never => {
 			if (!(error instanceof EnableBankingClientError) || (!transactions.length && !unparseableCount))
 				throw error;
@@ -245,7 +241,6 @@ export class EnableBankingClient {
 		let response: Response;
 		const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 		const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
-		// Signed outside the transport try, so a key problem stays provider_authentication_failed.
 		const jwt = this.createJwt();
 
 		try {
@@ -273,7 +268,6 @@ export class EnableBankingClient {
 		try {
 			responseBytes = Buffer.from(await response.arrayBuffer());
 		} catch {
-			// A timeout, abort or dropped connection while the body streams in.
 			throw new EnableBankingClientError(
 				'provider_response_unreadable',
 				response.status,
@@ -491,7 +485,6 @@ export class EnableBankingClient {
 		const balanceAfter = this.parseAmountAndCurrency(record?.balance_after_transaction);
 		const exchangeRate = this.asRecord(record?.exchange_rate);
 		const instructedAmount = this.parseAmountAndCurrency(exchangeRate?.instructed_amount);
-		// Bank text only: display and merchant identity read the counterparty name from its own field.
 		const description =
 			this.asOptionalString(record?.note) ??
 			remittanceInformation ??
@@ -551,9 +544,7 @@ export class EnableBankingClient {
 		try {
 			// Some ASPSP feeds declare a legacy charset while emitting UTF-8 bytes; valid UTF-8 always wins.
 			return new TextDecoder('utf-8', {fatal: true}).decode(bytes);
-		} catch {
-			// Not valid UTF-8: honor the declared charset, otherwise assume the common Latin-1 superset.
-		}
+		} catch {}
 
 		const declaredCharset = contentType
 			?.toLowerCase()
@@ -563,9 +554,7 @@ export class EnableBankingClient {
 		if (declaredCharset && !/^utf-?8$/i.test(declaredCharset)) {
 			try {
 				return new TextDecoder(declaredCharset).decode(bytes);
-			} catch {
-				// Unknown declared charset: continue with the default legacy charset.
-			}
+			} catch {}
 		}
 
 		return new TextDecoder('windows-1252').decode(bytes);

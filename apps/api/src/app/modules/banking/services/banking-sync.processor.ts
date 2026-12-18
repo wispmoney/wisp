@@ -44,7 +44,6 @@ export class BankingSyncProcessor extends WorkerHost {
 		await this.bankingSyncService.synchronizeAutomatically(connection.id);
 	}
 
-	/** A connection's own failure stays with that connection; a run that fails as a whole reaches the operator. */
 	private async dispatchScheduledRun(): Promise<void> {
 		try {
 			await this.bankingSyncQueueService.dispatchDueConnections();

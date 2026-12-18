@@ -13,10 +13,6 @@ const CONSUMED_STATE_KEY_SUFFIX = ':consumed';
 const ACCOUNT_INDEX_KEY_PREFIX = 'banking:authorization-index:account:';
 const CONNECTION_INDEX_KEY_PREFIX = 'banking:authorization-index:connection:';
 
-/**
- * Writes the state only if it is new and records its key in the account and connection index sets. Each index
- * expires with the newest state it names, so the indexes never outlive their states for long.
- */
 const CREATE_STATE_SCRIPT = [
 	"if not redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2], 'NX') then return 0 end",
 	'for index = 2, #KEYS do',
@@ -36,7 +32,6 @@ const CONSUME_STATE_SCRIPT = [
 	"redis.call('DEL', KEYS[1])",
 	'return {1, value}',
 ].join('\n');
-/** Replaces the state only while it still holds the value read before, keeping its TTL. */
 const REPLACE_STATE_SCRIPT = [
 	"local value = redis.call('GET', KEYS[1])",
 	'if not value then',
@@ -60,7 +55,6 @@ export type BankingAuthorizationState = {
 export type BankingAuthorizationStateConsumption =
 	{status: 'consumed'; state: BankingAuthorizationState} | {status: 'already_consumed'} | {status: 'invalid'};
 
-/** One-time authorization states in Redis. The key's TTL is the state's only expiry. */
 @Injectable()
 export class BankingAuthorizationStateService {
 	constructor(@Inject(REDIS) private readonly redis: Redis) {}
@@ -135,7 +129,6 @@ export class BankingAuthorizationStateService {
 	}
 
 	async delete(state: string): Promise<void> {
-		// Keep the consumed marker so a callback racing this cleanup is not mistaken for expiry.
 		await this.runRedisOperation(() => this.redis.del(this.getKey(state)));
 	}
 
@@ -150,7 +143,6 @@ export class BankingAuthorizationStateService {
 		return this.removeIndexedStates(indexKeys);
 	}
 
-	/** Consumed markers stay so a callback racing this cleanup can tell consumption from expiry. */
 	private async removeIndexedStates(indexKeys: string[]): Promise<number> {
 		const members = await this.runRedisOperation(() =>
 			Promise.all(indexKeys.map((indexKey) => this.redis.smembers(indexKey))),

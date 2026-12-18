@@ -49,6 +49,7 @@ import {type Report, compareReportPeriod, countWindow} from '../summary/report-s
 import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {
 	SQL_BASE_AMOUNT,
+	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORY_KEY,
 	SQL_INCOME,
 	SQL_INTERNAL,
@@ -72,8 +73,6 @@ import {
 	reportCalendar,
 } from './report-scope.service';
 
-/** Each amount rounded to minor units before summing; monetary SQL results are never converted to Number. */
-const CENTS = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
 const DEBIT = `"transaction"."creditDebitIndicator" = 'DBIT'`;
 const CREDIT = `"transaction"."creditDebitIndicator" = 'CRDT'`;
 
@@ -97,11 +96,6 @@ type SpendingRow = {key: string; date: string; category: BankTransactionCategory
 
 type Group = Omit<MerchantGroup, 'baseCurrency'> & {spentCents: bigint; logoColor: string | null};
 
-/**
- * Money paid to and received from one merchant group: every merchant key identified with one company, or a single
- * merchant key such as a person. Rows count on the summary's definitions (`SQL_SPENDING`, `SQL_INCOME`), so a group's
- * totals reconcile with the transaction list filtered by `merchantGroup`.
- */
 @Injectable()
 export class MerchantSpendingService {
 	constructor(
@@ -179,8 +173,8 @@ export class MerchantSpendingService {
 			const totalsQuery = createOwnerScopedQuery(repository, accountId, report?.bankAccountIds);
 			applyBankTransactionFilters(totalsQuery, {date: days, merchantGroup: groupId});
 			const rows = await selectPeriodStart(totalsQuery, interval, report?.calendar ?? CALENDAR_MONTHS)
-				.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
-				.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
+				.addSelect(`COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
+				.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
 				.addSelect('COUNT(*)::int', 'count')
 				.groupBy('1')
 				.getRawMany<{start: string; spent: string; received: string; count: number}>();
@@ -252,7 +246,6 @@ export class MerchantSpendingService {
 		};
 	}
 
-	/** Counted and compared like `BankTransactionSummaryService.getPeriodSpending`. */
 	async getRanking(
 		owner: ReportingOwner & ReportOwner,
 		query: MerchantRankingQuery & {scope?: undefined},
@@ -362,7 +355,6 @@ export class MerchantSpendingService {
 		return {ranking, current, earlier};
 	}
 
-	/** Spending by merchant group, day and category. */
 	private async findSpending(
 		accountId: string,
 		from: string,
@@ -375,7 +367,7 @@ export class MerchantSpendingService {
 			.select(SQL_MERCHANT_GROUP, 'key')
 			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
 			.addSelect(SQL_CATEGORY_KEY, 'category')
-			.addSelect(`SUM(-${CENTS})::text`, 'spent')
+			.addSelect(`SUM(-${SQL_BASE_AMOUNT_CENTS})::text`, 'spent')
 			.andWhere('"transaction"."merchantKey" IS NOT NULL')
 			.groupBy('1')
 			.addGroupBy('2')
@@ -391,10 +383,6 @@ export class MerchantSpendingService {
 		);
 	}
 
-	/**
-	 * Rows are totalled per merchant key first and the few keys are then mapped to their groups, so the brand lookup
-	 * runs once per key rather than once per row.
-	 */
 	private async findGroups(
 		accountId: string,
 		groupIds?: readonly string[],
@@ -416,9 +404,15 @@ export class MerchantSpendingService {
 				`(array_agg("transaction"."displayDescription" ORDER BY "transaction"."date" DESC NULLS FIRST, "transaction"."createdAt" DESC))[1]`,
 				'name',
 			)
-			.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 0)::text`, 'paid')
-			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${CREDIT}), 0)::text`, 'refunded')
-			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
+			.addSelect(
+				`COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 0)::text`,
+				'paid',
+			)
+			.addSelect(
+				`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${CREDIT}), 0)::text`,
+				'refunded',
+			)
+			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
 			.addSelect('COUNT(*)::int', 'count')
 			.addSelect(
 				`COUNT(*) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT} AND ${SQL_BASE_AMOUNT} IS NOT NULL)::int`,
@@ -489,7 +483,6 @@ export class MerchantSpendingService {
 			accountId,
 			groups.map((group) => ({
 				id: group.id,
-				// Any of the group's keys finds its brand's logo; the direction is dropped before the lookup.
 				merchantKey: `EXPENSE:${group.variants[0].key}`,
 				ownTransferEvidence: null,
 				financialEventType: null,
@@ -616,7 +609,6 @@ const JS_WHITESPACE = '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u
 
 type PayeeRow = {key: string; payee: string | null; displayName: string | null; count: number};
 
-/** A description can carry the payer's own note ("food To Example"), so it never names a group over a payee. */
 function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	const byKey = new Map<string, Map<string, number>>();
 	for (const row of rows) {
@@ -629,10 +621,6 @@ function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	return byKey;
 }
 
-/**
- * The payee field can hold someone other than the merchant (a processor collecting for a business), so it counts only
- * when it makes the group's key. A name the bank put in the text is the one that keyed the row.
- */
 function getPayeeName(row: PayeeRow): string | null {
 	const counterparty = normalizeBankTransactionText(row.payee);
 	const key =
@@ -662,7 +650,6 @@ function compareSpent(left: Group, right: Group): number {
 	return left.name.localeCompare(right.name);
 }
 
-/** The category most of each group's spending went to; spending without a category doesn't vote. */
 function findMainCategories(rows: readonly SpendingRow[]): Map<string, BankTransactionCategory> {
 	const totals = new Map<string, Map<BankTransactionCategory, bigint>>();
 	for (const {key, category, cents} of rows) {

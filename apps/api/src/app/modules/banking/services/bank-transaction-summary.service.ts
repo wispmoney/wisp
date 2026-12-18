@@ -97,6 +97,7 @@ import {buildHomePace, buildSpendingPace, comparedPaces, summarizeBaseline} from
 import {convertEcbAmountSql, newestEcbRatePairSql} from './bank-transaction-amount-conversion.utils';
 import {
 	SQL_BASE_AMOUNT,
+	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORIZATION_FAILED,
 	SQL_CATEGORIZING,
 	SQL_CATEGORY_KEY,
@@ -125,7 +126,6 @@ import {
 	reportPeriod,
 } from './report-scope.service';
 
-/** Keys whose month-to-month average says nothing useful. */
 const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue>(['REFUND', BANK_TRANSACTION_UNCATEGORIZED]);
 
 type FlowRow = {
@@ -192,7 +192,6 @@ export class BankTransactionSummaryService {
 		};
 	}
 
-	/** Days after the last covered day are not counted: their data has not come in. */
 	private async buildPace(
 		owner: ReportingOwner,
 		asOf: string,
@@ -293,10 +292,6 @@ export class BankTransactionSummaryService {
 		};
 	}
 
-	/**
-	 * Days after the last covered day are not counted, so a period whose data stops inside it, like a running one, is
-	 * compared through the same date of the earlier periods.
-	 */
 	private async buildPeriodSpending(
 		owner: ReportingOwner,
 		compared: ComparedPeriod,
@@ -648,19 +643,6 @@ export class BankTransactionSummaryService {
 		return {baseCurrency, interval, periods};
 	}
 
-	/**
-	 * Combined balance of the owner's connected accounts at the end of each period, rebuilt from each
-	 * account's current balance minus the transactions booked after that day. An account counts from its
-	 * first booked transaction (or when it was added, if earlier); before that its balance is null.
-	 * Foreign balances use the newest ECB rate on or before the period's end. The total is null when an
-	 * account that has history by then cannot be converted, so a missing rate never reads as a drop.
-	 * Only rows the reported balance holds are subtracted: those booked by the day it was reported, and booked
-	 * rows made by that day however late the bank books them (a weekend card payment booked on Monday is in
-	 * Sunday's balance). The reported and added days are the owner's, in their time zone; an imported balance keeps
-	 * the day it stores. A day from the reported one on is that balance. A hidden account is listed with its balance
-	 * but counts in no total; a period only hidden accounts have history by has a null total.
-	 * Before an account's first day the same subtraction gives what it held when its history starts.
-	 */
 	async getBalanceTrend(
 		owner: ReportingOwner & ReportOwner,
 		query: BankBalanceTrendQuery & {scope?: undefined},
@@ -732,7 +714,6 @@ export class BankTransactionSummaryService {
 					-- A bank reports an instant, taken on the owner's day; an imported balance stores its day at midnight UTC.
 					(a."balanceUpdatedAt" AT TIME ZONE CASE WHEN c."provider" = $6 THEN 'UTC' ELSE o."timeZone" END)::date
 						AS "reported",
-					-- Capped at the owner's today, so an account added late in their day counts today.
 					LEAST(
 						$5::date,
 						(a."createdAt" AT TIME ZONE o."timeZone")::date,
@@ -745,7 +726,6 @@ export class BankTransactionSummaryService {
 					AND a."currentBalanceAmount" IS NOT NULL AND ($7::uuid[] IS NULL OR a."id" = ANY($7::uuid[]))
 			), native AS (
 				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
-					-- Only an end some account has history by is listed.
 					CASE WHEN ends."end" >= (SELECT MIN("first") FROM accounts) THEN a."current" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end"
@@ -788,7 +768,6 @@ export class BankTransactionSummaryService {
 		for (const {start, periodEnd, end} of windows) {
 			const accounts = byEnd.get(end) ?? [];
 			if (!accounts.some((row) => row.included)) continue;
-			// A hidden account keeps its own balance history, for its page, but counts in no total.
 			const counted = accounts.filter((row) => row.included && !row.hidden);
 			periods.push({
 				start,
@@ -838,11 +817,9 @@ export class BankTransactionSummaryService {
 			? await this.recurringSeriesService.findTransactionIds(accountId, filter.recurringSeriesKey)
 			: undefined;
 		applyBankTransactionFilters(query, filter, recurringIds);
-		// Round each amount to minor units before summing; never convert monetary SQL results to Number.
-		const cents = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
 		return query
-			.select(`COALESCE(SUM(${cents}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spending')
-			.addSelect(`COALESCE(SUM(${cents}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'income');
+			.select(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spending')
+			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'income');
 	}
 
 	async getReviewCounts(accountId: Account['id']): Promise<BankTransactionReviewCounts> {
@@ -888,7 +865,6 @@ export class BankTransactionSummaryService {
 		return {categories, tags};
 	}
 
-	/** Spending and income with a base amount, on the same filters a drill link sends, so every number reconciles with the list. */
 	private createFlowQuery(accountId: string, from: string, to: string) {
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
 		applyBankTransactionFilters(query, {
@@ -949,7 +925,6 @@ export class BankTransactionSummaryService {
 			.getRawMany<MonthRow>();
 	}
 
-	/** The categories with spending up to and including `to`. */
 	private async findSpendingCategories(accountId: string, to: string, bankAccountIds?: Report['bankAccountIds']) {
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {date: {to}, cashFlows: ['SPENDING']});
@@ -960,7 +935,6 @@ export class BankTransactionSummaryService {
 		return new Set(rows.map(({category}) => category));
 	}
 
-	/** One statement, so a total and what it leaves out agree while amounts are being converted. */
 	private findPeriodRows(
 		accountId: string,
 		interval: CashFlowInterval,
