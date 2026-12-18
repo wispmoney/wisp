@@ -139,6 +139,8 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 200,
 	},
+	{route: 'get /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 200},
+	{route: 'delete /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 204},
 	{
 		route: 'post /auth/change-email/verify',
 		request: (a) => ({path: '/auth/change-email/verify', body: {token: UNKNOWN_ID, email: a.email}}),
@@ -333,6 +335,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			['get /tags/spending', `/tags/spending?interval=month&period=2026-10-01&${AS_OF}`],
 			['get /recurring-series', `/recurring-series?${AS_OF}`],
 			['get /recurring-series/summary', `/recurring-series/summary?${AS_OF}`],
+			['get /recurring-series/expected', `/recurring-series/expected?from=2026-10-18&to=2026-11-17&${AS_OF}`],
 		] as const
 	).map(([route, path]): CrossAccountCall => ({
 		route,
@@ -392,6 +395,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		request: () => ({path: '/bank-transactions/review-counts'}),
 		status: 200,
 	},
+	{route: 'get /bank-transactions/counts', request: () => ({path: '/bank-transactions/counts'}), status: 200},
 	{
 		route: 'get /bank-transactions/:id',
 		request: (a) => ({path: `/bank-transactions/${a.transactionId}`}),
@@ -552,6 +556,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{
 		route: 'get /recurring-series/summary',
 		request: () => ({path: `/recurring-series/summary?${AS_OF}`}),
+		status: 200,
+	},
+	{
+		route: 'get /recurring-series/expected',
+		request: () => ({path: `/recurring-series/expected?from=2026-10-18&to=2026-11-17&${AS_OF}`}),
 		status: 200,
 	},
 	{

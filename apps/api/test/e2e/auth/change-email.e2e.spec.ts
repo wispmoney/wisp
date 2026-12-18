@@ -1,3 +1,5 @@
+import type {PendingEmailChange} from '@wisp/contracts';
+import ms from 'ms';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
@@ -32,6 +34,7 @@ import {getApp, loginAgent} from '../../setup/e2e.setup';
 import {UUID_REGEX} from '../../types/regex.constants';
 import {createVerifiedAccount, expectValidationMessage, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 const TEST_WEB_BASE_URL = 'https://app.example.test';
 const TEST_SIBLING_ORIGIN = 'https://evil.example.test';
@@ -94,6 +97,32 @@ describe('AuthController - Change email', () => {
 
 	function verifyChange(agent: TestAgent, body: object) {
 		return agent.post('/auth/change-email/verify').set('Origin', webOrigin).send(body);
+	}
+
+	function pauseEmailCheck(accounts: AccountService) {
+		let entered!: () => void;
+		let release!: () => void;
+		const reached = new Promise<void>((resolve) => {
+			entered = resolve;
+		});
+		const released = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const emailExists = accounts.emailExists.bind(accounts);
+		const spy = jest.spyOn(accounts, 'emailExists').mockImplementationOnce(async (...args) => {
+			const exists = await emailExists(...args);
+			entered();
+			await released;
+			return exists;
+		});
+		return {
+			entered: reached,
+			release,
+			restore: () => {
+				release();
+				spy.mockRestore();
+			},
+		};
 	}
 
 	it('has no route that checks whether an address is taken', async () => {
@@ -210,6 +239,10 @@ describe('AuthController - Change email', () => {
 			expect(meResponse.body.email).toBe(email);
 		}
 
+		async function pendingChange(person: TestAgent) {
+			return ((await person.get('/auth/change-email').expect(200)).body as PendingEmailChange).pending;
+		}
+
 		it('should change the email with a valid token and end the reset link sent to the old address', async () => {
 			const previousEmail = accountEmail;
 			await request(httpServer)
@@ -220,11 +253,18 @@ describe('AuthController - Change email', () => {
 			const resetToken = await EmailUtils.getToken(previousEmail, mailpitApiUrl);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 
+			const pending = await pendingChange(agent);
+			expect(pending).toEqual({email: newEmailAddress, expiresAt: expect.any(String)});
+			const expiresIn = Date.parse(pending!.expiresAt) - Date.now();
+			expect(expiresIn).toBeGreaterThan(0);
+			expect(expiresIn).toBeLessThanOrEqual(ms(emailVerificationExpiration as ms.StringValue));
+
 			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
 			expect(response.body.message).toBe(EMAIL_CHANGE_SUCCESS);
 
 			await expectAccountEmail(newEmailAddress);
 			accountEmail = newEmailAddress;
+			expect(await pendingChange(agent)).toBeNull();
 			const resetResponse = await request(httpServer)
 				.post('/auth/reset-password/verify')
 				.set('Origin', webOrigin)
@@ -245,24 +285,10 @@ describe('AuthController - Change email', () => {
 			const account = await accounts.findByEmail(accountEmail);
 			expect(account).not.toBeNull();
 			const newerEmail = uniqueEmail();
-			let release!: () => void;
-			let entered!: () => void;
-			const enteredValidation = new Promise<void>((resolve) => {
-				entered = resolve;
-			});
-			const continueValidation = new Promise<void>((resolve) => {
-				release = resolve;
-			});
-			const emailExists = accounts.emailExists.bind(accounts);
-			const spy = jest.spyOn(accounts, 'emailExists').mockImplementationOnce(async (email) => {
-				const exists = await emailExists(email);
-				entered();
-				await continueValidation;
-				return exists;
-			});
+			const check = pauseEmailCheck(accounts);
 			try {
 				const confirming = verifier.verifyEmailChange(account!, token, newEmailAddress);
-				await enteredValidation;
+				await check.entered;
 				let requestCompleted = false;
 				const requesting = verifier
 					.requestEmailChange(account!, newerEmail, EMAIL_CHANGE_ACCOUNT_PASSWORD, undefined)
@@ -282,7 +308,7 @@ describe('AuthController - Change email', () => {
 					if (!requestCompleted && !waitingOnLock) await new Promise((resolve) => setTimeout(resolve, 10));
 				}
 				expect(requestCompleted || waitingOnLock).toBe(true);
-				release();
+				check.release();
 				await Promise.all([confirming, requesting]);
 				accountEmail = newEmailAddress;
 				const newerToken = await EmailUtils.getToken(newerEmail, mailpitApiUrl);
@@ -290,8 +316,7 @@ describe('AuthController - Change email', () => {
 				await expectAccountEmail(newerEmail);
 				accountEmail = newerEmail;
 			} finally {
-				release();
-				spy.mockRestore();
+				check.restore();
 			}
 		});
 
@@ -337,6 +362,66 @@ describe('AuthController - Change email', () => {
 
 				await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
 				await expectAccountEmail(newEmailAddress);
+				accountEmail = newEmailAddress;
+			},
+		);
+
+		it('cancels a change waiting for confirmation, shown only to its owner: its link stops working and the address stays', async () => {
+			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			expect(await pendingChange(otherAccount.agent)).toBeNull();
+			await otherAccount.agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
+			expect(await pendingChange(agent)).toMatchObject({email: newEmailAddress});
+
+			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
+
+			expect(await pendingChange(agent)).toBeNull();
+			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
+			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			await expectAccountEmail(accountEmail);
+			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
+		});
+
+		it('answers a cancel sent while a confirmation is checking the link once the change is made', async () => {
+			const app = getApp();
+			const accounts = app.get(AccountService);
+			if (!httpServer.listening) await app.listen(0, '127.0.0.1');
+			const check = pauseEmailCheck(accounts);
+			try {
+				const confirming = verifyChange(agent, {token, email: newEmailAddress}).then(({status}) => status);
+				await check.entered;
+				const cancelling = agent
+					.delete('/auth/change-email')
+					.set('Origin', webOrigin)
+					.then(async ({status}) => ({
+						status,
+						changed: (await accounts.findByEmail(newEmailAddress)) !== null,
+					}));
+				await waitFor(
+					() => lockWaits(app.get(DataSource)),
+					(waiting) => waiting === 1,
+				);
+				check.release();
+
+				expect(await confirming).toBe(200);
+				expect(await cancelling).toEqual({status: 204, changed: true});
+				accountEmail = newEmailAddress;
+				expect(await pendingChange(agent)).toBeNull();
+			} finally {
+				check.restore();
+				await new Promise((resolve) => httpServer.close(resolve));
+			}
+		});
+
+		it.each(REJECTED_ORIGINS)(
+			'refuses to cancel the change with a %s Origin and keeps its link',
+			async (_kind, origin) => {
+				const cancel = agent.delete('/auth/change-email');
+				if (origin === undefined) cancel.unset('Origin');
+				else cancel.set('Origin', origin);
+				await cancel.expect(403);
+
+				expect(await pendingChange(agent)).toMatchObject({email: newEmailAddress});
+				await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
 				accountEmail = newEmailAddress;
 			},
 		);
