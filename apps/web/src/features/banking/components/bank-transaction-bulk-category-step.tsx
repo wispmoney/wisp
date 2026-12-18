@@ -16,6 +16,7 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {wasToasted} from '@/utils/api';
 
 import {useUpdateBulkCategory} from '../api/use-bulk-category';
+import {useEscapeBeforeSheet} from '../use-escape-before-sheet';
 import {formatBankTransactionCategory, formatBankTransactionCompactDate} from '../utils/formatters';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
@@ -54,16 +55,7 @@ export function BulkCategoryStep({
       shownRef.current = false;
     };
   }, []);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      event.preventDefault();
-      if (!isPending) onCancel();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isPending, onCancel]);
+  useEscapeBeforeSheet(onCancel, isPending);
 
   const label = formatBankTransactionCategory(category);
   const selected = preview.selected;

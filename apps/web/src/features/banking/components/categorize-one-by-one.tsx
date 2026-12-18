@@ -21,7 +21,7 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {NativeScrollContext} from '@/hooks/use-native-scroll';
 import {api, wasToasted} from '@/utils/api';
 
-import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
+import {useFreshBankTransactionCategoryPreview} from '../api/use-fresh-bank-transaction-category-preview';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
 import {
   formatBankTransactionCompactDate,
@@ -256,7 +256,7 @@ function CheckCard({
   desktop: boolean;
 }) {
   const {previewBankTransactionCategory, isPending: isChecking} =
-    usePreviewBankTransactionCategory();
+    useFreshBankTransactionCategoryPreview();
   const {updateBankTransactionCategory, isPending: isSaving} = useUpdateBankTransactionCategory();
   const [picked, setPicked] = useState<BankTransactionCategory | null>(given ?? null);
   const [asked, setAsked] = useState<CategoryDraft | null>(null);

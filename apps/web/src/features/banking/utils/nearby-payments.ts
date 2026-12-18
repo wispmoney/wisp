@@ -23,6 +23,7 @@ export function groupTotal<T extends {date: string | null}>(
 ): number | null {
   const onDay = (rows: T[]) => rows.filter((row) => row.date === day).length;
   const sameDay = Math.max(onDay(upToDay.transactions), onDay(fromDay.transactions));
-  if (sameDay === pageSize) return null;
+  const dayFillsAPage = sameDay === pageSize;
+  if (dayFillsAPage) return null;
   return upToDay.total + fromDay.total - sameDay;
 }

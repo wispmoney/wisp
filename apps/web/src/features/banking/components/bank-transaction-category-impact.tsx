@@ -16,11 +16,13 @@ import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
+import {useEscapeBeforeSheet} from '../use-escape-before-sheet';
 import {
   formatBankTransactionCategory,
   formatBankTransactionDate,
   toBankTransactionCategory,
 } from '../utils/formatters';
+import {ignoreReportedError} from '../utils/ignore-reported-error';
 import type {CategoryDraft} from './bank-transaction-category-draft';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {MerchantLogoTile} from './merchant-logo-tile';
@@ -304,23 +306,12 @@ export function BankTransactionCategoryImpactStep({
   const {updateBankTransactionCategory, isPending} = useUpdateBankTransactionCategory();
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const onConfirm = async (applyToTransactionIds: string[]) => {
-    try {
-      await updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds});
-      onSaved(applyToTransactionIds);
-    } catch {}
-  };
+  const onConfirm = (applyToTransactionIds: string[]) =>
+    updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds})
+      .then(() => onSaved(applyToTransactionIds))
+      .catch(ignoreReportedError);
   useEffect(() => headingRef.current?.focus({preventScroll: true}), []);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      event.preventDefault();
-      if (!isPending) onCancel();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isPending, onCancel]);
+  useEscapeBeforeSheet(onCancel, isPending);
   const [from] = useState(transaction.category);
   const rows = impact.transactions;
   const [selected, setSelected] = useState(() => new Set(rows.map(({id}) => id)));

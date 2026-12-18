@@ -12,7 +12,7 @@ type PreviewBankTransactionCategoryInput = {
   category: BankTransactionCategory;
 };
 
-export const usePreviewBankTransactionCategory = () => {
+export const useFreshBankTransactionCategoryPreview = () => {
   const {mutate, isPending} = useMutation<
     BankTransactionCategoryImpact,
     Error,

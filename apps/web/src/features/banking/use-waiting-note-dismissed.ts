@@ -5,7 +5,7 @@ const DISMISSED_KEY = 'wisp-waiting-note-dismissed';
 
 type WaitingCounts = Pick<BankTransactionReviewCounts, 'waiting' | 'waitingUntil' | 'waitingLast'>;
 
-let closedHere: string | null = null;
+let closedThisPageLoad: string | null = null;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -23,18 +23,24 @@ function subscribe(listener: () => void) {
 
 function readClosedThrough(): string | null {
   try {
-    return localStorage.getItem(DISMISSED_KEY) ?? closedHere;
+    return localStorage.getItem(DISMISSED_KEY) ?? closedThisPageLoad;
   } catch {
-    return closedHere;
+    return closedThisPageLoad;
+  }
+}
+
+function tryWriteLocalStorage(key: string, value: string | null) {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    return;
   }
 }
 
 function writeClosedThrough(value: string | null) {
-  try {
-    if (value) localStorage.setItem(DISMISSED_KEY, value);
-    else localStorage.removeItem(DISMISSED_KEY);
-  } catch {}
-  closedHere = value;
+  tryWriteLocalStorage(DISMISSED_KEY, value);
+  closedThisPageLoad = value;
   listeners.forEach((listener) => listener());
 }
 

@@ -108,6 +108,7 @@ export function List({children, empty}: {children: ReactNode; empty: string | nu
   );
 }
 
+// docs/pwa.md, "Offline shell": the offline shell leaves these flags out.
 const FLAGS = import.meta.glob<string>('./*.svg', {
   base: '/node_modules/flag-icons/flags/4x3/',
   eager: true,

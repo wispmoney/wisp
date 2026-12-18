@@ -31,10 +31,8 @@ function dayInMonth(year: number, monthIndex: number, day: number) {
   return new Date(first.getFullYear(), first.getMonth(), Math.min(day, last));
 }
 
-export function chartMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anchorDay'>): string {
-  if (anchorDay === null) return date.slice(0, 7);
-  const paid = parseCalendarDate(date);
-  const nearest = [-1, 0, 1]
+function nearestDueDay(paid: Date, anchorDay: number) {
+  return [-1, 0, 1]
     .map((offset) => dayInMonth(paid.getFullYear(), paid.getMonth() + offset, anchorDay))
     .reduce((best, candidate) =>
       Math.abs(differenceInCalendarDays(candidate, paid)) <
@@ -42,7 +40,11 @@ export function chartMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anc
         ? candidate
         : best,
     );
-  return format(nearest, 'yyyy-MM');
+}
+
+export function chartMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anchorDay'>): string {
+  if (anchorDay === null) return date.slice(0, 7);
+  return format(nearestDueDay(parseCalendarDate(date), anchorDay), 'yyyy-MM');
 }
 
 export const formatEstimate = (value: string | number, currency: string | null) =>

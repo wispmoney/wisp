@@ -10,7 +10,7 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
-import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
+import {useFreshBankTransactionCategoryPreview} from '../api/use-fresh-bank-transaction-category-preview';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
 import {
   formatBankTransactionCategory,
@@ -21,6 +21,7 @@ import {
   isUncategorized,
   toBankTransactionCategory,
 } from '../utils/formatters';
+import {ignoreReportedError} from '../utils/ignore-reported-error';
 import {
   BankTransactionCategoryCommand,
   BankTransactionCategoryOption,
@@ -36,7 +37,7 @@ type BankTransactionCategorySelectProps = {
 export function BankTransactionCategorySelect({transaction}: BankTransactionCategorySelectProps) {
   const {updateBankTransactionCategory, isPending} = useUpdateBankTransactionCategory();
   const {previewBankTransactionCategory, isPending: isChecking} =
-    usePreviewBankTransactionCategory();
+    useFreshBankTransactionCategoryPreview();
   const startDraft = useStartCategoryDraft();
   const uncategorized = isUncategorized(transaction);
   const selectId = `transaction-${transaction.id}-category`;
@@ -65,15 +66,12 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       (transaction.categoryStatus === 'SKIPPED' && !sourceLabel));
   const sheet = !useHasRail();
 
-  const save = async (category: BankTransactionCategory) => {
-    try {
-      await updateBankTransactionCategory({
-        id: transaction.id,
-        category,
-        applyToTransactionIds: [],
-      });
-    } catch {}
-  };
+  const save = (category: BankTransactionCategory) =>
+    updateBankTransactionCategory({
+      id: transaction.id,
+      category,
+      applyToTransactionIds: [],
+    }).catch(ignoreReportedError);
 
   const handleValueChange = (value: string) => {
     if (!isBankTransactionCategory(value)) return;
