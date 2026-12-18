@@ -97,6 +97,7 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['put', '/operator/not-counted'],
 	['get', '/operator/changes'],
 	['post', '/web-vitals'],
+	['post', '/test-data/bank-connections'],
 	['get', '/personal-access-tokens'],
 	['post', '/personal-access-tokens'],
 	['delete', `/personal-access-tokens/${RESOURCE_ID}`],

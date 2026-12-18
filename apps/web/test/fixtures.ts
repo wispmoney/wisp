@@ -8,6 +8,8 @@ import type {
   SignUpRequest,
   SupportBanner,
   TagWithCount,
+  TestBankDataRequest,
+  TestBankDataResponse,
 } from '@wisp/contracts';
 import {loadEnv} from 'vite';
 
@@ -54,6 +56,7 @@ export async function createVerifiedAccount(request: APIRequestContext): Promise
 type Fixtures = {
   defaultApi: void;
   freshAccount: TestAccount;
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
   accountSettingsPage: AccountSettingsPage;
   appearanceSettingsPage: AppearanceSettingsPage;
   homePage: HomePage;
@@ -129,6 +132,16 @@ export const test = base.extend<Fixtures>({
     });
     expect(named.status()).toBe(200);
     await provide({...account, name});
+  },
+  bankData: async ({page, freshAccount: _account}, provide) => {
+    await provide(async (data) => {
+      const response = await page.request.post(`${API_URL}/test-data/bank-connections`, {
+        data,
+        headers: APP_ORIGIN_HEADERS,
+      });
+      expect(response.status()).toBe(201);
+      return (await response.json()) as TestBankDataResponse;
+    });
   },
 });
 
