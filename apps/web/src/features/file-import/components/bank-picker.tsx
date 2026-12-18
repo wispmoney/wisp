@@ -22,7 +22,6 @@ function PickerLogo({bank}: {bank: Bank | null}) {
   return <BankWordmark bank={{name: '', logo: match?.logo, logoUrl: match?.logoUrl}} />;
 }
 
-/** Its search is never focused for the owner, so a phone keeps its keyboard closed until the field is tapped. */
 export function BankPicker({
   country,
   onChangeCountry,

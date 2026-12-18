@@ -1,6 +1,7 @@
 import {useEffect} from 'react';
 
-/** A browser takes the first theme-color tag whose media matches. */
+// https://html.spec.whatwg.org/multipage/semantics.html#meta-theme-color: the first theme-color tag whose media matches
+// wins.
 export function ContentThemeColor() {
   useEffect(() => {
     const root = document.documentElement;

@@ -106,17 +106,14 @@ function BadgeLabel({label, badge}: {label: string; badge: NavBadge}) {
   return <span className='sr-only'>{`${label}, ${badge.label}`}</span>;
 }
 
-/**
- * The router marks a Link current whenever the address holds the link's own search, so Home would stay marked under
- * a Settings opened over it.
- */
+// TanStack Router: marks a Link current whenever the address holds the link's own search.
 const PAGE_LINK = {
   search: {settings: undefined},
   activeOptions: {explicitUndefined: true},
 } as const;
 
 function useIsActive() {
-  // matchRoute keeps the previous page until the next one loads.
+  // TanStack Router: matchRoute keeps the previous page until the next one loads.
   const pathname = useLocation({select: (location) => location.pathname});
   const settingsOpen = useSettingsView() !== undefined;
   return (item: NavItem) =>

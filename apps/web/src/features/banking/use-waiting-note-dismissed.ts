@@ -10,7 +10,6 @@ const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  // Another tab's change arrives as a storage event.
   const onStorage = (event: StorageEvent) => {
     if (event.key === DISMISSED_KEY) listener();
   };

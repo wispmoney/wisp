@@ -25,7 +25,7 @@ type PageProps = {
 export function InsightsPage({search, onChange, onMerchantClose}: PageProps) {
   return (
     <>
-      {/* One provider for the page, so moving between figures shows the next tip without a new delay. */}
+      {/* Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next. */}
       <TooltipProvider delayDuration={300}>
         <AppBodyLayout>
           <InsightsGate

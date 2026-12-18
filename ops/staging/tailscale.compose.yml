@@ -1,4 +1,4 @@
-# A logged-in node keeps its identity in the state volume, so no auth key is passed after that.
+# Tailscale: a logged-in node keeps its identity in its state directory and needs no auth key after that.
 name: wisp-staging-tailscale
 
 services:
@@ -6,7 +6,7 @@ services:
     image: tailscale/tailscale:v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c
     hostname: wisp-staging
     restart: unless-stopped
-    # Userspace networking needs no capabilities.
+    # Tailscale: userspace networking needs no capabilities.
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true

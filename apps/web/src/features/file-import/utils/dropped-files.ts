@@ -27,7 +27,7 @@ export function folderNotRead(notify: (title: string, options: {description: str
   });
 }
 
-/** A folder itself is not a file: uploading it fails as if the connection were lost. */
+// Chrome: lists a dropped folder as a File, whose upload fails like a lost connection.
 export async function filesInFolders(folders: readonly DroppedEntry[]): Promise<File[]> {
   const files: File[] = [];
   let seen = 0;
@@ -38,7 +38,7 @@ export async function filesInFolders(folders: readonly DroppedEntry[]): Promise<
     } else if (entry.isDirectory && entry.createReader) {
       const reader = entry.createReader();
       const children: DroppedEntry[] = [];
-      // A reader hands out its entries in batches and ends with an empty one.
+      // File and Directory Entries API: readEntries hands out entries in batches and ends with an empty one.
       for (;;) {
         const batch = await new Promise<DroppedEntry[]>((resolve, reject) =>
           reader.readEntries(resolve, reject),
@@ -56,7 +56,8 @@ export async function filesInFolders(folders: readonly DroppedEntry[]): Promise<
   return files;
 }
 
-/** The drop's items are only readable while its event is being handled, so they are collected before the first await. */
+// https://html.spec.whatwg.org/multipage/dnd.html#the-drag-data-store: a drop's items are readable only while its event
+// is handled.
 export function droppedFiles(dataTransfer: DataTransfer | null): Promise<File[]> {
   if (!dataTransfer) return Promise.resolve([]);
   const plain: File[] = [];

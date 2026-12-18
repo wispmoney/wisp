@@ -33,7 +33,6 @@ export function BankTransactionCategorySheet({
       <PickerSheetContent
         ref={escapeRef}
         onEscapeKeyDown={escapeToTopmost}
-        // The drawer focuses nothing by itself.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           const content = event.target as HTMLElement;
@@ -46,7 +45,6 @@ export function BankTransactionCategorySheet({
         title={title}
         description={description}
       >
-        {/* The drawer tells a scroll from a drag down by a plain scroller. */}
         <BankTransactionCategoryChoices
           selected={selected}
           onPick={onPick}

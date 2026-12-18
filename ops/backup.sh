@@ -12,7 +12,7 @@ if [[ $UPLOAD == true ]]; then
     [[ -n ${RESTIC_REPOSITORY:-} && -n ${RESTIC_PASSWORD:-} ]] ||
         { printf 'ERROR: UPLOAD=true needs RESTIC_REPOSITORY and RESTIC_PASSWORD\n' >&2; exit 1; }
 fi
-# Snapshots are grouped under this host name, so a rebuilt server continues the same history.
+# restic: groups snapshots and applies retention by host name.
 RESTIC_HOST=wisp-production
 MIN_FREE_BYTES=$((1024 * 1024 * 1024))
 CONTAINER="wisp-production-postgres-1"
@@ -46,7 +46,7 @@ fi
 [[ ! -e $TARGET ]] || fail "timestamped backup already exists: $TARGET"
 TEMP_FILE=$(mktemp "$BACKUP_DIR/.wisp-$STAMP.XXXXXX.tmp")
 
-# pg_dump compresses the custom format.
+# PostgreSQL: pg_dump compresses the custom format.
 if ! docker exec "$CONTAINER" pg_dump --format=custom -U "$DB_USER" "$DB_NAME" > "$TEMP_FILE"; then
     fail "pg_dump failed for database $DB_NAME"
 fi

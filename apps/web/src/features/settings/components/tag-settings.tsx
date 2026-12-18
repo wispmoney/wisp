@@ -643,7 +643,7 @@ function ColorChoice({
         aria-labelledby={labelId}
         value={value}
         disabled={disabled}
-        // Choosing the chosen colour again would clear the choice; a tag always has one.
+        // Radix: a single ToggleGroup clears its value when the active item is clicked again.
         onValueChange={(next) => next && onChange(next as TagColor)}
         className='w-full flex-nowrap gap-0 sm:-ml-1.5 sm:w-fit'
       >

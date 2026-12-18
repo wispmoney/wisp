@@ -89,7 +89,7 @@ const ROW = 'flex min-h-11 cursor-pointer gap-3 px-3 py-3 hover:wash-hover';
 
 function PairsScroll({children}: {children: ReactNode}) {
   const isMobile = useIsMobile();
-  // vaul tells a scroll from a swipe to close only on a native scroller.
+  // Vaul: tells a scroll from a swipe to close only on a native scroller.
   if (isMobile)
     return (
       <div

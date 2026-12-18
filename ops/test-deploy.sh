@@ -125,11 +125,11 @@ case $1 in
             esac
             shift
         done
-        # Like Compose, every command fails while a required ${VAR:?} has no value in the env files.
+        # Compose: every command fails while a required ${VAR:?} has no value in the env files.
         for var in $(sed -nE 's/.*\$\{([A-Z_]+):\?.*/\1/p' "$file"); do
             grep -qs "^$var=." "${envs[@]}" || { echo "required variable $var is missing a value" >&2; exit 1; }
         done
-        # No service named: every service in the Compose file, in file order.
+        # Compose: a command naming no service covers every service in the file.
         ((${#services[@]})) || mapfile -t services < <(sed -nE 's/^  ([a-z]+):$/\1/p' "$file")
         pinned() { sed -nE "/^  $1:\$/,/image:/ s/^ +image: (.*)\$/\1/p" "$file"; }
         image_for() {
