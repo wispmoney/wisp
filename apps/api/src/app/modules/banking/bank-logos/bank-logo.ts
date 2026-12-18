@@ -1,12 +1,10 @@
 import sharp from 'sharp';
 
-// Installs the same raster-only sharp loader policy used for merchant images.
 import '../merchant-logos/merchant-site';
 import {isSvg, rasterizeSvg} from '../merchant-logos/merchant-svg';
 
 export const BANK_LOGO_VERSION = 'colour-v2';
 
-/** Original-colour artwork with only a qualifying edge-connected near-white matte removed. */
 export async function convertBankLogo(original: Buffer): Promise<Buffer> {
 	const input = isSvg(original) ? await rasterizeSvg(original) : original;
 	const image = sharp(input, {limitInputPixels: 4096 * 4096, failOn: 'error'}).timeout({seconds: 5});
