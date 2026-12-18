@@ -1,16 +1,5 @@
 #!/usr/bin/env bash
 # shellcheck source-path=SCRIPTDIR
-# Deploy the API and web images to production or staging.
-#
-#   deploy.sh production                      # deploy the :release images (run by the timer)
-#   deploy.sh staging --api pr-12 --web main  # omitted components keep their current image
-#
-# Tags resolve to immutable digests before rollout. A failed rollout restores the
-# previous images. Database migrations are not rolled back. A host with no deployed
-# images yet gets the whole stack started instead.
-#
-# Services pinned by tag@digest in the installed Compose files (PINNED_SERVICES, Tailscale)
-# are recreated first whenever the pinned image differs from the running one.
 set -Eeuo pipefail
 shopt -s inherit_errexit
 
@@ -44,7 +33,7 @@ SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 # shellcheck source=targets/staging.env
 source "$SCRIPT_DIR/targets/$TARGET.env"
 [[ -n $DEFAULT_TAG || ${#REQUESTED[@]} -gt 0 ]] || usage
-# Health wait per service. A failed rollout plus rollback waits up to 4x this, plus ~2 min per health check.
+# README.md, "Production": the unit timeout covers four of these waits.
 WAIT_TIMEOUT=${WAIT_TIMEOUT:-120}
 
 export DOCKER_HOST DOCKER_CONFIG
@@ -54,7 +43,6 @@ mkdir -p "$STATE_DIR"
 exec 9>"$STATE_DIR/deploy.lock"
 flock -n 9 || {
     log 'another deployment is running'
-    # The timer just skips this run; a manual deploy must not look successful.
     ((${#REQUESTED[@]} == 0)) || exit 75
     exit 0
 }
@@ -65,7 +53,6 @@ compose() {
 
 repository() { echo "ghcr.io/wispmoney/$1"; }
 
-# Retry a registry pull so a short DNS or network blip does not fail the whole run.
 retry_pull() {
     local attempt
     for attempt in 1 2 3; do
@@ -83,7 +70,6 @@ running_image() {
     echo "$ref"
 }
 
-# Pull a tag and print the digest reference the registry returned for it.
 resolve() {
     local repo output digest
     repo=$(repository "$1")
@@ -96,7 +82,6 @@ resolve() {
 image_id() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || echo "missing:$1"; }
 revision() { docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null || true; }
 
-# Replace only the image lines (with no arguments, remove them); for staging this file also holds the secrets.
 write_images() {
     local tmp
     tmp=$(mktemp "$IMAGES_FILE.XXXXXX") || return 1
@@ -120,7 +105,7 @@ healthy() {
     done
 }
 
-# Nginx resolves the API address at startup, so web is recreated whenever anything changes.
+# Nginx resolves the API address at startup.
 rollout() {
     write_images "$1" "$2" || return 1
     if [[ $3 == 1 ]]; then
@@ -132,8 +117,6 @@ rollout() {
 
 tailscale_compose() { docker compose -f "$TAILSCALE_COMPOSE_FILE" "$@"; }
 
-# Recreate pinned services (tag@digest in the installed Compose file) whose running image differs.
-# Usage: update_pinned <compose function> <state name> <service>...
 update_pinned() {
     local run=$1 failed_file=$STATE_DIR/failed-pins-$2 service pinned id pins=''
     shift 2
@@ -146,7 +129,6 @@ update_pinned() {
         id=$("$run" ps -a -q "$service") || die "could not list the $service container"
         [[ -n $id && $(docker inspect --format '{{.Config.Image}}' "$id") == "$pinned" ]] || changed+=("$service")
     done
-    # Keyed on every pin: until one changes, nothing is retried, backed up or deployed on top of it.
     if [[ $(cat "$failed_file" 2>/dev/null) == "$pins" ]]; then
         log "not deploying: these pins already failed to update (delete $failed_file to retry)"
         ((${#REQUESTED[@]} == 0)) || exit 1
@@ -167,8 +149,6 @@ update_pinned() {
     log "updated ${changed[*]}"
 }
 
-# A new host has no deployed images yet: start the whole stack from the tags. There is nothing
-# to back up or roll back to; a failed start removes the image lines, so the next run starts over.
 if ! grep -qs '^WISP_API_IMAGE=' "$IMAGES_FILE"; then
     first_api=$(resolve api "${REQUESTED[api]:-$DEFAULT_TAG}")
     first_web=$(resolve web "${REQUESTED[web]:-$DEFAULT_TAG}")
@@ -205,7 +185,6 @@ if ((!api_changed && !web_changed)); then
     exit 0
 fi
 
-# The timer would otherwise retry (and back up before) the same broken images every run.
 FAILED_FILE=$STATE_DIR/failed-images
 if ((${#REQUESTED[@]} == 0)) && [[ $(cat "$FAILED_FILE" 2>/dev/null) == "${target[api]} ${target[web]}" ]]; then
     log "skipping images that already failed to deploy (delete $FAILED_FILE to retry)"

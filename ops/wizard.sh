@@ -198,19 +198,12 @@ finish() {
 # Keep every stage inside run_wizard and the last line as is: bash then parses
 # the whole file before the first prompt, so an edit mid-run can't break it.
 # ──────────────────────────────────────────────────────────────────────────
-# Wisp host wizard: brings a new server to the production baseline (docs/new-host.md).
-#
-#   ops/wizard.sh setup      on the new server, as its admin user, from a checkout of main
-#   ops/wizard.sh env        on the server: fills /etc/wisp/production.env, secrets by hidden input
-#
-# Root commands are shown exactly and run only when the owner says yes. Nothing here prints a secret.
 
 REPO=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 
 APP_ORIGIN=https://app.wispmoney.com
 CALLBACK_PATH=/bank-connections/callback
 
-# Installed paths (ops/README.md, Production).
 SERVER_ENV=/etc/wisp/production.env
 SERVER_BACKUP_ENV=/etc/wisp/backup.env
 SERVER_RELEASE_ENV=/etc/wisp/release-trigger.env
@@ -226,7 +219,6 @@ show_cmd() {
   printf '%s\n' "$RESET"
 }
 
-# root CMD...: shows the exact root command and runs it with sudo once the owner says yes.
 root() {
   show_cmd sudo "$@"
   if confirm "Run this root command now?"; then
@@ -236,7 +228,6 @@ root() {
   fi
 }
 
-# root_write PATH CONTENT: shows a root-owned file's content, then writes it once the owner says yes.
 root_write() {
   local path=$1 content=$2
   say "Content of $path:"
@@ -262,15 +253,13 @@ ask_bool() {
   done
 }
 
-# default_env KEY VALUE: writes VALUE only when ENV_FILE has no KEY yet, so the owner's own value stays.
 default_env() {
   [[ -n $(_existing "$1" || true) ]] || write_env "$1" "$2"
 }
 
 random_secret() { od -An -tx1 -N32 /dev/urandom | tr -d ' \n'; }
 
-# Reads `ss -Htln` lines on stdin: true when something listens and only on Tailscale's ranges
-# (100.64.0.0/10, fd7a:115c:a1e0::/48).
+# Tailscale assigns addresses from 100.64.0.0/10 and fd7a:115c:a1e0::/48.
 tailnet_only() {
   local addresses
   addresses=$(awk '{ print $4 }')

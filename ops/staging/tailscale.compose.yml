@@ -1,8 +1,4 @@
-# Gives staging its own tailnet device (https://wisp-staging.<tailnet>.ts.net) for testing from
-# other tailnet devices such as a phone. Installed to ~/.config/wisp-staging/tailscale.compose.yml
-# by `ops/install.sh staging` and run on the staging rootless daemon. The node is logged in once and
-# keeps its identity in the state volume, so no auth key is passed after that. Separate project, so
-# staging deploys never recreate it unless its pinned image changes.
+# A logged-in node keeps its identity in the state volume, so no auth key is passed after that.
 name: wisp-staging-tailscale
 
 services:
@@ -25,9 +21,7 @@ services:
       - ./tailscale-serve.json:/config/serve.json:ro
     networks:
       tailscale:
-        # Web's Nginx trusts X-Forwarded-For only from this address.
         ipv4_address: 10.213.47.2
-    # Fails until the node is logged in and running.
     healthcheck:
       test: ['CMD', 'tailscale', 'status', '--peers=false']
       interval: 30s

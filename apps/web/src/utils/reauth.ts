@@ -4,14 +4,12 @@ import {z} from 'zod';
 
 import {HttpError, errorCode, isAuthError} from './api';
 
-/** The authenticator app's six digits or a backup code, as typed; the API checks it. */
 export const twoFactorCodeSchema = z
   .string()
   .trim()
   .max(32, 'Use 32 characters or fewer.')
   .optional();
 
-/** The request body's code: left out when the field is empty, so an account without two-factor authentication sends none. */
 export const twoFactorCodeOrNothing = (code: string | undefined) =>
   code?.trim() ? {twoFactorCode: code.trim()} : {};
 
@@ -19,10 +17,6 @@ const TWO_FACTOR_REQUIRED_MESSAGE = 'Enter the code from your authenticator app 
 export const TWO_FACTOR_INVALID_MESSAGE = "That code didn't work. Enter a new one.";
 const INVALID_PASSWORD_MESSAGE = 'That password is wrong. Try again.';
 
-/**
- * Which field a refused re-ask belongs to: a wrong password, or a missing or wrong two-factor code. Null for any other
- * failure, which the caller reports as it does today.
- */
 export function reauthFailure(
   error: HttpError,
 ): {field: 'password' | 'twoFactorCode'; message: string} | null {
@@ -38,10 +32,6 @@ export function reauthFailure(
   };
 }
 
-/**
- * Shows a refused re-ask on its field, focused: the two-factor code's `twoFactorCode`, else `passwordField`. False for
- * any other failure, which the caller reports itself.
- */
 export function showReauthFailure<T extends FieldValues>(
   form: {setError: UseFormSetError<T>},
   error: unknown,

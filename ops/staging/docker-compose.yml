@@ -58,8 +58,6 @@ services:
     mailpit:
         image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
         restart: unless-stopped
-        # The web UI is published on loopback so staging emails can be read. The API reaches
-        # SMTP over edge; Mailpit stays off backend so it has no route to postgres or redis.
         ports:
             - '127.0.0.1:8125:8025'
         environment:
@@ -84,8 +82,6 @@ services:
         restart: unless-stopped
         environment:
             NODE_ENV: production
-            # The tailnet origin in staging.env when the Tailscale sidecar is set up; the only origin
-            # CORS, CSRF checks and emailed links accept.
             WEB_BASE_URL: ${STAGING_WEB_BASE_URL:-http://127.0.0.1:8119}
             API_URL: http://api:3000
             PORT: '3000'
@@ -102,9 +98,7 @@ services:
             AI_CATEGORIZATION_ENABLED: 'false'
             AI_CATEGORIZATION_WEB_SEARCH_ENABLED: 'false'
             BANKING_INTEGRATION_ENABLED: 'false'
-            # Statement file import is on, so staging can try it; it calls nothing outside staging.
             FILE_IMPORT_ENABLED: 'true'
-            # Working out an unknown file's columns calls a model, which staging never does.
             FILE_IMPORT_MAPPER_ENABLED: 'false'
             MERCHANT_LOGOS_ENABLED: 'false'
             ENABLE_BANKING_API_URL: https://disabled.invalid
@@ -124,7 +118,6 @@ services:
             PASSWORD_RESET_REDIS_KEY: wisp-staging-password-reset
             THROTTLE_TTL: 1m
             THROTTLE_LIMIT: '100'
-            # Optional: without a key pair Settings says this server sends no notifications.
             WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
             WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
             WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}
@@ -191,8 +184,6 @@ networks:
         internal: true
     ingress:
         name: wisp-staging-ingress
-    # Joins web and the Tailscale sidecar (tailscale.compose.yml). The fixed subnet gives the sidecar a
-    # static address outside the dynamic range, the only address web's Nginx trusts for X-Forwarded-For.
     tailscale:
         name: wisp-staging-tailscale
         ipam:

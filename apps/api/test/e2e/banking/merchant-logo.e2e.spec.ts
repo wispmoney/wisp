@@ -44,7 +44,6 @@ import {waitFor} from '../../utils/wait-utils';
 
 enableMerchantLogosE2e();
 
-/** What the fake model answers per sanitized merchant name, ignoring a card terminal number. */
 const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> = {
 	'Example Shop': {
 		kind: 'BUSINESS',
@@ -53,7 +52,6 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 		domain: 'shop.example.test',
 		domainConfident: true,
 	},
-	// A branch of the same brand whose own site the model could not name.
 	'Example Shop Station': {
 		kind: 'BUSINESS',
 		brand: 'Example Shop',
@@ -83,7 +81,6 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 		domain: 'exampleshop.test',
 		domainConfident: false,
 	},
-	// A hostname whose extra labels could carry other merchant names to its name server.
 	'Deep Example': {
 		kind: 'BUSINESS',
 		brand: 'Deep Example',
@@ -98,7 +95,6 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 		domain: 'walled.example.test',
 		domainConfident: true,
 	},
-	// A product its business sells under a separate name.
 	'Example Tunes': {
 		kind: 'BUSINESS',
 		brand: 'Example Tunes',
@@ -106,7 +102,6 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 		domain: null,
 		domainConfident: false,
 	},
-	// A payment service sharing the product's brand.
 	'Example Tunes Pay': {
 		kind: 'PAYMENT_SERVICE',
 		brand: 'Example Tunes',
@@ -114,7 +109,6 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 		domain: null,
 		domainConfident: false,
 	},
-	// The same product under another key, for which the model names a different company.
 	'Example Tunes Online': {
 		kind: 'BUSINESS',
 		brand: 'Example Tunes',
@@ -141,7 +135,6 @@ function getPng(agent: TestAgent, url: string) {
 		});
 }
 
-/** What logo.dev knows per domain: a vector logo, only a small original, still indexing, or nothing. */
 const LOGO_DEV: Record<string, LogoDevResult> = {
 	'shop.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}shop?format=png&size=256`, size: 512},
 	'walled.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}walled?format=png&size=256`, size: 48},
@@ -165,11 +158,8 @@ describe('Merchant logos', () => {
 	let logoDevSpy: jest.SpyInstance;
 	let queue: Queue;
 	let routesUnavailable = false;
-	/** Hostnames whose pages and icons currently fail to load. */
 	const unreachable = new Set<string>();
-	/** Hostnames whose homepage refuses the server while their other files still load, like a bot wall. */
 	const walledHomepages = new Set<string>();
-	/** logo.dev answers that replace the usual ones for a domain. */
 	const logoDevNow = new Map<string, LogoDevResult>();
 
 	beforeAll(async () => {
@@ -185,7 +175,6 @@ describe('Merchant logos', () => {
 		icon = await sharp({create: {width: 180, height: 180, channels: 4, background: '#cc3322'}})
 			.png()
 			.toBuffer();
-		// Synthetic artwork with a distinct foreground, rather than an empty solid-colour field.
 		largeIcon = await sharp({create: {width: 256, height: 256, channels: 4, background: '#22aa33'}})
 			.composite([
 				{
@@ -242,18 +231,15 @@ describe('Merchant logos', () => {
 				bytes: Buffer.from('<title>Example Pay</title>'),
 			},
 			'https://pay.example.test/favicon.ico': {url: 'https://pay.example.test/favicon.ico', bytes: icon},
-			// Homepages that refuse the server; the favicon service has their icons.
 			[`${FAVICON_SERVICE}exampleshop.test.ico`]: {url: `${FAVICON_SERVICE}exampleshop.test.ico`, bytes: icon},
 			[`${FAVICON_SERVICE}walled.example.test.ico`]: {
 				url: `${FAVICON_SERVICE}walled.example.test.ico`,
 				bytes: smallIcon,
 			},
-			// Behind its homepage's wall, the site still serves its own large icon at the conventional path.
 			'https://walled.example.test/apple-touch-icon.png': {
 				url: 'https://walled.example.test/apple-touch-icon.png',
 				bytes: icon,
 			},
-			// The model named a site that calls itself something else.
 			'https://other.example.test/': {
 				url: 'https://other.example.test/',
 				bytes: Buffer.from('<title>Unrelated Business</title>'),
@@ -293,7 +279,6 @@ describe('Merchant logos', () => {
 					transactionType: 'REFUND',
 				}),
 				bookedRow('2026-10-04', '-20.00', {counterpartyName: 'Jane Example', transactionType: 'TRANSFER'}),
-				// Money moved to the owner's own account held with the same business shares its merchant key.
 				bookedRow('2026-10-05', '-50.00', {
 					counterpartyName: 'Example Shop',
 					transactionType: 'TRANSFER',
@@ -303,7 +288,6 @@ describe('Merchant logos', () => {
 					description: 'BEA, Betaalpas Example Shop Station,PAS123 NR:XX005, 06.10.26/07:00 Example City',
 					transactionType: 'CARD_PAYMENT',
 				}),
-				// A payment service named on its own shows its own logo.
 				bookedRow('2026-10-07', '-15.00', {
 					description: 'BEA, Betaalpas Example Pay,PAS123 NR:XX006, 07.10.26/10:00 Example City',
 					transactionType: 'CARD_PAYMENT',
@@ -323,7 +307,6 @@ describe('Merchant logos', () => {
 					transactionType: 'TRANSFER',
 				}),
 			]);
-		// An older purchase is business evidence even behind a full page of transfer descriptions for the same key.
 		await fixtures.createTransactions(
 			bankAccount,
 			Array.from({length: 21}, () =>
@@ -371,7 +354,6 @@ describe('Merchant logos', () => {
 			category: 'HOUSING_AND_UTILITIES',
 			categorySource: 'AI',
 		});
-		// A branch without a site of its own shows its brand's logo.
 		expect(logoOf(branch.id)).toBe(logoUrl);
 		await waitFor(
 			() => owner.agent.get(`/bank-transactions/${payment.id}`).expect(200),
@@ -383,7 +365,6 @@ describe('Merchant logos', () => {
 		expect(paymentLogo).not.toBe(logoUrl);
 		expect(logoOf(businessTransfer.id)).toBe(paymentLogo);
 
-		// Known people need no identification; ambiguous names and businesses share one sanitized model call.
 		expect(identifySpy).toHaveBeenCalledTimes(1);
 		expect(JSON.stringify(identifySpy.mock.calls)).not.toMatch(/12\.40|PAS123|XX000/);
 		expect(identifySpy.mock.calls[0][0]).toEqual(
@@ -418,7 +399,6 @@ describe('Merchant logos', () => {
 			]),
 		);
 		expect(await merchants.countBy({accountId: owner.id})).toBe(5);
-		// After a sync only the merchants of the rows it wrote are added; the hourly reconcile adds the owner's others.
 		const [synced, unsynced] = await fixtures.createTransactions(bankAccount, [
 			bookedRow('2026-10-12', '-3.00', {description: 'Example Bakery', transactionType: 'CARD_PAYMENT'}),
 			bookedRow('2026-10-12', '-6.00', {description: 'Example Florist', transactionType: 'CARD_PAYMENT'}),
@@ -433,7 +413,6 @@ describe('Merchant logos', () => {
 				({status}) => status !== 'PENDING',
 			),
 		).toMatchObject({status: 'NONE', kind: 'UNCLEAR'});
-		// logo.dev's logo, rated by its vector original; a site logo.dev doesn't know shows its own icon.
 		expect(await logos.findOneByOrFail({domain: 'shop.example.test'})).toMatchObject({
 			sourceUrl: `${LOGO_DEV_ASSET}shop`,
 			sourceSize: 512,
@@ -481,7 +460,6 @@ describe('Merchant logos', () => {
 		expect(await redis.ttl(maskKey(sourceBefore))).toBeGreaterThan(0);
 		expect(await redis.ttl(maskKey(sourceBefore))).toBeLessThanOrEqual(7 * 24 * 60 * 60);
 		expect((await getPng(owner.agent, maskUrl).expect(200)).body).toEqual(mask.body);
-		// Clients holding an earlier algorithm's URL keep a logo, converted and cached under that algorithm.
 		for (const algorithm of ['mask-v1', 'mask-v2']) {
 			const previous = await getPng(owner.agent, `${logoUrl}/${algorithm}`)
 				.expect(200)
@@ -491,7 +469,6 @@ describe('Merchant logos', () => {
 		expect((await getPng(owner.agent, logoUrl).expect(200)).body).toEqual(sourceBefore);
 		expect(await logos.findOneByOrFail({domain: 'shop.example.test'})).toEqual(metadataBefore);
 
-		// Every refusal, including a cached derivative and a feature toggle, passes the source gate first.
 		const lookup = jest.spyOn(redis, 'getBuffer');
 		try {
 			for (const [agent, url] of [
@@ -512,7 +489,6 @@ describe('Merchant logos', () => {
 			await logos.update(metadataBefore.id, {status: 'READY'});
 			lookup.mockRestore();
 		}
-		// A uniform cached source has no foreground: keep the original available, refuse and never cache its mask.
 		const emptySource = (await getPng(owner.agent, paymentLogo).expect(200)).body as Buffer;
 		const emptyConversion = jest.spyOn(maskConversion, 'createMerchantLogoMask');
 		try {
@@ -531,14 +507,11 @@ describe('Merchant logos', () => {
 		await owner.agent.get(logoUrl.replace(/[0-9a-f]{64}$/, 'b'.repeat(64))).expect(404);
 		await request(app.getHttpServer()).get(logoUrl).expect(401);
 
-		// A refresh while the site is down and logo.dev can't answer yet keeps the logo and the names that confirmed
-		// it, and asks logo.dev again when it can answer.
 		const logo = await logos.findOneByOrFail({domain: 'shop.example.test'});
 		const due = () => logos.update(logo.id, {retryAfter: new Date()});
 		await due();
 		unreachable.add('www.shop.example.test');
 		unreachable.add('shop.example.test');
-		// Out of the month's free credits: asked again a week later.
 		logoDevNow.set('shop.example.test', {status: 'later', retryAfterMs: 7 * DAY_MS});
 		await app.get(MerchantLogoService).fetchLogo(logo.id);
 		const kept = await logos.findOneByOrFail({id: logo.id});
@@ -549,7 +522,6 @@ describe('Merchant logos', () => {
 			attempts: 1,
 		});
 		expect(kept.retryAfter!.getTime() - kept.fetchedAt!.getTime()).toBe(7 * DAY_MS);
-		// A week later logo.dev has a new logo: it replaces the old one while the site is still down.
 		await due();
 		logoDevNow.set('shop.example.test', {
 			status: 'found',
@@ -747,9 +719,6 @@ describe('Merchant logos', () => {
 		expect(response.body.merchantLogoUrl).toBeNull();
 		expect(fetchSpy).toHaveBeenCalledWith('https://other.example.test/', expect.anything());
 
-		// Homepages that refuse the server: a logo shows only for a site the model was sure of, since nothing on the
-		// site confirmed the brand, and it is the site's own large icon rather than logo.dev's or the favicon service's
-		// small one. A guess whose hostname spells the brand is not enough.
 		const [guessed, walled, deep] = await fixtures.createTransactions(bankAccount, [
 			bookedRow('2026-10-03', '-9.00', {
 				description: 'BEA, Betaalpas Exampleshop,PAS123 NR:XX004, 03.10.26/09:00 Example City',
@@ -786,12 +755,10 @@ describe('Merchant logos', () => {
 			siteNames: [],
 			sourceUrl: `${FAVICON_SERVICE}exampleshop.test.ico`,
 		});
-		// logo.dev was still indexing the site, so it is asked again the next day.
 		expect(guessedLogo!.retryAfter!.getTime() - guessedLogo!.fetchedAt!.getTime()).toBe(DAY_MS);
 		const guessedResponse = await other.agent.get(`/bank-transactions/${guessed.id}`).expect(200);
 		expect(guessedResponse.body.merchantLogoUrl).toBeNull();
 
-		// A hostname deeper than one short label below its registrable domain is never looked up or fetched.
 		expect(await merchants.findOneByOrFail({accountId: other.id, key: 'deep example'})).toMatchObject({
 			status: 'IDENTIFIED',
 			brand: 'Deep Example',
@@ -805,7 +772,6 @@ describe('Merchant logos', () => {
 		const deepResponse = await other.agent.get(`/bank-transactions/${deep.id}`).expect(200);
 		expect(deepResponse.body.merchantLogoUrl).toBeNull();
 
-		// A deep domain already stored is not fetched either, and is not picked up again.
 		const stored = await logos.save(logos.create({domain: 'a.b.example.test'}));
 		await app.get(MerchantLogoService).fetchLogo(stored.id);
 		expect(await logos.findOneByOrFail({id: stored.id})).toMatchObject({status: 'MISSING', retryAfter: null});
@@ -841,7 +807,6 @@ describe('Merchant logos', () => {
 			attempts: 0,
 		});
 
-		// Another owner's merchant is pending at the same time.
 		const neighbour = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		await fixtures.createTransaction(
 			await fixtures.createBankAccount(await fixtures.createConnection({id: neighbour.id})),
@@ -853,12 +818,10 @@ describe('Merchant logos', () => {
 			() => queue.getJobCounts('waiting', 'active', 'delayed', 'prioritized'),
 			(counts) => Object.values(counts).every((count) => count === 0),
 		);
-		// A sync queues only its own owner's merchants.
 		expect(
 			identifySpy.mock.calls.map(([inputs]: [MerchantIdentificationInput[]]) => inputs.map(({name}) => name)),
 		).toEqual([['Example Pay']]);
 
-		// A job naming both owners' merchants sends only one owner's.
 		const [mine, theirs] = await Promise.all([
 			merchants.findOneByOrFail({accountId: account.id}),
 			merchants.findOneByOrFail({accountId: neighbour.id}),
@@ -884,7 +847,6 @@ describe('Merchant logos', () => {
 			() => merchants.findOneBy({accountId: neighbour.id}),
 			(merchant) => merchant?.status === 'IDENTIFIED',
 		);
-		// Each model request holds one owner's merchants.
 		const pendingOwners = await Promise.all(
 			identifySpy.mock.calls.map(async ([inputs]: [MerchantIdentificationInput[]]) => {
 				const rows = await merchants.findBy({id: In(inputs.map(({correlationId}) => correlationId))});
@@ -893,11 +855,9 @@ describe('Merchant logos', () => {
 		);
 		expect(pendingOwners.flat()).toEqual(expect.arrayContaining([account.id, neighbour.id]));
 		expect(pendingOwners.every((owners) => owners.length === 1)).toBe(true);
-		// The shared site was fetched once for the first owner; this owner's merchant reuses its logo.
 		expect(response.body.merchantLogoUrl).toMatch(/^\/merchant-logos\//);
 		expect(await logos.countBy({domain: 'shop.example.test'})).toBe(1);
 
-		// A product its business sells under a separate name groups under that business.
 		await fixtures.createTransaction(
 			bankAccount,
 			bookedRow('2026-10-07', '-9.99', {description: 'Example Tunes', transactionType: 'CARD_PAYMENT'}),
@@ -909,8 +869,6 @@ describe('Merchant logos', () => {
 		);
 		expect(tunes).toMatchObject({brand: 'Example Tunes', company: 'Example Media'});
 
-		// One brand groups under one company: another key of it takes the company recorded first, however recently
-		// another key of the brand changed.
 		const later = await merchants.save(
 			merchants.create({
 				accountId: account.id,
@@ -935,7 +893,6 @@ describe('Merchant logos', () => {
 		);
 		expect(online).toMatchObject({brand: 'Example Tunes', company: 'Example Media'});
 
-		// A payment service never takes another business's company, even one recorded for its brand.
 		await fixtures.createTransaction(
 			bankAccount,
 			bookedRow('2026-10-09', '25.00', {description: 'Example Tunes Pay', transactionType: 'CARD_PAYMENT'}),

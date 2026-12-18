@@ -75,7 +75,6 @@ describe('Push notifications', () => {
 		jest.restoreAllMocks();
 	});
 
-	/** A new verified owner, signed in, with this browser subscribed; signed up without a time zone unless given one. */
 	async function subscribedOwner(name: string, timeZone?: string) {
 		const owner = await createVerifiedAccount(httpServer, mailpitUrl, {timeZone});
 		await subscribe(owner.agent, name);
@@ -100,7 +99,6 @@ describe('Push notifications', () => {
 		);
 	}
 
-	/** A time during the day for an owner in the default zone, at or just after now, so alerts are not held. */
 	const daytime = () => pushAlertDeliveryTime(new Date(), APP_TIME_ZONE);
 
 	async function createBrokenConnection(accountId: string, overrides: DeepPartial<BankConnection> = {}) {
@@ -141,7 +139,6 @@ describe('Push notifications', () => {
 		for (const privateValue of privateValues) expect(serialized).not.toContain(privateValue);
 	}
 
-	/** The next 22:00 UTC after now: 23:00 or midnight in Amsterdam, within a day, while a 25-hour-old sync is broken. */
 	function nextNight(): Date {
 		const now = new Date();
 		const night = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 22);
@@ -159,7 +156,6 @@ describe('Push notifications', () => {
 			});
 
 			await subscribe(owner.agent, 'register');
-			// Registering again refreshes the same row.
 			await subscribe(owner.agent, 'register');
 			expect(await subscriptions.findBy({accountId: owner.id})).toEqual([
 				expect.objectContaining({endpoint: endpoint('register'), p256dh: P256DH, auth: AUTH}),
@@ -227,7 +223,6 @@ describe('Push notifications', () => {
 			const owner = await subscribedOwner('owner-device');
 			const other = await createVerifiedAccount(httpServer, mailpitUrl);
 
-			// Another owner cannot remove it by endpoint.
 			await other.agent
 				.delete('/notifications/subscriptions')
 				.set('Origin', ORIGIN)
@@ -235,7 +230,6 @@ describe('Push notifications', () => {
 				.expect(204);
 			expect(await subscriptions.countBy({accountId: owner.id})).toBe(1);
 
-			// The same browser signed in as someone else now belongs to them.
 			await subscribe(other.agent, 'owner-device');
 			expect(await subscriptions.findBy({endpoint: endpoint('owner-device')})).toEqual([
 				expect.objectContaining({accountId: other.id}),
@@ -344,7 +338,6 @@ describe('Push notifications', () => {
 			const helsinki = await subscribedOwner('helsinki', 'Europe/Helsinki');
 			await createBrokenConnection(lisbon.id);
 			await createBrokenConnection(helsinki.id);
-			// One instant: 20:30 in Lisbon, 22:30 in Helsinki.
 			const instant = nextWallTime('Europe/Lisbon', '20:30');
 			expect(alertTime(instant, 'Europe/Helsinki')).toBe('22:30');
 
@@ -364,7 +357,6 @@ describe('Push notifications', () => {
 			const connection = await createBrokenConnection(owner.id);
 			await bankAlerts.scan(nextNight());
 
-			// The bank syncs again before the morning.
 			await fixtures.createSyncRun(connection, {finishedAt: new Date()});
 			const [held] = (await pushQueue.getJobs(['delayed'])).filter((job) => job.data.accountId === owner.id);
 			await held.promote();
@@ -390,7 +382,6 @@ describe('Push notifications', () => {
 			await subscribe(second, 'gone');
 			const third = await loginAgent(httpServer, owner.credentials.email, owner.credentials.password);
 			await subscribe(third, 'kept');
-			// The first session is revoked from another device; its row stays until a push finds it.
 			const {sessionId} = await subscriptions.findOneByOrFail({endpoint: endpoint('signed-out')});
 			await third.delete(`/auth/sessions/${sessionId}`).expect(200);
 			send.mockImplementation(async ({endpoint: target}) => {

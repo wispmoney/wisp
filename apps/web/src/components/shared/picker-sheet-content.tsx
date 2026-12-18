@@ -10,11 +10,9 @@ import {
 
 type PickerSheetContentProps = Omit<ComponentProps<typeof DrawerContent>, 'title' | 'className'> & {
   title: ReactNode;
-  /** Read by assistive technology only. */
   description: string;
 };
 
-/** A phone sheet for choosing from a list: a 56px header with the title and a corner close, over `children`. */
 export function PickerSheetContent({
   title,
   description,

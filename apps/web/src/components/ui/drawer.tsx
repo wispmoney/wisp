@@ -17,10 +17,6 @@ const DrawerPortal = DrawerPrimitive.Portal;
 
 const DrawerClose = DrawerPrimitive.Close;
 
-/**
- * The corner × of a drawer with nothing to confirm, labelled Close. Place it in a `relative` header; the default sits
- * level with a 56px row.
- */
 const DrawerCornerClose = ({className}: {className?: string}) => (
   <DrawerPrimitive.Close asChild>
     <Button
@@ -54,7 +50,6 @@ function subscribeToVisualViewport(onChange: () => void) {
   return () => window.visualViewport?.removeEventListener('resize', onChange);
 }
 
-/** The height the on-screen keyboard leaves in view, or null while none is open. */
 function useHeightAboveKeyboard() {
   return React.useSyncExternalStore(
     subscribeToVisualViewport,
@@ -81,8 +76,7 @@ const DrawerContent = React.forwardRef<
   };
   // vaul writes a `bottom` and a height on the sheet for the on-screen keyboard, and counts keyboard height changes to
   // tell open from closed: a keyboard that changes height once makes it miss the close and leave both in place. Its
-  // `repositionInputs` stays on, as that also holds iOS Safari's page still under a focused field. So this places the
-  // sheet while the keyboard is open, and clears what vaul wrote once it has closed.
+  // `repositionInputs` stays on, as that also holds iOS Safari's page still under a focused field.
   React.useEffect(() => {
     if (aboveKeyboard !== null) return;
     content.current?.style.removeProperty('bottom');

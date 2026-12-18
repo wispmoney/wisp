@@ -43,7 +43,6 @@ describe('AuthController - Sessions', () => {
 	const readLastSeenAt = async (sessionId: string) =>
 		JSON.parse((await redis.get(sessionPrefix + sessionId))!).metadata.lastSeenAt as string;
 
-	/** Rewrites a stored session's `lastSeenAt` and gives it a short expiry, so a later save is visible. */
 	const storeLastSeenAt = async (sessionId: string, lastSeenAt: string, ttlSeconds = 60) => {
 		const key = sessionPrefix + sessionId;
 		const data = JSON.parse((await redis.get(key))!);
@@ -132,15 +131,12 @@ describe('AuthController - Sessions', () => {
 			const sessionId = await readCurrentSessionId(agent);
 			const recent = await readLastSeenAt(sessionId);
 
-			// A request soon after the last recorded one leaves the stored session as it was, expiry included.
 			await storeLastSeenAt(sessionId, recent);
 			const recentResponse = await agent.get('/accounts/me').expect(200);
 			expect(await readLastSeenAt(sessionId)).toBe(recent);
 			expect(await redis.ttl(sessionPrefix + sessionId)).toBeLessThanOrEqual(60);
 			expect(recentResponse.headers['set-cookie']).toBeUndefined();
 
-			// Once the recorded time is older than the interval, the next request records it again and the
-			// session's expiry and cookie move forward with that save.
 			const stale = staleLastSeenAt();
 			await storeLastSeenAt(sessionId, stale);
 			const before = Date.now();
@@ -201,7 +197,6 @@ describe('AuthController - Sessions', () => {
 			await verifiedAgent2.get('/accounts/me').expect(401);
 			await verifiedAgent3.get('/accounts/me').expect(401);
 
-			// A request of the caller's that loaded its session before the revoke can save that older copy afterwards.
 			const callerKey = sessionPrefix + currentSessionIdAgent1;
 			const {generation: _generation, ...loadedBefore} = JSON.parse((await redis.get(callerKey))!);
 			await redis.set(callerKey, JSON.stringify(loadedBefore), 'KEEPTTL');
@@ -279,10 +274,8 @@ describe('AuthController - Sessions', () => {
 		it('should keep a session revoked when one of its requests was in flight', async () => {
 			const victim = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 			const victimId = await readCurrentSessionId(victim);
-			// A stale lastSeenAt makes the in-flight request save its session when it ends.
 			await storeLastSeenAt(victimId, staleLastSeenAt(), 600);
 
-			// Hold the victim's next request in its handler, after its session has been loaded.
 			const sessionService = getApp().get(SessionService);
 			const getSessions = sessionService.getSessions.bind(sessionService);
 			let release!: () => void;

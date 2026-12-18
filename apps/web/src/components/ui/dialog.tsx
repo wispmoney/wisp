@@ -31,14 +31,8 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
-    /** The corner ×, for a dialog with nothing to confirm; one with a Cancel turns it off. */
     closeButton?: boolean;
-    /**
-     * The content lays itself out and scrolls its own parts. Otherwise all of it scrolls, in the app's own
-     * scrollbar, once the window is too short for it.
-     */
     ownScroll?: boolean;
-    /** On a phone the dialog covers the whole screen, edge to edge. */
     fullScreenOnPhone?: boolean;
   }
 >(
@@ -73,11 +67,9 @@ const DialogContent = React.forwardRef<
             type='auto'
             className={cn(
               'flex min-h-0 flex-auto flex-col [&_[data-radix-scroll-area-viewport]>div]:block!',
-              // The bar starts under the corner ×, so grabbing it never closes the dialog.
               closeButton && '[&>[data-orientation=vertical]]:pt-12',
             )}
           >
-            {/* One column as wide as the dialog, so a long row is cut short rather than widening it. */}
             <div className='grid grid-cols-1 gap-4 p-6'>{children}</div>
           </ScrollArea>
         )}
@@ -93,7 +85,6 @@ const DialogContent = React.forwardRef<
 );
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
-/** The title block: its description 2px under the title, and content 12px below (the dialog's 16px gap less 4px). */
 const DialogHeader = ({className, ...props}: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn('-mb-1 flex flex-col gap-0.5 text-center sm:text-left', className)}

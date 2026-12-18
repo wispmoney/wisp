@@ -6,7 +6,6 @@ import {buttonVariants} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker> & {
-  /** Spread the days across the container's width, with phone-sized rows below `md`. */
   fill?: boolean;
 };
 
@@ -59,7 +58,6 @@ function Calendar({
           'p-0 font-normal aria-selected:opacity-100 max-sm:min-w-0 pointer-coarse:min-w-0',
           fill ? 'h-11 md:h-9 w-full focus-visible:-outline-offset-2' : 'h-9 w-9',
         ),
-        // An inset outline would vanish on the Midnight fill of a range's ends.
         day_range_start: 'focus-visible:outline-offset-2!',
         day_range_end: 'day-range-end focus-visible:outline-offset-2!',
         day_selected:

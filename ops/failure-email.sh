@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
 # shellcheck source-path=SCRIPTDIR
-# Email the operator that a server unit failed, with the end of its log.
-#
-#   failure-email.sh <unit>     # run by wisp-failure-email@<unit>.service (OnFailure= of each unit)
-#
-# Sends through the API's own SMTP settings and to its OPERATOR_ALERT_EMAIL, read from the installed
-# production Compose file and env file, so the alert mail and the app mail share one configuration.
 set -Eeuo pipefail
 
 UNIT=${1:?usage: failure-email.sh <unit>}
@@ -14,7 +8,7 @@ SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 source "$SCRIPT_DIR/targets/production.env"
 export DOCKER_CONFIG
 
-# The image variables are required by the Compose file but play no part in the API's environment.
+# Compose refuses to render the file while a `${VAR:?}` it uses is unset.
 API_CONFIG=$(WISP_API_IMAGE=unused WISP_WEB_IMAGE=unused \
     docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" config --format json api)
 UNIT_LOG=$(journalctl -u "$UNIT" -n 40 --no-pager -o short-iso 2>&1) || UNIT_LOG="(no journal: $UNIT_LOG)"

@@ -1,6 +1,5 @@
 import {useLayoutEffect, useRef, useState} from 'react';
 
-/** The width an element is laid out at, in px; 0 until it is measured. */
 export function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);

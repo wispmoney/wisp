@@ -84,7 +84,6 @@ describe('Free AI pool', () => {
 
 	const today = () => dateInAppTimeZone(new Date());
 
-	/** Model calls made this month for an account on `plan`, or for one deleted since, as the usage record holds them. */
 	async function recordSpend(costUsd: string, plan: 'free' | 'subscriber' | 'deleted' = 'free'): Promise<void> {
 		let accountId: string | null = null;
 		if (plan !== 'deleted') {
@@ -157,7 +156,6 @@ describe('Free AI pool', () => {
 			{description: 'Example Shop 2026-02-01', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
 		]);
 
-		// A row from another bank is among the account's newest, so it is categorized while the older history keeps waiting.
 		await importRows(first.agent, 'GB82WEST12345698765432', ['2026-01-05']);
 		expect(
 			await waitFor(
@@ -174,7 +172,6 @@ describe('Free AI pool', () => {
 	});
 
 	it("lets every free row wait once free spend reaches the pool while a subscriber's rows are categorized, and sends the waiting rows in the next credit period", async () => {
-		// A row whose model call failed before the pool filled; the next start's retry finds the pool used up.
 		const failed = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		categorize.mockRejectedValueOnce(new BankTransactionCategorizationProviderError('Synthetic failure', false));
 		await importRows(failed.agent, 'GB82WEST12345698765432', ['2026-02-15']);
@@ -205,7 +202,6 @@ describe('Free AI pool', () => {
 			{description: 'Example Shop 2026-02-15', categoryStatus: 'FAILED', categoryWaitingUntil: reset},
 		]);
 
-		// On the 1st the hourly sweep finds the new credit period and sends the waiting rows.
 		categorize.mockClear();
 		now.mockImplementation(() => new Date(`${reset}T12:00:00+01:00`));
 		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
@@ -220,7 +216,6 @@ describe('Free AI pool', () => {
 		const second = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 
-		// The worker is busy while both imports are queued.
 		await queue.pause();
 		try {
 			await importRows(first.agent, 'NL91ABNA0417164300', [
@@ -250,14 +245,12 @@ describe('Free AI pool', () => {
 		await recordSpend('1.00');
 		categorize.mockClear();
 
-		// The operator's re-run write from docs/ai-limits.md; the hourly sweep sends the rows.
 		await app.get(DataSource).query(
 			`UPDATE "bank_transactions" SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
 			WHERE "description" LIKE 'Example Shop 2026-10-%' AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI'`,
 		);
 		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
 
-		// Re-run rows keep their category, so the list shows no waiting date for them; the stored one is read here.
 		const reset = nextMonthStart(today());
 		const stored = () =>
 			app.get(DataSource).query<Row[]>(
@@ -281,8 +274,6 @@ describe('Free AI pool', () => {
 
 		await importRows(agent, 'NL91ABNA0417164300', ['2026-06-01', '2026-06-02', '2026-06-03']);
 
-		// The newest row fits the allowance but waits for the pool's reset on the 1st; the daily refill of one row
-		// reaches the next on the 1st and the oldest a day later.
 		const reset = nextMonthStart(dateInAppTimeZone(lastOfMonth));
 		expect(await waitFor(() => rows(agent), settled)).toEqual([
 			{description: 'Example Shop 2026-06-03', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
@@ -299,7 +290,6 @@ describe('Free AI pool', () => {
 		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 
-		// The job is queued while the pool has room; other free accounts use it before the job runs.
 		await queue.pause();
 		try {
 			await importRows(agent, 'NL91ABNA0417164300', ['2026-07-01', '2026-07-02', '2026-07-03']);

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Loads or pulls the API image a web job runs against and names it in the job summary. Reads the `changes` and
-# `api-image` outputs from the environment (API_BUILT, API_CHANGED, API_MAIN, API_IMAGE) and the archive a
-# Dependabot or fork run passes instead of a published image; writes `image=<ref>` to GITHUB_OUTPUT.
 set -euo pipefail
 archive=$1
 if [[ $API_BUILT != true ]]; then

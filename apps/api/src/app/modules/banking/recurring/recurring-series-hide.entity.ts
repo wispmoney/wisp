@@ -11,7 +11,6 @@ import {
 
 import {Account} from '@modules/account/account.entity';
 
-/** The owner marked a detected series as not recurring. It never references or changes transactions. */
 @Entity('recurring_series_hides')
 @Unique('uq_recurring_series_hides_account_series', ['accountId', 'seriesKey'])
 export class RecurringSeriesHide {
@@ -28,10 +27,6 @@ export class RecurringSeriesHide {
 	@Column({type: 'varchar', length: 32})
 	seriesKey: string;
 
-	/**
-	 * The series' payments when hidden. A series' key changes when it is reclassified (a bill turning
-	 * variable or settling on one amount), so the hide follows the payments it was made on.
-	 */
 	@Column({type: 'uuid', array: true, default: () => "'{}'"})
 	transactionIds: string[];
 

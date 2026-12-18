@@ -12,7 +12,6 @@ type AuthenticatorCodeInputProps = Omit<
   'maxLength' | 'render' | 'children'
 >;
 
-/** Six boxes for the authenticator app's code, digits only. */
 export function AuthenticatorCodeInput({value, ...props}: AuthenticatorCodeInputProps) {
   return (
     <InputOTP
@@ -24,7 +23,6 @@ export function AuthenticatorCodeInput({value, ...props}: AuthenticatorCodeInput
       autoComplete='one-time-code'
       containerClassName='w-full'
     >
-      {/* Touch-sized on phones and touch screens; with a mouse, 32px squares as tall as the other fields. */}
       <InputOTPGroup className='grid w-full max-w-xs grid-cols-6 gap-1 sm:pointer-fine:max-w-53'>
         {[0, 1, 2, 3, 4, 5].map((index) => (
           <InputOTPSlot
@@ -46,7 +44,6 @@ type TwoFactorCodeFieldProps<T extends FieldValues> = {
   autoFocus?: boolean;
 };
 
-/** The second step of two-factor authentication: a code from the authenticator app, or a backup code. */
 export function TwoFactorCodeField<T extends FieldValues>({
   control,
   name,

@@ -1,4 +1,3 @@
-// Run with: node --test .github/scripts/
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 

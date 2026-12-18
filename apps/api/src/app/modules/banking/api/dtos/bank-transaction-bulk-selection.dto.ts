@@ -7,9 +7,7 @@ import {BankTransactionFilterQueryDto} from './bank-transaction-query.dto';
 
 export type BulkSelection = {transactionIds: readonly string[]} | {filter: BankTransactionFilterQueryDto};
 
-/** The selection is `transactionIds` or `filter`, never both: `toBulkSelection` refuses anything else. */
 export class BankTransactionBulkSelectionDto implements BankTransactionBulkSelection {
-	/** The owner's picked rows; one that is not theirs refuses the whole request. */
 	@IsOptional()
 	@IsArray()
 	@ArrayMinSize(1)
@@ -17,7 +15,6 @@ export class BankTransactionBulkSelectionDto implements BankTransactionBulkSelec
 	@IsUUID('4', {each: true})
 	transactionIds?: string[];
 
-	/** Every one of the owner's rows the Transactions list's filters match; matching none refuses the request. */
 	@IsOptional()
 	@IsObject()
 	@ValidateNested()
@@ -25,7 +22,6 @@ export class BankTransactionBulkSelectionDto implements BankTransactionBulkSelec
 	filter?: BankTransactionFilterQueryDto;
 }
 
-/** The request's selection; refuses (400) a request that sends both ids and a filter, or neither. */
 export function toBulkSelection(dto: BankTransactionBulkSelectionDto): BulkSelection {
 	if (dto.transactionIds && !dto.filter) return {transactionIds: dto.transactionIds};
 	if (dto.filter && !dto.transactionIds) return {filter: dto.filter};
