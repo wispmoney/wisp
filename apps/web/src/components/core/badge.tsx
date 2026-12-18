@@ -13,7 +13,7 @@ export function Badge({tone = 'action', className, ...props}: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex max-w-full items-center rounded-full px-2 py-0.5 font-text text-control [overflow-wrap:anywhere] tabular-nums',
+        'inline-flex max-w-full items-center rounded-full px-2 py-0.5 font-text text-control wrap-anywhere tabular-nums',
         TONES[tone],
         className,
       )}

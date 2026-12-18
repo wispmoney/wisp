@@ -11,10 +11,6 @@ type RowProps = Omit<ComponentProps<'button'>, 'title'> & {
   selected?: boolean;
 };
 
-export const ROW_GRID =
-  'grid min-h-row grid-cols-[minmax(0,1fr)_max-content] items-center gap-3 wide:gap-2.75';
-export const ROW_LEAD = 'flex min-w-0 items-center gap-3';
-
 export function Row({
   leading,
   title,
@@ -31,17 +27,19 @@ export function Row({
       type={type}
       aria-current={selected || undefined}
       className={cn(
-        ROW_GRID,
-        'w-full row-surface text-left font-text text-row text-ink tabular-nums focus-visible:focus-outline',
+        'grid min-h-row w-full grid-cols-[minmax(0,1fr)_max-content] items-center gap-row-gap',
+        'row-surface text-left font-text text-row text-ink tabular-nums focus-visible:focus-outline',
         className,
       )}
       {...props}
     >
-      <span className={ROW_LEAD}>
+      <span className='flex min-w-0 items-center gap-3'>
         {leading}
         <span className='min-w-0'>
           <span className='block truncate'>{title}</span>
-          {detail && <span className='block truncate text-detail text-ink-quiet'>{detail}</span>}
+          {detail && (
+            <span className='mt-0.75 block truncate text-detail text-ink-quiet'>{detail}</span>
+          )}
         </span>
       </span>
       {value !== undefined && (

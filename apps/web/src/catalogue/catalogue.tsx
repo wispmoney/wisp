@@ -69,11 +69,17 @@ const VALUES = [
   'spacing-input',
   'spacing-row',
   'spacing-mark',
-  'spacing-round',
+  'spacing-row-gap',
+  'spacing-soft-gap',
+  'spacing-link-gap',
+  'spacing-glyph',
+  'spacing-soft-glyph',
+  'spacing-focus-offset',
   'radius-input',
   'radius-action',
+  'radius-round',
   'radius-row',
-  'radius-bone',
+  'radius-focus',
   'shadow-float',
   'transition-duration-press',
   'transition-duration-change',
@@ -128,7 +134,7 @@ function ValueList({names}: {names: readonly string[]}) {
       {names.map((name) => (
         <div key={name} className='flex justify-between gap-4 border-b border-rule py-2'>
           <dt className='text-ink'>--{name}</dt>
-          <dd className='text-right [overflow-wrap:anywhere] text-ink-quiet'>{values[name]}</dd>
+          <dd className='text-right wrap-anywhere text-ink-quiet'>{values[name]}</dd>
         </div>
       ))}
     </dl>
@@ -143,7 +149,7 @@ function Colours() {
         <li key={name} className='flex items-center gap-3 border-b border-rule py-2'>
           <span
             data-sample={`colour-${name}`}
-            className='size-8 shrink-0 rounded-bone border border-rule'
+            className='size-8 shrink-0 rounded-input border border-rule'
             style={{background: `var(--color-${name})`}}
           />
           <span className='flex-1 text-ink'>{name}</span>
@@ -212,7 +218,7 @@ export function Catalogue() {
               <SectionHeading
                 title='Recent transactions'
                 action={
-                  <Button variant='text' icon={<ChevronRight className='order-last size-4' />}>
+                  <Button variant='text' trailingIcon={<ChevronRight />}>
                     See all
                   </Button>
                 }
@@ -252,12 +258,14 @@ export function Catalogue() {
             </Button>
           </Specimen>
           <Specimen state='Waiting'>
-            <Button data-sample='primary-busy' busy>
-              Saving…
-            </Button>
+            <form>
+              <Button data-sample='primary-busy' type='submit' busy>
+                Saving…
+              </Button>
+            </form>
           </Specimen>
           <Specimen state='Failed'>
-            <Button data-sample='primary-failed' icon={<RotateCcw className='size-4.25' />}>
+            <Button data-sample='primary-failed' icon={<RotateCcw />}>
               {"Couldn't save · Try again"}
             </Button>
           </Specimen>
@@ -269,11 +277,7 @@ export function Catalogue() {
         <h3 className='pt-8 pb-3 text-row'>Soft</h3>
         <Specimens>
           <Specimen state='Default'>
-            <Button
-              data-sample='soft'
-              variant='soft'
-              icon={<ChevronDown className='order-last size-4' />}
-            >
+            <Button data-sample='soft' variant='soft' trailingIcon={<ChevronDown />}>
               1 – 18 Jun
             </Button>
           </Specimen>
@@ -288,7 +292,7 @@ export function Catalogue() {
             </Button>
           </Specimen>
           <Specimen state='Pressed'>
-            <Button data-force='press' variant='soft'>
+            <Button data-sample='soft-press' data-force='press' variant='soft'>
               1 – 18 Jun
             </Button>
           </Specimen>
@@ -297,8 +301,13 @@ export function Catalogue() {
               1 – 18 Jun
             </Button>
           </Specimen>
+          <Specimen state='Waiting'>
+            <Button data-sample='soft-busy' busy variant='soft'>
+              Updating
+            </Button>
+          </Specimen>
           <Specimen state='With icon'>
-            <Button variant='soft' icon={<SlidersHorizontal className='size-4' />}>
+            <Button variant='soft' icon={<SlidersHorizontal />}>
               Filters
             </Button>
           </Specimen>
@@ -334,8 +343,13 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state='Waiting'>
+            <Button data-sample='text-busy' busy variant='text'>
+              Loading more
+            </Button>
+          </Specimen>
           <Specimen state='With icon'>
-            <Button variant='text' icon={<ChevronRight className='order-last size-4' />}>
+            <Button variant='text' trailingIcon={<ChevronRight />}>
               See all
             </Button>
           </Specimen>
@@ -362,7 +376,7 @@ export function Catalogue() {
             <IconButton data-sample='icon-focus' data-force='focus' label='Close' icon={<X />} />
           </Specimen>
           <Specimen state='Pressed'>
-            <IconButton data-force='press' label='Close' icon={<X />} />
+            <IconButton data-sample='icon-press' data-force='press' label='Close' icon={<X />} />
           </Specimen>
           <Specimen state='Disabled'>
             <IconButton disabled label='Close' icon={<X />} />

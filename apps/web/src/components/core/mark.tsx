@@ -14,9 +14,7 @@ export function Mark({icon, tone, className, style, ...props}: MarkProps) {
       style={tone ? ({...style, '--tone': tone} as CSSProperties) : style}
       className={cn(
         'grid size-mark shrink-0 place-items-center rounded-full [&_svg]:size-[51%] [&_svg]:icon-stroke',
-        tone
-          ? 'bg-[color-mix(in_srgb,var(--tone)_12%,var(--color-paper))] text-[color-mix(in_srgb,var(--tone)_70%,var(--color-ink))]'
-          : 'bg-surface text-ink-soft',
+        tone ? 'mark-tone' : 'bg-surface text-ink-soft',
         className,
       )}
       {...props}

@@ -11,6 +11,7 @@ export type Measured = Partial<{
   paddingTop: number;
   paddingLeft: number;
   paddingBottom: number;
+  marginRight: number;
   borderTopWidth: number;
   outlineStyle: string;
   outlineWidth: number;
@@ -207,29 +208,32 @@ export const TEXT_STYLES: Expectation[] = [
     sample: 'text-button',
     both: {
       fontFamily: GEIST,
-      fontSize: 15.04,
+      fontSize: 15.36,
       fontWeight: '610',
-      lineHeight: 21.81,
-      letterSpacing: -0.301,
+      lineHeight: 23.04,
+      letterSpacing: -0.4,
     },
+    wide: {fontSize: 14.5, lineHeight: 21.75, letterSpacing: -0.261},
   },
 ];
 
 const FOCUS = {
-  both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
+  both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2, borderRadius: '8px'},
+  wide: {outlineOffset: 1, borderRadius: '6px'},
   ...paint('outlineColor', ACTION),
 };
+const PRESS = {both: {scale: '0.97', opacity: '1'}, wide: {scale: '1', opacity: '0.8'}};
 
 export const COMPONENTS: Record<string, Expectation[]> = {
   'Primary button': [
     {
       sample: 'primary',
-      both: {height: 48, borderRadius: '999px', columnGap: 10, fontFamily: GEIST, fontSize: 15.04},
-      wide: {height: 40, borderRadius: '8px'},
+      both: {height: 48, borderRadius: '999px', columnGap: 10, fontFamily: GEIST, fontSize: 15.36},
+      wide: {height: 40, borderRadius: '8px', fontSize: 14.5},
       ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
     },
     {sample: 'primary-hover', both: {filter: 'brightness(0.93)'}},
-    {sample: 'primary-press', both: {scale: '0.97'}},
+    {sample: 'primary-press', ...PRESS},
     {sample: 'primary-disabled', both: {opacity: '0.5'}},
     {sample: 'primary-focus', ...FOCUS},
     {sample: 'primary-busy', part: 'svg', both: {width: 18, height: 18}},
@@ -253,7 +257,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       lightWide: {color: ACTION.lightWide},
       darkWide: {color: ACTION.darkWide},
     },
+    {sample: 'soft', part: 'svg', both: {width: 14, height: 14}, wide: {width: 15, height: 15}},
     {sample: 'soft-focus', ...FOCUS},
+    {sample: 'soft-press', ...PRESS},
+    {
+      sample: 'soft-busy',
+      part: 'svg',
+      both: {width: 14, height: 14},
+      wide: {width: 15, height: 15},
+    },
   ],
   'Text button': [
     {
@@ -265,17 +277,27 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'text-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-focus', ...FOCUS},
+    {sample: 'text-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
   ],
   'Icon button': [
     {
       sample: 'icon',
-      both: {width: 40, height: 40},
-      wide: {width: 34, height: 34, borderRadius: '8px'},
-      ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
+      both: {width: 44, height: 44, borderRadius: '999px'},
+      wide: {width: 36, height: 36, borderRadius: '8px'},
+      ...paints(
+        paint('backgroundColor', {
+          light: 'transparent',
+          dark: 'transparent',
+          lightWide: 'transparent',
+          darkWide: 'transparent',
+        }),
+        paint('color', INK),
+      ),
     },
     {sample: 'icon', part: 'svg', both: {width: 21, height: 21}, wide: {width: 18, height: 18}},
     {sample: 'icon-hover', ...paint('backgroundColor', ROW_HOVER)},
     {sample: 'icon-focus', ...FOCUS},
+    {sample: 'icon-press', ...PRESS},
   ],
   Badge: [
     {
@@ -332,7 +354,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {sample: 'row-hover', ...paint('backgroundColor', ROW_HOVER)},
-    {sample: 'row-focus', ...FOCUS},
+    {
+      sample: 'row-focus',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '11px'},
+      wide: {...FOCUS.wide, borderRadius: '11px'},
+    },
+    {
+      sample: 'row',
+      part: ':scope > span:first-child > span:not([aria-hidden])',
+      both: {height: 39.94},
+      wide: {height: 37.89},
+    },
     {sample: 'row-press', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-selected', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-selected-hover', ...paint('backgroundColor', COLOURS['row-selected-hover'])},
@@ -367,16 +400,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 32.97, fontSize: 24.8, paddingTop: 4.46},
       ...paint('color', INK),
     },
+    {sample: 'section-heading', part: 'h2 + span', both: {marginRight: -3}},
   ],
   Loading: [
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
-    {
-      sample: 'bones',
-      part: '[data-bone-row] > span > span:first-child',
-      both: {width: 39, height: 39},
-      wide: {width: 32, height: 32},
-      ...paint('backgroundColor', COLOURS.bone),
-    },
+    {sample: 'bones', part: '[data-bone-row] > span', both: {height: 42}},
   ],
   'Empty state': [
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},

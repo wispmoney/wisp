@@ -6,22 +6,24 @@ type TotalProps = {
   currency: string;
 };
 
+const joined = (parts: Intl.NumberFormatPart[]) => parts.map((part) => part.value).join('');
+
 export function Total({amount, currency}: TotalProps) {
-  if (amount === null) return <span className='font-display text-total text-ink-quiet'>–</span>;
-  const parts = getCurrencyFormatter(currency).formatToParts(amount);
+  const parts = amount === null ? [] : getCurrencyFormatter(currency).formatToParts(amount);
   const decimal = parts.findIndex((part) => part.type === 'decimal');
-  const whole = (decimal < 0 ? parts : parts.slice(0, decimal)).map((part) => part.value).join('');
-  const fraction =
-    decimal < 0
-      ? ''
-      : parts
-          .slice(decimal)
-          .map((part) => part.value)
-          .join('');
+  const centsEnd = parts.findIndex((part) => part.type === 'fraction') + 1;
   return (
     <span className='inline-block pt-display-top font-display text-total whitespace-nowrap text-ink'>
-      {whole}
-      {fraction && <span className='text-cents'>{fraction}</span>}
+      {amount === null && ' '}
+      {decimal < 0 ? (
+        joined(parts)
+      ) : (
+        <>
+          {joined(parts.slice(0, decimal))}
+          <span className='text-cents'>{joined(parts.slice(decimal, centsEnd))}</span>
+          {joined(parts.slice(centsEnd))}
+        </>
+      )}
     </span>
   );
 }

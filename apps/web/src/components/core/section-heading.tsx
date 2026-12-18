@@ -12,7 +12,7 @@ export function SectionHeading({title, action, id}: SectionHeadingProps) {
       <h2 id={id} className='pt-heading-top font-display text-heading text-ink'>
         {title}
       </h2>
-      {action}
+      {action && <span className='-mr-0.75 shrink-0'>{action}</span>}
     </div>
   );
 }

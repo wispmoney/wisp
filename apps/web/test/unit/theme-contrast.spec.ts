@@ -16,9 +16,11 @@ import {
   fromOklab,
   lookup,
   mixOklab,
+  mixed,
   paint,
   translucent,
   utility,
+  utilityRule,
 } from '../utils/theme-css';
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -400,6 +402,21 @@ for (const context of CONTEXTS) {
           : [];
       }),
     );
+    expect(failures).toEqual([]);
+  });
+}
+
+for (const context of CONTEXTS) {
+  test(`a toned mark's icon stands out from its fill: ${contextName(context)}`, () => {
+    const mark = utilityRule('mark-tone');
+    const failures = ['positive', 'negative', 'spending', 'action'].flatMap((tone) => {
+      const tonedBy = () => designColour(tone, context);
+      const ratio = contrast(
+        mixed(mark.get('color')!, context, tonedBy),
+        mixed(mark.get('background-color')!, context, tonedBy),
+      );
+      return ratio < GRAPHIC ? [`${tone}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`] : [];
+    });
     expect(failures).toEqual([]);
   });
 }

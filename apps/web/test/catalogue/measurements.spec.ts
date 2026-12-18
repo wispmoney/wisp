@@ -10,6 +10,9 @@ import {
   TEXT_STYLES,
 } from './expected';
 
+// Still frames: a spinning icon's box changes size as it turns.
+test.use({reducedMotion: 'reduce'});
+
 const WIDTHS = {phone: 390, wide: 1280} as const;
 const THEMES = ['light', 'dark'] as const;
 
@@ -85,8 +88,7 @@ async function expectDrawn(page: Page, expected: Expectation, width: Width, them
 for (const theme of THEMES) {
   for (const [width, pixels] of Object.entries(WIDTHS) as [Width, number][]) {
     test.describe(`catalogue, ${theme} theme at ${pixels}px`, () => {
-      // Still frames: a spinning icon's box changes size as it turns.
-      test.use({viewport: {width: pixels, height: 900}, reducedMotion: 'reduce'});
+      test.use({viewport: {width: pixels, height: 900}});
 
       test.beforeEach(async ({page}) => {
         await page.goto(`/catalogue.html?theme=${theme}`);
@@ -135,11 +137,33 @@ for (const theme of THEMES) {
   });
 }
 
-test('a waiting button keeps focus and says it is busy', async ({page}) => {
+test('a waiting button keeps focus, says it is busy and ignores presses', async ({page}) => {
   await page.goto('/catalogue.html');
+  await page.evaluate(() => {
+    document.addEventListener('submit', (event) => {
+      event.preventDefault();
+      document.body.dataset.submitted = 'true';
+    });
+  });
   const waiting = page.locator('[data-sample="primary-busy"]');
   await waiting.focus();
   await expect(waiting).toBeFocused();
   await expect(waiting).toHaveAttribute('aria-busy', 'true');
   await expect(waiting).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  const box = (await waiting.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('body')).not.toHaveAttribute('data-submitted');
+});
+
+test.describe('a total where the currency follows the number', () => {
+  test.use({locale: 'de-DE'});
+
+  test('shrinks only the cents', async ({page}) => {
+    await page.goto('/catalogue.html');
+    const total = page.locator('[data-sample="total"] > span');
+    await expect(total).toHaveText('1.879,13\u00a0€');
+    await expect(total.locator('span')).toHaveText(',13');
+  });
 });

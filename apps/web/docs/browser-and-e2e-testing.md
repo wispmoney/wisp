@@ -4,20 +4,21 @@ Recipes and traps for the Playwright suite under `test/`. Environment setup is i
 
 ## Which specs need the stack
 
-There are two kinds of spec:
+There are three kinds of spec:
 
 - **Seeded specs** log in as seeded users through the `setup` project (`test/auth.setup.ts`) or create accounts through the real API (`freshAccount`). They need the E2E stack.
+- **Catalogue specs** (`test/catalogue`) measure the catalogue page, with no API.
 - **Fully mocked specs** answer every API call with `page.route` and declare `test.use({storageState: {cookies: [], origins: []}})`. List them with `git grep -l "storageState: {cookies: \[\], origins: \[\]}" test`. They run without Docker:
 
 ```bash
 npm run test:e2e:specs -- <spec> --project=chromium --no-deps
 ```
 
-`test:e2e:specs` runs against the stack already up; it neither resets nor seeds it.
+`test:e2e:specs` neither resets nor seeds the running stack.
 
 Without `--no-deps` the `setup` project needs the seeded API. A seeded spec run with `--no-deps` fails at once with ENOENT on `playwright/.auth/*.json`.
 
-A mocked spec is a UI integration test, not full-stack coverage: report it separately from seeded runs, and prove backend behaviour in the seeded suite or in `apps/api`.
+A mocked spec is not full-stack coverage: report it apart from seeded runs, and prove backend behaviour in the seeded suite or `apps/api`.
 
 ## Choosing what to run locally
 

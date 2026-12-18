@@ -130,6 +130,21 @@ function keyOf(node) {
   return undefined;
 }
 
+/** Visits every string and template part a class list can sit in, skipping module paths. */
+function stringVisitors(check) {
+  return {
+    Literal(node) {
+      if (typeof node.value !== 'string') return;
+      const parent = node.parent;
+      if (parent?.type === 'ImportDeclaration' || parent?.type?.startsWith('Export')) return;
+      check(node, node.value);
+    },
+    TemplateElement(node) {
+      check(node, node.value.cooked ?? node.value.raw);
+    },
+  };
+}
+
 /** @type {import('eslint').Rule.RuleModule} */
 const tokens = {
   meta: {
@@ -156,15 +171,7 @@ const tokens = {
     }
 
     return {
-      Literal(node) {
-        if (typeof node.value !== 'string') return;
-        const parent = node.parent;
-        if (parent?.type === 'ImportDeclaration' || parent?.type?.startsWith('Export')) return;
-        check(node, node.value);
-      },
-      TemplateElement(node) {
-        check(node, node.value.cooked ?? node.value.raw);
-      },
+      ...stringVisitors(check),
     };
   },
 };
@@ -212,15 +219,7 @@ const values = {
           context.report({node, messageId: 'older', data: {value: token}});
     }
     return {
-      Literal(node) {
-        if (typeof node.value !== 'string') return;
-        const parent = node.parent;
-        if (parent?.type === 'ImportDeclaration' || parent?.type?.startsWith('Export')) return;
-        check(node, node.value);
-      },
-      TemplateElement(node) {
-        check(node, node.value.cooked ?? node.value.raw);
-      },
+      ...stringVisitors(check),
     };
   },
 };
@@ -311,15 +310,7 @@ const bans = {
     }
 
     return {
-      Literal(node) {
-        if (typeof node.value !== 'string') return;
-        const parent = node.parent;
-        if (parent?.type === 'ImportDeclaration' || parent?.type?.startsWith('Export')) return;
-        check(node, node.value);
-      },
-      TemplateElement(node) {
-        check(node, node.value.cooked ?? node.value.raw);
-      },
+      ...stringVisitors(check),
       JSXOpeningElement(node) {
         if (!node.attributes.some(isDestructiveVariant)) return;
         const className = node.attributes.find(

@@ -13,11 +13,10 @@ export function IconButton({label, icon, className, type = 'button', ...props}: 
       type={type}
       aria-label={label}
       className={cn(
-        'relative inline-grid size-round shrink-0 place-items-center rounded-full bg-surface text-ink',
-        'transition-[background-color,transform] duration-press wide:rounded-input',
-        'after:absolute after:inset-[calc((var(--spacing-round)-max(var(--spacing-round),var(--spacing-control)))/2)]',
-        'hover:bg-row-hover focus-visible:focus-outline enabled:active:scale-97 disabled:opacity-50',
-        '[&_svg]:size-5.25 [&_svg]:icon-stroke wide:[&_svg]:size-4.5',
+        'inline-grid size-control shrink-0 place-items-center rounded-round text-ink',
+        'transition-[background-color,scale,opacity] duration-press',
+        'press hover:bg-row-hover focus-visible:rounded-focus focus-visible:focus-outline disabled:opacity-50',
+        '[&_svg]:size-glyph [&_svg]:icon-stroke',
         className,
       )}
       {...props}

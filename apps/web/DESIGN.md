@@ -108,4 +108,4 @@ Few. A sentence stays only if it helps someone choose, understand a consequence 
 - Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes and custom focus rings in components, and keeps the older colours, type styles and corners out of rebuilt components. An exception is a disable comment with its reason.
 - Browser tests check sizes, spacing, type and colours, sideways overflow, contrast and accessibility.
 - A deliberate change updates the value, the component, the catalogue and the expected measurement together.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Its measurements run in the `catalogue` Playwright project, `npx playwright test --project=catalogue`, against a development server on the preview's port plus 1000. Elements marked `data-force` draw hover, focus or press without the pointer.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Its measurements run in the `catalogue` Playwright project, `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

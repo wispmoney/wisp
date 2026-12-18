@@ -65,21 +65,41 @@ function designLookup(property: string, {theme, wide}: Context) {
 
 const channelsOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
+const MIX = /^color-mix\(in srgb, var\(--([\w-]+)\) ([\d.]+)%, var\(--color-([\w-]+)\)\)$/;
+
+/** `color-mix(in srgb, var(--a) n%, var(--color-b))` resolved as `#rrggbb`, with `var(--a)` given by `top`. */
+export function mixed(value: string, context: Context, top: (name: string) => string): string {
+  const mix = value.match(MIX);
+  if (!mix) throw new Error(`"${value}" is not a colour this test reads`);
+  const share = Number(mix[2]) / 100;
+  const [above, below] = [top(mix[1]), designColour(mix[3], context)].map(channelsOf);
+  return `#${above
+    .map((channel, i) => Math.round(channel * share + below[i] * (1 - share)))
+    .map((channel) => channel.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
 export function designColour(name: string, context: Context): string {
   const value = designLookup(`--color-${name}`, context);
   if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
   const reference = value.match(/^var\(--color-([\w-]+)\)$/);
   if (reference) return designColour(reference[1], context);
-  const mix = value.match(
-    /^color-mix\(in srgb, var\(--color-([\w-]+)\) ([\d.]+)%, var\(--color-([\w-]+)\)\)$/,
+  return mixed(value, context, (variable) =>
+    designColour(variable.replace(/^color-/, ''), context),
   );
-  if (!mix) throw new Error(`--color-${name} is "${value}", not a colour this test reads`);
-  const share = Number(mix[2]) / 100;
-  const [top, below] = [mix[1], mix[3]].map((other) => channelsOf(designColour(other, context)));
-  return `#${top
-    .map((channel, i) => Math.round(channel * share + below[i] * (1 - share)))
-    .map((channel) => channel.toString(16).padStart(2, '0'))
-    .join('')}`;
+}
+
+/** The declarations of `@utility name` in index.css. */
+export function utilityRule(name: string) {
+  const body = css.match(new RegExp(`@utility ${name} \\{([^}]*)\\}`))?.[1];
+  if (!body) throw new Error(`@utility ${name} not found`);
+  return new Map(
+    body
+      .split(';')
+      .map((line) => line.trim().match(/^([\w-]+):\s*(.+)$/))
+      .filter((match) => match !== null)
+      .map((match) => [match[1], match[2]]),
+  );
 }
 
 export function lookup(property: string, theme: Theme) {
