@@ -2475,6 +2475,8 @@ describe('Bank imports', () => {
 			.field('bankAccountId', synced.id)
 			.field('accountChoices', JSON.stringify({'Revolut:EUR': synced.id}))
 			.expect(400);
+		const corrected = await drop(agent, [statement]).field('mapping', '{}').expect(400);
+		expect(corrected.body).toMatchObject({message: 'Unexpected field.'});
 		await expectNothingWritten();
 
 		const syncedRowsBefore = await transactions.find({where: {bankAccountId: synced.id}, order: {id: 'ASC'}});

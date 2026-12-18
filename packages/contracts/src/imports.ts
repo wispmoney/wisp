@@ -398,6 +398,11 @@ export const BANK_IMPORT_LAYOUT_FIELDS = [
 	/** The date the payment was made, besides the date it was booked: a card purchase date. */
 	'transactionDate',
 	'valueDate',
+	/**
+	 * A card statement's settlement day and month without a year, beside the purchase date in `date`. A row is read
+	 * only once it holds one; a pending word there skips the row.
+	 */
+	'settlementDate',
 	'amount',
 	/** The column whose value says whether the amount went out or came in. */
 	'direction',

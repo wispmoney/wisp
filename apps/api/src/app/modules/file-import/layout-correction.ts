@@ -12,7 +12,8 @@ import {
 	csvLayoutColumnCount,
 } from './parsers/csv-layout';
 
-export const INVALID_LAYOUT_CORRECTION = 'mapping must list the columns and how amounts and dates are written.';
+export const INVALID_LAYOUT_CORRECTION =
+	"Wisp couldn't read these columns. Send each column with what it holds, and how amounts and dates are written.";
 export const OTHER_LAYOUT_FILE = 'Choose the file these columns were worked out for.';
 export const COLUMN_NOT_IN_FILE = (column: number) => `This file has no column ${column}.`;
 export const COLUMN_USED_TWICE = (column: number) =>
@@ -34,7 +35,12 @@ const AMOUNT_FIELDS: Record<CsvAmount['kind'], readonly BankImportLayoutField[]>
 	direction: ['amount', 'direction'],
 	debitCredit: ['moneyOut', 'moneyIn'],
 };
-const DATE_FIELDS: ReadonlySet<BankImportLayoutField> = new Set(['date', 'transactionDate', 'valueDate']);
+const DATE_FIELDS: ReadonlySet<BankImportLayoutField> = new Set([
+	'date',
+	'transactionDate',
+	'valueDate',
+	'settlementDate',
+]);
 const BY_DIRECTION_FIELDS: ReadonlySet<BankImportLayoutField> = new Set(['counterparty', 'counterpartyAccount']);
 
 const correctionSchema = z.object({
@@ -54,7 +60,6 @@ const correctionSchema = z.object({
 	dateFormat: z.enum(CSV_DATE_FORMATS),
 });
 
-/** The multipart `mapping` field, JSON text; anything else answers no correction. */
 export function parseLayoutCorrection(value: unknown): CorrectBankImportLayoutProposalRequest {
 	let parsed: unknown;
 	try {
@@ -67,11 +72,6 @@ export function parseLayoutCorrection(value: unknown): CorrectBankImportLayoutPr
 	return correction.data;
 }
 
-/**
- * The proposal's layout with the owner's columns, amount kind, balance side, account line and date format. What the
- * owner cannot correct is kept: how the file is recognised and split, the decimal mark and separators, and a currency
- * the file states. Without a currency column the owner picks the currency, as for a file that states none.
- */
 export function correctLayout(
 	proposed: CsvLayout,
 	currencyNeeded: boolean,
@@ -146,6 +146,7 @@ export function correctLayout(
 		bookingDate: _bookingDate,
 		transactionDate: _transactionDate,
 		valueDate: _valueDate,
+		yearlessSettlementDate: _yearlessSettlementDate,
 		amount: _amount,
 		balance: _balance,
 		currency: proposedCurrency,
@@ -174,6 +175,7 @@ export function correctLayout(
 			bookingDate,
 			...optional('transactionDate', one('transactionDate')),
 			...optional('valueDate', one('valueDate')),
+			...optional('yearlessSettlementDate', one('settlementDate')),
 			amount,
 			...(balanceColumn === undefined ? {} : {balance: {column: balanceColumn, when: correction.balance}}),
 			...optional('accountIban', account),

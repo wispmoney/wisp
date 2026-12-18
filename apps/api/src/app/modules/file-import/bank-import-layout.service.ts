@@ -274,10 +274,6 @@ export class BankImportLayoutService {
 		};
 	}
 
-	/**
-	 * Reads the proposal's file again with the owner's columns, checked as the model's answer is: the layout must
-	 * validate and read every row. Neither a model call nor the day's proposals are used; the expiry stays.
-	 */
 	async correct(
 		ownerId: Account['id'],
 		proposalId: string,
@@ -449,7 +445,6 @@ export class BankImportLayoutService {
 	}
 }
 
-/** A proposal the owner can still confirm, correct or reject. */
 function openProposal(proposal: BankImportLayoutProposal | null): BankImportLayoutProposal & {layout: CsvLayout} {
 	if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
 	if (proposal.status !== 'proposed' || !proposal.layout) throw new ConflictException(LAYOUT_PROPOSAL_DECIDED);
@@ -678,6 +673,7 @@ export function mappingOf(layout: CsvLayout, header: readonly string[] | null): 
 	add('date', layout.bookingDate);
 	add('transactionDate', layout.transactionDate);
 	add('valueDate', layout.valueDate);
+	add('settlementDate', layout.yearlessSettlementDate);
 	const {amount} = layout;
 	if (amount.kind === 'debitCredit') {
 		add('moneyOut', amount.debitColumn);

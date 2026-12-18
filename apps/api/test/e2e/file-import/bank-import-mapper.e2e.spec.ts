@@ -47,6 +47,15 @@ const CARD_CSV = Buffer.from(
 		'',
 	].join('\n'),
 );
+/** A card statement dated by purchase, with its settlement day and month beside it. */
+const SETTLEMENT_CSV = Buffer.from(
+	[
+		'Purchased,Settled,Merchant,Amount',
+		'02/10/2026,10-03,Example Shop,-12.50',
+		'04/10/2026,10-06,Example Cafe,-4.20',
+		'',
+	].join('\n'),
+);
 /** Everything of the debit and credit file that is not its header. */
 const DEBIT_CREDIT_CONTENT = ['Example', 'Beispiel', 'Miete', 'Gehalt', '2026', '12,50', '2.500', 'DE89', '3704'];
 
@@ -67,7 +76,27 @@ function accountNamesFile(names: readonly string[]): Buffer {
 	);
 }
 
-const ANSWER: Record<'debitCredit' | 'balance' | 'headerless' | 'workbook' | 'accountNames' | 'card', LayoutAnswer> = {
+const ANSWER: Record<
+	'debitCredit' | 'balance' | 'headerless' | 'workbook' | 'accountNames' | 'card' | 'settlement',
+	LayoutAnswer
+> = {
+	settlement: {
+		bankName: null,
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 1,
+		valueDate: null,
+		transactionDate: 0,
+		pending: null,
+		amount: {kind: 'signed', column: 3},
+		decimalMark: '.',
+		thousandsSeparator: null,
+		currency: null,
+		balance: null,
+		counterpartyName: 2,
+		counterpartyAccount: null,
+		description: [],
+		account: null,
+	},
 	// Reads the card statement's purchases as money in, and swaps its merchant and details columns.
 	card: {
 		bankName: 'Example Card',
@@ -525,7 +554,32 @@ describe('Bank import column mapper', () => {
 			expect(refused.body).toMatchObject({message});
 		}
 		expect(await proposals.findOneByOrFail({id: proposed.id})).toEqual(before);
-		expect(mapLayout).toHaveBeenCalledTimes(1);
+
+		// A card statement's settlement column without a year is listed, and counts as a column in use.
+		mapLayout.mockResolvedValueOnce(ANSWER.settlement);
+		const settled = (await propose(agent, SETTLEMENT_CSV).expect(201)).body as ProposalResponse;
+		expect(settled.mapping.columns).toEqual([
+			{field: 'date', column: 1, header: 'Purchased'},
+			{field: 'settlementDate', column: 2, header: 'Settled'},
+			{field: 'amount', column: 4, header: 'Amount'},
+			{field: 'counterparty', column: 3, header: 'Merchant'},
+		]);
+		const settledBefore = await proposals.findOneByOrFail({id: settled.id});
+		const refused = await correct(agent, settled.id, SETTLEMENT_CSV, {
+			...settled.mapping,
+			columns: [...settled.mapping.columns, {field: 'description', column: 2}],
+		}).expect(400);
+		expect(refused.body).toMatchObject({message: 'Column 2 is chosen twice. Choose one thing for each column.'});
+		expect(await proposals.findOneByOrFail({id: settled.id})).toEqual(settledBefore);
+		const withoutSettlement = settled.mapping.columns.filter(({field}) => field !== 'settlementDate');
+		const cleared = await correct(agent, settled.id, SETTLEMENT_CSV, {
+			...settled.mapping,
+			columns: withoutSettlement,
+		}).expect(200);
+		expect((cleared.body as ProposalResponse).mapping.columns).toEqual(withoutSettlement);
+		const setAgain = await correct(agent, settled.id, SETTLEMENT_CSV, settled.mapping).expect(200);
+		expect((setAgain.body as ProposalResponse).mapping.columns).toEqual(settled.mapping.columns);
+		expect(mapLayout).toHaveBeenCalledTimes(2);
 	});
 
 	it('discards a rejected proposal and refuses to confirm or reject one an hour old', async () => {

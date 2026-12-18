@@ -43,6 +43,7 @@ import {
 	BANK_IMPORT_BANK_FIELD,
 	BANK_IMPORT_MAPPING_FIELD,
 	BankImportUploadInterceptor,
+	LayoutCorrectionUploadInterceptor,
 } from './bank-import-upload.interceptor';
 import {ConfirmBankImportLayoutProposalDto} from './confirm-bank-import-layout-proposal.dto';
 import {CreateBankRequestDto} from './create-bank-request.dto';
@@ -136,7 +137,7 @@ export class BankImportController {
 	@Post('layout-proposals/:proposalId/correct')
 	@HttpCode(200)
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
-	@UseInterceptors(BankImportUploadInterceptor)
+	@UseInterceptors(LayoutCorrectionUploadInterceptor)
 	async correctLayout(
 		@Param('proposalId', UUID_PIPE) proposalId: string,
 		@UploadedFiles() files: {buffer: Buffer}[] | undefined,

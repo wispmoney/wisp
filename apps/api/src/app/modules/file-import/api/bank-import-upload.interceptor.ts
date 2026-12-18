@@ -25,7 +25,6 @@ const TEXT_FIELDS: readonly string[] = [
 	BANK_IMPORT_ACCOUNT_FIELD,
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_BANK_FIELD,
-	BANK_IMPORT_MAPPING_FIELD,
 ];
 const MAX_UPLOAD_BYTES = MAX_DROP_BYTES + MULTIPART_ALLOWANCE_BYTES;
 const BUSY_RETRY_AFTER_SECONDS = 10;
@@ -98,6 +97,7 @@ function discardBody(request: Request): Promise<void> {
  */
 @Injectable()
 export class BankImportUploadInterceptor implements NestInterceptor {
+	protected readonly textFields: readonly string[] = TEXT_FIELDS;
 	private readonly upload = new Upload();
 
 	constructor(private readonly queue: BankImportUploadQueue) {}
@@ -119,7 +119,7 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 			const checkedNext: CallHandler = {
 				handle: () => {
 					const body = request.body as Record<string, unknown> | undefined;
-					if (Object.keys(body ?? {}).some((field) => !TEXT_FIELDS.includes(field))) {
+					if (Object.keys(body ?? {}).some((field) => !this.textFields.includes(field))) {
 						throw new BadRequestException('Unexpected field.');
 					}
 					return next.handle();
@@ -157,4 +157,9 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 			response.off('close', onClose);
 		}
 	}
+}
+
+@Injectable()
+export class LayoutCorrectionUploadInterceptor extends BankImportUploadInterceptor {
+	protected override readonly textFields: readonly string[] = [BANK_IMPORT_MAPPING_FIELD];
 }

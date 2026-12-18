@@ -2028,9 +2028,8 @@ const PREVIEWED_IMPORT_ID = 'preview';
 const PREVIEWED_FIRST_RANK = 8.64e15;
 
 /**
- * The import's counts for the statements reaching one account, written nowhere: `findStored` gives the account's stored
- * rows, and the rows each part would add are held in memory for the parts after it. Each row is stamped just before
- * the row added before it, as `insertImportedTransactions` stamps rows, so the ladder meets them in the stored order.
+ * Each row a part would add is stamped just before the row added before it, as `insertImportedTransactions` stamps
+ * rows, so the ladder meets them in the stored order.
  */
 async function previewCounts(
 	statements: readonly AccountStatement[],
