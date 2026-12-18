@@ -1,24 +1,16 @@
 import type {BankGroup} from '../bank-group';
 import {compareIds} from '../own-transfer/own-transfer-detection';
 
-/**
- * Which legs can be the two halves of one exchange, which happens inside one bank: a bank connection's legs share its
- * connection; on the imported-files connection, which holds files of many banks, only legs of accounts recording the
- * same bank do (`bank-identity.ts`). Null for a leg whose account records no bank there: it pairs with nothing.
- */
 export type CurrencyExchangeGroup = BankGroup;
 
 export type CurrencyExchangeLeg = {
 	id: string;
 	exchangeGroup: CurrencyExchangeGroup;
-	/** ISO date (YYYY-MM-DD): booking date, else transaction date. */
 	date: string | null;
 	indicator: string | null;
-	/** Signed decimal string. */
 	amount: string;
 	currency: string;
 	targetCurrency: string | null;
-	/** Signed amount in the owner's base currency, or null while unconverted. */
 	baseAmount: string | null;
 };
 
@@ -26,20 +18,12 @@ export type CurrencyExchangeCandidate = {
 	id: string;
 	exchangeGroup: CurrencyExchangeGroup;
 	bankAccountId: string;
-	/** ISO date (YYYY-MM-DD): booking date, else transaction date. */
 	date: string | null;
 	indicator: 'DBIT' | 'CRDT';
 	currency: string;
-	/** The currency bought, when the marker names it; a credit leg always buys its own currency. */
 	targetCurrency: string | null;
 };
 
-/**
- * Returns the candidates that are currency exchange legs, each with the currency it exchanges into. A leg is one
- * only when another marked leg answers it: same exchange group (`CurrencyExchangeGroup`) and day, another of the owner's accounts, the opposite
- * direction, and another currency that the debit's named target (if any) agrees with. A marker alone never makes an
- * exchange. A debit that names no target takes the one currency of its answering credits, or none when they differ.
- */
 export function confirmCurrencyExchanges(candidates: readonly CurrencyExchangeCandidate[]): Map<string, string | null> {
 	const byDay = new Map<string, CurrencyExchangeCandidate[]>();
 	for (const candidate of candidates) {
@@ -71,29 +55,12 @@ export function confirmCurrencyExchanges(candidates: readonly CurrencyExchangeCa
 	return confirmed;
 }
 
-/**
- * The largest same-day group matched by amount. Groups above it stay unlinked rather than enumerating
- * every assignment; real days stay far below it.
- */
 export const CURRENCY_EXCHANGE_MAX_GROUP_SIZE = 6;
 
-/**
- * How much better, as a summed log ratio of base amounts, the best assignment of a day must fit than the
- * next one. Exchange spreads stay well within it, so a closer call is ambiguous and stays unlinked.
- */
 export const CURRENCY_EXCHANGE_MIN_MARGIN = 0.03;
 
 type Assignment = {cost: number; creditIndexes: number[]};
 
-/**
- * Links the two legs of each currency exchange. Pure and deterministic: the same legs always produce the
- * same pairs, independent of input order.
- *
- * Both legs of an exchange share the exchange group, date and target currency. A group with one debit and one
- * credit is one exchange. A group of several exchanges is matched on how well base amounts agree, when
- * one assignment fits clearly better than every other distinct one; assignments that differ only by
- * swapping identical legs count as the same. Anything else stays unlinked.
- */
 export function pairCurrencyExchanges(legs: readonly CurrencyExchangeLeg[]): Map<string, string> {
 	const groups = new Map<string, {debits: CurrencyExchangeLeg[]; credits: CurrencyExchangeLeg[]}>();
 	for (const leg of [...legs].sort((first, second) => compareIds(first.id, second.id))) {
@@ -126,7 +93,6 @@ function matchGroup(debits: CurrencyExchangeLeg[], credits: CurrencyExchangeLeg[
 	const creditBases = credits.map(baseMagnitude);
 	if (debitBases.includes(null) || creditBases.includes(null)) return [];
 
-	// Keep the cheapest assignment per distinct shape: swapping identical legs yields the same shape.
 	const bestByShape = new Map<string, Assignment>();
 	for (const creditIndexes of permutations(size)) {
 		const cost = creditIndexes.reduce(
