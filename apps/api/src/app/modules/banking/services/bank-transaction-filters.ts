@@ -23,8 +23,18 @@ const SKIPPED = 'SKIPPED' satisfies BankTransactionCategorizationStatus;
 
 /** The row's amount in the owner's base currency; null until it is converted. */
 export const SQL_BASE_AMOUNT = '"transaction"."amountInBaseCurrency"';
-/** The first day of the row's week, month or year (`YYYY-MM-DD`, as `periodStarts` gives it); binds `:interval`. */
-export const SQL_PERIOD_START = `to_char(date_trunc(:interval, "transaction"."date"::timestamp), 'YYYY-MM-DD')`;
+const SQL_DAY = '"transaction"."date"::timestamp';
+/** The first day of the month (a timestamp) named `month` (a timestamp on its 1st), under `:monthStartDay`. */
+const sqlMonthStart = (month: string) =>
+	`(${month} + (LEAST(:monthStartDay, EXTRACT(DAY FROM ${month} + interval '1 month' - interval '1 day')::int) - 1) * interval '1 day')`;
+const SQL_CALENDAR_MONTH = `date_trunc('month', ${SQL_DAY})`;
+/** The 1st of the calendar month the row's month starts in. */
+const SQL_MONTH_NAME = `(CASE WHEN ${SQL_DAY} >= ${sqlMonthStart(SQL_CALENDAR_MONTH)} THEN ${SQL_CALENDAR_MONTH} ELSE ${SQL_CALENDAR_MONTH} - interval '1 month' END)`;
+/**
+ * The first day of the row's week, month, quarter or year (`YYYY-MM-DD`, as `periodStarts` gives it); binds `:interval`
+ * and `:monthStartDay`, the month start day of the calendar it counts (`summary/calendar`).
+ */
+export const SQL_PERIOD_START = `to_char(CASE WHEN :interval = 'week' THEN date_trunc('week', ${SQL_DAY}) ELSE ${sqlMonthStart(`date_trunc(:interval, ${SQL_MONTH_NAME})`)} END, 'YYYY-MM-DD')`;
 
 // Provider writes persist canonical currency and direction codes.
 const INDICATOR_SQL = '"transaction"."creditDebitIndicator"';

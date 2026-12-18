@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import type {
   BankTransaction,
   BankTransactionBreakdown,
+  OneOffPurchases,
   PeriodSpending,
   RecurringChange,
   TagSpending,
@@ -106,7 +107,7 @@ const MARCH_CHANGES: RecurringChange[] = [
   },
   {kind: 'NEW_SERIES', series: GYM, firstDate: '2026-03-20', amount: '30.50'},
 ];
-const purchasesOf = (interval: 'month' | 'year', period: string): BankTransaction[] => {
+const purchasesOf = (interval: OneOffPurchases['interval'], period: string): BankTransaction[] => {
   if (interval === 'year') return period === '2026-01-01' ? [FLIGHT] : [];
   return period === '2026-03-01' ? [FLIGHT, DESK, WATCH, LAMP] : [];
 };

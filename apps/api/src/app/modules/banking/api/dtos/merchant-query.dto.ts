@@ -1,8 +1,6 @@
 import {
 	BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
 	type BankTransactionCategoryFilterValue,
-	CASH_FLOW_INTERVALS,
-	type CashFlowInterval,
 	MERCHANT_LIST_MAX_LIMIT,
 	MERCHANT_RANKING_MAX_LIMIT,
 	MERCHANT_SEARCH_MAX_LENGTH,
@@ -14,6 +12,8 @@ import {IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min} from 'class-vali
 
 import {transformStrictDecimalInteger} from '@core/pagination/pagination.transform';
 import {IsCalendarDate} from '@core/validation/is-calendar-date';
+
+import {PeriodQueryDto} from './period-query.dto';
 
 export class MerchantGroupsQueryDto implements MerchantGroupsQuery {
 	@IsOptional()
@@ -47,16 +47,7 @@ export class MerchantGroupsQueryDto implements MerchantGroupsQuery {
 	limit?: number;
 }
 
-export class MerchantRankingQueryDto implements MerchantRankingQuery {
-	@IsIn(CASH_FLOW_INTERVALS)
-	interval: CashFlowInterval;
-
-	@IsCalendarDate()
-	period: string;
-
-	@IsCalendarDate()
-	asOf: string;
-
+export class MerchantRankingQueryDto extends PeriodQueryDto implements MerchantRankingQuery {
 	@IsOptional()
 	@Transform(transformStrictDecimalInteger)
 	@IsInt()

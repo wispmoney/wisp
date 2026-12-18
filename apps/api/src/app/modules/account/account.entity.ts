@@ -1,5 +1,14 @@
 import {Exclude, Expose} from 'class-transformer';
-import {Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Unique, UpdateDateColumn} from 'typeorm';
+import {
+	Check,
+	Column,
+	CreateDateColumn,
+	Entity,
+	Index,
+	PrimaryGeneratedColumn,
+	Unique,
+	UpdateDateColumn,
+} from 'typeorm';
 
 import {APP_TIME_ZONE} from '@core/time/app-time-zone';
 
@@ -12,6 +21,7 @@ export type BaseCurrencyState = (typeof BASE_CURRENCY_STATES)[number];
 
 @Entity('accounts')
 @Unique('index_accounts_unique_email', ['email'])
+@Check('chk_accounts_month_start_day', '"monthStartDay" BETWEEN 1 AND 31')
 export class Account {
 	@PrimaryGeneratedColumn('uuid')
 	@Expose()
@@ -77,6 +87,10 @@ export class Account {
 	/** Home asks to set an import reminder; the migration that added it turned it off for older accounts. */
 	@Column({type: 'boolean', default: true})
 	importReminderStep: boolean;
+
+	/** The day of the month the owner's months start on, 1 to 31; reports with a report scope follow it. */
+	@Column({type: 'smallint', default: 1})
+	monthStartDay: number;
 
 	/** The `?ref=` the account signed up with: where its owner heard of Wisp. Null when untagged. */
 	@Column({type: 'varchar', length: 64, nullable: true})

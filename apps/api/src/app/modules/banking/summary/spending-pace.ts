@@ -13,7 +13,8 @@ import {
 	type UsualPace,
 } from '@wisp/contracts';
 
-import {averageCents, daysInMonth, formatCents} from './bank-transaction-summary';
+import {averageCents, formatCents} from './bank-transaction-summary';
+import {CALENDAR_MONTHS, type Calendar, calendarGrid, dateOfDay, dayOfMonth, monthLength, monthStart} from './calendar';
 import {completePeriodsBefore} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
@@ -58,7 +59,7 @@ export function summarizeBaseline(totals: readonly bigint[]): BaselineTotal {
  * one run of covered days holds whole, from the 1st to the last day, however long ago.
  */
 export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]): string[] {
-	return completePeriodsBefore(`${month}-01`, 'month', coveredDays, USUAL_PACE_MONTHS).map((start) =>
+	return completePeriodsBefore(`${month}-01`, calendarGrid('month'), coveredDays, USUAL_PACE_MONTHS).map((start) =>
 		start.slice(0, 7),
 	);
 }
@@ -70,8 +71,10 @@ export type HomePaceInput = {
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
 	usualMonths?: readonly string[];
-	/** Spending by month (`YYYY-MM`) and day; days after the last covered day are ignored. */
+	/** Spending by month (`YYYY-MM`) and day of it; days after the last covered day are ignored. */
 	spending: ReadonlyMap<string, DailyCents>;
+	/** The months `month` and the usual months are of. */
+	calendar?: Calendar;
 };
 
 /**
@@ -85,14 +88,16 @@ export function buildHomePace({
 	coveredDays,
 	usualMonths: months = usualPaceMonths(month, coveredDays),
 	spending,
+	calendar = CALENDAR_MONTHS,
 }: HomePaceInput): {
 	daily: SpendingPaceDay[];
 	uncovered: Array<{from: number; to: number}>;
 	usual: UsualPace | null;
 } {
-	const monthDays = daysInMonth(month);
+	const monthDays = monthLength(month, calendar);
+	const start = monthStart(month, calendar);
 	// A last covered day before this month leaves none of it covered.
-	const throughDay = lastCoveredDay?.startsWith(month) ? Number(lastCoveredDay.slice(8)) : 0;
+	const throughDay = lastCoveredDay && lastCoveredDay >= start ? dayOfMonth(lastCoveredDay, calendar) : 0;
 	const pace = buildSpendingPace({
 		daysInMonth: monthDays,
 		throughDay,
@@ -100,12 +105,19 @@ export function buildHomePace({
 		baseline:
 			months.length < MIN_USUAL_PACE_MONTHS
 				? []
-				: months.map((earlier) => ({days: daysInMonth(earlier), daily: spending.get(earlier) ?? new Map()})),
+				: months.map((earlier) => ({
+						days: monthLength(earlier, calendar),
+						daily: spending.get(earlier) ?? new Map(),
+					})),
 	});
 	const usualTotals = months.map((earlier) =>
 		[...(spending.get(earlier)?.values() ?? [])].reduce((sum, cents) => sum + cents, 0n),
 	);
-	const uncovered = uncoveredDays(month, Math.max(throughDay, Number(asOf.slice(8)) - 1), coveredDays);
+	const uncovered = uncoveredDays(
+		{month, calendar},
+		Math.max(throughDay, dayOfMonth(asOf, calendar) - 1),
+		coveredDays,
+	);
 	if (pace.baseline.length === 0) return {daily: pace.daily, uncovered, usual: null};
 	return {
 		daily: pace.daily,
@@ -121,13 +133,13 @@ export function buildHomePace({
 }
 
 function uncoveredDays(
-	month: string,
+	{month, calendar}: {month: string; calendar: Calendar},
 	lastDay: number,
 	coveredDays: readonly DateRange[],
 ): Array<{from: number; to: number}> {
 	const runs: Array<{from: number; to: number}> = [];
 	for (const day of days(lastDay)) {
-		const date = `${month}-${String(day).padStart(2, '0')}`;
+		const date = dateOfDay(month, day, calendar);
 		if (coveredDays.some((range) => range.from <= date && date <= range.to)) continue;
 		const last = runs.at(-1);
 		if (last && last.to === day - 1) last.to = day;

@@ -16,6 +16,7 @@ import {addDays} from '../banking.utils';
 import type {PriceChangeWithin} from '../recurring/recurring-changes';
 import type {PriceRun} from '../recurring/recurring-series-detection';
 import {averageCents, formatCents, parseCents} from './bank-transaction-summary';
+import {type Calendar, dateOfDay, dayOfMonth, monthLength, monthStart} from './calendar';
 
 /** With fewer complete months than this, no category is compared. */
 const MIN_COMPARED_MONTHS = 3;
@@ -55,6 +56,8 @@ export type CategoryDaySpending = {
 export type CategoryComparison = {
 	/** This month, `YYYY-MM`. */
 	month: string;
+	/** The months `month`, `months` and each row's `month` and `day` are of. */
+	calendar: Calendar;
 	lastCoveredDay: string | null;
 	/** The complete months to compare with. */
 	months: readonly string[];
@@ -70,12 +73,14 @@ export type CategoryComparison = {
  */
 export function findCategoriesStandingOut({
 	month,
+	calendar,
 	lastCoveredDay,
 	months,
 	accounts,
 	spending,
 }: CategoryComparison): CategoryStandsOut[] {
-	const throughDay = lastCoveredDay?.startsWith(month) ? Number(lastCoveredDay.slice(8)) : 0;
+	const throughDay =
+		lastCoveredDay && lastCoveredDay >= monthStart(month, calendar) ? dayOfMonth(lastCoveredDay, calendar) : 0;
 	if (months.length < MIN_COMPARED_MONTHS || throughDay === 0) return [];
 	const usualMonthly = averageCents(
 		months.map((earlier) => sum(spending.filter((row) => row.month === earlier).map(({cents}) => cents))),
@@ -97,7 +102,7 @@ export function findCategoriesStandingOut({
 			category: category as BankTransactionCategory,
 			spending: formatCents(spentBy(rows, month, day)),
 			usual: formatCents(averageCents(months.map((earlier) => spentBy(rows, earlier, day)))),
-			through: `${month}-${String(day).padStart(2, '0')}`,
+			through: dateOfDay(month, day, calendar),
 		});
 
 		const spent = spentBy(rows, month, throughDay);
@@ -114,7 +119,10 @@ export function findCategoriesStandingOut({
 		const payers = new Set(
 			rows.filter((row) => months.includes(row.month)).map(({bankAccountId}) => bankAccountId),
 		);
-		const day = Math.min(throughDay, ...[...payers].map((id) => coveredFromFirst(month, accounts.get(id) ?? [])));
+		const day = Math.min(
+			throughDay,
+			...[...payers].map((id) => coveredFromFirst({month, calendar}, accounts.get(id) ?? [])),
+		);
 		if (day < BELOW_FROM_DAY) continue;
 		const earlier = months.map((compared) => spentBy(rows, compared, day));
 		const seen = spentBy(rows, month, day);
@@ -149,12 +157,17 @@ function isBelow(spent: bigint, earlier: readonly bigint[], usualMonthly: bigint
 	);
 }
 
-/** The last day of the month the data covers without a missing day from the 1st on; 0 without the 1st. */
-function coveredFromFirst(month: string, ranges: readonly DateRange[]): number {
-	const first = `${month}-01`;
+/** The last day of the month the data covers without a missing day from its first on; 0 without its first. */
+function coveredFromFirst(
+	{month, calendar}: {month: string; calendar: Calendar},
+	ranges: readonly DateRange[],
+): number {
+	const first = monthStart(month, calendar);
 	const range = ranges.find(({from, to}) => from <= first && first <= to);
 	if (!range) return 0;
-	return range.to.startsWith(month) ? Number(range.to.slice(8)) : 31;
+	return range.to < dateOfDay(month, monthLength(month, calendar) + 1, calendar)
+		? dayOfMonth(range.to, calendar)
+		: monthLength(month, calendar);
 }
 
 /** How far the price on `asOf` is above the lowest one before it, counting only prices of the last `PRICE_RISE_DAYS`. */

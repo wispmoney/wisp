@@ -18,6 +18,7 @@ export function toAccountResponse(account: Account): AccountResponse {
 		isOperator: account.isOperator ?? false,
 		aiCategorizationEnabled: account.aiCategorizationEnabled ?? true,
 		importReminderStep: account.importReminderStep ?? true,
+		monthStartDay: account.monthStartDay ?? 1,
 		createdAt: account.createdAt.toISOString(),
 		updatedAt: account.updatedAt.toISOString(),
 	};

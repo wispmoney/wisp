@@ -161,7 +161,11 @@ describe('Export all data', () => {
 		// Text a spreadsheet would run as a formula starts with an apostrophe.
 		expect(csv).toContain(`"'=Example Bakery"`);
 		const data = JSON.parse(files['wisp-data.json']);
-		expect(data.account).toMatchObject({email: owner.credentials.email, aiCategorizationEnabled: true});
+		expect(data.account).toMatchObject({
+			email: owner.credentials.email,
+			aiCategorizationEnabled: true,
+			monthStartDay: 1,
+		});
 		expect(data.bankAccounts).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({iban: 'NL91ABNA0417164300', currency: 'EUR', importReminderDay: 5}),

@@ -104,6 +104,10 @@ _Avoid_: payment history, payee, counterparty
 In a scoped report, the days inside its period that an account's data coverage leaves out, between the account's first and last covered days. Spending on both sides of them counts, the period is compared with nothing, and no later period is compared with it. Days before an account's first covered day or after an out-of-date account's last are not missing days, even when no account covers them.
 _Avoid_: gap, hole
 
+**Month start day**:
+The day of the month an owner's months start on, 1 to 31, and 1 until they change it, so a month can run from payday to payday. A month starts on it, or on the last day of a month too short for it, and ends the day before the next one starts, so no day is skipped or counted twice; it is named after the calendar month it starts in. Quarters and years are made of these months, a year starting with January's. Reports with a report scope count these months; reports without one count calendar months.
+_Avoid_: payday, billing cycle, financial month
+
 **New account**:
 In a scoped report, an account whose first covered day is inside the report's period, or after the start of the oldest period it is compared with. It counts from that day, and the usual pace stays.
 _Avoid_: recent account
@@ -153,7 +157,7 @@ A series of payments to or from one merchant that Wisp finds repeating on a rhyt
 _Avoid_: subscription, standing order
 
 **Report scope**:
-What a request limits a report to: the owner's shown accounts it counts, and counting through the common covered day. The reports over spending, income, balances and recurring payments take one, as does the transaction list; a merchant's own page, the changes in recurring bills and the list's totals don't. The answer names the days and accounts it counted. A recurring payment belongs to the account its latest payment came from, with its whole history. Merchant and tag comparisons also name the ones with spending in a compared period and none in this one.
+What a request limits a report to: the owner's shown accounts it counts, counting through the common covered day, and the owner's month start day. A scoped report's period is a week (from Monday), a month, a quarter, a year or a custom range; a custom range is compared only with the range as long just before it. The reports over spending, income, balances and recurring payments take one, as does the transaction list; a merchant's own page, the changes in recurring bills and the list's totals don't. The answer names the days and accounts it counted. A recurring payment belongs to the account its latest payment came from, with its whole history. Merchant and tag comparisons also name the ones with spending in a compared period and none in this one.
 _Avoid_: view, account filter
 
 **Returning account**:
@@ -201,7 +205,7 @@ An owner's transactions that wait for them to pick a category: those the AI coul
 _Avoid_: to check, to review, needs review, needs attention, not categorized
 
 **Usual pace**:
-How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. In a report with a report scope, only missing days inside one account's own data break a month after the first covered day, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, and a year with the newest three complete years before it, shown once two exist.
+How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from its first to its last. In a report with a report scope, only missing days inside one account's own data break a month after the first covered day, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, a week with six weeks, a quarter with four quarters and a year with three years, each the newest complete ones before it and shown once two exist; a month and a quarter also with the same one a year earlier.
 _Avoid_: baseline, typical spending, average month
 
 **Verified bank**:

@@ -2,10 +2,26 @@ import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common
 import type {DateRange, ReportScopeQuery} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
+import type {Account} from '@modules/account/account.entity';
+
 import {BANKING_ACCOUNT_NOT_FOUND, REPORT_HIDDEN_ACCOUNT} from '../api/constants/banking-messages.constants';
-import {type Report, type ScopedReport, commonDayReport, ownerWideReport, usualMonths} from '../summary/report-scope';
-import {periodEnd} from '../summary/spending-comparison';
+import {CALENDAR_MONTHS, type Calendar} from '../summary/calendar';
+import {
+	type Report,
+	type ScopedReport,
+	commonDayReport,
+	monthPeriod,
+	ownerWideReport,
+	usualMonths,
+} from '../summary/report-scope';
 import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
+
+export type ReportOwner = CoverageOwner & Pick<Account, 'monthStartDay'>;
+
+/** The months a report counts: the owner's with a report scope, calendar months without one. */
+export function reportCalendar(owner: ReportOwner, scope: ReportScopeQuery | undefined): Calendar {
+	return scope ? {monthStartDay: owner.monthStartDay} : CALENDAR_MONTHS;
+}
 
 @Injectable()
 export class ReportScopeService {
@@ -18,10 +34,11 @@ export class ReportScopeService {
 		return ownerWideReport(await this.dataCoverageService.findCoveredDays(owner, asOf), asOf);
 	}
 
-	async scoped(owner: CoverageOwner, scope: ReportScopeQuery, asOf: string): Promise<ScopedReport> {
+	async scoped(owner: ReportOwner, scope: ReportScopeQuery, asOf: string): Promise<ScopedReport> {
 		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf);
 		const shown = [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
-		if (!scope.bankAccountIds) return commonDayReport(shown, asOf);
+		const calendar = reportCalendar(owner, scope);
+		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
 
 		// Validation takes a UUID in either case; PostgreSQL writes it in lower case.
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
@@ -34,6 +51,7 @@ export class ReportScopeService {
 		return commonDayReport(
 			shown.filter(({bankAccountId}) => chosen.has(bankAccountId)),
 			asOf,
+			calendar,
 		);
 	}
 
@@ -42,7 +60,10 @@ export class ReportScopeService {
 			const stored = await this.findStoredPeriods(
 				accountId,
 				report,
-				months.map((earlier) => ({from: `${earlier}-01`, to: periodEnd(`${earlier}-01`, 'month')})),
+				months.map((earlier) => {
+					const {start, end} = monthPeriod(earlier, report.calendar);
+					return {from: start, to: end};
+				}),
 			);
 			return new Set([...stored].map((start) => start.slice(0, 7)));
 		});

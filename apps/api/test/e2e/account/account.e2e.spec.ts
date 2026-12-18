@@ -123,6 +123,33 @@ describe('Account controller - /me', () => {
 			expect((await owner.agent.get('/accounts/me').expect(200)).body.timeZone).toBe('Europe/Lisbon');
 		});
 
+		it('should update the month start day alone, keeping the time zone', async () => {
+			const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {timeZone: 'Europe/Lisbon'});
+			expect((await owner.agent.get('/accounts/me').expect(200)).body.monthStartDay).toBe(1);
+
+			const {body: updated} = await owner.agent.patch('/accounts/me').send({monthStartDay: 31}).expect(200);
+			expect(updated).toMatchObject({monthStartDay: 31, timeZone: 'Europe/Lisbon'});
+			expect((await owner.agent.get('/accounts/me').expect(200)).body.monthStartDay).toBe(31);
+		});
+
+		it.each([
+			['is 0', 0, /monthStartDay must not be less than 1/i],
+			['is 32', 32, /monthStartDay must not be greater than 31/i],
+			['is not whole', 1.5, /monthStartDay must be an integer/i],
+			['is text', '5', /monthStartDay must be an integer/i],
+			['is null', null, /monthStartDay must be an integer/i],
+		])(
+			'should return 400 Bad Request and keep the month start day if it %s',
+			async (_case, monthStartDay, message) => {
+				const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+				await owner.agent.patch('/accounts/me').send({monthStartDay: 25}).expect(200);
+
+				const response = await owner.agent.patch('/accounts/me').send({monthStartDay}).expect(400);
+				expectValidationMessage(response, message);
+				expect((await owner.agent.get('/accounts/me').expect(200)).body.monthStartDay).toBe(25);
+			},
+		);
+
 		it.each([
 			['name is null', {name: null}, /name must be a string/i],
 			['name is empty', {name: ''}, /name must be longer than or equal to 1 characters/i],

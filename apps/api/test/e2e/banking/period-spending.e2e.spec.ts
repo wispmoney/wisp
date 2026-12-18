@@ -252,7 +252,7 @@ describe('Period spending', () => {
 	});
 
 	it.each([
-		['an unknown interval', {interval: 'week'}],
+		['an unknown interval', {interval: 'fortnight'}],
 		['an impossible day', {period: '2026-02-30'}],
 		['a missing day', {asOf: undefined}],
 	])('refuses %s', async (_case, query) => {
