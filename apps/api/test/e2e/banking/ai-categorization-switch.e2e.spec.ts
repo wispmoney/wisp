@@ -37,6 +37,7 @@ const categorizeSpy = jest
 		}));
 	});
 
+// docs/e2e-and-seeding.md, "Reusing test setup": a sweep test runs in its own spec file.
 describe('AI categorization switch', () => {
 	jest.setTimeout(30_000);
 

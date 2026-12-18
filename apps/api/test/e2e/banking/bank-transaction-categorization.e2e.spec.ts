@@ -175,19 +175,21 @@ describe('Bank transaction categorization integration', () => {
 		categorizeSpy.mockClear();
 	});
 
-	afterEach(async () => {
-		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
-		await waitFor(
-			() => queue.getJobs(['waiting', 'active', 'prioritized']),
-			(jobs) => jobs.length === 0,
-		);
-	});
+	afterEach(() => finishSweepBatchesBeforeTheNextTestsModelStandIn());
 
 	afterAll(() => {
 		shouldFail = false;
 		realProvider = false;
 		categorizeSpy.mockRestore();
 	});
+
+	async function finishSweepBatchesBeforeTheNextTestsModelStandIn() {
+		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		await waitFor(
+			() => queue.getJobs(['waiting', 'active', 'prioritized']),
+			(jobs) => jobs.length === 0,
+		);
+	}
 
 	it('categorizes a row in one call with its full input, through the real HTTP, queue, worker and database', async () => {
 		const categorizationService = app.get(CategorizationScheduler);

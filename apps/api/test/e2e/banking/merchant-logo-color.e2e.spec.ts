@@ -17,7 +17,7 @@ import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 import {waitFor} from '../../utils/wait-utils';
 
 enableMerchantLogosE2e();
@@ -183,7 +183,7 @@ describe('Merchant logo colours', () => {
 			const level = index.toString(16).padStart(2, '0');
 			await storeImage(`old-${index}.example.test`, await artwork(`#cc33${level}`));
 		}
-		const fingerprints = await tableFingerprinter(
+		const fingerprints = await fingerprinterOverPreMigrationColumns(
 			dataSource,
 			['merchants', 'merchant_logos'],
 			['mainColor', 'mainColorVersion'],

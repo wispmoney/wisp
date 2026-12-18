@@ -127,28 +127,34 @@ const OTHER_STATEMENT = Buffer.from(
 		},
 	]),
 );
+const archiveRow = (
+	bookingDate: string,
+	valueDate: string,
+	amount: string,
+	entryReference: string,
+	balanceAfterAmount: string,
+) => ({bookingDate, valueDate, amount, entryReference, balanceAfterAmount});
 // The archive's 7 rows in booking order; its statements list them newest first.
 const ARCHIVE_ROWS = [
-	['2026-03-02', '2026-03-01', '-12.50000000', '6061000000000001', '987.50000000'],
-	['2026-03-02', '2026-03-02', '-850.00000000', '6061000000000002', '137.50000000'],
-	['2026-03-02', '2026-03-02', '2500.00000000', '6061000000000003', '2637.50000000'],
-	['2026-03-04', '2026-03-03', '-12.50000000', '6063000000000001', '2625.00000000'],
-	['2026-03-04', '2026-03-03', '-12.50000000', '6063000000000002', '2612.50000000'],
-	['2026-03-04', '2026-03-04', '-39.99000000', '6063000000000003', '2572.51000000'],
-	['2026-03-04', '2026-03-04', '-1.95000000', '6063000000000004', '2570.56000000'],
+	archiveRow('2026-03-02', '2026-03-01', '-12.50000000', '6061000000000001', '987.50000000'),
+	archiveRow('2026-03-02', '2026-03-02', '-850.00000000', '6061000000000002', '137.50000000'),
+	archiveRow('2026-03-02', '2026-03-02', '2500.00000000', '6061000000000003', '2637.50000000'),
+	archiveRow('2026-03-04', '2026-03-03', '-12.50000000', '6063000000000001', '2625.00000000'),
+	archiveRow('2026-03-04', '2026-03-03', '-12.50000000', '6063000000000002', '2612.50000000'),
+	archiveRow('2026-03-04', '2026-03-04', '-39.99000000', '6063000000000003', '2572.51000000'),
+	archiveRow('2026-03-04', '2026-03-04', '-1.95000000', '6063000000000004', '2570.56000000'),
 ];
+type Mt940Row = readonly [bookingDate: string, amount: string];
 // Two days of rows on the archive's account, as MT940 lists them: oldest first, and so do their balances.
-const OLDEST_FIRST_ROWS = [
+const OLDEST_FIRST_ROWS: readonly Mt940Row[] = [
 	['2026-03-02', '-10.00'],
 	['2026-03-02', '-20.00'],
 	['2026-03-02', '30.00'],
 	['2026-03-04', '-40.00'],
 	['2026-03-04', '-50.00'],
-] as const;
+];
 
-function mt940OfArchiveAccount(
-	statements: ReadonlyArray<ReadonlyArray<readonly [day: string, amount: string]>>,
-): Buffer {
+function mt940OfArchiveAccount(statements: ReadonlyArray<readonly Mt940Row[]>): Buffer {
 	let cents = 100_000;
 	const money = (value: number) =>
 		`${Math.abs(value / 100)
@@ -179,7 +185,10 @@ function mt940OfArchiveAccount(
 	});
 	return Buffer.from([...lines, ''].join('\r\n'));
 }
-const MARCH_ROWS = [...ARCHIVE_ROWS, ['2026-03-05', '2026-03-05', '-24.95000000', '6064000000000001', '2545.61000000']];
+const MARCH_ROWS = [
+	...ARCHIVE_ROWS,
+	archiveRow('2026-03-05', '2026-03-05', '-24.95000000', '6064000000000001', '2545.61000000'),
+];
 const REVOLUT_HEADER = 'Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance';
 
 type RevolutRow = readonly [day: string, amount: string, currency: string];
@@ -589,16 +598,16 @@ describe('Bank imports', () => {
 
 		const rows = await ownerRows(owner);
 		expect(
-			rows.map(({bookingDate, valueDate, amount, entryReference, balanceAfterAmount}) => [
+			rows.map(({bookingDate, valueDate, amount, entryReference, balanceAfterAmount}) => ({
 				bookingDate,
 				valueDate,
 				amount,
 				entryReference,
 				balanceAfterAmount,
-			]),
+			})),
 		).toEqual(ARCHIVE_ROWS);
 		expect(rows.every((row) => row.importId === first.body.id && row.bankAccountId === account.id)).toBe(true);
-		const newestFirst = ARCHIVE_ROWS.map(([, , , reference]) => reference).reverse();
+		const newestFirst = ARCHIVE_ROWS.map(({entryReference}) => entryReference).reverse();
 		expect(await listed(agent, 'entryReference')).toEqual(newestFirst);
 		expect(rows[2]).toMatchObject({
 			creditDebitIndicator: 'CRDT',
@@ -691,7 +700,7 @@ describe('Bank imports', () => {
 
 		const rows = await ownerRows(owner);
 		expect(rows.map(({entryReference}) => entryReference)).toEqual(
-			ARCHIVE_ROWS.map(([, , , reference]) => reference),
+			ARCHIVE_ROWS.map(({entryReference}) => entryReference),
 		);
 		expect(rows.every(({importId}) => importId === archive.body.id)).toBe(true);
 		expect(await bankAccounts.findOneBy({id: otherAccount.id})).toBeNull();
@@ -763,11 +772,11 @@ describe('Bank imports', () => {
 		const {owner, agent} = await createOwner();
 		const other = await createOwner();
 		const sameBookings = statement(
-			ARCHIVE_ROWS.map(([bookingDate, valueDate, amount, reference]) => ({
+			ARCHIVE_ROWS.map(({bookingDate, valueDate, amount, entryReference}) => ({
 				amount: amount.slice(0, -6),
 				bookingDate,
 				valueDate,
-				reference,
+				reference: entryReference,
 			})),
 		);
 
@@ -1794,7 +1803,7 @@ describe('Bank imports', () => {
 		const account = await fixtures.createBankAccount(connection, {iban: EXAMPLE_IBAN});
 		await fixtures.createTransactions(
 			account,
-			MARCH_ROWS.map(([bookingDate, valueDate, amount, entryReference, balanceAfterAmount]) => ({
+			MARCH_ROWS.map(({bookingDate, valueDate, amount, entryReference, balanceAfterAmount}) => ({
 				bookingDate,
 				valueDate,
 				amount,

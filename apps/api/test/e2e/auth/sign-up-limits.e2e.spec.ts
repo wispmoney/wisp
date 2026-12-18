@@ -22,7 +22,7 @@ import {
 	limitSignUpsPerIpE2e,
 	webOrigin,
 } from '../../setup/e2e.setup';
-import {createAccountCredentials, uniquePassword} from '../../utils/auth-utils';
+import {clearEarlierSpecFilesSignUpCounts, createAccountCredentials, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 
 limitSignUpsPerIpE2e();
@@ -48,10 +48,7 @@ describe('Sign-up limits', () => {
 		const realNow = Date.now.bind(Date);
 		jest.spyOn(Date, 'now').mockImplementation(() => realNow() + clockOffsetMs);
 
-		const redis = getApp().get(REDIS);
-		const keys = await redis.keys(`${SIGN_UP_IP_KEY_PREFIX}*`);
-		if (keys.length > 0) await redis.del(...keys);
-		await dataSource.query('DELETE FROM sign_up_days');
+		await clearEarlierSpecFilesSignUpCounts();
 		await setDailyThreshold(100);
 		await EmailUtils.clearEmails(MAILPIT_API_URL);
 	});

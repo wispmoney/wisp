@@ -5,15 +5,17 @@ import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
-import {DataSource, Repository} from 'typeorm';
+import {Repository} from 'typeorm';
 
-import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';
 import {SIGN_UP_PAUSED} from '@modules/auth/api/constants/api-messages.constants';
-import {SIGN_UP_IP_KEY_PREFIX} from '@modules/auth/sign-up/sign-up-limits.service';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
-import {createAccountCredentials, createVerifiedAccount} from '../../utils/auth-utils';
+import {
+	clearEarlierSpecFilesSignUpCounts,
+	createAccountCredentials,
+	createVerifiedAccount,
+} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {signedInOperator} from '../../utils/operator-utils';
 
@@ -22,7 +24,6 @@ describe('Operator controls', () => {
 
 	let app: INestApplication;
 	let httpServer: Server;
-	let dataSource: DataSource;
 	let accounts: Repository<Account>;
 	let operator: TestAgent;
 	let operatorEmail: string;
@@ -30,7 +31,6 @@ describe('Operator controls', () => {
 	beforeAll(async () => {
 		app = getApp();
 		httpServer = app.getHttpServer();
-		dataSource = app.get(DataSource);
 		accounts = app.get(getRepositoryToken(Account));
 		const signedIn = await signedInOperator(app);
 		operator = signedIn.agent;
@@ -38,10 +38,7 @@ describe('Operator controls', () => {
 	});
 
 	beforeEach(async () => {
-		const redis = app.get(REDIS);
-		const keys = await redis.keys(`${SIGN_UP_IP_KEY_PREFIX}*`);
-		if (keys.length > 0) await redis.del(...keys);
-		await dataSource.query('DELETE FROM sign_up_days');
+		await clearEarlierSpecFilesSignUpCounts();
 	});
 
 	afterAll(async () => {

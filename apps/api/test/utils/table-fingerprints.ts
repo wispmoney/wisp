@@ -1,6 +1,6 @@
 import type {DataSource, QueryRunner} from 'typeorm';
 
-export async function tableFingerprinter(
+export async function fingerprinterOverPreMigrationColumns(
 	database: DataSource | QueryRunner,
 	tables: readonly string[],
 	excludedColumns: readonly string[],

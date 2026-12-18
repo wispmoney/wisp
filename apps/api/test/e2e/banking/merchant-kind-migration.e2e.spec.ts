@@ -6,7 +6,7 @@ import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 describe('AddMerchantKind migration', () => {
 	it('adds an empty kind to existing merchants that identification can then store, applies nothing on a rerun, and reverts', async () => {
@@ -40,7 +40,7 @@ describe('AddMerchantKind migration', () => {
 		await run('down');
 		const before = await stored();
 		expect(before).not.toHaveProperty('kind');
-		const fingerprints = await tableFingerprinter(
+		const fingerprints = await fingerprinterOverPreMigrationColumns(
 			dataSource,
 			['accounts', 'bank_history_changes', 'merchant_logos', 'merchants'],
 			['kind'],

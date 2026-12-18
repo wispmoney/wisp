@@ -5,7 +5,7 @@ import {BankImport} from '@modules/file-import/bank-import.entity';
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddBankNamesAndJoins20261213090000';
 
@@ -79,7 +79,7 @@ describe('AddBankNamesAndJoins migration', () => {
 			expect(await runner.hasColumn('bank_accounts', 'bankName')).toBe(false);
 			expect(await runner.hasColumn('bank_imports', 'accountLastDays')).toBe(false);
 			expect(await runner.hasTable('bank_account_kept_apart')).toBe(false);
-			const fingerprints = await tableFingerprinter(
+			const fingerprints = await fingerprinterOverPreMigrationColumns(
 				runner,
 				['bank_accounts', 'bank_connections', 'bank_transactions', 'bank_imports'],
 				['bankName', 'accountLastDays'],

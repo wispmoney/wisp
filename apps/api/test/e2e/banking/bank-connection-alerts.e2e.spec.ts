@@ -34,6 +34,9 @@ const UNVERIFIED_EMAIL = 'alert-unverified@example.test';
 const BANK_NAME = 'Example Bank';
 const SYNTHETIC_IBAN = 'NL91ABNA0417164300';
 const OWNER_TIME_ZONE = 'Europe/Helsinki';
+const EMAIL_QUEUE_POLL_MS = 100;
+const EMAIL_QUEUE_WAIT_MS = 5_000;
+const TEST_TIMEOUT_FOR_SLOW_EMAIL_QUEUE_WAITS = 6 * EMAIL_QUEUE_WAIT_MS;
 
 const ownerTime = (instant: Date) =>
 	new Intl.DateTimeFormat('en-GB', {
@@ -49,7 +52,7 @@ const ownerTime = (instant: Date) =>
 const oneLine = (text: string) => text.replace(/\s+/g, ' ');
 
 describe('Bank connection email alerts', () => {
-	jest.setTimeout(30_000);
+	jest.setTimeout(TEST_TIMEOUT_FOR_SLOW_EMAIL_QUEUE_WAITS);
 
 	let app: INestApplication;
 	let httpServer: Server;
@@ -463,10 +466,10 @@ describe('Bank connection email alerts', () => {
 
 	async function scanAndDeliver(now = new Date()) {
 		await alerts.scan(now);
-		for (let attempt = 0; attempt < 50; attempt++) {
+		for (let waited = 0; waited < EMAIL_QUEUE_WAIT_MS; waited += EMAIL_QUEUE_POLL_MS) {
 			const counts = await emailQueue.getJobCounts('waiting', 'active', 'delayed', 'prioritized');
 			if (Object.values(counts).every((count) => count === 0)) return;
-			await new Promise((resolve) => setTimeout(resolve, 100));
+			await new Promise((resolve) => setTimeout(resolve, EMAIL_QUEUE_POLL_MS));
 		}
 		throw new Error('Queued emails were not delivered.');
 	}

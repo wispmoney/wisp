@@ -5,7 +5,7 @@ import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-tran
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddBankAccountBankIdentity20261121090000';
 const EXCHANGE_PAIRING_MIGRATION_NAME = 'AddCurrencyExchangePairing20261004120000';
@@ -34,7 +34,7 @@ describe('AddBankAccountBankIdentity migration', () => {
 		try {
 			await migration!.down(runner);
 			expect(await runner.hasColumn('bank_accounts', 'bankIdentity')).toBe(false);
-			const fingerprints = await tableFingerprinter(
+			const fingerprints = await fingerprinterOverPreMigrationColumns(
 				runner,
 				['bank_accounts', 'bank_connections', 'bank_transactions'],
 				['bankIdentity'],

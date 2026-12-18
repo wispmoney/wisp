@@ -3,7 +3,7 @@ import {DataSource, QueryRunner} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddTagColors20261207100000';
 
@@ -32,7 +32,7 @@ describe('AddTagColors migration', () => {
 			await runner.query(`UPDATE "tags" SET "createdAt" = now() - interval '30 seconds' WHERE "id" = $1`, [
 				apple.id,
 			]);
-			const fingerprints = await tableFingerprinter(
+			const fingerprints = await fingerprinterOverPreMigrationColumns(
 				runner,
 				['tags', 'bank_transaction_tags', 'bank_transactions', 'accounts'],
 				['color'],
