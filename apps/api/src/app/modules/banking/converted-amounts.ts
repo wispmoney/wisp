@@ -11,8 +11,6 @@ import {
 	ecbRateSql,
 } from './services/bank-transaction-amount-conversion.utils';
 
-// docs/reporting-currency.md, "Reporting currency": callers hold the reporting-currency lock.
-
 const CONVERSION_INPUT_COLUMNS = [
 	['amount', 'numeric'],
 	['currency', 'varchar'],
@@ -34,6 +32,7 @@ const inReportingCurrencySql = (alias: string, reportingCurrency: string) =>
 	`${alias}."currency" = ${reportingCurrency}`;
 const sameCurrencyAmountSql = (alias: string) => `ROUND(${alias}."amount", 2)`;
 
+// docs/reporting-currency.md, "Reporting currency": every write here runs under the reporting-currency lock.
 export async function copySameCurrencyAmounts(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -112,6 +111,8 @@ export async function convertAgainForChange(
 }
 
 export const CONVERSION_RATE_DATE_SQL = `COALESCE(t."transactionDate", t."bookingDate")`;
+// docs/reporting-currency.md, "Reporting currency": the business date must match `toWeekday`.
+const BUSINESS_DATE_SQL = `${CONVERSION_RATE_DATE_SQL} - CASE EXTRACT(ISODOW FROM ${CONVERSION_RATE_DATE_SQL}) WHEN 6 THEN 1 WHEN 7 THEN 2 ELSE 0 END`;
 
 const rateLateral = (alias: string, currency: string) => `
 	LEFT JOIN LATERAL (
@@ -142,7 +143,7 @@ const correctableSql = (base: string) => `(
 const TO_CONVERT_SQL = (base: string) => `(${PENDING_SQL} OR ${correctableSql(base)})`;
 const unresolvedSql = (base: string) => `(
 	t."baseAmountMethod" = 'ECB'
-	AND t."baseAmountRateDate" < ${CONVERSION_RATE_DATE_SQL} - CASE EXTRACT(ISODOW FROM ${CONVERSION_RATE_DATE_SQL}) WHEN 6 THEN 1 WHEN 7 THEN 2 ELSE 0 END
+	AND t."baseAmountRateDate" < ${BUSINESS_DATE_SQL}
 	AND EXISTS (
 		SELECT 1 FROM (VALUES (t."currency"), (${base})) needed("currency")
 		WHERE needed."currency" <> 'EUR' AND NOT EXISTS (
@@ -154,7 +155,6 @@ const unresolvedSql = (base: string) => `(
 
 export const needsConversionRatesSql = (base: string) => `(${TO_CONVERT_SQL(base)} OR ${unresolvedSql(base)})`;
 
-// docs/reporting-currency.md, "Reporting currency": `businessDate` must match `toWeekday`.
 const CONVERT_OWNER_SQL = `
 	WITH candidate AS (
 		SELECT
@@ -164,7 +164,7 @@ const CONVERT_OWNER_SQL = `
 			t."instructedCurrency",
 			t."instructedAmount",
 			${CONVERSION_RATE_DATE_SQL} AS "rateDate",
-			${CONVERSION_RATE_DATE_SQL} - CASE EXTRACT(ISODOW FROM ${CONVERSION_RATE_DATE_SQL}) WHEN 6 THEN 1 WHEN 7 THEN 2 ELSE 0 END
+			${BUSINESS_DATE_SQL}
 				AS "businessDate",
 			${conversionInputsSql('t')} AS "inputs"
 		FROM "bank_transactions" t

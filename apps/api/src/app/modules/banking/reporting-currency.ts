@@ -8,7 +8,12 @@ export function totalsCurrency(owner: ReportingOwner): string | null {
 	return owner.baseCurrencyRevision === owner.baseAmountsRevision ? owner.baseCurrency : null;
 }
 
-export async function settleTotalsCurrency<T>(manager: EntityManager, owner: ReportingOwner, response: T): Promise<T> {
+export async function settleTotalsCurrency<T>(
+	manager: EntityManager,
+	owner: ReportingOwner,
+	responseFromAmountsAlreadyRead: T,
+): Promise<T> {
+	const response = responseFromAmountsAlreadyRead;
 	if (totalsCurrency(owner) === null || !namesCurrency(response)) return response;
 	const [current] = await manager.query<Array<Pick<ReportingOwner, 'baseCurrency' | 'baseCurrencyRevision'>>>(
 		`SELECT "baseCurrency", "baseCurrencyRevision" FROM "accounts" WHERE "id" = $1`,

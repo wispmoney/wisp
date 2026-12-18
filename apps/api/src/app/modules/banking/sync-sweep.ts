@@ -10,11 +10,14 @@ export type CarryRow = {
 	text: string | null;
 };
 
-export function pickCarryTargets(removed: readonly CarryRow[], pool: readonly CarryRow[]): Map<string, string | null> {
-	const targets = new Map<string, string | null>(removed.map(({id}) => [id, null]));
+export function pickCarryTargets(
+	removedSortedByDay: readonly CarryRow[],
+	poolWithoutTakeovers: readonly CarryRow[],
+): Map<string, string | null> {
+	const targets = new Map<string, string | null>(removedSortedByDay.map(({id}) => [id, null]));
 	const taken = new Set<string>();
 	const days: Array<{day: string; rows: Array<{row: CarryRow; order: number}>}> = [];
-	for (const [order, row] of removed.entries()) {
+	for (const [order, row] of removedSortedByDay.entries()) {
 		const day = matchDay(row);
 		if (!day) continue;
 		if (days.at(-1)?.day !== day) days.push({day, rows: []});
@@ -22,7 +25,7 @@ export function pickCarryTargets(removed: readonly CarryRow[], pool: readonly Ca
 	}
 	for (const {day, rows} of days) {
 		const pairs = rows.flatMap(({row, order}) =>
-			pool.flatMap((other) => {
+			poolWithoutTakeovers.flatMap((other) => {
 				const otherDay = matchDay(other);
 				if (!otherDay || taken.has(other.id) || amountKey(other) !== amountKey(row)) return [];
 				const apart = daysApart(day, otherDay);
