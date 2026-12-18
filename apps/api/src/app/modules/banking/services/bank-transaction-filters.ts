@@ -5,14 +5,16 @@ import {
 	type BankTransactionCategorizationStatus,
 	type BankTransactionCategory,
 	type BankTransactionCategoryStatusFilterValue,
+	type CashFlowInterval,
 } from '@wisp/contracts';
-import {Brackets, type Repository, SelectQueryBuilder} from 'typeorm';
+import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 'typeorm';
 
 import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-query.dto';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {ONE_OFF_JUMP} from '../recurring/recurring-series-detection';
+import type {Calendar} from '../summary/calendar';
 import type {Report} from '../summary/report-scope';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
@@ -23,8 +25,20 @@ const SKIPPED = 'SKIPPED' satisfies BankTransactionCategorizationStatus;
 
 /** The row's amount in the owner's base currency; null until it is converted. */
 export const SQL_BASE_AMOUNT = '"transaction"."amountInBaseCurrency"';
-/** The first day of the row's week, month or year (`YYYY-MM-DD`, as `periodStarts` gives it); binds `:interval`. */
-export const SQL_PERIOD_START = `to_char(date_trunc(:interval, "transaction"."date"::timestamp), 'YYYY-MM-DD')`;
+const SQL_DAY = '"transaction"."date"::timestamp';
+const sqlMonthStart = (month: string) =>
+	`(${month} + (LEAST(:monthStartDay, EXTRACT(DAY FROM ${month} + interval '1 month' - interval '1 day')::int) - 1) * interval '1 day')`;
+const SQL_CALENDAR_MONTH = `date_trunc('month', ${SQL_DAY})`;
+const SQL_MONTH_NAME = `(CASE WHEN ${SQL_DAY} >= ${sqlMonthStart(SQL_CALENDAR_MONTH)} THEN ${SQL_CALENDAR_MONTH} ELSE ${SQL_CALENDAR_MONTH} - interval '1 month' END)`;
+const SQL_PERIOD_START = `to_char(CASE WHEN :interval = 'week' THEN date_trunc('week', ${SQL_DAY}) ELSE ${sqlMonthStart(`date_trunc(:interval, ${SQL_MONTH_NAME})`)} END, 'YYYY-MM-DD')`;
+
+export function selectPeriodStart<T extends ObjectLiteral>(
+	query: SelectQueryBuilder<T>,
+	interval: CashFlowInterval,
+	{monthStartDay}: Calendar,
+): SelectQueryBuilder<T> {
+	return query.select(SQL_PERIOD_START, 'start').setParameters({interval, monthStartDay});
+}
 
 // Provider writes persist canonical currency and direction codes.
 const INDICATOR_SQL = '"transaction"."creditDebitIndicator"';

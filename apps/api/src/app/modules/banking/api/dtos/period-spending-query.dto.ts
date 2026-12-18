@@ -1,15 +1,5 @@
-import {BREAKDOWN_INTERVALS, type BreakdownInterval, type PeriodSpendingQuery} from '@wisp/contracts';
-import {IsIn} from 'class-validator';
+import type {PeriodSpendingQuery} from '@wisp/contracts';
 
-import {IsCalendarDate} from '@core/validation/is-calendar-date';
+import {PeriodQueryDto} from './period-query.dto';
 
-export class PeriodSpendingQueryDto implements PeriodSpendingQuery {
-	@IsIn(BREAKDOWN_INTERVALS)
-	interval: BreakdownInterval;
-
-	@IsCalendarDate()
-	period: string;
-
-	@IsCalendarDate()
-	asOf: string;
-}
+export class PeriodSpendingQueryDto extends PeriodQueryDto implements PeriodSpendingQuery {}

@@ -25,7 +25,7 @@ export async function buildDataExport(
 		await Promise.all([
 			one(
 				`SELECT "email", "name", "timeZone", "baseCurrency" AS "reportingCurrency", "aiCategorizationEnabled",
-					"createdAt" FROM "accounts" WHERE "id" = $1`,
+					"monthStartDay", "createdAt" FROM "accounts" WHERE "id" = $1`,
 			),
 			findExportedTransactions(dataSource.getRepository(BankTransaction), accountId),
 			one(
