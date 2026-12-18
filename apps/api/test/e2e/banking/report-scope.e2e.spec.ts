@@ -30,6 +30,7 @@ import {
 	REPORT_HIDDEN_ACCOUNT,
 } from '@modules/banking/api/constants/banking-messages.constants';
 import {DataCoverageService} from '@modules/banking/services/data-coverage.service';
+import {MerchantSpendingService} from '@modules/banking/services/merchant-spending.service';
 import {ReportScopeService} from '@modules/banking/services/report-scope.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
@@ -1110,34 +1111,42 @@ describe('Report scope', () => {
 		}
 	});
 
-	it('totals a merchant’s history from the coverage it read when its payment is deleted during the request', async () => {
-		const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await fixtures.bankAccounts.update(
-			{id: bankAccount.id},
-			{syncCoveredFrom: '2026-09-01', transactionsFetchedThrough: AS_OF},
-		);
-		const [payment] = await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-10-03', '-10.00', merchant('Example Market')),
-		]);
-		const coverage = app.get(DataCoverageService);
-		const findCovered = coverage.findCovered.bind(coverage);
-		const covered = jest.spyOn(coverage, 'findCovered').mockImplementation(async (...args) => {
-			const found = await findCovered(...args);
-			await fixtures.transactions.delete(payment.id);
-			return found;
-		});
-
-		try {
-			const history = await get<ScopedMerchantGroupPeriods>(
-				`/merchants/k_${md5('example market')}/periods`,
-				{interval: 'month', from: '2026-10-01', to: '2026-10-05', asOf: AS_OF, ...scopeOf()},
-				person,
+	it.each([
+		['its existence', () => app.get(MerchantSpendingService), 'groupExists'],
+		['the accounts’ coverage', () => app.get(DataCoverageService), 'findCovered'],
+	] as const)(
+		'totals a merchant’s history from one reading when its only payment is deleted right after %s is read',
+		async (_read, service, method) => {
+			const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update(
+				{id: bankAccount.id},
+				{syncCoveredFrom: '2026-09-01', transactionsFetchedThrough: AS_OF},
 			);
-			expect(history.periods).toMatchObject([{start: '2026-10-01', end: '2026-10-05', spent: '10.00', count: 1}]);
-		} finally {
-			covered.mockRestore();
-		}
-	});
+			const [payment] = await fixtures.createTransactions(bankAccount, [
+				bookedRow('2026-10-03', '-10.00', merchant('Example Market')),
+			]);
+			const target = service() as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+			const original = target[method].bind(target);
+			const read = jest.spyOn(target, method).mockImplementation(async (...args: unknown[]) => {
+				const found = await original(...args);
+				await fixtures.transactions.delete(payment.id);
+				return found;
+			});
+
+			try {
+				const history = await get<ScopedMerchantGroupPeriods>(
+					`/merchants/k_${md5('example market')}/periods`,
+					{interval: 'month', from: '2026-10-01', to: '2026-10-05', asOf: AS_OF, ...scopeOf()},
+					person,
+				);
+				expect(history.periods).toMatchObject([
+					{start: '2026-10-01', end: '2026-10-05', spent: '10.00', count: 1},
+				]);
+			} finally {
+				read.mockRestore();
+			}
+		},
+	);
 
 	it('answers every requested period for an account with coverage and no transactions', async () => {
 		const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});

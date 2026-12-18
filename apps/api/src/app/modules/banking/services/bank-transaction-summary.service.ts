@@ -181,17 +181,14 @@ export class BankTransactionSummaryService {
 			compare: true,
 		});
 		const period = {start, end};
+		const known = isKnown(report.count(period), stored);
 		return {
 			...pace,
-			...(!isKnown(report.count(period), stored) && {
-				spending: null,
-				income: null,
-				comparisons: {previous: null, lastYear: null},
-			}),
+			...(!known && {spending: null, income: null, comparisons: {previous: null, lastYear: null}}),
 			interval: grid.interval,
 			...period,
 			excluded: {missingBaseAmount},
-			scope: report.describe(period, oldest),
+			scope: report.describe(period, known ? oldest : (pace.usual?.periods[0] ?? start)),
 		};
 	}
 

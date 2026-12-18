@@ -171,11 +171,6 @@ export class MerchantSpendingService {
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw new BadRequestException(MERCHANT_PERIODS_RANGE);
-		const [exists, firstTransactionDate] = await Promise.all([
-			this.groupExists(accountId, groupId),
-			findFirstTransactionDate(this.bankTransactionRepository, accountId),
-		]);
-		if (!exists) throw new NotFoundException(MERCHANT_NOT_FOUND);
 		const findTotals = async (
 			days: DateRange,
 			report?: Pick<Report, 'bankAccountIds' | 'calendar'>,
@@ -197,6 +192,11 @@ export class MerchantSpendingService {
 		});
 
 		if (!scope) {
+			const [exists, firstTransactionDate] = await Promise.all([
+				this.groupExists(accountId, groupId),
+				findFirstTransactionDate(this.bankTransactionRepository, accountId),
+			]);
+			if (!exists) throw new NotFoundException(MERCHANT_NOT_FOUND);
 			const totals = await findTotals({from: starts[0], to});
 			const periods = periodWindows(interval, starts, to, asOf, firstTransactionDate).map(
 				(window): MerchantGroupPeriod => {
@@ -211,11 +211,15 @@ export class MerchantSpendingService {
 		const {report, description, windows, totals, stored} = await this.bankTransactionRepository.manager.transaction(
 			'REPEATABLE READ',
 			async (manager) => {
+				const repository = manager.getRepository(BankTransaction);
+				if (!(await this.groupExists(accountId, groupId, repository))) {
+					throw new NotFoundException(MERCHANT_NOT_FOUND);
+				}
 				const report = await this.reportScopeService.scoped(owner, scope, asOf, manager);
 				const description = report.describe({start: firstDay, end: to});
 				const windows = windowsFrom(periodWindows(interval, starts, to, asOf, starts[0], calendar), firstDay);
 				const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
-				const totals = await findTotals(days, report, manager.getRepository(BankTransaction));
+				const totals = await findTotals(days, report, repository);
 				const stored = await this.reportScopeService.findStoredPeriods(
 					accountId,
 					report,
@@ -528,8 +532,12 @@ export class MerchantSpendingService {
 		return new Map(rows.map((row) => [row.groupId, row.count]));
 	}
 
-	private async groupExists(accountId: string, groupId: string): Promise<boolean> {
-		const row = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+	private async groupExists(
+		accountId: string,
+		groupId: string,
+		repository = this.bankTransactionRepository,
+	): Promise<boolean> {
+		const row = await createOwnerScopedQuery(repository, accountId)
 			.select('1', 'found')
 			.andWhere(`${SQL_MERCHANT_GROUP} = :groupId`, {groupId})
 			.limit(1)
