@@ -1,12 +1,9 @@
-/** How many booking days with stated balances are tried, newest first, before an account has no file anchor. */
 export const FILE_ANCHOR_MAX_DAYS = 30;
 
-/** Balances are compared and subtracted as integer units of 10^-8, the scale `bank_transactions` stores. */
 const SCALE = 8;
 
 export type StatedBalanceRow = {bookingDate: string; amount: string; balanceAfter: string};
 
-/** The balance the bank stated at the end of one booking day. `amount` is a decimal string. */
 export type FileAnchor = {date: string; amount: string};
 
 export function findFileAnchor(rows: readonly StatedBalanceRow[]): FileAnchor | null {
@@ -24,11 +21,6 @@ export function findFileAnchor(rows: readonly StatedBalanceRow[]): FileAnchor | 
 	return null;
 }
 
-/**
- * The closing balance of one day's rows: every row's balance after, minus every row's balance before it (balance
- * after minus amount), as multisets. Exactly one value left is the closing balance. None left (the day's bookings
- * cancel out) or several (part of the day is missing) leaves the day ambiguous: null.
- */
 export function closingBalance(rows: readonly Pick<StatedBalanceRow, 'amount' | 'balanceAfter'>[]): bigint | null {
 	const left = new Map<bigint, number>();
 	for (const row of rows) {
@@ -61,7 +53,6 @@ function formatUnits(units: bigint): string {
 
 export type BalanceAnchor = FileAnchor & {source: 'file' | 'stated'};
 
-/** Of a balance the files state and one the owner entered, the one for the later day; the entered one on a tie. */
 export function newerBalanceAnchor(file: FileAnchor | null, stated: FileAnchor | null): BalanceAnchor | null {
 	if (file && (!stated || file.date > stated.date)) return {...file, source: 'file'};
 	return stated && {...stated, source: 'stated'};

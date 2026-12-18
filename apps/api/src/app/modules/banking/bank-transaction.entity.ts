@@ -22,7 +22,6 @@ import {BankTransactionType} from './bank-transaction-type';
 import type {BankTransactionCategorizationSearchTrace} from './categorization/bank-transaction-categorization.types';
 import type {OwnTransferEvidence, OwnTransferOverride} from './own-transfer/own-transfer-detection';
 
-/** How `amountInBaseCurrency` was derived: copied, taken from the bank's instructed amount, or via ECB rates. */
 export type {BankTransactionBaseAmountMethod};
 
 @Entity('bank_transactions')
@@ -66,21 +65,15 @@ export class BankTransaction {
 	@Column({type: 'date', nullable: true})
 	valueDate: string | null;
 
-	/**
-	 * The source sent no booking date, so `bookingDate` holds the transaction date (a statement file's row: its value
-	 * date, else its transaction date). Identity matching ignores it.
-	 */
 	@Column({type: 'boolean', default: false})
 	bookingDateFilled: boolean;
 
-	/** The provider sent no value date, so `valueDate` holds the transaction date. Identity matching ignores it. */
 	@Column({type: 'boolean', default: false})
 	valueDateFilled: boolean;
 
 	@Column({type: 'date', nullable: true})
 	transactionDate: string | null;
 
-	/** The day the payment happened, which the ledger, its filters and every total use. Sync bookkeeping keeps `bookingDate`. */
 	@Column({
 		type: 'date',
 		nullable: true,
@@ -94,14 +87,12 @@ export class BankTransaction {
 	@Column({type: 'numeric', precision: 20, scale: 8})
 	amount: string;
 
-	/** Exact cents in the owner's base currency; null until converted. */
 	@Column({type: 'numeric', precision: 30, scale: 2, nullable: true})
 	amountInBaseCurrency: string | null;
 
 	@Column({type: 'varchar', length: 16, nullable: true})
 	baseAmountMethod: BankTransactionBaseAmountMethod | null;
 
-	/** The ECB reference rate date used (the older one when two rates were combined), when `baseAmountMethod` is `ECB`. */
 	@Column({type: 'date', nullable: true})
 	baseAmountRateDate: string | null;
 
@@ -135,14 +126,12 @@ export class BankTransaction {
 	@Column({type: 'varchar', length: 255, nullable: true})
 	counterpartyName: string | null;
 
-	/** Identifies the same merchant in the same direction; derived from description, counterparty and direction. */
 	@Column({type: 'text', nullable: true})
 	merchantKey: string | null;
 
 	@Column({type: 'varchar', length: 34, nullable: true})
 	counterpartyIban: string | null;
 
-	/** Written only by own-transfer recognition, never by provider sync. */
 	@Column({type: 'varchar', length: 16, nullable: true})
 	ownTransferEvidence: OwnTransferEvidence | null;
 
@@ -153,18 +142,12 @@ export class BankTransaction {
 	@JoinColumn({name: 'ownTransferCounterpartId'})
 	ownTransferCounterpart?: BankTransaction | null;
 
-	/** Written only by the owner, never by provider sync or recognition. */
 	@Column({type: 'varchar', length: 16, nullable: true})
 	ownTransferOverride: OwnTransferOverride | null;
 
-	/**
-	 * The owner left the row out of totals (`SQL_COUNTED_IN_TOTALS`); it stays in the list and in balances. Written only
-	 * by the owner, never by provider sync.
-	 */
 	@Column({type: 'boolean', default: false})
 	leftOutOfTotals: boolean;
 
-	/** The owner's own note, written only by the owner. */
 	@Column({type: 'text', nullable: true})
 	note: string | null;
 
@@ -213,15 +196,12 @@ export class BankTransaction {
 	@Column({type: 'jsonb', nullable: true})
 	categorySearchTrace: BankTransactionCategorizationSearchTrace | null;
 
-	/** The categories the model named as likely for a row it left in review, most likely first; null when none. */
 	@Column({type: 'jsonb', nullable: true})
 	categorySuggestions: BankTransactionCategory[] | null;
 
-	/** The day (Amsterdam time) a row past its owner's AI allowance fits it; null when the row is not waiting. */
 	@Column({type: 'date', nullable: true})
 	categoryWaitingUntil: string | null;
 
-	/** Set by an operator re-run over history (`docs/ai-limits.md`): the row's next model call takes no allowance. */
 	@Column({type: 'timestamptz', nullable: true})
 	categoryRerunAt: Date | null;
 
@@ -234,7 +214,6 @@ export class BankTransaction {
 	@Column({type: 'varchar', length: 64, nullable: true})
 	financialEventRuleVersion: string | null;
 
-	/** The other leg of a currency exchange. Written only by currency exchange pairing, never by provider sync. */
 	@Column({type: 'uuid', nullable: true})
 	currencyExchangeCounterpartId: string | null;
 
@@ -269,19 +248,12 @@ export class BankTransaction {
 	@Column({type: 'varchar', length: 32, nullable: true})
 	referenceNumberScheme: string | null;
 
-	/** The file import that inserted this row; null for synced rows. Removing the import deletes the row. */
 	@Column({type: 'uuid', nullable: true})
 	importId: string | null;
 
-	/**
-	 * The scheme the import's statement numbered this row in: its format, and the layout of a CSV-style file
-	 * (`camt053`, `csv:ing-nl-11`). Null for synced rows and for imported rows stored before it was recorded.
-	 */
 	@Column({type: 'varchar', length: 96, nullable: true})
 	statementNumbering: string | null;
 
-	// Named by string and typed by its id alone: the import record belongs to the file-import module, which depends on
-	// banking.
 	@ManyToOne('BankImport', {onDelete: 'SET NULL', nullable: true})
 	@JoinColumn({name: 'importId', foreignKeyConstraintName: 'fk_bank_transactions_import'})
 	bankImport?: {id: string} | null;
