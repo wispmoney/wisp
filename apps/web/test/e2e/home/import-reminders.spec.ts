@@ -11,7 +11,7 @@ import {createAccount} from '../../data/account.data';
 import {HOME_CONNECTION, HOME_NOW, mockSyntheticHome} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {EMPTY_REVIEW_COUNTS, fulfillJson, mockJson} from '../../utils/api-mocks';
+import {EMPTY_REVIEW_COUNTS, fulfillJson, mockApi} from '../../utils/api-mocks';
 import {IMPORTED_FILES, mockFileImport} from '../../utils/file-import';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -112,7 +112,7 @@ test.describe('Import reminders', () => {
         reviewCounts: EMPTY_REVIEW_COUNTS,
       });
       await mockFileImport(page);
-      await mockJson(page, `${API_URL}/bank-connections/aspsps`, []);
+      await mockApi(page, `${API_URL}/bank-connections/aspsps`, []);
       const api = await mockReminders(page);
       await page.goto('/');
 
@@ -222,7 +222,7 @@ test.describe('Import reminders', () => {
       connections: [HOME_CONNECTION, FILES],
       reviewCounts: EMPTY_REVIEW_COUNTS,
     });
-    await mockJson(
+    await mockApi(
       page,
       `${API_URL}/accounts/me`,
       createAccount({email: 'owner@example.com', importReminderStep: false}),

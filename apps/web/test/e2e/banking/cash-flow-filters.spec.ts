@@ -1,13 +1,9 @@
 import {type BankTransaction} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, expect, filterPanel, test} from '../../fixtures';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {
-  closeTransactionFilters,
-  filterChip,
-  openTransactionFilter,
-} from '../../utils/transaction-filters';
+import {filterChip} from '../../utils/transaction-filters';
 
 test.use({storageState: VERIFIED_USER_AUTH_FILE});
 
@@ -20,7 +16,7 @@ for (const [value, label] of [
 ]) {
   test(`cash flow ${label} is selectable and renders real filtered results`, async ({page}) => {
     await page.goto('/transactions');
-    await openTransactionFilter(page, 'Cash flow');
+    await filterPanel(page).open('Cash flow');
     const responsePromise = page.waitForResponse(
       (response) =>
         response.url().includes(`filter%5BcashFlows%5D%5B%5D=${value}`) &&
@@ -76,7 +72,7 @@ test('mobile pickers share combined drills, preserve category status and clear a
   await expect(
     page.getByRole('button', {name: 'Remove filter: Categorization failed'}),
   ).toBeVisible();
-  const drawer = await openTransactionFilter(page, 'Cash flow');
+  const drawer = await filterPanel(page).open('Cash flow');
   for (const label of ['Spending', 'Income']) {
     await expect(drawer.getByRole('option', {name: label, exact: true})).toHaveAttribute(
       'data-filter-selected',
@@ -89,7 +85,7 @@ test('mobile pickers share combined drills, preserve category status and clear a
     .toEqual(['SPENDING', 'INCOME', 'INTERNAL']);
   expect(new URL(page.url()).searchParams.get('baseAmount')).toBe('MISSING');
   expect(JSON.parse(new URL(page.url()).searchParams.get('categoryStatuses')!)).toEqual(['FAILED']);
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await page.getByRole('button', {name: 'Clear', exact: true}).click();
   await expect.poll(() => new URL(page.url()).searchParams.has('cashFlows')).toBe(false);
   expect(new URL(page.url()).searchParams.has('baseAmount')).toBe(false);
@@ -132,7 +128,7 @@ test('filters set from a panel and from the search box narrow the real list, sho
   expect(first.ok()).toBe(true);
   expect(first.url()).not.toContain('filter');
   await expect(page).not.toHaveURL(/pageIndex|pageSize/);
-  await openTransactionFilter(page, 'Cash flow');
+  await filterPanel(page).open('Cash flow');
   const responsePromise = page.waitForResponse(
     (response) =>
       response.url().includes('filter%5BcashFlows%5D%5B%5D=SPENDING') &&
@@ -173,14 +169,14 @@ test('filters set from a panel and from the search box narrow the real list, sho
     list.transactions.map((row) => Math.abs(Number(row.amountInBaseCurrency)));
   const rows = page.getByTestId(/^bank-transaction-row-/);
 
-  const amountPanel = await openTransactionFilter(page, 'Amount');
+  const amountPanel = await filterPanel(page).open('Amount');
   const fromTen = listed({'filter[amount][min]': '10', 'filter[cashFlows][]': 'SPENDING'});
   await amountPanel.getByRole('textbox', {name: 'At least'}).fill('10');
   const atLeastTen = (await (await fromTen).json()) as Listed;
   expect(atLeastTen.total).toBeGreaterThan(0);
   expect(atLeastTen.total).toBeLessThan((list as Listed).total);
   expect(sizes(atLeastTen).every((size) => size >= 10)).toBe(true);
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await expect(chips).toHaveText(['At least €10', 'Spending']);
   await expect(rows).toHaveCount(atLeastTen.total);
 
@@ -206,7 +202,7 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await found.click();
   expect((await manual).ok()).toBe(true);
   await expect(found).toHaveAttribute('aria-pressed', 'true');
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
   await page.getByRole('button', {name: 'Change filter: Manual', exact: true}).click();
   await chipPanel.getByRole('option', {name: 'From your history', exact: true}).click();
@@ -323,7 +319,7 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
     'Merchant',
   );
   await filterSearch.fill('');
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await expect(chips).toHaveText(['This month', 'Under €10']);
 });
 
@@ -342,7 +338,7 @@ for (const mobile of [false, true]) {
     await page.getByRole('link', {name: 'Open in Transactions'}).click();
     await expect(page).toHaveURL(/transactions/);
     const dateParam = new URL(page.url()).searchParams.get('date');
-    await openTransactionFilter(page, 'Cash flow');
+    await filterPanel(page).open('Cash flow');
     const parent = page.getByRole('option', {name: 'Internal movements', exact: true});
     const exchange = page.getByRole('option', {name: 'Currency exchange', exact: true});
     const transfer = page.getByRole('option', {name: 'Own transfer', exact: true});
@@ -407,7 +403,7 @@ for (const mobile of [false, true]) {
           exact: true,
         }),
       ).toBeVisible();
-      await openTransactionFilter(page, 'Cash flow');
+      await filterPanel(page).open('Cash flow');
       const parent = page.getByRole('option', {name: 'Internal movements', exact: true});
       const both = values.includes('INTERNAL') || values.length === 2;
       await expect(parent).toHaveAttribute('data-filter-selected', both ? 'true' : 'mixed');
@@ -446,7 +442,7 @@ test('a bound that Back drops from the address leaves its field, and stays dropp
 }) => {
   await page.goto('/transactions');
   const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
-  const panel = await openTransactionFilter(page, 'Amount');
+  const panel = await filterPanel(page).open('Amount');
   const atLeast = panel.getByRole('textbox', {name: 'At least'});
 
   await atLeast.fill('50');
@@ -454,7 +450,7 @@ test('a bound that Back drops from the address leaves its field, and stays dropp
   await page.goBack();
   await expect(page).not.toHaveURL(/amount/);
   await expect(atLeast).toHaveValue('');
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await expect(chips).toHaveCount(0);
   await expect(page).not.toHaveURL(/amount/);
 });
@@ -464,7 +460,7 @@ test('the Amount panel shows no error for a number on its way to an amount, one 
 }) => {
   await page.goto('/transactions');
   const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
-  const panel = await openTransactionFilter(page, 'Amount');
+  const panel = await filterPanel(page).open('Amount');
   const atLeast = panel.getByRole('textbox', {name: 'At least'});
   const atMost = panel.getByRole('textbox', {name: 'At most'});
   const error = panel.getByRole('alert');

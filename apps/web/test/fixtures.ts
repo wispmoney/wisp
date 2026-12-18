@@ -13,16 +13,7 @@ import type {
 } from '@wisp/contracts';
 import {loadEnv} from 'vite';
 
-import {AccountSettingsPage} from './pages/account-settings.page';
-import {AppearanceSettingsPage} from './pages/appearance-settings.page';
-import {HomePage} from './pages/home.page';
-import {LoginPage} from './pages/login.page';
-import {ResetPasswordPage} from './pages/reset-password.page';
-import {SecuritySettingsPage} from './pages/security-settings.page';
-import {SignupPage} from './pages/signup.page';
-import {VerifyEmailChangePage} from './pages/verify-email-change.page';
-import {VerifyEmailPage} from './pages/verify-email.page';
-import {mockBankConnections, mockEmptyHome, mockFileImportOff, mockJson} from './utils/api-mocks';
+import {mockApi, mockBankConnections, mockEmptyHome, mockFileImportOff} from './utils/api-mocks';
 import {EmailUtils} from './utils/email-utils';
 
 const env = loadEnv('development', process.cwd(), '');
@@ -57,31 +48,20 @@ type Fixtures = {
   defaultApi: void;
   freshAccount: TestAccount;
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
-  accountSettingsPage: AccountSettingsPage;
-  appearanceSettingsPage: AppearanceSettingsPage;
-  homePage: HomePage;
-  loginPage: LoginPage;
-  resetPasswordPage: ResetPasswordPage;
-  securitySettingsPage: SecuritySettingsPage;
-  signupPage: SignupPage;
-  verifyEmailChangePage: VerifyEmailChangePage;
-  verifyEmailPage: VerifyEmailPage;
 };
 
 export async function mockDefaultApi(page: Page) {
   await mockBankConnections(page, []);
   await mockEmptyHome(page);
   await mockFileImportOff(page, API_URL);
-  await mockJson(page, `${API_URL}/notifications`, {
+  await mockApi<NotificationSettings>(page, `${API_URL}/notifications`, {
     publicKey: null,
     preferences: {bankConnections: true},
-  } satisfies NotificationSettings);
-  await mockJson(page, `${API_URL}/tags`, [] satisfies TagWithCount[]);
-  await mockJson(page, `${API_URL}/import-reminders`, {reminders: []} satisfies ImportReminderList);
-  await mockJson(page, `${API_URL}/support-banner`, {text: null} satisfies SupportBanner);
-  await mockJson(page, `${API_URL}/data-exports/latest`, {
-    export: null,
-  } satisfies LatestDataExportResponse);
+  });
+  await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, []);
+  await mockApi<ImportReminderList>(page, `${API_URL}/import-reminders`, {reminders: []});
+  await mockApi<SupportBanner>(page, `${API_URL}/support-banner`, {text: null});
+  await mockApi<LatestDataExportResponse>(page, `${API_URL}/data-exports/latest`, {export: null});
 }
 
 export const test = base.extend<Fixtures>({
@@ -109,15 +89,6 @@ export const test = base.extend<Fixtures>({
     },
     {auto: true},
   ],
-  accountSettingsPage: async ({page}, provide) => provide(new AccountSettingsPage(page)),
-  appearanceSettingsPage: async ({page}, provide) => provide(new AppearanceSettingsPage(page)),
-  homePage: async ({page}, provide) => provide(new HomePage(page)),
-  loginPage: async ({page}, provide) => provide(new LoginPage(page)),
-  resetPasswordPage: async ({page}, provide) => provide(new ResetPasswordPage(page)),
-  securitySettingsPage: async ({page}, provide) => provide(new SecuritySettingsPage(page)),
-  signupPage: async ({page}, provide) => provide(new SignupPage(page)),
-  verifyEmailChangePage: async ({page}, provide) => provide(new VerifyEmailChangePage(page)),
-  verifyEmailPage: async ({page}, provide) => provide(new VerifyEmailPage(page)),
   freshAccount: async ({page}, provide) => {
     const account = await createVerifiedAccount(page.request);
     const login = await page.request.post(`${API_URL}/auth/login`, {
@@ -146,3 +117,16 @@ export const test = base.extend<Fixtures>({
 });
 
 export {expect};
+export {accountDeletion} from './parts/account-deletion';
+export {addDataSheet} from './parts/add-data-sheet';
+export {filterPanel} from './parts/filter-panel';
+export {home} from './parts/home';
+export {loginForm} from './parts/login-form';
+export {profileSettings} from './parts/profile-settings';
+export {securitySettings} from './parts/security-settings';
+export {settingsDialog} from './parts/settings-dialog';
+export {sidebar} from './parts/sidebar';
+export {signupForm} from './parts/signup-form';
+export {transactionDetails} from './parts/transaction-details';
+export {transactionRow} from './parts/transaction-row';
+export {verifyEmailForm} from './parts/verify-email-form';

@@ -1,8 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {API_URL, expect, test} from '../../fixtures';
-import {HomePage} from '../../pages/home.page';
+import {API_URL, expect, sidebar, test} from '../../fixtures';
 
 const CACHE_KEY = 'wisp-offline-cache';
 const PAGE_PADDING = 700_000;
@@ -128,7 +127,7 @@ test.describe('offline retention', () => {
     await search(page, 'Provider', 'Provider purchase');
     await expect(saveFailedToast(page)).toBeVisible();
     expect(await savedSearches(page)).toEqual(['Coffee', 'Salary']);
-    await expect(new HomePage(page).sidebar).toBeVisible();
+    await expect(sidebar(page).navigation).toBeVisible();
     await expect(page).toHaveURL(/\/transactions/);
 
     await page.evaluate(() => Reflect.deleteProperty(window, 'wispStorageFull'));

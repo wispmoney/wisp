@@ -1,10 +1,9 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
+import {expect, home, settingsDialog, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
-import {settingsDialog} from '../../utils/settings';
 
 // The service worker would serve route code from its cache, past the delay below.
 test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
@@ -113,7 +112,7 @@ const firstLineTop = (dialog: Locator) =>
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
 async function expectClosedOver(page: Page, address: RegExp, underneath: Locator) {
-  await expect(settingsDialog(page)).toBeHidden();
+  await expect(settingsDialog(page).root).toBeHidden();
   await expect(page).toHaveURL(address);
   await expect(underneath).toBeVisible();
 }
@@ -136,7 +135,7 @@ test.describe('Settings navigation', () => {
     const gear = page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'});
 
     await gear.click();
-    const dialog = settingsDialog(page);
+    const dialog = settingsDialog(page).root;
     expect(await enterAnimation(dialog)).not.toBe('none');
     await animationsSettled(dialog);
     await expect(page).toHaveURL(/\/settings\/profile$/);
@@ -215,7 +214,7 @@ test.describe('Settings navigation', () => {
     await expect(page).toHaveURL(/\/settings\/profile$/);
 
     await page.goto('/settings/security');
-    const dialog = settingsDialog(page);
+    const dialog = settingsDialog(page).root;
     await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
     expect(await enterAnimation(dialog)).toBe('none');
     await expect(page.getByTestId('change-password-button')).toBeVisible();
@@ -233,14 +232,13 @@ test.describe('Settings navigation', () => {
     await page.goto('/terms');
     await page.locator('main a[href^="/settings/"]').first().click();
     await expect(page).toHaveURL(/\/settings\/\w+$/);
-    await expect(settingsDialog(page)).toBeVisible();
+    await expect(settingsDialog(page).root).toBeVisible();
     await page.keyboard.press('Escape');
     await expectClosedOver(page, HOME, home);
   });
 
   test('on a phone, Settings covers the screen over the page its gear is on and drills into each section', async ({
     page,
-    homePage,
   }) => {
     await mockEmptyHome(page);
     await mockBankRefresh(page);
@@ -250,7 +248,7 @@ test.describe('Settings navigation', () => {
     const header = page.getByTestId('app-phone-header');
     await header.getByRole('link', {name: 'Settings', exact: true}).click();
     await expect(page).toHaveURL(/\/settings$/);
-    const dialog = settingsDialog(page);
+    const dialog = settingsDialog(page).root;
     await animationsSettled(dialog);
     expect(await boxOf(dialog)).toEqual({x: 0, y: 0, width: 390, height: 844});
     const title = dialog.getByRole('heading', {name: 'Settings', level: 1});
@@ -286,19 +284,18 @@ test.describe('Settings navigation', () => {
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(HOME);
-    await expect(homePage.title).toBeVisible();
+    await expect(home(page).title).toBeVisible();
   });
 
   test('on a phone, a Settings address opened afresh covers the screen and renders Home once Settings closes', async ({
     page,
-    homePage,
   }) => {
     await mockEmptyHome(page);
     await mockBankRefresh(page);
     await mockBankConnections(page, []);
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/settings/profile');
-    const dialog = settingsDialog(page);
+    const dialog = settingsDialog(page).root;
     await expect(page.getByTestId('edit-name-button')).toBeVisible();
     await animationsSettled(dialog);
     // Settings hides the page from the accessibility tree, so the page's heading is found by tag.
@@ -307,7 +304,7 @@ test.describe('Settings navigation', () => {
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(HOME);
-    await expect(homePage.title).toBeVisible();
+    await expect(home(page).title).toBeVisible();
   });
 
   test('moves the phone tab bar marker as soon as another page opens', async ({page}) => {

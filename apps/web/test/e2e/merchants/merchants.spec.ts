@@ -17,9 +17,9 @@ import {
   expectFailedPageRetried,
   failLaterPages,
   fulfillJson,
+  mockApi,
   mockBankConnections,
   mockBankRefresh,
-  mockJson,
 } from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -291,7 +291,7 @@ function burgerTransaction(index: number, fields: Partial<BankTransaction> = {})
 
 async function mockSignedIn(page: Page) {
   await page.clock.setFixedTime(new Date('2026-10-18T12:00:00+02:00'));
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({
@@ -301,7 +301,7 @@ async function mockSignedIn(page: Page) {
     }),
   );
   await mockBankRefresh(page);
-  await mockJson(page, '**/bank-connections/aspsps', []);
+  await mockApi(page, '**/bank-connections/aspsps', []);
   await mockHistoryEndpoints(page);
   await mockBankConnections(page, [
     {
@@ -573,7 +573,7 @@ for (const scenario of [
     test.slow();
     await mockSignedIn(page);
     await mockMerchants(page);
-    await mockJson(page, `${API_URL}/merchants/${BRAND}`, worstBurger);
+    await mockApi(page, `${API_URL}/merchants/${BRAND}`, worstBurger);
     const listed = [
       burgerTransaction(4, {transactionStatus: 'PDNG'}),
       burgerTransaction(2, {amount: '10.00', category: 'REFUND'}),
@@ -606,7 +606,7 @@ for (const scenario of [
       amount: scenario.amount ?? '-8.00',
       currency: scenario.currency ?? 'EUR',
     });
-    await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
+    await mockApi(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
     await page.setViewportSize({width: scenario.width, height: 844});
     if (scenario.theme) await storeTheme(page, scenario.theme);
     const sort = encodeURIComponent('{"by":"amount","order":"DESC"}');
@@ -855,7 +855,7 @@ for (const scenario of [
     expect(await page.evaluate(() => (window as {samePage?: boolean}).samePage)).toBe(true);
 
     const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
-    await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
+    await mockApi(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
     await history.click();
     const wide = scenario.width >= 768;
     if (wide) await page.setViewportSize({width: scenario.width, height: 300});
@@ -919,7 +919,7 @@ test.describe('on a touch phone', () => {
         await page.goto(`/insights?merchant=${BRAND}`);
       } else {
         const transaction = burgerTransaction(4);
-        await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
+        await mockApi(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
         await page.goto(`/transactions?transactionId=${transaction.id}`);
         await sheet.getByTestId('merchant-link').click();
       }
@@ -964,7 +964,7 @@ test('a payment opened from Recurring opens payments from its merchant in place'
   await mockSignedIn(page);
   await mockMerchants(page);
   const key = 'c3'.repeat(16);
-  await mockJson(
+  await mockApi(
     page,
     `${API_URL}/recurring-series?**`,
     recurringLists([recurringSeries({key, name: 'Example Burger NL'})]),
@@ -984,7 +984,7 @@ test('a payment opened from Recurring opens payments from its merchant in place'
   expect(url.pathname + url.search).toBe(address);
 
   const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
-  await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
+  await mockApi(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
   await page.getByTestId('merchant-link').click();
   await merchant
     .getByRole('region', {name: 'Transactions'})

@@ -7,11 +7,11 @@ import {
 } from '../../constants/seed.constants';
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, expect, filterPanel, settingsDialog, test} from '../../fixtures';
 import {
   fulfillJson,
+  mockApi,
   mockBankRefresh,
-  mockJson,
   routeBankConnectionsApi,
   transformBankConnections,
 } from '../../utils/api-mocks';
@@ -24,13 +24,8 @@ import {
   wheelPage,
 } from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
-import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
-import {
-  closeTransactionFilters,
-  filterChip,
-  openTransactionFilter,
-} from '../../utils/transaction-filters';
+import {filterChip} from '../../utils/transaction-filters';
 
 const CLASSIFY_TRANSACTION_ID = '00000000-0000-4000-8000-000000000012';
 const DETAIL_TRANSACTION_ID = '00000000-0000-4000-8000-000000000011';
@@ -70,11 +65,11 @@ test.describe('bank transactions', () => {
     await page.clock.install({time: SEEDED_TRANSACTION_YEAR_NOW});
     await page.getByTestId('bank-transactions-search').fill('Coffee shop');
     await page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'}).click();
-    await expect(settingsDialog(page)).toBeVisible();
+    await expect(settingsDialog(page).root).toBeVisible();
     await page.clock.runFor(1000);
     await expect(page).toHaveURL(/\/settings\/profile$/);
     await page.goBack();
-    await expect(settingsDialog(page)).toBeHidden();
+    await expect(settingsDialog(page).root).toBeHidden();
     await page.clock.runFor(1000);
     await expect(page).toHaveURL(/\/transactions\?search=Coffee(\+|%20)shop$/);
     await page.clock.resume();
@@ -222,7 +217,7 @@ test.describe('bank transactions', () => {
     await expect(movement.getByText('Exchange rate unavailable', {exact: true})).toBeVisible();
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
 
-    const filters = await openTransactionFilter(page, 'Cash flow');
+    const filters = await filterPanel(page).open('Cash flow');
     const activityOption = filters.getByRole('option', {name: 'Currency exchange', exact: true});
     await expect(activityOption).toHaveAttribute('data-filter-selected', 'false');
     await activityOption.click();
@@ -237,7 +232,7 @@ test.describe('bank transactions', () => {
     await page.keyboard.press('Escape');
 
     await page.goto('/transactions');
-    await openTransactionFilter(page, 'Cash flow');
+    await filterPanel(page).open('Cash flow');
     await page.getByRole('option', {name: 'Currency exchange', exact: true}).click();
     await expect(page.getByTestId(/^bank-transaction-row-/)).toHaveCount(1);
     await page.keyboard.press('Escape');
@@ -249,7 +244,7 @@ test.describe('bank transactions', () => {
 
     await page.setViewportSize({width: 393, height: 852});
     await page.goto('/transactions');
-    const sheet = await openTransactionFilter(page, 'Cash flow');
+    const sheet = await filterPanel(page).open('Cash flow');
     await sheet.getByRole('option', {name: 'Currency exchange', exact: true}).click();
     await expect(page.getByTestId(/^bank-transaction-row-/)).toHaveCount(1);
     await expect(page.getByTestId('ledger-row-meta')).toHaveText('Currency exchange');
@@ -292,7 +287,7 @@ test.describe('bank transactions', () => {
     });
 
     await page.goto('/transactions');
-    const filters = await openTransactionFilter(page, 'Bank accounts');
+    const filters = await filterPanel(page).open('Bank accounts');
     const alert = filters.getByRole('alert');
     await expect(alert.getByRole('heading')).toHaveText("Couldn't load bank accounts");
     await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
@@ -644,7 +639,7 @@ test.describe('bank transactions', () => {
   }
 
   test('shows a retryable error state inside the transaction inspector', async ({page}) => {
-    await mockJson(
+    await mockApi(
       page,
       `**/bank-transactions/${DETAIL_TRANSACTION_ID}`,
       {message: 'Synthetic detail failure'},
@@ -664,7 +659,7 @@ test.describe('bank transactions', () => {
   });
 
   test('explains when a transaction no longer exists', async ({page}) => {
-    await mockJson(
+    await mockApi(
       page,
       `**/bank-transactions/${DETAIL_TRANSACTION_ID}`,
       {message: 'Transaction not found'},
@@ -697,7 +692,7 @@ test.describe('bank transactions', () => {
     });
     await page.goto('/transactions');
 
-    await openTransactionFilter(page, 'Bank accounts');
+    await filterPanel(page).open('Bank accounts');
     await expect(page.getByRole('option', {name: /Daily spending/})).toBeVisible();
     await page.getByRole('option', {name: /Daily spending/}).click();
     await expect(page).toHaveURL(/bankAccountIds/);
@@ -705,7 +700,7 @@ test.describe('bank transactions', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('bank-transaction-filters')).toBeHidden();
 
-    await openTransactionFilter(page, 'Date');
+    await filterPanel(page).open('Date');
     await page.getByRole('radio', {name: 'Custom', exact: true}).click();
     for (let monthIndex = 0; monthIndex < 24; monthIndex += 1) {
       if (await page.getByText('August 2026', {exact: true}).isVisible()) break;
@@ -724,7 +719,7 @@ test.describe('bank transactions', () => {
     await page.setViewportSize({width: 1280, height: 720});
     await page.goto('/transactions');
 
-    const panel = await openTransactionFilter(page, 'Date');
+    const panel = await filterPanel(page).open('Date');
     const ranges = panel.getByRole('radiogroup', {name: 'Date range'});
     const range = (name: string) => ranges.getByRole('radio', {name, exact: true});
     const calendar = panel.getByRole('grid');
@@ -779,7 +774,7 @@ test.describe('bank transactions', () => {
     ).toBeVisible();
 
     await page.keyboard.press('Escape');
-    await openTransactionFilter(page, 'Date');
+    await filterPanel(page).open('Date');
     await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
     await expect(calendar).toBeVisible();
     await page.getByRole('gridcell', {name: '10', exact: true}).click();
@@ -853,7 +848,7 @@ test.describe('bank transactions', () => {
     });
     await page.goto('/transactions');
 
-    const filters = await openTransactionFilter(page, 'Categories');
+    const filters = await filterPanel(page).open('Categories');
     await expect(filters.getByRole('option')).toHaveCount(22);
     await page.getByRole('option', {name: 'Eating out', exact: true}).click();
 
@@ -891,7 +886,7 @@ test.describe('bank transactions', () => {
     await resetCategories.click();
     await expect(page).not.toHaveURL(/categories=/);
     await expect(resetCategories).toHaveCount(0);
-    await openTransactionFilter(page, 'Category source');
+    await filterPanel(page).open('Category source');
     await expect(filters.getByRole('option')).toHaveCount(3);
     await page.getByRole('option', {name: 'Manual', exact: true}).click();
 
@@ -945,7 +940,7 @@ test.describe('bank transactions', () => {
     const shown = async () => Number(/\d+/.exec((await show.textContent())!)![0]);
     await expect(show).toBeVisible();
     const everyTransaction = await shown();
-    await openTransactionFilter(page, 'Cash flow');
+    await filterPanel(page).open('Cash flow');
     const income = page.waitForResponse(
       (response) =>
         response.url().includes('filter%5BcashFlows%5D%5B%5D=INCOME') &&
@@ -980,7 +975,7 @@ test.describe('bank transactions', () => {
     await expect(facets.filter({hasText: 'Categories'})).toContainText('Groceries +1');
 
     await expect(sheet.getByRole('button', {name: /^Reset /})).toHaveCount(0);
-    await openTransactionFilter(page, 'Category source');
+    await filterPanel(page).open('Category source');
     const resetSource = sheet.getByRole('button', {name: 'Reset Category source', exact: true});
     await expect(resetSource).toHaveCount(0);
     await sheet.getByRole('option', {name: 'Manual', exact: true}).click();
@@ -999,13 +994,13 @@ test.describe('bank transactions', () => {
     await sheet.getByRole('option', {name: 'Manual', exact: true}).click();
     await expect(page).toHaveURL(/categorySources=/);
 
-    await openTransactionFilter(page, 'Date');
+    await filterPanel(page).open('Date');
     await sheet.getByRole('radio', {name: 'This month', exact: true}).click();
     await expect(page).toHaveURL(/[?&]date=/);
     await sheet.getByRole('button', {name: 'Reset Date', exact: true}).click();
     await expect(page).not.toHaveURL(/[?&]date=/);
 
-    await closeTransactionFilters(page);
+    await filterPanel(page).close();
     await expect(
       page
         .getByRole('list', {name: 'Filters in force'})
@@ -1070,7 +1065,7 @@ test.describe('bank transactions', () => {
     await expect(inspector).toBeHidden();
     await expect(descriptionTrigger).toBeFocused();
 
-    const orderSheet = await openTransactionFilter(page, 'Newest first', 'Sort by');
+    const orderSheet = await filterPanel(page).open('Newest first', 'Sort by');
     const largestOut = orderSheet.getByRole('radio', {name: 'Largest out first'});
     await animationsSettled(orderSheet);
     for (const option of await orderSheet.getByRole('radio').all()) {
@@ -1081,7 +1076,7 @@ test.describe('bank transactions', () => {
       'true',
     );
     await largestOut.click();
-    await closeTransactionFilters(page);
+    await filterPanel(page).close();
     expect(JSON.parse(new URL(page.url()).searchParams.get('sort')!)).toEqual({
       by: 'amount',
       order: 'ASC',
@@ -1100,7 +1095,7 @@ test.describe('bank transactions', () => {
     await page.setViewportSize({width: 320, height: 852});
     await page.goto('/transactions');
 
-    const sheet = await openTransactionFilter(page, 'Date');
+    const sheet = await filterPanel(page).open('Date');
     await sheet.getByRole('radio', {name: 'Custom', exact: true}).click();
     let dayButtons = sheet.locator('button[name="day"]:not([disabled]):not(.day-outside)');
     if ((await dayButtons.count()) < 2) {
@@ -1138,7 +1133,7 @@ test.describe('bank transactions', () => {
         );
       };
       const responsePromise = page.waitForResponse((response) => matches(response.url()));
-      const menu = await openTransactionFilter(page, current, 'Sort by');
+      const menu = await filterPanel(page).open(current, 'Sort by');
       const picked = menu.getByRole('radio', {name: current});
       await expect(picked).toHaveAttribute('aria-checked', 'true');
       await expect.poll(() => rowTint(picked)).toBe('selection');
@@ -1153,7 +1148,7 @@ test.describe('bank transactions', () => {
       await expect(
         menu.getByRole('listitem').getByRole('button', {name: new RegExp(`^${next}`)}),
       ).toBeVisible();
-      await closeTransactionFilters(page);
+      await filterPanel(page).close();
     };
 
     await choose('Newest first', 'Largest in first', {by: 'amount', order: 'DESC'});
@@ -1240,9 +1235,9 @@ test.describe('bank transactions', () => {
     });
 
     await page.goto('/transactions');
-    await openTransactionFilter(page, 'Newest first', 'Sort by');
+    await filterPanel(page).open('Newest first', 'Sort by');
     await page.getByRole('radio', {name: 'Largest in first'}).click();
-    await closeTransactionFilters(page);
+    await filterPanel(page).close();
 
     const rows = page.getByTestId(/^bank-transaction-row-/);
     await expect(rows).toHaveCount(2);
@@ -1315,8 +1310,8 @@ test.describe('bank transactions', () => {
       if (transaction) await fulfillJson(route, transaction);
       else await route.continue();
     });
-    await mockJson(page, '**/bank-transactions/*/recurring?**', null);
-    await mockJson(page, '**/bank-transactions/totals?**', {
+    await mockApi(page, '**/bank-transactions/*/recurring?**', null);
+    await mockApi(page, '**/bank-transactions/totals?**', {
       baseCurrency: 'EUR',
       spending: '24691357.80',
       income: '0.00',
@@ -1473,8 +1468,8 @@ test.describe('bank transactions of an account without bank sync', () => {
 
   test('asks for a statement file when there are no transactions yet, at 320px', async ({page}) => {
     await page.setViewportSize({width: 320, height: 700});
-    await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
-    await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+    await mockApi(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
+    await mockApi(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
     await page.goto('/transactions');
 
     await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();

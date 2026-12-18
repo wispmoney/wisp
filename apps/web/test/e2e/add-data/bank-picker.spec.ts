@@ -3,7 +3,7 @@ import {BANK_LIST, type CreateBankRequest, OTHER_BANK_EXPORT_TEXT} from '@wisp/c
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {mockBankConnections, mockJson} from '../../utils/api-mocks';
+import {mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   TODAY,
@@ -56,7 +56,7 @@ test.describe('the bank picker in Add data', () => {
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await mockJson(page, '**/bank-connections/aspsps', [
+    await mockApi(page, '**/bank-connections/aspsps', [
       {name: 'RABOBANK', country: 'NL', logoUrl: LOGO},
       {name: 'Revolut', country: 'LT', logoUrl: LOGO},
       {name: 'Knab', country: 'DE', logoUrl: LOGO},

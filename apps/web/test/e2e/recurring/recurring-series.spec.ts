@@ -14,8 +14,8 @@ import {
   expectFailedPageRetried,
   failLaterPages,
   fulfillJson,
+  mockApi,
   mockBankConnections,
-  mockJson,
 } from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {
@@ -225,7 +225,7 @@ async function mockRecurring(page: Page) {
     writes: [] as Array<{key: string; hidden?: boolean; linked?: boolean}>,
     listReads: [] as string[],
   };
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({
@@ -1396,7 +1396,7 @@ for (const width of [1280, 390]) {
 
 test('says so when nothing recurring is found and when loading fails', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({

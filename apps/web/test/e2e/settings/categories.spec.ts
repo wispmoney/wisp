@@ -2,7 +2,7 @@ import {BANK_TRANSACTION_CATEGORIES, type BankTransactionBreakdown} from '@wisp/
 
 import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
 // A fractional display scale, where a browser may round what it holds still to a different pixel as content scrolls.
@@ -13,8 +13,8 @@ const part = (key: string, amount: string, count: number) => ({key, label: key, 
 test('Categories lists every category under its group with the transactions the breakdown counts in it', async ({
   page,
 }) => {
-  await mockJson(page, '**/accounts/me', createAccount());
-  await mockJson(page, '**/accounts/me/ai-allowance', AI_ALLOWANCE);
+  await mockApi(page, '**/accounts/me', createAccount());
+  await mockApi(page, '**/accounts/me/ai-allowance', AI_ALLOWANCE);
   const requests: URLSearchParams[] = [];
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const params = new URL(route.request().url()).searchParams;

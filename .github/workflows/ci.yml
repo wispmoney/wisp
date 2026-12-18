@@ -457,6 +457,8 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
               with:
                   persist-credentials: false
+                  # The exemption check compares against the base commit, HEAD^1.
+                  fetch-depth: 2
 
             - name: Setup Node.js 26.x
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -473,6 +475,9 @@ jobs:
 
             - name: Run lint check
               run: npm run lint:check
+
+            - name: Check the test lint exemptions only shrink
+              run: node scripts/check-test-exemptions.mjs HEAD^1
 
             - name: Run format check
               run: npm run format:check

@@ -4,7 +4,7 @@ import {BankTransaction, BankTransactionRecurring, MerchantGroup} from '@wisp/co
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {datedPage} from '../../utils/nearby-route';
 import {rowTint} from '../../utils/row-state';
@@ -84,7 +84,7 @@ function listOf(route: Route, rows: BankTransaction[]) {
 }
 
 async function mockDetails(page: Page) {
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({
@@ -94,7 +94,7 @@ async function mockDetails(page: Page) {
     }),
   );
   await page.route('**/bank-transactions?**', (route) => listOf(route, [transaction]));
-  await mockJson(page, `**/bank-transactions/${ID}`, transaction);
+  await mockApi(page, `**/bank-transactions/${ID}`, transaction);
 }
 
 for (const width of [320, 390, 1440]) {
@@ -123,7 +123,7 @@ for (const width of [320, 390, 1440]) {
         reads++;
         return fulfillJson(route, recurring);
       });
-      await mockJson(page, `**/bank-transactions/${OLDER_ID}`, {
+      await mockApi(page, `**/bank-transactions/${OLDER_ID}`, {
         ...transaction,
         id: OLDER_ID,
         date: '2026-09-29',
@@ -131,8 +131,8 @@ for (const width of [320, 390, 1440]) {
         bookingDate: '2026-09-30',
         amount: '-11.49',
       });
-      await mockJson(page, `**/bank-transactions/${OLDER_ID}/recurring?**`, series);
-      await mockJson(page, `**/bank-transactions/${ID}/category-impact?**`, {
+      await mockApi(page, `**/bank-transactions/${OLDER_ID}/recurring?**`, series);
+      await mockApi(page, `**/bank-transactions/${ID}/category-impact?**`, {
         action: null,
         category: null,
         transactions: [],
@@ -270,7 +270,7 @@ for (const width of [320, 390, 1440]) {
 
     test('shows an ended series with its last payments', async ({page}) => {
       await mockDetails(page);
-      await mockJson(page, `**/bank-transactions/${ID}/recurring?**`, {...series, status: 'ENDED'});
+      await mockApi(page, `**/bank-transactions/${ID}/recurring?**`, {...series, status: 'ENDED'});
       await page.goto(`/transactions?transactionId=${ID}`);
       await expect(page.getByTestId('recurring-series')).toHaveText(
         'Recurring paymentMonthlyEnded',
@@ -345,11 +345,11 @@ test.describe('a series payment among one-off payments to the same payee', () =>
         datedPage(inSeries ? seriesPayments : [...seriesPayments, oneOff], params),
       );
     });
-    await mockJson(page, `**/bank-transactions/${JULY_ID}`, seriesPayments[3]);
-    await mockJson(page, `**/bank-transactions/${JULY_ID}/recurring?**`, series);
-    await mockJson(page, `**/bank-transactions/${seriesPayments[2].id}`, seriesPayments[2]);
-    await mockJson(page, `**/bank-transactions/${seriesPayments[2].id}/recurring?**`, series);
-    await mockJson(page, `**/merchants/${GROUP}`, {
+    await mockApi(page, `**/bank-transactions/${JULY_ID}`, seriesPayments[3]);
+    await mockApi(page, `**/bank-transactions/${JULY_ID}/recurring?**`, series);
+    await mockApi(page, `**/bank-transactions/${seriesPayments[2].id}`, seriesPayments[2]);
+    await mockApi(page, `**/bank-transactions/${seriesPayments[2].id}/recurring?**`, series);
+    await mockApi(page, `**/merchants/${GROUP}`, {
       id: GROUP,
       name: 'Example Subscription',
       kind: 'BRAND',
@@ -369,7 +369,7 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       excluded: {missingBaseAmount: 0},
       variants: [],
     } satisfies MerchantGroup);
-    await mockJson(page, `**/merchants/${GROUP}/periods?**`, {
+    await mockApi(page, `**/merchants/${GROUP}/periods?**`, {
       baseCurrency: 'EUR',
       interval: 'month',
       periods: [],

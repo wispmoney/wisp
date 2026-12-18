@@ -2,10 +2,9 @@ import type {Locator, Page} from '@playwright/test';
 
 import {createAccount} from '../data/account.data';
 import {createBankTransaction} from '../data/bank-transaction.data';
-import {expect, test} from '../fixtures';
+import {expect, filterPanel, test} from '../fixtures';
 import {mockApi} from '../utils/api-mocks';
 import {expectTheme, storeTheme} from '../utils/layout';
-import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -55,7 +54,7 @@ for (const width of [1440, 390]) {
         await storeTheme(page, theme);
         await page.goto('/transactions');
         await expectTheme(page, theme);
-        const filter = await openTransactionFilter(page, 'Date');
+        const filter = await filterPanel(page).open('Date');
         await filter.getByRole('radio', {name: 'Custom', exact: true}).click();
         // Reached by keyboard, so the browser shows focus.
         await filter.getByRole('combobox', {name: /^Year/}).focus();

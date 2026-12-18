@@ -10,12 +10,12 @@ import {
   monthTransactions,
   oneOffPurchase,
 } from '../../data/home-history.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, expect, settingsDialog, sidebar, test} from '../../fixtures';
 import {
   SETTLED_REPORTING_CURRENCY,
   fulfillJson,
+  mockApi,
   mockBankConnections,
-  mockJson,
 } from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
@@ -63,15 +63,15 @@ async function mockHome(page: Page, padding = 0) {
   const state = {refreshed: false};
   await page.clock.install({time: HOME_NOW});
   await mockBankConnections(page, () => [connection]);
-  await mockJson(page, '**/bank-connections/aspsps', [
+  await mockApi(page, '**/bank-connections/aspsps', [
     {name: 'Example Bank', country: 'NL', logoUrl: LOGO_URL},
     {name: 'Other Bank', country: 'FI', logoUrl: LOGO_URL},
   ]);
-  await mockJson(page, '**/bank-connections/aspsps/logos/NL/Example%20Bank', {
+  await mockApi(page, '**/bank-connections/aspsps/logos/NL/Example%20Bank', {
     url: LOGO_URL,
   });
   await mockHomeHistory(page);
-  await mockJson(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
+  await mockApi(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
   await page.route('**/bank-transactions/review-counts', (route) =>
     fulfillJson(route, {
       ...HOME_REVIEW_COUNTS,
@@ -254,11 +254,10 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   page,
   context,
   freshAccount: _account,
-  homePage,
 }) => {
   await mockHome(page);
   await openSavedHome(page);
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
   const rowCounts = (): Promise<unknown[]> =>
     page.evaluate(() =>
       Object.values(
@@ -274,7 +273,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
       ),
     )
     .toBe(true);
-  await homePage.logOut();
+  await settingsDialog(page).logOut();
   await expect(page).toHaveURL(/\/login$/);
   await page.clock.runFor(1100);
   expect(await readCache(page)).toBe(null);

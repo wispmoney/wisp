@@ -3,7 +3,7 @@ import {BANK_LIST} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
-import {mockJson} from '../../utils/api-mocks';
+import {mockApi} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   animationsSettled,
@@ -77,7 +77,7 @@ test.describe('Add data sheet layout', () => {
   test.beforeEach(async ({page, baseURL}) => {
     await routeMockedBankApp(page, baseURL);
     await mockAccountsApi(page, () => ({connections: [], imports: []}));
-    await mockJson(page, '**/bank-connections/aspsps', [{...LONG_BANK, logoUrl: null}]);
+    await mockApi(page, '**/bank-connections/aspsps', [{...LONG_BANK, logoUrl: null}]);
   });
 
   for (const {width, height} of [

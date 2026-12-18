@@ -6,14 +6,22 @@ import {recurringQueryKeys} from '../../../src/features/banking/api/recurring-qu
 import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION, REFRESH_RESULT, TARGET_ASPSP} from '../../data/bank-connection.data';
 import {NO_STANDS_OUT, mockHistoryEndpoints} from '../../data/home-history.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {
+  API_URL,
+  expect,
+  loginForm,
+  profileSettings,
+  settingsDialog,
+  sidebar,
+  test,
+} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {
   EMPTY_REVIEW_COUNTS,
   fulfillJson,
+  mockApi,
   mockBankConnections,
   mockEmptyRecurringLists,
-  mockJson,
   mockMerchantRanking,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
@@ -26,7 +34,6 @@ import {
   routeMockedBankApp,
 } from '../../utils/bank-connections';
 import {createHookHarness} from '../../utils/hook-harness';
-import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const CHECKING = MOCK_CONNECTION.bankAccounts[0];
@@ -307,7 +314,6 @@ test.describe('mocked Enable Banking bank connection', () => {
 
   test('cancels foreground refresh at logout intent and discards its late response body', async ({
     page,
-    homePage,
   }) => {
     await page.addInitScript(() => {
       const fetch = window.fetch.bind(window);
@@ -358,7 +364,7 @@ test.describe('mocked Enable Banking bank connection', () => {
     await page.goto('/accounts');
     try {
       await expect(page.locator('html')).toHaveAttribute('data-refresh-body', 'pending');
-      await homePage.logOut();
+      await settingsDialog(page).logOut();
       await expect(page.locator('html')).toHaveAttribute('data-refresh-aborted', 'true');
     } finally {
       releaseLogout();
@@ -499,8 +505,6 @@ test.describe('mocked Enable Banking bank connection', () => {
 
   test('refreshes the next signed-in account without dispatching the previous account tail', async ({
     page,
-    homePage,
-    loginPage,
   }) => {
     const next = {
       ...MOCK_CONNECTION,
@@ -514,9 +518,9 @@ test.describe('mocked Enable Banking bank connection', () => {
     await mockHistoryEndpoints(page);
     await mockEmptyRecurringLists(page);
     await mockMerchantRanking(page);
-    await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
-    await mockJson(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
-    await mockJson(page, '**/bank-transactions?**', {transactions: [], total: 0});
+    await mockApi(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
+    await mockApi(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
+    await mockApi(page, '**/bank-transactions?**', {transactions: [], total: 0});
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/bank-connections/*/refresh', async (route) => {
@@ -525,7 +529,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       if (id === MOCK_CONNECTION.id) await held;
       await fulfillJson(route, REFRESH_RESULT);
     });
-    await mockJson(page, `${API_URL}/auth/logout`, {});
+    await mockApi(page, `${API_URL}/auth/logout`, {});
     await page.route(`${API_URL}/auth/login`, (route) => {
       nextSession = true;
       return fulfillJson(
@@ -540,15 +544,17 @@ test.describe('mocked Enable Banking bank connection', () => {
     await page.goto('/accounts');
     await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
     try {
-      await homePage.logOut();
+      await settingsDialog(page).logOut();
       await expect(page).toHaveURL(/\/login$/);
-      await loginPage.emailInput.fill('next@example.test');
-      await loginPage.passwordInput.fill('synthetic-test-password');
-      await loginPage.submitButton.click();
-      await homePage.openProfile();
-      await expect(homePage.accountEmail).toHaveText('next@example.test');
+      const login = loginForm(page);
+      await login.email.fill('next@example.test');
+      await login.password.fill('synthetic-test-password');
+      await login.submit.click();
+      await sidebar(page).settings.click();
+      await expect(page).toHaveURL(/\/settings\/profile$/);
+      await expect(profileSettings(page).email).toContainText('next@example.test');
       await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, next.id]);
-      await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).click();
+      await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).click();
       await page
         .getByRole('navigation', {name: 'Primary'})
         .getByRole('link', {name: 'Accounts', exact: true})
@@ -582,8 +588,8 @@ test.describe('mocked Enable Banking bank connection', () => {
       await mockHistoryEndpoints(page);
       await mockEmptyRecurringLists(page);
       await mockMerchantRanking(page);
-      await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
-      await mockJson(page, '**/bank-transactions?**', {transactions: [], total: 0});
+      await mockApi(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
+      await mockApi(page, '**/bank-transactions?**', {transactions: [], total: 0});
       let reviewCountReads = 0;
       await page.route('**/bank-transactions/review-counts', (route) => {
         reviewCountReads++;

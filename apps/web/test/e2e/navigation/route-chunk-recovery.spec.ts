@@ -2,7 +2,7 @@ import type {Locator, Page, Route} from '@playwright/test';
 
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -76,7 +76,7 @@ test.use({
 });
 
 test.beforeEach(async ({page}) => {
-  await mockJson(page, '**/accounts/me', createAccount());
+  await mockApi(page, '**/accounts/me', createAccount());
 });
 
 test('leaving during the first page preload opens the new address', async ({page}) => {

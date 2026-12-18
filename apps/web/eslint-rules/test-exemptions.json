@@ -1,0 +1,351 @@
+{
+  "test/auth.setup.ts": ["playwright/expect-expect", "playwright/no-conditional-in-test"],
+  "test/e2e/accessibility/every-page.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "playwright/no-networkidle",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/accounts/accounts.spec.ts": [
+    "max-lines",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/accounts/imports.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
+  "test/e2e/accounts/layout.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/add-data/add-data.spec.ts": ["wisp-playwright/test-id"],
+  "test/e2e/add-data/bank-picker.spec.ts": [
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/add-data/connect.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/add-data/layout.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/auth/login.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
+  "test/e2e/auth/network-resilience.spec.ts": [
+    "max-lines",
+    "playwright/no-conditional-in-test",
+    "playwright/no-useless-not",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/auth/session-expiry.spec.ts": ["wisp-playwright/test-id"],
+  "test/e2e/auth/verify-email-change.spec.ts": ["playwright/expect-expect"],
+  "test/e2e/auth/verify-email.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/toast-helper"
+  ],
+  "test/e2e/banking/bank-connection-picker.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/prefer-to-have-count",
+    "playwright/prefer-web-first-assertions",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/bank-refresh.spec.ts": [
+    "max-lines",
+    "playwright/prefer-to-have-count",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/bank-transactions.spec.ts": [
+    "max-lines",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/no-useless-not",
+    "playwright/prefer-web-first-assertions",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/bulk-category.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/no-wait-for-timeout",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/banking/cash-flow-filters.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/prefer-to-have-count",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/banking/category-correction-preview.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/currency-exchanges.spec.ts": ["wisp-playwright/test-id"],
+  "test/e2e/banking/file-import.spec.ts": [
+    "max-lines",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/no-wait-for-timeout",
+    "playwright/prefer-to-have-count",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper"
+  ],
+  "test/e2e/banking/left-out-of-totals.spec.ts": ["wisp-playwright/test-id"],
+  "test/e2e/banking/merchant-logos.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/prefer-to-have-length",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/mobile-overlays.spec.ts": [
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/notes-and-tags.spec.ts": ["wisp-playwright/test-id"],
+  "test/e2e/banking/offline-retention.spec.ts": [
+    "playwright/no-useless-not",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
+  "test/e2e/banking/reporting-currency.spec.ts": [
+    "max-lines",
+    "playwright/no-wait-for-timeout",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/transaction-list.spec.ts": [
+    "max-lines",
+    "playwright/consistent-spacing-between-blocks",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/no-wait-for-timeout",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/transaction-movement-context.spec.ts": [
+    "playwright/consistent-spacing-between-blocks",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/transaction-recurring-context.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/banking/transaction-search.spec.ts": [
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/focus-outlines.spec.ts": ["wisp-playwright/typed-mock"],
+  "test/e2e/home/category-mutation.spec.ts": ["playwright/consistent-spacing-between-blocks"],
+  "test/e2e/home/first-run.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
+  "test/e2e/home/home.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
+  "test/e2e/home/import-reminders.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/home/install-card.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
+  "test/e2e/home/layout.spec.ts": [
+    "max-lines",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/home/loading.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/no-networkidle",
+    "playwright/no-wait-for-timeout",
+    "playwright/valid-describe-callback",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/home/offline.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
+  "test/e2e/home/periodic-refresh.spec.ts": ["wisp-playwright/test-id"],
+  "test/e2e/home/reconciliation.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/insights/cash-flow.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/insights/insights.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/insights/spending.spec.ts": [
+    "max-lines",
+    "playwright/consistent-spacing-between-blocks",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/insights/states.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
+  "test/e2e/merchants/merchants.spec.ts": [
+    "max-lines",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/mobile-selection-controls.spec.ts": [
+    "playwright/consistent-spacing-between-blocks",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/navigation/app-navigation.spec.ts": [
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/navigation/app-shell.spec.ts": [
+    "max-lines",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/navigation/back-forward-cache.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/navigation/page-column.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/navigation/route-chunk-recovery.spec.ts": [
+    "playwright/expect-expect",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/operator/stats.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/recurring/layout.spec.ts": [
+    "playwright/consistent-spacing-between-blocks",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/recurring/recurring-month.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/recurring/recurring-series.spec.ts": [
+    "max-lines",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/settings/access-tokens-lifecycle.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/settings/access-tokens.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/prefer-hooks-on-top",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper"
+  ],
+  "test/e2e/settings/account-delete.spec.ts": ["playwright/no-useless-not"],
+  "test/e2e/settings/categories.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
+  "test/e2e/settings/dialog-focus.spec.ts": [
+    "playwright/consistent-spacing-between-blocks",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper"
+  ],
+  "test/e2e/settings/email-change.spec.ts": ["wisp-playwright/toast-helper"],
+  "test/e2e/settings/layout.spec.ts": [
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/settings/lists.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/settings/name-change.spec.ts": [
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper"
+  ],
+  "test/e2e/settings/navigation.spec.ts": ["wisp-playwright/test-id"],
+  "test/e2e/settings/notifications.spec.ts": [
+    "playwright/consistent-spacing-between-blocks",
+    "playwright/no-conditional-expect",
+    "playwright/no-conditional-in-test",
+    "playwright/no-wait-for-timeout",
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/settings/password-change.spec.ts": ["wisp-playwright/toast-helper"],
+  "test/e2e/settings/session-revoke-failure.spec.ts": [
+    "wisp-playwright/test-id",
+    "wisp-playwright/toast-helper"
+  ],
+  "test/e2e/settings/sessions.spec.ts": [
+    "playwright/no-useless-not",
+    "playwright/prefer-to-have-count"
+  ],
+  "test/e2e/settings/settings-on-phone.spec.ts": ["wisp-playwright/test-id"],
+  "test/e2e/settings/theme.spec.ts": ["playwright/valid-expect"],
+  "test/e2e/settings/time-zone.spec.ts": ["wisp-playwright/toast-helper"],
+  "test/e2e/settings/two-factor.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id"
+  ],
+  "test/e2e/settings/your-data.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
+  "test/e2e/support/help-and-legal.spec.ts": [
+    "playwright/no-conditional-in-test",
+    "wisp-playwright/test-id",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/support/monitoring.spec.ts": [
+    "playwright/no-networkidle",
+    "wisp-playwright/typed-mock"
+  ],
+  "test/e2e/support/unsupported-browser.spec.ts": ["playwright/prefer-to-have-count"],
+  "test/utils/api-mocks.ts": ["wisp-playwright/toast-helper"],
+  "test/utils/bank-connections.ts": ["wisp-playwright/test-id"],
+  "test/utils/bank-picker.ts": ["wisp-playwright/test-id"],
+  "test/utils/file-import.ts": ["wisp-playwright/test-id"],
+  "test/utils/layout.ts": ["wisp-playwright/test-id"],
+  "test/utils/recurring.ts": ["wisp-playwright/test-id"],
+  "test/utils/settings.ts": ["wisp-playwright/test-id"],
+  "test/utils/transaction-category.ts": ["wisp-playwright/test-id"]
+}

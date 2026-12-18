@@ -2,9 +2,8 @@ import type {Page} from '@playwright/test';
 
 import {HOME_CONNECTION, mockSyntheticHome} from '../../data/home-history.data';
 import {demoRecurring, mockRecurringPage} from '../../data/recurring.data';
-import {expect, test} from '../../fixtures';
-import {mockBankConnections, mockJson} from '../../utils/api-mocks';
-import {addDataButton} from '../../utils/bank-picker';
+import {expect, sidebar, test} from '../../fixtures';
+import {mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
@@ -41,8 +40,8 @@ const title = (page: Page) =>
 
 const mockPages = async (page: Page) => {
   await mockSyntheticHome(page);
-  await mockJson(page, '**/bank-connections/aspsps', []);
-  await mockJson(page, '**/notifications', {
+  await mockApi(page, '**/bank-connections/aspsps', []);
+  await mockApi(page, '**/notifications', {
     publicKey: null,
     preferences: {bankConnections: true},
   });
@@ -72,13 +71,13 @@ for (const width of [1440, 1280]) {
     const connections = await title(page);
     expect(connections).toMatchObject({x: home.contentX + 24, y: home.top});
 
-    await addDataButton(page).click();
+    await sidebar(page).addData.click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(await column(page)).toEqual(home);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    await mockJson(page, '**/bank-transactions?**', {transactions: [], total: 0});
+    await mockApi(page, '**/bank-transactions?**', {transactions: [], total: 0});
     await page
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: /^Transactions/})

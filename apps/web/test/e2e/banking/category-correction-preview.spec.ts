@@ -4,7 +4,7 @@ import {BankTransaction, BankTransactionCategoryImpact} from '@wisp/contracts';
 import {createAccount} from '../../data/account.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -77,7 +77,7 @@ async function mockCorrection(
     previewStatus: 200,
     saveStatus: 200,
   };
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({

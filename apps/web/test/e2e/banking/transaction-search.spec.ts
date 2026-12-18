@@ -1,6 +1,6 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
@@ -8,7 +8,7 @@ test.use({storageState: {cookies: [], origins: []}});
 test('searches with a long description and restores it from the URL', async ({page}) => {
   const description = '€'.repeat(1000);
   const searches: Array<string | null> = [];
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({
@@ -58,7 +58,7 @@ test('searches with a long description and restores it from the URL', async ({pa
 });
 
 test('a search within dates that matches nothing widens to all dates', async ({page}) => {
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({

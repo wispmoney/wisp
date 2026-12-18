@@ -1,10 +1,10 @@
 import type {CodedErrorResponse} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, expect, settingsDialog, test} from '../../fixtures';
 import {createHookHarness} from '../../utils/hook-harness';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
@@ -110,7 +110,7 @@ for (const width of [1440, 320]) {
     const tokensSection = page.getByRole('region', {name: 'Access tokens', exact: true});
     const connect = page.getByTestId('mcp-connection');
     await expect(connect).toBeVisible();
-    await animationsSettled(settingsDialog(page));
+    await animationsSettled(settingsDialog(page).root);
     const [tokensBox, connectBox] = await Promise.all([boxOf(tokensSection), boxOf(connect)]);
     expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(32, 0);
     const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
@@ -155,7 +155,7 @@ for (const width of [1440, 320]) {
     );
     const firstForClaude = connect.getByRole('button', {name: 'Create token', exact: true});
     await firstForClaude.click();
-    const firstDialog = settingsDialog(page).getByRole('region', {name: 'New access token'});
+    const firstDialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
     await expect(firstDialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
     await firstDialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(firstDialog).toBeHidden();
@@ -218,7 +218,7 @@ for (const width of [1440, 320]) {
       serverUrl,
     );
     await expectNoHorizontalOverflow(page);
-    const settings = settingsDialog(page);
+    const settings = settingsDialog(page).root;
     await expect(tokensSection.getByText('No access tokens yet.')).toBeVisible();
     await expect(tokensSection).toContainText(
       "Connect an AI tool to ask about your spending. It can read everything in your account, but can't change anything.",
@@ -432,7 +432,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
     .getByRole('region', {name: 'Access tokens', exact: true})
     .getByRole('button', {name: 'New token', exact: true});
   await trigger.click();
-  const dialog = settingsDialog(page).getByRole('region', {name: 'New access token'});
+  const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
   const name = dialog.getByLabel('Name', {exact: true});
   const submit = dialog.getByRole('button', {name: 'Create token', exact: true});
   await dialog.getByLabel('Current password', {exact: true}).fill('example-password');
@@ -496,7 +496,7 @@ test('a failed creation preserves the name for retry and clears the error when d
   await page.goto('/settings/integrations');
   const trigger = page.getByRole('button', {name: 'New token', exact: true});
   await trigger.click();
-  const dialog = settingsDialog(page).getByRole('region', {name: 'New access token'});
+  const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByLabel('Current password', {exact: true}).fill('example-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();

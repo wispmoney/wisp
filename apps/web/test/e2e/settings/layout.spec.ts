@@ -16,8 +16,8 @@ import {join} from 'node:path';
 
 import {createAccount} from '../../data/account.data';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
-import {API_URL, expect, test} from '../../fixtures';
-import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
+import {API_URL, expect, settingsDialog, test} from '../../fixtures';
+import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {IMPORTED_FILES, importSummary} from '../../utils/file-import';
 import {
   animationsSettled,
@@ -27,7 +27,7 @@ import {
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {overSettings} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -186,19 +186,19 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 900});
       await storeTheme(page, theme);
-      await mockJson(page, '**/accounts/me', account);
-      await mockJson(page, '**/auth/sessions', []);
-      await mockJson(page, '**/accounts/me/ai-allowance', allowance);
-      await mockJson(page, '**/reporting-currency', CURRENCY);
-      await mockJson(page, `${API_URL}/notifications`, {
+      await mockApi(page, '**/accounts/me', account);
+      await mockApi(page, '**/auth/sessions', []);
+      await mockApi(page, '**/accounts/me/ai-allowance', allowance);
+      await mockApi(page, '**/reporting-currency', CURRENCY);
+      await mockApi(page, `${API_URL}/notifications`, {
         publicKey: 'BExamplePublicKey',
         preferences: {bankConnections: true},
       } satisfies NotificationSettings);
       await mockBankConnections(page, [
         {...IMPORTED_FILES, bankAccounts: [{...IMPORTED_FILES.bankAccounts[0], name: card}]},
       ]);
-      await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
-      await mockJson(page, `${API_URL}/import-reminders`, {
+      await mockApi(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+      await mockApi(page, `${API_URL}/import-reminders`, {
         reminders: [
           {
             bankAccountId: IMPORTED_FILES.bankAccounts[0].id,
@@ -210,7 +210,7 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
           },
         ],
       } satisfies ImportReminderList);
-      await mockJson(page, '**/bank-transactions/review-counts', {
+      await mockApi(page, '**/bank-transactions/review-counts', {
         ...HOME_REVIEW_COUNTS,
         waiting,
         waitingUntil: waiting ? '2026-12-05' : null,
@@ -221,7 +221,7 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
         return fulfillJson(route, breakdown(years, today));
       });
       const phone = width < 768;
-      const settings = settingsDialog(page);
+      const settings = settingsDialog(page).root;
 
       if (phone) {
         await page.goto('/settings');
@@ -371,10 +371,10 @@ for (const {width, theme} of [
   }) => {
     await page.setViewportSize({width, height: 900});
     await storeTheme(page, theme);
-    await mockJson(page, '**/accounts/me', {...data['worst-case'].account, twoFactorEnabled: true});
-    await mockJson(page, '**/auth/sessions', worstSessions);
+    await mockApi(page, '**/accounts/me', {...data['worst-case'].account, twoFactorEnabled: true});
+    await mockApi(page, '**/auth/sessions', worstSessions);
     const phone = width < 768;
-    const settings = settingsDialog(page);
+    const settings = settingsDialog(page).root;
     await page.goto('/settings/security');
     await expectTheme(page, theme);
     const devices = settings.getByRole('region', {name: 'Logged-in devices'});
@@ -457,9 +457,9 @@ for (const {width, theme, text} of [
   }) => {
     await page.setViewportSize({width, height: 800});
     await storeTheme(page, theme);
-    await mockJson(page, '**/accounts/me', data['worst-case'].account);
-    await mockJson(page, `${API_URL}/tags`, worstTags);
-    await mockJson(page, `${API_URL}/bank-transactions/totals?**`, {
+    await mockApi(page, '**/accounts/me', data['worst-case'].account);
+    await mockApi(page, `${API_URL}/tags`, worstTags);
+    await mockApi(page, `${API_URL}/bank-transactions/totals?**`, {
       baseCurrency: 'EUR',
       spending: '0.00',
       income: '0.00',
@@ -471,7 +471,7 @@ for (const {width, theme, text} of [
     await expectTheme(page, theme);
     if (text !== 100) await page.addStyleTag({content: `html { font-size: ${text}%; }`});
     const [longest, kept] = worstTags;
-    const settings = settingsDialog(page);
+    const settings = settingsDialog(page).root;
     const tags = settings.getByRole('region', {name: 'Your tags'});
     await expect(tags.getByRole('listitem')).toHaveCount(worstTags.length);
     await animationsSettled(settings);
@@ -555,10 +555,10 @@ for (const {width, theme} of [
   }) => {
     await page.setViewportSize({width, height: 900});
     await storeTheme(page, theme);
-    await mockJson(page, '**/accounts/me', data['worst-case'].account);
+    await mockApi(page, '**/accounts/me', data['worst-case'].account);
     await mockBankConnections(page, [IMPORTED_FILES]);
-    await mockJson(page, `${API_URL}/bank-imports`, {imports: worstImports, mapper: false});
-    await mockJson(page, `${API_URL}/data-exports/latest`, {
+    await mockApi(page, `${API_URL}/bank-imports`, {imports: worstImports, mapper: false});
+    await mockApi(page, `${API_URL}/data-exports/latest`, {
       export: {
         id: '00000000-0000-4000-8000-000000000703',
         status: 'ready',
@@ -566,9 +566,9 @@ for (const {width, theme} of [
         expiresAt: '2026-12-01T08:00:00.000Z',
       },
     });
-    await mockJson(page, `${API_URL}/personal-access-tokens`, [worstToken]);
+    await mockApi(page, `${API_URL}/personal-access-tokens`, [worstToken]);
     const phone = width < 768;
-    const settings = settingsDialog(page);
+    const settings = settingsDialog(page).root;
 
     await page.goto('/settings/data');
     await expectTheme(page, theme);

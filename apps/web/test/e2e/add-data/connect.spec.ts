@@ -4,7 +4,7 @@ import type {BankConnection} from '@wisp/contracts';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
-import {fulfillJson, fulfillRedirect, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, fulfillRedirect, mockApi} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {boxOf} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -16,7 +16,7 @@ async function mockConnect(page: Page, baseURL: string | undefined, result: () =
   await routeMockedBankApp(page, baseURL);
   let connections: BankConnection[] = [];
   await mockAccountsApi(page, () => ({connections, imports: []}));
-  await mockJson(page, '**/bank-connections/aspsps', [BANK]);
+  await mockApi(page, '**/bank-connections/aspsps', [BANK]);
   const authorizations: unknown[] = [];
   await page.route(`${API_URL}/bank-connections/authorize`, (route) => {
     authorizations.push(route.request().postDataJSON());

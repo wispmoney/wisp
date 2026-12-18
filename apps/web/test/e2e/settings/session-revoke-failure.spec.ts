@@ -1,8 +1,8 @@
 import type {Page} from '@playwright/test';
 
 import {createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {expect, settingsDialog, test} from '../../fixtures';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
@@ -100,14 +100,14 @@ test('a device logout that fails after leaving Security toasts once', async ({pa
   });
   await page.goto('/help');
   await page.getByRole('link', {name: 'Settings', exact: true}).click();
-  await settingsDialog(page).getByRole('link', {name: 'Security'}).click();
+  await settingsDialog(page).root.getByRole('link', {name: 'Security'}).click();
   await expect(page).toHaveURL(/\/settings\/security$/);
   await logOutOther(page).click();
   await overSettings(page).getByTestId('revoke-session-button').click();
   try {
     await page.goBack();
     await expect(page).toHaveURL(/\/help$/);
-    await expect(settingsDialog(page)).toHaveCount(0);
+    await expect(settingsDialog(page).root).toHaveCount(0);
   } finally {
     release();
   }
@@ -188,7 +188,7 @@ test('logging out all other devices that fails after Back closed Settings toasts
   });
   await page.goto('/accounts');
   await page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'}).click();
-  const settings = settingsDialog(page);
+  const settings = settingsDialog(page).root;
   await settings.getByRole('link', {name: /^Security/}).click();
   await page.getByTestId('revoke-all-sessions-button').click();
   await page.getByTestId('revoke-all-sessions-button-confirm').click();

@@ -17,11 +17,11 @@ import {
   EMPTY_REVIEW_COUNTS,
   SETTLED_REPORTING_CURRENCY,
   fulfillJson,
+  mockApi,
   mockBankConnections,
   mockBankRefresh,
   mockEmptyHome,
   mockFileImportOff,
-  mockJson,
   mockMerchantRanking,
 } from '../../utils/api-mocks';
 import {
@@ -189,7 +189,7 @@ async function mockMerchantLogos(page: Page) {
     },
   );
   await mockEmptyHome(page);
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({
@@ -198,16 +198,16 @@ async function mockMerchantLogos(page: Page) {
       email: 'merchant-logos@example.com',
     }),
   );
-  await mockJson(page, '**/health', {});
-  await mockJson(page, '**/error-tracking', {dsn: null} satisfies ErrorTrackingConfig);
+  await mockApi(page, '**/health', {});
+  await mockApi(page, '**/error-tracking', {dsn: null} satisfies ErrorTrackingConfig);
   await page.route('**/web-vitals', (route) => route.fulfill({status: 204}));
-  await mockJson(page, '**/tags', [] satisfies TagWithCount[]);
+  await mockApi(page, '**/tags', [] satisfies TagWithCount[]);
   await mockFileImportOff(page, API_URL);
   await mockBankConnections(page, [connection]);
   await mockBankRefresh(page);
-  await mockJson(page, '**/bank-connections/aspsps', []);
+  await mockApi(page, '**/bank-connections/aspsps', []);
   await mockHistoryEndpoints(page);
-  await mockJson(
+  await mockApi(
     page,
     '**/recurring-series?**',
     recurringLists(
@@ -227,10 +227,10 @@ async function mockMerchantLogos(page: Page) {
     ),
   );
   await mockMerchantRanking(page);
-  await mockJson(page, '**/merchants?**', {baseCurrency: 'EUR', merchants: [], total: 0});
-  await mockJson(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
-  await mockJson(page, '**/bank-transactions/day-totals?**', {baseCurrency: 'EUR', days: []});
-  await mockJson(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
+  await mockApi(page, '**/merchants?**', {baseCurrency: 'EUR', merchants: [], total: 0});
+  await mockApi(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
+  await mockApi(page, '**/bank-transactions/day-totals?**', {baseCurrency: 'EUR', days: []});
+  await mockApi(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
   await page.route('**/bank-transactions?**', (route) => {
     if (route.request().resourceType() === 'document') return route.continue();
     return fulfillJson(route, {transactions: state.rows, total: state.rows.length});
@@ -586,20 +586,18 @@ test.describe('merchant logo style', () => {
 
   test('Brand colours in Appearance shows original logos on a plate on every visit until changed back', async ({
     page,
-    appearanceSettingsPage,
   }) => {
     await storeTheme(page, 'light');
     await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
     await mockMerchantLogos(page);
 
-    await appearanceSettingsPage.navigate();
+    await page.goto('/settings/appearance');
     await expectTheme(page, 'light');
-    await expect(appearanceSettingsPage.logoStyleOptions).toHaveText([
-      'Category colours',
-      'Brand colours',
-    ]);
-    const category = appearanceSettingsPage.categoryColoursButton;
-    const brand = appearanceSettingsPage.brandColoursButton;
+    await expect(
+      page.getByRole('radiogroup', {name: 'Merchant logos'}).getByRole('radio'),
+    ).toHaveText(['Category colours', 'Brand colours']);
+    const category = page.getByRole('radio', {name: 'Category colours'});
+    const brand = page.getByRole('radio', {name: 'Brand colours'});
     await expect(category).toHaveAttribute('aria-checked', 'true');
     const boxes = async () => ({
       category: await category.boundingBox(),
@@ -629,7 +627,7 @@ test.describe('merchant logo style', () => {
     await page.reload();
     await expect(image).toHaveAttribute('src', `${API_URL}${LOGO}`);
 
-    await appearanceSettingsPage.navigate();
+    await page.goto('/settings/appearance');
     await expect(brand).toHaveAttribute('aria-checked', 'true');
     await category.click();
     await page.goto('/transactions');

@@ -2,10 +2,9 @@ import type {Page, Route} from '@playwright/test';
 import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
-import {API_URL, expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {API_URL, expect, settingsDialog, test} from '../../fixtures';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf} from '../../utils/layout';
-import {settingsDialog} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}});
 
@@ -18,12 +17,12 @@ const tags = (count: number) =>
   }));
 
 const newTag = (page: Page) =>
-  settingsDialog(page).getByRole('button', {name: 'New tag', exact: true});
+  settingsDialog(page).root.getByRole('button', {name: 'New tag', exact: true});
 const tagRow = (page: Page, index: number) =>
-  settingsDialog(page).getByRole('button', {name: new RegExp(`^Example tag ${index} `)});
+  settingsDialog(page).root.getByRole('button', {name: new RegExp(`^Example tag ${index} `)});
 
 test.beforeEach(async ({page}) => {
-  await mockJson(
+  await mockApi(
     page,
     `${API_URL}/accounts/me`,
     createAccount({name: 'Alex Example', email: 'alex@example.com'}),
@@ -38,10 +37,10 @@ for (const {width, height} of [
     page,
   }) => {
     await page.setViewportSize({width, height});
-    await mockJson(page, `${API_URL}/tags`, tags(30));
+    await mockApi(page, `${API_URL}/tags`, tags(30));
     await page.goto('/settings/tags');
     await expect(tagRow(page, 1)).toBeVisible();
-    await animationsSettled(settingsDialog(page));
+    await animationsSettled(settingsDialog(page).root);
     const heading = await boxOf(newTag(page));
 
     await tagRow(page, 3).hover();
@@ -51,7 +50,7 @@ for (const {width, height} of [
 
     await page.setViewportSize({width, height: 300});
     const body = settingsDialog(page)
-      .locator('[data-radix-scroll-area-viewport]')
+      .root.locator('[data-radix-scroll-area-viewport]')
       .filter({has: page.getByRole('button', {name: 'New tag'})});
     await expect(body).not.toHaveCSS('overflow-y', 'hidden');
     await body.hover();
@@ -65,8 +64,8 @@ for (const {width, height} of [
 
 test('a section opens at its top after another was scrolled', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 500});
-  await mockJson(page, `${API_URL}/tags`, tags(30));
-  await mockJson(
+  await mockApi(page, `${API_URL}/tags`, tags(30));
+  await mockApi(
     page,
     '**/personal-access-tokens',
     Array.from({length: 30}, (_, index) => ({
@@ -78,7 +77,7 @@ test('a section opens at its top after another was scrolled', async ({page}) => 
       expiresAt: null,
     })),
   );
-  const settings = settingsDialog(page);
+  const settings = settingsDialog(page).root;
   const section = (name: string) => settings.getByRole('link', {name, exact: true});
   const tokens = settings.getByTestId('access-token-row');
   await page.goto('/settings/integrations');
@@ -109,7 +108,7 @@ test('a loading list holds one line where it never loaded, then the rows it last
     if (hold) await new Promise<void>((release) => held.push(release));
     await answer(route);
   });
-  const loading = settingsDialog(page).getByRole('status').filter({hasText: 'Loading tags'});
+  const loading = settingsDialog(page).root.getByRole('status').filter({hasText: 'Loading tags'});
   const release = () => {
     hold = false;
     for (const go of held.splice(0)) go();
@@ -122,7 +121,7 @@ test('a loading list holds one line where it never loaded, then the rows it last
   const open = async () => {
     await page.goto('/settings/tags');
     await expect(loading).toBeVisible();
-    await animationsSettled(settingsDialog(page));
+    await animationsSettled(settingsDialog(page).root);
     return (await boxOf(loading)).height;
   };
 

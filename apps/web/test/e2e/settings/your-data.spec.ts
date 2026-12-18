@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {mockJson} from '../../utils/api-mocks';
+import {mockApi} from '../../utils/api-mocks';
 import {countAfterToasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -115,7 +115,7 @@ test.describe('Your data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 393, height: 852});
-    await mockJson(page, '**/bank-transactions/review-counts', {
+    await mockApi(page, '**/bank-transactions/review-counts', {
       ...HOME_REVIEW_COUNTS,
       waiting: 2000,
       waitingUntil: '2026-12-05',
