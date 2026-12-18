@@ -61,8 +61,6 @@ const ASPSP_CODE_TYPES: Record<string, Record<string, BankTransactionType>> = {
 	},
 };
 
-// Only structured provider codes are trusted for deterministic transaction-type inference.
-
 export function normalizeBankTransactionType({
 	code,
 	subCode,

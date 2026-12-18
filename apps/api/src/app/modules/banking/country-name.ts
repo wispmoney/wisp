@@ -1,5 +1,4 @@
-// ISO 3166-1 alpha-3 codes, each followed by its alpha-2 code, which is the only one Intl names. ROM is Romania's
-// code before 2002, which banks still print.
+// Intl names a country only by its alpha-2 code. ROM is Romania's alpha-3 code before 2002, which banks still print.
 const ALPHA_3_TO_ALPHA_2 = new Map(
 	(
 		'ABWAW AFGAF AGOAO AIAAI ALAAX ALBAL ANDAD AREAE ARGAR ARMAM ASMAS ATAAQ ATFTF ATGAG AUSAU AUTAT AZEAZ BDIBI ' +
@@ -22,7 +21,6 @@ const ALPHA_3_TO_ALPHA_2 = new Map(
 );
 const COUNTRY_NAMES = new Intl.DisplayNames('en', {type: 'region'});
 
-/** The English name of a country given by its ISO 3166-1 alpha-3 code; null for an unknown code. */
 export function countryNameFromAlpha3(code: string): string | null {
 	const alpha2 = ALPHA_3_TO_ALPHA_2.get(code.toUpperCase());
 	return alpha2 ? (COUNTRY_NAMES.of(alpha2) ?? null) : null;

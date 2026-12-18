@@ -385,7 +385,6 @@ describe('bank transaction stable identity assignment', () => {
 			keysByRow(initial),
 		);
 
-		// Case and whitespace are not edits, so each row keeps its own key without relying on the pairing order.
 		const reformatted = [
 			{
 				...sharedFields,
