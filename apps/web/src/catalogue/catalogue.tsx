@@ -1,0 +1,539 @@
+import {
+  ChevronDown,
+  ChevronRight,
+  Inbox,
+  RotateCcw,
+  Search,
+  ShoppingBasket,
+  SlidersHorizontal,
+  TrainFront,
+  X,
+} from 'lucide-react';
+import {type ReactNode, useLayoutEffect, useState} from 'react';
+
+import {Badge} from '@/components/core/badge';
+import {Button} from '@/components/core/button';
+import {Card} from '@/components/core/card';
+import {EmptyState} from '@/components/core/empty-state';
+import {IconButton} from '@/components/core/icon-button';
+import {Mark} from '@/components/core/mark';
+import {Row} from '@/components/core/row';
+import {RowBones} from '@/components/core/row-bones';
+import {SectionHeading} from '@/components/core/section-heading';
+import {Total} from '@/components/core/total';
+
+const LONG_NAME = 'Example Supermarket Amsterdam Centraal Station Kiosk 4471 Northern Entrance';
+const UNBROKEN = 'EXAMPLESHOPPAYMENTREFERENCE20261218000447120091';
+
+const COLOURS = [
+  'ink',
+  'ink-soft',
+  'ink-quiet',
+  'paper',
+  'surface',
+  'rule',
+  'action',
+  'on-action',
+  'tint',
+  'row-hover',
+  'row-selected',
+  'row-selected-hover',
+  'bone',
+  'spending',
+  'usual',
+  'grid',
+  'positive',
+  'negative',
+];
+
+const COLOUR_VALUES = COLOURS.map((name) => `color-${name}`);
+
+const TEXT_STYLES = [
+  ['total', 'font-display text-total', '€1,879'],
+  ['title', 'font-display text-title', 'Transactions'],
+  ['heading', 'font-display text-heading', 'Recent transactions'],
+  ['subheading', 'font-display text-subheading', 'No matches'],
+  ['copy', 'font-text text-copy', 'Spending through 18 June, compared with usual.'],
+  ['row', 'font-text text-row', 'Example Shop'],
+  ['detail', 'font-text text-detail', 'Groceries · 18 Jun'],
+  ['amount', 'font-text text-amount tabular-nums', '−€11.71'],
+  ['link', 'font-text text-link', 'See all'],
+  ['control', 'font-text text-control', '1 – 18 Jun'],
+  ['button', 'font-text text-button', 'Show 6 transactions'],
+] as const;
+
+const VALUES = [
+  'spacing-edge',
+  'spacing-control',
+  'spacing-link',
+  'spacing-input',
+  'spacing-row',
+  'spacing-mark',
+  'spacing-round',
+  'radius-input',
+  'radius-action',
+  'radius-row',
+  'radius-bone',
+  'shadow-float',
+  'transition-duration-press',
+  'transition-duration-change',
+  'transition-duration-enter',
+  'ease-settle',
+];
+
+function useRootValues(names: readonly string[]) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  useLayoutEffect(() => {
+    const read = () => {
+      const style = getComputedStyle(document.documentElement);
+      setValues(
+        Object.fromEntries(names.map((name) => [name, style.getPropertyValue(`--${name}`).trim()])),
+      );
+    };
+    read();
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
+  }, [names]);
+  return values;
+}
+
+function Chapter({id, title, children}: {id: string; title: string; children: ReactNode}) {
+  return (
+    <section aria-labelledby={id} className='border-t border-rule py-8'>
+      <h2 id={id} className='pb-4 font-display text-heading text-ink'>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Specimen({state, children}: {state: string; children: ReactNode}) {
+  return (
+    <div className='flex min-w-0 flex-col gap-2'>
+      <span className='font-text text-detail text-ink-quiet'>{state}</span>
+      <div className='min-w-0'>{children}</div>
+    </div>
+  );
+}
+
+function Specimens({children}: {children: ReactNode}) {
+  return <div className='grid gap-6 wide:grid-cols-2'>{children}</div>;
+}
+
+function ValueList({names}: {names: readonly string[]}) {
+  const values = useRootValues(names);
+  return (
+    <dl className='font-text text-detail'>
+      {names.map((name) => (
+        <div key={name} className='flex justify-between gap-4 border-b border-rule py-2'>
+          <dt className='text-ink'>--{name}</dt>
+          <dd className='text-right [overflow-wrap:anywhere] text-ink-quiet'>{values[name]}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Colours() {
+  const values = useRootValues(COLOUR_VALUES);
+  return (
+    <ul className='grid gap-x-6 font-text text-detail wide:grid-cols-2'>
+      {COLOURS.map((name) => (
+        <li key={name} className='flex items-center gap-3 border-b border-rule py-2'>
+          <span
+            data-sample={`colour-${name}`}
+            className='size-8 shrink-0 rounded-bone border border-rule'
+            style={{background: `var(--color-${name})`}}
+          />
+          <span className='flex-1 text-ink'>{name}</span>
+          <span className='text-ink-quiet'>{values[`color-${name}`]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Catalogue() {
+  const dark = document.documentElement.classList.contains('dark');
+  return (
+    <div className='min-h-dvh bg-paper px-edge pb-16 font-text text-copy text-ink'>
+      <header className='flex min-h-17 items-center justify-between gap-4'>
+        <h1 className='font-display text-title'>Catalogue</h1>
+        <a
+          href={dark ? '?theme=light' : '?theme=dark'}
+          className='inline-flex min-h-link items-center text-link text-action focus-visible:focus-outline'
+        >
+          {dark ? 'Light theme' : 'Dark theme'}
+        </a>
+      </header>
+
+      <Chapter id='colour' title='Colour'>
+        <Colours />
+      </Chapter>
+
+      <Chapter id='type' title='Type'>
+        <ul>
+          {TEXT_STYLES.map(([name, className, sample]) => (
+            <li key={name} className='flex flex-col gap-1 border-b border-rule py-3'>
+              <span className='text-detail text-ink-quiet'>{name}</span>
+              <span data-sample={`text-${name}`} className={className}>
+                {sample}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Chapter>
+
+      <Chapter id='values' title='Space, corners, depth and motion'>
+        <ValueList names={VALUES} />
+        <div
+          data-sample='shadow-float'
+          className='mt-6 h-16 rounded-input bg-paper shadow-float'
+          aria-hidden
+        />
+      </Chapter>
+
+      <Chapter id='total' title='Totals and headings'>
+        <Specimens>
+          <Specimen state='Amount'>
+            <span data-sample='total'>
+              <Total amount={1879.13} currency='EUR' />
+            </span>
+          </Specimen>
+          <Specimen state='Large amount'>
+            <Total amount={1234567.89} currency='EUR' />
+          </Specimen>
+          <Specimen state='Unknown'>
+            <Total amount={null} currency='EUR' />
+          </Specimen>
+          <Specimen state='Section heading'>
+            <div data-sample='section-heading'>
+              <SectionHeading
+                title='Recent transactions'
+                action={
+                  <Button variant='text' icon={<ChevronRight className='order-last size-4' />}>
+                    See all
+                  </Button>
+                }
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Long heading'>
+            <SectionHeading title={LONG_NAME} />
+          </Specimen>
+        </Specimens>
+      </Chapter>
+
+      <Chapter id='buttons' title='Buttons'>
+        <h3 className='pb-3 text-row'>Primary</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='primary'>Show 6 transactions</Button>
+          </Specimen>
+          <Specimen state='Hover'>
+            <Button data-sample='primary-hover' data-force='hover'>
+              Show 6 transactions
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='primary-focus' data-force='focus'>
+              Show 6 transactions
+            </Button>
+          </Specimen>
+          <Specimen state='Pressed'>
+            <Button data-sample='primary-press' data-force='press'>
+              Show 6 transactions
+            </Button>
+          </Specimen>
+          <Specimen state='Disabled'>
+            <Button data-sample='primary-disabled' disabled>
+              Show 6 transactions
+            </Button>
+          </Specimen>
+          <Specimen state='Waiting'>
+            <Button data-sample='primary-busy' busy>
+              Saving…
+            </Button>
+          </Specimen>
+          <Specimen state='Failed'>
+            <Button data-sample='primary-failed' icon={<RotateCcw className='size-4.25' />}>
+              {"Couldn't save · Try again"}
+            </Button>
+          </Specimen>
+          <Specimen state='Long label'>
+            <Button>Change 1,248 transactions from Groceries to Eating out and similar</Button>
+          </Specimen>
+        </Specimens>
+
+        <h3 className='pt-8 pb-3 text-row'>Soft</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button
+              data-sample='soft'
+              variant='soft'
+              icon={<ChevronDown className='order-last size-4' />}
+            >
+              1 – 18 Jun
+            </Button>
+          </Specimen>
+          <Specimen state='Hover'>
+            <Button data-sample='soft-hover' data-force='hover' variant='soft'>
+              1 – 18 Jun
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='soft-focus' data-force='focus' variant='soft'>
+              1 – 18 Jun
+            </Button>
+          </Specimen>
+          <Specimen state='Pressed'>
+            <Button data-force='press' variant='soft'>
+              1 – 18 Jun
+            </Button>
+          </Specimen>
+          <Specimen state='Disabled'>
+            <Button disabled variant='soft'>
+              1 – 18 Jun
+            </Button>
+          </Specimen>
+          <Specimen state='With icon'>
+            <Button variant='soft' icon={<SlidersHorizontal className='size-4' />}>
+              Filters
+            </Button>
+          </Specimen>
+          <Specimen state='Long label'>
+            <Button variant='soft'>1 December 2026 – 31 December 2026, every account</Button>
+          </Specimen>
+        </Specimens>
+
+        <h3 className='pt-8 pb-3 text-row'>Text</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='text' variant='text'>
+              Select
+            </Button>
+          </Specimen>
+          <Specimen state='Hover'>
+            <Button data-sample='text-hover' data-force='hover' variant='text'>
+              Select
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='text-focus' data-force='focus' variant='text'>
+              Select
+            </Button>
+          </Specimen>
+          <Specimen state='Pressed'>
+            <Button data-force='press' variant='text'>
+              Select
+            </Button>
+          </Specimen>
+          <Specimen state='Disabled'>
+            <Button data-sample='text-disabled' disabled variant='text'>
+              Select
+            </Button>
+          </Specimen>
+          <Specimen state='With icon'>
+            <Button variant='text' icon={<ChevronRight className='order-last size-4' />}>
+              See all
+            </Button>
+          </Specimen>
+          <Specimen state='Long label'>
+            <Button variant='text'>Clear the search and every filter on this page</Button>
+          </Specimen>
+        </Specimens>
+      </Chapter>
+
+      <Chapter id='icon-buttons' title='Icon buttons'>
+        <Specimens>
+          <Specimen state='Default'>
+            <IconButton data-sample='icon' label='Search' icon={<Search />} />
+          </Specimen>
+          <Specimen state='Hover'>
+            <IconButton
+              data-sample='icon-hover'
+              data-force='hover'
+              label='Search'
+              icon={<Search />}
+            />
+          </Specimen>
+          <Specimen state='Focus'>
+            <IconButton data-sample='icon-focus' data-force='focus' label='Close' icon={<X />} />
+          </Specimen>
+          <Specimen state='Pressed'>
+            <IconButton data-force='press' label='Close' icon={<X />} />
+          </Specimen>
+          <Specimen state='Disabled'>
+            <IconButton disabled label='Close' icon={<X />} />
+          </Specimen>
+        </Specimens>
+      </Chapter>
+
+      <Chapter id='badges' title='Badges'>
+        <Specimens>
+          <Specimen state='Action'>
+            <Badge data-sample='badge'>12 uncategorized</Badge>
+          </Specimen>
+          <Specimen state='Neutral'>
+            <Badge data-sample='badge-neutral' tone='neutral'>
+              Hidden
+            </Badge>
+          </Specimen>
+          <Specimen state='Count'>
+            <Badge>3</Badge>
+          </Specimen>
+          <Specimen state='Long text'>
+            <Badge tone='neutral'>{UNBROKEN}</Badge>
+          </Specimen>
+        </Specimens>
+      </Chapter>
+
+      <Chapter id='cards' title='Cards'>
+        <Specimens>
+          <Specimen state='With an action'>
+            <Card
+              data-sample='card'
+              title='Example Bank needs you to log in again'
+              detail='Transactions after 12 June are missing until you do.'
+              action={<Button variant='text'>Reconnect</Button>}
+            />
+          </Specimen>
+          <Specimen state='Title only'>
+            <Card
+              title='Install Wisp on this phone'
+              action={<Button variant='text'>Install</Button>}
+            />
+          </Specimen>
+          <Specimen state='Long text'>
+            <Card
+              title={LONG_NAME}
+              detail={UNBROKEN}
+              action={<Button variant='text'>Reconnect</Button>}
+            />
+          </Specimen>
+        </Specimens>
+      </Chapter>
+
+      <Chapter id='rows' title='Rows'>
+        <div className='grid gap-x-12 wide:grid-cols-2'>
+          <Specimen state='Default'>
+            <Row
+              data-sample='row'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Hover'>
+            <Row
+              data-sample='row-hover'
+              data-force='hover'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Focus'>
+            <Row
+              data-sample='row-focus'
+              data-force='focus'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Pressed'>
+            <Row
+              data-sample='row-press'
+              data-force='press'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Open'>
+            <Row
+              data-sample='row-selected'
+              selected
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Open, hover'>
+            <Row
+              data-sample='row-selected-hover'
+              data-force='hover'
+              selected
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Money in, toned mark'>
+            <Row
+              data-sample='row-incoming'
+              leading={
+                <Mark data-sample='mark-tone' tone='var(--color-positive)' icon={<Inbox />} />
+              }
+              title='Example Employer'
+              detail='Income · 25 Jun'
+              value='+€2,826.01'
+              incoming
+            />
+          </Specimen>
+          <Specimen state='No second line'>
+            <Row leading={<Mark icon={<TrainFront />} />} title='City Transit' value='−€3.44' />
+          </Specimen>
+          <Specimen state='Long text'>
+            <Row
+              data-sample='row-long'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title={LONG_NAME}
+              detail={UNBROKEN}
+              value='−€1,234,567.89'
+            />
+          </Specimen>
+        </div>
+      </Chapter>
+
+      <Chapter id='loading' title='Loading'>
+        <div data-sample='bones' className='wide:w-1/2'>
+          <RowBones count={3} />
+        </div>
+      </Chapter>
+
+      <Chapter id='empty' title='Empty and no matches'>
+        <Specimens>
+          <Specimen state='No matches'>
+            <div data-sample='empty'>
+              <EmptyState
+                icon={<Search />}
+                title='No matches'
+                detail='Try a merchant, note or exact amount.'
+                action={<Button variant='text'>Clear search and filters</Button>}
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Nothing yet'>
+            <EmptyState
+              icon={<Inbox />}
+              title='No transactions yet'
+              detail='Import a statement file to see them here.'
+            />
+          </Specimen>
+          <Specimen state='Long text'>
+            <EmptyState icon={<Search />} title={UNBROKEN} detail={LONG_NAME} />
+          </Specimen>
+        </Specimens>
+      </Chapter>
+    </div>
+  );
+}

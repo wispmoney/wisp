@@ -169,13 +169,69 @@ const tokens = {
   },
 };
 
+const INDEX_CSS = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+const namesIn = (css, kind) =>
+  new Set(
+    css.matchAll(new RegExp(`^\\s*--${kind}-([a-z][a-z0-9-]*):`, 'gm')).map((match) => match[1]),
+  );
+// Wisp's design values sit in `@theme static`; every other colour, type style and corner belongs to screens that
+// aren't rebuilt yet.
+const DESIGN_VALUES = INDEX_CSS.slice(INDEX_CSS.indexOf('@theme static {')).split(/^}$/m)[0];
+const older = (kind) => {
+  const current = namesIn(DESIGN_VALUES, kind);
+  return new Set([...namesIn(INDEX_CSS, kind)].filter((name) => !current.has(name)));
+};
+const OLDER_COLOURS = older('color');
+const OLDER_TEXT = older('text');
+const OLDER_RADII = new Set(['sm', 'md', 'lg']);
+const COLOUR_PREFIX = new RegExp(`^(?:text|${COLOUR.join('|')})-(.+?)(?:/[\\d.]+)?$`);
+
+function olderValue(utility) {
+  if (utility === 'font-sans') return true;
+  const radius = utility.match(/^rounded(?:-[a-z]{1,2})?-(\w+)$/);
+  if (radius && OLDER_RADII.has(radius[1])) return true;
+  const text = utility.match(/^text-([a-z-]+)$/);
+  if (text && OLDER_TEXT.has(text[1])) return true;
+  const colour = utility.match(COLOUR_PREFIX);
+  return !!colour && OLDER_COLOURS.has(colour[1]);
+}
+
+/** @type {import('eslint').Rule.RuleModule} */
+const values = {
+  meta: {
+    type: 'problem',
+    docs: {description: 'Rebuilt components use only Wisp’s design values (DESIGN.md).'},
+    schema: [],
+    messages: {
+      older:
+        "'{{value}}' is an older value, kept for screens not rebuilt yet: use a design value from `@theme static` in index.css.",
+    },
+  },
+  create(context) {
+    function check(node, text) {
+      for (const token of text.split(/\s+/))
+        if (token && olderValue(utilityOf(token)))
+          context.report({node, messageId: 'older', data: {value: token}});
+    }
+    return {
+      Literal(node) {
+        if (typeof node.value !== 'string') return;
+        const parent = node.parent;
+        if (parent?.type === 'ImportDeclaration' || parent?.type?.startsWith('Export')) return;
+        check(node, node.value);
+      },
+      TemplateElement(node) {
+        check(node, node.value.cooked ?? node.value.raw);
+      },
+    };
+  },
+};
+
 const TEXT_NOT_COLOUR = new Set([
   ...['xs', 'sm', 'base', 'lg', 'xl', ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${n}xl`)],
   ...['left', 'center', 'right', 'justify', 'start', 'end'],
   ...['wrap', 'nowrap', 'balance', 'pretty', 'ellipsis', 'clip'],
-  ...readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
-    .matchAll(/^\s*--text-([a-z-]+):/gm)
-    .map((match) => match[1]),
+  ...INDEX_CSS.matchAll(/^\s*--text-([a-z-]+):/gm).map((match) => match[1]),
 ]);
 
 function isTextColour(utility) {
@@ -222,7 +278,7 @@ const bans = {
     schema: [],
     messages: {
       focusRing:
-        "Focus ring '{{value}}': mark focus with an outline (`outline-2 outline-offset-2 outline-ring`).",
+        "Focus ring '{{value}}': mark focus with the named outline (`focus-visible:focus-outline`).",
       destructiveText:
         "Text colour '{{value}}' on a destructive fill: keep the variant's own label colour.",
       blur: "Backdrop blur '{{value}}': surfaces are flat tonal layers.",
@@ -310,4 +366,4 @@ const exceptions = {
   },
 };
 
-export default {rules: {tokens, exceptions, bans}};
+export default {rules: {tokens, exceptions, bans, values}};

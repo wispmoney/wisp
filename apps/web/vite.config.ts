@@ -5,6 +5,7 @@ import {type Plugin, defineConfig, loadEnv} from 'vite';
 
 import {PWA_ICONS} from './config/app-icons';
 import {browserTargets} from './config/browser-targets';
+import {fontLicencesPlugin} from './config/font-licences';
 import {offlineShellPlugin} from './config/offline-shell';
 
 function pwaManifestPlugin(basePath: string): Plugin {
@@ -53,6 +54,7 @@ export default defineConfig(({mode}) => {
       react(),
       pwaManifestPlugin(basePath),
       offlineShellPlugin(basePath),
+      fontLicencesPlugin(),
     ],
     // Hidden: the production image uploads the maps to the error tracker and serves none of them.
     build: {target: browserTargets(), sourcemap: 'hidden'},

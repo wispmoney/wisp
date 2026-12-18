@@ -9,7 +9,7 @@ How frontend code is written: rules the code follows but does not state. What sc
 - Every colour, size, space, corner, shadow and duration is a named value from `src/index.css`.
 - A component arrives with all its states on the catalogue page and its expected measurements, in the same change.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
-- Until Base UI, a named value or the catalogue page is in the code, the first change that needs it adds it.
+- Until Base UI or a named value is in the code, the first change that needs it adds it.
 - Parts in `src/components/ui` built on Radix, vaul, cmdk or sonner serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps are under "Older parts" below.
 
 ## Feedback: one message per event

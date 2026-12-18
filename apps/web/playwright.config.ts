@@ -38,6 +38,10 @@ if (!ownStack) {
 const appUrl = new URL(process.env.VITE_APP_URL!);
 // URL drops a scheme's default port, so http://localhost:80 has an empty port.
 const previewPort = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
+// The catalogue is served by Vite's development server, never by the production build, on a port of its own next to
+// the preview's.
+const catalogueUrl = `http://localhost:${Number(previewPort) + 1000}`;
+const catalogueSpecs = 'catalogue/**/*.spec.ts';
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
 const everyPageSpec = 'e2e/accessibility/every-page.spec.ts';
 /** Sign-up and confirm, first import, Home, Transactions and Settings › Security, which run axe and also run in Firefox. */
@@ -51,12 +55,19 @@ const mainFlowSpecs = [
 ];
 
 export default defineConfig({
-  webServer: {
-    // No `tsc -b` here: CI's Web build job typechecks, and Vite ignores types.
-    command: `npx tsr generate && npx vite build && npx vite preview --port ${previewPort} --strictPort`,
-    url: appUrl.href,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      // No `tsc -b` here: CI's Web build job typechecks, and Vite ignores types.
+      command: `npx tsr generate && npx vite build && npx vite preview --port ${previewPort} --strictPort`,
+      url: appUrl.href,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: `npx vite --port ${Number(previewPort) + 1000} --strictPort`,
+      url: `${catalogueUrl}/catalogue.html`,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
   testDir: './test',
   timeout: 10000,
   fullyParallel: false,
@@ -74,9 +85,14 @@ export default defineConfig({
       testMatch: 'auth.setup.ts',
     },
     {
+      name: 'catalogue',
+      testMatch: catalogueSpecs,
+      use: {...devices['Desktop Chrome'], baseURL: catalogueUrl},
+    },
+    {
       name: 'chromium',
       // The headless shell never restores pages from the back-forward cache.
-      testIgnore: backForwardCacheSpec,
+      testIgnore: [backForwardCacheSpec, catalogueSpecs],
       use: {...devices['Desktop Chrome']},
       dependencies: ['setup'],
     },
@@ -103,6 +119,7 @@ export default defineConfig({
       name: 'webkit',
       testIgnore: [
         everyPageSpec,
+        catalogueSpecs,
         // Saved-app specs need the service worker, which this project blocks.
         'e2e/home/offline.spec.ts',
         'e2e/auth/network-resilience.spec.ts',

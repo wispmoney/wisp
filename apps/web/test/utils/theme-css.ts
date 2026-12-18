@@ -7,7 +7,8 @@ export const css = readFileSync(new URL('../../src/index.css', import.meta.url),
 
 export type Theme = 'light' | 'dark';
 
-function declarations(name: string) {
+/** Declarations in the blocks `name`, directly inside `media` when given, else outside any media query. */
+function declarations(name: string, media?: string) {
   const found = new Map<string, string>();
   const stack: string[] = [];
   let text = '';
@@ -20,7 +21,11 @@ function declarations(name: string) {
       text = '';
     } else if (char === ';') {
       const match = text.trim().match(/^(--[\w-]+\*?)\s*:\s*([\s\S]+)$/);
-      if (match && stack[stack.length - 1] === name) found.set(match[1], match[2].trim());
+      const inMedia = stack.filter((block) => block.startsWith('@media'));
+      const where = media
+        ? inMedia.length === 1 && stack[stack.length - 2] === media
+        : !inMedia.length;
+      if (match && stack[stack.length - 1] === name && where) found.set(match[1], match[2].trim());
       text = '';
     } else {
       text += char;
@@ -34,6 +39,51 @@ export const blocks = {
   root: declarations(':root'),
   dark: declarations('.dark'),
 };
+
+const WIDE = '@media (width >= 1000px)';
+/** Wisp's design values: the phone and light theme in `@theme static`, then what the dark theme and 1000px change. */
+export const designBlocks = {
+  values: declarations('@theme static'),
+  wide: declarations(':root', WIDE),
+  dark: declarations('.dark'),
+  darkWide: declarations('.dark', WIDE),
+};
+
+export type Context = {theme: Theme; wide: boolean};
+
+function designLookup(property: string, {theme, wide}: Context) {
+  const layers = [
+    wide && theme === 'dark' ? designBlocks.darkWide : undefined,
+    theme === 'dark' ? designBlocks.dark : undefined,
+    wide ? designBlocks.wide : undefined,
+    designBlocks.values,
+  ];
+  for (const layer of layers) {
+    const value = layer?.get(property);
+    if (value !== undefined) return value;
+  }
+  throw new Error(`${property} is not a design value`);
+}
+
+const channelsOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** A design colour as the browser resolves it in a context, `color-mix(in srgb, …)` included, as `#rrggbb`. */
+export function designColour(name: string, context: Context): string {
+  const value = designLookup(`--color-${name}`, context);
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+  const reference = value.match(/^var\(--color-([\w-]+)\)$/);
+  if (reference) return designColour(reference[1], context);
+  const mix = value.match(
+    /^color-mix\(in srgb, var\(--color-([\w-]+)\) ([\d.]+)%, var\(--color-([\w-]+)\)\)$/,
+  );
+  if (!mix) throw new Error(`--color-${name} is "${value}", not a colour this test reads`);
+  const share = Number(mix[2]) / 100;
+  const [top, below] = [mix[1], mix[3]].map((other) => channelsOf(designColour(other, context)));
+  return `#${top
+    .map((channel, i) => Math.round(channel * share + below[i] * (1 - share)))
+    .map((channel) => channel.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
 
 export function lookup(property: string, theme: Theme) {
   return (

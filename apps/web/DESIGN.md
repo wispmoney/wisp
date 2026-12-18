@@ -3,10 +3,10 @@
 Why Wisp looks and behaves as it does, for anyone who changes a screen. It holds reasons and rules, not numbers:
 
 - **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
-- **Components** live in code, each shown in every state on the catalogue page, a development-only page of the app.
-- **Expected measurements** are browser tests that compare both with what the browser draws.
+- **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
+- **Expected measurements** (`test/catalogue`) are browser tests that compare both with what the browser draws, at phone and desktop width in both themes.
 
-Until a value, a component or the catalogue page named here exists in code, follow this doc and add it with the first change that needs it. A screen that isn't built from these yet keeps its old components until it is rebuilt.
+Until a value or a component named here exists in code, follow this doc and add it with the first change that needs it. A screen that isn't built from these yet keeps its old components until it is rebuilt.
 
 ## The idea
 
@@ -105,6 +105,7 @@ Few. A sentence stays only if it helps someone choose, understand a consequence 
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes and custom focus rings in components. An exception is a disable comment with its reason.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes and custom focus rings in components, and keeps the older colours, type styles and corners out of rebuilt components. An exception is a disable comment with its reason.
 - Browser tests check sizes, spacing, type and colours, sideways overflow, contrast and accessibility.
 - A deliberate change updates the value, the component, the catalogue and the expected measurement together.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Its measurements run in the `catalogue` Playwright project, `npx playwright test --project=catalogue`, against a development server on the preview's port plus 1000. Elements marked `data-force` draw hover, focus or press without the pointer.

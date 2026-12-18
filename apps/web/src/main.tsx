@@ -1,4 +1,6 @@
+import '@fontsource-variable/geist';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/newsreader/opsz.css';
 import {onlineManager} from '@tanstack/react-query';
 import {PersistQueryClientProvider} from '@tanstack/react-query-persist-client';
 import {isModuleNotFoundError} from '@tanstack/router-core';
