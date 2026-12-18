@@ -93,6 +93,7 @@ const BANK_IMPORT_ROW_ADDED = 'You already added one of these rows.';
 const FILE_IDENTIFICATION_PREFIX = 'file:';
 const PREVIEW_ROWS_PER_FILE = 2;
 const MAX_PREVIEW_ROWS = 10;
+// docs/file-import.md, "Which account": where these values come from.
 export const UNCONFIRMED_TARGET_MIN_OVERLAP_ROWS = 5;
 export const UNCONFIRMED_TARGET_MIN_MATCH_SHARE = {numerator: 1, denominator: 2} as const;
 
@@ -124,7 +125,8 @@ export type AccountRows = {
 	closingBalance: StatementBalance | null;
 };
 
-const FORMAT_ORDER: readonly StatementFormat[] = [
+// docs/file-import.md, "Matching": why formats meet in this order.
+const FORMAT_MATCH_ORDER: readonly StatementFormat[] = [
 	'camt053',
 	'mt940',
 	'abnAmroTxt',
@@ -516,8 +518,8 @@ export class BankImportService {
 			async (write) => {
 				const {manager, fileConnection: lockedFileConnection} = write;
 				const fileConnection = lockedFileConnection?.id === fileConnectionId ? lockedFileConnection : null;
-				const {record} = await this.lockImport(write, ownerId, owned, recordedUnderFiles);
-				await refuseMovedAccounts(manager, ownerId, ownedAccounts);
+				const {record} = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
+				await refuseAccountsMovedSinceRead(manager, ownerId, ownedAccounts);
 				await manager.query(
 					`DELETE FROM "bank_transactions" bank_transaction
 					USING "bank_accounts" bank_account, "bank_connections" connection
@@ -669,11 +671,11 @@ export class BankImportService {
 			},
 			async (write) => {
 				const {manager, fileConnection} = write;
-				const {record} = await this.lockImport(write, ownerId, owned, recordedUnderFiles);
+				const {record} = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 				if (toFiles && fileConnection?.id !== connection.id) {
 					throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
 				}
-				await refuseMovedAccounts(manager, ownerId, [account]);
+				await refuseAccountsMovedSinceRead(manager, ownerId, [account]);
 				const rows = manager.getRepository(BankImportDoubtfulRow);
 				const current = await rows.findOne({where: {id: doubtful.id}, lock: {mode: 'pessimistic_write'}});
 				if (!current) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
@@ -797,11 +799,11 @@ export class BankImportService {
 			},
 			async (write) => {
 				const {manager, fileConnection} = write;
-				const {record} = await this.lockImport(write, ownerId, owned, recordedUnderFiles);
+				const {record} = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 				if (fileConnectionId && fileConnection?.id !== fileConnectionId) {
 					throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
 				}
-				await refuseMovedAccounts(manager, ownerId, accounts);
+				await refuseAccountsMovedSinceRead(manager, ownerId, accounts);
 				const rows = manager.getRepository(BankImportDoubtfulRow);
 				const current = await rows.find({
 					where: {id: In(ids), importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS])},
@@ -1363,7 +1365,8 @@ export class BankImportService {
 		});
 	}
 
-	private async lockImport(
+	// docs/banking-invariants.md, "Connection removal and sync coordination": the lock order.
+	private async lockConnectionThenImport(
 		{manager, fileConnection}: AccountHistoryWrite,
 		ownerId: Account['id'],
 		owned: BankImport,
@@ -1439,7 +1442,8 @@ function recordSyncLease(owned: BankImport, recordedUnderFiles: boolean): BankCo
 	return recordedUnderFiles ? [] : [owned.bankConnectionId];
 }
 
-async function refuseMovedAccounts(
+// docs/banking-invariants.md, "Connection removal and sync coordination": why a moved account refuses the write.
+async function refuseAccountsMovedSinceRead(
 	manager: EntityManager,
 	ownerId: Account['id'],
 	accounts: readonly BankAccount[],
@@ -1523,7 +1527,7 @@ export function groupByAccount(
 	return [...groups.values()].map(({parts, ...account}) => {
 		parts.sort(
 			(left, right) =>
-				FORMAT_ORDER.indexOf(left.format) - FORMAT_ORDER.indexOf(right.format) ||
+				FORMAT_MATCH_ORDER.indexOf(left.format) - FORMAT_MATCH_ORDER.indexOf(right.format) ||
 				(left.layout ?? '').localeCompare(right.layout ?? ''),
 		);
 		const joined = parts.map(({statements: partStatements}) => joinStatements(partStatements));

@@ -17,7 +17,7 @@ How `src/app/modules/file-import/` brings a bank's export files into the same ta
 
 A statement goes, in this order, to the account the user chose, else the synced account with the file's IBAN and currency (or the one whose IBAN holds the statement's bank code and account number), else an "Imported files" account of that bank and currency, created when needed. A file that names no account goes by bank (any spelling) and currency, to an active account when one fits, including one without an IBAN whose bank is known: the user's, else the first import's that named one. Wisp's own export names an account without an IBAN in its Account column, so each such account imports as its own; its formula-guard apostrophes are taken off as it is read.
 
-Such a guessed account (found by bank and currency, by bank code and account number, or by an IBAN a model-proposed saved layout read) must look like the statement before anything is written (`isTargetConfirmed`): once enough rows of one format (the one with the most) fall within the days the account stores, the plain ladder must match at least half of them, else the drop is refused with `target_account_unconfirmed`. Two fitting synced accounts refuse it with `ambiguous_target_account`. A built-in reader's or layout's IBAN is trusted unchecked, and a statement the user placed is not checked again. Choosing a new account picks the imported-files account of that bank and currency, so later drops of that bank's files find it again.
+Such a guessed account (found by bank and currency, by bank code and account number, or by an IBAN a model-proposed saved layout read) must look like the statement before anything is written (`isTargetConfirmed`): once enough rows of one format (the one with the most) fall within the days the account stores, the plain ladder must match at least half of them, else the drop is refused with `target_account_unconfirmed`. On real exports under 3% of those rows matched by coincidence on the wrong account and over 99% on the right one; the minimum overlap is a chosen value. Two fitting synced accounts refuse it with `ambiguous_target_account`. A built-in reader's or layout's IBAN is trusted unchecked, and a statement the user placed is not checked again. Choosing a new account picks the imported-files account of that bank and currency, so later drops of that bank's files find it again.
 
 ## Matching
 
@@ -25,12 +25,14 @@ The ladder is in `src/app/modules/banking/bank-transaction-matcher.ts`. Traps it
 
 - **References lie.** Banks write transaction-type codes, card schemes, daily counters and placeholders (`NONREF`, `NOTPROVIDED`) in the reference field, so a reference counts only when no other row of its own source among the rows compared carries it. A reference matches only within 3 days, because monthly and weekly payments reuse theirs. The date steps never pair rows with two differing references; a row whose only nearby candidate has another reference is doubtful.
 - **Two numbering schemes.** A file can number its statements in another scheme than sync's, so no file reference ever equals a synced one (`matchWithReferenceFallback`). When enough probed rows show this, sync's references are set aside for that account and format: the ladder takes only unique candidates, and same-day look-alike groups of equal size pair by most similar counterparty and description (`pairLookAlikeGroups`); unequal groups stay doubtful. This runs only on a synced account the statement names or the user chose. Each imported row records its statement's numbering (`statementNumbering`), so on an imported-files account found by an IBAN a built-in reader read, the same fallback runs between statements of different numberings, after fewer probed rows; an account found by bank and currency, or through a learned layout, uses the plain ladder (`matchingOf`).
+- Within one drop, each format's rows meet the rows earlier formats in `FORMAT_MATCH_ORDER` added, so a payment exported in several formats imports once.
 - Otherwise the plain ladder holds another account's statement rather than taking it as present. What the ladder cannot decide becomes a doubtful row.
 
 ## Final days and writing
 
 - On a day bank sync is final for (`finalSyncDays`), a row the ladder did not match, new or doubtful, is a payment sync never sent: it is neither added nor asked about (`src/app/modules/file-import/never-sent-rows.ts`). It is kept on the import as a `not_in_bank` row and listed under `GET /bank-imports/:importId/never-sent-rows`, where the user adds rows one by one or a group at a time (all or none per request).
 - New rows get `importId` and are written through `addFileRows` (account-history writer). The import record, its rows and its doubtful and never-sent rows share one all-or-nothing transaction, under its synced connections' leases or the imported-files connection's lock. After the commit the derived-data refresh runs over all history (`banking-invariants.md`).
+- An import covers each account it wrote through that account's day in `accountLastDays`; an import with none there covers every account through its `dateTo`, and one with some gives an account without a day none.
 
 **Preview** (`POST /bank-imports/preview`) runs the upload's checks, refusals and account choice (`planDrop`), writing nothing but a refusal's layout miss. Per account it runs the import's own ladder twice (`previewCounts`): as if the account were empty, and against its stored rows and final days. Neither takes the import's locks, so a sync in between can change what the import's summary counts.
 
@@ -40,6 +42,7 @@ Removing an import (`DELETE /bank-imports/:id`) deletes the rows it inserted (ne
 
 ## Imported rows and later syncs
 
+- `ImportedRowRecordsService` registers itself as it is constructed, before any lifecycle hook starts the queue workers whose syncs use it.
 - **Takeover.** On an account holding imported rows, booked sync rows first run the ladder against them, roles swapped, so the synced copy replaces the imported one. Two indistinguishable rows of one day may swap; nothing is added or lost. A booked row continuing a stored pending payment takes over nothing: an imported look-alike gets a question instead (`adoptImportedTwins`). Only on a day outside sync coverage does an unmatched imported look-alike get a question on its import (Check in the web): the same payment deletes the imported row after moving its manual category and own-transfer override to the synced row, where that row has none of its own; different payments keep both. Inside coverage nothing is asked: the day becomes final and the sweep settles it.
 - **Sweep** (`sweepImportedRows`). An imported row sync proves absent on a final day is removed, but its snapshot and the user's edits stay on its import as `removed_by_sync`, so it can be added back; the edits also move to the closest synced look-alike that has none of its own (`pickCarryTargets`). Never removed: rows this write took over, and a row the user added as a payment of its own, from a question or the never-sent list (the `resolvedTransactionId` of a `new` resolution). An existing row a question was answered as a duplicate of is not protected.
 
@@ -55,7 +58,7 @@ An imported-files account's balance is an anchor plus the rows booked after the 
 
 ## The column mapper
 
-For a table no reader claims, one Anthropic API call with no tools and a fixed answer schema proposes a layout (`src/app/modules/file-import/mapper/layout-mapper.ts`). A proposal that does not validate or read the whole file is never offered. Every billed reply writes a usage record under the uploader's account, as categorization's calls do (`docs/categorization.md` § Calls and failure handling).
+For a table no reader claims, one Anthropic API call with no tools and a fixed answer schema proposes a layout (`src/app/modules/file-import/mapper/layout-mapper.ts`). `MAX_MAPPER_INPUT_BYTES` leaves room over measured requests: the largest synthetic export sends under 3 KB, a 26-column table of longest masked cells about 15 KB. A proposal that does not validate or read the whole file is never offered. Every billed reply writes a usage record under the uploader's account, as categorization's calls do (`docs/categorization.md` § Calls and failure handling).
 
 Before any call, a table with lines above or below it that look like rows (cells like values, or a last row cut short) is refused with `layout_not_mappable`: a layout skipping them would silently drop rows. A line with a word where rows hold dates (a total) is none, unless it means pending or replaces a workbook's day number beside another date. Reading a workbook also refuses skipped lines with booking dates. Saved layouts that would skip rows are passed over.
 
@@ -76,7 +79,7 @@ Proposals and saved layouts are limited per user. Proposals store the header and
 
 ## Refusals
 
-Every refusal is a typed code (`src/app/modules/file-import/bank-import-refusal.exception.ts`, mirrored in `@wisp/contracts`) and the web has copy for each (`apps/web/src/features/file-import/utils/refusal-copy.ts`). The parse child can only reach the codes in `PARSE_REFUSAL_CODES`.
+Every refusal is a typed code (`src/app/modules/file-import/bank-import-refusal.exception.ts`, mirrored in `@wisp/contracts`) and the web has copy for each (`apps/web/src/features/file-import/utils/refusal-copy.ts`). The parse child can only reach the codes in `PARSE_REFUSAL_CODES`. `mapper_limit_reached` answers 422, not 429, because the web reads every 429 as the API's general rate limit.
 
 ## Running time
 

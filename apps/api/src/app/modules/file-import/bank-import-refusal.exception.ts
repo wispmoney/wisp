@@ -28,6 +28,7 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 		status: HttpStatus.SERVICE_UNAVAILABLE,
 		message: "Wisp can't work out file columns right now. This file isn't supported yet.",
 	},
+	// docs/file-import.md, "Refusals": why 422, not 429.
 	mapper_limit_reached: {
 		status: HttpStatus.UNPROCESSABLE_ENTITY,
 		message: 'Wisp has worked out the columns of 5 files in the last 24 hours. Try again later.',

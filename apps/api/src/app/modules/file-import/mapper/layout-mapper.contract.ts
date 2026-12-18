@@ -99,6 +99,7 @@ export const LAYOUT_ANSWER_JSON_SCHEMA = strictObject({
 	account: {anyOf: [strictObject({column: integer}), strictObject({line: integer}), {type: 'null'}]},
 });
 
+// docs/file-import.md, "The column mapper": how the request limit was sized.
 export const MAX_MAPPER_INPUT_BYTES = 32 * 1024;
 
 export type LayoutMapperInput = {
