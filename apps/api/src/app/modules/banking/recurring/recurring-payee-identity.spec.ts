@@ -30,7 +30,6 @@ function row(overrides: Partial<RecurringEvidence> = {}): RecurringEvidence {
 	};
 }
 
-/** A SEPA debit naming the payee in its structured record, with a shared creditor and mandate. */
 function sepaDebit(name: string, overrides: Partial<RecurringEvidence> = {}): RecurringEvidence {
 	return row({
 		counterpartyName: name,
@@ -39,7 +38,6 @@ function sepaDebit(name: string, overrides: Partial<RecurringEvidence> = {}): Re
 	});
 }
 
-/** A payment to a person identified as one, whose SEPA record also names `name`. */
 function personNaming(name: string): RecurringEvidence {
 	return sepaDebit(name, {bankAccountId: 'account-2', counterpartyName: 'Alex Example', merchantKind: 'PERSON'});
 }

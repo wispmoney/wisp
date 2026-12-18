@@ -17,19 +17,13 @@ import {parseMerchantKey} from '../categorization/bank-transaction-merchant-key'
 import {divideRounded, formatCents, medianCents} from '../summary/bank-transaction-summary';
 import {isOrdinaryRetailCategory} from './recurring-series-eligibility';
 
-/** One settled, non-internal payment with a merchant identity; amounts are positive magnitudes in cents. */
 export type RecurringCandidate = {
 	id: string;
 	bankAccountId: string;
 	date: string;
 	merchantKey: string;
-	/**
-	 * Payee identity inferred from bank evidence when it spans several merchant keys or bank accounts; the stored
-	 * transaction merchant key remains unchanged.
-	 */
 	recurringPayeeKey?: string;
 	personTransfer?: boolean;
-	/** Valid recipient identifiers retained from bank fields and structured text; never used as a name alias. */
 	recipientIbans?: readonly string[];
 	sourceMerchantKey?: string;
 	currency: string;
@@ -41,22 +35,16 @@ export type RecurringCandidate = {
 
 export type UndatedRecurringSeries = {
 	key: string;
-	/** The payee the series is grouped under; may differ from the merchant key stored on its transactions. */
 	merchantKey: string;
 	name: string;
 	direction: RecurringSeriesDirection;
 	cadence: RecurringCadence;
 	amountKind: RecurringAmountKind;
 	currency: string;
-	/**
-	 * Fixed: the latest payment, or the price before it while the latest payment is a one-off spike. Variable: the
-	 * median of the recent payments.
-	 */
 	typicalAmount: string;
 	latestAmount: string;
 	usualMonthlyEquivalent: bigint | null;
 	usualBaseAmount: bigint | null;
-	/** A variable monthly bill's cost in the month its latest payment was made: that payment. Null otherwise. */
 	paidMonthlyEquivalent: bigint | null;
 	amountRange: RecurringAmountRange | null;
 	recentPayments: RecurringPayment[];
@@ -66,28 +54,19 @@ export type UndatedRecurringSeries = {
 	firstDate: string;
 	lastDate: string;
 	nextExpectedDate: string;
-	/**
-	 * A calendar rhythm's day of the month, before it is clamped to a shorter month: what a payment's month is counted
-	 * from. Null for a weekly or four-weekly rhythm.
-	 */
 	anchorDay: number | null;
 	priceChange: RecurringPriceChange | null;
 	priceHistory: PriceRun[] | null;
 	category: BankTransactionCategory | null;
-	/** The payments the billing day and next date are taken from, when not all of them: the current source's. */
 	calendarTransactionIds?: string[];
-	/** The payments a variable amount is taken from, when not all of them: the current name's or source's. */
 	priceTransactionIds?: string[];
 };
 
-/** `firstAmount` is what the run's first payment cost, which later drift inside it leaves alone. */
 export type PriceRun = RecurringPriceRun & {firstAmount: string};
 
-/** A detected history rendered on one date; never stored as the recognition result. */
 export type DetectedRecurringSeries = UndatedRecurringSeries & {
 	status: RecurringSeriesStatus;
 	flags: RecurringSeriesFlag[];
-	/** This month's actual cost for a varying monthly bill, otherwise its usual monthly cost. */
 	monthlyEquivalent: bigint | null;
 };
 
@@ -99,7 +78,6 @@ type CadenceRule = {
 	months: number;
 	monthlyRatio: readonly [bigint, bigint];
 	minCount: number;
-	/** Variable amounts at a weekly rhythm are mostly groceries, not bills; `variableAllowed` lets weekly pay vary. */
 	allowsVariable: boolean;
 };
 
@@ -144,7 +122,6 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		minCount: 3,
 		allowsVariable: true,
 	},
-	// Two yearly payments of the same amount qualify unless both are ordinary retail; otherwise a yearly series needs three.
 	{
 		cadence: 'YEARLY',
 		medianGap: [350, 380],
@@ -157,11 +134,6 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 	},
 ];
 
-/**
- * Whether a varying amount can still be one recurring series. Transfers between people vary because they settle shared
- * costs, so only a fixed amount (rent, an allowance) recurs. Weekly pay varies with hours worked, so weekly income may
- * vary where weekly bills may not.
- */
 function variableAllowed(rule: CadenceRule, rows: readonly RecurringCandidate[], person: boolean): boolean {
 	if (person || rows.some(isPersonTransferCategory)) return false;
 	return (
@@ -170,28 +142,20 @@ function variableAllowed(rule: CadenceRule, rows: readonly RecurringCandidate[],
 	);
 }
 
-/** A missed payment or two (gaps of two or three cycles) is a skipped period, not irregularity. */
 const MAX_CYCLES_PER_GAP = 3;
 const MIN_REGULAR_GAP_SHARE = 0.75;
-/** Amounts chain into one fixed series within 15% or 2.00 of the series' latest amount. */
 const AMOUNT_TOLERANCE_PERCENT = 15n;
 const AMOUNT_TOLERANCE_CENTS = 200n;
-/** Two amounts are different prices above 5% and 0.50 apart. */
 const PRICE_CHANGE: Threshold = {percent: 5n, cents: 50n};
 const PRICE_CHANGE_SHOWN_PAYMENTS = 3;
-/** A payment over 50% and 5.00 away from the shown price is a one-off until a similar amount follows it. */
 export const SPIKE: Threshold = {percent: 50n, cents: 500n};
-/** A jump that matches one of this many payments before it is an amount already paid, not a one-off. */
 const REPEAT_LOOKBACK_PAYMENTS = 3;
 const RECENT_PAYMENTS = 6;
-/** A variable bill's latest payment is higher than usual over 10% and 5.00 above every recent payment before it. */
 const HIGHER_THAN_USUAL: Threshold = {percent: 10n, cents: 500n};
 const MIN_USUAL_PAYMENTS = 3;
 const MAX_OTHER_PAYMENTS_IN_YEARLY_SPAN = 3;
 const DAY_MS = 86_400_000;
-/** A payment may arrive this many days after its expected date; the series shows as late until then, then stops. */
 const GRACE_DAYS = 5;
-/** Middle payment days further apart than this are two billing days, not one; averaging them would fit neither. */
 const MAX_MIDDLE_SPREAD_DAYS = GRACE_DAYS;
 const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set<BankTransactionCategory>([
 	'TRANSFER_OUT',
@@ -213,7 +177,6 @@ export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRe
 	};
 }
 
-/** The earliest day a payment before the first one could have been made, had the series run already. */
 export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' | 'firstDate'>): string {
 	const {nominalDays, toleranceDays} = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
 	return addDays(entry.firstDate, -(nominalDays + toleranceDays));
@@ -234,10 +197,6 @@ export function expectedDatesThrough(entry: UndatedRecurringSeries, until: strin
 	}
 }
 
-/**
- * A calendar rhythm's payment within tolerance of one of its slots counts in that slot's month, so one paid a few days
- * early or late across a month boundary pays the month it was due in.
- */
 export function paymentMonth(
 	entry: Pick<UndatedRecurringSeries, 'cadence' | 'anchorDay' | 'nextExpectedDate'>,
 	date: string,
@@ -257,11 +216,6 @@ export function paymentMonth(
 	return (slots[0] ?? date).slice(0, 7);
 }
 
-/**
- * Finds recurring payments in one owner's history. Deterministic and side-effect free: the same rows and `today`
- * always give the same series. Results are stored per owner, so a change to these rules must bump
- * `RECURRING_DETECTION_RULES_VERSION` in the recurring series service.
- */
 export function detectRecurringSeries(
 	candidates: readonly RecurringCandidate[],
 	today: string,
@@ -277,7 +231,6 @@ export function detectUndatedRecurringSeries(candidates: readonly RecurringCandi
 	for (const candidate of candidates) {
 		const payeeKey = candidate.recurringPayeeKey ?? candidate.merchantKey;
 		if (candidate.personTransfer) personKeys.add(payeeKey);
-		// Per account: small payments to a payee from one account must not break a bill's rhythm on another.
 		const partitionKey = `${candidate.bankAccountId}\u0000${payeeKey}\u0000${candidate.currency}`;
 		const partition = partitions.get(partitionKey);
 		const row = grouped(candidate, payeeKey);
@@ -295,7 +248,6 @@ function grouped(candidate: RecurringCandidate, payeeKey: string): RecurringCand
 	return {...candidate, merchantKey: payeeKey, sourceMerchantKey: candidate.merchantKey};
 }
 
-/** Recognize a complete current naming period before older fixed coverage can erase its evidence. */
 function detectAccountPartition(
 	rows: RecurringCandidate[],
 	person: boolean,
@@ -331,12 +283,10 @@ type RecognizedPartition = {
 	amountKind: RecurringAmountKind;
 };
 
-/** Qualify billing history before unsupported introductory prices can affect cadence or coverage selection. */
 function qualifiedBillingHistory(rows: RecurringCandidate[], person: boolean): RecurringCandidate[] {
 	const firstPrice = priceRuns(rows).find((period) => matchCadence(period)?.cadence === 'FOUR_WEEKLY');
 	if (!firstPrice) return rows;
 	const priceStart = rows.indexOf(firstPrice[0]);
-	// Earlier billing can qualify before or at the joining payment without moving the trim boundary.
 	const earlierSupported = [priceStart, priceStart + 1].some((end) => {
 		const earlier = rows.slice(0, end);
 		const earlierRule = matchCadence(earlier);
@@ -367,7 +317,6 @@ function recognizePartition(rows: RecurringCandidate[], person: boolean): Recogn
 		const rule = cadenceOf(chain);
 		return rule ? [{rows: chain, rule, amountKind: 'FIXED'}] : [];
 	});
-	// Isolated payments do not count as sustained price evidence for a genuinely variable bill.
 	const fixedRows = chains.filter((chain) => cadenceOf(chain)).reduce((count, chain) => count + chain.length, 0);
 	const rule = fixedRows / rows.length < MIN_REGULAR_GAP_SHARE ? combinedRule : null;
 	const pricePartitions = (): RecognizedPartition[] => {
@@ -380,8 +329,6 @@ function recognizePartition(rows: RecurringCandidate[], person: boolean): Recogn
 		return fixed;
 	};
 	const recognized = pricePartitions();
-	// One payer on one rhythm is one stream whatever its amounts; payments outside that rhythm stay out of it.
-	// Renamed histories linked by bank evidence are reconciled by their naming periods instead.
 	const sources = new Set(rows.map(({sourceMerchantKey}) => sourceMerchantKey));
 	const renamed = sources.size > 1 || sources.has(undefined);
 	if (renamed && rows.some(({recurringPayeeKey}) => recurringPayeeKey)) return recognized;
@@ -392,10 +339,8 @@ function recognizePartition(rows: RecurringCandidate[], person: boolean): Recogn
 	if (streams.length > 1) return covered(streams) > covered(recognized) ? streams : recognized;
 	const [stream] = streams;
 	if (recognized.length === 1 && recognized[0].rows.length === stream.rows.length) {
-		// The same payments: either reading of a settled price makes the series fixed, so its price label holds.
 		return [{...recognized[0], amountKind: stream.amountKind === 'FIXED' ? 'FIXED' : recognized[0].amountKind}];
 	}
-	// A fixed price that already spans more than the stream is the better reading of this history.
 	const longerFixed = recognized.some(
 		({rows, amountKind}) => amountKind === 'FIXED' && rows.length > stream.rows.length,
 	);
@@ -408,7 +353,6 @@ function reconcileAccountSeries(
 	namingPeriod: NamingPeriodLookup,
 ): UndatedRecurringSeries[] {
 	const byId = new Map(candidates.map((row) => [row.id, row]));
-	// A stream is the account-local recognition, including every linked name and no unclassified activity.
 	const sourceStreamById = new Map<string, ReadonlySet<string>>();
 	for (const entry of series) {
 		const ids = new Set(entry.transactionIds);
@@ -430,8 +374,6 @@ function reconcileAccountSeries(
 			const whole = joinSeries(group, byId, namingPeriod);
 			if (whole) return [whole];
 
-			// An independent concurrent plan must not prevent an otherwise unique account continuation.
-			// Consider the complete compatibility component, never greedily choose one ambiguous edge.
 			const neighbours = group.map(() => [] as number[]);
 			for (let left = 0; left < group.length; left++) {
 				for (let right = left + 1; right < group.length; right++) {
@@ -458,12 +400,10 @@ function joinSeries(
 	rows.sort(byDateThenId);
 	const joined = completePartition(rows, false);
 	if (joined?.cadence === parts[0].cadence) return joined;
-	// Every member is already independently recognized. Validate continuity, not the share of old prices.
 	const rule = matchCadence(rows);
 	if (!rule || rule.cadence !== parts[0].cadence || hasRecurringOverlap(rows, rule)) return null;
 	const currentRows = namingPeriod(rows, false, rule.cadence);
 	if (!currentRows || currentRows.length === rows.length) return null;
-	// A current period can supersede older evidence, not interleave with another recognized obligation.
 	const currentIds = new Set(currentRows.map(({id}) => id));
 	if (rows.some(({id, date}) => !currentIds.has(id) && date >= currentRows[0].date)) return null;
 	const current = completePartition(currentRows, false)!;
@@ -489,7 +429,6 @@ function connectedComponents(neighbours: readonly (readonly number[])[]): number
 	return components;
 }
 
-/** Older linked identities must not move an established current price or billing-day anchor. */
 function withCurrentSourceStream(
 	entry: UndatedRecurringSeries,
 	byId: ReadonlyMap<string, RecurringCandidate>,
@@ -520,7 +459,6 @@ function currentSourceRows(
 	const recognized = (prefix: RecurringCandidate[]) => completePartition(prefix, false)?.cadence === rule.cadence;
 	const currentRows = namingPeriod(rows, false, rule.cadence);
 	if (currentRows) return currentRows.length === rows.length ? rows : currentRows;
-	// If no linked-name union qualifies, retain the exact recognized source stream, not other account activity.
 	const sourceIds = sourceStreamById.get(latest.id)!;
 	const sourceRows = rows.filter(({id}) => sourceIds.has(id));
 	return sourceRows.length !== rows.length && recognized(sourceRows) ? sourceRows : rows;
@@ -564,10 +502,6 @@ function createNamingPeriodLookup(byId: ReadonlyMap<string, RecurringCandidate>)
 	};
 }
 
-/**
- * Continue an established chronological period before reopening an older name's whole lifetime. A newer naming
- * interval may supersede it, but must include every interleaved name.
- */
 function latestNamingPeriod(
 	rows: readonly RecurringCandidate[],
 	byId: ReadonlyMap<string, RecurringCandidate>,
@@ -583,7 +517,6 @@ function latestNamingPeriod(
 		if (!firstByKey.has(key)) firstByKey.set(key, index);
 		let node = cache.get(id);
 		if (!node) {
-			// With one raw name, the only naming interval is the whole prefix. It cannot establish a later boundary.
 			let current: number | null = null;
 			if (firstByKey.size > 1) {
 				if (start !== null && start > 0 && recognized(accountRows.slice(start, index + 1))) current = start;
@@ -622,10 +555,6 @@ function isSameAmount(rows: readonly RecurringCandidate[]): boolean {
 	return rows.every(({amountCents}) => amountCents === rows[0].amountCents);
 }
 
-/**
- * Similar payments a year apart are a coincidence, not a yearly bill, when the payee is paid often in between, or
- * when a pair's exact amount is paid again between its two payments outside a yearly pair of its own.
- */
 function isBusyPayee(rows: readonly RecurringCandidate[], chain: readonly RecurringCandidate[]): boolean {
 	const first = chain[0].date;
 	const last = chain[chain.length - 1].date;
@@ -643,7 +572,6 @@ function isBusyPayee(rows: readonly RecurringCandidate[], chain: readonly Recurr
 	return repeatsPair || between.length > MAX_OTHER_PAYMENTS_IN_YEARLY_SPAN;
 }
 
-/** Splits date-ordered rows into chains of similar amounts; a price step continues its chain. */
 function chainByAmount(rows: readonly RecurringCandidate[]): RecurringCandidate[][] {
 	const chains: RecurringCandidate[][] = [];
 	for (const row of rows) {
@@ -664,7 +592,6 @@ function chainByAmount(rows: readonly RecurringCandidate[]): RecurringCandidate[
 			if (rule) {
 				const expected = toDayNumber(addCycles(prefix, rule, 1));
 				const last = best[best.length - 1];
-				// A later on-time payment disambiguates an earlier same-amount outlier in its cycle.
 				if (
 					toDayNumber(last.date) < expected - rule.toleranceDays &&
 					Math.abs(toDayNumber(row.date) - expected) <= rule.toleranceDays
@@ -679,7 +606,6 @@ function chainByAmount(rows: readonly RecurringCandidate[]): RecurringCandidate[
 	return chains;
 }
 
-/** Join only mutually unique, next-cycle price transitions; overlapping plans never become candidates. */
 function successivePriceChains(
 	chains: readonly RecurringCandidate[][],
 	cadenceOf: (rows: readonly RecurringCandidate[]) => CadenceRule | null,
@@ -704,7 +630,6 @@ function successivePriceChains(
 		}
 	}
 
-	// Count all alternatives before consuming anything, so iteration order cannot resolve an ambiguous match.
 	const consumed = new Set<number>();
 	const result: RecurringCandidate[][] = [];
 	for (let start = 0; start < chains.length; start++) {
@@ -726,7 +651,6 @@ function successivePriceChains(
 	return retainIsolatedPayments(result, chains, cadenceOf);
 }
 
-/** Keep an isolated payment only when one established stream has an empty cadence slot for it. */
 function retainIsolatedPayments(
 	groups: readonly RecurringCandidate[][],
 	chains: readonly RecurringCandidate[][],
@@ -756,9 +680,7 @@ function retainIsolatedPayments(
 	}
 	return groups.map((rows) => {
 		const owner = established.find((entry) => entry.rows === rows);
-		// Do not widen unchanged fixed chains, or choose between competing isolated payments in the same slot.
 		if (chains.includes(rows) || !owner?.additions.length) return rows;
-		// Reject only competing additions in the same cadence slot, not independent additions elsewhere.
 		const additions = owner.additions.filter((row) =>
 			owner.additions.every(
 				(other) =>
@@ -774,11 +696,6 @@ function retainIsolatedPayments(
 	});
 }
 
-/**
- * One payer's streams. Usually one: the longest rhythm, with leftovers that have no rhythm of their own. When every
- * leftover payment is a second plan at a fixed price on its own rhythm, both are streams. Any other rhythmic leftover,
- * as at a busy shop, means the payer has no single stream.
- */
 function rhythmStreams(
 	rows: readonly RecurringCandidate[],
 	cadenceOf: (rows: readonly RecurringCandidate[]) => CadenceRule | null,
@@ -808,14 +725,11 @@ function rhythmStream(
 		if (!path) continue;
 		const inPath = new Set(path);
 		const outside = rows.filter((row) => !inPath.has(row));
-		// A second charge on a stream payment's own day is billed alongside it, not a one-off.
 		const days = new Set(path.map(({date}) => date));
 		if (outside.some(({date}) => days.has(date))) continue;
 		if (alternatesPrices(path) || hasOtherCadencePrice(path, rule)) continue;
 		const amountKind = streamAmountKind(path, rule);
 		if (amountKind === 'VARIABLE' && !variableAllowed(rule, path, person)) continue;
-		// A varying bill must explain most activity during its own span, not cherry-pick a minority of purchases.
-		// With rhythmic leftovers, the caller requires every other payment to belong to a second fixed plan.
 		if (
 			amountKind === 'VARIABLE' &&
 			!rhythmicLeftovers &&
@@ -824,21 +738,15 @@ function rhythmStream(
 			const inSpan = rows.filter(({date}) => date >= path[0].date && date <= path[path.length - 1].date);
 			if (path.length * 2 <= inSpan.length) continue;
 		}
-		// Varying amounts with mixed payment purposes are separate purchases, not one bill.
 		const purposes = new Set(path.flatMap(({category}) => (category ? [category] : [])));
 		if (amountKind === 'VARIABLE' && purposes.size > 1) continue;
 		if (best && path.length <= best.rows.length) continue;
-		// Payments outside the stream with a rhythm of their own are another obligation.
 		if (!rhythmicLeftovers && CADENCE_RULES.some((other) => cadenceOf(rhythmPath(outside, other) ?? []))) continue;
 		best = {rows: [...path], rule, amountKind};
 	}
 	return best;
 }
 
-/**
- * Two plans paid in turn: a price seen once between two payments of another price, then again within a few cycles.
- * A one-off between them does not come back that soon.
- */
 function alternatesPrices(rows: readonly RecurringCandidate[]): boolean {
 	const near = (a: RecurringCandidate, b: RecurringCandidate) => nearAmount(a.amountCents, b.amountCents);
 	return rows.some(
@@ -852,7 +760,6 @@ function alternatesPrices(rows: readonly RecurringCandidate[]): boolean {
 	);
 }
 
-/** A sustained price inside the stream that keeps its own different cadence is a different obligation. */
 function hasOtherCadencePrice(rows: readonly RecurringCandidate[], rule: CadenceRule): boolean {
 	return chainByAmount(rows).some((chain) => {
 		if (chain.length < rule.minCount) return false;
@@ -861,7 +768,6 @@ function hasOtherCadencePrice(rows: readonly RecurringCandidate[], rule: Cadence
 	});
 }
 
-/** A yearly pair at two prices fails where a same-amount pair of the same length beside it can qualify. */
 function rhythmPaths(rows: readonly RecurringCandidate[], rule: CadenceRule): RecurringCandidate[][] {
 	const best = rhythmPath(rows, rule);
 	if (!best) return [];
@@ -935,10 +841,8 @@ function streamAmountKind(rows: readonly RecurringCandidate[], rule: CadenceRule
 	return settled + (changing ? current.length : 0) >= rows.length * MIN_REGULAR_GAP_SHARE ? 'FIXED' : 'VARIABLE';
 }
 
-/** Occasional extra charges can belong to one variable bill; a repeated overlapping rhythm is another obligation. */
 function hasRecurringOverlap(rows: readonly RecurringCandidate[], rule: CadenceRule): boolean {
 	const overlapping = shortGapRows(rows, rule);
-	// Use the detector's actual cadence rule on short witnesses, including a skipped cycle.
 	const followsCadence = (path: readonly RecurringCandidate[], lastIndex: number): boolean => {
 		if (matchCadence(path)?.cadence === rule.cadence) return true;
 		if (path.length >= rule.minCount + 1) return false;
@@ -964,13 +868,11 @@ function shortGapRows(rows: readonly RecurringCandidate[], rule: CadenceRule): R
 	);
 }
 
-/** Sustained sequential prices are one fixed obligation; isolated amounts do not establish a new price. */
 function latestPricePeriod(
 	rows: readonly RecurringCandidate[],
 	chains: readonly RecurringCandidate[][],
 	rule: CadenceRule,
 ): RecurringCandidate[] | null {
-	// A short gap means two obligations in one cycle, not a price change (even if the median rhythm still fits).
 	if (hasOverlappingCycles(rows, rule)) return null;
 	const chainOf = new Map<RecurringCandidate, RecurringCandidate[]>();
 	for (const chain of chains) {
@@ -986,7 +888,6 @@ function latestPricePeriod(
 		previous = chain;
 	}
 	const sustained = periods.filter((period) => period.length >= rule.minCount);
-	// Short interleavings of independently cadenced prices are ambiguous, not isolated prorations.
 	if (
 		periods.some(
 			(period) =>
@@ -1038,7 +939,6 @@ function matchCadence(rows: readonly RecurringCandidate[]): CadenceRule | null {
 	const matches = matchingCadences(rows);
 	if (matches.length < 2) return matches[0] ?? null;
 	const days = rows.map((row) => toDayNumber(row.date));
-	// Keep a calendar-compatible history monthly unless the bank dates prove an exact fixed-day phase.
 	const scored = matches.map((rule) => ({rule, distances: cadenceDistances(rows, days, rule)}));
 	const monthly = scored.find(({rule}) => rule.cadence === 'MONTHLY');
 	const fourWeekly = scored.find(({rule}) => rule.cadence === 'FOUR_WEEKLY');
@@ -1054,7 +954,6 @@ function matchCadence(rows: readonly RecurringCandidate[]): CadenceRule | null {
 		.sort((a, b) => a.drift - b.drift || Number(b.rule.months > 0) - Number(a.rule.months > 0))[0].rule;
 }
 
-/** Distances from one stable billing phase, using the same calendar anchors as forecasting. */
 function cadenceDistances(rows: readonly RecurringCandidate[], days: readonly number[], rule: CadenceRule): number[] {
 	if (rule.months === 0) {
 		const offsets = days.map((day) => {
@@ -1075,11 +974,6 @@ function isRegularGap(gap: number, rule: CadenceRule): boolean {
 	return false;
 }
 
-/**
- * A series' figures as of its payments `rows`, in date order: what `buildSeries` gives for them with the cadence, amount
- * kind and per-role payments detection used, each cut to `rows`. A role none of whose payments are in `rows` yet takes
- * all of them. Null without a payment.
- */
 export function seriesFrom(
 	entry: UndatedRecurringSeries,
 	rows: readonly RecurringCandidate[],
@@ -1113,10 +1007,6 @@ export function seriesFrom(
 	};
 }
 
-/**
- * Renders the newer part of an established monthly stream with the existing price/calendar contract. This does not
- * qualify a new series: callers must validate its complete union with the established history before exposing it.
- */
 export function monthlyContinuationPart(rows: readonly RecurringCandidate[]): UndatedRecurringSeries {
 	return buildSeries(
 		[...rows].sort(byDateThenId),
@@ -1237,10 +1127,6 @@ function fixedAmounts(
 	};
 }
 
-/**
- * A varying amount shows the median of its recent payments, which one unusual payment does not move, and their range.
- * A monthly bill costs what was paid in the month its latest payment was made.
- */
 function variableAmounts(
 	rows: readonly RecurringCandidate[],
 	rule: CadenceRule,
@@ -1278,11 +1164,6 @@ function maxCents(values: readonly bigint[]): bigint {
 	return values.reduce((high, amount) => (amount > high ? amount : high));
 }
 
-/**
- * The payment whose amount the series shows: the latest one, unless it jumped away from the amount shown before it.
- * A jump becomes the shown amount once it repeats: the payment after it stays near it, or one of the few payments
- * before it was the same amount. Until then it is a one-off.
- */
 function shownPayment(rows: readonly RecurringCandidate[]): RecurringCandidate {
 	let shown = rows[0];
 	for (let index = 1; index < rows.length; index++) {
@@ -1306,7 +1187,6 @@ function exceeds(amount: bigint, price: bigint, {percent, cents}: Threshold): bo
 
 function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandidate): RecurringPriceChange | null {
 	const latest = rows[rows.length - 1];
-	// A one-off payment is not a new price.
 	if (shown !== latest) return null;
 	let start = rows.length - 1;
 	while (start > 0 && !exceeds(rows[start - 1].amountCents, shown.amountCents, PRICE_CHANGE)) start--;
@@ -1316,11 +1196,6 @@ function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandid
 	return {amount: formatCents(shown.amountCents - before), since: rows[start].date};
 }
 
-/**
- * A run continues while each payment stays within a price change of the one before, so exchange-rate drift never
- * starts one. A lone payment between two runs, or a newest one the series does not show yet, is a one-off: it counts in
- * the run before it, and the runs on either side join when their prices match. Each run reads its last price.
- */
 function priceHistory(rows: readonly RecurringCandidate[]): PriceRun[] {
 	const steps: RecurringCandidate[][] = [];
 	for (const row of rows) {
@@ -1355,7 +1230,6 @@ function priceHistory(rows: readonly RecurringCandidate[]): PriceRun[] {
 	}));
 }
 
-/** Stays the same as new payments arrive; decisions follow other changes through their payments. */
 export function seriesKey(merchantKey: string, currency: string, firstId: string) {
 	return createHash('sha256').update([merchantKey, currency, firstId].join('\u0000')).digest('hex').slice(0, 32);
 }
@@ -1363,7 +1237,6 @@ export function seriesKey(merchantKey: string, currency: string, firstId: string
 function addCycles(rows: readonly RecurringCandidate[], rule: CadenceRule, cycles: number): string {
 	const lastDate = rows[rows.length - 1].date;
 	if (rule.months === 0) return addDays(lastDate, rule.nominalDays * cycles);
-	// Month-based series keep their usual day of the month, clamped to shorter months.
 	const anchorDay = rowsAnchorDay(rows);
 	const [year, month] = calendarPaymentDate(lastDate, anchorDay).split('-').map(Number);
 	return anchorDate(year, month - 1 + rule.months * cycles, anchorDay);
@@ -1376,7 +1249,6 @@ function rowsAnchorDay(rows: readonly RecurringCandidate[]): number {
 
 function calendarPaymentDate(date: string, anchorDay: number): string {
 	const [year, month] = date.split('-').map(Number);
-	// A payment made a few days early, across a month boundary, still pays the month it was due in.
 	return [-1, 0, 1]
 		.map((offset) => anchorDate(year, month - 1 + offset, anchorDay))
 		.reduce((best, candidate) =>
@@ -1386,10 +1258,6 @@ function calendarPaymentDate(date: string, anchorDay: number): string {
 		);
 }
 
-/**
- * Unwrap the day-of-month circle at its largest gap before taking the usual median. When the history splits evenly
- * between two days far apart (a billing day that moved), the median follows the side of the latest payment.
- */
 function calendarAnchorDay(days: readonly number[], latestDay: number): number {
 	const sorted = [...days].sort((a, b) => a - b);
 	let start = 0;
@@ -1404,7 +1272,6 @@ function calendarAnchorDay(days: readonly number[], latestDay: number): number {
 	const unwrapped = sorted.map((day) => (day < sorted[start] ? day + 31 : day)).sort((a, b) => a - b);
 	const middle = Math.floor(unwrapped.length / 2);
 	const wrap = (day: number) => ((day - 1) % 31) + 1;
-	// Two payments on each side before it counts as a moved day; a single early payment is just early.
 	if (
 		unwrapped.length >= 4 &&
 		unwrapped.length % 2 === 0 &&
@@ -1418,7 +1285,6 @@ function calendarAnchorDay(days: readonly number[], latestDay: number): number {
 	return wrap(Math.round(medianNumber(unwrapped)));
 }
 
-/** The anchor day in a month counted from January of `year` (0-based, may overflow), clamped to its length. */
 function anchorDate(year: number, monthIndex: number, anchorDay: number): string {
 	const target = new Date(Date.UTC(year, monthIndex, 1));
 	const lastDayOfMonth = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();

@@ -10,10 +10,6 @@ import {
 
 import {Account} from '@modules/account/account.entity';
 
-/**
- * Records the payments of both histories when unlinked, so the answer follows them as the histories change. It never
- * references or changes transactions.
- */
 @Entity('recurring_continuation_unlinks')
 export class RecurringContinuationUnlink {
 	@PrimaryGeneratedColumn('uuid')

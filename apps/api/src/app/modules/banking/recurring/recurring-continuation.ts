@@ -14,20 +14,17 @@ import {
 } from './recurring-series-detection';
 import {isOrdinaryRetailExpense} from './recurring-series-eligibility';
 
-/** Two successive histories of one obligation; they are joined unless the owner unlinks them. */
 export type ContinuationPair = {
 	older: UndatedRecurringSeries;
 	newer: UndatedRecurringSeries;
 	joined: UndatedRecurringSeries;
 };
 
-/** The detector's single history for both together, or null when it would not keep their union whole. */
 export function joinContinuation(
 	older: UndatedRecurringSeries,
 	newer: UndatedRecurringSeries,
 	candidatesById: ReadonlyMap<string, RecurringCandidate>,
 ): UndatedRecurringSeries | null {
-	// The pair is replayed under its own identity, so its rows group together whatever their own payee keys.
 	const recurringPayeeKey = `${older.direction}:continuation:${older.key}:${newer.key}`;
 	const ids = new Set([...older.transactionIds, ...newer.transactionIds]);
 	const rows = [...ids].map((id) => ({...candidatesById.get(id)!, recurringPayeeKey}));
@@ -36,11 +33,6 @@ export function joinContinuation(
 	return joined[0];
 }
 
-/**
- * An established fixed monthly bill may continue from an underqualified newer part with omitted whole name components,
- * exact price, known purpose, same account and compatible billing slots. The returned newer part is
- * continuation-backed, not a newly qualified series; callers retain it for Unlink/relink.
- */
 export function findContinuationPairs(
 	series: readonly UndatedRecurringSeries[],
 	candidatesById: ReadonlyMap<string, RecurringCandidate>,
@@ -57,8 +49,6 @@ export function findContinuationPairs(
 	}
 	for (const older of series) {
 		for (const group of tails.values()) {
-			// Consider the proposed price cohort, not a name's lifetime of unrelated purchases. Include nearby prices
-			// before the exact-price guard, so a varying new bill cannot be reduced to its one matching payment.
 			const rows = group.filter(({amountCents}) => nearAmount(amountCents, parseCents(older.typicalAmount)));
 			if (rows.length === 0) continue;
 			if (!fixedMonthlyContinuation(older, rows, candidatesById)) continue;
@@ -81,7 +71,6 @@ export function findContinuationPairs(
 			if (joined) pairs.push({older, newer, joined});
 		}
 	}
-	// A history that could continue in more than one way is ambiguous; never pick one.
 	const uses = new Map<string, number>();
 	for (const {older, newer} of pairs) {
 		for (const {key} of [older, newer]) uses.set(key, (uses.get(key) ?? 0) + 1);
@@ -89,7 +78,6 @@ export function findContinuationPairs(
 	return pairs.filter(({older, newer}) => uses.get(older.key) === 1 && uses.get(newer.key) === 1);
 }
 
-/** Strong stream evidence permits omitted whole name components without changing either payee identity. */
 function fixedMonthlyContinuation(
 	older: UndatedRecurringSeries,
 	newRows: readonly RecurringCandidate[],
@@ -115,7 +103,6 @@ function fixedMonthlyContinuation(
 	if (new Set(rows.flatMap(({recipientIbans}) => recipientIbans ?? [])).size > 1) return false;
 	const words = ({merchantKey, personTransfer}: RecurringCandidate) => {
 		const name = foldName(parseMerchantKey(merchantKey).name);
-		// Legacy stored keys may contain the transfer label; it is not part of a person's full name.
 		return (personTransfer ? name.replace(/^transfer (?:to|from)\s+/, '') : name).split(/[\s-]+/);
 	};
 	const a = words(oldRows[0]);
@@ -151,7 +138,6 @@ function compatible(
 	return nearAmount(newPrice, oldPrice);
 }
 
-/** One name is the other followed by more whole words, after the merchant-key normalization of legal forms. */
 function continuesName(olderSeries: UndatedRecurringSeries, newerSeries: UndatedRecurringSeries): boolean {
 	const older = normalizedPayeeName(olderSeries.name, olderSeries.direction);
 	const newer = normalizedPayeeName(newerSeries.name, olderSeries.direction);
