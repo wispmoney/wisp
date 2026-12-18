@@ -10,7 +10,12 @@ import {useBankTransactionAmountFilter} from '@/hooks/use-bank-transaction-amoun
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 
 import {type BankTransactionFilterParams, isAmountBound} from '../types/bank-transaction';
-import {AMOUNT_FILTER_PRESETS, type AmountRange, formatAmountBound} from '../utils/amount-filter';
+import {
+  AMOUNT_FILTER_PRESETS,
+  type AmountRange,
+  formatAmountBound,
+  toAmountBound,
+} from '../utils/amount-filter';
 
 const BOUNDS = [
   {side: 'min', label: 'At least'},
@@ -22,22 +27,15 @@ const toText = ({min, max}: AmountRange) => ({
   max: max === undefined ? '' : String(max),
 });
 
-function toBound(text: string) {
-  const typed = text.trim().replace(',', '.');
-  if (!typed) return undefined;
-  const number = typed.replace(/^\.(\d)/, '0.$1').replace(/^(\d+)\.$/, '$1');
-  return isAmountBound(number) ? Number(number) : null;
-}
-
 const canBecomeBound = (text: string) =>
-  toBound(text) !== null || isAmountBound(`0${text.trim().replace(',', '.')}0`);
+  toAmountBound(text) !== null || isAmountBound(`0${text.trim().replace(',', '.')}0`);
 
 type Fields = {min: string; max: string};
 type Read = {range: AmountRange} | {error: string; halfTyped: boolean};
 
 function readFields(text: Fields): Read {
-  const min = toBound(text.min);
-  const max = toBound(text.max);
+  const min = toAmountBound(text.min);
+  const max = toAmountBound(text.max);
   if (min === null || max === null)
     return {
       error: 'Enter an amount, such as 25 or 25.50.',

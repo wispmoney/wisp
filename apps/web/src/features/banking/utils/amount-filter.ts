@@ -1,6 +1,6 @@
 import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
 
-import type {BankTransactionFilterParams} from '../types/bank-transaction';
+import {type BankTransactionFilterParams, isAmountBound} from '../types/bank-transaction';
 
 export type AmountRange = NonNullable<BankTransactionFilterParams['amount']>;
 
@@ -10,6 +10,13 @@ export function formatAmountBound(value: number, currency: string | null | undef
   return Number.isInteger(value)
     ? formatWholeMoney(value, currency ?? null)
     : formatMoney(value, currency ?? null);
+}
+
+export function toAmountBound(text: string) {
+  const typed = text.trim().replace(',', '.');
+  if (!typed) return undefined;
+  const number = typed.replace(/^\.(\d)/, '0.$1').replace(/^(\d+)\.$/, '$1');
+  return isAmountBound(number) ? Number(number) : null;
 }
 
 export const AMOUNT_FILTER_PRESETS: readonly {
