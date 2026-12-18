@@ -8,7 +8,7 @@ import {Account} from '@modules/account/account.entity';
 
 import {AiPlan, aiPlanOf} from './ai-allowance';
 
-/** `docs/ai-limits.md`, "Merchant lookups". */
+// docs/ai-limits.md, "Merchant lookups": the monthly search budget.
 @Injectable()
 export class BraveSearchBudget {
 	constructor(

@@ -25,7 +25,7 @@ const AWAITING_MODEL = new Set<string>([...CLAIMABLE_CATEGORIZATION_STATUSES, 'P
 
 type RowGroup = {accountId: string; searchQuery?: string; rows: ClaimedTransaction[]};
 
-/** `docs/categorization.md`, "Pipeline order". */
+// docs/categorization.md, "Pipeline order": the order rows go through.
 @Injectable()
 export class CategorizationPipeline {
 	constructor(

@@ -178,6 +178,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		await this.waitForEnqueue(enqueued, 'Skipped transaction categorization');
 	}
 
+	// The queue connection retries while Redis is down, so an add that outlasts this wait still lands once it returns.
 	private async waitForEnqueue(added: Promise<unknown>, label: string): Promise<void> {
 		let timer: NodeJS.Timeout | undefined;
 		const timeout = new Promise<never>((_, reject) => {
