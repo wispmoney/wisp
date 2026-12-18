@@ -22,11 +22,13 @@ const PROCESSING = 'PROCESSING' satisfies BankTransactionCategorizationStatus;
 const SKIPPED = 'SKIPPED' satisfies BankTransactionCategorizationStatus;
 
 export const SQL_BASE_AMOUNT = '"transaction"."amountInBaseCurrency"';
+export const SQL_BASE_AMOUNT_CENTS = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
 export const SQL_PERIOD_START = `to_char(date_trunc(:interval, "transaction"."date"::timestamp), 'YYYY-MM-DD')`;
 
 const INDICATOR_SQL = '"transaction"."creditDebitIndicator"';
 // Null-safe on purpose: these predicates are negated, and `NOT (NULL OR FALSE)` would drop ordinary rows.
-export const SQL_INTERNAL = `("transaction"."financialEventType" IS NOT DISTINCT FROM '${BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE}' OR "transaction"."ownTransferEvidence" IS NOT NULL)`;
+const SQL_FINANCIAL_EVENT = `("transaction"."financialEventType" IS NOT NULL)`;
+export const SQL_INTERNAL = `(${SQL_FINANCIAL_EVENT} OR "transaction"."ownTransferEvidence" IS NOT NULL)`;
 export const SQL_LEFT_OUT = `("transaction"."leftOutOfTotals")`;
 export const SQL_HIDDEN_ACCOUNT = `("bankAccount"."isHidden")`;
 export const SQL_COUNTED_IN_TOTALS = `(NOT ${SQL_INTERNAL} AND NOT ${SQL_LEFT_OUT} AND NOT ${SQL_HIDDEN_ACCOUNT})`;
@@ -62,7 +64,7 @@ const CASH_FLOW_SQL: Record<BankTransactionCashFlowFilterValue, string> = {
 };
 
 export const SQL_CATEGORIZATION_FAILED = `("transaction"."categoryStatus" = '${FAILED}' AND "transaction"."category" IS NULL)`;
-export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ("transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL))`;
+export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ("transaction"."category" IS NULL AND NOT ${SQL_FINANCIAL_EVENT}))`;
 export const SQL_CATEGORY_KEY = `COALESCE(NULLIF("transaction"."category", 'NEEDS_REVIEW'), '${BANK_TRANSACTION_UNCATEGORIZED}')`;
 export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND "transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL)`;
 

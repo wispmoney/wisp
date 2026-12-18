@@ -431,17 +431,7 @@ export class BankAuthorizationService {
 			}
 
 			await bankAccountRepository.save(bankAccount);
-			if (takenBack) {
-				await manager.query(
-					`UPDATE "bank_accounts" a
-					SET "balanceUpdatedAt" = ((a."balanceUpdatedAt" AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE o."timeZone")
-					FROM "bank_connections" c
-					JOIN "accounts" o ON o."id" = c."accountId"
-					WHERE a."id" = $1 AND c."id" = a."bankConnectionId" AND c."accountId" = $2
-						AND a."balanceUpdatedAt" IS NOT NULL`,
-					[bankAccount.id, ownerId],
-				);
-			}
+			if (takenBack) await moveImportedBalanceDayToOwnersStartOfDay(manager, ownerId, bankAccount.id);
 		}
 	}
 
@@ -556,4 +546,20 @@ export class BankAuthorizationService {
 
 		return new InternalServerErrorException(BANKING_AUTHORIZATION_START_FAILED);
 	}
+}
+
+async function moveImportedBalanceDayToOwnersStartOfDay(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	bankAccountId: BankAccount['id'],
+): Promise<void> {
+	await manager.query(
+		`UPDATE "bank_accounts" a
+		SET "balanceUpdatedAt" = ((a."balanceUpdatedAt" AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE o."timeZone")
+		FROM "bank_connections" c
+		JOIN "accounts" o ON o."id" = c."accountId"
+		WHERE a."id" = $1 AND c."id" = a."bankConnectionId" AND c."accountId" = $2
+			AND a."balanceUpdatedAt" IS NOT NULL`,
+		[bankAccountId, ownerId],
+	);
 }

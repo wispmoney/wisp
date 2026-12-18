@@ -60,7 +60,8 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		encryptedReferences: readonly string[],
 	): Promise<Map<string, PendingProviderDelete['id']>> {
 		if (encryptedReferences.length === 0) return new Map();
-		const nextTryAt = new Date(this.clock.now().getTime() + CONSENT_REVOCATION_TIMEOUT_MS + this.retryDelay());
+		const firstTryTimedOutAt = this.clock.now().getTime() + CONSENT_REVOCATION_TIMEOUT_MS;
+		const nextTryAt = new Date(firstTryTimedOutAt + this.retryDelay());
 		const result = await manager
 			.createQueryBuilder()
 			.insert()
@@ -108,7 +109,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		let tried = 0;
 		for (;;) {
 			const batchStart = new Date(now.getTime() + Date.now() - startedAt);
-			await this.giveUpUnfinished(batchStart);
+			await this.giveUpLastTriesThatLostTheirOutcome(batchStart);
 			const claimed = await this.claimDue(batchStart);
 			tried += claimed.length;
 			const signal = AbortSignal.timeout(CONSENT_REVOCATION_TIMEOUT_MS);
@@ -136,7 +137,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 				// SET reads "tries" from before the update: the wait after retry n is the delay times 2^(n-1). It counts
 				// from the end of the provider call's time limit, however long the call takes.
 				nextTryAt: () =>
-					`:now::timestamptz + make_interval(secs => :callSeconds + :delaySeconds * power(2, "tries"))`,
+					`:now::timestamptz + make_interval(secs => :callTimeLimitSeconds + :delaySeconds * power(2, "tries"))`,
 			})
 			.where(
 				`"id" IN (SELECT "id" FROM "pending_provider_deletes"
@@ -146,7 +147,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 			.setParameters({
 				now,
 				attempts: BANK_DISCONNECT_ATTEMPTS,
-				callSeconds: CONSENT_REVOCATION_TIMEOUT_MS / 1000,
+				callTimeLimitSeconds: CONSENT_REVOCATION_TIMEOUT_MS / 1000,
 				delaySeconds: this.retryDelay() / 1000,
 				limit: SWEEP_BATCH_SIZE,
 			})
@@ -155,7 +156,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		return result.raw as ClaimedDelete[];
 	}
 
-	private async giveUpUnfinished(now: Date): Promise<void> {
+	private async giveUpLastTriesThatLostTheirOutcome(now: Date): Promise<void> {
 		const unfinished = await this.dataSource
 			.getRepository(PendingProviderDelete)
 			.createQueryBuilder('row')
@@ -165,7 +166,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 				now,
 			})
 			.getMany();
-		for (const row of unfinished) await this.giveUp(row, 'outcome_unknown', now);
+		for (const row of unfinished) await this.alertThenMarkGivenUp(row, 'outcome_unknown', now);
 	}
 
 	private async retry(row: ClaimedDelete, now: Date, signal: AbortSignal): Promise<void> {
@@ -175,10 +176,10 @@ export class PendingProviderDeleteService implements OnModuleInit {
 			return;
 		}
 		if (row.tries < BANK_DISCONNECT_ATTEMPTS) return;
-		await this.giveUp(row, failure, now);
+		await this.alertThenMarkGivenUp(row, failure, now);
 	}
 
-	private async giveUp(row: Pick<PendingProviderDelete, 'id' | 'tries'>, failure: string, now: Date): Promise<void> {
+	private async alertThenMarkGivenUp(row: Pick<PendingProviderDelete, 'id' | 'tries'>, failure: string, now: Date): Promise<void> {
 		this.logger.error(`Pending provider delete ${row.id} given up after ${row.tries} tries: ${failure}`);
 		await this.operatorAlertService.send({
 			kind: 'bank-disconnect-failed',

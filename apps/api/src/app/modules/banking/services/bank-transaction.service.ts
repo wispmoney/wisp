@@ -327,6 +327,7 @@ export class BankTransactionService {
 		);
 	}
 
+	// docs/banking-invariants.md, "Connection removal and sync coordination": no sync lease.
 	private async correctSelection(
 		accountId: Account['id'],
 		selection: BulkSelection,

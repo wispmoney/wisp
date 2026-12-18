@@ -75,6 +75,7 @@ import {buildHomePace, buildSpendingPace, summarizeBaseline} from '../summary/sp
 import {convertEcbAmountSql, newestEcbRatePairSql} from './bank-transaction-amount-conversion.utils';
 import {
 	SQL_BASE_AMOUNT,
+	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORIZATION_FAILED,
 	SQL_CATEGORIZING,
 	SQL_CATEGORY_KEY,
@@ -712,10 +713,9 @@ export class BankTransactionSummaryService {
 			? await this.recurringSeriesService.findTransactionIds(accountId, filter.recurringSeriesKey)
 			: undefined;
 		applyBankTransactionFilters(query, filter, recurringIds);
-		const cents = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
 		return query
-			.select(`COALESCE(SUM(${cents}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spending')
-			.addSelect(`COALESCE(SUM(${cents}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'income');
+			.select(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spending')
+			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'income');
 	}
 
 	async getReviewCounts(accountId: Account['id']): Promise<BankTransactionReviewCounts> {

@@ -31,12 +31,16 @@ export async function findSelectedTransactions(
 	selection: ResolvedBulkSelection,
 ): Promise<BankTransaction[]> {
 	if ('transactionIds' in selection) return findOwnedTransactions(manager, accountId, selection.transactionIds);
-	if (selection.recurringIds?.length === 0) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+	if (namesSeriesWithoutPayments(selection)) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
 	const query = ownedTransactionsQuery(manager, accountId);
 	applyBankTransactionFilters(query, selection.filter, selection.recurringIds);
 	const transactions = await query.getMany();
 	if (transactions.length === 0) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
 	return transactions;
+}
+
+function namesSeriesWithoutPayments({recurringIds}: {recurringIds: readonly string[] | undefined}): boolean {
+	return recurringIds !== undefined && recurringIds.length === 0;
 }
 
 function ownedTransactionsQuery(manager: EntityManager, accountId: Account['id']) {

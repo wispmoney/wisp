@@ -24,6 +24,7 @@ export function isAmountConversionEnabled(configurationService: ConfigurationSer
 	);
 }
 
+// docs/reporting-currency.md: bump the suffix when a migration clears stored amounts.
 const BACKFILL_JOB_ID = 'bank-transaction-amount-backfill-v2';
 const CONVERSION_INTERVAL_MS = 15 * 60 * 1000;
 const OWN_TRANSFER_RECOMPUTE_PATTERN = '0 3 * * *';
