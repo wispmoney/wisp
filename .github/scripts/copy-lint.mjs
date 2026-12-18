@@ -1,9 +1,9 @@
 /**
- * The copy checks both apps run (`apps/web/docs/frontend-conventions.md`, Copy).
+ * The copy checks both apps run (`docs/wording.md`).
  *
  * - copy/text: an ESLint rule over string literals, template literals and JSX text, so comments and
  *   identifiers never match. It refuses curly quotes, "..." in place of "…", "Please try again", and
- *   each avoided word in `TERMS`. A newly settled name goes here and in the Copy section together.
+ *   each avoided word in `TERMS`. A newly settled name goes here and in that file or `GLOSSARY.md` together.
  * - Run directly with file paths, it applies the same checks to whole files, such as the email
  *   templates no lint reads: `node .github/scripts/copy-lint.mjs <file>…`.
  *
@@ -68,14 +68,14 @@ const text = {
     type: 'suggestion',
     docs: {
       description:
-        'UI text uses straight quotes, "…" and one name per term (frontend-conventions.md, Copy).',
+        'UI text uses straight quotes, "…" and one name per term (docs/wording.md).',
     },
     schema: [],
     messages: {
       curly: 'Use straight quotes and apostrophes in UI text.',
       ellipsis: 'Use "…" (one character) instead of "...".',
       please: 'Retry copy says "Try again", without "Please".',
-      term: '"{{found}}": the UI calls this "{{use}}" (frontend-conventions.md, Copy).',
+      term: '"{{found}}": the UI calls this "{{use}}" (docs/wording.md).',
     },
   },
   create(context) {

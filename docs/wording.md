@@ -1,0 +1,64 @@
+# Wording
+
+How Wisp speaks, in every text a person reads: the app, API messages, emails, notifications and the descriptions AI tools get. Names of things are in `GLOSSARY.md`.
+
+## Tone: calm and direct
+
+Wisp says the fact, then what you can do. It is friendly because it is clear, not because it chats. People read it about their own money, often in a hurry, so it never judges, cheers or alarms.
+
+| Moment          | Write                                                                     | Not                                                |
+| --------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
+| A figure        | €40 more than usual by the 17th                                           | Careful, you're overspending!                      |
+| Nothing yet     | No transactions yet. Import a statement file to see them here.            | It's quiet in here. Let's get you started!         |
+| A failed save   | Couldn't save the category. Try again.                                    | Oops, something went wrong.                        |
+| A finished edit | 12 transactions changed to Groceries                                      | Done! Your transactions were successfully updated. |
+| A big decision  | Delete this account? Its 240 transactions are deleted too.                | Are you sure?                                      |
+| Not available   | Bank sync isn't available yet. You can import statement files until then. | Upgrade to unlock bank sync!                       |
+
+- No praise, blame, jokes, apologies, exclamation marks or emoji.
+- The person is "you". Wisp is "Wisp", never "we" or "I".
+- Spending is never good or bad. Say more, less or the same.
+- Serious things (deleting, losing access, security) use the same voice with more facts, not more warning words.
+- Free and paid users see the same app. A paid feature says what it does and what it costs where someone reaches for it, and nowhere else.
+
+## Writing it
+
+- Keep a sentence only if it helps someone choose, understand a consequence or recover. Don't repeat a heading, a figure or the control beside it.
+- One idea per sentence. Split a sentence someone has to read twice.
+- Use the plain word: "use", not "utilize". No words that only sound good, such as seamless, powerful, enhance, effortless or smart.
+- Say what happens, not how it feels. Give the number or the date when there is one.
+- Active voice. Name who does it when that matters.
+- No "not just X, but Y", no lists of three for rhythm, no closing line that adds nothing.
+- No metaphors. Say the literal thing.
+- Hedge only with a reason: "about" for an estimate ("about €63"), "may" once for an outcome Wisp can't know. Leave out "simply", "easily" and "manually".
+- No dashes or parentheses as punctuation, and no colon joining two sentences.
+- Sentence case everywhere. Straight quotes. "…" is one character.
+
+By kind of text:
+
+- **Buttons** name the result: "Show 6 transactions", "Delete account". Not "OK", "Submit" or "Yes".
+- **Labels, buttons and table headings** are words, not sentences, and have no full stop.
+- **Titles** of empty and failed states say what is missing or failed, without a full stop. The line under it gives the cause and the next step.
+- **Emails** start with what happened, and name the bank or account when it is about one. One link, one thing to do.
+- **Push notifications** say what happened without naming a bank, account or amount (`apps/api/docs/banking-invariants.md`).
+- **AI tool descriptions** say what the tool returns and its limits, in whole sentences.
+
+## Names
+
+- One name per thing, the same in the app, API messages, emails and AI tool text. `GLOSSARY.md` lists domain terms and the words they avoid.
+- Log in and log out (never sign in), Try again (never Retry), Too many requests, Choose (never Pick), Delete for what can't be undone.
+- Name a feature by its use and an item by convention (tab `Integrations`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
+- Never name Wisp's bank-data, AI or logo providers, except the registered provider in `apps/web/src/components/shared/bank-connection-line.tsx`, and the privacy notice. The person's own banks, export formats and AI tools may be named.
+
+## Failures and waiting
+
+- Failures read "Couldn't …", not "Unable to" or "could not be …".
+- Name Wisp where the sentence needs it: as the one that failed or is busy ("Wisp couldn't read this file", "Wisp is busy right now"), or as the app's own name (titles, "Wisp's official addresses"). Leave it out where the sentence works without it: "Converting amounts, which can take a minute.", "Bills and income found in your history".
+- Say what the person can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported").
+- Say "Try again in a moment." for a short wait. Name a duration only when the server gives a real one (`formatRetryAfter`).
+- No "Please" before "try again".
+- No setup snippets that need a local checkout path.
+
+## Checking
+
+Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The rest is checked in review, so read new text against this file before opening a PR.
