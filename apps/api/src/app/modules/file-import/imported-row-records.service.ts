@@ -6,9 +6,11 @@ import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, chunkArray} from '@modules/banking/banking.utils';
+import {restoreRows, whileTransactionExistsSql} from '@modules/banking/join-undo/restore-rows';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 import {
 	AccountImportCoverage,
+	AccountRecordsCopy,
 	ImportedRowQuestion,
 	ImportedRowRecords,
 	ImportedRowRecordsRegistry,
@@ -384,6 +386,65 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				},
 			);
 		}
+	}
+
+	async copyAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountIds: readonly BankAccount['id'][],
+	): Promise<AccountRecordsCopy> {
+		const importIds = [
+			...new Set(
+				(await Promise.all(bankAccountIds.map((id) => this.findImportsOfAccount(manager, ownerId, id)))).flat(),
+			),
+		].sort();
+		const [{imports, rows}] = await manager.query<Array<{imports: unknown[]; rows: unknown[]}>>(
+			`SELECT COALESCE((
+				SELECT jsonb_agg(to_jsonb(bank_import) ORDER BY bank_import."id") FROM "bank_imports" bank_import
+				WHERE bank_import."id" = ANY($1::uuid[]) AND bank_import."accountId" = $3
+			), '[]'::jsonb) AS "imports", COALESCE((
+				SELECT jsonb_agg(to_jsonb(kept) ORDER BY kept."id") FROM "bank_import_doubtful_rows" kept
+				JOIN "bank_imports" bank_import ON bank_import."id" = kept."importId"
+				WHERE kept."bankAccountId" = ANY($2::uuid[]) AND bank_import."accountId" = $3
+			), '[]'::jsonb) AS "rows"`,
+			[importIds, bankAccountIds, ownerId],
+		);
+		return {bankAccountIds: [...bankAccountIds], importIds, imports, rows};
+	}
+
+	async restoreAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		{bankAccountIds, imports, rows}: AccountRecordsCopy,
+		fileConnection: {from: BankConnection['id']; to: BankConnection['id']},
+	): Promise<void> {
+		await restoreRows(manager, {
+			table: 'bank_imports',
+			from: `jsonb_populate_recordset(NULL::"bank_imports", $1::jsonb) earlier`,
+			where: `earlier."accountId" = $4`,
+			values: {
+				bankConnectionId: `CASE WHEN earlier."bankConnectionId" = $2::uuid THEN $3::uuid
+					ELSE earlier."bankConnectionId" END`,
+			},
+			onConflict: 'replace',
+			params: [JSON.stringify(imports), fileConnection.from, fileConnection.to, ownerId],
+		});
+		await manager.query(
+			`DELETE FROM "bank_import_doubtful_rows" kept USING "bank_imports" bank_import
+			WHERE kept."bankAccountId" = ANY($1::uuid[]) AND bank_import."id" = kept."importId"
+				AND bank_import."accountId" = $2`,
+			[bankAccountIds, ownerId],
+		);
+		await restoreRows(manager, {
+			table: 'bank_import_doubtful_rows',
+			from: `jsonb_populate_recordset(NULL::"bank_import_doubtful_rows", $1::jsonb) earlier`,
+			where: `earlier."importId" IN (SELECT "id" FROM "bank_imports" WHERE "accountId" = $2)
+				AND (earlier."importedTransactionId" IS NULL
+					OR earlier."importedTransactionId" IN (SELECT "id" FROM "bank_transactions"))`,
+			values: {resolvedTransactionId: whileTransactionExistsSql('earlier."resolvedTransactionId"')},
+			onConflict: 'replace',
+			params: [JSON.stringify(rows), ownerId],
+		});
 	}
 
 	async replaceSavedTag(manager: EntityManager, ownerId: Account['id'], from: string, into: string): Promise<void> {

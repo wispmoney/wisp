@@ -130,7 +130,26 @@ export type BankAccount = {
 	bankName: string | null;
 	/** The bank's latest reported balances; always empty for an imported-files account. */
 	latestBalances: BankAccountBalance[];
+	/** The join into this account that can still be undone; null when there is none. */
+	joinUndo?: BankAccountJoinUndo | null;
 };
+
+/**
+ * A join the owner can take back with `POST /bank-connections/join/undo/:undoId` until `undoableUntil`, answered with 204:
+ * the imported account comes back with its settings, imports and transactions, the joined account gets back exactly its
+ * own transactions as they were before the join, and the pair is kept apart. All or nothing: refused with
+ * {@link BankAccountJoinUndoError} when anything changed the joined account's transactions since. Undoing again answers
+ * 204 and changes nothing.
+ */
+export type BankAccountJoinUndo = {undoId: string; importedAccountId: string; undoableUntil: string};
+
+/**
+ * Why a join can't be undone (410): its hour has passed (`undo_expired`), or a sync, an edit or an import changed the
+ * joined account's transactions since (`undo_changed`). Nothing was changed.
+ */
+export const BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES = ['undo_expired', 'undo_changed'] as const;
+export type BankAccountJoinUndoErrorCode = (typeof BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES)[number];
+export type BankAccountJoinUndoError = {statusCode: number; message: string; code: BankAccountJoinUndoErrorCode};
 
 /**
  * `PUT /bank-connections/:connectionId/accounts/:accountId/balance`: the balance of an imported-files account today,
@@ -177,7 +196,8 @@ export type BankAccountJoinPair = {importedAccountId: string; syncedAccountId: s
 /**
  * `POST /bank-connections/join`: joins each pair in `join` (the imported account's rows move into the synced account, the
  * bank's rows win on days both have, the owner's category, note and tags carry over, and the imported account goes) and
- * records each pair in `keepApart` so it is not offered again. Answered with 204. Joining cannot be undone.
+ * records each pair in `keepApart` so it is not offered again. Answered with 204. Each joined account then carries a
+ * `joinUndo` for one hour.
  *
  * An imported account can be in `join` once (400 for twice, or for a pair in both lists) and in any number of
  * `keepApart` pairs. A `keepApart` pair of an account that `join` joins is accepted and not recorded: the account is

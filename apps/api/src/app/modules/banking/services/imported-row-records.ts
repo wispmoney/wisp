@@ -12,6 +12,14 @@ export type ImportedRowQuestion = {imported: BankTransaction; candidateIds: stri
 
 export type RemovedImportedRow = {row: BankTransaction; ownerEdits: OwnerEdits | null};
 
+/** An owner's import records naming or holding some accounts, and those accounts' kept rows, copied as they were. */
+export type AccountRecordsCopy = {
+	bankAccountIds: string[];
+	importIds: string[];
+	imports: unknown[];
+	rows: unknown[];
+};
+
 /** A closing balance a statement stated for an account: the signed decimal as of the end of `date`. */
 export type StatementClosingBalance = {date: string; amount: string};
 
@@ -118,6 +126,23 @@ export interface ImportedRowRecords {
 		ownerId: Account['id'],
 		from: BankAccount['id'],
 		to: {bankAccountId: BankAccount['id']; connectionId: BankConnection['id']},
+	): Promise<void>;
+	/** The import records naming or holding these accounts, and the accounts' kept rows, as they are now. */
+	copyAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountIds: readonly BankAccount['id'][],
+	): Promise<AccountRecordsCopy>;
+	/**
+	 * Puts a copy back: each import record as it was, filed under `fileConnection.to` where it was filed under
+	 * `fileConnection.from`, and the accounts' kept rows as they were, but a question about a row that is gone. The caller
+	 * locked the import records (`lockImports`) and put the accounts and their rows back first.
+	 */
+	restoreAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		copy: AccountRecordsCopy,
+		fileConnection: {from: BankConnection['id']; to: BankConnection['id']},
 	): Promise<void>;
 	/** Tag `from` was merged into `into`: rows sync removed get `into` back in its place when the owner adds them. */
 	replaceSavedTag(manager: EntityManager, ownerId: Account['id'], from: string, into: string): Promise<void>;
