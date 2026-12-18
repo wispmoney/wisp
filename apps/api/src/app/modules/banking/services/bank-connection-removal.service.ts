@@ -36,7 +36,6 @@ const REMOVABLE_CONNECTION_STATUSES = [
 	...DESTRUCTIVE_CONNECTION_STATUSES,
 ] as const;
 
-/** Whether the removal keeps the accounts; the imported-files connection has nowhere to keep them. */
 function keepsAccounts(connection: BankConnection, {keepAccounts}: BankConnectionRemoveRequest): boolean {
 	return keepAccounts === true && connection.provider !== BANK_CONNECTION_PROVIDERS.FILE;
 }
@@ -73,8 +72,7 @@ export class BankConnectionRemovalService {
 
 		try {
 			connectionLock.assertHealthy();
-			// Close the bank consent before deleting the row that names its session. The lease keeps sync and
-			// reauthorization off the session meanwhile; the transaction below checks the same refusals again.
+			// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": removal closes the bank consent under the lease, after the refusals, before deleting the row.
 			const connectionToRevoke = await findOwnedConnection(
 				this.bankConnectionRepository,
 				accountId,
@@ -90,10 +88,7 @@ export class BankConnectionRemovalService {
 				const bankAccountRepository = manager.getRepository(BankAccount);
 				const candidateConnection = await findOwnedConnection(connectionRepository, accountId, connectionId);
 
-				// The lock order of banking-invariants.md: the owner's account row, as account deletion takes it; the
-				// imported-files connection, created here when the removal moves accounts to it, as history writes and
-				// authorization take it; pending reauthorizations; then the connection. Callback persistence uses the
-				// same order, so deletion and callback cannot deadlock or recreate the connection.
+				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": lock the owner's account row, the imported-files connection, pending rows, then the connection.
 				await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
 				const movesAccounts =
 					keepsAccounts(candidateConnection, removal) &&
@@ -133,7 +128,6 @@ export class BankConnectionRemovalService {
 					}
 				}
 
-				// Its import records go with it, and with them closing balances imported-files accounts may anchor on.
 				const anchored = await this.fileAccountBalanceService.findAnchoredByConnection(
 					manager,
 					accountId,
@@ -143,7 +137,7 @@ export class BankConnectionRemovalService {
 					isDestructive && keepsAccounts(connection, removal)
 						? await this.moveAccountsToFileConnection(manager, accountId, connection, fileConnection)
 						: [];
-				// Bank sync switched off meanwhile has cleared the session and recorded it already.
+				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": switching bank sync off records its sessions itself; only one the row still names is recorded here.
 				const stillNamed = unconfirmed.filter((reference) => reference === connection.providerSessionId);
 				await connectionRepository.remove(connection);
 				await this.pendingProviderDeletes.record(
@@ -173,17 +167,11 @@ export class BankConnectionRemovalService {
 		await this.derivedDataRefresh.refresh(accountId, {kind: 'removal'});
 	}
 
-	/**
-	 * Each account keeps its bank identification hash, so authorizing the same bank again picks it up, and takes the
-	 * imported-files identity of its IBAN unless another imported-files account holds it, so a statement with that IBAN
-	 * goes to it, and records the connection's bank, so its exchanges pair only with legs of the same bank there. The
-	 * bank's last reported balance becomes its stated balance, dated the day the bank reported it.
-	 */
+	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a kept account keeps its hash, takes its IBAN's imported-files identity if free, and records its bank.
 	private async moveAccountsToFileConnection(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		connection: BankConnection,
-		/** The owner's imported-files connection, created and locked by the removal before the connection. */
 		fileConnection: BankConnection | null,
 	): Promise<BankAccount['id'][]> {
 		const bankAccountRepository = manager.getRepository(BankAccount);
@@ -192,7 +180,6 @@ export class BankConnectionRemovalService {
 			order: {id: 'ASC'},
 		});
 		if (accounts.length === 0) return [];
-		// Only a deletion of the whole Wisp account committing before the removal locked it gets here.
 		if (!fileConnection) throw new NotFoundException(BANKING_CONNECTION_NOT_FOUND);
 		const owner = await manager.getRepository(Account).findOneOrFail({
 			select: {id: true, timeZone: true},

@@ -56,7 +56,7 @@ import {
 import {DataCoverageService} from './data-coverage.service';
 import {type ReportOwner, ReportScopeService, reportCalendar} from './report-scope.service';
 
-/** Each amount rounded to minor units before summing; monetary SQL results are never converted to Number. */
+// apps/api/docs/banking-invariants.md, "Totals and financial events": each amount is rounded to minor units before summing, and money never becomes a JavaScript number.
 const CENTS = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
 const DEBIT = `"transaction"."creditDebitIndicator" = 'DBIT'`;
 const CREDIT = `"transaction"."creditDebitIndicator" = 'CRDT'`;
@@ -81,11 +81,7 @@ type SpendingRow = {key: string; date: string; category: BankTransactionCategory
 
 type Group = Omit<MerchantGroup, 'baseCurrency'> & {spentCents: bigint; logoColor: string | null};
 
-/**
- * Money paid to and received from one merchant group: every merchant key identified with one company, or a single
- * merchant key such as a person. Rows count on the summary's definitions (`SQL_SPENDING`, `SQL_INCOME`), so a group's
- * totals reconcile with the transaction list filtered by `merchantGroup`.
- */
+// apps/api/docs/banking-invariants.md, "Totals and financial events": merchant totals reconcile with the list filtered by `merchantGroup`.
 @Injectable()
 export class MerchantSpendingService {
 	constructor(
@@ -172,7 +168,6 @@ export class MerchantSpendingService {
 		return {baseCurrency, interval, periods};
 	}
 
-	/** Counted and compared like `BankTransactionSummaryService.getPeriodSpending`. */
 	async getRanking(
 		owner: ReportingOwner & ReportOwner,
 		query: MerchantRankingQuery & {scope?: undefined},
@@ -281,7 +276,6 @@ export class MerchantSpendingService {
 		return {ranking, current, earlier};
 	}
 
-	/** Spending by merchant group, day and category. */
 	private async findSpending(
 		accountId: string,
 		from: string,
@@ -310,10 +304,6 @@ export class MerchantSpendingService {
 		);
 	}
 
-	/**
-	 * Rows are totalled per merchant key first and the few keys are then mapped to their groups, so the brand lookup
-	 * runs once per key rather than once per row.
-	 */
 	private async findGroups(
 		accountId: string,
 		groupIds?: readonly string[],
@@ -328,7 +318,7 @@ export class MerchantSpendingService {
 		} = {},
 	): Promise<Group[]> {
 		if (groupIds?.length === 0) return [];
-		// Byte order groups exactly like the database's deterministic collation and sorts the history much faster.
+		// PostgreSQL: COLLATE "C" groups exactly like the deterministic default collation and sorts much faster.
 		const variants = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
 			.addSelect(
@@ -358,8 +348,7 @@ export class MerchantSpendingService {
 			.groupBy('1');
 		const filters = {date: range, categories: category ? [category] : undefined};
 		applyBankTransactionFilters(variants, filters);
-		// A card line names the merchant itself. A display name that isn't the whole description is the payee the bank
-		// put in the text (a SEPA "Naam:" field, a business a processor collected for).
+		// apps/api/docs/banking-invariants.md, "Totals and financial events": a display name that isn't the whole description is a payee the bank put in the text.
 		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '${JS_WHITESPACE}+', ' ', 'g')))`;
 		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
@@ -379,7 +368,7 @@ export class MerchantSpendingService {
 			.addGroupBy('3');
 		applyBankTransactionFilters(payees, filters);
 		const [variantSql, parameters]: [string, unknown[]] = variants.getQueryAndParameters();
-		// The same group as SQL_MERCHANT_GROUP gives each of the key's rows; the default collation keeps the key index.
+		// apps/api/docs/banking-invariants.md, "Totals and financial events": each key takes the group SQL_MERCHANT_GROUP gives its rows; the default collation keeps the key index.
 		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE COALESCE((SELECT 'b_' || md5(lower(${sqlMerchantGroupName('merchant')})) FROM "merchants" merchant WHERE merchant."accountId" = $${parameters.length + 1} AND merchant."key" = variant."key" COLLATE "default" AND merchant."status" = '${MERCHANT_STATUSES.IDENTIFIED}' AND btrim(merchant."brand") <> ''), 'k_' || md5(variant."key")) END`;
 		const filter = groupIds ? `WHERE grouped."groupId" = ANY($${parameters.length + 2}::text[])` : '';
 		const [rows, brandNames, payeeRows]: [VariantRow[], Map<string, string>, PayeeRow[]] = await Promise.all([
@@ -408,7 +397,7 @@ export class MerchantSpendingService {
 			accountId,
 			groups.map((group) => ({
 				id: group.id,
-				// Any of the group's keys finds its brand's logo; the direction is dropped before the lookup.
+				// apps/api/docs/merchant-logos.md, "Data model": merchants are keyed without direction, so any of the group's keys finds its logo.
 				merchantKey: `EXPENSE:${group.variants[0].key}`,
 				ownTransferEvidence: null,
 				financialEventType: null,
@@ -525,13 +514,12 @@ function toGroup(
 	};
 }
 
-// JavaScript's \\s, which normalizeBankTransactionText uses for the stored display description; PostgreSQL's \\s leaves
-// the non-ASCII spaces in place.
+// JavaScript: `\s` matches these spaces; PostgreSQL's `\s` doesn't.
 const JS_WHITESPACE = '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
 
 type PayeeRow = {key: string; payee: string | null; displayName: string | null; count: number};
 
-/** A description can carry the payer's own note ("food To Example"), so it never names a group over a payee. */
+// apps/api/docs/banking-invariants.md, "Totals and financial events": a description can carry the payer's own note, so it never names a group over a payee.
 function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	const byKey = new Map<string, Map<string, number>>();
 	for (const row of rows) {
@@ -544,10 +532,7 @@ function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	return byKey;
 }
 
-/**
- * The payee field can hold someone other than the merchant (a processor collecting for a business), so it counts only
- * when it makes the group's key. A name the bank put in the text is the one that keyed the row.
- */
+// apps/api/docs/banking-invariants.md, "Totals and financial events": a counterparty names a group only when it makes the group's key.
 function getPayeeName(row: PayeeRow): string | null {
 	const counterparty = normalizeBankTransactionText(row.payee);
 	const key =
@@ -577,7 +562,6 @@ function compareSpent(left: Group, right: Group): number {
 	return left.name.localeCompare(right.name);
 }
 
-/** The category most of each group's spending went to; spending without a category doesn't vote. */
 function findMainCategories(rows: readonly SpendingRow[]): Map<string, BankTransactionCategory> {
 	const totals = new Map<string, Map<BankTransactionCategory, bigint>>();
 	for (const {key, category, cents} of rows) {

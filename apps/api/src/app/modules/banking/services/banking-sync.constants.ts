@@ -10,13 +10,11 @@ export const BANK_CONNECTION_STATUSES = {
 	FAILED: 'FAILED',
 } as const satisfies {[S in BankConnectionStatus]: S};
 
-/** Connections that hold bank data: removing one deletes it, and re-authorizing the bank refreshes one in place. */
 export const DESTRUCTIVE_CONNECTION_STATUSES = [
 	BANK_CONNECTION_STATUSES.AUTHORIZED,
 	BANK_CONNECTION_STATUSES.EXPIRED,
 ] as const;
 
-/** Authorization attempts that never finished: the callback is still due, the user cancelled, or it failed. */
 export const UNFINISHED_AUTHORIZATION_STATUSES = [
 	BANK_CONNECTION_STATUSES.PENDING_AUTHORIZATION,
 	BANK_CONNECTION_STATUSES.CANCELLED,
@@ -34,7 +32,6 @@ export const BANK_SYNC_STATUSES = {
 	EXPIRED: 'EXPIRED',
 } as const satisfies {[S in BankSyncStatus]: S};
 
-/** Who supplies a connection's data. Only Enable Banking connections sync; `file` holds the owner's imported files. */
 export const BANK_CONNECTION_PROVIDERS = {
 	ENABLE_BANKING: 'enable-banking',
 	FILE: 'file',
@@ -43,15 +40,12 @@ export const BANK_CONNECTION_PROVIDERS = {
 export const FILE_CONNECTION_ASPSP = {name: 'Imported files', country: 'ZZ'} as const;
 
 export const BANKING_DEFAULT_RETRY_AFTER_SECONDS = 6 * 60 * 60;
-/** A rate-limit cooldown never ends sooner than this, so a zero or past Retry-After cannot cause a tight loop. */
+// apps/api/docs/banking-invariants.md, "Background and foreground sync": the Retry-After cooldown is clamped, so no value retries in a tight loop.
 export const BANKING_MIN_RETRY_AFTER_SECONDS = 15 * 60;
-/** A rate-limit cooldown never lasts longer than this, so one odd Retry-After cannot stop syncing for weeks. */
 export const BANKING_MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
 export const BANKING_TRANSIENT_RETRY_BASE_MS = 15 * 60 * 1000;
-/**
- * How far back many banks serve transactions without the user present (Enable Banking FAQ: often 90 days once the
- * first hour after authorization has passed). No bank publishes its own limit.
- */
+// Enable Banking: its FAQ says many banks serve about 90 days of transactions without the user present, once the
+// first hour after authorization has passed. No bank publishes its own limit.
 export const BANKING_UNATTENDED_HISTORY_DAYS = 90;
 export const BANKING_FOREGROUND_REFRESH_MIN_INTERVAL_MS = 5 * 60 * 1000;
 

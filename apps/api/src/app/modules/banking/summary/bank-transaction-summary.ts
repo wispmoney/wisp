@@ -31,7 +31,6 @@ export function formatCents(value: bigint): string {
 	return `${value < 0n ? '-' : ''}${absolute / 100n}.${fraction}`;
 }
 
-// Rounds half away from zero, as Postgres `ROUND` does.
 export function averageCents(values: readonly bigint[]): bigint {
 	return divideRounded(
 		values.reduce((sum, value) => sum + value, 0n),
@@ -39,7 +38,7 @@ export function averageCents(values: readonly bigint[]): bigint {
 	);
 }
 
-/** Rounds integer division half away from zero, like Postgres ROUND. */
+// PostgreSQL: `ROUND` on numeric rounds half away from zero.
 export function divideRounded(value: bigint, divisor: bigint): bigint {
 	const absolute = value < 0n ? -value : value;
 	const rounded = (absolute * 2n + divisor) / (divisor * 2n);

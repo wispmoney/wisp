@@ -9,13 +9,11 @@ const API_URL = 'https://api.logo.dev/v2/brands/logo';
 const TIMEOUT_MS = 8000;
 const DOWNLOAD_SIZE = '256';
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** logo.dev's free credits renew monthly. */
+// logo.dev: free credits renew monthly.
 const OUT_OF_CREDITS_RETRY_MS = 7 * DAY_MS;
 
-/**
- * logo.dev always enlarges the download to the requested size. It charges nothing while it is still indexing a domain
- * or out of the month's free credits.
- */
+// logo.dev: always enlarges the download to the requested size, and charges nothing while it is still indexing a
+// domain or out of the month's free credits.
 export type LogoDevResult =
 	{status: 'found'; url: string; size: number} | {status: 'none'} | {status: 'later'; retryAfterMs: number};
 

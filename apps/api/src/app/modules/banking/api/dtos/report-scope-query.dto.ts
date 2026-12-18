@@ -44,7 +44,7 @@ export class ReportScopeQueryDto implements ReportScopeQuery {
 const IsReportScope = () =>
 	applyDecorators(
 		IsOptional(),
-		// `ValidateNested` alone accepts an array.
+		// class-validator: `ValidateNested` alone accepts an array.
 		IsObject(),
 		ValidateNested(),
 		Type(() => ReportScopeQueryDto),

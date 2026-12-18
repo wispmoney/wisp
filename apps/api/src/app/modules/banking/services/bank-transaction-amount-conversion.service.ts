@@ -13,7 +13,6 @@ import {FX_RATE_MAX_AGE_DAYS, latestExpectedEcbRateDate} from './bank-transactio
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
 import {FxRateService} from './fx-rate.service';
 
-/** Dates are null only when no pending row of the currency has a date; such rows can only be copied. */
 type PendingCurrency = {
 	currency: string;
 	fromDate: string | null;
@@ -41,7 +40,6 @@ export class BankTransactionAmountConversionService {
 		private readonly derivedDataRefreshService: DerivedDataRefreshService,
 	) {}
 
-	/** Owners without a reporting currency wait for one (`ReportingCurrencyService`); this never picks it. */
 	async backfill(now = new Date()): Promise<{scanned: number; converted: number}> {
 		const latestExpectedDate = latestExpectedEcbRateDate(now);
 		await this.refreshAccountCurrencyRates(latestExpectedDate);
@@ -59,7 +57,6 @@ export class BankTransactionAmountConversionService {
 					`SELECT "baseCurrency", "baseCurrencyRevision" FROM "accounts" WHERE "id" = $1`,
 					[accountId],
 				);
-				// Changed since the rates were fetched: the change queued a pass of its own.
 				if (
 					current?.baseCurrency !== baseCurrency ||
 					current.baseCurrencyRevision !== owner.baseCurrencyRevision
@@ -76,8 +73,6 @@ export class BankTransactionAmountConversionService {
 				amountsConverted: count > 0,
 				reportingCurrencyChanged: changed,
 			});
-			// Every row this pass could convert is converted: totals are ready, and rows still without a rate (an
-			// unsupported currency, or none stored within a week before the row) are reported as left out of them.
 			if (changed) {
 				await this.dataSource.query(
 					`UPDATE "accounts" SET "baseAmountsRevision" = $2 WHERE "id" = $1 AND "baseCurrencyRevision" = $2`,
@@ -90,7 +85,7 @@ export class BankTransactionAmountConversionService {
 		return {scanned, converted};
 	}
 
-	/** Keeps rates current for every active account and base currency even without new transactions, so balances can show in the base currency. */
+	// apps/api/docs/reporting-currency.md, "Converting amounts": rates stay current for every account and reporting currency, for balances.
 	private async refreshAccountCurrencyRates(latestExpectedDate: string): Promise<void> {
 		const rows = await this.bankAccountRepository.query<Array<{currency: string}>>(
 			`SELECT "currency" FROM "bank_accounts" WHERE "isActive" = TRUE
@@ -149,9 +144,7 @@ export class BankTransactionAmountConversionService {
 
 		const fromDate = foreign.reduce((min, row) => (row.fromDate < min ? row.fromDate : min), foreign[0].fromDate);
 		const toDate = foreign.reduce((max, row) => (row.toDate > max ? row.toDate : max), foreign[0].toDate);
-		// Weekend and holiday transactions use the previous publication, so fetch from before the first date.
-		// A holiday row also needs a later publication to show the day had none, so fetch past the last date,
-		// up to the newest rate that should already be published.
+		// apps/api/docs/reporting-currency.md, "Converting amounts": fetch before the first row for weekends and past the last to see holidays.
 		const fetchUntil = addDays(toDate, FX_RATE_MAX_AGE_DAYS);
 		await this.fxRateService.ensureRates(
 			[...foreign.map(({currency}) => currency), baseCurrency],

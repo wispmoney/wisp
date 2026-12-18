@@ -8,7 +8,7 @@ export class AddNotesAndTags20261203140000 implements MigrationInterface {
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
 		if (!(await queryRunner.hasTable('accounts')) || !(await queryRunner.hasTable('bank_transactions'))) return;
-		// No default, so existing rows are not rewritten and the history-change trigger notes nothing.
+		// PostgreSQL: adding a column without a default rewrites no rows.
 		await queryRunner.query(`ALTER TABLE "bank_transactions" ADD COLUMN IF NOT EXISTS "note" text`);
 		if (!(await queryRunner.hasTable(TAGS_TABLE))) {
 			await queryRunner.createTable(

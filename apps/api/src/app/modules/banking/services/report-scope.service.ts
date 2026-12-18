@@ -39,7 +39,7 @@ export class ReportScopeService {
 		const calendar = reportCalendar(owner, scope);
 		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
 
-		// Validation takes a UUID in either case; PostgreSQL writes it in lower case.
+		// PostgreSQL: writes a UUID in lower case.
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
 		const unknown = [...chosen].filter((id) => !accounts.has(id));
 		if (unknown.length > 0) {

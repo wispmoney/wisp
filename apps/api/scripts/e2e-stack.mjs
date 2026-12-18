@@ -32,7 +32,7 @@ function hostPort(service, containerPort) {
 const [command, ...commandArgs] = process.argv.slice(2);
 if (!command) throw new Error('Usage: node scripts/e2e-stack.mjs <command> [args...]');
 
-// Ctrl-C reaches Docker and the command directly; wait for them to exit so the stack is still removed.
+// Node.js: a SIGINT listener keeps Ctrl-C from exiting the process.
 process.on('SIGINT', () => {});
 console.log(`E2E stack: ${project}`);
 removeStack();

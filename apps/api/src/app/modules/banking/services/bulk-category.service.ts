@@ -20,7 +20,7 @@ import {toCategoryImpactTransaction} from './bank-transaction.service';
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {type ResolvedBulkSelection, findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 
-/** The learned choices follow one correction's rules (`ManualCategoryService`). */
+// apps/api/docs/derived-data-writes.md, "User choices": a bulk category follows a manual category's rules for several rows at once.
 @Injectable()
 export class BulkCategoryService {
 	constructor(
@@ -63,10 +63,7 @@ export class BulkCategoryService {
 		};
 	}
 
-	/**
-	 * A selection holding a row that is not the owner's, or a filter that matches none, is refused (404) and nothing is
-	 * written. A filter is matched again inside the write.
-	 */
+	// apps/api/docs/derived-data-writes.md, "User choices": another owner's row or an empty filter is refused (404) unwritten; a filter is matched again inside the write.
 	async update(
 		accountId: Account['id'],
 		selection: BulkSelection,

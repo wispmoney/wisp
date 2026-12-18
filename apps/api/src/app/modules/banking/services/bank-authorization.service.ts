@@ -86,7 +86,6 @@ export class BankAuthorizationService {
 		ensureBankingIntegrationEnabled(this.configurationService);
 		const aspspName = dto.aspspName.trim();
 		const aspspCountry = dto.aspspCountry.toUpperCase();
-		// Re-authorizing names the connection's bank; the imported-files connection has none.
 		if (aspspCountry === FILE_CONNECTION_ASPSP.country) throw new FileConnectionNotSyncableException();
 		const aspsps = await this.aspspCatalogService.getAspsps(aspspCountry);
 		const aspsp = aspsps.find((candidate) => candidate.name === aspspName && candidate.country === aspspCountry);
@@ -131,7 +130,6 @@ export class BankAuthorizationService {
 
 			const authorization = await this.enableBankingClient.startAuthorization({
 				state,
-				// Required by the config schema while the integration is enabled, which this method checked first.
 				redirectUrl: this.configurationService.get('ENABLE_BANKING_REDIRECT_URL') as string,
 				psuId: account.id,
 				aspsp: {name: aspsp.name, country: aspsp.country},
@@ -217,7 +215,7 @@ export class BankAuthorizationService {
 		let session: EnableBankingSession | undefined;
 		try {
 			session = await this.enableBankingClient.createSession(query.code);
-			// The connection being re-authorized, if any, keeps its session and accounts.
+			// apps/api/docs/banking-invariants.md, "Re-authorization merges into the existing connection": a session without accounts is refused; the connection being re-authorized keeps its own.
 			if (!session.accounts.some((account) => account.uid)) {
 				await this.refuseSession(session.sessionId, pendingConnectionCriteria);
 				return 'no_accounts';
@@ -232,7 +230,7 @@ export class BankAuthorizationService {
 			return 'connected';
 		} catch (error) {
 			this.logger.warn(`Enable Banking authorization failed: ${safeErrorCode(error)}`);
-			// Bank sync was switched off while the bank answered: close the consent the bank just gave.
+			// apps/api/docs/banking-invariants.md, "Bank-sync capability": a callback after bank sync was switched off connects nothing and closes the new consent.
 			if (session && error instanceof BankSyncNotEnabledException) {
 				await this.refuseSession(session.sessionId, pendingConnectionCriteria);
 			} else {
@@ -283,10 +281,7 @@ export class BankAuthorizationService {
 			await this.dataSource.transaction(async (manager) => {
 				assertLocksHealthy();
 				const connectionRepository = manager.getRepository(BankConnection);
-				// The lock order of banking-invariants.md: the owner's account row, which the pending connection's lock
-				// below also takes, as account deletion and removal take it; then the imported-files connection before
-				// the bank's connections, as removal and history writes take them, so taking a kept account back cannot
-				// deadlock with them.
+				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": lock the owner's account row, then the imported-files connection, then the bank's connections.
 				const [owner] = await manager.query<Array<Pick<Account, 'bankSyncEnabled'>>>(
 					'SELECT "bankSyncEnabled" FROM "accounts" WHERE "id" = $1 FOR UPDATE',
 					[accountId],
@@ -310,8 +305,7 @@ export class BankAuthorizationService {
 					throw new BankingAuthorizationStateError('state_superseded');
 				}
 
-				// Re-authorizing an ASPSP refreshes the existing connection instead of
-				// creating a parallel one with duplicated bank accounts and transactions.
+				// apps/api/docs/banking-invariants.md, "Re-authorization merges into the existing connection": re-authorizing a bank refreshes its existing connection, never a parallel one.
 				const reusableConnection = await connectionRepository.findOne({
 					where: this.getReusableConnectionWhere(
 						accountId,
@@ -377,17 +371,11 @@ export class BankAuthorizationService {
 		}
 	}
 
-	/**
-	 * Writes the session's accounts onto the connection: an account it already has (by `providerAccountId`, then
-	 * `identificationHash`) is updated, an imported-files account kept from a removed connection of this bank account
-	 * (same `identificationHash`, else same IBAN and currency) moves onto it with its history, and any other is created.
-	 * Each records the connection's bank.
-	 */
+	// apps/api/docs/banking-invariants.md, "Provider account identity (Enable Banking)": match an account by `providerAccountId`, then `identificationHash`.
 	private async upsertSessionAccounts(
 		manager: EntityManager,
 		ownerId: BankConnection['accountId'],
 		connectionId: BankConnection['id'],
-		/** The owner's imported-files connection, locked by the caller's transaction; null when it has none. */
 		fileConnection: BankConnection | null,
 		bank: ReturnType<typeof namedBank>,
 		accounts: EnableBankingAccount[],
@@ -413,7 +401,7 @@ export class BankAuthorizationService {
 			}
 
 			if (!bankAccount) {
-				// A kept account carries its bank's hash; accounts made from files have a `file:` one.
+				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a kept account is taken back by hash, else IBAN and currency, never one made from files.
 				const kept =
 					fileConnection &&
 					((await bankAccountRepository.findOne({
@@ -451,8 +439,7 @@ export class BankAuthorizationService {
 
 			await bankAccountRepository.save(bankAccount);
 			if (takenBack) {
-				// An imported balance stores its day as midnight UTC, but a bank's balance time is read on the owner's day:
-				// until the bank reports one, it becomes the start of that day in the owner's time zone.
+				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a taken-back balance time moves from midnight UTC to the start of that day in the owner's zone.
 				await manager.query(
 					`UPDATE "bank_accounts" a
 					SET "balanceUpdatedAt" = ((a."balanceUpdatedAt" AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE o."timeZone")
@@ -466,10 +453,7 @@ export class BankAuthorizationService {
 		}
 	}
 
-	/**
-	 * Fails the attempt and records the session as a pending provider delete in one transaction, before closing it: no
-	 * row will name the session, so a restart during the close must not lose it.
-	 */
+	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a refused session is recorded as a pending provider delete before it is closed.
 	private async refuseSession(
 		sessionId: string,
 		criteria: Parameters<BankAuthorizationService['updatePendingAuthorization']>[0],
@@ -551,7 +535,6 @@ export class BankAuthorizationService {
 		return {
 			providerAccountId: account.uid as string,
 			identificationHash: account.identificationHash,
-			// A session without an IBAN keeps the stored one.
 			...(account.iban ? {iban: account.iban} : {}),
 			name: truncate(account.name, 255),
 			details: truncate(account.details, 255),

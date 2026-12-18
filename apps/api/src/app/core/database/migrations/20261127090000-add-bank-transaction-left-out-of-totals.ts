@@ -5,7 +5,7 @@ export class AddBankTransactionLeftOutOfTotals20261127090000 implements Migratio
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
 		if (!(await queryRunner.hasTable('bank_transactions'))) return;
-		// A constant default fills existing rows without rewriting them, so the history-change trigger notes nothing.
+		// PostgreSQL: a constant default fills existing rows without rewriting them.
 		await queryRunner.query(
 			`ALTER TABLE "bank_transactions" ADD COLUMN IF NOT EXISTS "leftOutOfTotals" boolean NOT NULL DEFAULT false`,
 		);

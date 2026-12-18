@@ -52,7 +52,6 @@ export class BankingSyncQueueService implements OnModuleInit {
 		return this.bankingIntegrationEnabled;
 	}
 
-	/** A dispatcher that can't be installed means no scheduled run can start, so the operator hears about it. */
 	async onModuleInit(): Promise<void> {
 		const installed = await bootstrapJobScheduler(
 			this.queue,
@@ -104,7 +103,6 @@ export class BankingSyncQueueService implements OnModuleInit {
 		let enqueued = 0;
 
 		for (const connection of connections) {
-			// One connection's Redis or database error must not stop the others from being dispatched.
 			try {
 				if (await this.dispatchConnection(connection, now, staleBefore)) enqueued += 1;
 			} catch (error) {
@@ -121,10 +119,9 @@ export class BankingSyncQueueService implements OnModuleInit {
 		if (!this.isSynchronizationDue(connection, now)) return false;
 		const running = connection.syncStatus === BANK_SYNC_STATUSES.RUNNING;
 		if (running && (await this.connectionLockService.isHeld(connection.id))) return false;
-		// A job that is already waiting or running owns the connection; the row keeps the state that job sets.
 		if (await this.hasLiveJob(connection.id)) return false;
 
-		// QUEUED is written before the job exists, so a worker that picks the job up at once never sees the old row.
+		// apps/api/docs/banking-invariants.md, "Background and foreground sync": QUEUED is written before the job is added; a failed add leaves the row due for the next dispatch.
 		const updateResult = await this.bankConnectionRepository.update(
 			running
 				? {
@@ -145,7 +142,6 @@ export class BankingSyncQueueService implements OnModuleInit {
 			},
 		);
 		if (updateResult.affected !== 1) return false;
-		// If adding fails, the row stays QUEUED and due, so the next dispatch tries again.
 		await this.addSyncJob(connection.id, false);
 		return true;
 	}
@@ -165,7 +161,7 @@ export class BankingSyncQueueService implements OnModuleInit {
 		await this.addSyncJob(connectionId, initial);
 	}
 
-	/** Whether a waiting or running job exists for the connection; a finished or failed one is removed. */
+	// BullMQ: ignores a job added under the id of a retained finished or failed job.
 	private async hasLiveJob(connectionId: string): Promise<boolean> {
 		const existingJob = await this.queue.getJob(this.getJobId(connectionId));
 		if (!existingJob) return false;

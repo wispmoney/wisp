@@ -33,7 +33,6 @@ import {type CoveredDays, DataCoverageService} from './data-coverage.service';
 import {OneOffPurchaseService} from './one-off-purchase.service';
 import {type ReportOwner, ReportScopeService} from './report-scope.service';
 
-/** What is unusual for an owner this month; the rules and their limits are in `summary/stands-out`. */
 @Injectable()
 export class StandsOutService {
 	constructor(
@@ -111,7 +110,7 @@ export class StandsOutService {
 		const risen = new Set(priceRises.map(({entry}) => entry));
 		const [categories, newSeries, oneOffs] = await Promise.all([
 			this.findCategories(owner.id, counted, bills),
-			// Owner-wide coverage: a series is judged on its whole history, as the scoped Recurring list shows it.
+			// apps/api/docs/banking-invariants.md, "Reports": a series is judged on the owner's whole history.
 			this.recurringChangesService.findNew(
 				owner.id,
 				active.filter(

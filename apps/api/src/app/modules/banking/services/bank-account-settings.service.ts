@@ -26,11 +26,7 @@ export class BankAccountSettingsService {
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 	) {}
 
-	/**
-	 * A null or blank name goes back to the bank's name; a field left out stays. A bank given for an imported-files
-	 * account becomes its bank identity, which import checks, exchange and own-transfer pairing read, so derived data
-	 * is decided again after. A synced account is refused one (409): its bank is its connection's.
-	 */
+	// apps/api/docs/derived-data-writes.md, "User choices": an imported-files account's bank sets its `bankIdentity`, so it refreshes as an authorization does.
 	async update(
 		ownerId: Account['id'],
 		connectionId: BankConnection['id'],
@@ -45,7 +41,6 @@ export class BankAccountSettingsService {
 			return;
 		}
 
-		// Checked before any lock, so a synced account is refused at once.
 		const owned = await this.dataSource.getRepository(BankAccount).findOne({
 			where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: ownerId}},
 			relations: {bankConnection: true},
@@ -55,25 +50,20 @@ export class BankAccountSettingsService {
 			throw new ConflictException(BANKING_ACCOUNT_BANK_FROM_CONNECTION);
 		}
 		Object.assign(values, namedBank(bankName));
-		// Under the imported-files connection's lock, as imports read the account's bank under it.
+		// apps/api/docs/derived-data-writes.md, "User choices": an imported-files account's bank is written under the imported-files connection's lock, which imports read it under.
 		await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
-			// An authorization may have taken the account back to its bank since.
 			if (fileConnection?.id !== connectionId) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 			await updateOwned(manager, ownerId, connectionId, bankAccountId, values);
 		});
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'authorization'});
 	}
 
-	/**
-	 * Own-transfer and exchange pointers to its rows are cleared by their foreign keys and decided again by the refresh
-	 * after. A synced account is refused (409): it goes with its connection's removal.
-	 */
+	// apps/api/docs/derived-data-writes.md, "User choices": foreign keys clear own-transfer and exchange pointers to a removed account's rows; the refresh decides them again.
 	async removeFileAccount(
 		ownerId: Account['id'],
 		connectionId: BankConnection['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<void> {
-		// Checked before any lock, so a synced account is refused at once.
 		const owned = await this.dataSource.getRepository(BankAccount).findOne({
 			where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: ownerId}},
 			relations: {bankConnection: true},
@@ -84,8 +74,7 @@ export class BankAccountSettingsService {
 		}
 
 		await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
-			// Read again under the imported-files connection's lock: an import or connection removal may have taken it
-			// since, or an authorization taken it back to its bank.
+			// apps/api/docs/derived-data-writes.md, "User choices": the account is read again under that lock: an import, a connection removal or an authorization may have moved it.
 			const locked: Array<{id: string}> =
 				fileConnection?.id === connectionId
 					? await manager.query(

@@ -25,7 +25,7 @@ export const LAST_SEEN_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 
 type StoredSession = Session & AuthenticatedSession;
 
-// docs/auth-and-sessions.md, "Bearer tokens and sessions": the generation key's lifetime and floor.
+// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": the generation key lives twice the session lifetime, and an ending moves it to at least now.
 const ADVANCE_GENERATION_SCRIPT = `
 local current = tonumber(redis.call('HGET', KEYS[1], 'generation') or '0')
 local generation = math.max(current + 1, tonumber(ARGV[1]))
@@ -104,7 +104,7 @@ export class SessionService {
 		return await this._deleteEndedSessions(accountId);
 	}
 
-	// docs/auth-and-sessions.md, "Bearer tokens and sessions": which sessions this ends.
+	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": ending all sessions spares only the caller's session and later logins.
 	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null) {
 		await this.redisClient.eval(
 			ADVANCE_GENERATION_SCRIPT,
@@ -116,7 +116,7 @@ export class SessionService {
 		);
 	}
 
-	// docs/auth-and-sessions.md, "Bearer tokens and sessions": read before the credential check.
+	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": sign-in reads the generation before the credential check.
 	async readGeneration(accountId: Account['id'] | undefined): Promise<number> {
 		const key = this._generationKey(accountId ?? 'unknown');
 		return Number((await this.redisClient.hget(key, 'generation')) ?? 0);
@@ -229,7 +229,7 @@ export class SessionService {
 		return sessions;
 	}
 
-	// docs/auth-and-sessions.md, "Bearer tokens and sessions": outside the session namespace.
+	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": the generation key sits outside the namespace session scans match.
 	private _generationKey(accountId: Account['id']) {
 		return `${this.REDIS_KEY}-generation:${accountId}`;
 	}

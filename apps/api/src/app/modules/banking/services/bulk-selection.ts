@@ -14,7 +14,6 @@ export type ResolvedBulkSelection =
 	| {transactionIds: readonly string[]}
 	| {filter: BankTransactionFilterQueryDto; recurringIds: readonly string[] | undefined};
 
-/** A filter naming a recurring series selects that series' payments, as the list does. */
 export async function resolveBulkSelection(
 	recurringSeriesService: Pick<RecurringSeriesService, 'findTransactionIds'>,
 	accountId: Account['id'],
@@ -32,7 +31,6 @@ export async function findSelectedTransactions(
 	selection: ResolvedBulkSelection,
 ): Promise<BankTransaction[]> {
 	if ('transactionIds' in selection) return findOwnedTransactions(manager, accountId, selection.transactionIds);
-	// A series with no payments matches nothing; an empty id list would read as no series filter.
 	if (selection.recurringIds?.length === 0) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
 	const query = ownedTransactionsQuery(manager, accountId);
 	applyBankTransactionFilters(query, selection.filter, selection.recurringIds);
@@ -46,7 +44,7 @@ function ownedTransactionsQuery(manager: EntityManager, accountId: Account['id']
 		manager
 			.getRepository(BankTransaction)
 			.createQueryBuilder('transaction')
-			// The bank's name is part of the categorization input a manual choice is stored for.
+			// apps/api/docs/categorization.md, "Pipeline order": every row's input carries its bank connection's name.
 			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
 			.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
 			.where('connection.accountId = :accountId', {accountId})

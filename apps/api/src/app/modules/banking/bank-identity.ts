@@ -14,7 +14,7 @@ export function namedBank(name: string): {bankIdentity: BankIdentity; bankName: 
 	return {bankIdentity: nameBankIdentity(name), bankName: bankNameSpelling(name)};
 }
 
-/** An institution BIC: institution, country and location, without the branch. */
+// ISO 9362: an institution BIC is institution, country and location codes, without the branch.
 const INSTITUTION_BIC = /^[A-Z]{6}[A-Z0-9]{2}$/;
 
 export function bicBankIdentity(bic: string): BankIdentity {

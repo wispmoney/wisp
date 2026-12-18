@@ -204,7 +204,7 @@ export class TagService {
 		});
 	}
 
-	// docs/corrections-and-undo.md, "Locks": the order a tag merge locks rows and tags.
+	// apps/api/docs/corrections-and-undo.md, "Locks": a tag merge locks the rows carrying the merged tag before both tags.
 	async merge(accountId: Account['id'], id: Tag['id'], intoId: Tag['id']): Promise<TagWithCount> {
 		if (id === intoId) throw new BadRequestException(TAG_MERGE_SAME);
 		return this.tagRepository.manager.transaction(async (manager) => {
@@ -331,7 +331,7 @@ export class TagService {
 		tagId: string,
 	): Promise<string[]> {
 		await assertOwnedTags(manager, accountId, [tagId]);
-		// INSERT … RETURNING answers with the inserted rows alone.
+		// PostgreSQL: INSERT … RETURNING answers with the inserted rows alone.
 		const rows = await manager.query<Array<{transactionId: string}>>(
 			`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 			SELECT transaction."id", $2 FROM "bank_transactions" transaction

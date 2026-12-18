@@ -67,7 +67,7 @@ export class MerchantSiteFetcher {
 		const abort = () => controller.abort();
 		const timer = setTimeout(abort, TIMEOUT_MS);
 		options.signal?.addEventListener('abort', abort, {once: true});
-		// A destroyed response can fail to close.
+		// Node.js: a destroyed response can fail to close.
 		const deadline = new Promise<never>((_, reject) =>
 			controller.signal.addEventListener('abort', () => reject(new MerchantSiteError('limit')), {once: true}),
 		);

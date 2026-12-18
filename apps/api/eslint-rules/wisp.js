@@ -1,6 +1,6 @@
 const path = require('node:path');
 
-// Each restriction is its own rule: ESLint lets a later config block replace a rule's options, never merge them.
+// ESLint: a later config block replaces a rule's options, never merges them.
 
 const API_DIR = path.join(__dirname, '..');
 const MODULES_DIR = path.join(API_DIR, 'src', 'app', 'modules');
@@ -19,7 +19,7 @@ function restrictedSyntax(description, selectors) {
 	};
 }
 
-// ESLint hides reports a disable comment covers, so a blanket `/* eslint-disable */` hides its own missing reason.
+// ESLint: a disable comment hides the reports it covers, so a blanket `/* eslint-disable */` hides its own missing reason.
 const disableReason = {
 	meta: {
 		type: 'problem',

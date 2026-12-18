@@ -15,7 +15,6 @@ const ECB_DATA_API_URL = 'https://data-api.ecb.europa.eu/service/data/EXR';
 const ECB_PROVIDER = 'ECB';
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** An ECB reply Wisp could not use; its message is Wisp's own text, so it is safe to log. */
 class EcbResponseError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -76,11 +75,7 @@ export class FxRateService {
 		}
 	}
 
-	/**
-	 * Whether stored rates span the range without a gap longer than ECB ever leaves (a holiday weekend), so
-	 * a range fetched in pieces, e.g. around an outage, is fetched again rather than treated as complete.
-	 * Weekend bounds are moved to the nearest weekday inside the range, since ECB never publishes on them.
-	 */
+	// apps/api/docs/reporting-currency.md, "Converting amounts": a gap longer than any ECB leaves means the range is fetched again.
 	private async hasCoverage(currency: string, rawFromDate: string, rawToDate: string): Promise<boolean> {
 		const fromDate = toWeekday(rawFromDate, 1);
 		const toDate = toWeekday(rawToDate, -1);

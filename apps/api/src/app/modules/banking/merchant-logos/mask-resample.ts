@@ -31,7 +31,7 @@ function coefficients(input: number, output: number): {start: number; weights: n
 	});
 }
 
-/** Preserve Pillow's coefficient quantization, pass order and intermediate byte rounding. */
+// Pillow: quantizes its resampling coefficients, runs the horizontal pass first and rounds between passes to bytes.
 export function resizeMask(
 	input: Uint8Array,
 	width: number,
@@ -72,7 +72,7 @@ export function resizeMask(
 		data = output;
 		currentHeight = outputHeight;
 	};
-	// Pillow 12.3 rounds the horizontal intermediate to bytes before the vertical pass.
+	// Pillow: 12.3 rounds the horizontal intermediate to bytes before the vertical pass.
 	horizontal();
 	vertical();
 	return data;

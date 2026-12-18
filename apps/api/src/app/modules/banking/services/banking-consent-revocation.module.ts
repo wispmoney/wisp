@@ -11,7 +11,6 @@ import {BankingEncryptionService} from './banking-encryption.service';
 import {EnableBankingClient} from './enable-banking.client';
 import {PendingProviderDeleteProcessor, PendingProviderDeleteService} from './pending-provider-delete.service';
 
-/** Leaf module so account deletion can revoke bank consents without importing BankingModule. */
 @Module({
 	imports: [
 		TypeOrmModule.forFeature([PendingProviderDelete]),

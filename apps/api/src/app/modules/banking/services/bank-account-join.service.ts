@@ -26,10 +26,7 @@ import {DerivedDataRefreshService} from './derived-data-refresh.service';
 
 type JoinablePair = Omit<BankAccountJoinCandidate, 'importedTransactionCount' | 'importedFrom' | 'importedThrough'>;
 
-/**
- * Which of an owner's imported-files accounts may be the same account as a synced one, and joining them. Hidden
- * accounts are offered too: hiding takes an account out of totals, not out of the owner's history.
- */
+// apps/api/docs/banking-invariants.md, "Joining accounts": hidden accounts are offered too: hiding takes an account out of totals, not out of the owner's history.
 @Injectable()
 export class BankAccountJoinService {
 	private readonly logger = new Logger(BankAccountJoinService.name);
@@ -67,13 +64,7 @@ export class BankAccountJoinService {
 		});
 	}
 
-	/**
-	 * Refuses (400) an imported account joined twice or a pair both joined and kept apart, (404) an account that is
-	 * not the owner's and (409) a pair that is not a current candidate, before anything is written. Each pair then
-	 * joins in its own transaction, and the pairs kept apart are stored once every join has: a join refused on the way
-	 * leaves the earlier joins and stores no pair. A kept-apart pair of a joined account is not stored, as that
-	 * account is gone.
-	 */
+	// apps/api/docs/banking-invariants.md, "Joining accounts": refuse before writing; each pair joins in its own transaction; kept-apart pairs are stored once every join has.
 	async join(ownerId: Account['id'], {join, keepApart}: BankAccountJoinRequest): Promise<void> {
 		const pairs = [...join, ...keepApart];
 		const joinedIds = new Set(join.map(({importedAccountId}) => importedAccountId));
@@ -100,7 +91,7 @@ export class BankAccountJoinService {
 					ownerId,
 					{syncedConnectionIds: [syncedConnectionId], fileConnection: 'existing'},
 					async (write) => {
-						// Under the locks: an import, removal or authorization may have changed either account since.
+						// apps/api/docs/banking-invariants.md, "Joining accounts": each pair is checked again under its locks, as an import, removal or authorization may have changed either account.
 						if (!findPair(await findJoinablePairs(write.manager, ownerId), pair)) {
 							throw new ConflictException(BANKING_ACCOUNT_JOIN_UNAVAILABLE);
 						}
@@ -138,7 +129,7 @@ export class BankAccountJoinService {
 					.execute();
 			}
 		} catch (error) {
-			// Joins committed before a refusal need their derived data decided again too; the refusal stays the answer.
+			// apps/api/docs/banking-invariants.md, "Joining accounts": a refused join keeps the earlier joins and still runs the derived-data refresh for them.
 			if (joined > 0) {
 				await this.derivedDataRefresh
 					.refresh(ownerId, {kind: 'removal'})
@@ -163,12 +154,7 @@ function findPair<Pair extends BankAccountJoinPair>(
 	);
 }
 
-/**
- * Pairs of an imported-files account and an account of a bank connection that holds bank data, in one currency:
- * the same IBAN (`iban`), or, for an imported account without one, the same bank (`bank`) and, when both accounts
- * have one, the same cash account type. A synced account an open `iban` pair holds is in no `bank` pair. Pairs the
- * owner kept apart are left out.
- */
+// apps/api/docs/banking-invariants.md, "Joining accounts": a candidate shares the IBAN, or, for an imported account without one, the bank and cash account type.
 async function findJoinablePairs(manager: EntityManager, ownerId: Account['id']): Promise<JoinablePair[]> {
 	const accounts = await manager.getRepository(BankAccount).find({
 		where: {bankConnection: {accountId: ownerId}},
