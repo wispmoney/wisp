@@ -1,4 +1,11 @@
-import {expect, filterPanel, sidebar, test, transactionDetails, transactionRow} from '../../fixtures';
+import {
+  expect,
+  filterPanel,
+  sidebar,
+  test,
+  transactionDetails,
+  transactionRow,
+} from '../../fixtures';
 
 test('the Income filter keeps money in and opens a kept row in its details', async ({
   page,

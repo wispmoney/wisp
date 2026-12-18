@@ -855,7 +855,7 @@ test('confirms a saved session before routing on an online reload', async ({
   freshAccount: _account,
 }) => {
   await page.goto('/settings/appearance');
-  await expect(sidebar(page).navigation).toBeVisible();
+  await expect(settingsDialog(page).root).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   expect((await logOutOnServer(page)).status()).toBe(200);
 

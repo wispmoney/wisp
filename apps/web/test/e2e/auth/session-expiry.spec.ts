@@ -8,7 +8,7 @@ import {
   loginForm,
   profileSettings,
   securitySettings,
-  sidebar,
+  settingsDialog,
   test,
   verifyEmailForm,
 } from '../../fixtures';
@@ -128,7 +128,7 @@ test('redirects to login when the session expires before an account deletion is 
 }) => {
   const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
   await page.goto('/settings/data');
-  await expect(sidebar(page).navigation).toBeVisible();
+  await expect(settingsDialog(page).root).toBeVisible();
   await (await connectionsResponse).finished();
 
   await accountDeletion(page).open.click();

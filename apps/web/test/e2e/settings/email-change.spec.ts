@@ -115,7 +115,7 @@ test.describe('Account Settings: Email change', () => {
     await profileSettings(page).sendLink.click();
     await sending;
     try {
-      await expect(profileSettings(page).sendLink).toBeDisabled();
+      await expect(emailForm(page).getByRole('button', {name: 'Sending…'})).toBeDisabled();
       await expect(
         emailForm(page).getByRole('button', {name: 'Cancel', exact: true}),
       ).toBeDisabled();
