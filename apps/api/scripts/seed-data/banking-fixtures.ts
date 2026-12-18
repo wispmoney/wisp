@@ -1,4 +1,3 @@
-import {INestApplicationContext} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {randomUUID} from 'node:crypto';
 import {DeepPartial, Repository} from 'typeorm';
@@ -40,6 +39,8 @@ export function bookedRow(bookingDate: string | null, amount: string, overrides:
 	} satisfies DeepPartial<BankTransaction>;
 }
 
+type RepositorySource = {get<T>(token: ReturnType<typeof getRepositoryToken>): T};
+
 export class BankingFixtures {
 	readonly connections: Repository<BankConnection>;
 	readonly bankAccounts: Repository<BankAccount>;
@@ -47,7 +48,7 @@ export class BankingFixtures {
 	readonly balances: Repository<BankAccountBalance>;
 	readonly transactions: Repository<BankTransaction>;
 
-	constructor(app: INestApplicationContext) {
+	constructor(app: RepositorySource) {
 		this.connections = app.get(getRepositoryToken(BankConnection));
 		this.bankAccounts = app.get(getRepositoryToken(BankAccount));
 		this.syncRuns = app.get(getRepositoryToken(BankSyncRun));
