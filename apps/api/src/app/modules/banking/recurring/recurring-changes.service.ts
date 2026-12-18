@@ -13,7 +13,6 @@ import {priceChangeIn} from './recurring-changes';
 import {type DetectedRecurringSeries, earlierPaymentDay} from './recurring-series-detection';
 import {RecurringSeriesService} from './recurring-series.service';
 
-/** Which of an owner's bills are new, and what changed among them in a month. */
 @Injectable()
 export class RecurringChangesService {
 	constructor(
@@ -63,7 +62,6 @@ export class RecurringChangesService {
 		};
 	}
 
-	/** Only a payee whose data reaches back to where an earlier payment would be: before that, old bills look new. */
 	async findNew(
 		accountId: Account['id'],
 		series: DetectedRecurringSeries[],

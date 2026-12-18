@@ -5,7 +5,7 @@ export const ABN_AMRO_BIC = 'ABNANL2A';
 
 /**
  * The IBAN of an ABN AMRO account number, as ABN AMRO's own exports write it (no IBAN, up to 10 digits): `NL`,
- * the check digits, `ABNA` and the number padded to 10 digits. Null when the result fails the IBAN check.
+ * the check digits, `ABNA` and the number padded to 10 digits.
  */
 export function abnAmroIban(accountNumber: string): string | null {
 	if (!/^\d{1,10}$/.test(accountNumber)) return null;
@@ -37,7 +37,7 @@ const NOT_PROVIDED = 'NOTPROVIDED';
  * The counterparty ABN AMRO writes into the description of its MT940 and TXT exports, in one of two shapes:
  * `/TRTP/…/IBAN/…/NAME/…/REMI/…/EREF/…` (split on the known keys only, since a value may hold `/`), or
  * `SEPA …  IBAN: …  Naam: …  Omschrijving: …` (labels in any case, values with runs of spaces collapsed). Any other
- * text (card payments, bank fees) names no counterparty. An IBAN that fails its check is left out.
+ * text (card payments, bank fees) names no counterparty.
  */
 export function abnAmroDescriptionFields(text: string): DescriptionFields {
 	if (SLASH_START.test(text)) {

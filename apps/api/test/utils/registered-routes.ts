@@ -4,7 +4,6 @@ import {DiscoveryService, MetadataScanner, ModulesContainer, Reflector} from '@n
 
 import {IS_PUBLIC_KEY} from '@modules/auth/decorators/public.decorator';
 
-/** A route the app registers: its lower-case method and its path template, such as `/bank-transactions/:id`. */
 export type RegisteredRoute = {method: string; path: string; isPublic: boolean};
 
 export function registeredRoutes(app: INestApplicationContext): RegisteredRoute[] {
@@ -34,7 +33,6 @@ export function registeredRoutes(app: INestApplicationContext): RegisteredRoute[
 	});
 }
 
-/** The registered route Express sends `method url` to: the most literal match, and the GET route for a HEAD. */
 export function routeFor(routes: readonly RegisteredRoute[], method: string, url: string): RegisteredRoute | undefined {
 	const path = url.split('?')[0];
 	// Express answers HEAD with the GET route when no HEAD route is registered.

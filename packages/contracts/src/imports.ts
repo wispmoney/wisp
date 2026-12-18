@@ -360,10 +360,7 @@ export type BankImportNeverSentRow = {
 	row: BankImportFileRow;
 };
 
-/**
- * What one drop may hold, so the web refuses a choice before uploading it, and the limits its copy names. The
- * API keeps its own copy in its parse limits, which its parse child loads alone; a unit test there compares the two.
- */
+/** What one drop may hold. */
 export const BANK_IMPORT_DROP_LIMITS = {
 	MAX_FILE_BYTES: 10 * 1024 * 1024,
 	MAX_FILES_PER_DROP: 20,

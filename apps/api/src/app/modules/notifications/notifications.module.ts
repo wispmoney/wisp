@@ -11,10 +11,6 @@ import {PushPreferences} from './push-preferences.entity';
 import {PushSubscription} from './push-subscription.entity';
 import {WebPushSender} from './web-push.sender';
 
-/**
- * Web Push subscriptions, alert choices and delivery. Features that raise alerts import it and run the delivery
- * worker themselves, since only they can tell whether an alert still applies.
- */
 @Module({
 	imports: [
 		TypeOrmModule.forFeature([PushSubscription, PushPreferences]),

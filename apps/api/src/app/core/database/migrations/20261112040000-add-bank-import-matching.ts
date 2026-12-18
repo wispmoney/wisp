@@ -4,7 +4,6 @@ export class AddBankImportMatching20261112040000 implements MigrationInterface {
 	name = 'AddBankImportMatching20261112040000';
 
 	async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		for (const column of ['rowsMatchedByReference', 'rowsMatchedByBalance', 'rowsMatchedByDate']) {
 			await queryRunner.query(

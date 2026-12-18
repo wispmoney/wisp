@@ -5,7 +5,6 @@ import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
 
 const MIGRATION_NAME = 'RestampSameDayRowsNewestFirst20261119090000';
-// One write of an older build: every row it stored shares this value.
 const WRITTEN_AT = '2026-03-04T10:00:00.123456Z';
 const LATER_WRITE_AT = '2026-03-05T08:00:00.000000Z';
 
@@ -20,19 +19,16 @@ describe('RestampSameDayRowsNewestFirst migration', () => {
 		const fixtures = new BankingFixtures(app);
 		const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const otherBankAccount = await fixtures.createBankAccount(connection);
-		// The day ran 100.00 → oldest → middle → newest, stored in another order.
 		const [newest, oldest, middle] = await fixtures.createTransactions(bankAccount, [
 			withBalance('2026-03-02', '-5.00', '110.00'),
 			withBalance('2026-03-02', '-10.00', '90.00'),
 			withBalance('2026-03-02', '25.00', '115.00'),
 		]);
-		// A payment, its refund and the payment again: the two payments could swap.
 		const equalAmounts = await fixtures.createTransactions(bankAccount, [
 			withBalance('2026-03-03', '-5.00', '95.00'),
 			withBalance('2026-03-03', '5.00', '100.00'),
 			withBalance('2026-03-03', '-5.00', '95.00'),
 		]);
-		// Neither row's balance leads to the other's.
 		const unlinked = await fixtures.createTransactions(bankAccount, [
 			withBalance('2026-03-04', '-1.00', '60.00'),
 			withBalance('2026-03-04', '-2.00', '40.00'),
@@ -41,12 +37,10 @@ describe('RestampSameDayRowsNewestFirst migration', () => {
 			bookedRow('2026-03-02', '-7.00'),
 			bookedRow('2026-03-02', '-8.00'),
 		]);
-		// Rows written apart keep their stamps, even listed against their balances.
 		const writtenApart = await fixtures.createTransactions(otherBankAccount, [
 			withBalance('2026-03-03', '-1.00', '49.00'),
 			withBalance('2026-03-03', '-2.00', '47.00'),
 		]);
-		// A chain whose new stamps would pass a row of the same day written a microsecond earlier.
 		const crowded = await fixtures.createTransactions(otherBankAccount, [
 			withBalance('2026-03-04', '-3.00', '17.00'),
 			withBalance('2026-03-04', '-4.00', '13.00'),

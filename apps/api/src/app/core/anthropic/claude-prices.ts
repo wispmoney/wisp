@@ -1,6 +1,6 @@
 import type {Usage} from '@anthropic-ai/sdk/resources/messages';
 
-/** USD per million tokens; cache writes are the 5-minute cache's, the only one Wisp uses. */
+/** Anthropic prices in USD per million tokens; `cacheWrite` is the 5-minute cache's price, the only cache Wisp uses. */
 type ClaudePrice = {input: number; cacheRead: number; cacheWrite: number; output: number};
 
 /**
@@ -12,18 +12,23 @@ const CLAUDE_PRICES: Readonly<Record<string, ClaudePrice>> = {
 	'claude-sonnet-5-5': {input: 2, cacheRead: 0.1, cacheWrite: 2.5, output: 10},
 };
 
-/** A call's cost in USD at list price, to nine decimals; null for a model without a list price here. */
+const TOKENS_PER_PRICED_UNIT = 1_000_000;
+const THOUSANDTHS_PER_DOLLAR = 1000;
+
+function inWholeThousandths(usdPerMillionTokens: number): number {
+	return Math.round(usdPerMillionTokens * THOUSANDTHS_PER_DOLLAR);
+}
+
 export function claudeCallCost(
 	model: string,
 	usage: Pick<Usage, 'input_tokens' | 'cache_read_input_tokens' | 'cache_creation_input_tokens' | 'output_tokens'>,
 ): string | null {
 	const price = CLAUDE_PRICES[model];
 	if (!price) return null;
-	// In thousandths of a dollar per million tokens, every price is a whole number, so the sum is exact.
-	const scaled =
-		usage.input_tokens * Math.round(price.input * 1000) +
-		(usage.cache_read_input_tokens ?? 0) * Math.round(price.cacheRead * 1000) +
-		(usage.cache_creation_input_tokens ?? 0) * Math.round(price.cacheWrite * 1000) +
-		usage.output_tokens * Math.round(price.output * 1000);
-	return (scaled / 1e9).toFixed(9);
+	const thousandths =
+		usage.input_tokens * inWholeThousandths(price.input) +
+		(usage.cache_read_input_tokens ?? 0) * inWholeThousandths(price.cacheRead) +
+		(usage.cache_creation_input_tokens ?? 0) * inWholeThousandths(price.cacheWrite) +
+		usage.output_tokens * inWholeThousandths(price.output);
+	return (thousandths / (THOUSANDTHS_PER_DOLLAR * TOKENS_PER_PRICED_UNIT)).toFixed(9);
 }

@@ -1,7 +1,3 @@
-/**
- * The active ISO 4217 currency codes. The parse child loads this file alone, so it imports nothing; a table cell that
- * is one of them is not personal data.
- */
 export const ISO_CURRENCY_CODES: ReadonlySet<string> = new Set(
 	(
 		'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF ' +

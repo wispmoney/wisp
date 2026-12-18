@@ -14,7 +14,6 @@ import {PersonalAccessToken} from './personal-access-token.entity';
 export class PersonalAccessTokenService {
 	constructor(@InjectRepository(PersonalAccessToken) private readonly tokens: Repository<PersonalAccessToken>) {}
 
-	/** `expiresInDays` null keeps the token until it is revoked. */
 	async create(accountId: string, name: string, expiresInDays: number | null): Promise<CreatedPersonalAccessToken> {
 		const token = `wisp_pat_${randomBytes(32).toString('base64url')}`;
 		const saved = await this.tokens.save(
@@ -85,7 +84,6 @@ export class PersonalAccessTokenService {
 			id,
 			name,
 			prefix,
-			// create() writes only 'read'.
 			scopes: scopes as PersonalAccessTokenScope[],
 			createdAt: createdAt.toISOString(),
 			lastUsedAt: lastUsedAt?.toISOString() ?? null,

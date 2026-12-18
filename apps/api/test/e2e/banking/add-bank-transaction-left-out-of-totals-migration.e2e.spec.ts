@@ -48,7 +48,6 @@ describe('AddBankTransactionLeftOutOfTotals migration', () => {
 			const withoutFlag = (states: Array<{state: Record<string, unknown>}>) =>
 				states.map(({state: {leftOutOfTotals: _flag, ...rest}}) => rest);
 			expect(withoutFlag(await rows())).toEqual(withoutFlag(before));
-			// Recurring payments keep their stored detection: the owner's history version is unchanged.
 			expect(await changes()).toEqual(changesBefore);
 
 			await runner.query(`UPDATE "bank_transactions" SET "leftOutOfTotals" = true WHERE "id" = $1`, [shop.id]);
@@ -69,7 +68,6 @@ describe('AddBankTransactionLeftOutOfTotals migration', () => {
 	});
 });
 
-/** How many `bank_transactions` rows `work` updates, counted by a trigger the caller's transaction rolls back. */
 async function countWrites(runner: QueryRunner, work: () => Promise<void>): Promise<number> {
 	await runner.query(`CREATE TABLE "migration_test_writes" ("id" uuid)`);
 	await runner.query(

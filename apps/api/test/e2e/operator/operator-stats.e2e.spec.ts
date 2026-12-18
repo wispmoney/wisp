@@ -20,10 +20,8 @@ import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A Monday, 11:00 in Amsterdam: every activation in this spec happens at this instant. */
 const ACTIVATION = new Date('2026-03-02T10:00:00.000Z');
 const onDay = (day: number) => new Date(ACTIVATION.getTime() + day * DAY_MS);
-/** The weeks without a sign-up or an activation, `Mondays` given as `YYYY-MM-DD`. */
 const emptyWeeks = (...mondays: string[]) => mondays.map((week) => ({week, signUps: 0, activated: 0}));
 
 enableFileImportE2e();
@@ -69,14 +67,12 @@ describe('Operator stats', () => {
 		return signedIn;
 	}
 
-	/** A verified account tagged `ref`, signed up the week before `ACTIVATION`. */
 	async function signUp(ref: string) {
 		const created = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {ref});
 		await accounts.update({id: created.id}, {createdAt: onDay(-3)});
 		return created;
 	}
 
-	/** What a first completed import stores on the account, for accounts whose imports this spec records directly. */
 	async function activate(accountId: string, day: number) {
 		await recordImport(accountId, day);
 		await accounts.update({id: accountId}, {firstImportOn: dateInAppTimeZone(onDay(day))});

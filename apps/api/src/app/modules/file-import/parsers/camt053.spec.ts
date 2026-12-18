@@ -226,7 +226,6 @@ describe('parseCamt053', () => {
 		const [statement] = parse(
 			camt053([{servicerBic: 'EXAMPLEXX', opening: '1000.00', closing: '987.50', entries: [{amount: '12.50'}]}]),
 		);
-		// Balances without a leading zero, dated with a time zone.
 		const [swiss] = parse(
 			camt053([
 				{

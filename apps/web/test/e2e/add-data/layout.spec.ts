@@ -14,7 +14,6 @@ import {
   storeTheme,
 } from '../../utils/layout';
 
-/** Worst cases: a bank name as long as real cooperative banks' legal names, with a hyphenated run and diacritics. */
 const LONG_BANK = {
   name: 'Example Raiffeisenlandesbank Niederösterreich-Wien-Burgenland Genossenschaft',
   country: 'AT',
@@ -45,7 +44,6 @@ async function expectInside(page: Page, sheet: Locator) {
     const own = await boxOf(scroller);
     expect(own.y + own.height).toBeLessThanOrEqual(viewport.height + 0.5);
   }
-  // Read in one pass: a picker step holds dozens of rows.
   const outside = await sheet.evaluate(
     (element, {sheetBox, height}) =>
       [...element.querySelectorAll<HTMLElement>('button, [role="button"]')]

@@ -1,4 +1,3 @@
-/** Alerts follow the owner's time zone: none arrive between 21:00 and 09:00 there. */
 const QUIET_FROM_HOUR = 21;
 const QUIET_UNTIL_HOUR = 9;
 

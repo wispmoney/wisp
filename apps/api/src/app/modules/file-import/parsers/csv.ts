@@ -4,8 +4,7 @@ export type CsvDialect = {delimiter: string; quote: string};
 
 /**
  * RFC 4180 records with the given delimiter and quote character: a quote opens a quoted field only at the start of
- * a field, and a doubled quote inside one is a quote; CRLF, LF or CR ends a record. Blank lines are skipped. With a
- * `limit`, reading stops after that many records. An unclosed quoted field at the end of the text is `parse_failed`.
+ * a field, and a doubled quote inside one is a quote; CRLF, LF or CR ends a record.
  */
 export function readCsv(text: string, {delimiter, quote}: CsvDialect, limit = Number.POSITIVE_INFINITY): string[][] {
 	const records: string[][] = [];

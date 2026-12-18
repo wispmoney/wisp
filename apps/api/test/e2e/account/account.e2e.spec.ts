@@ -104,7 +104,6 @@ describe('Account controller - /me', () => {
 				.expect(200);
 			expect(updated).toMatchObject({name: 'Example Name', timeZone: 'Europe/Helsinki'});
 
-			// Another spelling of a supported zone is stored in the API's spelling.
 			await owner.agent.patch('/accounts/me').send({timeZone: 'europe/lisbon'}).expect(200);
 			const {body: read} = await owner.agent.get('/accounts/me').expect(200);
 			expect(read).toMatchObject({name: 'Example Name', timeZone: 'Europe/Lisbon'});

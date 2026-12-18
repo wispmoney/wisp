@@ -16,7 +16,6 @@ import {createBankingOwner} from '../../utils/banking-utils';
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
 
-/** Each row with whether it is a counterparty payment, whether automation may categorize it, and whether a worker may claim it. */
 const ROWS: Array<{
 	name: string;
 	values: DeepPartial<BankTransaction>;

@@ -22,7 +22,6 @@ assert.deepEqual(
 	'Runtime package.json still declares devDependencies',
 );
 
-// Env files are host configuration; test values in the image would be loaded whenever NODE_ENV=test.
 const envFiles = fs.readdirSync('/usr/src/app').filter((name) => name === '.env' || name.startsWith('.env.'));
 assert.deepEqual(envFiles, [], `Env files present in runtime image: ${envFiles.join(', ')}`);
 
@@ -40,10 +39,8 @@ for (const template of [
 	assert.ok(fs.existsSync(templatePath), `Email template missing from runtime image: ${templatePath}`);
 }
 
-// The file-import parse child runs as its own process from the compiled entry, with only production dependencies.
 const parseChild = '/usr/src/app/dist/src/app/modules/file-import/runner/parse-runner.child.js';
 assert.ok(fs.existsSync(parseChild), `File import parse child missing from runtime image: ${parseChild}`);
-// Its stdin is one JSON request line, then the file's bytes.
 const runParseChild = (request, file) =>
 	require('node:child_process').spawnSync(process.execPath, [parseChild], {
 		env: {},
@@ -56,7 +53,6 @@ const parseRun = runParseChild(
 );
 assert.equal(parseRun.status, 0, 'File import parse child failed to run');
 assert.equal(JSON.parse(parseRun.stdout.toString()).ok, true, 'File import parse child refused a valid statement');
-// The column mapper's masked sample comes from the same child.
 const sampleRun = runParseChild(
 	{mode: 'sample'},
 	'Date;Amount;Currency\n2026-03-02;-12.50;EUR\n2026-03-03;-4.20;EUR\n',

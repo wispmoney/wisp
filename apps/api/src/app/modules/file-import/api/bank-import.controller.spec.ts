@@ -17,7 +17,6 @@ describe('BankImportController', () => {
 		{} as BankRequestService,
 	);
 	const file = {buffer: Buffer.from('synthetic')};
-	/** Not an array of files, though it has a length and indexes: what a tampered request could carry. */
 	const notAnArray = {length: 1, 0: file, map: () => [file.buffer]} as unknown as {buffer: Buffer}[];
 
 	beforeEach(() => jest.clearAllMocks());

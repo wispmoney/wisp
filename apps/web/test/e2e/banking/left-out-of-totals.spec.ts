@@ -7,12 +7,10 @@ import {
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 
-// Synthetic transactions seeded by the API's leave-out seed (scripts/seed-data/seed-left-out-data.ts).
 const CAFE = '00000000-0000-4000-8000-000000000501';
 const BOOKSHOP = '00000000-0000-4000-8000-000000000502';
 const MARKET = '00000000-0000-4000-8000-000000000503';
 
-/** Counts every seeded payment in totals again, so every attempt starts from the seed. */
 async function restoreSeed(page: Page) {
   const response = await page.request.patch(
     `${API_URL}/bank-transactions/bulk-left-out-of-totals`,
@@ -94,13 +92,11 @@ test.describe('leave out of totals', () => {
   });
 });
 
-// The bulk category seed's Example Bookshop rows: more than the list loads at once.
 const BOOKSHOP_COUNT = 55;
 
 test.describe('leave out every matching row', () => {
   test.use({storageState: BULK_CATEGORY_USER_AUTH_FILE});
 
-  // Counts every Example Bookshop row in totals again, so every attempt starts from the seed.
   test.beforeEach(async ({page}) => {
     const response = await page.request.patch(
       `${API_URL}/bank-transactions/bulk-left-out-of-totals`,

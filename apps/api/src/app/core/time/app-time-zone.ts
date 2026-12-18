@@ -1,7 +1,3 @@
-/**
- * The default account time zone: accounts keep it until signup or Settings stores another. Sync windows also use it
- * for "today" (bank dates, where the fetch overlap makes the zone irrelevant).
- */
 export const APP_TIME_ZONE = 'Europe/Amsterdam';
 
 const SUPPORTED_TIME_ZONES = new Set([...Intl.supportedValuesOf('timeZone'), 'UTC']);

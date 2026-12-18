@@ -9,7 +9,6 @@ test.describe('auth errors during a session', () => {
   test.use({storageState: VERIFIED_USER_AUTH_FILE});
 
   test.beforeEach(async ({page}) => {
-    // Load the fixture before navigation so late banking responses cannot restore cleared cookies.
     const response = await page.request.get(`${API_URL}/bank-connections`);
     expect(response.status()).toBe(200);
     const connections = (await response.json()) as BankConnection[];
@@ -20,7 +19,6 @@ test.describe('auth errors during a session', () => {
     const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
     await page.goto('/transactions');
     await expect(page.getByText('Coffee shop')).toBeVisible();
-    // Finish the initial connection load before expiring the Wisp session.
     await (await connectionsResponse).finished();
   });
 
@@ -60,7 +58,6 @@ test.describe('auth errors during a session', () => {
       expect(refusal.status()).toBe(403);
       await fulfillJson(route, await refusal.json(), 403);
     });
-    // The verification page moves on once the account reads as verified, which the seeded one is.
     await page.route(`${API_URL}/accounts/me`, async (route) => {
       const account = (await (await route.fetch()).json()) as Account;
       await fulfillJson(route, {...account, isEmailVerified: false});
@@ -83,7 +80,6 @@ test('redirects to login when the session expires before an email change is sent
   homePage,
   loginPage,
 }) => {
-  // Finish the initial load before expiring the session so late responses cannot restore cookies.
   const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
   await accountSettingsPage.navigate();
   await expect(homePage.accountEmail).toHaveText(freshAccount.email);
@@ -107,7 +103,6 @@ test('redirects to login when the session expires before a password change is se
   securitySettingsPage,
   loginPage,
 }) => {
-  // Finish the initial load before expiring the session so late responses cannot restore cookies.
   const initialResponses = [
     `${API_URL}/bank-connections`,
     `${API_URL}/auth/sessions`,
@@ -132,7 +127,6 @@ test('redirects to login when the session expires before an account deletion is 
   homePage,
   loginPage,
 }) => {
-  // Finish the initial load before expiring the session so late responses cannot restore cookies.
   const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
   await accountSettingsPage.navigateToYourData();
   await expect(homePage.sidebar).toBeVisible();

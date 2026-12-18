@@ -20,7 +20,6 @@ import {PushPreferences} from './push-preferences.entity';
 import {PushSubscription} from './push-subscription.entity';
 import {WebPushSender} from './web-push.sender';
 
-/** A bank alert to push, by ids only; the worker reads everything else when it delivers. */
 export type PushAlert = {
 	alert: 'CONSENT_EXPIRING' | 'CONSENT_FINAL' | 'SYNC_BROKEN';
 	connectionId: string;
@@ -29,11 +28,9 @@ export type PushAlert = {
 
 export type PushAlertJob = {accountId: string; alert: PushAlert};
 
-/** What the service worker shows. Kept vague: no bank, account or amount. */
 export type PushPayload = {title: string; body: string; url: string; tag: string; badge: number};
 
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {bankConnections: true};
-/** Delivered push jobs stay a week, so a retried scan cannot queue the same alert again. */
 const IDEMPOTENT_JOB_RETENTION = {age: 7 * 24 * 60 * 60};
 /** Status codes with which a push service says the subscription is gone for good. */
 const GONE_STATUS_CODES = new Set([404, 410]);
@@ -91,9 +88,6 @@ export class PushNotificationService {
 		return this.sender.publicKey !== null;
 	}
 
-	/**
-	 * The job id is the alert's identity, so queueing it again while it waits or within a week of delivery adds nothing.
-	 */
 	async queueAlert(job: PushAlertJob, jobId: string, timeZone: Account['timeZone'], now = new Date()): Promise<void> {
 		if (!this.isConfigured()) return;
 		const delay = pushAlertDeliveryTime(now, timeZone).getTime() - now.getTime();
@@ -105,10 +99,6 @@ export class PushNotificationService {
 		});
 	}
 
-	/**
-	 * Throws only when every device failed for another reason, so a retry cannot push twice to a device that got it;
-	 * cleanup that fails after a send is logged instead.
-	 */
 	async deliver(accountId: Account['id'], payload: PushPayload): Promise<number> {
 		if (!this.isConfigured() || !(await this.getPreferences(accountId)).bankConnections) return 0;
 		const subscriptions = await this.subscriptions.find({where: {accountId}, order: {createdAt: 'ASC'}});

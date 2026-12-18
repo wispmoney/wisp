@@ -20,10 +20,8 @@ import {Clock} from '@core/time/clock';
 
 const LISTED_BANKS = new Map(BANK_LIST.map((bank) => [bank.id, bank]));
 
-/** Rows from counted accounts only, so the owner's and test accounts don't move the bank lists. */
 const COUNTED_JOIN = `JOIN accounts a ON a."id" = t."accountId" AND NOT a."notCounted"`;
 
-/** The stats page's AI spend and bank panels. */
 @Injectable()
 export class OperatorPanelsService {
 	constructor(
@@ -62,7 +60,6 @@ export class OperatorPanelsService {
 		return {requests, layouts, misses};
 	}
 
-	/** Grouped by the name as typed, ignoring case and spacing, under its first spelling. */
 	private async requests(): Promise<OperatorBankRequests[]> {
 		const rows = await this.dataSource.query<{bankName: string; country: string; accountId: string}[]>(
 			`SELECT t."bankName", t."country", t."accountId" FROM bank_requests t ${COUNTED_JOIN} ORDER BY t."createdAt"`,
@@ -94,7 +91,6 @@ export class OperatorPanelsService {
 			.sort((a, b) => b.requests - a.requests || a.bank.localeCompare(b.bank));
 	}
 
-	/** Grouped by the picked bank's listed name, or the owner's name for a bank the app doesn't list. */
 	private async layouts(): Promise<OperatorBankLayouts[]> {
 		const rows = await this.dataSource.query<{bankId: string | null; bankName: string; accountId: string}[]>(
 			`SELECT t."bankId", t."bankName", t."accountId" FROM bank_import_layouts t ${COUNTED_JOIN} ORDER BY t."createdAt"`,

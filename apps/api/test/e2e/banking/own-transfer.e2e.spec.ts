@@ -12,9 +12,7 @@ import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
 
 const IBANS = ['NL91ABNA0417164300', 'GB82WEST12345698765432', 'DE89370400440532013000'];
-/** Not stored on its account at first: a recompute fills it in once a row names it. */
 const UNSTORED_IBAN = 'FR1420041010050500013M02606';
-/** Few enough that legs compete for partners, enough that one round's edits leave most amounts untouched. */
 const AMOUNTS = Array.from({length: 20}, (_, index) => `${10 + index * 5}.50`);
 const HOLDER = 'Jane Example';
 const OTHER_PERSON = 'John Sample';
@@ -31,7 +29,6 @@ function identificationHash(iban: string, currency: string): string {
 	return `${header.toString('base64url')}.${digest.toString('base64url')}`;
 }
 
-/** A small deterministic generator, so a failure reproduces. */
 function random(seed: number) {
 	let state = seed;
 	const next = () => {
@@ -59,7 +56,6 @@ describe('Own-transfer recompute', () => {
 	let app: INestApplication;
 	let fixtures: BankingFixtures;
 	let dataSource: DataSource;
-	/** Recomputes own transfers and their categories in one transaction, as the derived-data refresh does. */
 	const recompute = async (ownerId: string, scope?: OwnTransferRecomputeScope) =>
 		(await dataSource.transaction((manager) => recomputeOwnTransfersAndCategories(manager, ownerId, scope))).result;
 
@@ -81,7 +77,6 @@ describe('Own-transfer recompute', () => {
 			])),
 		];
 		const generator = random(20261113);
-		// Row ids settle ties between competing pairs, so they come from a seed too.
 		const rowIds = random(20261114);
 		const createRow = (account: (typeof accounts)[number], values: DeepPartial<BankTransaction>) =>
 			fixtures.createTransaction(account, {...values, id: rowIds.uuid()});
@@ -98,7 +93,6 @@ describe('Own-transfer recompute', () => {
 				transactionStatus: generator.chance(0.1) ? 'PDNG' : 'BOOK',
 				transactionType: generator.chance(0.1) ? 'CARD_PAYMENT' : null,
 				counterpartyIban: generator.chance(0.4) ? generator.pick(IBANS) : null,
-				// The holder's own name is name evidence; another person's name is not.
 				counterpartyName: generator.chance(0.3)
 					? generator.pick([HOLDER, HOLDER.toUpperCase(), OTHER_PERSON])
 					: null,
@@ -109,7 +103,6 @@ describe('Own-transfer recompute', () => {
 					: null,
 			};
 		};
-		/** Random rows, half of them with a transfer leg on another account that may or may not answer them. */
 		const createRows = async (count: number) => {
 			const rows: Array<[(typeof accounts)[number], DeepPartial<BankTransaction>]> = [];
 			for (let index = 0; index < count; index++) {
@@ -119,7 +112,6 @@ describe('Own-transfer recompute', () => {
 				rows.push([account, values]);
 				if (!generator.chance(0.5)) continue;
 				const other = generator.pick(accounts.filter(({id}) => id !== account.id));
-				// Up to seven days later: some legs fall outside the pairing window.
 				const partnerOffset = offset + generator.integer(8);
 				if (generator.chance(0.6)) values.counterpartyIban = other.iban;
 				rows.push([
@@ -167,7 +159,6 @@ describe('Own-transfer recompute', () => {
 		let removedPendingPairs = 0;
 		for (let round = 0; round < 8; round++) {
 			const changed = await createRows(4);
-			// A pending transfer with evidence of its own and its booked leg, so later rounds have a pair to remove.
 			const pendingAmount = generator.pick(AMOUNTS);
 			const pendingDate = day(generator.integer(28));
 			for (const [account, values] of [
@@ -210,7 +201,6 @@ describe('Own-transfer recompute', () => {
 				await fixtures.transactions.update(id, update as DeepPartial<BankTransaction>);
 				changed.push(id);
 			}
-			// A paired leg moving to another amount frees its former counterpart, which only the old amount's rows decide.
 			const paired = await fixtures.transactions.find({
 				select: {id: true, amount: true},
 				where: accounts.map(({id}) => ({bankAccountId: id, ownTransferCounterpartId: Not(IsNull())})),
@@ -219,7 +209,6 @@ describe('Own-transfer recompute', () => {
 			const moved = generator.pick(paired);
 			await fixtures.transactions.update(moved.id, {amount: `${moved.amount.startsWith('-') ? '-' : ''}7.25`});
 			changed.push(moved.id);
-			// A sync that removes a paired pending leg scopes in its former counterpart, which the leg can no longer name.
 			const pairedPending = await fixtures.transactions.find({
 				select: {id: true, ownTransferCounterpartId: true},
 				where: accounts.map(({id}) => ({
@@ -250,16 +239,13 @@ describe('Own-transfer recompute', () => {
 			});
 			expect(await snapshot()).toEqual(scoped);
 		}
-		// The edits paired and unpaired legs, and the named IBAN was filled in.
 		expect(scopedChanges).toBeGreaterThan(20);
 		expect(removedPendingPairs).toBeGreaterThan(4);
 		expect((await snapshot()).ibans).toContain(UNSTORED_IBAN);
-		// Some name evidence came only from a counterparty name the rounds set or changed.
 		const nameOnly = await fixtures.transactions.countBy(
 			accounts.map(({id}) => ({bankAccountId: id, ownTransferEvidence: 'NAME', description: 'Example Shop'})),
 		);
 		expect(nameOnly).toBeGreaterThan(2);
-		// Same-day legs sharing a description paired by it, so the scoped reads cover that rule too.
 		const byDescription = await fixtures.transactions.countBy(
 			accounts.map(({id}) => ({bankAccountId: id, ownTransferEvidence: 'DESCRIPTION'})),
 		);

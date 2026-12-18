@@ -5,12 +5,6 @@ import {format, resolveConfig} from 'prettier';
 
 import {toInputContract} from '../src/app/modules/banking/categorization/bank-transaction-categorization-input.schema';
 
-/**
- * Writes the request schemas into the categorization contract's `input`, generated from the API's zod input schema,
- * and the answer's category enums from the shared category list (`docs/categorization.md`).
- *
- *   npm run contract:input
- */
 async function writeContractInput(): Promise<void> {
 	const path = join(
 		__dirname,
