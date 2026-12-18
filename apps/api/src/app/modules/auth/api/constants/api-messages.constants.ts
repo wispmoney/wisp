@@ -5,7 +5,7 @@ export const PASSWORD_RESET_SUCCESS = 'New password saved.';
 export const PASSWORD_CHANGE_SUCCESS = 'Password changed.';
 export const PASSWORD_SAME_AS_OLD = 'This is your current password. Choose a new one.';
 
-export const EMAIL_INVALID_TOKEN = 'Invalid or expired email verification code.';
+export const EMAIL_INVALID_TOKEN = 'This verification code is wrong or has expired. Ask for a new one.';
 export const EMAIL_ALREADY_VERIFIED = 'Email is already verified.';
 export const EMAIL_VERIFICATION_SENT = 'If this email needs verifying, Wisp is sending a verification email to it.';
 export const EMAIL_CHANGE_SUCCESS = 'Email changed.';

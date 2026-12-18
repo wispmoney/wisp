@@ -360,7 +360,7 @@ describe('Bank import column mapper', () => {
 		expect(await missesOf(other.owner)).toEqual([]);
 	});
 
-	it('discards a rejected proposal and refuses to confirm or reject one an hour old', async () => {
+	it('discards a rejected proposal, refuses to confirm it once closed, and refuses to confirm or reject one an hour old', async () => {
 		const {owner, agent} = await createOwner();
 		mapLayout.mockResolvedValue(ANSWER.balance);
 

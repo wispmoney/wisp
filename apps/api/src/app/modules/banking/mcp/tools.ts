@@ -130,7 +130,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'recurring_summary',
 		{
-			description: `Read the monthly totals of recurring bills and income. expenseUnconvertedCount and incomeUnconvertedCount are the recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or overdue payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read the monthly totals of recurring bills and income. expenseUnconvertedCount and incomeUnconvertedCount are the number of recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or overdue payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
 			annotations,
 		},
