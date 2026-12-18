@@ -23,6 +23,7 @@ import {
   formatOwnTransferEvidence,
   resolveBankTransactionAccountLabel,
 } from '../utils/formatters';
+import {ignoreReportedError} from '../utils/ignore-reported-error';
 import {type BankArtwork, BankLogo} from './bank-logo';
 import {BankTransactionCategorySelect} from './bank-transaction-category-select';
 import {BankTransactionHistory} from './bank-transaction-history';
@@ -417,7 +418,7 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
           id: transaction.id,
           override: next ? 'MARKED' : 'UNMARKED',
           counterpartId: transaction.ownTransfer?.counterpart?.id,
-        }).catch(() => undefined)
+        }).catch(ignoreReportedError)
       }
     />
   );
