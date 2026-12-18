@@ -21,20 +21,23 @@ export class TestDataService {
 
 	async createBankData(ownerId: Account['id'], request: TestBankDataRequest): Promise<TestBankDataResponse> {
 		const fixtures = new BankingFixtures({get: (token) => this.moduleRef.get(token, {strict: false})});
-		const connection = await fixtures.createConnection({id: ownerId}, {lastSyncedAt: new Date()});
+		const connection = await fixtures.createConnection(
+			{id: ownerId},
+			{lastSyncedAt: new Date(), ...(request.bankName === undefined ? {} : {aspspName: request.bankName})},
+		);
 		const bankAccounts = [];
 		for (const input of request.accounts) {
 			const bankAccount = await fixtures.createBankAccount(connection, accountValues(input));
 			const transactions = await fixtures.createTransactions(
 				bankAccount,
-				(input.transactions ?? []).map(({amount, bookingDate, pending, ...text}) => ({
+				(input.transactions ?? []).map(({amount, bookingDate, pending, ...stored}) => ({
 					amount,
 					bookingDate,
 					valueDate: bookingDate,
 					creditDebitIndicator: amount.startsWith('-') ? ('DBIT' as const) : ('CRDT' as const),
 					transactionStatus: pending ? 'PDNG' : 'BOOK',
 					transactionType: BANK_TRANSACTION_TYPES.OTHER,
-					...text,
+					...stored,
 				})),
 			);
 			bankAccounts.push({id: bankAccount.id, transactionIds: transactions.map(({id}) => id)});
@@ -59,6 +62,6 @@ export class TestDataService {
 	}
 }
 
-function accountValues({name, iban}: TestBankAccountInput) {
-	return {...(name === undefined ? {} : {name}), ...(iban === undefined ? {} : {iban})};
+function accountValues({transactions: _transactions, ...values}: TestBankAccountInput) {
+	return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
 }

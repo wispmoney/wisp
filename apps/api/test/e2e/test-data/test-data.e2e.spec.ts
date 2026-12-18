@@ -83,4 +83,77 @@ describe('Test-mode bank data', () => {
 			total: 0,
 		});
 	});
+
+	it('stores the category state, dates, currencies, note and account details a test sets', async () => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const body: TestBankDataRequest = {
+			bankName: 'Example Bank',
+			accounts: [
+				{
+					alias: 'Household',
+					transactions: [
+						{
+							amount: '-10.00',
+							bookingDate: '2026-11-10',
+							transactionDate: '2026-11-08',
+							description: 'Example Shop',
+							category: 'NEEDS_REVIEW',
+							categoryStatus: 'COMPLETED',
+							categorySource: 'AI',
+							categorySuggestions: ['GROCERIES', 'EATING_OUT'],
+							note: 'Example note',
+							leftOutOfTotals: true,
+						},
+						{
+							amount: '-10.00',
+							bookingDate: '2026-11-09',
+							currency: 'USD',
+							instructedAmount: '9.00',
+							instructedCurrency: 'EUR',
+							category: null,
+							categoryStatus: 'PENDING',
+							categoryWaitingUntil: '2027-01-15',
+						},
+						{amount: '-30.00', bookingDate: '2026-11-09', currency: 'CHF'},
+					],
+				},
+				{isActive: false},
+			],
+		};
+
+		const data = (await caller.agent.post('/test-data/bank-connections').send(body).expect(201))
+			.body as TestBankDataResponse;
+
+		const [connection] = (await caller.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		expect(connection).toMatchObject({
+			aspspName: 'Example Bank',
+			bankAccounts: [
+				expect.objectContaining({alias: 'Household', isActive: true}),
+				expect.objectContaining({alias: null, isActive: false}),
+			],
+		});
+		const [[reviewed, waiting, unconverted]] = data.bankAccounts.map(({transactionIds}) => transactionIds);
+		const rows = ((await caller.agent.get('/bank-transactions').expect(200)).body as BankTransactionsResponse)
+			.transactions;
+		const byId = new Map(rows.map((row) => [row.id, row]));
+		expect(byId.get(reviewed)).toMatchObject({
+			date: '2026-11-08',
+			transactionDate: '2026-11-08',
+			bookingDate: '2026-11-10',
+			category: 'NEEDS_REVIEW',
+			categoryStatus: 'COMPLETED',
+			categorySource: 'AI',
+			categorySuggestions: ['GROCERIES', 'EATING_OUT'],
+			note: 'Example note',
+			leftOutOfTotals: true,
+		});
+		expect(byId.get(waiting)).toMatchObject({
+			currency: 'USD',
+			amountInBaseCurrency: '-9.00',
+			category: null,
+			categoryStatus: 'PENDING',
+			categoryWaitingUntil: '2027-01-15',
+		});
+		expect(byId.get(unconverted)).toMatchObject({currency: 'CHF', amountInBaseCurrency: null});
+	});
 });

@@ -1,19 +1,44 @@
-/** One transaction of a {@link TestBankAccountInput}. The amount is signed: negative is money out. */
+import type {BankTransactionCategory} from './categories.js';
+import type {BankTransactionCategorizationSource, BankTransactionCategorizationStatus} from './transactions.js';
+
+/**
+ * One transaction of a {@link TestBankAccountInput}. The amount is signed: negative is money out. Category fields left
+ * out keep a new row's state: no category, waiting to be categorized.
+ */
 export type TestBankTransactionInput = {
 	amount: string;
 	/** `YYYY-MM-DD`. */
 	bookingDate: string;
+	/** `YYYY-MM-DD`, the day the payment happened when the bank reports one apart from the booking date. */
+	transactionDate?: string;
 	/** A pending row; booked when left out. */
 	pending?: boolean;
+	/** The row's currency; the account's when left out. */
+	currency?: string;
+	/** The amount the payer instructed, in `instructedCurrency`, as banks report for a payment in another currency. */
+	instructedAmount?: string;
+	instructedCurrency?: string;
 	description?: string;
 	counterpartyName?: string;
 	counterpartyIban?: string;
+	category?: BankTransactionCategory | null;
+	categoryStatus?: BankTransactionCategorizationStatus;
+	categorySource?: BankTransactionCategorizationSource | null;
+	categorySuggestions?: BankTransactionCategory[];
+	/** `YYYY-MM-DD`: the row is past the owner's AI allowance and waits to be categorized from this day. */
+	categoryWaitingUntil?: string;
+	note?: string;
+	leftOutOfTotals?: boolean;
 };
 
 /** One account of a {@link TestBankDataRequest}, in euros. `name` is the account holder's name as the bank reports it. */
 export type TestBankAccountInput = {
 	name?: string;
+	/** The owner's own name for the account. */
+	alias?: string;
 	iban?: string;
+	/** False for an account the bank no longer reports. */
+	isActive?: boolean;
 	transactions?: TestBankTransactionInput[];
 };
 
@@ -23,6 +48,8 @@ export type TestBankAccountInput = {
  * labels a bank sync would (own transfers, currency exchanges, the reporting currency).
  */
 export type TestBankDataRequest = {
+	/** The bank's name; a default bank's when left out. */
+	bankName?: string;
 	accounts: TestBankAccountInput[];
 };
 
