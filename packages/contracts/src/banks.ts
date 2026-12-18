@@ -908,7 +908,7 @@ export const BANK_REQUEST_MAX_PER_DAY = 5;
 
 /**
  * `POST /bank-imports/bank-requests` (204, no body): asks Wisp to read a bank's files. No file is sent and no reply
- * follows. The name is kept as plain text, never read as instructions.
+ * follows.
  */
 export type CreateBankRequest = {
 	/** 1 to `BANK_REQUEST_MAX_NAME_LENGTH` characters once trimmed. */

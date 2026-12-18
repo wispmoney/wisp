@@ -48,7 +48,6 @@ export type ReauthRequest = {
 
 /** `POST /auth/two-factor/setup` */
 export type TwoFactorSetupRequest = {
-	/** The account's password, asked again before two-factor authentication can be turned on. */
 	password: string;
 };
 
@@ -96,7 +95,6 @@ export type SignUpResendRequest = {
 /** `POST /auth/change-email/request` */
 export type EmailChangeRequest = ReauthRequest & {
 	newEmail: string;
-	/** Confirms the change, so a session alone cannot move the account to another inbox. */
 	currentPassword: string;
 };
 

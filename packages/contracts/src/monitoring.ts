@@ -5,13 +5,11 @@ export type WebVitalMetric = (typeof WEB_VITAL_METRICS)[number];
 /** Longest route template a speed report may name, in characters. */
 export const WEB_VITALS_ROUTE_MAX_LENGTH = 200;
 
-/** A route parameter as the web app's router names it (`$accountId`), or a fixed lowercase path word. */
 const KEPT_ROUTE_SEGMENT = /^(\$[A-Za-z]+|[a-z]+(-[a-z]+)*)$/;
 
 /**
  * The route template of a page path, as speed samples and error events name pages: the query and fragment dropped, and
- * every segment that is not a router parameter or a fixed lowercase word (an id, a month, a key) replaced by `$id`, so
- * no stored route names an account's data.
+ * every segment that is not a router parameter or a fixed lowercase word (an id, a month, a key) replaced by `$id`.
  */
 export function routeTemplate(path: string): string {
 	const segments = path
