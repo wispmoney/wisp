@@ -1,11 +1,9 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/** Real-user speed samples from the web app; nothing was measured before, so it starts empty. */
 export class AddWebVitalSamples20261204100000 implements MigrationInterface {
 	name = 'AddWebVitalSamples20261204100000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(`
 			CREATE TABLE IF NOT EXISTS "web_vital_samples" (

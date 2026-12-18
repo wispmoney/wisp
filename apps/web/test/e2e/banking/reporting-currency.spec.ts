@@ -86,7 +86,6 @@ test.describe('fully mocked', () => {
     await routeMockedBankApp(page, baseURL);
     await mockBankConnections(page, () => [HOME_CONNECTION]);
     await mockJson(page, '**/reporting-currency', {retryAfterSeconds: 30}, 429);
-    // Help reads no currency, so Settings is the first to ask for it.
     await page.goto('/help');
     await page.getByRole('link', {name: 'Settings', exact: true}).click();
 
@@ -100,7 +99,6 @@ test.describe('fully mocked', () => {
     page,
     baseURL,
   }) => {
-    // The bank's first sync is still running and finishes while the owner chooses.
     test.setTimeout(30_000);
     await routeMockedBankApp(page, baseURL);
     let syncing = true;
@@ -141,7 +139,6 @@ test.describe('fully mocked', () => {
     await expect(save).toHaveText('Use EUR');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeHidden();
 
-    // The sync finishes and the next answer suggests something else; the owner's pick stays.
     api.state = {...api.state, suggestion: 'USD'};
     const reads = api.reads;
     syncing = false;
@@ -206,9 +203,7 @@ test.describe('fully mocked', () => {
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
     await mockSyntheticHome(page);
-    // The two currencies tie, so nothing is suggested.
     const api = await mockReportingCurrency(page, {...ASKING, suggestion: null});
-    // The history answers in no currency until one is chosen and its amounts are converted.
     const history = homeHistory();
     let currency: string | null = null;
     await page.route('**/bank-transactions/balance-trend?**', (route) =>
@@ -277,7 +272,6 @@ test.describe('fully mocked', () => {
     try {
       await page.goto('/insights?period=2026-10');
       const main = page.getByRole('main');
-      // Whether the history may be added up is still unknown: the headings stand and no amount shows.
       await expect.poll(() => asked).toBe(true);
       await page.waitForTimeout(300);
       await expect(homePage.monthBand).toHaveCount(0);
@@ -297,8 +291,6 @@ test.describe('fully mocked', () => {
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
     await mockSyntheticHome(page);
-    // EUR was used automatically; a GBP account has since appeared, so Home asks while showing its figures.
-    // Every amount is in GBP already, so a change has nothing to recalculate.
     const api = await mockReportingCurrency(
       page,
       {...ASKING, currency: 'EUR', suggestion: null},
@@ -307,7 +299,6 @@ test.describe('fully mocked', () => {
     await page.goto('/');
     await expect(homePage.paceFigure).toContainText('€');
 
-    // The new figures take a while; meanwhile none of the EUR ones may be shown under GBP.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/bank-transactions/spending-pace?**', async (route) => {
@@ -337,7 +328,6 @@ test.describe('fully mocked', () => {
       {...ASKING, currency: 'EUR', suggestion: null},
       {recalculates: false},
     );
-    // Home's history answers in the saved currency; reads started during the race never answer on their own.
     const history = homeHistory();
     let racing = false;
     const answer = (route: Route, body: object) =>
@@ -365,11 +355,8 @@ test.describe('fully mocked', () => {
     await page.exposeFunction('raceDone', () => {
       racing = false;
     });
-    // Once the save is answered, the page refocuses; the settings read it starts is delivered together with the
-    // save's answer and ahead of it, before React runs any effect.
     await page.addInitScript(() => {
       const original = window.fetch.bind(window);
-      // Set while a save waits for the settings read it started; takes that read's answer and its delivery.
       let race:
         ((read: {response: Response; deliver: (response: Response) => void}) => void) | null = null;
       window.fetch = async (input, init) => {
@@ -385,7 +372,6 @@ test.describe('fully mocked', () => {
           const body = await response.text();
           await (window as unknown as {raceDone: () => Promise<void>}).raceDone();
           race = null;
-          // The read's answer first, then the save's, in the same task.
           deliver(new Response(body, {status: response.status, headers: response.headers}));
           for (let tick = 0; tick < 50; tick += 1) await Promise.resolve();
           return save;
@@ -424,13 +410,11 @@ test.describe('fully mocked', () => {
       ],
     };
     let connections = [HOME_CONNECTION, gbpBank];
-    // The account page's own reads; the connections answer below.
     await mockAccountsApi(page, () => ({connections: []}));
     await mockBankConnections(page, () => connections);
     const api = await mockReportingCurrency(page, ASKING);
     await page.route(`**/bank-connections/${gbpBank.id}`, async (route) => {
       if (route.request().method() !== 'DELETE') return route.fallback();
-      // With one currency left, the API uses it and stops asking.
       connections = [HOME_CONNECTION];
       api.state = {
         ...api.state,
@@ -460,7 +444,6 @@ test.describe('fully mocked', () => {
     baseURL,
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
-    // Fails on any request the mocks miss, instead of letting it take the app offline.
     await routeMockedBankApp(page, baseURL);
     await mockSyntheticHome(page);
     const api = await mockReportingCurrency(page, {
@@ -493,7 +476,6 @@ test.describe('fully mocked', () => {
     await page.goto('/');
     await expect(homePage.paceFigure).toContainText('€');
 
-    // Another tab or device changes the currency to USD, and its amounts are converted. Accounts reads it.
     api.state = {...api.state, currency: 'USD'};
     currency = 'USD';
     let release!: () => void;
@@ -508,7 +490,6 @@ test.describe('fully mocked', () => {
       await expect.poll(() => api.reads).toBeGreaterThan(reads);
       await page.goBack();
 
-      // Until the USD figures arrive, the spending pace shows neither the EUR ones nor a mix under one name.
       await expect(homePage.monthBand).toBeVisible();
       await page.waitForTimeout(300);
       expect(await homePage.pace.innerText()).not.toContain('€');
@@ -517,7 +498,6 @@ test.describe('fully mocked', () => {
     }
     await expect(homePage.paceFigure).toContainText('$');
 
-    // The categories are still the ones read in EUR.
     await page.route('**/bank-transactions/period-spending?**', (route) =>
       fulfillJson(route, {
         ...history.periodSpendingOf('month', '2026-10-01', HOME_TODAY),
@@ -571,7 +551,6 @@ test.describe('fully mocked', () => {
     const standsOut = homePage.section('Stands out this month');
     await expect(standsOut).toContainText('Example Furniture');
 
-    // Another device switched to USD; until its amounts are converted, figures come back in no currency.
     api.state = {...api.state, currency: 'USD', recalculating: true};
     currency = null;
     await page.clock.runFor(5 * 60_000 + 1_000);
@@ -598,7 +577,6 @@ test.describe('fully mocked', () => {
       suggestion: null,
       connectedCurrencies: ['EUR'],
     });
-    // Each opening reads the settings once; the refetch its first partial answer prompts stays slow.
     let reads = 0;
     await page.route('**/reporting-currency', async (route) => {
       reads += 1;
@@ -606,7 +584,6 @@ test.describe('fully mocked', () => {
       await new Promise((resolve) => setTimeout(resolve, 30_000));
       return route.fallback().catch(() => undefined);
     });
-    // Another device switched currency; rankings and recurring lists come back in no currency until converted.
     const recurring = homeRecurring();
     await page.route('**/recurring-series?**', (route) =>
       fulfillJson(route, {
@@ -693,7 +670,6 @@ test.describe('fully mocked', () => {
   }
 });
 
-/** A statement of one account with the same payment every month, due again in five days. */
 function monthlyStatement({
   iban,
   bic,
@@ -726,7 +702,6 @@ test.describe('against the API', () => {
     homePage,
     freshAccount: _account,
   }) => {
-    // In one request: a first import on its own would settle on its currency automatically.
     const form = new FormData();
     for (const account of [
       {iban: 'NL91ABNA0417164300', bic: 'ABNANL2A', currency: 'EUR', name: 'Example Gym'},
@@ -789,7 +764,6 @@ test.describe('against the API', () => {
     await edit.click();
     await list.getByTestId('currency-search').fill('pound');
     await list.getByRole('button', {name: 'GBP British Pound'}).click();
-    // While the choice saves, the field says so without moving the row, and its list stays shut.
     const row = settingsDialog(page).locator('#setting-main-currency');
     const before = await row.boundingBox();
     try {

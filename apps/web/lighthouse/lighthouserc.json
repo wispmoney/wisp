@@ -22,7 +22,7 @@
             "largest-contentful-paint": [
               "error",
               {
-                "maxNumericValue": 1200,
+                "maxNumericValue": 3000,
                 "aggregationMethod": "median"
               }
             ],

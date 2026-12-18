@@ -7,7 +7,6 @@ import {Repository} from 'typeorm';
 import {AiUsageRecord} from './ai-usage-record.entity';
 import {claudeCallCost} from './claude-prices';
 
-/** Who a model call was for and why; `searches` counts the merchant lookups whose results the request carried. */
 export type AiUsageCall = {accountId: string; kind: AiCallKind; searches?: number};
 
 @Injectable()
@@ -19,10 +18,6 @@ export class AiUsageRecorder {
 		private readonly records: Repository<AiUsageRecord>,
 	) {}
 
-	/**
-	 * Records one billed reply. Never throws: the call has already been paid for, and failing its result over the
-	 * record would only send it again.
-	 */
 	async record(call: AiUsageCall, model: string, usage: Message['usage']): Promise<void> {
 		const costUsd = claudeCallCost(model, usage);
 		if (costUsd === null) this.logger.warn(`No list price for model ${model}; its usage is recorded without cost.`);

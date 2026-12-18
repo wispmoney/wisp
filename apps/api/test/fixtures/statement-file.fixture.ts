@@ -1,7 +1,5 @@
 import {crc32, deflateRawSync} from 'node:zlib';
 
-/** Synthetic CAMT.053 and zip builders for file-import tests. Values are invented; IBANs are published examples. */
-
 export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_EXAMPLE_IBAN = 'DE89370400440532013000';
 export const THIRD_EXAMPLE_IBAN = 'GB82WEST12345698765432';
@@ -10,7 +8,6 @@ export type CamtEntry = {
 	amount: string;
 	indicator?: 'CRDT' | 'DBIT';
 	status?: string;
-	/** `null` leaves the entry without a booking date. */
 	bookingDate?: string | null;
 	valueDate?: string;
 	reference?: string;
@@ -27,12 +24,10 @@ export type CamtStatement = {
 	sequence?: string;
 	opening?: string;
 	closing?: string;
-	/** The days the opening and closing balances are stated for; 1 March by default. */
 	openingDate?: string;
 	closingDate?: string;
-	/** The account servicer's BIC; ABN AMRO's by default, `null` for none. */
 	servicerBic?: string | null;
-	/** In document order. ABN AMRO lists a statement's entries newest first. */
+	/** ABN AMRO lists a statement's entries newest first. */
 	entries: CamtEntry[];
 };
 
@@ -130,15 +125,11 @@ export type ZipEntry = {
 	content: Buffer | string;
 	/** 8 (deflate, default) or 0 (stored). */
 	method?: 0 | 8;
-	/** The uncompressed size written into the headers; defaults to the real size. */
 	declaredSize?: number;
-	/** A checksum to write instead of the real one. */
 	crc?: number;
-	/** Already-deflated data to store as the entry instead of compressing `content`. */
 	deflated?: Buffer;
 };
 
-/** A zip archive written by hand, so tests can declare sizes and checksums that lie. */
 export function createZip(entries: ZipEntry[]): Buffer {
 	const locals: Buffer[] = [];
 	const centrals: Buffer[] = [];

@@ -1,11 +1,9 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/** The log of the operator's control changes; no control could be changed before, so it starts empty. */
 export class AddOperatorChanges20261205120000 implements MigrationInterface {
 	name = 'AddOperatorChanges20261205120000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(`
 			CREATE TABLE IF NOT EXISTS "operator_changes" (

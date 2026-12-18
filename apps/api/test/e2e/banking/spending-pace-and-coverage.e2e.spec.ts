@@ -38,10 +38,6 @@ describe('Spending pace and data coverage', () => {
 		imports = app.get(getRepositoryToken(BankImport));
 	});
 
-	/**
-	 * A synced owner in Amsterdam whose account's transactions were last fetched completely through `fetchedThrough`.
-	 * A later run succeeded without fetching them, as a balance-only retry does.
-	 */
 	async function syncedOwner(fetchedThrough: string | null) {
 		const synced = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await accounts.update({id: synced.owner.id}, {timeZone: 'Europe/Amsterdam'});
@@ -57,20 +53,17 @@ describe('Spending pace and data coverage', () => {
 		const {agent, bankAccount} = await syncedOwner('2026-10-15');
 		const other = await syncedOwner('2026-10-17');
 		await fixtures.createTransactions(bankAccount, [
-			// History starts mid-March, so March is no complete month.
 			bookedRow('2026-03-10', '-999.00'),
 			...USUAL_MONTHS.flatMap((month) => [
 				bookedRow(`${month}-05`, '-100.00'),
 				bookedRow(`${month}-20`, '-50.00'),
 			]),
-			// Neither a left-out row nor an own transfer counts.
 			bookedRow('2026-09-03', '-1000.00', {leftOutOfTotals: true}),
 			bookedRow('2026-09-04', '-700.00', {category: null, ownTransferEvidence: 'IBAN'}),
 			bookedRow('2026-09-25', '1800.00', {category: 'INCOME'}),
 			bookedRow('2026-10-01', '2000.00', {category: 'INCOME'}),
 			bookedRow('2026-10-02', '-30.00'),
 			bookedRow('2026-10-15', '-20.00'),
-			// After the last covered day.
 			bookedRow('2026-10-16', '-500.00'),
 			bookedRow('2026-10-16', '400.00', {category: 'INCOME'}),
 		]);
@@ -118,7 +111,6 @@ describe('Spending pace and data coverage', () => {
 
 		expect(body.usual).toMatchObject({months: ['2026-08', '2026-09'], month: '200.00'});
 
-		// Without recorded coverage the data starts at its first booking, so August is not whole.
 		const unrecorded = await syncedOwner('2026-10-14');
 		await fixtures.createTransactions(unrecorded.bankAccount, [
 			bookedRow('2026-08-03', '-100.00'),
@@ -134,11 +126,9 @@ describe('Spending pace and data coverage', () => {
 			bookedRow('2026-03-20', '-20.00'),
 			bookedRow('2026-06-02', '-30.00'),
 		];
-		// The bank synced from January to 20 March; after reconnecting, sync recorded covering from 2 June.
 		const reconnected = await syncedOwner('2026-10-14');
 		await fixtures.bankAccounts.update({id: reconnected.bankAccount.id}, {syncCoveredFrom: '2026-06-02'});
 		await fixtures.createTransactions(reconnected.bankAccount, history);
-		// The same rows from a bank whose sync records no coverage.
 		const unrecorded = await syncedOwner('2026-10-14');
 		await fixtures.createTransactions(unrecorded.bankAccount, history);
 
@@ -175,11 +165,9 @@ describe('Spending pace and data coverage', () => {
 			return ((await synced.agent.get(PACE).query({asOf: AS_OF}).expect(200)).body as SpendingPace).usual?.months;
 		};
 
-		// Sync covered June to August when the statements came in; the importer cut the gap to 1 and 2 September.
 		expect(
 			await gapped({from: '2026-06-01', through: '2026-08-31'}, {from: '2026-09-01', to: '2026-09-02'}),
 		).toEqual(['2026-06', '2026-07', '2026-08']);
-		// Sync has since fetched September completely, so the gap the statements left is in.
 		expect(
 			await gapped({from: '2026-06-01', through: '2026-10-14'}, {from: '2026-08-31', to: '2026-10-01'}),
 		).toEqual(['2026-06', '2026-07', '2026-08', '2026-09']);
@@ -205,7 +193,6 @@ describe('Spending pace and data coverage', () => {
 	});
 
 	describe('coverage', () => {
-		// Each import runs the whole file pipeline, as the import specs allow for.
 		jest.setTimeout(30_000);
 
 		const debit = (bookingDate: string): CamtEntry => ({amount: '5.00', bookingDate, info: 'Example Shop'});
@@ -218,7 +205,6 @@ describe('Spending pace and data coverage', () => {
 		it('lists each account’s covered days in the last 30, from its first row through its last fetch or import', async () => {
 			const {agent, connection, bankAccount: synced} = await syncedOwner('2026-10-15');
 			await fixtures.bankAccounts.update({id: synced.id}, {syncCoveredFrom: '2026-10-05'});
-			// The connection's newest sync skipped this account, so it stays at its earlier fetch.
 			const skipped = await fixtures.createBankAccount(connection, {
 				providerAccountId: 'skipped-account',
 				identificationHash: 'skipped-account-hash',
@@ -253,7 +239,6 @@ describe('Spending pace and data coverage', () => {
 						ranges: [{from: '2026-10-01', to: '2026-10-10'}],
 					},
 					{
-						// Nothing records missing days between the two files, so they count as covered.
 						bankAccountId: file,
 						source: 'file',
 						coveredThrough: '2026-10-09',
@@ -263,7 +248,6 @@ describe('Spending pace and data coverage', () => {
 			});
 			expect(body.accounts).toHaveLength(3);
 
-			// A day before the last fetch: nothing after it counts.
 			const earlier = (await agent.get(COVERAGE).query({asOf: '2026-10-08'}).expect(200)).body as DataCoverage;
 			expect(earlier.lastCoveredDay).toBe('2026-10-08');
 			expect(earlier.accounts.find(({bankAccountId}) => bankAccountId === file)).toMatchObject({
@@ -271,7 +255,6 @@ describe('Spending pace and data coverage', () => {
 				ranges: [{from: '2026-09-25', to: '2026-10-08'}],
 			});
 
-			// Another owner sees only their own account, from its first transaction, cut to the window.
 			await fixtures.createTransactions(other.bankAccount, [bookedRow('2026-09-02', '-20.00')]);
 			const theirs = (await other.agent.get(COVERAGE).query({asOf: AS_OF}).expect(200)).body as DataCoverage;
 			expect(theirs).toMatchObject({
@@ -316,17 +299,14 @@ describe('Spending pace and data coverage', () => {
 			});
 			const upload = Buffer.from(
 				camt053([
-					// Closes at 95.00 on 24 September; the next statement opens at 80.00 on 6 October.
 					{entries: [debit('2026-09-21')], ...balances('100.00', '95.00', '2026-09-20', '2026-09-24')},
 					{entries: [debit('2026-10-06')], ...balances('80.00', '75.00', '2026-10-06', '2026-10-08')},
 					{iban: OTHER_EXAMPLE_IBAN, servicerBic: 'EXAMPLEXX', entries: [debit('2026-10-02')]},
-					// A statement without a payment.
 					{iban: THIRD_EXAMPLE_IBAN, servicerBic: 'EXAMPLEXX', entries: []},
 				]),
 			);
 			const imported = (await importFile(agent, upload)).body as BankImportSummary;
 			expect(imported.statementGaps).toHaveLength(1);
-			// An account kept from a removed bank sits on the imported-files connection, fetched until the bank went.
 			const files = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
 			const kept = await fixtures.createBankAccount(files, {
 				providerAccountId: 'kept-account',
@@ -350,12 +330,10 @@ describe('Spending pace and data coverage', () => {
 				{from: '2026-09-21', to: '2026-09-24'},
 				{from: '2026-10-06', to: '2026-10-06'},
 			]);
-			// Each account of the upload ends on its own last booking, though the upload runs to 6 October.
 			expect(rangesOf(second)).toEqual([{from: '2026-10-02', to: '2026-10-02'}]);
 			expect(body.accounts.find(({bankAccountId}) => bankAccountId === second)?.coveredThrough).toBe(
 				'2026-10-02',
 			);
-			// An account the upload names without a payment has no covered day from it.
 			expect(rangesOf(empty)).toEqual([]);
 			expect(rangesOf(kept.id)).toEqual([{from: '2026-09-26', to: '2026-10-03'}]);
 		});
@@ -372,8 +350,6 @@ describe('Spending pace and data coverage', () => {
 
 			const {body} = (await agent.get(PACE).query({asOf: AS_OF}).expect(200)) as {body: SpendingPace};
 
-			// Nothing covers 1 October, before the statement's first booking, nor the days from its last one to yesterday:
-			// their spending is unknown, not zero.
 			expect(body).toMatchObject({
 				lastCoveredDay: '2026-10-11',
 				uncovered: [

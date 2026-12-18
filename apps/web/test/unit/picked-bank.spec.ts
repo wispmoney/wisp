@@ -1,4 +1,3 @@
-// Pure modules' contracts: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import {BANK_LIST, type Bank} from '@wisp/contracts';
 
@@ -14,14 +13,11 @@ test("a listed bank's logo is the connectable bank of its name and country", () 
     {name: 'Example App', country: 'LT', logoUrl: 'lt'},
     {name: 'Example Savings', country: 'NL', logoUrl: 'savings'},
   ];
-  // Case and spacing aside, in the bank's own country.
   expect(catalogMatch(bank({name: 'Example Bank', country: 'NL'}), catalog)?.logoUrl).toBe('nl');
-  // The list's note in brackets is no part of the name.
   expect(
     catalogMatch(bank({name: 'Example Savings (also Example Regional)', country: 'NL'}), catalog)
       ?.logoUrl,
   ).toBe('savings');
-  // A bank of several countries is looked up in its home country.
   expect(
     catalogMatch(bank({name: 'Example App', country: null, logoCountry: 'LT'}), catalog)?.logoUrl,
   ).toBe('lt');

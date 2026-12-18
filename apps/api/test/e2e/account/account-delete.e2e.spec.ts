@@ -110,7 +110,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(
 			await dataSource.query('SELECT 1 FROM bank_history_changes WHERE "accountId" = $1', [accountId]),
 		).not.toEqual([]);
-		// What file import keeps about the banks the owner picked and asked for.
 		await dataSource.query(
 			`INSERT INTO "bank_import_layout_misses" ("accountId", "bankId", "outcome") VALUES ($1, 'ing-nl', 'mapper')`,
 			[accountId],
@@ -124,18 +123,15 @@ describe('AccountController - DELETE /accounts/me', () => {
 		deleteSession.mockImplementation(async (sessionId) => {
 			if (sessionId === 'account-delete-session-two' && sessionTwoFailures > 0) return;
 			connectionsAtRevocation.push(await countOwnedAccounts(connectionRepository, accountId));
-			// One failing provider call must not stop the account's deletion; the disconnect is tried again later.
 			if (sessionId === 'account-delete-session-two') {
 				sessionTwoFailures++;
 				throw new EnableBankingClientError('provider_request_failed', 500);
 			}
 		});
 
-		// A second session of the same account must die with the account too.
 		const secondSessionAgent = await loginAgent(httpServer, email, password);
 		await secondSessionAgent.get('/accounts/me').expect(200);
 
-		// Pending bank authorization states are cleaned up per account, not globally.
 		const authorizationStates = app.get(BankingAuthorizationStateService);
 		const ownedState = await authorizationStates.create({
 			accountId,
@@ -154,7 +150,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 		const ownedStateKey = `banking:authorization:${ownedState}`;
 		const otherStateKey = `banking:authorization:${otherState}`;
 
-		// A pending email change and a password reset link are cancelled with the account.
 		await agent
 			.post('/auth/change-email/request')
 			.set('Origin', new URL(app.get(ConfigurationService).get('WEB_BASE_URL')).origin)
@@ -201,7 +196,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 		const sessionKey = app.get(ConfigurationService).get('SESSION_REDIS_KEY');
 		expect(await redis.exists(`${sessionKey}-generation:${accountId}`)).toBe(0);
 
-		// FK cascades must have removed every bank-owned row.
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(0);
 		expect(await bankAccountRepository.count({where: {bankConnection: {account: {id: accountId}}}})).toBe(0);
 		expect(
@@ -263,7 +257,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(closes()).toHaveLength(2);
 		await sweepPendingProviderDeletes(app, 86_400_000 + 2_000);
 		expect(closes()).toHaveLength(2);
-		// One sweep a day is past every doubled wait; the sweep after the last retry finds nothing due.
 		for (let day = 2; day <= BANK_DISCONNECT_ATTEMPTS + 1; day++) {
 			const sweptAt = await sweepPendingProviderDeletes(app, day * 86_400_000);
 			if (day !== BANK_DISCONNECT_ATTEMPTS - 1) continue;
@@ -305,8 +298,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 			{id: accountId},
 			{providerSessionId: encryption.encrypt('account-delete-closed-first')},
 		);
-		// A bank reconnection locks the owner's account row and replaces the session while the provider refuses the
-		// deletion's close; it commits only once the deletion waits on that lock.
 		const callback = dataSource.createQueryRunner();
 		deleteSession.mockImplementation(async (sessionId) => {
 			if (sessionId !== 'account-delete-closed-first') return;
@@ -431,7 +422,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 			await started;
 			expect(await redis.exists(`banking:sync:${connection.id}`)).toBe(1);
 
-			// Deletion does not wait for the sync's lease.
 			await agent.delete('/accounts/me').send({password}).expect(200);
 			expect(deleteSession).toHaveBeenCalledWith('account-delete-sync-session', expect.any(AbortSignal));
 			releaseFetch();
@@ -457,7 +447,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 			{id: accountId},
 			{providerSessionId: encryption.encrypt('account-delete-write-session'), nextSyncAt: new Date(0)},
 		);
-		// Inactive until the provider lists it again: the write updates the account before it records the fetch.
 		const bankAccount = await fixtures.createBankAccount(connection, {
 			providerAccountId: 'account-delete-write',
 			isActive: false,
@@ -508,7 +497,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 			expect(await syncOutcome).toBeInstanceOf(BankingSyncOwnershipLostError);
 			expect((await deletion).status).toBe(200);
-			// The sync's write committed before the deletion went on.
 			expect(
 				refresh.mock.calls.filter(([ownerId]) => ownerId === accountId).map(([, change]) => change.kind),
 			).toEqual(['sync-write']);
@@ -553,7 +541,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 					{amount: '10.00', currency: 'EUR', creditDebitIndicator: 'DBIT', bookingDate: '2026-08-20'},
 				]);
 			}),
-			// Holds the deletion's transaction open after its delete, before it commits.
 			jest.spyOn(EntityManager.prototype, 'delete').mockImplementation(async function (
 				this: EntityManager,
 				...args: Parameters<EntityManager['delete']>
@@ -578,7 +565,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 				.delete('/accounts/me')
 				.send({password})
 				.then((response) => response);
-			// A deletion refused before its delete ends the race here instead of leaving the sync paused.
 			await Promise.race([deleted, deletion]);
 			releaseFetch();
 			await waitFor(

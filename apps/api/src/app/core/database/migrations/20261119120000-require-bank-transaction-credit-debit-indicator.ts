@@ -2,10 +2,6 @@ import {MigrationInterface, QueryRunner} from 'typeorm';
 
 const CONSTRAINT_NAME = 'chk_bank_transactions_credit_debit_indicator';
 
-/**
- * Every transaction is a credit or a debit: bank sync and file imports refuse rows without one, so the column is
- * required and limited to `CRDT` and `DBIT`. Fails on a row holding anything else rather than guessing its direction.
- */
 export class RequireBankTransactionCreditDebitIndicator20261119120000 implements MigrationInterface {
 	name = 'RequireBankTransactionCreditDebitIndicator20261119120000';
 

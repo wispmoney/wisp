@@ -11,7 +11,6 @@ type CollectedBusinessRow = {
 	creditDebitIndicator: CreditDebitIndicator;
 };
 
-/** Refreshes only derived identity backed by explicit business evidence in a processor-collected direct debit. */
 export class RefreshProcessorCollectedBusinessIdentity20261026120000 implements MigrationInterface {
 	name = 'RefreshProcessorCollectedBusinessIdentity20261026120000';
 
@@ -32,7 +31,5 @@ export class RefreshProcessorCollectedBusinessIdentity20261026120000 implements 
 		}
 	}
 
-	public async down(): Promise<void> {
-		// Both columns are derived from retained source text; do not restore obsolete processor-only identity.
-	}
+	public async down(): Promise<void> {}
 }

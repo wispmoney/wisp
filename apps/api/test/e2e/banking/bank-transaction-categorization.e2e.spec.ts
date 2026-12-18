@@ -72,17 +72,11 @@ const WEB_SEARCH_TRACE = {
 let shouldFail = false;
 let searchUnavailable = false;
 let unavailable = false;
-/** Sends calls through the real provider, whose transport each test stubs with {@link useClaudeTransport}. */
 let realProvider = false;
-/** When set, the model leaves every row in review with these suggestions. */
 let reviewSuggestions: BankTransactionCategory[] | undefined;
 
 const realCategorize = ClaudeBankTransactionCategorizationProvider.prototype.categorize;
 
-/**
- * The provider stub: the model searches only for the ambiguous merchant, whose call allows that search, and skips
- * the search for every other row.
- */
 const categorizeSpy = jest
 	.spyOn(ClaudeBankTransactionCategorizationProvider.prototype, 'categorize')
 	.mockImplementation(async function (
@@ -120,7 +114,6 @@ const categorizeSpy = jest
 
 type ProviderTransport = {client?: unknown};
 
-/** Replaces the real provider's Anthropic client with `create`. Nothing leaves the process. */
 async function useClaudeTransport(app: INestApplication, create: jest.Mock): Promise<{restore(): Promise<void>}> {
 	const provider = app.get(ClaudeBankTransactionCategorizationProvider) as unknown as ProviderTransport;
 	const previous = provider.client;
@@ -182,21 +175,21 @@ describe('Bank transaction categorization integration', () => {
 		categorizeSpy.mockClear();
 	});
 
-	// A sweep queues every pending row, so a test can end while a batch it started still runs; the next test's model
-	// stand-in would then answer that batch.
-	afterEach(async () => {
-		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
-		await waitFor(
-			() => queue.getJobs(['waiting', 'active', 'prioritized']),
-			(jobs) => jobs.length === 0,
-		);
-	});
+	afterEach(() => drainCategorizationQueueBeforeNextTest());
 
 	afterAll(() => {
 		shouldFail = false;
 		realProvider = false;
 		categorizeSpy.mockRestore();
 	});
+
+	async function drainCategorizationQueueBeforeNextTest() {
+		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		await waitFor(
+			() => queue.getJobs(['waiting', 'active', 'prioritized']),
+			(jobs) => jobs.length === 0,
+		);
+	}
 
 	it('categorizes a row in one call with its full input, through the real HTTP, queue, worker and database', async () => {
 		const categorizationService = app.get(CategorizationScheduler);
@@ -228,7 +221,6 @@ describe('Bank transaction categorization integration', () => {
 			remittanceInformation: 'Fiction and non-fiction',
 		});
 		expect(categorizeSpy.mock.calls[0][1]).toEqual(BANK_TRANSACTION_CATEGORY_DEFINITIONS);
-		// The model chooses from the 23 categories, each described with what it includes and what belongs elsewhere.
 		expect(categorizeSpy.mock.calls[0][1].map(({value, label}) => `${value}: ${label}`)).toEqual([
 			'HOUSING_AND_UTILITIES: Housing and utilities',
 			'HOME_IMPROVEMENT: Home improvement',
@@ -266,7 +258,6 @@ describe('Bank transaction categorization integration', () => {
 				}),
 			]),
 		);
-		// The call may search for the merchant; this model skipped it, so the row stores no search trace.
 		expect(categorizeSpy.mock.calls[0][2]).toEqual({
 			accountId: expect.any(String),
 			searchQuery: 'Lantern Books',
@@ -287,7 +278,6 @@ describe('Bank transaction categorization integration', () => {
 	});
 
 	it("never applies the owner's manual category to another row; it is only a hint for the model", async () => {
-		// Both accounts' rows go through one batch, as reconciliation does across users.
 		const categorizationService = app.get(CategorizationScheduler);
 		await categorizationService.enqueueForTransactions([
 			CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID,
@@ -308,7 +298,6 @@ describe('Bank transaction categorization integration', () => {
 			expect(row.categoryProvider).not.toBe(BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROVIDER);
 		}
 
-		// Each row's hint carries only its own owner's choices, with the amount, currency, date and note of each.
 		const inputs = new Map(
 			categorizeSpy.mock.calls.flatMap(([transactions]) =>
 				transactions.map((input) => [input.correlationId, input]),
@@ -360,8 +349,6 @@ describe('Bank transaction categorization integration', () => {
 				transactions.map((input) => [input.correlationId, input]),
 			),
 		);
-		// Same payee, amount and currency, earlier than the row: the owner's picks newest first, then the two oldest AI
-		// rows per category, with each payment's sanitized note.
 		const noNote = (date: string, category: string) => ({date, category, source: 'AI', text: 'To Example H'});
 		const picked = (date: string) => ({
 			date,
@@ -418,16 +405,11 @@ describe('Bank transaction categorization integration', () => {
 			direction,
 			category,
 		});
-		// The owner's pick of a category no longer in the list is in no hint: not as a manual choice, a same-amount
-		// payment or counterparty history.
 		expect(gymPayment?.previousManualCategories).toBeUndefined();
 		expect(gymPayment?.sameAmountPayments).toEqual([
 			{date: '2026-08-01', category: 'HEALTH', source: 'AI', text: 'Example Gym'},
 			{date: '2026-09-01', category: 'HEALTH', source: 'AI', text: 'Example Gym'},
 		]);
-		// Newest first: the six newest payments to the gym that sameAmountPayments does not already show, one matched
-		// by its IBAN alone, and the four newest payments back from it. Never a later or uncategorized
-		// row, nor another owner's.
 		expect(gymPayment?.counterpartyHistory).toEqual([
 			entry('2026-09-15', '12.00', 'INCOME', 'REFUND'),
 			entry('2026-07-01', '-31.00', 'EXPENSE', 'HEALTH'),
@@ -440,13 +422,10 @@ describe('Bank transaction categorization integration', () => {
 			entry('2025-06-01', '14.00', 'INCOME', 'REFUND'),
 			entry('2025-01-01', '15.00', 'INCOME', 'REFUND'),
 		]);
-		// Money received sees the owner's payments to the same body, back to 24 months before its own date.
 		expect(councilRefund?.counterpartyHistory).toEqual([
 			entry('2026-03-01', '-120.00', 'EXPENSE', 'TAXES_AND_GOVERNMENT'),
 			entry('2024-10-05', '-119.00', 'EXPENSE', 'TAXES_AND_GOVERNMENT'),
 		]);
-		// An IBAN the owner's rows show under two merchants is a processor's: each shop's history is its own rows, never
-		// the other shop's on the same account.
 		expect(inputs.get(CATEGORIZATION_E2E_SHARED_IBAN_TRANSACTION_ID)?.counterpartyHistory).toEqual([
 			entry('2026-09-05', '-6.00', 'EXPENSE', 'GROCERIES'),
 		]);
@@ -473,7 +452,6 @@ describe('Bank transaction categorization integration', () => {
 			categoryStatus: 'PENDING' as const,
 			...overrides,
 		});
-		// The model's category needs two payments to count, so every row a rule leaves out comes as a pair.
 		const pair = (description: string, date: string, overrides: Partial<BankTransaction> = {}) => [
 			past(description, date, overrides),
 			past(description, date, overrides),
@@ -584,7 +562,6 @@ describe('Bank transaction categorization integration', () => {
 			(value) => value.categoryStatus === 'COMPLETED',
 		);
 		expect(row).toMatchObject({category: AI_CATEGORY, categorySource: 'AI'});
-		// The one-off choice belongs to the same merchant, whose other rows have another category.
 		const oneOffChoice = await bankTransactionRepository.findOneByOrFail({
 			id: CATEGORIZATION_E2E_ONE_OFF_CHOICE_TRANSACTION_ID,
 		});
@@ -611,7 +588,6 @@ describe('Bank transaction categorization integration', () => {
 	});
 
 	it('changes no other row when a correction is saved without selecting it', async () => {
-		// The previous test left the repeat row categorized by the model.
 		await verifiedAgent
 			.patch(`/bank-transactions/${CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID}/category`)
 			.send({category: 'TRAVEL'})
@@ -623,8 +599,6 @@ describe('Bank transaction categorization integration', () => {
 		expect(sibling).toMatchObject({category: AI_CATEGORY, categorySource: 'AI', categoryStatus: 'COMPLETED'});
 		expect(categorizeSpy).not.toHaveBeenCalled();
 
-		// When the sibling is categorized again, as a newly synced row would be, the model decides; the owner's TRAVEL
-		// choice is only its hint and is not copied.
 		await bankTransactionRepository.update(
 			{id: CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID},
 			{categoryStatus: 'PENDING'},
@@ -655,7 +629,6 @@ describe('Bank transaction categorization integration', () => {
 		]);
 		categorizeSpy.mockClear();
 
-		// Put the owner's original choice back for the next test.
 		await verifiedAgent
 			.patch(`/bank-transactions/${CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID}/category`)
 			.send({category: 'TRANSPORTATION'})
@@ -689,13 +662,11 @@ describe('Bank transaction categorization integration', () => {
 		const otherAccountRow = await bankTransactionRepository.findOneByOrFail({
 			id: CATEGORIZATION_E2E_OTHER_ACCOUNT_TRANSACTION_ID,
 		});
-		// The other account's row keeps what the model gave it in the first test.
 		expect(otherAccountRow).toMatchObject({category: AI_CATEGORY, categorySource: 'AI'});
 		expect(categorizeSpy).not.toHaveBeenCalled();
 	});
 
 	it('sends history-filled rows back to the model when no reusable manual choice is left', async () => {
-		// The previous test left the repeat row filled from the owner's manual TRAVEL choice.
 		const preview = await verifiedAgent
 			.get(`/bank-transactions/${CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID}/category-impact`)
 			.query({category: 'NEEDS_REVIEW'})
@@ -809,7 +780,6 @@ describe('Bank transaction categorization integration', () => {
 			expect(search.mock.calls).toEqual([[query, 'NL']]);
 			expect(create).toHaveBeenCalledTimes(2);
 			const [[first], [second]] = create.mock.calls;
-			// Only the client tool that carries the answer; no server tool sees the full input.
 			for (const request of [first, second])
 				expect(request.tools.map(({name}: {name: string}) => name)).toEqual(['StructuredOutput']);
 			expect(JSON.parse(first.messages[0].content)).not.toHaveProperty('merchantSearch');
@@ -834,7 +804,6 @@ describe('Bank transaction categorization integration', () => {
 	it('keeps a row pending, with its category, when its call is unavailable on both routes, then completes it on retry', async () => {
 		searchUnavailable = true;
 		const categorizationService = app.get(CategorizationScheduler);
-		// The previous test left the row categorized; a changed input sends it back to the model.
 		await bankTransactionRepository.update(CATEGORIZATION_E2E_WEB_TRANSACTION_ID, {categoryStatus: 'PENDING'});
 		await expect(
 			app.get(CategorizationPipeline).processTransactionJob([CATEGORIZATION_E2E_WEB_TRANSACTION_ID]),
@@ -894,7 +863,6 @@ describe('Bank transaction categorization integration', () => {
 			).length;
 		try {
 			await categorizationService.enqueueForTransactions([CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID]);
-			// A sweep's batch can hold the row too; only the job queued above is this row's alone.
 			const [retry] = await waitFor(
 				async () =>
 					(await rowJobs(['delayed'])).filter(
@@ -919,7 +887,6 @@ describe('Bank transaction categorization integration', () => {
 				.expect(200);
 			expect(pendingResponse.body).toMatchObject({category: null, categoryStatus: 'PENDING'});
 
-			// The hourly sweep can run while the job waits; it may queue its own batch, which waits too.
 			await categorizationService.reconcilePendingTransactions({includeFailed: false});
 			await waitFor(
 				() => rowJobs(['waiting', 'active', 'prioritized']),
@@ -928,7 +895,6 @@ describe('Bank transaction categorization integration', () => {
 
 			await transport.restore();
 			categorizeSpy.mockClear();
-			// Stands in for the minute passing.
 			await Promise.all((await rowJobs(['delayed'])).map((job) => job.promote()));
 			const recovered = await waitFor(
 				() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID}),
@@ -948,7 +914,6 @@ describe('Bank transaction categorization integration', () => {
 			expect(modelCallsForRow()).toBe(1);
 		} finally {
 			await transport.restore();
-			// The sweep's own batches for other pending rows would otherwise run during later tests.
 			const leftover = await queue.getJobs(['delayed']);
 			await Promise.all(
 				leftover.filter((job) => job.name === CATEGORIZE_BANK_TRANSACTIONS_JOB).map((job) => job.remove()),
@@ -1048,7 +1013,6 @@ describe('Bank transaction categorization integration', () => {
 			.get(CategorizationPipeline)
 			.processTransactionJob([pending, failed, abandoned, working, manual, completed].map(({id}) => id));
 
-		// One call per merchant, as each row names a different one.
 		expect(categorizeSpy.mock.calls.flatMap(([inputs]) => inputs.map(({correlationId}) => correlationId))).toEqual([
 			pending.id,
 			failed.id,

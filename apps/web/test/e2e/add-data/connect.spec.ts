@@ -159,7 +159,6 @@ test.describe('Connect a bank from Add data', () => {
     await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
 
-    // The bank list is kept for an hour; a refresh after that fails while the chosen bank is on screen.
     listFails = true;
     await page.clock.fastForward('01:01:00');
     const refresh = page.waitForResponse('**/bank-connections/aspsps');

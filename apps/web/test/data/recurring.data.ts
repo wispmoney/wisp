@@ -64,7 +64,6 @@ function recurringList(entries: RecurringSeries[], month: string): RecurringSeri
     .filter(({thisMonth}) => thisMonth !== null)
     .reduce((cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100), 0);
   return {
-    // Shown before hidden, as the API sorts them.
     series: [...shown].sort((a, b) => Number(a.hidden) - Number(b.hidden)),
     monthlyTotal: (total / 100).toFixed(2),
     unconvertedCount: shown.filter(
@@ -93,7 +92,6 @@ export function recurringLists(
 
 const key = (index: number) => index.toString(16).padStart(32, 'a');
 
-/** A demo month on 15 October: a few bills paid, one late, some to come, and a salary. */
 export function demoRecurring(): RecurringSeriesLists {
   return recurringLists(
     [
@@ -177,7 +175,6 @@ export function worstCaseRecurring(): RecurringSeriesLists {
       thisMonth: {paid: [{date: '2026-10-01', amount: '9.99'}], due: []},
     }),
   );
-  // Thirty payments due on one day: the tallest bar, and a day heading over thirty rows.
   const onOneDay = Array.from({length: 30}, (_, index) =>
     recurringSeries({
       key: key(300 + index),
@@ -260,7 +257,6 @@ export function worstCaseRecurring(): RecurringSeriesLists {
         monthlyEquivalent: '4083.12',
         nextExpectedDate: '2026-10-28',
         anchorDay: 28,
-        // A price that changed every year for a decade, once for a single payment.
         transactionCount: 37,
         firstDate: '2016-07-28',
         lastDate: '2026-07-28',
@@ -364,7 +360,6 @@ export function worstCaseRecurring(): RecurringSeriesLists {
   );
 }
 
-/** A month with nothing paid or due: only a yearly bill, months away. */
 export function emptyMonthRecurring(): RecurringSeriesLists {
   return recurringLists([
     recurringSeries({
@@ -393,8 +388,6 @@ export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists)
     }),
   );
   await mockBankConnections(page, () => []);
-  // A series' payments: one a month up to its latest, so its chart and list fill. A varying amount moves across its
-  // range, so its bars differ.
   const all = [...lists.expenses.series, ...lists.income.series];
   const amountOf = (series: RecurringSeries, back: number) => {
     const range = series.amountKind === 'VARIABLE' ? series.amountRange : null;

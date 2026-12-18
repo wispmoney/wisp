@@ -39,7 +39,6 @@ useAiCategorizationModelE2e('claude-haiku-5-5');
 enableMerchantLogosE2e();
 enableFileImportMapperE2e();
 
-/** The counts every stubbed reply reports. */
 const USAGE = {
 	input_tokens: 1200,
 	cache_read_input_tokens: 3000,
@@ -79,15 +78,10 @@ const LAYOUT_ANSWER: LayoutAnswer = {
 	account: null,
 };
 
-/** Merchant text the model sees; none of it may reach a usage record. */
 const MERCHANT_TEXT = ['Example Bookshop', 'Example Bakery', 'Example Gadgets', 'Example Florist', 'Example Cafe'];
 
 let lookUpMerchant = false;
 
-/**
- * The model API stand-in for categorization and merchant identification: it answers each request in the shape its
- * kind expects, with USAGE's counts. A categorizing answer asks for a lookup while `lookUpMerchant` is set.
- */
 const create = jest.fn(async (request: MessageCreateParamsNonStreaming) => {
 	const input = JSON.parse(request.messages[0].content as string);
 	if (request.tools) {
@@ -140,7 +134,6 @@ describe('AI usage records', () => {
 		records = app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
 		transactions = app.get<Repository<BankTransaction>>(getRepositoryToken(BankTransaction));
 		fixtures = new BankingFixtures(app);
-		// Nothing leaves the process: both model clients, the search API and the logo sources are replaced.
 		(app.get(ClaudeBankTransactionCategorizationProvider) as unknown as {client: unknown}).client = {
 			messages: {create},
 		};
@@ -229,7 +222,6 @@ describe('AI usage records', () => {
 		const firstIds = await seedRows(first.owner, ['Example Florist']);
 		const secondIds = await seedRows(second.owner, ['Example Florist']);
 
-		// One job, as the hourly sweep builds it from every account's pending rows.
 		await app.get(CategorizationScheduler).enqueueForTransactions([...firstIds, ...secondIds]);
 
 		const [firstRecords, secondRecords] = await waitFor(

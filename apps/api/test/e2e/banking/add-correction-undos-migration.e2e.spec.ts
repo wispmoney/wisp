@@ -3,7 +3,7 @@ import {DataSource} from 'typeorm';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddCorrectionUndos20261217090000';
 
@@ -51,7 +51,7 @@ describe('AddCorrectionUndos migration', () => {
 		await runner.startTransaction();
 		try {
 			const fromEntities = await schema();
-			const fingerprintOthers = await tableFingerprinter(
+			const fingerprintOthers = await fingerprinterOverPreMigrationColumns(
 				runner,
 				['accounts', 'bank_connections', 'bank_accounts', 'bank_transactions', 'tags', 'bank_transaction_tags'],
 				[],
@@ -69,7 +69,11 @@ describe('AddCorrectionUndos migration', () => {
 			expect(await schema()).toEqual(fromEntities);
 			const undoId = await record();
 
-			const fingerprintUndos = await tableFingerprinter(runner, ['correction_undos', 'correction_undo_rows'], []);
+			const fingerprintUndos = await fingerprinterOverPreMigrationColumns(
+				runner,
+				['correction_undos', 'correction_undo_rows'],
+				[],
+			);
 			const undos = await fingerprintUndos();
 			await migration!.up(runner);
 			expect(await schema()).toEqual(fromEntities);

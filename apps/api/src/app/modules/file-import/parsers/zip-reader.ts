@@ -23,7 +23,6 @@ export function isZip(bytes: Uint8Array): boolean {
 	return signature === LOCAL_FILE_HEADER || signature === END_OF_CENTRAL_DIRECTORY;
 }
 
-/** A file entry. Its name is only ever compared, never used as a path: nothing is written anywhere. */
 export type ZipFile = {name: string; content: Buffer};
 
 const DEFAULT_LIMITS: ZipLimits = {maxEntries: MAX_ARCHIVE_ENTRIES, maxUnpackedBytes: MAX_ARCHIVE_UNPACKED_BYTES};
@@ -37,10 +36,6 @@ export function zipEntryNames(bytes: Uint8Array): string[] {
 	return names;
 }
 
-/**
- * Declared sizes are not trusted; inflation is capped by the bytes left in the archive budget, so a zip bomb stops at
- * the cap instead of filling memory.
- */
 export function readZipEntries(
 	bytes: Uint8Array,
 	limits: ZipLimits = DEFAULT_LIMITS,
@@ -51,7 +46,7 @@ export function readZipEntries(
 	const entryCount = archive.readUInt16LE(end + 10);
 	const directorySize = archive.readUInt32LE(end + 12);
 	const directoryOffset = archive.readUInt32LE(end + 16);
-	// ZIP64 markers: a statement archive never needs them.
+	// ZIP64 markers.
 	if (entryCount === 0xffff || directorySize === 0xffffffff || directoryOffset === 0xffffffff) {
 		throw new ParseRefusal('parse_failed');
 	}

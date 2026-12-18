@@ -18,7 +18,6 @@ const ABN_AMRO_LINE_WIDTH = 65;
 const NO_REFERENCE = 'NONREF';
 const MAX_ENTRY_DATE_DISTANCE_DAYS = 180;
 const DAY_MS = 86_400_000;
-/** The first account's IBAN country, which tells the encoding of a file that is not UTF-8. */
 const ACCOUNT_COUNTRY = /^:25:\/?([A-Z]{2})\d{2}/m;
 /** The SWIFT basic header's logical terminal address: the BIC's first eight characters, a terminal and the branch. */
 const BASIC_HEADER = /\{1:F\d{2}([A-Z]{6}[A-Z0-9]{2})[A-Z0-9][A-Z0-9]{3}/;
@@ -46,18 +45,12 @@ type RawStatement = {header: string[]; fields: Field[]; closed: boolean};
 
 /**
  * Entries are oldest first: the balance after each is the opening balance plus the entries so far, and the last must
- * equal the closing balance. ABN AMRO's statements (headed by its BIC) get its IBAN derivation, dates and description
- * fields; other banks' get the payee and text of the published `:86:` layouts (`informationFields`).
+ * equal the closing balance.
  */
 export function parseMt940(bytes: Uint8Array): NormalizedStatement[] {
 	return splitStatements(decode(bytes)).map(parseStatement);
 }
 
-/**
- * UTF-8 when the file decodes as such. Otherwise, for an account in a Central European country, Windows-1250 or
- * ISO-8859-2, whichever reads more of the non-ASCII bytes as letters (Windows-1250 on a tie); for any other account,
- * Windows-1252, of which latin-1 is a part.
- */
 function decode(bytes: Uint8Array): string {
 	try {
 		return new TextDecoder('utf-8', {fatal: true}).decode(bytes);
@@ -85,8 +78,6 @@ function splitStatements(text: string): RawStatement[] {
 	for (const line of text.split(/\r?\n/)) {
 		const tag = TAG.exec(line);
 		if (tag?.[1] === '20') {
-			// A statement takes the header lines right above it; one starting while another is still open takes only the
-			// SWIFT message's header, and the first after a `-` or `-}` none.
 			if (header.length > 0) messageHeader = BASIC_HEADER.test(header.join('')) ? header : [];
 			current = {header: header.length > 0 ? header : messageHeader, fields: [], closed: false};
 			statements.push(current);
@@ -100,9 +91,7 @@ function splitStatements(text: string): RawStatement[] {
 			line.trim().startsWith('{1:') ||
 			(current ? current.closed && MESSAGE_END.test(line.trim()) : line.trim().startsWith('-}'))
 		) {
-			// A SWIFT message's start, a `-` or `-}` after a closing balance, or a `-}` ending a message outside any statement
-			// ends the statement and the header above it. A file can leave the terminator out; a statement ended before its
-			// closing balance is refused.
+			// A file can leave the terminator out.
 			messageHeader = [];
 			current = null;
 			// Messages written back to back can start the next one on the line that ends this one.
@@ -118,7 +107,6 @@ function splitStatements(text: string): RawStatement[] {
 	return statements;
 }
 
-/** The `:61:` line, its supplementary details line if any, and the lines of each `:86:` field after it. */
 type Entry = {line: string; details: string | null; information: string[][]};
 
 function parseStatement(statement: RawStatement): NormalizedStatement {
@@ -134,7 +122,7 @@ function parseStatement(statement: RawStatement): NormalizedStatement {
 		else if (tag === '28' || tag === '28C') sequence = /^\d{1,32}(?!\d)/.exec(lines[0].trim())?.[0] ?? null;
 		else if (tag === '60F' || tag === '60M') opening ??= balance(lines[0]);
 		else if (tag === '62F' || tag === '62M') closing = balance(lines[0]);
-		// The closing available balance: read only to refuse a file cut inside it.
+		// The closing available balance.
 		else if (tag === '64') balance(lines[0]);
 		else if (tag === '61') entries.push({line: lines[0], details: lines[1]?.trim() || null, information: []});
 		// Information right after an entry describes it (some banks write two fields); elsewhere the statement.
@@ -250,8 +238,7 @@ function parseEntry(
 	const detailsIban = abnAmro ? null : normalizeIban(entry.details);
 
 	const row: NormalizedRow = {
-		// ABN AMRO books an entry on the statement's day; its entry date repeats the value date. Elsewhere an entry
-		// without an entry date is booked on its value date.
+		// ABN AMRO books an entry on the statement's day; its entry date repeats the value date.
 		bookingDate: abnAmro ? statementDate : entryBookingDate(entryDay, valueDate),
 		valueDate,
 		transactionDate: null,
@@ -309,7 +296,6 @@ function entryBookingDate(entryDay: string | undefined, valueDate: string): stri
 	return entryDay?.trim() ? nearestDate(entryDay, valueDate) : valueDate;
 }
 
-/** `MMDD` in the year that puts it within 180 days of the value date. */
 function nearestDate(monthDay: string, valueDate: string): string {
 	const valueYear = Number(valueDate.slice(0, 4));
 	for (const year of [valueYear, valueYear - 1, valueYear + 1]) {

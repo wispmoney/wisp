@@ -3,17 +3,9 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 
 import {Account} from '@modules/account/account.entity';
 
-/**
- * Where a file of a verified bank went instead of one of that bank's own readers: the column mapper, the owner's
- * saved layout, a built-in reader of another bank or format, or a refusal.
- */
 export const LAYOUT_MISS_OUTCOMES = ['mapper', 'saved_layout', 'other_reader', 'refused'] as const;
 export type LayoutMissOutcome = (typeof LAYOUT_MISS_OUTCOMES)[number];
 
-/**
- * A request naming a verified bank whose file none of that bank's readers read. It keeps the bank, the outcome and
- * the time; nothing of the file.
- */
 @Entity('bank_import_layout_misses')
 @Index('idx_bank_import_layout_misses_account_created', ['accountId', 'createdAt'])
 @Index('idx_bank_import_layout_misses_bank_created', ['bankId', 'createdAt'])

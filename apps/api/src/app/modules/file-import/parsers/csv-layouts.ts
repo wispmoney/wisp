@@ -1,7 +1,6 @@
 import {CsvLayout} from './csv-layout';
 import {WISP_EXPORT_LAYOUT} from './wisp-export-layout';
 
-/** Whether the layout's files may name no account, so their rows go to an account by bank and currency. */
 export const namesNoAccount = (
 	layout: Pick<CsvLayout, 'accountIban' | 'accountIbanMayBeBlank' | 'accountIbanLine'>,
 ): boolean =>
@@ -9,8 +8,7 @@ export const namesNoAccount = (
 
 /**
  * The bank CSV exports Wisp reads, each established from a public description and sample of the export (see
- * `test/fixtures/file-import/SOURCES.md`). A layout with a header is tried before one without: a file without a
- * header is claimed only when all of it reads.
+ * `test/fixtures/file-import/SOURCES.md`).
  */
 export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	{
@@ -1065,7 +1063,6 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	{
 		id: 'easybank-at',
 		bank: 'easybank',
-		// Tried before the card export of the same shape, which names its card by a number, not an IBAN.
 		recognize: {columnCount: 6},
 		delimiter: ';',
 		quote: '"',
@@ -1199,7 +1196,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	{
 		id: 'unicredit-it-two-line-header',
 		bank: 'UniCredit',
-		// The account line and a header split over two lines are skipped; the file is claimed only when all of it reads.
+		// The account line and a header split over two lines are skipped.
 		recognize: {columnCount: 5},
 		skipBefore: 3,
 		delimiter: ';',
@@ -1614,7 +1611,6 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	WISP_EXPORT_LAYOUT,
 ];
 
-/** The banks of the built-in layouts whose files name no account: an owner's layout naming none cannot take them. */
 export const NO_ACCOUNT_LAYOUT_BANKS: readonly string[] = [
 	...new Set(CSV_LAYOUTS.filter(namesNoAccount).map(({bank}) => bank)),
 ];

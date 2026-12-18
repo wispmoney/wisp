@@ -39,10 +39,6 @@ export class AuthService {
 		private readonly signUpLimitsService: SignUpLimitsService,
 	) {}
 
-	/**
-	 * Every address gets the same reply, cookies and limits, and costs a password hash, so the reply never tells whether
-	 * the address has an account.
-	 */
 	async signUp({email, password, timeZone, ref, referrer}: SignUpDto, ip: string | undefined) {
 		await this.signUpLimitsService.countAttempt(ip);
 		this.signUpLimitsService.ensureNotDisposable(email);
@@ -70,12 +66,9 @@ export class AuthService {
 			await this.signUpLimitsService.ensureNotPaused();
 		}
 
-		// The earlier code goes before the password changes, so no code ever confirms a password it wasn't sent for.
+		// docs/sign-up.md, "Sign-up": the code goes first, and the ended sessions are deleted after the reply.
 		if (!existing.isEmailVerified) await this.emailVerifierService.discardSignUpCode(existing.id);
 		if (await this.accountService.replaceUnconfirmedPassword(existing.id, hash)) {
-			// Sessions logged in with the replaced password may belong to someone else, so they stop working before the
-			// reply. Deleting them scans every session, so it runs after the reply, which would otherwise take longer for
-			// this address than for any other.
 			await this.sessionService.endAllSessions(existing.id, null);
 			void this.sessionService
 				.revokeEndedCredentials(existing.id)
@@ -98,11 +91,6 @@ export class AuthService {
 		return account;
 	}
 
-	/**
-	 * Runs a credential check for the account with this address, and returns the session generation that the session
-	 * it opens must carry (see SessionService.readGeneration). An undefined address is invalid input: `check` refuses
-	 * it.
-	 */
 	async checkCredentials(
 		email: Account['email'] | undefined,
 		check: () => Promise<Account>,
@@ -111,14 +99,13 @@ export class AuthService {
 		const found = email === undefined ? null : await this.accountService.findByEmail(email);
 		const generation = await this.sessionService.readGeneration(found?.id);
 		const account = await check();
-		// The address moved to another account between the reads, so the generation read is not this account's.
+		// docs/auth-and-sessions.md, "Bearer tokens and sessions": an address that moved between the reads.
 		if (account.id !== found?.id) throw refusal;
 		return {account, generation};
 	}
 
 	async logOut(request: Request) {
 		try {
-			// This device stops getting alerts. Delivery also skips devices whose session ended, so a failure here is safe.
 			await this.pushNotificationService.removeForSession((request.user as Account).id, request.session.id);
 		} catch {
 			this.logger.warn('Failed to remove push subscriptions during logout.');

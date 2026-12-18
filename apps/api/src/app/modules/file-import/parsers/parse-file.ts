@@ -20,17 +20,11 @@ const WORKBOOK_LAYOUTS = CSV_LAYOUTS.filter(({source}) => source === 'xlsx');
 
 type Document = {format: StatementFormat; layout?: string; statements: NormalizedStatement[]};
 
-/**
- * Decides the format from the content alone (never the name). An archive or workbook inside an archive is refused.
- * A file no reader or layout reads that still reads as a table is refused with `layout_unknown`, so its columns can
- * be worked out.
- */
 export function parseFile(bytes: Uint8Array, owned: readonly CsvLayout[] = []): ParseResult {
 	if (isZip(bytes) && isXlsx(bytes)) return collect([bytes], () => parseWorkbook(bytes, owned));
 	if (!isZip(bytes)) return collect([bytes], (document) => parseDocument(document, owned));
 	const documents = readZipEntries(bytes).map(({content}) => content);
 	if (documents.length === 0) throw new ParseRefusal('unsupported_format');
-	// The columns of a table inside an archive are not worked out: it is a format Wisp does not read.
 	return collect(documents, (document) => {
 		try {
 			return parseDocument(document, owned);
@@ -65,7 +59,6 @@ function parseWorkbook(bytes: Uint8Array, owned: readonly CsvLayout[]): Document
 	try {
 		return {format: 'revolutXlsx', statements: parseRevolutXlsx(bytes)};
 	} catch (error) {
-		// Only a workbook laid out another way goes on; a Revolut statement that does not read stays refused.
 		if (!(error instanceof ParseRefusal && error.code === 'unsupported_format')) throw error;
 	}
 	return readBuiltIn(bytes, owned, WORKBOOK_LAYOUTS);
@@ -89,20 +82,17 @@ function readBuiltIn(bytes: Uint8Array, owned: readonly CsvLayout[], layouts: re
 		const csv = readCsvLayout(bytes, layouts);
 		if (csv) return {format: 'csv', layout: csv.layout.id, statements: csv.statements};
 	} catch (error) {
-		// A near miss of a built-in layout may still be a layout the owner saved for it.
 		if (!(error instanceof ParseRefusal && error.code === 'layout_not_recognized')) throw error;
 		nearMiss = error;
 	}
 	return readOwned(bytes, owned, nearMiss);
 }
 
-/** Reads a file with the owner's layouts; a built-in near miss wins over their near misses when none reads it. */
 function readOwned(bytes: Uint8Array, owned: readonly CsvLayout[], nearMiss: ParseRefusal | null): Document {
 	let read: ReturnType<typeof readCsvLayout> = null;
 	try {
 		read = owned.length > 0 ? readCsvLayout(bytes, owned, {owned: true}) : null;
 	} catch (error) {
-		// Rows a saved layout would skip are the refusal to name, even before a built-in near miss.
 		if (!(error instanceof ParseRefusal && error.code === 'layout_not_recognized')) throw error;
 		nearMiss ??= error;
 	}
@@ -111,7 +101,6 @@ function readOwned(bytes: Uint8Array, owned: readonly CsvLayout[], nearMiss: Par
 	throw new ParseRefusal(sampleTable(bytes) ? 'layout_unknown' : 'unsupported_format');
 }
 
-/** A PDF's text can read as a table, so a PDF is refused before anything samples one. */
 export function isPdf(bytes: Uint8Array): boolean {
 	return startsWith(bytes, PDF_SIGNATURE);
 }

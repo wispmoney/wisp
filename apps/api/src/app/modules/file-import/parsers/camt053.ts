@@ -26,10 +26,6 @@ const OPENING_BALANCE_TYPES = ['PRCD', 'OPBD'];
 const CLOSING_BALANCE_TYPE = 'CLBD';
 const NOT_PROVIDED = 'NOTPROVIDED';
 
-/**
- * A quick look at the first bytes: markup that names the CAMT.053 or camt.052 namespace. `parseCamt053` still
- * checks that the root is `Document` in that namespace, so camt.054 and other XML stay unsupported.
- */
 export function looksLikeCamt053(bytes: Uint8Array): boolean {
 	const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, SNIFF_BYTES))
 		.toString('latin1')
@@ -42,7 +38,6 @@ export function looksLikeCamt053(bytes: Uint8Array): boolean {
  * `Stmt`, and an account report (camt.052) the same way per `Rpt`: a report has the same shape, and only its booked
  * entries are read, as for a statement. Its balances follow the statement's rules, which use only the opening and
  * closing booked balances (`PRCD`/`OPBD`, `CLBD`), never an interim one (`ITBD`), since more can be booked that day.
- * Documents declaring a DTD or entities are refused (see `parseXml`).
  */
 export function parseCamt053(bytes: Uint8Array): NormalizedStatement[] {
 	const root = parseXml(decode(bytes));
@@ -209,8 +204,7 @@ type EntryOrder = 'newest_first';
 
 /**
  * How a bank orders the entries of one statement, by the servicer's BIC. The standard leaves the order open and
- * reconciling cannot tell (opening plus the sum equals closing in any order), so only banks whose order was checked
- * against the balances bank sync stored for the same transactions are listed.
+ * reconciling cannot tell (opening plus the sum equals closing in any order).
  */
 function entryOrder(bic: string | null): EntryOrder | null {
 	// ABN AMRO lists entries newest first.
@@ -218,13 +212,6 @@ function entryOrder(bic: string | null): EntryOrder | null {
 	return null;
 }
 
-/**
- * The statement's stated balances and the balance after each row (in document order). A statement stating both an
- * opening and a closing balance must reconcile: the opening balance plus every booked entry equals the closing
- * balance, in whatever order the entries come, or the file is refused as damaged or altered. The balance after each
- * row is the running sum in booking order, so it needs a known entry order for several rows; without one every row
- * is left without a balance, since a missing balance is better than a wrong one.
- */
 function reconcileBalances(
 	balances: Element[],
 	rows: {units: bigint; scale: number}[],

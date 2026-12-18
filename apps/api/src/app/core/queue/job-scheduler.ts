@@ -3,7 +3,6 @@ import {Queue} from 'bullmq';
 
 import {ConfigurationService} from '@core/config/config.service';
 
-/** Repeats every `everyMs`, or on a cron `pattern` read in UTC. */
 export type RepeatingJob = {
 	schedulerId: string;
 	jobName: string;
@@ -15,11 +14,6 @@ type BootstrapJobSchedulerOptions = {
 	logger: Logger;
 };
 
-/**
- * Installs a repeating job's scheduler on boot, or removes it when its feature is off; tests run without schedulers.
- * A Redis failure is logged and boot continues: the scheduler left by the previous boot keeps running, and every
- * scheduled job checks that its feature is on before doing any work. Resolves true when the scheduler is installed.
- */
 export async function bootstrapJobScheduler(
 	queue: Queue,
 	job: RepeatingJob,

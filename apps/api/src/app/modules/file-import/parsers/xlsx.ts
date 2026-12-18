@@ -21,12 +21,6 @@ export function isXlsx(bytes: Uint8Array): boolean {
 	return zipEntryNames(bytes).includes(WORKBOOK);
 }
 
-/**
- * The cell values of the workbook's first sheet, row by row (empty rows left out, missing cells null), and the date
- * system its day serials count in. A value beyond the columns a layout can map refuses the file. Only the workbook,
- * its relationships, that sheet and the shared strings are unpacked, within the archive limits. Formulas are never
- * read: a sheet holding one is refused, so only values the file states are imported.
- */
 export function readFirstSheet(bytes: Uint8Array): XlsxSheet {
 	let budget = MAX_ARCHIVE_UNPACKED_BYTES;
 	const read = (names: readonly string[]) => {

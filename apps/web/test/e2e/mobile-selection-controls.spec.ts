@@ -78,7 +78,6 @@ async function openExpirationSelect(page: Page) {
   return select;
 }
 
-/** The field's options: a sheet of radios on a phone, a dropdown's options on a wider screen. */
 const expirationOption = (page: Page, name: string) =>
   page.viewportSize()!.width < 768
     ? page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio', {name, exact: true})
@@ -262,7 +261,6 @@ test('touch verification-code entry uses readable digits across the phone field'
 test('Insights period and comparison choices are finger-sized and select quietly', async ({
   page,
 }) => {
-  // Insights' reads are all answered here; CI's real API would sign the fake session out.
   await mockSyntheticHome(page);
   await page.goto('/insights');
   for (const name of ['Previous month', 'Next month']) {
