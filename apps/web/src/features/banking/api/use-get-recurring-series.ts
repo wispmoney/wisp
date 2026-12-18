@@ -6,7 +6,6 @@ import {api} from '@/utils/api';
 
 import {recurringQueryKeys} from './recurring-query-keys';
 
-/** Recurring bills and income detected in the owner's history; late and ended are judged at `asOf`. `refresh` reads them again on Home's interval. */
 export const useGetRecurringSeries = (asOf: string, {refresh = false} = {}) => {
   const {data, isPending, isError, error, fetchStatus, isFetchedAfterMount, refetch} =
     useQuery<RecurringSeriesLists>({
@@ -19,7 +18,6 @@ export const useGetRecurringSeries = (asOf: string, {refresh = false} = {}) => {
         refetchInterval: HOME_REFRESH_INTERVAL_MS,
         staleTime: HOME_REFRESH_INTERVAL_MS,
       }),
-      // Data restored or kept while offline may be outdated, however recently it was fetched.
       refetchOnReconnect: 'always',
     });
 

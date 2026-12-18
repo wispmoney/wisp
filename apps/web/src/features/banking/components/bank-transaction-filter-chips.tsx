@@ -21,7 +21,6 @@ import {
 
 type LinkFilterKey = keyof typeof LINK_FILTER_ICONS;
 
-/** The chips' places, one per filter, so a chip stays where it is while its value changes. */
 const CHIP_ORDER: (TransactionFilterId | LinkFilterKey)[] = [
   'uncategorized',
   'waiting',
@@ -39,7 +38,6 @@ const CHIP_ORDER: (TransactionFilterId | LinkFilterKey)[] = [
   'tagIds',
 ];
 
-/** What a chip clears: every filter but the search, which has its own box, and the order. */
 const CHIP_SEARCH_KEYS = [
   ...BANK_TRANSACTION_FILTER_KEYS.filter((key) => key !== 'search'),
   'sort',
@@ -51,11 +49,8 @@ export function BankTransactionFilterChips({
   wrap = false,
   ...pane
 }: BankTransactionFilterPaneProps & {
-  /** The page's `useBankTransactionFilterItems()`, which the menu shares. */
   items: BankTransactionFilterItems;
-  /** How many transactions match now, for the button that closes a chip's panel on a phone. */
   total: number | undefined;
-  /** Wrapped onto as many lines as they need, where the list never narrows under them. */
   wrap?: boolean;
 }) {
   const remove = useClearBankTransactionSearch();

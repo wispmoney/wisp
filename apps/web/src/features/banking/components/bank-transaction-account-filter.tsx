@@ -8,13 +8,8 @@ import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {BankAccountLabel} from './bank-account-label';
 
-/** A list this short is read at a glance; past it a search box heads the options. */
 const ACCOUNTS_WITHOUT_SEARCH = 8;
 
-/**
- * The account options for the filter menu. With one known account there is nothing to choose, so the filter menu leaves
- * the filter out (`showsAccountFilter`); while accounts load or fail, it says so instead.
- */
 export function BankTransactionAccountFilter({filters}: {filters: BankTransactionFilterParams}) {
   const {accounts, isPending, isError, error, refetch} = useActiveBankAccounts();
   const {selectedValues, toggle: handleSelect} = useBankTransactionArrayFilter(
@@ -54,7 +49,6 @@ export function BankTransactionAccountFilter({filters}: {filters: BankTransactio
         {accounts.map((account) => (
           <CommandItem
             key={account.id}
-            // Two accounts can share their name, bank and currency: the id keeps each its own row.
             value={account.id}
             keywords={[account.name, account.bankName, account.currency]}
             onSelect={() => handleSelect(account.id)}

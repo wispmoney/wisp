@@ -24,10 +24,6 @@ import {
   findDateFilterPreset,
 } from '../utils/date-filter-presets';
 
-/**
- * The calendar's month or year as the app's own select on a desktop; phones keep the system picker, which is easier
- * to spin through there.
- */
 function CalendarSelect({value, onChange, children, 'aria-label': label}: DropdownProps) {
   const options = Children.toArray(children).filter(
     (child): child is ReactElement<{value: string | number; children: React.ReactNode}> =>
@@ -63,7 +59,6 @@ export function BankTransactionDateFilter({
   today: day,
 }: {
   filters: BankTransactionFilterParams;
-  /** The page's `useLocalDate()` day. */
   today: string;
 }) {
   const isMobile = useIsMobile();
@@ -75,7 +70,6 @@ export function BankTransactionDateFilter({
       Boolean(filters.date?.from ?? filters.date?.to) && !findDateFilterPreset(filters.date, today),
   );
   const calendarRef = useRef<HTMLDivElement>(null);
-  // The calendar opens under the last option, below what a short panel shows.
   useEffect(() => {
     if (customChosen) calendarRef.current?.scrollIntoView({block: 'nearest'});
   }, [customChosen]);

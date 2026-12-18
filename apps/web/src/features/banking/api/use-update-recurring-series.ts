@@ -45,10 +45,6 @@ function failure(change: Change) {
     : `Couldn't unlink from ${change.previousName}. Try again.`;
 }
 
-/**
- * Hides a series or unlinks a joined history, and the reverse. Every change offers an undo, so a
- * wrong automatic result is one tap away from fixed. It never changes the transactions themselves.
- */
 export const useUpdateRecurringSeries = () => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending, variables} = useMutation<void, HttpError, Change>({
@@ -56,14 +52,12 @@ export const useUpdateRecurringSeries = () => {
       const {url, body} = request(change);
       await api.patch<void>(url, body);
     },
-    // Hiding changes what counts, not which payments a series has; linking changes both.
     onSuccess: (_, change) =>
       Promise.all([
         queryClient.invalidateQueries({
           queryKey: recurringQueryKeys.root,
           predicate: ({queryKey}) => change.kind === 'linked' || queryKey[1] !== 'payments',
         }),
-        // Home names price rises and new series there.
         queryClient.invalidateQueries({queryKey: dashboardQueryKeys.standsOutRoot}),
       ]),
   });
@@ -83,9 +77,7 @@ export const useUpdateRecurringSeries = () => {
 
   return {
     update: (change: Change) => save(change, true),
-    // Each row has its own mutation, so pending is that row's change.
     isPending,
-    /** The change being saved, so its control can say so. */
     saving: isPending ? (variables ?? null) : null,
   };
 };
