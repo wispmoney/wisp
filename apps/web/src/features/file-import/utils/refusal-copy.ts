@@ -9,7 +9,7 @@ import {
 
 import {layoutBank} from './supported-files';
 
-const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES} =
+const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} =
   BANK_IMPORT_DROP_LIMITS;
 
 export const NOTHING_IMPORTED = 'Nothing was imported.';
@@ -73,8 +73,7 @@ const REFUSAL_COPY: Record<
   },
   too_many_rows: {
     title: 'Too many transactions at once',
-    description:
-      'One import can hold 20,000 transactions. Export shorter periods and import them one after another.',
+    description: `One import can hold ${MAX_ROWS_PER_DROP.toLocaleString('en')} transactions. Export shorter periods and import them one after another.`,
   },
   parse_failed: {
     title: "This file couldn't be read",

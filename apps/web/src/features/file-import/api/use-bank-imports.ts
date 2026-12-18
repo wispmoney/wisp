@@ -17,14 +17,14 @@ export const bankImportQueryKeys = {
   banks: ['bank-imports', 'banks'] as const,
 };
 
-const isOff = (error: unknown) =>
+const isImportSwitchedOff = (error: unknown) =>
   error instanceof HttpError && !(error instanceof NetworkError) && error.status === 404;
 
 export const bankImportsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.list,
   queryFn: () => api.get<BankImportList>('/bank-imports'),
   retry: (failureCount, error) =>
-    !isOff(error) &&
+    !isImportSwitchedOff(error) &&
     !isAuthError(error) &&
     !(error instanceof SessionChangedError) &&
     !(error instanceof HttpError && error.status === 429) &&
@@ -41,7 +41,7 @@ export function useBankImports() {
 
 function importState(loaded: boolean, error: unknown): 'on' | 'off' | 'unknown' {
   if (loaded) return 'on';
-  if (isOff(error)) return 'off';
+  if (isImportSwitchedOff(error)) return 'off';
   if (error instanceof HttpError && isApiServerError(error.status, error.body)) return 'on';
   return 'unknown';
 }

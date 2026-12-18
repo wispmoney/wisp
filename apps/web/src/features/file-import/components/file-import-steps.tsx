@@ -19,6 +19,7 @@ import {plural, possibleDuplicates, summaryTitle} from '../utils/import-format';
 import {OTHER_BANK, guessedBankChoice} from '../utils/layout-mapping';
 import {PICKER_COUNTRY_OPTIONS, type PickedBankId} from '../utils/picked-bank';
 import {type ImportFailure, accountQuestionKey} from '../utils/refusal-copy';
+import {scrollEndIntoScrollArea} from '../utils/scroll-area-scroll';
 import {AccountQuestions} from './account-questions';
 import {BankExportSteps, BankPicker} from './bank-picker';
 import {DoubtfulRowsReview} from './doubtful-rows-review';
@@ -316,12 +317,7 @@ const offersColumns = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
 function FailureAlert({failure, onRetry}: {failure: ImportFailure; onRetry: () => void}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const alert = ref.current;
-    const viewport = alert?.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
-    if (!alert || !viewport) return;
-    const [box, view] = [alert.getBoundingClientRect(), viewport.getBoundingClientRect()];
-    const by = Math.min(box.bottom - view.bottom, box.top - view.top);
-    if (by > 0) viewport.scrollTop += by;
+    if (ref.current) scrollEndIntoScrollArea(ref.current);
   }, [failure]);
 
   if (failure.kind === 'refused') {
