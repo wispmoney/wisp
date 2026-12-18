@@ -220,10 +220,11 @@ test.describe('Account Settings: Email change', () => {
         error: 'emailChangeMissingPasswordError',
       },
     ] as const) {
-      test(`should show an inline error when ${name}`, async ({accountSettingsPage}) => {
+      test(`should show an inline error when ${name}`, async ({page, accountSettingsPage}) => {
         await accountSettingsPage.requestEmailChange(email, password);
 
         await expect(accountSettingsPage[error]).toBeVisible();
+        expect(await countAfterToasts(page, accountSettingsPage[error])).toBe(1);
         await expect(accountSettingsPage.newEmailInput).toHaveValue(email);
         await expect(accountSettingsPage.emailChangeSentTo).toBeHidden();
       });

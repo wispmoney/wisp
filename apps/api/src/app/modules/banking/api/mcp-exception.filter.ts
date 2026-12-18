@@ -25,14 +25,17 @@ export class McpExceptionFilter extends ErrorReportingFilter {
 		) {
 			status = Number(exception.status);
 		}
-		let message = STATUS_CODES[status] ?? 'Internal Server Error';
+		let reply: {statusCode: number; message: string; code?: string} = {
+			statusCode: status,
+			message: STATUS_CODES[status] ?? 'Internal Server Error',
+		};
 		if (exception instanceof HttpException && status === 403) {
 			const body = exception.getResponse();
 			if (typeof body === 'object' && 'code' in body && body.code === EMAIL_NOT_VERIFIED_CODE)
-				message = EMAIL_NOT_VERIFIED;
+				reply = {...reply, message: EMAIL_NOT_VERIFIED, code: EMAIL_NOT_VERIFIED_CODE};
 		}
 		const response = host.switchToHttp().getResponse<Response>();
 		if (adapter.isHeadersSent(response)) adapter.end(response);
-		else adapter.reply(response, {statusCode: status, message}, status);
+		else adapter.reply(response, reply, status);
 	}
 }

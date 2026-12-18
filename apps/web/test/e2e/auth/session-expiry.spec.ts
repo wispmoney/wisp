@@ -3,6 +3,7 @@ import type {Account, BankConnection} from '@wisp/contracts';
 import {UNVERIFIED_USER_AUTH_FILE, VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
+import {countAfterToasts} from '../../utils/toasts';
 
 test.describe('auth errors during a session', () => {
   test.use({storageState: VERIFIED_USER_AUTH_FILE});
@@ -47,7 +48,6 @@ test.describe('auth errors during a session', () => {
     playwright,
     verifyEmailPage,
   }) => {
-    // The API's own refusal for an unverified account, so the app is tested against its real reply.
     const unverified = await playwright.request.newContext({
       storageState: UNVERIFIED_USER_AUTH_FILE,
     });
@@ -68,6 +68,9 @@ test.describe('auth errors during a session', () => {
     await page.getByTestId('bank-transactions-search').fill('coffee');
 
     await expect(page.getByText('Email not verified', {exact: true})).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText('Email not verified', {exact: true}))).toBe(
+      1,
+    );
     await expect(page).toHaveURL(/\/verify-email$/);
     await expect(verifyEmailPage.pageTitle).toBeVisible();
     await unverified.dispose();

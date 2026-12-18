@@ -17,7 +17,7 @@ export const twoFactorCodeOrNothing = (code: string | undefined) =>
 
 const TWO_FACTOR_REQUIRED_MESSAGE = 'Enter the code from your authenticator app or a backup code.';
 export const TWO_FACTOR_INVALID_MESSAGE = "That code didn't work. Enter a new one.";
-const INVALID_PASSWORD_MESSAGE = 'That password is wrong. Enter your current password.';
+const INVALID_PASSWORD_MESSAGE = 'That password is wrong. Try again.';
 
 /**
  * Which field a refused re-ask belongs to: a wrong password, or a missing or wrong two-factor code. Null for any other
@@ -49,10 +49,7 @@ export function showReauthFailure<T extends FieldValues>(
 ): boolean {
   const failure = error instanceof HttpError ? reauthFailure(error) : null;
   if (!failure) return false;
-  if (failure.field === 'twoFactorCode') {
-    form.setError('twoFactorCode' as Path<T>, {message: failure.message}, {shouldFocus: true});
-  } else {
-    form.setError(passwordField, {message: failure.message}, {shouldFocus: true});
-  }
+  const field = failure.field === 'twoFactorCode' ? ('twoFactorCode' as Path<T>) : passwordField;
+  form.setError(field, {message: failure.message}, {shouldFocus: true});
   return true;
 }

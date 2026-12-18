@@ -257,7 +257,8 @@ describe('AuthGuard - protected routes', () => {
 			request(httpServer)[method](path).auth(unverifiedToken, {type: 'bearer'}),
 			method,
 		).expect(403);
-		if (method !== 'head') expect(response.body.message).toBe(EMAIL_NOT_VERIFIED);
+		if (method !== 'head')
+			expect(response.body).toMatchObject({code: 'email_not_verified', message: EMAIL_NOT_VERIFIED});
 		expect(response.headers['set-cookie']).toBeUndefined();
 	});
 

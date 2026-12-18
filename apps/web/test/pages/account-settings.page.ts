@@ -31,9 +31,7 @@ export class AccountSettingsPage {
     this.changeEmailButton = page.getByTestId('change-email-button');
     this.newEmailInput = page.getByTestId('new-email-input');
     this.emailChangePasswordInput = page.getByLabel('Current password');
-    this.emailChangeInvalidPasswordError = page.getByText(
-      'That password is wrong. Enter your current password.',
-    );
+    this.emailChangeInvalidPasswordError = page.getByText('That password is wrong. Try again.');
     this.emailChangeMissingPasswordError = page.getByText('Please enter your current password.');
     this.sendVerificationLinkButton = page.getByTestId('send-verification-link-button');
     this.emailChangeSentTo = page.getByTestId('email-change-sent-to');
@@ -48,9 +46,7 @@ export class AccountSettingsPage {
     this.deleteAccountButton = page.getByTestId('delete-account-button');
     this.deletePasswordInput = page.getByTestId('password-input');
     this.deleteConfirmButton = page.getByTestId('delete-account-confirm');
-    this.deleteInvalidPasswordError = page.getByText(
-      'That password is wrong. Enter your current password.',
-    );
+    this.deleteInvalidPasswordError = page.getByText('That password is wrong. Try again.');
     this.deleteMissingPasswordError = page.getByText('Please enter your password.');
     this.timeZone = page.getByTestId('account-time-zone');
     this.editTimeZoneButton = page.getByTestId('edit-time-zone-button');
