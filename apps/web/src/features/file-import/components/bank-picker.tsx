@@ -22,6 +22,7 @@ function PickerLogo({bank}: {bank: Bank | null}) {
   return <BankWordmark bank={{name: '', logo: match?.logo, logoUrl: match?.logoUrl}} />;
 }
 
+/** apps/web/docs/frontend-conventions.md, "Phone layouts": its host focuses itself on open, never this search field. */
 export function BankPicker({
   country,
   onChangeCountry,

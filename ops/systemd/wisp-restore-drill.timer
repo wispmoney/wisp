@@ -2,6 +2,7 @@
 Description=Wisp restore drill monthly (catches up after downtime)
 
 [Timer]
+# ops/README.md, "Restore drill": it runs on the 2nd at 09:15, clear of the 6-hourly backups.
 # restic: `forget --prune` holds an exclusive repository lock, which stops a restore from starting.
 OnCalendar=*-*-02 09:15:00
 Persistent=true

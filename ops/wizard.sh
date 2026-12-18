@@ -158,6 +158,7 @@ finish() {
   printf '\n'
 }
 
+# docs/new-host.md, "Changing the wizard": the library above this line is generated; stages go inside run_wizard.
 # Bash: reads a script while it runs, so an edit mid-run can break the run; a function
 # body is parsed whole before it is called.
 

@@ -787,7 +787,8 @@
 
 /* Lucide: 1.77 draws these icons' paths in this order: house = door, walls; receipt-text = bottom line, top line,
    middle line, paper; chart-column = axis, right bar, tallest bar, left bar; landmark = column, roof, column,
-   column, base, column. */
+   column, base, column.
+   apps/web/docs/frontend-conventions.md, "Interaction feedback and motion": the tab-icon motion picks paths by position. */
 [data-tab-icon] path {
   transform-box: fill-box;
 }

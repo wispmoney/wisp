@@ -16,7 +16,7 @@ for net in $NETWORKS; do
         missing+=("$net")
     fi
 done
-# nftables: an anonymous set cannot be empty.
+# nftables: rejects an empty `elements = { }` list.
 ((${#bridges[@]})) || bridges=('"wisp-none"')
 set_list=$(IFS=,; echo "${bridges[*]}")
 
