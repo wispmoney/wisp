@@ -1,6 +1,7 @@
 import type {Breadcrumb, ErrorEvent, Exception, StackFrame} from '@sentry/browser';
 import {routeTemplate} from '@wisp/contracts';
 
+// docs/env-boundaries.md, "Production image": what an error report may keep.
 export function scrubErrorEvent(event: ErrorEvent): ErrorEvent {
   const breadcrumbs = event.breadcrumbs?.flatMap((breadcrumb) => scrubBreadcrumb(breadcrumb) ?? []);
   return {

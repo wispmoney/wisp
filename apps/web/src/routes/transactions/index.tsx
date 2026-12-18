@@ -96,6 +96,7 @@ import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {PAGE_END_INSET, pageScroller} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
+import {pickedRowsTotal} from '@/utils/picked-rows-total';
 import {savedDataStatus} from '@/utils/query-status';
 
 declare module '@tanstack/react-router' {
@@ -177,21 +178,11 @@ function TransactionsPage() {
   }, []);
   const selectedTotal = () => {
     if (selection.allMatching || picked === 0) return null;
-    const rows = transactions.filter(
-      (row) =>
-        selection.isSelected(row.id) &&
-        !row.leftOutOfTotals &&
-        !row.bankAccountHidden &&
-        row.cashFlowTreatment !== 'INTERNAL',
+    const sum = pickedRowsTotal(
+      transactions.filter((row) => selection.isSelected(row.id)),
+      totals?.baseCurrency,
     );
-    if (rows.length === 0) return null;
-    const [currency, ...otherCurrencies] = new Set(rows.map((row) => row.currency));
-    if (otherCurrencies.length === 0) {
-      return formatCurrency(sumAmounts(rows.map((row) => row.amount)), currency);
-    }
-    const baseAmounts = rows.map((row) => row.amountInBaseCurrency);
-    if (!totals?.baseCurrency || baseAmounts.some((amount) => amount === null)) return null;
-    return formatCurrency(sumAmounts(baseAmounts as string[]), totals.baseCurrency);
+    return sum && formatCurrency(sum.amount, sum.currency);
   };
   const selectMore = () => {
     if (selection.allMatching) return null;
@@ -688,9 +679,6 @@ function summaryLabel(allMatching: boolean, picked: number) {
   if (picked === 0) return 'Select transactions';
   return allMatching ? `All ${picked} selected` : `${picked} selected`;
 }
-
-const sumAmounts = (amounts: string[]) =>
-  amounts.reduce((cents, amount) => cents + Math.round(Number(amount) * 100), 0) / 100;
 
 function TitledNotice({children}: {children: React.ReactNode}) {
   return (

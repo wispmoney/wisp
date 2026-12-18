@@ -26,8 +26,11 @@ export const currentAccountQuery = {
   retry: false,
 };
 
+const ACCOUNTS_SAVED_BEFORE_BANK_SYNC_WAS_REPORTED_HAVE_IT = true;
+
 export const useBankSync = () =>
-  useCurrentAccount({skipFetch: true}).currentAccount?.bankSyncEnabled !== false;
+  useCurrentAccount({skipFetch: true}).currentAccount?.bankSyncEnabled ??
+  ACCOUNTS_SAVED_BEFORE_BANK_SYNC_WAS_REPORTED_HAVE_IT;
 
 export const useImportReminderStep = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.importReminderStep === true;

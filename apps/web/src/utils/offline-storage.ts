@@ -16,6 +16,7 @@ import {clearKnownSizes} from '@/utils/known-sizes';
 
 const CACHE_KEY = 'wisp-offline-cache';
 export const OFFLINE_MAX_AGE = 24 * 60 * 60 * 1000;
+// docs/pwa.md, "Offline shell": saved data.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
 const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
   [CURRENT_ACCOUNT_KEY[0], 'kept'],

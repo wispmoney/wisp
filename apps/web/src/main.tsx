@@ -93,19 +93,20 @@ if (!('locks' in navigator)) {
     ]).catch(() => {
       /* The router loads the chunk again, and reloads the page if it is gone. */
     });
-  const loadInitialPageForSession = async () => {
+  const loadInitialPageAndCheckSessionAgain = async () => {
     queryClient.removeQueries({queryKey: CURRENT_ACCOUNT_KEY, exact: true});
     await loadInitialPage();
   };
+  // docs/frontend-conventions.md, "Routing and URL state": start-up without a saved account.
   const ready =
     hasSavedAccount() || !onlineManager.isOnline()
       ? loadInitialPage()
       : queryClient
           .fetchQuery({...currentAccountQuery, meta: {background: true}})
-          .then(loadInitialPageForSession, (error: unknown) =>
+          .then(loadInitialPageAndCheckSessionAgain, (error: unknown) =>
             error instanceof HttpError && error.status === 401
               ? undefined
-              : loadInitialPageForSession(),
+              : loadInitialPageAndCheckSessionAgain(),
           );
   void ready.then(() =>
     root.render(import.meta.env.DEV ? <React.StrictMode>{appRoot}</React.StrictMode> : appRoot),

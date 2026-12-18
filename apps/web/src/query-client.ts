@@ -84,6 +84,7 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
   handleAuthError(error);
 };
 
+// docs/frontend-conventions.md, "Feedback: one message per event": rate-limited reads.
 class WispQueryClient extends QueryClient {
   override async fetchQuery<
     TQueryFnData,
