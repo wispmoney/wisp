@@ -23,7 +23,6 @@ function createDerivedDataRefreshService(
 }
 
 type RecordingOptions = {
-	/** The exchange recompute's result, or `fail` to make it throw. */
 	exchanges?: {reclassifiedIds: string[]; requeuedIds: string[]} | 'fail';
 	ownTransfersFail?: (ownerId: string, scope?: {transactionIds: readonly string[]}) => boolean;
 	failFirstEnqueue?: boolean;
@@ -113,7 +112,6 @@ describe('DerivedDataRefreshService', () => {
 
 			await service.refresh('owner-id', change);
 
-			// Which rows the failed recompute reclassified is unknown, so no row is out of scope.
 			expect(steps).toEqual(expected);
 		},
 	);
@@ -142,7 +140,6 @@ describe('DerivedDataRefreshService', () => {
 
 		await expect(service.recomputeAllLabels()).resolves.toBeUndefined();
 
-		// A failed whole-history recompute waits for the next day.
 		const owner = ['exchanges', 'own transfers whole history', 'categorize former-leg'];
 		expect(steps).toEqual([...owner, ...owner]);
 		expect(jest.mocked(recomputeCurrencyExchanges).mock.calls.map(([, ownerId]) => ownerId)).toEqual([

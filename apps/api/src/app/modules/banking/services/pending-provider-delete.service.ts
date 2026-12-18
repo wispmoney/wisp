@@ -17,7 +17,6 @@ import {safeErrorName} from '../banking.utils';
 import {PendingProviderDelete, ProviderDeleteKind} from '../pending-provider-delete.entity';
 import {BankingConsentRevocationService, CONSENT_REVOCATION_TIMEOUT_MS} from './banking-consent-revocation.service';
 
-/** Retries before a pending delete is given up; with the default wait the last runs about 34 hours on. */
 export const BANK_DISCONNECT_ATTEMPTS = 12;
 export const BANK_DISCONNECT_FAILED_SUBJECT = 'A bank disconnect failed and Wisp stopped retrying';
 const SWEEP_INTERVAL_MS = 60_000;
@@ -25,11 +24,6 @@ const SWEEP_BATCH_SIZE = 50;
 
 type ClaimedDelete = Pick<PendingProviderDelete, 'id' | 'provider' | 'kind' | 'reference' | 'tries'>;
 
-/**
- * Keeps provider references Wisp has dropped (`pending_provider_deletes`) until the provider confirms them deleted.
- * A sweep retries each due row with a growing wait (`PENDING_PROVIDER_DELETE_RETRY_DELAY_MS`, doubled after each try), and
- * after the last try marks it given up and alerts the operator.
- */
 @Injectable()
 export class PendingProviderDeleteService implements OnModuleInit {
 	private readonly logger = new Logger(PendingProviderDeleteService.name);
@@ -59,10 +53,6 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		);
 	}
 
-	/**
-	 * Records encrypted references the provider has not confirmed deleted, in the caller's transaction, so they are
-	 * kept exactly when the rows that named them go. Resolves each reference's row id.
-	 */
 	async record(
 		manager: EntityManager,
 		provider: string,
@@ -70,7 +60,6 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		encryptedReferences: readonly string[],
 	): Promise<Map<string, PendingProviderDelete['id']>> {
 		if (encryptedReferences.length === 0) return new Map();
-		// The first try is still running: its call's time limit passes before the row is due.
 		const nextTryAt = new Date(this.clock.now().getTime() + CONSENT_REVOCATION_TIMEOUT_MS + this.retryDelay());
 		const result = await manager
 			.createQueryBuilder()
@@ -87,16 +76,11 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		);
 	}
 
-	/** Drops rows whose reference the provider has since confirmed deleted. */
 	async forget(ids: readonly PendingProviderDelete['id'][]): Promise<void> {
 		if (ids.length === 0) return;
 		await this.dataSource.getRepository(PendingProviderDelete).delete(ids as PendingProviderDelete['id'][]);
 	}
 
-	/**
-	 * Drops the recorded rows whose reference the provider confirmed, keeping the `unconfirmed` ones. Never throws: a
-	 * row left behind is retried, and the provider reports it already gone.
-	 */
 	async forgetConfirmed(
 		idByReference: ReadonlyMap<string, PendingProviderDelete['id']>,
 		unconfirmed: readonly string[],
@@ -109,7 +93,6 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		}
 	}
 
-	/** Tries the first delete of recorded sessions right away, dropping the rows the provider confirms. */
 	async closeRecorded(idByReference: ReadonlyMap<string, PendingProviderDelete['id']>): Promise<void> {
 		if (idByReference.size === 0) return;
 		const unconfirmed = await this.revocationService.revokeSessions(
@@ -118,7 +101,6 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		await this.forgetConfirmed(idByReference, unconfirmed);
 	}
 
-	/** Gives up rows past their last retry, then retries every other due row once. Resolves how many it tried. */
 	async sweep(): Promise<number> {
 		if (!this.isEnabled()) return 0;
 		const now = this.clock.now();
@@ -145,10 +127,6 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		}
 	}
 
-	/**
-	 * Counts the try and sets the next one before the provider call, so a crash mid-call loses neither the row nor a
-	 * try, and another sweep skips rows this one holds.
-	 */
 	private async claimDue(now: Date): Promise<ClaimedDelete[]> {
 		const result = await this.dataSource
 			.createQueryBuilder()
@@ -177,7 +155,6 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		return result.raw as ClaimedDelete[];
 	}
 
-	/** Runs before each claim, so a row whose last retry lost its outcome is given up instead of tried a 13th time. */
 	private async giveUpUnfinished(now: Date): Promise<void> {
 		const unfinished = await this.dataSource
 			.getRepository(PendingProviderDelete)
@@ -201,7 +178,6 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		await this.giveUp(row, failure, now);
 	}
 
-	/** Alerts before marking, so a crash in between alerts again rather than never. */
 	private async giveUp(row: Pick<PendingProviderDelete, 'id' | 'tries'>, failure: string, now: Date): Promise<void> {
 		this.logger.error(`Pending provider delete ${row.id} given up after ${row.tries} tries: ${failure}`);
 		await this.operatorAlertService.send({

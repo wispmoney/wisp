@@ -94,12 +94,9 @@ import {findOwnedConnection} from './find-owned-connection';
 type AccountFetchResult = {
 	bankAccount: BankAccount;
 	balances: EnableBankingBalance[];
-	/** Every fetched row; after a failed later page, the rows of the pages before it. */
 	transactions: EnableBankingTransaction[];
 	balancesSucceeded: boolean;
-	/** Every transaction page was fetched, so the account's watermark may advance. */
 	transactionsSucceeded: boolean;
-	/** Every page was fetched and every row read, so pending rows the fetch did not return are gone. */
 	transactionsComplete: boolean;
 	transactionsFetchOptions: EnableBankingTransactionFetchOptions;
 };
@@ -108,7 +105,6 @@ type SyncFetchResult = {
 	accounts: AccountFetchResult[];
 	knownAccounts: BankAccount[];
 	authoritativeAccountIds: Set<string> | null;
-	/** The date a complete transactions fetch covers, in the app's time zone. */
 	fetchedThrough: string;
 };
 
@@ -161,7 +157,6 @@ export class BankingSyncService {
 		return this.runSynchronization(connection.account.id, connectionId);
 	}
 
-	/** Resolves null when the connection synchronized too recently to contact the bank again. */
 	async synchronizeManually(
 		accountId: Account['id'],
 		connectionId: BankConnection['id'],
@@ -222,8 +217,6 @@ export class BankingSyncService {
 			try {
 				lockLease.assertHealthy();
 				const startedAt = new Date();
-				// The lease makes this run the only one: a RUNNING row left by a crashed process is taken over, and the
-				// new syncStartedAt fences out anything that process might still write.
 				const claimResult = await this.bankConnectionRepository.update(
 					{
 						id: connection.id,
@@ -242,7 +235,6 @@ export class BankingSyncService {
 					order: {createdAt: 'ASC', id: 'ASC'},
 				});
 				const requestedTo = dateInAppTimeZone(new Date());
-				// A foreground refresh is always full; an automatic one repeats only what the last run failed, if anything.
 				const retryCalls = psu ? null : connection.syncRetryCalls;
 				const pendingStarts = await this.bankTransactionPersistenceService.findPendingTransactionStarts(
 					this.dataSource.getRepository(BankTransaction),
@@ -312,15 +304,12 @@ export class BankingSyncService {
 				this.logFailures(run.id, connection.id, outcome.run.status, outcome.run.failures);
 				await this.derivedDataRefresh.refresh(accountId, persistenceResult.change);
 
-				// The run is committed: a lease blip or a disconnect from here on must not report it as failed.
 				const completedRun = await this.bankSyncRunRepository.findOneBy({id: run.id});
-				// Gone with its connection, which a deletion removed after the write.
 				if (!completedRun) throw new BankingSyncOwnershipLostError();
 
 				return this.toSyncRunResponse(completedRun, persistenceResult.transactionsAdded, outcome.rateLimit);
 			} catch (error) {
 				if (committed) {
-					// The finished run already holds its outcome; only the response failed.
 					this.logger.warn(
 						`Bank synchronization run ${run?.id} could not be reported: ${safeErrorStack(error)}`,
 					);
@@ -430,12 +419,6 @@ export class BankingSyncService {
 		return providerSessionId;
 	}
 
-	/**
-	 * Each account's own window: its longest history until one fetch completed, then from that fetch's date minus
-	 * the overlap, or from its oldest pending row when that is earlier, so a complete fetch shows which pending rows
-	 * are gone. A start older than banks serve without the user present asks for the longest history from that
-	 * start instead, which returns what the bank still has rather than failing the request.
-	 */
 	private getTransactionFetchOptions(
 		bankAccount: BankAccount,
 		today: string,
@@ -471,7 +454,6 @@ export class BankingSyncService {
 		return (starts as string[]).sort()[0];
 	}
 
-	/** Pushes each provider call to `calls` as it ends, so a run cut short still knows the calls it made. */
 	private async fetchAccounts(
 		connectionId: BankConnection['id'],
 		bankAccounts: BankAccount[],
@@ -498,7 +480,6 @@ export class BankingSyncService {
 					`Bank synchronization ${call.kind} request failed unexpectedly for connection ${connectionId}: ${safeErrorStack(call.error)}`,
 				);
 			} else if (failureClass === 'application_auth') {
-				// Every connection's sync fails the same way until Wisp's credentials, key or clock are fixed.
 				this.logger.error(
 					`Enable Banking refused Wisp's application credentials during the ${call.kind} request for connection ${connectionId}: ${describeBankSyncFailures([toBankSyncFailure(call.error, call.kind, call.bankAccountId)])}`,
 				);
@@ -568,7 +549,6 @@ export class BankingSyncService {
 					transactions = fetched.transactions;
 					transactionsSucceeded = true;
 					transactionsComplete = fetched.unparseableCount === 0;
-					// The readable rows are still imported; unreadable ones leave the account's history incomplete.
 					calls.push({
 						kind: 'transactions',
 						bankAccountId: bankAccount.id,
@@ -576,7 +556,6 @@ export class BankingSyncService {
 						unparseableTransactions: fetched.unparseableCount,
 					});
 				} catch (error) {
-					// Pages fetched before the failure are imported; the watermark stays until a fetch completes.
 					const partial = error instanceof EnableBankingClientError ? error.partialTransactions : undefined;
 					recordFailure({
 						kind: 'transactions',
@@ -618,7 +597,6 @@ export class BankingSyncService {
 		let transactionsAdded = 0;
 		const persistedTransactionIds: string[] = [];
 		const formerCounterpartIds: string[] = [];
-		// The run already holds the connection's sync lease.
 		await this.accountHistoryWriter.write(connection.accountId, {heldLeases: [lease]}, async (write) => {
 			const {manager} = write;
 			const connectionRepository = manager.getRepository(BankConnection);
@@ -631,7 +609,6 @@ export class BankingSyncService {
 				syncStatus: BANK_SYNC_STATUSES.RUNNING,
 				syncStartedAt,
 			};
-			// The connection before its accounts and rows, as account deletion locks them.
 			const ownedConnection = await connectionRepository.findOne({
 				where: ownershipCriteria,
 				lock: {mode: 'pessimistic_write'},
@@ -739,7 +716,6 @@ export class BankingSyncService {
 		);
 	}
 
-	/** Fails the connection's runs still marked RUNNING: they belong to a process that stopped before finishing. */
 	private async finishInterruptedRuns(connectionId: string, finishedAt: Date): Promise<void> {
 		const result = await this.bankSyncRunRepository.update(
 			{bankConnection: {id: connectionId}, status: BANK_SYNC_STATUSES.RUNNING},
@@ -840,7 +816,6 @@ export class BankingSyncService {
 	): BankSyncRunResponse {
 		return {
 			id: run.id,
-			// Written only from BANK_SYNC_STATUSES.
 			status: run.status as BankSyncStatus,
 			startedAt: run.startedAt.toISOString(),
 			finishedAt: run.finishedAt?.toISOString() ?? null,

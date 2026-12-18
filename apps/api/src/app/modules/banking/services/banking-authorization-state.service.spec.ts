@@ -118,7 +118,6 @@ describe('BankingAuthorizationStateService', () => {
 
 		it('reports a state the callback consumed between the read and the write as consumed, not expired', async () => {
 			redis.get.mockResolvedValue(JSON.stringify(STORED_STATE));
-			// The replace script finds the state gone and its consumed marker present.
 			redis.eval.mockResolvedValue(2);
 
 			await expect(service.setAuthorizationId('state-value', 'authorization-id')).rejects.toMatchObject({

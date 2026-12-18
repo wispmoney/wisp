@@ -93,7 +93,6 @@ import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES} from './banking-syn
 import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
 import {ReportScopeService} from './report-scope.service';
 
-/** Keys whose month-to-month average says nothing useful. */
 const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue>(['REFUND', BANK_TRANSACTION_UNCATEGORIZED]);
 
 type FlowRow = {
@@ -148,7 +147,6 @@ export class BankTransactionSummaryService {
 		};
 	}
 
-	/** Days after the last covered day are not counted: their data has not come in. */
 	private async buildPace(
 		owner: ReportingOwner,
 		asOf: string,
@@ -157,7 +155,6 @@ export class BankTransactionSummaryService {
 		const month = asOf.slice(0, 7);
 		const monthStart = `${month}-01`;
 		const {lastCoveredDay, coveredDays} = report;
-		// Through the last covered day; only the earlier months when it lies before this month.
 		const to = lastCoveredDay && lastCoveredDay >= monthStart ? lastCoveredDay : addDays(monthStart, -1);
 		const {rows, usualMonths, stored} = await this.readMonths(owner.id, report, month, to);
 
@@ -245,10 +242,6 @@ export class BankTransactionSummaryService {
 		};
 	}
 
-	/**
-	 * Days after the last covered day are not counted, so a period whose data stops inside it, like a running one, is
-	 * compared through the same date of the earlier periods.
-	 */
 	private async buildPeriodSpending(
 		owner: ReportingOwner,
 		compared: ComparedPeriod & {interval: BreakdownInterval},
@@ -355,7 +348,6 @@ export class BankTransactionSummaryService {
 		return {...summary, scope: report.describe(period, `${summary.baseline.months.at(0) ?? month}-01`)};
 	}
 
-	/** Counted and compared through the last covered day, like `getPeriodSpending`. */
 	private async buildSummary(
 		owner: ReportingOwner,
 		{month, asOf}: BankTransactionSummaryQueryDto,
@@ -410,7 +402,6 @@ export class BankTransactionSummaryService {
 				continue;
 			}
 			const monthDaily = baselineDaily.get(row.month);
-			// Months between the complete ones are read too.
 			if (!monthDaily) continue;
 			addTo(monthDaily, row.day, spending);
 			if (ended || row.day <= throughDay) {
@@ -555,19 +546,6 @@ export class BankTransactionSummaryService {
 		return {baseCurrency, interval, periods};
 	}
 
-	/**
-	 * Combined balance of the owner's connected accounts at the end of each period, rebuilt from each
-	 * account's current balance minus the transactions booked after that day. An account counts from its
-	 * first booked transaction (or when it was added, if earlier); before that its balance is null.
-	 * Foreign balances use the newest ECB rate on or before the period's end. The total is null when an
-	 * account that has history by then cannot be converted, so a missing rate never reads as a drop.
-	 * Only rows the reported balance holds are subtracted: those booked by the day it was reported, and booked
-	 * rows made by that day however late the bank books them (a weekend card payment booked on Monday is in
-	 * Sunday's balance). The reported and added days are the owner's, in their time zone; an imported balance keeps
-	 * the day it stores. A day from the reported one on is that balance. A hidden account is listed with its balance
-	 * but counts in no total; a period only hidden accounts have history by has a null total.
-	 * Before an account's first day the same subtraction gives what it held when its history starts.
-	 */
 	async getBalanceTrend(
 		owner: ReportingOwner & CoverageOwner,
 		query: BankBalanceTrendQueryDto & {scope?: undefined},
@@ -685,7 +663,6 @@ export class BankTransactionSummaryService {
 		for (const {start, periodEnd, end} of windows) {
 			const accounts = byEnd.get(end) ?? [];
 			if (!accounts.some((row) => row.included)) continue;
-			// A hidden account keeps its own balance history, for its page, but counts in no total.
 			const counted = accounts.filter((row) => row.included && !row.hidden);
 			periods.push({
 				start,
@@ -735,7 +712,6 @@ export class BankTransactionSummaryService {
 			? await this.recurringSeriesService.findTransactionIds(accountId, filter.recurringSeriesKey)
 			: undefined;
 		applyBankTransactionFilters(query, filter, recurringIds);
-		// Round each amount to minor units before summing; never convert monetary SQL results to Number.
 		const cents = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
 		return query
 			.select(`COALESCE(SUM(${cents}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spending')
@@ -762,7 +738,6 @@ export class BankTransactionSummaryService {
 		return counts!;
 	}
 
-	/** Spending and income with a base amount, on the same filters a drill link sends, so every number reconciles with the list. */
 	private createFlowQuery(accountId: string, from: string, to: string) {
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
 		applyBankTransactionFilters(query, {
@@ -777,7 +752,6 @@ export class BankTransactionSummaryService {
 		return selectFlows(this.createFlowQuery(accountId, from, to)).getRawMany<FlowRow>();
 	}
 
-	/** A usual month can lose its only transaction between the two reads; averaging it then would count it as zero. */
 	private async readMonths(accountId: string, report: Report, month: string, to: string) {
 		const months = await this.reportScopeService.findUsualMonths(accountId, report, month);
 		const rows = await this.findMonthRows(accountId, `${months.at(0) ?? month}-01`, to, report.bankAccountIds);
@@ -785,7 +759,6 @@ export class BankTransactionSummaryService {
 		return {rows, usualMonths: averagedMonths(report, months, stored), stored: stored.has(month)};
 	}
 
-	/** Every row the list gives, in one statement: a total and what it leaves out agree while amounts are being converted. */
 	private findMonthRows(
 		accountId: string,
 		from: string,
@@ -807,7 +780,6 @@ export class BankTransactionSummaryService {
 			.getRawMany<MonthRow>();
 	}
 
-	/** The categories with spending up to and including `to`. */
 	private async findSpendingCategories(accountId: string, to: string, bankAccountIds?: Report['bankAccountIds']) {
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {date: {to}, cashFlows: ['SPENDING']});
@@ -818,7 +790,6 @@ export class BankTransactionSummaryService {
 		return new Set(rows.map(({category}) => category));
 	}
 
-	/** One statement, so a total and what it leaves out agree while amounts are being converted. */
 	private findPeriodRows(
 		accountId: string,
 		interval: CashFlowInterval,

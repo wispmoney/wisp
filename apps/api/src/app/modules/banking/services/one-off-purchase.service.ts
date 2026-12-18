@@ -33,14 +33,12 @@ import type {CoverageOwner} from './data-coverage.service';
 import {ReportScopeService} from './report-scope.service';
 
 const AMOUNT = `ABS(${SQL_BASE_AMOUNT})`;
-/** Money handed to another person or account buys nothing, and a refund category on a payment marks money back. */
 const SQL_PURCHASE = `("transaction"."creditDebitIndicator" = 'DBIT' AND ("transaction"."category" IS NULL OR "transaction"."category" NOT IN ('TRANSFER_OUT', 'REFUND')))`;
 
 type Biggest = {
 	from: string;
 	through: string;
 	limit: number;
-	/** Leaves out payments without a category. */
 	categorizedOnly?: boolean;
 	bankAccountIds?: Report['bankAccountIds'];
 };
@@ -98,7 +96,6 @@ export class OneOffPurchaseService {
 		};
 	}
 
-	/** The one-off purchases from `from` through `through`, biggest first. */
 	async findBiggest(
 		accountId: Account['id'],
 		bills: RecurringBills,
