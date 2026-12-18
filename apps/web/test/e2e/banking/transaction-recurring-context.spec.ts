@@ -76,7 +76,6 @@ const seriesRows = series.payments.map((payment) =>
   }),
 );
 
-/** Answers a list read scoped to the series with its payments, and any other list read with `rows`. */
 function listOf(route: Route, rows: BankTransaction[]) {
   if (route.request().isNavigationRequest()) return route.continue();
   const filter = new URL(route.request().url()).searchParams.get('filter[recurringSeriesKey]');
@@ -152,12 +151,9 @@ for (const width of [320, 390, 1440]) {
       const source = inspector.getByTestId('bank-transaction-category-status');
       await expect(source).toHaveText('Suggested by AI');
       const category = inspector.getByTestId('bank-transaction-category-control');
-      // The rail slides in around the details, so wait for every animation on the page, not only those inside.
       await animationsSettled(page.locator('body'));
       const before = await boxOf(category);
-      // The source sits inside the field, whole or in short and never cut, so the row is as tall as the next one.
       const hint = category.getByTestId('category-field-hint');
-      // At 320px the category name takes all the room.
       await expect(hint).toHaveAttribute(
         'data-text',
         width > 320 ? /^(Suggested by AI|AI)$/ : /^(Suggested by AI|AI|)$/,
@@ -177,7 +173,6 @@ for (const width of [320, 390, 1440]) {
         boxOf(category),
         boxOf(inspector.getByTestId('own-transfer-setting')),
       ]);
-      // The fold closes the properties: right under Own transfer, as wide as they are, its chevron on their left edge.
       expect({x: bankBox.x, width: bankBox.width}).toEqual({x: field.x, width: field.width});
       expect(bankBox.y).toBeCloseTo(transfer.y + transfer.height, 0);
       expect(chevron.x).toBeCloseTo(field.x, 0);
@@ -190,7 +185,6 @@ for (const width of [320, 390, 1440]) {
       const fold = inspector.getByRole('list', {name: 'Payments around this one'});
       const contentLeft = (await boxOf(category)).x;
       const rows = fold.getByTestId('history-payment');
-      // Newest first, each saying how far it moved from the one before it.
       await expect(rows).toHaveText([
         '29 Oct 2026This payment · €1.50 more than before-€12.99',
         '29 Sep 2026€1.50 less than before-€11.49',
@@ -221,7 +215,6 @@ for (const width of [320, 390, 1440]) {
         });
         const box = await boxOf(viewport);
         const touch = await page.context().newCDPSession(page);
-        // Enough swipes to reach the end of the details under the drawer's handle.
         for (let swipe = 0; swipe < 4; swipe++) {
           const x = box.x + box.width / 2,
             y = box.y + box.height - 40;
@@ -257,7 +250,6 @@ for (const width of [320, 390, 1440]) {
       await bodyScroll.hover();
       await page.mouse.wheel(0, 1600);
       await expect.poll(() => bodyScroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-      // In a short window the next payment is taller than the view even with its folds closed.
       await page.setViewportSize({width, height: 420});
       await fold.getByRole('link', {name: /29 Oct 2026/}).click();
       await expect(page).toHaveURL(new RegExp(`transactionId=${ID}`));
@@ -354,7 +346,6 @@ test.describe('a series payment among one-off payments to the same payee', () =>
       );
     });
     await mockJson(page, `**/bank-transactions/${JULY_ID}`, seriesPayments[3]);
-    // The series answer holds only its newest payments, not the one opened here.
     await mockJson(page, `**/bank-transactions/${JULY_ID}/recurring?**`, series);
     await mockJson(page, `**/bank-transactions/${seriesPayments[2].id}`, seriesPayments[2]);
     await mockJson(page, `**/bank-transactions/${seriesPayments[2].id}/recurring?**`, series);

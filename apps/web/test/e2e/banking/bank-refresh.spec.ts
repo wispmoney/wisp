@@ -72,7 +72,6 @@ test.describe('mocked Enable Banking bank connection', () => {
         return fulfillJson(route, {message}, status);
       });
       await page.goto('/accounts');
-      // The settled refresh re-reads the saved connections; by then any toast would have shown.
       await expect.poll(() => reads > readsAtRefresh).toBe(true);
       expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
       await page.clock.runFor(60_000);
@@ -128,7 +127,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     let releaseSecondRemoval!: () => void;
     const secondRemovalHeld = new Promise<void>((resolve) => (releaseSecondRemoval = resolve));
     await page.emulateMedia({reducedMotion: 'reduce'});
-    // The account page's own reads; the connections answer below.
     await mockAccountsApi(page, () => ({connections: []}));
     await mockBankConnections(page, () => {
       reads++;
@@ -161,7 +159,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     let dialog = await openRemoval(page, CHECKING.id);
     await chooseDeleteEverything(dialog);
     await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
-    // The failed removal's toast can sit over the row, so the keyboard opens it.
     const reopenRemoval = async () => {
       await page
         .getByTestId('account-panel')
@@ -222,7 +219,6 @@ test.describe('mocked Enable Banking bank connection', () => {
           ),
       );
       await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${FIRST_ACCOUNT_ID}$`));
-      // A settled refresh re-reads the saved connections.
       readsBeforeSettle = reads;
     } finally {
       releaseSecondRemoval();
@@ -441,7 +437,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       page,
     }) => {
       let expired = false;
-      // The account page's own reads; the connections answer below.
       await mockAccountsApi(page, () => ({connections: []}));
       await mockBankConnections(page, () => [
         {
@@ -573,7 +568,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       page,
     }) => {
       const second = {...MOCK_CONNECTION, id: '00000000-0000-4000-8000-000000000097'};
-      // A succeeded refresh moves its connection's last sync forward; a failed one leaves it.
       const synced = new Set<string>();
       let listReads = 0;
       await mockBankConnections(page, () => {
@@ -615,7 +609,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       try {
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
         await expect.poll(() => reviewCountReads).toBe(1);
-        // Home reads the list once as it mounts; count from when its balance is in.
         await expect(page.getByTestId('balance')).not.toHaveAttribute('aria-busy');
         readsBeforeRun = listReads;
         releases.get(MOCK_CONNECTION.id)!();
@@ -663,7 +656,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
     const second = {...MOCK_CONNECTION, id: '00000000-0000-4000-8000-000000000095'};
     const third = {...MOCK_CONNECTION, id: '00000000-0000-4000-8000-000000000094'};
-    // Waiting out a provider rate limit until its next sync, so a refresh would only be refused.
     const coolingDown = {
       ...MOCK_CONNECTION,
       id: '00000000-0000-4000-8000-000000000090',
@@ -784,7 +776,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     });
     await page.goto('/accounts');
     await expect.poll(() => requests).toBe(1);
-    // The settled refresh re-reads the saved connections; by then any toast would have shown.
     await expect.poll(() => reads).toBeGreaterThan(readsAtSkip);
     await expect(page.getByTestId('accounts-total')).toBeVisible();
     expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);

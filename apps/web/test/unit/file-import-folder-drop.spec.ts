@@ -1,4 +1,3 @@
-// Pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 
 import {
@@ -15,7 +14,6 @@ const file = (name: string): DroppedEntry => ({
   file: (resolve) => resolve(new File(['synthetic'], name)),
 });
 
-/** A folder whose reader hands its entries out two at a time, as browsers batch them. */
 const folder = (name: string, children: DroppedEntry[]): DroppedEntry => ({
   isFile: false,
   isDirectory: true,
@@ -60,7 +58,6 @@ const failing: DroppedEntry = {
   file: (_resolve, reject) => reject(new Error('synthetic')),
 };
 
-/** A drop as the browser hands it over: each item gives its file and, for the walker, its entry. */
 const transfer = (items: Array<{file: File | null; entry: DroppedEntry | null}>) =>
   ({
     items: items.map(({file: itemFile, entry}) => ({

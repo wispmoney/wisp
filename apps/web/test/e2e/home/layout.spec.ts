@@ -85,8 +85,6 @@ function worstCase() {
     return sources;
   };
   const history = homeHistory({spending, income, firstMonth: FIRST_MONTH});
-  // A refund bigger than the month's spending so far, booked on the 1st, keeps this month below zero, and no data
-  // covers the 2nd and 3rd.
   const paceOf = history.paceOf;
   history.paceOf = (asOf) => {
     const pace = paceOf(asOf);
@@ -140,7 +138,6 @@ async function mockWorstHome(page: Page) {
     }),
   );
   const accounts = worstConnections()[0].bankAccounts;
-  // Two accounts with long names wait for a statement imported 4,000 days ago.
   await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
   await mockJson(page, `${API_URL}/import-reminders`, {
     reminders: accounts.map(({id}, index) => ({
@@ -157,7 +154,6 @@ async function mockWorstHome(page: Page) {
     name: LONG_PAYEE,
     typicalAmount: '48123.45',
   });
-  // One late bill and nine due, each with a long name and a large amount.
   const bill = recurring.expenses.series[2];
   recurring.expenses.series = Array.from({length: 10}, (_, index) =>
     long({
@@ -174,7 +170,6 @@ async function mockWorstHome(page: Page) {
     }),
   );
   await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
-  // A line of each kind with long names and large amounts; the category has the longest label.
   const standsOut = homeStandsOut();
   await mockJson(page, '**/bank-transactions/stands-out?**', {
     ...standsOut,
@@ -233,7 +228,6 @@ async function mockWorstHome(page: Page) {
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-/** Counting the room an `::after` adds around a control inside a sentence. */
 const smallTargets = (page: Page, selector: string) =>
   page.evaluate(
     (root) =>
@@ -251,7 +245,6 @@ const smallTargets = (page: Page, selector: string) =>
     selector,
   );
 
-/** Home's sections from top to bottom. */
 const homeSections = (page: Page) =>
   page
     .getByRole('main')
@@ -323,7 +316,6 @@ for (const [name, history, connections] of [
       expect.soft((await boxOf(oneOff.getByTestId('merchant-logo-tile'))).height).toBe(36);
       if (name === 'demo' && (width === 1440 || width === 390))
         expect.soft((await boxOf(oneOff)).height).toBe(60);
-      // At 150% text Home still fits, with every amount whole.
       if (name === 'worst-case' && [1440, 1024, 768, 390, 320].includes(width))
         await atLargeText(page, async () => {
           await capture('home-large-text');
@@ -347,7 +339,6 @@ for (const [name, history, connections] of [
           4,
         );
         await expect(homePage.monthBand.getByTestId('pace-run')).toHaveCount(2);
-        // Moved to either end, the line's reading stays on the screen.
         await homePage.paceLine.focus();
         for (const key of ['Home', 'End']) {
           await homePage.paceLine.press(key);
@@ -387,7 +378,6 @@ for (const {height, pinned} of [
     await homePage.section('Latest transactions').getByRole('link').last().focus();
     await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
     await expect(title).toBeInViewport({ratio: 1});
-    // One hairline, under the lowest pinned row.
     const [line, none] = [await themeColour(page, 'border'), 'rgba(0, 0, 0, 0)'];
     await expect(page.getByTestId('page-title-row')).toHaveCSS(
       'border-bottom-color',
@@ -399,7 +389,6 @@ for (const {height, pinned} of [
       return;
     }
     await expect(homePage.paceLine).toBeInViewport({ratio: 1});
-    // Going back up with the keyboard, the pinned month covers no focused row.
     const action = needs.getByRole('button', {name: 'Reconnect'}).first();
     await action.focus();
     const band = await boxOf(homePage.monthBand);
@@ -563,7 +552,6 @@ for (const [name, data] of Object.entries(shellData)) {
         const sidebar = page.locator('[data-sidebar="sidebar"]');
         const edge = await boxOf(sidebar.locator('xpath=..'));
         expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
-        // The content card starts at the sidebar's edge; the title sits 24px inside its hairline.
         const card = await boxOf(contentCard(page));
         expect(card.x).toBe(edge.x + edge.width);
         expect(title.x).toBe(card.x + 1 + 24);
@@ -668,7 +656,6 @@ function worstInsights() {
   });
 }
 
-/** Long, unbreakable and non-Latin names, as a bank or an owner can write them. */
 const FREE_TEXT = [
   'W'.repeat(40),
   'Shared with flatmates, split every month',
@@ -930,7 +917,6 @@ for (const [name, data] of Object.entries(insightsData)) {
         }
         const inside = async () => {
           expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
-          // A row's hover reaches past the column on purpose; what it holds stays inside.
           for (const list of lists) expect.soft(await outside(list, 'li span, li svg')).toEqual([]);
         };
         await inside();
@@ -954,7 +940,6 @@ for (const [name, data] of Object.entries(insightsData)) {
         });
       }
 
-      // The view holding one month far above the others.
       const extreme = name === 'demo' ? 'year' : 'month';
       for (const [view, address] of [
         ['month', ''],

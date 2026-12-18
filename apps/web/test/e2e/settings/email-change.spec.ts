@@ -156,7 +156,6 @@ test.describe('Account Settings: Email change', () => {
         await accountSettingsPage.navigate();
         await accountSettingsPage.changeEmailButton.click();
         await expect(emailForm(page)).toBeVisible();
-        // Relative positions can pass while everything is still scaled by Settings' opening animation.
         await animationsSettled(settingsDialog(page));
         const cancelButton = page.getByRole('button', {name: 'Cancel', exact: true});
         await expect

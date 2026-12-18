@@ -82,29 +82,20 @@ export async function mockSyntheticHome(
     connections?: BankConnection[] | (() => BankConnection[]);
     reviewCounts?: BankTransactionReviewCounts;
     transactionsPerMonth?: number;
-    /** `installed` controls timers too, for specs that run Home's refresh intervals forward. */
     clock?: 'fixed' | 'installed';
   } = {},
 ) {
   if (clock === 'installed') await page.clock.install({time: HOME_NOW});
   else await page.clock.setFixedTime(HOME_NOW);
   await mockJson(page, '**/accounts/me', createAccount({email: 'owner@example.com'}));
-  // The bank synced moments ago (204), so opening Wisp reloads nothing and request counts stay exact.
   await page.route('**/bank-connections/*/refresh', (route) => route.fulfill({status: 204}));
   await mockBankConnections(page, connections);
   await mockJson(page, '**/bank-transactions/review-counts', reviewCounts);
   await mockJson(page, '**/tags', [] satisfies TagWithCount[]);
-  // Accounts, a link away, asks which imported accounts may be a synced one.
   await mockJson(page, '**/bank-connections/join-candidates', []);
   await mockHomeHistory(page, history, {transactionsPerMonth});
 }
 
-/**
- * A synthetic history for Home, every value made up: from December 2024 to 5 November 2026, €3,000 of income and
- * €2,000 of spending a month, a €4,000 bonus in June 2025 and a €1,500 flight in March 2026, and
- * the running month with only the rent so far. The balance starts at zero, so each month end is the sum of what
- * was kept: €24,300 today, €15,000 at the end of October 2025.
- */
 export const HOME_NOW = new Date('2026-11-05T12:00:00.000Z');
 export const HOME_TODAY = '2026-11-05';
 export const HOME_FIRST_MONTH = '2024-12';
@@ -149,7 +140,6 @@ const monthEnd = (month: string) =>
 export const HOME_MONTHS = monthsBetween(HOME_FIRST_MONTH, HOME_TODAY.slice(0, 7));
 const RUNNING = HOME_TODAY.slice(0, 7);
 
-/** Two merchants' groups, which key their sources; any other source has its name as its key and no merchant. */
 export const EMPLOYER = `k_${'e1'.repeat(16)}`;
 export const BONUS_SOURCE = `k_${'b1'.repeat(16)}`;
 export const PAYEE_LOGO = `/merchant-logos/00000000-0000-4000-8000-0000000000e1/${'e'.repeat(64)}`;
@@ -229,7 +219,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     amounts: Record<string, number>,
     labelOf: (key: string) => string,
     looks: (key: string) => Partial<BankTransactionBreakdownPart> = () => ({}),
-    // One booking per key and month, so a year counts the months it appears in.
     countOf: (key: string) => number = () => 1,
   ): BankTransactionBreakdownPeriod => ({
     start,
@@ -287,8 +276,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     merchantGroupId: key === EMPLOYER || key === BONUS_SOURCE ? key : null,
   });
 
-  // Day by day, each month's rent lands on the 1st, the rest of its spending on the 15th and its income on the
-  // 25th, so day ends meet the month ends above.
   const bookings = allMonths.flatMap((month) => {
     const spending = spendingOf(month);
     const rent = spending.HOUSING_AND_UTILITIES ?? 0;
@@ -339,7 +326,6 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     };
   };
 
-  /** Rent falls on the 1st and the rest on the 15th, so a running month compares with earlier rents only. */
   const spendingBetween = (from: string, to: string) =>
     monthsBetween(from.slice(0, 7), to.slice(0, 7)).reduce(
       (into, month) =>
@@ -552,7 +538,6 @@ export const RENT_KEY = 'a1'.repeat(16);
 export const ENERGY_KEY = 'b2'.repeat(16);
 export const PHONE_KEY = 'c3'.repeat(16);
 
-/** Bills of €1,250 and income of €3,000 a month; the energy bill is late. */
 export function homeRecurring() {
   const series = (
     key: string,
@@ -612,9 +597,6 @@ export function homeRecurring() {
   return lists;
 }
 
-/**
- * Two to review and one failed: 3 rows need the owner, the Transactions badge.
- */
 export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
   needsReview: 2,
   categorizationFailed: 1,
@@ -641,23 +623,19 @@ export const seriesLine = (key: string, name: string, amount: string): Recurring
   merchantLogoUrl: null,
 });
 
-/** `id`: two hexadecimal digits of its own. */
 export const oneOffPurchase = (id: string, values: Partial<BankTransaction>): BankTransaction => ({
   ...monthTransactions('2026-11', 1).transactions[0],
   id: `00000000-0000-4000-8000-0000000009${id}`,
   ...values,
 });
 
-/** Answers Insights' two lists of a period: its one-off purchases and, for a month, what changed in its bills. */
 export async function mockPeriodLists(
   page: Page,
   {
     purchases = () => [],
     changes = () => [],
   }: {
-    /** `period`: its first day. */
     purchases?: (interval: OneOffPurchases['interval'], period: string) => BankTransaction[];
-    /** `month`: `YYYY-MM`. */
     changes?: (month: string) => RecurringChange[];
   },
 ) {
@@ -675,7 +653,6 @@ export async function mockPeriodLists(
   });
 }
 
-/** One line of every kind but a category below its usual, which Wisp tells only from the 20th. */
 export function homeStandsOut(): StandsOut {
   return {
     baseCurrency: 'EUR',
@@ -690,7 +667,6 @@ export function homeStandsOut(): StandsOut {
       },
       {
         kind: 'PRICE_RISE',
-        // A one-off charge came after the new price.
         series: {...seriesLine(PHONE_KEY, 'Example Mobile', '15.00'), latestAmount: '40.00'},
         amount: '15.00',
         priceChange: {amount: '2.50', since: '2026-10-14'},
@@ -719,7 +695,6 @@ export const MARKET_ID = `k_${'d4'.repeat(16)}`;
 
 const NOT_COMPARED = {usual: null, previous: null, lastYear: null};
 
-/** A ranked merchant with no earlier periods to compare with, unless `extra` says so. */
 export const rankedMerchant = (
   id: string,
   name: string,
@@ -739,7 +714,6 @@ export const rankedMerchant = (
   ...extra,
 });
 
-/** The ranking of `merchants`, biggest first, as the API answers. */
 export function rankingPage(
   merchants: MerchantRankingItem[],
   query: URLSearchParams,
@@ -898,7 +872,6 @@ export async function mockHomeHistory(
   await page.route('**/merchants/ranking?**', (route) =>
     fulfillJson(route, homeRanking(params(route))),
   );
-  // Insights' top merchants of a period; specs that open a merchant answer their own.
   await page.route('**/merchants?**', (route) =>
     fulfillJson(route, {
       baseCurrency: 'EUR',
@@ -913,7 +886,6 @@ export async function mockHomeHistory(
       index: Number(params(route).get('pagination[pageIndex]') ?? 0),
       size: Number(params(route).get('pagination[pageSize]') ?? transactionsPerMonth),
     };
-    // Without a date, the newest transactions: Home's recent list, from last month.
     return fulfillJson(
       route,
       monthTransactions(

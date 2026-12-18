@@ -54,7 +54,6 @@ export default defineConfig(({mode}) => {
       pwaManifestPlugin(basePath),
       offlineShellPlugin(basePath),
     ],
-    // Hidden: the production image uploads the maps to the error tracker and serves none of them.
     build: {target: browserTargets(), sourcemap: 'hidden'},
     resolve: {
       alias: {

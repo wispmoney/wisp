@@ -130,7 +130,6 @@ export default [
     },
   },
   {
-    // Tests quote the text they look for, old wording included.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
     plugins: {copy},

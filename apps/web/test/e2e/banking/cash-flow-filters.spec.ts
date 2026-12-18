@@ -124,7 +124,6 @@ test('a link to the rows a total leaves out lists them under its other filters u
 test('filters set from a panel and from the search box narrow the real list, show as chips that edit and remove them, and Clear drops them all', async ({
   page,
 }) => {
-  // Older links carry page keys; the list loads more in place, so they are dropped. Unknown keys are ignored.
   const firstPage = page.waitForResponse((response) =>
     response.url().startsWith(`${API_URL}/bank-transactions?`),
   );
@@ -174,7 +173,6 @@ test('filters set from a panel and from the search box narrow the real list, sho
     list.transactions.map((row) => Math.abs(Number(row.amountInBaseCurrency)));
   const rows = page.getByTestId(/^bank-transaction-row-/);
 
-  // A lowest amount from its panel: the list holds only spending of that size or more.
   const amountPanel = await openTransactionFilter(page, 'Amount');
   const fromTen = listed({'filter[amount][min]': '10', 'filter[cashFlows][]': 'SPENDING'});
   await amountPanel.getByRole('textbox', {name: 'At least'}).fill('10');
@@ -186,7 +184,6 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await expect(chips).toHaveText(['At least €10', 'Spending']);
   await expect(rows).toHaveCount(atLeastTen.total);
 
-  // The chip's value opens that filter's panel; a highest amount narrows the list again.
   await page.getByRole('button', {name: 'Change filter: At least €10', exact: true}).click();
   const chipPanel = page.getByTestId('bank-transaction-filter-panel');
   const toTwenty = listed({'filter[amount][min]': '10', 'filter[amount][max]': '20'});
@@ -200,7 +197,6 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await expect(chips).toHaveText(['€10 – €20', 'Spending']);
   await expect(rows).toHaveCount(tenToTwenty.total);
 
-  // A value found from the menu's search box is set without opening its panel.
   await page.getByTestId('bank-transaction-filters-trigger').click();
   const menu = page.getByTestId('bank-transaction-filters');
   await menu.getByRole('searchbox', {name: 'Search filters'}).fill('manu');
@@ -212,7 +208,6 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await expect(found).toHaveAttribute('aria-pressed', 'true');
   await closeTransactionFilters(page);
   await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
-  // Another value chosen in a chip's panel changes the chip under the panel, which stays open.
   await page.getByRole('button', {name: 'Change filter: Manual', exact: true}).click();
   await chipPanel.getByRole('option', {name: 'From your history', exact: true}).click();
   await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual +1']);
@@ -222,7 +217,6 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await page.keyboard.press('Escape');
   await expect(chipPanel).toBeHidden();
 
-  // A chip's × removes that filter alone; Clear removes the rest.
   await filterChip(page, 'Manual').click();
   await expect(page).not.toHaveURL(/categorySources/);
   await expect(chips).toHaveText(['€10 – €20', 'Spending']);
@@ -249,7 +243,6 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
       );
     });
 
-  // The search box lists a filter by the start of its name, and picking it opens that filter's panel.
   await page.getByTestId('bank-transaction-filters-trigger').click();
   const filterSearch = menu.getByRole('searchbox', {name: 'Search filters'});
   for (const [typed, filter] of [
@@ -262,28 +255,23 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
   }
   await found.first().click();
   await expect(menu.getByRole('heading', {name: 'Amount', level: 2})).toBeVisible();
-  // A bound typed just before the menu closes still narrows the list.
   const toFifty = listed({'filter[amount][max]': '50'});
   await menu.getByRole('textbox', {name: 'At most'}).fill('50');
   await page.keyboard.press('Escape');
   expect((await toFifty).ok()).toBe(true);
   await expect(menu).toBeHidden();
   await expect(chips).toHaveText(['At most €50']);
-  // The field keeps what is typed in it while the list takes the amount it reads there.
   await page.getByRole('button', {name: 'Change filter: At most €50', exact: true}).click();
   const atMost = chipPanel.getByRole('textbox', {name: 'At most'});
   await atMost.fill('25.50');
   await expect(chips).toHaveText(['At most €25.50']);
   await expect(atMost).toHaveValue('25.50');
-  // A quick range chosen inside the typing pause, by a tap that leaves focus in the field as Safari's do, is the
-  // range that stays: the fields take it at once.
   const atLeast = chipPanel.getByRole('textbox', {name: 'At least'});
   await atMost.fill('40');
   await chipPanel.getByRole('radio', {name: 'Over €100'}).dispatchEvent('click');
   await expect(atMost).toHaveValue('');
   await expect(atLeast).toHaveValue('100.01');
   await expect(chips).toHaveText(['Over €100']);
-  // Emptied, the filter is gone, and its chip stays under the open panel, named for the filter, until the panel closes.
   await atLeast.fill('');
   await expect(page).not.toHaveURL(/amount/);
   await expect(chips).toHaveText(['Amount']);
@@ -297,7 +285,6 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
   await expect(chipPanel).toBeHidden();
   await expect(chips).toHaveCount(0);
 
-  // A quick range of Amount or Date is a value the search box finds and sets.
   await page.getByTestId('bank-transaction-filters-trigger').click();
   await filterSearch.fill('under');
   await expect(found).toHaveText(['Under €10Amount']);
@@ -311,7 +298,6 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
   await expect(page).toHaveURL(/[?&]date=/);
   await expect(found).toHaveAttribute('aria-pressed', 'true');
 
-  // A merchant is found by the server: the box says it is searching until the answer is in.
   const merchants = (await (await page.request.get(`${API_URL}/merchants`)).json()) as {
     merchants: {name: string}[];
   };
@@ -378,7 +364,6 @@ for (const mobile of [false, true]) {
     await expect
       .poll(() => JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[])
       .toEqual(['SPENDING', 'INTERNAL']);
-    // The chip beside the desktop popover names the filter's values; the phone sheet covers the chips.
     if (!mobile)
       await expect(
         page.getByRole('button', {name: 'Remove filter: Spending, Internal movements'}),
@@ -464,8 +449,6 @@ test('a bound that Back drops from the address leaves its field, and stays dropp
   const panel = await openTransactionFilter(page, 'Amount');
   const atLeast = panel.getByRole('textbox', {name: 'At least'});
 
-  // Back drops a bound from the address with the caret still in its field: the field follows, and closing the
-  // panel leaves it dropped.
   await atLeast.fill('50');
   await expect(chips).toHaveText(['At least €50']);
   await page.goBack();
@@ -486,8 +469,6 @@ test('the Amount panel shows no error for a number on its way to an amount, one 
   const atMost = panel.getByRole('textbox', {name: 'At most'});
   const error = panel.getByRole('alert');
 
-  // Typed key by key, a decimal and a highest amount pass through text that is no amount yet; no error shows on
-  // the way.
   await panel.evaluate((root) => {
     Reflect.set(window, 'amountErrors', 0);
     new MutationObserver(() => {
@@ -503,7 +484,6 @@ test('the Amount panel shows no error for a number on its way to an amount, one 
   await expect(chips).toHaveText(['€25 – €300']);
   expect(await page.evaluate(() => Reflect.get(window, 'amountErrors') as number)).toBe(0);
 
-  // Text that can never be an amount is an error at once; a number left half typed, once typing pauses.
   await atMost.fill('300.123');
   expect(await error.count()).toBe(1);
   await expect(error).toHaveText('Enter an amount, such as 25 or 25.50.');

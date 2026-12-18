@@ -20,7 +20,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const ids = ['411', '412', '413'].map((end) => `00000000-0000-4000-8000-000000000${end}`);
 const NAMES = ['Example Card', 'Example Savings', 'Example Joint Account'];
 
-/** Three imported accounts: the first two last imported 40 and 36 days before Home's day, the third 3 days before. */
 const FILES: BankConnection = {
   ...IMPORTED_FILES,
   bankAccounts: ids.map((id, index) => ({
@@ -41,7 +40,6 @@ function reminders(): ImportReminder[] {
   }));
 }
 
-/** Answers the reminders from a list each save changes, and records the saves. */
 async function mockReminders(page: Page) {
   const state = {
     reminders: reminders(),
@@ -113,7 +111,6 @@ test.describe('Import reminders', () => {
         reviewCounts: EMPTY_REVIEW_COUNTS,
       });
       await mockFileImport(page);
-      // The import sheet's bank list also lists banks to connect.
       await mockJson(page, `${API_URL}/bank-connections/aspsps`, []);
       const api = await mockReminders(page);
       await page.goto('/');
@@ -149,7 +146,6 @@ test.describe('Import reminders', () => {
       api.held = new Promise((resolve) => (release = resolve));
       try {
         await day.click();
-        // A dropdown on desktop, a sheet that scrolls to every day on phones.
         if (viewport.name === 'phone') {
           const days = page.getByRole('dialog', {name: 'Day of the month'});
           await days.getByRole('radio').first().hover();
@@ -197,7 +193,6 @@ test.describe('Import reminders', () => {
     const day = page.getByRole('combobox', {name: 'Send on'});
     await expect(day).toHaveText('Send on the 5th');
 
-    // The first account's save fails while the second's is still running.
     await page.route(`${API_URL}/import-reminders/${ids[0]}`, (route) =>
       route.fulfill({status: 500, json: {message: 'Example failure'}}),
     );

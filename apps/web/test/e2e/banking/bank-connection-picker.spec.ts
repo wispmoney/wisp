@@ -125,7 +125,6 @@ async function mockPickerPage(
   await page.route('**/example-bank-light.svg', (route) =>
     route.fulfill({status: 200, contentType: 'image/svg+xml', body: NARROW_LOGO}),
   );
-  // Accounts draws its total's line and asks how far each account runs and which may be joined.
   await mockJson(page, '**/bank-transactions/balance-trend?**', {
     baseCurrency: 'EUR',
     interval: 'month',
@@ -149,7 +148,6 @@ async function mockPickerPage(
   return authorizations;
 }
 
-/** The search field is never focused for the user, so no ring shows and phones keep the keyboard closed. */
 async function expectNothingFocused(picker: Locator) {
   expect(await picker.evaluate((element) => element.ownerDocument.activeElement?.tagName)).not.toBe(
     'INPUT',
@@ -203,7 +201,6 @@ test.describe('Connect a bank', () => {
     test(`connects a bank: the likely country, search, another country, confirmation, then the bank at ${width}px`, async ({
       page,
     }) => {
-      // Short enough that the list starts with rows out of view, also in the full-height desktop sheet.
       await page.setViewportSize({width, height: 700});
       const authorizations = await mockPickerPage(page);
       const metadataRequests: string[] = [];
@@ -432,7 +429,6 @@ test.describe('Connect a bank', () => {
         await page.goto('/accounts');
         const picker = await openConnect(page);
         const country = picker.getByTestId('bank-connection-country');
-        // Without connected banks yet, the browser's region is the guess.
         await expect(country).toHaveText('NetherlandsChange');
         const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
         await search.fill('savings');
@@ -463,7 +459,6 @@ test.describe('Connect a bank', () => {
     await picker.getByRole('button', {name: 'Demo Pankki', exact: true}).click();
     await expect(picker.getByRole('heading', {name: 'Connect Demo Pankki'})).toBeVisible();
 
-    // The page's connection list fails to refresh behind the sheet; the sheet stays where it was.
     await mockJson(page, '**/bank-connections', {message: 'Unavailable'}, 500);
     const refreshed = page.waitForResponse(
       (response) => response.url().endsWith('/bank-connections') && response.status() === 500,
@@ -479,7 +474,6 @@ test.describe('Connect a bank', () => {
     await expect(trigger).toBeFocused();
 
     await openConnect(page);
-    // Read once, straight away: the bank list opens, not the step it was closed on.
     expect(await picker.getByRole('heading').first().textContent()).toBe('Connect a bank');
     await expect(picker.getByTestId('bank-connection-country')).toHaveText('FinlandChange');
     expect(authorizations).toEqual([]);
@@ -596,7 +590,6 @@ test.describe('Connect a bank', () => {
           boxOf(row.locator('xpath=./span[2]')),
           boxOf(row.locator('svg').last()),
         ]);
-        // Wordmarks and initials share one plate, so the names line up.
         expect(plate).toMatchObject({width: 112, height: 36});
         expect(label.x + label.width).toBeLessThanOrEqual(chevron.x);
         expect(chevron.x + chevron.width).toBeLessThanOrEqual(pickerBox.x + pickerBox.width);

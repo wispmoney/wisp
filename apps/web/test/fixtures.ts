@@ -25,16 +25,10 @@ import {EmailUtils} from './utils/email-utils';
 
 const env = loadEnv('development', process.cwd(), '');
 export const API_URL = env.VITE_API_URL;
-/** The API refuses login, signup and other changes without the app's Origin, which browsers send. */
 export const APP_ORIGIN_HEADERS = {Origin: new URL(env.VITE_APP_URL).origin};
 
 export type TestAccount = {name: string; email: string; password: string};
 
-/**
- * Signs up a new account and verifies it through the API and Mailpit. Tests that change account
- * data or need an account without bank data use this instead of a shared seeded account, so they
- * do not depend on test order and stay safe to retry.
- */
 export async function createVerifiedAccount(request: APIRequestContext): Promise<TestAccount> {
   const account = {
     name: '',
@@ -58,12 +52,7 @@ export async function createVerifiedAccount(request: APIRequestContext): Promise
 }
 
 type Fixtures = {
-  /**
-   * Fully mocked specs (empty `storageState`) start with no bank connections and no push, so
-   * opening the app never reaches the real API for them. A spec's own bank-connection mock takes precedence.
-   */
   defaultApi: void;
-  /** A new verified account without bank data; the test's browser context is logged in as it. */
   freshAccount: TestAccount;
   accountSettingsPage: AccountSettingsPage;
   appearanceSettingsPage: AppearanceSettingsPage;
@@ -76,24 +65,17 @@ type Fixtures = {
   verifyEmailPage: VerifyEmailPage;
 };
 
-/** The `page` fixture of a spec without a saved login has these mocks; a spec that opens another tab adds them to it. */
 export async function mockDefaultApi(page: Page) {
   await mockBankConnections(page, []);
   await mockEmptyHome(page);
-  // The shell asks whether file import is on; specs of import turn it on with their own route.
   await mockFileImportOff(page, API_URL);
-  // Account settings read alert choices; this server sends no push.
   await mockJson(page, `${API_URL}/notifications`, {
     publicKey: null,
     preferences: {bankConnections: true},
   } satisfies NotificationSettings);
-  // Transactions name the owner's tags in the Tags filter.
   await mockJson(page, `${API_URL}/tags`, [] satisfies TagWithCount[]);
-  // Home and Notifications read the import reminders once a spec turns file import on; there are none.
   await mockJson(page, `${API_URL}/import-reminders`, {reminders: []} satisfies ImportReminderList);
-  // Help and Settings show the operator's support banner; none is set.
   await mockJson(page, `${API_URL}/support-banner`, {text: null} satisfies SupportBanner);
-  // Settings › Data shows the latest export; there is none.
   await mockJson(page, `${API_URL}/data-exports/latest`, {
     export: null,
   } satisfies LatestDataExportResponse);
@@ -140,7 +122,6 @@ export const test = base.extend<Fixtures>({
       headers: APP_ORIGIN_HEADERS,
     });
     expect(login.status()).toBe(200);
-    // Sign-up asks for no name; tests that show the account name read this one.
     const name = faker.person.fullName();
     const named = await page.request.patch(`${API_URL}/accounts/me`, {
       data: {name},
