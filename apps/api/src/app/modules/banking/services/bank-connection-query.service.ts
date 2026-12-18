@@ -98,7 +98,6 @@ export class BankConnectionQueryService {
 			...(connection.provider === BANK_CONNECTION_PROVIDERS.ENABLE_BANKING
 				? {logo: bankLogoReference(connection.aspspName, connection.aspspCountry)}
 				: {}),
-			// Written only from BANK_CONNECTION_STATUSES.
 			status: connection.status,
 			consentValidUntil: connection.consentValidUntil?.toISOString() ?? null,
 			lastSyncedAt: connection.lastSyncedAt?.toISOString() ?? null,
@@ -106,7 +105,6 @@ export class BankConnectionQueryService {
 			createdAt: connection.createdAt.toISOString(),
 			lastSyncError: connection.lastSyncError,
 			nextSyncAt: connection.nextSyncAt?.toISOString() ?? null,
-			// Written only from BANK_SYNC_STATUSES.
 			syncStatus: connection.syncStatus,
 			baseCurrency,
 			bankAccounts: (bankAccountsByConnectionId.get(connection.id) ?? []).map((bankAccount) =>

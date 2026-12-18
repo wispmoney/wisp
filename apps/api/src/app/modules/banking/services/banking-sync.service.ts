@@ -840,7 +840,6 @@ export class BankingSyncService {
 	): BankSyncRunResponse {
 		return {
 			id: run.id,
-			// Written only from BANK_SYNC_STATUSES.
 			status: run.status,
 			startedAt: run.startedAt.toISOString(),
 			finishedAt: run.finishedAt?.toISOString() ?? null,
