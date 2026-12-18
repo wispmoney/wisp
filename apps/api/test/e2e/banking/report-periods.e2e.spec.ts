@@ -500,7 +500,7 @@ describe('Report periods', () => {
 			expect(await listed(QUARTER)).toMatchObject({spent: '264.60', scope: QUARTER_SCOPE});
 		});
 
-		it('charts the scope’s quarter in months, each adding up to the list', async () => {
+		it('charts the scope’s quarter in months, each balance moving by its cash flow', async () => {
 			const months = {...QUARTER, interval: 'month'};
 			const cashFlow = await get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, months);
 			const breakdown = await get<ScopedBankTransactionBreakdown>(`${LIST}/breakdown`, {
@@ -520,7 +520,12 @@ describe('Report periods', () => {
 				expected.map(({start, end}) => ({start, end})),
 			);
 			expect(cashFlow.scope).toMatchObject(QUARTER_SCOPE);
-			for (const {start, end, spending: spent} of expected) expect(await spentInList(start, end)).toBe(spent);
+			const cents = (amount: string | null) => Math.round(Number(amount) * 100);
+			for (const [index, period] of trend.periods.entries()) {
+				if (index === 0) continue;
+				const change = cents(period.total) - cents(trend.periods[index - 1].total);
+				expect(change).toBe(cents(cashFlow.periods[index].net));
+			}
 		});
 
 		it('lists the scope’s days, narrowed by the list’s own dates, and names the days it listed', async () => {
@@ -584,7 +589,7 @@ describe('Report periods', () => {
 		const RANGE = inScope('custom', '2026-09-20', '2026-10-14');
 		const BEFORE_RANGE = ['2026-08-26'];
 
-		it('compares a custom range in the summary, pace and stands out with the range as long just before it', async () => {
+		it('compares a custom range in the summary and pace with the range as long just before it, and names its one-off purchase', async () => {
 			const summary = await get<ScopedBankTransactionSummary>(`${LIST}/summary`, RANGE);
 			const pace = await get<ScopedSpendingPace>(`${LIST}/spending-pace`, RANGE);
 			const standsOut = await get<ScopedStandsOut>(`${LIST}/stands-out`, RANGE);

@@ -1045,7 +1045,7 @@ describe('Report scope', () => {
 			await fixtures.createTransactions(started, [bookedRow('2026-09-01', '-6.00')]);
 			const service = app.get(ReportScopeService);
 			const findUsualPeriods = service.findUsualPeriods.bind(service);
-			const months = jest.spyOn(service, 'findUsualPeriods').mockImplementation(async (...args) => {
+			const usualPeriods = jest.spyOn(service, 'findUsualPeriods').mockImplementation(async (...args) => {
 				const found = await findUsualPeriods(...args);
 				expect(found).toEqual(['2026-07-01', '2026-09-01']);
 				await fixtures.transactions.delete(only.id);
@@ -1055,7 +1055,7 @@ describe('Report scope', () => {
 			try {
 				expect(await get<object>(path, {...query, ...scopeOf()}, person)).toMatchObject(expected);
 			} finally {
-				months.mockRestore();
+				usualPeriods.mockRestore();
 			}
 		},
 	);
