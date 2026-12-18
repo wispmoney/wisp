@@ -514,6 +514,9 @@ describe('Report scope', () => {
 			['Example Gym', '2026-10-03'],
 			['Example Club', '2026-10-16'],
 		]);
+		const midSeptember = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: '2026-09-15'});
+		await fixtures.createTransactions(midSeptember, [bookedRow('2026-01-05', '-1.00')]);
+		expect(club(await lists(first, midSeptember))).toMatchObject({lastDate: '2026-08-16', transactionCount: 4});
 		expect(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(second), person)).toMatchObject({
 			expenseMonthlyTotal: '12.00',
 			upcoming: [{name: 'Example Stream'}],
