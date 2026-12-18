@@ -34,13 +34,8 @@ import {getBankTransactionMerchantKey, getMerchantKeyName} from '../categorizati
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
-import {
-	divideRounded,
-	formatCents,
-	periodStart,
-	periodStarts,
-	periodWindows,
-} from '../summary/bank-transaction-summary';
+import {divideRounded, formatCents, periodStarts, periodWindows} from '../summary/bank-transaction-summary';
+import {CALENDAR_MONTHS, periodGrid} from '../summary/calendar';
 import {type Report, compareReportPeriod} from '../summary/report-scope';
 import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {
@@ -52,15 +47,15 @@ import {
 	SQL_MERCHANT_GROUP,
 	SQL_MERCHANT_KEY_NAME,
 	SQL_MISSING_BASE_AMOUNT,
-	SQL_PERIOD_START,
 	SQL_SPENDING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
+	selectPeriodStart,
 	sqlMerchantGroupName,
 } from './bank-transaction-filters';
-import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
-import {ReportScopeService} from './report-scope.service';
+import {DataCoverageService} from './data-coverage.service';
+import {type ReportOwner, ReportScopeService, reportCalendar} from './report-scope.service';
 
 const DEBIT = `"transaction"."creditDebitIndicator" = 'DBIT'`;
 const CREDIT = `"transaction"."creditDebitIndicator" = 'CRDT'`;
@@ -149,12 +144,10 @@ export class MerchantSpendingService {
 
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
 		applyBankTransactionFilters(query, {date: {from: starts[0], to}, merchantGroup: groupId});
-		const rows = await query
-			.select(SQL_PERIOD_START, 'start')
+		const rows = await selectPeriodStart(query, interval, CALENDAR_MONTHS)
 			.addSelect(`COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
 			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
 			.addSelect('COUNT(*)::int', 'count')
-			.setParameter('interval', interval)
 			.groupBy('1')
 			.getRawMany<{start: string; spent: string; received: string; count: number}>();
 		const totals = new Map(rows.map((row) => [row.start, row]));
@@ -174,26 +167,27 @@ export class MerchantSpendingService {
 	}
 
 	async getRanking(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: MerchantRankingQuery & {scope?: undefined},
 	): Promise<MerchantRanking>;
 	async getRanking(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: Scopable<MerchantRankingQuery>,
 	): Promise<MerchantRanking | ScopedMerchantRanking>;
 	async getRanking(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		{scope, ...query}: Scopable<MerchantRankingQuery>,
 	): Promise<MerchantRanking | ScopedMerchantRanking> {
-		const {interval, period, asOf} = query;
-		if (periodStart(period, interval) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
+		const {period, asOf} = query;
+		const grid = periodGrid(query, reportCalendar(owner, scope));
+		if (grid.startOf(period) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
 		if (!scope) {
 			const coveredDays = await this.dataCoverageService.findCoveredDays(owner, asOf);
-			return (await this.rank(owner, comparePeriod(query, coveredDays), query.limit)).ranking;
+			return (await this.rank(owner, comparePeriod({grid, period, asOf}, coveredDays), query.limit)).ranking;
 		}
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {known, ...compared} = await compareReportPeriod(report, query, (periods) =>
+		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
 		);
 		const {bankAccountIds} = report;

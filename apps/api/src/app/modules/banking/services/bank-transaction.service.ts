@@ -59,7 +59,7 @@ import {
 import {findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 import {findOwnedConnection} from './find-owned-connection';
 import {OwnTransferService} from './own-transfer.service';
-import {ReportScopeService} from './report-scope.service';
+import {type ReportOwner, ReportScopeService} from './report-scope.service';
 
 const SORT_COLUMNS: Record<BankTransactionSortField, string> = {
 	date: 'transaction.date',
@@ -85,12 +85,13 @@ export class BankTransactionService {
 	) {}
 
 	async findScoped(
-		accountId: Account['id'],
+		owner: ReportOwner,
 		{filter, ...query}: BankTransactionQueryDto,
 		scope: ReportScopeQuery,
 		asOf: string,
 	): Promise<ScopedBankTransactionsResponse> {
-		const report = await this.reportScopeService.scoped({id: accountId}, scope, asOf);
+		const {id: accountId} = owner;
+		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const date = filterDates(filter);
 		const period = {start: date?.from ?? null, end: date?.to ?? asOf};
 		const {through} = report.count(period);

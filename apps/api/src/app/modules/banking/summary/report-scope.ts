@@ -10,11 +10,10 @@ import {
 	MIN_USUAL_PERIODS,
 	type ReportScope,
 	USUAL_PACE_MONTHS,
-	USUAL_PERIODS,
 } from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
-import {periodStart} from './bank-transaction-summary';
+import {CALENDAR_MONTHS, type Calendar, type PeriodGrid, calendarGrid, monthStart, periodEndIn} from './calendar';
 import {mergeRanges, withoutGaps} from './date-ranges';
 import {
 	type ComparedPeriod,
@@ -22,9 +21,11 @@ import {
 	completePeriodsBefore,
 	countedThrough,
 	hasGap,
+	lastYearStart,
 	periodCoverage,
 	periodEnd,
 	previousPeriodStart,
+	usualPeriods,
 } from './spending-comparison';
 
 export type AccountCoverage = {bankAccountId: string; ranges: readonly DateRange[]};
@@ -42,6 +43,7 @@ export type CountedPeriod = {
 export type Report = {
 	/** Undefined for all of the owner's. */
 	bankAccountIds: readonly string[] | undefined;
+	calendar: Calendar;
 	/** The last day any period counts; null without data. */
 	lastCoveredDay: string | null;
 	/** The days up to it the data covers. */
@@ -79,7 +81,7 @@ export function countWindow(
 	if (!isKnown(counted, stored) || !counted.through) return {end, complete: false, known: false};
 	const {through} = counted;
 	const complete =
-		through === periodEnd(start, interval) &&
+		through === periodEnd(start, interval, report.calendar) &&
 		through < asOf &&
 		periodCoverage(start, through, report.completeDays) === 'whole';
 	return {end: through, complete, known: true};
@@ -94,38 +96,44 @@ export type FindStoredPeriods = (periods: readonly DateRange[]) => Promise<Reado
  */
 export async function compareReportPeriod(
 	report: Report,
-	{interval, period, asOf}: {interval: CashFlowInterval; period: string; asOf: string},
+	{grid, period, asOf}: {grid: PeriodGrid; period: string; asOf: string},
 	findStored: FindStoredPeriods,
 ): Promise<ComparedPeriod & {known: boolean}> {
-	const start = periodStart(period, interval);
-	const end = periodEnd(start, interval);
+	const start = grid.startOf(period);
+	const end = periodEndIn(grid, start);
 	const counted = report.count({start, end});
 	const {through} = counted;
-	const countOf = (from: string) => report.count({start: from, end: periodEnd(from, interval)});
-	const complete = through ? completePeriodsBefore(start, interval, counted.comparableDays, Infinity) : [];
-	const oldest = complete.filter((from) => countOf(from).covered).at(-USUAL_PERIODS[interval]) ?? '';
-	const lastYear = interval === 'month' ? `${Number(start.slice(0, 4)) - 1}${start.slice(4)}` : null;
+	const countOf = (from: string) => report.count({start: from, end: periodEndIn(grid, from)});
+	const usualCount = usualPeriods(grid.interval);
+	const lastYear = lastYearStart(start, grid);
+	const previous = previousPeriodStart(start, grid);
+	const complete = through
+		? completePeriodsBefore(start, grid, counted.comparableDays, usualCount === 0 ? 1 : Infinity)
+		: [];
+	const oldest =
+		usualCount === 0 ? previous : (complete.filter((from) => countOf(from).covered).at(-usualCount) ?? '');
 	const needed = complete.filter((from) => from >= oldest || from === lastYear);
 	const uncovered = needed
 		.filter((from) => !countOf(from).covered)
-		.map((from) => ({from, to: periodEnd(from, interval)}));
+		.map((from) => ({from, to: periodEndIn(grid, from)}));
 	if (through && !counted.covered) uncovered.push({from: start, to: through});
 	const stored = uncovered.length > 0 ? await findStored(uncovered) : new Set<string>();
 
 	const known = isKnown(counted, stored.has(start));
 	const compared = needed.filter((from) => isKnown(countOf(from), stored.has(from)));
-	const usual = compared.filter((from) => from >= oldest).slice(-USUAL_PERIODS[interval]);
+	const usual = usualCount === 0 ? [] : compared.filter((from) => from >= oldest).slice(-usualCount);
 	const one = (from: string | null) => (from !== null && compared.includes(from) ? [from] : null);
 	const periods = known
 		? {
 				usual: usual.length < MIN_USUAL_PERIODS ? null : usual,
-				previous: one(previousPeriodStart(start, interval)),
+				previous: one(previous),
 				lastYear: one(lastYear),
 			}
 		: NO_COMPARISONS;
 	const first = [periods.usual, periods.previous, periods.lastYear].flatMap((starts) => starts ?? []).sort()[0];
 	return {
-		interval,
+		interval: grid.interval,
+		grid,
 		start,
 		end,
 		through: known ? through : null,
@@ -146,9 +154,11 @@ export async function usualMonths(
 	month: string,
 	findStored: (months: readonly string[]) => Promise<ReadonlySet<string>>,
 ): Promise<string[]> {
-	const start = `${month}-01`;
+	const start = monthStart(month, report.calendar);
 	const {comparableDays} = countMonth(report, month);
-	const complete = completePeriodsBefore(start, 'month', comparableDays, Infinity).map((first) => first.slice(0, 7));
+	const complete = completePeriodsBefore(start, calendarGrid('month', report.calendar), comparableDays, Infinity).map(
+		(first) => first.slice(0, 7),
+	);
 	const isCovered = (earlier: string) => countMonth(report, earlier).covered;
 	const oldest = complete.filter(isCovered).at(-USUAL_PACE_MONTHS) ?? '';
 	const needed = complete.filter((earlier) => earlier >= oldest);
@@ -163,19 +173,18 @@ export function averagedMonths(report: Report, months: readonly string[], stored
 }
 
 function countMonth(report: Report, month: string): CountedPeriod {
-	const start = `${month}-01`;
-	return report.count({start, end: periodEnd(start, 'month')});
+	return report.count(monthPeriod(month, report.calendar));
 }
 
-/** Every account, through the newest day any of them covers. */
-export function monthPeriod(asOf: string): {start: string; end: string} {
-	const start = `${asOf.slice(0, 7)}-01`;
-	return {start, end: periodEnd(start, 'month')};
+export function monthPeriod(month: string, calendar: Calendar = CALENDAR_MONTHS): {start: string; end: string} {
+	const start = monthStart(month, calendar);
+	return {start, end: periodEnd(start, 'month', calendar)};
 }
 
 export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string): Report {
 	return {
 		bankAccountIds: undefined,
+		calendar: CALENDAR_MONTHS,
 		lastCoveredDay: coveredDays.at(-1)?.to ?? null,
 		coveredDays,
 		count({start, end}) {
@@ -188,7 +197,11 @@ export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string)
 }
 
 /** Through the last day the accounts all cover, leaving aside the ones too far behind. */
-export function commonDayReport(accounts: readonly AccountCoverage[], asOf: string): ScopedReport {
+export function commonDayReport(
+	accounts: readonly AccountCoverage[],
+	asOf: string,
+	calendar: Calendar = CALENDAR_MONTHS,
+): ScopedReport {
 	const bankAccountIds = accounts.map(({bankAccountId}) => bankAccountId);
 	const oldestInDate = addDays(asOf, -MAX_DAYS_BEHIND);
 	const covered = accounts.flatMap(({bankAccountId, ranges}) => {
@@ -239,6 +252,7 @@ export function commonDayReport(accounts: readonly AccountCoverage[], asOf: stri
 
 	return {
 		bankAccountIds,
+		calendar,
 		lastCoveredDay,
 		coveredDays,
 		completeDays,

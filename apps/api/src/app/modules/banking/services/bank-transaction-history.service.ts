@@ -19,6 +19,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {formatCents, parseCents, periodStarts, periodWindows} from '../summary/bank-transaction-summary';
+import {CALENDAR_MONTHS} from '../summary/calendar';
 import {type Report, countWindow} from '../summary/report-scope';
 import {
 	SQL_BASE_AMOUNT,
@@ -26,15 +27,14 @@ import {
 	SQL_INCOME,
 	SQL_INCOME_SOURCE,
 	SQL_MERCHANT_GROUP,
-	SQL_PERIOD_START,
 	SQL_SPENDING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
+	selectPeriodStart,
 } from './bank-transaction-filters';
-import type {CoverageOwner} from './data-coverage.service';
 import {MerchantSpendingService} from './merchant-spending.service';
-import {ReportScopeService} from './report-scope.service';
+import {type ReportOwner, ReportScopeService, reportCalendar} from './report-scope.service';
 
 type PartRow = {start: string; key: string; amount: string; count: number};
 type StoredRow = Omit<PartRow, 'key'> & {key: string | null; missingBaseAmount: number};
@@ -64,26 +64,26 @@ export class BankTransactionHistoryService {
 	) {}
 
 	async getBreakdown(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: BankTransactionBreakdownQueryDto & {scope?: undefined},
 	): Promise<BankTransactionBreakdown>;
 	async getBreakdown(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: Scopable<BankTransactionBreakdownQueryDto>,
 	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown>;
 	async getBreakdown(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		{scope, ...query}: Scopable<BankTransactionBreakdownQueryDto>,
 	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown> {
 		const {interval, from, to, asOf} = query;
-		const starts = periodStarts(interval, from, to, asOf);
+		const starts = periodStarts(interval, from, to, asOf, reportCalendar(owner, scope));
 		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_BREAKDOWN_RANGE);
 		if (!scope) return (await this.buildBreakdown(owner, query, starts, {from: starts[0], to})).breakdown;
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const description = report.describe({start: starts[0], end: to});
 		const days = {from: starts[0], to: description.through ?? addDays(starts[0], -1)};
-		const {breakdown, storedPeriods} = await this.buildBreakdown(owner, query, starts, days, report.bankAccountIds);
+		const {breakdown, storedPeriods} = await this.buildBreakdown(owner, query, starts, days, report);
 		return {
 			...breakdown,
 			periods: breakdown.periods.map((period) => {
@@ -105,7 +105,10 @@ export class BankTransactionHistoryService {
 		{interval, by, to, asOf}: BankTransactionBreakdownQueryDto,
 		starts: readonly string[],
 		days: DateRange,
-		bankAccountIds?: Report['bankAccountIds'],
+		{bankAccountIds, calendar}: Pick<Report, 'bankAccountIds' | 'calendar'> = {
+			bankAccountIds: undefined,
+			calendar: CALENDAR_MONTHS,
+		},
 	): Promise<{breakdown: BankTransactionBreakdown; storedPeriods: ReadonlyMap<string, {missingBaseAmount: number}>}> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
@@ -115,14 +118,13 @@ export class BankTransactionHistoryService {
 		const storedQuery = () => {
 			const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
 			applyBankTransactionFilters(query, {date: days});
-			return query.setParameter('interval', interval);
+			return query;
 		};
 		const partsQuery = () => storedQuery().andWhere(inParts);
 
 		const [historyStart, rows, sources] = await Promise.all([
 			bankAccountIds ? starts[0] : findFirstTransactionDate(this.bankTransactionRepository, accountId),
-			(bankAccountIds ? storedQuery() : partsQuery())
-				.select(SQL_PERIOD_START, 'start')
+			selectPeriodStart(bankAccountIds ? storedQuery() : partsQuery(), interval, calendar)
 				.addSelect(`CASE WHEN ${inParts} THEN ${key} END`, 'key')
 				.addSelect(`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}), 0), 2)::text`, 'amount')
 				.addSelect('COUNT(*)::int', 'count')
@@ -159,7 +161,7 @@ export class BankTransactionHistoryService {
 			totalByStart.set(row.start, (totalByStart.get(row.start) ?? 0n) + sign * parseCents(row.amount));
 		}
 
-		const periods = periodWindows(interval, starts, to, asOf, historyStart).map(
+		const periods = periodWindows(interval, starts, to, asOf, historyStart, calendar).map(
 			(window): BankTransactionBreakdownPeriod => {
 				const periodParts = (partsByStart.get(window.start) ?? [])
 					.map((row) => ({key: row.key, cents: sign * parseCents(row.amount), count: row.count}))

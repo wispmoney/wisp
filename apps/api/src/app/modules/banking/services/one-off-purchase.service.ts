@@ -14,10 +14,9 @@ import {Account} from '@modules/account/account.entity';
 
 import {ONE_OFF_PURCHASES_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
-import {addDays} from '../banking.utils';
 import {type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
-import {nextPeriodStart, periodStart} from '../summary/bank-transaction-summary';
+import {periodEndIn, periodGrid} from '../summary/calendar';
 import {ONE_OFF_PERCENTILE, oneOffBar, oneOffWindowStart} from '../summary/one-off-purchases';
 import type {Report} from '../summary/report-scope';
 import {
@@ -29,8 +28,7 @@ import {
 	recurringBillParameters,
 } from './bank-transaction-filters';
 import {BankTransactionService} from './bank-transaction.service';
-import type {CoverageOwner} from './data-coverage.service';
-import {ReportScopeService} from './report-scope.service';
+import {type ReportOwner, ReportScopeService, reportCalendar} from './report-scope.service';
 
 const AMOUNT = `ABS(${SQL_BASE_AMOUNT})`;
 const SQL_PURCHASE = `("transaction"."creditDebitIndicator" = 'DBIT' AND ("transaction"."category" IS NULL OR "transaction"."category" NOT IN ('TRANSFER_OUT', 'REFUND')))`;
@@ -54,20 +52,22 @@ export class OneOffPurchaseService {
 	) {}
 
 	async getOneOffPurchases(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: OneOffPurchasesQuery & {scope?: undefined},
 	): Promise<OneOffPurchases>;
 	async getOneOffPurchases(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: Scopable<OneOffPurchasesQuery>,
 	): Promise<OneOffPurchases | ScopedOneOffPurchases>;
 	async getOneOffPurchases(
-		owner: ReportingOwner & CoverageOwner,
-		{interval, period, asOf, limit = ONE_OFF_PURCHASES_DEFAULT_LIMIT, scope}: Scopable<OneOffPurchasesQuery>,
+		owner: ReportingOwner & ReportOwner,
+		{limit = ONE_OFF_PURCHASES_DEFAULT_LIMIT, scope, ...query}: Scopable<OneOffPurchasesQuery>,
 	): Promise<OneOffPurchases | ScopedOneOffPurchases> {
-		const start = periodStart(period, interval);
+		const {interval, period, asOf} = query;
+		const grid = periodGrid(query, reportCalendar(owner, scope));
+		const start = grid.startOf(period);
 		if (start > asOf) throw new BadRequestException(ONE_OFF_PURCHASES_FUTURE_PERIOD);
-		const end = addDays(nextPeriodStart(start, interval), -1);
+		const end = periodEndIn(grid, start);
 		const baseCurrency = totalsCurrency(owner);
 		const find = async (through: string | null, bankAccountIds?: Report['bankAccountIds']) =>
 			baseCurrency === null || through === null

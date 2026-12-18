@@ -112,7 +112,7 @@ export class BankTransactionController {
 		@Query() {scope, asOf, ...query}: ScopableTransactionsQueryDto,
 	): Promise<BankTransactionsResponse | ScopedBankTransactionsResponse> {
 		// Validation requires `asOf` beside a scope.
-		if (scope && asOf) return this.bankTransactionService.findScoped(account.id, query, scope, asOf);
+		if (scope && asOf) return this.bankTransactionService.findScoped(account, query, scope, asOf);
 		return this.bankTransactionService.findAll(account.id, query);
 	}
 
