@@ -6,9 +6,6 @@ import type {BankTransactionFilterParams} from '../../../src/features/banking/ty
 import {expect, test} from '../../fixtures';
 import {createHookHarness} from '../../utils/hook-harness';
 
-// The public API cannot seed FAILED/PROCESSING categorization or arbitrary cash-flow transitions.
-// Exercise the real mutation hooks and QueryClient in an isolated React harness instead of changing
-// shared seeded transactions. Only the HTTP boundary and toast presentation are replaced.
 function mutationHarness(response: Record<string, unknown>, reject = false) {
   const request = () =>
     reject ? Promise.reject(new Error('Synthetic mutation failure')) : Promise.resolve(response);
@@ -28,13 +25,11 @@ const pagesOf = (...pages: {transactions: unknown[]; total: number}[]) => ({
   pageParams: pages.map((_, index) => index),
 });
 
-/** Keeps a list's query active, as the Transactions page does, answering every page fetch with `page()`. */
 function observeList(
   client: ReturnType<typeof mutationHarness>['client'],
   key: readonly unknown[],
   page: () => {transactions: unknown[]; total: number},
 ) {
-  // The key represents the server filter; the observer only answers fetches at the HTTP boundary.
   const observer = new InfiniteQueryObserver(client, {
     queryKey: key,
     queryFn: () => Promise.resolve(page()),
@@ -89,7 +84,6 @@ test('category save refreshes a drill that did not previously contain the transa
   const {client, hook} = mutationHarness(updated);
   const key = bankQueryKeys.transactions({cashFlows: ['INCOME']}, undefined);
   client.setQueryData(key, pagesOf({transactions: [], total: 0}));
-  // The synthetic response changes without changing the server filter key.
   const unsubscribe = observeList(client, key, () => ({transactions: [updated], total: 1}));
   try {
     const mutation = hook<{
@@ -103,8 +97,6 @@ test('category save refreshes a drill that did not previously contain the transa
   }
 });
 
-// A correction can also change the owner's other rows from the same merchant on the server, so every list is
-// refetched after the immediate update.
 test('category-only and source-only lists update immediately and are refetched', async () => {
   const updated = {id: 'example-transaction', category: 'SHOPPING', categorySource: 'MANUAL'};
   const {client, hook} = mutationHarness(updated);
@@ -112,7 +104,6 @@ test('category-only and source-only lists update immediately and are refetched',
   const retainedKey = bankQueryKeys.transactions({categorySources: ['MANUAL']}, undefined);
   const original = {id: updated.id, category: 'GROCERIES', categorySource: 'MANUAL'};
   const other = {id: 'example-other-transaction', category: 'GROCERIES'};
-  // The corrected row sits on the second page "Load more" fetched; every page carries the list's total.
   for (const key of [removedKey, retainedKey])
     client.setQueryData(
       key,

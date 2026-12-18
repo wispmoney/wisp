@@ -130,7 +130,6 @@ test('a loading list holds one line where it never loaded, then the rows it last
     const firstVisit = await open();
     await loadThenHoldNext();
     await expect(tagRow(page, 3)).toBeVisible();
-    // The sizes outlive the saved data itself, which lasts a day.
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
       .not.toBeNull();

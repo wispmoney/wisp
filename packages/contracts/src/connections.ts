@@ -18,13 +18,10 @@ export const BANK_CONNECTION_STATUSES = [
 ] as const;
 export type BankConnectionStatus = (typeof BANK_CONNECTION_STATUSES)[number];
 
-/** How long before consent ends the owner is told to re-authorize: an email, and a dot on Accounts. */
+/** How long before consent ends the owner is told to re-authorize. */
 export const CONSENT_ENDING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
 
-/**
- * How long a bank may go without a fully successful sync before the owner is told: an email and push, and a
- * warning on Accounts. Shorter failures retry on their own and stay quiet.
- */
+/** How long a bank may go without a fully successful sync before the owner is told. */
 export const SYNC_BROKEN_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export const BANK_SYNC_STATUSES = [
@@ -41,15 +38,13 @@ export type BankSyncStatus = (typeof BANK_SYNC_STATUSES)[number];
 
 /**
  * The `code` of a refused bank-connection request: imported files cannot be refreshed or re-authorized
- * (`file_connection_not_syncable`), and only an imported-files account takes a balance from its owner
- * (`balance_from_bank`).
+ * (`file_connection_not_syncable`), only an imported-files account takes a balance from its owner
+ * (`balance_from_bank`), and an account without `Account.bankSyncEnabled` imports files only (`bank_sync_not_enabled`).
  */
-/** `bank_sync_not_enabled`: the account has no bank-sync capability (`Account.bankSyncEnabled`), so it imports files only. */
 export type BankConnectionErrorCode = 'file_connection_not_syncable' | 'balance_from_bank' | 'bank_sync_not_enabled';
 
-/** Lazy metadata keeps catalogue reads independent of downloading every bank's artwork. */
 export type BankLogoReference = {metadataUrl: string};
-/** `GET /bank-connections/aspsps/logos/:country/:name`. Image URLs include source hash and converter version. */
+/** `GET /bank-connections/aspsps/logos/:country/:name`. */
 export type BankLogo = {url: string};
 
 /** `GET /bank-connections/aspsps`: a bank that can be connected. */
@@ -116,8 +111,8 @@ export type BankAccount = {
 	/** Null when `currentBalanceAmount` is. */
 	balanceSource: BankAccountBalanceSource | null;
 	/**
-	 * For `file` and `stated`: the day the balance was stated, by the statement or by the owner (`YYYY-MM-DD`); the
-	 * newer of the two wins. Null otherwise.
+	 * For `file` and `stated`: the day the balance was stated, by the statement or by the owner (`YYYY-MM-DD`). Null
+	 * otherwise.
 	 */
 	balanceSourceDate: string | null;
 	isActive: boolean;

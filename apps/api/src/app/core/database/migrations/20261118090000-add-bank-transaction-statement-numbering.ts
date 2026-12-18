@@ -1,9 +1,5 @@
 import {MigrationInterface, QueryRunner, TableColumn} from 'typeorm';
 
-/**
- * Imported rows record the scheme their statement numbered them in, so another format's references can be told apart.
- * Rows of an import of one format and layout take its numbering; rows of a drop of several stay unknown.
- */
 export class AddBankTransactionStatementNumbering20261118090000 implements MigrationInterface {
 	name = 'AddBankTransactionStatementNumbering20261118090000';
 

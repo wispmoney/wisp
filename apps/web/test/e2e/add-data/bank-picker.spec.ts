@@ -56,7 +56,6 @@ test.describe('the bank picker in Add data', () => {
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    // The logos Connect a bank shows: a Dutch bank's under its name in any case, an app bank's under its home country.
     await mockJson(page, '**/bank-connections/aspsps', [
       {name: 'RABOBANK', country: 'NL', logoUrl: LOGO},
       {name: 'Revolut', country: 'LT', logoUrl: LOGO},
@@ -70,7 +69,6 @@ test.describe('the bank picker in Add data', () => {
     const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
     await expect(search).not.toBeFocused();
 
-    // The browser's region is the country the picker opens at.
     const country = sheet.getByTestId('bank-import-country');
     await expect(country).toContainText('Netherlands');
     const rows = sheet.getByRole('list').getByRole('button');
@@ -175,7 +173,6 @@ test.describe('the bank picker in Add data', () => {
       .getByRole('radio', {name: 'Netherlands'})
       .press('Enter');
     const fileTypes = sheet.getByRole('group', {name: 'Files it lets you download'});
-    // Sent in the list's order, whatever order they are pressed in.
     await fileTypes.getByRole('button', {name: 'Excel'}).click();
     await fileTypes.getByRole('button', {name: 'CSV'}).click();
     await expect(fileTypes.getByRole('button', {name: 'CSV'})).toHaveAttribute(
@@ -222,7 +219,6 @@ test.describe('the bank picker for a browser whose region it does not list', () 
 
   test("opens at the country of the account's time zone", async ({page, baseURL}) => {
     await page.clock.setFixedTime(TODAY);
-    // The mocked account's time zone is Europe/Amsterdam.
     await routeMockedBankApp(page, baseURL);
     await mockBankConnections(page, [MOCK_CONNECTION]);
     await mockFileImport(page);

@@ -37,7 +37,6 @@ const FILE = {
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 
-/** Opens Home and waits for the import list, which says file import is on. */
 async function openHome(page: Page) {
   const importList = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/bank-imports' && response.ok(),
@@ -60,11 +59,6 @@ async function dropOn(page: Page, area: Locator) {
   await area.dispatchEvent('drop', {dataTransfer: transfer});
 }
 
-/**
- * Holds each import of a drop until `release`, recording it; the preview before it goes straight through. Once a drop
- * is imported, the review counts hold its rows for checking, as categorizing does with rows it is unsure of: the E2E
- * stack runs without AI categorization, which would otherwise leave nothing to check.
- */
 async function mockImports(page: Page, {hold = true} = {}) {
   const imports: Request[] = [];
   let release!: () => void;
@@ -275,7 +269,6 @@ test.describe('Home while a new bank fetches', () => {
       ...HOME_CONNECTION,
       lastSyncedAt: null,
       lastSuccessfulSyncAt: null,
-      // The first fetch waits out the bank's rate limit; the list is read again until it has fetched.
       syncStatus: 'RATE_LIMITED',
     };
     await mockSyntheticHome(page, {connections: () => [connection], clock: 'installed'});

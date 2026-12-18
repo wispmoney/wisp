@@ -1,11 +1,9 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/** Each account's AI allowance, and the waiting date and re-run mark of transaction rows. */
 export class AddAiAllowance20261208090000 implements MigrationInterface {
 	name = 'AddAiAllowance20261208090000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts')) || !(await queryRunner.hasTable('bank_transactions'))) return;
 		await queryRunner.query(`ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "aiAllowanceBalance" integer`);
 		await queryRunner.query(`ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "aiAllowanceUpdatedOn" date`);

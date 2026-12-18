@@ -1,7 +1,3 @@
-/**
- * Runs in a short-lived child process: reads one request line and one file from stdin and writes its answer as JSON
- * to stdout. It imports only the parsers and Node built-ins, so it holds no database, Redis or network handle.
- */
 import {CsvLayout, validateCsvLayout} from '../parsers/csv-layout';
 import {readCsvLayout} from '../parsers/csv-layout-reader';
 import {isPdf, parseFile} from '../parsers/parse-file';
@@ -46,7 +42,6 @@ export async function runParseChild(input: AsyncIterable<Buffer>): Promise<Parse
 			return {ok: true, statements: read.statements, dateCheck: read.dateCheck};
 		}
 		if (request?.mode === 'parse' && Array.isArray(request.layouts)) {
-			// The parent sends only layouts it validated; anything else is left out rather than trusted.
 			const owned = request.layouts.flatMap((value): CsvLayout[] => {
 				const validation = validateCsvLayout(value);
 				return validation.ok ? [validation.layout] : [];
@@ -56,7 +51,6 @@ export async function runParseChild(input: AsyncIterable<Buffer>): Promise<Parse
 		return {ok: false, code: 'parse_failed'};
 	} catch (error) {
 		if (!(error instanceof ParseRefusal)) return {ok: false, code: 'parse_failed'};
-		// A layout the preview reads with matched the header but not the rows: it does not map the file.
 		if (request.mode === 'preview' && error.code !== 'several_accounts')
 			return {ok: false, code: 'layout_not_mappable'};
 		return error.layout ? {ok: false, code: error.code, layout: error.layout} : {ok: false, code: error.code};

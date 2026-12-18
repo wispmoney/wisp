@@ -19,7 +19,6 @@ import {settingsDialog} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-/** Every page the shell reaches answers from mocks, so nothing reaches a shared API. */
 async function mockPages(page: Page) {
   await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: 3}});
   await mockEmptyRecurringLists(page);
@@ -41,7 +40,6 @@ const desktopPages = [
   {label: 'Home', url: HOME, heading: null, title: 'Wisp'},
 ];
 
-/** The content card's box and colour, and whether its viewport or the window scrolls. */
 const cardState = (page: Page) =>
   contentCard(page).evaluate((card) => {
     const {x, y, width, height} = card.getBoundingClientRect();
@@ -58,7 +56,6 @@ const cardState = (page: Page) =>
 test('the desktop sidebar reaches every page under its own tab title beside the content card, collapses for good and opens Settings', async ({
   page,
 }) => {
-  // Low enough that Home, two columns of rows, is longer than the window.
   await page.setViewportSize({width: 1440, height: 560});
   await mockPages(page);
   await page.goto('/');
@@ -66,7 +63,6 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   const sidebar = page.getByTestId('app-sidebar');
   const nav = sidebar.getByRole('navigation', {name: 'Primary'});
   await expect(page.getByTestId('app-tab-bar')).toBeHidden();
-  // Open, the sidebar shows the logo's horizontal lockup: the 24px symbol, then the outlined wordmark.
   const homeLink = sidebar.getByRole('link', {name: 'Wisp home'});
   const symbol = homeLink.locator('svg').first();
   const wordmark = homeLink.locator('svg').nth(1);
@@ -81,14 +77,11 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   expect(await effectiveOpacity(sidebar.getByText('Plan', {exact: true}))).toBeLessThan(1);
   await expect(sidebar.getByRole('link', {name: /Plan/})).toHaveCount(0);
   await expect(sidebar.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
-  // The footer holds Settings alone, as an item like the pages above it; the account isn't named in the sidebar.
   const footer = sidebar.locator('[data-sidebar="footer"]');
   await expect(footer.getByRole('link')).toHaveText(['Settings']);
   await expect(footer.getByRole('button')).toHaveCount(0);
   await expect(sidebar.getByText('owner@example.com')).toHaveCount(0);
 
-  // Home is longer than the window: the content scrolls inside its card, 8px from the window's edges, and the window
-  // stays put.
   const wide = (await boxOf(page.getByTestId('app-sidebar'))).width;
   const card = await cardState(page);
   expect(card).toMatchObject({
@@ -97,14 +90,11 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     scrolls: true,
     windowScrolls: false,
   });
-  // With a mouse the card scrolls under the shared ScrollArea bar, by the wheel as well, never the window.
   const viewport = page.locator('[data-page-scroller]');
   expect(await viewport.evaluate((element) => getComputedStyle(element).scrollbarWidth)).toBe(
     'none',
   );
   await expect(cardScrollbar(page)).toBeVisible();
-  // Its thumb rests 6px wide in its own colour against the bar's edge; while the 10px bar is hovered or the thumb
-  // dragged, it widens inward to fill the bar and darkens to the colour of operable controls.
   const bar = cardScrollbar(page);
   const thumb = bar.locator('div');
   const thumbFit = async () => {
@@ -139,7 +129,6 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await page.mouse.wheel(0, 300);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  // The open page's item is raised on the card's colour, inside a hairline.
   const raised = (link: Locator) =>
     link.evaluate((element) => ({
       colour: getComputedStyle(element).backgroundColor,
@@ -156,7 +145,6 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     await expect(link).toHaveAttribute('aria-current', 'page');
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
     if (heading) await expect(page.getByRole('heading', {level: 1})).toHaveText(heading);
-    // A page's content starts 24px inside the card's hairline, at the top and at the side.
     if (label === 'Insights' || label === 'Recurring') {
       const [title, inside] = await Promise.all([
         boxOf(page.getByRole('heading', {level: 1})),
@@ -172,8 +160,6 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
   const expand = sidebar.getByRole('button', {name: 'Expand sidebar'});
   await expect(expand).toBeVisible();
-  // Collapsed, the header holds the symbol alone, exactly where it was; every control below keeps its icon's place,
-  // its top and its height, so only the width changes.
   await expect(homeLink).toHaveCount(0);
   await expect(sidebar.locator('[data-sidebar="trigger"]')).toHaveCount(0);
   await expect
@@ -185,14 +171,12 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
     })
     .toBe(true);
   await expect.poll(() => sidebarControls(sidebar)).toEqual(controlsOpen);
-  // Collapsed, Settings is its icon alone.
   await expect
     .poll(async () => (await boxOf(footer.getByRole('link', {name: 'Settings'}))).width)
     .toBe(36);
   await expect
     .poll(async () => (await boxOf(page.getByTestId('app-sidebar'))).width)
     .toBeLessThan(wide / 3);
-  // The card widens into the room the sidebar gave up.
   await expect
     .poll(async () => {
       const [narrow, {box}] = await Promise.all([
@@ -215,7 +199,6 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).click();
   await expect(page).toHaveURL(/\/insights(?:\?|$)/);
 
-  // Under the pointer, the symbol gives way to the expand icon in the same box, and a click opens the sidebar.
   const [logo, expandIcon] = [expand.locator('svg').first(), expand.locator('svg').nth(1)];
   await expect(expandIcon).toBeHidden();
   await expand.hover();
@@ -283,14 +266,12 @@ test("with a mouse, the content card's bar stays clear of the Transactions bars 
   const viewport = page.locator('[data-page-scroller]');
   const totals = page.getByTestId('transactions-totals-footer');
   await expect(totals).toBeVisible();
-  // The track stops where the pinned totals start.
   await expect
     .poll(async () => {
       const [track, bar] = await Promise.all([boxOf(cardScrollbar(page)), boxOf(totals)]);
       return Math.abs(track.y + track.height - bar.y) <= 0.5;
     })
     .toBe(true);
-  // On a window too short for the totals to stay pinned they scroll with the list, and the track runs to the card's end.
   const trackEnd = async () => {
     const [track, shown] = await Promise.all([boxOf(cardScrollbar(page)), boxOf(viewport)]);
     return Math.round(shown.y + shown.height - (track.y + track.height));
@@ -304,7 +285,6 @@ test("with a mouse, the content card's bar stays clear of the Transactions bars 
       return Math.round(shown.y + shown.height - (bar.y + bar.height));
     })
     .toBe(24);
-  // Once the toolbar is pinned at the card's top, the bar still shows above it, along the toolbar too, as does its thumb.
   await page.setViewportSize({width: 1024, height: 600});
   await viewport.hover();
   await page.mouse.wheel(0, 120);
@@ -330,8 +310,6 @@ test("with a mouse, the content card's bar stays clear of the Transactions bars 
   ).toEqual({alongToolbar: true, thumb: true});
 });
 
-/** Where each sidebar item's icon starts across: the pages and Settings. */
-/** Where each sidebar control below the logo sits: its icon's place, and its own top and height. */
 const sidebarControls = (sidebar: Locator) =>
   sidebar.locator('[data-sidebar="action"], [data-sidebar="menu-button"]').evaluateAll((controls) =>
     controls.map((control) => {
@@ -341,14 +319,9 @@ const sidebarControls = (sidebar: Locator) =>
     }),
   );
 
-/** The ScrollArea bar of the content card's viewport. */
 const cardScrollbar = (page: Page) =>
   page.locator('[data-sidebar="inset"] > div > [data-orientation="vertical"]');
 
-/**
- * Whether the element shows above everything else at its centre and its far end: a tooltip beside a collapsed item
- * reaches over the card only with its far end.
- */
 const topmost = (locator: Locator) =>
   locator.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -359,7 +332,6 @@ const topmost = (locator: Locator) =>
     });
   });
 
-/** Records the names of the tab bar's animations as they start, from the page's first paint. */
 type TabMotion = {name: string; end: number};
 
 const recordTabMotion = (page: Page) =>
@@ -376,11 +348,9 @@ const recordTabMotion = (page: Page) =>
     });
   });
 
-/** The tab bar's animations that have started since the page opened, each with when it ends (delay plus duration). */
 const tabMotion = (page: Page) =>
   page.evaluate(() => (window as unknown as {tabMotion: TabMotion[]}).tabMotion);
 
-/** How a tab shows whether it is the open page: its label's weight and colour, and the pill behind its icon. */
 const tabLook = (tab: Locator, label: string) =>
   tab.evaluate((link, name) => {
     const text = [...link.querySelectorAll('span')].find((span) => span.textContent === name)!;
@@ -421,8 +391,6 @@ test.describe('on a tablet', () => {
     await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-    // Collapsed, every item is a 44px target for a finger, and the symbol and every control below it keep their
-    // places and heights.
     const sidebar = page.getByTestId('app-sidebar');
     const symbol = sidebar.getByRole('link', {name: 'Wisp home'}).locator('svg').first();
     const [symbolOpen, controlsOpen] = await Promise.all([boxOf(symbol), sidebarControls(sidebar)]);
@@ -452,7 +420,6 @@ test.describe('on a tablet', () => {
   });
 });
 
-/** Where the phone's fixed frame meets: the scroller fills what the title row and the tab bar leave. */
 const phoneFrame = async (page: Page) => {
   const [header, scroller, tabBar] = await Promise.all([
     boxOf(page.getByTestId('app-phone-header')),
@@ -489,8 +456,6 @@ test.describe('on a touch phone', () => {
     ].entries())
       await expect(tabs.nth(index)).toHaveAccessibleName(name);
 
-    // The open tab has a soft pill behind its icon and a semibold label in the text colour. The tab the app opened on
-    // shows it without motion.
     const homeTab = tabBar.getByRole('link', {name: 'Home'});
     const insightsTab = tabBar.getByRole('link', {name: 'Insights'});
     const open = await tabLook(homeTab, 'Home');
@@ -499,7 +464,6 @@ test.describe('on a touch phone', () => {
     expect(other).toMatchObject({weight: '500', pill: null});
     expect(other.colour).not.toBe(open.colour);
     expect(await tabMotion(page)).toEqual([]);
-    // A pressed tab's icon shrinks a little under the finger.
     await homeTab.hover();
     await page.mouse.down();
     await expect
@@ -522,7 +486,6 @@ test.describe('on a touch phone', () => {
       expect((await boxOf(tab)).height).toBeGreaterThanOrEqual(44);
       expect(await tabLook(tab, label)).toMatchObject({weight: '600', pill: {centred: true}});
     }
-    // A tab the owner moves to acts out its icon while its pill grows, every part done by 0.3s.
     const motion = await tabMotion(page);
     expect(motion.map(({name}) => name)).toEqual(
       expect.arrayContaining([
@@ -567,7 +530,6 @@ test.describe('on a touch phone', () => {
     const hairline = () =>
       header.evaluate((element) => getComputedStyle(element).borderBottomColor);
     expect(await hairline()).toBe('rgba(0, 0, 0, 0)');
-    // The totals take the room between the list and the tab bar.
     expect(await phoneFrame(page)).toEqual({
       top: 0,
       underHeader: 0,
@@ -597,7 +559,6 @@ test.describe('on a touch phone', () => {
     await tabBar.getByRole('link', {name: /^Transactions/}).click();
     await expect.poll(scrollTop).toBe(0);
 
-    // Offline, the full title row has room for the icon alone, after its buttons.
     await context.setOffline(true);
     const offline = header.getByRole('status').filter({hasText: /^Offline/});
     await expect(offline).toBeVisible();
@@ -611,7 +572,6 @@ test.describe('on a touch phone', () => {
     expect(layoutShifts(corner(titleAtTop), corner(await boxOf(title)))).toEqual([]);
     await context.setOffline(false);
 
-    // Held sideways there is no height to spare, so the totals scroll with the list.
     await page.setViewportSize({width: 667, height: 375});
     await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
     await expect(totals).not.toBeInViewport();
@@ -718,8 +678,6 @@ test.describe('on an Android phone', () => {
     const viewport = page.locator('meta[name="viewport"]');
     await expect(viewport).toHaveAttribute('content', EDGE_TO_EDGE);
 
-    // Held sideways, the page stays clear of the camera cutout on the screen's side, even in a split-screen pane that
-    // is taller than it is wide; upright again, it draws edge to edge.
     const cdp = await page.context().newCDPSession(page);
     const screenAt = (width: number, height: number, sideways: boolean) =>
       cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -764,7 +722,6 @@ test.describe('on an Android phone', () => {
     });
     expect(colours.page).not.toBe('rgba(0, 0, 0, 0)');
     expect(colours.bar).toBe(colours.page);
-    // The new inset takes a frame or two to settle.
     await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
   });
 });
@@ -810,11 +767,9 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
     const {status, shown} = await statusBar(page);
     expect(status, colorScheme).toBe(shown);
   }
-  // Signed out the page has the app's background, not the content card's colour.
   expect((await statusBar(page)).status).not.toBe(signedIn.status);
 });
 
-/** The theme colour a browser picks (the first tag whose media matches) and the page's own colour, both as rgb(). */
 const statusBar = (page: Page) =>
   page.evaluate(() => {
     const tag = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find(

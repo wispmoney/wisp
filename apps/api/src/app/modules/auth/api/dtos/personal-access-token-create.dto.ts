@@ -19,7 +19,6 @@ export class PersonalAccessTokenCreateDto extends ReauthDto implements PersonalA
 	@Length(1, 100)
 	name: string;
 
-	/** Days until the token expires, or null for a token that never expires. Omitted means 90. */
 	@ValidateIf((_dto, value) => value !== null)
 	@IsIn(PERSONAL_ACCESS_TOKEN_LIFETIMES)
 	expiresInDays: PersonalAccessTokenLifetime | null = 90;

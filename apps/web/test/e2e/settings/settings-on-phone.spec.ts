@@ -48,7 +48,6 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   await expect(row).toContainText(location);
   await animationsSettled(settingsDialog(page));
   const logOut = row.getByRole('button', {name: 'Log out Safari on a phone', exact: true});
-  // The detail line wraps within its row and never runs under Log out.
   const detail = await row.getByText(location).evaluate((element) => ({
     box: element.getBoundingClientRect().toJSON() as DOMRect,
     lines: Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)),
@@ -111,7 +110,6 @@ test('a pending name save keeps running when its form is left, and the form open
     await expect(form.getByRole('button', {name: 'Close', exact: true})).toBeEnabled();
     await settings.getByRole('button', {name: 'Back to Profile'}).tap();
     await expect(form).toBeHidden();
-    // Opened again, the form waits for the save still running, then shows the saved name.
     await edit.tap();
     await expect(save).toBeDisabled();
   } finally {

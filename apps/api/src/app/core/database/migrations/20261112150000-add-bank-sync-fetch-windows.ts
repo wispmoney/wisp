@@ -12,8 +12,6 @@ export class AddBankSyncFetchWindows20261112150000 implements MigrationInterface
 				'bank_accounts',
 				new TableColumn({name: 'transactionsFetchedThrough', type: 'date', isNullable: true}),
 			);
-			// An active account that existed when its connection last fully succeeded was fetched through that run.
-			// Everything else starts unfetched and gets the provider's longest history once.
 			await queryRunner.query(`
 				UPDATE "bank_accounts" AS account
 				SET "transactionsFetchedThrough" = latest."requestedTo"

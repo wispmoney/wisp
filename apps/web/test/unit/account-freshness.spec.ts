@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
 import {mock} from 'node:test';
@@ -8,7 +7,6 @@ import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
-/** Thursday 26 November 2026, mid-afternoon local time. */
 const NOW = new Date(2026, 10, 26, 15, 0).getTime();
 const files: BankConnection = {
   ...MOCK_CONNECTION,
@@ -31,7 +29,6 @@ test('an imported account runs up to its own last covered day', () => {
 });
 
 test('an imported account covered more than 35 days ago turns amber and offers a newer file, unless its bank also syncs', () => {
-  // 21 October is 36 days before 26 November; 22 October is 35.
   expect(freshness(files, '2026-10-22')).toMatchObject({tone: 'ok', action: null});
   expect(freshness(files, '2026-10-21')).toEqual({
     tone: 'warning',
@@ -39,7 +36,6 @@ test('an imported account covered more than 35 days ago turns amber and offers a
     detail: '36 days ago',
     action: 'import',
   });
-  // Under a bank that also syncs, an old imported account keeps its date, muted.
   expect(
     accountFreshness({
       connection: files,
@@ -82,7 +78,6 @@ test('a synced account says how long ago its last successful sync was', () => {
   expect(synced(20_000)).toEqual({tone: 'ok', label: 'Synced just now', action: null});
   expect(synced(5 * 60_000)).toMatchObject({tone: 'ok', label: 'Synced 5 min ago'});
   expect(synced(2 * HOUR + 59 * 60_000)).toMatchObject({tone: 'ok', label: 'Synced 2h ago'});
-  // Over a day without one is worth noticing, though nothing is broken yet.
   expect(synced(3 * DAY)).toEqual({tone: 'warning', label: 'Synced 3 days ago', action: null});
   expect(freshness({...MOCK_CONNECTION, lastSuccessfulSyncAt: null})).toEqual({
     tone: 'quiet',
@@ -119,7 +114,6 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
     detail: 'the bank did not finish authorizing',
     action: 'reconnect',
   });
-  // A failed sync retries on its own, so it has nothing to press.
   expect(
     freshness({
       ...MOCK_CONNECTION,

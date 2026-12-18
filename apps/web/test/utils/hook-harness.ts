@@ -10,10 +10,6 @@ import ts from 'typescript';
 
 type ModuleExports = Record<string, unknown>;
 
-/**
- * Runs real `src` hooks against a real QueryClient with chosen modules (usually `@/utils/api`)
- * replaced, for cache behavior the public API cannot seed.
- */
 export function createHookHarness(stubs: Record<string, unknown>) {
   const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: Infinity}}});
   const require = createRequire(resolve('package.json'));

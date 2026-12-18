@@ -1,10 +1,8 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import type {BankBalanceTrend} from '@wisp/contracts';
 
 import {accountBalancePoints} from '../../src/features/accounts/utils/account-balance-points';
 
-/** Each account's own balance; its reporting-currency one is missing, as without an exchange rate. */
 const period = (end: string, balances: Record<string, string | null>, complete = true) => ({
   start: `${end.slice(0, 7)}-01`,
   end,

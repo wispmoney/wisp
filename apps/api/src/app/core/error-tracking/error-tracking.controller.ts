@@ -8,7 +8,6 @@ import {Public} from '@modules/auth/decorators/public.decorator';
 export class ErrorTrackingController {
 	constructor(private readonly config: ConfigurationService) {}
 
-	/** Read by the web app at start, so one web image reports to whichever tracker its server names. */
 	@Get()
 	@Public()
 	webConfig(): ErrorTrackingConfig {

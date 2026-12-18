@@ -21,5 +21,4 @@ export function createAccount(overrides: Partial<Account> = {}): Account {
   };
 }
 
-/** A subscriber's allowance with some of it used, for screens that mock the account. */
 export const AI_ALLOWANCE: AiAllowance = {left: 18_640, max: 20_000, dailyRefill: 100};

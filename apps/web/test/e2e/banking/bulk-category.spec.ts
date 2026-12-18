@@ -16,7 +16,6 @@ import {
 import {countAfterToasts} from '../../utils/toasts';
 import {transactionsUncategorized} from '../../utils/transaction-filters';
 
-// Synthetic transactions seeded by the API's bulk category seed (scripts/seed-data/seed-bulk-category-data.ts).
 const CAFE_TO_CHECK = [
   '00000000-0000-4000-8000-000000000301',
   '00000000-0000-4000-8000-000000000302',
@@ -27,10 +26,8 @@ const CAFE_SHOPPING = [
   '00000000-0000-4000-8000-000000000307',
 ];
 
-// The seed's Example Bookshop rows: more than the list loads at once, all older than the rows above.
 const BOOKSHOP_COUNT = 55;
 
-/** Puts the three cafe rows back among the uncategorized rows and the bookshop rows in Shopping, so every attempt starts from the seed. */
 async function restoreSeed(page: Page) {
   for (const id of CAFE_TO_CHECK) {
     const response = await page.request.patch(`${API_URL}/bank-transactions/${id}/category`, {
@@ -133,7 +130,6 @@ test.describe('bulk category', () => {
     await bar.getByRole('button', {name: 'Select 50 shown'}).click();
     await expect(count).toHaveText(/^50 selected · /);
     await bar.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT}`}).click();
-    // Rows past the loaded ones have no amount here, so every matching row shows no total.
     await expect(count).toHaveText(`All ${BOOKSHOP_COUNT} selected`);
     await page.getByRole('button', {name: 'Load more'}).click();
     const checkboxes = page.getByRole('checkbox', {name: 'Select Example Bookshop'});
@@ -246,7 +242,6 @@ test.describe('bulk category', () => {
     page,
     browserName,
   }) => {
-    // The drawer ignores Escape while it saves, so only a real swipe closes it then.
     test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
