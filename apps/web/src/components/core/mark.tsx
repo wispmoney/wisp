@@ -4,8 +4,7 @@ import {cn} from '@/utils/cn';
 
 type MarkProps = ComponentProps<'span'> & {
   icon: ReactNode;
-  /** A colour value (`var(--color-…)`) that tints the mark; without one the mark is neutral. */
-  tone?: string;
+  tone?: `var(--color-${string})`;
 };
 
 export function Mark({icon, tone, className, style, ...props}: MarkProps) {

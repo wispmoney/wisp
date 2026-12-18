@@ -174,8 +174,6 @@ const namesIn = (css, kind) =>
   new Set(
     css.matchAll(new RegExp(`^\\s*--${kind}-([a-z][a-z0-9-]*):`, 'gm')).map((match) => match[1]),
   );
-// Wisp's design values sit in `@theme static`; every other colour, type style and corner belongs to screens that
-// aren't rebuilt yet.
 const DESIGN_VALUES = INDEX_CSS.slice(INDEX_CSS.indexOf('@theme static {')).split(/^}$/m)[0];
 const older = (kind) => {
   const current = namesIn(DESIGN_VALUES, kind);

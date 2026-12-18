@@ -5,7 +5,6 @@ import {cn} from '@/utils/cn';
 type CardProps = Omit<ComponentProps<'section'>, 'title'> & {
   title: ReactNode;
   detail?: ReactNode;
-  /** The one thing this card lets you do, usually a text `Button`. */
   action?: ReactNode;
 };
 

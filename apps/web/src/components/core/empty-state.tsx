@@ -3,7 +3,6 @@ import type {ReactNode} from 'react';
 type EmptyStateProps = {
   icon: ReactNode;
   title: string;
-  /** The cause and the next step. */
   detail?: string;
   action?: ReactNode;
 };

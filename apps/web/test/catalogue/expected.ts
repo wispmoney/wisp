@@ -1,10 +1,3 @@
-/**
- * What the catalogue page must draw, read from the approved design at a 390px phone and a 1280px desktop. A deliberate
- * design change updates the value in `src/index.css`, the component and the line here together.
- *
- * `phone` holds for both widths unless `wide` changes it. Colours are per theme, with `wide` changes on desktop.
- * Lengths are CSS pixels.
- */
 export type Measured = Partial<{
   width: number;
   height: number;
@@ -36,11 +29,9 @@ export type Painted = Partial<{
 }>;
 
 export type Expectation = {
-  /** The `data-sample` it is drawn in. */
   sample: string;
-  /** A part inside it, when the sample's own box isn't the one measured. */
   part?: string;
-  phone?: Measured;
+  both?: Measured;
   wide?: Measured;
   light?: Painted;
   dark?: Painted;
@@ -106,7 +97,7 @@ export const COLOURS: Record<string, Themed> = {
 export const TEXT_STYLES: Expectation[] = [
   {
     sample: 'text-total',
-    phone: {
+    both: {
       fontFamily: NEWSREADER,
       fontSize: 56.16,
       fontWeight: '485',
@@ -117,7 +108,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-title',
-    phone: {
+    both: {
       fontFamily: NEWSREADER,
       fontSize: 31.04,
       fontWeight: '485',
@@ -128,7 +119,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-heading',
-    phone: {
+    both: {
       fontFamily: NEWSREADER,
       fontSize: 22.8,
       fontWeight: '485',
@@ -139,7 +130,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-subheading',
-    phone: {
+    both: {
       fontFamily: NEWSREADER,
       fontSize: 22.24,
       fontWeight: '500',
@@ -149,7 +140,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-copy',
-    phone: {
+    both: {
       fontFamily: GEIST,
       fontSize: 14.4,
       fontWeight: '400',
@@ -160,7 +151,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-row',
-    phone: {
+    both: {
       fontFamily: GEIST,
       fontSize: 15.36,
       fontWeight: '535',
@@ -171,7 +162,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-detail',
-    phone: {
+    both: {
       fontFamily: GEIST,
       fontSize: 12.8,
       fontWeight: '420',
@@ -181,7 +172,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-amount',
-    phone: {
+    both: {
       fontFamily: GEIST,
       fontSize: 15.36,
       fontWeight: '555',
@@ -192,7 +183,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-link',
-    phone: {
+    both: {
       fontFamily: GEIST,
       fontSize: 14.8,
       fontWeight: '535',
@@ -203,7 +194,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-control',
-    phone: {
+    both: {
       fontFamily: GEIST,
       fontSize: 13.44,
       fontWeight: '530',
@@ -214,7 +205,7 @@ export const TEXT_STYLES: Expectation[] = [
   },
   {
     sample: 'text-button',
-    phone: {
+    both: {
       fontFamily: GEIST,
       fontSize: 15.04,
       fontWeight: '610',
@@ -225,7 +216,7 @@ export const TEXT_STYLES: Expectation[] = [
 ];
 
 const FOCUS = {
-  phone: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
+  both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
   ...paint('outlineColor', ACTION),
 };
 
@@ -233,20 +224,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Primary button': [
     {
       sample: 'primary',
-      phone: {height: 48, borderRadius: '999px', columnGap: 10, fontFamily: GEIST, fontSize: 15.04},
+      both: {height: 48, borderRadius: '999px', columnGap: 10, fontFamily: GEIST, fontSize: 15.04},
       wide: {height: 40, borderRadius: '8px'},
       ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
     },
-    {sample: 'primary-hover', phone: {filter: 'brightness(0.93)'}},
-    {sample: 'primary-press', phone: {scale: '0.97'}},
-    {sample: 'primary-disabled', phone: {opacity: '0.5'}},
+    {sample: 'primary-hover', both: {filter: 'brightness(0.93)'}},
+    {sample: 'primary-press', both: {scale: '0.97'}},
+    {sample: 'primary-disabled', both: {opacity: '0.5'}},
     {sample: 'primary-focus', ...FOCUS},
-    {sample: 'primary-busy', part: 'svg', phone: {width: 18, height: 18}},
+    {sample: 'primary-busy', part: 'svg', both: {width: 18, height: 18}},
   ],
   'Soft button': [
     {
       sample: 'soft',
-      phone: {height: 44, borderRadius: '999px', paddingLeft: 13, columnGap: 6, borderTopWidth: 0},
+      both: {height: 44, borderRadius: '999px', paddingLeft: 13, columnGap: 6, borderTopWidth: 0},
       wide: {height: 36, borderRadius: '8px', columnGap: 9, borderTopWidth: 1},
       ...paints(paint('color', INK), {
         light: {backgroundColor: SURFACE.light},
@@ -267,29 +258,29 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Text button': [
     {
       sample: 'text',
-      phone: {height: 44, columnGap: 4, fontSize: 14.8, textDecorationLine: 'none'},
+      both: {height: 44, columnGap: 4, fontSize: 14.8, textDecorationLine: 'none'},
       wide: {height: 34, columnGap: 6, fontSize: 13.84},
       ...paint('color', ACTION),
     },
-    {sample: 'text-hover', phone: {textDecorationLine: 'underline'}},
+    {sample: 'text-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-focus', ...FOCUS},
   ],
   'Icon button': [
     {
       sample: 'icon',
-      phone: {width: 40, height: 40},
+      both: {width: 40, height: 40},
       wide: {width: 34, height: 34, borderRadius: '8px'},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
-    {sample: 'icon', part: 'svg', phone: {width: 21, height: 21}, wide: {width: 18, height: 18}},
+    {sample: 'icon', part: 'svg', both: {width: 21, height: 21}, wide: {width: 18, height: 18}},
     {sample: 'icon-hover', ...paint('backgroundColor', ROW_HOVER)},
     {sample: 'icon-focus', ...FOCUS},
   ],
   Badge: [
     {
       sample: 'badge',
-      phone: {height: 24.16, paddingLeft: 8, fontSize: 13.44, borderRadius: '3.35544e+07px'},
+      both: {height: 24.16, paddingLeft: 8, fontSize: 13.44, borderRadius: '3.35544e+07px'},
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
     {
@@ -300,23 +291,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Card: [
     {
       sample: 'card',
-      phone: {borderRadius: '14px', paddingLeft: 16, paddingTop: 8},
+      both: {borderRadius: '14px', paddingLeft: 16, paddingTop: 8},
       wide: {borderRadius: '8px'},
       ...paint('backgroundColor', SURFACE),
     },
     {
       sample: 'card',
       part: 'h3',
-      phone: {fontSize: 15.36},
+      both: {fontSize: 15.36},
       wide: {fontSize: 13.76},
       ...paint('color', INK),
     },
-    {sample: 'card', part: 'p', phone: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
+    {sample: 'card', part: 'p', both: {fontSize: 12.8}, ...paint('color', INK_QUIET)},
   ],
   Row: [
     {
       sample: 'row',
-      phone: {height: 64, borderRadius: '11px', columnGap: 12, fontSize: 15.36},
+      both: {height: 64, borderRadius: '11px', columnGap: 12, fontSize: 15.36},
       wide: {height: 51, columnGap: 11, fontSize: 13.76},
       ...paints(paint('color', INK), {
         light: {backgroundColor: 'transparent'},
@@ -328,15 +319,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'row',
       part: '[aria-hidden]',
-      phone: {width: 39, height: 39},
+      both: {width: 39, height: 39},
       wide: {width: 32, height: 32},
       ...paint('backgroundColor', SURFACE),
     },
-    {sample: 'row', part: '[aria-hidden] svg', phone: {width: 19.89}, wide: {width: 16.32}},
+    {sample: 'row', part: '[aria-hidden] svg', both: {width: 19.89}, wide: {width: 16.32}},
     {
       sample: 'row',
       part: ':scope > span:last-child',
-      phone: {fontSize: 15.36, fontWeight: '555'},
+      both: {fontSize: 15.36, fontWeight: '555'},
       wide: {fontSize: 13.76},
       ...paint('color', INK),
     },
@@ -346,7 +337,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-selected', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-selected-hover', ...paint('backgroundColor', COLOURS['row-selected-hover'])},
     {sample: 'row-incoming', part: ':scope > span:last-child', ...paint('color', COLOURS.positive)},
-    {sample: 'row-long', phone: {height: 64}, wide: {height: 51}},
+    {sample: 'row-long', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'mark-tone',
       light: {backgroundColor: '#e1ebe8', color: '#0b5246'},
@@ -359,42 +350,42 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'total',
       part: ':scope > span',
-      phone: {height: 65.13, fontFamily: NEWSREADER, fontSize: 56.16, paddingTop: 6.74},
+      both: {height: 65.13, fontFamily: NEWSREADER, fontSize: 56.16, paddingTop: 6.74},
       wide: {height: 71.44, fontSize: 61.6, paddingTop: 7.39},
       ...paint('color', INK),
     },
     {
       sample: 'total',
       part: ':scope > span > span',
-      phone: {fontSize: 38.19},
+      both: {fontSize: 38.19},
       wide: {fontSize: 41.89},
     },
     {
       sample: 'section-heading',
       part: 'h2',
-      phone: {height: 30.3, fontSize: 22.8, paddingTop: 4.1},
+      both: {height: 30.3, fontSize: 22.8, paddingTop: 4.1},
       wide: {height: 32.97, fontSize: 24.8, paddingTop: 4.46},
       ...paint('color', INK),
     },
   ],
   Loading: [
-    {sample: 'bones', part: '[data-bone-row]', phone: {height: 64}, wide: {height: 51}},
+    {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
     {
       sample: 'bones',
       part: '[data-bone-row] > span > span:first-child',
-      phone: {width: 39, height: 39},
+      both: {width: 39, height: 39},
       wide: {width: 32, height: 32},
       ...paint('backgroundColor', COLOURS.bone),
     },
   ],
   'Empty state': [
-    {sample: 'empty', part: ':scope > div', phone: {paddingTop: 56, paddingBottom: 24}},
-    {sample: 'empty', part: 'svg', phone: {width: 24, height: 24}, ...paint('color', ACTION)},
-    {sample: 'empty', part: 'h2', phone: {height: 27.11, fontSize: 22.24}, ...paint('color', INK)},
+    {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},
+    {sample: 'empty', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
+    {sample: 'empty', part: 'h2', both: {height: 27.11, fontSize: 22.24}, ...paint('color', INK)},
     {
       sample: 'empty',
       part: 'p',
-      phone: {height: 21.61, fontSize: 14.4},
+      both: {height: 21.61, fontSize: 14.4},
       ...paint('color', INK_QUIET),
     },
   ],

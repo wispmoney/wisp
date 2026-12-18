@@ -1,4 +1,3 @@
-// The catalogue page needs no API or account, so this uses Playwright's own `test` rather than the app fixtures.
 import {type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
@@ -17,7 +16,7 @@ const THEMES = ['light', 'dark'] as const;
 type Width = keyof typeof WIDTHS;
 type Theme = (typeof THEMES)[number];
 
-/** Computed colours come as `rgb(…)`, `rgba(…)` or, for mixed colours, `color(srgb …)`; this gives `#rrggbb`. */
+/** Computed colours come as `rgb(…)`, `rgba(…)` or, for mixed colours, `color(srgb …)`. */
 function toHex(value: string) {
   if (value === 'rgba(0, 0, 0, 0)') return 'transparent';
   const srgb = value.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)\)$/);
@@ -60,7 +59,7 @@ async function read(page: Page, {sample, part}: Expectation, properties: string[
 }
 
 async function expectDrawn(page: Page, expected: Expectation, width: Width, theme: Theme) {
-  const measured: Measured = {...expected.phone, ...(width === 'wide' ? expected.wide : {})};
+  const measured: Measured = {...expected.both, ...(width === 'wide' ? expected.wide : {})};
   const themeKey = (width === 'wide' ? `${theme}Wide` : theme) as keyof Expectation;
   const painted: Painted = {
     ...expected[theme],
@@ -135,3 +134,12 @@ for (const theme of THEMES) {
     }
   });
 }
+
+test('a waiting button keeps focus and says it is busy', async ({page}) => {
+  await page.goto('/catalogue.html');
+  const waiting = page.locator('[data-sample="primary-busy"]');
+  await waiting.focus();
+  await expect(waiting).toBeFocused();
+  await expect(waiting).toHaveAttribute('aria-busy', 'true');
+  await expect(waiting).toHaveAttribute('aria-disabled', 'true');
+});

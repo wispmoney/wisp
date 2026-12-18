@@ -38,8 +38,6 @@ if (!ownStack) {
 const appUrl = new URL(process.env.VITE_APP_URL!);
 // URL drops a scheme's default port, so http://localhost:80 has an empty port.
 const previewPort = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
-// The catalogue is served by Vite's development server, never by the production build, on a port of its own next to
-// the preview's.
 const catalogueUrl = `http://localhost:${Number(previewPort) + 1000}`;
 const catalogueSpecs = 'catalogue/**/*.spec.ts';
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';

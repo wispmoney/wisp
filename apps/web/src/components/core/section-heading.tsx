@@ -2,7 +2,6 @@ import type {ReactNode} from 'react';
 
 type SectionHeadingProps = {
   title: ReactNode;
-  /** A text `Button` on the heading's line. */
   action?: ReactNode;
   id?: string;
 };

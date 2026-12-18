@@ -1,6 +1,5 @@
 const STATES = {hover: 'hover', 'focus-visible': 'focus', active: 'press'} as const;
 
-/** The forced copy of a selector: `:hover` holds on an element marked `data-force="hover"`, and so on. */
 export function forcedSelector(selector: string) {
   let forced = selector;
   for (const [pseudo, state] of Object.entries(STATES))
@@ -22,10 +21,6 @@ function forceIn(list: RuleList) {
   }
 }
 
-/**
- * Lets the catalogue show hover, focus and pressed states side by side: every rule for one of those states gets a twin
- * that also applies to an element marked with `data-force`.
- */
 export function forceStates() {
   for (const sheet of document.styleSheets) forceIn(sheet);
 }

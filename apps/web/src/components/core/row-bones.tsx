@@ -1,7 +1,6 @@
 import {ROW_GRID, ROW_LEAD} from '@/components/core/row';
 import {cn} from '@/utils/cn';
 
-/** Stands in for `Row`s while they load, at their size, so nothing moves when they arrive. */
 export function RowBones({count}: {count: number}) {
   return (
     <div aria-hidden className='motion-safe:animate-breathe'>

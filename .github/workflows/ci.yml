@@ -533,7 +533,7 @@ jobs:
             - name: Check entry JavaScript size
               run: node scripts/check-entry-size.mjs dist
 
-            # The catalogue page is a development tool, and the fonts' licence asks to travel with them.
+            # The fonts' licence asks to travel with them.
             - name: Check what the build ships
               run: |
                   if [ -e dist/catalogue.html ] || grep -rl 'data-sample' dist; then

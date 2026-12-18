@@ -6,7 +6,6 @@ type TotalProps = {
   currency: string;
 };
 
-/** A large total: whole units at full size, the decimal part smaller on the same baseline. */
 export function Total({amount, currency}: TotalProps) {
   if (amount === null) return <span className='font-display text-total text-ink-quiet'>–</span>;
   const parts = getCurrencyFormatter(currency).formatToParts(amount);

@@ -3,15 +3,11 @@ import type {ComponentProps, ReactNode} from 'react';
 import {cn} from '@/utils/cn';
 
 type RowProps = Omit<ComponentProps<'button'>, 'title'> & {
-  /** Usually a `Mark`. */
   leading?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
-  /** The amount or value on the right, already formatted. */
   value?: ReactNode;
-  /** Money coming in: the value takes the positive colour. */
   incoming?: boolean;
-  /** The row whose details are open. */
   selected?: boolean;
 };
 

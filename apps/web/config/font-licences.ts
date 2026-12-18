@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import type {Plugin} from 'vite';
 
-/** The fonts Wisp serves, by npm package. Their licence (SIL Open Font License) asks that it travel with the fonts. */
+/** Their licence (SIL Open Font License) asks that it travel with the fonts. */
 const FONT_PACKAGES = {
   geist: '@fontsource-variable/geist',
   newsreader: '@fontsource-variable/newsreader',

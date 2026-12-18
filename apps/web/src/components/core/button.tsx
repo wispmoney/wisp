@@ -24,7 +24,6 @@ export type ButtonVariant = keyof typeof VARIANTS;
 type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   variant?: ButtonVariant;
   icon?: ReactNode;
-  /** Waiting for the result of this press: shows progress, stays focusable and ignores presses. */
   busy?: boolean;
   children: ReactNode;
 };

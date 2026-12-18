@@ -3,7 +3,6 @@ import type {ComponentProps, ReactNode} from 'react';
 import {cn} from '@/utils/cn';
 
 type IconButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-label'> & {
-  /** What the button does, read by screen readers and shown nowhere else. */
   label: string;
   icon: ReactNode;
 };

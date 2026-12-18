@@ -370,7 +370,6 @@ const CONTEXTS: Context[] = (['light', 'dark'] as const).flatMap((theme) => [
   {theme, wide: true},
 ]);
 const contextName = ({theme, wide}: Context) => `${theme} theme, ${wide ? 'desktop' : 'phone'}`;
-/** Where text and controls sit: the page, soft fills, and a row at rest, hovered, open or open and hovered. */
 const GROUNDS = ['paper', 'surface', 'tint', 'row-hover', 'row-selected', 'row-selected-hover'];
 
 const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [

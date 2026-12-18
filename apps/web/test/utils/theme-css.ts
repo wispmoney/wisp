@@ -7,7 +7,6 @@ export const css = readFileSync(new URL('../../src/index.css', import.meta.url),
 
 export type Theme = 'light' | 'dark';
 
-/** Declarations in the blocks `name`, directly inside `media` when given, else outside any media query. */
 function declarations(name: string, media?: string) {
   const found = new Map<string, string>();
   const stack: string[] = [];
@@ -41,7 +40,6 @@ export const blocks = {
 };
 
 const WIDE = '@media (width >= 1000px)';
-/** Wisp's design values: the phone and light theme in `@theme static`, then what the dark theme and 1000px change. */
 export const designBlocks = {
   values: declarations('@theme static'),
   wide: declarations(':root', WIDE),
@@ -67,7 +65,6 @@ function designLookup(property: string, {theme, wide}: Context) {
 
 const channelsOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-/** A design colour as the browser resolves it in a context, `color-mix(in srgb, …)` included, as `#rrggbb`. */
 export function designColour(name: string, context: Context): string {
   const value = designLookup(`--color-${name}`, context);
   if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
