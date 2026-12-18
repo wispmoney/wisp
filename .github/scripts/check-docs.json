@@ -43,7 +43,7 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 2700
+      "words": 2722
     },
     {
       "pattern": "**/PRODUCT.md",
@@ -87,7 +87,7 @@
     },
     {
       "pattern": "ops/README.md",
-      "words": 2130
+      "words": 2180
     },
     {
       "pattern": "apps/api/README.md",
@@ -159,7 +159,7 @@
     },
     {
       "pattern": "docs/staging-feed.md",
-      "words": 700
+      "words": 738
     },
     {
       "pattern": "ops/staging/README.md",

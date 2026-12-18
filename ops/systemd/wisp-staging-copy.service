@@ -1,5 +1,3 @@
-# Installed by `sudo ops/install.sh production`, which fills in @USER@ and @HOME@.
-# The owner account comes from /etc/wisp/staging-copy.env (see "Staging copy" in ops/README.md).
 [Unit]
 Description=Build staging's encrypted owner-only copy from the newest Wisp backup
 OnFailure=wisp-failure-email@%n.service

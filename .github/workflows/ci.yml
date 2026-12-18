@@ -13,9 +13,7 @@ concurrency:
     group: ci-${{ github.event.pull_request.number || github.sha }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Jobs are gated with `if:` on the paths a change touches, never with `on: paths:`: a skipped
-# job reports success, while a skipped workflow leaves a required check pending. `CI` is the
-# only required check.
+# A skipped job reports success, while a workflow skipped by `on: paths:` leaves a required check pending.
 jobs:
     changes:
         name: Changes
@@ -35,13 +33,6 @@ jobs:
                   persist-credentials: false
                   fetch-depth: 0
 
-            # A PR compares its merge commit with the base branch (the merge commit's first parent).
-            # A push to main compares each app with the commit its current `:main` image was built
-            # from, so a change whose release was skipped (a newer commit released that app first) is
-            # still released by the next push; ops compares with the previous main. When a base is unknown, the area runs.
-            # Without `api`, web E2E uses `:main`, pinned here as `api_main` to the digest that was checked.
-            # `api_image` builds this run's API image instead: when `api` is set, or when that `:main` can't
-            # be shown to include the last API change in the base (a PR while main's release still runs).
             - name: Detect changed areas
               id: paths
               env:
@@ -49,9 +40,7 @@ jobs:
                   OWNER: ${{ github.repository_owner }}
               run: |
                   set -euo pipefail
-                  # Everything runs when CI itself changes.
                   shared='^\.github/(workflows/ci\.yml|scripts/)'
-                  # Usage: touched <base commit or empty> <path regex>
                   touched() {
                       local files
                       if [[ -z $1 || $1 =~ ^0+$ ]] || ! git cat-file -e "$1^{commit}" 2>/dev/null; then
@@ -72,11 +61,9 @@ jobs:
                       ops_base=$BEFORE
                   fi
                   echo "bases: api=${api_base:-unknown} web=${web_base:-unknown} ops=${ops_base:-unknown}"
-                  # Both apps compile the shared contracts package into their images.
                   api=$(touched "$api_base" '^(apps/api|packages/contracts)/|^\.dockerignore$')
                   web=$(touched "$web_base" '^(apps/web|packages/contracts)/|^\.dockerignore$')
                   ops=$(touched "$ops_base" '^ops/')
-                  # The real-file corpus check reads what the import readers and the bank list decide.
                   corpus=$(touched "$api_base" '^apps/api/src/app/modules/file-import/|^apps/api/test/corpus/|^packages/contracts/src/banks\.ts$')
                   e2e=false
                   if [[ $api == true || $web == true ]]; then e2e=true; fi
@@ -91,7 +78,6 @@ jobs:
                   fi
                   printf 'api=%s\nweb=%s\nops=%s\ne2e=%s\ncorpus=%s\napi_image=%s\napi_main=%s\n' "$api" "$web" "$ops" "$e2e" "$corpus" "$api_image" "$api_main" | tee -a "$GITHUB_OUTPUT"
 
-    # Not gated: every change can touch a living doc, a path one names, or a workflow.
     docs:
         name: Docs check
         runs-on: ubuntu-latest
@@ -118,14 +104,12 @@ jobs:
               working-directory: apps/web
               run: npm ci --ignore-scripts
 
-            # Markdown takes Prettier's defaults with code blocks left alone; both apps' `*.md` overrides match it.
             - name: Check Markdown formatting
               run: git ls-files -z '*.md' | xargs -0 apps/web/node_modules/.bin/prettier --check --no-config --embedded-language-formatting=off
 
             - name: Test the copy check
               run: node --test .github/scripts/copy-lint.test.mjs
 
-            # Lint reads the apps' TypeScript; the email templates get the same copy checks here.
             - name: Check email copy
               run: node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs
 
@@ -133,7 +117,7 @@ jobs:
               run: node .github/scripts/check-repo.mjs
 
             # actionlint checks every workflow's expressions, job outputs, action inputs and, with
-            # the runner's shellcheck, its `run:` scripts. Pinned by version and checksum.
+            # the runner's shellcheck, its `run:` scripts.
             - name: Lint workflows
               env:
                   ACTIONLINT_VERSION: 1.7.12
@@ -146,9 +130,7 @@ jobs:
                   tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
                   "$RUNNER_TEMP/actionlint"
 
-    # Not gated: a key can be pasted into any file. Scans the commits this run adds (a PR's commits, or
-    # the commits a push to main brings) with gitleaks, pinned by version and checksum; `.gitleaks.toml`
-    # allows only synthetic test values. `--redact` keeps a found key out of the public log.
+    # gitleaks `--redact` keeps a found key out of the log.
     secret-scan:
         name: Secret scan
         runs-on: ubuntu-latest
@@ -170,8 +152,7 @@ jobs:
                   curl -fsSL -m 60 -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
                   echo "$GITLEAKS_SHA256  $archive" | sha256sum -c -
                   tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
-                  # A PR's merge commit has the base as its first parent; a push to main scans from the
-                  # previous main, or only its own commit when that is unknown (a new branch or a force push).
+                  # A PR's merge commit has the base as its first parent.
                   if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
                       range=HEAD^1..HEAD
                   elif [[ -n $BEFORE && ! $BEFORE =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
@@ -203,8 +184,6 @@ jobs:
                   docker compose -f ops/staging/tailscale.compose.yml config -q
                   ops/test-staging-compose.sh
 
-            # Offline: stub docker, curl, restic and mail (or the registry) in a temporary sandbox; no daemon,
-            # registry, repository or mail provider is used.
             - name: Test deploy and backup scripts
               run: |
                   ops/test-deploy.sh
@@ -298,9 +277,7 @@ jobs:
             - name: Run unit tests
               run: npm run test
 
-    # Reads wispmoney/wisp-import-corpus with a read-only deploy key. Fork and Dependabot PRs get no
-    # secret, so the job reports a skip there; any other run without the key fails. Every step after
-    # the two key checks runs only with the key. Its output is counts and failing file ids, never rows.
+    # Fork and Dependabot PRs get no secret.
     api-corpus-check:
         name: API real-file corpus
         runs-on: ubuntu-latest
@@ -400,7 +377,6 @@ jobs:
         env:
             IMAGE: ghcr.io/${{ github.repository_owner }}/api
             SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-            # Same-repo PRs and main pushes publish; fork and Dependabot PRs only build.
             PUSH: ${{ github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
         steps:
             - name: Checkout repository
@@ -431,8 +407,6 @@ jobs:
                       echo EOF
                   } >> "$GITHUB_OUTPUT"
 
-            # The Dockerfile runs the runtime smoke check, so a successful build is a smoke-tested image.
-            # An image that is not published is saved for this run's web E2E instead.
             - name: Build, smoke-test and publish image
               id: build
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -536,7 +510,6 @@ jobs:
             - name: Probe Nginx security headers
               run: bash scripts/wisp-web-security-headers-test.sh
 
-    # Runs whenever web E2E does: a slower API slows the signed-in pages too.
     lighthouse:
         name: Lighthouse
         timeout-minutes: 30
@@ -570,7 +543,6 @@ jobs:
                   ARCHIVE: ${{ runner.temp }}/api-image.tar
               run: ../../../.github/scripts/select-api-image.sh "$ARCHIVE"
 
-            # Start the services now and wait for them later, so they boot while Lighthouse installs and the image builds.
             - name: Start Docker E2E environment
               working-directory: apps/web
               env:
@@ -591,8 +563,6 @@ jobs:
               working-directory: .
               run: docker build --file apps/web/Dockerfile.production --tag wisp-web:lighthouse .
 
-            # The web image reaches the API as `api`, its name on the stack's network, and is served on the origin
-            # the stack's API accepts (WEB_BASE_URL).
             - name: Seed the stack and start the web image
               working-directory: apps/web
               env:
@@ -624,9 +594,6 @@ jobs:
                   include-hidden-files: true
                   if-no-files-found: ignore
 
-    # Web E2E runs whenever either app changed: against this run's API image when the API
-    # changed, otherwise against API main. An API-only change runs Chromium only; WebKit
-    # catches browser-engine differences, which only a web change can introduce.
     web-e2e-shards:
         name: Web E2E shard ${{ matrix.shard }}/${{ matrix.total }}
         timeout-minutes: 30
@@ -666,7 +633,6 @@ jobs:
                   ARCHIVE: ${{ runner.temp }}/api-image.tar
               run: ../../.github/scripts/select-api-image.sh "$ARCHIVE"
 
-            # Start the services now and wait for them later, so they boot while dependencies install.
             - name: Start Docker E2E environment
               env:
                   WISP_API_E2E_IMAGE: ${{ steps.api-image.outputs.image }}
@@ -683,7 +649,7 @@ jobs:
               run: npm ci
 
             # The official image ships the browsers and their system packages for this exact
-            # Playwright version, so no shard installs them from Ubuntu mirrors.
+            # Playwright version.
             - name: Pull Playwright image
               id: playwright
               run: |
@@ -700,9 +666,6 @@ jobs:
                   docker compose -f docker-compose.e2e.yml up -d --wait
                   npm run db:seed:e2e
 
-            # Runs in the Playwright image on the host network, so the app, the API and Mailpit
-            # keep their localhost origins. The job's Node is mounted in, so the build and the
-            # runner use the version the app requires rather than the image's own.
             - name: Run E2E tests
               env:
                   PLAYWRIGHT_IMAGE: ${{ steps.playwright.outputs.image }}
@@ -769,7 +732,7 @@ jobs:
                   PLAYWRIGHT_JSON_OUTPUT_NAME: merged-report.json
               run: npx playwright merge-reports --reporter=html,json ./all-blob-reports
 
-            # Retries keep the job green when a test fails and then passes, so list those tests where they are seen.
+            # Playwright retries keep the job green when a test fails and then passes.
             - name: List flaky tests
               continue-on-error: true
               run: |
@@ -803,7 +766,6 @@ jobs:
             IMAGE: ghcr.io/${{ github.repository_owner }}/web
             SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
             HAS_BUGSINK_TOKEN: ${{ secrets.BUGSINK_AUTH_TOKEN != '' }}
-            # Same-repo PRs and main pushes publish; fork and Dependabot PRs only build.
             PUSH: ${{ github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
         steps:
             - name: Checkout repository
@@ -848,8 +810,7 @@ jobs:
                       org.opencontainers.image.source=https://github.com/${{ github.repository }}
                       org.opencontainers.image.revision=${{ env.SOURCE_SHA }}
 
-            # The builder stage comes from the cache the image build just filled. Fork and Dependabot PRs get no secret
-            # and upload nothing.
+            # Fork and Dependabot PRs get no secret.
             - name: Build stage with the source maps
               if: env.HAS_BUGSINK_TOKEN == 'true'
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -874,7 +835,6 @@ jobs:
                       --org wisp --project web --release "$SOURCE_SHA" /sourcemaps
 
     ci:
-        # The only required check. Skipped jobs are fine; a failed or cancelled one fails CI.
         name: CI
         runs-on: ubuntu-latest
         needs:
@@ -905,7 +865,6 @@ jobs:
             WEB_CHANGED: ${{ needs.changes.outputs.web }}
             OWNER: ${{ github.repository_owner }}
         steps:
-            # Full history, so the commit each `:main` image was built from can be compared with this one.
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
               with:
@@ -922,9 +881,6 @@ jobs:
                   username: ${{ github.actor }}
                   password: ${{ secrets.GITHUB_TOKEN }}
 
-            # Retag the tested images without rebuilding, so what is released is exactly what was tested.
-            # Only apps this commit changed are retagged; API first, so web never moves ahead of it.
-            # Each app's `:main` moves only forward (.github/scripts/move-tag.sh).
             - name: Tag tested images as main
               run: |
                   set -euo pipefail

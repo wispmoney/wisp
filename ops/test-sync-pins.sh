@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Offline tests for sync-pins.sh: each case runs the script against copies of this checkout's
-# production Compose files in a temporary sandbox. A stub `curl` serves the candidate files from
-# "main" and the digests a fake Docker Hub returns; stub `git` and `systemctl` must not be called.
-# Nothing reaches the network or the installed Compose files.
-#
-#   ops/test-sync-pins.sh
 set -Eeuo pipefail
 
 OPS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
@@ -16,7 +10,6 @@ failures=0
 SB=''
 
 digest() { printf 'sha256:%s' "$(printf '%s' "$1" | sha256sum | cut -c1-64)"; }
-# The pinned image line of a service in this checkout's Compose file, e.g. postgres:17.11@sha256:...
 current_pin() { sed -nE "s|^ +image: ($1:[^@]+@sha256:[0-9a-f]{64})\$|\1|p" "$OPS_DIR/$2"; }
 
 new_sandbox() {
@@ -28,7 +21,6 @@ new_sandbox() {
     : >"$SB/events.log"
     cat >"$SB/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-# Serves $FAKE/main/<path> for the source URL and digests from $FAKE/registry ("repo:tag digest").
 set -euo pipefail
 output='' url=''
 while (($#)); do
@@ -66,12 +58,10 @@ EOF
     chmod +x "$SB/bin/"*
 }
 
-# Usage: on_main <file> <old pin> <new pin>: the candidate file on main moves that pin.
 on_main() {
     sed -i "s|image: $2\$|image: $3|" "$SB/main/ops/$1"
     grep -qxF "    image: $3" "$SB/main/ops/$1" || fail "could not move $2 in $1"
 }
-# Usage: serve <repo:tag> <digest>: the fake Docker Hub serves that digest for the tag.
 serve() { echo "$1 $2" >>"$SB/registry"; }
 
 sync_pins() {
@@ -85,7 +75,6 @@ fail() {
     echo "  FAIL: $*" >&2
     echo "  --- sync-pins output ---" >&2
     sed 's/^/  | /' "$SB/out" >&2 2>/dev/null || true
-    # Each case runs in its own subshell, so this ends only the failing case.
     exit 1
 }
 expect_status() { [[ $status == "$1" ]] || fail "exit status $status, expected $1"; }
@@ -94,7 +83,6 @@ expect_installed() { cmp -s "$SB/etc/$1" "$2" || fail "installed $1 differs from
 expect_untouched() { expect_installed "$1" "$OPS_DIR/$1"; }
 expect_no_calls() { ! grep -qE '^(git|systemctl) ' "$SB/events.log" || fail "unexpected call: $(grep -E '^(git|systemctl) ' "$SB/events.log")"; }
 
-# Usage: expect_refused <file>: the run alerts once, leaves the file alone and stays quiet on the next run.
 expect_refused() {
     sync_pins
     expect_status 1
@@ -113,7 +101,6 @@ test_forward_bump_is_applied() {
     postgres=$(current_pin postgres production.compose.yml)
     caddy=$(current_pin caddy production.compose.yml)
     [[ -n $postgres && -n $caddy ]] || fail 'could not read the current pins'
-    # A higher version of PostgreSQL, and a rebuild of the same Caddy tag.
     on_main production.compose.yml "$postgres" "postgres:17.99@$(digest postgres-17.99)"
     serve library/postgres:17.99 "$(digest postgres-17.99)"
     on_main production.compose.yml "$caddy" "${caddy%@*}@$(digest caddy-rebuild)"

@@ -1,12 +1,10 @@
 name: wisp-production
 
-# Every service drops all capabilities and cannot gain privileges; see "Container privileges" in ops/README.md.
 x-no-new-privileges: &no-new-privileges
   security_opt:
     - no-new-privileges:true
 
-# Every service logs to the host journal, which keeps 30 days (journald/wisp.conf); web's access log holds client IP
-# addresses. `docker logs` still reads it. See "Logs" in ops/README.md.
+# Docker's journald log driver still serves `docker logs`.
 x-journald: &journald
   logging:
     driver: journald
@@ -38,8 +36,6 @@ services:
     <<: [*no-new-privileges, *journald]
     cap_drop: [ALL]
     cap_add: [CHOWN, SETGID, SETUID]
-    # wisp_readonly reads banking:* keys and lists or counts key names; it cannot write, run scripts
-    # or read sessions. See "Read-only Redis access" in ops/README.md.
     command:
       [
         'redis-server',
@@ -65,8 +61,7 @@ services:
   api:
     image: ${WISP_API_IMAGE:?WISP_API_IMAGE must be set}
     restart: unless-stopped
-    # A uid of its own, set here by number so an image cannot choose root or the host user's uid (1000).
-    # The banking key grants it access; see "Container privileges" in ops/README.md.
+    # Set by number, so an image cannot map it to root or the host user's uid (1000).
     user: '10001:10001'
     <<: [*no-new-privileges, *journald]
     cap_drop: [ALL]
@@ -76,7 +71,7 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       REDIS_URL: redis://redis:6379
-      # Scaleway Transactional Email; user and password (project ID, API secret key) are in the env file.
+      # Scaleway Transactional Email: the SMTP user is the project ID, the password an API secret key.
       EMAIL_HOST: smtp.tem.scaleway.com
       EMAIL_PORT: '587'
       EMAIL_SECURE: 'false'
@@ -128,7 +123,6 @@ services:
       retries: 5
       start_period: 5s
 
-  # The public entry: HTTPS for the names in ops/Caddyfile.
   caddy:
     image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
     restart: unless-stopped
@@ -147,7 +141,6 @@ services:
       - wisp_production_caddy_config:/config
     networks:
       proxy:
-        # Web's Nginx trusts X-Forwarded-For only from this address.
         ipv4_address: 10.213.47.2
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/']
@@ -161,8 +154,6 @@ networks:
   frontend:
     internal: true
   ingress: {}
-  # Joins web and Caddy. The fixed subnet gives Caddy a static address outside the dynamic range,
-  # the only address web's Nginx trusts for X-Forwarded-For.
   proxy:
     ipam:
       config:

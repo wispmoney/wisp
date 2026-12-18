@@ -1,5 +1,3 @@
-# Installed by `sudo ops/install.sh production`, which fills in @USER@ and @HOME@.
-# Restic settings come from /etc/wisp/backup.env (see "Backups" in ops/README.md).
 [Unit]
 Description=Wisp production database backup to the off-site restic repository
 OnFailure=wisp-failure-email@%n.service

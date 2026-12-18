@@ -1,6 +1,3 @@
-// Fails the web build when the JavaScript a first visit loads before the app can start (the entry
-// script and the chunks index.html preloads with it) is over the budget, Brotli-compressed.
-// Usage: node scripts/check-entry-size.mjs [dist]
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {brotliCompressSync} from 'node:zlib';
