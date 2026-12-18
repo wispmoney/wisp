@@ -2,11 +2,13 @@ import sharp, {OutputInfo} from 'sharp';
 
 import {resizeMask} from './mask-resample';
 
+// docs/merchant-logos.md, "Serving": what each mask version adds.
 export const MERCHANT_LOGO_MASK_VERSIONS = ['mask-v1', 'mask-v2', 'mask-v3'] as const;
 export type MerchantLogoMaskVersion = (typeof MERCHANT_LOGO_MASK_VERSIONS)[number];
 export const MERCHANT_LOGO_MASK_VERSION: MerchantLogoMaskVersion = 'mask-v3';
 const SIZE = 128;
 const MARK_SIZE = 104;
+const MIN_RING_WINDOW_ROUNDNESS = 0.96;
 type Colour = [number, number, number];
 const clip = (value: number) => Math.max(0, Math.min(255, value));
 
@@ -159,7 +161,7 @@ function isRingWindow(
 		disc += Number(inside);
 		if (inside && !outer[i] && !outside[i]) inter++;
 	}
-	return inter / (area + disc - inter) >= 0.96;
+	return inter / (area + disc - inter) >= MIN_RING_WINDOW_ROUNDNESS;
 }
 
 function isOpenMark(

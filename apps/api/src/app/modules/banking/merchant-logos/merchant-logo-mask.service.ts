@@ -8,6 +8,7 @@ import {MERCHANT_LOGO_NOT_FOUND} from '../api/constants/banking-messages.constan
 import {LogoCache} from '../logo-cache';
 import {MERCHANT_LOGO_MASK_VERSION, MerchantLogoMaskVersion, createMerchantLogoMask} from './merchant-logo-mask';
 
+// docs/merchant-logos.md, "Serving": the route checks the logo's owner before any mask lookup.
 @Injectable()
 export class MerchantLogoMaskService {
 	private readonly cache: LogoCache;

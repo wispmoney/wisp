@@ -86,6 +86,10 @@ function failedFetchStatus(
 	return exhausted ? MISSING : PENDING;
 }
 
+function oneAccountPerCall(merchants: Merchant[]): Merchant[] {
+	return merchants.filter(({accountId}) => accountId === merchants[0]?.accountId);
+}
+
 function logoPath(id: string, version: string): string {
 	return `/merchant-logos/${id}/${version}`;
 }
@@ -163,7 +167,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			where: {id: ids, status: PENDING, retryAfter: Or(IsNull(), LessThanOrEqual(new Date()))},
 			order: {id: 'ASC'},
 		});
-		const merchants = found.filter(({accountId}) => accountId === found[0]?.accountId);
+		const merchants = oneAccountPerCall(found);
 		if (merchants.length > 0 && (await this.aiLimits.freePoolStopped(merchants[0].accountId))) return;
 		const byId = new Map(merchants.map((merchant) => [merchant.id, merchant]));
 		const inputs: MerchantIdentificationInput[] = [];

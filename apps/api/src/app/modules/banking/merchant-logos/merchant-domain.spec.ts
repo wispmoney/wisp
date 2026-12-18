@@ -25,7 +25,10 @@ describe('toMerchantDomain', () => {
 		['Example.com'],
 		['example.com.'],
 		['192.0.2.1'],
-	])('rejects %s', (domain) => {
-		expect(toMerchantDomain(domain)).toBeNull();
-	});
+	])(
+		'refuses anything else, as a longer or deeper hostname could carry other merchant names to a name server: %s',
+		(domain) => {
+			expect(toMerchantDomain(domain)).toBeNull();
+		},
+	);
 });
