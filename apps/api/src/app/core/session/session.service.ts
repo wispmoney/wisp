@@ -103,6 +103,7 @@ export class SessionService {
 		return await this._deleteEndedSessions(accountId);
 	}
 
+	// docs/auth-and-sessions.md, "Bearer tokens and sessions": which sessions this ends.
 	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null) {
 		await this.redisClient.eval(
 			ADVANCE_GENERATION_SCRIPT,
@@ -114,6 +115,7 @@ export class SessionService {
 		);
 	}
 
+	// docs/auth-and-sessions.md, "Bearer tokens and sessions": read before the credential check.
 	async readGeneration(accountId: Account['id'] | undefined): Promise<number> {
 		const key = this._generationKey(accountId ?? 'unknown');
 		return Number((await this.redisClient.hget(key, 'generation')) ?? 0);
