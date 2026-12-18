@@ -3,19 +3,25 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
+const LABEL_ALIGN = {
+  primary: 'justify-items-center',
+  soft: 'justify-items-start',
+  text: 'justify-items-start',
+} as const;
+
 const VARIANTS = {
   primary: cn(
     'flex min-h-input w-full justify-center gap-2.5 rounded-action bg-action px-4 text-center text-button text-on-action',
-    'enabled:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
+    'enabled:not-aria-disabled:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
   ),
   soft: cn(
     'min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
-    'wide:border wide:border-rule wide:bg-paper wide:enabled:hover:text-action',
+    'wide:border wide:border-rule wide:bg-paper wide:enabled:not-aria-disabled:hover:text-action',
     'disabled:opacity-50 [&_svg]:size-soft-glyph',
   ),
   text: cn(
     '-mx-3 min-h-link gap-link-gap rounded-focus px-3 text-link text-action',
-    'underline-offset-3 enabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
+    'underline-offset-3 enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
   ),
 } as const;
 
@@ -62,7 +68,7 @@ export function Button({
       {...props}
     >
       {busy && icon ? spinner : icon}
-      <span className='grid min-w-0 place-items-center'>
+      <span className={cn('relative grid min-w-0 items-center', LABEL_ALIGN[variant])}>
         <span
           aria-hidden={(busy && busyLabel !== undefined) || undefined}
           className={cn(STACKED, busy && (busyLabel !== undefined || !icon) && 'opacity-0')}
@@ -70,14 +76,15 @@ export function Button({
           {children}
         </span>
         {busyLabel !== undefined && (
-          <span
-            aria-hidden={!busy || undefined}
-            className={cn(STACKED, !(busy && icon) && 'opacity-0')}
-          >
+          <span aria-hidden={!busy || undefined} className={cn(STACKED, !busy && 'opacity-0')}>
             {busyLabel}
           </span>
         )}
-        {busy && !icon && <span className={STACKED}>{spinner}</span>}
+        {busy && !icon && busyLabel === undefined && (
+          <span className={cn('absolute inset-0 grid items-center', LABEL_ALIGN[variant])}>
+            {spinner}
+          </span>
+        )}
       </span>
       {trailingIcon}
     </button>

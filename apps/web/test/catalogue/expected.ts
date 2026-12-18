@@ -20,6 +20,7 @@ export type Measured = Partial<{
   opacity: string;
   scale: string;
   filter: string;
+  justifyItems: string;
   textDecorationLine: string;
 }>;
 
@@ -244,7 +245,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS.both, ...OWN_CORNER.both},
       wide: {...FOCUS.wide, ...OWN_CORNER.wide},
     },
-    {sample: 'primary-busy-press', both: {scale: 'none', opacity: '1'}},
+    {sample: 'primary-busy-press', both: {scale: 'none', opacity: '1', filter: 'none'}},
     {sample: 'primary-busy', part: 'svg', both: {width: 18, height: 18}},
   ],
   'Soft button': [
@@ -306,6 +307,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {...FOCUS.wide, borderRadius: '6px'},
     },
     {sample: 'text-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
+    {sample: 'text-busy', part: ':scope > span > span:last-child', both: {justifyItems: 'start'}},
+    {sample: 'text-busy-label', part: ':scope > span > span:first-child', both: {opacity: '0'}},
+    {sample: 'text-busy-label', part: ':scope > span > span:nth-child(2)', both: {opacity: '1'}},
   ],
   'Icon button': [
     {
@@ -323,7 +327,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ),
     },
     {sample: 'icon', part: 'svg', both: {width: 21, height: 21}, wide: {width: 18, height: 18}},
-    {sample: 'icon-hover', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'icon-hover', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
     {
       sample: 'icon-focus',
       part: '::after',
@@ -395,6 +399,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 37.89},
     },
     {sample: 'row-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {sample: 'row-focus', part: '::before', ...FOCUS, both: {...FOCUS.both, borderRadius: '11px'}},
+    {sample: 'row-disabled', both: {opacity: '0.5'}},
+    {
+      sample: 'row-disabled',
+      part: '::before',
+      ...paint('backgroundColor', {
+        light: 'transparent',
+        dark: 'transparent',
+        lightWide: 'transparent',
+        darkWide: 'transparent',
+      }),
+    },
     {sample: 'row-selected', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {
       sample: 'row-selected-hover',
@@ -469,10 +485,3 @@ export const RING_TRACES_FILL: [fill: string, ring: string][] = [
   ['primary', 'primary-focus'],
   ['soft', 'soft-focus'],
 ];
-
-export const TOUCH_KEEPS_WIDE_HEIGHT: Record<string, number> = {
-  primary: 40,
-  soft: 36,
-  icon: 36,
-  text: 34,
-};

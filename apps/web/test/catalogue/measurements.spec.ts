@@ -10,7 +10,6 @@ import {
   RING_TRACES_FILL,
   ROW_FILL,
   TEXT_STYLES,
-  TOUCH_KEEPS_WIDE_HEIGHT,
 } from './expected';
 
 // Still frames: a spinning icon's box changes size as it turns.
@@ -232,21 +231,25 @@ type Hit = {
   bottom: number;
   shrunkByPress: boolean;
   clippedBy?: string;
+  missedAt: string[];
 };
 
-// A positioned ::before or ::after takes presses for its element.
+// A positioned ::before or ::after takes presses for its element, placed from its padding box.
 async function hitAreas(page: Page) {
   return page.locator('button, a').evaluateAll((controls) =>
     controls.map((control): Hit => {
+      control.scrollIntoView({block: 'center'});
       const box = control.getBoundingClientRect();
       const hit = {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
       for (const pseudo of ['::before', '::after']) {
         const style = getComputedStyle(control, pseudo);
         if (style.content === 'none' || style.position !== 'absolute') continue;
-        hit.left = Math.min(hit.left, box.left + parseFloat(style.left));
-        hit.right = Math.max(hit.right, box.right - parseFloat(style.right));
-        hit.top = Math.min(hit.top, box.top + parseFloat(style.top));
-        hit.bottom = Math.max(hit.bottom, box.bottom - parseFloat(style.bottom));
+        const left = box.left + control.clientLeft;
+        const top = box.top + control.clientTop;
+        hit.left = Math.min(hit.left, left + parseFloat(style.left));
+        hit.right = Math.max(hit.right, left + control.clientWidth - parseFloat(style.right));
+        hit.top = Math.min(hit.top, top + parseFloat(style.top));
+        hit.bottom = Math.max(hit.bottom, top + control.clientHeight - parseFloat(style.bottom));
       }
       let clippedBy: string | undefined;
       if (hit.left < 0 || hit.right > document.documentElement.clientWidth)
@@ -267,14 +270,41 @@ async function hitAreas(page: Page) {
         )
           clippedBy = parent.tagName;
       }
+      const shrunkByPress = control.matches('[data-force~="press"]');
+      const middle = {x: (hit.left + hit.right) / 2, y: (hit.top + hit.bottom) / 2};
+      const edges = {
+        top: [middle.x, hit.top + 1],
+        bottom: [middle.x, hit.bottom - 1],
+        left: [hit.left + 1, middle.y],
+        right: [hit.right - 1, middle.y],
+      };
+      const missedAt = shrunkByPress
+        ? []
+        : Object.entries(edges)
+            .filter(([, [x, y]]) => !control.contains(document.elementFromPoint(x, y)))
+            .map(([edge]) => edge);
       const name =
         control.dataset.sample ??
         control.getAttribute('aria-label') ??
         control.textContent?.trim().slice(0, 30) ??
         '';
-      return {name, ...hit, shrunkByPress: control.matches('[data-force~="press"]'), clippedBy};
+      return {
+        name,
+        left: hit.left + scrollX,
+        right: hit.right + scrollX,
+        top: hit.top + scrollY,
+        bottom: hit.bottom + scrollY,
+        shrunkByPress,
+        clippedBy,
+        missedAt,
+      };
     }),
   );
+}
+
+async function openCatalogue(page: Page) {
+  await page.goto('/catalogue.html');
+  await expect(page.locator('[data-sample="row-long"]')).toBeVisible();
 }
 
 const overlaps = (a: Hit, b: Hit) =>
@@ -288,7 +318,7 @@ for (const width of [320, 390, 1280]) {
     test('every control takes presses across 44 px, without overlap or clipping', async ({
       page,
     }) => {
-      await page.goto('/catalogue.html');
+      await openCatalogue(page);
       const hits = await hitAreas(page);
       expect(hits.length).toBeGreaterThan(40);
       const small = hits.filter(
@@ -305,11 +335,37 @@ for (const width of [320, 390, 1280]) {
           .map((other) => `${hit.name} × ${other.name}`),
       );
       expect(crossing).toEqual([]);
-      if (width < 1000) return;
-      for (const [sample, height] of Object.entries(TOUCH_KEEPS_WIDE_HEIGHT)) {
-        const box = (await page.locator(`[data-sample="${sample}"]`).boundingBox())!;
-        expect(box.height, `${sample} draws ${height} px`).toBeCloseTo(height, 1);
-      }
+      expect(
+        hits
+          .filter((hit) => hit.missedAt.length)
+          .map((hit) => `${hit.name}: ${hit.missedAt.join(', ')}`),
+      ).toEqual([]);
+    });
+
+    test('every control is drawn the same size and place as with a mouse', async ({
+      page,
+      browser,
+    }) => {
+      const mouse = await browser.newPage({
+        viewport: {width, height: 900},
+        baseURL: test.info().project.use.baseURL,
+        hasTouch: false,
+        isMobile: false,
+      });
+      const drawn = (on: Page) =>
+        on.locator('button, a').evaluateAll((controls) =>
+          controls.map((control) => {
+            const box = control.getBoundingClientRect();
+            const top = box.top + window.scrollY;
+            return `${control.textContent?.trim().slice(0, 20)} ${box.left},${top} ${box.width}×${box.height}`;
+          }),
+        );
+      await openCatalogue(page);
+      await openCatalogue(mouse);
+      const onTouch = await drawn(page);
+      expect(onTouch.length).toBeGreaterThan(40);
+      expect(onTouch).toEqual(await drawn(mouse));
+      await mouse.close();
     });
   });
 }

@@ -19,7 +19,7 @@ A phone is the first design, not a small desktop. It is held in one hand, often 
 - **Neutrals** are near-white and near-black with a trace of warmth. Depth comes from small steps between page, surface and overlay.
 - **Mulberry** means "you can act on this" or "this is where you are". It is never decoration, so people learn to trust it.
 - **Both themes are finished designs.** Each is tuned on its own; dark is not light inverted.
-- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus sign. Amber and red are for problems.
+- **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon. Incoming money has a plus sign. Problems and destructive actions use the negative colour; the spending colour never marks a problem.
 - **Categories** keep one colour and icon everywhere. A merchant's logo may replace the icon, never the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, with its contrast checked.
@@ -37,7 +37,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Corners are rounder on phones, where things are pressed by a thumb, and tighter on desktop.
 - Shadow belongs to what truly floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Layout changes once, at 1000 px. Target size follows the input device: on a touch screen every control takes presses across at least 44 px while drawn at its usual size, and its focus ring traces the area that responds.
+- Layout changes once, at 1000 px. On a touch screen every control takes presses across 44 px or more, drawn at its usual size; its focus ring traces that area.
 
 ## Finding your way
 

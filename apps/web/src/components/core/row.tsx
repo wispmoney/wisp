@@ -28,7 +28,7 @@ export function Row({
       aria-current={selected || undefined}
       className={cn(
         'grid min-h-row w-full grid-cols-[minmax(0,1fr)_max-content] items-center gap-row-gap',
-        'row-surface cursor-pointer text-left font-text text-row text-ink tabular-nums',
+        'row-surface cursor-pointer text-left font-text text-row text-ink tabular-nums disabled:cursor-default disabled:opacity-50',
         className,
       )}
       {...props}

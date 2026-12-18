@@ -354,11 +354,15 @@
 
 @utility hit-area {
   position: relative;
+  isolation: isolate;
   &::after {
     content: '';
     position: absolute;
     inset: 0;
+    z-index: -1;
     border-radius: inherit;
+    background-color: var(--hit-fill, transparent);
+    transition: background-color var(--transition-duration-press);
   }
   @media (pointer: coarse) {
     &::after {
@@ -371,6 +375,14 @@
   &:focus-visible::after {
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
+  }
+}
+
+@utility hover-fill {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
+      --hit-fill: var(--color-row-hover);
+    }
   }
 }
 
@@ -421,12 +433,12 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }
-  &:active,
+  &:active:enabled,
   &[aria-current='true'] {
     --row-fill: var(--color-row-selected);
   }
   @media (hover: hover) and (pointer: fine) {
-    &:hover {
+    &:hover:enabled {
       --row-fill: var(--color-row-hover);
     }
     &[aria-current='true']:hover {

@@ -295,8 +295,8 @@ export function Catalogue() {
               </Button>
             </form>
           </Specimen>
-          <Specimen state='Waiting, pressed'>
-            <Button data-sample='primary-busy-press' data-force='press' busy>
+          <Specimen state='Waiting, pointed at and pressed'>
+            <Button data-sample='primary-busy-press' data-force='hover press' busy>
               Saving…
             </Button>
           </Specimen>
@@ -385,6 +385,11 @@ export function Catalogue() {
           <Specimen state='Waiting'>
             <Button data-sample='text-busy' busy variant='text'>
               Loading more
+            </Button>
+          </Specimen>
+          <Specimen state='Waiting, with a label'>
+            <Button data-sample='text-busy-label' busy busyLabel='Loading…' variant='text'>
+              Load more
             </Button>
           </Specimen>
           <Specimen state='With icon'>
@@ -503,6 +508,17 @@ export function Catalogue() {
             <Row
               data-sample='row-press'
               data-force='press'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Disabled'>
+            <Row
+              data-sample='row-disabled'
+              disabled
+              data-force='hover'
               leading={<Mark icon={<ShoppingBasket />} />}
               title='Example Shop'
               detail='Groceries · 18 Jun'
