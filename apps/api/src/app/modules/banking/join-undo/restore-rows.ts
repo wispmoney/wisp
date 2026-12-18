@@ -39,6 +39,7 @@ export async function restoreRows(
 	);
 }
 
-export function whileTransactionExistsSql(column: string): string {
-	return `CASE WHEN ${column} IN (SELECT "id" FROM "bank_transactions") THEN ${column} END`;
+export function whileTransactionExistsSql(column: string, alsoIds?: string): string {
+	const also = alsoIds ? ` OR ${column} IN (${alsoIds})` : '';
+	return `CASE WHEN ${column} IN (SELECT "id" FROM "bank_transactions")${also} THEN ${column} END`;
 }

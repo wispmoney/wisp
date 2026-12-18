@@ -412,6 +412,25 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		return {bankAccountIds: [...bankAccountIds], importIds, imports, rows};
 	}
 
+	async fingerprintAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		{bankAccountIds, importIds}: AccountRecordsCopy,
+	): Promise<string> {
+		const [{fingerprint}] = await manager.query<Array<{fingerprint: string}>>(
+			`SELECT md5(COALESCE((
+				SELECT string_agg(to_jsonb(bank_import)::text, '|' ORDER BY bank_import."id") FROM "bank_imports" bank_import
+				WHERE bank_import."id" = ANY($1::uuid[]) AND bank_import."accountId" = $3
+			), '') || '#' || COALESCE((
+				SELECT string_agg(to_jsonb(kept)::text, '|' ORDER BY kept."id") FROM "bank_import_doubtful_rows" kept
+				JOIN "bank_imports" bank_import ON bank_import."id" = kept."importId"
+				WHERE kept."bankAccountId" = ANY($2::uuid[]) AND bank_import."accountId" = $3
+			), '')) AS "fingerprint"`,
+			[importIds, bankAccountIds, ownerId],
+		);
+		return fingerprint;
+	}
+
 	async restoreAccountRecords(
 		manager: EntityManager,
 		ownerId: Account['id'],

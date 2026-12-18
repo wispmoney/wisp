@@ -15,6 +15,9 @@ export type Correction =
 /** How long the owner's newest correction can be undone. */
 export const UNDO_WINDOW_MS = 60 * 60 * 1000;
 
+/** How long an undo reference that can't be used any more is still answered with the reason. */
+export const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
+
 /** Whether the owner can still undo this correction at `now`. */
 export function canBeUndone({restored, replacedAt, createdAt}: CorrectionUndo, now: Date): boolean {
 	return restored === null && replacedAt === null && createdAt.getTime() + UNDO_WINDOW_MS > now.getTime();

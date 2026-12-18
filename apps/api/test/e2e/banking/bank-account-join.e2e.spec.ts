@@ -740,9 +740,65 @@ describe('Joining imported accounts into synced ones', () => {
 		expect(refused.body).toEqual({
 			statusCode: 410,
 			code: 'undo_changed',
-			message: "This account's transactions changed since the join, so it can't be undone.",
+			message: "This account or its imports changed since the join, so it can't be undone.",
 		});
 		expect(await stateOf(joined.owner.id)).toEqual(changed);
+	});
+
+	it('undoes joins of accounts from one statement newest first, refusing the older one while the newer stands', async () => {
+		const {owner, agent} = await createOwner();
+		const statements = (
+			await drop(
+				agent,
+				Buffer.from(
+					camt053([
+						{
+							iban: EXAMPLE_IBAN,
+							sequence: '1',
+							entries: [debit('10.00', '2026-02-10', 'Example Bakery', 'R-A')],
+						},
+						{
+							iban: OTHER_EXAMPLE_IBAN,
+							sequence: '1',
+							entries: [debit('20.00', '2026-02-11', 'Example Market', 'R-B')],
+						},
+					]),
+				),
+			)
+		).body as BankImportSummary;
+		const byIban = await fixtures.bankAccounts.findBy({id: In(statements.accounts.map(({id}) => id))});
+		const exampleId = byIban.find(({iban}) => iban === EXAMPLE_IBAN)!.id;
+		const otherId = byIban.find(({iban}) => iban === OTHER_EXAMPLE_IBAN)!.id;
+		const bank = await fixtures.createConnection(owner);
+		const [exampleSynced, otherSynced] = await fixtures.createBankAccounts(bank, [
+			{iban: EXAMPLE_IBAN},
+			{iban: OTHER_EXAMPLE_IBAN},
+		]);
+		const beforeJoin = await stateOf(owner.id);
+		await agent
+			.post(JOIN)
+			.set('Origin', ORIGIN)
+			.send({
+				join: [
+					{importedAccountId: exampleId, syncedAccountId: exampleSynced.id},
+					{importedAccountId: otherId, syncedAccountId: otherSynced.id},
+				],
+				keepApart: [],
+			})
+			.expect(204);
+		const older = (await accountOf(agent, exampleSynced.id)).joinUndo!;
+		const newer = (await accountOf(agent, otherSynced.id)).joinUndo!;
+		const joined = await stateOf(owner.id);
+
+		const refused = await agent.post(undoPath(older.undoId)).set('Origin', ORIGIN).expect(410);
+		expect(refused.body).toMatchObject({code: 'undo_changed'});
+		expect(await stateOf(owner.id)).toEqual(joined);
+		await agent.post(undoPath(newer.undoId)).set('Origin', ORIGIN).expect(204);
+		await agent.post(undoPath(older.undoId)).set('Origin', ORIGIN).expect(204);
+
+		const undone = await stateOf(owner.id);
+		expect({...undone, bank_account_kept_apart: []}).toEqual(beforeJoin);
+		expect(undone.bank_account_kept_apart).toHaveLength(2);
 	});
 
 	it('answers another owner’s join undo with 404, says after the hour that it is too late, forgets the copy, and deletes it with the Wisp account', async () => {

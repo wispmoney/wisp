@@ -132,6 +132,12 @@ export interface ImportedRowRecords {
 		bankAccountIds: readonly BankAccount['id'][],
 	): Promise<AccountRecordsCopy>;
 	/** The caller locked the import records (`lockImports`) and put the accounts and their rows back first. */
+	/** A hash of the copied import records and the copied accounts' kept rows as they are now. */
+	fingerprintAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		copy: AccountRecordsCopy,
+	): Promise<string>;
 	restoreAccountRecords(
 		manager: EntityManager,
 		ownerId: Account['id'],

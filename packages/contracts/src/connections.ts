@@ -145,7 +145,7 @@ export type BankAccountJoinUndo = {undoId: string; importedAccountId: string; un
 
 /**
  * Why a join can't be undone (410): its hour has passed (`undo_expired`), or a sync, an edit or an import changed the
- * joined account's transactions since (`undo_changed`). Nothing was changed.
+ * joined account's transactions since, or anything changed its imports (`undo_changed`). Nothing was changed.
  */
 export const BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES = ['undo_expired', 'undo_changed'] as const;
 export type BankAccountJoinUndoErrorCode = (typeof BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES)[number];
