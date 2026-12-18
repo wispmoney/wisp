@@ -224,7 +224,6 @@ export function expectedDatesThrough(entry: UndatedRecurringSeries, until: strin
 	return datesFromNext(entry, Number(entry.nextExpectedDate.slice(8, 10)), entry.nextExpectedDate, until);
 }
 
-/** The days a series expects a payment from `from` through `to`, from its next one on, a calendar rhythm on its own day. */
 export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string, to: string): string[] {
 	const anchorDay = entry.anchorDay ?? Number(entry.nextExpectedDate.slice(8, 10));
 	return datesFromNext(entry, anchorDay, from, to);

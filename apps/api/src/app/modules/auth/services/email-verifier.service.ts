@@ -209,7 +209,6 @@ export class EmailVerifierService {
 				throw new BadRequestException(EMAIL_INVALID_TOKEN);
 			}
 
-			// On the lock's own connection: requests waiting on this lock hold the others.
 			if (await this.accountService.emailExists(newEmail, repository)) {
 				throw new BadRequestException(EMAIL_INVALID_TOKEN);
 			}
@@ -252,7 +251,6 @@ export class EmailVerifierService {
 		return {pending: {email: pending.email, expiresAt: new Date(Date.now() + expiresInMs).toISOString()}};
 	}
 
-	/** Under the account lock: a confirmation that already checked the link commits before the cancel answers. */
 	async cancelEmailChange(accountId: Account['id']): Promise<void> {
 		await this.accountService.withLockedAccount(accountId, async () => {
 			await this.redisClient.del(emailChangeKey(this.REDIS_KEY, accountId));

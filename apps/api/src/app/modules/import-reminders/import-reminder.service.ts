@@ -76,20 +76,13 @@ function accountName(row: DueRow): string {
 	return 'your imported account';
 }
 
-/**
- * The last run on `date` on the owner's clock. The job runs at `SEND_MINUTE` past each UTC hour, so in a zone offset
- * by part of an hour it is not at 23:05. Every zone's day has ended by noon UTC the next day.
- */
+/** Every time zone's day has ended by noon UTC the next day. */
 function lastRunOn(date: string, timeZone: string): number {
 	let run = Date.parse(`${date}T12:00:00Z`) + DAY_MS + SEND_MINUTE * 60 * 1000;
 	while (dateInTimeZone(new Date(run), timeZone) > date) run -= HOUR_MS;
 	return run;
 }
 
-/**
- * The first reminder day from today on the owner's clock on which `sendDue` emails: one with an hourly run still to come
- * after the recent-import pause ends, and not one it already emailed on. Days run from 1 to 28, so every month has one.
- */
 function nextEmailDate(
 	{
 		day,
