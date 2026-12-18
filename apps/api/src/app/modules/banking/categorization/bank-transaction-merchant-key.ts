@@ -36,6 +36,7 @@ const ENTITY_WORD_PATTERN = new RegExp(`[\\s,]+${ENTITY_WORDS}$`, 'i');
 const TRUNCATED_LEGAL_FORM_PATTERN = new RegExp(`[\\s,]+${ENTITY_WORDS}\\s+[bglns]\\.?$`, 'i');
 const TRAILING_SEPARATOR_PATTERN = /[\s,;]+$/;
 
+// docs/categorization.md, "Merchant identity": changing the stored key.
 export function getBankTransactionMerchantKey(transaction: MerchantKeyTransaction): string | null {
 	const description = normalizeBankTransactionText(transaction.description);
 	const entityName = getEntityName(transaction, description);

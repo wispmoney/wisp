@@ -1,7 +1,7 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {BankTransactionCategory} from '@wisp/contracts';
-import {EntityManager, Repository, SelectQueryBuilder, UpdateQueryBuilder, WhereExpressionBuilder} from 'typeorm';
+import {EntityManager, Repository, SelectQueryBuilder, UpdateQueryBuilder} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
 
@@ -32,6 +32,7 @@ import {
 	BulkCategoryFollowUps,
 	MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS,
 	ManualCategoryFollowUp,
+	UnjoinedBankTransactionQuery,
 	planManualCategoryFollowUp,
 	whereBulkCategoryFollowUpCandidates,
 	whereManualCategoryFollowUpCandidates,
@@ -250,7 +251,7 @@ export class ManualCategoryService {
 		manager: EntityManager,
 		locked: readonly BankTransaction[],
 		followUp: ManualCategoryFollowUp,
-		candidates: <T extends WhereExpressionBuilder>(query: T) => T,
+		candidates: <T extends UnjoinedBankTransactionQuery>(query: T) => T,
 	): Promise<WrittenFollowUp> {
 		const matched = await candidates(selectTransactionIds(manager)).getMany();
 		const apply = followUp.action === 'APPLY';

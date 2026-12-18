@@ -129,6 +129,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		]);
 	}
 
+	// docs/categorization.md, "Pipeline order": rows already skipped.
 	private async leaveForOwner(transactionIds: readonly string[]): Promise<string[]> {
 		const claimable = claimableCondition();
 		const result = await this.repository
@@ -152,6 +153,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		return [...((result.raw ?? []) as {id: string}[]), ...alreadySkipped].map(({id}) => id);
 	}
 
+	// docs/corrections-and-undo.md, "Retried follow-ups": no fixed job id.
 	async enqueueManualCategoryFollowUp(data: ManualCategoryFollowUpJobData): Promise<void> {
 		await this.waitForEnqueue(
 			this.queue.add(APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB, data, FOLLOW_UP_JOB_OPTIONS),
@@ -195,6 +197,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		}
 	}
 
+	// docs/categorization.md, "Pipeline order": skipped rows of owners whose switch is on.
 	async reconcilePendingTransactions({includeFailed = true}: {includeFailed?: boolean} = {}): Promise<void> {
 		if (!this.isEnabled()) return;
 

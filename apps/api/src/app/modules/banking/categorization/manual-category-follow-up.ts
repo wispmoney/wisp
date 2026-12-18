@@ -1,6 +1,7 @@
 import {BANK_TRANSACTION_CATEGORIES, BankTransactionCategory} from '@wisp/contracts';
-import type {WhereExpressionBuilder} from 'typeorm';
+import type {SelectQueryBuilder, UpdateQueryBuilder, WhereExpressionBuilder} from 'typeorm';
 
+import type {BankTransaction} from '../bank-transaction.entity';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
 import {modelCategorizableSql} from './category-fields';
@@ -15,6 +16,8 @@ export const MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS = 500;
 export const REUSABLE_MANUAL_CATEGORIES: readonly BankTransactionCategory[] = BANK_TRANSACTION_CATEGORIES.filter(
 	(category) => category !== 'NEEDS_REVIEW',
 );
+
+export type UnjoinedBankTransactionQuery = SelectQueryBuilder<BankTransaction> | UpdateQueryBuilder<BankTransaction>;
 
 const FOLLOW_UP_STATUSES = [...CLAIMABLE_CATEGORIZATION_STATUSES, 'COMPLETED'] as const;
 
@@ -31,7 +34,7 @@ export function planManualCategoryFollowUp(
 	return recheckEnabled ? {action: 'RECHECK'} : null;
 }
 
-export function whereManualCategoryFollowUpCandidates<T extends WhereExpressionBuilder>(
+export function whereManualCategoryFollowUpCandidates<T extends UnjoinedBankTransactionQuery>(
 	query: T,
 	{
 		accountId,
@@ -64,7 +67,7 @@ export type BulkCategoryFollowUps = {
 	recheckMerchantKeys: readonly string[];
 };
 
-export function whereBulkCategoryFollowUpCandidates<T extends WhereExpressionBuilder>(
+export function whereBulkCategoryFollowUpCandidates<T extends UnjoinedBankTransactionQuery>(
 	query: T,
 	{
 		accountId,

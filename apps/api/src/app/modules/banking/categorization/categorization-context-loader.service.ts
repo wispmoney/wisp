@@ -527,12 +527,12 @@ function toRelatedPayments(rows: readonly RelatedMerchantRow[], bankAccountId: s
 		group.count += 1;
 		groups.set(key, group);
 	}
-	const usable = ({category}: RelatedMerchant['payments'][number]) => {
+	const chosenByOwnerOrRepeated = ({category}: RelatedMerchant['payments'][number]) => {
 		const sameCategory = rows.filter((row) => row.category === category);
 		return sameCategory.length >= MIN_AI_RELATED_PAYMENTS || sameCategory.some(({source}) => source !== 'AI');
 	};
 	return [...groups.values()]
-		.filter(usable)
+		.filter(chosenByOwnerOrRepeated)
 		.sort(
 			(left, right) =>
 				Number(right.sameAccount) - Number(left.sameAccount) ||

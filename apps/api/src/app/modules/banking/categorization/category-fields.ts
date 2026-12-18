@@ -47,7 +47,7 @@ export function modelCategorizableSql(alias?: string): string {
 	return `(${column(alias, 'categorySource')} IS DISTINCT FROM 'MANUAL' AND ${counterpartyPaymentSql(alias)})`;
 }
 
-const STALE_PROCESSING_AFTER_MS = 15 * 60 * 1000;
+const PROCESSING_CLAIM_OUTLASTS_ONE_ROW_GROUP_MS = 15 * 60 * 1000;
 
 export function claimableCondition(
 	alias?: string,
@@ -60,7 +60,7 @@ export function claimableCondition(
 		parameters: {
 			claimableStatuses: statuses,
 			processingStatus: 'PROCESSING',
-			staleBefore: new Date(Date.now() - STALE_PROCESSING_AFTER_MS),
+			staleBefore: new Date(Date.now() - PROCESSING_CLAIM_OUTLASTS_ONE_ROW_GROUP_MS),
 		},
 	};
 }
