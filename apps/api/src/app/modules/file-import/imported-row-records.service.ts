@@ -420,7 +420,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	): Promise<void> {
 		await restoreRows(manager, {
 			table: 'bank_imports',
-			from: `jsonb_populate_recordset(NULL::"bank_imports", $1::jsonb) earlier`,
+			rowsAsEarlier: `jsonb_populate_recordset(NULL::"bank_imports", $1::jsonb) earlier`,
 			where: `earlier."accountId" = $4`,
 			values: {
 				bankConnectionId: `CASE WHEN earlier."bankConnectionId" = $2::uuid THEN $3::uuid
@@ -437,7 +437,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		);
 		await restoreRows(manager, {
 			table: 'bank_import_doubtful_rows',
-			from: `jsonb_populate_recordset(NULL::"bank_import_doubtful_rows", $1::jsonb) earlier`,
+			rowsAsEarlier: `jsonb_populate_recordset(NULL::"bank_import_doubtful_rows", $1::jsonb) earlier`,
 			where: `earlier."importId" IN (SELECT "id" FROM "bank_imports" WHERE "accountId" = $2)
 				AND (earlier."importedTransactionId" IS NULL
 					OR earlier."importedTransactionId" IN (SELECT "id" FROM "bank_transactions"))`,

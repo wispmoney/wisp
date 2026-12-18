@@ -18,13 +18,9 @@ import {BankAccountJoinUndo, JoinedRowsBefore} from './bank-account-join-undo.en
 import {JoinUndoRefusedException} from './join-undo-refused.exception';
 import {restoreRows} from './restore-rows';
 
-/** How long a reference that can't be used any more is still answered with the reason. */
 const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Columns a sync, an import or an owner edit never sets: Wisp derives them, or a categorization worker sets them, after a
- * join as after any write. A category the owner chose counts (`manualCategory`).
- */
+// docs/corrections-and-undo.md, "Undoing a join": what counts as changed.
 const DERIVED_TRANSACTION_COLUMNS = [
 	'updatedAt',
 	'date',
@@ -58,7 +54,6 @@ const DERIVED_TRANSACTION_COLUMNS = [
 
 type JoinedPair = {imported: Pick<BankAccount, 'id'>; synced: Pick<BankAccount, 'id'>};
 
-/** Records each join so its owner can take it back within the hour, exactly and all at once. */
 @Injectable()
 export class BankAccountJoinUndoService {
 	private readonly logger = new Logger(BankAccountJoinUndoService.name);
@@ -71,7 +66,6 @@ export class BankAccountJoinUndoService {
 		private readonly clock: Clock,
 	) {}
 
-	/** Runs `join` in the caller's write and records what it changed there. Returns the undo reference. */
 	async recordJoin(
 		{ownerId, manager}: AccountHistoryWrite,
 		{imported, synced}: JoinedPair,
@@ -132,14 +126,8 @@ export class BankAccountJoinUndoService {
 		return undoId;
 	}
 
-	/**
-	 * Puts both accounts back as they were before the join, or refuses (410) and changes nothing when the hour has passed
-	 * or anything changed the joined account's transactions since. Undoing again changes nothing.
-	 */
 	async undo(ownerId: Account['id'], undoId: string): Promise<void> {
-		// Before any lock, so another owner's reference is answered 404 and nothing else.
 		const found = await this.findOwned(this.dataSource.manager, ownerId, undoId);
-		if (this.isUndone(found)) return;
 		const connectionId = await this.findSyncedConnectionId(ownerId, found.syncedBankAccountId);
 		if (!connectionId) throw new JoinUndoRefusedException('undo_changed');
 
@@ -149,7 +137,7 @@ export class BankAccountJoinUndoService {
 			async ({manager, fileConnection}) => {
 				await lockOwnerCorrections(manager, ownerId);
 				const undo = await this.findOwned(manager, ownerId, undoId, {lock: true});
-				if (this.isUndone(undo)) return false;
+				if (this.undoneOrRefuseExpired(undo)) return false;
 				if (
 					!fileConnection ||
 					(await this.findSyncedConnectionId(ownerId, undo.syncedBankAccountId, manager)) !== connectionId
@@ -189,33 +177,31 @@ export class BankAccountJoinUndoService {
 		try {
 			await this.derivedDataRefresh.refresh(ownerId, {kind: 'removal'});
 		} catch (error) {
-			// The undo is committed; the next sync or edit decides the derived data again.
 			this.logger.warn(`Derived data refresh after a join undo failed: ${safeErrorName(error)}`);
 		}
 	}
 
-	/** The newest join into each of the owner's accounts that can still be undone, by joined account. */
 	async findUndoable(ownerId: Account['id']): Promise<Map<string, BankAccountJoinUndoResponse>> {
 		const undos = await this.dataSource
 			.getRepository(BankAccountJoinUndo)
 			.createQueryBuilder('undo')
 			.select(['undo.id', 'undo.importedBankAccountId', 'undo.syncedBankAccountId', 'undo.createdAt'])
 			.where('undo.accountId = :ownerId', {ownerId})
-			.andWhere('undo.undoneAt IS NULL AND undo.fingerprint IS NOT NULL AND undo.createdAt > :since', {
+			.andWhere('undo.fingerprint IS NOT NULL AND undo.createdAt > :since', {
 				since: new Date(this.clock.now().getTime() - UNDO_WINDOW_MS),
 			})
-			.orderBy('undo.createdAt', 'ASC')
+			.orderBy('undo.createdAt', 'DESC')
 			.getMany();
-		return new Map(
-			undos.map((undo) => [
-				undo.syncedBankAccountId,
-				{
-					undoId: undo.id,
-					importedAccountId: undo.importedBankAccountId,
-					undoableUntil: new Date(undo.createdAt.getTime() + UNDO_WINDOW_MS).toISOString(),
-				},
-			]),
-		);
+		const newest = new Map<string, BankAccountJoinUndoResponse>();
+		for (const undo of undos) {
+			if (newest.has(undo.syncedBankAccountId)) continue;
+			newest.set(undo.syncedBankAccountId, {
+				undoId: undo.id,
+				importedAccountId: undo.importedBankAccountId,
+				undoableUntil: new Date(undo.createdAt.getTime() + UNDO_WINDOW_MS).toISOString(),
+			});
+		}
+		return newest;
 	}
 
 	async deleteOld(): Promise<void> {
@@ -249,8 +235,7 @@ export class BankAccountJoinUndoService {
 		return undo;
 	}
 
-	/** Whether the join was undone before; refuses one that can't be undone any more. */
-	private isUndone({undoneAt, before, createdAt}: BankAccountJoinUndo): boolean {
+	private undoneOrRefuseExpired({undoneAt, before, createdAt}: BankAccountJoinUndo): boolean {
 		if (undoneAt) return true;
 		if (!before || createdAt.getTime() + UNDO_WINDOW_MS <= this.clock.now().getTime())
 			throw new JoinUndoRefusedException('undo_expired');
@@ -279,10 +264,6 @@ function tagIdsSql(transactionId: string): string {
 	)`;
 }
 
-/**
- * What a sync, an import or an owner edit can change in the account's transactions: which rows it holds, their bank
- * data, and the owner's category, note, tags, leaving out and own-transfer choice.
- */
 async function joinedAccountFingerprint(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -302,7 +283,6 @@ async function joinedAccountFingerprint(
 	return fingerprint;
 }
 
-/** As `whileTransactionExistsSql`, counting the transactions this undo puts back. */
 function restoredTransactionSql(column: string, undoId: string): string {
 	return `CASE WHEN ${column} IN (SELECT "id" FROM "bank_transactions")
 		OR ${column} IN (SELECT "transactionId" FROM "bank_account_join_undo_rows" WHERE "undoId" = ${undoId})
@@ -319,14 +299,14 @@ async function restore(
 	const {account, importRecords, keptApart, seriesHides, correctionRows} = before as JoinedRowsBefore;
 	await restoreRows(manager, {
 		table: 'bank_accounts',
-		from: `jsonb_populate_record(NULL::"bank_accounts", $1::jsonb) earlier`,
+		rowsAsEarlier: `jsonb_populate_record(NULL::"bank_accounts", $1::jsonb) earlier`,
 		values: {bankConnectionId: '$2::uuid'},
 		onConflict: 'keep',
 		params: [account, fileConnectionId],
 	});
 	await restoreRows(manager, {
 		table: 'bank_transactions',
-		from: `"bank_account_join_undo_rows" kept
+		rowsAsEarlier: `"bank_account_join_undo_rows" kept
 			CROSS JOIN LATERAL jsonb_populate_record(NULL::"bank_transactions", kept."before") earlier`,
 		where: `kept."undoId" = $1 AND ${ownedBankAccountSql('$2', 'earlier."bankAccountId"')}`,
 		values: {
@@ -356,7 +336,7 @@ async function restore(
 	});
 	await restoreRows(manager, {
 		table: 'bank_account_kept_apart',
-		from: `jsonb_populate_recordset(NULL::"bank_account_kept_apart", $1::jsonb) earlier`,
+		rowsAsEarlier: `jsonb_populate_recordset(NULL::"bank_account_kept_apart", $1::jsonb) earlier`,
 		where: `earlier."accountId" = $2 AND ${ownedBankAccountSql('$2', 'earlier."syncedBankAccountId"')}`,
 		onConflict: 'keep',
 		params: [JSON.stringify(keptApart), ownerId],
@@ -364,7 +344,7 @@ async function restore(
 	await restoreSeriesHides(manager, ownerId, seriesHides);
 	await restoreRows(manager, {
 		table: 'correction_undo_rows',
-		from: `jsonb_populate_recordset(NULL::"correction_undo_rows", $1::jsonb) earlier`,
+		rowsAsEarlier: `jsonb_populate_recordset(NULL::"correction_undo_rows", $1::jsonb) earlier`,
 		where: `earlier."undoId" IN (SELECT "id" FROM "correction_undos" WHERE "accountId" = $2)
 			AND ${ownedTransactionSql('$2', 'earlier."transactionId"')}`,
 		onConflict: 'keep',

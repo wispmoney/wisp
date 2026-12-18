@@ -35,7 +35,6 @@ const ORIGIN = 'http://localhost:5173';
 const CANDIDATES = '/bank-connections/join-candidates';
 const JOIN = '/bank-connections/join';
 const undoPath = (undoId: string) => `/bank-connections/join/undo/${undoId}`;
-/** An owner's rows (`$1`) in every table a join or its undo writes to. */
 const JOINED_ROWS: Record<string, string> = {
 	bank_connections: 't."accountId" = $1',
 	bank_accounts: 't."bankConnectionId" IN (SELECT id FROM bank_connections WHERE "accountId" = $1)',
@@ -516,7 +515,6 @@ describe('Joining imported accounts into synced ones', () => {
 		]);
 	});
 
-	/** The owner's rows in every table a join writes to, each as its JSON, in a fixed order. */
 	async function stateOf(ownerId: Account['id']): Promise<Record<string, Array<Record<string, unknown>>>> {
 		const state: Record<string, Array<Record<string, unknown>>> = {};
 		for (const [table, owned] of Object.entries(JOINED_ROWS)) {
@@ -536,7 +534,6 @@ describe('Joining imported accounts into synced ones', () => {
 		return connections.flatMap(({bankAccounts}) => bankAccounts).find(({id}) => id === bankAccountId)!;
 	}
 
-	/** A sync of the bank's account that sends these rows, through the write a sync run makes. */
 	async function syncBank(
 		owner: Account,
 		bank: BankConnection,
@@ -558,11 +555,6 @@ describe('Joining imported accounts into synced ones', () => {
 		);
 	}
 
-	/**
-	 * An owner who imported a statement with an account the bank later sends (a payment only the file has, one the bank
-	 * also sent, with the owner's category, note and tag, and one the bank never sent on a day it is final for) and
-	 * another account, named the imported account, then joined it into the bank's.
-	 */
 	async function joinedOwner() {
 		const {owner, agent} = await createOwner();
 		const statement = (
@@ -607,6 +599,12 @@ describe('Joining imported accounts into synced ones', () => {
 				.put(`/bank-transactions/${id}/tags`)
 				.send({tagIds: [tag.id]})
 				.expect(200);
+		await app
+			.get(DataSource)
+			.query(
+				`INSERT INTO "recurring_series_hides" ("accountId", "seriesKey", "transactionIds") VALUES ($1, 'example-series', $2)`,
+				[owner.id, [bakery.id, market.id]],
+			);
 		const files = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
 		await agent
 			.patch(`/bank-connections/${files.id}/accounts/${importedId}`)
@@ -631,10 +629,9 @@ describe('Joining imported accounts into synced ones', () => {
 			.send({join: [{importedAccountId: importedId, syncedAccountId: synced.id}], keepApart: []})
 			.expect(204);
 		const {joinUndo} = await accountOf(agent, synced.id);
-		return {owner, agent, importedId, bakery, rent, bank, synced, beforeJoin, joinUndo: joinUndo!};
+		return {owner, agent, importedId, bakery, rent, tag, bank, synced, beforeJoin, joinUndo: joinUndo!};
 	}
 
-	/** What is kept of a join beside its owner, accounts and times; undefined when nothing is. */
 	async function keptOf(undoId: string) {
 		const [found] = await app.get(DataSource).query<Array<{rows: number; before: unknown}>>(
 			`SELECT undo."before", (
@@ -660,7 +657,6 @@ describe('Joining imported accounts into synced ones', () => {
 		await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(204);
 
 		const undone = await stateOf(owner.id);
-		// The sync stays recorded on the bank's account.
 		const withoutSync = (rows: Array<Record<string, unknown>>) =>
 			rows.map(({updatedAt, transactionsFetchedThrough, ...row}) =>
 				row.id === synced.id ? row : {...row, updatedAt, transactionsFetchedThrough},
@@ -697,6 +693,18 @@ describe('Joining imported accounts into synced ones', () => {
 			'a note on a transaction the join moved',
 			({agent, bakery}) =>
 				agent.patch(`/bank-transactions/${bakery.id}/note`).send({note: 'Example note'}).expect(200),
+		],
+		[
+			'a category on one of the bank’s transactions',
+			({agent, rent}) =>
+				agent
+					.patch(`/bank-transactions/${rent.id}/category`)
+					.send({category: 'HOUSING_AND_UTILITIES'})
+					.expect(200),
+		],
+		[
+			'taking the tag off a transaction the join moved',
+			({agent, bakery}) => agent.put(`/bank-transactions/${bakery.id}/tags`).send({tagIds: []}).expect(200),
 		],
 		[
 			'leaving one of the bank’s transactions out of totals',

@@ -355,7 +355,6 @@ describe('Cross-account access', () => {
 				.send({transactionIds: [transaction.id], leftOutOfTotals: true})
 				.expect(200)
 		).body.undoId;
-		// A join the owner can undo, as one records it.
 		const [{id: joinUndoId}] = await app.get(DataSource).query<Array<{id: string}>>(
 			`INSERT INTO "bank_account_join_undos" ("accountId", "importedBankAccountId", "syncedBankAccountId", "fingerprint",
 				"before")

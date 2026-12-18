@@ -10,23 +10,18 @@ async function insertableColumns(manager: EntityManager, table: string): Promise
 	return columns.map(({name}) => name);
 }
 
-/**
- * Writes rows copied as JSON back into `table`: `INSERT INTO table SELECT … FROM from WHERE where`, where `from` names
- * the copy `earlier`, with `values` in place of a column's earlier value where given. On a row with the same id, every
- * column takes the earlier value (`replace`) or the row stays as it is (`keep`).
- */
 export async function restoreRows(
 	manager: EntityManager,
 	{
 		table,
-		from,
+		rowsAsEarlier,
 		where = 'TRUE',
 		values = {},
 		onConflict,
 		params,
 	}: {
 		table: string;
-		from: string;
+		rowsAsEarlier: string;
 		where?: string;
 		values?: Record<string, string>;
 		onConflict: 'replace' | 'keep';
@@ -38,13 +33,12 @@ export async function restoreRows(
 	const update = quoted.map((column) => `${column} = EXCLUDED.${column}`).join(', ');
 	await manager.query(
 		`INSERT INTO "${table}" (${quoted.join(', ')})
-		SELECT ${columns.map((column) => values[column] ?? `earlier."${column}"`).join(', ')} FROM ${from} WHERE ${where}
+		SELECT ${columns.map((column) => values[column] ?? `earlier."${column}"`).join(', ')} FROM ${rowsAsEarlier} WHERE ${where}
 		ON CONFLICT ${onConflict === 'replace' ? `("id") DO UPDATE SET ${update}` : 'DO NOTHING'}`,
 		params,
 	);
 }
 
-/** The id in `column` while that transaction exists, else null, as the reference's `SET NULL` foreign key leaves it. */
 export function whileTransactionExistsSql(column: string): string {
 	return `CASE WHEN ${column} IN (SELECT "id" FROM "bank_transactions") THEN ${column} END`;
 }

@@ -35,7 +35,6 @@ export async function replaceHiddenSeriesPayments(
 	}
 }
 
-/** The owner's hides as they are now, each as its JSON. */
 export async function copySeriesHides(manager: EntityManager, ownerId: Account['id']): Promise<unknown[]> {
 	const [{hides}] = await manager.query<Array<{hides: unknown[]}>>(
 		`SELECT COALESCE(jsonb_agg(to_jsonb(hide) ORDER BY hide."id"), '[]'::jsonb) AS "hides"
@@ -45,7 +44,6 @@ export async function copySeriesHides(manager: EntityManager, ownerId: Account['
 	return hides;
 }
 
-/** Of a copy of the owner's hides, the ones that differ now. */
 export async function changedSeriesHides(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -62,7 +60,6 @@ export async function changedSeriesHides(
 	return hides;
 }
 
-/** Puts the payments of copied hides that are still there back as they were. */
 export async function restoreSeriesHides(
 	manager: EntityManager,
 	ownerId: Account['id'],

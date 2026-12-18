@@ -81,7 +81,7 @@ An own transfer or a currency exchange: money that moves between an owner's own 
 _Avoid_: own transfer (for the pair), money movement
 
 **Join**:
-Moving an imported account into the synced account it is the same as, after the owner connects that bank. Wisp asks once, when it finds a pair with the same IBAN and currency (offered ticked) or the same bank and currency with no IBAN (offered unticked). Joining keeps the imported history; on days both have, the bank's transactions stay, with the owner's category, note and tags from the imported ones they replace. A join cannot be undone. A pair the owner leaves unticked is kept apart and not offered again.
+Moving an imported account into the synced account it is the same as, after the owner connects that bank. Wisp asks once, when it finds a pair with the same IBAN and currency (offered ticked) or the same bank and currency with no IBAN (offered unticked). Joining keeps the imported history; on days both have, the bank's transactions stay, with the owner's category, note and tags from the imported ones they replace. A join can be undone for one hour, if no sync, import or edit changed the joined account's transactions since: both accounts come back as they were, and the pair is kept apart. A pair the owner leaves unticked is kept apart and not offered again.
 _Avoid_: link, merge, combine
 
 **Leave out of totals**:

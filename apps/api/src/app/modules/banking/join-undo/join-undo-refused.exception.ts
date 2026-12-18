@@ -6,7 +6,6 @@ const MESSAGES: Record<BankAccountJoinUndoErrorCode, string> = {
 	undo_changed: "This account's transactions changed since the join, so it can't be undone.",
 };
 
-/** Nothing was written. */
 export class JoinUndoRefusedException extends HttpException {
 	constructor(readonly code: BankAccountJoinUndoErrorCode) {
 		super(

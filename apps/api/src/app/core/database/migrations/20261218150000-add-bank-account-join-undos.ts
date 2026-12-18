@@ -1,11 +1,9 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/** The joins owners can undo and the transactions each one changed; both start empty. */
 export class AddBankAccountJoinUndos20261218150000 implements MigrationInterface {
 	name = 'AddBankAccountJoinUndos20261218150000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(`
 			CREATE TABLE IF NOT EXISTS "bank_account_join_undos" (
