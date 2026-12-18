@@ -8,7 +8,6 @@ import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode} from '../../utils/two-factor';
 
-/** The wrong-password field error shows in `form` and nowhere else on the page. */
 async function expectWrongPasswordOnce(form: Locator) {
   const message = 'That password is wrong. Try again.';
   const page = form.page();
