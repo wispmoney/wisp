@@ -1,9 +1,11 @@
-import type {Account, BankConnection} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {Account} from '@wisp/contracts';
 
-import {UNVERIFIED_USER_AUTH_FILE, VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {
   API_URL,
+  APP_ORIGIN_HEADERS,
   accountDeletion,
+  createUnverifiedAccount,
   expect,
   loginForm,
   profileSettings,
@@ -12,24 +14,34 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
-import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
+import {fulfillJson} from '../../utils/api-mocks';
 import {countAfterToasts} from '../../utils/toasts';
 
-test.describe('auth errors during a session', () => {
-  test.use({storageState: VERIFIED_USER_AUTH_FILE});
+/** Opening the app refreshes each connected bank, then reads the connections again. */
+function bankRefreshSettled(page: Page) {
+  let refreshed = false;
+  let settled = false;
+  page.on('response', (response) => {
+    if (/\/bank-connections\/[^/]+\/refresh$/.test(response.url())) refreshed = true;
+    else if (refreshed && response.url() === `${API_URL}/bank-connections`)
+      void response.finished().then(() => (settled = true));
+  });
+  return () => settled;
+}
 
-  test.beforeEach(async ({page}) => {
-    const response = await page.request.get(`${API_URL}/bank-connections`);
-    expect(response.status()).toBe(200);
-    const connections = (await response.json()) as BankConnection[];
-    await mockBankConnections(
-      page,
-      connections.map((connection) => ({...connection, status: 'EXPIRED'})),
-    );
-    const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
+test.describe('auth errors during a session', () => {
+  test.beforeEach(async ({page, bankData}) => {
+    await bankData({
+      accounts: [
+        {
+          transactions: [{amount: '-3.40', bookingDate: '2026-08-24', description: 'Coffee shop'}],
+        },
+      ],
+    });
+    const settled = bankRefreshSettled(page);
     await page.goto('/transactions');
     await expect(page.getByText('Coffee shop')).toBeVisible();
-    await (await connectionsResponse).finished();
+    await expect.poll(settled).toBe(true);
   });
 
   test('redirects to login when the session expires mid-session', async ({page, context}) => {
@@ -39,7 +51,7 @@ test.describe('auth errors during a session', () => {
         response.url().startsWith(`${API_URL}/bank-transactions?`) &&
         new URL(response.url()).searchParams.get('filter[search]') === 'coffee',
     );
-    await page.getByTestId('bank-transactions-search').fill('coffee');
+    await page.getByRole('searchbox', {name: 'Search transactions'}).fill('coffee');
     expect((await searchResponse).status()).toBe(401);
 
     await expect(page.getByText('Your session has expired')).toBeVisible();
@@ -51,23 +63,23 @@ test.describe('auth errors during a session', () => {
     page,
     playwright,
   }) => {
-    const unverified = await playwright.request.newContext({
-      storageState: UNVERIFIED_USER_AUTH_FILE,
+    const unverified = await playwright.request.newContext();
+    const account = await createUnverifiedAccount(unverified);
+    const login = await unverified.post(`${API_URL}/auth/login`, {
+      data: {email: account.email, password: account.password},
+      headers: APP_ORIGIN_HEADERS,
     });
+    expect(login.status()).toBe(200);
     await page.route('**/bank-transactions?*', async (route) => {
-      if (!['fetch', 'xhr'].includes(route.request().resourceType())) {
-        await route.continue();
-        return;
-      }
       const refusal = await unverified.get(route.request().url());
       expect(refusal.status()).toBe(403);
       await fulfillJson(route, await refusal.json(), 403);
     });
     await page.route(`${API_URL}/accounts/me`, async (route) => {
-      const account = (await (await route.fetch()).json()) as Account;
-      await fulfillJson(route, {...account, isEmailVerified: false});
+      const current = (await (await route.fetch()).json()) as Account;
+      await fulfillJson(route, {...current, isEmailVerified: false});
     });
-    await page.getByTestId('bank-transactions-search').fill('coffee');
+    await page.getByRole('searchbox', {name: 'Search transactions'}).fill('coffee');
 
     const prompt = page.getByText('Email not verified', {exact: true});
     await expect(prompt).toBeVisible();

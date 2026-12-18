@@ -39,13 +39,6 @@
     "wisp-playwright/typed-mock"
   ],
   "test/e2e/auth/login.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
-  "test/e2e/auth/network-resilience.spec.ts": [
-    "max-lines",
-    "playwright/no-conditional-in-test",
-    "playwright/no-useless-not",
-    "wisp-playwright/test-id"
-  ],
-  "test/e2e/auth/session-expiry.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/auth/verify-email-change.spec.ts": ["playwright/expect-expect"],
   "test/e2e/auth/verify-email.spec.ts": [
     "playwright/no-conditional-in-test",

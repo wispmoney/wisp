@@ -100,6 +100,7 @@ export default defineConfig({
       testIgnore: [
         everyPageSpec,
         'e2e/home/offline.spec.ts',
+        'e2e/auth/logout-and-sessions.spec.ts',
         'e2e/auth/network-resilience.spec.ts',
         'e2e/banking/offline-retention.spec.ts',
         'e2e/settings/notification-alerts.spec.ts',
