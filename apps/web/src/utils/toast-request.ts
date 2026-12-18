@@ -5,14 +5,9 @@ import {wasToasted} from '@/utils/api';
 type ToastRequestMessages<T> = {
   loading: string;
   success: string | ((data: T) => string | Promise<string>);
-  /** Left out when the caller reports the failure itself, such as in a dialog that is still open. */
   error?: string;
 };
 
-/**
- * Like `toast.promise` for an API request, except that a failure the api wrapper already toasted
- * closes the loading toast instead of adding a second error. Rejects with the request's error.
- */
 export async function toastRequest<T>(request: Promise<T>, messages: ToastRequestMessages<T>) {
   const id = toast.loading(messages.loading);
   let data: T;

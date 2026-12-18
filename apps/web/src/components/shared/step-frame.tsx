@@ -26,10 +26,8 @@ export function StepFrame({
   testId,
 }: {
   title: string;
-  /** One line, so a long name never makes the header taller; the body names it in full. */
   truncateTitle?: boolean;
   description?: string;
-  /** Without a shown description, what assistive technology hears the sheet is for. */
   srDescription?: string;
   onBack?: () => void;
   backLabel?: string;
@@ -38,7 +36,6 @@ export function StepFrame({
   scroll?: boolean;
   testId?: string;
 }) {
-  // Without a footer, the body keeps clear of a phone's home indicator itself.
   const inset = cn(
     'px-4 md:px-6 md:pb-6',
     footer ? 'pb-4' : 'pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]',

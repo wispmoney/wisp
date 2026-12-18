@@ -1,12 +1,7 @@
 import type {Breadcrumb, ErrorEvent, Exception, StackFrame} from '@sentry/browser';
 import {routeTemplate} from '@wisp/contracts';
 
-/**
- * What an error event may keep: the error's type and message, where in the code it happened (with the debug ids that
- * match it to its source map), the route template, the release and the route templates navigated through. Everything
- * else is dropped, whatever the SDK or an integration added: the page address with its query, the request with its
- * headers and cookies, the user, tags, extra data and every other breadcrumb.
- */
+// docs/env-boundaries.md, "Production image": what an error report may keep.
 export function scrubErrorEvent(event: ErrorEvent): ErrorEvent {
   const breadcrumbs = event.breadcrumbs?.flatMap((breadcrumb) => scrubBreadcrumb(breadcrumb) ?? []);
   return {
@@ -28,7 +23,6 @@ export function scrubErrorEvent(event: ErrorEvent): ErrorEvent {
   };
 }
 
-/** Keeps only navigations, as their route templates. */
 export function scrubBreadcrumb({category, timestamp, data}: Breadcrumb): Breadcrumb | null {
   if (category !== 'navigation') return null;
   const path = (value: unknown) => routeTemplate(typeof value === 'string' ? value : '');
@@ -70,10 +64,7 @@ function scrubFrame({
   };
 }
 
-/**
- * A frame's script without its query or fragment. Code that runs from the page itself (an inline handler) is named by
- * the page's address, which becomes its route template.
- */
+/** Code that runs from the page itself (an inline handler) is named by the page's address. */
 function scriptAddress(address: string): string {
   let url: URL;
   try {

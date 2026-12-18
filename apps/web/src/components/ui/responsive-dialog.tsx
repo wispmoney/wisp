@@ -73,7 +73,6 @@ const ResponsiveDialog = ({
 }: RootResponsiveDialogProps) => {
   const isDesktop = !useIsMobile();
   const ResponsiveDialog = isDesktop ? Dialog : Drawer;
-  // Without an `open` from the caller, an open dialog closes when it swaps between dialog and drawer.
   const form = isDesktop ? 'desktop' : 'mobile';
   const [openOn, setOpenOn] = React.useState<'desktop' | 'mobile' | null>(null);
   if (openOn !== null && openOn !== form) setOpenOn(null);
@@ -127,11 +126,6 @@ const ResponsiveDialogCornerClose = ({label, className}: {label: string; classNa
   </ResponsiveDialogClose>
 );
 
-/**
- * How a dialog closes besides Escape, a click outside and a swipe down. `cancel`: it asks to confirm something, and
- * its Cancel beside the confirm button is the only way out. `close`: nothing to confirm (a pick list, details, help),
- * so a corner × labelled Close. `own`: the content draws its own corner ×.
- */
 type Dismiss = 'cancel' | 'close' | 'own';
 
 const CornerCloseContext = React.createContext(false);
@@ -152,11 +146,9 @@ const ResponsiveDialogContent = ({
   ...props
 }: ResponsiveDialogProps & {
   dismiss: Dismiss;
-  /** The content scrolls its own parts; a side sheet or its drawer then also leaves the padding to it. */
   ownScroll?: boolean;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   onCloseAutoFocus?: (event: Event) => void;
-  /** Replaces focusing the first control on open; call `preventDefault` and focus something else. */
   onOpenAutoFocus?: (event: Event) => void;
 }) => {
   const {isDesktop, side, close} = useResponsiveDialogContext();
@@ -174,16 +166,11 @@ const ResponsiveDialogContent = ({
       )}
       onInteractOutside={keepOpenForToasts}
       onEscapeKeyDown={escapeToTopmost}
-      // Toasts move clear of a side sheet (index.css).
       data-side-sheet={isDesktop && side ? '' : undefined}
       {...(isDesktop && {closeButton: dismiss === 'close'})}
       {...(isDesktop && !side && {ownScroll})}
       {...props}
     >
-      {/*
-       * A phone sheet has no × of its own. This one sits level with the title under the drag handle and stays in
-       * reach when a short screen scrolls the sheet.
-       */}
       {!isDesktop && dismiss === 'close' && (
         <div className='sticky top-0 z-20 h-0 w-full shrink-0'>
           <ResponsiveDialogCornerClose label='Close' className='top-1.5' />
@@ -214,7 +201,6 @@ const ResponsiveDialogHeader = ({className, children, ...props}: ResponsiveDialo
 
   return (
     <ResponsiveDialogHeader
-      // Clear of the corner ×: a phone's sits 12px in, a dialog's 4px into its 24px padding.
       className={cn(className, cornerClose && 'max-md:pr-14 md:pr-6')}
       {...props}
     >

@@ -5,12 +5,11 @@ import {useTheme} from '@/hooks/use-theme';
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
-// Sized like a small Button, with its 44px target on phones and coarse pointers.
 const TOAST_BUTTON =
   'h-8! rounded-md! px-3! text-body-small! max-sm:min-h-11 pointer-coarse:min-h-11';
 
 const Toaster = ({...props}: ToasterProps) => {
-  // The in-app choice; 'system' lets Sonner follow the device, as the app does.
+  // 'system' lets Sonner follow the device.
   const {theme} = useTheme();
 
   return (
@@ -32,7 +31,6 @@ const Toaster = ({...props}: ToasterProps) => {
           toast:
             'group toast group-[.toaster]:bg-popover! group-[.toaster]:text-popover-foreground! group-[.toaster]:border-border! group-[.toaster]:shadow-lg! text-body!',
           description: 'group-[.toast]:text-muted-foreground!',
-          // An outlined action in the toast's own colour fits every tint; a primary fill clashes on green.
           actionButton: `${TOAST_BUTTON} group-[.toast]:bg-transparent! group-[.toast]:text-current! group-[.toast]:border! group-[.toast]:border-current/40! hover:group-[.toast]:bg-current/10!`,
           cancelButton: `${TOAST_BUTTON} group-[.toast]:bg-muted! group-[.toast]:text-foreground!`,
           icon: 'group-data-[type=error]:text-destructive group-data-[type=success]:text-success group-data-[type=warning]:text-warning group-data-[type=info]:text-info',

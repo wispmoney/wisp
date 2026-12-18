@@ -6,32 +6,23 @@ import {cn} from '@/utils/cn';
 
 const ROW = 'border-b border-border/60';
 
-/** A group's title, and the grey line it sits on, for a group of rows or of links. */
 export const GROUP_TITLE = 'text-body-small font-medium text-muted-foreground';
 export const GROUP_LINE =
   'flex min-h-9 flex-wrap items-end gap-x-2 border-b border-border/60 pb-1.5';
 
-/** A properties panel value's height, a field's (44px on touch), so every row is as tall as one with a field. */
 export const PROPERTY_VALUE_HEIGHT = 'min-h-8 max-sm:min-h-11 pointer-coarse:min-h-11';
 
-/** Wraps a row's field: its box starts early by its padding and border, so its text lines up with the other rows' values. */
 export const PROPERTY_FIELD = '-ml-[calc(--spacing(3)+1px)] min-w-0';
 
 type PropertyHeaderProps = {
-  /** What the panel shows, as an icon and a label ("Transaction") above the amount. */
   kind?: {icon: LucideIcon; label: string};
-  /** The headline amount; nothing while there is none to show. */
   amount?: ReactNode;
   amountClassName?: string;
-  /** Past twelve characters ("-€123,456.78") the amount steps down in a narrow panel, so it stays on one line. */
   longAmount?: boolean;
   amountTestId?: string;
   tile: ReactNode;
-  /** The panel's name, a `PropertyTitle`. */
   title: ReactNode;
-  /** One muted line under the name. */
   caption?: ReactNode;
-  /** A corner Back sits at the start of the kind line, which then starts past it, so the header keeps its place. */
   underBack?: boolean;
 };
 
@@ -94,7 +85,6 @@ export function PropertyTitle({
   );
 }
 
-/** A panel's facts as label–value rows under hairlines: `PropertyRow` inside. */
 export function PropertyList({className, ...props}: ComponentProps<'dl'>) {
   return <dl className={cn('min-w-0', className)} {...props} />;
 }
@@ -102,13 +92,9 @@ export function PropertyList({className, ...props}: ComponentProps<'dl'>) {
 type PropertyRowProps = {
   id?: string;
   label: ReactNode;
-  /** The field the label names, when the value is a control. */
   htmlFor?: string;
-  /** `start` keeps the label level with the first line of a value that grows: a field, then more lines. */
   align?: 'center' | 'start';
-  /** The label is the fact itself, a name beside its amount: it takes the room, and the value its own width. */
   fill?: boolean;
-  /** On a phone the value needs the row's whole width, so the label goes above it. */
   stackOnPhone?: boolean;
   children: ReactNode;
   className?: string;
@@ -168,9 +154,7 @@ export function PropertyRow({
 
 type PropertyGroupProps = {
   title: ReactNode;
-  /** A muted line under the heading, saying what the rows have in common. */
   description?: ReactNode;
-  /** A `TextAction` at the end of the heading line, such as "All". */
   action?: ReactNode;
   children: ReactNode;
   'data-testid'?: string;
@@ -193,7 +177,6 @@ export function GroupHeading({
           {title}
         </Title>
         {action && (
-          // The margins keep the line's height, and the action's text level with its end.
           <div className='-my-1 -mr-2 flex shrink-0 max-sm:-my-3 pointer-coarse:-my-3'>
             {action}
           </div>
@@ -208,7 +191,6 @@ export function GroupHeading({
   );
 }
 
-/** Rows under a grey heading line, the quiet stand-in for a titled card; groups after the first keep a gap above. */
 export function PropertyGroup({
   title,
   description,
@@ -221,7 +203,6 @@ export function PropertyGroup({
     <section
       aria-labelledby={headingId}
       data-testid={testId}
-      // First in a panel, its title sits level with a first row's label, so switching panels moves nothing.
       className='mt-8 min-w-0 first:mt-0 first:pt-0.75'
     >
       <GroupHeading id={headingId} title={title} description={description} action={action} />

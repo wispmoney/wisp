@@ -10,7 +10,6 @@ const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 let reportError: ((error: unknown) => void) | undefined;
 
-/** The route template of a path the router shows (`/accounts/$accountId`), never the address itself. */
 export function routeTemplateOf(pathname: string): string {
   const page: {id: string} | undefined = router.getMatchedRoutes(pathname)[2];
   return page ? routeTemplate(page.id) : '/not-found';
@@ -26,10 +25,6 @@ export function reportCaughtError(error: unknown) {
   if (error instanceof Error) reportError?.(error);
 }
 
-/**
- * Starts speed measurement and, when the server names an error tracker, error tracking. The entry loads this module on
- * its own, and error tracking loads only when it is on, so neither weighs on the entry script.
- */
 export function startMonitoring() {
   measureSpeed(currentRouteTemplate());
 
@@ -40,12 +35,9 @@ export function startMonitoring() {
       const {startErrorTracking} = await import('./error-tracking');
       reportError = startErrorTracking(config.dsn);
     })
-    .catch(() => {
-      /* Offline or refused: this page load reports no errors. */
-    });
+    .catch(() => {});
 }
 
-/** Each page load's samples belong to the route it opened on, as field data tools count them. */
 function measureSpeed(route: string) {
   reportWebVitals(route, (report) => {
     const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
@@ -57,8 +49,6 @@ function measureSpeed(route: string) {
       body: JSON.stringify(report),
       // The report goes out while the page is being hidden or closed.
       keepalive: true,
-    }).catch(() => {
-      /* A lost sample is not worth a retry. */
-    });
+    }).catch(() => {});
   });
 }

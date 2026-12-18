@@ -1,4 +1,3 @@
-/** Optional feedback for a committed touch selection, never a prerequisite for the action. */
 export function selectionHaptic(pointerType: string): void {
   if (
     pointerType !== 'touch' ||

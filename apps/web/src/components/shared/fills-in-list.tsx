@@ -4,7 +4,6 @@ import {PageSection, SectionRows} from './page-section';
 
 export type FillsIn = {icon: LucideIcon; title: string; detail: string};
 
-/** What a page without data will hold, and when. */
 export function FillsInList({items}: {items: readonly FillsIn[]}) {
   return (
     <PageSection title='What fills in here'>

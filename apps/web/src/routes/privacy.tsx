@@ -10,7 +10,6 @@ import {
 } from '@/features/support/constants';
 import {pageHead} from '@/utils/page-title';
 
-/** The privacy notice, open logged in or out. */
 export const Route = createFileRoute('/privacy')({
   component: Privacy,
   head: pageHead('Privacy notice'),

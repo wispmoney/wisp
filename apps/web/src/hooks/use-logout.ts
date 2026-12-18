@@ -7,7 +7,6 @@ import {beginLogout, completePendingLogout} from '@/utils/api';
 
 export const useLogOut = () => {
   const {mutateAsync: logOut, isPending} = useMutation({
-    // Resolves whether or not Wisp confirmed the logout; an unconfirmed one is retried later.
     mutationFn: async () => {
       try {
         beginLogout();
@@ -16,11 +15,8 @@ export const useLogOut = () => {
       } catch {
         return false;
       } finally {
-        // Private data leaves this device even when the server cannot confirm the logout, and its alerts stop.
         signOut();
-        void unsubscribeDevice().catch(() => {
-          /* Wisp stops pushing to a logged-out session anyway. */
-        });
+        void unsubscribeDevice().catch(() => {});
       }
     },
     onSuccess: (confirmed) => {
