@@ -21,15 +21,11 @@ import {CategorizationRowStore, ClaimedTransaction} from './categorization-row-s
 import {CategorizationScheduler} from './categorization-scheduler.service';
 import {AiLimitsService} from './limits/ai-limits.service';
 
-/** Rows a job may still send: claimable ones, and stale claims another worker left. */
 const AWAITING_MODEL = new Set<string>([...CLAIMABLE_CATEGORIZATION_STATUSES, 'PROCESSING']);
 
 type RowGroup = {accountId: string; searchQuery?: string; rows: ClaimedTransaction[]};
 
-/**
- * Categorizes the rows of one job: claim, the owner's history as hints, then one model call per row group with the
- * full input (`docs/categorization.md`, "Pipeline order").
- */
+// docs/categorization.md, "Pipeline order": the order rows go through.
 @Injectable()
 export class CategorizationPipeline {
 	constructor(
@@ -56,8 +52,6 @@ export class CategorizationPipeline {
 		const transactionsById = new Map(transactions.map((transaction) => [transaction.id, transaction]));
 		const {prepared, error} = await this.rowStore.prepare(batchIds.flatMap((id) => transactionsById.get(id) ?? []));
 
-		// Units are reserved before the claim and given back for every reserved row whose result is not applied, so a
-		// row takes one unit only when the model's category lands.
 		const {granted, refused} = await this.limits.reserve(
 			prepared
 				.filter(({transaction}) => AWAITING_MODEL.has(transaction.categoryStatus))
@@ -69,14 +63,12 @@ export class CategorizationPipeline {
 		const handedBack: string[] = [];
 		try {
 			const claimed = await this.rowStore.claim(reserved);
-			// batchIds is capped at the batch size, so every claimed transaction fits in one provider call.
 			if (claimed.length > 0) await this.categorizeClaimedBatch(claimed, applied, handedBack);
 		} finally {
 			await this.limits.release(granted.filter(({id}) => !applied.has(id)));
 		}
 		const unsent = [...refused.map(({id}) => id), ...handedBack];
 		if (unsent.length > 0) await this.scheduler.enqueueForTransactions(unsent);
-		// Rows already claimed are categorized first, so a failed claim retries only the rows it left unclaimed.
 		// eslint-disable-next-line @typescript-eslint/only-throw-error -- the refresh's rejection reason is rethrown as is, so the queue retries it like any other job failure
 		if (error) throw error;
 	}
@@ -86,8 +78,6 @@ export class CategorizationPipeline {
 		applied: Set<string>,
 		handedBack: string[],
 	): Promise<void> {
-		// The owner's history for the same merchant is only a hint for the model, never applied on its own: one payee
-		// can receive different kinds of payments, such as rent and small shared costs.
 		const [manualHistory, paymentHistory] = await Promise.all([
 			this.contextLoader.loadManualCategoryHistory(claimedBatch),
 			this.contextLoader.loadPaymentHistory(claimedBatch),
@@ -125,8 +115,6 @@ export class CategorizationPipeline {
 				pending.push(...rows);
 				continue;
 			}
-			// Each call can take minutes, and the batch stays claimed until the last one ends. A row the batch no
-			// longer holds is not sent, nor is one whose owner has turned AI categorization off since it was queued.
 			let held = rows;
 			if (index > 0) {
 				const heldIds = await this.rowStore.renewClaims(groups.slice(index).flatMap((group) => group.rows));
@@ -152,7 +140,6 @@ export class CategorizationPipeline {
 					searchQuery ? {accountId, searchQuery, followUpAllowed} : {accountId},
 				);
 			} catch (error) {
-				// Rows that could run on neither route wait for the job retry, and so do the groups after them.
 				if (error instanceof BankTransactionCategorizationUnavailableError) {
 					unavailable = error;
 					pending.push(...held);
@@ -162,8 +149,6 @@ export class CategorizationPipeline {
 				if (error instanceof BankTransactionCategorizationProviderError && error.retryable) retryable ??= error;
 				continue;
 			}
-			// A failed write is not a provider failure: it fails the job, and the rows wait for their claim to lapse.
-			// Every write settles first, so no row whose result still lands has its unit given back.
 			const resultById = new Map(results.map((result) => [result.correlationId, result] as const));
 			const writes = await Promise.allSettled(
 				held.map(async (claimed) => {
@@ -185,17 +170,10 @@ export class CategorizationPipeline {
 			if (failedWrite) throw failedWrite.reason;
 		}
 		if (unavailable) await this.rowStore.markFailed(pending, unavailable);
-		// Completed rows are no longer claimable, so the queue retry only picks up the pending and failed ones.
 		const failure = unavailable ?? retryable;
 		if (failure) throw failure;
 	}
 
-	/**
-	 * Every call carries one account's rows, so its usage record belongs to that account; a sweep's batch can hold
-	 * several. With web search on, an account's rows that allow the same search query (the same sanitized merchant)
-	 * form one group, so one call sees them together and can search once for all of them; rows without merchant text
-	 * to search share one group without search. With web search off, each account's rows are one group.
-	 */
 	private groupRows(batch: readonly ClaimedTransaction[]): RowGroup[] {
 		const search = this.configurationService.get('AI_CATEGORIZATION_WEB_SEARCH_ENABLED');
 		const groups = new Map<string, RowGroup>();

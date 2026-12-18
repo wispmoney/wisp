@@ -374,7 +374,7 @@ describe('Bank transaction history', () => {
 		});
 
 		it.each([
-			['weeks', {interval: 'week', by: 'category'}],
+			['an unknown interval', {interval: 'fortnight', by: 'category'}],
 			['an unknown dimension', {interval: 'month', by: 'merchant'}],
 			['a missing dimension', {interval: 'month'}],
 			['an impossible day', {interval: 'month', by: 'category', to: '2026-02-30'}],

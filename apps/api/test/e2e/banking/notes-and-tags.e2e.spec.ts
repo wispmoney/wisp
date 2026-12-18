@@ -388,9 +388,9 @@ describe('Notes and tags', () => {
 	it.each([
 		['a period that has not begun', {interval: 'month', period: '2026-11-01'}, PERIOD_SPENDING_FUTURE_PERIOD],
 		[
-			'a week',
-			{interval: 'week', period: '2026-10-01'},
-			'interval must be one of the following values: month, year',
+			'an unknown interval',
+			{interval: 'fortnight', period: '2026-10-01'},
+			'interval must be one of the following values: week, month, quarter, year, custom',
 		],
 	])('refuses tag spending for %s', async (_, query, message) => {
 		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});

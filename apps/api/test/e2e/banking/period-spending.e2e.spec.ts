@@ -50,6 +50,7 @@ describe('Period spending', () => {
 		const other = await ownerWith([bookedRow('2026-10-02', '-777.00', {category: 'GROCERIES'})]);
 		const {read} = await ownerWith([
 			...HISTORY,
+			bookedRow('2025-12-05', '-9.00', {category: 'ENTERTAINMENT'}),
 			bookedRow('2026-10-02', '-50.00', {category: 'GROCERIES'}),
 			bookedRow('2026-10-04', '-5.00', {category: 'TRAVEL'}),
 			bookedRow('2026-10-05', '-20.00', {category: 'HEALTH'}),
@@ -125,6 +126,7 @@ describe('Period spending', () => {
 				},
 			],
 			unspentCategories: [
+				{category: 'ENTERTAINMENT', spending: '0.00', usual: '0.00', previous: '0.00', lastYear: '0.00'},
 				{category: 'SHOPPING', spending: '0.00', usual: '10.00', previous: '60.00', lastYear: '0.00'},
 			],
 		} satisfies PeriodSpending);
@@ -252,7 +254,7 @@ describe('Period spending', () => {
 	});
 
 	it.each([
-		['an unknown interval', {interval: 'week'}],
+		['an unknown interval', {interval: 'fortnight'}],
 		['an impossible day', {period: '2026-02-30'}],
 		['a missing day', {asOf: undefined}],
 	])('refuses %s', async (_case, query) => {

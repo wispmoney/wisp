@@ -1,7 +1,7 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {BankTransactionCategory} from '@wisp/contracts';
-import {EntityManager, Repository, SelectQueryBuilder, UpdateQueryBuilder, WhereExpressionBuilder} from 'typeorm';
+import {EntityManager, Repository, SelectQueryBuilder, UpdateQueryBuilder} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
 
@@ -32,6 +32,7 @@ import {
 	BulkCategoryFollowUps,
 	MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS,
 	ManualCategoryFollowUp,
+	UnjoinedBankTransactionQuery,
 	planManualCategoryFollowUp,
 	whereBulkCategoryFollowUpCandidates,
 	whereManualCategoryFollowUpCandidates,
@@ -44,7 +45,6 @@ export type ManualCategoryPreview = {
 };
 
 type WrittenFollowUp = {
-	/** How many rows the follow-up is for, the ones it found as it would leave them included. */
 	matched: number;
 	rows: CorrectedCategoryRow[];
 	recheckIds: string[];
@@ -65,7 +65,6 @@ export class ManualCategoryService {
 		private readonly clock: Clock,
 	) {}
 
-	/** The follow-up is planned from the owner's choices as they would be once the correction is saved. */
 	async previewManualCategory(
 		accountId: string,
 		transaction: BankTransaction,
@@ -98,7 +97,6 @@ export class ManualCategoryService {
 				'transaction.categorySource',
 			])
 			.andWhere('transaction.id <> :correctedTransactionId', {correctedTransactionId: transaction.id})
-			// Newest first by the date the preview shows; pending rows without a booking date are the newest.
 			.orderBy(transactionDateSql(), 'DESC', 'NULLS FIRST')
 			.addOrderBy('transaction.id', 'DESC')
 			.take(MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS);
@@ -106,7 +104,6 @@ export class ManualCategoryService {
 		return {followUp, transactions, total};
 	}
 
-	/** A merchant whose choices then disagree is rechecked, or left alone with AI categorization off. */
 	async planBulkCategory(
 		manager: EntityManager,
 		accountId: string,
@@ -157,10 +154,6 @@ export class ManualCategoryService {
 		return {transactions, total};
 	}
 
-	/**
-	 * Follow-ups are planned here, under the caller's correction lock, so they follow the choices already saved; a row
-	 * that changed since the preview is left alone.
-	 */
 	async writeBulkCategory(
 		manager: EntityManager,
 		accountId: string,
@@ -177,7 +170,6 @@ export class ManualCategoryService {
 		};
 	}
 
-	/** Gives the rows, which the caller has locked, the owner's category. One that has it already is not written. */
 	private async writeChoices(
 		manager: EntityManager,
 		accountId: string,
@@ -185,7 +177,6 @@ export class ManualCategoryService {
 		category: BankTransactionCategory,
 	): Promise<CorrectedCategoryRow[]> {
 		if (selected.length === 0) return [];
-		// One statement for the whole selection, however large: each row takes its own input hash from the map.
 		const inputHashes = Object.fromEntries(
 			selected.map((transaction) => [transaction.id, createBankTransactionCategorizationInputHash(transaction)]),
 		);
@@ -239,7 +230,6 @@ export class ManualCategoryService {
 		};
 	}
 
-	/** Planned from the choices as `manager` sees them, the correction's own included. */
 	private async writeMerchantFollowUp(
 		manager: EntityManager,
 		accountId: string,
@@ -257,15 +247,11 @@ export class ManualCategoryService {
 		);
 	}
 
-	/**
-	 * `candidates` sets the rules a row must meet, on the read that counts the matches and on the write. A row already
-	 * waiting for the model matches a recheck without being written.
-	 */
 	private async writeFollowUp(
 		manager: EntityManager,
 		locked: readonly BankTransaction[],
 		followUp: ManualCategoryFollowUp,
-		candidates: <T extends WhereExpressionBuilder>(query: T) => T,
+		candidates: <T extends UnjoinedBankTransactionQuery>(query: T) => T,
 	): Promise<WrittenFollowUp> {
 		const matched = await candidates(selectTransactionIds(manager)).getMany();
 		const apply = followUp.action === 'APPLY';
@@ -280,8 +266,7 @@ export class ManualCategoryService {
 								BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROVIDER,
 								BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROMPT_VERSION,
 							)
-						: // The category stays until the model replaces it, so a failed enqueue never leaves a row empty.
-							historyRecheckValues(),
+						: historyRecheckValues(),
 				),
 		).andWhere('id = ANY(:lockedIds)', {lockedIds: locked.map(({id}) => id)});
 		if (!apply) write.andWhere(`"categoryStatus" IS DISTINCT FROM 'PENDING'`);
@@ -300,12 +285,6 @@ export class ManualCategoryService {
 		};
 	}
 
-	/**
-	 * Rows that are not selected keep their category and are not remembered, so a later correction offers them again.
-	 * The owner's choice is kept even when the follow-up fails; the follow-up is then queued and retried with backoff,
-	 * under an undo reference that is returned even when the save itself changed nothing. Resolves null when the owner
-	 * no longer has the row.
-	 */
 	async setManualCategory(
 		accountId: string,
 		transaction: BankTransaction,
@@ -366,7 +345,6 @@ export class ManualCategoryService {
 		}
 	}
 
-	/** The rows are committed as PENDING, so a failed enqueue leaves them for the scheduler's sweep. */
 	async enqueueRechecked(transactionIds: readonly string[]): Promise<void> {
 		try {
 			await this.scheduler.enqueueForTransactions(transactionIds);
@@ -375,15 +353,6 @@ export class ManualCategoryService {
 		}
 	}
 
-	/**
-	 * When the choices disagree, or no reusable choice is left (for example after a correction to NEEDS_REVIEW),
-	 * selected rows that were filled from history go back to the model. Every selected id is checked against the same
-	 * rules as the preview, so a stale or foreign id changes nothing. Queued retries read the owner's current choices.
-	 * A retry carrying an undo reference changes nothing once that correction is undone or its record is gone (a day
-	 * after its hour). Past its hour it still applies, unrecorded. Once replaced, it changes nothing while the owner's
-	 * newest correction is within its hour and still holds a recorded row of the same merchant: the result would rest on
-	 * a choice that undo takes back.
-	 */
 	async processManualCategoryFollowUp({
 		accountId,
 		merchantKey,

@@ -1,7 +1,6 @@
 import {BadRequestException, ConflictException, Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
-	type BreakdownInterval,
 	type PeriodSpendingQuery,
 	type Scopable,
 	type ScopedTagSpending,
@@ -33,10 +32,11 @@ import {
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 } from '../services/bank-transaction-filters';
-import {type CoverageOwner, DataCoverageService} from '../services/data-coverage.service';
+import {DataCoverageService} from '../services/data-coverage.service';
 import {ImportedRowRecordsRegistry} from '../services/imported-row-records';
-import {ReportScopeService} from '../services/report-scope.service';
-import {formatCents, periodStart} from '../summary/bank-transaction-summary';
+import {type ReportOwner, ReportScopeService, reportCalendar} from '../services/report-scope.service';
+import {formatCents} from '../summary/bank-transaction-summary';
+import {periodGrid} from '../summary/calendar';
 import {type Report, compareReportPeriod} from '../summary/report-scope';
 import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {Tag} from './tag.entity';
@@ -58,33 +58,30 @@ export class TagService {
 
 	/** Counted and compared like `BankTransactionSummaryService.getPeriodSpending`. */
 	async getSpending(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: PeriodSpendingQuery & {scope?: undefined},
 	): Promise<TagSpending>;
 	async getSpending(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: Scopable<PeriodSpendingQuery>,
 	): Promise<TagSpending | ScopedTagSpending>;
 	async getSpending(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		{scope, ...query}: Scopable<PeriodSpendingQuery>,
 	): Promise<TagSpending | ScopedTagSpending> {
-		const {interval, period, asOf} = query;
-		if (periodStart(period, interval) > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
+		const {period, asOf} = query;
+		const grid = periodGrid(query, reportCalendar(owner, scope));
+		if (grid.startOf(period) > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
 		if (!scope) {
 			const coveredDays = await this.dataCoverageService.findCoveredDays(owner, asOf);
-			return (await this.addUp(owner, {...comparePeriod(query, coveredDays), interval})).spending;
+			return (await this.addUp(owner, comparePeriod({grid, period, asOf}, coveredDays))).spending;
 		}
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {known, ...compared} = await compareReportPeriod(report, query, (periods) =>
+		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
 		);
-		const {spending, tags, current, earlier} = await this.addUp(
-			owner,
-			{...compared, interval},
-			report.bankAccountIds,
-		);
+		const {spending, tags, current, earlier} = await this.addUp(owner, compared, report.bankAccountIds);
 		return {
 			...spending,
 			tagged: known ? spending.tagged : null,
@@ -97,11 +94,7 @@ export class TagService {
 		};
 	}
 
-	private async addUp(
-		owner: ReportingOwner,
-		compared: ComparedPeriod & {interval: BreakdownInterval},
-		bankAccountIds?: Report['bankAccountIds'],
-	) {
+	private async addUp(owner: ReportingOwner, compared: ComparedPeriod, bankAccountIds?: Report['bankAccountIds']) {
 		const {interval, start, end, through, periods} = compared;
 		const [tags, rows, tagged, spentBefore] = await Promise.all([
 			this.tagRepository.find({where: {accountId: owner.id}}),

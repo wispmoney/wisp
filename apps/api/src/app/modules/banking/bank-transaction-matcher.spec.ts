@@ -32,12 +32,10 @@ describe('matchTransactions', () => {
 		const outcomes = matchTransactions(
 			[
 				incoming({reference: 'REF-1', bookingDate: '2026-03-05', valueDate: null}),
-				// The same reference and amount a month later, as a bank that reuses one reference for a monthly payment.
 				incoming({reference: 'REF-2', bookingDate: '2026-04-02', valueDate: null}),
 			],
 			[
 				existing('same-day', {bookingDate: '2026-03-05'}),
-				// Each stored by an import of its own, so the reference is unique within each source.
 				existing('other-amount', {reference: 'REF-1', amount: '-12.51', source: 'import-1'}),
 				existing('referenced', {reference: 'REF-1', bookingDate: '2026-03-02'}),
 				existing('a-month-earlier', {reference: 'REF-1', bookingDate: '2026-02-02', source: 'import-2'}),
@@ -51,13 +49,10 @@ describe('matchTransactions', () => {
 	it('takes no identity from a placeholder reference or one that more than one row of its own source carries', () => {
 		const outcomes = matchTransactions(
 			[
-				// A placeholder neither matches the stored placeholder nor conflicts with a real reference.
 				incoming({amount: '-1.00', reference: 'NONREF', bookingDate: '2026-03-03'}),
 				incoming({amount: '-2.00', reference: ' notprovided ', bookingDate: '2026-03-03'}),
-				// A bank that writes a transaction-type code as every row's reference.
 				incoming({amount: '-3.00', reference: '6091 BGINB', bookingDate: '2026-03-03'}),
 				incoming({amount: '-4.00', reference: '6091 BGINB', bookingDate: '2026-03-03'}),
-				// Unique among the incoming rows, but two stored rows of one import carry it.
 				incoming({amount: '-5.00', reference: 'CARD', bookingDate: '2026-03-03'}),
 			],
 			[
@@ -100,7 +95,6 @@ describe('matchTransactions', () => {
 		);
 
 		expect(outcomes[0]).toEqual({kind: 'matched', existingId: 'with-balance', step: 'balance'});
-		// The second row has no balance, so it falls through to the date steps and finds the remaining row.
 		expect(outcomes[1]).toEqual({kind: 'matched', existingId: 'without-balance', step: 'nearby'});
 	});
 
@@ -240,7 +234,6 @@ describe('matchTransactions', () => {
 	});
 });
 
-/** `count` rows, one a day from 2026-04-01 at amounts -1.00, -2.00…, the file's references against other ones stored. */
 function referencedTwins(count: number, existingReference = (day: number) => `BANK-${day}`) {
 	const rows = Array.from({length: count}, (_, day) => ({
 		amount: `-${day + 1}.00`,
@@ -264,7 +257,6 @@ describe('probeReferences', () => {
 				incoming({amount: '-3.00', reference: 'FILE-4', bookingDate: '2026-03-06', valueDate: null}),
 				incoming({amount: '-4.00', reference: ' SHARED '}),
 				incoming({amount: '-5.00', reference: 'FILE-5'}),
-				// A placeholder is no reference: neither probed nor found stored.
 				incoming({amount: '-6.00', reference: 'NONREF'}),
 			],
 			[
@@ -274,20 +266,17 @@ describe('probeReferences', () => {
 				existing('four-days-away', {amount: '-2.00', reference: 'BANK-3', bookingDate: '2026-03-06'}),
 				existing('three-days-away', {amount: '-3.00', reference: 'BANK-4', bookingDate: '2026-03-03'}),
 				existing('other-amount', {amount: '-99.00', reference: 'SHARED'}),
-				// Rows in the file's own numbering (an earlier import's) neither probe nor count.
 				existing('imported', {amount: '-5.00', reference: 'FILE-OLD', sameNumbering: true}),
 				existing('imported-same-reference', {amount: '-99.00', reference: 'FILE-1', sameNumbering: true}),
 			],
 		);
 
-		// Probed: FILE-1 and FILE-4. SHARED has no look-alike to probe, but the bank stored its reference.
 		expect(probe).toEqual({probedRows: 2, rowsWithStoredReference: 1});
 	});
 });
 
 describe('matchWithReferenceFallback', () => {
 	it("sets aside the bank's references once 20 rows were probed and none is the file's, matching by date and holding same-day look-alike groups", () => {
-		// With the two look-alikes and the row two days from its twin, exactly the 20 rows needed are probed.
 		const twins = referencedTwins(REFERENCE_FALLBACK_MIN_PROBED_ROWS - 3);
 		const lookAlikes = {amount: '-2.50', bookingDate: '2026-05-01', valueDate: null};
 		const day = (bookingDate: string) => ({bookingDate, valueDate: null});
@@ -305,7 +294,6 @@ describe('matchWithReferenceFallback', () => {
 				existing('coffee-1', {...lookAlikes, reference: 'BANK-C1'}),
 				existing('coffee-2', {...lookAlikes, reference: 'BANK-C2'}),
 				existing('two-days-away', {amount: '-7.77', ...day('2026-05-12'), reference: 'BANK-N'}),
-				// An earlier import of the same numbering stored this row: its reference still names another payment.
 				existing('earlier-import', {
 					amount: '-8.88',
 					...day('2026-05-09'),
@@ -436,7 +424,6 @@ describe('pairLookAlikeGroups', () => {
 			held('d', 'e'),
 			held('d', 'e'),
 			{kind: 'matched', existingId: 'f', step: 'balance'},
-			// What the balance step left is a group of two on each side.
 			{kind: 'matched', existingId: 'g', step: 'sameDayGroup'},
 			{kind: 'matched', existingId: 'h', step: 'sameDayGroup'},
 		]);

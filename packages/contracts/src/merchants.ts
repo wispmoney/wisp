@@ -1,5 +1,5 @@
 import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
-import type {CashFlowInterval, ComparedSpending, ReportScope, SpendingComparison} from './dashboard.js';
+import type {CashFlowInterval, ComparedSpending, PeriodInterval, ReportScope, SpendingComparison} from './dashboard.js';
 
 /**
  * A merchant group's id: `b_` plus the MD5 of the lowercased company (or brand, until one is named) for merchants
@@ -121,9 +121,11 @@ export type MerchantGroupPeriods = {
 
 /** `GET /merchants/ranking` query. */
 export type MerchantRankingQuery = {
-	interval: CashFlowInterval;
-	/** Any day in the ranked period. */
+	interval: PeriodInterval;
+	/** Any day in the ranked period; the first day of a custom range. */
 	period: string;
+	/** The last day of a custom range, on or after `period`; only with `custom`. */
+	to?: string;
 	/** The client's local date, on or after the period's first day. */
 	asOf: string;
 	/** At most this many groups, the most spent at first. */
@@ -147,7 +149,7 @@ export type MerchantRankingItem = Pick<MerchantGroupListItem, 'id' | 'name' | 'k
  */
 export type MerchantRanking = {
 	baseCurrency: string | null;
-	interval: CashFlowInterval;
+	interval: PeriodInterval;
 	start: string;
 	end: string;
 	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */

@@ -2,7 +2,6 @@ import Redis from 'ioredis';
 
 const TTL_SECONDS = 7 * 24 * 60 * 60;
 const MAX_ENTRIES = 256;
-// Atomic FIFO eviction uses Redis's clock and bounds each derivative family across API processes.
 const STORE_IMAGE = `
 redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
 local now = redis.call('TIME')
@@ -19,7 +18,6 @@ redis.call('EXPIRE', KEYS[2], ARGV[2])
 return 1
 `;
 
-/** Shared successful derivative bytes. Callers own source lookup and access checks. */
 export class LogoCache {
 	private readonly inFlight = new Map<string, Promise<Buffer>>();
 	constructor(private readonly redis: Redis) {}

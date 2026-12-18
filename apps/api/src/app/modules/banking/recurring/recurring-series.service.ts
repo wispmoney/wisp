@@ -41,8 +41,7 @@ import {
 	SQL_MERCHANT_KEY_NAME,
 	createOwnerScopedQuery,
 } from '../services/bank-transaction-filters';
-import type {CoverageOwner} from '../services/data-coverage.service';
-import {ReportScopeService} from '../services/report-scope.service';
+import {type ReportOwner, ReportScopeService} from '../services/report-scope.service';
 import {daysInMonth, formatCents, previousMonths} from '../summary/bank-transaction-summary';
 import {type Report, monthPeriod} from '../summary/report-scope';
 import {type ContinuationPair, findContinuationPairs} from './recurring-continuation';
@@ -198,12 +197,12 @@ export class RecurringSeriesService {
 
 	async list(owner: ReportingOwner, asOf: string, scope?: undefined): Promise<RecurringSeriesLists>;
 	async list(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		asOf: string,
 		scope?: ReportScopeQuery,
 	): Promise<RecurringSeriesLists | ScopedRecurringSeriesLists>;
 	async list(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		asOf: string,
 		scope?: ReportScopeQuery,
 	): Promise<RecurringSeriesLists | ScopedRecurringSeriesLists> {
@@ -212,12 +211,19 @@ export class RecurringSeriesService {
 		return {...(await this.readLists(owner, asOf, counted)), scope: described};
 	}
 
-	private async countMonth(owner: CoverageOwner, asOf: string, scope: ReportScopeQuery) {
+	private async countMonth(owner: ReportOwner, asOf: string, scope: ReportScopeQuery) {
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const month = monthPeriod(asOf);
+		const month = monthPeriod(asOf.slice(0, 7));
 		const {through} = report.count(month);
+		const lastMonthEnd = addDays(month.start, -1);
+		const {lastCoveredDay} = report;
 		return {
-			counted: {bankAccountIds: report.bankAccountIds, through: through ?? addDays(month.start, -1)},
+			counted: {
+				bankAccountIds: report.bankAccountIds,
+				through:
+					through ??
+					(lastCoveredDay !== null && lastCoveredDay < lastMonthEnd ? lastCoveredDay : lastMonthEnd),
+			},
 			described: report.describe(month),
 		};
 	}
@@ -228,12 +234,12 @@ export class RecurringSeriesService {
 		scope?: undefined,
 	): Promise<RecurringExpectedPayments>;
 	async expected(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: RecurringExpectedQuery,
 		scope?: ReportScopeQuery,
 	): Promise<RecurringExpectedPayments | ScopedRecurringExpectedPayments>;
 	async expected(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		query: RecurringExpectedQuery,
 		scope?: ReportScopeQuery,
 	): Promise<RecurringExpectedPayments | ScopedRecurringExpectedPayments> {
@@ -446,12 +452,12 @@ export class RecurringSeriesService {
 
 	async summary(owner: ReportingOwner, asOf: string, scope?: undefined): Promise<RecurringSummary>;
 	async summary(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		asOf: string,
 		scope?: ReportScopeQuery,
 	): Promise<RecurringSummary | ScopedRecurringSummary>;
 	async summary(
-		owner: ReportingOwner & CoverageOwner,
+		owner: ReportingOwner & ReportOwner,
 		asOf: string,
 		scope?: ReportScopeQuery,
 	): Promise<RecurringSummary | ScopedRecurringSummary> {

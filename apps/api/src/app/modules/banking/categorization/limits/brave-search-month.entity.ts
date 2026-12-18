@@ -2,10 +2,8 @@ import {Column, Entity, PrimaryColumn} from 'typeorm';
 
 import type {AiPlan} from './ai-allowance';
 
-/** How many merchant lookups one plan's accounts sent to the search API in a calendar month (Amsterdam time). */
 @Entity('brave_search_months')
 export class BraveSearchMonth {
-	/** `YYYY-MM`. */
 	@PrimaryColumn({type: 'character', length: 7, primaryKeyConstraintName: 'pk_brave_search_months'})
 	month: string;
 

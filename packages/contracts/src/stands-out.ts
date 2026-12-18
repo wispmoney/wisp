@@ -1,5 +1,5 @@
 import type {BankTransactionCategory} from './categories.js';
-import type {BreakdownInterval, ReportScope} from './dashboard.js';
+import type {PeriodInterval, ReportScope} from './dashboard.js';
 import type {RecurringPriceChange, RecurringSeriesLine} from './recurring.js';
 import type {BankTransaction} from './transactions.js';
 
@@ -8,23 +8,25 @@ export const ONE_OFF_PURCHASES_MAX_LIMIT = 50;
 
 /** `GET /bank-transactions/one-off-purchases` query. */
 export type OneOffPurchasesQuery = {
-	interval: BreakdownInterval;
-	/** Any day in the period. */
+	interval: PeriodInterval;
+	/** Any day in the period; the first day of a custom range. */
 	period: string;
+	/** The last day of a custom range, on or after `period`; only with `custom`. */
+	to?: string;
 	/** The client's local date; a running period counts through this day. */
 	asOf: string;
 	limit?: number;
 };
 
 /**
- * `GET /bank-transactions/one-off-purchases`: a month's or year's one-off purchases, biggest first. One is in no
+ * `GET /bank-transactions/one-off-purchases`: a period's one-off purchases, biggest first. One is in no
  * recurring series and is among the biggest 5% of the owner's own purchases over the 12 months up to `through`; while
  * those months hold too few purchases to tell, the period's biggest are listed.
  */
 export type OneOffPurchases = {
 	/** The reporting currency; null while there is none or its amounts are being converted, and `purchases` is empty. */
 	baseCurrency: string | null;
-	interval: BreakdownInterval;
+	interval: PeriodInterval;
 	start: string;
 	end: string;
 	/** The last day counted: `end`, or `asOf` while the period is running. */
