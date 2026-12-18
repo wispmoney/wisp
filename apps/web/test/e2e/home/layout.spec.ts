@@ -287,7 +287,7 @@ for (const [name, history, connections] of [
         await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
         await page.screenshot({
           path: join(process.env.HOME_POLISH_CAPTURE_DIR, `${view}-${name}-${theme}-${width}.png`),
-          // A phone's tab bar is in its place only on one screen.
+          // A full-page capture paints a phone's fixed tab bar mid-page.
           fullPage: view !== 'month' && width >= 640,
         });
       };

@@ -123,7 +123,7 @@
     },
     {
       "pattern": "apps/api/docs/merchant-logos.md",
-      "words": 1576
+      "words": 1578
     },
     {
       "pattern": "apps/api/docs/migrations-and-image.md",
@@ -151,7 +151,7 @@
     },
     {
       "pattern": "docs/ci-and-images.md",
-      "words": 1576
+      "words": 1578
     },
     {
       "pattern": "docs/new-host.md",
