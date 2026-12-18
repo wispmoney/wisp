@@ -116,10 +116,18 @@ function PaneSurface({
   testId?: string;
   className?: string;
 }) {
+  const titleId = React.useId();
   return (
-    <PopoverSurface className={cn(PANEL, paneWidth(item), className)} data-testid={testId}>
+    <PopoverSurface
+      role='group'
+      aria-labelledby={titleId}
+      className={cn(PANEL, paneWidth(item), className)}
+      data-testid={testId}
+    >
       <div className='flex shrink-0 items-start justify-between px-4 pt-3.5 pb-0.5'>
-        <h2 className='text-label text-muted-foreground'>{item.title ?? item.label}</h2>
+        <h2 id={titleId} className='text-label text-muted-foreground'>
+          {item.title ?? item.label}
+        </h2>
         <PaneReset item={item} className='-my-2 -mr-2' />
       </div>
       <div className='flex min-h-0 flex-auto flex-col'>{item.pane}</div>
@@ -349,7 +357,12 @@ export function FilterMenu({
       }
       surfaces={
         <>
-          <PopoverSurface className={cn(PANEL, PANEL_CAP, 'w-84')} data-testid={`${testId}-list`}>
+          <PopoverSurface
+            role='group'
+            aria-label={label}
+            className={cn(PANEL, PANEL_CAP, 'w-84')}
+            data-testid={`${testId}-list`}
+          >
             {list}
           </PopoverSurface>
           {/* A pop-up that grows is placed again, and lands a fraction of a pixel off on a scaled display. */}

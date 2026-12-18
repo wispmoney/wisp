@@ -119,14 +119,17 @@ export const test = base.extend<Fixtures>({
 export {expect};
 export {accountDeletion} from './parts/account-deletion';
 export {addDataSheet} from './parts/add-data-sheet';
+export {categorizeWalk} from './parts/categorize-walk';
 export {filterPanel} from './parts/filter-panel';
 export {home} from './parts/home';
 export {loginForm} from './parts/login-form';
 export {profileSettings} from './parts/profile-settings';
 export {securitySettings} from './parts/security-settings';
+export {selectionDock} from './parts/selection-dock';
 export {settingsDialog} from './parts/settings-dialog';
 export {sidebar} from './parts/sidebar';
 export {signupForm} from './parts/signup-form';
 export {transactionDetails} from './parts/transaction-details';
-export {transactionRow} from './parts/transaction-row';
+export {transactionList} from './parts/transaction-list';
+export {rowParts, transactionRow} from './parts/transaction-row';
 export {verifyEmailForm} from './parts/verify-email-form';

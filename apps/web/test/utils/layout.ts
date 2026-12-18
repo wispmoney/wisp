@@ -229,33 +229,42 @@ export async function storeTheme(page: Page, theme: 'light' | 'dark') {
 export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
   expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));
 
-export const brokenAmounts = (page: Page) =>
-  page.evaluate(() =>
-    Array.from(document.querySelectorAll<HTMLElement>('main .numeric, [role="dialog"] .numeric'))
-      .filter((element) => element.offsetParent !== null && element.children.length === 0)
-      .filter((element) => !element.closest('svg'))
-      // A field's value scrolls inside it rather than wrapping.
-      .filter((element) => !(element instanceof HTMLInputElement))
-      .filter((element) => {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        // Text on more than one line has client rects at more than one height.
-        const lines = new Set(
-          Array.from(range.getClientRects()).map((rect) => Math.round(rect.bottom)),
-        );
-        if (lines.size > 1) return true;
-        const text = range.getBoundingClientRect();
-        for (let box: HTMLElement | null = element; box; box = box.parentElement) {
-          const overflow = getComputedStyle(box).overflowX;
-          if (overflow === 'auto' || overflow === 'scroll') return false;
-          const rect = box.getBoundingClientRect();
-          if (text.left < rect.left - 1 || text.right > rect.right + 1) return true;
-          if (overflow !== 'visible') return false;
-        }
-        return false;
-      })
-      .map((element) => element.textContent),
+export const brokenAmounts = (scope: Page | Locator) =>
+  ('mainFrame' in scope ? scope.locator('body') : scope).evaluate(
+    (root, wholePage) =>
+      Array.from(
+        root.querySelectorAll<HTMLElement>(
+          wholePage ? 'main .numeric, [role="dialog"] .numeric' : '.numeric',
+        ),
+      )
+        .filter((element) => element.offsetParent !== null && element.children.length === 0)
+        .filter((element) => !element.closest('svg'))
+        // A field's value scrolls inside it rather than wrapping.
+        .filter((element) => !(element instanceof HTMLInputElement))
+        .filter((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          // Text on more than one line has client rects at more than one height.
+          const lines = new Set(
+            Array.from(range.getClientRects()).map((rect) => Math.round(rect.bottom)),
+          );
+          if (lines.size > 1) return true;
+          const text = range.getBoundingClientRect();
+          for (let box: HTMLElement | null = element; box; box = box.parentElement) {
+            const overflow = getComputedStyle(box).overflowX;
+            if (overflow === 'auto' || overflow === 'scroll') return false;
+            const rect = box.getBoundingClientRect();
+            if (text.left < rect.left - 1 || text.right > rect.right + 1) return true;
+            if (overflow !== 'visible') return false;
+          }
+          return false;
+        })
+        .map((element) => element.textContent),
+    'mainFrame' in scope,
   );
+
+export const visibleText = (locator: Locator) =>
+  locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
 export function effectiveOpacity(locator: Locator) {
   return locator.evaluate((element) => {
