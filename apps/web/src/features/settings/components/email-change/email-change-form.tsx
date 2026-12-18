@@ -44,7 +44,6 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
       return;
     }
     const reportFailure = failure.attempt();
-    // A request left running could replace the link for a newer address, which then fails to open.
     hold(true);
     try {
       await changeEmailRequest({

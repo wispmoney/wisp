@@ -6,7 +6,6 @@ import {useCanDropFiles} from '@/features/file-import/components/drop-files';
 
 import {useAddData} from '../use-add-data';
 
-/** The pitch in place of a page's headline figures before there is any data, with the ways to add some. */
 export function AddFirstData() {
   const {importOn, bankSync, openImport, openMenu, openConnect, setFirstRun} = useAddData();
   const canDrop = useCanDropFiles();

@@ -34,7 +34,6 @@ export function useUpdateBankAccount() {
           ),
         })),
       );
-      // Every row and detail names the account, and hiding changes every total.
       await Promise.all([
         queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
         invalidateBankDerivedData(queryClient),

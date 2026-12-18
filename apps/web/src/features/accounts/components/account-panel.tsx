@@ -56,27 +56,21 @@ const SCROLL_AREA =
   'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [&_[data-radix-scroll-area-viewport]>div]:block! [&>[data-radix-scroll-area-viewport]]:min-h-0 [&>[data-radix-scroll-area-viewport]]:overscroll-contain';
 
 export type AccountPanelProps = {
-  /** Undefined once the owner's accounts are loaded and none has the address's id. */
   entry: AccountEntry | undefined;
-  /** The owner's banks, for an imported account's Bank row. */
   banks: string[];
   coveredThrough?: string | null;
-  /** An imported account under a bank the owner also syncs. */
   besideSync: boolean;
   imports?: BankImportSummary[];
-  /** Statement files can be imported, so the panel lists the account's imports and offers the next. */
   importOn: boolean;
   bankSync: boolean;
   now: number;
   onImport: (event: MouseEvent<HTMLElement>) => void;
   onOpenImport: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
   onClose: () => void;
-  /** The rail keeps Close in its corner while the panel scrolls; the phone sheet lets it scroll away. */
   pinClose: boolean;
   renderTitle?: (title: ReactNode) => ReactNode;
 };
 
-/** One account's details beside the list, or in a sheet on phones: its balance, facts, settings, transactions and imports. */
 export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelProps) {
   const headingRef = useRef<HTMLDivElement>(null);
   const id = entry?.account.id;
@@ -151,7 +145,6 @@ function AccountProperties({
     account,
     coveredThrough: imported ? coveredThrough : undefined,
   });
-  // The headline keeps one size while a point on the line takes it over.
   const widest = Math.max(figure?.length ?? 0, balanceLine.longest.length);
 
   return (
@@ -245,7 +238,6 @@ function Status({freshness}: {freshness: AccountFreshness}) {
   );
 }
 
-/** Where an imported account's balance comes from, and the way to enter one. */
 function BalanceSource({account}: {account: BankAccount}) {
   const action = balanceActionOf(account);
   const day = account.balanceSourceDate && shortDate(account.balanceSourceDate);
@@ -265,10 +257,6 @@ function BalanceSource({account}: {account: BankAccount}) {
   );
 }
 
-/**
- * The owner's name for the account, saved when the field loses focus or on Enter; an empty name goes back to the
- * bank's.
- */
 function NameRow({account, connection}: {account: BankAccount; connection: BankConnection}) {
   const {updateBankAccount, isPending, variables} = useUpdateBankAccount();
   const saving = isPending && variables?.alias !== undefined;
@@ -322,7 +310,6 @@ function NameRow({account, connection}: {account: BankAccount; connection: BankC
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur();
             if (event.key === 'Escape' && draft !== accountName(account)) {
-              // Escape takes back the edit; a second one closes the panel.
               event.preventDefault();
               event.stopPropagation();
               setDraft(accountName(account));
@@ -434,7 +421,6 @@ function RemoveLine({
           onOpenChange={setRemoving}
           onRemoved={({kept}) => {
             setRemoving(false);
-            // A kept account stays, now imported; a deleted one leaves nothing to show.
             if (!kept) onRemoved();
           }}
         />

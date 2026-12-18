@@ -54,7 +54,6 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
         onError: (error) => {
           const twoFactorFailure = reauthFailure(error);
           if (twoFactorFailure?.field === 'twoFactorCode') {
-            // The password was right: keep it and ask for the second step.
             if (asksForCode) {
               form.setError(
                 'twoFactorCode',

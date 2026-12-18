@@ -51,7 +51,6 @@ export function TimeZoneRow({timeZone}: {timeZone: Account['timeZone']}) {
 
 function TimeZoneChoices({current, onPick}: {current: string; onPick: (timeZone: string) => void}) {
   const [query, setQuery] = useState('');
-  // Offsets are read as the list opens, so they match today's daylight saving time.
   const [options] = useState(() => timeZoneOptions(current));
   const shown = options.filter((option) => matchesTimeZone(option, query));
 
