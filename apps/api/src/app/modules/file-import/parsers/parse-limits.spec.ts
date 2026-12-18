@@ -1,6 +1,12 @@
 import {BANK_IMPORT_DROP_LIMITS} from '@wisp/contracts';
 
-import {MAX_ARCHIVE_ENTRIES, MAX_DROP_BYTES, MAX_FILES_PER_DROP, MAX_FILE_BYTES} from './parse-limits';
+import {
+	MAX_ARCHIVE_ENTRIES,
+	MAX_DROP_BYTES,
+	MAX_FILES_PER_DROP,
+	MAX_FILE_BYTES,
+	MAX_ROWS_PER_DROP,
+} from './parse-limits';
 
 describe('parse limits', () => {
 	it('are the limits the web refuses a drop by before uploading it, and names in its copy', () => {
@@ -9,6 +15,7 @@ describe('parse limits', () => {
 			MAX_FILES_PER_DROP,
 			MAX_DROP_BYTES,
 			MAX_ARCHIVE_ENTRIES,
+			MAX_ROWS_PER_DROP,
 		});
 	});
 });

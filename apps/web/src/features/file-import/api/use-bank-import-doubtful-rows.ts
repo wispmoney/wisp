@@ -13,7 +13,6 @@ import {
   storeImportSummary,
 } from './use-bank-imports';
 
-/** An import's open doubtful rows, read once per review: answered rows stay on screen as answered. */
 export function useBankImportDoubtfulRows(importId: string) {
   return useQuery({
     queryKey: bankImportQueryKeys.doubtfulRows(importId),
@@ -23,7 +22,6 @@ export function useBankImportDoubtfulRows(importId: string) {
   });
 }
 
-/** Decides one doubtful row, once: the API has no way to change the answer. Answers with the import's summary. */
 export function useResolveDoubtfulRow() {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({

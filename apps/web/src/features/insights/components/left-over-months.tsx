@@ -22,7 +22,6 @@ export function LeftOverMonths({
 }: {
   cashFlow: ReturnType<typeof useCashFlowHistory>;
   period: SpendingPeriod;
-  /** The last of the months shown. */
   last: string;
   compare: InsightsSearch['compare'];
 }) {

@@ -12,7 +12,6 @@ const subscribe = (onChange: () => void) => {
 };
 const getSnapshot = () => getFinePointerQuery().matches;
 
-/** Whether files can be dropped here: a fine pointer on a layout wider than a phone. */
 export function useCanDropFiles() {
   const isMobile = useIsMobile();
   const fine = useSyncExternalStore(subscribe, getSnapshot);

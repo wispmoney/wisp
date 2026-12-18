@@ -12,7 +12,6 @@ import {
   type SpendingRow,
 } from './spending-rows';
 
-/** Rows and a donut of the same split; pointing at either shows the other, and a slice opens what its row does. */
 export function SpendingShares({
   name,
   rows,
@@ -24,10 +23,8 @@ export function SpendingShares({
   name: string;
   rows: SpendingRow[];
   slices: SpendingSlice[];
-  /** Cents every share is of. */
   total: number;
   currency: string | null;
-  /** The change the donut names at rest. */
   biggest: {label: string; cents: number} | null;
 }) {
   const [active, setActive] = useState<string | null>(null);
@@ -68,7 +65,6 @@ export function SpendingShares({
   );
 }
 
-/** The donut beside the rows where there is room for both, and over them where there is not. */
 export function ShareLayout({donut, children}: {donut: ReactNode; children: ReactNode}) {
   if (!donut) return <div className='@container pt-1'>{children}</div>;
   return (
@@ -81,14 +77,12 @@ export function ShareLayout({donut, children}: {donut: ReactNode; children: Reac
   );
 }
 
-/** As many rows as this device last showed, so what follows them is where it will be. */
 export function SpendingSharesLoading({
   count,
   things,
   label,
 }: {
   count: number;
-  /** What a list that stops at its top rows calls them; one without it shows every row. */
   things?: string;
   label: string;
 }) {

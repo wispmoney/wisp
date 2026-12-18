@@ -15,7 +15,6 @@ import {ComparisonMenu} from './period-controls';
 import {FigureComparison, PeriodFigure} from './period-figure';
 import {SpendingFigure} from './spending-figure';
 
-/** What was left over in an ended period. While one runs, what it spent so far, as income often lands late in it. */
 export function CashFlowHeadline({
   period,
   comparison,
@@ -30,7 +29,6 @@ export function CashFlowHeadline({
   today: string;
 }) {
   const {spending, ...read} = usePeriodSpending(period.interval, period.start, today);
-  // A cash flow that failed says so over the months below.
   if (!period.running && cashFlow.isError) return <span />;
   if (read.isError)
     return (
@@ -75,7 +73,6 @@ export function CashFlowHeadline({
       counted={undefined}
       testId='left-over-figure'
       figure={signed(leftOver, currency)}
-      // Part of a period says nothing against whole ones.
       note={
         counted ? (
           `Your data ends on ${counted}`

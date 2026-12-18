@@ -7,7 +7,6 @@ import {shareLabel} from '../utils/spending-slices';
 import {SideTotal} from './money-flow-diagram';
 import {type FlowLinks, NodeLink} from './money-flow-node';
 
-/** The money flow where the diagram does not fit: both its sides as rows, the second under a bar of its shares. */
 export function MoneyFlowLists({
   flow,
   currency,
@@ -62,7 +61,6 @@ function NodeRows({
   nodes: MoneyFlowNode[];
   label: string;
   testId: string;
-  /** Each row's part of the whole beside its amount. */
   shares?: boolean;
   currency: string | null;
   links: FlowLinks;

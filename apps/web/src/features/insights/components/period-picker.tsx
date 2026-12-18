@@ -15,7 +15,6 @@ export function PeriodPicker({
   onChange: (value: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  // A chosen year or All past the column's edge scrolls into sight, also once the history adds its years.
   useEffect(() => {
     ref.current
       ?.querySelector('[data-state="on"]')
@@ -32,7 +31,6 @@ export function PeriodPicker({
         type='single'
         value={value}
         onValueChange={(next) => {
-          // Pressing the chosen period again leaves it chosen.
           if (next) onChange(next);
         }}
         aria-label='Period'
