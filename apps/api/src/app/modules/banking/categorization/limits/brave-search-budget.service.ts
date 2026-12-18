@@ -8,10 +8,7 @@ import {Account} from '@modules/account/account.entity';
 
 import {AiPlan, aiPlanOf} from './ai-allowance';
 
-/**
- * The month's merchant-lookup budget per plan (`docs/ai-limits.md`, "Merchant lookups"): all free accounts share one
- * count, all subscribers another.
- */
+/** `docs/ai-limits.md`, "Merchant lookups". */
 @Injectable()
 export class BraveSearchBudget {
 	constructor(
@@ -20,10 +17,6 @@ export class BraveSearchBudget {
 		private readonly clock: Clock,
 	) {}
 
-	/**
-	 * Counts one search for the account's plan, or refuses it once this month's budget is used. The check and the count
-	 * are one statement, so concurrent workers never take the same last search.
-	 */
 	async take(accountId: string): Promise<boolean> {
 		const owner = await this.dataSource
 			.getRepository(Account)

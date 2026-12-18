@@ -22,13 +22,9 @@ type RankedRow = {id: string; accountId: string; rerun: boolean};
 
 type FreePool = {spentUsd: number; resetOn: string};
 
-/** Rows to send: those among their owner's newest go to the queue before older history. */
 export type AdmittedRows = {first: string[]; later: string[]};
 
-/**
- * The one place that decides how many rows an account may send to the model (`docs/ai-limits.md`). The scheduler asks it before enqueueing, and the worker's claim reserves units through it, so no path
- * categorizes past an account's allowance. Rows marked by an operator re-run take no units.
- */
+/** `docs/ai-limits.md`. */
 @Injectable()
 export class AiLimitsService {
 	constructor(
@@ -39,11 +35,6 @@ export class AiLimitsService {
 		private readonly clock: Clock,
 	) {}
 
-	/**
-	 * Which rows to send now: the given rows and their owners' waiting rows, newest first up to each owner's allowance,
-	 * and for free accounts only while the free pool has room. Every row past a limit is stamped with the day it fits;
-	 * given rows the model has no work for pass through unchanged, for the claim to skip.
-	 */
 	async admit(transactionIds: readonly string[]): Promise<AdmittedRows> {
 		if (transactionIds.length === 0) return {first: [], later: []};
 		const today = this.today();
@@ -85,11 +76,6 @@ export class AiLimitsService {
 		};
 	}
 
-	/**
-	 * Reserves one unit for each row that is not an operator re-run, newest first per owner; the rows past an owner's
-	 * allowance, and a free owner's rows the free pool has no room for, are refused. Each owner's balance is read and
-	 * written under its account row's lock, so concurrent claims never spend the same units.
-	 */
 	async reserve(rows: readonly BankTransaction[]): Promise<{granted: BankTransaction[]; refused: BankTransaction[]}> {
 		const granted: BankTransaction[] = [];
 		const refused: BankTransaction[] = [];
@@ -100,7 +86,6 @@ export class AiLimitsService {
 		for (const [accountId, ownerRows] of byOwner) {
 			await this.dataSource.transaction(async (manager) => {
 				const owner = await this.lockOwner(manager, accountId);
-				// A deleted account's rows are gone with it.
 				if (!owner) return void refused.push(...ownerRows);
 				const plan = aiPlanOf(owner);
 				const sendable = ownerRows.filter(
@@ -120,10 +105,6 @@ export class AiLimitsService {
 		return {granted, refused};
 	}
 
-	/**
-	 * The rows of free owners the free pool now keeps waiting. Spend grows while a job runs, so the worker asks again
-	 * before each model call.
-	 */
 	async heldByPool(rows: readonly BankTransaction[]): Promise<BankTransaction[]> {
 		const owners = await this.loadOwners([...groupByOwner(rows).keys()]);
 		const free = rows.filter((row) => {
@@ -150,7 +131,6 @@ export class AiLimitsService {
 		return this.poolHolds(await this.freePool(this.today()), true);
 	}
 
-	/** Gives back the units of reserved rows whose result was not applied: a failed call, or a row skipped after its claim. */
 	async release(rows: readonly BankTransaction[]): Promise<void> {
 		const today = this.today();
 		for (const [accountId, paying] of groupByOwner(rows.filter(usesAllowance))) {
@@ -164,11 +144,6 @@ export class AiLimitsService {
 		}
 	}
 
-	/**
-	 * Writes down what an account's allowance holds today on its current plan, capped at the new plan's maximum, so a
-	 * plan change applies the new refill rate and maximum from today on. Runs in the transaction that changes the plan,
-	 * before the change.
-	 */
 	async settleBeforePlanChange(manager: EntityManager, accountId: string, bankSyncEnabled: boolean): Promise<void> {
 		const owner = await this.lockOwner(manager, accountId);
 		if (!owner) return;
@@ -191,10 +166,6 @@ export class AiLimitsService {
 		return pool.spentUsd >= stopUsd;
 	}
 
-	/**
-	 * Recorded model-call cost of free accounts in the current credit period, as the stats page counts AI spend. A
-	 * deleted account's records count too: their plan is unknown and the money was spent.
-	 */
 	private async freePool(today: string): Promise<FreePool> {
 		const {periodStart, periodEnd, nextStart} = aiCreditPeriod(today);
 		const spend = await this.dataSource.query<{bankSyncEnabled: boolean | null; spentUsd: string}[]>(
@@ -210,7 +181,6 @@ export class AiLimitsService {
 		return {spentUsd, resetOn: nextStart};
 	}
 
-	/** The rows among each account's newest the model categorizes, whatever their status. */
 	private async newestRowIds(accountIds: readonly string[]): Promise<Set<string>> {
 		if (accountIds.length === 0) return new Set();
 		const rows = await this.dataSource.query<{id: string}[]>(
@@ -248,7 +218,6 @@ export class AiLimitsService {
 		return allowanceOn(stored, size, today);
 	}
 
-	/** The given rows and their owners' waiting rows that the model still has to categorize, newest first per owner. */
 	private async rankCandidates(transactionIds: readonly string[]): Promise<RankedRow[]> {
 		const claimable = claimableCondition('transaction');
 		const ids = [...transactionIds];
@@ -285,7 +254,6 @@ export class AiLimitsService {
 		return new Map(owners.map((owner) => [owner.id, owner]));
 	}
 
-	/** Only rows still waiting for the model are stamped; one claimed or categorized meanwhile keeps its state. */
 	private async stampWaiting(waiting: ReadonlyArray<{id: string; until: string}>): Promise<void> {
 		for (const batch of chunkArray(waiting, STAMP_CHUNK_SIZE)) {
 			const values = buildPostgresValuesList(

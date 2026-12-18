@@ -7,7 +7,6 @@ import {
 	toMerchantIdentificationName,
 } from './bank-transaction-categorization-input';
 
-// Raw provider-style values (padding, lowercase codes) so normalization is observable.
 function createTransaction(overrides: Partial<BankTransaction> = {}): BankTransaction {
 	return createBankTransaction({
 		currency: 'eur',
@@ -111,7 +110,6 @@ describe('bank transaction categorization input', () => {
 	});
 
 	it('hashes the classified fields of fixed rows to pinned values', () => {
-		// Every categorization write is guarded by the stored hash, so a change to what it covers is deliberate.
 		expect(createBankTransactionCategorizationInputHash(createTransaction({amount: '-12.50000000'}))).toBe(
 			'c953635763b1e845ca217309f31eb5867c3d0897ed821d66af870b8477b750f1',
 		);
@@ -144,7 +142,6 @@ describe('bank transaction categorization input', () => {
 		['value date', {valueDate: '2026-09-04'}],
 		['amount, keeping its sign', {amount: '-14.75'}],
 	])('keeps the hash when only the %s changes', (_field, override) => {
-		// A pending payment that books, or a card hold that settles at another amount, is the same transaction.
 		expect(createBankTransactionCategorizationInputHash(createTransaction())).toBe(
 			createBankTransactionCategorizationInputHash(createTransaction(override as Partial<BankTransaction>)),
 		);
@@ -673,7 +670,6 @@ describe('bank transaction categorization input', () => {
 		['CAESAR 5 Sampletown', null, 'CAESAR 5 Sampletown'],
 		['pay.example-gym.test via Example Pay', null, 'pay.example-gym.test via Example Pay'],
 		['Example Shop, mail info@example-shop.test ref 12345678', null, 'Example Shop mail'],
-		// A processor's direct debit names the business it collects for, as the merchant key and display name do.
 		[
 			'SEPA Incasso algemeen doorlopend Incassant: NL00ZZZ000000000000 Naam: Buckaroo Stichting Derdengelden Machtiging: example-ref Omschrijving: Example Fitness B.V. Example City: 2026-12345',
 			'Buckaroo Stichting Derde',

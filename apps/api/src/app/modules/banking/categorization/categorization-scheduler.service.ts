@@ -39,16 +39,13 @@ export type BankTransactionCategorizationJobData = {
 export type ManualCategoryFollowUpJobData = {
 	accountId: string;
 	merchantKey: string;
-	/** The rows the owner selected in the correction preview; only these may change. */
 	transactionIds: string[];
-	/** The correction's undo reference; an undone correction changes nothing more. */
 	undoId?: string;
 };
 export type BankTransactionCategorizationQueueData =
 	BankTransactionCategorizationJobData | ManualCategoryFollowUpJobData | Record<string, never>;
 
 const RECONCILE_INTERVAL_MS = 60 * 60 * 1000;
-// About 21 minutes of exponential backoff in total, enough to ride out a database or Redis restart.
 const FOLLOW_UP_JOB_OPTIONS = {
 	attempts: 8,
 	backoff: {type: 'exponential', delay: 5_000},
@@ -59,9 +56,7 @@ const FOLLOW_UP_JOB_OPTIONS = {
 const ENQUEUE_LOOKUP_CHUNK_SIZE = 1_000;
 // The queue connection retries forever while Redis is down, so an enqueue from a request must not hold it open.
 const ENQUEUE_TIMEOUT_MS = 2_000;
-/** Backoff type of categorize jobs, resolved by {@link categorizationRetryDelay} in the worker. */
 export const CATEGORIZATION_RETRY_BACKOFF_TYPE = 'categorization-retry';
-// An API refusal (rate limit, overload, credit balance, key) or an unreachable API usually clears within minutes.
 const UNAVAILABLE_RETRY_DELAYS_MS = [60_000, 120_000, 300_000, 600_000, 1_200_000] as const;
 const ORDINARY_RETRY_ATTEMPTS = 3;
 const ORDINARY_RETRY_BASE_DELAY_MS = 1_000;
@@ -71,10 +66,6 @@ const CATEGORIZE_JOB_OPTIONS = {
 	removeOnFail: true,
 } as const;
 
-/**
- * Unavailable routes are retried over about 38 minutes, leaving the rows PENDING in between and for the hourly sweep
- * afterwards; other failures get two quick retries.
- */
 export function categorizationRetryDelay(attemptsMade: number, error: unknown): number {
 	if (error instanceof BankTransactionCategorizationUnavailableError)
 		return UNAVAILABLE_RETRY_DELAYS_MS[attemptsMade - 1] ?? -1;
@@ -100,10 +91,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		return this.configurationService.get('AI_CATEGORIZATION_ENABLED');
 	}
 
-	/**
-	 * `requestId` makes the jobs the caller's own. An identical batch is otherwise dropped while its job is active, and
-	 * that job no longer takes the answer of a row that was corrected and restored meanwhile.
-	 */
 	async enqueueForTransactions(transactionIds: readonly string[], requestId = ''): Promise<void> {
 		if (!this.isEnabled()) return;
 
@@ -134,7 +121,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 			chunkArray(ids, BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({
 				name: CATEGORIZE_BANK_TRANSACTIONS_JOB,
 				data: {transactionIds: batch},
-				// An identical batch keeps its job ID, so a sweep while the job waits for a retry adds nothing.
 				opts: {jobId: createJobId(batch, inputHashes, requestId), priority, ...CATEGORIZE_JOB_OPTIONS},
 			}));
 		await this.queue.addBulk([
@@ -143,7 +129,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		]);
 	}
 
-	/** A row already skipped is not written again: a sync hands back every row it wrote, changed or not. */
 	private async leaveForOwner(transactionIds: readonly string[]): Promise<string[]> {
 		const claimable = claimableCondition();
 		const result = await this.repository
@@ -167,10 +152,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		return [...((result.raw ?? []) as {id: string}[]), ...alreadySkipped].map(({id}) => id);
 	}
 
-	/**
-	 * Every failed correction gets its own job: follow-ups are idempotent and read the current choices, so an extra run
-	 * is harmless, while sharing a job id could drop a newer correction behind a running or exhausted job.
-	 */
 	async enqueueManualCategoryFollowUp(data: ManualCategoryFollowUpJobData): Promise<void> {
 		await this.waitForEnqueue(
 			this.queue.add(APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB, data, FOLLOW_UP_JOB_OPTIONS),
@@ -178,7 +159,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		);
 	}
 
-	/** A failure leaves the rows for the next sweep. */
 	async enqueueSkippedForAccount(accountId: string): Promise<void> {
 		const enqueued = this.repository
 			.createQueryBuilder('transaction')
@@ -196,7 +176,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		await this.waitForEnqueue(enqueued, 'Skipped transaction categorization');
 	}
 
-	/** The wait is bounded; if Redis is down, the add still completes once the connection returns. */
 	private async waitForEnqueue(added: Promise<unknown>, label: string): Promise<void> {
 		let timer: NodeJS.Timeout | undefined;
 		const timeout = new Promise<never>((_, reject) => {
@@ -216,11 +195,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		}
 	}
 
-	/**
-	 * The hourly run skips FAILED rows so a row that keeps failing is not sent to the provider every hour; those are
-	 * retried on the next start. A FAILED row a limit stamped waiting is due like a pending one once its day has come.
-	 * It takes SKIPPED rows of owners whose switch is on: it can turn back on while a skip is still being written.
-	 */
 	async reconcilePendingTransactions({includeFailed = true}: {includeFailed?: boolean} = {}): Promise<void> {
 		if (!this.isEnabled()) return;
 
@@ -253,7 +227,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 	}
 
 	async onApplicationBootstrap(): Promise<void> {
-		// Hourly reconciliation picks up rows left PENDING when an enqueue failed, for example while Redis was down.
 		await bootstrapJobScheduler(
 			this.queue,
 			{
@@ -263,8 +236,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 			},
 			{enabled: this.isEnabled(), configurationService: this.configurationService, logger: this.logger},
 		);
-		// The startup sweep runs in the background: a large backlog or a stalled Redis connection must not hold up
-		// boot. It logs its own failures. Tests skip it because their schema is recreated empty on every boot.
 		if (this.configurationService.get('NODE_ENV') !== 'test') void this.reconcilePendingTransactions();
 	}
 }
