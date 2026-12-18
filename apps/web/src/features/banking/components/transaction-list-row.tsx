@@ -25,11 +25,8 @@ export function TransactionListRow({
 }: {
   transaction: BankTransaction;
   link: Pick<LinkProps, 'to' | 'search' | 'state' | 'resetScroll'>;
-  /** The transaction whose details the list was opened from. */
   current?: boolean;
-  /** In a card whose rows meet its edges: square hover corners and the card's 16px inset. */
   flush?: boolean;
-  /** For a list about totals: the amount in this main currency, unsigned, and the category after the date. */
   inMainCurrency?: string | null;
 }) {
   const uncategorized = isUncategorized(transaction);
@@ -47,7 +44,6 @@ export function TransactionListRow({
       )}
     >
       <MerchantLogoTile transaction={transaction} />
-      {/* With large text an amount that leaves the name no room goes below it. */}
       <div className='flex min-w-0 flex-wrap items-center gap-x-3'>
         <div className='min-w-0 flex-[1_1_6rem]'>
           <p className='truncate text-body'>{resolveBankTransactionDisplayTitle(transaction)}</p>

@@ -7,7 +7,6 @@ import {api} from '@/utils/api';
 import {groupTotal, nearbyPayments} from '../utils/nearby-payments';
 import {recurringQueryKeys} from './recurring-query-keys';
 
-/** Whose payments stand around the open one: its recurring series, else its payee group. */
 export type NearbyScope = {seriesKey: string} | {merchantGroupId: string};
 
 const PAGE_SIZE = 5;

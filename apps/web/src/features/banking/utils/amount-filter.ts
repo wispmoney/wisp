@@ -6,14 +6,12 @@ export type AmountRange = NonNullable<BankTransactionFilterParams['amount']>;
 
 type Money = (value: number) => string;
 
-/** A bound as money, without cents when it has none; a bare number before the currency is known. */
 export function formatAmountBound(value: number, currency: string | null | undefined) {
   return Number.isInteger(value)
     ? formatWholeMoney(value, currency ?? null)
     : formatMoney(value, currency ?? null);
 }
 
-// Both ends of a range count, so the quick ranges stop a cent short of each other and no amount is in two.
 export const AMOUNT_FILTER_PRESETS: readonly {
   id: string;
   range: AmountRange;

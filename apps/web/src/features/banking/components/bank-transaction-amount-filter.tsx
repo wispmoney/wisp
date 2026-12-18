@@ -22,10 +22,6 @@ const toText = ({min, max}: AmountRange) => ({
   max: max === undefined ? '' : String(max),
 });
 
-/**
- * What a field holds as an amount: nothing typed is no bound, anything that is no amount is `null`. A decimal point
- * may lead or end the number, as it does on the way to one: ".5" is 0.5 and "25." is 25.
- */
 function toBound(text: string) {
   const typed = text.trim().replace(',', '.');
   if (!typed) return undefined;
@@ -33,7 +29,6 @@ function toBound(text: string) {
   return isAmountBound(number) ? Number(number) : null;
 }
 
-/** Whether more typing can still make an amount of it, as "." can and "1.234" or a letter cannot. */
 const canBecomeBound = (text: string) =>
   toBound(text) !== null || isAmountBound(`0${text.trim().replace(',', '.')}0`);
 
@@ -48,7 +43,6 @@ function readFields(text: Fields): Read {
       error: 'Enter an amount, such as 25 or 25.50.',
       halfTyped: canBecomeBound(text.min) && canBecomeBound(text.max),
     };
-  // The higher bound is often below the lower one on the way to its last digit.
   if (min !== undefined && max !== undefined && min > max)
     return {error: 'The lowest amount is above the highest.', halfTyped: true};
   return {range: {min, max}};
@@ -66,8 +60,6 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
   const unsettled = text !== settledText;
   const [typing, setTyping] = useState(false);
   const typed = readFields(text);
-  // A range set elsewhere (a quick range, Reset, a chip removed, Back) replaces what the fields hold. A field with
-  // focus keeps its text when the range is the one it reads ("25." for 25), and what was typed since the last pause.
   const [shownRange, setShownRange] = useState(range);
   if (!sameRange(range, shownRange)) {
     setShownRange(range);
@@ -80,7 +72,6 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
     if ('range' in read && !sameRange(read.range, range)) apply(read.range);
   });
   useEffect(() => applyText(settledText), [settledText]);
-  // The panel closing inside the pause still applies what was typed.
   const applyTyped = useEffectEvent(() => applyText(text));
   useEffect(() => () => applyTyped(), []);
 
@@ -101,7 +92,6 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
           onValueChange={(id) => {
             const preset = AMOUNT_FILTER_PRESETS.find((candidate) => candidate.id === id);
             if (!preset) return;
-            // The fields take the range at once, so a bound typed a moment ago is not applied over it.
             setText(toText(preset.range));
             apply(preset.range);
           }}

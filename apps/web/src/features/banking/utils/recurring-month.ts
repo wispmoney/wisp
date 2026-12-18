@@ -6,14 +6,11 @@ import {formatAmount, formatEstimate, signed} from './recurring-format';
 
 type MonthItemKind = 'late' | 'coming' | 'paid';
 
-/** One payment of a counted series: made this month, still due, or expected next month. */
 export type MonthItem = {
-  /** Unique on the page, even for two payments of one series on one day. */
   id: string;
   series: RecurringSeries;
   date: string;
   kind: MonthItemKind;
-  /** Base-currency cents; null until converted, or while the series has no usual base amount. */
   cents: number | null;
 };
 
@@ -41,7 +38,6 @@ const dueItems = (series: Counted, due: RecurringDuePayment[], prefix: string) =
     cents: cents(amount),
   }));
 
-/** This month's payments, oldest first. Their cents add up to the lists' `thisMonth` paid and remaining. */
 export function monthItems(lists: RecurringSeriesLists): MonthItem[] {
   return counted(lists)
     .flatMap((series) => [
@@ -57,14 +53,12 @@ export function monthItems(lists: RecurringSeriesLists): MonthItem[] {
     .sort(byDate);
 }
 
-/** Every payment expected next month, oldest first. Their cents add up to the lists' `nextMonth` remaining. */
 export function nextMonthItems(lists: RecurringSeriesLists): MonthItem[] {
   return counted(lists)
     .flatMap((series) => dueItems(series, series.nextMonth.due, 'next'))
     .sort(byDate);
 }
 
-/** Counted series with nothing this month or next (a quarterly or yearly bill), soonest first. */
 export function laterSeries(lists: RecurringSeriesLists): RecurringSeries[] {
   return counted(lists)
     .filter(
@@ -77,7 +71,6 @@ export function laterSeries(lists: RecurringSeriesLists): RecurringSeries[] {
     );
 }
 
-/** Ended and hidden series, each most recently paid first, bills and income together. */
 export function pastSeries(lists: RecurringSeriesLists) {
   const all = [...lists.expenses.series, ...lists.income.series].sort(
     (a, b) => b.lastDate.localeCompare(a.lastDate) || a.name.localeCompare(b.name),
@@ -88,7 +81,6 @@ export function pastSeries(lists: RecurringSeriesLists) {
   };
 }
 
-/** What some payments take out (bills) and bring in (income), in base-currency cents. */
 export function itemTotals(items: readonly MonthItem[]) {
   const sum = (direction: RecurringSeries['direction']) =>
     items
@@ -105,10 +97,6 @@ function paidAmount(series: RecurringSeries, date: string) {
   );
 }
 
-/**
- * A payment's amount in the base currency where the API gave one, otherwise in the series' own: what was paid, or the
- * usual amount for one still to come. A varying amount not yet paid is an estimate: "about €63".
- */
 export function itemAmount({series, cents, kind, date}: MonthItem, baseCurrency: string | null) {
   const paid = cents === null && kind === 'paid' ? paidAmount(series, date) : null;
   if (paid !== null) return signed(series, formatMoney(paid, series.currency));

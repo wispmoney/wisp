@@ -47,7 +47,6 @@ export function BulkCategoryStep({
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus({preventScroll: true}), []);
-  // A phone's drawer can be swiped away while the save runs; a failure after that has no step to show in.
   const shownRef = useRef(true);
   useEffect(() => {
     shownRef.current = true;
@@ -55,7 +54,6 @@ export function BulkCategoryStep({
       shownRef.current = false;
     };
   }, []);
-  // Captured ahead of the sheet's own Escape, so Escape cancels the step; while the save runs it does nothing.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -81,7 +79,6 @@ export function BulkCategoryStep({
       toast.success(`Changed ${updated} to ${label}`);
       onDone();
     } catch (error) {
-      // The wrapper already said what went wrong (offline, signed out); the step stays for a retry.
       if (wasToasted(error)) return;
       if (shownRef.current) setFailed(true);
       else toast.error("Couldn't save the categories. Nothing changed. Try again.");
@@ -135,10 +132,8 @@ export function BulkCategoryStep({
                       cashFlowTreatment: Number(row.amount) < 0 ? 'EXPENSE' : 'INCOME',
                     }}
                   />
-                  {/* The amount shares the name's line and drops below it when both don't fit. */}
                   <span className='min-w-0'>
                     <span className='flex flex-wrap items-baseline justify-between gap-x-3 text-body'>
-                      {/* Wraps in full: these rows don't open, and a name's end can tell two apart. */}
                       <span className='min-w-0 wrap-anywhere'>{row.displayDescription}</span>
                       <span className='whitespace-nowrap'>
                         <CurrencyAmount amount={Number(row.amount)} currency={row.currency} />
@@ -172,7 +167,6 @@ export function BulkCategoryStep({
         {rows.length > 0 ? (
           <div className='grid grid-cols-2 gap-2'>
             <Button variant='outline' disabled={isPending} onClick={() => void apply('SELECTED')}>
-              {/* One span, so the button's icon gap doesn't open between the words and the count. */}
               {busy('SELECTED') ?? (
                 <span>
                   Just these <span className='numeric'>{selected}</span>

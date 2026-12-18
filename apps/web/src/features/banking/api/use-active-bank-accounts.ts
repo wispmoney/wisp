@@ -19,7 +19,6 @@ export const useActiveBankAccounts = () => {
   const {bankConnections, ...query} = useGetAllBankConnections();
   const {isPending, isError} = savedDataStatus({...query, data: bankConnections});
 
-  // Inactive accounts keep their transactions, so rows look their account up among all of them.
   const accountsById = useMemo(
     () =>
       new Map(
@@ -49,7 +48,6 @@ export const useActiveBankAccounts = () => {
   const ambiguousKeys = useMemo(() => findAmbiguousBankAccountKeys(accounts), [accounts]);
   const activeKeys = useMemo(() => new Set(accounts.map(bankAccountLabelKey)), [accounts]);
 
-  /** An inactive account needs its name when an active one shares its bank and currency; an unknown one never does. */
   const needsAccountName = (accountId: string) => {
     const account = accountsById.get(accountId);
     if (!account) return false;
@@ -57,7 +55,6 @@ export const useActiveBankAccounts = () => {
     return account.isActive ? ambiguousKeys.has(key) : activeKeys.has(key);
   };
 
-  // The filter menu offers accounts unless the owner is known to have a single one.
   const showsAccountFilter = isPending || isError || accounts.length > 1;
 
   return {

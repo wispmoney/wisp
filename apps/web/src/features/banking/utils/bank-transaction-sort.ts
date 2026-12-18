@@ -17,5 +17,4 @@ export const sortIdOf = (sort: Sort): SortId =>
 
 export const sortLabel = (sort: Sort) => SORTS[sortIdOf(sort)].label;
 
-/** Newest first is the list's own order: any other is a choice the owner made, shown as a chip. */
 export const isDefaultSort = (sort: Sort) => sortIdOf(sort) === 'newest';

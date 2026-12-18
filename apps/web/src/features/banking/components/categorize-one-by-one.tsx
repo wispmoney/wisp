@@ -33,17 +33,12 @@ import type {CategoryDraft} from './bank-transaction-category-draft';
 import {BankTransactionCategoryImpactStep} from './bank-transaction-category-impact';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
-/** Rows loaded at a time; the next ones load when the walk reaches the end of these. */
 const QUEUE_SIZE = 100;
 
 type Batch = {rows: BankTransaction[]; remaining: number; sortedBefore: number};
 
 type Walked = {sorted: string[]; skipped: string[]};
 
-/**
- * The next rows of the list that the walk has not reached. Sorted rows leave the list and skipped ones stay, newest
- * first, so they start after the skipped ones; a page holding only rows already reached moves on to the next.
- */
 async function loadBatch(list: CategorizeList, {sorted, skipped}: Walked): Promise<Batch> {
   const reached = new Set([...sorted, ...skipped]);
   for (let pageIndex = Math.floor(skipped.length / QUEUE_SIZE); ; pageIndex++) {
@@ -60,7 +55,6 @@ async function loadBatch(list: CategorizeList, {sorted, skipped}: Walked): Promi
   }
 }
 
-/** The rows the walk goes through: the uncategorized ones, or the ones waiting for the AI. */
 export type CategorizeList = 'uncategorized' | 'waiting';
 
 type Trail = {ids: string[]; doneBefore: number[]; at: number | null};
@@ -70,15 +64,12 @@ export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClo
   const [skipped, setSkipped] = useState<string[]>([]);
   const [trail, setTrail] = useState<Trail>({ids: [], doneBefore: [], at: null});
   const [given, setGiven] = useState<Record<string, BankTransactionCategory>>({});
-  // Read when the next rows load, once the walk has reached every row loaded before them.
   const walkedRef = useRef<Walked>({sorted, skipped});
   // eslint-disable-next-line @tanstack/query/exhaustive-deps -- the rows reached so far shape only the next batch, not which query this is
   const queue = useInfiniteQuery({
-    // Outside the transaction lists' keys, so a saved category doesn't reshuffle the rows mid-walk.
     queryKey: ['categorize-one-by-one', list],
     queryFn: () => loadBatch(list, walkedRef.current),
     initialPageParam: 0,
-    // A batch with no rows means none is left that the walk has not reached.
     getNextPageParam: (last, batches) => (last.rows.length > 0 ? batches.length : undefined),
     staleTime: Infinity,
     gcTime: 0,
@@ -180,7 +171,6 @@ export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClo
           transaction={current}
           given={given[current.id]}
           onSorted={(ids, category, rechecked) => {
-            // Rows "update others" settled or sent back to the AI leave the walk too, skipped ones included.
             const settled = [...ids, ...rechecked];
             setSorted((sortedIds) => [
               ...sortedIds,
@@ -189,8 +179,6 @@ export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClo
                 .map(({id}) => id),
             ]);
             setSkipped((passed) => passed.filter((id) => !settled.includes(id)));
-            // Every row the save gave the category shows it when Previous returns to it; a re-checked one keeps the
-            // category it had until the AI decides.
             setGiven((categories) => ({
               ...categories,
               ...Object.fromEntries(ids.map((id) => [id, category])),
@@ -216,7 +204,6 @@ export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClo
         data-testid='categorize-one-by-one'
         closeButton={false}
         ownScroll
-        // The walk takes the focus itself, not Close: ← and → would otherwise light Close's focus ring.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus();
@@ -240,7 +227,6 @@ export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClo
   );
 }
 
-/** The row and the categories' shape while rows load, so the first one lands without the page moving. */
 function WalkSkeleton() {
   return (
     <div role='status' aria-label='Loading transactions to categorize' className='grid gap-4'>
@@ -278,7 +264,6 @@ function CheckCard({
   const busy = isChecking || isSaving;
   const canBack = !busy && !!onBack && !asked;
   const canNext = !busy && !asked;
-  // The AI's suggestions are for a row nobody has sorted yet.
   const suggested = given ? [] : transaction.categorySuggestions;
 
   const saveAlone = async (category: BankTransactionCategory) => {
@@ -290,7 +275,6 @@ function CheckCard({
       });
       onSorted([transaction.id], category, []);
     } catch {
-      // The mutation toast reports the error; the row stays so the owner can try again.
       setPicked(given ?? null);
     }
   };
@@ -320,7 +304,6 @@ function CheckCard({
     );
   };
 
-  // ← and → step back and on, unless a field or a menu has the keys.
   useEffect(() => {
     if (!desktop) return;
     const onKeyDown = (event: KeyboardEvent) => {

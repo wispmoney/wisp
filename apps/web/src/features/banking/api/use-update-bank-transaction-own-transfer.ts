@@ -11,7 +11,6 @@ import {bankTransactionQueryOptions} from './use-get-bank-transaction';
 type UpdateBankTransactionOwnTransferInput = {
   id: BankTransaction['id'];
   override: OwnTransferOverride;
-  /** The other leg before the change, so the outcome can say what happened to it. */
   counterpartId?: BankTransaction['id'] | null;
 };
 
@@ -29,12 +28,10 @@ export const useUpdateBankTransactionOwnTransfer = () => {
     },
     onSuccess: async (updatedTransaction, {id}) => {
       queryClient.setQueryData(bankQueryKeys.transaction(id), updatedTransaction);
-      // A change can pair, unpair or re-pair other legs, so refetch everything else.
       await invalidateBankDerivedData(queryClient, {exceptTransactionId: id});
     },
   });
 
-  /** Unmarking applies to one leg only, so say whether the other leg still counts as an own transfer. */
   const describeUnmarked = async (counterpartId: BankTransaction['id'] | null | undefined) => {
     if (!counterpartId) return UNMARKED_ONE_SIDE;
     try {
