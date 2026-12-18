@@ -24,15 +24,20 @@ const found = (fields: Partial<BankImportPreviewAccount>): BankImportPreviewAcco
   ...fields,
 });
 
-const summaryAccount = (id: string, created: boolean, name = 'Example Bank EUR') => ({
+const summaryAccount = (
+  id: string,
+  created: boolean,
+  name = 'Example Bank EUR',
+  currency = 'EUR',
+) => ({
   id,
   name,
-  currency: 'EUR',
+  currency,
   created,
   removedWithImport: false,
 });
 
-test('each previewed account maps to the account its import wrote to, same-named new ones in order', () => {
+test('each previewed account maps to the account its import wrote to, new ones by name and currency in order', () => {
   const accounts = [
     found({id: 'kept-account'}),
     found({}),
@@ -54,6 +59,27 @@ test('each previewed account maps to the account its import wrote to, same-named
     'second-new',
     null,
   ]);
+  expect(
+    importedAccountIds(
+      [
+        found({name: 'Example Bank Savings'}),
+        found({name: 'Example Bank', currency: 'USD'}),
+        found({name: 'Example Bank'}),
+      ],
+      {
+        accounts: [
+          summaryAccount('eur-new', true, 'Example Bank'),
+          summaryAccount('usd-new', true, 'Example Bank', 'USD'),
+          summaryAccount('savings-new', true, 'Example Bank Savings'),
+        ],
+      },
+    ),
+  ).toEqual(['savings-new', 'usd-new', 'eur-new']);
+  expect(
+    importedAccountIds([found({})], {
+      accounts: [summaryAccount('existing-same-named', false), summaryAccount('first-new', true)],
+    }),
+  ).toEqual(['first-new']);
   // Imported again after a reply that was lost, the account the first try created is found, not created.
   expect(importedAccountIds([found({})], {accounts: [summaryAccount('first-new', false)]})).toEqual(
     ['first-new'],
