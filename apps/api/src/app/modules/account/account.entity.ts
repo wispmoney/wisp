@@ -88,7 +88,6 @@ export class Account {
 	@Column({type: 'boolean', default: true})
 	importReminderStep: boolean;
 
-	/** The day of the month the owner's months start on, 1 to 31; reports with a report scope follow it. */
 	@Column({type: 'smallint', default: 1})
 	monthStartDay: number;
 

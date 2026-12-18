@@ -2,15 +2,11 @@ import {MigrationInterface, QueryRunner} from 'typeorm';
 
 const CONSTRAINT_NAME = 'chk_accounts_month_start_day';
 
-/**
- * Every account starts its months on the 1st. A constant default adds the column without rewriting rows, and the
- * previous version runs on the table unchanged.
- */
+/** A constant default adds the column without rewriting rows. */
 export class AddAccountMonthStartDay20261218130000 implements MigrationInterface {
 	name = 'AddAccountMonthStartDay20261218130000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(
 			`ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "monthStartDay" smallint NOT NULL DEFAULT '1'`,

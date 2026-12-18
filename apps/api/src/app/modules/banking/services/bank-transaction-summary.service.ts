@@ -87,13 +87,13 @@ import {
 	SQL_INCOME,
 	SQL_MISSING_BASE_AMOUNT,
 	SQL_OWN_TRANSFER_DEBIT,
-	SQL_PERIOD_START,
 	SQL_SPENDING,
 	SQL_UNCATEGORIZED,
 	SQL_WAITING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
+	selectPeriodStart,
 } from './bank-transaction-filters';
 import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES} from './banking-sync.constants';
 import {DataCoverageService} from './data-coverage.service';
@@ -103,7 +103,6 @@ import {type ReportOwner, ReportScopeService, reportCalendar} from './report-sco
 const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue>(['REFUND', BANK_TRANSACTION_UNCATEGORIZED]);
 
 type FlowRow = {
-	/** `YYYY-MM-DD`. */
 	date: string;
 	flow: 'SPENDING' | 'INCOME';
 	category: BankTransactionCategoryFilterValue;
@@ -853,8 +852,7 @@ export class BankTransactionSummaryService {
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {date: days});
 		const counted = `${SQL_BASE_AMOUNT} IS NOT NULL`;
-		return query
-			.select(SQL_PERIOD_START, 'start')
+		return selectPeriodStart(query, interval, calendar)
 			.addSelect(
 				`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}) FILTER (WHERE ${counted} AND ${SQL_SPENDING}), 0), 2)::text`,
 				'spending',
@@ -864,20 +862,17 @@ export class BankTransactionSummaryService {
 				'income',
 			)
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_MISSING_BASE_AMOUNT})::int`, 'missingBaseAmount')
-			.setParameters({interval, monthStartDay: calendar.monthStartDay})
 			.groupBy('1')
 			.getRawMany<{start: string; spending: string; income: string; missingBaseAmount: number}>();
 	}
 
 	private findPeriodFlows(accountId: string, interval: CashFlowInterval, from: string, to: string) {
-		return this.createFlowQuery(accountId, from, to)
-			.select(SQL_PERIOD_START, 'start')
+		return selectPeriodStart(this.createFlowQuery(accountId, from, to), interval, CALENDAR_MONTHS)
 			.addSelect(
 				`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}) FILTER (WHERE ${SQL_SPENDING}), 0), 2)::text`,
 				'spending',
 			)
 			.addSelect(`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}) FILTER (WHERE ${SQL_INCOME}), 0), 2)::text`, 'income')
-			.setParameters({interval, monthStartDay: CALENDAR_MONTHS.monthStartDay})
 			.groupBy('1')
 			.getRawMany<{start: string; spending: string; income: string}>();
 	}

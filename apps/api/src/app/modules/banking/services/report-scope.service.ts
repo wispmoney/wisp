@@ -18,7 +18,6 @@ import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
 
 export type ReportOwner = CoverageOwner & Pick<Account, 'monthStartDay'>;
 
-/** The months a report counts: the owner's with a report scope, calendar months without one. */
 export function reportCalendar(owner: ReportOwner, scope: ReportScopeQuery | undefined): Calendar {
 	return scope ? {monthStartDay: owner.monthStartDay} : CALENDAR_MONTHS;
 }

@@ -27,11 +27,11 @@ import {
 	SQL_INCOME,
 	SQL_INCOME_SOURCE,
 	SQL_MERCHANT_GROUP,
-	SQL_PERIOD_START,
 	SQL_SPENDING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
+	selectPeriodStart,
 } from './bank-transaction-filters';
 import {MerchantSpendingService} from './merchant-spending.service';
 import {type ReportOwner, ReportScopeService, reportCalendar} from './report-scope.service';
@@ -126,7 +126,7 @@ export class BankTransactionHistoryService {
 		const storedQuery = () => {
 			const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
 			applyBankTransactionFilters(query, {date: days});
-			return query.setParameters({interval, monthStartDay: calendar.monthStartDay});
+			return query;
 		};
 		const partsQuery = () => storedQuery().andWhere(inParts);
 
@@ -134,8 +134,7 @@ export class BankTransactionHistoryService {
 			// A scoped report answers for every period asked for.
 			bankAccountIds ? starts[0] : findFirstTransactionDate(this.bankTransactionRepository, accountId),
 			// One statement, so a total and what it leaves out agree while amounts are being converted.
-			(bankAccountIds ? storedQuery() : partsQuery())
-				.select(SQL_PERIOD_START, 'start')
+			selectPeriodStart(bankAccountIds ? storedQuery() : partsQuery(), interval, calendar)
 				.addSelect(`CASE WHEN ${inParts} THEN ${key} END`, 'key')
 				.addSelect(`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}), 0), 2)::text`, 'amount')
 				.addSelect('COUNT(*)::int', 'count')

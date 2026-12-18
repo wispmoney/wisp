@@ -43,7 +43,6 @@ export type CountedPeriod = {
 export type Report = {
 	/** Undefined for all of the owner's. */
 	bankAccountIds: readonly string[] | undefined;
-	/** The months it counts: calendar months without a report scope, the owner's with one. */
 	calendar: Calendar;
 	/** The last day any period counts; null without data. */
 	lastCoveredDay: string | null;
@@ -177,13 +176,11 @@ function countMonth(report: Report, month: string): CountedPeriod {
 	return report.count(monthPeriod(month, report.calendar));
 }
 
-/** The first and last day of `month` (`YYYY-MM`). */
 export function monthPeriod(month: string, calendar: Calendar = CALENDAR_MONTHS): {start: string; end: string} {
 	const start = monthStart(month, calendar);
 	return {start, end: periodEnd(start, 'month', calendar)};
 }
 
-/** Every account, through the newest day any of them covers. */
 export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string): Report {
 	return {
 		bankAccountIds: undefined,

@@ -5,7 +5,6 @@ import {IsCalendarDate} from '@core/validation/is-calendar-date';
 
 import {CUSTOM_PERIOD_RANGE} from '../constants/banking-messages.constants';
 
-/** The period a compared report reads: one holding `period`, or the custom range `period` through `to`. */
 export abstract class PeriodQueryDto {
 	@IsIn(PERIOD_INTERVALS)
 	interval: PeriodInterval;

@@ -109,7 +109,6 @@ export function periodWindows(
 	});
 }
 
-/** The day itself, or the first day of its week, month, quarter or year. */
 export function periodStart(
 	value: string,
 	interval: BalanceTrendInterval,

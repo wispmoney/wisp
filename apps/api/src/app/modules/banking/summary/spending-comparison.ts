@@ -1,4 +1,3 @@
-/** Pure period math for comparing a period's spending with earlier ones. Only complete periods count. */
 import {
 	type CashFlowInterval,
 	type ComparedSpending,
@@ -21,7 +20,7 @@ import {
 	dateOfDay,
 	dayOfMonth,
 	daysBetween,
-	daysInCalendarMonth,
+	lastDayOfCalendarMonth,
 	monthLength,
 	monthOf,
 	monthsBetween,
@@ -62,17 +61,13 @@ export function hasGap(
 
 export const previousPeriodStart = (start: string, grid: PeriodGrid) => grid.startOf(addDays(start, -1));
 
-/** How many complete periods usual averages at most; a custom range has no usual. */
 export function usualPeriods(interval: PeriodInterval): number {
 	return interval === 'custom' ? 0 : USUAL_PERIODS[interval];
 }
 
-/** The same month or quarter a year earlier; null for other periods. */
 export function lastYearStart(start: string, grid: PeriodGrid): string | null {
 	if (grid.interval !== 'month' && grid.interval !== 'quarter') return null;
-	const month = addMonths(start.slice(0, 7), -12);
-	// Its last day is always in the month named after it, whatever the month start day.
-	return grid.startOf(`${month}-${String(daysInCalendarMonth(month)).padStart(2, '0')}`);
+	return grid.startOf(lastDayOfCalendarMonth(addMonths(start.slice(0, 7), -12)));
 }
 
 /**
@@ -119,16 +114,19 @@ export function comparisonPeriods(
 	};
 }
 
-/**
- * `through` moved to the same point of the earlier period starting on `earlier`: as many days in, up to its last day,
- * except in a year, where it is the same day of the same month, a day its shorter month lacks being that month's last.
- */
 function sameDayIn(earlier: string, grid: PeriodGrid, through: string): string {
-	if (grid.interval !== 'year') {
-		const day = addDays(earlier, daysBetween(grid.startOf(through), through));
-		const last = periodEndIn(grid, earlier);
-		return day < last ? day : last;
-	}
+	return grid.interval === 'year'
+		? sameMonthAndDayIn(earlier, grid, through)
+		: sameDaysIntoPeriod(earlier, grid, through);
+}
+
+function sameDaysIntoPeriod(earlier: string, grid: PeriodGrid, through: string): string {
+	const day = addDays(earlier, daysBetween(grid.startOf(through), through));
+	const last = periodEndIn(grid, earlier);
+	return day < last ? day : last;
+}
+
+function sameMonthAndDayIn(earlier: string, grid: PeriodGrid, through: string): string {
 	const {calendar} = grid;
 	const month = monthOf(through, calendar);
 	const intoPeriod = monthsBetween(monthOf(grid.startOf(through), calendar), month);

@@ -46,11 +46,11 @@ import {
 	SQL_MERCHANT_GROUP,
 	SQL_MERCHANT_KEY_NAME,
 	SQL_MISSING_BASE_AMOUNT,
-	SQL_PERIOD_START,
 	SQL_SPENDING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
+	selectPeriodStart,
 	sqlMerchantGroupName,
 } from './bank-transaction-filters';
 import {DataCoverageService} from './data-coverage.service';
@@ -150,12 +150,10 @@ export class MerchantSpendingService {
 
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
 		applyBankTransactionFilters(query, {date: {from: starts[0], to}, merchantGroup: groupId});
-		const rows = await query
-			.select(SQL_PERIOD_START, 'start')
+		const rows = await selectPeriodStart(query, interval, CALENDAR_MONTHS)
 			.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
 			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
 			.addSelect('COUNT(*)::int', 'count')
-			.setParameters({interval, monthStartDay: CALENDAR_MONTHS.monthStartDay})
 			.groupBy('1')
 			.getRawMany<{start: string; spent: string; received: string; count: number}>();
 		const totals = new Map(rows.map((row) => [row.start, row]));

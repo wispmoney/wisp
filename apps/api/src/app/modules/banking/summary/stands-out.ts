@@ -56,7 +56,6 @@ export type CategoryDaySpending = {
 export type CategoryComparison = {
 	/** This month, `YYYY-MM`. */
 	month: string;
-	/** The months `month`, `months` and each row's `month` and `day` are of. */
 	calendar: Calendar;
 	lastCoveredDay: string | null;
 	/** The complete months to compare with. */
@@ -121,7 +120,7 @@ export function findCategoriesStandingOut({
 		);
 		const day = Math.min(
 			throughDay,
-			...[...payers].map((id) => coveredFromFirst({month, calendar}, accounts.get(id) ?? [])),
+			...[...payers].map((id) => coveredDaysFromMonthStart({month, calendar}, accounts.get(id) ?? [])),
 		);
 		if (day < BELOW_FROM_DAY) continue;
 		const earlier = months.map((compared) => spentBy(rows, compared, day));
@@ -157,8 +156,7 @@ function isBelow(spent: bigint, earlier: readonly bigint[], usualMonthly: bigint
 	);
 }
 
-/** The last day of the month the data covers without a missing day from its first on; 0 without its first. */
-function coveredFromFirst(
+function coveredDaysFromMonthStart(
 	{month, calendar}: {month: string; calendar: Calendar},
 	ranges: readonly DateRange[],
 ): number {

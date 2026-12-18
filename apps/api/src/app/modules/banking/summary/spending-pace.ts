@@ -71,9 +71,7 @@ export type HomePaceInput = {
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
 	usualMonths?: readonly string[];
-	/** Spending by month (`YYYY-MM`) and day of it; days after the last covered day are ignored. */
 	spending: ReadonlyMap<string, DailyCents>;
-	/** The months `month` and the usual months are of. */
 	calendar?: Calendar;
 };
 
