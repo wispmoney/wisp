@@ -33,6 +33,9 @@ const isResolver = (variable) =>
     );
   });
 
+const signalsFromCallback = (variable, owner) =>
+  variable.defs.some((def) => enclosingFunction(def.name) !== owner);
+
 const unwrapped = (node) => (node.type === 'TSNonNullExpression' ? node.expression : node);
 
 const queueOf = (callee) =>
@@ -66,7 +69,7 @@ const releaseInFinally = {
         const name = member ? callee.property.name : root.name;
         if (!queue && !name?.startsWith('release') && (member || !isResolver(variable))) return;
         const owner = enclosingFunction(node);
-        if (variable.defs.some((def) => enclosingFunction(def.name) !== owner)) return;
+        if (signalsFromCallback(variable, owner)) return;
         const text = sourceCode.getText(callee);
         const released = variable.references.some(({identifier}) => {
           if (!queue) {

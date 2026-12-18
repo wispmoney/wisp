@@ -37,10 +37,11 @@ psql_in() {
     compose exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$database" "$@"
 }
 sql() { psql_in postgres -Atc "$1" </dev/null; }
+readonly DB_FOUND=0 DB_MISSING=1 DB_UNREACHABLE=2
 db_exists() {
     local found
-    found=$(sql "SELECT 1 FROM pg_database WHERE datname = '$1'") || return 2
-    [[ $found == 1 ]]
+    found=$(sql "SELECT 1 FROM pg_database WHERE datname = '$1'") || return "$DB_UNREACHABLE"
+    [[ $found == 1 ]] || return "$DB_MISSING"
 }
 drop_db() { sql "DROP DATABASE IF EXISTS \"$1\" WITH (FORCE)" >/dev/null; }
 run_api() { compose run --rm --no-deps -T -e "DB_NAME=$TEMP_DB" -e DB_SYNCHRONIZE=false api "$@"; }
@@ -83,13 +84,13 @@ SWAPPING=0
 restore_previous() {
     log 'the swap failed; restoring the previous database' >&2
     compose stop api web || true
-    local previous=0
+    local previous=$DB_FOUND
     db_exists "$PREVIOUS_DB" || previous=$?
-    if ((previous == 2)); then
+    if ((previous == DB_UNREACHABLE)); then
         log "ROLLBACK FAILED: could not query postgres; API and web stay stopped, old data may be in $PREVIOUS_DB" >&2
         return
     fi
-    if ((previous == 0)); then
+    if ((previous == DB_FOUND)); then
         if ! drop_db "$DB_NAME" || ! sql "ALTER DATABASE \"$PREVIOUS_DB\" RENAME TO \"$DB_NAME\"" >/dev/null; then
             log "ROLLBACK FAILED: old data is in $PREVIOUS_DB; API and web stay stopped" >&2
             return
@@ -114,10 +115,10 @@ trap on_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
-current=0
+current=$DB_FOUND
 db_exists "$DB_NAME" || current=$?
-((current != 2)) || die 'could not query postgres'
-if ((current == 1)) && db_exists "$PREVIOUS_DB"; then
+((current != DB_UNREACHABLE)) || die 'could not query postgres'
+if ((current == DB_MISSING)) && db_exists "$PREVIOUS_DB"; then
     die "$DB_NAME is missing but $PREVIOUS_DB exists (interrupted swap); rename $PREVIOUS_DB back to $DB_NAME first"
 fi
 

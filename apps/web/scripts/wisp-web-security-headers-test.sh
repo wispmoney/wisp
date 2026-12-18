@@ -145,6 +145,7 @@ for element in root.iter():
 print('wisp BIMI logo: PASS')
 PY
 # RFC 9116: security.txt is plain text naming a contact and a future expiry.
+# ../../SECURITY.md, "Scope": renewing security.txt before it expires.
 curl -fsS --max-time 5 -D "$tmp_dir/security-txt.headers" -o "$tmp_dir/security.txt" "http://127.0.0.1:$port/.well-known/security.txt"
 grep -qiE '^content-type: text/plain' "$tmp_dir/security-txt.headers" || { echo 'security.txt not served as text/plain' >&2; exit 1; }
 python3 - "$tmp_dir/security.txt" <<'PY'

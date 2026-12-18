@@ -61,6 +61,7 @@ const ABSOLUTE = /\d(?:px|rem|pt|pc|cm|mm|in|q)(?![a-z])/i;
 const TEXT_RELATIVE = /\d(?:em|ch|ex|lh|rlh)(?![a-z])/i;
 const BARE_NUMBER = /^-?(?:\d*\.)?\d+$/;
 
+// DESIGN.md, "Enforcement": which lengths are one-offs.
 function isOneOff(utility, value) {
   const own = value.replace(SYSTEM_PARTS, '');
   if (ABSOLUTE.test(own)) return true;
@@ -97,13 +98,13 @@ function arbitraryClasses(text) {
   return found;
 }
 
+const isProseNumber = (match, before) =>
+  /^#\d+$/.test(match) && /[a-z]\s$/i.test(before) && !CSS_BEFORE_COLOUR.test(before);
+
 function rawColours(text) {
   const found = [];
   for (const match of text.matchAll(HEX)) {
-    const before = text.slice(0, match.index);
-    if (/^#\d+$/.test(match[0]) && /[a-z]\s$/i.test(before) && !CSS_BEFORE_COLOUR.test(before))
-      continue;
-    found.push(match[0]);
+    if (!isProseNumber(match[0], text.slice(0, match.index))) found.push(match[0]);
   }
   for (const match of text.matchAll(COLOUR_FUNCTION)) found.push(match[0]);
   return found;

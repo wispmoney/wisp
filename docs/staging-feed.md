@@ -16,6 +16,8 @@ The job refuses a key file that holds a secret key, so nothing on the server can
 - `shared`: no account owns the row; only rows the owner's rows use are kept. Merchant logos, keyed by domain, are kept only when one of the owner's merchants uses them.
 - `global`: reference data no account owns, kept whole, such as FX rates and the migration history.
 
+Rules run in list order, so a rule may rely on tables cut before it; `bank_history_changes` comes after `bank_transactions` because triggers on bank transactions write it. Four shared tables keep no rows: `account_tallies` holds deleted accounts' anonymous counts, none of them the owner's; `web_vital_samples` links to no account, so no sample can be told to be the owner's; `brave_search_months` counts merchant searches across all accounts, and staging counts its own; `pending_provider_deletes` holds production's provider references still to delete, which staging must never send.
+
 A table in the restored database without a rule fails the run before anything changes, so a migration that adds a table needs a rule in the same PR. Any failed check after deleting rolls the whole filter back. A rule for a table the restored schema does not have yet is skipped, since the newest backup can predate the running API's migrations. After a rollback to an API older than the database's schema, the run fails until a release with the rule is back.
 
 `apps/api/test/e2e/database/staging-copy.e2e.spec.ts` fills every table for two accounts and pins what the filter keeps and refuses.

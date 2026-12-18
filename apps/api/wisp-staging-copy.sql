@@ -61,6 +61,7 @@ BEGIN
                 AND EXISTS (SELECT 1 FROM bank_transactions x JOIN bank_accounts a ON a."id" = x."bankAccountId"
                     JOIN bank_connections c ON c."id" = a."bankConnectionId"
                     WHERE x."id" = t."transactionId" AND c."accountId" = $1)'),
+        -- ../../docs/staging-feed.md, "The filter": rule order and the tables that keep no rows.
         ('bank_history_changes', 'owned', 't."accountId" = $1'),
         ('merchant_logos', 'shared', 'EXISTS (SELECT 1 FROM merchants m WHERE m."logoId" = t."id")'),
         ('account_tallies', 'shared', 'false'),
