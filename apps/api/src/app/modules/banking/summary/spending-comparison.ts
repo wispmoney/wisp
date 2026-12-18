@@ -65,6 +65,10 @@ export function usualPeriods(interval: PeriodInterval): number {
 	return interval === 'custom' ? 0 : USUAL_PERIODS[interval];
 }
 
+export function baselineCounts(interval: PeriodInterval): {most: number; least: number} {
+	return interval === 'custom' ? {most: 1, least: 1} : {most: USUAL_PERIODS[interval], least: MIN_USUAL_PERIODS};
+}
+
 export function lastYearStart(start: string, grid: PeriodGrid): string | null {
 	if (grid.interval !== 'month' && grid.interval !== 'quarter') return null;
 	return grid.startOf(lastDayOfCalendarMonth(addMonths(start.slice(0, 7), -12)));

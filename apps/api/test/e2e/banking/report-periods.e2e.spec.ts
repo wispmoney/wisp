@@ -3,6 +3,7 @@ import type {
 	BankTransaction,
 	BankTransactionCashFlow,
 	MerchantGroupPeriods,
+	ReportScope,
 	ScopedBankBalanceTrend,
 	ScopedBankTransactionBreakdown,
 	ScopedBankTransactionCashFlow,
@@ -19,7 +20,10 @@ import type {
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {CUSTOM_PERIOD_RANGE, PERIOD_IN_SCOPE} from '@modules/banking/api/constants/banking-messages.constants';
+import {
+	CUSTOM_PERIOD_RANGE,
+	REPORT_CUSTOM_PERIOD_LENGTH,
+} from '@modules/banking/api/constants/banking-messages.constants';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
@@ -73,20 +77,24 @@ describe('Report periods', () => {
 		return (await agent.get(path).query(query).expect(200)).body as T;
 	}
 
-	async function spentInList(from: string, to: string): Promise<string> {
+	async function listed(query: object): Promise<{spent: string; scope: ReportScope}> {
 		const rows: BankTransaction[] = [];
 		for (let pageIndex = 0; ; pageIndex++) {
 			const page = await get<ScopedBankTransactionsResponse>(LIST, {
-				asOf: AS_OF,
-				...SCOPE,
+				...query,
 				pagination: {pageIndex, pageSize: 5},
-				filter: {date: {from, to}},
 			});
 			rows.push(...page.transactions);
-			if (rows.length >= page.total) break;
+			if (rows.length >= page.total) {
+				const cents = rows.map(({amountInBaseCurrency}) => Math.round(Number(amountInBaseCurrency) * 100));
+				const spent = -cents.filter((amount) => amount < 0).reduce((total, amount) => total + amount, 0);
+				return {spent: euros(spent), scope: page.scope};
+			}
 		}
-		const cents = rows.map(({amountInBaseCurrency}) => Math.round(Number(amountInBaseCurrency) * 100));
-		return euros(-cents.filter((amount) => amount < 0).reduce((total, amount) => total + amount, 0));
+	}
+
+	async function spentInList(from: string, to: string): Promise<string> {
+		return (await listed({asOf: AS_OF, ...SCOPE, filter: {date: {from, to}}})).spent;
 	}
 
 	const MONTHS_FROM_JUNE = {interval: 'month', from: '2026-06-01', to: AS_OF, asOf: AS_OF, ...SCOPE};
@@ -446,62 +454,75 @@ describe('Report periods', () => {
 			...(to && {'scope[to]': to}),
 		});
 		const QUARTER = inScope('quarter', AS_OF);
+		const QUARTER_DAYS = {interval: 'quarter', start: '2026-07-25', end: '2026-10-24'};
+		const QUARTER_SCOPE = {from: '2026-07-25', through: AS_OF};
 
-		async function listedSpending(scope: object, filter?: object): Promise<string> {
-			const page = await get<ScopedBankTransactionsResponse>(LIST, {
-				...scope,
-				pagination: {pageSize: 100},
-				...(filter && {filter}),
-			});
-			const cents = page.transactions.map(({amountInBaseCurrency}) =>
-				Math.round(Number(amountInBaseCurrency) * 100),
-			);
-			return euros(-cents.filter((amount) => amount < 0).reduce((total, amount) => total + amount, 0));
-		}
-
-		it('answers every read for the scope’s quarter, each total adding up to the list over the same days', async () => {
-			const [summary, pace, standsOut, spending, ranking] = await Promise.all([
-				get<ScopedBankTransactionSummary>(`${LIST}/summary`, QUARTER),
-				get<ScopedSpendingPace>(`${LIST}/spending-pace`, QUARTER),
-				get<ScopedStandsOut>(`${LIST}/stands-out`, QUARTER),
-				get<ScopedPeriodSpending>(`${LIST}/period-spending`, QUARTER),
-				get<ScopedMerchantRanking>('/merchants/ranking', QUARTER),
-			]);
-			const quarter = {interval: 'quarter', start: '2026-07-25', end: '2026-10-24'};
-			const scope = {from: '2026-07-25', through: AS_OF};
+		it('answers the summary, pace, stands out and compared reads for the scope’s quarter, adding up to the list', async () => {
+			const summary = await get<ScopedBankTransactionSummary>(`${LIST}/summary`, QUARTER);
+			const pace = await get<ScopedSpendingPace>(`${LIST}/spending-pace`, QUARTER);
+			const standsOut = await get<ScopedStandsOut>(`${LIST}/stands-out`, QUARTER);
+			const spending = await get<ScopedPeriodSpending>(`${LIST}/period-spending`, QUARTER);
+			const ranking = await get<ScopedMerchantRanking>('/merchants/ranking', QUARTER);
 
 			expect(summary).toMatchObject({
-				...quarter,
+				...QUARTER_DAYS,
 				month: '2026-07',
 				daysInMonth: 92,
 				through: AS_OF,
 				totals: {spending: '264.60'},
 				baseline: {months: [], periods: ['2026-01-25', '2026-04-25'], spendingByThrough: '113.00'},
-				scope,
+				scope: QUARTER_SCOPE,
 			});
 			expect(summary.daily).toHaveLength(86);
 			expect(pace).toMatchObject({
-				...quarter,
+				...QUARTER_DAYS,
 				daysInMonth: 92,
 				spending: '264.60',
 				usual: {periods: ['2026-01-25', '2026-04-25'], byLastCoveredDay: '113.00'},
-				scope,
+				scope: QUARTER_SCOPE,
 			});
-			expect(standsOut).toMatchObject({...quarter, scope});
+			expect(standsOut).toMatchObject({...QUARTER_DAYS, scope: QUARTER_SCOPE});
 			expect(standsOut.items).toMatchObject([{kind: 'ONE_OFF', transaction: {date: '2026-09-25'}}]);
-			expect(spending).toMatchObject({...quarter, total: {spending: '264.60', usual: '113.00'}, scope});
-			expect(ranking).toMatchObject({...quarter, spending: '240.00', scope});
-			expect(await listedSpending(QUARTER)).toBe('264.60');
-			expect(await listedSpending(QUARTER, {date: {from: '2026-09-01', to: '2026-09-24'}})).toBe('9.60');
+			expect(spending).toMatchObject({...QUARTER_DAYS, total: {spending: '264.60', usual: '113.00'}});
+			expect(ranking).toMatchObject({...QUARTER_DAYS, spending: '240.00', scope: QUARTER_SCOPE});
+			expect(await listed(QUARTER)).toMatchObject({spent: '264.60', scope: QUARTER_SCOPE});
+		});
+
+		it('charts the scope’s quarter in months, each adding up to the list', async () => {
+			const months = {...QUARTER, interval: 'month'};
+			const cashFlow = await get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, months);
+			const breakdown = await get<ScopedBankTransactionBreakdown>(`${LIST}/breakdown`, {
+				...months,
+				by: 'category',
+			});
+			const trend = await get<ScopedBankBalanceTrend>(`${LIST}/balance-trend`, months);
+			const expected = [
+				{start: '2026-07-25', end: '2026-08-24', spending: '78.00'},
+				{start: '2026-08-25', end: '2026-09-24', spending: '89.60'},
+				{start: '2026-09-25', end: AS_OF, spending: '97.00'},
+			];
+
+			expect(cashFlow.periods.map(({start, end, spending}) => ({start, end, spending}))).toEqual(expected);
+			expect(breakdown.periods.map(({start, end, total}) => ({start, end, spending: total}))).toEqual(expected);
+			expect(trend.periods.map(({start, end}) => ({start, end}))).toEqual(
+				expected.map(({start, end}) => ({start, end})),
+			);
+			expect(cashFlow.scope).toMatchObject(QUARTER_SCOPE);
+			for (const {start, end, spending: spent} of expected) expect(await spentInList(start, end)).toBe(spent);
+		});
+
+		it('lists the scope’s days, narrowed by the list’s own dates, and names the days it listed', async () => {
+			expect(await listed({...QUARTER, filter: {date: {from: '2026-09-01', to: '2026-09-24'}}})).toMatchObject({
+				spent: '9.60',
+				scope: {from: '2026-09-01', through: '2026-09-24'},
+			});
 		});
 
 		it('answers the summary, pace and stands out for the scope’s week against the six weeks before it', async () => {
 			const week = inScope('week', AS_OF);
-			const [summary, pace, standsOut] = await Promise.all([
-				get<ScopedBankTransactionSummary>(`${LIST}/summary`, week),
-				get<ScopedSpendingPace>(`${LIST}/spending-pace`, week),
-				get<ScopedStandsOut>(`${LIST}/stands-out`, week),
-			]);
+			const summary = await get<ScopedBankTransactionSummary>(`${LIST}/summary`, week);
+			const pace = await get<ScopedSpendingPace>(`${LIST}/spending-pace`, week);
+			const standsOut = await get<ScopedStandsOut>(`${LIST}/stands-out`, week);
 			const weeks = ['2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05'];
 
 			expect(summary).toMatchObject({
@@ -518,6 +539,7 @@ describe('Report periods', () => {
 				{kind: 'CATEGORY_ABOVE', category: 'EATING_OUT', spending: '7.00', usual: '0.00', through: AS_OF},
 				{kind: 'ONE_OFF', transaction: {date: '2026-10-14'}},
 			]);
+			expect((await listed(week)).spent).toBe('7.00');
 		});
 
 		it('answers the summary for the scope’s month and year', async () => {
@@ -539,13 +561,16 @@ describe('Report periods', () => {
 				totals: {spending: '501.60'},
 				baseline: {periods: []},
 			});
-			expect(await listedSpending(inScope('year', AS_OF))).toBe('501.60');
+			expect((await listed(inScope('year', AS_OF))).spent).toBe('501.60');
 		});
 
 		const RANGE = inScope('custom', '2026-09-20', '2026-10-14');
+		const BEFORE_RANGE = ['2026-08-26'];
 
-		it('compares a custom range in the summary with nothing', async () => {
+		it('compares a custom range in the summary, pace and stands out with the range as long just before it', async () => {
 			const summary = await get<ScopedBankTransactionSummary>(`${LIST}/summary`, RANGE);
+			const pace = await get<ScopedSpendingPace>(`${LIST}/spending-pace`, RANGE);
+			const standsOut = await get<ScopedStandsOut>(`${LIST}/stands-out`, RANGE);
 
 			expect(summary).toMatchObject({
 				interval: 'custom',
@@ -553,18 +578,23 @@ describe('Report periods', () => {
 				end: '2026-10-14',
 				daysInMonth: 25,
 				totals: {spending: '106.00'},
-				baseline: {months: [], periods: [], spendingByThrough: null},
+				baseline: {months: [], periods: BEFORE_RANGE, spendingByThrough: '0.60'},
 			});
-			expect(await listedSpending(RANGE)).toBe('106.00');
+			expect(pace).toMatchObject({spending: '106.00', usual: {periods: BEFORE_RANGE, byLastCoveredDay: '0.60'}});
+			expect(standsOut).toMatchObject({interval: 'custom', start: '2026-09-20', end: '2026-10-14'});
+			expect(standsOut.items).toMatchObject([{kind: 'ONE_OFF', transaction: {date: '2026-09-25'}}]);
+			expect((await listed(RANGE)).spent).toBe('106.00');
+			expect(await spentInList('2026-08-26', '2026-09-19')).toBe('0.60');
 		});
 
 		it('cuts the charts to a custom range’s days, each period adding up to the list', async () => {
 			const months = {...RANGE, interval: 'month'};
-			const [cashFlow, breakdown, trend] = await Promise.all([
-				get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, months),
-				get<ScopedBankTransactionBreakdown>(`${LIST}/breakdown`, {...months, by: 'category'}),
-				get<ScopedBankBalanceTrend>(`${LIST}/balance-trend`, months),
-			]);
+			const cashFlow = await get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, months);
+			const breakdown = await get<ScopedBankTransactionBreakdown>(`${LIST}/breakdown`, {
+				...months,
+				by: 'category',
+			});
+			const trend = await get<ScopedBankBalanceTrend>(`${LIST}/balance-trend`, months);
 			const expected = [
 				{start: '2026-09-20', end: '2026-09-24', complete: false, spending: '9.00'},
 				{start: '2026-09-25', end: '2026-10-14', complete: false, spending: '97.00'},
@@ -576,25 +606,19 @@ describe('Report periods', () => {
 			expect(breakdown.periods.map(({start, end, total}) => ({start, end, total}))).toEqual(
 				expected.map(({start, end, spending}) => ({start, end, total: spending})),
 			);
-			expect(trend.periods.map(({start, end}) => ({start, end}))).toEqual(
-				expected.map(({start, end}) => ({start, end})),
-			);
+			expect(trend.periods.map(({start, end, total}) => ({start, end, total}))).toEqual([
+				{start: '2026-09-20', end: '2026-09-24', total: '1097.00'},
+				{start: '2026-09-25', end: '2026-10-14', total: '1000.00'},
+			]);
 			expect(cashFlow.scope).toMatchObject({from: '2026-09-20', through: '2026-10-14'});
 			for (const {start, end, spending} of expected) expect(await spentInList(start, end)).toBe(spending);
 		});
 
 		it('totals a merchant over the scope’s days as the scoped ranking does', async () => {
 			const ranking = await get<ScopedMerchantRanking>('/merchants/ranking', QUARTER);
-			const [quarter, range] = await Promise.all([
-				get<ScopedMerchantGroupPeriods>(`/merchants/${ranking.merchants[0].id}/periods`, {
-					...QUARTER,
-					interval: 'quarter',
-				}),
-				get<ScopedMerchantGroupPeriods>(`/merchants/${ranking.merchants[0].id}/periods`, {
-					...RANGE,
-					interval: 'month',
-				}),
-			]);
+			const history = `/merchants/${ranking.merchants[0].id}/periods`;
+			const quarter = await get<ScopedMerchantGroupPeriods>(history, {...QUARTER, interval: 'quarter'});
+			const range = await get<ScopedMerchantGroupPeriods>(history, {...RANGE, interval: 'month'});
 
 			expect(quarter.periods).toEqual([
 				{
@@ -606,7 +630,7 @@ describe('Report periods', () => {
 					count: 3,
 				},
 			]);
-			expect(quarter.scope).toMatchObject({from: '2026-07-25', through: AS_OF});
+			expect(quarter.scope).toMatchObject(QUARTER_SCOPE);
 			expect(range.periods.map(({start, end, spent}) => ({start, end, spent}))).toEqual([
 				{start: '2026-09-20', end: '2026-09-24', spent: '0.00'},
 				{start: '2026-09-25', end: '2026-10-14', spent: '90.00'},
@@ -622,17 +646,23 @@ describe('Report periods', () => {
 				.get(path)
 				.query({...QUARTER, ...query})
 				.expect(400);
-			expect(response.body.message).toEqual(expect.arrayContaining([PERIOD_IN_SCOPE]));
+			expect(response.body.message).toEqual(
+				expect.arrayContaining([
+					expect.stringMatching(/^The report scope already names the period, so leave out \w+\.$/),
+				]),
+			);
 		});
 
 		it.each([
-			['a period without its kind', {interval: 'month', period: AS_OF, 'scope[period]': AS_OF}],
-			['a custom range without its last day', {'scope[interval]': 'custom', 'scope[period]': AS_OF}],
-		])('refuses a scope with %s', async (_case, query) => {
-			await agent
+			['a period without its kind', {interval: 'month', period: AS_OF, 'scope[period]': AS_OF}, undefined],
+			['a custom range without its last day', {'scope[interval]': 'custom', 'scope[period]': AS_OF}, undefined],
+			['a custom range over a year long', inScope('custom', '2025-10-01', AS_OF), REPORT_CUSTOM_PERIOD_LENGTH],
+		])('refuses a scope with %s', async (_case, query, message) => {
+			const response = await agent
 				.get(`${LIST}/period-spending`)
 				.query({asOf: AS_OF, ...SCOPE, ...query})
 				.expect(400);
+			if (message) expect(response.body.message).toEqual([expect.stringContaining(message)]);
 		});
 	});
 

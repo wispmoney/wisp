@@ -13,6 +13,7 @@ import {
 	type PeriodScopable,
 	type PeriodSpendingQuery,
 	REPORT_COUNT_THROUGH,
+	REPORT_CUSTOM_PERIOD_MAX_DAYS,
 	type RecurringExpectedQuery,
 	type RecurringSeriesQuery,
 	type ReportCountThrough,
@@ -22,10 +23,12 @@ import {
 	type ScopableBankTransactionsQuery,
 } from '@wisp/contracts';
 import {Type} from 'class-transformer';
-import {IsArray, IsIn, IsObject, IsOptional, IsUUID, ValidateIf, ValidateNested} from 'class-validator';
+import {IsArray, IsIn, IsObject, IsOptional, IsUUID, ValidateBy, ValidateIf, ValidateNested} from 'class-validator';
 
 import {IsCalendarDate} from '@core/validation/is-calendar-date';
 
+import {daysBetween} from '../../summary/calendar';
+import {REPORT_CUSTOM_PERIOD_LENGTH} from '../constants/banking-messages.constants';
 import {BankTransactionBreakdownQueryDto} from './bank-transaction-breakdown-query.dto';
 import {BankBalanceTrendQueryDto, BankTransactionCashFlowQueryDto} from './bank-transaction-cash-flow-query.dto';
 import {BankTransactionQueryDto} from './bank-transaction-query.dto';
@@ -55,6 +58,18 @@ export class ReportScopeQueryDto implements ReportScopeQuery {
 	period?: string;
 
 	@IsCustomPeriodEnd()
+	@ValidateBy(
+		{
+			name: 'customPeriodLength',
+			validator: {
+				validate: (to, args) => {
+					const {period} = args?.object as ReportScopeQueryDto;
+					return !period || typeof to !== 'string' || daysBetween(period, to) < REPORT_CUSTOM_PERIOD_MAX_DAYS;
+				},
+			},
+		},
+		{message: REPORT_CUSTOM_PERIOD_LENGTH},
+	)
 	to?: string;
 }
 

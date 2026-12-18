@@ -437,6 +437,9 @@ export type ReportPeriodQuery = {
 	to?: string;
 };
 
+/** The most days a custom range in a report scope covers. */
+export const REPORT_CUSTOM_PERIOD_MAX_DAYS = 366;
+
 /** What a report covers, sent as `scope[...]` query parameters. Without it a report answers for every account. */
 export type ReportScopeQuery = {
 	countThrough: ReportCountThrough;
@@ -498,7 +501,8 @@ export type ScopedPeriod = {interval: PeriodInterval; start: string; end: string
 
 /**
  * `GET /bank-transactions/summary` with a scope: `through` and every total are null when the period is unknown. Its
- * usual is the newest complete periods of its kind before it (`USUAL_PERIODS`); a custom range has none.
+ * baseline is the newest complete periods of its kind before it (`USUAL_PERIODS`), and for a custom range the range as
+ * long just before it, when complete. Spending pace and stands out compare with the same periods.
  */
 export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals' | 'baseline'> &
 	ScopedPeriod & {

@@ -63,6 +63,8 @@ import {
 	CALENDAR_MONTHS,
 	type PeriodGrid,
 	calendarGrid,
+	comparedDay,
+	comparedLength,
 	dayOfPeriod,
 	monthStart,
 	periodEndIn,
@@ -204,7 +206,7 @@ export class BankTransactionSummaryService {
 				continue;
 			}
 			const byDay = spending.get(rowStart) ?? new Map<number, bigint>();
-			spending.set(rowStart, addTo(byDay, dayOfPeriod(rowStart, row.date), -cents));
+			spending.set(rowStart, addTo(byDay, comparedDay(grid, start, row.date), -cents));
 		}
 		const pace = buildHomePace({grid, start, asOf, lastCoveredDay, coveredDays, usualStarts: usual, spending});
 		return {
@@ -252,7 +254,7 @@ export class BankTransactionSummaryService {
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
 		);
 		const {start, through} = compared;
-		const rows = through ? await this.findMonthRows(owner.id, compared.from, through, report.bankAccountIds) : [];
+		const rows = through ? await this.findDayRows(owner.id, compared.from, through, report.bankAccountIds) : [];
 		const spending = await this.buildPeriodSpending(
 			owner,
 			compared,
@@ -423,7 +425,7 @@ export class BankTransactionSummaryService {
 
 		for (const row of rows) {
 			const rowStart = grid.startOf(row.date);
-			const day = dayOfPeriod(rowStart, row.date);
+			const day = comparedDay(grid, start, row.date);
 			const viewed = rowStart === start;
 			if (viewed) {
 				ownTransfers += parseCents(row.ownTransfers);
@@ -457,7 +459,7 @@ export class BankTransactionSummaryService {
 			throughDay,
 			daily,
 			baseline: baselinePeriods.map((earlier) => ({
-				days: periodLength(grid, earlier),
+				days: comparedLength(grid, start, earlier),
 				daily: baselineDaily.get(earlier)!,
 			})),
 		});
@@ -855,16 +857,15 @@ export class BankTransactionSummaryService {
 		return selectFlows(this.createFlowQuery(accountId, from, to)).getRawMany<FlowRow>();
 	}
 
-	/** A usual period can lose its only transaction between the two reads; averaging it then would count it as zero. */
 	private async readPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string, to: string) {
 		const periods = await this.reportScopeService.findUsualPeriods(accountId, report, grid, start);
-		const rows = await this.findMonthRows(accountId, periods.at(0) ?? start, to, report.bankAccountIds);
+		const rows = await this.findDayRows(accountId, periods.at(0) ?? start, to, report.bankAccountIds);
 		const stored = new Set(rows.map((row) => grid.startOf(row.date)));
 		return {rows, usual: averagedPeriods(report, grid, periods, stored), stored: stored.has(start)};
 	}
 
 	/** Every row the list gives, in one statement: a total and what it leaves out agree while amounts are being converted. */
-	private findMonthRows(
+	private findDayRows(
 		accountId: string,
 		from: string,
 		to: string,

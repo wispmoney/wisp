@@ -7,7 +7,6 @@ import {
 	type BaselineDay,
 	type BaselineTotal,
 	type DateRange,
-	MIN_USUAL_PACE_MONTHS,
 	type SpendingPaceDay,
 	USUAL_PACE_MONTHS,
 	type UsualPace,
@@ -15,8 +14,16 @@ import {
 
 import {addDays} from '../banking.utils';
 import {averageCents, formatCents} from './bank-transaction-summary';
-import {type PeriodGrid, type PeriodStart, calendarGrid, dayOfPeriod, periodEndIn, periodLength} from './calendar';
-import {completePeriodsBefore, usualPeriods} from './spending-comparison';
+import {
+	type PeriodGrid,
+	type PeriodStart,
+	calendarGrid,
+	comparedLength,
+	dayOfPeriod,
+	periodEndIn,
+	periodLength,
+} from './calendar';
+import {baselineCounts, completePeriodsBefore, usualPeriods} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
 
@@ -97,10 +104,10 @@ export function buildHomePace({
 		throughDay,
 		daily: spending.get(start) ?? new Map(),
 		baseline:
-			usualStarts.length < MIN_USUAL_PACE_MONTHS
+			usualStarts.length < baselineCounts(grid.interval).least
 				? []
 				: usualStarts.map((earlier) => ({
-						days: periodLength(grid, earlier),
+						days: comparedLength(grid, start, earlier),
 						daily: spending.get(earlier) ?? new Map(),
 					})),
 	});

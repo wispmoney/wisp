@@ -106,7 +106,7 @@ export class BankTransactionService {
 						report.bankAccountIds,
 					)
 				: {transactions: [], total: 0}),
-			scope: report.describe(period),
+			scope: report.describe(listed),
 		};
 	}
 

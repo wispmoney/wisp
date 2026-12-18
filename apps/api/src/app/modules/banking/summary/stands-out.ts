@@ -1,7 +1,4 @@
-/**
- * Pure rules for what stands out on Home this period. Every limit is relative to the owner's own figures, never an amount
- * of money. Money is integer cents (`bigint`) throughout.
- */
+// docs/reports.md, "Stands out": what each limit compares and why a claim waits.
 import {
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionCategory,
@@ -18,28 +15,17 @@ import type {PriceRun} from '../recurring/recurring-series-detection';
 import {averageCents, formatCents, parseCents} from './bank-transaction-summary';
 import {type PeriodGrid, type PeriodStart, dayOfPeriod, periodEndIn, periodLength} from './calendar';
 
-/** With fewer complete periods than this, no category is compared. */
 const MIN_COMPARED_PERIODS = 3;
 const MAX_ABOVE = 2;
 const MAX_BELOW = 1;
-/** Above: over the highest compared period by more than this, ... */
 const ABOVE_HIGHEST_PERCENT = 10n;
-/** ... over their average by at least this, ... */
 const ABOVE_AVERAGE_PERCENT = 25n;
-/** ... and by at least this share of the usual period's spending. */
-const ABOVE_PERIOD_PERCENT = 2n;
-/**
- * Below: no claim before this day of a month, while a usual purchase may simply still come. Other periods wait the
- * same share of their days.
- */
-const BELOW_FROM_DAY = 20;
+const ABOVE_USUAL_TOTAL_PERCENT = 2n;
+const BELOW_FROM_DAY_OF_MONTH = 20;
 const BELOW_FROM_MONTH_DAYS = 30;
-/** Below: under the lowest compared period by more than this, ... */
 const BELOW_LOWEST_PERCENT = 10n;
-/** ... at most this share of the average, ... */
 const BELOW_AVERAGE_PERCENT = 50n;
-/** ... and only for a category whose average is at least this share of the usual period's spending. */
-const BELOW_PERIOD_PERCENT = 4n;
+const BELOW_USUAL_TOTAL_PERCENT = 4n;
 /** How long a price rise and a new recurring payment stand out. */
 const PRICE_RISE_DAYS = 45;
 const NEW_SERIES_DAYS = 60;
@@ -67,11 +53,6 @@ export type CategoryComparison = {
 	spending: readonly CategoryDaySpending[];
 };
 
-/**
- * The categories far above or below the same days of the owner's own earlier periods, largest gap first. Recurring
- * payments are left out, so a bill a few days early or late makes no line. Uncategorized spending could belong to any
- * category: a claim has to hold with it counted in, so periods the AI has not reached yet don't look low.
- */
 export function findCategoriesStandingOut({
 	grid,
 	start,
@@ -86,7 +67,9 @@ export function findCategoriesStandingOut({
 		lastCoveredDay && lastCoveredDay >= start ? dayOfPeriod(start, lastCoveredDay < end ? lastCoveredDay : end) : 0;
 	if (usualStarts.length < MIN_COMPARED_PERIODS || throughDay === 0) return [];
 	const belowFromDay =
-		grid.interval === 'month' ? BELOW_FROM_DAY : Math.ceil((length * BELOW_FROM_DAY) / BELOW_FROM_MONTH_DAYS);
+		grid.interval === 'month'
+			? BELOW_FROM_DAY_OF_MONTH
+			: Math.ceil((length * BELOW_FROM_DAY_OF_MONTH) / BELOW_FROM_MONTH_DAYS);
 	const usualTotal = averageCents(
 		usualStarts.map((earlier) =>
 			sum(spending.filter((row) => row.periodStart === earlier).map(({cents}) => cents)),
@@ -150,7 +133,7 @@ function isAbove(spent: bigint, earlier: readonly bigint[], usualTotal: bigint):
 	return (
 		spent * 100n > highest * (100n + ABOVE_HIGHEST_PERCENT) &&
 		spent * 100n >= average * (100n + ABOVE_AVERAGE_PERCENT) &&
-		(spent - average) * 100n >= usualTotal * ABOVE_PERIOD_PERCENT
+		(spent - average) * 100n >= usualTotal * ABOVE_USUAL_TOTAL_PERCENT
 	);
 }
 
@@ -160,7 +143,7 @@ function isBelow(spent: bigint, earlier: readonly bigint[], usualTotal: bigint):
 	return (
 		spent * 100n < lowest * (100n - BELOW_LOWEST_PERCENT) &&
 		spent * 100n <= average * BELOW_AVERAGE_PERCENT &&
-		average * 100n >= usualTotal * BELOW_PERIOD_PERCENT
+		average * 100n >= usualTotal * BELOW_USUAL_TOTAL_PERCENT
 	);
 }
 

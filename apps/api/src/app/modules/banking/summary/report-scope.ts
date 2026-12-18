@@ -16,6 +16,7 @@ import {mergeRanges, withoutGaps} from './date-ranges';
 import {
 	type ComparedPeriod,
 	NO_COMPARISONS,
+	baselineCounts,
 	completePeriodsBefore,
 	countedThrough,
 	hasGap,
@@ -65,11 +66,6 @@ export function isKnown({through, covered}: CountedPeriod, stored: boolean): boo
 	return through !== null && (covered || stored);
 }
 
-/**
- * One period of a scoped report over a range, `end` being its last day up to the range's end and `from` its first day
- * from the range's start: the last day it counts, and whether it is complete, whole, over and counted to its last day
- * without missing days. An unknown one keeps its `end`.
- */
 export function countWindow(
 	report: ScopedReport,
 	{start, end, from = start}: ReportPeriod & {start: string; from?: string},
@@ -150,12 +146,13 @@ export async function usualPeriodStarts(
 	start: string,
 	findStored: FindStoredPeriods,
 ): Promise<string[]> {
-	const count = usualPeriods(grid.interval);
-	if (count === 0) return [];
 	const {comparableDays} = countPeriod(report, grid, start);
-	const complete = completePeriodsBefore(start, grid, comparableDays, Infinity);
+	const previous = previousPeriodStart(start, grid);
+	const complete = completePeriodsBefore(start, grid, comparableDays, Infinity).filter(
+		(earlier) => grid.interval !== 'custom' || earlier === previous,
+	);
 	const isCovered = (earlier: string) => countPeriod(report, grid, earlier).covered;
-	const oldest = complete.filter(isCovered).at(-count) ?? '';
+	const oldest = complete.filter(isCovered).at(-baselineCounts(grid.interval).most) ?? '';
 	const needed = complete.filter((earlier) => earlier >= oldest);
 	const uncovered = needed
 		.filter((earlier) => !isCovered(earlier))
@@ -170,7 +167,8 @@ export function averagedPeriods(
 	stored: ReadonlySet<string>,
 ): string[] {
 	const known = starts.filter((start) => isKnown(countPeriod(report, grid, start), stored.has(start)));
-	return known.length < MIN_USUAL_PERIODS ? [] : known.slice(-usualPeriods(grid.interval));
+	const {most, least} = baselineCounts(grid.interval);
+	return known.length < least ? [] : known.slice(-most);
 }
 
 function countPeriod(report: Report, grid: PeriodGrid, start: string): CountedPeriod {

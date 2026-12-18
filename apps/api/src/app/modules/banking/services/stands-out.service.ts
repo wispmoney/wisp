@@ -14,7 +14,7 @@ import {
 	CALENDAR_MONTHS,
 	type PeriodGrid,
 	calendarGrid,
-	dayOfPeriod,
+	comparedDay,
 	monthStart,
 	periodEndIn,
 } from '../summary/calendar';
@@ -183,14 +183,14 @@ export class StandsOutService {
 			lastCoveredDay,
 			usualStarts,
 			accounts,
-			spending: await this.findSpending(accountId, days, grid, bills, bankAccountIds),
+			spending: await this.findSpending(accountId, days, {grid, start}, bills, bankAccountIds),
 		});
 	}
 
 	private async findSpending(
 		accountId: Account['id'],
 		days: DateRange,
-		grid: PeriodGrid,
+		{grid, start}: {grid: PeriodGrid; start: string},
 		bills: RecurringBills,
 		bankAccountIds: Report['bankAccountIds'],
 	): Promise<CategoryDaySpending[]> {
@@ -210,7 +210,7 @@ export class StandsOutService {
 			.getRawMany<Omit<CategoryDaySpending, 'cents' | 'periodStart' | 'day'> & {date: string; cents: string}>();
 		return rows.map(({date, cents, ...row}) => {
 			const periodStart = grid.startOf(date);
-			return {...row, periodStart, day: dayOfPeriod(periodStart, date), cents: BigInt(cents)};
+			return {...row, periodStart, day: comparedDay(grid, start, date), cents: BigInt(cents)};
 		});
 	}
 }
