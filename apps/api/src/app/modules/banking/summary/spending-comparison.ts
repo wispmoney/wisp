@@ -163,9 +163,13 @@ export function comparePeriod(
 		through && !hasGap({start, end, through, asOf}, coveredDays)
 			? comparisonPeriods(start, grid, coveredDays)
 			: NO_COMPARISONS;
-	const compared = SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []);
-	const from = compared.reduce((earliest, day) => (day < earliest ? day : earliest), start);
+	const from = [...comparedStarts(periods)].reduce((earliest, day) => (day < earliest ? day : earliest), start);
 	return {interval: grid.interval, grid, start, end, through, ended, periods, from};
+}
+
+/** The first days of every earlier period some comparison averages. */
+export function comparedStarts(periods: ComparisonPeriods): Set<string> {
+	return new Set(SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []));
 }
 
 /** Whether a day of an earlier period counts against the period: any, or up to the same day while it runs. */
@@ -180,7 +184,7 @@ export function addUpSpending<K>(
 ): {current: Map<K, bigint>; earlier: Map<K, Map<string, bigint>>} {
 	const current = new Map<K, bigint>();
 	const earlier = new Map<K, Map<string, bigint>>();
-	const compared = new Set(SPENDING_COMPARISONS.flatMap((comparison) => period.periods[comparison] ?? []));
+	const compared = comparedStarts(period.periods);
 	for (const {key, date, cents} of rows) {
 		if (date >= period.start) {
 			current.set(key, (current.get(key) ?? 0n) + cents);

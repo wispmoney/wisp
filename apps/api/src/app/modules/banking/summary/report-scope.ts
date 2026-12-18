@@ -108,7 +108,9 @@ export async function compareReportPeriod(
 	const usualCount = usualPeriods(grid.interval);
 	const lastYear = lastYearStart(start, grid);
 	const previous = previousPeriodStart(start, grid);
-	const complete = through ? completePeriodsBefore(start, grid, counted.comparableDays, Infinity) : [];
+	const complete = through
+		? completePeriodsBefore(start, grid, counted.comparableDays, usualCount === 0 ? 1 : Infinity)
+		: [];
 	const oldest =
 		usualCount === 0 ? previous : (complete.filter((from) => countOf(from).covered).at(-usualCount) ?? '');
 	const needed = complete.filter((from) => from >= oldest || from === lastYear);

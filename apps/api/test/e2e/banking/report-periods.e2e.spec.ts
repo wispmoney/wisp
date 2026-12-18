@@ -87,14 +87,10 @@ describe('Report periods', () => {
 		return euros(-cents.filter((amount) => amount < 0).reduce((total, amount) => total + amount, 0));
 	}
 
-	it('counts each month from the 25th, and each period’s total is what the list gives for its days', async () => {
-		const range = {from: '2026-06-01', to: AS_OF, asOf: AS_OF, ...SCOPE};
-		const cashFlow = await get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, {interval: 'month', ...range});
-		const breakdown = await get<ScopedBankTransactionBreakdown>(`${LIST}/breakdown`, {
-			interval: 'month',
-			by: 'category',
-			...range,
-		});
+	const MONTHS_FROM_JUNE = {interval: 'month', from: '2026-06-01', to: AS_OF, asOf: AS_OF, ...SCOPE};
+
+	it('charts each month from the 25th, each adding up to the list', async () => {
+		const cashFlow = await get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, MONTHS_FROM_JUNE);
 
 		expect(cashFlow.periods.map(({start, end, complete, spending}) => ({start, end, complete, spending}))).toEqual([
 			{start: '2026-05-25', end: '2026-06-24', complete: true, spending: '56.00'},
@@ -104,10 +100,23 @@ describe('Report periods', () => {
 			{start: '2026-09-25', end: AS_OF, complete: false, spending: '97.00'},
 		]);
 		expect(cashFlow.scope).toMatchObject({from: '2026-05-25', through: AS_OF});
-		expect(breakdown.periods.map(({start, end, total}) => ({start, end, spending: total}))).toEqual(
-			cashFlow.periods.map(({start, end, spending}) => ({start, end, spending})),
-		);
 		for (const {start, end, spending} of cashFlow.periods) expect(await spentInList(start, end)).toBe(spending);
+	});
+
+	it('breaks each month from the 25th down by category, adding up to the list', async () => {
+		const breakdown = await get<ScopedBankTransactionBreakdown>(`${LIST}/breakdown`, {
+			...MONTHS_FROM_JUNE,
+			by: 'category',
+		});
+
+		expect(breakdown.periods.map(({start, end, total}) => ({start, end, total}))).toEqual([
+			{start: '2026-05-25', end: '2026-06-24', total: '56.00'},
+			{start: '2026-06-25', end: '2026-07-24', total: '67.00'},
+			{start: '2026-07-25', end: '2026-08-24', total: '78.00'},
+			{start: '2026-08-25', end: '2026-09-24', total: '89.60'},
+			{start: '2026-09-25', end: AS_OF, total: '97.00'},
+		]);
+		for (const {start, end, total} of breakdown.periods) expect(await spentInList(start, end)).toBe(total);
 	});
 
 	it('counts this month’s summary from the 25th through the last covered day, against the same days of earlier months', async () => {
@@ -153,6 +162,11 @@ describe('Report periods', () => {
 		const standsOut = await get<ScopedStandsOut>(`${LIST}/stands-out`, {asOf: AS_OF, ...SCOPE});
 
 		expect(standsOut).toMatchObject({month: '2026-09', scope: {from: '2026-09-25', through: AS_OF}});
+		expect(standsOut.items).toMatchObject([
+			{kind: 'CATEGORY_ABOVE', category: 'SHOPPING', spending: '90.00', usual: '55.00', through: AS_OF},
+			{kind: 'CATEGORY_ABOVE', category: 'EATING_OUT', spending: '7.00', usual: '0.00', through: AS_OF},
+			{kind: 'ONE_OFF', transaction: {date: '2026-09-25', amountInBaseCurrency: '-90.00'}},
+		]);
 	});
 
 	it('compares a month with the same days of the six complete months before it and the one before', async () => {
@@ -211,25 +225,28 @@ describe('Report periods', () => {
 		]);
 	});
 
-	it('charts quarters and years made of months from the 25th, each adding up to the list', async () => {
-		const range = {from: '2026-01-25', to: AS_OF, asOf: AS_OF, ...SCOPE};
-		const quarters = await get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, {interval: 'quarter', ...range});
-		const years = await get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, {
-			interval: 'year',
-			...range,
+	it.each([
+		[
+			'quarters',
+			'quarter',
+			[
+				{start: '2026-01-25', end: '2026-04-24', spending: '69.00'},
+				{start: '2026-04-25', end: '2026-07-24', spending: '168.00'},
+				{start: '2026-07-25', end: AS_OF, spending: '264.60'},
+			],
+		],
+		['years', 'year', [{start: '2026-01-25', end: AS_OF, spending: '501.60'}]],
+	])('charts %s made of months from the 25th, each adding up to the list', async (_kind, interval, expected) => {
+		const cashFlow = await get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, {
+			interval,
 			from: '2026-03-01',
+			to: AS_OF,
+			asOf: AS_OF,
+			...SCOPE,
 		});
 
-		expect(quarters.periods.map(({start, end, spending}) => ({start, end, spending}))).toEqual([
-			{start: '2026-01-25', end: '2026-04-24', spending: '69.00'},
-			{start: '2026-04-25', end: '2026-07-24', spending: '168.00'},
-			{start: '2026-07-25', end: AS_OF, spending: '264.60'},
-		]);
-		expect(years.periods.map(({start, end, spending}) => ({start, end, spending}))).toEqual([
-			{start: '2026-01-25', end: AS_OF, spending: '501.60'},
-		]);
-		for (const {start, end, spending} of [...quarters.periods, ...years.periods])
-			expect(await spentInList(start, end)).toBe(spending);
+		expect(cashFlow.periods.map(({start, end, spending}) => ({start, end, spending}))).toEqual(expected);
+		for (const {start, end, spending} of cashFlow.periods) expect(await spentInList(start, end)).toBe(spending);
 	});
 
 	it('compares a week’s categories with the six whole weeks before it', async () => {
@@ -309,6 +326,10 @@ describe('Report periods', () => {
 		const oneOffs = await get<ScopedOneOffPurchases>(`${LIST}/one-off-purchases`, CUSTOM);
 
 		expect(oneOffs).toMatchObject({interval: 'custom', start: '2026-09-25', end: '2026-10-14'});
+		expect(oneOffs.purchases.map(({date, amountInBaseCurrency}) => [date, amountInBaseCurrency])).toEqual([
+			['2026-09-25', '-90.00'],
+			['2026-10-14', '-7.00'],
+		]);
 	});
 
 	it('ends each balance at the end of a month that starts on the 25th', async () => {
