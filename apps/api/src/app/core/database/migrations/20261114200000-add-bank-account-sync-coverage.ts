@@ -2,7 +2,6 @@ import {MigrationInterface, QueryRunner, TableColumn} from 'typeorm';
 
 const COLUMNS = ['syncCoveredFrom', 'syncCoveredThrough'];
 
-/** Coverage starts empty: only complete fetches after this migration record it. */
 export class AddBankAccountSyncCoverage20261114200000 implements MigrationInterface {
 	name = 'AddBankAccountSyncCoverage20261114200000';
 

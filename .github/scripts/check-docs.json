@@ -95,7 +95,7 @@
     },
     {
       "pattern": "apps/api/docs/auth-and-sessions.md",
-      "words": 600
+      "words": 723
     },
     {
       "pattern": "apps/api/docs/bank-logos.md",
@@ -103,7 +103,7 @@
     },
     {
       "pattern": "apps/api/docs/categorization.md",
-      "words": 2140
+      "words": 2161
     },
     {
       "pattern": "apps/api/docs/derived-data-writes.md",
@@ -127,7 +127,7 @@
     },
     {
       "pattern": "apps/api/docs/migrations-and-image.md",
-      "words": 600
+      "words": 616
     },
     {
       "pattern": "apps/api/docs/provider-testing.md",

@@ -11,8 +11,6 @@ type MerchantKeyRow = {
 	creditDebitIndicator: CreditDebitIndicator;
 };
 
-/** Recomputes stored merchant keys after the key started dropping legal forms and entity words, so one business's
- * legal entities share a key. Only rows whose key changes are written; categories are left as they are. */
 export class RefreshBankTransactionMerchantKeysForLegalEntities20261017180000 implements MigrationInterface {
 	name = 'RefreshBankTransactionMerchantKeysForLegalEntities20261017180000';
 
@@ -33,7 +31,5 @@ export class RefreshBankTransactionMerchantKeysForLegalEntities20261017180000 im
 		}
 	}
 
-	public async down(): Promise<void> {
-		// Merchant keys are derived; the previous output is not worth restoring.
-	}
+	public async down(): Promise<void> {}
 }

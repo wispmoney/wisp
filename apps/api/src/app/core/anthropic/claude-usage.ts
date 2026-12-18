@@ -1,9 +1,5 @@
 import type {Message, MessageCreateParamsNonStreaming} from '@anthropic-ai/sdk/resources/messages';
 
-/**
- * The log line for one billed Claude API reply: what the call was for, how many items it carried, and its counts. It
- * never holds request or reply content.
- */
 export function formatClaudeUsage(
 	call: {kind: string; items: number},
 	request: MessageCreateParamsNonStreaming,

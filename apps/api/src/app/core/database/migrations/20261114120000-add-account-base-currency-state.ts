@@ -6,10 +6,6 @@ const COLUMNS = [
 	new TableColumn({name: 'baseAmountsRevision', type: 'integer', isNullable: false, default: 0}),
 ];
 
-/**
- * Records how each owner's reporting currency was set. A currency stored before owners could choose one is kept as it
- * is and counts as chosen (`PRESET`), so nobody is asked again and no converted amount changes.
- */
 export class AddAccountBaseCurrencyState20261114120000 implements MigrationInterface {
 	name = 'AddAccountBaseCurrencyState20261114120000';
 

@@ -11,8 +11,6 @@ type MerchantKeyRow = {
 	creditDebitIndicator: CreditDebitIndicator;
 };
 
-/** Recomputes stored merchant keys after card lines started dropping a store number glued to the merchant name, so
- * those rows share the merchant's key. Only rows whose key changes are written; categories are left as they are. */
 export class RefreshBankTransactionMerchantKeysForGluedTerminalNumbers20261122120000 implements MigrationInterface {
 	name = 'RefreshBankTransactionMerchantKeysForGluedTerminalNumbers20261122120000';
 
@@ -33,7 +31,5 @@ export class RefreshBankTransactionMerchantKeysForGluedTerminalNumbers2026112212
 		}
 	}
 
-	public async down(): Promise<void> {
-		// Merchant keys are derived; the previous output is not worth restoring.
-	}
+	public async down(): Promise<void> {}
 }

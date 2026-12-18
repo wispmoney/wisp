@@ -1,14 +1,9 @@
 import {createHash} from 'node:crypto';
 
-/**
- * The `enable-banking-transaction-v2` identity keys exactly as the migrations compute them. Stored keys hash these
- * values, so this copy never follows changes to the live identity code in `modules/banking`. It lives outside
- * `migrations/` because TypeORM instantiates every function exported from a file there as a migration.
- */
+// It lives outside `migrations/` because TypeORM instantiates every function exported from a file there as a migration.
 
 const IDENTITY_VERSION = 'enable-banking-transaction-v2';
 
-/** A row as the migrations read it: dates through `to_char(..., 'YYYY-MM-DD')`, numerics as text. */
 export type BankTransactionIdentityRowV2 = {
 	id: string;
 	bankAccountId: string;
@@ -67,10 +62,6 @@ export function createBankTransactionStableIdentityKeyV2(groupKey: string, occur
 		.digest('hex');
 }
 
-/**
- * Completes the rows whose group key or key is missing or empty, keeping every stored value. A missing key takes the
- * lowest free occurrence of the row's group in its account, in the order of `rows` (callers sort by account, then id).
- */
 export function assignIncompleteBankTransactionIdentityKeysV2(
 	rows: readonly BankTransactionIdentityRowV2[],
 ): BankTransactionIdentityUpdateV2[] {

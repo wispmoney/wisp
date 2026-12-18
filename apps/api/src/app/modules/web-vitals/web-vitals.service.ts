@@ -24,7 +24,6 @@ import {addDays} from '@modules/banking/banking.utils';
 
 import {WebVitalSample} from './web-vital-sample.entity';
 
-/** Days of samples the operator's speed read covers, today included; older samples are deleted once a day. */
 const WINDOW_DAYS = 28;
 
 @Injectable()
