@@ -65,9 +65,13 @@ test('a block of line comments is one comment whose first line carries the form'
         '// Prints the report.',
         'console.log(c);',
         '',
+        'console.log(a); // Safari: logs it twice.',
+        '// Logs it.',
+        'console.log(b);',
       ].join('\n'),
+      'ops/example.sh': ['echo a # Safari: ok', '# Echoes a.', 'echo b', ''].join('\n'),
     }).map((problem) => problem.split(': ')[0]),
-    ['src/example.ts:6', 'src/example.ts:11', 'src/example.ts:16'],
+    ['src/example.ts:6', 'src/example.ts:11', 'src/example.ts:16', 'src/example.ts:20', 'ops/example.sh:2'],
   );
 });
 
@@ -268,8 +272,8 @@ test('given paths, checks only those files and the files under those folders', (
         'lib/three.ts': sentence,
         'lib-old/four.ts': sentence,
       },
-      ['src/two.ts', 'lib/'],
+      ['src/two.ts', 'lib/', 'scr'],
     ).map((problem) => problem.split(': ')[0]),
-    ['src/two.ts:1', 'lib/three.ts:1'],
+    ['scr:0', 'src/two.ts:1', 'lib/three.ts:1'],
   );
 });
