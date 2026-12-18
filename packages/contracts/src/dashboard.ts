@@ -501,11 +501,6 @@ export type Unknown<Totals> = {[Key in keyof Totals]: Totals[Key] | null};
 export type ScopedPeriod = {interval: PeriodInterval; start: string; end: string};
 
 /**
- * `GET /bank-transactions/summary` with a scope: `through` and every total are null when the period is unknown. Its
- * baseline is the newest complete periods of its kind before it (`USUAL_PERIODS`), and for a custom range the range as
- * long just before it, when complete. Spending pace and stands out compare with the same periods.
- */
-/**
  * An earlier period a scoped period is compared with, its spending added up day by day. Each day of this period is
  * matched with as many days into it (in a year, the same date); a shorter one holds its last total.
  */
@@ -527,6 +522,11 @@ export type ComparedPace = {
  */
 export type PeriodComparisons = {previous: ComparedPace | null; lastYear: ComparedPace | null};
 
+/**
+ * `GET /bank-transactions/summary` with a scope: `through` and every total are null when the period is unknown. Its
+ * baseline is the newest complete periods of its kind before it (`USUAL_PERIODS`), and for a custom range the range as
+ * long just before it, when complete. Spending pace and stands out compare with the same periods.
+ */
 export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals' | 'baseline'> &
 	ScopedPeriod & {
 		totals: Unknown<BankTransactionSummary['totals']>;
