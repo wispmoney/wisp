@@ -17,7 +17,6 @@ const DOCUMENTS: {to: DocumentPath; label: string}[] = [
 
 type Heading = {id: string; title: string};
 
-/** A page to read, open logged in or out: Help, the privacy notice and Terms. */
 export function DocumentLayout({
   current,
   title,
@@ -32,7 +31,6 @@ export function DocumentLayout({
   const article = useRef<HTMLElement>(null);
   const [headings, setHeadings] = useState<Heading[]>([]);
 
-  // The contents list is read from the rendered sections, so it can't drift from them.
   useEffect(() => {
     const found = [...(article.current?.querySelectorAll<HTMLHeadingElement>('h2[id]') ?? [])].map(
       (h) => ({id: h.id, title: h.textContent ?? ''}),

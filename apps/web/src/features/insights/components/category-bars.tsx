@@ -7,11 +7,9 @@ import {cn} from '@/utils/cn';
 import type {CategoryBar} from '../utils/category-figures';
 
 const PLOT = 'h-40';
-/** About the width of a caption figure's character, in px, to tell whether labels fit their column. */
 const CAPTION_CHAR = 6.5;
 const TARGET = 44;
 
-/** A bar of a period still running or covered in part: lighter, with an edge that keeps its contrast. */
 const SO_FAR = 'border border-chart-primary bg-chart-primary/50';
 
 export function CategoryBars({
@@ -21,7 +19,6 @@ export function CategoryBars({
   onOpen,
 }: {
   bars: CategoryBar[];
-  /** Cents in an average month; no line without it. */
   average: number | null;
   currency: string | null;
   onOpen: (bar: CategoryBar) => void;
@@ -32,7 +29,6 @@ export function CategoryBars({
   const top = ticks[ticks.length - 1] * 100;
   const height = (cents: number) => `${Math.max(0, (cents / top) * 100)}%`;
   const column = width / bars.length;
-  // Every nth tick, so the longest one fits; a bar opens only while it is a full target.
   const step = Math.max(
     1,
     Math.ceil((Math.max(...bars.map((bar) => bar.tick.length)) * CAPTION_CHAR + 4) / (column || 1)),
@@ -45,7 +41,6 @@ export function CategoryBars({
     <div className='grid gap-3'>
       <div className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-2'>
         <div aria-hidden='true' className='relative mb-5'>
-          {/* Sizes the column to the widest label; the labels drawn sit level with their gridlines. */}
           <div className='invisible flex h-0 flex-col overflow-hidden'>
             {ticks.map((tick) => (
               <span key={tick} className='numeric text-caption'>
@@ -95,8 +90,7 @@ export function CategoryBars({
                   />
                 </span>
               );
-              // The tick stays outside the link, as visible text inside a link must be part of its name (WCAG 2.5.3);
-              // the link's ::before still covers it, so clicking it opens the bar.
+              // The tick stays outside the link, as visible text inside a link must be part of its name (WCAG 2.5.3).
               return (
                 <li key={bar.key} className='relative flex min-w-0 flex-1 flex-col items-stretch'>
                   {linked ? (

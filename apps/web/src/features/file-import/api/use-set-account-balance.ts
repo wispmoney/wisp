@@ -7,11 +7,6 @@ import {api} from '@/utils/api';
 
 import {invalidateAfterImportChange} from './use-bank-imports';
 
-/**
- * Enters the balance an imported-files account has today; earlier balances follow from its transactions. The
- * account's connection is looked up in the connection list, read again when the account is not in it yet (an
- * account the import just created).
- */
 export function useSetAccountBalance() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation({
@@ -28,7 +23,6 @@ export function useSetAccountBalance() {
       );
     },
     onSuccess: (account) => {
-      // The account shows its balance at once; the reload brings everything that follows from it.
       queryClient.setQueryData<BankConnection[]>(bankQueryKeys.connections, (connections) =>
         connections?.map((connection) => ({
           ...connection,

@@ -33,10 +33,6 @@ import {SettingsFormActions} from '../settings-form';
 import {useSettingsForm} from '../use-settings-form';
 import {CopyField} from './copy-field';
 
-/**
- * A new token's name, lifetime and password, then the token itself, shown once with Copy. Each opening mounts a fresh
- * form, and the token leaves memory when the form closes.
- */
 export function CreateTokenForm({
   defaultExpiresInDays = 90,
 }: {
@@ -53,12 +49,10 @@ export function CreateTokenForm({
   const twoFactorEnabled = useTwoFactorEnabled();
 
   const submit = async ({twoFactorCode, ...dto}: CreatePersonalAccessTokenDto) => {
-    // Leaving while the token is created would drop it, and it is shown only once.
     hold(true);
     try {
       await create.mutateAsync({...dto, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
-      // Keep the entered name for a retry. The form shows the failure unless the api wrapper toasted it.
       showReauthFailure(form, error);
     } finally {
       hold(false);

@@ -25,7 +25,6 @@ export function AccountDeleteDialog({children}: AccountDeleteDialogProps) {
 
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open);
-    // Don't keep a typed password or a stale error around in a closed dialog.
     if (!open) form.reset();
   };
 

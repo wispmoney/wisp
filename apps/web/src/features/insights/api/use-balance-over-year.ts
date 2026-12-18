@@ -6,20 +6,12 @@ import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-
 
 export type BalanceOverYear = {
   currency: string | null;
-  /** The month's end, or today while it runs, with its balance, null when unknown; null for a month not read. */
   latest: {end: string; cents: number | null} | null;
-  /** The last day the 12 months run to. */
   until: string;
-  /** The last month end at least 12 months before `until`; null without one that compares. */
   yearBefore: {end: string; cents: number} | null;
-  /** The month ends from then up to `until` whose total holds the same accounts as the latest, oldest first. */
   points: {end: string; cents: number}[];
 };
 
-/**
- * The combined balance at the end of `month`, or today while it runs, and over the 12 months up to it, or up to `known`,
- * the newest day an account's balance is known for, when that comes first; `balance` is undefined while it loads.
- */
 export function useBalanceOverYear(month: string, today: string, known: string | null) {
   const {balanceTrend, isPlaceholderData, isError, error, refetch} = useGetBankBalanceTrend(
     'month',

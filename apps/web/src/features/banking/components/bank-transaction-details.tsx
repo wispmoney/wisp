@@ -23,6 +23,7 @@ import {
   formatOwnTransferEvidence,
   resolveBankTransactionAccountLabel,
 } from '../utils/formatters';
+import {ignoreReportedError} from '../utils/ignore-reported-error';
 import {type BankArtwork, BankLogo} from './bank-logo';
 import {BankTransactionCategorySelect} from './bank-transaction-category-select';
 import {BankTransactionHistory} from './bank-transaction-history';
@@ -82,7 +83,6 @@ export function BankTransactionDetails({
           <PropertyRow label='Type'>{movementLabel(transaction) ?? 'Unknown'}</PropertyRow>
         </PropertyList>
         <BankTransactionNoteAndTags transaction={transaction} />
-        {/* No total counts an internal movement, so the switch only stays to undo a row left out already. */}
         {(!isMovement || transaction.leftOutOfTotals) && (
           <LeftOutSetting transaction={transaction} />
         )}
@@ -131,7 +131,6 @@ export function BankTransactionDetails({
                   label='Transaction type'
                   value={formatBankTransactionType(transaction.transactionType)}
                 />
-                {/* In full, for a name cut short in the rows above. */}
                 <Detail label='Account' value={resolveBankTransactionAccountLabel(transaction)} />
                 <Detail
                   label='Bank'
@@ -218,13 +217,9 @@ function Movement({
   const isExchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const bankLogos = useBankLogos(true);
   const {accounts, needsAccountName} = useActiveBankAccounts();
-  // Both sides are the owner's, so the holder's name tells them apart no better than nothing: an account is its alias,
-  // else its bank, with the currency under it, and its own name only where another account shares bank and currency.
-  // The other side comes without its account id, so it is matched among the active accounts by bank and currency.
   const sharesBankAndCurrency = (bankName: string, currency: string) =>
     accounts.filter((account) => account.bankName === bankName && account.currency === currency)
       .length > 1;
-  // The counterpart supplies no country: use its exact bank name only when the saved logos agree.
   const otherLogos = new Set(
     Object.entries(bankLogos)
       .filter(
@@ -299,7 +294,6 @@ function Movement({
       </h2>
       <div className='py-1'>
         {incoming ? other : own}
-        {/* Under the logos, so the two accounts read as one route from top to bottom. */}
         <ArrowDown className='ml-7 size-4 text-muted-foreground' aria-hidden='true' />
         {incoming ? own : other}
       </div>
@@ -394,7 +388,6 @@ function MovementAccount({
   );
 }
 
-/** The switch that leaves the row out of every total, and counts it again; the row and balances keep it. */
 function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   const {updateLeftOutOfTotals, isPending, pendingValue} = useUpdateLeftOutOfTotals();
   const leftOut =
@@ -425,7 +418,7 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
           id: transaction.id,
           override: next ? 'MARKED' : 'UNMARKED',
           counterpartId: transaction.ownTransfer?.counterpart?.id,
-        }).catch(() => undefined)
+        }).catch(ignoreReportedError)
       }
     />
   );
@@ -433,10 +426,6 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
 
 const FIELD_BONE = cn('rounded-md', PROPERTY_VALUE_HEIGHT);
 
-/**
- * A payment's details while they load, row for row as they land: its fields, its two switches and the bank details
- * fold. Whether it is paid or received is unknown yet, so that row's label waits too.
- */
 export function BankTransactionDetailsSkeleton() {
   return (
     <div role='status' aria-label='Loading bank transaction' className='grid grid-cols-1 gap-5'>

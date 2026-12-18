@@ -14,10 +14,6 @@ export const CURRENCY_SAVE_FAILED = "Couldn't save the currency. Try again.";
 
 const CHOOSE_KEY = ['reporting-currency', 'choose'];
 
-/**
- * Where it was chosen shows the result and reports a failure. Pending counts a choice from a form closed while it ran,
- * so one opened again waits for it.
- */
 export function useChooseReportingCurrency() {
   const queryClient = useQueryClient();
   const isPending = useIsMutating({mutationKey: CHOOSE_KEY}) > 0;
@@ -30,12 +26,9 @@ export function useChooseReportingCurrency() {
     onSuccess: async (saved) => {
       const previous = queryClient.getQueryData<ReportingCurrency>(reportingCurrencyQueryKey);
       queryClient.setQueryData(reportingCurrencyQueryKey, saved);
-      // Noted here, so the readers don't drop the figures a second time. A read that cached the new currency
-      // before this answer arrived leaves the cache unchanged but not yet noted, so both are checked.
+      // docs/frontend-conventions.md, "Query caches": both currencies checked.
       const changed = noteReportingCurrency(queryClient, saved);
-      // Confirming the current currency changes no figure.
       if (!changed && previous?.currency === saved.currency) return;
-      // Figures in the old currency must not stay on screen, and the account names the new one.
       await Promise.all([
         resetMoneyFigures(queryClient),
         queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY}),

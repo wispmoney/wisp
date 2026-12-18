@@ -5,10 +5,6 @@ import {importReminderAccounts} from '@/features/notifications/utils/import-remi
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * What Home's to-do card shows of the import reminders: the out-of-date accounts, and whether the setup step to set a
- * reminder is done. The step is offered only to an owner with an imported account to remind about.
- */
 export function reminderToDos(
   reminders: ImportReminder[],
   connections: BankConnection[],

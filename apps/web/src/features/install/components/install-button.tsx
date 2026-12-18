@@ -55,7 +55,6 @@ export function InstallButton({
 const BROWSER_CONTROL =
   'inline-flex items-center gap-1 rounded-md border px-1.5 font-medium [&_svg]:size-3.5';
 
-/** The browser's steps to add Wisp to the Home Screen, which no page can do for the owner. */
 function HomeScreenSteps({
   open,
   onOpenChange,

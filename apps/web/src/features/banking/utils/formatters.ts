@@ -21,7 +21,6 @@ export function formatBankTransactionDate(value: string | null) {
   return formatBankTransactionDateValue(value, 'd MMM yyyy');
 }
 
-/** A readable quote from the provider's unit currency, without guessing a missing pair. */
 export function formatBankTransactionExchangeRate(
   transaction: Pick<
     BankTransaction,
@@ -42,11 +41,9 @@ export function formatBankTransactionExchangeRate(
     transaction.instructedCurrency,
     transaction.currencyExchangeCounterpart?.currency,
   ].find((currency) => currency && currency !== unit);
-  // A rate is only meaningful between two named currencies.
   return unit && quote ? `1 ${unit} ≈ ${rate} ${quote}` : null;
 }
 
-/** The bank has not booked the transaction yet; its amount or merchant can still change. */
 export function isPendingBankTransaction(transaction: Pick<BankTransaction, 'transactionStatus'>) {
   return transaction.transactionStatus?.trim().toUpperCase() === 'PDNG';
 }
@@ -160,10 +157,6 @@ export function formatBankTransactionCategory(value: string | null | undefined) 
     : BANK_TRANSACTION_UNCATEGORIZED_LABEL;
 }
 
-/**
- * Uncategorized: rows the AI could not place (`NEEDS_REVIEW`), rows whose categorization failed and rows skipped with
- * AI categorization off, as the navigation counts them.
- */
 export function isUncategorized(transaction: Pick<BankTransaction, 'category' | 'categoryStatus'>) {
   return (
     transaction.category === 'NEEDS_REVIEW' ||
@@ -172,16 +165,11 @@ export function isUncategorized(transaction: Pick<BankTransaction, 'category' | 
   );
 }
 
-/**
- * "1,240 transactions will be categorized from 3 Dec": the waiting rows' count and the day the first go. The date
- * keeps to one line.
- */
 export function formatWaitingTransactions(count: number, until: string) {
   const rows = count === 1 ? 'transaction' : 'transactions';
   return `${count.toLocaleString()} ${rows} will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;
 }
 
-/** The waiting note's title, which also says why they wait: "8 transactions are over the AI limit and will be…". */
 export function formatWaitingNote(count: number, until: string) {
   const rows = count === 1 ? 'transaction is' : 'transactions are';
   return `${count.toLocaleString()} ${rows} over the AI limit and will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;

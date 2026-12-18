@@ -19,7 +19,6 @@ import {type Failure, MonthBand} from './month-band';
 import {NeedsYou} from './needs-you';
 import {StandsOut} from './stands-out';
 
-/** Home's sections, each loading, failing and retrying on its own; one with nothing to say is left out. */
 export function HomeSections({
   connections,
   failure,
@@ -29,16 +28,12 @@ export function HomeSections({
 }: {
   connections: BankConnection[] | undefined;
   failure: Failure | undefined;
-  /** The main currency; undefined when it could not be read. */
   currency: string | null | undefined;
-  /** Whether the main currency is settled enough for figures to show. */
   known: boolean;
-  /** Stands in for the month's figures while they cannot be added up. */
   band?: ReactNode;
 }) {
   const today = useLocalDate();
   const now = useNow();
-  // Read once: what this visit loads must not resize its own placeholders.
   const [counts] = useState(readSectionCounts);
   const accepted = useFiguresCurrencyAccepted();
 
@@ -56,7 +51,6 @@ export function HomeSections({
     now,
   });
 
-  // Figures read on the other side of a currency change wait for their refetch.
   const pace =
     known && paceRead.data && accepted(paceRead.data.baseCurrency) ? paceRead.data : undefined;
   const standsOut =
@@ -122,7 +116,6 @@ export function HomeSections({
       >
         {(needs) => <NeedsYou needs={needs} remindersFailure={remindersFailure} />}
       </Section>
-      {/* What is unusual is told from totals, so it waits for the currency they are in. */}
       {!band && (
         <Section
           title='Stands out this month'
@@ -166,7 +159,6 @@ const failureOf = (read: {
 }): Failure | undefined =>
   read.isError ? {error: read.error, retry: () => read.refetch()} : undefined;
 
-/** One section as it is now: its rows, its failure with a retry, or as many placeholders as it last had rows. */
 function Section<T>({
   title,
   failedTitle,

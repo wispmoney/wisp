@@ -23,13 +23,11 @@ export function useRemoveImport() {
         !!reminders?.some(({bankAccountId, day}) => bankAccountId === account.id && day !== null),
     });
 
-  /** Removes the import, also when another tab removed it first, with its toast; a failure is thrown. */
   const removeOrThrow = async (summary: BankImportSummary) => {
     try {
       await removeBankImport(summary.id);
       toast.success('Import removed', {id: `bank-import-removed-${summary.id}`});
     } catch (error) {
-      // The API only finds imports that still exist.
       if (!(error instanceof HttpError && error.status === 404)) throw error;
       toast.info('This import was already removed', {id: `bank-import-removed-${summary.id}`});
     }

@@ -33,7 +33,6 @@ export function BankTransactionMerchantFilter({filters}: {filters: BankTransacti
     );
   }
 
-  // Without a search the server lists only the merchants most spent at, which can leave out the chosen one.
   const isChosenMissing =
     !search.trim() &&
     filters.merchantGroup !== undefined &&

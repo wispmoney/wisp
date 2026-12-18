@@ -24,7 +24,6 @@ export function GroupedSpending({
   search,
   onChange,
 }: {
-  /** Undefined while it loads, and when it `failed`. */
   spending: PeriodSpending | undefined;
   failed: boolean;
   period: SpendingPeriod;
@@ -43,7 +42,6 @@ export function GroupedSpending({
   useEffect(() => {
     if (tags) rememberInsightsRows({tags: tags.length});
   }, [tags]);
-  // While the tags can't be read the choice stays, so an owner who has some still reaches their spending.
   const offersTags = tags ? tags.length > 0 : hadTags || tagsUnknown || search.by === 'tag';
   const by: Grouping = search.by === 'tag' && !offersTags ? 'category' : (search.by ?? 'category');
   const shown = {spending, waiting: !spending && !failed, period, comparison, today};

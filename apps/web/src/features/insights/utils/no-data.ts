@@ -2,7 +2,6 @@ import type {PeriodSpending} from '@wisp/contracts';
 
 import {type SpendingPeriod, formatDay} from './spending-period';
 
-/** A period outside the owner's data has nothing to total or compare; it says which days the data covers instead. */
 export function noData(
   {firstDate, lastCoveredDay, through}: PeriodSpending,
   {label, end}: SpendingPeriod,

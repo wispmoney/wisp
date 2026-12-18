@@ -4,13 +4,10 @@ import {toCents} from '@/features/dashboard/utils/money';
 
 export const LINE_WIDTH = 600;
 export const LINE_HEIGHT = 112;
-/** Without a usual month to compare with, a line of fewer days than this says nothing. */
 const MIN_LONE_DAYS = 7;
-/** Room for the line's end point at the top and its stroke at the bottom. */
 const TOP = 6;
 const BOTTOM = 2;
 
-/** The month's spending and the usual one as points in a `LINE_WIDTH` by `LINE_HEIGHT` box; null for no line. */
 export function paceLine(pace: SpendingPace) {
   const spent = pace.daily.map((entry) => toCents(entry.cumulative));
   if (spent.length === 0) return null;
@@ -35,10 +32,8 @@ export function paceLine(pace: SpendingPace) {
     else runs.push({from: day, to: day});
   });
   const floor = y(0).toFixed(1);
-  /** Each run of days with data, so the line breaks where days have none. */
   const coveredRuns = runs.map(({from, to}) => {
     const height = (day: number) => y(spent[day - 1]).toFixed(1);
-    // A day on its own has no line to draw, so it takes a little width.
     const reach = from === to ? 0.3 : 0;
     const start = x(Math.max(1, from - reach)).toFixed(1);
     const end = x(Math.min(days, to + reach)).toFixed(1);

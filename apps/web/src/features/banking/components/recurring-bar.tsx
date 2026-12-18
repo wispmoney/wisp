@@ -7,7 +7,6 @@ import {
 import {usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
-/** One part of the bar: its name, icon and amount for the title line, its length in cents, and its colour. */
 export type BarSegment = {
   key: string;
   label: string;
@@ -17,10 +16,6 @@ export type BarSegment = {
   color: string;
 };
 
-/**
- * Recurring's thin bar of amounts under a title line. Pointing at a segment, or tapping it on a touch screen, names it on
- * the title line, which keeps its height, so nothing under the bar moves.
- */
 export function RecurringBar({title, segments}: {title: string; segments: BarSegment[]}) {
   const id = useId();
   const bar = useRef<HTMLDivElement>(null);

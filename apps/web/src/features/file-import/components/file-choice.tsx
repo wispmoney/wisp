@@ -29,7 +29,6 @@ export function FileChoice({
   const latest = useRef({onFiles});
   useEffect(() => {
     latest.current = {onFiles};
-    // Becoming unavailable, like unmounting, drops a folder still being read.
     if (disabled) latestDrop.current += 1;
   }, [onFiles, disabled]);
   useEffect(
@@ -92,7 +91,6 @@ export function FileChoice({
             depth.current = 0;
             setOver(false);
             if (disabled) return;
-            // Reading a folder takes a moment; a choice made meanwhile, or this area going away, wins over it.
             const drop = ++latestDrop.current;
             droppedFiles(event.dataTransfer).then(
               (files) => {
@@ -137,7 +135,6 @@ export function FileChoice({
   );
 }
 
-/** The chosen files: each name cut short in the middle, so the endings that tell them apart stay, and its size. */
 export function FileList({files}: {files: readonly File[]}) {
   return (
     <ul aria-label='Chosen files' className='divide-y rounded-md border'>

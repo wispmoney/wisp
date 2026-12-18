@@ -4,10 +4,6 @@ import {bankShortName} from './picked-bank';
 
 export const STANDARD_FORMATS = ['CAMT.053', 'MT940', 'OFX and QFX'] as const;
 
-/**
- * The bank whose export a built-in layout id describes (`BankImportSummary.layout`), by its short name; null for a
- * layout no listed bank or several banks use.
- */
 export function layoutBank(layout: string | null | undefined): string | null {
   if (!layout) return null;
   const banks = BANK_LIST.filter((bank) => bank.layouts.includes(layout));
