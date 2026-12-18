@@ -329,8 +329,14 @@ export class MerchantSpendingService {
 				`(array_agg("transaction"."displayDescription" ORDER BY "transaction"."date" DESC NULLS FIRST, "transaction"."createdAt" DESC))[1]`,
 				'name',
 			)
-			.addSelect(`COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 0)::text`, 'paid')
-			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${CREDIT}), 0)::text`, 'refunded')
+			.addSelect(
+				`COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 0)::text`,
+				'paid',
+			)
+			.addSelect(
+				`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${CREDIT}), 0)::text`,
+				'refunded',
+			)
 			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
 			.addSelect('COUNT(*)::int', 'count')
 			.addSelect(

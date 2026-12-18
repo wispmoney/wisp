@@ -178,7 +178,11 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		await this.alertThenMarkGivenUp(row, failure, now);
 	}
 
-	private async alertThenMarkGivenUp(row: Pick<PendingProviderDelete, 'id' | 'tries'>, failure: string, now: Date): Promise<void> {
+	private async alertThenMarkGivenUp(
+		row: Pick<PendingProviderDelete, 'id' | 'tries'>,
+		failure: string,
+		now: Date,
+	): Promise<void> {
 		this.logger.error(`Pending provider delete ${row.id} given up after ${row.tries} tries: ${failure}`);
 		await this.operatorAlertService.send({
 			kind: 'bank-disconnect-failed',
