@@ -3,18 +3,14 @@ import type {BankTransactionBreakdownPart} from '@wisp/contracts';
 import {categoryLabel} from '@/features/dashboard/utils/format';
 import {toCents} from '@/features/dashboard/utils/money';
 
-/** Sources under this share of the whole merge into one node. */
 const SMALL_SHARE = 0.05;
-/** A source node under this share is too small to draw or label. */
 const TINY_SHARE = 0.01;
-/** Categories past this many merge into one node; Spending lists them all. */
 const TOP_CATEGORIES = 5;
 
 export type MoneyFlowNode = {
   key: string;
   label: string;
   cents: number;
-  /** Of the diagram's larger side. */
   share: number;
   kind: 'source' | 'other-income' | 'refunds' | 'from-balance' | 'category' | 'other' | 'left-over';
   category?: string;
@@ -22,13 +18,10 @@ export type MoneyFlowNode = {
 };
 
 export type MoneyFlow = {
-  /** What came in and went out, in cents. */
   income: number;
   spending: number;
-  /** Income by source, refunds, then what the balance covered when more went out than came in. */
   sources: MoneyFlowNode[];
   targets: MoneyFlowNode[];
-  /** Cents on the larger side, which the diagram's height stands for. */
   total: number;
 };
 
@@ -37,11 +30,6 @@ type Unshared = Omit<MoneyFlowNode, 'share'>;
 const sumOf = (nodes: {cents: number}[]) => nodes.reduce((total, node) => total + node.cents, 0);
 const bySize = (left: {cents: number}, right: {cents: number}) => right.cents - left.cents;
 
-/**
- * Where a period's money went: income by source on one side, spending by category and what was left over on the other.
- * Money that came back in refunds paid for categories too, so it is a source of its own. Null when nothing came in or
- * went out.
- */
 export function buildMoneyFlow({
   income,
   spending,
@@ -101,7 +89,6 @@ export function buildMoneyFlow({
   };
 }
 
-/** The sources worth a node of their own, and the small ones together unless only one is small. */
 function drawnSources(sources: Unshared[], total: number): Unshared[] {
   const small = sources.filter(({cents}) => cents < total * SMALL_SHARE);
   const nodes: Unshared[] =

@@ -33,10 +33,6 @@ import {type BankArtworkLookup, useBankArtwork} from '../api/use-bank-artwork';
 
 const APPLIES_TO_IMPORTS = 'Files you import into this account later need to come from this bank.';
 
-/**
- * An imported account's Bank row: the owner's banks under a search box that also takes a new name. The choice becomes
- * the account's bank everywhere, its later imports included.
- */
 export function AccountBankPicker({
   account,
   connection,
@@ -47,7 +43,6 @@ export function AccountBankPicker({
   banks: string[];
 }) {
   const [open, setOpen] = useState(false);
-  // Each opening starts from an empty search, also one made while the last is still animating closed.
   const [opening, setOpening] = useState(0);
   const openChange = (next: boolean) => {
     if (next) setOpening((count) => count + 1);
@@ -170,7 +165,6 @@ function BankChoices({
       <CommandEmpty>Type the name of the bank.</CommandEmpty>
       <CommandGroup>
         {typed && !listed && (
-          // Always listed while typed: its value matches whatever is typed.
           <CommandItem
             value={`use ${typed}`}
             keywords={[typed]}

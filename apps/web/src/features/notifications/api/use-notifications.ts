@@ -21,11 +21,6 @@ const SETTINGS_KEY = ['notifications'] as const;
 export const DEVICE_KEY = ['notifications', 'device'] as const;
 export const SUBSCRIPTIONS = '/notifications/subscriptions';
 
-/**
- * The owner's alert choices and the key this browser subscribes with. A failed read shows no toast: Settings shows
- * its own error with Retry, and a background reader stays silent. A background reader passes `background` to read
- * them once per app open.
- */
 export function useNotificationSettings({enabled = true, background = false} = {}) {
   return useQuery({
     queryKey: SETTINGS_KEY,
@@ -64,7 +59,6 @@ export function useDeviceSubscription() {
   return useQuery({
     queryKey: DEVICE_KEY,
     queryFn: async () => (await getDeviceSubscription())?.endpoint ?? null,
-    // The browser holds the answer, so it needs no connection and nothing is saved for offline use.
     networkMode: 'always',
     gcTime: 0,
   });
@@ -81,14 +75,11 @@ export function useAllowNotifications() {
       setDeviceTurnedOff(false);
       return registration.endpoint;
     },
-    // Here rather than in the switch, so the account's choice follows even when Settings closes meanwhile.
     onSuccess: async (endpoint, {bankAlertsOff}) => {
       queryClient.setQueryData(DEVICE_KEY, endpoint);
-      // Its own failure says so in a toast.
       if (bankAlertsOff) await update.mutateAsync({bankConnections: true}).catch(() => null);
     },
     onError: (error) => {
-      // A refused permission is shown on the settings screen itself.
       if (error instanceof NotificationPermissionError || wasToasted(error)) return;
       toast.error("Couldn't turn on notifications for this device. Try again.");
     },
@@ -113,10 +104,6 @@ export function useTurnOffNotifications() {
   });
 }
 
-/**
- * Registers this browser's existing subscription with the signed-in session, so a device that was signed in again
- * after its session ended keeps getting alerts. Logging out ends the subscription, so it then registers nothing.
- */
 export async function registerExistingSubscription() {
   const subscription = await getDeviceSubscription();
   if (subscription)

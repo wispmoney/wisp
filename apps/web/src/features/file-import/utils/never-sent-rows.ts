@@ -8,10 +8,6 @@ import {plural} from './import-format';
 
 export type NeverSentGroup = {key: string; label: string; rows: BankImportNeverSentRow[]};
 
-/**
- * What each list of rows the bank never sent says: rows the import didn't add (`not_in_bank`), which the owner adds,
- * and rows of the import a later sync removed (`removed_by_sync`), which the owner adds back.
- */
 export const NEVER_SENT_COPY: Record<
   BankImportNeverSentKind,
   {
@@ -72,10 +68,6 @@ export function neverSentRowTitle(row: BankImportNeverSentRow) {
   );
 }
 
-/**
- * The rows by counterparty, else description, compared without case or spacing, so a kind of payment the bank leaves
- * out is one group. Largest group first, then by name; rows in booking order as the API lists them.
- */
 export function neverSentGroups(rows: readonly BankImportNeverSentRow[]): NeverSentGroup[] {
   const groups = new Map<string, NeverSentGroup>();
   for (const row of rows) {

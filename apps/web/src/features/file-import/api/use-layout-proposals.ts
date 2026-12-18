@@ -10,10 +10,6 @@ import {api} from '@/utils/api';
 import type {PickedBankId} from '../utils/picked-bank';
 import {bankImportQueryKeys} from './use-bank-imports';
 
-/**
- * Works out the columns of one file Wisp does not know: one model call on a masked sample, then the whole file is
- * read with the answer. Up to half a minute; `signal` cancels the wait (the owner's daily count is spent anyway).
- */
 export function useProposeLayout() {
   const {mutateAsync} = useMutation({
     mutationFn: ({
@@ -45,7 +41,6 @@ export function useConfirmLayout() {
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),
-        // Later proposals read their banks afresh; the saved one's list is never read again.
         queryClient.invalidateQueries({queryKey: bankImportQueryKeys.banks, refetchType: 'none'}),
       ]),
   });
@@ -69,7 +64,6 @@ export function useBankImportLayouts(enabled: boolean) {
   return useQuery({...bankImportLayoutsQueryOptions, enabled});
 }
 
-/** What a removed layout imported stays. */
 export function useRemoveLayout() {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({

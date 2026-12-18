@@ -36,9 +36,7 @@ export function BankTransactionFilterMenu({
   total,
   ...pane
 }: BankTransactionFilterPaneProps & {
-  /** The page's `useBankTransactionFilterItems()`, which the chips share. */
   items: BankTransactionFilterItems;
-  /** How many transactions match now; left out until the list has answered. */
   total: number | undefined;
 }) {
   const [query, setQuery] = useState('');

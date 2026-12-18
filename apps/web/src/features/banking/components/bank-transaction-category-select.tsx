@@ -10,7 +10,7 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
-import {usePreviewBankTransactionCategory} from '../api/use-preview-bank-transaction-category';
+import {useFreshBankTransactionCategoryPreview} from '../api/use-fresh-bank-transaction-category-preview';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
 import {
   formatBankTransactionCategory,
@@ -21,6 +21,7 @@ import {
   isUncategorized,
   toBankTransactionCategory,
 } from '../utils/formatters';
+import {ignoreReportedError} from '../utils/ignore-reported-error';
 import {
   BankTransactionCategoryCommand,
   BankTransactionCategoryOption,
@@ -36,9 +37,8 @@ type BankTransactionCategorySelectProps = {
 export function BankTransactionCategorySelect({transaction}: BankTransactionCategorySelectProps) {
   const {updateBankTransactionCategory, isPending} = useUpdateBankTransactionCategory();
   const {previewBankTransactionCategory, isPending: isChecking} =
-    usePreviewBankTransactionCategory();
+    useFreshBankTransactionCategoryPreview();
   const startDraft = useStartCategoryDraft();
-  // An uncategorized row has no category to show: the owner settles it by picking one.
   const uncategorized = isUncategorized(transaction);
   const selectId = `transaction-${transaction.id}-category`;
   const statusId = `transaction-${transaction.id}-category-status`;
@@ -59,8 +59,6 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       return sourceLabel ?? statusLabel;
     return statusLabel;
   };
-  // A re-check that left its old category asks the owner to act, so it gets its own line; any other state sits quietly
-  // inside the field. An uncategorized row's field already asks for a category.
   const needsAction =
     !busy &&
     !uncategorized &&
@@ -68,17 +66,12 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
       (transaction.categoryStatus === 'SKIPPED' && !sourceLabel));
   const sheet = !useHasRail();
 
-  const save = async (category: BankTransactionCategory) => {
-    try {
-      await updateBankTransactionCategory({
-        id: transaction.id,
-        category,
-        applyToTransactionIds: [],
-      });
-    } catch {
-      // The mutation toast reports the error.
-    }
-  };
+  const save = (category: BankTransactionCategory) =>
+    updateBankTransactionCategory({
+      id: transaction.id,
+      category,
+      applyToTransactionIds: [],
+    }).catch(ignoreReportedError);
 
   const handleValueChange = (value: string) => {
     if (!isBankTransactionCategory(value)) return;
@@ -161,7 +154,6 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
             <PopoverContent
               align='start'
               className='w-(--radix-popover-trigger-width) min-w-64 p-0'
-              // A phone keeps its keyboard closed until the search is tapped.
               onOpenAutoFocus={(event) => {
                 if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
               }}
@@ -195,10 +187,6 @@ const SHORT_HINTS: Record<string, string> = {
 
 const HINT = 'text-label whitespace-nowrap text-muted-foreground after:content-[attr(data-text)]';
 
-/**
- * The category's source in the field's free space: whole, in short, or left out, never cut. Drawn as generated content,
- * so the field's text stays its category; the status line under the field says it to assistive tech.
- */
 function FieldHint({text}: {text: string}) {
   const short = text.startsWith('Waiting until') ? 'Waiting' : (SHORT_HINTS[text] ?? text);
   const room = useRef<HTMLSpanElement>(null);

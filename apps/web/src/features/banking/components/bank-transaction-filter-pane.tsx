@@ -17,11 +17,9 @@ import {BankTransactionTagFilter} from './bank-transaction-tag-filter';
 export type BankTransactionFilterPaneProps = {
   filters: BankTransactionFilterParams;
   sort: NonNullable<BankTransactionSortParams>;
-  /** The page's `useLocalDate()` day. */
   today: string;
 };
 
-/** The panel that sets one menu filter, or the order. */
 export function BankTransactionFilterPane({
   id,
   filters,

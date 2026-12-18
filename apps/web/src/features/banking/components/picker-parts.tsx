@@ -76,8 +76,6 @@ export function SearchField({
   label: string;
   placeholder: string;
 }) {
-  // Never focused for the user: opening the sheet or changing step leaves the field alone, so no ring shows and
-  // phones keep the keyboard closed until it is tapped. Typing starts with a tap, or Tab from the header.
   return (
     <label className='relative mb-2 block'>
       <span className='sr-only'>{label}</span>
@@ -104,16 +102,13 @@ export function List({children, empty}: {children: ReactNode; empty: string | nu
       {empty ? (
         <p className='px-4 py-8 text-center text-body-small text-muted-foreground'>{empty}</p>
       ) : (
-        // Clear of the scrollbar on the right, so it never touches a row.
         <ul className={cn(CHOICE_LIST, 'pr-5 pl-2')}>{children}</ul>
       )}
     </ScrollArea>
   );
 }
 
-// Every flat 4:3 flag in flag-icons (MIT), by lowercase country code, so any country the provider adds gets its
-// flag and none depends on the OS's emoji font. Only the URLs are bundled: a flag downloads when a tile shows it,
-// never inlined (`no-inline`), and the offline shell leaves these files out.
+// docs/pwa.md, "Offline shell": the offline shell leaves these flags out.
 const FLAGS = import.meta.glob<string>('./*.svg', {
   base: '/node_modules/flag-icons/flags/4x3/',
   eager: true,
@@ -123,7 +118,6 @@ const FLAGS = import.meta.glob<string>('./*.svg', {
 
 export const COUNTRY_TILE = 'inline-flex aspect-4/3 w-7 shrink-0 rounded-sm';
 
-/** A hairline edge keeps white and pale flags outlined on either theme. */
 export function CountryTile({code}: {code: string}) {
   const src = FLAGS[`./${code.toLowerCase()}.svg`];
   const [failedSrc, setFailedSrc] = useState<string>();

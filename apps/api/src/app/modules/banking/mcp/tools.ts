@@ -49,7 +49,6 @@ export type PeriodInput = BankTransactionCashFlowQuery;
 export type TransactionFilters = z.infer<typeof filtersSchema>;
 export type TransactionSort = z.infer<typeof sortSchema>;
 
-/** Operations return the public REST response shape, never persistence entities. */
 export interface ToolReader {
 	listAccounts(): Promise<BankConnection[]>;
 	listRecurring(input: RecurringSeriesQuery): Promise<RecurringSeriesLists>;
@@ -74,7 +73,6 @@ export interface ToolReader {
 }
 
 const logger = new Logger('McpTools');
-/** Merchants an assistant can read at once: each takes room in its context. */
 const MAX_RANKED_MERCHANTS = 200;
 
 const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) => {
@@ -83,13 +81,9 @@ const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) => 
 	return `A range covers at most ${limits.join(', ')} or ${last}, and to must be on or before asOf.`;
 };
 
-/** What spending and income count, as `SQL_COUNTED_IN_TOTALS` and `SQL_SPENDING` define them. */
 const SPENDING_RULES =
 	'Spending and income leave out own transfers, currency exchanges, and transactions left out of totals or on hidden accounts. Refunds reduce spending.';
 
-/**
- * The tools for one owner; an omitted `asOf` is today in `timeZone`, the owner's IANA time zone, at each call.
- */
 export function createToolServer(reader: ToolReader, timeZone: string, now: () => Date = () => new Date()): McpServer {
 	const server = new McpServer(
 		{name: 'wisp', version: '0.1.0'},
@@ -102,7 +96,6 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		try {
 			return {content: [{type: 'text', text: wrapBankData(JSON.stringify(await operation()))}]};
 		} catch (error) {
-			// Like REST's exception filter, log unexpected failures; name and stack frames only, never the message.
 			if (!(error instanceof ToolReadError))
 				logger.error(`MCP tool read failed unexpectedly: ${safeErrorStack(error)}`);
 			return {

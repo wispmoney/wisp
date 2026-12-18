@@ -28,10 +28,6 @@ type ConfirmActionDialogProps = {
   contentClassName?: string;
   isPending: boolean;
   onConfirm: () => Promise<unknown>;
-  /**
-   * Reports a rejected `onConfirm`: in the dialog while it is open, as a toast once it has closed.
-   * Callers whose `onConfirm` resolves and reports its own outcome leave it out.
-   */
   failureMessage?: string;
 };
 
@@ -51,7 +47,6 @@ export function ConfirmActionDialog({
   const [isOpen, setIsOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const openRef = useRef(false);
-  // Settings closing with a confirmation still running unmounts it without a close: report a failure as a toast.
   useEffect(
     () => () => {
       openRef.current = false;

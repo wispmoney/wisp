@@ -26,7 +26,6 @@ import {useSettingsForms} from './use-settings-form';
 
 const LIST_MIN_HEIGHT = 200;
 
-/** Whether the pinned parts leave the list between them the height of a few rows, as text and window sizes change. */
 function useListRoom(
   body: HTMLElement | null,
   head: HTMLElement | null,
@@ -45,7 +44,6 @@ function useListRoom(
   return roomy;
 }
 
-/** Settings over the page the owner is on, open at `view`. Its address is `/settings/<section>`. */
 export function SettingsDialog({view}: {view: SettingsView}) {
   const isMobile = useIsMobile();
   const [withPage] = useState(opensWithPage);
@@ -57,11 +55,9 @@ export function SettingsDialog({view}: {view: SettingsView}) {
   const [head, setHead] = useState<HTMLElement | null>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
   const roomy = useListRoom(body, head, bottom);
-  // Any link to a Settings address opens it, so what had focus as it opened takes focus back when it closes.
   // eslint-disable-next-line no-restricted-properties -- no event reaches here; a tapped link Safari didn't focus leaves the body, as Radix would
   const [opener] = useState(() => document.activeElement);
 
-  // Desktop has no list-only view: Settings opens on its first section.
   const shownView = view === 'index' && !isMobile ? 'profile' : view;
   useEffect(() => {
     if (shownView !== view) show(shownView);
@@ -76,15 +72,12 @@ export function SettingsDialog({view}: {view: SettingsView}) {
   const forms = useSettingsForms();
   const {form, closeForm, held, isHeld} = forms;
   const [formSection, setFormSection] = useState(section);
-  // A form belongs to its section: leaving the section drops it unsaved.
   if (formSection !== section) {
     setFormSection(section);
     if (form) closeForm(form);
   }
 
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => !isHeld() && close());
-  // Browser Back and Forward close Settings like Escape, so a held form blocks them too; the app's own
-  // navigations, such as the redirect to login when the session expires, still go through.
   useBlocker({
     shouldBlockFn: ({action}) =>
       isHeld() && (action === 'BACK' || action === 'FORWARD' || action === 'GO'),
@@ -102,7 +95,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
         fullScreenOnPhone
         closeButton={false}
         aria-describedby={undefined}
-        // Settings takes focus itself, so no section lights up as it opens; Tab reaches the first.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus();
@@ -112,7 +104,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
           if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
         }}
         className={cn(
-          // Loaded as the page, Settings is there at once; it zooms in only over a page already shown.
           withPage && 'data-[state=open]:animate-none',
           'grid h-176 max-w-4xl grid-cols-[--spacing(52)_minmax(0,1fr)] gap-0 overflow-hidden p-0 outline-none max-md:grid-cols-1',
         )}
@@ -156,7 +147,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
                     <h1 className='sr-only'>Settings</h1>
                   </DialogTitle>
                 )}
-                {/* An open form's title takes the section's place; Back returns to the section. */}
                 <h2
                   id={form ? 'settings-form-title' : undefined}
                   className={cn(
@@ -168,7 +158,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
                 </h2>
               </>
             )}
-            {/* A square as tall as the header, so × sits as far from the right edge as from the top. */}
             <div className='grid aspect-square h-full shrink-0 place-items-center'>
               <Button
                 variant='ghost'
@@ -181,7 +170,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               </Button>
             </div>
           </header>
-          {/* Only the list between the pinned parts scrolls; where they leave it too little room, everything does. */}
           <ScrollArea
             className='min-h-0 flex-1'
             viewportProps={{
@@ -199,7 +187,6 @@ export function SettingsDialog({view}: {view: SettingsView}) {
               <div ref={setTop} hidden={!!form} className='px-6 not-empty:pt-2 max-md:px-4' />
             </div>
             <ScrollArea
-              // Each section opens at its top.
               key={section?.key}
               className={cn(roomy && 'min-h-0 flex-1')}
               viewportProps={{className: '[&>div]:block!'}}

@@ -11,7 +11,6 @@ import {api, wasToasted} from '@/utils/api';
 
 export const IMPORT_REMINDERS_KEY = ['import-reminders'] as const;
 
-/** The owner's imported-files accounts: which are out of date, and the reminder email each has. */
 export function useImportReminders({enabled = true} = {}) {
   return useQuery({
     queryKey: IMPORT_REMINDERS_KEY,
@@ -20,7 +19,6 @@ export function useImportReminders({enabled = true} = {}) {
   });
 }
 
-/** Saves one day, or null for off, for the given accounts. Saves wait for one another, so the last choice stands. */
 export function useUpdateImportReminders() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -32,7 +30,6 @@ export function useUpdateImportReminders() {
       const saves = bankAccountIds.map((id) =>
         api.put<ImportReminder>(`/import-reminders/${id}`, {day} satisfies ImportReminderUpdate),
       );
-      // A failed save waits for the others, so the list read again after it has what they saved.
       await Promise.allSettled(saves);
       return Promise.all(saves);
     },
@@ -44,8 +41,7 @@ export function useUpdateImportReminders() {
           IMPORT_REMINDERS_KEY,
           previous.map((reminder) =>
             bankAccountIds.includes(reminder.bankAccountId)
-              ? // A stopped reminder moved to another day stays stopped, as in the API.
-                {...reminder, day, paused: reminder.paused && day !== null}
+              ? {...reminder, day, paused: reminder.paused && day !== null}
               : reminder,
           ),
         );
@@ -61,14 +57,12 @@ export function useUpdateImportReminders() {
       ),
     onError: (error, _update, context) => {
       if (context?.previous) queryClient.setQueryData(IMPORT_REMINDERS_KEY, context.previous);
-      // Some of several accounts may have saved.
       void queryClient.invalidateQueries({queryKey: IMPORT_REMINDERS_KEY, exact: true});
       if (!wasToasted(error)) toast.error("Couldn't save the import reminder. Try again.");
     },
   });
 }
 
-/** The link in a reminder email: its code turns that reminder off, logged in or not. */
 export function useTurnOffReminderByLink() {
   return useMutation({
     mutationFn: (token: string) =>

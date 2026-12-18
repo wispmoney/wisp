@@ -12,7 +12,6 @@ const ACTIVE_WIDTH = 13;
 const AROUND = 2 * Math.PI * RADIUS;
 const GAP = 1.6;
 const MIN_ARC = 0.5;
-/** 44px of the 208px donut, for a finger. */
 const TOUCH_WIDTH = 21.5;
 
 export function SpendingDonut({
@@ -28,7 +27,6 @@ export function SpendingDonut({
   name: string;
   slices: SpendingSlice[];
   currency: string | null;
-  /** The slice shown in the centre; `biggest` stands there without one. */
   active: string | null;
   onActive: (key: string | null) => void;
   biggest: {label: string; cents: number} | null;
@@ -105,10 +103,7 @@ export function SpendingDonut({
   );
 }
 
-/**
- * One part's arc, a link like its row. The arc of the rest has no page of its own, so it only shows itself. An outline on
- * an arc would box the whole circle, so the donut takes the focus ring and the focused arc widens.
- */
+/** An outline on an arc would box the whole circle, so the donut takes the focus ring and the focused arc widens. */
 function Slice({
   slice,
   label,
@@ -123,7 +118,6 @@ function Slice({
   label: string;
   start: number;
   gap: number;
-  /** Undefined while no slice is shown. */
   active: boolean | undefined;
   onActive: (key: string | null) => void;
   href: string | undefined;

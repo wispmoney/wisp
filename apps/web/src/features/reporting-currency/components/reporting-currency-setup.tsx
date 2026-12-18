@@ -31,13 +31,8 @@ const codeList = (codes: string[]) =>
     ? codes.join('')
     : `${codes.slice(0, -1).join(', ')} and ${codes[codes.length - 1]}`;
 
-/** `band` takes the place of a page's headline figures, on the page itself. */
 type Variant = 'card' | 'band';
 
-/**
- * The question which currency totals use: once, while the owner's accounts hold several and none is chosen, and again
- * when Wisp can no longer convert into the chosen one.
- */
 export function ReportingCurrencySetup({variant = 'card'}: {variant?: Variant}) {
   const {data: settings} = useReportingCurrency();
   if (!settings?.setupRequired) return null;
@@ -53,14 +48,12 @@ function pickerHint(selected: string | null, suggested: boolean) {
 function Setup({settings, variant}: {settings: ReportingCurrency; variant: Variant}) {
   const headingId = useId();
   const hintId = useId();
-  // What the owner picked; until they touch the picker, the saved or suggested currency, which a refetch may change.
   const [picked, setPicked] = useState<{value: string | null} | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const {choose, isPending} = useChooseReportingCurrency();
   const failure = useFailureReport(CURRENCY_SAVE_FAILED);
   const {trackOpen} = failure;
   useEffect(() => trackOpen(true), [trackOpen]);
-  // A currency Wisp can't convert into any more is never offered, so it isn't preselected either.
   const current = settings.currencyUnavailable ? null : settings.currency;
   const selected = picked ? picked.value : (current ?? settings.suggestion);
   const suggested = selected !== null && current === null && selected === settings.suggestion;

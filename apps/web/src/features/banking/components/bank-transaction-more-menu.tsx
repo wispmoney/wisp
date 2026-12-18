@@ -15,16 +15,11 @@ import {HttpError, api, wasToasted} from '@/utils/api';
 import {appendBankTransactionFilterParams} from '../api/bank-transaction-filter-params';
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 
-/**
- * What the list offers beyond search, filters and order: Export this view downloads the rows the list's filters match
- * as Wisp's own CSV, which imports again, and Select starts picking rows where there is no pointer to hover with.
- */
 export function BankTransactionMoreMenu({
   filters,
   onSelect,
 }: {
   filters: BankTransactionFilterParams;
-  /** Starts Select mode; left out where rows are picked from their own checkboxes. */
   onSelect?: () => void;
 }) {
   const exportView = useMutation<void, HttpError, BankTransactionFilterParams>({

@@ -1,9 +1,6 @@
 import type {ReactNode} from 'react';
 
-/**
- * A chart's exact values for a screen reader: one row per bar, its first cell naming the bar. A div clips it, since a
- * table won't shrink. A cell may hold the bar's action, and the chart shows that action's focus.
- */
+/** A div clips the table, since a table won't shrink. */
 export function ChartTable({
   caption,
   columns,

@@ -29,10 +29,8 @@ export function ReportingCurrencyRow() {
       </PropertyRow>
     );
   }
-  // A currency Wisp can't convert into any more is no choice, so nothing is marked current then.
   const current = settings.currencyUnavailable ? null : settings.currency;
   const pick = async (currency: string) => {
-    // Choosing the current currency again only confirms one Wisp suggested.
     if (currency === current && settings.confirmed) return;
     try {
       await choose(currency);

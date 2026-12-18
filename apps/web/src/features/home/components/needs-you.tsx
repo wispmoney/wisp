@@ -35,12 +35,10 @@ type RowView = {
   title: string;
   detail: string;
   action: ReactNode;
-  /** The action is a filled button. */
   filled?: boolean;
   onClose?: () => void;
 };
 
-/** What the owner can act on now, most pressing first. */
 export function NeedsYou({
   needs,
   remindersFailure,
@@ -227,10 +225,7 @@ function Row({
             {detail}
           </span>
         </span>
-        <span
-          // A text action's and the ×'s own padding meets the edge; a filled button's side does.
-          className={cn('ml-auto flex items-center', !filled && '-mr-2')}
-        >
+        <span className={cn('ml-auto flex items-center', !filled && '-mr-2')}>
           {action}
           {onClose && (
             <Button variant='ghost' size='icon' aria-label='Close' onClick={onClose}>

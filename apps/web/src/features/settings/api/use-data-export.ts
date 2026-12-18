@@ -10,7 +10,6 @@ import {toast} from 'sonner';
 import {HttpError, api, wasToasted} from '@/utils/api';
 
 const DATA_EXPORT_QUERY_KEY = ['dataExport'] as const;
-/** How often the page asks again while the file is being built. */
 const BUILDING_POLL_MS = 3000;
 
 export const useLatestDataExport = () =>
