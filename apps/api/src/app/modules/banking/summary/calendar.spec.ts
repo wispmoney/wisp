@@ -1,5 +1,5 @@
 import {addDays} from '../banking.utils';
-import {type Calendar, calendarGrid, customGrid, dayOfMonth, monthOf} from './calendar';
+import {type Calendar, calendarGrid, comparedDay, customGrid, dayOfMonth, monthOf} from './calendar';
 
 const startingOn = (monthStartDay: number): Calendar => ({monthStartDay});
 
@@ -80,6 +80,15 @@ describe('calendar', () => {
 		expect(dayOfMonth('2027-01-24', calendar)).toBe(31);
 		expect(monthOf('2026-12-24', startingOn(1))).toBe('2026-12');
 		expect(dayOfMonth('2026-12-24', startingOn(1))).toBe(24);
+	});
+
+	it('compares a year by its dates and other periods by their days in', () => {
+		const years = calendarGrid('year');
+		expect(comparedDay(years, '2024-01-01', '2023-02-28')).toBe(59);
+		expect(comparedDay(years, '2024-01-01', '2023-03-01')).toBe(61);
+		expect(comparedDay(years, '2023-01-01', '2024-02-29')).toBe(60);
+		expect(comparedDay(years, '2023-01-01', '2024-12-31')).toBe(365);
+		expect(comparedDay(calendarGrid('quarter'), '2026-04-01', '2026-03-01')).toBe(60);
 	});
 
 	it('tiles the days before a custom range with ranges as long as it', () => {

@@ -157,7 +157,7 @@ A series of payments to or from one **merchant** that Wisp finds repeating on a 
 _Avoid_: subscription, standing order
 
 **Report scope**:
-What a request limits a report to: the owner's shown accounts it counts, counting through the **common covered day**, and the owner's **month start day**. A scoped report's period is a week (from Monday), a month, a quarter, a year or a custom range; a custom range is compared only with the range as long just before it. The reports over spending, income, balances and **recurring payments** take one, as does the transaction list; a **merchant's** own page, the changes in recurring bills and the list's totals don't. The answer names the days and accounts it counted. A recurring payment belongs to the account its latest payment came from, with its whole history. Merchant and **tag** comparisons also name the ones with spending in a compared period and none in this one.
+What a request limits a report to: the owner's shown accounts it counts, counting through the **common covered day**, the owner's **month start day**, and the report's period. A scoped report's period is a week (from Monday), a month, a quarter, a year or a custom range; a custom range is compared only with the range as long just before it. When the scope carries the period, every report given that scope counts those days, so a total, its chart, breakdown and transactions can't disagree; a chart's first and last periods are cut to them. The reports over spending, income, balances and **recurring payments** take one, as do a **merchant's** history and the transaction list; a merchant's details, the changes in recurring bills and the list's totals don't. Recurring payments keep calendar months, since bills fall due by calendar date, and leave the period aside. The answer names the days and accounts it counted. A recurring payment belongs to the account its latest payment came from, with its whole history. Merchant and **tag** comparisons also name the ones with spending in a compared period and none in this one.
 _Avoid_: view, account filter
 
 **Returning account**:
@@ -173,7 +173,7 @@ Where an account's owner came from, saved at sign-up: the `ref` the visitor's li
 _Avoid_: campaign, UTM, attribution
 
 **Stands out**:
-What is unusual for the owner this month, shown on Home as at most four lines: a category well above or below what they spent by the same day in earlier months, a **recurring payment** that went up, a new recurring payment, or a **one-off purchase**. It is always measured against the owner's own spending, never a fixed amount. Recurring payments are left out of the category comparison.
+What is unusual for the owner this month, or in a scoped report's period, shown on Home as at most four lines: a category well above or below what they spent by the same day in earlier periods of the same kind, a **recurring payment** that went up, a new recurring payment, or a **one-off purchase**. It is always measured against the owner's own spending, never a fixed amount. Recurring payments are left out of the category comparison.
 _Avoid_: anomaly, alert, insight
 
 **Support banner**:
@@ -205,7 +205,7 @@ An owner's transactions that wait for them to pick a category: those the AI coul
 _Avoid_: to check, to review, needs review, needs attention, not categorized
 
 **Usual pace**:
-How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from its first to its last. In a report with a **report scope**, only **missing days** inside one account's own data break a month after the first covered day, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, a week with six weeks, a quarter with four quarters and a year with three years, each the newest complete ones before it and shown once two exist; a month and a quarter also with the same one a year earlier.
+How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from its first to its last. In a report with a **report scope**, only **missing days** inside one account's own data break a month after the first covered day, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, a week with six weeks, a quarter with four quarters and a year with three years, each the newest complete ones before it and shown once two exist; a month and a quarter also with the same one a year earlier. The summary and spending pace compare a custom range with the range as long just before it, and a year with the same dates of earlier years. With a report scope they also compare a period, day by day, with the one before it and a month or quarter with the same one a year earlier, each only when complete.
 _Avoid_: baseline, typical spending, average month
 
 **Verified bank**:
