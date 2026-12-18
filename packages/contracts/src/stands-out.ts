@@ -1,5 +1,5 @@
 import type {BankTransactionCategory} from './categories.js';
-import type {PeriodInterval, ReportScope} from './dashboard.js';
+import type {PeriodInterval, ReportScope, ScopedPeriod} from './dashboard.js';
 import type {RecurringPriceChange, RecurringSeriesLine} from './recurring.js';
 import type {BankTransaction} from './transactions.js';
 
@@ -77,7 +77,7 @@ export type ScopedOneOffPurchases = Omit<OneOffPurchases, 'through'> & {
 };
 
 /**
- * `GET /bank-transactions/stands-out` with a scope: its accounts' spending through its last counted day, against the
- * spending pace's usual months, and the recurring payments whose latest payment came from one of them.
+ * `GET /bank-transactions/stands-out` with a scope, for the owner's month `asOf` is in or the scope's period: its
+ * accounts' spending through its last counted day, against the spending pace's usual periods, and the recurring payments whose latest payment came from one of them.
  */
-export type ScopedStandsOut = StandsOut & {scope: ReportScope};
+export type ScopedStandsOut = StandsOut & ScopedPeriod & {scope: ReportScope};
