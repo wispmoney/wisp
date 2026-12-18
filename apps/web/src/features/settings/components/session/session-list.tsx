@@ -61,7 +61,6 @@ export function SessionList() {
           {isPending && (
             <ListBones
               label='Loading devices'
-              // This device is always one of them.
               size={size ?? 1}
               empty=''
               row={<RowBone action='Log out' />}

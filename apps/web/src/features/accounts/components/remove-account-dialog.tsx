@@ -21,10 +21,6 @@ import {wasToasted} from '@/utils/api';
 
 import {REMOVE_BANK_ACCOUNT_KEY, useRemoveBankAccount} from '../api/use-bank-account-settings';
 
-/**
- * What removing an imported-files account deletes, once its transactions are counted: `imports` is null while the
- * import list is unknown or off.
- */
 export type RemovalCounts = {transactions: number; imports: number | null} | null;
 
 export function RemoveAccountDialog({
@@ -42,7 +38,6 @@ export function RemoveAccountDialog({
 }
 
 type RemoveStepProps = {
-  /** The account is gone: its panel closes. */
   onRemoved: () => void;
   account: BankAccount;
   connection: BankConnection;
@@ -63,7 +58,6 @@ function RemoveStep({
   const name = accountName(account);
   const [failure, setFailure] = useState<'remove' | 'hide' | null>(null);
   const {removeBankAccount, isPending: isRemoving} = useRemoveBankAccount();
-  // A removal started before the dialog was closed and reopened is still this account's.
   const isPending =
     useIsMutating({
       mutationKey: REMOVE_BANK_ACCOUNT_KEY,

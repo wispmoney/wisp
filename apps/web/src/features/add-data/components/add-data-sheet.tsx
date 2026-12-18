@@ -58,13 +58,11 @@ export function AddDataSheet({
   onState: (state: SheetState) => void;
 }) {
   const [view, setView] = useState<View>('import');
-  // Whether the open flow started from the ways in, so its first step can go back to them.
   const [fromMenu, setFromMenu] = useState(false);
   const showImportSteps = useCallback(() => {
     setView('import');
     setFromMenu(false);
   }, []);
-  // A drop or a toast's View opens the import with no button to go back to.
   const onShow = useCallback(() => {
     openerRef.current = null;
     showImportSteps();
@@ -73,7 +71,6 @@ export function AddDataSheet({
   const fileImport = useFileImport({onShow, startsFirstRun});
   const {open, setOpen, openNew, show, step, importDropped, firstRun} = fileImport;
   const [connectStep, setConnectStep] = useState<ConnectStep>(BANK_LIST);
-  // The country the owner chose stays while the sheet closes and opens again.
   const [countryCode, setCountryCode] = useState<string>();
 
   const busy = BUSY.includes(step.kind);
@@ -84,17 +81,13 @@ export function AddDataSheet({
     toast: CONNECT_START_FAILED_TOAST,
   });
   const {trackOpen} = startFailure;
-  // An account without bank sync always has file import, so its sheet waits for the import list rather than
-  // offering banks.
   const importShown = importOn || !bankSync;
   const connectShowing = open && (view === 'connect' || (view === 'import' && !importShown));
-  // Changes only, never the first render: a bank return opens its step before the sheet has rendered it.
   const connectShowedRef = useRef(false);
   useEffect(() => {
     if (connectShowedRef.current !== connectShowing) trackOpen(connectShowing);
     connectShowedRef.current = connectShowing;
   }, [connectShowing, trackOpen]);
-  // Every connect step counts as an opening of its own.
   const changeConnectStep = useCallback(
     (next: ConnectStep) => {
       trackOpen(true);
@@ -125,7 +118,6 @@ export function AddDataSheet({
       };
       switch (ask.kind) {
         case 'menu':
-          // With import off or without bank sync there is one way in; an unsettled import is where the sheet was left.
           if (!bankSync) return openImport();
           if (!importOn) return openConnect();
           if (isUnsettled(step)) return openImport();
@@ -138,7 +130,6 @@ export function AddDataSheet({
         case 'connect':
           return openConnect();
         case 'show': {
-          // Opened from a row's button, which focus goes back to; `onShow` forgets it for drops and toasts.
           const from = openerRef.current;
           show(ask.step);
           openerRef.current = from;
@@ -212,7 +203,6 @@ export function AddDataSheet({
   };
 
   return (
-    // The first run keeps a centred dialog over the empty Home; everywhere else it is a side sheet.
     <ResponsiveDialog side={!firstRun} open={open} onOpenChange={setOpen}>
       <ResponsiveDialogContent
         dismiss='own'
@@ -228,7 +218,6 @@ export function AddDataSheet({
           openerRef.current.focus();
         }}
       >
-        {/* Centred on the title's row, which a phone sheet's drag handle pushes down. */}
         <ResponsiveDialogCornerClose label='Close' className='max-md:top-9' />
         {viewBody()}
       </ResponsiveDialogContent>

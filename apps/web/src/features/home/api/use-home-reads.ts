@@ -46,7 +46,6 @@ export const dataCoverageQueryOptions = (asOf: string) =>
       ),
   });
 
-/** Room for the most rows Home shows; one of the page sizes the API accepts. */
 const LATEST_TRANSACTIONS = 20;
 
 export function useLatestTransactions() {

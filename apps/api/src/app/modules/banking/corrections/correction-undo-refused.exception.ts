@@ -6,7 +6,6 @@ const MESSAGES: Record<BankTransactionUndoErrorCode, string> = {
 	undo_expired: 'A change can be undone for one hour. That hour has passed.',
 };
 
-/** Nothing was written. */
 export class CorrectionUndoRefusedException extends HttpException {
 	constructor(readonly code: BankTransactionUndoErrorCode) {
 		super(

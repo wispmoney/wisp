@@ -18,7 +18,6 @@ export const OWN_TRANSFER_OVERRIDES = {
 	UNMARKED: 'UNMARKED',
 } as const satisfies {[O in OwnTransferOverride]: O};
 
-/** Maximum distance between the booking dates of two legs of the same transfer. */
 export const OWN_TRANSFER_PAIR_WINDOW_DAYS = 5;
 
 export type OwnTransferAccount = {
@@ -26,17 +25,14 @@ export type OwnTransferAccount = {
 	currency: string;
 	iban: string | null;
 	holderName: string | null;
-	/** The accounts one bank reports together (`bankGroupOf`); null when the account records no bank. */
 	bankGroup: BankGroup;
 };
 
 export type OwnTransferTransaction = {
 	id: string;
 	bankAccountId: string;
-	/** Signed decimal string. */
 	amount: string;
 	currency: string;
-	/** ISO date (YYYY-MM-DD): booking date, else transaction date, else value date. */
 	date: string | null;
 	transactionStatus: string | null;
 	transactionType: string | null;
@@ -60,7 +56,6 @@ type Leg = {
 	sign: -1 | 1;
 	ibanTargets: Set<string>;
 	evidence: OwnTransferEvidence | null;
-	/** The bank group and normalized description that let a booked leg pair without evidence of its own. */
 	descriptionKey: string | null;
 };
 
@@ -85,18 +80,6 @@ const SALUTATIONS = new Set([
 const TRANSFER_DESCRIPTION_NAME = /^(?:To|Payment from)\s+(.+)$/i;
 const DAY_MS = 86_400_000;
 
-/**
- * Recognizes money moving between one owner's accounts. Pure and deterministic: the same owner-scoped
- * accounts and transactions always produce the same result, independent of input order.
- *
- * A leg has evidence when its counterparty IBAN is another owned account in the same currency, when its
- * counterparty name is the account holder's name (never for card payments), or when the owner marked it.
- * Legs pair across accounts on the exact opposite amount in the same currency within the date window; the
- * second leg needs its own evidence unless the first leg's IBAN points at its account. Two booked legs without that
- * pair as well when one bank reports both accounts, on the same day, with the same description (case and spacing
- * aside), unless one is a card payment. A pending leg takes part only with evidence of its own; once it books, the
- * booked row is recomputed like any other.
- */
 export function detectOwnTransfers({
 	accounts,
 	transactions,
@@ -130,8 +113,6 @@ export function detectOwnTransfers({
 				: [],
 		);
 		const evidence = getEvidence(transaction, ibanTargets, holderKeys);
-		// A pending row counts only on its own evidence, so a card hold or other payment the bank has not booked yet
-		// never becomes the second leg of a pair.
 		if (!evidence && isPending(transaction)) continue;
 		legs.push({
 			transaction,
@@ -194,10 +175,6 @@ export function detectOwnTransfers({
 	return results;
 }
 
-/**
- * The other party's name: the provider's counterparty, which is only ever the party the direction names. When the
- * bank reports none, the name the description gives in a structured SEPA field or in transfer wording, for any bank.
- */
 export function resolveOwnTransferCounterpartyName({
 	counterpartyName,
 	description,
@@ -253,11 +230,6 @@ function sharesDescription(first: Leg, second: Leg, gap: number): boolean {
 	return gap === 0 && first.descriptionKey !== null && first.descriptionKey === second.descriptionKey;
 }
 
-/**
- * A leg's bank group and description, compared without case or extra whitespace. Null when either is missing, for card
- * payments, whose description names the shop (a purchase and a refund to another account would match), and for a leg
- * that names another party (rent paid out and rent received in would match).
- */
 function descriptionPairKey(
 	transaction: OwnTransferTransaction,
 	account: OwnTransferAccount,
@@ -311,10 +283,6 @@ function matchesHolder(name: string, holderKeys: Set<string>): boolean {
 	return nameKeys(name).some((key) => holderKeys.has(key));
 }
 
-/**
- * The full name, plus first given name and surname when the given name is written out. An initial alone
- * never shortens a name, so "J Example" cannot stand for "J P Example" or the other way round.
- */
 function nameKeys(name: string | null): string[] {
 	const tokens = tokenizeName(name);
 	while (tokens.length > 2 && SALUTATIONS.has(tokens[0])) tokens.shift();
@@ -340,7 +308,6 @@ function ibanKey(iban: string, currency: string): string {
 	return `${iban.toUpperCase()}:${currency.toUpperCase()}`;
 }
 
-/** Exact decimal comparison without floating point: returns the sign and a canonical magnitude string. */
 function parseAmount(value: string): {sign: -1 | 1; magnitude: string} | null {
 	const match = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(value.trim());
 	if (!match) return null;

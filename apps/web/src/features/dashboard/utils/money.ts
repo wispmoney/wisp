@@ -12,10 +12,7 @@ export function getFormatter(key: string, options: Intl.NumberFormatOptions) {
   return formatter;
 }
 
-/**
- * Integer cents of a two-decimal API amount. The API sums in Postgres, so the browser only
- * compares and formats; rounding removes the binary float error of the decimal string.
- */
+/** Rounding removes the binary float error of the decimal string. */
 export function toCents(value: string) {
   return Math.round(Number(value) * 100);
 }
@@ -27,7 +24,6 @@ export function formatWholeMoney(value: string | number, currency: string | null
   }).format(Number(value));
 }
 
-/** A base-currency amount; without a base currency yet the number shows without a symbol. */
 export function formatMoney(value: string | number, currency: string | null) {
   const amount = typeof value === 'number' ? value : Number(value);
   return currency

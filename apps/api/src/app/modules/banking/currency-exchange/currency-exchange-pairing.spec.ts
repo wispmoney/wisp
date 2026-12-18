@@ -23,7 +23,6 @@ function leg(overrides: Partial<CurrencyExchangeLeg> & Pick<CurrencyExchangeLeg,
 	};
 }
 
-/** A debit in EUR and a credit in USD whose base amounts are given in EUR. */
 function exchange(debitBase: string, creditBase: string, overrides: Partial<CurrencyExchangeLeg> = {}) {
 	return [
 		leg({indicator: 'DBIT', amount: `-${debitBase}`, baseAmount: `-${debitBase}`, ...overrides}),
@@ -96,7 +95,6 @@ describe('pairCurrencyExchanges', () => {
 	});
 
 	it('leaves a close call between two assignments unlinked', () => {
-		// Swapping the credits fits only about 1% worse: within normal exchange spreads.
 		const [firstDebit, firstCredit] = exchange('100.00', '99.00');
 		const [secondDebit, secondCredit] = exchange('101.00', '100.50');
 

@@ -15,7 +15,6 @@ type TwoFactorDisableDialogProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-/** Give it a new `key` for each opening, so a typed password never outlives the dialog. */
 export function TwoFactorDisableDialog({open, onOpenChange}: TwoFactorDisableDialogProps) {
   const disable = useDisableTwoFactor();
   const form = usePasswordReauthForm();
@@ -47,7 +46,6 @@ export function TwoFactorDisableDialog({open, onOpenChange}: TwoFactorDisableDia
           }}
           layout='dialog'
           bodyClassName='grid gap-4'
-          // Turning it off clears the account's flag before the dialog has closed.
           asksForCode
         />
       </ResponsiveDialogContent>

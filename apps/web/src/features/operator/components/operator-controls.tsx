@@ -100,7 +100,6 @@ function Control({
   );
 }
 
-/** Saves one setting and reports the result in the control's status line. */
 function useSaveSetting() {
   const {mutateAsync, isPending} = useUpdateOperatorSettings();
   const [status, setStatus] = useState('');

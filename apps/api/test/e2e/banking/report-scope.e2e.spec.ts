@@ -12,6 +12,7 @@ import type {
 	ScopedMerchantRanking,
 	ScopedOneOffPurchases,
 	ScopedPeriodSpending,
+	ScopedRecurringExpectedPayments,
 	ScopedRecurringSeriesLists,
 	ScopedRecurringSummary,
 	ScopedSpendingPace,
@@ -490,22 +491,6 @@ describe('Report scope', () => {
 			flags: [],
 			thisMonth: {paid: [], due: [{date: '2026-10-16', amount: '12.00', late: false}]},
 		});
-		expect(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(first, late), person)).toMatchObject({
-			expenseMonthlyTotal: '42.00',
-			expenseThisMonth: behind.expenses.thisMonth,
-			upcoming: [
-				{name: 'Example Club', nextExpectedDate: '2026-10-16'},
-				{name: 'Example Gym', nextExpectedDate: '2026-11-03'},
-			],
-			scope: behind.scope,
-		});
-		expect(
-			(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(first), person)).upcoming,
-		).toMatchObject([
-			{name: 'Example Gym', nextExpectedDate: '2026-11-03'},
-			{name: 'Example Club', nextExpectedDate: '2026-11-16'},
-		]);
-
 		const september = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: '2026-09-30'});
 		await fixtures.createTransactions(september, [bookedRow('2026-01-05', '-1.00')]);
 		const uncounted = await lists(first, september);
@@ -517,10 +502,103 @@ describe('Report scope', () => {
 		const midSeptember = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: '2026-09-15'});
 		await fixtures.createTransactions(midSeptember, [bookedRow('2026-01-05', '-1.00')]);
 		expect(club(await lists(first, midSeptember))).toMatchObject({lastDate: '2026-08-16', transactionCount: 4});
+	});
+
+	it('sums the recurring payments of the chosen accounts and lists the next ones, through the last counted day', async () => {
+		const {person, first, second, late, paid, scoped} = await recurringOwner();
+		const stream = paid('Example Stream', '08', Array<string>(6).fill('-12.00'));
+		await fixtures.createTransactions(first, [
+			...stream.slice(0, 3),
+			...paid('Example Gym', '03', Array<string>(6).fill('-30.00')),
+			...paid('Example Club', '16', [...Array<string>(5).fill('-12.00'), '-15.00']),
+		]);
+		await fixtures.createTransactions(second, stream.slice(3));
+
+		expect(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(first, late), person)).toMatchObject({
+			expenseMonthlyTotal: '42.00',
+			expenseThisMonth: {month: '2026-10', paid: '30.00', remaining: '12.00'},
+			upcoming: [
+				{name: 'Example Club', nextExpectedDate: '2026-10-16'},
+				{name: 'Example Gym', nextExpectedDate: '2026-11-03'},
+			],
+			scope: {from: '2026-10-01', through: '2026-10-14'},
+		});
+		expect(
+			(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(first), person)).upcoming,
+		).toMatchObject([
+			{name: 'Example Gym', nextExpectedDate: '2026-11-03'},
+			{name: 'Example Club', nextExpectedDate: '2026-11-16'},
+		]);
+
 		expect(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(second), person)).toMatchObject({
 			expenseMonthlyTotal: '12.00',
 			upcoming: [{name: 'Example Stream'}],
-			scope: moved.scope,
+			scope: {bankAccountIds: [second.id], from: '2026-10-01', through: AS_OF},
+		});
+	});
+
+	it('expects the payments of the series counted under the chosen accounts, through the last day they all cover', async () => {
+		const {person, first, second, late, paid, scoped} = await recurringOwner();
+		const stream = paid('Example Stream', '08', Array<string>(6).fill('-12.00'));
+		await fixtures.createTransactions(first, [
+			...stream.slice(0, 3),
+			...paid('Example Gym', '03', Array<string>(6).fill('-30.00')),
+			...paid('Example Club', '16', [...Array<string>(5).fill('-12.00'), '-15.00']),
+		]);
+		await fixtures.createTransactions(second, stream.slice(3));
+		const expected = async (chosen: Array<typeof first>, asOf = AS_OF) => {
+			const answer = await get<ScopedRecurringExpectedPayments>(
+				`${RECURRING}/expected`,
+				{...scoped(...chosen), asOf, from: asOf, to: '2026-12-17'},
+				person,
+			);
+			return {payments: answer.payments.map(({date, series}) => [date, series.name]), scope: answer.scope};
+		};
+		expect(await expected([second])).toMatchObject({
+			payments: [
+				['2026-11-08', 'Example Stream'],
+				['2026-12-08', 'Example Stream'],
+			],
+			scope: {bankAccountIds: [second.id], from: null, through: AS_OF},
+		});
+		const lateExpected = {
+			payments: [
+				['2026-11-03', 'Example Gym'],
+				['2026-11-16', 'Example Club'],
+				['2026-12-03', 'Example Gym'],
+				['2026-12-16', 'Example Club'],
+			],
+			scope: {
+				from: null,
+				through: '2026-10-14',
+				heldBackBy: [{bankAccountId: late.id, coveredThrough: '2026-10-14'}],
+			},
+		};
+		expect(await expected([first, late])).toMatchObject(lateExpected);
+		expect(await expected([first, late], '2026-11-15')).toMatchObject({
+			payments: [
+				['2026-11-16', 'Example Club'],
+				['2026-12-03', 'Example Gym'],
+				['2026-12-16', 'Example Club'],
+			],
+			scope: lateExpected.scope,
+		});
+	});
+
+	it('expects no payments for chosen accounts without a covered day', async () => {
+		const {person, connection, paid, scoped} = await recurringOwner();
+		const unsynced = await fixtures.createBankAccount(connection);
+		await fixtures.createTransactions(unsynced, paid('Example Lessons', '20', Array<string>(6).fill('-25.00')));
+
+		const answer = await get<ScopedRecurringExpectedPayments>(
+			`${RECURRING}/expected`,
+			{...scoped(unsynced), from: AS_OF, to: '2026-12-17'},
+			person,
+		);
+		expect(answer).toMatchObject({
+			payments: [],
+			expenseTotal: '0.00',
+			scope: {bankAccountIds: [unsynced.id], through: null},
 		});
 	});
 
@@ -1040,6 +1118,7 @@ describe('Report scope', () => {
 			['one-off purchases', `${ONE_OFFS}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
 			['recurring payments', `${RECURRING}?asOf=${AS_OF}`],
 			['recurring summary', `${RECURRING}/summary?asOf=${AS_OF}`],
+			['expected recurring payments', `${RECURRING}/expected?asOf=${AS_OF}&from=${AS_OF}&to=2026-11-30`],
 		].flatMap(([read, url]) =>
 			refused.map(([input, query, status, message]) => ({read, input, url, query, status, message})),
 		),
@@ -1137,6 +1216,7 @@ describe('Report scope', () => {
 				[ONE_OFFS, period],
 				[RECURRING, {asOf: AS_OF}],
 				[`${RECURRING}/summary`, {asOf: AS_OF}],
+				[`${RECURRING}/expected`, {asOf: AS_OF, from: AS_OF, to: '2026-11-30'}],
 			].map(([path, query]) => get<object>(path as string, query as object)),
 		);
 		for (const answer of answers) {

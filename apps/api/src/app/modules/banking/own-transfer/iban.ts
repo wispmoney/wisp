@@ -43,10 +43,7 @@ export function isIbanIdentificationHash(identificationHash: string): boolean {
 	}
 }
 
-/**
- * Checks a candidate IBAN against Enable Banking's account identification hash. The hash format is
- * observed rather than documented, so any unexpected shape fails closed.
- */
+// Enable Banking's account identification hash format is observed rather than documented.
 export function verifyIbanAgainstIdentificationHash(
 	identificationHash: string,
 	iban: string,

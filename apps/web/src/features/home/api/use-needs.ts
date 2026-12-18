@@ -14,10 +14,6 @@ import {reminderToDos} from '../utils/reminder-to-dos';
 
 const NO_REMINDERS = {outOfDate: [], reminderSet: undefined};
 
-/**
- * What needs the owner; undefined while loading. Missing counts fail the whole list. Without the reminders or the
- * banks it lists the rest: `remindersFailure` says so under it, and the month's balance reports the banks.
- */
 export function useNeeds({
   connections,
   connectionsFailed,

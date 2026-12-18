@@ -3,8 +3,6 @@ import sharp from 'sharp';
 
 import {SVG_RENDER_SIZE, isSvg, rasterizeSvg} from './merchant-svg';
 
-// Only raster buffers are decoded in this process: SVG is rendered in a separate one (merchant-svg.ts), and no file
-// or URL loaders are available.
 sharp.block({operation: ['VipsForeignLoad']});
 sharp.unblock({
 	operation: [
@@ -15,17 +13,15 @@ sharp.unblock({
 	],
 });
 
-/** The stored logo's side in pixels; a source at least this large looks sharp in every tile. */
 export const MERCHANT_LOGO_SIZE = 128;
 export const MIN_ICON_SIZE = 32;
 const MAX_INPUT_PIXELS = 4096 * 4096;
 const MAX_SITE_NAME_LENGTH = 200;
 const MAX_ICON_CANDIDATES = 10;
-/** Assumed sizes for icons that declare none: an apple-touch-icon is made for home screens, a favicon for tabs. */
+/** An apple-touch-icon is made for home screens, a favicon for tabs. */
 const APPLE_TOUCH_ICON_SIZE = 180;
 const FAVICON_SIZE = 32;
 
-/** A declared icon and its size in pixels; a vector icon counts as SVG_RENDER_SIZE. */
 export type SiteIcon = {url: string; size: number};
 export type Homepage = {names: string[]; icons: SiteIcon[]; manifest: string | null; parked: boolean};
 export type MerchantLogoImage = {png: Buffer; size: number; monochrome: boolean};
@@ -90,11 +86,7 @@ export function parseHomepage(html: string, pageUrl: string): Homepage {
 	};
 }
 
-/**
- * The icons a web app manifest lists, except monochrome ones, which are meant to be tinted. Only a manifest whose
- * name spells the site's domain counts: one named "Webshop" or "App", or with no name, belongs to the software
- * the site runs on, and its install icon is that software's rather than the brand's.
- */
+/** Monochrome manifest icons are meant to be tinted. */
 export function parseManifestIcons(json: string, manifestUrl: string, domain: string): SiteIcon[] {
 	let manifest: unknown;
 	try {
@@ -127,12 +119,6 @@ export function parseManifestIcons(json: string, manifestUrl: string, domain: st
 	});
 }
 
-/**
- * Icons to try: the page's own icons, then its web app manifest's, each largest first (vector first, equal sizes in
- * page order), then the conventional paths most sites serve, which also work when the homepage refuses us. Manifest
- * icons come after the page's because an app's install icon is more often a framework placeholder than the brand
- * mark. Plain-http icon links are tried over HTTPS.
- */
 export function iconCandidates(
 	homepage: Homepage | null,
 	origin: string,
@@ -160,7 +146,6 @@ function namesDomain(name: string, domain: string): boolean {
 	return spellsAny(tokens(name), labels);
 }
 
-/** A run stops as soon as no spelling starts with it, so a long name costs time in proportion to its length. */
 function spellsAny(words: readonly string[], spellings: readonly string[]): boolean {
 	for (let start = 0; start < words.length; start++) {
 		let joined = '';
@@ -178,11 +163,6 @@ export function isPlatformDefaultIcon(url: string): boolean {
 	return /\/wp-includes\/images\//i.test(new URL(url).pathname);
 }
 
-/**
- * Whether a site name names the domain's first label, as joined words or as the initials of words in a row ("Albert
- * Heijn" for ah.example, "Transport for London" for tfl.gov.example). Only the first label: later ones can be parts
- * of a public suffix such as co.uk, which any name could spell.
- */
 function namesFirstLabel(name: string, domain: string): boolean {
 	const label = domain.split('.')[0].replace(/-/g, '');
 	if (label.length < 2) return false;
@@ -196,18 +176,10 @@ function namesFirstLabel(name: string, domain: string): boolean {
 	);
 }
 
-/**
- * Whether a site belongs to the brand the model named. When the site states its own names (title, og:site_name,
- * app name), one must spell the brand in whole words, spaces and punctuation aside, allowing a plural or possessive
- * "s": a model can name a plausible domain that belongs to someone else. Only a site that states no name falls back
- * to its hostname: one label spells the brand, or every word of the brand is a label (`play.example.com` for
- * "Example Play").
- */
 export function siteMatchesBrand(brand: string, domain: string, siteNames: readonly string[]): boolean {
 	const brandTokens = tokens(brand);
 	const compact = brandTokens.join('');
 	if (!compact) return false;
-	// The plural or possessive variant only for longer brands: "Bar" and "Bars" may well be different businesses.
 	const spellings =
 		compact.length >= 6 ? [compact, compact.endsWith('s') ? compact.slice(0, -1) : `${compact}s`] : [compact];
 	if (siteNames.length) return siteNames.some((name) => spellsAny(tokens(name), spellings));
@@ -231,7 +203,6 @@ export async function encodeMerchantLogo(bytes: Buffer): Promise<MerchantLogoIma
 				});
 	const {width = 0, height = 0, pages = 1} = await image.metadata();
 	const size = svg ? SVG_RENDER_SIZE : Math.min(width, height);
-	// Animated icons are skipped rather than reduced to a first frame that may not show the brand.
 	if (pages > 1 || Math.min(width, height) < MIN_ICON_SIZE) throw new Error('Unusable icon.');
 	const side = Math.min(MERCHANT_LOGO_SIZE, Math.max(width, height));
 	const png = await image
@@ -239,7 +210,6 @@ export async function encodeMerchantLogo(bytes: Buffer): Promise<MerchantLogoIma
 		.resize(side, side, {fit: 'contain', background: '#ffffff'})
 		.png({compressionLevel: 9})
 		.toBuffer();
-	// A white mark on a transparent background, drawn for dark browser tabs, comes out as an empty white square.
 	const {channels} = await sharp(png).stats();
 	if (channels.every(({mean, stdev}) => mean > 250 && stdev < 1)) throw new Error('Blank icon.');
 	return {png, size, monochrome: await isMonochrome(png)};
@@ -256,12 +226,6 @@ async function isMonochrome(png: Buffer): Promise<boolean> {
 	return coloured / (data.length / 3) < 0.01;
 }
 
-/**
- * Whether the site confirms the brand. A homepage that names itself must name the brand, or, for a domain the model
- * was sure of, the domain's first label (a sub-brand on its parent's site). One that loaded but names
- * nothing confirms it by its hostname, or, like a homepage that would not load, by the model being sure of the site:
- * neither says anything against it.
- */
 function isConfirmed(
 	brand: string,
 	domain: string,
@@ -293,15 +257,6 @@ export type MerchantLogoCandidate = {
 	} | null;
 };
 
-/**
- * The logo each merchant key shows. A merchant's own logo counts when its site's homepage confirmed the brand, or,
- * for a site whose homepage would not load or named nothing, when the model was sure of the domain. A domain the model
- * was sure of also counts when its homepage names the domain itself rather than the brand, as a sub-brand on its
- * parent's site does ("Example to go" on a site named after the parent). A product also shows its site's logo when a
- * merchant of its company's own brand confirmed that site ("Example Plus" sold by Example, on Example's site). Merchants
- * of one brand show the same logo, the best any of them has (a colour one before a one-colour version, then the largest),
- * so a chain's country sites look alike and a branch without a site of its own still shows its brand.
- */
 export function chooseMerchantLogos(
 	merchants: readonly MerchantLogoCandidate[],
 ): Map<string, {id: string; version: string}> {
@@ -317,7 +272,6 @@ export function chooseMerchantLogos(
 			!!merchant.company &&
 			tokens(merchant.company).length > 0 &&
 			confirmedSites.has(brandSite(merchant.company, merchant.logo!.id)));
-	// Colour counts before size: a brand's one-colour logo is a variant, not the logo people know.
 	const rankOf = (merchant: MerchantLogoCandidate | undefined) =>
 		merchant?.logo ? (merchant.logo.monochrome ? 0 : 1_000_000) + (merchant.logo.sourceSize ?? 0) : -1;
 	const best = new Map<string, MerchantLogoCandidate>();
@@ -331,7 +285,6 @@ export function chooseMerchantLogos(
 		if (!merchant.brand) continue;
 		const brandBest = best.get(tokens(merchant.brand).join(''));
 		if (!brandBest) continue;
-		// On a tie the merchant keeps its own site's logo.
 		const {logo} = trusted(merchant) && rankOf(merchant) >= rankOf(brandBest) ? merchant : brandBest;
 		chosen.set(merchant.key, {id: logo!.id, version: logo!.version!});
 	}
