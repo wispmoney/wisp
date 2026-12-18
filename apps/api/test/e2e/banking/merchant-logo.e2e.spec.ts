@@ -212,7 +212,7 @@ describe('Merchant logos', () => {
 				async (domain: string) => logoDevNow.get(domain) ?? LOGO_DEV[domain] ?? {status: 'none'},
 			);
 		const sites: Record<string, MerchantSiteResponse> = {
-			// logo.dev's downloads, enlarged to the requested size whatever the original's.
+			// logo.dev: enlarges a download to the requested size whatever the original's.
 			[`${LOGO_DEV_ASSET}shop?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}shop`, bytes: largeIcon},
 			[`${LOGO_DEV_ASSET}walled?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}walled`, bytes: largeIcon},
 			[`${LOGO_DEV_ASSET}shop-new?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}shop-new`, bytes: icon},

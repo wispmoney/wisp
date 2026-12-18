@@ -64,7 +64,7 @@ async function mockSession(context: BrowserContext) {
   return session;
 }
 
-/** Only the chrome project lets the browser restore a page; the others load it again on Back. */
+/** Playwright: only its branded Chrome restores a page from the back-forward cache. */
 async function expectRestoredHiddenByChrome(page: Page) {
   const restores = await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY);
   expect(JSON.parse(restores ?? '[]')).toEqual(
@@ -186,7 +186,7 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
   await openProfile(page, firstAccount);
   const documents = documentRequests(page);
 
-  // A page frozen in the back-forward cache can be handed storage events it missed when restored.
+  // Browsers: a page frozen in the back-forward cache can be handed storage events it missed when restored.
   await page.evaluate(() => {
     window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
     window.dispatchEvent(new StorageEvent('storage', {key: 'wisp-offline-cache', newValue: null}));

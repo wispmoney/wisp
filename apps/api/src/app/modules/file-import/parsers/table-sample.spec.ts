@@ -401,7 +401,7 @@ describe('sampleTable', () => {
 	});
 
 	it('finds a table padded with delimiters, and counts no padded or summary line around it as a row', () => {
-		// Postbank pads every line to the table's 18 columns, the balance lines above and below it too.
+		// Postbank: pads every line to the table's 18 columns, the balance lines above and below it too.
 		expect(sampleTable(fixture('postbank-padded-synthetic.csv'))).toMatchObject({
 			columnCount: 18,
 			skipBefore: 6,
@@ -411,13 +411,13 @@ describe('sampleTable', () => {
 			rowCount: 3,
 			header: expect.arrayContaining(['Buchungstag', 'Betrag', 'Währung']),
 		});
-		// Intesa pads empty lines too.
+		// Intesa Sanpaolo: pads empty lines too.
 		expect(sampleTable(fixture('intesa-padded-synthetic.csv'))).toMatchObject({
 			skipBefore: 2,
 			skipAfter: 0,
 			rowCount: 3,
 		});
-		// Sparda writes a line of values above a header of its own, and ends each row with a delimiter.
+		// Sparda-Bank: writes a line of values above a header of its own, and ends each row with a delimiter.
 		expect(sampleTable(fixture('sparda-summary-line-synthetic.csv'))).toMatchObject({
 			rowsAbove: 0,
 			header: ['Buchungstag', 'Wertstellungstag', 'Verwendungszweck', 'Umsatz', 'Währung'],

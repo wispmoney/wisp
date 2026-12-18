@@ -121,7 +121,7 @@ async function expectFilledHome(page: Page) {
 }
 
 test.describe('First run', () => {
-  // The offline shell's worker would answer the sheet's chunk past page.route.
+  // Playwright: page.route misses requests a service worker answers.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
   test('a new account goes from the empty Home through its bank, a dropped file and Check before you import to a filled Home', async ({

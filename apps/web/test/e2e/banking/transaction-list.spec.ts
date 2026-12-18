@@ -1001,7 +1001,7 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
 test('one Close leaves the rail and keeps a list changed beside it, after a link to a row or a link inside its details', async ({
   page,
 }) => {
-  // Four trips through the rail, each waiting out its animation: WebKit takes about 10 s.
+  // WebKit: runs these animations slowly enough to pass the default timeout.
   test.slow();
   const rows = history();
   const leg = (from: Row, to: Row): Row => ({
@@ -1571,7 +1571,7 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
 });
 
 test.describe('on a scaled display', () => {
-  // There a pop-up that is placed again lands a fraction of a pixel off.
+  // Browsers: at a fractional display scale, a pop-up that is placed again lands a fraction of a pixel off.
   test.use({deviceScaleFactor: 1.25});
 
   for (const width of [1440, 768]) {
@@ -2630,7 +2630,7 @@ test('keeps rows, tiles and the Category column in place beside the rail with wo
   await page.setViewportSize({width: 1440, height: 900});
   const lefts: number[] = [];
   for (const accounts of ['one', 'several'] as const) {
-    // Later routes win, so each pass answers with its own accounts.
+    // Playwright: later routes win.
     await mockLedger(page, worstCase(), {accounts});
     await page.goto('/transactions');
     await expect(listRows(page)).toHaveCount(4);
@@ -3531,7 +3531,7 @@ const contentBox = (page: Page) =>
     return {top, bottom: top + card.clientHeight};
   });
 
-/** Media queries in rem follow the browser's default font size, which only the browser settings change. */
+/** Browsers: media queries in rem follow the default font size, which only the browser settings change. */
 async function useDefaultFontSize(page: Page, px: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.setFontSizes', {fontSizes: {standard: px}});
@@ -3649,7 +3649,7 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await dock.getByRole('button', {name: 'Select 50 shown'}).click();
   await expect(summary).toHaveText('50 selected');
   await expect(box(49)).toBeChecked();
-  // A row out of view proves nothing: Chromium centres one it has to scroll to.
+  // Chromium: centres a row it has to scroll to.
   const reached = listRows(page).nth(49).locator('button:not([role="checkbox"])');
   await pageScroller(page).evaluate(
     (scroller, bottom) => scroller.scrollBy(0, bottom),
@@ -3777,8 +3777,7 @@ test.describe('on a phone', () => {
     await mockLedger(page, history());
     await page.goto('/transactions');
     await expect(listRows(page)).toHaveCount(50);
-    // No test browser shows a keyboard: this stands in for one by shrinking the visual viewport from below, which is
-    // how a phone reports it.
+    // Playwright: no test browser shows a keyboard; a phone reports one by shrinking the visual viewport from below.
     const keyboard = (height: number) =>
       page.evaluate((shown) => {
         const viewport = window.visualViewport!;
@@ -3838,7 +3837,7 @@ test.describe('on a phone', () => {
           return y + height;
         }, `sheet ${index} with the keyboard closed`)
         .toBe(page.viewportSize()!.height);
-      // A browser bar or a rounded pixel also shortens the visual viewport.
+      // Browsers: a browser bar or a rounded pixel also shortens the visual viewport.
       const limit = () => sheet.evaluate((element) => getComputedStyle(element).maxHeight);
       const ownLimit = await limit();
       await keyboard(40);
@@ -3996,7 +3995,7 @@ test.describe('on a phone', () => {
     await field.blur();
     await expect(buttons[0]).toBeVisible();
     await expect(page).not.toHaveURL(/search=/);
-    // Safari leaves focus in the field when a button is tapped, so the field blurs to nothing before the click lands.
+    // Safari: leaves focus in the field when a button is tapped, so the field blurs to nothing before the click lands.
     const tapLeavingFocus = async (button: Locator) => {
       await button.evaluate((element) => {
         for (const type of ['pointerdown', 'pointerup'])

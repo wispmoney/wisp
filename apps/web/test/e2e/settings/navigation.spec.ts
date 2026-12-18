@@ -6,7 +6,7 @@ import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/a
 import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
 import {settingsDialog} from '../../utils/settings';
 
-// The service worker would serve route code from its cache, past the delay below.
+// Playwright: page.route misses requests a service worker answers.
 test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
 test.beforeEach(async ({page}) => {
@@ -301,7 +301,7 @@ test.describe('Settings navigation', () => {
     const dialog = settingsDialog(page);
     await expect(page.getByTestId('edit-name-button')).toBeVisible();
     await animationsSettled(dialog);
-    // Settings hides the page from the accessibility tree, so the page's heading is found by tag.
+    // Radix: an open dialog hides the page from the accessibility tree.
     await expect(page.locator('main h1')).toHaveCount(0);
 
     await dialog.getByRole('button', {name: 'Close Settings'}).click();

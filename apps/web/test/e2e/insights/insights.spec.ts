@@ -135,7 +135,7 @@ test.describe('Insights over the seeded history', () => {
       await page.reload();
       await expect(panel.getByRole('heading', {name})).toBeVisible();
       if (width === 390) {
-        // The drawer takes drags once it has been open half a second, timed by the clock this spec holds still.
+        // Vaul: a drawer takes drags once it has been open half a second.
         await page.clock.setFixedTime(new Date(SEEDED_TRANSACTION_YEAR_NOW.getTime() + 1000));
         await swipeDrawerDown(page, panel);
       } else await panel.getByRole('button', {name: 'Close merchant'}).click();

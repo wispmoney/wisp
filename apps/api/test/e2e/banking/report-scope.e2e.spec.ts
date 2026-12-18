@@ -180,7 +180,7 @@ describe('Report scope', () => {
 		});
 	});
 
-	/** Superagent writes a list of one without its brackets, so the keys have them. */
+	/** superagent: writes a list of one without its brackets. */
 	const scopeOf = (...names: AccountName[]) => ({
 		'scope[countThrough]': 'commonCoveredDay',
 		...(names.length > 0 && {'scope[bankAccountIds][]': names.map((name) => ids[name])}),

@@ -194,7 +194,7 @@ test.describe('Connect a bank from Add data', () => {
       return action.y >= shown.y && action.y + action.height <= shown.y + shown.height;
     };
     expect(await inView()).toBe(true);
-    // Touches go through Chromium's DevTools protocol.
+    // Playwright: only Chromium's DevTools protocol can send touches.
     if (browserName === 'chromium') {
       await viewport.evaluate((element) => element.scrollTo({top: 0}));
       const touch = await page.context().newCDPSession(page);

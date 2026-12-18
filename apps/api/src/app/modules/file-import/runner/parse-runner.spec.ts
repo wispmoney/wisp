@@ -38,7 +38,7 @@ describe('runParseChild', () => {
 			code: 'parse_failed',
 		},
 		{
-			// 1 GB of zeros deflates to about 1 MB, under the upload limit.
+			// ZIP: 1 GB of zeros deflates to about 1 MB.
 			name: 'a zip bomb',
 			file: () => zipBomb(1024 * 1024 * 1024),
 			code: 'archive_too_large',

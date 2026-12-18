@@ -288,7 +288,7 @@ for (const [name, history, connections] of [
         await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
         await page.screenshot({
           path: join(process.env.HOME_POLISH_CAPTURE_DIR, `${view}-${name}-${theme}-${width}.png`),
-          // A full-page capture paints a phone's fixed tab bar mid-page.
+          // Playwright: a full-page capture paints a phone's fixed tab bar mid-page.
           fullPage: view !== 'month' && width >= 640,
         });
       };
@@ -411,7 +411,7 @@ test('text actions and Load more buttons share one style on a category, a mercha
         font: `${css.fontSize} ${css.fontWeight}`,
         color: css.color,
         padding: css.padding,
-        // Layout height, unaffected by a dialog's opening zoom.
+        // Browsers: offsetHeight is the layout height, unaffected by a dialog's opening zoom.
         height: element.offsetHeight,
       };
     });
@@ -1008,7 +1008,7 @@ for (const [name, data] of Object.entries(insightsData)) {
         if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
         expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
         await atLargeText(page, async () => {
-          // The page overflows at 320px with large text: WISP-269.
+          // WISP-269: the page overflows at 320px with large text.
           if (width > 320) await expectNoHorizontalOverflow(page);
           expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
         });

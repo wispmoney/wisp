@@ -35,7 +35,7 @@ export function registeredRoutes(app: INestApplicationContext): RegisteredRoute[
 
 export function routeFor(routes: readonly RegisteredRoute[], method: string, url: string): RegisteredRoute | undefined {
 	const path = url.split('?')[0];
-	// Express answers HEAD with the GET route when no HEAD route is registered.
+	// Express: answers HEAD with the GET route when no HEAD route is registered.
 	const methods = method === 'head' ? ['head', 'get'] : [method];
 	for (const candidate of methods) {
 		const matches = routes

@@ -85,7 +85,7 @@ describe('parseMt940', () => {
 		{
 			name: 'German ?nn subfields: name in ?32 and ?33, IBAN in ?31, purpose in ?20 to ?29 joined where a subfield is full',
 			information: [
-				// ?21, ?22 and ?32 are full (27 characters) and end mid-word; ?20 is not, so a space follows it.
+				// MT940: ?21, ?22 and ?32 are full (27 characters) and end mid-word; ?20 is not.
 				':86:166?00GUTSCHR. UEBERWEISUNG?10931?20EREF+E2E-EXAMPLE-1?21SVWZ+Invoice 4711 for the e',
 				'?22xample consulting work in O?23ctober?31DE75512108001245126199',
 				'?32Jörg Müller Example Consult?33ing GmbH?34000',

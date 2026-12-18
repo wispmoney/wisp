@@ -61,7 +61,7 @@ function bitmap(size: number, [red, green, blue]: [number, number, number]): Buf
 	data.writeUInt16LE(24, 14);
 	for (let row = 0; row < size; row++)
 		for (let x = 0; x < size; x++) data.set([blue, green, red], 40 + row * stride + x * 3);
-	// Rows are stored bottom-up, so the image's top row is the last mask row.
+	// BMP: stores rows bottom-up, so the image's top row is the last mask row.
 	data[40 + stride * size + (size - 1) * maskStride] = 0x80;
 	return data;
 }
@@ -224,7 +224,7 @@ describe('encodeMerchantLogo (real sharp)', () => {
 		expect(size).toBe(512);
 		const {data, info} = await sharp(output).raw().toBuffer({resolveWithObject: true});
 		expect(info).toMatchObject({width: 128, height: 128});
-		// Resampling may shift a colour by a few levels.
+		// sharp: resampling may shift a colour by a few levels.
 		const near = (x: number, colour: number[]) =>
 			data
 				.subarray((64 * 128 + x) * 3, (64 * 128 + x) * 3 + 3)
