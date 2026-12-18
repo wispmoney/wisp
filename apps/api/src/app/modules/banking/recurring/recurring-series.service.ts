@@ -243,7 +243,9 @@ export class RecurringSeriesService {
 		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
 		const period = {start: null, end: query.asOf};
 		const {through} = report.count(period);
-		const counted = {bankAccountIds: through ? report.bankAccountIds : [], through: through ?? query.asOf};
+		const counted = through
+			? {bankAccountIds: report.bankAccountIds, through}
+			: {bankAccountIds: [], through: query.asOf};
 		return {...(await this.readExpected(owner, query, counted)), scope: report.describe(period)};
 	}
 
