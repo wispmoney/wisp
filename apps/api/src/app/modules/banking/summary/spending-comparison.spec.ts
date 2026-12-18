@@ -1,5 +1,5 @@
 import {calendarGrid, customGrid} from './calendar';
-import {comparePeriod, isCompared} from './spending-comparison';
+import {addUpSpending, comparePeriod, isCompared} from './spending-comparison';
 
 const coveredThrough = (to: string) => [{from: '2024-01-01', to}];
 
@@ -64,5 +64,34 @@ describe('comparePeriod', () => {
 		expect(range.from).toBe('2026-09-05');
 		expect(isCompared(range, '2026-09-13')).toBe(true);
 		expect(isCompared(range, '2026-09-14')).toBe(false);
+	});
+
+	it('adds up earlier spending only in the periods compared with, through as many days', () => {
+		const quarter = comparePeriod({grid: calendarGrid('quarter'), period: '2026-10-01', asOf: '2026-10-18'}, [
+			{from: '2026-01-01', to: '2026-04-30'},
+			{from: '2026-07-01', to: '2026-10-18'},
+		]);
+		const row = (key: string, date: string, cents: bigint) => ({key, date, cents});
+
+		expect(quarter.periods).toEqual({
+			usual: ['2026-01-01', '2026-07-01'],
+			previous: ['2026-07-01'],
+			lastYear: null,
+		});
+		expect(
+			addUpSpending(quarter, [
+				row('Example Shop', '2026-10-02', 100n),
+				row('Example Shop', '2026-07-18', 200n),
+				row('Example Shop', '2026-07-19', 400n),
+				row('Example Cafe', '2026-05-02', 800n),
+				row('Example Cafe', '2026-01-10', 1600n),
+			]),
+		).toEqual({
+			current: new Map([['Example Shop', 100n]]),
+			earlier: new Map([
+				['Example Shop', new Map([['2026-07-01', 200n]])],
+				['Example Cafe', new Map([['2026-01-01', 1600n]])],
+			]),
+		});
 	});
 });

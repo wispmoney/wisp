@@ -180,14 +180,15 @@ export function addUpSpending<K>(
 ): {current: Map<K, bigint>; earlier: Map<K, Map<string, bigint>>} {
 	const current = new Map<K, bigint>();
 	const earlier = new Map<K, Map<string, bigint>>();
+	const compared = new Set(SPENDING_COMPARISONS.flatMap((comparison) => period.periods[comparison] ?? []));
 	for (const {key, date, cents} of rows) {
 		if (date >= period.start) {
 			current.set(key, (current.get(key) ?? 0n) + cents);
 			continue;
 		}
-		if (!isCompared(period, date)) continue;
-		const byPeriod = earlier.get(key) ?? new Map<string, bigint>();
 		const from = period.grid.startOf(date);
+		if (!compared.has(from) || !isCompared(period, date)) continue;
+		const byPeriod = earlier.get(key) ?? new Map<string, bigint>();
 		earlier.set(key, byPeriod.set(from, (byPeriod.get(from) ?? 0n) + cents));
 	}
 	return {current, earlier};

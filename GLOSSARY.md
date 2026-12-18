@@ -106,7 +106,7 @@ _Avoid_: gap, hole
 
 **Month start day**:
 The day of the month an owner's months start on, 1 to 31, and 1 until they change it, so a month can run from payday to payday. A month starts on it, or on the last day of a month too short for it, and ends the day before the next one starts, so no day is skipped or counted twice; it is named after the calendar month it starts in. Quarters and years are made of these months, a year starting with January's. Reports with a report scope count these months; reports without one count calendar months.
-_Avoid_: payday, billing cycle, financial month
+_Avoid_: billing cycle, financial month, pay period
 
 **New account**:
 In a scoped report, an account whose first covered day is inside the report's period, or after the start of the oldest period it is compared with. It counts from that day, and the usual pace stays.

@@ -316,8 +316,6 @@ describe('MCP tool registration', () => {
 			json(await call('list_merchants', args));
 		for (const limit of [1, 200])
 			json(await call('merchant_ranking', {interval: 'week', period: '2040-01-01', asOf: '2040-01-01', limit}));
-		for (const tool of ['cash_flow', 'balance_trend'])
-			json(await call(tool, {interval: 'quarter', from: '2040-01-01', to: '2040-03-31', asOf: '2040-03-31'}));
 		expect(calls.map(([method, [input]]) => [method, input])).toEqual(
 			[
 				...[5, 10, 20, 30, 40, 50, 100].map((pageSize) => [
@@ -331,12 +329,17 @@ describe('MCP tool registration', () => {
 				['listMerchants', {limit: 100}],
 				['merchantRanking', {interval: 'week', period: '2040-01-01', asOf: '2040-01-01', limit: 1}],
 				['merchantRanking', {interval: 'week', period: '2040-01-01', asOf: '2040-01-01', limit: 200}],
-				...['cashFlow', 'balanceTrend'].map((method) => [
-					method,
-					{interval: 'quarter', from: '2040-01-01', to: '2040-03-31', asOf: '2040-03-31'},
-				]),
 			].map(([method, input]) => [method, expect.objectContaining(input as object)]),
 		);
+	});
+
+	it.each([
+		['cash_flow', 'cashFlow'],
+		['balance_trend', 'balanceTrend'],
+	])('passes a quarter to %s', async (name, method) => {
+		const range = {interval: 'quarter', from: '2040-01-01', to: '2040-03-31', asOf: '2040-03-31'};
+		json(await call(name, range));
+		expect(calls).toEqual([[method, [range]]]);
 	});
 
 	it.each([
