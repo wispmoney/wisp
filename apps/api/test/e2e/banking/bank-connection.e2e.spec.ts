@@ -1,6 +1,7 @@
 import {jest} from '@jest/globals';
 import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication, Logger} from '@nestjs/common';
+import type {BankConnectionStatus} from '@wisp/contracts';
 import {Job, Queue} from 'bullmq';
 import Redis from 'ioredis';
 import {generateKeyPairSync, randomUUID} from 'node:crypto';
@@ -855,7 +856,7 @@ describe('BankConnectionController', () => {
 			await verifiedAgent.delete(`/bank-connections/${pendingConnection.id}`).expect(204);
 			expect(await bankConnectionRepository.findOneBy({id: pendingConnection.id})).toBeNull();
 
-			for (const status of ['FAILED', 'CANCELLED']) {
+			for (const status of ['FAILED', 'CANCELLED'] as const) {
 				const connection = await createIncompleteConnection(status);
 				incompleteConnections.push(connection);
 
@@ -4114,7 +4115,7 @@ describe('BankConnectionController', () => {
 			.expect('Location', `http://localhost:5173/accounts?result=${result}`);
 	}
 
-	function createIncompleteConnection(status: string) {
+	function createIncompleteConnection(status: BankConnectionStatus) {
 		return fixtures.createConnection(account, {status, consentValidUntil: null});
 	}
 

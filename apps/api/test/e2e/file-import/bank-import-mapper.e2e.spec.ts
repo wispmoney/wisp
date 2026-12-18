@@ -405,7 +405,7 @@ describe('Bank import column mapper', () => {
 		await fixtures.createConnection(owner, {aspspName: 'Example  Savings Bank', aspspCountry: 'DE'});
 		await fixtures.createConnection(owner, {aspspName: 'ing', aspspCountry: 'NL', status: 'EXPIRED'});
 		// Authorizations that never connected hold no bank of the owner's.
-		for (const status of ['PENDING_AUTHORIZATION', 'CANCELLED', 'FAILED'])
+		for (const status of ['PENDING_AUTHORIZATION', 'CANCELLED', 'FAILED'] as const)
 			await fixtures.createConnection(owner, {aspspName: `Example ${status} Bank`, aspspCountry: 'NL', status});
 		// A layout's bank is at most 60 characters, so a longer connection name is not offered.
 		await fixtures.createConnection(owner, {aspspName: `Example ${'Long '.repeat(12)}Bank`, aspspCountry: 'NL'});

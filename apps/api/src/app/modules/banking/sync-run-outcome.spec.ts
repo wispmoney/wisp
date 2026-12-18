@@ -1,5 +1,6 @@
 import {EnableBankingClientError} from './services/enable-banking.client';
 import {
+	PreviousSyncState,
 	SyncCall,
 	decideCancelledRunOutcome,
 	decideSyncRunOutcome,
@@ -22,7 +23,7 @@ const previous = {
 	nextSyncAt: PREVIOUS_SYNC,
 	syncFailureCount: 2,
 	syncRetryCalls: null,
-};
+} satisfies PreviousSyncState;
 
 const session = (error?: unknown): SyncCall => ({kind: 'session', bankAccountId: null, error});
 const balances = (error?: unknown, bankAccountId = ACCOUNT): SyncCall => ({kind: 'balances', bankAccountId, error});
