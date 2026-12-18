@@ -13,7 +13,6 @@ const PAYMENTS = [
   {name: 'Example Bakery', amount: '8.10', day: '2026-10-08'},
 ];
 
-/** A one-statement camt.053 file with the payments above. */
 function statement() {
   const entries = PAYMENTS.map(
     ({name, amount, day}, index) =>
@@ -134,7 +133,6 @@ test.describe('Your data', () => {
     await expect(filterChip(page, 'Waiting')).toBeVisible();
     await page.goBack();
 
-    // The whole row is the switch's label, away from its link.
     await row.getByText('Categorize with AI', {exact: true}).click();
     await expect(aiSwitch).not.toBeChecked();
     await expect(aiSwitch).toHaveAccessibleDescription(

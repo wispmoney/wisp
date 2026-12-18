@@ -51,7 +51,6 @@ async function mockSession(context: BrowserContext) {
         ? fulfillJson(route, session.account)
         : fulfillJson(route, {message: 'Unauthorized'}, 401),
   );
-  // Added once the page has loaded, so it runs after Wisp's own pageshow listener on the same event.
   await context.addInitScript((key) => {
     window.addEventListener('load', () => {
       window.addEventListener('pageshow', (event) => {
@@ -203,9 +202,7 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
 });
 
 for (const {failure, retryWithin} of [
-  // A page that found Wisp unreachable checks again every 10 seconds.
   {failure: 'unreachable', retryWithin: 15_000},
-  // Wisp answered, so the page stays online and only the restore retries the logout.
   {failure: 'answering with an error', retryWithin: 5_000},
 ] as const) {
   test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}`, async ({

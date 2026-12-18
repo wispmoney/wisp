@@ -22,7 +22,6 @@ const PAYMENTS = [
   {name: 'Example Museum', amount: '18.00', day: '2026-10-12'},
 ];
 
-/** A one-statement camt.053 file with the payments above and a closing balance. */
 function statement() {
   const entries = PAYMENTS.map(
     ({name, amount, day}, index) =>
@@ -38,7 +37,6 @@ function statement() {
       `<GrpHdr><MsgId>EXAMPLE</MsgId><CreDtTm>2026-10-31T00:00:00</CreDtTm></GrpHdr>` +
       `<Stmt><Id>EXAMPLE-STMT</Id><Acct><Id><IBAN>NL91ABNA0417164300</IBAN></Id><Ccy>EUR</Ccy>` +
       `<Svcr><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></Svcr></Acct>` +
-      // A closing balance, so Insights has a history to show.
       `<Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">1000.00</Amt>` +
       `<CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>${entries}</Stmt>` +
       `</BkToCstmrStmt></Document>`,
@@ -65,10 +63,8 @@ test.describe('notes and tags', () => {
     page,
     freshAccount: _account,
   }) => {
-    // One journey against the real API: several saves, a reload and Settings.
     test.slow();
     await importPayments(page);
-    // The note is written on a phone, where a line under its label would make the row taller.
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/transactions');
 
@@ -80,7 +76,6 @@ test.describe('notes and tags', () => {
     await animationsSettled(details);
     await note.fill('Two nights');
     const typedHeight = await rowHeight();
-    // The save state sits inside the box, so the label beside it doesn't move and the row keeps its height.
     const label = details.getByText('Note', {exact: true});
     const before = await label.boundingBox();
     await note.blur();
@@ -168,7 +163,6 @@ test.describe('notes and tags', () => {
     );
     await expect(name).toHaveValue('Rome 2026');
     await page.unroute('**/tags/*');
-    // A save keeps running when its form is closed, and the tag opened again waits for it.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/tags/*', async (route) => {
@@ -198,7 +192,6 @@ test.describe('notes and tags', () => {
     await expect(colour('Teal')).toBeChecked();
     await edit.getByRole('button', {name: 'Cancel'}).click();
 
-    // Only what changed in the form is sent, so a rename made elsewhere while it is open stays.
     const renameElsewhere = async (name: string) => {
       const tags = (await (await page.request.get(`${API_URL}/tags`)).json()) as TagWithCount[];
       const id = tags.find((tag) => tag.name.startsWith('Rome 2026'))!.id;
@@ -210,7 +203,6 @@ test.describe('notes and tags', () => {
     };
     await renamed.click();
     await renameElsewhere('Rome 2026 trip');
-    // Coming back to the tab reads the tags again, and the open form sees the new name.
     const reread = page.waitForResponse(
       (response) => response.request().method() === 'GET' && response.url().endsWith('/tags'),
     );
@@ -238,7 +230,6 @@ test.describe('notes and tags', () => {
     await expect(page.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
     await page.route('**/bank-transactions/totals*', (route) => route.fulfill({status: 500}));
     await page.getByRole('option', {name: 'Italy'}).click();
-    // The count's request is retried three times before it fails.
     const countFailure = dialog.getByRole('alert').filter({hasText: "Couldn't count"});
     await expect(countFailure).toBeVisible({timeout: 15_000});
     await expect(confirm).toBeEnabled();
@@ -258,7 +249,6 @@ test.describe('notes and tags', () => {
       await countAfterToasts(page, page.getByText("Couldn't merge the tags. Try again.")),
     ).toBe(1);
     await page.unroute('**/tags/*/merge');
-    // A merge keeps running when its form is closed, and the tag opened again waits for it.
     let finishMerge!: () => void;
     const mergeHeld = new Promise<void>((resolve) => (finishMerge = resolve));
     await page.route('**/tags/*/merge', async (route) => {
@@ -307,7 +297,6 @@ test.describe('notes and tags', () => {
     await page.goto('/insights?period=2026-10&by=tag');
     const tagged = page.getByRole('region', {name: 'By tag'}).getByRole('listitem');
     await expect(tagged).toHaveCount(1);
-    // The row rounds the €318.50 its transactions add up to.
     await expect(tagged).toContainText(/^Italy100%€319/);
     const tagList = await page.request.get(`${API_URL}/tags`);
     const italy = ((await tagList.json()) as {id: string; name: string}[]).find(
@@ -322,7 +311,6 @@ test.describe('notes and tags', () => {
     const sent = new URL((await listRequest).url()).searchParams;
     expect(sent.getAll('filter[tagIds][]')).toEqual([italy?.id]);
     expect(sent.get('filter[date][from]')).toBe('2026-10-01');
-    // The last day the imported file covers.
     expect(sent.get('filter[date][to]')).toBe('2026-10-12');
     await expect(chips.getByRole('button', {name: 'Remove filter: Italy'})).toBeVisible();
     await expect.poll(() => textOf(totals)).toContain('Spent €318.50');
@@ -350,7 +338,6 @@ test.describe('notes and tags', () => {
     const create = form.getByRole('button', {name: 'Create tag', exact: true});
     await newTag.click();
     await expect(name).toBeFocused();
-    // The first of the tag colours is free.
     await expect(form.getByRole('radio', {name: 'Blue'})).toBeChecked();
     await create.click();
     await expect(form.getByRole('alert')).toHaveText('Enter a name.');
