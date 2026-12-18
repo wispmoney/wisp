@@ -9,7 +9,7 @@ const KEPT_ROUTE_SEGMENT = /^(\$[A-Za-z]+|[a-z]+(-[a-z]+)*)$/;
 
 /**
  * The route template of a page path, as speed samples and error events name pages: the query and fragment dropped, and
- * every segment that is not a router parameter or a fixed lowercase word (an id, a month, a key) replaced by `$id`.
+ * every segment that is not a router parameter or a fixed lowercase word (an id, a month, a key) replaced by `$id`, so no stored route names an account's data.
  */
 export function routeTemplate(path: string): string {
 	const segments = path
