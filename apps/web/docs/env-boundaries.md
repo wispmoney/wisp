@@ -16,7 +16,7 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 
 `npm run dev` and `npm run build` read these from `.env.*` files or the process environment; `.env.*` is ignored by Git, so a fresh clone or worktree has none. For Playwright runs, `playwright.config.ts` sets the three URLs on the process from the E2E stack's configuration as Compose resolves it ("E2E stack" below), unless the process already has a value, so the specs never see a development env file's `VITE_*` values. A checkout without its own stack file or `WISP_E2E_*` settings gets the default stack's addresses without Docker.
 
-When the `webServer` build (route generation and `vite build` without the typecheck, then a preview on `VITE_APP_URL`'s port) or the catalogue's server fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
+When the `webServer` build (route generation and `vite build` without the typecheck, then a preview on `VITE_APP_URL`'s port) or catalogue server fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 
 ## `NODE_ENV` changes the build
 
@@ -36,7 +36,7 @@ Rules:
 
 `docker-compose.e2e.yml` runs the stack with synthetic configuration. The API E2E stack takes Docker-assigned ports and runs alongside it. Check `docker compose ls --all` and `docker ps` before `docker:test:up`/`down`; `docker:test:down` runs `down -v --remove-orphans` and deletes the database volume.
 
-A second checkout runs its own stack beside the first by naming another project and free ports in its `.env.development.local`; check them first (`ss -ltn`, or `lsof -iTCP -sTCP:LISTEN` on macOS), since Playwright reuses any server on the web or catalogue port. `scripts/e2e-compose.sh`, which the npm scripts and `playwright.config.ts` run, passes that file to Compose, the only reader of it, and refuses a project that differs from the file's `WISP_E2E_PROJECT`:
+A second checkout runs its own stack beside the first by naming another project and free ports in its `.env.development.local`; check them first (`ss -ltn`, or `lsof -iTCP -sTCP:LISTEN` on macOS), since Playwright reuses any server on the web or catalogue port (`playwright.config.ts`). `scripts/e2e-compose.sh`, which the npm scripts and `playwright.config.ts` run, passes that file to Compose, the only reader of it, and refuses a project that differs from the file's `WISP_E2E_PROJECT`:
 
 ```sh
 WISP_E2E_PROJECT=wisp-web-2

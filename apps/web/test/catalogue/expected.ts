@@ -12,6 +12,7 @@ export type Measured = Partial<{
   paddingLeft: number;
   paddingBottom: number;
   marginRight: number;
+  backgroundSize: string;
   borderTopWidth: number;
   outlineStyle: string;
   outlineWidth: number;
@@ -236,6 +237,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'primary-press', ...PRESS},
     {sample: 'primary-disabled', both: {opacity: '0.5'}},
     {sample: 'primary-focus', ...FOCUS},
+    {sample: 'primary-busy-press', both: {scale: 'none', opacity: '1'}},
     {sample: 'primary-busy', part: 'svg', both: {width: 18, height: 18}},
   ],
   'Soft button': [
@@ -404,7 +406,16 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Loading: [
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},
-    {sample: 'bones', part: '[data-bone-row] > span', both: {height: 42}},
+    {
+      sample: 'bones',
+      part: '[data-bone-row] > span',
+      both: {height: 42, backgroundSize: '38px 38px, 32% 13px, 44% 9px, 17% 13px'},
+    },
+    {
+      sample: 'bones',
+      part: '[data-bone-row]:nth-child(2) > span',
+      both: {backgroundSize: '38px 38px, 22% 13px, 44% 9px, 17% 13px'},
+    },
   ],
   'Empty state': [
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},

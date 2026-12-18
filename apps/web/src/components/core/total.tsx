@@ -14,7 +14,11 @@ export function Total({amount, currency}: TotalProps) {
   const centsEnd = parts.findIndex((part) => part.type === 'fraction') + 1;
   return (
     <span className='inline-block pt-display-top font-display text-total whitespace-nowrap text-ink'>
-      {amount === null && ' '}
+      {amount === null && (
+        <span aria-hidden className='invisible'>
+          0
+        </span>
+      )}
       {decimal < 0 ? (
         joined(parts)
       ) : (

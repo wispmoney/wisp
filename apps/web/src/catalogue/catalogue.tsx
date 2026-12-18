@@ -75,6 +75,11 @@ const VALUES = [
   'spacing-glyph',
   'spacing-soft-glyph',
   'spacing-focus-offset',
+  'spacing-bone-strip',
+  'spacing-bone-mark',
+  'focus-width',
+  'press-scale',
+  'press-opacity',
   'radius-input',
   'radius-action',
   'radius-round',
@@ -263,6 +268,11 @@ export function Catalogue() {
                 Saving…
               </Button>
             </form>
+          </Specimen>
+          <Specimen state='Waiting, pressed'>
+            <Button data-sample='primary-busy-press' data-force='press' busy>
+              Saving…
+            </Button>
           </Specimen>
           <Specimen state='Failed'>
             <Button data-sample='primary-failed' icon={<RotateCcw />}>

@@ -317,6 +317,8 @@
   --spacing-glyph: 21px;
   --spacing-soft-glyph: 14px;
   --spacing-focus-offset: 2px;
+  --spacing-bone-strip: 42px;
+  --spacing-bone-mark: 38px;
 
   --radius-input: 14px;
   --radius-action: 999px;
@@ -333,6 +335,9 @@
   --animate-breathe: breathe 1.6s ease-in-out infinite;
 
   --icon-stroke: 1.85;
+  --focus-width: 2.5px;
+  --press-scale: 0.97;
+  --press-opacity: 1;
 
   @keyframes breathe {
     50% {
@@ -352,21 +357,25 @@
 }
 
 @utility press {
-  &:active:not(:disabled) {
+  &:active:not(:disabled, [aria-disabled='true']) {
     scale: var(--press-scale);
     opacity: var(--press-opacity);
   }
 }
 
 @utility row-bones {
-  height: 42px;
+  --bone-inset: calc(var(--spacing-bone-mark) + var(--spacing) * 3);
+  height: var(--spacing-bone-strip);
   background:
-    radial-gradient(circle closest-side, var(--color-bone) 96%, transparent) 0 center / 38px 38px,
-    linear-gradient(var(--color-bone) 0 0) 50px 5px / var(--bone-name, 32%) 13px,
-    linear-gradient(var(--color-bone) 0 0) 50px 28px / 44% 9px,
-    linear-gradient(var(--color-bone) 0 0) right center / 17% 13px;
+    radial-gradient(circle closest-side, var(--color-bone) 96%, transparent) 0 center /
+      var(--spacing-bone-mark) var(--spacing-bone-mark),
+    linear-gradient(var(--color-bone) 0 0) var(--bone-inset) calc(var(--spacing) * 1.25) /
+      var(--bone-name, 32%) calc(var(--spacing) * 3.25),
+    linear-gradient(var(--color-bone) 0 0) var(--bone-inset) calc(var(--spacing) * 7) / 44%
+      calc(var(--spacing) * 2.25),
+    linear-gradient(var(--color-bone) 0 0) right center / 17% calc(var(--spacing) * 3.25);
   background-repeat: no-repeat;
-  &:nth-child(even) {
+  :nth-child(even) > & {
     --bone-name: 22%;
   }
 }
@@ -1183,11 +1192,6 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
 }
 
 @layer base {
-  :root {
-    --focus-width: 2.5px;
-    --press-scale: 0.97;
-    --press-opacity: 1;
-  }
   @media (width < 366px) {
     :root {
       --text-total: 2.55rem;
