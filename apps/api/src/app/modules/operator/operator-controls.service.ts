@@ -17,7 +17,6 @@ import {OperatorChange} from './operator-change.entity';
 
 const LISTED_CHANGES = 20;
 
-/** The stats page's three controls. Each change and its log row are written in one transaction. */
 @Injectable()
 export class OperatorControlsService {
 	constructor(

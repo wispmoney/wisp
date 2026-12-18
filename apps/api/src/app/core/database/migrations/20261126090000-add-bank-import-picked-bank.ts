@@ -4,7 +4,6 @@ export class AddBankImportPickedBank20261126090000 implements MigrationInterface
 	name = 'AddBankImportPickedBank20261126090000';
 
 	async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('bank_imports'))) return;
 		for (const table of ['bank_imports', 'bank_import_layouts', 'bank_import_layout_proposals']) {
 			await queryRunner.query(`ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "bankId" varchar(64)`);

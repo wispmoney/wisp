@@ -4,7 +4,6 @@ export class AddPersonalAccessTokens20261022120000 implements MigrationInterface
 	name = 'AddPersonalAccessTokens20261022120000';
 
 	async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(`CREATE TABLE IF NOT EXISTS "personal_access_tokens" (
 			"id" uuid NOT NULL DEFAULT uuid_generate_v4(),

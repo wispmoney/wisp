@@ -26,7 +26,6 @@ export class LocalLogInGuard extends AuthGuard('local') implements CanActivate {
 	async canActivate(context: ExecutionContext) {
 		const request = context.switchToHttp().getRequest<Request>();
 		const credentials = plainToClass(LogInDto, request.body ?? {});
-		// The strategy answers invalid input with 400 before anything looks the address up.
 		const email = (await validate(credentials)).length === 0 ? credentials.email : undefined;
 		const {account, generation} = await this.authService.checkCredentials(
 			email,
@@ -38,7 +37,6 @@ export class LocalLogInGuard extends AuthGuard('local') implements CanActivate {
 		);
 
 		await super.logIn(request);
-		// The strategy refuses a login without a valid code when two-factor authentication is on, so reaching here proves one.
 		if (this.twoFactorService.isEnabled(account)) {
 			(request.session as AuthenticatedSession).twoFactorPassed = true;
 		}

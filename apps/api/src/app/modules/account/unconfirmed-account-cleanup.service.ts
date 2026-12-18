@@ -17,7 +17,6 @@ import {Account} from './account.entity';
 
 const UNCONFIRMED_ACCOUNT_DAYS = 7;
 
-/** Deletes, once a day, accounts whose email is still unconfirmed seven days after sign-up. */
 @Injectable()
 export class UnconfirmedAccountCleanupService implements OnModuleInit {
 	private readonly logger = new Logger(UnconfirmedAccountCleanupService.name);
@@ -48,10 +47,8 @@ export class UnconfirmedAccountCleanupService implements OnModuleInit {
 
 		let deleted = 0;
 		for (const {id} of candidates) {
-			// Read again just before deleting, so an address confirmed since the list was made is kept.
 			const account = await this.accountRepository.findOneBy({id, ...where});
 			if (!account) continue;
-			// The address was never confirmed, so it gets no email about the deletion.
 			await this.accountDeletionService.remove(account, {farewell: false});
 			deleted++;
 		}

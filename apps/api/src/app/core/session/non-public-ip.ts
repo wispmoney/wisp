@@ -2,7 +2,6 @@ import {BlockList, isIPv6} from 'net';
 
 export const PRIVATE_NETWORK = 'Private network';
 
-/** Address ranges that never map to a physical location (private, carrier-grade NAT, link-local, unspecified). */
 const NON_PUBLIC_RANGES = new BlockList();
 NON_PUBLIC_RANGES.addSubnet('0.0.0.0', 8);
 NON_PUBLIC_RANGES.addSubnet('10.0.0.0', 8);

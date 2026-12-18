@@ -55,8 +55,6 @@ export class AuthGuard implements CanActivate {
 			context.getClass(),
 		]);
 		if (isPublic) {
-			// Public changes (login, signup, verification, password reset) set or affect a session, so a page on
-			// another origin must not be able to submit them: that would sign the victim in to another account.
 			if (!SAFE_METHODS.has(request.method)) {
 				this.assertWebOrigin(request);
 				// HTML forms cannot send JSON, so only the app's own fetches reach these routes.

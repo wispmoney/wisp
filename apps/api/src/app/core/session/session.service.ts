@@ -21,20 +21,10 @@ import {AuthenticatedSession} from './authenticated-session.interface';
 import {PRIVATE_NETWORK, isNonPublicIp} from './non-public-ip';
 import {SessionResponseDto, UNKNOWN} from './session-response.dto';
 
-/**
- * How stale `lastSeenAt` must be before a request rewrites it. A request that changes nothing else leaves the
- * stored session (and its expiry) alone, so this also bounds how far expiry lags behind the last request.
- * Sessions shorter than twice this interval use half their lifetime instead, so active use keeps them alive.
- */
 export const LAST_SEEN_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 
 type StoredSession = Session & AuthenticatedSession;
 
-/**
- * Moves an account's session generation past both its last value and now (ms), records the session that keeps
- * working, and keeps the key for twice the session lifetime. A session from before the move is refused at its first
- * request, so none outlives the key; once the key has expired, the next move still lands above every stored value.
- */
 const ADVANCE_GENERATION_SCRIPT = `
 local current = tonumber(redis.call('HGET', KEYS[1], 'generation') or '0')
 local generation = math.max(current + 1, tonumber(ARGV[1]))
@@ -60,7 +50,6 @@ export class SessionService {
 		this.generationLifetimeMs = 2 * sessionLifetimeMs;
 	}
 
-	/** Scans every session key in Redis, which does not scale well. */
 	async getSessions(accountId: Account['id'], currentSessionId: string | null) {
 		return (await this._findStoredSessions(accountId)).map(
 			({id, data}) => new SessionResponseDto({id, ...data.metadata, isCurrent: id === currentSessionId}),
@@ -104,23 +93,16 @@ export class SessionService {
 		return await this._deleteEndedSessions(accountId);
 	}
 
-	/** Personal access tokens keep working. */
 	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession) {
 		await this.endAllSessions(accountId, currentSession);
 		return await this._deleteEndedSessions(accountId);
 	}
 
-	/** For an account whose sessions `endAllSessions` has ended: revokes its tokens and deletes the ended sessions. */
 	async revokeEndedCredentials(accountId: Account['id']) {
 		await this.tokens.revokeAll(accountId);
 		return await this._deleteEndedSessions(accountId);
 	}
 
-	/**
-	 * Every session of the account but `currentSession` stops working, including one whose login checked its
-	 * credentials before this call and saves its session after it. The stopped sessions stay in Redis until a request
-	 * uses them or one of the revoke methods deletes them.
-	 */
 	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null) {
 		await this.redisClient.eval(
 			ADVANCE_GENERATION_SCRIPT,
@@ -132,29 +114,20 @@ export class SessionService {
 		);
 	}
 
-	/**
-	 * Every path that signs a session in reads this before it checks the credentials, and stores it in the session
-	 * with `startSession`: read after the check, it could already include the change that should end the session.
-	 * An address without an account reads too, so the timing doesn't tell them apart. An account whose sessions
-	 * were never ended is at generation 0.
-	 */
 	async readGeneration(accountId: Account['id'] | undefined): Promise<number> {
 		const key = this._generationKey(accountId ?? 'unknown');
 		return Number((await this.redisClient.hget(key, 'generation')) ?? 0);
 	}
 
-	/** Call once the account is deleted. */
 	async forgetGeneration(accountId: Account['id']) {
 		await this.redisClient.del(this._generationKey(accountId));
 	}
 
-	/** Gives a session that `request.logIn` just signed in the generation read before its credentials were checked. */
 	async startSession(request: Request, generation: number) {
 		(request.session as AuthenticatedSession).generation = generation;
 		await this.initializeSessionMetadata(request);
 	}
 
-	/** Signs the request out, deleting its session, when the session is older than its account's last ending of sessions. */
 	async endIfStale(request: Request) {
 		const session: StoredSession = request.session;
 		const accountId = session.passport?.user;
@@ -162,7 +135,6 @@ export class SessionService {
 		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
 		const generation = Number(stored ?? 0);
 		if ((session.generation ?? 0) >= generation) return;
-		// The session that ended the others keeps working, and takes the new generation with this request's save.
 		if (session.id === keeper) {
 			session.generation = generation;
 			return;
@@ -203,10 +175,6 @@ export class SessionService {
 		session.metadata.lastSeenAt = new Date(now).toISOString();
 	}
 
-	/**
-	 * Deletes the sessions the last ending left on an older generation. The session that asked for it is spared, and
-	 * so is any login that read the generation after it: when two endings overlap, the later one's session survives.
-	 */
 	private async _deleteEndedSessions(accountId: Account['id']) {
 		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
 		const generation = Number(stored ?? 0);
@@ -259,7 +227,6 @@ export class SessionService {
 	}
 
 	private _generationKey(accountId: Account['id']) {
-		// Outside the `${REDIS_KEY}:` namespace that session scans match.
 		return `${this.REDIS_KEY}-generation:${accountId}`;
 	}
 

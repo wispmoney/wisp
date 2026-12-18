@@ -1,11 +1,9 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/** One row per billed model call, with its counts and cost; earlier calls were only logged, so it starts empty. */
 export class AddAiUsageRecords20261202230000 implements MigrationInterface {
 	name = 'AddAiUsageRecords20261202230000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(`
 			CREATE TABLE IF NOT EXISTS "ai_usage_records" (

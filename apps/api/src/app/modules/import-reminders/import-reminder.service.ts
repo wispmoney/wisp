@@ -21,11 +21,8 @@ import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.
 
 export const IMPORT_REMINDER_SUBJECT = 'Time to import your bank statement';
 const IMPORT_REMINDER_NOT_FOUND = 'This reminder no longer exists.';
-/** The path of the web page a reminder email links to, which turns that reminder off with the code after `#`. */
 const REMINDER_OFF_PATH = '/reminder-off';
-/** Reminders go out from this hour on the owner's clock, so none arrives at night. */
 const SEND_FROM_HOUR = 9;
-/** A reminder day this soon after an import into the account sends nothing and counts nothing: the owner just did it. */
 const RECENT_IMPORT_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
@@ -53,7 +50,6 @@ type DueRow = {
 	timeZone: string;
 };
 
-/** Resets the reminder count of the accounts an import wrote to: the owner answered them. */
 export async function answerImportReminders(manager: EntityManager, bankAccountIds: readonly string[]): Promise<void> {
 	if (bankAccountIds.length === 0) return;
 	await manager.query(
@@ -63,7 +59,6 @@ export async function answerImportReminders(manager: EntityManager, bankAccountI
 	);
 }
 
-/** An unnamed imported account is named by its IBAN, which an email shows only as its last four characters. */
 function accountName(row: DueRow): string {
 	const named = row.alias || row.details || row.name;
 	if (named && !IBAN.test(named.replace(/\s/g, '').toUpperCase())) return named;
@@ -72,10 +67,6 @@ function accountName(row: DueRow): string {
 	return 'your imported account';
 }
 
-/**
- * An owner's imported-files accounts as import reminders: whether each is out of date, and the monthly email the owner
- * turned on for it. The email goes out hourly on the picked day once it is past `SEND_FROM_HOUR` on the owner's clock.
- */
 @Injectable()
 export class ImportReminderService implements OnModuleInit {
 	private readonly logger = new Logger(ImportReminderService.name);
@@ -107,8 +98,6 @@ export class ImportReminderService implements OnModuleInit {
 	async update(accountId: Account['id'], bankAccountId: string, day: number | null): Promise<ImportReminder> {
 		const [row] = await this.read(accountId, bankAccountId);
 		if (!row) throw new NotFoundException(IMPORT_REMINDER_NOT_FOUND);
-		// Turning it on starts the count again. Another day doesn't: the owner's reminders share one, so moving it says
-		// nothing about a reminder that stopped.
 		await this.dataSource.query(
 			`UPDATE "bank_accounts" SET "importReminderDay" = $2::smallint,
 				"importRemindersUnanswered" =
@@ -122,7 +111,6 @@ export class ImportReminderService implements OnModuleInit {
 		return this.toReminder(saved ?? {...row, day});
 	}
 
-	/** Turns off the reminder whose email carried `token`; a reminder already off stays off. */
 	async unsubscribe(token: string): Promise<void> {
 		const [, updated] = await this.dataSource.query<[unknown, number]>(
 			`UPDATE "bank_accounts" SET "importReminderDay" = NULL WHERE "importReminderToken" = $1`,
@@ -131,7 +119,6 @@ export class ImportReminderService implements OnModuleInit {
 		if (updated === 0) throw new NotFoundException(IMPORT_REMINDER_NOT_FOUND);
 	}
 
-	/** Emails every reminder due now; answers how many were sent. */
 	async sendDue(): Promise<number> {
 		const now = this.clock.now();
 		const due = await this.dataSource.query<DueRow[]>(
@@ -157,7 +144,6 @@ export class ImportReminderService implements OnModuleInit {
 			const today = dateInTimeZone(now, row.timeZone);
 			if (row.lastImportedAt && now.getTime() - row.lastImportedAt.getTime() < RECENT_IMPORT_DAYS * DAY_MS)
 				continue;
-			// Claimed before sending, so a run that overlaps this one sends nothing for the same reminder.
 			const [, claimed] = await this.dataSource.query<[unknown, number]>(
 				`UPDATE "bank_accounts"
 				SET "importReminderSentAt" = $2, "importRemindersUnanswered" = "importRemindersUnanswered" + 1
