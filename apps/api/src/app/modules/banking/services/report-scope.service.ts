@@ -83,8 +83,13 @@ export class ReportScopeService {
 		return ownerWideReport(await this.dataCoverageService.findCoveredDays(owner, asOf), asOf);
 	}
 
-	async scoped(owner: ReportOwner, scope: ReportScopeQuery, asOf: string): Promise<ScopedReport> {
-		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf);
+	async scoped(
+		owner: ReportOwner,
+		scope: ReportScopeQuery,
+		asOf: string,
+		manager: EntityManager = this.dataSource.manager,
+	): Promise<ScopedReport> {
+		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
 		const shown = [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
 		const calendar = reportCalendar(owner, scope);
 		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
@@ -93,7 +98,7 @@ export class ReportScopeService {
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
 		const unknown = [...chosen].filter((id) => !accounts.has(id));
 		if (unknown.length > 0) {
-			const hidden = await this.countHidden(owner, unknown);
+			const hidden = await this.countHidden(owner, unknown, manager);
 			if (hidden < unknown.length) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 			throw new BadRequestException(REPORT_HIDDEN_ACCOUNT);
 		}
@@ -134,8 +139,8 @@ export class ReportScopeService {
 		return new Set(rows.map((row) => row.from));
 	}
 
-	private async countHidden(owner: CoverageOwner, bankAccountIds: string[]): Promise<number> {
-		const [{count}] = await this.dataSource.manager.query<[{count: number}]>(
+	private async countHidden(owner: CoverageOwner, bankAccountIds: string[], manager: EntityManager): Promise<number> {
+		const [{count}] = await manager.query<[{count: number}]>(
 			`SELECT COUNT(*)::int AS "count" FROM "bank_accounts" bank_account
 			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
 			WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[]) AND bank_account."isHidden"`,

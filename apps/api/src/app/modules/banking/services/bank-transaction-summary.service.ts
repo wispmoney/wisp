@@ -183,7 +183,11 @@ export class BankTransactionSummaryService {
 		const period = {start, end};
 		return {
 			...pace,
-			...(!isKnown(report.count(period), stored) && {spending: null, income: null}),
+			...(!isKnown(report.count(period), stored) && {
+				spending: null,
+				income: null,
+				comparisons: {previous: null, lastYear: null},
+			}),
 			interval: grid.interval,
 			...period,
 			excluded: {missingBaseAmount},

@@ -207,14 +207,14 @@ export class MerchantSpendingService {
 			return {baseCurrency, interval, periods};
 		}
 
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const firstDay = first ?? starts[0];
-		const description = report.describe({start: firstDay, end: to});
-		const windows = windowsFrom(periodWindows(interval, starts, to, asOf, starts[0], calendar), firstDay);
-		const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
-		const {totals, stored} = await this.bankTransactionRepository.manager.transaction(
+		const {report, description, windows, totals, stored} = await this.bankTransactionRepository.manager.transaction(
 			'REPEATABLE READ',
 			async (manager) => {
+				const report = await this.reportScopeService.scoped(owner, scope, asOf, manager);
+				const description = report.describe({start: firstDay, end: to});
+				const windows = windowsFrom(periodWindows(interval, starts, to, asOf, starts[0], calendar), firstDay);
+				const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
 				const totals = await findTotals(days, report, manager.getRepository(BankTransaction));
 				const stored = await this.reportScopeService.findStoredPeriods(
 					accountId,
@@ -222,7 +222,7 @@ export class MerchantSpendingService {
 					windows.map((window) => ({from: window.from, to: window.end})),
 					manager,
 				);
-				return {totals, stored};
+				return {report, description, windows, totals, stored};
 			},
 		);
 		return {

@@ -29,6 +29,7 @@ import {
 	BANKING_ACCOUNT_NOT_FOUND,
 	REPORT_HIDDEN_ACCOUNT,
 } from '@modules/banking/api/constants/banking-messages.constants';
+import {DataCoverageService} from '@modules/banking/services/data-coverage.service';
 import {ReportScopeService} from '@modules/banking/services/report-scope.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
@@ -796,6 +797,21 @@ describe('Report scope', () => {
 		});
 	});
 
+	it('compares a period without a counted day with nothing, though the one before is complete', async () => {
+		const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredFrom: '2026-09-01', transactionsFetchedThrough: '2026-10-31'},
+		);
+		await fixtures.createTransactions(bankAccount, [bookedRow('2026-10-05', '-10.00')]);
+		const november = {asOf: '2026-11-10', ...scopeOf(), 'scope[interval]': 'month', 'scope[period]': '2026-11-01'};
+
+		const pace = await get<ScopedSpendingPace>(PACE, november, person);
+		const summary = await get<ScopedBankTransactionSummary>(SUMMARY, november, person);
+		expect(pace).toMatchObject({spending: null, comparisons: {previous: null, lastYear: null}});
+		expect(summary).toMatchObject({through: null, comparisons: {previous: null, lastYear: null}});
+	});
+
 	it('counts through the newest covered day when every chosen account is out of date', async () => {
 		const august = await getSummary(['stale'], '2026-08');
 		const october = await getSummary(['stale']);
@@ -1095,6 +1111,35 @@ describe('Report scope', () => {
 		}
 	});
 
+	it('totals a merchant’s history from the coverage it read when its payment is deleted during the request', async () => {
+		const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredFrom: '2026-09-01', transactionsFetchedThrough: AS_OF},
+		);
+		const [payment] = await fixtures.createTransactions(bankAccount, [
+			bookedRow('2026-10-03', '-10.00', merchant('Example Market')),
+		]);
+		const coverage = app.get(DataCoverageService);
+		const findCovered = coverage.findCovered.bind(coverage);
+		const covered = jest.spyOn(coverage, 'findCovered').mockImplementation(async (...args) => {
+			const found = await findCovered(...args);
+			await fixtures.transactions.delete(payment.id);
+			return found;
+		});
+
+		try {
+			const history = await get<ScopedMerchantGroupPeriods>(
+				`/merchants/k_${md5('example market')}/periods`,
+				{interval: 'month', from: '2026-10-01', to: '2026-10-05', asOf: AS_OF, ...scopeOf()},
+				person,
+			);
+			expect(history.periods).toMatchObject([{start: '2026-10-01', end: '2026-10-05', spent: '10.00', count: 1}]);
+		} finally {
+			covered.mockRestore();
+		}
+	});
+
 	it('answers every requested period for an account with coverage and no transactions', async () => {
 		const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update(
@@ -1193,7 +1238,19 @@ describe('Report scope', () => {
 			excluded: {missingBaseAmount: 2},
 			baseline: {months: USUAL_MONTHS, spendingByThrough: '110.00'},
 		});
-		expect(Object.keys(summary)).not.toContain('scope');
+		expect(Object.keys(summary).sort()).toEqual(
+			[
+				'baseCurrency',
+				'baseline',
+				'categories',
+				'daily',
+				'daysInMonth',
+				'excluded',
+				'month',
+				'through',
+				'totals',
+			].sort(),
+		);
 		expect(Object.keys(pace).sort()).toEqual(
 			[
 				'baseCurrency',
