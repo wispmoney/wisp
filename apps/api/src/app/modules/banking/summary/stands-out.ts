@@ -1,4 +1,4 @@
-// docs/reports.md, "Stands out": what each limit compares and why a claim waits.
+// docs/banking-invariants.md, "Stands out": what each limit compares and why a claim waits.
 import {
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionCategory,

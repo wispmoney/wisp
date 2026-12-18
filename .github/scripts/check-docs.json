@@ -169,7 +169,7 @@
   "defaultBudget": 2500,
   "overrides": {
     "apps/api/docs/banking-invariants.md": {
-      "words": 4071,
+      "words": 4210,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
     }
   },

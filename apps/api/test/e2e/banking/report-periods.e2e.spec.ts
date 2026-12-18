@@ -34,6 +34,7 @@ const AS_OF = '2026-10-18';
 const SCOPE = {'scope[countThrough]': 'commonCoveredDay'};
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const USUAL_MONTHS = ['2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08'];
+const USUAL_MONTH_STARTS = USUAL_MONTHS.map((month) => `${month}-25`);
 
 const euros = (cents: number) => (cents / 100).toFixed(2);
 const day = (month: number, dayOfMonth: number) =>
@@ -143,7 +144,20 @@ describe('Report periods', () => {
 			asOf: AS_OF,
 			...SCOPE,
 		});
+		const inScope = await get<ScopedBankTransactionSummary>(`${LIST}/summary`, {
+			asOf: AS_OF,
+			...SCOPE,
+			'scope[interval]': 'month',
+			'scope[period]': '2026-10-01',
+		});
 
+		expect(inScope).toEqual({
+			...summary,
+			interval: 'month',
+			start: '2026-09-25',
+			end: '2026-10-24',
+			baseline: {...summary.baseline, periods: USUAL_MONTH_STARTS},
+		});
 		expect(summary).toMatchObject({
 			month: '2026-09',
 			through: AS_OF,
@@ -542,17 +556,22 @@ describe('Report periods', () => {
 			expect((await listed(week)).spent).toBe('7.00');
 		});
 
-		it('answers the summary for the scope’s month and year', async () => {
-			const month = await get<ScopedBankTransactionSummary>(`${LIST}/summary`, inScope('month', '2026-10-01'));
+		it('charts the scope’s week in one period, adding up to the list', async () => {
+			const week = {...inScope('week', AS_OF), interval: 'week'};
+			const cashFlow = await get<ScopedBankTransactionCashFlow>(`${LIST}/cash-flow`, week);
+			const breakdown = await get<ScopedBankTransactionBreakdown>(`${LIST}/breakdown`, {...week, by: 'category'});
+			const trend = await get<ScopedBankBalanceTrend>(`${LIST}/balance-trend`, week);
+			const days = {start: '2026-10-12', end: AS_OF};
+
+			expect(cashFlow.periods).toMatchObject([{...days, spending: '7.00'}]);
+			expect(breakdown.periods).toMatchObject([{...days, total: '7.00'}]);
+			expect(trend.periods).toMatchObject([days]);
+			expect(await spentInList(days.start, days.end)).toBe('7.00');
+		});
+
+		it('counts the scope’s year from the month starting in January, adding up to the list', async () => {
 			const year = await get<ScopedBankTransactionSummary>(`${LIST}/summary`, inScope('year', AS_OF));
 
-			expect(month).toMatchObject({
-				interval: 'month',
-				month: '2026-09',
-				start: '2026-09-25',
-				totals: {spending: '97.00'},
-				baseline: {months: USUAL_MONTHS, spendingByThrough: '55.00'},
-			});
 			expect(year).toMatchObject({
 				interval: 'year',
 				start: '2026-01-25',
@@ -631,6 +650,9 @@ describe('Report periods', () => {
 				},
 			]);
 			expect(quarter.scope).toMatchObject(QUARTER_SCOPE);
+			const merchantGroup = ranking.merchants[0].id;
+			expect((await listed({...QUARTER, filter: {merchantGroup}})).spent).toBe(ranking.merchants[0].spending);
+			expect((await listed({...RANGE, filter: {merchantGroup}})).spent).toBe('90.00');
 			expect(range.periods.map(({start, end, spent}) => ({start, end, spent}))).toEqual([
 				{start: '2026-09-20', end: '2026-09-24', spent: '0.00'},
 				{start: '2026-09-25', end: '2026-10-14', spent: '90.00'},
