@@ -511,8 +511,7 @@ function withReadableAccounts(answer: LayoutAnswer, sample: TableSample): Layout
 	};
 }
 
-/** Currency symbols that name one currency each. `$`, `¥`, `kr` and the like are shared by several and name none. */
-const CURRENCY_SYMBOLS: ReadonlyMap<string, string> = new Map([
+const SINGLE_CURRENCY_SYMBOLS: ReadonlyMap<string, string> = new Map([
 	['€', 'EUR'],
 	['£', 'GBP'],
 	['zł', 'PLN'],
@@ -541,7 +540,7 @@ function currencyShown(code: string, masked: MaskedTable): boolean {
 	];
 	const tokens = [
 		code,
-		...[...CURRENCY_SYMBOLS].filter(([, symbolCode]) => symbolCode === code).map(([symbol]) => symbol),
+		...[...SINGLE_CURRENCY_SYMBOLS].filter(([, symbolCode]) => symbolCode === code).map(([symbol]) => symbol),
 	];
 	return tokens.some((token) => {
 		const word = new RegExp(`(?<!\\p{L})${token}(?!\\p{L})`, 'u');
