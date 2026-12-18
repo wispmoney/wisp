@@ -53,7 +53,7 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 					return {category, categoryStatus, categoryLastError};
 				}),
 			);
-		// xmin changes on every write to a row, so an unchanged xmin proves a rerun left the rows alone.
+		// xmin changes on every write to a row.
 		const rowVersions = () =>
 			dataSource.query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<unknown[]>;
 		const before = await rows();

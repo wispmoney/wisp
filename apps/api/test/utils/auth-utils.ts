@@ -14,7 +14,6 @@ export function uniqueEmail(): string {
 	return `user-${randomUUID()}@example.test`;
 }
 
-/** A random 12-character password, within the 8–255 character limit. */
 export function uniquePassword(): string {
 	return randomBytes(9).toString('base64url');
 }
@@ -50,12 +49,6 @@ export async function createVerifiedAccount(
 	return {id: verified.body.id, credentials, agent};
 }
 
-/**
- * Starts a login that stops once its password has been checked, before its session is saved. `finish` lets it
- * complete and resolves to its status; `agent` carries its session cookie afterwards. The server listens until
- * `stopListening`, so requests made meanwhile share its listener. After the test, call `jest.restoreAllMocks` and
- * `stopListening`.
- */
 export async function startLoginPausedAfterPasswordCheck(
 	httpServer: Server,
 	credentials: Pick<SignUpDto, 'email' | 'password'>,

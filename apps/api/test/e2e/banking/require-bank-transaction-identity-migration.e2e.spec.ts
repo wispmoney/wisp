@@ -32,7 +32,6 @@ describe('RequireBankTransactionIdentity migration', () => {
 		const otherAccountRepeat = await fixtures.createTransaction(otherBankAccount, repeated);
 		const occurrence = (row: {stableIdentityGroupKey: string}, number: number) =>
 			createBankTransactionStableIdentityKeyForGroup(row.stableIdentityGroupKey, number);
-		// What sync stored before: occurrence 1 of each group, and a row that kept its key after moving group.
 		await fixtures.transactions.update(first.id, {stableIdentityKey: occurrence(first, 1)});
 		await fixtures.transactions.update(moved.id, {stableIdentityKey: occurrence(displaced, 1)});
 		const ourIds = [first, repeat, undated, moved, displaced, otherAccountRepeat].map(({id}) => id);
@@ -79,7 +78,6 @@ describe('RequireBankTransactionIdentity migration', () => {
 						)) as Array<{id: string; stableIdentityGroupKey: string; stableIdentityKey: string}>
 					).map(({id, ...identity}) => [id, identity]),
 				);
-			// Expected keys come from the live identity code: the migration's frozen copy must agree with it.
 			expect(Object.fromEntries(await identities())).toEqual({
 				[first.id]: {
 					stableIdentityGroupKey: first.stableIdentityGroupKey,
@@ -154,7 +152,6 @@ async function identitySchema(runner: QueryRunner) {
 
 async function otherTables(ds: DataSource, runner: QueryRunner) {
 	const tables: Array<{tablename: string}> = await runner.query(
-		// Change notes record the writes to bank_transactions.
 		"SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('bank_transactions', 'bank_history_changes') ORDER BY tablename",
 	);
 	const states = [];

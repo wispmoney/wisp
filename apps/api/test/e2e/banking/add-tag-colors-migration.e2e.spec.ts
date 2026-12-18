@@ -29,7 +29,6 @@ describe('AddTagColors migration', () => {
 		try {
 			await migration!.down(runner);
 			expect(await runner.hasColumn('tags', 'color')).toBe(false);
-			// Apple, created second, is moved first: the colours follow creation order, not names or ids.
 			await runner.query(`UPDATE "tags" SET "createdAt" = now() - interval '30 seconds' WHERE "id" = $1`, [
 				apple.id,
 			]);
@@ -52,7 +51,6 @@ describe('AddTagColors migration', () => {
 			expect(await colors()).toEqual(migrated);
 			expect(await fingerprints()).toEqual(before);
 
-			// The previous API image inserts tags without a colour.
 			const [{id: older}] = (await runner.query(
 				`INSERT INTO "tags" ("accountId", "name") SELECT "accountId", 'Older image' FROM "tags" WHERE "id" = $1
 				RETURNING "id"`,
@@ -75,7 +73,6 @@ describe('AddTagColors migration', () => {
 	});
 });
 
-/** How many `tags` rows `work` updates, counted by a trigger the caller's transaction rolls back. */
 async function countWrites(runner: QueryRunner, work: () => Promise<void>): Promise<number> {
 	await runner.query(`CREATE TABLE "migration_test_writes" ("id" uuid)`);
 	await runner.query(

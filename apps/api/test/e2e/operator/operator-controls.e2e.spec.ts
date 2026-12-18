@@ -38,7 +38,6 @@ describe('Operator controls', () => {
 	});
 
 	beforeEach(async () => {
-		// Earlier spec files in this run signed up from the same address under the test stack's high limits.
 		const redis = app.get(REDIS);
 		const keys = await redis.keys(`${SIGN_UP_IP_KEY_PREFIX}*`);
 		if (keys.length > 0) await redis.del(...keys);

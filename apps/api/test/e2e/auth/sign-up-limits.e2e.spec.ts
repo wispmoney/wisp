@@ -35,7 +35,6 @@ describe('Sign-up limits', () => {
 
 	let httpServer: Server;
 	let dataSource: DataSource;
-	/** How far the app's clock runs ahead of the real one. */
 	let clockOffsetMs = 0;
 
 	beforeAll(() => {
@@ -49,7 +48,6 @@ describe('Sign-up limits', () => {
 		const realNow = Date.now.bind(Date);
 		jest.spyOn(Date, 'now').mockImplementation(() => realNow() + clockOffsetMs);
 
-		// Earlier spec files in this run signed up from the same address under the test stack's high limits.
 		const redis = getApp().get(REDIS);
 		const keys = await redis.keys(`${SIGN_UP_IP_KEY_PREFIX}*`);
 		if (keys.length > 0) await redis.del(...keys);
@@ -80,7 +78,6 @@ describe('Sign-up limits', () => {
 
 	it('refuses a sixth sign-up from one address within an hour and a twenty-first within a day', async () => {
 		await signUpTimes(5);
-		// The counter's key can't be traced back to the address without the server's secret.
 		const keys = await getApp().get(REDIS).keys(`${SIGN_UP_IP_KEY_PREFIX}*`);
 		expect(keys.length).toBeGreaterThan(0);
 		const plainHashes = ['127.0.0.1', '::ffff:127.0.0.1', '::1'].map(
@@ -103,7 +100,6 @@ describe('Sign-up limits', () => {
 		clockOffsetMs = 4 * HOUR_MS + 2000;
 		const daily = await signUp().expect(429);
 		expect(daily.body.message).toBe(TOO_MANY_REQUESTS);
-		// The first of the twenty leaves the day's window 24 hours after it was made, 20 hours from now.
 		expect(daily.body.retryAfterSeconds).toBeGreaterThan(20 * 60 * 60 - 60);
 		expect(daily.body.retryAfterSeconds).toBeLessThanOrEqual(20 * 60 * 60);
 
@@ -126,7 +122,6 @@ describe('Sign-up limits', () => {
 		await setDailyThreshold(2);
 		const first = createAccountCredentials();
 		await signUp(first).expect(202);
-		// Signing up again with an address that has an account takes none of the day's sign-ups.
 		await signUp({...first, password: uniquePassword()}).expect(202);
 		await signUpTimes(1);
 
@@ -139,8 +134,6 @@ describe('Sign-up limits', () => {
 		const alerts = await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL);
 		expect(alerts.map((alert) => alert.Subject)).toEqual([SIGN_UP_PAUSED_ALERT_SUBJECT]);
 
-		// Midnight in Amsterdam starts a new day's count. The jump is at least an hour, so the address's hourly limit,
-		// already used up above, has passed too.
 		clockOffsetMs = Math.max(msUntilNextAmsterdamDay(), HOUR_MS) + 1000;
 		await signUp().expect(202);
 	});
@@ -154,7 +147,6 @@ describe('Sign-up limits', () => {
 	});
 });
 
-/** From the real now to the next midnight in Amsterdam, to the minute. */
 function msUntilNextAmsterdamDay(): number {
 	const now = Date.now();
 	const today = dateInAppTimeZone(new Date(now));

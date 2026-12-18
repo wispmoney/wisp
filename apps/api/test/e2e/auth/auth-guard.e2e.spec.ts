@@ -33,13 +33,11 @@ const MCP_TOKEN_ROUTES: GuardedRoute[] = [
 	['head', '/mcp'],
 ];
 
-// Routes that accept unverified accounts (@SkipEmailVerification) only require a session.
 const SESSION_ROUTES: GuardedRoute[] = [
 	['post', '/auth/logout'],
 	['get', '/accounts/me'],
 ];
 
-// Read routes a verified session or a personal access token may use.
 const TOKEN_READABLE_PATHS = [
 	'/bank-connections',
 	'/bank-connections/coverage?asOf=2026-10-18',
@@ -67,10 +65,8 @@ const TOKEN_READABLE_PATHS = [
 	`/merchants/${MERCHANT_GROUP_ID}`,
 	`/merchants/${MERCHANT_GROUP_ID}/periods?interval=month&from=2026-01-01&to=2026-10-18&asOf=2026-10-18`,
 ];
-// Token-readable paths naming a resource that does not exist.
 const MISSING_RESOURCE_PATHS = new Set(TOKEN_READABLE_PATHS.slice(-4));
 
-// Routes that require a session for an account with a verified email; personal tokens are refused.
 const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['post', '/auth/change-email/request'],
 	['post', '/auth/change-email/verify'],
@@ -179,13 +175,10 @@ const TOKEN_DENIED_ROUTES: GuardedRoute[] = [
 	['post', '/auth/reset-password/verify'],
 ];
 
-// Session-authenticated changes, which must carry the web app's Origin.
 const SESSION_CHANGE_ROUTES = [...SESSION_ROUTES, ...VERIFIED_SESSION_ONLY_ROUTES].filter(
 	([method]) => method !== 'get' && method !== 'head',
 );
 
-// Public changes, which must carry the web app's Origin and a JSON body. A cross-site page could otherwise
-// sign the victim in to an account it controls. Each body passes the guard and reaches the handler.
 const PUBLIC_CHANGE_ROUTES: [path: string, body: object, status: number][] = [
 	['/auth/login', {email: VERIFIED_ACCOUNT_EMAIL, password: VERIFIED_ACCOUNT_PASSWORD}, 200],
 	['/auth/signup', {}, 400],

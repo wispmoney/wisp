@@ -1,6 +1,5 @@
 import {camt053} from '../../fixtures/statement-file.fixture';
 
-/** What the cross-account suite knows of each seeded owner: the ids another owner tries, and its own sign-in. */
 export type SeededOwner = {
 	accountId: string;
 	email: string;
@@ -23,27 +22,17 @@ export type SeededOwner = {
 	tagId: string;
 	undoId: string;
 	exportId: string;
-	/** `/merchant-logos/<logo id>/<version>`. */
 	logoPath: string;
 };
 
 export type CrossAccountRequest = {
-	/** The URL, query included. */
 	path: string;
-	/** A JSON body. */
 	body?: object;
-	/** Multipart fields, sent with `file` as `files`. */
 	fields?: Record<string, string>;
 	file?: Buffer;
-	/** Sent with the caller's personal access token instead of its session. */
 	bearer?: boolean;
 };
 
-/**
- * One request the other owner (`b`) makes against the owner's (`a`) data. `route` is the registered route,
- * `<method> <path template>`; `status` is the exact answer. Every call is also checked for the owner's data in the
- * reply, and the owner's rows are compared before and after all calls.
- */
 export type CrossAccountCall = {
 	route: string;
 	request: (a: SeededOwner, b: SeededOwner) => CrossAccountRequest;
@@ -64,17 +53,12 @@ const OWNER_ROW_TOOL_ARGUMENTS = {
 const RANGE = `from=2026-01-01&to=2026-10-18&${AS_OF}`;
 const reportScope = (a: SeededOwner) =>
 	`scope[countThrough]=commonCoveredDay&scope[bankAccountIds][]=${a.bankAccountId}`;
-/** A browser's Web Push keys, as the push tests send them. */
 export const PUSH_KEYS = {
 	p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
 	auth: 'tBHItJI5svbpez7KI4CCXg',
 };
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
-/**
- * Every route the API registers, in the order the suite calls them. A new route needs an entry here: the suite fails
- * on a registered route without one. Calls that end the caller's session or account come last.
- */
 export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /health', request: () => ({path: '/health'}), status: 200},
 	{route: 'get /support-banner', request: () => ({path: '/support-banner'}), status: 200},
@@ -87,7 +71,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 
-	// Sessions and tokens
 	{route: 'get /auth/sessions', request: () => ({path: '/auth/sessions'}), status: 200},
 	{
 		route: 'delete /auth/sessions/:sessionId',
@@ -109,7 +92,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 
-	// The hosted MCP endpoint, with the caller's token, asking for the owner's rows by id.
 	...(['get_transaction', 'get_merchant', 'merchant_periods'] as const).map((tool): CrossAccountCall => ({
 		route: 'post /mcp',
 		request: (a) => ({
@@ -130,7 +112,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /mcp', request: () => ({path: '/mcp', bearer: true}), status: 405},
 	{route: 'delete /mcp', request: () => ({path: '/mcp', bearer: true}), status: 405},
 
-	// Email and password
 	{
 		route: 'post /auth/change-email/request',
 		request: (a, b) => ({
@@ -153,7 +134,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 
-	// Two-factor authentication, on the caller's own account.
 	{
 		route: 'post /auth/two-factor/setup',
 		request: (_a, b) => ({path: '/auth/two-factor/setup', body: {password: b.password}}),
@@ -170,7 +150,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 
-	// Operator pages refuse every other account
 	{route: 'get /operator/stats', request: () => ({path: '/operator/stats'}), status: 403},
 	{route: 'get /operator/web-vitals', request: () => ({path: '/operator/web-vitals'}), status: 403},
 	{route: 'get /operator/ai-spend', request: () => ({path: '/operator/ai-spend'}), status: 403},
@@ -188,14 +167,12 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	},
 	{route: 'get /operator/changes', request: () => ({path: '/operator/changes'}), status: 403},
 
-	// Speed samples belong to no account
 	{
 		route: 'post /web-vitals',
 		request: () => ({path: '/web-vitals', body: {route: '/transactions', samples: [{metric: 'LCP', value: 900}]}}),
 		status: 204,
 	},
 
-	// Bank connections and accounts
 	{route: 'get /bank-connections', request: () => ({path: '/bank-connections'}), status: 200},
 	{
 		route: 'get /bank-connections/coverage',
@@ -292,7 +269,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 
-	// Transactions
 	{route: 'get /bank-transactions', request: () => ({path: '/bank-transactions'}), status: 200},
 	{
 		route: 'get /bank-transactions',
@@ -499,7 +475,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 
-	// Your data
 	{route: 'get /data-exports/latest', request: () => ({path: '/data-exports/latest'}), status: 200},
 	{route: 'get /data-exports/:id/file', request: (a) => ({path: `/data-exports/${a.exportId}/file`}), status: 404},
 	{
@@ -508,7 +483,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 202,
 	},
 
-	// Tags
 	{route: 'get /tags', request: () => ({path: '/tags'}), status: 200},
 	{route: 'post /tags', request: () => ({path: '/tags', body: {name: 'Example second tag'}}), status: 201},
 	{route: 'patch /tags/:id', request: (a) => ({path: `/tags/${a.tagId}`, body: {name: 'Example tag'}}), status: 404},
@@ -529,7 +503,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 
-	// Merchants and recurring payments
 	{route: 'get /merchants', request: () => ({path: '/merchants'}), status: 200},
 	{
 		route: 'get /merchants/ranking',
@@ -576,7 +549,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 200,
 	},
 
-	// File imports
 	{route: 'get /bank-imports', request: () => ({path: '/bank-imports'}), status: 200},
 	{
 		route: 'post /bank-imports',
@@ -684,7 +656,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 204,
 	},
 
-	// Notifications
 	{route: 'get /notifications', request: () => ({path: '/notifications'}), status: 200},
 	{
 		route: 'patch /notifications/preferences',
@@ -708,13 +679,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{
-		// The owner's reminder is on, but only the code in its email turns it off.
 		route: 'post /import-reminders/unsubscribe',
 		request: () => ({path: '/import-reminders/unsubscribe', body: {token: 'A'.repeat(43)}}),
 		status: 404,
 	},
 
-	// Signed-out routes, naming the owner's address.
 	{
 		route: 'post /auth/signup',
 		request: (a) => ({
@@ -755,7 +724,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 400,
 	},
 
-	// Calls that end the caller's sessions or account.
 	{route: 'delete /auth/sessions', request: () => ({path: '/auth/sessions'}), status: 200},
 	{route: 'post /auth/logout', request: () => ({path: '/auth/logout'}), status: 200},
 	{
@@ -765,12 +733,10 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	},
 ];
 
-/** A one-entry camt.053 statement. */
 function statementFile(): Buffer {
 	return Buffer.from(camt053([{entries: [{amount: '5.00', indicator: 'DBIT', bookingDate: '2026-10-08'}]}]));
 }
 
-/** A CSV the column mapper is asked about; `description` makes its hash differ from another's. */
 export function layoutFile(description: string): Buffer {
 	return Buffer.from(
 		['Date,Description,Type,Amount,Balance', `02/03/2026,${description},DEB,-4.50,995.50`, ''].join('\n'),

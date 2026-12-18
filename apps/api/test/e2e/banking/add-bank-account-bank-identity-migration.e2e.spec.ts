@@ -60,7 +60,6 @@ describe('AddBankAccountBankIdentity migration', () => {
 			expect(await identities()).toEqual(migrated);
 			expect(await fingerprints()).toEqual(before);
 
-			// The migrated schema takes the column as the import writes it.
 			await runner.query(`UPDATE "bank_accounts" SET "bankIdentity" = 'bic:EXMPDEFF' WHERE "id" = $1`, [
 				fileAccount.id,
 			]);
@@ -108,7 +107,6 @@ describe('AddBankAccountBankIdentity migration', () => {
 		const runner = ds.createQueryRunner();
 		await runner.startTransaction();
 		try {
-			// The schema before both migrations, with history in it.
 			await identity.down(runner);
 			await pairing.down(runner);
 			expect(await runner.hasColumn('bank_transactions', 'currencyExchangeCounterpartId')).toBe(false);
@@ -142,7 +140,6 @@ describe('AddBankAccountBankIdentity migration', () => {
 	});
 });
 
-/** How many `bank_accounts` rows `work` updates, counted by a trigger the caller's transaction rolls back. */
 async function countWrites(runner: QueryRunner, work: () => Promise<void>): Promise<number> {
 	await runner.query(`CREATE TABLE "migration_test_writes" ("id" uuid)`);
 	await runner.query(
