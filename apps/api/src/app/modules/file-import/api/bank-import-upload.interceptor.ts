@@ -20,10 +20,12 @@ export const BANK_IMPORT_FILES_FIELD = 'files';
 export const BANK_IMPORT_ACCOUNT_FIELD = 'bankAccountId';
 export const BANK_IMPORT_ACCOUNT_CHOICES_FIELD = 'accountChoices';
 export const BANK_IMPORT_BANK_FIELD = 'bankId';
+export const BANK_IMPORT_MAPPING_FIELD = 'mapping';
 const TEXT_FIELDS: readonly string[] = [
 	BANK_IMPORT_ACCOUNT_FIELD,
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_BANK_FIELD,
+	BANK_IMPORT_MAPPING_FIELD,
 ];
 const MAX_UPLOAD_BYTES = MAX_DROP_BYTES + MULTIPART_ALLOWANCE_BYTES;
 const BUSY_RETRY_AFTER_SECONDS = 10;
@@ -56,9 +58,14 @@ function countingStreamHandler(request: UploadRequest, busboy: Writable) {
 
 // Without a storage or destination, multer keeps each file in memory as a buffer.
 const Upload = FilesInterceptor(BANK_IMPORT_FILES_FIELD, MAX_FILES_PER_DROP + 1, {
-	// The routes read three short text fields; more fields are refused instead of collected in memory. 4 KB holds an
-	// account choice for every currency a bank offers.
-	limits: {fileSize: MAX_FILE_BYTES, files: MAX_FILES_PER_DROP + 1, fields: TEXT_FIELDS.length, fieldSize: 4096},
+	// The routes read a few short text fields; more fields are refused instead of collected in memory. 16 KB holds an
+	// account choice for every currency a bank offers, and a corrected mapping that sends every heading back.
+	limits: {
+		fileSize: MAX_FILE_BYTES,
+		files: MAX_FILES_PER_DROP + 1,
+		fields: TEXT_FIELDS.length,
+		fieldSize: 16 * 1024,
+	},
 	// Counts files as they arrive, so a size refusal can name the file by its position.
 	fileFilter: (request, file, accept) => {
 		const counted = request as UploadRequest;

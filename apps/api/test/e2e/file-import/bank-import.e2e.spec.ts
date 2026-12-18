@@ -4,6 +4,7 @@ import type {
 	BankAccount as BankAccountResponse,
 	BankBalanceTrend,
 	BankConnection as BankConnectionResponse,
+	BankImportDecidedRow,
 	BankImportList,
 	BankImportNeverSentRow,
 	BankImportSummary,
@@ -2961,6 +2962,48 @@ describe('Bank imports', () => {
 		expect(afterNewDespiteNearby.body).toMatchObject({rowsAdded: 4, rowsAlreadyPresent: 5, rowsDoubtful: 0});
 		await resolve(asNew.id, {decision: 'new'}).expect(409);
 		await agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(200, []);
+		// Reopened, the import lists each answer with the transaction it added or named.
+		const addedBy = (reference: string) =>
+			transactions.findOneByOrFail({importId: imported.body.id, entryReference: reference});
+		const shown = (transaction: BankTransaction) => ({
+			id: transaction.id,
+			transactionDate: transaction.transactionDate,
+			bookingDate: transaction.bookingDate,
+			valueDate: transaction.valueDate,
+			amount: transaction.amount,
+			currency: transaction.currency,
+			displayDescription: transaction.displayDescription,
+			counterpartyName: transaction.counterpartyName,
+		});
+		const decided = (await agent.get(`/bank-imports/${imported.body.id}/decided-rows`).expect(200))
+			.body as BankImportDecidedRow[];
+		expect(
+			[...decided].sort((left, right) =>
+				(left.row.bankReference ?? '').localeCompare(right.row.bankReference ?? ''),
+			),
+		).toEqual([
+			{
+				id: asNew.id,
+				bankAccountId: account.id,
+				row: expect.objectContaining({amount: '-11.00', bankReference: 'FILE-REF-6'}),
+				decision: 'new',
+				transaction: shown(await addedBy('FILE-REF-6')),
+			},
+			{
+				id: asDuplicate.id,
+				bankAccountId: account.id,
+				row: expect.objectContaining({amount: '-13.00', bankReference: 'FILE-REF-7'}),
+				decision: 'duplicate',
+				transaction: candidate(doubtfulCandidates[3]),
+			},
+			{
+				id: asNewDespiteNearby.id,
+				bankAccountId: account.id,
+				row: expect.objectContaining({amount: '-17.00', bankReference: 'FILE-REF-8'}),
+				decision: 'new',
+				transaction: shown(await addedBy('FILE-REF-8')),
+			},
+		] satisfies BankImportDecidedRow[]);
 		expect(
 			(await transactions.find({where: {importId: imported.body.id}}))
 				.map(({entryReference}) => entryReference)
@@ -3304,6 +3347,7 @@ describe('Bank imports', () => {
 		}>;
 
 		await other.agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(404);
+		await other.agent.get(`/bank-imports/${imported.body.id}/decided-rows`).expect(404);
 		await other.agent
 			.post(`/bank-imports/${imported.body.id}/doubtful-rows/${row.id}/resolve`)
 			.set('Origin', ORIGIN)

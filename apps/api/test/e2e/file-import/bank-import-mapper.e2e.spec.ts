@@ -37,6 +37,16 @@ const WORKBOOK = createWorkbook([
 	[46083, 'Example Shop', -12.5],
 	[46084, 'Example Employer', 2500],
 ]);
+/** A card statement: purchases without a minus, a repayment with one. */
+const CARD_CSV = Buffer.from(
+	[
+		'Date,Merchant,Details,Amount',
+		'02/03/2026,Example Shop,Card purchase,12.50',
+		'03/03/2026,Example Cafe,Card purchase,4.20',
+		'05/03/2026,Example Bank,Repayment,-20.00',
+		'',
+	].join('\n'),
+);
 /** Everything of the debit and credit file that is not its header. */
 const DEBIT_CREDIT_CONTENT = ['Example', 'Beispiel', 'Miete', 'Gehalt', '2026', '12,50', '2.500', 'DE89', '3704'];
 
@@ -57,7 +67,25 @@ function accountNamesFile(names: readonly string[]): Buffer {
 	);
 }
 
-const ANSWER: Record<'debitCredit' | 'balance' | 'headerless' | 'workbook' | 'accountNames', LayoutAnswer> = {
+const ANSWER: Record<'debitCredit' | 'balance' | 'headerless' | 'workbook' | 'accountNames' | 'card', LayoutAnswer> = {
+	// Reads the card statement's purchases as money in, and swaps its merchant and details columns.
+	card: {
+		bankName: 'Example Card',
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 0,
+		valueDate: null,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'signed', column: 3},
+		decimalMark: '.',
+		thousandsSeparator: null,
+		currency: null,
+		balance: null,
+		counterpartyName: 2,
+		counterpartyAccount: null,
+		description: [1],
+		account: null,
+	},
 	accountNames: {
 		bankName: null,
 		dateFormat: 'DD/MM/YYYY',
@@ -199,6 +227,29 @@ describe('Bank import column mapper', () => {
 	function confirm(agent: TestAgent, proposalId: string, body: Record<string, unknown>) {
 		return agent.post(`/bank-imports/layout-proposals/${proposalId}/confirm`).set('Origin', ORIGIN).send(body);
 	}
+
+	function correct(agent: TestAgent, proposalId: string, file: Buffer, mapping: object) {
+		return agent
+			.post(`/bank-imports/layout-proposals/${proposalId}/correct`)
+			.set('Origin', ORIGIN)
+			.field('mapping', JSON.stringify(mapping))
+			.attach('files', file, 'upload-0.bin');
+	}
+
+	/** The card statement's columns as they are: purchases positive, the merchant in column 2. */
+	const CARD_MAPPING = {
+		columns: [
+			{field: 'date', column: 1},
+			{field: 'counterparty', column: 2},
+			{field: 'description', column: 3},
+			{field: 'amount', column: 4},
+		],
+		amount: 'positiveOut',
+		direction: null,
+		balance: null,
+		accountLine: null,
+		dateFormat: 'DD/MM/YYYY',
+	};
 
 	function banksFor(agent: TestAgent, proposalId: string) {
 		return agent.get(`/bank-imports/layout-proposals/${proposalId}/banks`);
@@ -353,6 +404,130 @@ describe('Bank import column mapper', () => {
 		expect(await missesOf(other.owner)).toEqual([]);
 	});
 
+	it('reads a proposal again with the columns and amount sign its owner corrects, without a model call, and saves the corrected layout, whose import keeps purchases as money out', async () => {
+		const {owner, agent} = await createOwner();
+		mapLayout.mockResolvedValueOnce(ANSWER.card);
+		const proposed = (await propose(agent, CARD_CSV).expect(201)).body as ProposalResponse;
+		expect(proposed.preview).toMatchObject({
+			totals: [{currency: 'EUR', moneyIn: '16.70', moneyOut: '20.00'}],
+			firstRows: [expect.objectContaining({amount: '12.50', counterparty: 'Card purchase'}), {}, {}],
+		});
+
+		const corrected = await correct(agent, proposed.id, CARD_CSV, CARD_MAPPING).expect(200);
+		const read = {
+			id: proposed.id,
+			expiresAt: proposed.expiresAt,
+			currencyNeeded: true,
+			defaultCurrency: 'EUR',
+			mapping: {
+				columns: [
+					{field: 'date', column: 1, header: 'Date'},
+					{field: 'amount', column: 4, header: 'Amount'},
+					{field: 'counterparty', column: 2, header: 'Merchant'},
+					{field: 'description', column: 3, header: 'Details'},
+				],
+				amount: 'positiveOut',
+				direction: null,
+				balance: null,
+				accountLine: null,
+				dateFormat: 'DD/MM/YYYY',
+			},
+			dateCheck: {written: expect.any(String), date: expect.any(String)},
+			preview: {
+				rowCount: 3,
+				dateFrom: '2026-03-02',
+				dateTo: '2026-03-05',
+				firstRows: [
+					['2026-03-02', '-12.50', 'Example Shop', 'Card purchase'],
+					['2026-03-03', '-4.20', 'Example Cafe', 'Card purchase'],
+					['2026-03-05', '20.00', 'Example Bank', 'Repayment'],
+				].map(([date, amount, counterparty, description]) => ({
+					date,
+					amount,
+					currency: 'EUR',
+					counterparty,
+					description,
+					balanceAfter: null,
+				})),
+				lastRows: [],
+				totals: [{currency: 'EUR', moneyIn: '20.00', moneyOut: '16.70'}],
+				accounts: [],
+			},
+		};
+		expect(corrected.body).toEqual(read);
+		// The sign is the statement's, so the same correction sent again reads the file the same way.
+		expect((await correct(agent, proposed.id, CARD_CSV, CARD_MAPPING).expect(200)).body).toEqual(read);
+		expect(mapLayout).toHaveBeenCalledTimes(1);
+		expect(await proposals.countBy({accountId: owner.id})).toBe(1);
+
+		const other = await createOwner();
+		await correct(other.agent, proposed.id, CARD_CSV, CARD_MAPPING).expect(404);
+
+		await confirm(agent, proposed.id, {bankName: 'Example Card', currency: 'EUR'}).expect(201);
+		const imported = await drop(agent, CARD_CSV).expect(201);
+		expect(imported.body).toMatchObject({rowsAdded: 3});
+		const stored = await transactions.find({
+			where: {importId: imported.body.id},
+			order: {bookingDate: 'ASC'},
+		});
+		expect(stored.map(({amount, counterpartyName}) => [amount, counterpartyName])).toEqual([
+			['-12.50000000', 'Example Shop'],
+			['-4.20000000', 'Example Cafe'],
+			['20.00000000', 'Example Bank'],
+		]);
+	});
+
+	it("refuses a correction that uses a column twice, leaves out a field it needs or doesn't read every date and amount, and keeps the proposal as it was", async () => {
+		const {agent} = await createOwner();
+		mapLayout.mockResolvedValueOnce(ANSWER.card);
+		const proposed = (await propose(agent, CARD_CSV).expect(201)).body as ProposalResponse;
+		const before = await proposals.findOneByOrFail({id: proposed.id});
+		const unreadable =
+			"Some dates or amounts don't read with these columns. Check the date and amount columns and how dates are written.";
+		const refusals: Array<[object, string, Buffer?]> = [
+			[
+				{...CARD_MAPPING, columns: [...CARD_MAPPING.columns, {field: 'description', column: 4}]},
+				'Column 4 is chosen twice. Choose one thing for each column.',
+			],
+			[
+				{...CARD_MAPPING, columns: CARD_MAPPING.columns.filter(({field}) => field !== 'date')},
+				'Choose the column with the date.',
+			],
+			[{...CARD_MAPPING, amount: 'debitCredit'}, 'Choose the money out and money in columns.'],
+			[
+				{
+					...CARD_MAPPING,
+					columns: [
+						{field: 'date', column: 1},
+						{field: 'counterparty', column: 2},
+						{field: 'moneyIn', column: 3},
+						{field: 'amount', column: 4},
+					],
+				},
+				'Choose the column with the amount.',
+			],
+			[{...CARD_MAPPING, dateFormat: 'YYYY-MM-DD'}, unreadable],
+			[
+				{
+					...CARD_MAPPING,
+					columns: [
+						{field: 'date', column: 1},
+						{field: 'amount', column: 2},
+						{field: 'description', column: 3},
+					],
+				},
+				unreadable,
+			],
+			[CARD_MAPPING, 'Choose the file these columns were worked out for.', BALANCE_CSV],
+		];
+		for (const [mapping, message, file] of refusals) {
+			const refused = await correct(agent, proposed.id, file ?? CARD_CSV, mapping).expect(400);
+			expect(refused.body).toMatchObject({message});
+		}
+		expect(await proposals.findOneByOrFail({id: proposed.id})).toEqual(before);
+		expect(mapLayout).toHaveBeenCalledTimes(1);
+	});
+
 	it('discards a rejected proposal and refuses to confirm or reject one an hour old', async () => {
 		const {owner, agent} = await createOwner();
 		mapLayout.mockResolvedValue(ANSWER.balance);
@@ -362,6 +537,7 @@ describe('Bank import column mapper', () => {
 
 		expect(await proposals.findOneByOrFail({id: rejected.body.id})).toMatchObject({status: 'rejected'});
 		await confirm(agent, rejected.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(409);
+		await correct(agent, rejected.body.id, BALANCE_CSV, (rejected.body as ProposalResponse).mapping).expect(409);
 		expect((await drop(agent, BALANCE_CSV).expect(422)).body).toMatchObject({code: 'layout_unknown'});
 
 		const expired = await propose(agent, BALANCE_CSV).expect(201);
@@ -369,6 +545,10 @@ describe('Bank import column mapper', () => {
 		const refused = await confirm(agent, expired.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(410);
 
 		expect(refused.body).toMatchObject({code: 'layout_proposal_expired'});
+		const notCorrected = await correct(agent, expired.body.id, BALANCE_CSV, {
+			...(expired.body as ProposalResponse).mapping,
+		}).expect(410);
+		expect(notCorrected.body).toMatchObject({code: 'layout_proposal_expired'});
 		const notRejected = await agent
 			.post(`/bank-imports/layout-proposals/${expired.body.id}/reject`)
 			.set('Origin', ORIGIN)

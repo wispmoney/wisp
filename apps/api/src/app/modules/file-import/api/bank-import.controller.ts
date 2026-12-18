@@ -15,6 +15,8 @@ import {
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {
 	BankImportBanks,
+	BankImportCorrectedLayoutProposal,
+	BankImportDecidedRow,
 	BankImportDoubtfulRow,
 	BankImportLayout,
 	BankImportLayoutProposal,
@@ -33,11 +35,13 @@ import {BankImportLayoutService} from '../bank-import-layout.service';
 import {BankImportRefusalException} from '../bank-import-refusal.exception';
 import {ACCOUNT_CHOICE_NEW, AccountChoices, BankImportRequest, BankImportService} from '../bank-import.service';
 import {BankRequestService} from '../bank-request.service';
+import {parseLayoutCorrection} from '../layout-correction';
 import {AddBankImportNeverSentRowsDto} from './add-bank-import-never-sent-rows.dto';
 import {
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_ACCOUNT_FIELD,
 	BANK_IMPORT_BANK_FIELD,
+	BANK_IMPORT_MAPPING_FIELD,
 	BankImportUploadInterceptor,
 } from './bank-import-upload.interceptor';
 import {ConfirmBankImportLayoutProposalDto} from './confirm-bank-import-layout-proposal.dto';
@@ -129,6 +133,23 @@ export class BankImportController {
 		return this.layoutService.confirm(account.id, proposalId, body);
 	}
 
+	@Post('layout-proposals/:proposalId/correct')
+	@HttpCode(200)
+	@Throttle({default: {limit: 10, ttl: minutes(1)}})
+	@UseInterceptors(BankImportUploadInterceptor)
+	async correctLayout(
+		@Param('proposalId', UUID_PIPE) proposalId: string,
+		@UploadedFiles() files: {buffer: Buffer}[] | undefined,
+		@Body() fields: Record<string, unknown> | undefined,
+		@CurrentAccount() account: Account,
+	): Promise<BankImportCorrectedLayoutProposal> {
+		const {[BANK_IMPORT_MAPPING_FIELD]: mapping, ...rest} = fields ?? {};
+		if (!Array.isArray(files) || files.length !== 1 || Object.keys(rest).length > 0) {
+			throw new BadRequestException(ONE_FILE);
+		}
+		return this.layoutService.correct(account.id, proposalId, files[0].buffer, parseLayoutCorrection(mapping));
+	}
+
 	@Post('layout-proposals/:proposalId/reject')
 	@HttpCode(204)
 	async rejectLayout(
@@ -166,6 +187,14 @@ export class BankImportController {
 		@CurrentAccount() account: Account,
 	): Promise<BankImportDoubtfulRow[]> {
 		return this.bankImportService.findDoubtfulRows(account.id, importId);
+	}
+
+	@Get(':importId/decided-rows')
+	async findDecidedRows(
+		@Param('importId', UUID_PIPE) importId: string,
+		@CurrentAccount() account: Account,
+	): Promise<BankImportDecidedRow[]> {
+		return this.bankImportService.findDecidedRows(account.id, importId);
 	}
 
 	@Post(':importId/doubtful-rows/:rowId/resolve')
