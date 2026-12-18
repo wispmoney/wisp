@@ -28,7 +28,6 @@ import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
 enableFileImportMapperE2e();
-// Replaced before the app starts, so no test reaches a model.
 const mapLayout = jest.spyOn(LayoutMapper.prototype, 'mapLayout');
 
 const ORIGIN = 'http://localhost:5173';
@@ -42,7 +41,6 @@ const WORKBOOK = createWorkbook([
 	[46083, 'Example Shop', -12.5],
 	[46084, 'Example Employer', 2500],
 ]);
-/** A card statement: purchases without a minus, a repayment with one. */
 const CARD_CSV = Buffer.from(
 	[
 		'Date,Merchant,Details,Amount',
@@ -52,7 +50,6 @@ const CARD_CSV = Buffer.from(
 		'',
 	].join('\n'),
 );
-/** A card statement dated by purchase, with its settlement day and month beside it. */
 const SETTLEMENT_CSV = Buffer.from(
 	[
 		'Purchased,Settled,Merchant,Amount',
@@ -61,10 +58,8 @@ const SETTLEMENT_CSV = Buffer.from(
 		'',
 	].join('\n'),
 );
-/** Everything of the debit and credit file that is not its header. */
 const DEBIT_CREDIT_CONTENT = ['Example', 'Beispiel', 'Miete', 'Gehalt', '2026', '12,50', '2.500', 'DE89', '3704'];
 
-/** A budgeting app's register: each row names its account by name, in the first column, as `names` take turns. */
 function accountNamesFile(names: readonly string[]): Buffer {
 	const rows = [
 		['01/11/2026', 'Example Employer', 'salary', '0.00', '2500.00'],
@@ -102,7 +97,6 @@ const ANSWER: Record<
 		description: [],
 		account: null,
 	},
-	// Reads the card statement's purchases as money in, and swaps its merchant and details columns.
 	card: {
 		bankName: 'Example Card',
 		dateFormat: 'DD/MM/YYYY',
@@ -240,7 +234,6 @@ describe('Bank import column mapper', () => {
 		return {owner: await accounts.findOneByOrFail({id: fresh.id}), agent: fresh.agent};
 	}
 
-	/** `bankId`: the bank the owner picked, sent ahead of the file. */
 	function drop(agent: TestAgent, file: Buffer, {bankId}: {bankId?: string} = {}) {
 		const upload = agent.post('/bank-imports').set('Origin', ORIGIN);
 		if (bankId !== undefined) upload.field('bankId', bankId);
@@ -270,7 +263,6 @@ describe('Bank import column mapper', () => {
 			.attach('files', file, 'upload-0.bin');
 	}
 
-	/** The card statement's columns as they are: purchases positive, the merchant in column 2. */
 	const CARD_MAPPING = {
 		columns: [
 			{field: 'date', column: 1},
@@ -298,7 +290,6 @@ describe('Bank import column mapper', () => {
 	it("works out a file's columns with one call on a masked sample, saves the confirmed layout for its owner only under the picked bank and imports the same drop with it", async () => {
 		const {owner, agent} = await createOwner();
 		expect((await agent.get('/bank-imports').expect(200)).body).toEqual({imports: [], mapper: true});
-		// GLS Bank is verified, but none of its readers (CAMT.053, the Atruvia CSV) reads this table, so it misses at every step.
 		const picked = {bankId: 'gls-bank'};
 		expect((await drop(agent, DEBIT_CREDIT_CSV, picked).expect(422)).body).toMatchObject({
 			code: 'layout_unknown',
@@ -354,12 +345,10 @@ describe('Bank import column mapper', () => {
 			},
 		});
 		expect(Date.parse(proposed.body.expiresAt) - Date.now()).toBeGreaterThan(59 * 60 * 1000);
-		// One call, with the header as written and nothing else of the file.
 		expect(mapLayout).toHaveBeenCalledTimes(1);
 		const sent = JSON.stringify(mapLayout.mock.calls[0][0]);
 		expect(sent).toContain('Verwendungszweck');
 		for (const value of DEBIT_CREDIT_CONTENT) expect(sent).not.toContain(value);
-		// The proposal keeps the header and masked shapes, not a row.
 		const stored = await proposals.findOneByOrFail({id: proposed.body.id});
 		expect(stored).toMatchObject({accountId: owner.id, status: 'proposed', failureCode: null, bankId: 'gls-bank'});
 		expect(stored.headerCells).toHaveLength(7);
@@ -375,7 +364,6 @@ describe('Bank import column mapper', () => {
 		const kept = JSON.stringify([stored.headerCells, stored.columnShapes, stored.layout]);
 		for (const value of DEBIT_CREDIT_CONTENT) expect(kept).not.toContain(value);
 
-		// A file that names its account may take the bank of a built-in layout whose files name none.
 		await fixtures.createConnection(owner, {aspspName: 'Rabobank', aspspCountry: 'NL'});
 		expect((await banksFor(agent, proposed.body.id).expect(200)).body).toEqual({banks: ['Rabobank']});
 		const saved = await confirm(agent, proposed.body.id, {bankName: ' Example  Bank '}).expect(201);
@@ -399,15 +387,10 @@ describe('Bank import column mapper', () => {
 		expect(await bankAccounts.findOneByOrFail({id: imported.body.accounts[0].id})).toMatchObject({
 			bankIdentity: 'name:example bank',
 		});
-		// The banks the owner can pick for the next layout are their own, each once: their connections', their
-		// imported-files accounts' (kept ones, from earlier imports), spelled as Wisp knows the bank, and their saved
-		// layouts'. Not a bank they have no account at, a BIC, or Revolut, whose own files name their accounts.
 		await fixtures.createConnection(owner, {aspspName: 'Example  Savings Bank', aspspCountry: 'DE'});
 		await fixtures.createConnection(owner, {aspspName: 'ing', aspspCountry: 'NL', status: 'EXPIRED'});
-		// Authorizations that never connected hold no bank of the owner's.
 		for (const status of ['PENDING_AUTHORIZATION', 'CANCELLED', 'FAILED'] as const)
 			await fixtures.createConnection(owner, {aspspName: `Example ${status} Bank`, aspspCountry: 'NL', status});
-		// A layout's bank is at most 60 characters, so a longer connection name is not offered.
 		await fixtures.createConnection(owner, {aspspName: `Example ${'Long '.repeat(12)}Bank`, aspspCountry: 'NL'});
 		const files = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
 		await fixtures.createBankAccounts(files, [
@@ -416,7 +399,6 @@ describe('Bank import column mapper', () => {
 			{bankIdentity: 'bic:EXMPDEFF'},
 			{bankIdentity: 'name:revolut'},
 		]);
-		// Offered for the next proposal, of a file that names no account, so not Rabobank either.
 		mapLayout.mockResolvedValueOnce(ANSWER.balance);
 		const next = await propose(agent, BALANCE_CSV).expect(201);
 		expect((await banksFor(agent, next.body.id).expect(200)).body).toEqual({
@@ -431,7 +413,6 @@ describe('Bank import column mapper', () => {
 		await confirm(other.agent, proposed.body.id, {bankName: 'Example Bank'}).expect(404);
 		await other.agent.delete(`/bank-imports/layouts/${saved.body.id}`).set('Origin', ORIGIN).expect(404);
 		expect(mapLayout).toHaveBeenCalledTimes(2);
-		// Only the drops and proposals that named the verified bank count, and nothing of the file is kept with them.
 		expect(await missesOf(owner)).toEqual([
 			{bankId: 'gls-bank', outcome: 'refused', refusalCode: 'layout_unknown'},
 			{bankId: 'gls-bank', outcome: 'mapper', refusalCode: null},
@@ -491,7 +472,6 @@ describe('Bank import column mapper', () => {
 			},
 		};
 		expect(corrected.body).toEqual(read);
-		// The sign is the statement's, so the same correction sent again reads the file the same way.
 		expect((await correct(agent, proposed.id, CARD_CSV, CARD_MAPPING).expect(200)).body).toEqual(read);
 		expect(mapLayout).toHaveBeenCalledTimes(1);
 		expect(await proposals.countBy({accountId: owner.id})).toBe(1);
@@ -562,7 +542,6 @@ describe('Bank import column mapper', () => {
 		}
 		expect(await proposals.findOneByOrFail({id: proposed.id})).toEqual(before);
 
-		// A card statement's settlement column without a year is listed, and counts as a column in use.
 		mapLayout.mockResolvedValueOnce(ANSWER.settlement);
 		const settled = (await propose(agent, SETTLEMENT_CSV).expect(201)).body as ProposalResponse;
 		expect(settled.mapping.columns).toEqual([
@@ -670,7 +649,6 @@ describe('Bank import column mapper', () => {
 			);
 			await proposals.update({id: saved.id}, {createdAt});
 		}
-		// One from more than a day ago no longer counts.
 		const old = await proposals.save(
 			proposals.create({accountId: owner.id, fileHash: 'f'.repeat(64), status: 'failed', expiresAt: new Date()}),
 		);
@@ -755,8 +733,6 @@ describe('Bank import column mapper', () => {
 
 	it.each([
 		{
-			// The rows whose note holds a comma are wider than the rest, so the widest stretch of equal lines starts
-			// below them.
 			name: 'lines above the table look',
 			lines: [
 				'Date,Amount,Account,Note',
@@ -768,7 +744,6 @@ describe('Bank import column mapper', () => {
 			],
 		},
 		{
-			// A layout learned from it would skip the last row of every whole file.
 			name: 'last line, cut short, looks',
 			lines: readFileSync(join(FIXTURES, 'starling-cut-last-line-synthetic.csv'), 'utf8').trimEnd().split('\n'),
 		},
@@ -803,7 +778,6 @@ describe('Bank import column mapper', () => {
 		},
 		{
 			name: 'a header wider than a layout holds',
-			// The table is wider than any layout, so it is refused as no table before its header is checked.
 			code: 'unsupported_format',
 			status: 415,
 			file: () =>
@@ -834,7 +808,6 @@ describe('Bank import column mapper', () => {
 			name: 'a header larger than a saved layout holds',
 			code: 'layout_not_mappable',
 			status: 422,
-			// Each heading fits a layout and is cut short in the sample, but together they pass a saved layout's size.
 			file: () =>
 				Buffer.from(
 					[
@@ -849,7 +822,6 @@ describe('Bank import column mapper', () => {
 			name: 'a sample larger than any bank export sends',
 			code: 'layout_not_mappable',
 			status: 422,
-			// 150 columns of long notes, each holding six values or more over the table.
 			file: () =>
 				Buffer.from(
 					[
@@ -892,7 +864,6 @@ describe('Bank import column mapper', () => {
 				'',
 			].join('\n'),
 		);
-		// A card export whose first column is the current account the card is paid from.
 		const card = (amounts: string[]) =>
 			Buffer.from(
 				[
@@ -919,7 +890,6 @@ describe('Bank import column mapper', () => {
 			{bankName: 'Example Card Bank'},
 		);
 
-		// Rows the account already holds confirm it.
 		expect((await drop(agent, currentRows).expect(201)).body).toMatchObject({
 			rowsAdded: 0,
 			rowsAlreadyPresent: 6,
@@ -951,7 +921,6 @@ describe('Bank import column mapper', () => {
 			iban: null,
 		});
 		expect(await transactions.countBy({bankAccountId: currentAccount.id})).toBe(6);
-		// The answer holds for the layout's later files.
 		expect((await drop(agent, cardRows).expect(201)).body).toMatchObject({
 			rowsAdded: 0,
 			rowsAlreadyPresent: 6,
@@ -1000,13 +969,10 @@ describe('Bank import column mapper', () => {
 				'',
 			].join('\n'),
 		);
-		// The synced account holds none of the card rows.
 		expect((await drop(agent, card([first])).expect(409)).body).toMatchObject({
 			code: 'target_account_unconfirmed',
 			accountQuestions: [{bank: 'Example Card Bank', candidates: [{bankAccountId: synced.id, imported: false}]}],
 		});
-		// Beside a built-in export of the same account, or another statement under the same bank and currency, an
-		// answer would move rows it is not about: the drop is refused without a question.
 		await fixtures.createTransactions(
 			await fixtures.createBankAccount(connection, {iban: second}),
 			days.map((bookingDate) => ({bookingDate, valueDate: bookingDate, amount: '-99.00'})),
@@ -1030,7 +996,6 @@ describe('Bank import column mapper', () => {
 			[' revolut ', 'Revolut'],
 			['REVOLUT', 'Revolut'],
 			['Ｒｅｖｏｌｕｔ', 'Revolut'],
-			// Its credit card export names no account.
 			['rabobank', 'Rabobank'],
 		]) {
 			const refused = await confirm(agent, proposed.body.id, {bankName, currency: 'GBP'}).expect(400);
@@ -1040,7 +1005,6 @@ describe('Bank import column mapper', () => {
 		}
 		expect(await layouts.countBy({accountId: owner.id})).toBe(0);
 		await confirm(agent, proposed.body.id, {bankName: 'Revolut Example', currency: 'GBP'}).expect(201);
-		// A layout whose files name their account shares no account with those files.
 		mapLayout.mockResolvedValueOnce(ANSWER.debitCredit);
 		const named = await propose(agent, DEBIT_CREDIT_CSV).expect(201);
 		await confirm(agent, named.body.id, {bankName: 'Rabobank'}).expect(201);
@@ -1048,7 +1012,6 @@ describe('Bank import column mapper', () => {
 
 	it('refuses to save a layout too large to send to the file reader with the others', async () => {
 		const {owner, agent} = await createOwner();
-		// 84 headings of 190 characters: a header a saved layout holds, in a layout just over 16 KiB.
 		const headings = Array.from({length: 84}, (_, index) => `Heading ${index} `.padEnd(190, 'x'));
 		const filler = Array.from({length: 82}, () => 'x');
 		const wide = Buffer.from(
@@ -1093,7 +1056,6 @@ describe('Bank import column mapper', () => {
 
 	it('reads a workbook with the layout its owner confirmed', async () => {
 		const {agent} = await createOwner();
-		// The workbook shows no currency, so its owner picks the one the model named.
 		await saveLayout(agent, WORKBOOK, ANSWER.workbook, {bankName: 'Example Workbook Bank', currency: 'EUR'});
 
 		expect((await drop(agent, WORKBOOK).expect(201)).body).toMatchObject({
@@ -1127,7 +1089,6 @@ describe('Bank import column mapper', () => {
 		});
 	});
 
-	/** The question a drop of `HEADERLESS_CSV` gets under a saved Example Bank layout: its rows as that layout read them. */
 	const HEADERLESS_QUESTION = {
 		bank: 'Example Bank',
 		currency: 'EUR',
@@ -1154,7 +1115,6 @@ describe('Bank import column mapper', () => {
 		const {owner, agent} = await createOwner();
 		await saveLayout(agent, HEADERLESS_CSV, ANSWER.headerless, {bankName: 'Example Bank'});
 		const exampleBank = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
-		// Closed, yet still the bank's accounts this file could be.
 		const atExampleBank = [
 			await fixtures.createBankAccount(exampleBank, {isActive: false}),
 			await fixtures.createBankAccount(exampleBank, {isActive: false}),
@@ -1182,7 +1142,6 @@ describe('Bank import column mapper', () => {
 				'',
 			].join('\n'),
 		);
-		// Two exports in one archive, each its own statement.
 		const both = () =>
 			drop(
 				agent,
@@ -1192,8 +1151,6 @@ describe('Bank import column mapper', () => {
 				]),
 			);
 
-		// Another bank's export of the same columns would read too, so nothing is written until the owner says where,
-		// and the question shows the first two rows of each file as read, counting the row both files hold in each.
 		const asked = await both().expect(409);
 		expect(asked.body).toMatchObject({
 			code: 'target_account_unconfirmed',
@@ -1231,7 +1188,6 @@ describe('Bank import column mapper', () => {
 			.expect(201);
 
 		expect(await transactions.countBy({bankAccountId: bankless.id})).toBe(7);
-		// Nothing in the file names its bank, so the account it went to does not take the layout's.
 		expect(await bankAccounts.findOneByOrFail({id: bankless.id})).toMatchObject({bankIdentity: null});
 	});
 
@@ -1288,7 +1244,6 @@ describe('Bank import column mapper', () => {
 		mapLayout.mockResolvedValueOnce(ANSWER.balance);
 		const proposed = await propose(agent, BALANCE_CSV).expect(201);
 
-		// Every date reads day first and month first, so the owner is asked to check one.
 		expect(proposed.body).toMatchObject({
 			bankName: null,
 			currencyNeeded: true,
@@ -1298,7 +1253,6 @@ describe('Bank import column mapper', () => {
 		});
 		await confirm(agent, proposed.body.id, {bankName: 'Example Bank'}).expect(400);
 		await confirm(agent, proposed.body.id, {bankName: '', currency: 'HRK'}).expect(400);
-		// 61 characters as written, though single spacing would make them 60.
 		await confirm(agent, proposed.body.id, {bankName: `Example  ${'B'.repeat(52)}`, currency: 'HRK'}).expect(400);
 		await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'HRK'}).expect(201);
 

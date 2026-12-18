@@ -21,7 +21,6 @@ const CASH_FLOW = '/bank-transactions/cash-flow';
 
 const md5 = (value: string) => createHash('md5').update(value).digest('hex');
 
-/** A row from a named merchant; the display name and merchant key follow the name. */
 const named = (date: string, amount: string, name: string, overrides: DeepPartial<BankTransaction> = {}) =>
 	bookedRow(date, amount, {
 		description: name,
@@ -53,20 +52,16 @@ describe('Bank transaction history', () => {
 			otherAgent = other.agent;
 			const employer = {merchantKey: 'INCOME:example employer'};
 			await fixtures.createTransactions(owner.bankAccount, [
-				// History starts on 15 November.
 				named('2025-11-15', '-50.00', 'Corner Shop', {category: 'GROCERIES'}),
 				named('2025-11-20', '1000.00', 'Example Employer', {category: 'INCOME', ...employer}),
 				named('2025-12-05', '-30.00', 'Corner Shop', {category: 'GROCERIES'}),
 				named('2025-12-10', '-200.00', 'Example Store', {category: 'SHOPPING'}),
 				named('2025-12-12', '40.00', 'Example Store', {category: 'REFUND'}),
-				// The same company paying under another name; one client paid more than either name, less than both.
 				named('2025-12-20', '1000.00', 'Example Payroll', {category: 'INCOME'}),
 				named('2025-12-21', '1500.00', 'Example Client', {category: 'INCOME'}),
-				// No merchant key: the source falls back to the display name.
 				named('2025-12-22', '25.00', 'Market Stall', {category: null, merchantKey: null}),
 				named('2026-01-08', '-80.00', 'Unknown Place', {category: null}),
 				named('2026-01-20', '1000.00', 'Example Employer', {category: 'INCOME', ...employer}),
-				// Left out: an own transfer, a currency exchange and a row without a base amount.
 				named('2026-01-09', '-500.00', 'Own Savings', {category: null, ownTransferEvidence: 'IBAN'}),
 				named('2026-01-09', '500.00', 'Own Savings', {category: null, ownTransferEvidence: 'IBAN'}),
 				named('2026-01-10', '-300.00', 'Exchange', {
@@ -77,7 +72,6 @@ describe('Bank transaction history', () => {
 				named('2026-01-11', '-999.00', 'Foreign Shop', {category: 'SHOPPING', amountInBaseCurrency: null}),
 				named('2026-02-03', '60.00', 'Example Store', {category: 'REFUND'}),
 				named('2026-02-04', '-10.00', 'Corner Shop', {category: 'GROCERIES'}),
-				// A person paying the owner back.
 				named('2026-02-10', '150.00', 'Jane Example', {category: 'TRANSFER_IN'}),
 				named('2026-03-02', '-20.00', 'Corner Shop', {category: 'GROCERIES'}),
 				named('2026-03-05', '-15.00', 'Corner Shop', {category: 'GROCERIES'}),
@@ -104,7 +98,6 @@ describe('Bank transaction history', () => {
 				interval: 'month',
 				by: 'category',
 				periods: [
-					// October is before the history; November starts inside it, so it is partial.
 					{
 						start: '2025-11-01',
 						end: '2025-11-30',
@@ -148,7 +141,6 @@ describe('Bank transaction history', () => {
 		});
 
 		it('splits each year’s income by merchant, one source per company whatever names it pays under, and the rest by name', async () => {
-			// The employer has a trusted logo under both its names; the client, the person and the source without a merchant key have none.
 			const merchants = app.get<Repository<Merchant>>(getRepositoryToken(Merchant));
 			const logos = app.get<Repository<MerchantLogo>>(getRepositoryToken(MerchantLogo));
 			const image = Buffer.from('synthetic logo');
@@ -190,7 +182,6 @@ describe('Bank transaction history', () => {
 					agent.get(CASH_FLOW).query(query).expect(200),
 				]);
 
-				// An identified merchant groups by its brand, any other by its key, as the list's Merchant filter does.
 				const employer = {
 					key: `b_${md5('example employer bv')}`,
 					label: 'Example Employer BV',
@@ -251,7 +242,6 @@ describe('Bank transaction history', () => {
 					flow.periods.map(({income}: {income: string}) => income),
 				);
 
-				// Each source's drill lists exactly the rows behind its amount, whatever their names.
 				for (const period of body.periods as BankTransactionBreakdownPeriod[])
 					for (const part of period.parts) {
 						const {body: list} = await agent
@@ -272,7 +262,6 @@ describe('Bank transaction history', () => {
 						);
 						expect([part.key, cents]).toEqual([part.key, Math.round(Number(part.amount) * 100)]);
 						if (!part.merchantGroupId) continue;
-						// Its details panel shows the same name and logo.
 						const {body: merchant} = await agent.get(`/merchants/${part.merchantGroupId}`).expect(200);
 						expect(merchant).toMatchObject({name: part.label, logoUrl: part.merchantLogoUrl});
 					}
@@ -285,15 +274,12 @@ describe('Bank transaction history', () => {
 			const counted = await createBankingOwner(app, {baseCurrency: 'EUR'});
 			await fixtures.createTransactions(counted.bankAccount, [
 				named('2026-01-05', '2500.00', 'Example Employer', {category: 'INCOME'}),
-				// A ticket bought and sold on: the category nets to zero but holds two transactions.
 				named('2026-01-10', '-30.00', 'Example Venue', {category: 'ENTERTAINMENT'}),
 				named('2026-01-12', '30.00', 'Example Venue', {category: 'ENTERTAINMENT'}),
 				named('2026-01-15', '-40.00', 'Example Store', {category: 'SHOPPING', amountInBaseCurrency: null}),
 				named('2026-02-01', '-500.00', 'Own Savings', {category: 'TRANSFER_OUT', ownTransferEvidence: 'IBAN'}),
 				named('2026-02-02', '-12.00', 'Unknown Place', {category: null}),
-				// A row the AI could not place counts with the rows that have no category.
 				named('2026-02-04', '-8.00', 'Unclear Place', {category: 'NEEDS_REVIEW'}),
-				// A currency exchange takes no category, so no row of the list holds it either.
 				named('2026-02-03', '-100.00', 'Exchange', {
 					category: null,
 					categoryStatus: 'NOT_APPLICABLE',

@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# Delete old versions of one of a repository's GHCR images. Dry run unless --delete.
-#
-#   ghcr-retention.sh <owner>/<repo> <package> <app directory> [--delete]
-#   ghcr-retention.sh wispmoney/wisp api apps/api
-#
-# Keeps versions tagged `main` or `release`, the images of the last KEEP_MAIN (default 5) main commits
-# that changed the app directory (rollback targets), versions tagged `pr-<n>` for open PRs,
-# versions younger than KEEP_DAYS (default 30), and every manifest those versions reference
-# (the platform image and its attestation, which GHCR lists as untagged versions).
+# GHCR lists the platform image and attestation an image index references as untagged versions.
 set -Eeuo pipefail
 shopt -s inherit_errexit
 
@@ -36,7 +28,6 @@ kept=$(jq -r --argjson open "$open_prs" --argjson main "$recent_main" --arg cuto
 ' <<<"$versions")
 
 # Manifests referenced by kept image indexes must stay, or the kept tags stop pulling.
-# Credentials go through curl's stdin config, not its arguments.
 token=$(curl -fsS --config - "https://ghcr.io/token?scope=repository:$OWNER/$PACKAGE:pull" \
     <<<"user = \"x:$GH_TOKEN\"" | jq -r .token)
 accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json'
@@ -52,7 +43,6 @@ referenced=$(
 )
 
 keep=$(printf '%s\n%s\n' "$kept" "$referenced" | jq -R 'select(. != "")' | jq -sc 'unique')
-# Tagged versions (indexes) first, so a failed index delete can still spare its children.
 doomed=$(jq -c --argjson keep "$keep" '
     [.[] | select(.name | IN($keep[]) | not)] | sort_by(.metadata.container.tags | length == 0)
 ' <<<"$versions")

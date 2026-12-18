@@ -31,10 +31,7 @@ function Recurring() {
   const search = Route.useSearch();
   const navigate = useNavigate({from: '/recurring/'});
   const asOf = useLocalDate();
-  // The page waits while the owner still has to choose a currency or its amounts are converted.
   const ready = moneyFiguresReady(useReportingCurrency());
-  // Replace rather than push, so Back leaves the page instead of stepping through series;
-  // the list keeps its scroll position while a series opens beside it.
   const change = useCallback(
     (next: Partial<RecurringSearch>) =>
       void navigate({replace: true, resetScroll: false, search: (prev) => ({...prev, ...next})}),

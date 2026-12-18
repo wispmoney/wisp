@@ -49,7 +49,6 @@ const bankConnectionResultSchema = z.enum(['connected', 'no_accounts', 'cancelle
 
 const searchSchema = z.object({
   result: bankConnectionResultSchema.optional(),
-  /** The account open in the rail, or in a sheet on phones. */
   accountId: z.string().optional().catch(undefined),
   range: z.enum(['3m', 'all']).optional().catch(undefined),
 });
@@ -70,7 +69,6 @@ function AccountsIndex() {
   const {result, accountId, range = '1y'} = Route.useSearch();
   const {bankConnections, ...query} = useGetAllBankConnections();
   const {isPending, isError} = savedDataStatus({...query, data: bankConnections});
-  // The import list answers 404 while file import is off; until it answers, the page shows nothing of it.
   const imports = useBankImports();
   const importOn = imports.state === 'on';
   const addData = useAddData();
@@ -84,15 +82,10 @@ function AccountsIndex() {
   const candidates = useMemo(() => pairs ?? [], [pairs]);
   const [joinFor, setJoinFor] = useState<string | null>(null);
 
-  // The bank sends the owner back here: the result shows once, and the address loses it.
   useEffect(() => {
     if (!result) return;
 
-    // Only a connection started before bank sync was taken away comes back without it, and has nothing to show.
     if (bankSync) {
-      // After a bank's approval, the accounts it may already hold as imported ones are asked about once, for the bank
-      // just connected: the newest synced connection, as each approval adds one. That question confirms the
-      // connection in place of the toast. A failed read leaves the Review line to ask later.
       if (result === 'connected')
         void Promise.all([
           queryClient.fetchQuery({...joinCandidatesQueryOptions, staleTime: 0}),
@@ -118,12 +111,9 @@ function AccountsIndex() {
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
   const panelOpen = !!accountId && !isPending && !isError;
   const total = isPending || isError ? null : groupAccounts(connections, now, bankSync).total;
-  // The pinned title row is 3rem tall from lg, the only widths where it shows the total.
   const [totalFigure, pastTotal] = useScrolledAbove(48);
-  // A removal finishing after its panel has gone closes only the account it was started from.
   const closeAccount = () => {
     const {search} = router.state.location;
-    // Settings opened meanwhile owns the address.
     if (!accountId || search.accountId !== accountId || search.settings) return;
     keepRowInView('main [data-testid^="account-row-"]', accountRowOf(accountId));
     void navigate({

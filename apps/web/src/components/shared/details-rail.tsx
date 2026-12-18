@@ -1,9 +1,5 @@
 import {type ReactNode, useEffect} from 'react';
 
-/**
- * An open item's details in a card of its own beside the content card, which narrows for it (`SidebarInset`). Escape
- * closes it unless something inside handled the key first, such as an open menu or dialog.
- */
 export function DetailsRail({
   label,
   onClose,
@@ -23,7 +19,6 @@ export function DetailsRail({
   return (
     <aside
       aria-label={label}
-      // Toasts move clear of it (index.css).
       data-side-sheet=''
       data-state='open'
       data-details-rail=''

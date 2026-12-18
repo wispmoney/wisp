@@ -17,7 +17,6 @@ const WORDS = ['Alder', 'Birch', 'Cedar', 'Dogwood', 'Elm', 'Fir', 'Ginkgo'];
 const named = (name: string) => ({counterpartyName: name, description: name});
 const money = (amount: number) => `-${amount.toFixed(2)}`;
 
-/** One purchase a month, each at a payee of its own so none recurs: the six months' amounts, then this month's. */
 const spend = (
 	category: BankTransactionCategory,
 	earlier: readonly number[],
@@ -31,7 +30,6 @@ const spend = (
 	});
 const six = (amount: number) => MONTHS.map(() => amount);
 
-/** A bill of the same payee every month. */
 const bill = (
 	name: string,
 	amount: number,
@@ -45,7 +43,6 @@ const bill = (
 		}),
 	);
 const RENT = bill('Example Housing', 1000, '01');
-/** History reaches back before April, so every month from then on is complete. */
 const START = bookedRow('2026-03-15', '-1.00', named('Example Start'));
 
 describe('Stands out this month', () => {
@@ -57,7 +54,6 @@ describe('Stands out this month', () => {
 		fixtures = new BankingFixtures(app);
 	});
 
-	/** An owner whose one account's data runs from its first row through `through`. */
 	async function household(rows: Array<ReturnType<typeof bookedRow>>, through = AS_OF) {
 		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update({id: owner.bankAccount.id}, {transactionsFetchedThrough: through});
@@ -89,7 +85,6 @@ describe('Stands out this month', () => {
 			...scaled('ENTERTAINMENT', 50, 130),
 			...scaled('EATING_OUT', 200, 40),
 			...scaled('TRANSPORTATION', 150, 30),
-			// After the compared day of every earlier month, so it is not in their usual.
 			...MONTHS.map((month) => bookedRow(`${month}-28`, money(90 * scale), {category: 'GROCERIES'})),
 		]);
 
@@ -121,17 +116,11 @@ describe('Stands out this month', () => {
 		const {agent} = await household([
 			START,
 			...RENT,
-			// Over the average by far, but only 7% over the highest month.
 			...spend('HEALTH', [100, 100, 100, 100, 100, 200], 214),
-			// Over the highest month by 20%.
 			...spend('SHOPPING', six(200), 240),
-			// More than double, by less than 2% of a usual month.
 			...spend('PERSONAL_CARE', six(10), 30),
-			// Under half the average, but only 6% under the lowest month.
 			...spend('SERVICES', [200, 200, 200, 200, 200, 90], 85),
-			// 40% under the average.
 			...spend('GIFTS_AND_DONATIONS', six(100), 60),
-			// Nothing this month, of a category under 4% of a usual month.
 			...spend('EDUCATION', six(50), 0),
 		]);
 
@@ -142,7 +131,6 @@ describe('Stands out this month', () => {
 		const {agent} = await household([
 			START,
 			...RENT,
-			// By the 25th, October has one that other months pay later, and misses one they have paid.
 			...bill('Example Early', 300, (month) => (month === THIS_MONTH ? '24' : '27')),
 			...bill('Example Late', 300, '22', 'SERVICES').slice(0, MONTHS.length),
 			...spend('GROCERIES', six(300), 300),
@@ -175,7 +163,6 @@ describe('Stands out this month', () => {
 		const behind = await household(rows, '2026-10-15');
 		expect(await categoryLines(behind.agent)).toEqual([]);
 
-		// The rent's account is up to date; the one that pays for eating out is not.
 		const split = await household([START, ...RENT]);
 		const card = await fixtures.createBankAccount(split.connection, {transactionsFetchedThrough: '2026-10-19'});
 		await fixtures.createTransactions(card, [START, ...spend('EATING_OUT', six(200), 40)]);
@@ -196,7 +183,6 @@ describe('Stands out this month', () => {
 			...RENT,
 			...spend('EATING_OUT', six(200), 40),
 		]);
-		// A reconnect left August with missing days, and an account closed since bought a meal in it.
 		await fixtures.bankAccounts.update(
 			{id: bankAccount.id},
 			{syncCoveredFrom: '2026-08-10', syncCoveredThrough: AS_OF},
@@ -254,7 +240,6 @@ describe('Stands out this month', () => {
 			...spend('EATING_OUT', six(200), 40),
 			...bill('Example Streaming', 10, '08').slice(0, -1),
 			bookedRow('2026-10-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
-			// Cheaper now.
 			...bill('Example Gym', 30, '09').slice(0, -1),
 			bookedRow('2026-10-09', '-20.00', {...named('Example Gym'), category: 'INSURANCE'}),
 			...['2026-09-25', '2026-10-02', '2026-10-09', '2026-10-16', '2026-10-23'].map((date) =>
@@ -276,12 +261,10 @@ describe('Stands out this month', () => {
 		});
 		expect(items[2]).toMatchObject({series: {typicalAmount: '7.50'}, firstDate: '2026-09-25'});
 
-		// Both links lead to series the Recurring page lists.
 		const {body} = await agent.get('/recurring-series').query({asOf: AS_OF}).expect(200);
 		const keys = (body as {expenses: {series: Array<{key: string}>}}).expenses.series.map(({key}) => key);
 		for (const item of [items[1], items[2]]) expect(keys).toContain('series' in item && item.series.key);
 
-		// Hidden, a series makes no line, and its payments still belong to a recurring payment.
 		const key = 'series' in items[2] ? items[2].series.key : '';
 		await agent.patch(`/recurring-series/${key}/hidden`).send({hidden: true}).expect(204);
 		const withoutBoxes = (await read(agent)).items;
@@ -292,14 +275,12 @@ describe('Stands out this month', () => {
 			'ONE_OFF Ginkgo groceries',
 		]);
 
-		// Insights' list of the month starts with the same purchase.
 		const oneOffs = await agent
 			.get('/bank-transactions/one-off-purchases')
 			.query({interval: 'month', period: '2026-10-01', asOf: AS_OF})
 			.expect(200);
 		expect(withoutBoxes[3]).toMatchObject({transaction: {id: (oneOffs.body as OneOffPurchases).purchases[0].id}});
 
-		// An account whose data starts where the payments do cannot tell whether they are new.
 		const fresh = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
 		await fixtures.createTransactions(
 			fresh,
@@ -318,7 +299,6 @@ describe('Stands out this month', () => {
 				...bill('Example Streaming', 10, '08').slice(0, -2),
 				bookedRow('2026-09-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
 				bookedRow('2026-10-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
-				// Another amount every month: no settled price to go up from.
 				...['-20.00', '-22.00', '-24.20', '-22.00', '-24.20', '-22.00', '-24.20'].map((amount, index) =>
 					bookedRow(`2026-${String(index + 4).padStart(2, '0')}-11`, amount, {
 						...named('Example Courses'),
@@ -353,7 +333,6 @@ describe('Stands out this month', () => {
 				...['2026-10-16', '2026-10-23'].map((date) =>
 					bookedRow(date, '-9.50', {...named('Example Boxes'), category: 'SERVICES'}),
 				),
-				// One extra-large box since is no new price.
 				bookedRow('2026-10-30', '-30.00', {...named('Example Boxes'), category: 'SERVICES'}),
 			],
 			'2026-10-30',

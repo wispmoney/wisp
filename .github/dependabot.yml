@@ -13,7 +13,6 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # Keep Node types on the runtime major (Node 26 in the Dockerfile and CI).
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
       # Nest 12 waits until @nest-lab/throttler-storage-redis accepts it as a peer.
@@ -66,14 +65,13 @@ updates:
       # typescript-eslint accepts TypeScript below 6.1; loosen as it moves.
       - dependency-name: typescript
         versions: ['>= 6.1.0']
-      # v9 rewrites the table API; migrate deliberately.
+      # v9 rewrites the table API.
       - dependency-name: '@tanstack/react-table'
         versions: ['9.x.x']
       # Remove when route validators are migrated from the Zod 3-only TanStack adapter.
       - dependency-name: zod
         versions: ['4.x.x']
 
-  # Lighthouse CI, installed only by the Lighthouse job.
   - package-ecosystem: npm
     directory: /apps/web/lighthouse
     schedule:
@@ -84,7 +82,6 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
 
-  # Compose images are pinned by tag@digest; the production deploy rolls a changed pin out.
   - package-ecosystem: docker-compose
     directories: [/apps/api, /ops, /ops/staging]
     schedule:
@@ -92,7 +89,6 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      # One PR per image across dev, test, staging and production.
       compose-images:
         group-by: dependency-name
     ignore:
@@ -102,9 +98,6 @@ updates:
       - dependency-name: redis
         update-types: ['version-update:semver-major']
 
-  # The Dockerfiles' base images, pinned by tag and digest. Checked daily, and Node skips the cooldown:
-  # a Node security release's flaws are public the day it ships, and the official image carries far
-  # less supply-chain risk than an npm package, so waiting a week costs more than it buys.
   - package-ecosystem: docker
     directories: [/apps/api, /apps/web]
     schedule:
@@ -114,15 +107,13 @@ updates:
       exclude:
         - node
     groups:
-      # One PR per image across both Dockerfiles.
       base-images:
         group-by: dependency-name
     ignore:
-      # Keep the image on the runtime major in .nvmrc and CI.
       - dependency-name: node
         update-types: ['version-update:semver-major']
 
-  # Workflow actions are pinned by commit SHA with the release as a comment; Dependabot moves both.
+  # Dependabot updates a pinned commit SHA and its release comment together.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -130,7 +121,6 @@ updates:
     cooldown:
       default-days: 7
     groups:
-      # One PR for every action bump in the week.
       actions:
         patterns:
           - '*'

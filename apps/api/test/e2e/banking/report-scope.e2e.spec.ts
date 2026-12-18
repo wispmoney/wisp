@@ -184,7 +184,7 @@ describe('Report scope', () => {
 		});
 	});
 
-	/** Without names, every shown account. Superagent writes a list of one without its brackets, so the keys have them. */
+	/** Superagent writes a list of one without its brackets, so the keys have them. */
 	const scopeOf = (...names: AccountName[]) => ({
 		'scope[countThrough]': 'commonCoveredDay',
 		...(names.length > 0 && {'scope[bankAccountIds][]': names.map((name) => ids[name])}),
@@ -428,7 +428,6 @@ describe('Report scope', () => {
 		expect(trend.scope).toEqual((await getCashFlow(['current', 'late'], {from: '2026-10-01', to: AS_OF})).scope);
 	});
 
-	/** An owner whose `late` bank is fetched through 2026-10-14; `paid` books one row a month on `day`. */
 	async function recurringOwner() {
 		const {agent: person, connection, bankAccount: first} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update({id: first.id}, {transactionsFetchedThrough: AS_OF});

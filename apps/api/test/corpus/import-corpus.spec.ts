@@ -77,7 +77,6 @@ if (!dir) {
 	});
 }
 
-/** Counts only, plus each failing file's id and problems: never a row's content. */
 function summary(results: FileResult[], verifiedBanks: string[], ownerProven: OwnerProvenBank[]): string {
 	const failed = results.filter(({passed}) => !passed);
 	const damage = results.flatMap((result) => result.damage);

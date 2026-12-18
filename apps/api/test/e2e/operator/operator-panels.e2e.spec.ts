@@ -13,7 +13,6 @@ import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {signedInOperator} from '../../utils/operator-utils';
 
-/** 11:00 in Amsterdam, mid-March. */
 const NOW = new Date('2026-03-15T10:00:00.000Z');
 
 describe('Operator panels', () => {
@@ -57,7 +56,6 @@ describe('Operator panels', () => {
 		await usage(notCounted, 'CATEGORIZE', '0.250000000', '2026-03-14T09:00:00Z');
 		await usage(null, 'COLUMN_MAPPER', '1.000000000', '2026-03-10T09:00:00Z');
 		await usage(counted, 'MERCHANT_IDENTIFICATION', null, '2026-03-11T09:00:00Z');
-		// 23:30 on 28 February in UTC is 1 March in Amsterdam; 22:30 is still February.
 		await usage(counted, 'CATEGORIZE', '0.125000000', '2026-02-28T23:30:00Z');
 		await usage(counted, 'CATEGORIZE', '5.000000000', '2026-02-28T22:30:00Z');
 
@@ -109,7 +107,6 @@ describe('Operator panels', () => {
 				[accountId, bankId, createdAt],
 			);
 		await miss(first, 'ing-nl', '2026-03-10T09:00:00Z');
-		// 23:30 UTC on 12 March is 13 March in Amsterdam.
 		await miss(second, 'ing-nl', '2026-03-12T23:30:00Z');
 		await miss(first, 'rabobank', '2026-03-01T09:00:00Z');
 		await miss(notCounted, 'rabobank', '2026-03-14T09:00:00Z');

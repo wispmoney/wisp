@@ -85,7 +85,6 @@ else:
 PY
 }
 
-# The image builds from the repository root, which holds the shared contracts package.
 docker build \
     --file "$repo_root/Dockerfile.production" \
     --tag "$image" \
@@ -113,7 +112,6 @@ if [[ "$ready" != 1 ]]; then
     exit 1
 fi
 
-# Every request offers gzip, so only the app's own files coming back compressed passes.
 check() {
     local name=$1 path=$2 kind=$3
     curl -sS --max-time 5 -H 'Accept-Encoding: gzip' -D "$tmp_dir/$name.headers" -o /dev/null \
@@ -122,7 +120,6 @@ check() {
 }
 check spa / spa
 check asset /favicon.svg spa
-# Emails link the header image by absolute URL; a missing file would come back as the app page.
 email_header_type=$(curl -fsS --max-time 5 -o /dev/null -w '%{content_type}' "http://127.0.0.1:$port/email-header.png")
 [[ $email_header_type == image/png ]] || { echo "email header image served as '$email_header_type'" >&2; exit 1; }
 # The domain's BIMI record points mail clients at this logo; they accept only SVG Tiny PS.
@@ -147,8 +144,8 @@ for element in root.iter():
     assert not any(k.endswith('href') for k in element.attrib), f'{element.tag} links outside the file'
 print('wisp BIMI logo: PASS')
 PY
-# RFC 9116: security.txt is plain text naming a contact and a future expiry. GitHub private vulnerability reporting
-# is the only channel, as in SECURITY.md. The check fails 30 days before Expires: renew it, at most a year ahead.
+# RFC 9116: security.txt is plain text naming a contact and a future expiry.
+# ../../SECURITY.md, "Scope": renewing security.txt before it expires.
 curl -fsS --max-time 5 -D "$tmp_dir/security-txt.headers" -o "$tmp_dir/security.txt" "http://127.0.0.1:$port/.well-known/security.txt"
 grep -qiE '^content-type: text/plain' "$tmp_dir/security-txt.headers" || { echo 'security.txt not served as text/plain' >&2; exit 1; }
 python3 - "$tmp_dir/security.txt" <<'PY'
@@ -183,7 +180,6 @@ for asset in js css; do
     check "app-$asset" "${BASH_REMATCH[1]}" compressed
 done
 
-# What a browser tab, an installed app and a pasted link show, and every image they name is served.
 python3 - "$port" <<'PY'
 import json
 import sys
@@ -255,7 +251,6 @@ served('/browser-check.js', ('text/javascript', 'application/javascript'))
 print('wisp web title, link preview, manifest and old-browser check: PASS')
 PY
 
-# The first streamed event must arrive before a second request releases the final event.
 # Sharing only the network namespace keeps the synthetic API isolated from host services.
 docker run --detach --name "$mcp_upstream" \
     --network "container:$container" \
@@ -306,8 +301,7 @@ else:
     raise AssertionError('MCP requests larger than 100 KiB must be refused')
 print('wisp MCP proxy streaming and request limit: PASS')
 
-# A statement import, and the file sent to work out its columns, are larger than Nginx's default 1 MB request limit;
-# they must reach the API whole.
+# Nginx refuses request bodies over 1 MB by default.
 upload = b'x' * (12 * 1024 * 1024)
 for path in ('/bank-imports', '/bank-imports/preview', '/bank-imports/layout-proposals'):
     imports = url.removesuffix('/mcp') + path
@@ -322,7 +316,6 @@ for path in ('/bank-imports', '/bank-imports/preview', '/bank-imports/layout-pro
         raise AssertionError(f'{path} uploads larger than 26 MB must be refused')
 print('wisp statement import upload size: PASS')
 
-# Use the API's real URL builder, then verify Nginx preserves each name as one segment.
 base = url.removesuffix('/mcp')
 for name in ('Example Bank', 'Example Bank A/S', 'Example Bank & Épargne', 'Example Bank / ?#%'):
     with urllib.request.urlopen(base + '/bank-logo-reference?name=' + quote(name, safe=''), timeout=5) as response:
@@ -335,7 +328,6 @@ for name in ('Example Bank', 'Example Bank A/S', 'Example Bank & Épargne', 'Exa
 print('wisp bank logo proxy paths: PASS')
 PY
 
-# Waits for Nginx to log the request whose query is $1 and checks the client address it logged.
 expect_client() {
     local marker=$1 expected=$2 line
     for _ in $(seq 1 10); do
@@ -350,28 +342,23 @@ expect_client() {
     fi
 }
 
-# Production's HTTPS proxy is Caddy, at its fixed address on web's proxy network.
 trusted_proxy=$(WISP_API_IMAGE=api WISP_WEB_IMAGE=web DB_USERNAME=u DB_PASSWORD=p DB_NAME=d \
     ENABLE_BANKING_PRIVATE_KEY_HOST_PATH=/dev/null WISP_PRODUCTION_ENV_FILE=/dev/null docker compose -f "$repo_root/../../ops/production.compose.yml" config --format json |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["caddy"]["networks"]["proxy"]["ipv4_address"])')
 
-# A request from Caddy's address uses the last X-Forwarded-For entry, which the proxy appends.
 docker exec "$container" ip addr add "$trusted_proxy/32" dev lo
 docker exec "$container" curl -sS --max-time 5 -o /dev/null --interface "$trusted_proxy" \
     -H 'X-Forwarded-For: 198.51.100.7, 203.0.113.10' "http://$trusted_proxy:8080/?trusted-proxy"
 expect_client trusted-proxy 203.0.113.10
 
-# Any other sender keeps its own address whatever it forwards: the container network gateway,
 gateway=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$container")
 curl -sS --max-time 5 -o /dev/null -H 'X-Forwarded-For: 203.0.113.10' "http://127.0.0.1:$port/?untrusted-sender"
 expect_client untrusted-sender "$gateway"
 
-# a local process in web's own container,
 docker exec "$container" curl -sS --max-time 5 -o /dev/null \
     -H 'X-Forwarded-For: 203.0.113.10' "http://127.0.0.1:8080/?local-process"
 expect_client local-process 127.0.0.1
 
-# and another container on a network it shares with web.
 docker network create "$neighbour" >/dev/null
 docker network connect "$neighbour" "$container"
 docker run --detach --name "$neighbour" --network "$neighbour" --entrypoint sleep "$image" 60 >/dev/null

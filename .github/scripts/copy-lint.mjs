@@ -1,22 +1,7 @@
-/**
- * The copy checks both apps run (`docs/wording.md`).
- *
- * - copy/text: an ESLint rule over string literals, template literals and JSX text, so comments and
- *   identifiers never match. It refuses curly quotes, "..." in place of "…", "Please try again",
- *   "Unable to", and each avoided word in `TERMS`. A newly settled name goes here and in that file or
- *   `GLOSSARY.md` together.
- * - Run directly with file paths, it applies the same checks to whole files, such as the email
- *   templates no lint reads: `node .github/scripts/copy-lint.mjs <file>…`.
- *
- * Plain ESM with no dependencies: the web config imports it through `apps/web/eslint-rules/copy.js`
- * and the API config requires it. It lives under `.github/scripts/` so that a change to it runs both
- * apps' checks in CI.
- */
 
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-/** Each entry: what to refuse in UI text, and the word to use instead. */
 const TERMS = [
   { avoid: /\bsynchroni[sz]/i, use: "sync" },
   { avoid: /\bre-?authori[sz]/i, use: "reconnect" },
@@ -39,11 +24,9 @@ const TERMS = [
   },
 ];
 
-// JSX attributes whose value is an id, a key or a class, never text a person reads.
 const NON_TEXT_ATTRIBUTE =
   /^(?:id|key|className|htmlFor|href|to|name|type|role|data-.*|aria-(?:controls|labelledby|describedby|owns))$/;
 
-/** Whether a string node holds code-only text: an attribute id or a developer error. */
 function isCodeOnly(node) {
   const parent = node.parent;
   if (parent?.type === "JSXAttribute")

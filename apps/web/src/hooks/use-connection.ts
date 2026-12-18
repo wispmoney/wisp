@@ -12,14 +12,11 @@ export function useIsOnline() {
   return useSyncExternalStore(subscribe, getSnapshot);
 }
 
-/** Mount once, at the app root. */
 export function useConnection() {
   const isOnline = useIsOnline();
   useEffect(() => {
     if (isOnline) {
-      void completePendingLogout().catch(() => {
-        // Keep the pending marker; API calls cannot trust the old session until logout succeeds.
-      });
+      void completePendingLogout().catch(() => {});
       return;
     }
     const controller = new AbortController();

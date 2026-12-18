@@ -14,12 +14,6 @@ const emptySelection = (key: string): Selection => ({
   allMatching: false,
 });
 
-/**
- * Rows picked in a list for a bulk action. A plain toggle picks or drops one row and becomes the anchor; a range
- * (Shift-click) picks every row from the anchor to it, in list order. Only rows still listed count, and a new `key`
- * (other filters or order) starts over. `selectAllMatching` picks every row the list's filters match, including rows
- * not loaded yet; dropping any row goes back to the loaded rows.
- */
 export function useRowSelection(listedIds: readonly string[], key: string) {
   const [selection, setSelection] = useState<Selection>(() => emptySelection(key));
   const current = selection.key === key ? selection : emptySelection(key);

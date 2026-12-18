@@ -16,7 +16,6 @@ import {createBankingOwner} from '../../utils/banking-utils';
 const EXAMPLE_PAYEE = {description: 'Transfer to ALEX-SAM EXAMPLE', counterpartyName: null};
 const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Cafe'};
 
-/** A row automation has categorized, as sync leaves it: with an input hash. */
 function categorizedRow(bookingDate: string | null, amount: string, overrides: DeepPartial<BankTransaction> = {}) {
 	return bookedRow(bookingDate, amount, {...EXAMPLE_PAYEE, categoryInputHash: `hash-${randomUUID()}`, ...overrides});
 }
@@ -51,7 +50,6 @@ describe('Bank transaction category impact', () => {
 		const create = fixtures.createTransaction.bind(fixtures);
 		rows = {
 			corrected: await create(ownerAccount, categorizedRow('2026-09-10', '-10.00')),
-			// Pending: no booking date yet, but the newest by transaction date, so it is listed first.
 			pendingSibling: await create(
 				ownerAccount,
 				categorizedRow(null, '-9.00', {transactionDate: '2026-09-11', transactionStatus: 'PDNG'}),
@@ -88,7 +86,6 @@ describe('Bank transaction category impact', () => {
 					categorySource: null,
 				}),
 			),
-			// A manual choice that agrees with the correction, so the follow-up applies TRAVEL.
 			manual: await create(
 				ownerAccount,
 				categorizedRow('2026-09-06', '-14.00', {category: 'TRAVEL', categorySource: 'MANUAL'}),
@@ -97,7 +94,6 @@ describe('Bank transaction category impact', () => {
 				ownerAccount,
 				categorizedRow('2026-09-05', '-15.00', {category: 'TRAVEL', categorySource: 'HISTORY'}),
 			),
-			// The AI already chose the correction's category, so applying it would change nothing visible.
 			aiSameCategory: await create(
 				ownerAccount,
 				categorizedRow('2026-09-05', '-23.00', {category: 'TRAVEL', categorySource: 'AI'}),
@@ -195,7 +191,6 @@ describe('Bank transaction category impact', () => {
 	});
 
 	it('lists nothing when the correction would leave the owner without one consistent choice', async () => {
-		// The owner's other manual choice is TRAVEL, so SHOPPING makes them disagree; with AI off nothing is rechecked.
 		const response = await ownerAgent.get(impactPath('corrected', 'SHOPPING')).expect(200);
 
 		expect(response.body).toEqual({action: null, category: null, total: 0, transactions: []});
@@ -206,7 +201,6 @@ describe('Bank transaction category impact', () => {
 		['on an own transfer', 'ownTransfer', 'SHOPPING'],
 		['on a currency exchange', 'exchange', 'SHOPPING'],
 	])('does not count a correction %s as a choice', async (_, name, category) => {
-		// Only the owner's other choice, TRAVEL, is left, so the follow-up still applies TRAVEL.
 		const response = await ownerAgent.get(impactPath(name, category)).expect(200);
 
 		expect(response.body).toMatchObject({action: 'APPLY', category: 'TRAVEL'});
@@ -226,7 +220,6 @@ describe('Bank transaction category impact', () => {
 
 		expect(await reload('cafeCorrected')).toMatchObject({category: 'EATING_OUT', categorySource: 'MANUAL'});
 		expect(await reload('cafeSibling')).toMatchObject({category: 'SHOPPING', categorySource: 'AI'});
-		// Not remembered: the sibling is offered again next time.
 		const response = await ownerAgent.get(impactPath('cafeCorrected', 'EATING_OUT')).expect(200);
 		expect(response.body.transactions.map(({id}: {id: string}) => id)).toEqual([rows.cafeSibling.id]);
 	});
@@ -268,7 +261,6 @@ describe('Bank transaction category impact', () => {
 		const applied = await reload('aiSibling');
 		expect(applied).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY', categoryStatus: 'COMPLETED'});
 		expect(applied.categoryAppliedInputHash).toBe(applied.categoryInputHash);
-		// Eligible but left unticked.
 		expect(await reload('historySibling')).toMatchObject({category: 'EATING_OUT', categorySource: 'HISTORY'});
 		expect(await reload('failedSibling')).toMatchObject({category: null, categoryStatus: 'FAILED'});
 		expect(await reload('pendingSibling')).toMatchObject({category: 'SHOPPING', categorySource: 'AI'});

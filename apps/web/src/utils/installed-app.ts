@@ -29,10 +29,7 @@ let installedHere = false;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 
-/**
- * Keeps the browser's install event for Wisp's own Install buttons instead of the browser's banner. Called once at
- * start-up, because the event fires early and only once per page.
- */
+/** Called once at start-up, because the event fires early and only once per page. */
 export function keepInstallPrompt() {
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
