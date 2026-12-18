@@ -130,7 +130,7 @@ ruleTester.run('design/bans', design.rules.bans, {
       name: 'an outline for focus',
       code: `const a = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';`,
     },
-    {name: 'the named focus outline', code: `const a = 'focus-visible:focus-outline';`},
+    {name: 'the hit area and its focus ring', code: `const a = 'hit-area';`},
     {
       name: 'a ring marking a selected state',
       code: `const a = 'data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset';`,
@@ -221,7 +221,7 @@ ruleTester.run('design/values', design.rules.values, {
     },
     {
       name: 'design values behind variants and with an opacity',
-      code: `const a = 'hover:bg-row-hover wide:text-action/80 focus-visible:focus-outline';`,
+      code: `const a = 'hover:bg-row-hover wide:text-action/80 hit-area';`,
     },
     {name: 'layout and spacing', code: `const a = 'flex gap-3 px-edge min-h-row';`},
   ],

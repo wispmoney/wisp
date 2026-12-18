@@ -7,6 +7,7 @@ How frontend code is written: rules the code follows but does not state. What sc
 - Wisp owns every component and there is one per job. A screen that needs something new extends the component or adds a variant in its file, never a one-off override at the place of use. A change to a component applies to every screen that uses it.
 - Base UI supplies behaviour only: focus, dismissal, keyboard and positioning. Only Wisp's components import it, never a screen.
 - Every colour, size, space, corner, shadow and duration is a named value from `src/index.css`.
+- A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. Standalone text buttons pad 12 px each side inside an equal negative margin, so the label stays put.
 - A component arrives with all its states on the catalogue page and its expected measurements, in the same change.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - Until Base UI or a named value is in the code, the first change that needs it adds it.

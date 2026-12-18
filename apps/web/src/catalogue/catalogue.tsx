@@ -1,4 +1,5 @@
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   Inbox,
@@ -146,6 +147,25 @@ function ValueList({names}: {names: readonly string[]}) {
   );
 }
 
+function SaveDemo() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      data-sample='soft-demo'
+      variant='soft'
+      icon={<Check />}
+      busy={busy}
+      busyLabel='Saving…'
+      onClick={() => {
+        setBusy(true);
+        setTimeout(() => setBusy(false), 1500);
+      }}
+    >
+      Save
+    </Button>
+  );
+}
+
 function Colours() {
   const values = useRootValues(COLOUR_VALUES);
   return (
@@ -173,7 +193,7 @@ export function Catalogue() {
         <h1 className='font-display text-title'>Catalogue</h1>
         <a
           href={dark ? '?theme=light' : '?theme=dark'}
-          className='inline-flex min-h-link items-center text-link text-action focus-visible:focus-outline'
+          className='hit-area -mx-3 inline-flex min-h-link items-center rounded-focus px-3 text-link text-action'
         >
           {dark ? 'Light theme' : 'Dark theme'}
         </a>
@@ -264,8 +284,14 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Waiting'>
             <form>
-              <Button data-sample='primary-busy' type='submit' busy>
-                Saving…
+              <Button
+                data-sample='primary-busy'
+                type='submit'
+                icon={<Check />}
+                busy
+                busyLabel='Saving…'
+              >
+                Save
               </Button>
             </form>
           </Specimen>
@@ -310,6 +336,9 @@ export function Catalogue() {
             <Button disabled variant='soft'>
               1 – 18 Jun
             </Button>
+          </Specimen>
+          <Specimen state='Press to wait'>
+            <SaveDemo />
           </Specimen>
           <Specimen state='Waiting'>
             <Button data-sample='soft-busy' busy variant='soft'>

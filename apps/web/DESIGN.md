@@ -37,7 +37,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Corners are rounder on phones, where things are pressed by a thumb, and tighter on desktop.
 - Shadow belongs to what truly floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Layout changes once, at 1000 px. Target size follows the input device, so a wide touch screen still gets targets of at least 44 px.
+- Layout changes once, at 1000 px. Target size follows the input device: on a touch screen every control takes presses across at least 44 px while drawn at its usual size, and its focus ring traces the area that responds.
 
 ## Finding your way
 

@@ -219,10 +219,11 @@ export const TEXT_STYLES: Expectation[] = [
 ];
 
 const FOCUS = {
-  both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2, borderRadius: '8px'},
-  wide: {outlineOffset: 1, borderRadius: '6px'},
+  both: {outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2},
+  wide: {outlineOffset: 1},
   ...paint('outlineColor', ACTION),
 };
+const OWN_CORNER = {both: {borderRadius: '999px'}, wide: {borderRadius: '8px'}};
 const PRESS = {both: {scale: '0.97', opacity: '1'}, wide: {scale: '1', opacity: '0.8'}};
 
 export const COMPONENTS: Record<string, Expectation[]> = {
@@ -236,7 +237,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'primary-hover', both: {filter: 'brightness(0.93)'}},
     {sample: 'primary-press', ...PRESS},
     {sample: 'primary-disabled', both: {opacity: '0.5'}},
-    {sample: 'primary-focus', ...FOCUS},
+    {
+      sample: 'primary-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
     {sample: 'primary-busy-press', both: {scale: 'none', opacity: '1'}},
     {sample: 'primary-busy', part: 'svg', both: {width: 18, height: 18}},
   ],
@@ -260,7 +267,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       darkWide: {color: ACTION.darkWide},
     },
     {sample: 'soft', part: 'svg', both: {width: 14, height: 14}, wide: {width: 15, height: 15}},
-    {sample: 'soft-focus', ...FOCUS},
+    {
+      sample: 'soft-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
     {sample: 'soft-press', ...PRESS},
     {
       sample: 'soft-busy',
@@ -272,13 +285,26 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Text button': [
     {
       sample: 'text',
-      both: {height: 44, columnGap: 4, fontSize: 14.8, textDecorationLine: 'none'},
+      both: {
+        height: 44,
+        columnGap: 4,
+        paddingLeft: 12,
+        marginRight: -12,
+        fontSize: 14.8,
+        textDecorationLine: 'none',
+      },
       wide: {height: 34, columnGap: 6, fontSize: 13.84},
       ...paint('color', ACTION),
     },
     {sample: 'text-hover', both: {textDecorationLine: 'underline'}},
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
-    {sample: 'text-focus', ...FOCUS},
+    {
+      sample: 'text-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '8px'},
+      wide: {...FOCUS.wide, borderRadius: '6px'},
+    },
     {sample: 'text-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
   ],
   'Icon button': [
@@ -298,7 +324,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'icon', part: 'svg', both: {width: 21, height: 21}, wide: {width: 18, height: 18}},
     {sample: 'icon-hover', ...paint('backgroundColor', ROW_HOVER)},
-    {sample: 'icon-focus', ...FOCUS},
+    {
+      sample: 'icon-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
     {sample: 'icon-press', ...PRESS},
   ],
   Badge: [
@@ -331,7 +363,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Row: [
     {
       sample: 'row',
-      both: {height: 64, borderRadius: '11px', columnGap: 12, fontSize: 15.36},
+      both: {height: 64, columnGap: 12, fontSize: 15.36},
       wide: {height: 51, columnGap: 11, fontSize: 13.76},
       ...paints(paint('color', INK), {
         light: {backgroundColor: 'transparent'},
@@ -355,22 +387,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {fontSize: 13.76},
       ...paint('color', INK),
     },
-    {sample: 'row-hover', ...paint('backgroundColor', ROW_HOVER)},
-    {
-      sample: 'row-focus',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '11px'},
-      wide: {...FOCUS.wide, borderRadius: '11px'},
-    },
+    {sample: 'row-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
     {
       sample: 'row',
       part: ':scope > span:first-child > span:not([aria-hidden])',
       both: {height: 39.94},
       wide: {height: 37.89},
     },
-    {sample: 'row-press', ...paint('backgroundColor', ROW_SELECTED)},
-    {sample: 'row-selected', ...paint('backgroundColor', ROW_SELECTED)},
-    {sample: 'row-selected-hover', ...paint('backgroundColor', COLOURS['row-selected-hover'])},
+    {sample: 'row-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {sample: 'row-selected', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {
+      sample: 'row-selected-hover',
+      part: '::before',
+      ...paint('backgroundColor', COLOURS['row-selected-hover']),
+    },
     {sample: 'row-incoming', part: ':scope > span:last-child', ...paint('color', COLOURS.positive)},
     {sample: 'row-long', both: {height: 64}, wide: {height: 51}},
     {
@@ -429,3 +459,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
 };
+
+/** Pairs of samples whose focus ring must trace the area a hover or press fills: same box, same corner. */
+/** A row's hover and press fill reaches past its box on both sides, with the row corner. */
+export const ROW_FILL = {left: -6, right: -6, top: 0, bottom: 0, corner: '11px'};
+
+export const RING_TRACES_FILL: [fill: string, ring: string][] = [
+  ['row-hover', 'row-focus'],
+  ['row-press', 'row-focus'],
+  ['icon-hover', 'icon-focus'],
+  ['primary', 'primary-focus'],
+  ['soft', 'soft-focus'],
+];
+
+/** What a control draws from 1000 px, which a touch screen keeps while its hit area grows to 44 px. */
+export const DRAWN_FROM_WIDE: Record<string, number> = {primary: 40, soft: 36, icon: 36, text: 34};

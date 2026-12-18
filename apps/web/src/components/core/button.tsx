@@ -5,17 +5,17 @@ import {cn} from '@/utils/cn';
 
 const VARIANTS = {
   primary: cn(
-    'flex min-h-input w-full justify-center gap-2.5 rounded-action bg-action px-4 text-button text-on-action',
-    'hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
+    'flex min-h-input w-full justify-center gap-2.5 rounded-action bg-action px-4 text-center text-button text-on-action',
+    'enabled:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
   ),
   soft: cn(
     'min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
-    'wide:border wide:border-rule wide:bg-paper wide:hover:text-action',
+    'wide:border wide:border-rule wide:bg-paper wide:enabled:hover:text-action',
     'disabled:opacity-50 [&_svg]:size-soft-glyph',
   ),
   text: cn(
-    'min-h-link gap-link-gap text-link text-action',
-    'underline-offset-3 hover:underline disabled:text-ink-quiet [&_svg]:size-4',
+    '-mx-3 min-h-link gap-link-gap rounded-focus px-3 text-link text-action',
+    'underline-offset-3 enabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
   ),
 } as const;
 
@@ -26,22 +26,27 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon?: ReactNode;
   trailingIcon?: ReactNode;
   busy?: boolean;
+  /** Shown instead of the label while `busy`; the button keeps the width of the wider of the two. */
+  busyLabel?: ReactNode;
   children: ReactNode;
 };
 
 const ignore = (event: MouseEvent<HTMLButtonElement>) => event.preventDefault();
+const STACKED = 'col-start-1 row-start-1';
 
 export function Button({
   variant = 'primary',
   icon,
   trailingIcon,
   busy = false,
+  busyLabel,
   className,
   children,
   onClick,
   type = 'button',
   ...props
 }: ButtonProps) {
+  const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
   return (
     <button
       type={type}
@@ -49,15 +54,32 @@ export function Button({
       aria-disabled={busy || undefined}
       onClick={busy ? ignore : onClick}
       className={cn(
-        'inline-flex items-center font-text transition-[background-color,color,scale,opacity,filter] duration-press',
-        'press focus-visible:rounded-focus focus-visible:focus-outline [&_svg]:shrink-0 [&_svg]:icon-stroke',
+        'inline-flex cursor-pointer items-center font-text disabled:cursor-default aria-disabled:cursor-default',
+        'transition-[background-color,color,scale,opacity,filter] duration-press',
+        'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke',
         VARIANTS[variant],
         className,
       )}
       {...props}
     >
-      {busy ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : icon}
-      {children}
+      {busy && icon ? spinner : icon}
+      <span className='grid min-w-0 place-items-center'>
+        <span
+          aria-hidden={(busy && busyLabel !== undefined) || undefined}
+          className={cn(STACKED, busy && (busyLabel !== undefined || !icon) && 'opacity-0')}
+        >
+          {children}
+        </span>
+        {busyLabel !== undefined && (
+          <span
+            aria-hidden={!busy || undefined}
+            className={cn(STACKED, !(busy && icon) && 'opacity-0')}
+          >
+            {busyLabel}
+          </span>
+        )}
+        {busy && !icon && <span className={STACKED}>{spinner}</span>}
+      </span>
       {trailingIcon}
     </button>
   );

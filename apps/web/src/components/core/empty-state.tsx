@@ -13,8 +13,10 @@ export function EmptyState({icon, title, detail, action}: EmptyStateProps) {
       <span aria-hidden className='mb-3.75 text-action [&_svg]:size-6 [&_svg]:icon-stroke'>
         {icon}
       </span>
-      <h2 className='pt-display-top font-display text-subheading wrap-anywhere'>{title}</h2>
-      {detail && <p className='my-2.5 wrap-anywhere text-ink-quiet'>{detail}</p>}
+      <h2 className='pt-display-top font-display text-subheading text-balance wrap-anywhere'>
+        {title}
+      </h2>
+      {detail && <p className='my-2.5 text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>}
       {action}
     </div>
   );

@@ -317,6 +317,7 @@
   --spacing-glyph: 21px;
   --spacing-soft-glyph: 14px;
   --spacing-focus-offset: 2px;
+  --spacing-touch: 44px;
   --spacing-bone-strip: 42px;
   --spacing-bone-mark: 38px;
 
@@ -346,14 +347,31 @@
   }
 }
 
-@utility focus-outline {
-  outline: var(--focus-width) solid var(--color-action);
-  outline-offset: var(--spacing-focus-offset);
-}
-
 @utility mark-tone {
   background-color: color-mix(in srgb, var(--tone) 12%, var(--color-paper));
   color: color-mix(in srgb, var(--tone) 70%, var(--color-ink));
+}
+
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  @media (pointer: coarse) {
+    &::after {
+      inset: min(0px, (100% - var(--spacing-touch)) / 2);
+    }
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:focus-visible::after {
+    outline: var(--focus-width) solid var(--color-action);
+    outline-offset: var(--spacing-focus-offset);
+  }
 }
 
 @utility press {
@@ -385,13 +403,24 @@
 }
 
 @utility row-surface {
-  border-radius: var(--radius-row);
-  background-color: var(--row-fill, transparent);
-  box-shadow:
-    calc(var(--spacing) * -1.5) 0 var(--row-fill, transparent),
-    calc(var(--spacing) * 1.5) 0 var(--row-fill, transparent);
-  transition-property: background-color, box-shadow;
-  transition-duration: var(--transition-duration-press);
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--spacing) * -1.5);
+    z-index: -1;
+    border-radius: var(--radius-row);
+    background-color: var(--row-fill, transparent);
+    transition: background-color var(--transition-duration-press);
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &:focus-visible::before {
+    outline: var(--focus-width) solid var(--color-action);
+    outline-offset: var(--spacing-focus-offset);
+  }
   &:active,
   &[aria-current='true'] {
     --row-fill: var(--color-row-selected);
@@ -1256,13 +1285,6 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
   @media (width >= 1000px) and (width < 1211px) {
     :root {
       --spacing-edge: 27px;
-    }
-  }
-  @media (pointer: coarse) {
-    :root {
-      --spacing-control: 44px;
-      --spacing-link: 44px;
-      --spacing-input: 48px;
     }
   }
   .dark {

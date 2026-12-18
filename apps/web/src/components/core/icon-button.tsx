@@ -13,9 +13,9 @@ export function IconButton({label, icon, className, type = 'button', ...props}: 
       type={type}
       aria-label={label}
       className={cn(
-        'inline-grid size-control shrink-0 place-items-center rounded-round text-ink',
+        'inline-grid size-control shrink-0 cursor-pointer place-items-center rounded-round text-ink disabled:cursor-default',
         'transition-[background-color,scale,opacity] duration-press',
-        'press hover:bg-row-hover focus-visible:rounded-focus focus-visible:focus-outline disabled:opacity-50',
+        'hit-area press enabled:hover:bg-row-hover disabled:opacity-50',
         '[&_svg]:size-glyph [&_svg]:icon-stroke',
         className,
       )}

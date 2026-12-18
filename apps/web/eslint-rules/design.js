@@ -275,7 +275,7 @@ const bans = {
     schema: [],
     messages: {
       focusRing:
-        "Focus ring '{{value}}': mark focus with the named outline (`focus-visible:focus-outline`).",
+        "Focus ring '{{value}}': mark focus with `hit-area`, which rings the area that responds.",
       destructiveText:
         "Text colour '{{value}}' on a destructive fill: keep the variant's own label colour.",
       blur: "Backdrop blur '{{value}}': surfaces are flat tonal layers.",

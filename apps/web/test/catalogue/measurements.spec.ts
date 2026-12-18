@@ -4,9 +4,12 @@ import {expectAccessible} from '../utils/accessibility';
 import {
   COLOURS,
   COMPONENTS,
+  DRAWN_FROM_WIDE,
   type Expectation,
   type Measured,
   type Painted,
+  RING_TRACES_FILL,
+  ROW_FILL,
   TEXT_STYLES,
 } from './expected';
 
@@ -42,9 +45,10 @@ async function read(page: Page, {sample, part}: Expectation, properties: string[
   await expect(sampleBox).toBeVisible();
   return sampleBox.evaluate(
     (element, [part, properties]) => {
-      const target = part ? element.querySelector(part) : element;
+      const pseudo = part === '::before' || part === '::after' ? part : null;
+      const target = part && !pseudo ? element.querySelector(part) : element;
       if (!target) return null;
-      const style = getComputedStyle(target);
+      const style = getComputedStyle(target, pseudo);
       const box = target.getBoundingClientRect();
       const values: Record<string, string> = {
         width: String(box.width),
@@ -59,6 +63,33 @@ async function read(page: Page, {sample, part}: Expectation, properties: string[
     },
     [part ?? '', properties] as const,
   );
+}
+
+type Area = {left: number; right: number; top: number; bottom: number; corner: string};
+
+/** Where a sample paints its fill (`kind` 'fill') or its focus ring ('ring'), on itself or on its ::before. */
+async function paintedArea(page: Page, sample: string, kind: 'fill' | 'ring') {
+  return page.locator(`[data-sample="${sample}"]`).evaluate((host, kind): Area | null => {
+    for (const pseudo of [null, '::before', '::after']) {
+      const style = getComputedStyle(host, pseudo);
+      if (pseudo && style.content === 'none') continue;
+      const painted =
+        kind === 'ring'
+          ? style.outlineStyle !== 'none'
+          : style.backgroundColor !== 'rgba(0, 0, 0, 0)';
+      if (!painted) continue;
+      const inset = (side: 'left' | 'right' | 'top' | 'bottom') =>
+        pseudo ? parseFloat(style[side]) : 0;
+      return {
+        left: inset('left'),
+        right: inset('right'),
+        top: inset('top'),
+        bottom: inset('bottom'),
+        corner: style.borderTopLeftRadius,
+      };
+    }
+    return null;
+  }, kind);
 }
 
 async function expectDrawn(page: Page, expected: Expectation, width: Width, theme: Theme) {
@@ -117,6 +148,16 @@ for (const theme of THEMES) {
         });
       }
 
+      test('every focus ring traces the area its hover or press fills', async ({page}) => {
+        expect(await paintedArea(page, 'row-hover', 'fill')).toEqual(ROW_FILL);
+        for (const [fill, ring] of RING_TRACES_FILL) {
+          const filled = await paintedArea(page, fill, 'fill');
+          const ringed = await paintedArea(page, ring, 'ring');
+          expect(filled, `${fill} fills an area`).not.toBeNull();
+          expect(ringed, `${ring} draws a ring around ${JSON.stringify(filled)}`).toEqual(filled);
+        }
+      });
+
       test('meets WCAG 2.2 AA', async ({page}) => {
         await expectAccessible(page);
       });
@@ -157,6 +198,22 @@ test('a waiting button keeps focus, says it is busy and ignores presses', async 
   await expect(page.locator('body')).not.toHaveAttribute('data-submitted');
 });
 
+test('a button keeps its place and size while it waits', async ({page}) => {
+  await page.goto('/catalogue.html');
+  const save = page.locator('[data-sample="soft-demo"]');
+  const size = async () => {
+    const box = (await save.boundingBox())!;
+    return {width: box.width, height: box.height};
+  };
+  const before = await size();
+  await save.click();
+  await expect(save).toHaveAttribute('aria-busy', 'true');
+  await expect(save).toHaveAccessibleName('Saving…');
+  expect(await size()).toEqual(before);
+  await expect(save).not.toHaveAttribute('aria-busy');
+  await expect(save).toHaveAccessibleName('Save');
+});
+
 test.describe('a total where the currency follows the number', () => {
   test.use({locale: 'de-DE'});
 
@@ -167,3 +224,94 @@ test.describe('a total where the currency follows the number', () => {
     await expect(total.locator('span')).toHaveText(',13');
   });
 });
+
+type Hit = {
+  name: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  /** Drawn mid-press, shrunk for the moment of the press. */
+  pressed: boolean;
+  clippedBy?: string;
+};
+
+/** Every control's hit area: its box joined with any positioned ::before or ::after, which take presses too. */
+async function hitAreas(page: Page) {
+  return page.locator('button, a').evaluateAll((controls) =>
+    controls.map((control): Hit => {
+      const box = control.getBoundingClientRect();
+      const hit = {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
+      for (const pseudo of ['::before', '::after']) {
+        const style = getComputedStyle(control, pseudo);
+        if (style.content === 'none' || style.position !== 'absolute') continue;
+        hit.left = Math.min(hit.left, box.left + parseFloat(style.left));
+        hit.right = Math.max(hit.right, box.right - parseFloat(style.right));
+        hit.top = Math.min(hit.top, box.top + parseFloat(style.top));
+        hit.bottom = Math.max(hit.bottom, box.bottom - parseFloat(style.bottom));
+      }
+      let clippedBy: string | undefined;
+      if (hit.left < 0 || hit.right > document.documentElement.clientWidth)
+        clippedBy = 'the screen';
+      for (
+        let parent = control.parentElement;
+        parent && !clippedBy;
+        parent = parent.parentElement
+      ) {
+        const {overflowX, overflowY} = getComputedStyle(parent);
+        if (overflowX === 'visible' && overflowY === 'visible') continue;
+        const edge = parent.getBoundingClientRect();
+        if (
+          hit.left < edge.left ||
+          hit.right > edge.right ||
+          hit.top < edge.top ||
+          hit.bottom > edge.bottom
+        )
+          clippedBy = parent.tagName;
+      }
+      const name =
+        control.dataset.sample ??
+        control.getAttribute('aria-label') ??
+        control.textContent?.trim().slice(0, 30) ??
+        '';
+      return {name, ...hit, pressed: control.matches('[data-force~="press"]'), clippedBy};
+    }),
+  );
+}
+
+const overlaps = (a: Hit, b: Hit) =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+
+for (const width of [320, 390, 1280]) {
+  test.describe(`catalogue on a touch screen ${width}px wide`, () => {
+    test.use({viewport: {width, height: 900}, hasTouch: true, isMobile: true});
+
+    test('every control takes presses across 44 px, without overlap or clipping', async ({
+      page,
+    }) => {
+      await page.goto('/catalogue.html');
+      const hits = await hitAreas(page);
+      expect(hits.length).toBeGreaterThan(40);
+      const small = hits.filter(
+        (hit) => !hit.pressed && (hit.right - hit.left < 44 || hit.bottom - hit.top < 44),
+      );
+      expect(small.map((hit) => hit.name)).toEqual([]);
+      expect(
+        hits.filter((hit) => hit.clippedBy).map((hit) => `${hit.name} by ${hit.clippedBy}`),
+      ).toEqual([]);
+      const crossing = hits.flatMap((hit, i) =>
+        hits
+          .slice(i + 1)
+          .filter((other) => overlaps(hit, other))
+          .map((other) => `${hit.name} × ${other.name}`),
+      );
+      expect(crossing).toEqual([]);
+      if (width < 1000) return;
+      for (const [sample, height] of Object.entries(DRAWN_FROM_WIDE)) {
+        const box = (await page.locator(`[data-sample="${sample}"]`).boundingBox())!;
+        expect(box.height, `${sample} draws ${height} px`).toBeCloseTo(height, 1);
+      }
+    });
+  });
+}
