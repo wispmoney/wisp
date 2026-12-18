@@ -22,7 +22,6 @@ import type {NormalizedRow} from './parsers/parse-result';
 
 @Injectable()
 export class ImportedRowRecordsService implements ImportedRowRecords {
-	// Registered as the provider is made, before any lifecycle hook starts the queue workers whose syncs use it.
 	constructor(registry: ImportedRowRecordsRegistry) {
 		registry.register(this);
 	}
@@ -144,7 +143,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			);
 		}
 
-		// Open questions go with their rows; answered ones stop pointing at a row that is gone.
 		const ids = removed.map(({row}) => row.id);
 		const [closed]: [Array<{importId: string}>, number] = await manager.query(
 			`DELETE FROM "bank_import_doubtful_rows" doubtful
@@ -185,7 +183,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<StatementClosingBalance | null> {
-		// Joined through the account's own connection, so only its owner's imports count.
 		const [statement]: StatementClosingBalance[] = await manager.query(
 			`SELECT closing->>'date' AS "date", closing->>'amount' AS "amount"
 			FROM "bank_accounts" bank_account
@@ -201,7 +198,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	}
 
 	async findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]> {
-		// Joined through each account's own connection, so only the owner's accounts that still exist count.
 		return manager.query(
 			`SELECT bank_account."id" AS "bankAccountId",
 				to_char(
@@ -219,8 +215,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				AND connection."accountId" = $1
 			LEFT JOIN LATERAL jsonb_array_elements(bank_import."statementGaps") gap
 				ON gap->>'bankAccountId' = written."id"::text
-			-- An import recorded before last days were kept takes its own last day for each account; one that kept them
-			-- gives an account without a dated row none.
 			LEFT JOIN LATERAL (
 				SELECT day->>'date' AS "date" FROM jsonb_array_elements(bank_import."accountLastDays") day
 				WHERE day->>'bankAccountId' = written."id"::text
@@ -269,7 +263,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				)`,
 			[bankAccountId, ownerId],
 		);
-		// An open row of the account leaves its import's counts as it goes with the account.
 		await manager.query(
 			`UPDATE "bank_imports" bank_import SET
 				"rowsDoubtful" = GREATEST(0, bank_import."rowsDoubtful" - open."doubtful"),
@@ -376,8 +369,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 						bankAccountId: renamed(gap.bankAccountId),
 					})),
 					accountLastDays: [...lastDays].map(([bankAccountId, date]) => ({bankAccountId, date})),
-					// Filed under the synced connection, whose removal would take it along, only once it holds no other
-					// imported-files account's rows: those keep their undo, closing balance and covered days.
 					...(record.bankConnection?.provider === BANK_CONNECTION_PROVIDERS.FILE && !stillFiled.has(record.id)
 						? {bankConnectionId: to.connectionId}
 						: {}),
@@ -413,7 +404,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	}
 }
 
-/** The imported row as a statement row, the shape a question shows; amounts keep at least two decimals. */
 function toImportedRowSnapshot(transaction: BankTransaction): NormalizedRow {
 	const decimal = (value: string | null) => value?.replace(/^(-?\d+\.\d{2}\d*?)0+$/, '$1') ?? null;
 	return {
@@ -435,7 +425,6 @@ function toImportedRowSnapshot(transaction: BankTransaction): NormalizedRow {
 	};
 }
 
-/** Of these imports, the ones naming, or holding rows of, an imported-files account other than `except`. */
 async function findImportsWithOtherFileAccounts(
 	manager: EntityManager,
 	ownerId: Account['id'],
