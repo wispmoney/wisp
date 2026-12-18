@@ -1,6 +1,6 @@
 import {Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res, UseGuards} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
-import type {Account as AccountResponse, MessageResponse, Session} from '@wisp/contracts';
+import type {Account as AccountResponse, MessageResponse, PendingEmailChange, Session} from '@wisp/contracts';
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
@@ -93,6 +93,18 @@ export class AuthController {
 			dto.currentPassword,
 			dto.twoFactorCode,
 		);
+	}
+
+	@Get('change-email')
+	findPendingEmailChange(@CurrentAccount() account: Account): Promise<PendingEmailChange> {
+		return this.emailVerifierService.findPendingEmailChange(account.id);
+	}
+
+	@Delete('change-email')
+	@HttpCode(204)
+	@Throttle({default: {limit: 6, ttl: minutes(1)}})
+	async cancelEmailChange(@CurrentAccount() account: Account): Promise<void> {
+		await this.emailVerifierService.cancelEmailChange(account.id);
 	}
 
 	@Post('change-email/verify')

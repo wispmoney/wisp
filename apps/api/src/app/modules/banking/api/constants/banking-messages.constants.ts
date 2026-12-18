@@ -4,6 +4,7 @@ import {
 	type BalanceTrendInterval,
 	CASH_FLOW_INTERVALS,
 	MAX_RANGE_PERIODS,
+	RECURRING_EXPECTED_MAX_DAYS,
 } from '@wisp/contracts';
 
 const RANGE_UNITS: Record<BalanceTrendInterval, string> = {day: 'days', week: 'weeks', month: 'months', year: 'years'};
@@ -71,5 +72,6 @@ export const MERCHANT_RANKING_FUTURE_PERIOD = "The ranked period can't start aft
 export const TAG_NOT_FOUND = 'Tag not found.';
 export const TAG_NAME_TAKEN = 'You already have a tag with this name.';
 export const TAG_MERGE_SAME = 'Choose another tag to merge into.';
+export const RECURRING_EXPECTED_RANGE = `The range must run forward and cover at most ${RECURRING_EXPECTED_MAX_DAYS} days.`;
 export const RECURRING_CHANGES_FUTURE_MONTH = "The month can't start after the given date.";
 export const ONE_OFF_PURCHASES_FUTURE_PERIOD = "The period can't start after the given date.";

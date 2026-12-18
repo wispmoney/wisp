@@ -90,6 +90,7 @@ describe('Import reminders', () => {
 				outOfDate: false,
 				day: null,
 				paused: false,
+				nextEmailDate: null,
 			},
 			expect.objectContaining({bankAccountId: owner.second, outOfDate: false, day: null}),
 		]);
@@ -104,7 +105,12 @@ describe('Import reminders', () => {
 			await owner.agent.put(`/import-reminders/${owner.first}`).send({day}).expect(400);
 		}
 		const saved = await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 28}).expect(200);
-		expect(saved.body).toMatchObject({bankAccountId: owner.first, day: 28, paused: false});
+		expect(saved.body).toMatchObject({
+			bankAccountId: owner.first,
+			day: 28,
+			paused: false,
+			nextEmailDate: '2027-02-28',
+		});
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 28});
 		expect(await reminderOf(owner.agent, owner.second)).toMatchObject({day: null});
 
@@ -117,10 +123,13 @@ describe('Import reminders', () => {
 		const owner = await ownerWithTwoAccounts();
 		const email = owner.credentials.email;
 		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
+		const nextEmailDate = async () => (await reminderOf(owner.agent, owner.first)).nextEmailDate;
 
 		expect(await runAt(at('2027-02-04'), email)).toHaveLength(0);
+		expect(await nextEmailDate()).toBe('2027-02-05');
 		// 07:00 on the owner's clock: it waits for the morning.
 		expect(await runAt(new Date('2027-02-05T06:00:00Z'), email)).toHaveLength(0);
+		expect(await nextEmailDate()).toBe('2027-02-05');
 		const [first] = await runAt(at('2027-02-05'), email);
 		expect(first).toBeDefined();
 		const message = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
@@ -131,9 +140,12 @@ describe('Import reminders', () => {
 		expect(message?.Text).toMatch(new RegExp(`${webOrigin()}/reminder-off#[A-Za-z0-9_-]{43}`));
 		// The job runs every hour: one email a day.
 		expect(await runAt(new Date('2027-02-05T15:00:00Z'), email)).toHaveLength(1);
+		expect(await nextEmailDate()).toBe('2027-03-05');
+		now.mockReturnValue(at('2027-02-06'));
+		expect(await nextEmailDate()).toBe('2027-03-05');
 
 		expect(await runAt(at('2027-03-05'), email)).toHaveLength(2);
-		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true});
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true, nextEmailDate: null});
 		expect(await runAt(at('2027-04-05'), email)).toHaveLength(2);
 		// The shared day moves for a stopped reminder too, which stays stopped.
 		const moved = await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 6}).expect(200);
@@ -142,7 +154,12 @@ describe('Import reminders', () => {
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true});
 
 		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-04-20', 'Example Market'), at('2027-04-22'));
-		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: false});
+		now.mockReturnValue(at('2027-04-22'));
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({
+			day: 5,
+			paused: false,
+			nextEmailDate: '2027-06-05',
+		});
 		// 13 days after that import the day passes without an email, and it counts toward nothing.
 		expect(await runAt(at('2027-05-05'), email)).toHaveLength(2);
 		expect(await runAt(at('2027-06-05'), email)).toHaveLength(3);

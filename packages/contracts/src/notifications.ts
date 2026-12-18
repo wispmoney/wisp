@@ -46,6 +46,11 @@ export type ImportReminder = {
 	day: number | null;
 	/** The reminder is on, but stopped after `IMPORT_REMINDERS_UNANSWERED_LIMIT` emails with no import in between. */
 	paused: boolean;
+	/**
+	 * `YYYY-MM-DD` on the owner's clock: the next reminder day its email can go out, today included until it has. A day
+	 * within 14 days after the newest import is passed over. Null while the reminder is off or stopped.
+	 */
+	nextEmailDate: string | null;
 };
 
 /** `GET /import-reminders`: the owner's shown imported-files accounts, oldest first. */

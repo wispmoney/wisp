@@ -1,3 +1,5 @@
+import type {PendingEmailChange} from '@wisp/contracts';
+import ms from 'ms';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
@@ -210,6 +212,10 @@ describe('AuthController - Change email', () => {
 			expect(meResponse.body.email).toBe(email);
 		}
 
+		async function pendingChange(person: TestAgent) {
+			return ((await person.get('/auth/change-email').expect(200)).body as PendingEmailChange).pending;
+		}
+
 		it('should change the email with a valid token and end the reset link sent to the old address', async () => {
 			const previousEmail = accountEmail;
 			await request(httpServer)
@@ -220,11 +226,18 @@ describe('AuthController - Change email', () => {
 			const resetToken = await EmailUtils.getToken(previousEmail, mailpitApiUrl);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 
+			const pending = await pendingChange(agent);
+			expect(pending).toEqual({email: newEmailAddress, expiresAt: expect.any(String)});
+			const expiresIn = Date.parse(pending!.expiresAt) - Date.now();
+			expect(expiresIn).toBeGreaterThan(0);
+			expect(expiresIn).toBeLessThanOrEqual(ms(emailVerificationExpiration as ms.StringValue));
+
 			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
 			expect(response.body.message).toBe(EMAIL_CHANGE_SUCCESS);
 
 			await expectAccountEmail(newEmailAddress);
 			accountEmail = newEmailAddress;
+			expect(await pendingChange(agent)).toBeNull();
 			const resetResponse = await request(httpServer)
 				.post('/auth/reset-password/verify')
 				.set('Origin', webOrigin)
@@ -340,6 +353,21 @@ describe('AuthController - Change email', () => {
 				accountEmail = newEmailAddress;
 			},
 		);
+
+		it('cancels a change waiting for confirmation, shown only to its owner: its link stops working and the address stays', async () => {
+			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			expect(await pendingChange(otherAccount.agent)).toBeNull();
+			await otherAccount.agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
+			expect(await pendingChange(agent)).toMatchObject({email: newEmailAddress});
+
+			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
+
+			expect(await pendingChange(agent)).toBeNull();
+			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
+			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			await expectAccountEmail(accountEmail);
+			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
+		});
 
 		it('should fail with 400 Bad Request for an invalid token', async () => {
 			const response = await verifyChange(agent, {token: randomUUID(), email: newEmailAddress}).expect(400);

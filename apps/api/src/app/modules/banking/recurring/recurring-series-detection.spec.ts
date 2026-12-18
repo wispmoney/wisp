@@ -4,6 +4,7 @@ import {
 	atDate,
 	detectRecurringSeries,
 	detectUndatedRecurringSeries,
+	expectedDatesThrough,
 	paymentMonth,
 	seriesFrom,
 } from './recurring-series-detection';
@@ -148,6 +149,23 @@ describe('paymentMonth', () => {
 		expect(paymentMonth({cadence: 'WEEKLY', anchorDay: null, nextExpectedDate: '2026-12-01'}, '2026-11-30')).toBe(
 			'2026-11',
 		);
+	});
+});
+
+describe('expectedDatesThrough', () => {
+	it('expects a month-end bill on each month’s last day after a short month, and a weekly one every seven days', () => {
+		const [monthEnd] = detectUndatedRecurringSeries(
+			['2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31'].map((date) =>
+				payment(date, '10.00'),
+			),
+		);
+		expect(monthEnd).toMatchObject({anchorDay: 31, nextExpectedDate: '2027-02-28'});
+		expect(expectedDatesThrough(monthEnd, '2027-04-30')).toEqual(['2027-02-28', '2027-03-31', '2027-04-30']);
+
+		const [weekly] = detectUndatedRecurringSeries(
+			['2027-01-07', '2027-01-14', '2027-01-21', '2027-01-28'].map((date) => payment(date, '5.00')),
+		);
+		expect(expectedDatesThrough(weekly, '2027-02-18')).toEqual(['2027-02-04', '2027-02-11', '2027-02-18']);
 	});
 });
 

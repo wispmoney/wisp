@@ -7,6 +7,7 @@ import {
 	type BankTransactionCashFlow,
 	type BankTransactionCashFlowPeriod,
 	type BankTransactionCategoryFilterValue,
+	type BankTransactionCounts,
 	type BankTransactionDayTotals,
 	type BankTransactionReviewCounts,
 	type BankTransactionSummary,
@@ -78,8 +79,10 @@ import {
 	SQL_CATEGORIZATION_FAILED,
 	SQL_CATEGORIZING,
 	SQL_CATEGORY_KEY,
+	SQL_HIDDEN_ACCOUNT,
 	SQL_INCOME,
 	SQL_MISSING_BASE_AMOUNT,
+	SQL_NO_USABLE_CATEGORY,
 	SQL_OWN_TRANSFER_DEBIT,
 	SQL_PERIOD_START,
 	SQL_SPENDING,
@@ -760,6 +763,29 @@ export class BankTransactionSummaryService {
 			)
 			.getRawOne<BankTransactionReviewCounts>();
 		return counts!;
+	}
+
+	async getCounts(accountId: Account['id']): Promise<BankTransactionCounts> {
+		const category = `CASE WHEN ${SQL_NO_USABLE_CATEGORY} THEN '${BANK_TRANSACTION_UNCATEGORIZED}' ELSE "transaction"."category" END`;
+		const shown = () =>
+			createOwnerScopedQuery(this.bankTransactionRepository, accountId).andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
+		const [categories, tags] = await Promise.all([
+			shown()
+				.select(category, 'category')
+				.addSelect('COUNT(*)::int', 'transactionCount')
+				.andWhere(`(${SQL_NO_USABLE_CATEGORY} OR "transaction"."category" IS NOT NULL)`)
+				.groupBy(category)
+				.orderBy(category)
+				.getRawMany<BankTransactionCounts['categories'][number]>(),
+			shown()
+				.innerJoin('bank_transaction_tags', 'tagged', 'tagged."transactionId" = "transaction"."id"')
+				.select('tagged."tagId"', 'tagId')
+				.addSelect('COUNT(*)::int', 'transactionCount')
+				.groupBy('tagged."tagId"')
+				.orderBy('tagged."tagId"')
+				.getRawMany<BankTransactionCounts['tags'][number]>(),
+		]);
+		return {categories, tags};
 	}
 
 	/** Spending and income with a base amount, on the same filters a drill link sends, so every number reconciles with the list. */

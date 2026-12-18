@@ -35,6 +35,8 @@ type ReminderRow = {
 	day: number | null;
 	unanswered: number;
 	lastImportedAt: Date | null;
+	sentAt: Date | null;
+	timeZone: string;
 };
 
 type DueRow = {
@@ -70,6 +72,31 @@ function accountName(row: DueRow): string {
 	const digits = (row.maskedIdentifier ?? row.iban ?? named ?? '').replace(/[^0-9A-Za-z]/g, '').slice(-4);
 	if (digits) return `Bank account ••${digits}`;
 	return 'your imported account';
+}
+
+/**
+ * The first reminder day from today on the owner's clock on which `sendDue` emails: not one it already emailed on, nor
+ * one before the recent-import pause ends. Days run from 1 to 28, so every month has one.
+ */
+function nextEmailDate(
+	{
+		day,
+		lastImportedAt,
+		sentAt,
+		timeZone,
+	}: Pick<ReminderRow, 'lastImportedAt' | 'sentAt' | 'timeZone'> & {day: number},
+	now: Date,
+): string {
+	const today = dateInTimeZone(now, timeZone);
+	const sentToday = sentAt !== null && dateInTimeZone(sentAt, timeZone) === today;
+	const pausedUntil =
+		lastImportedAt && dateInTimeZone(new Date(lastImportedAt.getTime() + RECENT_IMPORT_DAYS * DAY_MS), timeZone);
+	const [year, month] = today.split('-').map(Number);
+	for (let offset = 0; ; offset++) {
+		const date = new Date(Date.UTC(year, month - 1 + offset, day)).toISOString().slice(0, 10);
+		if (date < today || (date === today && sentToday) || (pausedUntil && date < pausedUntil)) continue;
+		return date;
+	}
 }
 
 /**
@@ -185,24 +212,30 @@ export class ImportReminderService implements OnModuleInit {
 		return this.dataSource.query<ReminderRow[]>(
 			`SELECT a."id", a."importReminderDay" AS "day", a."importRemindersUnanswered" AS "unanswered",
 				(SELECT max(i."createdAt") FROM "bank_imports" i
-					WHERE i."accountId" = $1 AND a."id" = ANY(i."bankAccountIds")) AS "lastImportedAt"
+					WHERE i."accountId" = $1 AND a."id" = ANY(i."bankAccountIds")) AS "lastImportedAt",
+				a."importReminderSentAt" AS "sentAt", o."timeZone"
 			FROM "bank_accounts" a
 			JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
+			JOIN "accounts" o ON o."id" = c."accountId"
 			WHERE c."accountId" = $1 AND c."provider" = $2 AND NOT a."isHidden" AND ($3::uuid IS NULL OR a."id" = $3)
 			ORDER BY a."createdAt", a."id"`,
 			[accountId, BANK_CONNECTION_PROVIDERS.FILE, bankAccountId ?? null],
 		);
 	}
 
-	private toReminder({id, day, unanswered, lastImportedAt}: ReminderRow): ImportReminder {
+	private toReminder(row: ReminderRow): ImportReminder {
+		const {id, day, unanswered, lastImportedAt} = row;
+		const now = this.clock.now();
+		const paused = day !== null && unanswered >= IMPORT_REMINDERS_UNANSWERED_LIMIT;
 		return {
 			bankAccountId: id,
 			lastImportedAt: lastImportedAt?.toISOString() ?? null,
 			outOfDate:
 				lastImportedAt !== null &&
-				this.clock.now().getTime() - lastImportedAt.getTime() > STATEMENT_OUT_OF_DATE_DAYS * DAY_MS,
+				now.getTime() - lastImportedAt.getTime() > STATEMENT_OUT_OF_DATE_DAYS * DAY_MS,
 			day,
-			paused: day !== null && unanswered >= IMPORT_REMINDERS_UNANSWERED_LIMIT,
+			paused,
+			nextEmailDate: day === null || paused ? null : nextEmailDate({...row, day}, now),
 		};
 	}
 

@@ -12,6 +12,7 @@ import type {
 	ScopedMerchantRanking,
 	ScopedOneOffPurchases,
 	ScopedPeriodSpending,
+	ScopedRecurringExpectedPayments,
 	ScopedRecurringSeriesLists,
 	ScopedRecurringSummary,
 	ScopedSpendingPace,
@@ -489,6 +490,30 @@ describe('Report scope', () => {
 			status: 'ACTIVE',
 			flags: [],
 			thisMonth: {paid: [], due: [{date: '2026-10-16', amount: '12.00', late: false}]},
+		});
+		const expected = async (...chosen: Array<typeof first>) => {
+			const answer = await get<ScopedRecurringExpectedPayments>(
+				`${RECURRING}/expected`,
+				{...scoped(...chosen), from: AS_OF, to: '2026-12-17'},
+				person,
+			);
+			return {payments: answer.payments.map(({date, series}) => [date, series.name]), scope: answer.scope};
+		};
+		expect(await expected(second)).toEqual({
+			payments: [
+				['2026-11-08', 'Example Stream'],
+				['2026-12-08', 'Example Stream'],
+			],
+			scope: moved.scope,
+		});
+		expect(await expected(first, late)).toEqual({
+			payments: [
+				['2026-11-03', 'Example Gym'],
+				['2026-11-16', 'Example Club'],
+				['2026-12-03', 'Example Gym'],
+				['2026-12-16', 'Example Club'],
+			],
+			scope: behind.scope,
 		});
 		expect(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(first, late), person)).toMatchObject({
 			expenseMonthlyTotal: '42.00',
@@ -1037,6 +1062,7 @@ describe('Report scope', () => {
 			['one-off purchases', `${ONE_OFFS}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
 			['recurring payments', `${RECURRING}?asOf=${AS_OF}`],
 			['recurring summary', `${RECURRING}/summary?asOf=${AS_OF}`],
+			['expected recurring payments', `${RECURRING}/expected?asOf=${AS_OF}&from=${AS_OF}&to=2026-11-30`],
 		].flatMap(([read, url]) =>
 			refused.map(([input, query, status, message]) => ({read, input, url, query, status, message})),
 		),
@@ -1134,6 +1160,7 @@ describe('Report scope', () => {
 				[ONE_OFFS, period],
 				[RECURRING, {asOf: AS_OF}],
 				[`${RECURRING}/summary`, {asOf: AS_OF}],
+				[`${RECURRING}/expected`, {asOf: AS_OF, from: AS_OF, to: '2026-11-30'}],
 			].map(([path, query]) => get<object>(path as string, query as object)),
 		);
 		for (const answer of answers) {

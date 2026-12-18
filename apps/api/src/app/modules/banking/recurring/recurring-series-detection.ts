@@ -222,7 +222,7 @@ export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' 
 export function expectedDatesThrough(entry: UndatedRecurringSeries, until: string): string[] {
 	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
 	const dates: string[] = [];
-	const anchorDay = Number(entry.nextExpectedDate.slice(8, 10));
+	const anchorDay = entry.anchorDay ?? Number(entry.nextExpectedDate.slice(8, 10));
 	const [year, month] = entry.nextExpectedDate.split('-').map(Number);
 	for (let cycles = 0; ; cycles++) {
 		const date =

@@ -273,6 +273,17 @@ export type BankTransactionReviewCounts = {
 	waitingLast: string | null;
 };
 
+/**
+ * `GET /bank-transactions/counts`: how many of the owner's transactions on shown accounts each category and each tag
+ * has, over all dates. A category counts the rows the list's category filter finds for it, `UNCATEGORIZED` included;
+ * a row with no category of either kind, such as a currency exchange, counts in none. A category or tag without any is
+ * left out. Both are in key order.
+ */
+export type BankTransactionCounts = {
+	categories: Array<{category: BankTransactionCategoryFilterValue; transactionCount: number}>;
+	tags: Array<{tagId: string; transactionCount: number}>;
+};
+
 /** `GET /bank-transactions/totals`: totals over all filtered rows, as decimal base-currency strings. */
 export type BankTransactionTotals = {
 	baseCurrency: string | null;

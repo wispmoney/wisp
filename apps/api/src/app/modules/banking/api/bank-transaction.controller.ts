@@ -24,6 +24,7 @@ import type {
 	BankTransactionCashFlow,
 	BankTransactionCategoryImpact,
 	BankTransactionCategoryUpdateResult,
+	BankTransactionCounts,
 	BankTransactionDayTotals,
 	BankTransactionRecurring,
 	BankTransactionReviewCounts,
@@ -237,6 +238,12 @@ export class BankTransactionController {
 	@TokenReadable()
 	getReviewCounts(@CurrentAccount() account: Account): Promise<BankTransactionReviewCounts> {
 		return this.bankTransactionSummaryService.getReviewCounts(account.id);
+	}
+
+	@Get('counts')
+	@TokenReadable()
+	getCounts(@CurrentAccount() account: Account): Promise<BankTransactionCounts> {
+		return this.bankTransactionSummaryService.getCounts(account.id);
 	}
 
 	@Get(':id')

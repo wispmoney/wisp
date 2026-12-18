@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankTransactionRecurring} from '@wisp/contracts';
+import type {BankTransactionRecurring, RecurringExpectedPayments} from '@wisp/contracts';
 import {Job} from 'bullmq';
 import {randomUUID} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
@@ -1402,6 +1402,93 @@ describe('RecurringSeries', () => {
 			expect(december.nextMonth).toEqual({month: '2027-01', remaining: '155.00'});
 		} finally {
 			await fixtures.connections.delete(yearEnd.connection.id);
+		}
+	});
+
+	it('expects each counted series’ payments between two dates once, across three calendar months', async () => {
+		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const named = (name: string) => ({counterpartyName: name, description: name});
+		const months = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01'];
+		try {
+			await fixtures.createTransactions(fresh.bankAccount, [
+				// Billed on the month's last day.
+				...['2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31'].map((date) =>
+					bookedRow(date, '-40.00', named('Example Power')),
+				),
+				...Array.from({length: 10}, (_, week) =>
+					bookedRow(
+						new Date(Date.UTC(2026, 10, 26 + week * 7)).toISOString().slice(0, 10),
+						'-10.00',
+						named('Example Lessons'),
+					),
+				),
+				// Due on the 1st; February's rent was paid early, on 29 January.
+				...[...months.map((month) => `${month}-01`), '2027-01-29'].map((date) =>
+					bookedRow(date, '-500.00', named('Example Rentals')),
+				),
+				// January's payment is late.
+				...months.slice(0, 5).map((month) => bookedRow(`${month}-28`, '-30.00', named('Example Water'))),
+				...months.map((month) => bookedRow(`${month}-15`, '-20.00', named('Example Internet'))),
+				// Ended in December.
+				...months.slice(0, 4).map((month) => bookedRow(`${month}-10`, '-15.00', named('Example Magazine'))),
+				...months.map((month) =>
+					bookedRow(`${month}-25`, '2500.00', {...named('Example Employer'), category: 'INCOME'}),
+				),
+			]);
+			const expected = async (query: object) =>
+				(await fresh.agent.get('/recurring-series/expected').query(query).expect(200))
+					.body as RecurringExpectedPayments;
+			const range = {asOf: '2027-02-01', from: '2027-02-01', to: '2027-04-01'};
+			const {expenses} = await lists(fresh.agent, range.asOf);
+			await hide(fresh.agent, byName(expenses.series, 'Example Internet')[0].key).expect(204);
+
+			const answer = await expected(range);
+
+			const dates = answer.payments.map(({date}) => date);
+			expect(dates).toEqual([...dates].sort());
+			expect(answer.payments.map(({date, amount, series}) => [date, series.name, amount]).sort()).toEqual(
+				[
+					['2027-02-28', 'Example Power', '40.00'],
+					['2027-03-31', 'Example Power', '40.00'],
+					...['02-04', '02-11', '02-18', '02-25', '03-04', '03-11', '03-18', '03-25', '04-01'].map((day) => [
+						`2027-${day}`,
+						'Example Lessons',
+						'10.00',
+					]),
+					['2027-03-01', 'Example Rentals', '500.00'],
+					['2027-04-01', 'Example Rentals', '500.00'],
+					['2027-02-28', 'Example Water', '30.00'],
+					['2027-03-28', 'Example Water', '30.00'],
+					['2027-02-25', 'Example Employer', '2500.00'],
+					['2027-03-25', 'Example Employer', '2500.00'],
+				].sort(),
+			);
+			expect(answer).toMatchObject({
+				...{from: range.from, to: range.to},
+				expenseTotal: '1230.00',
+				incomeTotal: '5000.00',
+				baseCurrency: 'EUR',
+			});
+			expect(answer.payments.find(({series}) => series.name === 'Example Water')?.series).toMatchObject({
+				direction: 'EXPENSE',
+				nextExpectedDate: '2027-01-28',
+				flags: ['LATE'],
+			});
+			expect(answer.payments.find(({series}) => series.name === 'Example Employer')?.series).toMatchObject({
+				direction: 'INCOME',
+			});
+
+			for (const refused of [
+				{...range, to: '2027-01-31'},
+				{...range, to: '2028-02-02'},
+			]) {
+				await fresh.agent.get('/recurring-series/expected').query(refused).expect(400);
+			}
+			expect((await expected({...range, to: '2028-02-01'})).payments.length).toBeGreaterThan(
+				answer.payments.length,
+			);
+		} finally {
+			await fixtures.connections.delete(fresh.connection.id);
 		}
 	});
 
