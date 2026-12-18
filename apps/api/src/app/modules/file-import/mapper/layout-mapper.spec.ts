@@ -18,7 +18,6 @@ import {
 } from './layout-mapper.contract';
 
 const FIXTURE = readFileSync(join(__dirname, '../../../../../test/fixtures/file-import/debit-credit-synthetic.csv'));
-/** Everything of the fixture that is not its header: names, words, dates, amounts and the account. */
 const FIXTURE_CONTENT = [
 	'Example',
 	'Beispiel',
@@ -88,7 +87,6 @@ describe('LayoutMapper', () => {
 		);
 
 		await expect(mapper.mapLayout(input(), ACCOUNT_ID)).resolves.toEqual(ANSWER);
-		// One usage line with counts only.
 		const lines = log.mock.calls.map(([message]) => String(message));
 		log.mockRestore();
 		expect(lines).toEqual([
@@ -109,8 +107,6 @@ describe('LayoutMapper', () => {
 		expect(options).toEqual({timeout: LAYOUT_MAPPER_TIMEOUT_MS, maxRetries: 0});
 		const body = JSON.stringify(request);
 		expect(body).toContain('Auftraggeber/Empfänger');
-		// Each column's shapes over the whole file: the money in column shows its thousands separator, which none of
-		// the three sampled rows holds, and the currency column one value on every row.
 		const sent = JSON.parse((request.messages as {content: string}[])[0].content) as {
 			columns: {shapes: string[]; sameValue: boolean}[];
 		};
@@ -269,8 +265,6 @@ describe('LayoutMapper', () => {
 	});
 });
 
-// Rules the instructions state for columns that are easy to mistake, each with the file showing the cue the rule
-// reads (the answers they ask for are read in `bank-import-layout.service.spec.ts`).
 describe('LAYOUT_MAPPER_INSTRUCTIONS', () => {
 	const sent = (name: string) =>
 		toMapperInput(sampleTable(readFileSync(join(__dirname, '../../../../../test/fixtures/file-import', name)))!);
@@ -280,7 +274,6 @@ describe('LAYOUT_MAPPER_INSTRUCTIONS', () => {
 			rule: 'labelled cells are description',
 			says: /cell that carries its own label before a colon[^.]*\) is description, never counterpartyName or counterpartyAccount\./,
 			fixture: 'pko-labelled-cells-synthetic.csv',
-			// The labels are masked like any value, but their colon is kept.
 			cue: (input: ReturnType<typeof sent>) => [input.header?.[7], input.rows[0][7]],
 			shows: ['', 'Aaaaa aaaaaaaa: Aaaaaaa Aaaaaaa'],
 		},

@@ -10,9 +10,6 @@ import {NormalizedStatement, ParseRefusal, StatementFormat} from './parse-result
 
 const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name));
-// The normalized statements each synthetic export must parse to, without the format field, the bank field outside a
-// bank CSV export that names no account, the servicer's BIC where the file states none, and the layout field outside
-// the bank CSV exports.
 const EXPECTED = JSON.parse(fixture('expected.json').toString('utf8')) as Record<
 	string,
 	{
@@ -64,7 +61,6 @@ describe('parseFile', () => {
 		).toEqual([[1, ['-62.10']]]);
 	});
 
-	// Within one bank, the order of `CSV_LAYOUTS` decides (an easybank account export also reads as its card export).
 	it.each(Object.entries(EXPECTED).filter(([, {format}]) => format === 'csv'))(
 		"reads %s with no other bank's built-in layout",
 		(name, expected) => {
