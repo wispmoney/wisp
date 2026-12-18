@@ -1,3 +1,4 @@
+import type {BankConnectionStatus, BankSyncStatus} from '@wisp/contracts';
 import {Exclude} from 'class-transformer';
 import {
 	Column,
@@ -17,7 +18,6 @@ import type {BankSyncRetryCall} from './bank-sync-failure';
 @Entity('bank_connections')
 @Index('idx_bank_connections_account_id', ['account'])
 @Index('idx_bank_connections_sync_due', ['status', 'nextSyncAt'])
-// One imported-files connection per owner, so two first imports cannot each create one.
 @Index('idx_bank_connections_file_owner', ['accountId'], {unique: true, where: `"provider" = 'file'`})
 export class BankConnection {
 	@PrimaryGeneratedColumn('uuid')
@@ -53,7 +53,7 @@ export class BankConnection {
 	authorizationStateHash: string | null;
 
 	@Column({type: 'varchar', length: 50, default: 'PENDING_AUTHORIZATION'})
-	status: string;
+	status: BankConnectionStatus;
 
 	@Column({type: 'timestamptz', nullable: true})
 	consentValidUntil: Date | null;
@@ -71,27 +71,23 @@ export class BankConnection {
 	syncStartedAt: Date | null;
 
 	@Column({type: 'varchar', length: 32, default: 'IDLE'})
-	syncStatus: string;
+	syncStatus: BankSyncStatus;
 
 	@Column({type: 'integer', default: 0})
 	syncFailureCount: number;
 
-	/** The provider calls the next automatic sync retries instead of a full sync; null means a full sync. */
 	@Exclude()
 	@Column({type: 'jsonb', nullable: true})
 	syncRetryCalls: BankSyncRetryCall[] | null;
 
-	/** The consent end date the 7-day expiry email warned about. */
 	@Exclude()
 	@Column({type: 'timestamptz', nullable: true})
 	consentExpiringAlertFor: Date | null;
 
-	/** The consent end date the final-day expiry email warned about. */
 	@Exclude()
 	@Column({type: 'timestamptz', nullable: true})
 	consentFinalAlertFor: Date | null;
 
-	/** The last successful sync (or creation) the broken-sync email covered; a later successful sync starts a new episode. */
 	@Exclude()
 	@Column({type: 'timestamptz', nullable: true})
 	syncAlertFor: Date | null;

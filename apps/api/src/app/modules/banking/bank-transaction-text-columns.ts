@@ -8,7 +8,6 @@ type BankTransactionText = {
 	creditDebitIndicator: CreditDebitIndicator;
 };
 
-/** The stored columns derived from a transaction's text. Sync and seed data both write them through this. */
 export function deriveBankTransactionTextColumns(transaction: BankTransactionText): {
 	displayDescription: string;
 	merchantKey: string | null;

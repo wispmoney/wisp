@@ -68,7 +68,6 @@ function getBalanceTieBreaker(balance: BalanceCandidate): string {
 	]);
 }
 
-/** The balance shown as an account's current one: available before booked, then the most recent, then a stable order. */
 export function selectPreferredBalance<T extends BalanceCandidate>(balances: T[]): T | undefined {
 	return [...balances].sort((left, right) => {
 		const preferenceDifference = getBalancePreference(right.balanceType) - getBalancePreference(left.balanceType);
@@ -84,7 +83,6 @@ export function selectPreferredBalance<T extends BalanceCandidate>(balances: T[]
 	})[0];
 }
 
-/** Canonical currency and debit/credit codes at the provider persistence boundary. */
 export function normalizeBankCode(value: string): string {
 	return value.trim().toUpperCase();
 }
@@ -128,7 +126,6 @@ export function chunkArray<T>(items: readonly T[], size: number): T[][] {
 	return chunks;
 }
 
-/** Every placeholder carries its column cast so the derived table has explicit types. */
 export function buildPostgresValuesList(
 	rows: readonly (readonly unknown[])[],
 	casts: readonly string[],
