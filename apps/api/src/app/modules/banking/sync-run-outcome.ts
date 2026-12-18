@@ -70,8 +70,8 @@ type SyncSchedule = Pick<
 type NextSync =
 	| {kind: 'expired'}
 	| {kind: 'cooldown'; retryAfterSeconds: number}
-	| {kind: 'interval'; syncStatus: string; failed: boolean}
-	| {kind: 'backoff'; syncStatus: string; retryCalls: BankSyncRetryCall[] | null}
+	| {kind: 'interval'; syncStatus: SyncRunStatus; failed: boolean}
+	| {kind: 'backoff'; syncStatus: SyncRunStatus; retryCalls: BankSyncRetryCall[] | null}
 	| {kind: 'restore'};
 
 /**

@@ -9,7 +9,7 @@ import {
 	ServiceUnavailableException,
 } from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {BankSyncRun as BankSyncRunResponse, BankSyncStatus} from '@wisp/contracts';
+import type {BankSyncRun as BankSyncRunResponse} from '@wisp/contracts';
 import {isIP} from 'node:net';
 import {DataSource, Repository} from 'typeorm';
 
@@ -840,8 +840,7 @@ export class BankingSyncService {
 	): BankSyncRunResponse {
 		return {
 			id: run.id,
-			// Written only from BANK_SYNC_STATUSES.
-			status: run.status as BankSyncStatus,
+			status: run.status,
 			startedAt: run.startedAt.toISOString(),
 			finishedAt: run.finishedAt?.toISOString() ?? null,
 			requestedFrom: run.requestedFrom,
