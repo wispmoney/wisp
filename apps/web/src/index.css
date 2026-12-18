@@ -358,7 +358,7 @@
   &::after {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: calc(var(--hit-border, 0px) * -1);
     z-index: -1;
     border-radius: inherit;
     background-color: var(--hit-fill, transparent);
@@ -366,7 +366,7 @@
   }
   @media (pointer: coarse) {
     &::after {
-      inset: min(0px, (100% - var(--spacing-touch)) / 2);
+      inset: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2);
     }
   }
   &:focus-visible {
@@ -379,6 +379,9 @@
 }
 
 @utility hover-fill {
+  &:active:not(:disabled, [aria-disabled='true']) {
+    --hit-fill: var(--color-row-hover);
+  }
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled, [aria-disabled='true']) {
       --hit-fill: var(--color-row-hover);
@@ -441,7 +444,7 @@
     &:hover:enabled {
       --row-fill: var(--color-row-hover);
     }
-    &[aria-current='true']:hover {
+    &[aria-current='true']:hover:enabled {
       --row-fill: var(--color-row-selected-hover);
     }
   }

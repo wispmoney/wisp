@@ -21,6 +21,7 @@ export type Measured = Partial<{
   scale: string;
   filter: string;
   justifyItems: string;
+  position: string;
   textDecorationLine: string;
 }>;
 
@@ -307,7 +308,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {...FOCUS.wide, borderRadius: '6px'},
     },
     {sample: 'text-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
-    {sample: 'text-busy', part: ':scope > span > span:last-child', both: {justifyItems: 'start'}},
+    {
+      sample: 'text-busy',
+      part: ':scope > span > span:last-child',
+      both: {justifyItems: 'start', position: 'absolute'},
+    },
     {sample: 'text-busy-label', part: ':scope > span > span:first-child', both: {opacity: '0'}},
     {sample: 'text-busy-label', part: ':scope > span > span:nth-child(2)', both: {opacity: '1'}},
   ],
@@ -336,6 +341,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {...FOCUS.wide, ...OWN_CORNER.wide},
     },
     {sample: 'icon-press', ...PRESS},
+    {sample: 'icon-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
   ],
   Badge: [
     {
@@ -404,12 +410,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'row-disabled',
       part: '::before',
-      ...paint('backgroundColor', {
-        light: 'transparent',
-        dark: 'transparent',
-        lightWide: 'transparent',
-        darkWide: 'transparent',
-      }),
+      ...paint('backgroundColor', ROW_SELECTED),
     },
     {sample: 'row-selected', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {

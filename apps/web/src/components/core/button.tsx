@@ -16,7 +16,7 @@ const VARIANTS = {
   ),
   soft: cn(
     'min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
-    'wide:border wide:border-rule wide:bg-paper wide:enabled:not-aria-disabled:hover:text-action',
+    'wide:border wide:border-rule wide:bg-paper wide:[--hit-border:1px] wide:enabled:not-aria-disabled:hover:text-action',
     'disabled:opacity-50 [&_svg]:size-soft-glyph',
   ),
   text: cn(
@@ -32,7 +32,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon?: ReactNode;
   trailingIcon?: ReactNode;
   busy?: boolean;
-  busyLabel?: ReactNode;
+  busyLabel?: string;
   children: ReactNode;
 };
 

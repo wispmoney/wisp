@@ -68,6 +68,7 @@ type Area = {left: number; right: number; top: number; bottom: number; corner: s
 
 async function paintedArea(page: Page, sample: string, kind: 'fill' | 'ring') {
   return page.locator(`[data-sample="${sample}"]`).evaluate((host, kind): Area | null => {
+    const border = getComputedStyle(host);
     for (const pseudo of [null, '::before', '::after']) {
       const style = getComputedStyle(host, pseudo);
       if (pseudo && style.content === 'none') continue;
@@ -77,7 +78,9 @@ async function paintedArea(page: Page, sample: string, kind: 'fill' | 'ring') {
           : style.backgroundColor !== 'rgba(0, 0, 0, 0)';
       if (!painted) continue;
       const inset = (side: 'left' | 'right' | 'top' | 'bottom') =>
-        pseudo ? parseFloat(style[side]) : 0;
+        pseudo
+          ? parseFloat(style[side]) + parseFloat(border.getPropertyValue(`border-${side}-width`))
+          : 0;
       return {
         left: inset('left'),
         right: inset('right'),
@@ -305,6 +308,7 @@ async function hitAreas(page: Page) {
 async function openCatalogue(page: Page) {
   await page.goto('/catalogue.html');
   await expect(page.locator('[data-sample="row-long"]')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
 }
 
 const overlaps = (a: Hit, b: Hit) =>

@@ -514,9 +514,10 @@ export function Catalogue() {
               value='−€11.71'
             />
           </Specimen>
-          <Specimen state='Disabled'>
+          <Specimen state='Open, disabled'>
             <Row
               data-sample='row-disabled'
+              selected
               disabled
               data-force='hover'
               leading={<Mark icon={<ShoppingBasket />} />}
