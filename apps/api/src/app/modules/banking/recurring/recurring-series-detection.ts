@@ -238,8 +238,16 @@ export function paymentMonth(
 	entry: Pick<UndatedRecurringSeries, 'cadence' | 'anchorDay' | 'nextExpectedDate'>,
 	date: string,
 ): string {
+	return paymentSlot(entry, date).slice(0, 7);
+}
+
+/** The calendar slot within tolerance of a payment; the payment's own date for a weekly or four-weekly rhythm. */
+export function paymentSlot(
+	entry: Pick<UndatedRecurringSeries, 'cadence' | 'anchorDay' | 'nextExpectedDate'>,
+	date: string,
+): string {
 	const {anchorDay} = entry;
-	if (anchorDay === null) return date.slice(0, 7);
+	if (anchorDay === null) return date;
 	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
 	const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 	const slotMonths = monthIndex(entry.nextExpectedDate) % rule.months;
@@ -250,7 +258,7 @@ export function paymentMonth(
 		.map((index) => anchorDate(Math.floor(index / 12), index % 12, anchorDay))
 		.filter((slot) => distance(slot) <= rule.toleranceDays)
 		.sort((a, b) => distance(a) - distance(b));
-	return (slots[0] ?? date).slice(0, 7);
+	return slots[0] ?? date;
 }
 
 /**
