@@ -5,7 +5,6 @@ import {EmailVerifySearchParams} from '@/features/auth/types/email-verify.dto';
 type Params = {
   name: string;
   params: EmailVerifySearchParams | Record<string, string>;
-  /** Whether the link still names a valid address, which a signed-out tab confirms with the password. */
   hasEmail: boolean;
 };
 

@@ -13,10 +13,6 @@ const OPERATOR_TWO_FACTOR_SESSION = 'Log in again with your authenticator code t
 
 const refuse = (code: OperatorErrorCode, message: string) => codedException(403, code, message);
 
-/**
- * Operator routes need the role and a session that passed two-factor authentication (`twoFactorPassed`). Runs after `AuthGuard`,
- * whose token rules already refuse these routes to personal access tokens.
- */
 @Injectable()
 export class OperatorGuard implements CanActivate {
 	constructor(private readonly twoFactorService: TwoFactorService) {}

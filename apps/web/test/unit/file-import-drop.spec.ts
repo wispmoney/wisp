@@ -1,4 +1,3 @@
-// The import controller's contract for drops on the page: no page, so this uses Playwright's own `test`.
 import {expect, test} from '@playwright/test';
 
 import {createHookHarness} from '../utils/hook-harness';
@@ -39,7 +38,6 @@ test('two drops before the page renders read one of them, the first', () => {
     'useFileImport',
   );
 
-  // Both drops arrive before the page shows the first one's import.
   controller.importDropped([new File(['synthetic'], 'first.xml')]);
   controller.importDropped([new File(['synthetic'], 'second.xml')]);
 

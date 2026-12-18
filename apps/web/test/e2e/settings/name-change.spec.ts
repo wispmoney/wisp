@@ -8,7 +8,6 @@ import {countAfterToasts} from '../../utils/toasts';
 const nameForm = (page: Page) => settingsDialog(page).getByRole('region', {name: 'Change name'});
 
 test.describe('Account Settings: Name change', () => {
-  // A fresh account per test, so renaming never touches the seeded accounts other specs use.
   test.beforeEach(async ({freshAccount, accountSettingsPage, homePage}) => {
     await accountSettingsPage.navigate();
     await expect(homePage.accountEmail).toHaveText(freshAccount.email);
@@ -26,7 +25,6 @@ test.describe('Account Settings: Name change', () => {
 
     await accountSettingsPage.editNameButton.click();
     await expect(form).toBeVisible();
-    // The form's title takes the section's place in the header, after Back.
     await expect(title).toHaveText('Change name');
     await expect(form).toContainText('Shown across the app and used to greet you in emails.');
     await expect(accountSettingsPage.editNameButton).toBeHidden();

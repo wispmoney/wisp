@@ -55,7 +55,6 @@ export class VerifyEmailPage {
     await this.verifyCodeButton.click();
   }
 
-  /** For a tab that doesn't hold the sign-up password: after a reload, or from the emailed link. */
   async inputPasswordAndSubmit(password: string) {
     await this.passwordInput.fill(password);
     await this.verifyCodeButton.click();

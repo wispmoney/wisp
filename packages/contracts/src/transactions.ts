@@ -45,7 +45,7 @@ export type BankTransactionCategorizationStatus = (typeof BANK_TRANSACTION_CATEG
 
 /**
  * `HISTORY` rows took the owner's manual category for the same merchant because the owner selected them in a correction
- * preview. Manual choices are otherwise only a hint for the model and never applied on their own.
+ * preview.
  */
 export const BANK_TRANSACTION_CATEGORIZATION_SOURCES = ['AI', 'HISTORY', 'MANUAL'] as const;
 export type BankTransactionCategorizationSource = (typeof BANK_TRANSACTION_CATEGORIZATION_SOURCES)[number];
@@ -80,16 +80,15 @@ export type BankTransactionFinancialEventFilterValue = (typeof BANK_TRANSACTION_
 
 /**
  * List and summary cash flows. Unlike the per-row treatment, refunds count as (negative) spending and payments to
- * other people count as spending, so totals reconcile with the Home dashboard.
+ * other people count as spending. `CURRENCY_EXCHANGE` and `OWN_TRANSFER` narrow `INTERNAL`; `LEFT_OUT` lists the rows
+ * the owner left out of totals, which count in none.
  */
 export const BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES = [
 	'SPENDING',
 	'INCOME',
 	'INTERNAL',
-	// The two kinds of internal movement, for narrowing `INTERNAL`.
 	'CURRENCY_EXCHANGE',
 	BANK_TRANSACTION_OWN_TRANSFER_FILTER,
-	// Rows the owner left out of totals: listed, counted in none.
 	'LEFT_OUT',
 ] as const;
 export type BankTransactionCashFlowFilterValue = (typeof BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES)[number];
@@ -107,7 +106,7 @@ export type BankTransactionSortField = (typeof BANK_TRANSACTION_SORT_FIELDS)[num
 export const SORT_ORDERS = ['ASC', 'DESC'] as const;
 export type SortOrder = (typeof SORT_ORDERS)[number];
 
-/** Page sizes the transaction list accepts; 5 is the Home dashboard's recent list. */
+/** Page sizes the transaction list accepts. */
 export const BANK_TRANSACTION_PAGE_SIZE_OPTIONS = [5, 10, 20, 30, 40, 50, 100] as const;
 export const BANK_TRANSACTION_SEARCH_MAX_LENGTH = 1000;
 
@@ -262,7 +261,8 @@ export type BankTransactionsQuery = BankTransactionTotalsQuery & {
 
 /**
  * `GET /bank-transactions` query with a scope: the filtered rows of the scope's accounts through its last counted day,
- * none when nothing in the filter's dates is counted.
+ * none when nothing in the filter's dates is counted. When the scope carries a period, the rows are of its days, and a
+ * `filter[date]` narrows them further.
  */
 export type ScopableBankTransactionsQuery = BankTransactionsQuery & {
 	scope?: ReportScopeQuery;

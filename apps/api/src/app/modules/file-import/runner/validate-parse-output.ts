@@ -25,7 +25,6 @@ import {PreviewChildOutput, SampleChildOutput} from './parse-runner.protocol';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const AMOUNT = /^-?\d{1,15}(\.\d{1,8})?$/;
 const CURRENCY = /^[A-Z]{3}$/;
-// The column caps the transaction write path applies.
 const TEXT_LIMITS = {
 	bankReference: 255,
 	counterpartyName: 255,
@@ -43,11 +42,6 @@ const MAX_DATE_CHECK_LENGTH = 64;
 export type ValidatedParseOutput =
 	{ok: true; result: ParseResult} | {ok: false; code: ParseRefusalCode; layout?: string};
 
-/**
- * Checks everything the parse child returned before any of it is used: the child parsed hostile input, so its
- * output is treated as hostile too. Anything unexpected is a `parse_failed` refusal. `owned` are the owner's saved
- * layouts the child was given: a statement that names no account names one of their banks, or Revolut.
- */
 export function validateParseOutput(output: unknown, owned: readonly CsvLayout[] = []): ValidatedParseOutput {
 	const record = asRecord(output);
 	if (record.ok === false) {
@@ -208,10 +202,6 @@ function validCurrency(value: unknown): string {
 	return currency;
 }
 
-/**
- * Text with control characters replaced by spaces, trimmed and length-capped. An identifier (`exact`) is refused
- * instead of cut, since a shortened id would name another account.
- */
 function cleanText(value: unknown, maxLength: number, exact = false): string | null {
 	if (value === null) return null;
 	const text = asString(value).replace(CONTROL_CHARACTERS, ' ').trim();
@@ -231,11 +221,6 @@ function asString(value: unknown): string {
 	return value;
 }
 
-/**
- * Checks the table sample the child found before any of it is sent: its counts are within the layout limits, and
- * every cell the mapper sees is masked, except header cells, ISO currency codes and the short values without digits a
- * column like a direction column may send as written.
- */
 export function validateSampleOutput(output: unknown): SampleChildOutput {
 	const record = asRecord(output);
 	if (record.ok === false) return refusalOf(record);

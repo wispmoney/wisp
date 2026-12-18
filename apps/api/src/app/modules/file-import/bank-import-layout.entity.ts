@@ -4,7 +4,6 @@ import {Account} from '@modules/account/account.entity';
 
 import type {CsvLayout} from './parsers/csv-layout';
 
-/** A layout an owner confirmed. Only that owner's drops are read with it, after every built-in reader. */
 @Entity('bank_import_layouts')
 @Index('idx_bank_import_layouts_account_created', ['accountId', 'createdAt'])
 export class BankImportLayout {
@@ -18,7 +17,6 @@ export class BankImportLayout {
 	@JoinColumn({name: 'accountId', foreignKeyConstraintName: 'fk_bank_import_layouts_account'})
 	account?: Account;
 
-	/** A `CsvLayout` whose id is `learned-<this row's id>` and whose bank is `bankName`; checked again on every load. */
 	@Column({type: 'jsonb'})
 	layout: CsvLayout;
 

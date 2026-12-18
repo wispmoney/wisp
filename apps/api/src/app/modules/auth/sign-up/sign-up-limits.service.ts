@@ -23,10 +23,8 @@ export const SIGN_UP_IP_KEY_PREFIX = 'sign-up:ip:';
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** A 503 with a typed body, which the web app tells apart from an outage. */
 const signUpPaused = () => codedException<503, SignUpErrorCode>(503, 'sign_up_paused', SIGN_UP_PAUSED);
 
-/** What stands between a stranger and a new account: per-address limits, the disposable list and the daily pause. */
 @Injectable()
 export class SignUpLimitsService {
 	constructor(
@@ -37,15 +35,14 @@ export class SignUpLimitsService {
 		private readonly operatorAlertService: OperatorAlertService,
 	) {}
 
-	/** Counts a sign-up attempt from this client address, or refuses it with a 429 once the hour or day is full. */
 	async countAttempt(ip: string | undefined): Promise<void> {
-		// `request.ip` is the visitor's address only behind exactly one proxy (`trust proxy` in main.ts). Redis keeps a keyed
-		// hash: a plain hash of an IPv4 address is reversed by trying all 2^32 of them.
-		const ipHash = crypto
+		// `request.ip` is the visitor's address only behind exactly one proxy (`trust proxy` in main.ts).
+		// docs/sign-up.md, "Sign-up": a keyed hash, never a plain one.
+		const keyedAddressHash = crypto
 			.createHmac('sha256', this.configurationService.get('SESSION_SECRET'))
 			.update(`sign-up-ip:${ip ?? 'unknown'}`)
 			.digest('hex');
-		await this.limiter.take(`${SIGN_UP_IP_KEY_PREFIX}${ipHash}`, [
+		await this.limiter.take(`${SIGN_UP_IP_KEY_PREFIX}${keyedAddressHash}`, [
 			{limit: this.configurationService.get('SIGN_UP_LIMIT_PER_IP_HOUR'), windowMs: HOUR_MS},
 			{limit: this.configurationService.get('SIGN_UP_LIMIT_PER_IP_DAY'), windowMs: 24 * HOUR_MS},
 		]);
@@ -56,7 +53,6 @@ export class SignUpLimitsService {
 			throw codedException<400, SignUpErrorCode>(400, 'disposable_email', DISPOSABLE_EMAIL_REFUSED);
 	}
 
-	/** Refuses like `takeDailySlot` while sign-up is paused, without taking a slot. */
 	async ensureNotPaused(): Promise<void> {
 		const {signUpDailyLimit} = await this.operatorSettingsService.get();
 		if (signUpDailyLimit <= 0) throw signUpPaused();
@@ -67,17 +63,12 @@ export class SignUpLimitsService {
 		if (today && today.count >= signUpDailyLimit) throw signUpPaused();
 	}
 
-	/** Gives back a slot taken for a sign-up that turned out to be for an existing address. */
 	async returnDailySlot(): Promise<void> {
 		await this.dataSource.query('UPDATE sign_up_days SET count = count - 1 WHERE day = $1 AND count > 0', [
 			dateInAppTimeZone(new Date(Date.now())),
 		]);
 	}
 
-	/**
-	 * Takes one of today's sign-ups, or refuses while the day's are used up. The sign-up that reaches the limit alerts
-	 * the operator; a limit of 0 closes sign-up without an alert.
-	 */
 	async takeDailySlot(): Promise<void> {
 		const {signUpDailyLimit} = await this.operatorSettingsService.get();
 		if (signUpDailyLimit <= 0) throw signUpPaused();

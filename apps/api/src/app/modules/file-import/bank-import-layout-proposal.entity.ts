@@ -16,10 +16,6 @@ import type {CsvLayout} from './parsers/csv-layout';
 export const LAYOUT_PROPOSAL_STATUSES = ['proposed', 'confirmed', 'rejected', 'failed'] as const;
 export type LayoutProposalStatus = (typeof LAYOUT_PROPOSAL_STATUSES)[number];
 
-/**
- * One request to work out a file's columns, counted against the owner's daily limit whatever its outcome. It holds
- * the file's hash, header cells and masked column shapes, never a row's content; the preview is not stored.
- */
 @Entity('bank_import_layout_proposals')
 @Index('idx_bank_import_layout_proposals_account_created', ['accountId', 'createdAt'])
 export class BankImportLayoutProposal {
@@ -36,7 +32,6 @@ export class BankImportLayoutProposal {
 	@Column({type: 'varchar', length: 64})
 	fileHash: string;
 
-	/** `proposed` while the model runs and once a layout reads the file; `failed` with `failureCode` otherwise. */
 	@Column({type: 'varchar', length: 16})
 	status: LayoutProposalStatus;
 
@@ -52,7 +47,6 @@ export class BankImportLayoutProposal {
 	@Column({type: 'jsonb', nullable: true})
 	layout: CsvLayout | null;
 
-	/** The bank the owner picked (`BANK_LIST` id or `OTHER_BANK_ID`), kept by the layout confirmed from it. */
 	@Column({type: 'varchar', length: 64, nullable: true})
 	bankId: string | null;
 

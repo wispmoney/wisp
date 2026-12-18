@@ -31,13 +31,6 @@ type DueRow = {
 	deleteOn: string;
 };
 
-/**
- * The accounts due a step today (`$1`, `YYYY-MM-DD`), or only account `$2` when given. An account is unused since the
- * latest of its last visit, its last import and `inactivityCountsFrom`. A warning counts only when
- * sent after that day, so a visit or an import voids the warnings before it. The first warning goes out 23 months in
- * and names a deletion day at least a month away; the second goes out 15 days before that day and moves it to at least
- * 14 days away; the account is deleted on it.
- */
 const DUE_SQL = `
 	SELECT a."id", a."email", a."lastVisitOn"::text, a."inactivityFirstWarningOn"::text AS "firstWarningOn",
 		a."inactivitySecondWarningOn"::text AS "secondWarningOn",
@@ -79,10 +72,6 @@ const longDate = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long'
 const inactiveAccountWarningSubject = (deleteOn: string) =>
 	`Your Wisp account will be deleted on ${longDate.format(new Date(`${deleteOn}T00:00:00Z`))}`;
 
-/**
- * Deletes, once a day, accounts with no visit and no import for 24 months, after warning them by email at 23 and at
- * 23 and a half months. The operator and not-counted accounts are never deleted this way.
- */
 @Injectable()
 export class InactiveAccountService implements OnModuleInit {
 	private readonly logger = new Logger(InactiveAccountService.name);
@@ -125,7 +114,6 @@ export class InactiveAccountService implements OnModuleInit {
 	}
 
 	private async warn(row: DueRow, step: 'first' | 'second', today: string): Promise<boolean> {
-		// Claimed before sending, so a second run, or a visit since the list was read, sends nothing.
 		const [, claimed] = await this.dataSource.query<[unknown, number]>(
 			`UPDATE accounts SET
 				"inactivityFirstWarningOn" = CASE WHEN $2 = 'first' THEN $3::date ELSE "inactivityFirstWarningOn" END,
@@ -156,7 +144,6 @@ export class InactiveAccountService implements OnModuleInit {
 			);
 			return true;
 		} catch {
-			// Unclaimed again, so tomorrow's run sends it: an account is never deleted on a warning that wasn't sent.
 			await this.dataSource.query(
 				`UPDATE accounts SET "inactivityFirstWarningOn" = $2::date, "inactivitySecondWarningOn" = $3::date
 				WHERE "id" = $1`,
@@ -168,12 +155,10 @@ export class InactiveAccountService implements OnModuleInit {
 	}
 
 	private async delete(accountId: string, today: string): Promise<boolean> {
-		// Read again just before deleting, so an account used since the list was read is kept.
 		const [still] = await this.dataSource.query<DueRow[]>(DUE_SQL, [today, accountId]);
 		if (still?.step !== 'delete') return false;
 		const account = await this.accountRepository.findOneBy({id: accountId});
 		if (!account) return false;
-		// The two warnings named the day, so the address gets no email about the deletion itself.
 		await this.accountDeletionService.remove(account, {farewell: false});
 		return true;
 	}

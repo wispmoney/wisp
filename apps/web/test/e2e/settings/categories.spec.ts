@@ -55,7 +55,6 @@ test('Categories lists every category under its group with the transactions the 
   const count = (label: string) => list.getByRole('listitem').filter({hasText: label});
 
   await expect(count('Groceries')).toHaveText(/1,281$/);
-  // Income counts as any other category, and a category whose amounts cancel out still counts its rows.
   await expect(count('Income')).toHaveText(/13$/);
   await expect(count('Shopping')).toHaveText(/2$/);
   await expect(count('Education')).toHaveText(/0$/);
@@ -74,7 +73,6 @@ test('Categories lists every category under its group with the transactions the 
       .evaluateAll((lists) => lists.map((el) => el.getAttribute('aria-label'))),
   ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
   await expect(list.getByText('Money in', {exact: true})).toBeVisible();
-  // As the list scrolls, the title, the AI switch and the list's heading don't move by a single pixel.
   const heading = page.getByRole('heading', {name: 'Transactions per category'});
   const title = page.getByTestId('settings-dialog').locator('header h2');
   const [from, to] = await Promise.all([boxOf(title), boxOf(heading)]);

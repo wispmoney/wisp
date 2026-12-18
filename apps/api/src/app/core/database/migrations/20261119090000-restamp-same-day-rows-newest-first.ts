@@ -9,14 +9,6 @@ type GroupRow = {
 	currency: string | null;
 };
 
-/**
- * Rows stored by one write before each row got its own `createdAt` share one, so a day's rows list in id order.
- * Each group of such rows (one account, booking date and `createdAt`) whose balances after chain them in one way only
- * is stamped as a write stamps rows now: the newest keeps the shared value, each older one a microsecond less. A row
- * follows the one whose balance after equals its own balance after minus its amount. A group stays as it is when a
- * row has no balance, two rows end or start at the same balance (equal amounts that could swap), the links do not
- * form one line through every row, or another row of the day sits within the new stamps. Runs per bank account.
- */
 export class RestampSameDayRowsNewestFirst20261119090000 implements MigrationInterface {
 	name = 'RestampSameDayRowsNewestFirst20261119090000';
 
@@ -46,7 +38,6 @@ export class RestampSameDayRowsNewestFirst20261119090000 implements MigrationInt
 				group.push(row);
 				groups.set(key, group);
 			}
-			// Each row's distance from its group's newest row; the newest itself keeps its stamp.
 			const ids: string[] = [];
 			const steps: number[] = [];
 			const sizes: number[] = [];
@@ -75,9 +66,7 @@ export class RestampSameDayRowsNewestFirst20261119090000 implements MigrationInt
 		}
 	}
 
-	public async down(): Promise<void> {
-		// The rows of a group shared one `createdAt`, a tie that ordered nothing; there is no order to restore.
-	}
+	public async down(): Promise<void> {}
 }
 
 function balanceChain(rows: readonly GroupRow[]): string[] | null {
@@ -87,7 +76,6 @@ function balanceChain(rows: readonly GroupRow[]): string[] | null {
 	const byBefore = new Map(rows.map((row) => [row.before, row]));
 	if (byAfter.size !== rows.length || byBefore.size !== rows.length) return null;
 
-	// Each row has at most one previous and one next row now; the chain must start once and reach every row.
 	const starts = rows.filter(({before}) => !byAfter.has(before));
 	if (starts.length !== 1) return null;
 	const chain = [starts[0]];

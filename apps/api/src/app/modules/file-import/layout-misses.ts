@@ -30,7 +30,6 @@ export function readerMisses(
 	return [...outcomes].map((outcome) => ({outcome, refusalCode: null}));
 }
 
-/** Stores the misses of a request that picked a verified bank: its id, each outcome and the time, nothing of a file. */
 export async function recordLayoutMisses(
 	manager: EntityManager,
 	ownerId: Account['id'],

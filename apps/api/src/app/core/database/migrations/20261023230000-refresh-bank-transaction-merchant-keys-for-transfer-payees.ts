@@ -11,7 +11,6 @@ type MerchantKeyRow = {
 	creditDebitIndicator: CreditDebitIndicator;
 };
 
-/** Refreshes derived keys after transfer prefixes and accents became formatting rather than payee identity. */
 export class RefreshBankTransactionMerchantKeysForTransferPayees20261023230000 implements MigrationInterface {
 	name = 'RefreshBankTransactionMerchantKeysForTransferPayees20261023230000';
 
@@ -32,7 +31,5 @@ export class RefreshBankTransactionMerchantKeysForTransferPayees20261023230000 i
 		}
 	}
 
-	public async down(): Promise<void> {
-		// Keys are derived from retained source fields; categories and transaction timestamps are unchanged.
-	}
+	public async down(): Promise<void> {}
 }
