@@ -4,7 +4,6 @@ import {BankTransaction} from '../bank-transaction.entity';
 import type {CorrectedRowRole, RowBeforeCategory} from './correction-records';
 import {CorrectionUndo} from './correction-undo.entity';
 
-/** A row a correction changed. The category columns are null for a tag or for leaving out of totals. */
 @Entity('correction_undo_rows')
 @Index('idx_correction_undo_rows_transaction', ['transactionId'])
 export class CorrectionUndoRow {
@@ -25,11 +24,9 @@ export class CorrectionUndoRow {
 	@Column({type: 'varchar', length: 16, nullable: true})
 	role: CorrectedRowRole | null;
 
-	/** The category the row was given; null when it went back to the model. */
 	@Column({type: 'varchar', length: 64, nullable: true})
 	category: string | null;
 
-	/** The row's categorization input when corrected, so undo knows whether a sync changed it since. */
 	@Column({type: 'varchar', length: 64, nullable: true})
 	inputHash: string | null;
 

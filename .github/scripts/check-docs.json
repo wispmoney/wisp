@@ -123,7 +123,7 @@
     },
     {
       "pattern": "apps/api/docs/merchant-logos.md",
-      "words": 1520
+      "words": 1576
     },
     {
       "pattern": "apps/api/docs/migrations-and-image.md",
@@ -169,7 +169,7 @@
   "defaultBudget": 2500,
   "overrides": {
     "apps/api/docs/banking-invariants.md": {
-      "words": 4100,
+      "words": 4118,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
     }
   },

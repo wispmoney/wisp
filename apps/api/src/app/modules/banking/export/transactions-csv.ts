@@ -9,7 +9,6 @@ import {normalizeIban} from '../own-transfer/iban';
 import {applyBankTransactionFilters, createOwnerScopedQuery} from '../services/bank-transaction-filters';
 import {WISP_EXPORT_HEADER, guardFormula} from './wisp-export-header';
 
-/** One of the owner's transactions as the export writes it. */
 type ExportedTransaction = {
 	id: string;
 	bankAccountId: string;
@@ -55,10 +54,6 @@ type ExportRaw = {
 	tags: string[] | null;
 };
 
-/**
- * The owner's transactions the filter matches (all of them without one), oldest first, as a statement lists them.
- * `recurringTransactionIds` narrows them as the Transactions list's recurring filter does.
- */
 export async function findExportedTransactions(
 	repository: Repository<BankTransaction>,
 	accountId: Account['id'],
@@ -125,10 +120,6 @@ const CATEGORY_LABELS = new Map<string, string>(
 	BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS.map(({value, label}) => [value, label]),
 );
 
-/**
- * The transactions as Wisp's own CSV (`WISP_EXPORT_LAYOUT`), which imports into any account again. A booked row
- * without a booking date gives its day, so it still reads; a pending row is marked so the import skips it.
- */
 export function toTransactionsCsv(transactions: readonly ExportedTransaction[]): string {
 	const lines = transactions.map((transaction) =>
 		[
@@ -151,13 +142,11 @@ export function toTransactionsCsv(transactions: readonly ExportedTransaction[]):
 	return [WISP_EXPORT_HEADER.join(','), ...lines].join('\r\n') + '\r\n';
 }
 
-/** `-24.95000000` as `-24.95`: at least two decimals, never trailing zeros beyond them. */
 function plainAmount(amount: string): string {
 	const [whole, fraction = ''] = amount.split('.');
 	return `${whole}.${fraction.replace(/0+$/, '').padEnd(2, '0')}`;
 }
 
-/** A quoted text cell, on one line, that a spreadsheet does not run as a formula. */
 function text(value: string | null): string {
 	if (!value) return '';
 	return `"${guardFormula(value.replace(/[\r\n]+/g, ' ')).replace(/"/g, '""')}"`;

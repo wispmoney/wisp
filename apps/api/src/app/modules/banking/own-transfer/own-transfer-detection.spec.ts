@@ -7,7 +7,6 @@ import {
 	resolveOwnTransferCounterpartyName,
 } from './own-transfer-detection';
 
-// Published example IBANs, not real accounts.
 const BANK_IBAN = 'NL91ABNA0417164300';
 const WALLET_IBAN = 'GB82WEST12345698765432';
 const STRANGER_IBAN = 'DE89370400440532013000';
@@ -48,7 +47,6 @@ function tx(overrides: Partial<OwnTransferTransaction> & Pick<OwnTransferTransac
 	} satisfies OwnTransferTransaction;
 }
 
-/** An ABN AMRO-style SEPA description carrying the other party's name. */
 function sepa(name: string): string {
 	return `SEPA Overboeking IBAN: ${STRANGER_IBAN} BIC: TESTDEFF Naam: ${name} Omschrijving: x`;
 }
@@ -184,7 +182,6 @@ describe('detectOwnTransfers', () => {
 	});
 
 	it('takes name evidence from the provider counterparty at any bank', () => {
-		// The counterparty is only the party the direction names, so the holder's name there is the other side.
 		const outgoing = tx({
 			bankAccountId: BANK_EUR,
 			amount: '-60',
@@ -289,7 +286,6 @@ describe('detectOwnTransfers', () => {
 			override: OWN_TRANSFER_OVERRIDES.MARKED,
 			transactionStatus: 'PDNG',
 		});
-		// The booked leg's IBAN points at the wallet, but the pending credit there has no evidence of its own.
 		const bookedOut = tx({bankAccountId: BANK_EUR, amount: '-40', counterpartyIban: WALLET_IBAN});
 		const pendingIn = tx({bankAccountId: WALLET_EUR, amount: '40', transactionStatus: 'PDNG'});
 		const pendingCard = tx({
