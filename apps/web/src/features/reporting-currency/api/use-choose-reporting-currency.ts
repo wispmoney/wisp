@@ -26,6 +26,7 @@ export function useChooseReportingCurrency() {
     onSuccess: async (saved) => {
       const previous = queryClient.getQueryData<ReportingCurrency>(reportingCurrencyQueryKey);
       queryClient.setQueryData(reportingCurrencyQueryKey, saved);
+      // docs/frontend-conventions.md, "Query caches": both currencies checked.
       const changed = noteReportingCurrency(queryClient, saved);
       if (!changed && previous?.currency === saved.currency) return;
       await Promise.all([
