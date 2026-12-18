@@ -452,7 +452,7 @@ describe('Report scope', () => {
 		await fixtures.createTransactions(first, [
 			...stream.slice(0, 3),
 			...paid('Example Gym', '03', Array<string>(6).fill('-30.00')),
-			...paid('Example Club', '16', Array<string>(6).fill('-12.00')),
+			...paid('Example Club', '16', [...Array<string>(5).fill('-12.00'), '-15.00']),
 		]);
 		await fixtures.createTransactions(second, stream.slice(3));
 		const lists = (...chosen: Array<typeof first>) =>
@@ -466,7 +466,7 @@ describe('Report scope', () => {
 		expect(moved.scope).toMatchObject({bankAccountIds: [second.id], from: '2026-10-01', through: AS_OF});
 		expect((await lists(first)).expenses).toMatchObject({
 			series: [{name: 'Example Gym'}, {name: 'Example Club'}],
-			thisMonth: {paid: '42.00', remaining: '0.00'},
+			thisMonth: {paid: '45.00', remaining: '0.00'},
 		});
 		expect((await lists(first, second)).expenses.series.map(({name}) => name)).toEqual([
 			'Example Gym',
@@ -477,7 +477,14 @@ describe('Report scope', () => {
 		const behind = await lists(first, late);
 		expect(behind.scope).toMatchObject({from: '2026-10-01', through: '2026-10-14'});
 		expect(behind.expenses.thisMonth).toEqual({month: '2026-10', paid: '30.00', remaining: '12.00'});
-		expect(behind.expenses.series.find(({name}) => name === 'Example Club')).toMatchObject({
+		const club = (lists: ScopedRecurringSeriesLists) =>
+			lists.expenses.series.find(({name}) => name === 'Example Club');
+		expect(club(await lists(first))).toMatchObject({latestAmount: '15.00', lastDate: '2026-10-16'});
+		expect(club(behind)).toMatchObject({
+			latestAmount: '12.00',
+			monthlyEquivalent: '12.00',
+			transactionCount: 5,
+			lastDate: '2026-09-16',
 			nextExpectedDate: '2026-10-16',
 			status: 'ACTIVE',
 			flags: [],

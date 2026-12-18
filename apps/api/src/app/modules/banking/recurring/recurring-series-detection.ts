@@ -238,16 +238,8 @@ export function paymentMonth(
 	entry: Pick<UndatedRecurringSeries, 'cadence' | 'anchorDay' | 'nextExpectedDate'>,
 	date: string,
 ): string {
-	return paymentSlot(entry, date).slice(0, 7);
-}
-
-/** The calendar slot within tolerance of a payment; the payment's own date for a weekly or four-weekly rhythm. */
-export function paymentSlot(
-	entry: Pick<UndatedRecurringSeries, 'cadence' | 'anchorDay' | 'nextExpectedDate'>,
-	date: string,
-): string {
 	const {anchorDay} = entry;
-	if (anchorDay === null) return date;
+	if (anchorDay === null) return date.slice(0, 7);
 	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
 	const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 	const slotMonths = monthIndex(entry.nextExpectedDate) % rule.months;
@@ -258,7 +250,7 @@ export function paymentSlot(
 		.map((index) => anchorDate(Math.floor(index / 12), index % 12, anchorDay))
 		.filter((slot) => distance(slot) <= rule.toleranceDays)
 		.sort((a, b) => distance(a) - distance(b));
-	return slots[0] ?? date;
+	return (slots[0] ?? date).slice(0, 7);
 }
 
 /**
@@ -1077,6 +1069,31 @@ function isRegularGap(gap: number, rule: CadenceRule): boolean {
 		if (Math.abs(gap - cycles * rule.nominalDays) <= rule.toleranceDays) return true;
 	}
 	return false;
+}
+
+/**
+ * A series' figures as of its payments `rows`, in date order: its amounts, dates and flags, with the cadence and amount
+ * kind it was detected with. Null without a payment.
+ */
+export function seriesFrom(
+	entry: UndatedRecurringSeries,
+	rows: readonly RecurringCandidate[],
+): UndatedRecurringSeries | null {
+	if (rows.length === 0) return null;
+	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
+	const {key, merchantKey, name, direction, currency, firstDate, category} = entry;
+	const ids = new Set(rows.map(({id}) => id));
+	return {
+		...buildSeries(rows, rule, entry.amountKind),
+		key,
+		merchantKey,
+		name,
+		direction,
+		currency,
+		restartTransactionIds: entry.restartTransactionIds.filter((id) => ids.has(id)),
+		firstDate,
+		category,
+	};
 }
 
 /**

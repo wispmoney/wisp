@@ -49,7 +49,7 @@ import {
 	detectUndatedRecurringSeries,
 	expectedDatesThrough,
 	paymentMonth,
-	paymentSlot,
+	seriesFrom,
 	toDayNumber,
 } from './recurring-series-detection';
 import {isOrdinaryRetailExpense} from './recurring-series-eligibility';
@@ -223,7 +223,11 @@ export class RecurringSeriesService {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const read = await this.readState(accountId);
-		const state = {...read, detected: await this.paidLatestFrom(accountId, read.detected, counted?.bankAccountIds)};
+		const chosen = await this.paidLatestFrom(accountId, read.detected, counted?.bankAccountIds);
+		const state = {
+			...read,
+			detected: counted ? await this.countedThrough(accountId, chosen, counted.through) : chosen,
+		};
 		const through = counted?.through ?? asOf;
 		const [paid, logos] = await Promise.all([
 			this.paidByMonth(accountId, state.detected, asOf, through),
@@ -236,10 +240,41 @@ export class RecurringSeriesService {
 		};
 	}
 
+	/** Each series as of its payments booked through `through`; one without such a payment is left out. */
+	private async countedThrough(
+		accountId: Account['id'],
+		detected: readonly UndatedRecurringSeries[],
+		through: string,
+	): Promise<UndatedRecurringSeries[]> {
+		const ids = detected.flatMap(({transactionIds}) => transactionIds);
+		if (ids.length === 0) return [...detected];
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+			.select(CANDIDATE_COLUMNS[0][0], CANDIDATE_COLUMNS[0][1])
+			.andWhere('transaction.id = ANY(:ids)', {ids})
+			.andWhere('transaction.bookingDate <= :through', {through});
+		for (const [sql, alias] of CANDIDATE_COLUMNS.slice(1, 9)) query.addSelect(sql, alias);
+		const rows = await query.getRawMany<CandidateRow>();
+		const byId = new Map(
+			rows.map((row) => [
+				row.id,
+				{
+					...row,
+					amountCents: BigInt(row.amountCents),
+					baseAmountCents: row.baseAmountCents === null ? null : BigInt(row.baseAmountCents),
+				},
+			]),
+		);
+		return detected.flatMap((entry) => {
+			const counted = entry.transactionIds.flatMap((id) => byId.get(id) ?? []);
+			if (counted.length === entry.transactionIds.length) return [entry];
+			return seriesFrom(entry, counted) ?? [];
+		});
+	}
+
 	/**
-	 * What each series paid through `through` for the calendar month of `asOf` and for the next, and its first payment
-	 * after `through`. A payment a few days off its due date across a month boundary counts in the month it was due
-	 * (`paymentMonth`), so one made early can be next month's.
+	 * What each series paid through `through` for the calendar month of `asOf` and for the next. A payment a few days
+	 * off its due date across a month boundary counts in the month it was due (`paymentMonth`), so one made early can be
+	 * next month's.
 	 */
 	private async paidByMonth(
 		accountId: Account['id'],
@@ -249,7 +284,7 @@ export class RecurringSeriesService {
 	): Promise<PaidByMonth> {
 		const seriesById = new Map(detected.flatMap((entry) => entry.transactionIds.map((id) => [id, entry])));
 		const month = asOf.slice(0, 7);
-		const paid: PaidByMonth = {thisMonth: new Map(), nextMonth: new Map(), firstUncounted: new Map()};
+		const paid: PaidByMonth = {thisMonth: new Map(), nextMonth: new Map()};
 		if (seriesById.size === 0) return paid;
 		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select('transaction.id', 'id')
@@ -257,19 +292,15 @@ export class RecurringSeriesService {
 			.addSelect('ROUND(ABS("transaction"."amountInBaseCurrency") * 100)::text', 'baseAmountCents')
 			.andWhere('transaction.id = ANY(:ids)', {ids: [...seriesById.keys()]})
 			// From last month too: a calendar slot's tolerance is shorter than a month.
-			.andWhere('transaction.bookingDate BETWEEN :from AND :asOf', {
+			.andWhere('transaction.bookingDate BETWEEN :from AND :through', {
 				from: `${previousMonths(month, 1)[0]}-01`,
-				asOf,
+				through,
 			})
 			.orderBy('transaction.bookingDate', 'ASC')
 			.addOrderBy('transaction.id', 'ASC')
 			.getRawMany<{id: string; date: string; baseAmountCents: string | null}>();
 		for (const {id, date, baseAmountCents} of rows) {
 			const entry = seriesById.get(id)!;
-			if (date > through) {
-				if (!paid.firstUncounted.has(entry.key)) paid.firstUncounted.set(entry.key, date);
-				continue;
-			}
 			const into = {[month]: paid.thisMonth, [followingMonth(month)]: paid.nextMonth}[paymentMonth(entry, date)];
 			if (!into) continue;
 			const payment = {date, cents: baseAmountCents === null ? null : BigInt(baseAmountCents)};
@@ -648,7 +679,7 @@ function listFor(
 	const series = detected
 		.filter((entry) => entry.direction === direction)
 		.map((entry) => ({
-			entry: atDate(expectedAgain(entry, paid.firstUncounted.get(entry.key)), through),
+			entry: atDate(entry, through),
 			hidden: isHidden(entry, hidesBySeries.get(entry.key) ?? []),
 			continuation: shownContinuation(entry, continuationBySeries.get(entry.key)),
 		}))
@@ -690,17 +721,8 @@ function listFor(
 /** A payment in base-currency cents; null until converted, or when a series has no usual base amount yet. */
 type MonthPayment = {date: string; cents: bigint | null};
 type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[]};
-type PaidByMonth = {
-	thisMonth: Map<string, MonthPayment[]>;
-	nextMonth: Map<string, MonthPayment[]>;
-	firstUncounted: Map<string, string>;
-};
+type PaidByMonth = {thisMonth: Map<string, MonthPayment[]>; nextMonth: Map<string, MonthPayment[]>};
 type CountedMonth = {bankAccountIds: Report['bankAccountIds']; through: string};
-
-/** A series counted through the day before `uncounted`, a payment of it: that payment's slot is still expected. */
-function expectedAgain<Series extends UndatedRecurringSeries>(entry: Series, uncounted: string | undefined): Series {
-	return uncounted ? {...entry, nextExpectedDate: paymentSlot(entry, uncounted)} : entry;
-}
 
 function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string, through: string): SeriesMonth {
 	return {
