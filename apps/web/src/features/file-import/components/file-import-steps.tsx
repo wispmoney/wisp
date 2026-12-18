@@ -48,7 +48,6 @@ export function FileImportSteps({
 }) {
   const {step, setStep, setOpen, run, propose, bankId, pickBank, pickerCountry, setPickerCountry} =
     controller;
-  // The list holds the latest of a shown import, such as its counts after rows were checked elsewhere.
   const {data: imports} = useQuery({
     ...bankImportsQueryOptions,
     enabled: false,
@@ -57,7 +56,6 @@ export function FileImportSteps({
   const shownId = 'summary' in step ? step.summary.id : null;
   const listedSummary = imports?.find((summary) => summary.id === shownId);
   const shown = 'summary' in step ? (listedSummary ?? step.summary) : null;
-  // An import the list held and no longer does was removed elsewhere or went with its connection: its sheet closes.
   const listed = listedSummary !== undefined;
   const wasListed = useRef<string | null>(null);
   useEffect(() => {
@@ -65,8 +63,6 @@ export function FileImportSteps({
     else if (shownId !== null && wasListed.current === shownId) setOpen(false);
   }, [listed, shownId, setOpen]);
 
-  // Kept files stay until they are settled or the sheet closes. Without them the bank can change; with no bank picked
-  // (a page drop), a fresh choice goes back to what the sheet offered first.
   const noFiles = step.kind === 'choose' && step.files.length === 0;
   const fresh = noFiles && step.failure === null;
   const toPicker = () => setStep({kind: 'bank'});
@@ -188,7 +184,6 @@ export function FileImportSteps({
         title='Import a file'
         body={
           <div className='grid grid-cols-1 gap-4'>
-            {/* A flex row keeps the spinner on the text's line. */}
             <p role='status' className='flex items-center text-body-small text-muted-foreground'>
               <PendingLabel>Working out the columns…</PendingLabel>
             </p>
@@ -245,7 +240,6 @@ export function FileImportSteps({
   );
 }
 
-/** One step of the import; the import specs read its body's scroll position by its test id. */
 function Frame({backLabel = 'Back to the summary', ...props}: Parameters<typeof StepFrame>[0]) {
   return (
     <StepFrame
@@ -279,8 +273,6 @@ function ChooseStep({
   const {failure, files} = step;
   const mappable = failure?.kind === 'refused' && failure.mapFile !== null ? failure : null;
   const tellUs = failure?.kind === 'refused' && cannotReadLayout(failure);
-  // Files kept after a lost connection or a busy bank go again as they are; a file in no layout Wisp knows
-  // has its columns worked out first. A file Wisp cannot read at all offers to tell us the bank.
   const footer = () => {
     if (mappable && files.length > 0)
       return <Button onClick={() => onMapColumns(mappable)}>Work out the columns</Button>;
@@ -312,10 +304,6 @@ function ChooseStep({
   );
 }
 
-/**
- * A refusal that means Wisp cannot read the bank's layout: its columns could not be worked out, the owner said the
- * worked-out ones were not right, or they cannot be worked out on this deployment.
- */
 const cannotReadLayout = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
   failure.code === 'layout_not_mappable' ||
   (failure.code === 'layout_unknown' && failure.mapFile === null);
@@ -327,14 +315,11 @@ const offersColumns = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
 
 function FailureAlert({failure, onRetry}: {failure: ImportFailure; onRetry: () => void}) {
   const ref = useRef<HTMLDivElement>(null);
-  // Below the chosen files the alert can start out of view; it is what the owner reads next. Only the body's own
-  // scroller moves, never the page or a phone sheet still sliding in.
   useEffect(() => {
     const alert = ref.current;
     const viewport = alert?.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
     if (!alert || !viewport) return;
     const [box, view] = [alert.getBoundingClientRect(), viewport.getBoundingClientRect()];
-    // Its end into view, but never its start out of it.
     const by = Math.min(box.bottom - view.bottom, box.top - view.top);
     if (by > 0) viewport.scrollTop += by;
   }, [failure]);
@@ -350,7 +335,6 @@ function FailureAlert({failure, onRetry}: {failure: ImportFailure; onRetry: () =
       </Alert>
     );
   }
-  // A question is a step of its own; a failure the api wrapper toasted was already told.
   if (failure.kind === 'question' || failure.toasted) return null;
   const cause = describeFailure(failure.error);
   const Icon = cause.icon;
@@ -387,21 +371,17 @@ function PreviewStep({
 }) {
   const {proposal} = step;
   const [pending, setPending] = useState(false);
-  // Read while the owner chooses; once confirming, the proposal is saved and its list is not read again.
   const bankList = useBankImportBanks(proposal.id, {enabled: !pending});
   const banks = bankList.data ?? NO_BANKS;
-  // Until the owner picks, the choice follows Wisp's guess as the list of banks arrives.
   const [pickedBank, setPickedBank] = useState<string | null>(null);
   const bankChoice = pickedBank ?? guessedBankChoice(proposal.bankName, banks);
   const [otherBankName, setOtherBankName] = useState(proposal.bankName ?? '');
-  // Nothing is chosen until the owner's banks have loaded.
   const bankName = () => {
     if (!bankList.isSuccess) return '';
     if (bankChoice === OTHER_BANK) return otherBankName;
     return bankChoice;
   };
   const [currency, setCurrency] = useState(proposal.defaultCurrency);
-  // Why the API refused the name, such as a bank whose own files Wisp reads; cleared as the name changes.
   const [bankError, setBankError] = useState<string | null>(null);
   const name = bankName().trim();
   const bankOptions = () => {

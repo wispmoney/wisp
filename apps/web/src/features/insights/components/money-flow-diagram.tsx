@@ -11,8 +11,6 @@ import {type FlowLinks, NodeLink} from './money-flow-node';
 export const FLOW_COLUMNS =
   'grid grid-cols-[minmax(0,10rem)_minmax(4rem,1fr)_0.5rem_minmax(4rem,1fr)_minmax(0,13rem)]';
 
-// Sixteenths of a rem, so the diagram grows with the text beside it.
-/** Room per node, so its two-line label fits; the diagram is never shorter than {@link MIN_HEIGHT}. */
 const NODE_ROOM = 44;
 const MIN_HEIGHT = 240;
 const GAP = 8;
@@ -22,15 +20,10 @@ const rem = (units: number) => `${units / 16}rem`;
 type Placed = MoneyFlowNode & {
   y: number;
   h: number;
-  /** Where its band meets the middle bar. */
   join: number;
   labelY: number;
 };
 
-/**
- * Each node gets at least a label's height, with its bar and label centred in it, so a label always sits beside its own
- * bar. A side of small nodes can so run taller than the middle bar.
- */
 function place(nodes: MoneyFlowNode[], scale: number): Placed[] {
   let top = 0;
   let join = 0;
@@ -53,12 +46,10 @@ function place(nodes: MoneyFlowNode[], scale: number): Placed[] {
 const bottomOf = (nodes: Placed[]) =>
   Math.max(0, ...nodes.map(({y, h, labelY}) => Math.max(y + h, labelY + LABEL)));
 
-/** A band between a node and the middle bar, drawn on a 100-wide box stretched to its column. */
 function band(fromTop: number, fromBottom: number, toTop: number, toBottom: number) {
   return `M0,${fromTop} C50,${fromTop} 50,${toTop} 100,${toTop} L100,${toBottom} C50,${toBottom} 50,${fromBottom} 0,${fromBottom} Z`;
 }
 
-/** Labels are text beside each side, so long names truncate instead of shrinking. */
 export function MoneyFlowDiagram({
   flow,
   currency,
@@ -202,7 +193,6 @@ function NodeColumn({
             node={node}
             links={links}
             className={cn(
-              // On touch the target takes half the gap on either side, up to the next one.
               'group absolute flex w-full flex-col rounded-sm pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1',
               left ? 'right-0 items-end pr-4 text-right' : 'left-0 pl-4',
               opens(node) && 'focus-visible:outline-2 focus-visible:outline-ring',

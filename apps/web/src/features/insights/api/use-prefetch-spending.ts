@@ -8,13 +8,11 @@ import {periodSpendingQuery} from './use-period-spending';
 import {recurringChangesQuery} from './use-recurring-changes';
 import {tagSpendingQuery} from './use-tag-spending';
 
-/** Starts reading what the owner is about to open, so it is often there by the click and nothing has to load in between. */
 export function usePrefetchSpending(today: string) {
   const queryClient = useQueryClient();
   const readAhead = <Data, Key extends QueryKey>(
     query: FetchQueryOptions<Data, Error, Data, Key>,
   ) => {
-    // What was opened before shows at once and refreshes itself.
     if (queryClient.getQueryState(query.queryKey)?.data === undefined)
       void queryClient.prefetchQuery({...query, meta: {background: true}});
   };

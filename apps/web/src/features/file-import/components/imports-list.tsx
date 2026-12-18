@@ -18,13 +18,11 @@ const ROW = 'grid min-h-15 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-
 const NO_IMPORTS =
   'No imports yet. Import a statement file from your bank to add its transactions.';
 
-/** Every import, newest first. Opening one shows its summary, where it can be undone. */
 export function ImportsList({
   query,
   onOpen,
 }: {
   query: ReturnType<typeof useBankImports>;
-  /** `event` is the click, whose button focus returns to. */
   onOpen: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
 }) {
   const {data: imports, error, isError, isFetching, refetch} = query;
@@ -69,10 +67,6 @@ export function ImportsList({
   );
 }
 
-/**
- * One import in the transaction row's shape: what it added, then when, the accounts it went to and anything to look at.
- * Under an account (`except`), the line names only the other accounts it also went to.
- */
 export function ImportRow({
   summary,
   except,

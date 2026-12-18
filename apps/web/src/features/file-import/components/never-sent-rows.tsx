@@ -34,12 +34,6 @@ import {
 const GROUPS_PAGE = 50;
 const GROUP_ROWS = 5;
 
-/**
- * The import's rows on days bank sync is final for that the bank never sent, of one kind: not added by the import, or
- * removed by a later sync. One folded line, which opens a list grouped by counterparty (else description), so a kind
- * of payment the bank leaves out shows as one group. Each row and each group can be added (back); nothing adds every
- * row at once. Added rows stay listed as added.
- */
 export function NeverSentRows({
   summary,
   kind,
@@ -54,7 +48,6 @@ export function NeverSentRows({
   const [open, setOpen] = useState(false);
   const listId = useId();
   const count = neverSentCount(summary, kind);
-  // Opened once in this summary, the list stays so its added rows can show as added.
   if (count === 0 && !open) return null;
   return (
     <section
@@ -106,7 +99,6 @@ function NeverSentList({
   } = useBankImportNeverSentRows(summary.id, true);
   const {addNeverSentRows} = useAddNeverSentRows();
   const refreshRows = useRefreshNeverSentRows(summary.id);
-  // The rows of the add on its way, so its button shows it and the others wait.
   const [adding, setAdding] = useState<readonly string[] | null>(null);
   const [shown, setShown] = useState(GROUPS_PAGE);
 
@@ -129,7 +121,6 @@ function NeverSentList({
 
   const add = async (ids: string[]) => {
     setAdding(ids);
-    // A group sent in several requests can fail partway: the rows already added show as added.
     const landed = new Set<string>();
     try {
       await addNeverSentRows({
@@ -147,9 +138,6 @@ function NeverSentList({
           description: 'Try again in a moment.',
           id: `bank-import-add-failed-${summary.id}`,
         });
-      // Rows of this add may have landed without their answer, or another tab may have added rows: the list is read
-      // again, and rows it no longer lists show as added. A 404 means the import is gone, removed elsewhere, and its
-      // rows with it, so nothing is read again.
       if (!(failure instanceof HttpError && failure.status === 404))
         void refreshRows().then(onAdded);
     } finally {
@@ -157,7 +145,6 @@ function NeverSentList({
     }
   };
 
-  // Both lists of an import share one read; each shows its own kind.
   const groups = neverSentGroups(allRows.filter((row) => row.kind === kind));
   const more = Math.min(GROUPS_PAGE, groups.length - shown);
   return (
@@ -199,7 +186,6 @@ function Group({
 }) {
   const [all, setAll] = useState(false);
   const open = group.rows.filter(({id}) => !added.has(id)).map(({id}) => id);
-  // Rows of a group sent in several requests show as added as each lands, so the group stays pending by its rows.
   const addingGroup =
     adding !== null &&
     adding.length > 1 &&
@@ -283,7 +269,6 @@ function Row({
   const copy = NEVER_SENT_COPY[kind];
   const title = neverSentRowTitle(row);
   const date = formatBankTransactionCompactDate(row.row.bookingDate ?? row.row.valueDate);
-  // The group's name already says it: the row shows its day alone.
   const sameAsGroup = title.toLocaleLowerCase() === groupLabel.toLocaleLowerCase();
   return (
     <li className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto_5.5rem] items-center gap-x-3 py-1.5 pr-2 pl-16 max-sm:grid-cols-[minmax(0,1fr)_auto]'>

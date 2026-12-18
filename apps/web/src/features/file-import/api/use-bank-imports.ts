@@ -17,15 +17,12 @@ export const bankImportQueryKeys = {
   banks: ['bank-imports', 'banks'] as const,
 };
 
-/** The deployment answers 404 on every import route while file import is off. */
 const isOff = (error: unknown) =>
   error instanceof HttpError && !(error instanceof NetworkError) && error.status === 404;
 
 export const bankImportsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.list,
   queryFn: () => api.get<BankImportList>('/bank-imports'),
-  // A 404 is the answer, not a failure: import is off here. Like every query, it never retries a
-  // signed-out session, a reply for another session or a rate limit.
   retry: (failureCount, error) =>
     !isOff(error) &&
     !isAuthError(error) &&
@@ -34,11 +31,6 @@ export const bankImportsQueryOptions = queryOptions({
     failureCount < 3,
 });
 
-/**
- * Whether file import is on, from the import list (newest first), which is also the list the page shows.
- * `on` once the list loads, or once the API answers its route with a server error of its own (the route is there);
- * `off` on a 404; `unknown` while loading or without an answer, when nothing of file import is shown.
- */
 export function useBankImports() {
   const {data: list, error, isError, isFetching, refetch} = useQuery(bankImportsQueryOptions);
   const data = list?.imports;

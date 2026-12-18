@@ -25,10 +25,6 @@ import {formatCount, plural} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
 import {useKnownAccounts} from './use-known-accounts';
 
-/**
- * One grid for the file row and every choice under it: a 36px lead (the file row's tile, or a choice's radio), the
- * text, and the amount. The amounts share one right-aligned column and nothing sits after them.
- */
 const ROW = 'grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4';
 
 const PAGE = 50;
@@ -52,13 +48,6 @@ function dayGap(date: string | null, fileDate: string | null) {
   return `${plural(Math.abs(days), 'day')} ${days > 0 ? 'later' : 'earlier'}`;
 }
 
-/**
- * The import's rows held for the owner: each next to the stored transactions it could be, as one choice between
- * them and a new transaction. A row a bank sync later doubled is already in Wisp; its choice is between one of the
- * bank's rows (the file's copy goes) and keeping both. Choices change freely until Save sends them, one row at a time. A saved answer is
- * final (the API cannot change it) and collapses its block to a line saying what was chosen; a row left without a
- * choice stays open for later. A long list shows a page of rows at a time; choices on every shown row count.
- */
 export function DoubtfulRowsReview({
   summary,
   onSummary,
@@ -77,7 +66,6 @@ export function DoubtfulRowsReview({
   const [shown, setShown] = useState(PAGE);
   const known = useKnownAccounts();
   const list = useRef<HTMLOListElement>(null);
-  // The first row Show more revealed, which takes focus once it renders.
   const revealed = useRef<number | null>(null);
 
   useEffect(() => {
@@ -89,7 +77,6 @@ export function DoubtfulRowsReview({
     const viewport = block?.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
     if (!block || !choice) return;
     choice.focus({preventScroll: true});
-    // To the top of the body: at its end the row would sit under the Save bar. Only the body's own scroller moves.
     if (viewport)
       viewport.scrollTop +=
         block.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
@@ -123,7 +110,6 @@ export function DoubtfulRowsReview({
 
   const unsaved = rows.filter(({id}) => picks[id] && !saved[id]);
   const more = Math.min(PAGE, rows.length - shown);
-  // Held rows on synced accounts are almost always stored already by sync; leaving them open loses nothing.
   const synced = rows.every(
     ({bankAccountId, importedTransactionId}) =>
       !importedTransactionId && known.get(bankAccountId)?.synced,
@@ -142,7 +128,6 @@ export function DoubtfulRowsReview({
     const done = {...saved};
     const failures: {id: string; failure: unknown}[] = [];
     let latest: BankImportSummary | null = null;
-    // One at a time, so the last summary the API answers with is the newest.
     for (const row of unsaved) {
       try {
         latest = await resolveDoubtfulRow({importId: summary.id, rowId: row.id, ...picks[row.id]});
@@ -151,7 +136,6 @@ export function DoubtfulRowsReview({
         onSummary(latest);
       } catch (failure) {
         failures.push({id: row.id, failure});
-        // Offline or signed out: the rest would fail the same way, so they wait with their choices.
         if (wasToasted(failure)) break;
       }
     }
@@ -160,9 +144,7 @@ export function DoubtfulRowsReview({
       if (latest && rows.every(({id}) => done[id])) onDone(latest);
       return;
     }
-    // Each failed row says so itself. A failure the api wrapper toasted leaves its row waiting, unmarked.
     setFailed(new Set(failures.filter(({failure}) => !wasToasted(failure)).map(({id}) => id)));
-    // Another tab may have answered a row or the import may be gone: show what is still open.
     if (
       failures.some(
         ({failure}) => failure instanceof HttpError && [404, 409].includes(failure.status),
@@ -242,7 +224,6 @@ function DoubtfulRowBlock({
   onPick: (pick: Pick) => void;
 }) {
   const {row: fileRow} = row;
-  // Already in Wisp from the file; the candidates are what bank sync brought since.
   const inWisp = row.importedTransactionId !== null;
   const title = fileRow.description || fileRow.counterpartyName || 'Transaction';
   const fileDate = fileRow.bookingDate ?? fileRow.valueDate;
@@ -353,7 +334,6 @@ function DoubtfulRowBlock({
   );
 }
 
-/** One answer: a whole-row radio, so the amount keeps its column and arrow keys move between answers. */
 function Choice({
   name,
   label,
@@ -401,7 +381,6 @@ function Choice({
   );
 }
 
-/** `clamp` keeps a long match to two lines; the file's own row always shows its name whole. */
 function Title({title, detail, clamp}: {title: string; detail: string; clamp?: boolean}) {
   return (
     <span className='min-w-0'>

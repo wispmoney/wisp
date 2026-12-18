@@ -11,9 +11,7 @@ export type DroppedEntry = {
   };
 };
 
-/** More files than any drop may hold, so a huge folder stops being read early; the import refuses the rest. */
 const MAX_FOLDER_FILES = 200;
-/** Entries looked at before a folder counts as too big to read, however few of them are files. */
 const MAX_FOLDER_ENTRIES = 2000;
 
 export class FolderReadError extends Error {
@@ -29,10 +27,7 @@ export function folderNotRead(notify: (title: string, options: {description: str
   });
 }
 
-/**
- * The files inside dropped folders, at any depth, in name order. A folder itself is not a file: uploading it fails
- * as if the connection were lost. Hidden files (a leading dot) are left out.
- */
+/** A folder itself is not a file: uploading it fails as if the connection were lost. */
 export async function filesInFolders(folders: readonly DroppedEntry[]): Promise<File[]> {
   const files: File[] = [];
   let seen = 0;
@@ -49,7 +44,6 @@ export async function filesInFolders(folders: readonly DroppedEntry[]): Promise<
           reader.readEntries(resolve, reject),
         );
         if (batch.length === 0) break;
-        // Counted as they arrive, hidden ones too, so a huge folder is given up on before it is held in memory.
         seen += batch.length;
         if (seen > MAX_FOLDER_ENTRIES) throw new FolderReadError();
         children.push(...batch);
@@ -62,11 +56,7 @@ export async function filesInFolders(folders: readonly DroppedEntry[]): Promise<
   return files;
 }
 
-/**
- * The files of a drop, with each dropped folder replaced by the files inside it. The drop's items are only readable
- * while its event is being handled, so they are collected before the first await. A drop is all or nothing: when a
- * folder cannot be read the promise rejects with `FolderReadError` and no file of the drop is given.
- */
+/** The drop's items are only readable while its event is being handled, so they are collected before the first await. */
 export function droppedFiles(dataTransfer: DataTransfer | null): Promise<File[]> {
   if (!dataTransfer) return Promise.resolve([]);
   const plain: File[] = [];

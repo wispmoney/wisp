@@ -34,7 +34,6 @@ import {
 
 type Refused = Extract<ImportFailure, {kind: 'refused'}>;
 
-/** Where the import dialog is. The files stay in memory until a drop is imported or other files are chosen. */
 export type ImportStep =
   | {kind: 'bank'}
   | {kind: 'bankCountry'}
@@ -44,10 +43,8 @@ export type ImportStep =
       kind: 'found';
       files: File[];
       accountChoices?: Record<string, string>;
-      /** The bank picked when it was read, which its import sends. */
       bankId: PickedBankId;
       preview: BankImportPreview;
-      /** The names typed, kept when the import failed and can be tried again. */
       names?: readonly string[];
       failure?: ImportFailure;
     }
@@ -58,7 +55,6 @@ export type ImportStep =
       code: BankImportErrorCode;
       questions: BankImportAccountQuestion[];
     }
-  /** Working out the columns of `file` (1-based) of the kept drop; Cancel goes back to `failure`. */
   | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
   | {
       kind: 'preview';
@@ -68,7 +64,6 @@ export type ImportStep =
       proposal: BankImportLayoutProposal;
     }
   | {kind: 'summary'; summary: BankImportSummary}
-  /** `count` is how many rows there were to check when the review opened; answered rows stay listed. */
   | {kind: 'review'; summary: BankImportSummary; count: number}
   | {kind: 'remove'; summary: BankImportSummary}
   | {kind: 'tell'; back: Extract<ImportStep, {kind: 'choose'}>}
@@ -79,11 +74,6 @@ const FRESH: ImportStep = {kind: 'choose', files: [], failure: null};
 
 export const BUSY: readonly ImportStep['kind'][] = ['reading', 'importing', 'proposing'];
 
-/**
- * A step Import a file opens at again rather than starting fresh: an import still running, a refusal that kept its
- * files to try again, such as after closing the sheet while columns were worked out, or Check before you import after its
- * import failed.
- */
 export const isUnsettled = (step: ImportStep) =>
   BUSY.includes(step.kind) ||
   (step.kind === 'choose' && step.failure !== null && step.files.length > 0) ||
@@ -102,7 +92,6 @@ function toFailure(
     const refusal = toBankImportError(error.status, error.body);
     if (refusal)
       return describeRefusal(
-        // A proposal's refusals name the one file it was sent; the drop names it by its position.
         options.file === undefined ? refusal : {...refusal, file: options.file},
         files.map((file) => file.name),
         options,
@@ -111,13 +100,6 @@ function toFailure(
   return {kind: 'failed', error, toasted: error instanceof HttpError && error.toasted};
 }
 
-/**
- * The import's state, owned by the shell so that an import keeps going when the Add data sheet closes; its outcome
- * then arrives as a toast. A drop is read first ("Check before you import") and imported on the owner's word. An opening
- * `startsFirstRun` says is one stays a first run until it closes (`firstRun`), and its import closes the sheet on its
- * own once Home has the accounts to show; otherwise the sheet never closes by itself. `onShow` hears every opening at
- * a step of the import (a toast's View, a drop), for a sheet that also shows other steps.
- */
 export function useFileImport({
   onShow,
   startsFirstRun,
@@ -125,7 +107,6 @@ export function useFileImport({
   const queryClient = useQueryClient();
   const [open, setOpenState] = useState(false);
   const [step, setStepState] = useState<ImportStep>(START);
-  // The step as last set, before React renders it, so a drop sees an import that has only just started.
   const stepRef = useRef<ImportStep>(START);
   const setStep = useCallback((next: SetStateAction<ImportStep>) => {
     stepRef.current = typeof next === 'function' ? next(stepRef.current) : next;
@@ -134,7 +115,6 @@ export function useFileImport({
   const openRef = useRef(false);
   const [firstRun, setFirstRunState] = useState(false);
   const firstRunRef = useRef(false);
-  // The picked bank goes with every upload and proposal of the drop; the ref is what a request in flight reads.
   const [bankId, setBankIdState] = useState<PickedBankId>(null);
   const bankRef = useRef<PickedBankId>(null);
   const {currentAccount} = useCurrentAccount({skipFetch: true});
@@ -165,7 +145,6 @@ export function useFileImport({
       }
       openRef.current = next;
       setOpenState(next);
-      // Closing the dialog stops waiting for columns; the files stay chosen.
       if (!next && proposing.current) {
         proposing.current.abort();
         proposing.current = null;
@@ -188,7 +167,6 @@ export function useFileImport({
     [onShow, setOpen, setStep],
   );
 
-  /** A toast's action: its step, unless another drop is being read or imported, which the sheet then shows. */
   const reopen = useCallback(
     (next: ImportStep) =>
       BUSY.includes(stepRef.current.kind) ? show(stepRef.current) : show(next),
@@ -197,8 +175,6 @@ export function useFileImport({
 
   const showFailure = useCallback(
     (failure: Exclude<ImportFailure, {kind: 'question'}>, files: File[]) => {
-      // Files worth sending again, or whose columns can be worked out, stay chosen; for any other refused file
-      // the owner chooses again.
       const keep = failure.kind === 'failed' || failure.retry || failure.mapFile !== null;
       setStep({kind: 'choose', files: keep ? files : [], failure});
       if (!openRef.current && !(failure.kind === 'failed' && failure.toasted))
@@ -211,7 +187,6 @@ export function useFileImport({
 
   const showFailed = useCallback(
     (error: unknown, files: File[]) => {
-      // A reply for a session this tab has left belongs to no one here.
       if (error instanceof SessionChangedError) {
         setBankId(null);
         return setStep(START);
@@ -243,7 +218,6 @@ export function useFileImport({
 
   const run = useCallback(
     async (files: File[], accountChoices?: Record<string, string>) => {
-      // A choice the API would refuse for its size is refused here, without uploading it.
       const tooLarge = refuseBySize(files);
       if (tooLarge) {
         const failure = describeRefusal(
@@ -288,11 +262,8 @@ export function useFileImport({
       try {
         connections = await queryClient.fetchQuery(bankConnectionsQueryOptions);
       } catch (error) {
-        // A sign-out cancels the read, and its renames belong to no one here; a failure the api wrapper toasted was
-        // told once already.
         if (isCancelledError(error) || error instanceof SessionChangedError || wasToasted(error))
           return;
-        // Otherwise each rename below fails as an account it cannot find.
       }
       await Promise.all(
         renames.map(async ({account, accountId, alias}) => {
@@ -321,10 +292,8 @@ export function useFileImport({
       setStep({kind: 'importing', files});
       try {
         const summary = await importFiles({files, accountChoices, bankId});
-        // An earlier try's failure is settled now: its toast goes, so it cannot offer this drop again.
         toast.dismiss('bank-import-failed');
         await nameAccounts(preview, names, summary);
-        // A first run closes on Home once it has the accounts to show; its summary stays a toast away.
         const firstRun = firstRunRef.current;
         if (firstRun)
           await queryClient.refetchQueries({queryKey: bankConnectionsQueryOptions.queryKey});
@@ -336,7 +305,6 @@ export function useFileImport({
             action: {label: 'View', onClick: () => reopen({kind: 'summary', summary})},
           });
       } catch (error) {
-        // A busy bank or a lost connection keeps Check before you import as the owner left it, to try again.
         const failure =
           error instanceof SessionChangedError ? null : toFailure(error, files, {mapper});
         if (failure?.kind === 'failed' || (failure?.kind === 'refused' && failure.retry)) {
@@ -345,7 +313,6 @@ export function useFileImport({
           if (!openRef.current && !(failure.kind === 'failed' && failure.toasted))
             toast.error(failure.kind === 'refused' ? failure.title : IMPORT_FAILED_TITLE, {
               id: 'bank-import-failed',
-              // Only while that failure is still where the drop stands.
               action: {
                 label: 'Check',
                 onClick: () =>
@@ -389,7 +356,6 @@ export function useFileImport({
         if (controller.signal.aborted || error instanceof SessionChangedError) return;
         const next = toFailure(error, files, {mapper, file});
         if (next.kind === 'question') return;
-        // A refused proposal keeps the files only when trying again could help, as after a failed try.
         const keep = next.kind === 'failed' || next.mapFile !== null;
         setStep({kind: 'choose', files: keep ? files : [], failure: next});
       } finally {
@@ -409,10 +375,6 @@ export function useFileImport({
     );
   }, [setStep]);
 
-  /**
-   * Saves the previewed layout, then sends the same drop again: it now reads like any known layout. A refusal of
-   * the confirmation goes back to choosing; any other failure is thrown for the preview to report.
-   */
   const confirmProposal = useCallback(
     async (
       step: Extract<ImportStep, {kind: 'preview'}>,
@@ -433,7 +395,6 @@ export function useFileImport({
 
   const rejectProposal = useCallback(
     (step: Extract<ImportStep, {kind: 'preview'}>) => {
-      // The proposal expires on its own within the hour, so a failed discard changes nothing for the owner.
       void rejectLayout(step.proposal.id).catch(() => undefined);
       setStep({
         kind: 'choose',

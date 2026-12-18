@@ -11,19 +11,13 @@ import {shiftMonth} from '@/features/dashboard/utils/month';
 import {type SpendingPeriod, spendingPeriod} from './spending-period';
 
 export const MONTHS_SHOWN = 12;
-/** A usual line over fewer complete months than this would say little. */
 const MIN_USUAL_MONTHS = 3;
-/** One month this many times the next biggest would flatten every other bar. */
 const EXTREME = 2;
-/** Where the scale stops then, over the next biggest. */
 const ABOVE_NEXT = 1.35;
 
 export type CashFlowMonth = {
-  /** `YYYY-MM`. */
   month: string;
-  /** `empty` has no data; `part` has data for only some of its days. */
   state: 'empty' | 'running' | 'part' | 'whole';
-  /** Cents. */
   income: number;
   spending: number;
   leftOver: number;
@@ -51,11 +45,9 @@ export function cashFlowHistory(
   );
 }
 
-/** The last month of a period that has begun. */
 export const lastMonthOf = (period: SpendingPeriod, today: string) =>
   (period.end < today ? period.end : today).slice(0, 7);
 
-/** The 12 months through `last`, those without data empty. */
 export function shownMonths(history: CashFlowHistory, last: string) {
   return Array.from({length: MONTHS_SHOWN}, (_, index): CashFlowMonth => {
     const month = shiftMonth(last, index + 1 - MONTHS_SHOWN);
@@ -66,7 +58,6 @@ export function shownMonths(history: CashFlowHistory, last: string) {
 const average = (values: number[]) =>
   Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
 
-/** Left over in a usual month before `month`, in cents: the average of the months the usual pace takes. */
 export function usualLeftOver(history: CashFlowHistory, month: string) {
   const months = [...history.values()]
     .filter((earlier) => earlier.state === 'whole' && earlier.month < month)
@@ -80,7 +71,6 @@ const monthsOf = (history: CashFlowHistory, at: string) =>
 export const leftOverIn = (history: CashFlowHistory, at: string) =>
   monthsOf(history, at).reduce((sum, {leftOver}) => sum + leftOver, 0);
 
-/** What was left over in the periods a comparison averages, in cents; null without that comparison. */
 export function comparedLeftOver(
   history: CashFlowHistory,
   {interval, comparisons}: PeriodSpending,
@@ -89,12 +79,10 @@ export function comparedLeftOver(
   const starts = comparisons[comparison]?.periods;
   if (!starts) return null;
   const periods = starts.map((start) => start.slice(0, interval === 'month' ? 7 : 4));
-  // The history goes back 20 years at most.
   if (periods.some((at) => !hasData(history, {at}))) return null;
   return average(periods.map((at) => leftOverIn(history, at)));
 }
 
-/** The period when it has ended and the data covers it whole, else the newest such one before it; null without one. */
 export function lastCompletePeriod(
   history: CashFlowHistory,
   period: SpendingPeriod,
@@ -114,22 +102,14 @@ export function lastCompletePeriod(
 export const hasData = (history: CashFlowHistory, {at}: Pick<SpendingPeriod, 'at'>) =>
   monthsOf(history, at).some(({state}) => state !== 'empty');
 
-/** The share of the plot a running month's outline needs. */
 const RUNNING_ROOM = 0.15;
 
 export type LeftOverScale = {
-  /** The biggest amount drawn whole, in cents; a bar past it is cut. */
   reach: number;
-  /** Cents at the plot's top and bottom; zero lies between them. */
   top: number;
   bottom: number;
 };
 
-/**
- * A scale around zero that holds every bar, except one month that would flatten the others. A usual past it, which such
- * a month can make, is drawn at the edge: every bar still ends on its true side of it. A running month has no height
- * of its own, only room for its outline on its side of zero.
- */
 export function leftOverScale(
   amounts: readonly number[],
   usual: number | null,
