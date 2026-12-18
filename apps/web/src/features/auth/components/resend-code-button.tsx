@@ -30,7 +30,6 @@ export function ResendCodeButton({email}: {email: string}) {
       await resendVerificationEmail({email});
       setCooldown(60);
     } catch (error) {
-      // The api wrapper has already reported a rate limit or an unreachable Wisp.
       if (!wasToasted(error)) setFailed(true);
     }
   };

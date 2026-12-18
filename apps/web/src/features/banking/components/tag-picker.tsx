@@ -18,11 +18,6 @@ import {cn} from '@/utils/cn';
 import {useGetTags} from '../api/use-notes-and-tags';
 import {TagDot} from './tag-pill';
 
-/**
- * The owner's tags under a search box, each with its transaction count. With `onCreate`, typing a name no tag has
- * offers to create it. With `selectedIds`, picked tags show a check and picking one again takes it off. `sheet` fills
- * a phone sheet's height.
- */
 export function TagPicker({
   selectedIds,
   excludeId,
@@ -70,7 +65,6 @@ export function TagPicker({
 
       <CommandGroup>
         {onCreate && name && tags && !exists && (
-          // Always listed while typed: its value matches whatever is typed.
           <CommandItem
             value={`create ${name}`}
             keywords={[name]}
@@ -102,7 +96,6 @@ export function TagPicker({
                 {selectedIds && <CheckboxMark checked={!!on} />}
                 <TagDot color={tag.color} className='size-2.5' />
                 <span className='min-w-0 flex-1 wrap-anywhere'>{tag.name}</span>
-                {/* Out of the option's name, which is the tag's name alone. */}
                 <span aria-hidden='true' className='numeric text-body-small text-muted-foreground'>
                   {tag.transactionCount.toLocaleString()}
                 </span>

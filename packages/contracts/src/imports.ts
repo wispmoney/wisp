@@ -366,6 +366,7 @@ export const BANK_IMPORT_DROP_LIMITS = {
 	MAX_FILES_PER_DROP: 20,
 	MAX_DROP_BYTES: 25 * 1024 * 1024,
 	MAX_ARCHIVE_ENTRIES: 500,
+	MAX_ROWS_PER_DROP: 20_000,
 };
 
 /** At most this many rows per `AddBankImportNeverSentRowsRequest`. */

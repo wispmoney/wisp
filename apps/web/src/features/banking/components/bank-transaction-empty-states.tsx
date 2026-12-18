@@ -69,13 +69,10 @@ export function NoMatchingTransactions({
   const navigate = useNavigate({from: '/transactions/'});
   const filterCount = countActiveFilters(filters);
   const search = filters.search?.trim();
-  // A long search is cut short; the search box above still holds all of it.
   const quoted = search
     ? `"${search.length > SEARCH_SHOWN ? `${search.slice(0, SEARCH_SHOWN)}…` : search}"`
     : null;
-  // The chips above name the filters, so the description points at them rather than listing them.
   const description = noMatchDescription(quoted, filterCount);
-  // Dropping only the date is a different way out when something else narrows the list too.
   const canWidenDates =
     Boolean(filters.date?.from || filters.date?.to) && (Boolean(search) || filterCount > 1);
 

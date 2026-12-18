@@ -29,7 +29,6 @@ import {type KnownAccount, importAccountName, useKnownAccounts} from './use-know
 
 type Fact = {label: string; value: string; attention?: boolean};
 
-/** The import's new transactions, its other counts above zero, then the dates its statements cover. */
 function summaryFacts(summary: BankImportSummary): Fact[] {
   const range = formatDateRange(summary.dateFrom, summary.dateTo);
   const facts: Fact[] = [
@@ -47,11 +46,6 @@ function summaryFacts(summary: BankImportSummary): Fact[] {
   return range ? [...facts, {label: 'Period', value: range}] : facts;
 }
 
-/**
- * What one import did: a statement gap first, then one card of its counts, the dates it covered and the accounts it
- * went to, which open their account page. `onImport` starts another import, offered where the statements skip days;
- * `onClose` closes the import as an account opens.
- */
 export function ImportSummaryBody({
   summary,
   onImport,
@@ -63,8 +57,6 @@ export function ImportSummaryBody({
 }) {
   const known = useKnownAccounts();
   const facts = summaryFacts(summary);
-  // The never-sent rows added, in either list: both read one list of rows, and an added row stays shown as added
-  // when a list folds or the list is read again.
   const [neverSentAdded, setNeverSentAdded] = useState<ReadonlySet<string>>(new Set());
   const neverSent = {
     added: neverSentAdded,
@@ -100,10 +92,6 @@ export function ImportSummaryBody({
   );
 }
 
-/**
- * Where a statement of the drop does not open at the balance the one before it closed at: the days between them and
- * what the missing transactions add up to, with the account's name when the drop went to several accounts.
- */
 function StatementGaps({
   summary,
   known,
@@ -127,7 +115,6 @@ function StatementGaps({
             const account = summary.accounts.find(({id}) => id === gap.bankAccountId);
             return (
               <li
-                // One account can have a gap on the same days in two formats of one drop.
                 key={`${gap.bankAccountId}:${gap.from}:${gap.to}:${index}`}
                 className='flex items-baseline justify-between gap-4 text-foreground'
               >
@@ -197,7 +184,6 @@ function ImportAccounts({
           >
             <AccountTile match={match} logos={logos} />
             <span className='min-w-0'>
-              {/* An account removed since the import has no page to open. */}
               {match ? (
                 <Link
                   to='/accounts'

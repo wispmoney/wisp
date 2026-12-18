@@ -7,7 +7,6 @@ export function browserTimeZone(): string | undefined {
 }
 
 export type TimeZoneOption = {
-  /** The IANA name the API stores. */
   value: string;
   label: string;
   offset: string;
@@ -29,10 +28,7 @@ function offsetNow(timeZone: string, now: Date): string {
   }
 }
 
-/**
- * The time zones this browser knows, plus UTC and the account's current one (another browser may spell it
- * differently), sorted by name.
- */
+/** Another browser may spell the account's time zone differently. */
 export function timeZoneOptions(current: string, now = new Date()): TimeZoneOption[] {
   // Not in this project's TypeScript lib yet; every supported browser has it.
   const {supportedValuesOf} = Intl as {supportedValuesOf?: (key: 'timeZone') => string[]};

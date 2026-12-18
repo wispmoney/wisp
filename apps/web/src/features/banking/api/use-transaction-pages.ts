@@ -1,10 +1,17 @@
-import {type QueryKey, keepPreviousData, useInfiniteQuery} from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  type QueryKey,
+  keepPreviousData,
+  useInfiniteQuery,
+} from '@tanstack/react-query';
 import type {BankTransactionsResponse} from '@wisp/contracts';
 
 import {api} from '@/utils/api';
 
-/** Transactions per "Load more" unless the caller picks another of the page sizes the API accepts. */
 const PAGE_SIZE = 20;
+
+const isOnFirstPage = (data: InfiniteData<BankTransactionsResponse> | undefined) =>
+  (data?.pages.length ?? 1) <= 1;
 
 type TransactionPagesOptions = {
   refetchInterval?: number;
@@ -32,11 +39,10 @@ export const useTransactionPages = (
       pages.length * pageSize < lastPage.total && lastPage.transactions.length > 0
         ? pages.length
         : undefined,
-    // A refresh refetches every loaded page in turn, so only a list still on its first page polls.
     refetchInterval:
       refetchInterval === undefined
         ? undefined
-        : (query) => ((query.state.data?.pages.length ?? 1) > 1 ? false : refetchInterval),
+        : (query) => (isOnFirstPage(query.state.data) ? refetchInterval : false),
     staleTime,
     placeholderData: keepPrevious ? keepPreviousData : undefined,
     refetchOnReconnect: 'always',

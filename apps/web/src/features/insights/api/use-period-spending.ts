@@ -29,7 +29,6 @@ export function usePeriodSpending(
     refetchInterval: HOME_REFRESH_INTERVAL_MS,
     refetchOnReconnect: 'always',
   });
-  // Spending read on the other side of a currency change waits for its refetch.
   const spending = data && accepted(data.baseCurrency) ? data : undefined;
   return {spending, isError: !spending && isError, error, refetch};
 }

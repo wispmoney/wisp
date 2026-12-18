@@ -24,7 +24,6 @@ import {
 import {TagPicker} from './tag-picker';
 import {TagPill} from './tag-pill';
 
-/** The owner's note and tags on one transaction, in its details. */
 export function BankTransactionNoteAndTags({transaction}: {transaction: BankTransaction}) {
   return (
     <PropertyList>
@@ -34,17 +33,12 @@ export function BankTransactionNoteAndTags({transaction}: {transaction: BankTran
   );
 }
 
-/**
- * Saved when the box loses focus, and when the details close or move to another row while it still holds an edit, so
- * nothing typed is lost to a swipe.
- */
 function Note({transaction}: {transaction: BankTransaction}) {
   const {updateNote, isPending} = useUpdateNote();
   const saved = transaction.note ?? '';
   const [draft, setDraft] = useState(saved);
   const [status, setStatus] = useState<'idle' | 'saved'>('idle');
   const id = `note-${transaction.id}`;
-  // What was typed and what is stored or being stored, read by the save that runs as the box goes away.
   const typed = useRef(saved);
   const stored = useRef(saved);
   useEffect(() => {
@@ -108,8 +102,6 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   const [open, setOpen] = useState(false);
   const phone = useIsMobile();
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
-  // Picks in the sheet can come faster than a save returns: each save sends the whole
-  // list, so it builds on the last pick and saves run one at a time, in order.
   const [wanted, setWanted] = useState<string[] | null>(null);
   const latest = useRef<string[] | null>(null);
   const queue = useRef(Promise.resolve());
@@ -148,7 +140,6 @@ function Tags({transaction}: {transaction: BankTransaction}) {
 
   const trigger = (
     <Button variant='quiet' size='sm' className='h-8'>
-      {/* Cancels the icon's own blank edge. */}
       <Plus aria-hidden='true' className='-ml-0.75' />
       Add tag
     </Button>
@@ -164,7 +155,6 @@ function Tags({transaction}: {transaction: BankTransaction}) {
 
   return (
     <PropertyRow label='Tags' align='start' data-testid='transaction-tags'>
-      {/* A pill's padding to the left, so its dot or icon lines up with the other rows' values. */}
       <ul aria-label='Tags' className='-ml-2.5 flex flex-wrap items-center gap-2'>
         {transaction.tags.map((tag) => (
           <li key={tag.id} className='min-w-0'>

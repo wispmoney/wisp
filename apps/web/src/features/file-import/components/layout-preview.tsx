@@ -155,10 +155,6 @@ export function LayoutPreview({
   );
 }
 
-/**
- * A file's rows as a layout reads them: their count and dates, the first and last rows as they would be stored, the
- * totals and the IBANs they name. `currency` replaces the rows' own for a file that states none (null: as read).
- */
 export function PreviewRows({
   preview,
   currency,
@@ -168,7 +164,6 @@ export function PreviewRows({
 }) {
   const heading = useId();
   const range = formatDateRange(preview.dateFrom, preview.dateTo);
-  // A file that states no currency previews in the default one; the owner's choice shows at once.
   const rowCurrency = (row: BankImportLayoutPreviewRow) => currency ?? row.currency;
   const hiddenRows = preview.rowCount - preview.firstRows.length - preview.lastRows.length;
   const totals = preview.totals.map((total) => ({...total, currency: currency ?? total.currency}));

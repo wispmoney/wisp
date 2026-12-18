@@ -25,10 +25,6 @@ type ToolChoice = {
 /** Claude keeps a token until its connector is added again, so a year spares most reconnecting. */
 const CLAUDE_APP_LIFETIME: TokenLifetime = 365;
 
-/**
- * The Claude app first, for most owners; then the most used developer tools that take a Wisp token, the agent apps
- * before the editor tools, each by its maker's monochrome mark (Simple Icons, CC0); Other takes a plain glyph.
- */
 const TOOLS: ToolChoice[] = [
   {value: 'claude-app', label: 'Claude app', icon: Claude},
   {value: 'claude-code', label: 'Claude Code', icon: Claude},
@@ -44,10 +40,6 @@ const SAVE_TOKEN = 'export WISP_TOKEN="<your token>"';
 const SAVE_TOKEN_WINDOWS =
   "[Environment]::SetEnvironmentVariable('WISP_TOKEN', (Read-Host 'Wisp token'), 'User')";
 
-/**
- * The one place the token lives: a line in the private shell profile, read by Claude Code, Codex and Cursor alike, so no
- * command argument or tool configuration holds it.
- */
 const saveTokenStep = (tool: string) => ({
   title: `Keep your token where ${tool} can read it`,
   body: (
@@ -65,7 +57,6 @@ const saveTokenStep = (tool: string) => ({
   ),
 });
 
-/** Cursor's entry for Wisp: the token comes from WISP_TOKEN, so no file holds it. */
 const cursorServer = (url: string) => ({url, headers: {Authorization: 'Bearer ${env:WISP_TOKEN}'}});
 
 /** Opens Cursor with Wisp ready to add (cursor.com/docs/mcp/install-links). */
@@ -86,11 +77,9 @@ const vsCodeServer = (url: string) => ({
   headers: {Authorization: 'Bearer ${input:wisp-token}'},
 });
 
-/** Opens VS Code with Wisp ready to add, token prompt included (VS Code's mcp/install link). */
 const vsCodeInstallLink = (url: string) =>
   `vscode:mcp/install?${encodeURIComponent(JSON.stringify({name: 'wisp', ...vsCodeServer(url), inputs: [VS_CODE_TOKEN_INPUT]}))}`;
 
-/** A step's action, as every Settings action is: blue text, lined up with the step's title. */
 const STEP_ACTION = '-ml-2';
 
 function InstallLink({href, label}: {href: string; label: string}) {
@@ -258,7 +247,6 @@ export function McpConnectionSettings() {
   ];
 
   return (
-    // Closed until asked for: the steps are needed once per tool, the tokens above every visit.
     <section aria-labelledby={headingId} className='mt-8' data-testid='mcp-connection'>
       <GroupHeading
         id={headingId}

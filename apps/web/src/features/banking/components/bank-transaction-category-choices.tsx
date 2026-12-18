@@ -17,10 +17,6 @@ import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 
 const GROUP_LABEL = cn(CATEGORY_GROUP_LABEL, 'px-2 pt-2 pb-1');
 
-/**
- * Every category the owner can pick, one per row under a search box that narrows them by any part of a name. The
- * search box takes focus only when tapped.
- */
 export function BankTransactionCategoryChoices({
   selected,
   onPick,
@@ -34,12 +30,9 @@ export function BankTransactionCategoryChoices({
 }: {
   selected?: BankTransactionCategory | '' | null;
   onPick: (category: BankTransactionCategory) => void;
-  /** Likely categories, most likely first, listed above the rest until the owner searches. */
   suggested?: readonly BankTransactionCategory[];
-  /** The 1, 2 and 3 keys pick the suggestion at that place while the suggestions show. */
   suggestionKeys?: boolean;
   incomeFirst?: boolean;
-  /** The row whose pick is being worked on: it shows the wait in its icon's place. */
   pending?: BankTransactionCategory | null;
   disabled?: boolean;
   /** `native` inside a drawer or a full-screen phone sheet, which need the browser's own scroller. */

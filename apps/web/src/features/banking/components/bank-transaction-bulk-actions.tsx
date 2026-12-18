@@ -13,7 +13,6 @@ import {BankTransactionCategoryCommand} from './bank-transaction-category-comman
 import {BankTransactionCategorySheet} from './bank-transaction-category-sheet';
 import {TagPicker} from './tag-picker';
 
-/** An action's label, read out but not shown on the narrowest phones, so every action keeps its place in the dock. */
 function ActionLabel({children}: {children: ReactNode}) {
   return <span className='max-[360px]:sr-only'>{children}</span>;
 }
@@ -71,7 +70,6 @@ export function BulkCategoryAction({
   sheet: boolean;
   isChecking: boolean;
   onPick: (category: BankTransactionCategory) => void;
-  /** The step that confirms the picked category, shown in this pop-up in place of the list; a sheet shows its own. */
   step?: ReactNode;
   onStepClose?: () => void;
 }) {
@@ -125,7 +123,6 @@ export function BulkCategoryAction({
         side='top'
         align='start'
         aria-label={step ? 'Change category' : undefined}
-        // The step puts focus on its own question.
         onOpenAutoFocus={step ? (event) => event.preventDefault() : undefined}
         className={cn(
           'p-0',
@@ -140,7 +137,6 @@ export function BulkCategoryAction({
   );
 }
 
-/** Adds one tag to every picked row: an existing one, or one created from the typed name. */
 export function BulkTagAction({
   count,
   tooMany,

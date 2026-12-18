@@ -1,6 +1,5 @@
 import {cn} from '@/utils/cn';
 
-/** One titled part of Help, the privacy notice or Terms. */
 export function PageSection({
   title,
   children,
@@ -24,7 +23,6 @@ export function PageSection({
   );
 }
 
-/** A section's anchor, from its title: "Who is responsible" is #who-is-responsible. */
 function sectionId(title: string): string {
   return title
     .toLowerCase()

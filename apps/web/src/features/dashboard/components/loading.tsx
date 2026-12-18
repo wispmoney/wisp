@@ -1,9 +1,5 @@
 import {cn} from '@/utils/cn';
 
-/**
- * A placeholder for text still loading, inside the element the text will fill. That element keeps its own font
- * size and line height, so the line is as tall as it will be with the text in it, and never runs past it.
- */
 export function TextBone({className}: {className?: string}) {
   return (
     <span
@@ -16,7 +12,6 @@ export function TextBone({className}: {className?: string}) {
   );
 }
 
-/** Like `TextBone` for a line whose words are nearly known: it is as wide as they are and wraps where they will. */
 export function SentenceBone({children}: {children: string}) {
   return (
     <span
@@ -63,7 +58,6 @@ export function TileRowsSkeleton({count, tile = true}: {count: number; tile?: bo
   ));
 }
 
-/** A loading section's one accessible label; its placeholders are hidden from screen readers. */
 export function LoadingLabel({children = 'Loading'}: {children?: string}) {
   return <span className='sr-only'>{children}</span>;
 }
