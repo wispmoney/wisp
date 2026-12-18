@@ -16,6 +16,7 @@ const synthetic = {
   'apps/api/test/e2e/example.e2e.spec.ts': '',
   'apps/api/test/corpus/example-corpus.spec.ts': '',
   'packages/contracts/package.json': JSON.stringify({name: '@example/contracts', private: true}),
+  'apps/web/.prettierrc': JSON.stringify({plugins: ['prettier-plugin-tailwindcss']}),
   '.github/workflows/ci.yml': [
     'jobs:',
     '    build:',
@@ -148,4 +149,58 @@ test('reports an action used by tag or branch', () => {
       `.github/workflows/release.yml:6: ${pin('actions/cache@main')}`,
     ],
   );
+});
+
+test('accepts kebab-case web source and test paths, and route parameters and the root route', () => {
+  assert.deepEqual(
+    run({
+      'apps/web/src/features/bank-accounts/hooks/use-bank-accounts.ts': '',
+      'apps/web/src/components/ui/date-picker.tsx': '',
+      'apps/web/src/routes/accounts/$accountId.tsx': '',
+      'apps/web/src/routes/__root.tsx': '',
+      'apps/web/test/e2e/bank-accounts.spec.ts': '',
+      'apps/web/scripts/checkEntrySize.mjs': '',
+    }),
+    [],
+  );
+});
+
+test('reports a web source or test path that is not kebab-case', () => {
+  const kebab = 'web file and folder names are kebab-case: a hook `useX` lives in `use-x.ts`';
+  assert.deepEqual(
+    run({
+      'apps/web/src/features/bank-accounts/hooks/useBankAccounts.ts': '',
+      'apps/web/src/components/DatePicker/index.tsx': '',
+      'apps/web/test/e2e/bank_accounts.spec.ts': '',
+      'apps/web/src/features/$accountId.tsx': '',
+    }),
+    [
+      `apps/web/src/features/bank-accounts/hooks/useBankAccounts.ts:0: ${kebab}`,
+      `apps/web/src/components/DatePicker/index.tsx:0: ${kebab}`,
+      `apps/web/test/e2e/bank_accounts.spec.ts:0: ${kebab}`,
+      `apps/web/src/features/$accountId.tsx:0: ${kebab}`,
+    ],
+  );
+});
+
+test('accepts the Tailwind Prettier plugin last in the web Prettier config', () => {
+  assert.deepEqual(
+    run({
+      'apps/web/.prettierrc': JSON.stringify({
+        plugins: ['@trivago/prettier-plugin-sort-imports', 'prettier-plugin-tailwindcss'],
+      }),
+    }),
+    [],
+  );
+});
+
+test('reports a web Prettier config whose last plugin is not the Tailwind plugin', () => {
+  const last =
+    'apps/web/.prettierrc:0: `prettier-plugin-tailwindcss` is the last Prettier plugin, as its README requires when other plugins are loaded';
+  for (const plugins of [
+    ['prettier-plugin-tailwindcss', '@trivago/prettier-plugin-sort-imports'],
+    ['@trivago/prettier-plugin-sort-imports'],
+  ]) {
+    assert.deepEqual(run({'apps/web/.prettierrc': JSON.stringify({plugins})}), [last]);
+  }
 });
