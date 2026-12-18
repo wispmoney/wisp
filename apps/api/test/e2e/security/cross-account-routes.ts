@@ -61,6 +61,8 @@ const OWNER_ROW_TOOL_ARGUMENTS = {
 	}),
 };
 const RANGE = `from=2026-01-01&to=2026-10-18&${AS_OF}`;
+const reportScope = (a: SeededOwner) =>
+	`scope[countThrough]=commonCoveredDay&scope[bankAccountIds][]=${a.bankAccountId}`;
 /** A browser's Web Push keys, as the push tests send them. */
 export const PUSH_KEYS = {
 	p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
@@ -291,6 +293,28 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 
 	// Transactions
 	{route: 'get /bank-transactions', request: () => ({path: '/bank-transactions'}), status: 200},
+	{
+		route: 'get /bank-transactions',
+		request: (a) => ({path: `/bank-transactions?${AS_OF}&${reportScope(a)}`}),
+		status: 404,
+	},
+	{
+		route: 'get /bank-transactions/summary',
+		request: (a) => ({path: `/bank-transactions/summary?month=2026-10&${AS_OF}&${reportScope(a)}`}),
+		status: 404,
+	},
+	{
+		route: 'get /bank-transactions/spending-pace',
+		request: (a) => ({path: `/bank-transactions/spending-pace?${AS_OF}&${reportScope(a)}`}),
+		status: 404,
+	},
+	{
+		route: 'get /bank-transactions/breakdown',
+		request: (a) => ({
+			path: `/bank-transactions/breakdown?interval=year&by=category&${RANGE}&${reportScope(a)}`,
+		}),
+		status: 404,
+	},
 	{route: 'get /bank-transactions/totals', request: () => ({path: '/bank-transactions/totals'}), status: 200},
 	{route: 'get /bank-transactions/export', request: () => ({path: '/bank-transactions/export'}), status: 200},
 	{

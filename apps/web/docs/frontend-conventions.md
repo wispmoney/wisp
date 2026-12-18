@@ -75,14 +75,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Copy
 
-- Name a feature by its use and an item by convention (tab `Integrations`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
-- Never name Wisp's bank-data, AI or logo providers in UI copy, except the registered provider in `src/components/shared/bank-connection-line.tsx`, and the privacy notice. Do not name Wisp itself in descriptions ("Bills and income found in your history"). The user's own banks, export formats and AI tools may be named.
-- No setup snippets that need a local checkout path.
-- When something is briefly busy or failed for a moment, say what the user can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported"). Say "Try again in a moment." for a short wait; name a duration only when the server gives a real one (`formatRetryAfter`).
-- One name per thing, in the UI, API messages, emails and AI tool text; the root `GLOSSARY.md` lists domain terms and the words they avoid. UI words: log in and log out (never sign in), Try again (never Retry), Too many requests, Choose (never Pick), Delete for what can't be undone.
-- Errors may name Wisp as the actor ("Wisp couldn't read this file"); other lines drop it ("Converting amounts, which can take a minute."). Failures read "Couldn't …", not "Unable to" or "could not be …".
-- One idea per sentence; no dashes or parentheses as punctuation, colons joining sentences, or filler ("manually").
-- Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`: straight quotes, "…" as one character ("Saving…"), no "Please try again", and none of its `TERMS`. A newly settled name goes into `TERMS` with this list or the glossary.
+Every text a person reads follows `docs/wording.md` at the repository root.
 
 ## Routing and URL state
 

@@ -13,6 +13,7 @@ import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financ
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {SPIKE} from '../recurring/recurring-series-detection';
+import type {Report} from '../summary/report-scope';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
 const FAILED = 'FAILED' satisfies BankTransactionCategorizationStatus;
@@ -114,12 +115,27 @@ const SQL_CATEGORIZATION_SKIPPED = `("transaction"."categoryStatus" = '${SKIPPED
 export const SQL_UNCATEGORIZED = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_CATEGORIZATION_FAILED} OR ${SQL_CATEGORIZATION_SKIPPED})`;
 
 /** Owner-scoped ledger query; transaction and bankAccount aliases are shared with the filters below. */
-export function createOwnerScopedQuery(repository: Repository<BankTransaction>, accountId: string) {
-	return repository
+export function createOwnerScopedQuery(
+	repository: Repository<BankTransaction>,
+	accountId: string,
+	bankAccountIds?: Report['bankAccountIds'],
+) {
+	const query = repository
 		.createQueryBuilder('transaction')
 		.innerJoin('transaction.bankAccount', 'bankAccount')
 		.innerJoin('bankAccount.bankConnection', 'connection')
 		.where('connection.accountId = :accountId', {accountId});
+	limitToReportAccounts(query, bankAccountIds);
+	return query;
+}
+
+/** Undefined limits nothing; an empty list matches no row. */
+export function limitToReportAccounts(
+	query: SelectQueryBuilder<BankTransaction>,
+	bankAccountIds: Report['bankAccountIds'],
+): void {
+	if (bankAccountIds)
+		query.andWhere('"bankAccount"."id" = ANY(:reportAccountIds::uuid[])', {reportAccountIds: bankAccountIds});
 }
 
 /** The owner's first transaction `date` over every row, internal ones included: where their history starts. */
@@ -133,6 +149,10 @@ export async function findFirstTransactionDate(
 	return row?.first ?? null;
 }
 
+export function filterDates(filter: BankTransactionFilterQueryDto | undefined) {
+	return filter?.date ?? filter?.bookingDate;
+}
+
 /** Shared so every summary number reconciles with a filtered list. */
 export function applyBankTransactionFilters(
 	query: SelectQueryBuilder<BankTransaction>,
@@ -140,7 +160,7 @@ export function applyBankTransactionFilters(
 	recurringTransactionIds?: readonly string[],
 ): void {
 	if (recurringTransactionIds) query.andWhereInIds(recurringTransactionIds);
-	const date = filter?.date ?? filter?.bookingDate;
+	const date = filterDates(filter);
 	if (date?.from) query.andWhere('transaction.date >= :dateFrom', {dateFrom: date.from});
 	if (date?.to) query.andWhere('transaction.date <= :dateTo', {dateTo: date.to});
 	if (filter?.bankAccountIds && filter.bankAccountIds.length > 0) {

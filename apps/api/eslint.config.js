@@ -87,7 +87,6 @@ module.exports = [
 		},
 	},
 	{
-		// Text people or their AI tools read follows apps/web/docs/frontend-conventions.md (Copy).
 		files: [
 			'src/app/modules/banking/api/constants/**/*.ts',
 			'src/app/modules/banking/alerts/**/*.ts',
