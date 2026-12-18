@@ -1,7 +1,5 @@
 name: GHCR retention
 
-# Weekly cleanup of old image versions of both packages (see ops/ghcr-retention.sh).
-# Scheduled runs are dry runs until the repository variable GHCR_RETENTION_DELETE is 'true'.
 on:
     schedule:
         - cron: '17 4 * * 1'

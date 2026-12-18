@@ -66,7 +66,6 @@ const releaseInFinally = {
         const name = member ? callee.property.name : root.name;
         if (!queue && !name?.startsWith('release') && (member || !isResolver(variable))) return;
         const owner = enclosingFunction(node);
-        // Called from a callback, it signals that something happened; nothing waits on the test's own steps.
         if (variable.defs.some((def) => enclosingFunction(def.name) !== owner)) return;
         const text = sourceCode.getText(callee);
         const released = variable.references.some(({identifier}) => {

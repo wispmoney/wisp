@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Needs `docker compose` and `jq`; no daemon is used.
 set -Eeuo pipefail
 
 OPS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
@@ -13,8 +12,6 @@ PROVIDER_KEYS=(ANTHROPIC_API_KEY BRAVE_SEARCH_API_KEY LOGO_DEV_SECRET_KEY ENABLE
 cat -- "$OPS_DIR/staging/staging.env.example" >"$ENV_FILE"
 printf '%s=synthetic-value\n' "${PROVIDER_KEYS[@]}" >>"$ENV_FILE"
 
-# A switch read from any variable (`${STAGING_X:-false}`) renders false here yet can be turned on by a deployment, so
-# the source must spell each one out as `false`.
 literal=$(docker compose -f "$COMPOSE_FILE" config --no-interpolate --format json | jq -r '
     (.services.api.environment // {}) as $env
     | $ARGS.positional[]

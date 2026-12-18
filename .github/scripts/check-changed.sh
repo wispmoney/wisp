@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# CI's lint and format checks, limited to the files a branch changed, for a pre-push hook
-# (docs/ci-and-images.md). Usage: check-changed.sh [commit], default HEAD. Prettier and ESLint read
-# files and their own config from disk, so the commit must be checked out with no uncommitted
-# changes in the apps it touches. Written for Bash 3.2, the version macOS ships.
+# Prettier and ESLint read files and their own config from disk. Written for Bash 3.2, the version macOS ships.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 commit=$(git -C "$root" rev-parse --verify "${1:-HEAD}^{commit}")
@@ -16,8 +13,7 @@ check() {
 	local app=$1 lint=$2 format=$3 file lint_count=0 format_count=0
 	local -a lint_files=() format_files=()
 	git -C "$root" diff --quiet "$base" HEAD -- "apps/$app" packages/contracts && return 0
-	# Untracked files count too: a stray config file changes what Prettier and ESLint load. The web lint
-	# rules import .github/scripts/copy-lint.mjs.
+	# Untracked files count too: a stray config file changes what Prettier and ESLint load.
 	if [[ -n $(git -C "$root" status --porcelain --untracked-files=all -- "apps/$app" packages/contracts .github/scripts) ]]; then
 		echo "check-changed: commit or set aside these uncommitted changes first:" >&2
 		git -C "$root" status --short --untracked-files=all -- "apps/$app" packages/contracts .github/scripts >&2

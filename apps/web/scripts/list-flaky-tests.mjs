@@ -1,5 +1,3 @@
-// Prints a Markdown list of the tests in a Playwright JSON report that passed only on a retry.
-// Usage: node scripts/list-flaky-tests.mjs <report.json>
 import {readFileSync} from 'node:fs';
 
 const report = JSON.parse(readFileSync(process.argv[2], 'utf8'));
