@@ -10,11 +10,9 @@ import {normalizeEmail, rememberSignUpPassword} from '../utils/sign-up-password'
 function sourceTag(): Pick<SignUpRequest, 'ref' | 'referrer'> {
   const ref = new URLSearchParams(window.location.search).get('ref') ?? undefined;
   let referrer: string | undefined;
-  try {
+  if (document.referrer) {
     const from = new URL(document.referrer);
     if (from.origin !== window.location.origin) referrer = from.hostname;
-  } catch {
-    // No referrer, or one the browser trimmed to nothing.
   }
   return {ref, referrer};
 }

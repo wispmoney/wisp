@@ -31,7 +31,7 @@ export function useConnection() {
         });
         if (response.ok && !controller.signal.aborted) onlineManager.setOnline(true);
       } catch {
-        /* Keep saved data visible until a probe succeeds. */
+        return;
       } finally {
         checking = false;
       }
