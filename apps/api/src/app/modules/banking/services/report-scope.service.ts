@@ -1,9 +1,10 @@
 import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
-import type {ReportScopeQuery} from '@wisp/contracts';
+import type {DateRange, ReportScopeQuery} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {BANKING_ACCOUNT_NOT_FOUND, REPORT_HIDDEN_ACCOUNT} from '../api/constants/banking-messages.constants';
 import {type Report, type ScopedReport, commonDayReport, ownerWideReport, usualMonths} from '../summary/report-scope';
+import {periodEnd} from '../summary/spending-comparison';
 import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
 
 @Injectable()
@@ -38,20 +39,33 @@ export class ReportScopeService {
 
 	findUsualMonths(accountId: string, report: Report, month: string): Promise<string[]> {
 		return usualMonths(report, month, async (months) => {
-			const rows = await this.dataSource.manager.query<Array<{month: string}>>(
-				`SELECT "month" FROM unnest($3::text[]) "month"
-				WHERE EXISTS (
-					SELECT 1 FROM "bank_transactions" "transaction"
-					JOIN "bank_accounts" bank_account ON bank_account."id" = "transaction"."bankAccountId"
-					JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-					WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[])
-						AND "transaction"."date" >= ("month" || '-01')::date
-						AND "transaction"."date" < ("month" || '-01')::date + interval '1 month'
-				)`,
-				[accountId, report.bankAccountIds, months],
+			const stored = await this.findStoredPeriods(
+				accountId,
+				report,
+				months.map((earlier) => ({from: `${earlier}-01`, to: periodEnd(`${earlier}-01`, 'month')})),
 			);
-			return new Set(rows.map((row) => row.month));
+			return new Set([...stored].map((start) => start.slice(0, 7)));
 		});
+	}
+
+	/** Which of the periods, by first day, hold a transaction of the report's accounts. */
+	async findStoredPeriods(
+		accountId: string,
+		report: Pick<Report, 'bankAccountIds'>,
+		periods: readonly DateRange[],
+	): Promise<Set<string>> {
+		const rows = await this.dataSource.manager.query<Array<{from: string}>>(
+			`SELECT to_char(period."from", 'YYYY-MM-DD') AS "from" FROM unnest($3::date[], $4::date[]) period("from", "to")
+			WHERE EXISTS (
+				SELECT 1 FROM "bank_transactions" "transaction"
+				JOIN "bank_accounts" bank_account ON bank_account."id" = "transaction"."bankAccountId"
+				JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+				WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[])
+					AND "transaction"."date" BETWEEN period."from" AND period."to"
+			)`,
+			[accountId, report.bankAccountIds, periods.map(({from}) => from), periods.map(({to}) => to)],
+		);
+		return new Set(rows.map((row) => row.from));
 	}
 
 	private async countHidden(owner: CoverageOwner, bankAccountIds: string[]): Promise<number> {

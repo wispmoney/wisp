@@ -315,6 +315,29 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 404,
 	},
+	...(
+		[
+			['get /bank-transactions/cash-flow', `/bank-transactions/cash-flow?interval=month&${RANGE}`],
+			['get /bank-transactions/balance-trend', `/bank-transactions/balance-trend?interval=month&${RANGE}`],
+			[
+				'get /bank-transactions/period-spending',
+				`/bank-transactions/period-spending?interval=month&period=2026-10-01&${AS_OF}`,
+			],
+			['get /bank-transactions/stands-out', `/bank-transactions/stands-out?${AS_OF}`],
+			[
+				'get /bank-transactions/one-off-purchases',
+				`/bank-transactions/one-off-purchases?interval=year&period=2026-10-01&${AS_OF}`,
+			],
+			['get /merchants/ranking', `/merchants/ranking?interval=month&period=2026-10-01&${AS_OF}`],
+			['get /tags/spending', `/tags/spending?interval=month&period=2026-10-01&${AS_OF}`],
+			['get /recurring-series', `/recurring-series?${AS_OF}`],
+			['get /recurring-series/summary', `/recurring-series/summary?${AS_OF}`],
+		] as const
+	).map(([route, path]): CrossAccountCall => ({
+		route,
+		request: (a) => ({path: `${path}&${reportScope(a)}`}),
+		status: 404,
+	})),
 	{route: 'get /bank-transactions/totals', request: () => ({path: '/bank-transactions/totals'}), status: 200},
 	{route: 'get /bank-transactions/export', request: () => ({path: '/bank-transactions/export'}), status: 200},
 	{

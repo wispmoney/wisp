@@ -33,6 +33,7 @@ import {
 	createOwnerScopedQuery,
 } from '../services/bank-transaction-filters';
 import {daysInMonth, formatCents, previousMonths} from '../summary/bank-transaction-summary';
+import type {Report} from '../summary/report-scope';
 import {type ContinuationPair, findContinuationPairs} from './recurring-continuation';
 import {RecurringContinuationUnlink} from './recurring-continuation-unlink.entity';
 import {type RecurringEvidence, inferRecurringIdentities} from './recurring-payee-identity';
@@ -181,10 +182,16 @@ export class RecurringSeriesService {
 	/** Keep each version available until overlapping reads have left their older database snapshots. */
 	private readonly detecting = new Map<string, {readers: number; versions: Map<string, Promise<Detection>>}>();
 
-	async list(owner: ReportingOwner, asOf: string): Promise<RecurringSeriesLists> {
+	/** With `bankAccountIds`, only the series whose latest payment came from one of them, each with its whole history. */
+	async list(
+		owner: ReportingOwner,
+		asOf: string,
+		bankAccountIds?: Report['bankAccountIds'],
+	): Promise<RecurringSeriesLists> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
-		const state = await this.readState(accountId);
+		const read = await this.readState(accountId);
+		const state = {...read, detected: await this.paidLatestFrom(accountId, read.detected, bankAccountIds)};
 		const [paid, logos] = await Promise.all([
 			this.paidByMonth(accountId, state.detected, asOf),
 			this.latestPaymentLogos(accountId, state.detected),
@@ -256,6 +263,21 @@ export class RecurringSeriesService {
 		};
 	}
 
+	/** The series whose latest payment came from one of `bankAccountIds`; all of them without. */
+	async paidLatestFrom<Series extends Pick<UndatedRecurringSeries, 'transactionIds'>>(
+		accountId: Account['id'],
+		series: readonly Series[],
+		bankAccountIds: Report['bankAccountIds'],
+	): Promise<Series[]> {
+		if (!bankAccountIds || series.length === 0) return [...series];
+		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
+			.select('transaction.id', 'id')
+			.andWhere('transaction.id = ANY(:ids)', {ids: series.map(({transactionIds}) => transactionIds.at(-1)!)})
+			.getRawMany<{id: string}>();
+		const latest = new Set(rows.map(({id}) => id));
+		return series.filter(({transactionIds}) => latest.has(transactionIds.at(-1)!));
+	}
+
 	/** Logo paths by series key, for the series whose latest payment has a trusted one. */
 	async latestPaymentLogos(
 		accountId: Account['id'],
@@ -274,9 +296,13 @@ export class RecurringSeriesService {
 		return byKey;
 	}
 
-	async summary(owner: ReportingOwner, asOf: string): Promise<RecurringSummary> {
+	async summary(
+		owner: ReportingOwner,
+		asOf: string,
+		bankAccountIds?: Report['bankAccountIds'],
+	): Promise<RecurringSummary> {
 		const baseCurrency = totalsCurrency(owner);
-		const {expenses, income} = await this.list(owner, asOf);
+		const {expenses, income} = await this.list(owner, asOf, bankAccountIds);
 		const counted = ({hidden, status}: RecurringSeries) => !hidden && status === 'ACTIVE';
 		const upcoming = [...expenses.series, ...income.series]
 			.filter(counted)

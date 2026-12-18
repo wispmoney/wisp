@@ -18,6 +18,8 @@ import {
 	type MerchantRanking,
 	type MerchantRankingItem,
 	type MerchantRankingQuery,
+	type Scopable,
+	type ScopedMerchantRanking,
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
@@ -39,7 +41,8 @@ import {
 	periodStarts,
 	periodWindows,
 } from '../summary/bank-transaction-summary';
-import {addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
+import {type Report, compareReportPeriod} from '../summary/report-scope';
+import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {
 	SQL_BASE_AMOUNT,
 	SQL_CATEGORY_KEY,
@@ -56,6 +59,7 @@ import {
 	sqlMerchantGroupName,
 } from './bank-transaction-filters';
 import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
+import {ReportScopeService} from './report-scope.service';
 
 /** Each amount rounded to minor units before summing; monetary SQL results are never converted to Number. */
 const CENTS = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
@@ -94,6 +98,7 @@ export class MerchantSpendingService {
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly merchantLogoService: MerchantLogoService,
 		private readonly dataCoverageService: DataCoverageService,
+		private readonly reportScopeService: ReportScopeService,
 	) {}
 
 	async list(
@@ -103,7 +108,7 @@ export class MerchantSpendingService {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const needle = search?.trim().toLocaleLowerCase();
-		const groups = (await this.findGroups(accountId, undefined, {from, to}, category))
+		const groups = (await this.findGroups(accountId, undefined, {range: {from, to}, category}))
 			.filter(
 				(group) =>
 					!needle ||
@@ -177,16 +182,63 @@ export class MerchantSpendingService {
 	/** Counted and compared like `BankTransactionSummaryService.getPeriodSpending`. */
 	async getRanking(
 		owner: ReportingOwner & CoverageOwner,
-		{interval, period, asOf, limit = MERCHANT_RANKING_DEFAULT_LIMIT}: MerchantRankingQuery,
-	): Promise<MerchantRanking> {
-		const {id: accountId} = owner;
+		query: MerchantRankingQuery & {scope?: undefined},
+	): Promise<MerchantRanking>;
+	async getRanking(
+		owner: ReportingOwner & CoverageOwner,
+		query: Scopable<MerchantRankingQuery>,
+	): Promise<MerchantRanking | ScopedMerchantRanking>;
+	async getRanking(
+		owner: ReportingOwner & CoverageOwner,
+		{scope, ...query}: Scopable<MerchantRankingQuery>,
+	): Promise<MerchantRanking | ScopedMerchantRanking> {
+		const {interval, period, asOf} = query;
 		if (periodStart(period, interval) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
-		const compared = comparePeriod(
-			{interval, period, asOf},
-			await this.dataCoverageService.findCoveredDays(owner, asOf),
+		if (!scope) {
+			const coveredDays = await this.dataCoverageService.findCoveredDays(owner, asOf);
+			return (await this.rank(owner, comparePeriod(query, coveredDays), query.limit)).ranking;
+		}
+
+		const report = await this.reportScopeService.scoped(owner, scope, asOf);
+		const {known, ...compared} = await compareReportPeriod(report, query, (periods) =>
+			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
 		);
-		const {start, end, through, periods} = compared;
-		const rows = through ? await this.findSpending(accountId, compared.from, through) : [];
+		const {bankAccountIds} = report;
+		const {ranking, current, earlier} = await this.rank(owner, compared, query.limit, bankAccountIds);
+		const unspent = [...earlier].filter(
+			([groupId, byPeriod]) => !current.get(groupId) && [...byPeriod.values()].some((cents) => cents > 0n),
+		);
+		const groups = await this.withLogos(
+			owner.id,
+			await this.findGroups(
+				owner.id,
+				unspent.map(([groupId]) => groupId),
+				{bankAccountIds},
+			),
+		);
+		const byId = new Map(groups.map((group) => [group.id, group]));
+		return {
+			...ranking,
+			spending: known ? ranking.spending : null,
+			unspentMerchants: unspent.flatMap(([groupId, byPeriod]) => {
+				const group = byId.get(groupId);
+				if (!group) return [];
+				const {id, name, kind, logoUrl} = group;
+				return [{id, name, kind, logoUrl, ...compareSpending(0n, compared.periods, byPeriod)}];
+			}),
+			scope: report.describe({start: compared.start, end: compared.end}, compared.from),
+		};
+	}
+
+	private async rank(
+		owner: ReportingOwner,
+		compared: ComparedPeriod,
+		limit = MERCHANT_RANKING_DEFAULT_LIMIT,
+		bankAccountIds?: Report['bankAccountIds'],
+	) {
+		const {id: accountId} = owner;
+		const {interval, start, end, through, periods} = compared;
+		const rows = through ? await this.findSpending(accountId, compared.from, through, bankAccountIds) : [];
 		const {current, earlier} = addUpSpending(compared, rows);
 
 		const ranked = [...current.entries()]
@@ -198,8 +250,8 @@ export class MerchantSpendingService {
 		const shown = ranked.slice(0, limit);
 		const shownIds = shown.map(([groupId]) => groupId);
 		const [groups, counts] = await Promise.all([
-			this.findGroups(accountId, shownIds).then((found) => this.withLogos(accountId, found)),
-			this.countRows(accountId, shownIds, start, through ?? start),
+			this.findGroups(accountId, shownIds, {bankAccountIds}).then((found) => this.withLogos(accountId, found)),
+			this.countRows(accountId, shownIds, start, through ?? start, bankAccountIds),
 		]);
 		const byId = new Map(groups.map((group) => [group.id, group]));
 		const mainCategories = findMainCategories(rows.filter(({date}) => date >= start));
@@ -221,7 +273,7 @@ export class MerchantSpendingService {
 			];
 		});
 
-		return {
+		const ranking: MerchantRanking = {
 			baseCurrency: totalsCurrency(owner),
 			interval,
 			start,
@@ -232,11 +284,17 @@ export class MerchantSpendingService {
 			merchants,
 			total: ranked.length,
 		};
+		return {ranking, current, earlier};
 	}
 
 	/** Spending by merchant group, day and category. */
-	private async findSpending(accountId: string, from: string, to: string): Promise<SpendingRow[]> {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
+	private async findSpending(
+		accountId: string,
+		from: string,
+		to: string,
+		bankAccountIds?: Report['bankAccountIds'],
+	): Promise<SpendingRow[]> {
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {date: {from, to}, baseAmount: 'PRESENT', cashFlows: ['SPENDING']});
 		const rows = await query
 			.select(SQL_MERCHANT_GROUP, 'key')
@@ -265,12 +323,19 @@ export class MerchantSpendingService {
 	private async findGroups(
 		accountId: string,
 		groupIds?: readonly string[],
-		range?: {from?: string; to?: string},
-		category?: BankTransactionCategoryFilterValue,
+		{
+			range,
+			category,
+			bankAccountIds,
+		}: {
+			range?: {from?: string; to?: string};
+			category?: BankTransactionCategoryFilterValue;
+			bankAccountIds?: Report['bankAccountIds'];
+		} = {},
 	): Promise<Group[]> {
 		if (groupIds?.length === 0) return [];
 		// Byte order groups exactly like the database's deterministic collation and sorts the history much faster.
-		const variants = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+		const variants = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
 			.addSelect(
 				`(array_agg("transaction"."displayDescription" ORDER BY "transaction"."date" DESC NULLS FIRST, "transaction"."createdAt" DESC))[1]`,
@@ -302,7 +367,7 @@ export class MerchantSpendingService {
 		// A card line names the merchant itself. A display name that isn't the whole description is the payee the bank
 		// put in the text (a SEPA "Naam:" field, a business a processor collected for).
 		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '${JS_WHITESPACE}+', ' ', 'g')))`;
-		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
 			.addSelect('"transaction"."counterpartyName"', 'payee')
 			.addSelect(displayName, 'displayName')
@@ -374,9 +439,15 @@ export class MerchantSpendingService {
 		return new Map(rows.map((row) => [row.id, row.name]));
 	}
 
-	private async countRows(accountId: string, groupIds: string[], from: string, to: string) {
+	private async countRows(
+		accountId: string,
+		groupIds: string[],
+		from: string,
+		to: string,
+		bankAccountIds?: Report['bankAccountIds'],
+	) {
 		if (groupIds.length === 0) return new Map<string, number>();
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
 			.select(SQL_MERCHANT_GROUP, 'groupId')
 			.addSelect('COUNT(*)::int', 'count')
 			.andWhere('"transaction"."date" BETWEEN :from AND :to', {from, to})

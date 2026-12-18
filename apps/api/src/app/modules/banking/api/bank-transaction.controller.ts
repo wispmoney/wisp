@@ -31,10 +31,15 @@ import type {
 	BankTransactionsResponse,
 	OneOffPurchases,
 	PeriodSpending,
+	ScopedBankBalanceTrend,
 	ScopedBankTransactionBreakdown,
+	ScopedBankTransactionCashFlow,
 	ScopedBankTransactionSummary,
 	ScopedBankTransactionsResponse,
+	ScopedOneOffPurchases,
+	ScopedPeriodSpending,
 	ScopedSpendingPace,
+	ScopedStandsOut,
 	SpendingPace,
 	StandsOut,
 } from '@wisp/contracts';
@@ -56,7 +61,6 @@ import {
 	BankTransactionBulkCategoryUpdateDto,
 } from './dtos/bank-transaction-bulk-category.dto';
 import {toBulkSelection} from './dtos/bank-transaction-bulk-selection.dto';
-import {BankBalanceTrendQueryDto, BankTransactionCashFlowQueryDto} from './dtos/bank-transaction-cash-flow-query.dto';
 import {BankTransactionCategoryImpactQueryDto} from './dtos/bank-transaction-category-impact.dto';
 import {BankTransactionCategoryUpdateDto} from './dtos/bank-transaction-category-update.dto';
 import {
@@ -65,18 +69,20 @@ import {
 } from './dtos/bank-transaction-left-out-of-totals.dto';
 import {BankTransactionOwnTransferUpdateDto} from './dtos/bank-transaction-own-transfer-update.dto';
 import {BankTransactionTotalsQueryDto} from './dtos/bank-transaction-query.dto';
-import {HomeReadQueryDto} from './dtos/home-read-query.dto';
 import {
 	BankTransactionBulkTagUpdateDto,
 	BankTransactionNoteUpdateDto,
 	BankTransactionTagsUpdateDto,
 } from './dtos/notes-and-tags.dto';
-import {OneOffPurchasesQueryDto} from './dtos/one-off-purchases-query.dto';
-import {PeriodSpendingQueryDto} from './dtos/period-spending-query.dto';
 import {RecurringSeriesQueryDto} from './dtos/recurring-series.dto';
 import {
+	ScopableBalanceTrendQueryDto,
 	ScopableBreakdownQueryDto,
+	ScopableCashFlowQueryDto,
+	ScopableOneOffPurchasesQueryDto,
+	ScopablePeriodSpendingQueryDto,
 	ScopableSpendingPaceQueryDto,
+	ScopableStandsOutQueryDto,
 	ScopableSummaryQueryDto,
 	ScopableTransactionsQueryDto,
 } from './dtos/report-scope-query.dto';
@@ -158,8 +164,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getPeriodSpending(
 		@CurrentAccount() account: Account,
-		@Query() query: PeriodSpendingQueryDto,
-	): Promise<PeriodSpending> {
+		@Query() query: ScopablePeriodSpendingQueryDto,
+	): Promise<PeriodSpending | ScopedPeriodSpending> {
 		return this.bankTransactionSummaryService.getPeriodSpending(account, query);
 	}
 
@@ -176,7 +182,10 @@ export class BankTransactionController {
 	@Get('stands-out')
 	@TokenReadable()
 	@Throttle(BROWSING_THROTTLE)
-	getStandsOut(@CurrentAccount() account: Account, @Query() query: HomeReadQueryDto): Promise<StandsOut> {
+	getStandsOut(
+		@CurrentAccount() account: Account,
+		@Query() query: ScopableStandsOutQueryDto,
+	): Promise<StandsOut | ScopedStandsOut> {
 		return this.standsOutService.getStandsOut(account, query);
 	}
 
@@ -185,8 +194,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getOneOffPurchases(
 		@CurrentAccount() account: Account,
-		@Query() query: OneOffPurchasesQueryDto,
-	): Promise<OneOffPurchases> {
+		@Query() query: ScopableOneOffPurchasesQueryDto,
+	): Promise<OneOffPurchases | ScopedOneOffPurchases> {
 		return this.oneOffPurchaseService.getOneOffPurchases(account, query);
 	}
 
@@ -195,8 +204,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getCashFlow(
 		@CurrentAccount() account: Account,
-		@Query() query: BankTransactionCashFlowQueryDto,
-	): Promise<BankTransactionCashFlow> {
+		@Query() query: ScopableCashFlowQueryDto,
+	): Promise<BankTransactionCashFlow | ScopedBankTransactionCashFlow> {
 		return this.bankTransactionSummaryService.getCashFlow(account, query);
 	}
 
@@ -205,8 +214,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getBalanceTrend(
 		@CurrentAccount() account: Account,
-		@Query() query: BankBalanceTrendQueryDto,
-	): Promise<BankBalanceTrend> {
+		@Query() query: ScopableBalanceTrendQueryDto,
+	): Promise<BankBalanceTrend | ScopedBankBalanceTrend> {
 		return this.bankTransactionSummaryService.getBalanceTrend(account, query);
 	}
 

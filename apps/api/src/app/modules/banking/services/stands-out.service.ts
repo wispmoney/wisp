@@ -1,6 +1,6 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {HomeReadQuery, StandsOut, StandsOutItem} from '@wisp/contracts';
+import type {HomeReadQuery, Scopable, ScopedStandsOut, StandsOut, StandsOutItem} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
@@ -9,8 +9,11 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {RecurringChangesService, toSeriesLine} from '../recurring/recurring-changes.service';
 import {type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
+import type {Report} from '../summary/report-scope';
+import {periodEnd} from '../summary/spending-comparison';
 import {usualPaceMonths} from '../summary/spending-pace';
 import {
+	type CategoryComparison,
 	type CategoryDaySpending,
 	findCategoriesStandingOut,
 	isFirstPaidRecently,
@@ -25,8 +28,9 @@ import {
 	createOwnerScopedQuery,
 	recurringBillParameters,
 } from './bank-transaction-filters';
-import {type CoveredDays, DataCoverageService} from './data-coverage.service';
+import {type CoverageOwner, type CoveredDays, DataCoverageService} from './data-coverage.service';
 import {OneOffPurchaseService} from './one-off-purchase.service';
+import {ReportScopeService} from './report-scope.service';
 
 /** What is unusual for an owner this month; the rules and their limits are in `summary/stands-out`. */
 @Injectable()
@@ -38,35 +42,88 @@ export class StandsOutService {
 		private readonly recurringChangesService: RecurringChangesService,
 		private readonly dataCoverageService: DataCoverageService,
 		private readonly oneOffPurchaseService: OneOffPurchaseService,
+		private readonly reportScopeService: ReportScopeService,
 	) {}
 
-	async getStandsOut(owner: ReportingOwner, {asOf}: HomeReadQuery): Promise<StandsOut> {
+	async getStandsOut(
+		owner: ReportingOwner & CoverageOwner,
+		query: HomeReadQuery & {scope?: undefined},
+	): Promise<StandsOut>;
+	async getStandsOut(
+		owner: ReportingOwner & CoverageOwner,
+		query: Scopable<HomeReadQuery>,
+	): Promise<StandsOut | ScopedStandsOut>;
+	async getStandsOut(
+		owner: ReportingOwner & CoverageOwner,
+		{asOf, scope}: Scopable<HomeReadQuery>,
+	): Promise<StandsOut | ScopedStandsOut> {
+		const month = asOf.slice(0, 7);
+		if (!scope) {
+			const covered = await this.dataCoverageService.findCovered(owner, asOf);
+			return this.pick(owner, asOf, covered, {
+				lastCoveredDay: covered.days.at(-1)?.to ?? null,
+				months: usualPaceMonths(month, covered.days),
+				accounts: covered.accounts,
+			});
+		}
+
+		const report = await this.reportScopeService.scoped(owner, scope, asOf);
+		const covered = await this.dataCoverageService.findCovered(owner, asOf);
+		const {accounts} = covered;
+		const months = await this.reportScopeService.findUsualMonths(owner.id, report, month);
+		const start = `${month}-01`;
+		const period = {start, end: periodEnd(start, 'month')};
+		const items = await this.pick(owner, asOf, covered, {
+			lastCoveredDay: report.lastCoveredDay,
+			months,
+			accounts: new Map(report.bankAccountIds.map((id) => [id, accounts.get(id) ?? []])),
+			bankAccountIds: report.bankAccountIds,
+			through: report.count(period).through,
+		});
+		return {...items, scope: report.describe(period, `${months[0] ?? month}-01`)};
+	}
+
+	/**
+	 * The lines of the month of `asOf`. With `bankAccountIds`, only those accounts' spending through `through`, and the
+	 * recurring payments whose latest payment came from one of them.
+	 */
+	private async pick(
+		owner: ReportingOwner,
+		asOf: string,
+		covered: CoveredDays,
+		counted: Pick<CategoryComparison, 'lastCoveredDay' | 'months' | 'accounts'> & {
+			bankAccountIds?: Report['bankAccountIds'];
+			through?: string | null;
+		},
+	): Promise<StandsOut> {
 		const month = asOf.slice(0, 7);
 		const baseCurrency = totalsCurrency(owner);
 		if (baseCurrency === null) return {baseCurrency, month, items: []};
-		const [covered, bills] = await Promise.all([
-			this.dataCoverageService.findCovered(owner, asOf),
-			this.recurringSeriesService.findBills(owner.id, asOf),
-		]);
+		const {bankAccountIds, through = asOf} = counted;
+		const bills = await this.recurringSeriesService.findBills(owner.id, asOf);
+		const active = await this.recurringSeriesService.paidLatestFrom(owner.id, bills.active, bankAccountIds);
 
-		const priceRises = bills.active.flatMap((entry) => {
+		const priceRises = active.flatMap((entry) => {
 			const rise = recentPriceRise(entry.priceHistory ?? [], asOf);
 			return rise ? [{entry, ...rise}] : [];
 		});
 		const risen = new Set(priceRises.map(({entry}) => entry));
 		const [categories, newSeries, oneOffs] = await Promise.all([
-			this.findCategories(owner.id, month, covered, bills),
+			this.findCategories(owner.id, month, counted, bills),
 			this.recurringChangesService.findNew(
 				owner.id,
-				bills.active.filter((entry) => !risen.has(entry) && isFirstPaidRecently(entry.firstDate, asOf)),
+				active.filter((entry) => !risen.has(entry) && isFirstPaidRecently(entry.firstDate, asOf)),
 				covered,
 			),
-			this.oneOffPurchaseService.findBiggest(owner.id, bills, {
-				from: `${month}-01`,
-				through: asOf,
-				limit: 1,
-				categorizedOnly: true,
-			}),
+			through
+				? this.oneOffPurchaseService.findBiggest(owner.id, bills, {
+						from: `${month}-01`,
+						through,
+						limit: 1,
+						categorizedOnly: true,
+						bankAccountIds,
+					})
+				: [],
 		]);
 		const logos = await this.recurringSeriesService.latestPaymentLogos(owner.id, [...risen, ...newSeries]);
 		const items = pickStandsOut({
@@ -87,16 +144,26 @@ export class StandsOutService {
 		return {baseCurrency, month, items};
 	}
 
-	private async findCategories(accountId: Account['id'], month: string, covered: CoveredDays, bills: RecurringBills) {
-		const lastCoveredDay = covered.days.at(-1)?.to ?? null;
-		const months = usualPaceMonths(month, covered.days);
+	private async findCategories(
+		accountId: Account['id'],
+		month: string,
+		{
+			lastCoveredDay,
+			months,
+			accounts,
+			bankAccountIds,
+		}: Pick<CategoryComparison, 'lastCoveredDay' | 'months' | 'accounts'> & {
+			bankAccountIds?: Report['bankAccountIds'];
+		},
+		bills: RecurringBills,
+	) {
 		if (months.length === 0 || !lastCoveredDay) return [];
 		return findCategoriesStandingOut({
 			month,
 			lastCoveredDay,
 			months,
-			accounts: covered.accounts,
-			spending: await this.findSpending(accountId, [...months, month], lastCoveredDay, bills),
+			accounts,
+			spending: await this.findSpending(accountId, [...months, month], lastCoveredDay, bills, bankAccountIds),
 		});
 	}
 
@@ -105,8 +172,9 @@ export class StandsOutService {
 		months: readonly string[],
 		to: string,
 		bills: RecurringBills,
+		bankAccountIds: Report['bankAccountIds'],
 	): Promise<CategoryDaySpending[]> {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {
 			date: {from: `${months[0]}-01`, to},
 			baseAmount: 'PRESENT',

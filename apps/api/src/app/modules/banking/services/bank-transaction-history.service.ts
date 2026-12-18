@@ -19,8 +19,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {formatCents, parseCents, periodStarts, periodWindows} from '../summary/bank-transaction-summary';
-import {type Report, isKnown} from '../summary/report-scope';
-import {periodCoverage, periodEnd} from '../summary/spending-comparison';
+import {type Report, countWindow} from '../summary/report-scope';
 import {
 	SQL_BASE_AMOUNT,
 	SQL_CATEGORY_KEY,
@@ -90,20 +89,14 @@ export class BankTransactionHistoryService {
 		return {
 			...breakdown,
 			periods: breakdown.periods.map((period) => {
-				const {start} = period;
-				const end = period.end < days.to ? period.end : days.to;
-				const excluded = storedPeriods.get(start) ?? {missingBaseAmount: 0};
-				if (!isKnown(report.count({start, end: period.end}), storedPeriods.has(start)))
-					return {...period, complete: false, total: null, excluded};
-				return {
-					...period,
-					end,
-					complete:
-						end === periodEnd(start, interval) &&
-						end < asOf &&
-						periodCoverage(start, end, report.completeDays) === 'whole',
-					excluded,
-				};
+				const excluded = storedPeriods.get(period.start) ?? {missingBaseAmount: 0};
+				const {known, ...counted} = countWindow(
+					report,
+					period,
+					{interval, asOf},
+					storedPeriods.has(period.start),
+				);
+				return {...period, ...counted, ...(!known && {total: null}), excluded};
 			}),
 			scope: description,
 		};

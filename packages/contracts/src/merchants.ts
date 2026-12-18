@@ -1,5 +1,5 @@
 import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
-import type {CashFlowInterval, ComparedSpending, SpendingComparison} from './dashboard.js';
+import type {CashFlowInterval, ComparedSpending, ReportScope, SpendingComparison} from './dashboard.js';
 
 /**
  * A merchant group's id: `b_` plus the MD5 of the lowercased company (or brand, until one is named) for merchants
@@ -159,4 +159,15 @@ export type MerchantRanking = {
 	merchants: MerchantRankingItem[];
 	/** Groups with net spending in the period, before `limit`. */
 	total: number;
+};
+
+/**
+ * `GET /merchants/ranking` with a scope: the groups paid from its accounts through its last counted day. `spending` is
+ * null when the period is unknown.
+ */
+export type ScopedMerchantRanking = Omit<MerchantRanking, 'spending'> & {
+	spending: string | null;
+	/** Groups with spending in a period it is compared with and none in this one, in no order. */
+	unspentMerchants: Array<Pick<MerchantRankingItem, 'id' | 'name' | 'kind' | 'logoUrl'> & ComparedSpending>;
+	scope: ReportScope;
 };

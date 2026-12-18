@@ -153,7 +153,7 @@ A series of payments to or from one merchant that Wisp finds repeating on a rhyt
 _Avoid_: subscription, standing order
 
 **Report scope**:
-What a request limits a report to: the owner's shown accounts it counts, and counting through the common covered day. The summary, the spending pace, the breakdown and the transaction list take one; the answer names the days and accounts it counted.
+What a request limits a report to: the owner's shown accounts it counts, and counting through the common covered day. The reports over spending, income, balances and recurring payments take one, as does the transaction list; a merchant's own page, the changes in recurring bills and the list's totals don't. The answer names the days and accounts it counted. A recurring payment belongs to the account its latest payment came from, with its whole history. Merchant and tag comparisons also name the ones with spending in a compared period and none in this one.
 _Avoid_: view, account filter
 
 **Returning account**:

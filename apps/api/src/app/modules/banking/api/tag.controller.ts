@@ -11,7 +11,7 @@ import {
 	Query,
 	UseInterceptors,
 } from '@nestjs/common';
-import type {Tag, TagSpending, TagWithCount} from '@wisp/contracts';
+import type {ScopedTagSpending, Tag, TagSpending, TagWithCount} from '@wisp/contracts';
 
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
@@ -19,7 +19,7 @@ import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {TagService} from '../tags/tag.service';
 import {TagMergeDto, TagSaveDto, TagUpdateDto} from './dtos/notes-and-tags.dto';
-import {PeriodSpendingQueryDto} from './dtos/period-spending-query.dto';
+import {ScopablePeriodSpendingQueryDto} from './dtos/report-scope-query.dto';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
 @Controller('tags')
@@ -35,7 +35,10 @@ export class TagController {
 	@Get('spending')
 	@TokenReadable()
 	@UseInterceptors(TotalsCurrencyInterceptor)
-	getSpending(@CurrentAccount() account: Account, @Query() query: PeriodSpendingQueryDto): Promise<TagSpending> {
+	getSpending(
+		@CurrentAccount() account: Account,
+		@Query() query: ScopablePeriodSpendingQueryDto,
+	): Promise<TagSpending | ScopedTagSpending> {
 		return this.tagService.getSpending(account, query);
 	}
 

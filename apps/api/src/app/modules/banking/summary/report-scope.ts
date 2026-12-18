@@ -3,16 +3,29 @@
  * `Report` for them, so a total, its chart and its transactions stop at the same day.
  */
 import {
+	type CashFlowInterval,
 	type DateRange,
 	MAX_DAYS_BEHIND,
 	MIN_USUAL_PACE_MONTHS,
+	MIN_USUAL_PERIODS,
 	type ReportScope,
 	USUAL_PACE_MONTHS,
+	USUAL_PERIODS,
 } from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
+import {periodStart} from './bank-transaction-summary';
 import {mergeRanges, withoutGaps} from './date-ranges';
-import {completePeriodsBefore, countedThrough, hasGap, periodCoverage, periodEnd} from './spending-comparison';
+import {
+	type ComparedPeriod,
+	NO_COMPARISONS,
+	completePeriodsBefore,
+	countedThrough,
+	hasGap,
+	periodCoverage,
+	periodEnd,
+	previousPeriodStart,
+} from './spending-comparison';
 
 export type AccountCoverage = {bankAccountId: string; ranges: readonly DateRange[]};
 /** Both ends included; a null start reaches back to the first transaction. */
@@ -50,6 +63,78 @@ export type ScopedReport = Report & {
 /** A period's totals are known once a day of it is covered or the list gives a transaction for it; else unknown, not zero. */
 export function isKnown({through, covered}: CountedPeriod, stored: boolean): boolean {
 	return through !== null && (covered || stored);
+}
+
+/**
+ * One period of a scoped report over a range, `end` being its last day up to the range's end: the last day it counts,
+ * and whether it is complete, over and counted to its last day without missing days. An unknown one keeps its `end`.
+ */
+export function countWindow(
+	report: ScopedReport,
+	{start, end}: ReportPeriod & {start: string},
+	{interval, asOf}: {interval: CashFlowInterval; asOf: string},
+	stored: boolean,
+): {end: string; complete: boolean; known: boolean} {
+	const counted = report.count({start, end});
+	if (!isKnown(counted, stored) || !counted.through) return {end, complete: false, known: false};
+	const {through} = counted;
+	const complete =
+		through === periodEnd(start, interval) &&
+		through < asOf &&
+		periodCoverage(start, through, report.completeDays) === 'whole';
+	return {end: through, complete, known: true};
+}
+
+/** Which of `periods` (by first day) store a transaction of the report's accounts. */
+export type FindStoredPeriods = (periods: readonly DateRange[]) => Promise<ReadonlySet<string>>;
+
+/**
+ * `comparePeriod` for a scoped report: the period counts through its last counted day, and an earlier one is compared
+ * with only when it is complete and known, the newest `USUAL_PERIODS` of them for usual. `findStored` is asked about the
+ * periods no day is covered of, and only when the answer can change the result.
+ */
+export async function compareReportPeriod(
+	report: Report,
+	{interval, period, asOf}: {interval: CashFlowInterval; period: string; asOf: string},
+	findStored: FindStoredPeriods,
+): Promise<ComparedPeriod & {known: boolean}> {
+	const start = periodStart(period, interval);
+	const end = periodEnd(start, interval);
+	const counted = report.count({start, end});
+	const {through} = counted;
+	const countOf = (from: string) => report.count({start: from, end: periodEnd(from, interval)});
+	const complete = through ? completePeriodsBefore(start, interval, counted.comparableDays, Infinity) : [];
+	const oldest = complete.filter((from) => countOf(from).covered).at(-USUAL_PERIODS[interval]) ?? '';
+	const lastYear = interval === 'month' ? `${Number(start.slice(0, 4)) - 1}${start.slice(4)}` : null;
+	const needed = complete.filter((from) => from >= oldest || from === lastYear);
+	const uncovered = needed
+		.filter((from) => !countOf(from).covered)
+		.map((from) => ({from, to: periodEnd(from, interval)}));
+	if (through && !counted.covered) uncovered.push({from: start, to: through});
+	const stored = uncovered.length > 0 ? await findStored(uncovered) : new Set<string>();
+
+	const known = isKnown(counted, stored.has(start));
+	const compared = needed.filter((from) => isKnown(countOf(from), stored.has(from)));
+	const usual = compared.filter((from) => from >= oldest).slice(-USUAL_PERIODS[interval]);
+	const one = (from: string | null) => (from !== null && compared.includes(from) ? [from] : null);
+	const periods = known
+		? {
+				usual: usual.length < MIN_USUAL_PERIODS ? null : usual,
+				previous: one(previousPeriodStart(start, interval)),
+				lastYear: one(lastYear),
+			}
+		: NO_COMPARISONS;
+	const first = [periods.usual, periods.previous, periods.lastYear].flatMap((starts) => starts ?? []).sort()[0];
+	return {
+		interval,
+		start,
+		end,
+		through: known ? through : null,
+		ended: known && through === end && end < asOf,
+		periods,
+		from: first ?? start,
+		known,
+	};
 }
 
 /**
