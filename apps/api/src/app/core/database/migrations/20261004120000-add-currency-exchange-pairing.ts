@@ -42,9 +42,9 @@ export class AddCurrencyExchangePairing20261004120000 implements MigrationInterf
 			accountId: string;
 		}>;
 		// An upgrade from before this migration runs it before the bank identity column exists.
-		const bankIdentityColumn = await queryRunner.hasColumn('bank_accounts', 'bankIdentity');
+		const bankIdentityExists = await queryRunner.hasColumn('bank_accounts', 'bankIdentity');
 		for (const {accountId} of owners) {
-			await recomputeCurrencyExchanges(queryRunner, accountId, {bankIdentityColumn});
+			await recomputeCurrencyExchanges(queryRunner, accountId, {bankIdentityExists});
 		}
 	}
 

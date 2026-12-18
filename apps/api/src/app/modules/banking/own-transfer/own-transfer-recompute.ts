@@ -52,6 +52,11 @@ const SCOPED_TRANSACTIONS_SQL = `WITH "changed" AS (
 		AND transaction."amount" IN ("amounts"."magnitude", -"amounts"."magnitude")
 		AND upper(transaction."currency") = "amounts"."currency"`;
 
+// docs/banking-invariants.md, "Concurrency patterns used here": recomputes write rows in id order.
+export function sortInLockOrder(rows: Array<{id: string}>): void {
+	rows.sort((first, second) => compareIds(first.id, second.id));
+}
+
 export async function lockOwnTransfers(executor: OwnTransferSqlExecutor, ownerId: string): Promise<void> {
 	await executor.query(`SELECT pg_advisory_xact_lock(hashtext('own-transfer:' || $1))`, [ownerId]);
 }
@@ -60,12 +65,12 @@ export async function recomputeOwnTransfers(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
 	scope?: OwnTransferRecomputeScope,
-	{bankIdentityColumn = true}: {bankIdentityColumn?: boolean} = {},
+	{bankIdentityExists = true}: {bankIdentityExists?: boolean} = {},
 ): Promise<OwnTransferRecomputeResult> {
 	if (scope?.transactionIds.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
 	await lockOwnTransfers(executor, ownerId);
 
-	const accounts = await loadAccounts(executor, ownerId, bankIdentityColumn);
+	const accounts = await loadAccounts(executor, ownerId, bankIdentityExists);
 	if (accounts.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
 
 	const accountIds = accounts.map(({id}) => id);
@@ -95,7 +100,7 @@ export async function recomputeOwnTransfers(
 		}
 		return [{id: transaction.id, evidence, counterpartId}];
 	});
-	changes.sort((first, second) => compareIds(first.id, second.id));
+	sortInLockOrder(changes);
 
 	for (const batch of chunkArray(changes, BATCH_WRITE_CHUNK_SIZE)) {
 		const values = buildPostgresValuesList(
@@ -139,12 +144,12 @@ export async function recognizesOwnTransfer(
 async function loadAccounts(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
-	bankIdentityColumn: boolean,
+	bankIdentityExists: boolean,
 ): Promise<AccountRow[]> {
 	return (await executor.query(
 		`SELECT account."id", account."currency", account."iban", account."name" AS "holderName",
 			account."identificationHash", account."bankConnectionId" AS "connectionId", connection."provider",
-			${bankIdentityColumn ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}
+			${bankIdentityExists ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}
 		FROM "bank_accounts" account
 		JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
 		WHERE connection."accountId" = $1`,

@@ -7,8 +7,7 @@ import {
 } from '../bank-transaction-financial-event';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray} from '../banking.utils';
 import {categoryResetSql} from '../categorization/category-fields';
-import {compareIds} from '../own-transfer/own-transfer-detection';
-import type {OwnTransferSqlExecutor} from '../own-transfer/own-transfer-recompute';
+import {type OwnTransferSqlExecutor, sortInLockOrder} from '../own-transfer/own-transfer-recompute';
 import {
 	CurrencyExchangeCandidate,
 	CurrencyExchangeLeg,
@@ -52,13 +51,13 @@ const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
 export async function recomputeCurrencyExchanges(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
-	{bankIdentityColumn = true}: {bankIdentityColumn?: boolean} = {},
+	{bankIdentityExists = true}: {bankIdentityExists?: boolean} = {},
 ): Promise<CurrencyExchangeRecomputeResult> {
 	await executor.query(`SELECT pg_advisory_xact_lock(hashtext('currency-exchange:' || $1))`, [ownerId]);
 
 	const rows = (await executor.query(
 		`SELECT transaction."id", account."bankConnectionId" AS "connectionId", connection."provider",
-			${bankIdentityColumn ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}, transaction."bankAccountId",
+			${bankIdentityExists ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}, transaction."bankAccountId",
 			to_char(COALESCE(transaction."bookingDate", transaction."transactionDate"), 'YYYY-MM-DD') AS "date",
 			transaction."creditDebitIndicator" AS "indicator", transaction."amount"::text AS "amount",
 			transaction."currency", account."currency" AS "accountCurrency", transaction."description",
@@ -76,7 +75,7 @@ export async function recomputeCurrencyExchanges(
 					transaction."bankTransactionDescription") ~* 'spot|exchange')`,
 		[ownerId],
 	)) as LegRow[];
-	rows.sort((first, second) => compareIds(first.id, second.id));
+	sortInLockOrder(rows);
 
 	const candidates = rows.flatMap((row): Array<CurrencyExchangeCandidate & LegRow> => {
 		const marker = detectCurrencyExchangeMarker({

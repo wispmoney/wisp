@@ -59,9 +59,9 @@ export class AddOwnTransferRecognition20261001120000 implements MigrationInterfa
 			accountId: string;
 		}>;
 		// An upgrade from before this migration runs it before the bank identity column exists.
-		const bankIdentityColumn = await queryRunner.hasColumn('bank_accounts', 'bankIdentity');
+		const bankIdentityExists = await queryRunner.hasColumn('bank_accounts', 'bankIdentity');
 		for (const {accountId} of owners) {
-			await recomputeOwnTransfers(queryRunner, accountId, undefined, {bankIdentityColumn});
+			await recomputeOwnTransfers(queryRunner, accountId, undefined, {bankIdentityExists});
 		}
 	}
 
