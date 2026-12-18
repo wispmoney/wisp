@@ -84,7 +84,7 @@ describe('Test-mode bank data', () => {
 		});
 	});
 
-	it('stores the category state, dates, currencies, note and account details a test sets', async () => {
+	it('stores the category state, dates, currencies, note and account details a test sets, and a pending row with no booking date', async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const body: TestBankDataRequest = {
 			bankName: 'Example Bank',
@@ -115,6 +115,7 @@ describe('Test-mode bank data', () => {
 							categoryWaitingUntil: '2027-01-15',
 						},
 						{amount: '-30.00', bookingDate: '2026-11-09', currency: 'CHF'},
+						{amount: '-5.00', bookingDate: null, transactionDate: '2026-11-10', pending: true},
 					],
 				},
 				{isActive: false},
@@ -132,7 +133,9 @@ describe('Test-mode bank data', () => {
 				expect.objectContaining({alias: null, isActive: false}),
 			],
 		});
-		const [[reviewed, waiting, unconverted]] = data.bankAccounts.map(({transactionIds}) => transactionIds);
+		const [[reviewed, waiting, unconverted, unbooked]] = data.bankAccounts.map(
+			({transactionIds}) => transactionIds,
+		);
 		const rows = ((await caller.agent.get('/bank-transactions').expect(200)).body as BankTransactionsResponse)
 			.transactions;
 		const byId = new Map(rows.map((row) => [row.id, row]));
@@ -155,5 +158,10 @@ describe('Test-mode bank data', () => {
 			categoryWaitingUntil: '2027-01-15',
 		});
 		expect(byId.get(unconverted)).toMatchObject({currency: 'CHF', amountInBaseCurrency: null});
+		expect(byId.get(unbooked)).toMatchObject({
+			date: '2026-11-10',
+			bookingDate: null,
+			transactionStatus: 'PDNG',
+		});
 	});
 });

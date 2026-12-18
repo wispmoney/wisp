@@ -7,8 +7,8 @@ import type {BankTransactionCategorizationSource, BankTransactionCategorizationS
  */
 export type TestBankTransactionInput = {
 	amount: string;
-	/** `YYYY-MM-DD`. */
-	bookingDate: string;
+	/** `YYYY-MM-DD`; null for a pending row the bank has not booked, which then needs a `transactionDate`. */
+	bookingDate: string | null;
 	/** `YYYY-MM-DD`, the day the payment happened when the bank reports one apart from the booking date. */
 	transactionDate?: string;
 	/** A pending row; booked when left out. */

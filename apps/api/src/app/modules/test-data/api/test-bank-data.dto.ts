@@ -33,8 +33,11 @@ class TestBankTransactionDto implements TestBankTransactionInput {
 	@Matches(AMOUNT)
 	amount: string;
 
+	@ValidateIf(
+		(transaction: TestBankTransactionDto) => transaction.bookingDate !== null || !transaction.transactionDate,
+	)
 	@Matches(DATE)
-	bookingDate: string;
+	bookingDate: string | null;
 
 	@IsOptional()
 	@Matches(DATE)
