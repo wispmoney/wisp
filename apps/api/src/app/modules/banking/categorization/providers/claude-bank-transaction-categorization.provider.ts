@@ -63,7 +63,6 @@ const categorizationResponseSchema = z
 	.strict();
 const MAX_SUGGESTIONS = 3;
 
-/** Only a row left in review carries suggestions: its likely categories, each once, most likely first. */
 function suggestionsOf({
 	category,
 	suggestions,
@@ -129,7 +128,6 @@ const CATEGORIZATION_MAX_TOKENS = 16_384;
 const STRUCTURED_OUTPUT_TOOL = 'StructuredOutput';
 const STRUCTURED_OUTPUT_DESCRIPTION =
 	'Use this tool to return your final response in the requested structured format. You MUST call this tool exactly once at the end of your response to provide the structured output.';
-// An answer filing a payment as a transfer names a person, whose name never goes to the search API.
 const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set(['TRANSFER_IN', 'TRANSFER_OUT']);
 const REPLY_BLOCKS = new Set(['text', 'thinking', 'redacted_thinking']);
 
@@ -151,7 +149,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		@Optional() client?: ClaudeClient,
 	) {
 		this.model = configurationService.get('AI_CATEGORIZATION_MODEL');
-		// The config schema checks the value against the contract's effort list.
 		this.effort = configurationService.get('AI_CATEGORIZATION_EFFORT') as ClaudeEffort;
 		this.merchantModel = configurationService.get('MERCHANT_IDENTIFICATION_MODEL');
 		this.merchantEffort = configurationService.get('MERCHANT_IDENTIFICATION_EFFORT') as ClaudeEffort;
@@ -159,12 +156,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		this.client = client;
 	}
 
-	/**
-	 * With a `searchQuery`, a first answer that asks to look up the merchant, or leaves an outgoing card payment in
-	 * review, runs only that code-built query on a web search API; a second call categorizes with the top results. The
-	 * categorizing calls offer no server tool, because the API cannot hold a model that sees the full input to the
-	 * code-built query.
-	 */
 	async categorize(
 		transactions: readonly BankTransactionCategorizationInput[],
 		categories: readonly BankTransactionCategoryDefinition[],
@@ -182,8 +173,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		}));
 		try {
 			const first = await this.callCategorize(accountId, categories, requestTransactions, transactions);
-			// An outgoing card payment left in review is one a search may settle, whether or not the model asked: a card
-			// pays a merchant account.
 			const cardPaymentInReview =
 				transactions.every(
 					({transactionType, direction}) =>
@@ -193,7 +182,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 				searchQuery &&
 				(first.lookUpMerchant || cardPaymentInReview) &&
 				!first.results.some(({category}) => PERSON_TRANSFER_CATEGORIES.has(category));
-			// Past the month's search budget the first answer stands, as when a search fails.
 			const merchantSearch =
 				lookUp && (await (followUpAllowed?.() ?? true)) && (await this.searchBudget.take(accountId))
 					? await this.searchMerchant(searchQuery, this.sharedOwnerCountry(transactions))
@@ -208,7 +196,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 			);
 			return second.results;
 		} catch (error) {
-			// A billing/quota/transport failure must never turn into a category.
 			throw this.callFailed(error);
 		}
 	}
@@ -247,23 +234,17 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return countries.size === 1 ? [...countries][0] : undefined;
 	}
 
-	/** The search API receives only the code-built query. Never throws: a failed search must not fail categorization. */
 	private async searchMerchant(query: string, country?: string): Promise<MerchantSearch | undefined> {
 		try {
 			const results = await this.webSearch.search(query, country);
 			return results.length ? {query, results} : undefined;
 		} catch (error) {
-			// The search error names only the HTTP status, never the query.
 			const reason = error instanceof BraveWebSearchError ? error.message : safeErrorName(error);
 			this.logger.warn(`Merchant web search failed; keeping the answer without it: ${reason}`);
 			return undefined;
 		}
 	}
 
-	/**
-	 * The unavailable error leaves the merchants pending without counting an attempt; any other failure is a provider
-	 * error, so the attempt counts.
-	 */
 	async identifyMerchants(
 		merchants: readonly MerchantIdentificationInput[],
 		accountId: string,
@@ -299,12 +280,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		}
 	}
 
-	/**
-	 * The error for a call that got no usable answer. It is the unavailable error, which leaves rows pending for a
-	 * retry without counting an attempt, only when the API refused before running and the refusal clears on its own
-	 * ({@link isUnavailable}). Anything else may have run or would fail the same way again, so it is a retryable
-	 * provider error with a bounded number of attempts.
-	 */
 	private callFailed(error: unknown): BankTransactionCategorizationProviderError {
 		if (this.isUnavailable(error)) return new BankTransactionCategorizationUnavailableError();
 		if (
@@ -363,7 +338,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return this.replyText(response);
 	}
 
-	/** The reply must stop to call the tool exactly once; a reply without the call, with another tool or a server tool is invalid. */
 	private async callStructuredOutput(call: ApiCall, request: MessageCreateParamsNonStreaming): Promise<unknown> {
 		const response = await this.createMessage(call, request, 'tool_use');
 		const calls = response.content.filter((block) => block.type === 'tool_use');
@@ -385,10 +359,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return !!this.apiKey || !!this.client;
 	}
 
-	/**
-	 * Logs and records every reply the API billed, cut-off ones included, with counts only: never request or reply
-	 * content.
-	 */
 	private async createMessage(
 		call: ApiCall,
 		request: MessageCreateParamsNonStreaming,
@@ -417,11 +387,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return text;
 	}
 
-	/**
-	 * Whether the API refused a call before running it, for a reason that clears without a code change: no key, an
-	 * exhausted credit balance, authentication or permission, rate limit, overload, or a connection that never opened.
-	 * A timeout is not one: the request may have run and been billed.
-	 */
 	private isUnavailable(error: unknown): boolean {
 		if (error instanceof BankTransactionCategorizationUnavailableError) return true;
 		if (error instanceof Anthropic.APIConnectionError)
@@ -519,7 +484,6 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return items.map((item) => {
 			const named = item.kind === 'BUSINESS' || item.kind === 'PAYMENT_SERVICE';
 			const brand = named ? this.toBrandName(item.brand) : null;
-			// A payment service moved someone else's money, so it never groups under a company other than itself.
 			const company = brand && item.kind === 'BUSINESS' ? (this.toBrandName(item.company) ?? brand) : brand;
 			const domain = named
 				? item.domain

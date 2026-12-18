@@ -14,6 +14,7 @@ Undo leaves alone a row the owner edited since, in any field, even back to the v
 
 ## Retried follow-ups
 
+- Each failed follow-up gets its own job with no fixed job id: a shared id could drop a newer correction behind a running or exhausted job.
 - A save whose follow-up failed returns an undo reference even when it changed nothing itself, so the retry has a correction to add its rows to.
 - The retry carries the correction's reference and changes nothing once that correction is undone, or once its record is gone, a day after its hour. Past its hour it still applies what the owner confirmed, without recording it. Once replaced, it changes nothing while the owner's newest correction is within its hour and still holds a recorded category row of the same merchant: its result would rest on a choice that undo takes back. A newer correction whose rows of that merchant later edits took out no longer stops it.
 
