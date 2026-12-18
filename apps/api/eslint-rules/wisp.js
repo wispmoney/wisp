@@ -98,7 +98,7 @@ const forwardRef = {
 		schema: [],
 		messages: {
 			forwardRef:
-				"Nest's `forwardRef` hides a circular dependency; move the shared part into its own provider or module.",
+				"Nest's `forwardRef` hides a circular dependency; move the shared dependency into a leaf module (as `BankingAuthorizationStateModule` does) and delegate to the owning service instead of copying its logic.",
 		},
 	},
 	create(context) {

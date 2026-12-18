@@ -48,7 +48,10 @@ function tsComments(file, text) {
       text: text.slice(range.pos, range.end),
       code: '',
     };
+    const lineStart = text.lastIndexOf('\n', range.pos - 1) + 1;
+    const ownLine = text.slice(lineStart, range.pos).trim() === '';
     const single =
+      ownLine &&
       range.kind === ts.SyntaxKind.SingleLineCommentTrivia &&
       directiveProblem(comment) === undefined;
     if (single && previous && /^[ \t]*\n[ \t]*$/.test(text.slice(previous.end, range.pos))) {
@@ -212,6 +215,11 @@ export function checkComments({tracked, read, paths}) {
   const prefixes = paths?.map((entry) => entry.replace(/\/+$/, ''));
   const chosen = (file) =>
     !prefixes || prefixes.some((entry) => file === entry || file.startsWith(`${entry}/`));
+  for (const entry of prefixes ?? []) {
+    if (!tracked.some((file) => file === entry || file.startsWith(`${entry}/`))) {
+      problems.push({file: entry, line: 0, message: 'no tracked file is at or under this path'});
+    }
+  }
   for (const file of tracked.filter(chosen)) {
     const language = LANGUAGES.find(({files}) => files.test(file));
     if (!language) continue;
