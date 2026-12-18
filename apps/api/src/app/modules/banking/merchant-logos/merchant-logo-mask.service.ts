@@ -8,7 +8,6 @@ import {MERCHANT_LOGO_NOT_FOUND} from '../api/constants/banking-messages.constan
 import {LogoCache} from '../logo-cache';
 import {MERCHANT_LOGO_MASK_VERSION, MerchantLogoMaskVersion, createMerchantLogoMask} from './merchant-logo-mask';
 
-/** Shared derivative bytes, never an authorization boundary. The controller checks the source first. */
 @Injectable()
 export class MerchantLogoMaskService {
 	private readonly cache: LogoCache;
