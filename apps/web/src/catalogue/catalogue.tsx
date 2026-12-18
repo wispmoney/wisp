@@ -193,7 +193,7 @@ export function Catalogue() {
         <h1 className='font-display text-title'>Catalogue</h1>
         <a
           href={dark ? '?theme=light' : '?theme=dark'}
-          className='hit-area -mx-3 inline-flex min-h-link items-center rounded-focus px-3 text-link text-action'
+          className='hit-area -mx-3 inline-flex min-h-link press items-center rounded-focus px-3 text-link text-action'
         >
           {dark ? 'Light theme' : 'Dark theme'}
         </a>
@@ -392,6 +392,11 @@ export function Catalogue() {
               Load more
             </Button>
           </Specimen>
+          <Specimen state='Waiting, empty label'>
+            <Button data-sample='text-busy-blank' busy busyLabel='' variant='text'>
+              Load more
+            </Button>
+          </Specimen>
           <Specimen state='With icon'>
             <Button variant='text' trailingIcon={<ChevronRight />}>
               See all
@@ -507,7 +512,18 @@ export function Catalogue() {
           <Specimen state='Pressed'>
             <Row
               data-sample='row-press'
-              data-force='press'
+              data-force='hover press'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Disabled'>
+            <Row
+              data-sample='row-disabled'
+              disabled
+              data-force='hover'
               leading={<Mark icon={<ShoppingBasket />} />}
               title='Example Shop'
               detail='Groceries · 18 Jun'
@@ -516,7 +532,7 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Open, disabled'>
             <Row
-              data-sample='row-disabled'
+              data-sample='row-disabled-open'
               selected
               disabled
               data-force='hover'

@@ -318,6 +318,7 @@
   --spacing-soft-glyph: 14px;
   --spacing-focus-offset: 2px;
   --spacing-touch: 44px;
+  --spacing-hairline: 1px;
   --spacing-bone-strip: 42px;
   --spacing-bone-mark: 38px;
 
@@ -436,7 +437,6 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }
-  &:active:enabled,
   &[aria-current='true'] {
     --row-fill: var(--color-row-selected);
   }
@@ -447,6 +447,12 @@
     &[aria-current='true']:hover:enabled {
       --row-fill: var(--color-row-selected-hover);
     }
+  }
+  &:active:enabled {
+    --row-fill: var(--color-row-selected);
+  }
+  &[aria-current='true']:active:enabled {
+    --row-fill: var(--color-row-selected-hover);
   }
 }
 

@@ -314,6 +314,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {justifyItems: 'start', position: 'absolute'},
     },
     {sample: 'text-busy-label', part: ':scope > span > span:first-child', both: {opacity: '0'}},
+    {
+      sample: 'text-busy-blank',
+      part: ':scope > span > span:last-child',
+      both: {position: 'absolute'},
+    },
     {sample: 'text-busy-label', part: ':scope > span > span:nth-child(2)', both: {opacity: '1'}},
   ],
   'Icon button': [
@@ -410,8 +415,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'row-disabled',
       part: '::before',
-      ...paint('backgroundColor', ROW_SELECTED),
+      ...paint('backgroundColor', {
+        light: 'transparent',
+        dark: 'transparent',
+        lightWide: 'transparent',
+        darkWide: 'transparent',
+      }),
     },
+    {sample: 'row-disabled-open', both: {opacity: '0.5'}},
+    {sample: 'row-disabled-open', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-selected', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {
       sample: 'row-selected-hover',

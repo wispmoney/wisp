@@ -305,8 +305,8 @@ async function hitAreas(page: Page) {
   );
 }
 
-async function openCatalogue(page: Page) {
-  await page.goto('/catalogue.html');
+async function openCatalogue(page: Page, theme: Theme = 'light') {
+  await page.goto(`/catalogue.html?theme=${theme}`);
   await expect(page.locator('[data-sample="row-long"]')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -372,4 +372,44 @@ for (const width of [320, 390, 1280]) {
       await mouse.close();
     });
   });
+}
+
+for (const width of [390, 1280]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`pressing on a touch screen, ${theme} theme at ${width}px`, () => {
+      test.use({viewport: {width, height: 900}, hasTouch: true, isMobile: true});
+
+      // Headless Chromium never sets :active from synthetic touches.
+      test('every control draws its press; a disabled or waiting one draws none', async ({
+        page,
+      }) => {
+        await openCatalogue(page, theme);
+        const unanswered = await page
+          .locator('button:not([data-force]), a:not([data-force])')
+          .evaluateAll((controls) => {
+            const look = (control: Element) =>
+              [null, '::before', '::after']
+                .map((pseudo) => {
+                  const style = getComputedStyle(control, pseudo);
+                  return [style.scale, style.opacity, style.filter, style.backgroundColor].join(
+                    ' ',
+                  );
+                })
+                .join(' | ');
+            return controls.flatMap((control) => {
+              const name = (control as HTMLElement).dataset.sample ?? control.textContent?.trim();
+              const inert = control.matches(':disabled, [aria-disabled="true"]');
+              const atRest = look(control);
+              control.setAttribute('data-force', 'press');
+              const pressed = look(control);
+              control.removeAttribute('data-force');
+              if (inert && pressed !== atRest) return [`${name} reacts`];
+              if (!inert && pressed === atRest) return [`${name} shows no press`];
+              return [];
+            });
+          });
+        expect(unanswered).toEqual([]);
+      });
+    });
+  }
 }

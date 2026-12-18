@@ -16,7 +16,7 @@ const VARIANTS = {
   ),
   soft: cn(
     'min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
-    'wide:border wide:border-rule wide:bg-paper wide:[--hit-border:1px] wide:enabled:not-aria-disabled:hover:text-action',
+    'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
     'disabled:opacity-50 [&_svg]:size-soft-glyph',
   ),
   text: cn(
@@ -51,6 +51,7 @@ export function Button({
   type = 'button',
   ...props
 }: ButtonProps) {
+  const waitingLabel = busyLabel || undefined;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
   return (
     <button
@@ -70,17 +71,17 @@ export function Button({
       {busy && icon ? spinner : icon}
       <span className={cn('relative grid min-w-0 items-center', LABEL_ALIGN[variant])}>
         <span
-          aria-hidden={(busy && busyLabel !== undefined) || undefined}
-          className={cn(STACKED, busy && (busyLabel !== undefined || !icon) && 'opacity-0')}
+          aria-hidden={(busy && waitingLabel !== undefined) || undefined}
+          className={cn(STACKED, busy && (waitingLabel !== undefined || !icon) && 'opacity-0')}
         >
           {children}
         </span>
-        {busyLabel !== undefined && (
+        {waitingLabel !== undefined && (
           <span aria-hidden={!busy || undefined} className={cn(STACKED, !busy && 'opacity-0')}>
-            {busyLabel}
+            {waitingLabel}
           </span>
         )}
-        {busy && !icon && busyLabel === undefined && (
+        {busy && !icon && waitingLabel === undefined && (
           <span className={cn('absolute inset-0 grid items-center', LABEL_ALIGN[variant])}>
             {spinner}
           </span>
