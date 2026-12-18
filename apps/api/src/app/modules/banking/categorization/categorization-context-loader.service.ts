@@ -1,7 +1,7 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategory} from '@wisp/contracts';
-import {Repository, SelectQueryBuilder} from 'typeorm';
+import {EntityManager, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {CreditDebitIndicator, toBankTransactionDirection} from '../bank-transaction-direction';
 import {BankTransaction} from '../bank-transaction.entity';
@@ -376,7 +376,13 @@ export class CategorizationContextLoader {
 	async loadManualCategoryCounts(
 		accountId: string,
 		merchantKeys: readonly string[],
-		correction?: {transactionIds: readonly string[]; category: BankTransactionCategory},
+		{
+			correction,
+			manager,
+		}: {
+			correction?: {transactionIds: readonly string[]; category: BankTransactionCategory};
+			manager?: EntityManager;
+		} = {},
 	): Promise<Map<string, ManualCategoryCounts>> {
 		const category = correction
 			? 'CASE WHEN transaction.id = ANY(:correctedIds) THEN :correctedCategory ELSE transaction.category END'
@@ -384,7 +390,7 @@ export class CategorizationContextLoader {
 		const isManual = correction
 			? '(transaction."categorySource" = :manualSource OR transaction.id = ANY(:correctedIds))'
 			: 'transaction."categorySource" = :manualSource';
-		const rows = await this.merchantHistoryQuery(accountId, merchantKeys, category)
+		const rows = await this.merchantHistoryQuery(accountId, merchantKeys, {category, manager})
 			.select('transaction.merchantKey', 'merchantKey')
 			.addSelect(category, 'category')
 			.addSelect('COUNT(*)::int', 'count')
@@ -409,15 +415,15 @@ export class CategorizationContextLoader {
 	private merchantHistoryQuery(
 		accountId: string,
 		merchantKeys: readonly string[],
-		category = 'transaction.category',
+		{category = 'transaction.category', manager}: {category?: string; manager?: EntityManager} = {},
 	): SelectQueryBuilder<BankTransaction> {
-		return this.ownerHistoryQuery(accountId)
+		return this.ownerHistoryQuery(accountId, manager)
 			.andWhere(`${category} IN (:...reusableCategories)`, {reusableCategories: REUSABLE_MANUAL_CATEGORIES})
 			.andWhere('transaction."merchantKey" IN (:...merchantKeys)', {merchantKeys});
 	}
 
-	private ownerHistoryQuery(accountId: string): SelectQueryBuilder<BankTransaction> {
-		return this.repository
+	private ownerHistoryQuery(accountId: string, manager?: EntityManager): SelectQueryBuilder<BankTransaction> {
+		return (manager?.getRepository(BankTransaction) ?? this.repository)
 			.createQueryBuilder('transaction')
 			.innerJoin('transaction.bankAccount', 'bankAccount')
 			.innerJoin('bankAccount.bankConnection', 'connection')

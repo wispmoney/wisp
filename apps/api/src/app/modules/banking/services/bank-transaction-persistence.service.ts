@@ -34,6 +34,7 @@ import {isManualCategorySource} from '../categorization/bank-transaction-categor
 import {manualCategoryValues, modelCategorizableSql, syncRecheckValues} from '../categorization/category-fields';
 import type {ConversionInputs} from '../converted-amounts';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {replaceHiddenSeriesPayments} from '../recurring/recurring-series-hides';
 import type {FinalSyncDays, SyncCoverage} from '../sync-coverage';
 import {type CarryRow, pickCarryTargets} from '../sync-sweep';
@@ -128,11 +129,7 @@ const PENDING_ROW_SQL = `UPPER(BTRIM("transactionStatus")) = 'PDNG'`;
 /** A pending row's earliest date: a fetch window starting on or before it covers the row whichever date the bank filters on. */
 const PENDING_ROW_START_SQL = 'LEAST("transactionDate", "bookingDate", "valueDate")';
 
-const OWNED_BANK_ACCOUNT_SQL = `"bankAccountId" IN (
-	SELECT bank_account."id" FROM "bank_accounts" bank_account
-	INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-	WHERE connection."accountId" = :ownerId
-)`;
+const OWNED_BANK_ACCOUNT_SQL = ownedBankAccountSql(':ownerId');
 
 export type PersistTransactionsResult = {
 	transactionsAdded: number;

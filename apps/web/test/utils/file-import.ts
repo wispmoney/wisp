@@ -122,8 +122,15 @@ export type UploadAnswer = ((route: Route, api: ImportApi) => Promise<void>) & {
 
 export function previewOf(summary: BankImportSummary = importSummary()): BankImportPreview {
   const count = summary.accounts.length;
+  const share = (total: number, index: number) =>
+    Math.floor(total / count) + (index === 0 ? total % count : 0);
+  const {rowsAdded, rowsAlreadyPresent, rowsDoubtful, rowsNotInBank} = summary;
   return {
     rowCount: summary.rowsParsed,
+    rowsAdded,
+    rowsAlreadyPresent,
+    rowsDoubtful,
+    rowsNotInBank,
     dateFrom: summary.dateFrom,
     dateTo: summary.dateTo,
     accounts: summary.accounts.map((account, index) => {
@@ -143,8 +150,11 @@ export function previewOf(summary: BankImportSummary = importSummary()): BankImp
         currency: account.currency,
         bankName: synced ? MOCK_CONNECTION.aspspName : null,
         imported: !synced,
-        rowCount:
-          Math.floor(summary.rowsParsed / count) + (index === 0 ? summary.rowsParsed % count : 0),
+        rowCount: share(summary.rowsParsed, index),
+        rowsAdded: share(rowsAdded, index),
+        rowsAlreadyPresent: share(rowsAlreadyPresent, index),
+        rowsDoubtful: share(rowsDoubtful, index),
+        rowsNotInBank: share(rowsNotInBank, index),
         dateFrom: summary.dateFrom,
         dateTo: summary.dateTo,
       };

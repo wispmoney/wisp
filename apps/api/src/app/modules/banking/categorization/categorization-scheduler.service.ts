@@ -41,6 +41,8 @@ export type ManualCategoryFollowUpJobData = {
 	merchantKey: string;
 	/** The rows the owner selected in the correction preview; only these may change. */
 	transactionIds: string[];
+	/** The correction's undo reference; an undone correction changes nothing more. */
+	undoId?: string;
 };
 export type BankTransactionCategorizationQueueData =
 	BankTransactionCategorizationJobData | ManualCategoryFollowUpJobData | Record<string, never>;
@@ -98,7 +100,11 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		return this.configurationService.get('AI_CATEGORIZATION_ENABLED');
 	}
 
-	async enqueueForTransactions(transactionIds: readonly string[]): Promise<void> {
+	/**
+	 * `requestId` makes the jobs the caller's own. An identical batch is otherwise dropped while its job is active, and
+	 * that job no longer takes the answer of a row that was corrected and restored meanwhile.
+	 */
+	async enqueueForTransactions(transactionIds: readonly string[], requestId = ''): Promise<void> {
 		if (!this.isEnabled()) return;
 
 		const uniqueIds = [...new Set(transactionIds.filter((id) => id.length > 0))].sort();
@@ -129,7 +135,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 				name: CATEGORIZE_BANK_TRANSACTIONS_JOB,
 				data: {transactionIds: batch},
 				// An identical batch keeps its job ID, so a sweep while the job waits for a retry adds nothing.
-				opts: {jobId: createJobId(batch, inputHashes), priority, ...CATEGORIZE_JOB_OPTIONS},
+				opts: {jobId: createJobId(batch, inputHashes, requestId), priority, ...CATEGORIZE_JOB_OPTIONS},
 			}));
 		await this.queue.addBulk([
 			...jobs(first, CATEGORIZE_NEWEST_ROWS_PRIORITY),
@@ -263,7 +269,11 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 	}
 }
 
-function createJobId(transactionIds: readonly string[], inputHashes: ReadonlyMap<string, string | null>): string {
-	const jobInput = transactionIds.map((id) => `${id}:${inputHashes.get(id) ?? ''}`).join('\n');
+function createJobId(
+	transactionIds: readonly string[],
+	inputHashes: ReadonlyMap<string, string | null>,
+	requestId: string,
+): string {
+	const jobInput = transactionIds.map((id) => `${id}:${inputHashes.get(id) ?? ''}`).join('\n') + requestId;
 	return `categorize-${createHash('sha256').update(jobInput).digest('hex')}`;
 }

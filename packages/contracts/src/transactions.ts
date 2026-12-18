@@ -308,12 +308,34 @@ export type BankTransactionCategoryImpact = {
 	total: number;
 };
 
-/** `PATCH /bank-transactions/:id/category` body; the response is the updated {@link BankTransaction}. */
+/**
+ * In the answer of a correction that can be undone: send `undoId` to `POST /bank-transactions/undo/:undoId` to take the
+ * whole correction back. Absent when the request changed nothing and nothing is left to change; present while follow-ups
+ * wait for a retry, even when no transaction changed yet. Only the owner's newest correction can be undone, for one hour.
+ */
+export type BankTransactionUndoReference = {undoId?: string};
+
+/**
+ * `POST /bank-transactions/undo/:undoId`: how many of the transactions the correction changed are back to what they were,
+ * and how many were left alone because they changed or were removed since. Undoing again answers the same and changes
+ * nothing.
+ */
+export type BankTransactionUndoResult = {restored: number; skipped: number};
+
+/** Why one of the owner's own corrections can't be undone (410): a newer one took its place, or its hour has passed. */
+export const BANK_TRANSACTION_UNDO_ERROR_CODES = ['undo_replaced', 'undo_expired'] as const;
+export type BankTransactionUndoErrorCode = (typeof BANK_TRANSACTION_UNDO_ERROR_CODES)[number];
+export type BankTransactionUndoError = {statusCode: number; message: string; code: BankTransactionUndoErrorCode};
+
+/** `PATCH /bank-transactions/:id/category` body; the response is {@link BankTransactionCategoryUpdateResult}. */
 export type BankTransactionCategoryUpdate = {
 	category: BankTransactionCategory;
 	/** The category-impact rows the owner confirmed should follow the correction. */
 	applyToTransactionIds?: string[];
 };
+
+/** `PATCH /bank-transactions/:id/category`: the updated row. Undoing also takes back the rows that followed it. */
+export type BankTransactionCategoryUpdateResult = BankTransaction & BankTransactionUndoReference;
 
 /** Most picked rows one bulk action takes; a selection by the list's filter has no limit. */
 export const BANK_TRANSACTION_BULK_MAX_IDS = 500;
@@ -357,7 +379,7 @@ export type BankTransactionBulkCategoryUpdate = BankTransactionBulkCategoryPrevi
 };
 
 /** `PATCH /bank-transactions/bulk-category`: how many rows the write changed, the selection included. */
-export type BankTransactionBulkCategoryResult = {updated: number};
+export type BankTransactionBulkCategoryResult = {updated: number} & BankTransactionUndoReference;
 
 /** `PATCH /bank-transactions/:id/own-transfer` body; `null` clears the owner's override. */
 export type BankTransactionOwnTransferUpdate = {override: OwnTransferOverride | null};
@@ -370,7 +392,7 @@ export type BankTransactionBulkLeftOutOfTotalsUpdate = BankTransactionBulkSelect
 	BankTransactionLeftOutOfTotalsUpdate;
 
 /** `PATCH /bank-transactions/bulk-left-out-of-totals`: how many selected rows the write changed; rows already so are not. */
-export type BankTransactionBulkLeftOutOfTotalsResult = {updated: number};
+export type BankTransactionBulkLeftOutOfTotalsResult = {updated: number} & BankTransactionUndoReference;
 
 /** Longest note, in characters. */
 export const BANK_TRANSACTION_NOTE_MAX_LENGTH = 1000;
@@ -394,4 +416,4 @@ export type BankTransactionTagsUpdate = {tagIds: string[]};
 export type BankTransactionBulkTagUpdate = BankTransactionBulkSelection & {tagId: string};
 
 /** `PATCH /bank-transactions/bulk-tag`: how many selected rows the write tagged; rows carrying the tag already are not. */
-export type BankTransactionBulkTagResult = {updated: number};
+export type BankTransactionBulkTagResult = {updated: number} & BankTransactionUndoReference;

@@ -21,6 +21,7 @@ export type SeededOwner = {
 	merchantGroupId: string;
 	seriesKey: string;
 	tagId: string;
+	undoId: string;
 	exportId: string;
 	/** `/merchant-logos/<logo id>/<version>`. */
 	logoPath: string;
@@ -469,6 +470,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 404,
 	},
+	{
+		route: 'post /bank-transactions/undo/:undoId',
+		request: (a) => ({path: `/bank-transactions/undo/${a.undoId}`}),
+		status: 404,
+	},
 
 	// Your data
 	{route: 'get /data-exports/latest', request: () => ({path: '/data-exports/latest'}), status: 200},
@@ -574,6 +580,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{
+		route: 'get /bank-imports/:importId/decided-rows',
+		request: (a) => ({path: `/bank-imports/${a.importId}/decided-rows`}),
+		status: 404,
+	},
+	{
 		route: 'post /bank-imports/:importId/doubtful-rows/:rowId/resolve',
 		request: (a) => ({
 			path: `/bank-imports/${a.importId}/doubtful-rows/${a.doubtfulRowId}/resolve`,
@@ -612,6 +623,27 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		request: (a) => ({
 			path: `/bank-imports/layout-proposals/${a.proposalId}/confirm`,
 			body: {bankName: 'Example Bank', currency: 'EUR'},
+		}),
+		status: 404,
+	},
+	{
+		route: 'post /bank-imports/layout-proposals/:proposalId/correct',
+		request: (a) => ({
+			path: `/bank-imports/layout-proposals/${a.proposalId}/correct`,
+			fields: {
+				mapping: JSON.stringify({
+					columns: [
+						{field: 'date', column: 1},
+						{field: 'amount', column: 4},
+					],
+					amount: 'signed',
+					direction: null,
+					balance: null,
+					accountLine: null,
+					dateFormat: 'DD/MM/YYYY',
+				}),
+			},
+			file: layoutFile('Example second file'),
 		}),
 		status: 404,
 	},

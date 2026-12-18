@@ -1,6 +1,7 @@
 import {BANK_TRANSACTION_CATEGORIES, BankTransactionCategory} from '@wisp/contracts';
 import type {WhereExpressionBuilder} from 'typeorm';
 
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
 import {modelCategorizableSql} from './category-fields';
 
@@ -116,14 +117,7 @@ export function whereBulkCategoryFollowUpCandidates<T extends WhereExpressionBui
 
 function whereFollowUpWritable(query: WhereExpressionBuilder, accountId: string): void {
 	query
-		.andWhere(
-			`"bankAccountId" IN (
-				SELECT bank_account.id FROM bank_accounts bank_account
-				INNER JOIN bank_connections connection ON connection.id = bank_account."bankConnectionId"
-				WHERE connection."accountId" = :accountId
-			)`,
-			{accountId},
-		)
+		.andWhere(ownedBankAccountSql(':accountId'), {accountId})
 		.andWhere(modelCategorizableSql())
 		.andWhere('"categoryStatus" IN (:...followUpStatuses)', {followUpStatuses: FOLLOW_UP_STATUSES})
 		.andWhere('"categoryInputHash" IS NOT NULL');

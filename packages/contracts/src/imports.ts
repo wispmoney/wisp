@@ -220,8 +220,24 @@ export type BankImportSummary = {
 	createdAt: string;
 };
 
+/**
+ * What the import would do with a drop's rows, matched against what Wisp holds when the preview runs, as the import's
+ * `BankImportSummary` counts them. A bank sync or another import before the import can change them; the import's
+ * own summary is then the one that holds.
+ */
+export type BankImportPreviewCounts = {
+	/** Rows the import adds. */
+	rowsAdded: number;
+	/** Rows already in Wisp, or stated twice in the drop. */
+	rowsAlreadyPresent: number;
+	/** Rows the import holds for the owner to decide. */
+	rowsDoubtful: number;
+	/** Rows on days bank sync is final for that it never sent: not added, listed for the owner to add. */
+	rowsNotInBank: number;
+};
+
 /** An account a previewed drop would write to: one it finds, or one the import would create (`id` null). */
-export type BankImportPreviewAccount = {
+export type BankImportPreviewAccount = BankImportPreviewCounts & {
 	/** The account found; null for an imported-files account the import creates. */
 	id: string | null;
 	/** The account's name as stored, or the name a created account gets. */
@@ -252,7 +268,7 @@ export type BankImportPreviewAccount = {
  * (account questions included), read and routed without writing anything. A refused drop counts as a layout miss
  * exactly as the upload's refusal would. Sending the same files and fields to `POST /bank-imports` imports them.
  */
-export type BankImportPreview = {
+export type BankImportPreview = BankImportPreviewCounts & {
 	rowCount: number;
 	dateFrom: string | null;
 	dateTo: string | null;
@@ -315,6 +331,18 @@ export type ResolveBankImportDoubtfulRowRequest = {
 };
 
 /**
+ * Each item of `GET /bank-imports/:importId/decided-rows`: a doubtful row the owner answered, in booking order.
+ * `transaction` is the row `new` added or kept, or the transaction `duplicate` named; null once it is deleted.
+ */
+export type BankImportDecidedRow = {
+	id: string;
+	bankAccountId: string;
+	row: BankImportFileRow;
+	decision: BankImportDoubtfulDecision;
+	transaction: BankImportDoubtfulCandidate | null;
+};
+
+/**
  * Why a row of the import is listed as one the bank never sent. `not_in_bank`: the file's row was not added.
  * `removed_by_sync`: the row was added, and a later sync removed it.
  */
@@ -370,6 +398,11 @@ export const BANK_IMPORT_LAYOUT_FIELDS = [
 	/** The date the payment was made, besides the date it was booked: a card purchase date. */
 	'transactionDate',
 	'valueDate',
+	/**
+	 * A card statement's settlement day and month without a year, beside the purchase date in `date`. A row is read
+	 * only once it holds one; a pending word there skips the row.
+	 */
+	'settlementDate',
 	'amount',
 	/** The column whose value says whether the amount went out or came in. */
 	'direction',
@@ -463,6 +496,26 @@ export type BankImportLayoutProposal = {
 	dateCheck: {written: string; date: string} | null;
 	preview: BankImportLayoutPreview;
 };
+
+/** A column of a correction, as `BankImportLayoutColumn` names it; a `header` sent with it is ignored. */
+export type BankImportLayoutCorrectionColumn = Omit<BankImportLayoutColumn, 'header'>;
+
+/**
+ * `POST /bank-imports/layout-proposals/:proposalId/correct` (200): the proposal's own file again, multipart field
+ * `files`, and the multipart field `mapping`, this shape as JSON. It says which column holds what and how amounts and
+ * dates are written, as `BankImportLayoutMapping` does, so a proposal's mapping can be sent back changed. A column holds
+ * one field, except that `pending` may share a date's column; each field takes one column, except `description`, and
+ * `counterparty` and `counterpartyAccount` with one column per direction (`onlyFor`). The fields `amount` names are
+ * required, and so is `date`. Answered with `BankImportCorrectedLayoutProposal`; refused with 400 when a column is used
+ * twice, a field is missing, or a date or amount of the file does not read. No model call is made and the day's
+ * proposals are not counted. The proposal keeps its expiry, and confirming it saves the corrected layout.
+ */
+export type CorrectBankImportLayoutProposalRequest = Omit<BankImportLayoutMapping, 'columns'> & {
+	columns: BankImportLayoutCorrectionColumn[];
+};
+
+/** The proposal's file read with the corrected columns: what `BankImportLayoutProposal` holds, except the bank name. */
+export type BankImportCorrectedLayoutProposal = Omit<BankImportLayoutProposal, 'bankName'>;
 
 /** `POST /bank-imports/layout-proposals/:proposalId/confirm`, answered with the saved `BankImportLayout` (201). */
 export type ConfirmBankImportLayoutProposalRequest = {
