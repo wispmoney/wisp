@@ -1,5 +1,12 @@
 import {getBankTransactionMerchantKey, getLeadingMerchantKeys, parseMerchantKey} from './bank-transaction-merchant-key';
 
+const TIME_BUDGET_MS = 250;
+const timed = (run: () => void) => {
+	const start = performance.now();
+	run();
+	return performance.now() - start;
+};
+
 it.each<[string, {direction: string; name: string}]>([
 	['EXPENSE:example shop', {direction: 'EXPENSE', name: 'example shop'}],
 	['INCOME:example payer', {direction: 'INCOME', name: 'example payer'}],
@@ -262,6 +269,25 @@ describe('getBankTransactionMerchantKey', () => {
 				getBankTransactionMerchantKey(transaction),
 			);
 		}
+	});
+
+	it.each([
+		['a long run of separators', 'Example', 'Example'],
+		['a long run of separators before its legal form', 'Example', 'Example BV'],
+	])('keys a name with %s in under 250 ms', (_, start, end) => {
+		const separators = ', '.repeat(20_000);
+		let key: string | null = null;
+
+		const elapsed = timed(() => {
+			key = getBankTransactionMerchantKey({
+				description: null,
+				counterpartyName: `${start}${separators}${end}`,
+				creditDebitIndicator: 'DBIT',
+			});
+		});
+
+		expect(key).toBe(`EXPENSE:example${separators}example`);
+		expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
 	});
 
 	it('separates directions and rejects empty merchants', () => {

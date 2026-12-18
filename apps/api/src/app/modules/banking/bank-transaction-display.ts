@@ -79,24 +79,31 @@ export function extractProcessorCollectedBusinessName({
 	if (!structuredName || !isPaymentProcessorName(structuredName)) return null;
 	const counterparty = normalizeBankTransactionText(counterpartyName);
 	if (counterparty && !isPaymentProcessorName(counterparty)) return null;
-	const remittance = text.match(/\bomschrijving:\s*(.*?)(?=\s+(?:kenmerk|machtiging|iban|bic|naam):|$)/i)?.[1];
+	const remittance = readSepaField(text, /\bomschrijving:/i, /\s(?:kenmerk|machtiging|iban|bic|naam):/i);
 	if (!remittance || REMITTANCE_NARRATIVE_PREFIX_PATTERN.test(remittance)) return null;
 	if (remittance.split(':', 1)[0].match(DIRECT_DEBIT_LEGAL_FORM_PATTERN)?.length !== 1) return null;
 	const businessName = remittance.match(DIRECT_DEBIT_BUSINESS_PATTERN)?.[1] ?? null;
 	return businessName && !isPaymentProcessorName(businessName) ? businessName : null;
 }
 
+function readSepaField(text: string, label: RegExp, nextLabel: RegExp): string | null {
+	const found = label.exec(text);
+	if (!found) return null;
+	const value = text.slice(found.index + found[0].length);
+	const end = value.search(nextLabel);
+	return (end === -1 ? value : value.slice(0, end)).trim();
+}
+
 export const CARD_PREFIX_PATTERN = /^(?:bea|gea),\s*(?:(?:google|apple|garmin|fitbit)\s+pay\s+|betaalpas\s+)?/i;
-const CARD_DETAILS_PATTERN = /,\s*pas\s*\d+.*$|\s+nr:.*$|,\s*\d{2}[./]\d{2}[./]\d{2}\/.*$/i;
+const CARD_DETAILS_START_PATTERN = /,\s*pas\s*\d|\snr:|,\s*\d{2}[./]\d{2}[./]\d{2}\//i;
 const PAYMENT_PROCESSOR_PREFIX_PATTERN = /^(?:bck|ccv|sumup|sq|zettle|iz|msp)\s?\*\s*/i;
 
 /** An ABN AMRO card line: "BEA, Google Pay BCK*Example Rail 201,PAS123 NR:..., 01.02.26/10:00 CITY". */
 export function extractCardMerchantName(description: string): string | null {
 	if (!CARD_PREFIX_PATTERN.test(description)) return null;
+	const line = description.replace(CARD_PREFIX_PATTERN, '');
+	const detailsStart = line.search(CARD_DETAILS_START_PATTERN);
 	return normalizeBankTransactionText(
-		description
-			.replace(CARD_PREFIX_PATTERN, '')
-			.replace(CARD_DETAILS_PATTERN, '')
-			.replace(PAYMENT_PROCESSOR_PREFIX_PATTERN, ''),
+		(detailsStart === -1 ? line : line.slice(0, detailsStart)).replace(PAYMENT_PROCESSOR_PREFIX_PATTERN, ''),
 	);
 }
