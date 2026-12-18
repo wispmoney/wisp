@@ -66,8 +66,10 @@ export class BankTransactionPaginationQueryDto implements NonNullable<BankTransa
 	pageSize: number = DEFAULT_BANK_TRANSACTION_PAGE_SIZE;
 }
 
+const DATE_SORT_FIELD_OLDER_CLIENTS_SEND = 'bookingDate';
+
 export class BankTransactionSortQueryDto implements NonNullable<BankTransactionsQuery['sort']> {
-	@Transform(({value}: {value: unknown}) => (value === 'bookingDate' ? 'date' : value))
+	@Transform(({value}: {value: unknown}) => (value === DATE_SORT_FIELD_OLDER_CLIENTS_SEND ? 'date' : value))
 	@IsIn(BANK_TRANSACTION_SORT_FIELDS)
 	by: BankTransactionSortField;
 

@@ -19,6 +19,7 @@ export class Tag {
 	@Column({type: 'varchar', length: TAG_NAME_MAX_LENGTH})
 	name: string;
 
+	// docs/migrations-and-image.md, "Migrations": the previous image creates tags without a colour.
 	@Column({type: 'varchar', length: 16, default: 'blue'})
 	color: TagColor;
 

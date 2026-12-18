@@ -31,6 +31,7 @@ export function formatCents(value: bigint): string {
 	return `${value < 0n ? '-' : ''}${absolute / 100n}.${fraction}`;
 }
 
+// Rounds half away from zero, as Postgres `ROUND` does.
 export function averageCents(values: readonly bigint[]): bigint {
 	return divideRounded(
 		values.reduce((sum, value) => sum + value, 0n),
