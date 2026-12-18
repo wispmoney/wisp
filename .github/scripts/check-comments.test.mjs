@@ -236,6 +236,13 @@ test('the same forms pass and fail in CSS, `#` languages, SQL, HTML and Handleba
       file,
     );
   }
+  assert.deepEqual(
+    run({
+      'web/closed.html': '<p>x</p>\n<!-- Adds one. --!>\n<p>y</p>\n',
+      'web/closed.hbs': '<p>x</p>\n<!-- Adds one. --!>\n<p>y</p>\n',
+    }).map((problem) => problem.split(': ')[0]),
+    ['web/closed.html:2', 'web/closed.hbs:2'],
+  );
 });
 
 test('accepts shebangs, shellcheck directives and the version after a pinned action', () => {

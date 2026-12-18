@@ -119,10 +119,10 @@ const LANGUAGES = [
     comments: (file, text) =>
       blockComments(text, /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\*[\s\S]*?\*\//g),
   },
-  {files: /\.html$/, comments: (file, text) => blockComments(text, /<!--[\s\S]*?-->/g)},
+  {files: /\.html$/, comments: (file, text) => blockComments(text, /<!--[\s\S]*?--!?>/g)},
   {
     files: /\.hbs$/,
-    comments: (file, text) => blockComments(text, /<!--[\s\S]*?-->|\{\{![\s\S]*?\}\}/g),
+    comments: (file, text) => blockComments(text, /<!--[\s\S]*?--!?>|\{\{![\s\S]*?\}\}/g),
   },
 ];
 
@@ -130,7 +130,7 @@ const NAME_OPENING = /^([A-Z][\w.&'+-]*(?: [\w.&'+-]+){0,2}):\s/;
 
 function body(text) {
   return text
-    .replace(/^(?:\/\*+|<!--|\{\{!(?:--)?)|(?:\*+\/|-->|(?:--)?\}\})$/g, '')
+    .replace(/^(?:\/\*+|<!--|\{\{!(?:--)?)|(?:\*+\/|--!?>|(?:--)?\}\})$/g, '')
     .split('\n')
     .map((line) => line.replace(/^\s*(?:\/\/+|#+|--|\*(?!\/))?/, '').trim())
     .filter(Boolean);
