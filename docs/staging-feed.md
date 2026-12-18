@@ -20,6 +20,8 @@ Rules run in list order, so a rule may rely on tables cut before it; `bank_histo
 
 A table in the restored database without a rule fails the run before anything changes, so a migration that adds a table needs a rule in the same PR. Any failed check after deleting rolls the whole filter back. A rule for a table the restored schema does not have yet is skipped, since the newest backup can predate the running API's migrations. After a rollback to an API older than the database's schema, the run fails until a release with the rule is back.
 
+`operator_changes` keeps only the owner's own control changes, and only those without another account's link.
+
 `apps/api/test/e2e/database/staging-copy.e2e.spec.ts` fills every table for two accounts and pins what the filter keeps and refuses.
 
 ## The feed account

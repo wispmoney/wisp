@@ -11,6 +11,7 @@ STATE=${STATE_DIRECTORY:-/var/lib/wisp-sync-pins}
 declare -A FILES=(
     [ops/production.compose.yml]=${SYNC_PINS_ETC:-/etc/wisp/compose}/production.compose.yml
 )
+# README.md, "Production": why PIN stays ASCII-only.
 PIN='^( +)image: ([a-z0-9._/-]+):([A-Za-z0-9._-]+)@(sha256:[0-9a-f]{64})$'
 
 log() { echo "wisp-sync-pins: $*"; }

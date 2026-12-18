@@ -29,6 +29,7 @@ BEGIN
         ('bank_requests', 'owned', 't."accountId" = $1'),
         ('data_exports', 'owned', 't."accountId" = $1'),
         ('ai_usage_records', 'owned', 't."accountId" = $1'),
+        -- ../../docs/staging-feed.md, "The filter": operator changes keep no other account's link.
         ('operator_changes', 'owned', 't."operatorId" = $1 AND (t."accountId" IS NULL OR t."accountId" = $1)'),
         ('merchants', 'owned', 't."accountId" = $1'),
         ('bank_connections', 'owned', 't."accountId" = $1'),

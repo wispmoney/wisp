@@ -141,10 +141,9 @@ equivalent; a decorative one is `aria-hidden`.
 ### Enforcement
 
 - **Lint** (`eslint-rules/design.js`) refuses raw colours, one-off sizes and focus rings in
-  component source; an exception is a disable comment that gives its reason. A one-off size is an
-  absolute length (px, rem) or a bare number on a type utility (`leading-[1.1]`); em and ch are
-  one-offs too, except on size utilities, where they size a column to its text (`max-w-[60ch]`);
-  viewport, container and percentage lengths have no scale step and pass.
+  component source; an exception is a disable comment that gives its reason. Which lengths are
+  one-offs is in `isOneOff`; em and ch pass on size utilities, where they size a column to its
+  text (`max-w-[60ch]`).
 - **Layout:** the layout specs under `test/e2e`, 1440 to 320px, both themes, demo and
   worst-case data.
 
