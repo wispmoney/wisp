@@ -36,7 +36,7 @@ export class SignUpLimitsService {
 	) {}
 
 	async countAttempt(ip: string | undefined): Promise<void> {
-		// Express: `request.ip` is the visitor's address only behind exactly one proxy (`trust proxy` in main.ts).
+		// Express: `request.ip` is the address the number of proxies set in `trust proxy` reports.
 		const keyedAddressHash = crypto
 			// apps/api/docs/sign-up.md, "Sign-up": the per-address limit stores the client address only as a keyed hash.
 			.createHmac('sha256', this.configurationService.get('SESSION_SECRET'))
