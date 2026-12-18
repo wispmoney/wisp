@@ -4,10 +4,6 @@ import type {MerchantGroupsResponse} from '@wisp/contracts';
 import {merchantQueryKeys} from './merchant-query-keys';
 import {useGetMerchant} from './use-get-merchant';
 
-/**
- * A merchant's name. While its own lookup is on its way, one chosen from a list of options is named from that list;
- * one set by a link has no name until the lookup answers.
- */
 export const useMerchantName = (id: string | undefined) => {
   const queryClient = useQueryClient();
   const {merchant, isPending} = useGetMerchant(id);

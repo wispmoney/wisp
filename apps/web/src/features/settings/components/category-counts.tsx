@@ -28,7 +28,6 @@ function useCategoryCounts() {
   return {counts: breakdown ? counts : null, isError: isError && !breakdown, error, refetch};
 }
 
-/** The counts, under a heading the caller pins with the AI switch (`headingId`). */
 export function CategoryCounts({headingId}: {headingId: string}) {
   const {counts, isError, error, refetch} = useCategoryCounts();
   const groups: {label: string | null; keys: string[]}[] = groupCategories(PICKABLE_CATEGORIES).map(

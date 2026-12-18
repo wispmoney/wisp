@@ -3,10 +3,6 @@ import {type KeyboardEvent, type MouseEvent, type ReactNode, useCallback} from '
 import {useChartTouch, usePinRelease} from '@/hooks/use-chart-touch';
 import {cn} from '@/utils/cn';
 
-/**
- * A chart drawn as one control: pointing at it, holding a finger on it or moving along it with the arrow keys reads one
- * point, and a tap keeps that point read until the next tap elsewhere.
- */
 export function ChartSlider({
   label,
   count,
@@ -20,13 +16,10 @@ export function ChartSlider({
   ...props
 }: {
   label: string;
-  /** How many points there are. */
   count: number;
-  /** The point read while none is active. */
   rest: number;
   active: number | null;
   valueText: string;
-  /** The point at a share of the width from the left; null where nothing can be read. */
   indexAt: (share: number) => number | null;
   onActive: (index: number | null) => void;
   className?: string;

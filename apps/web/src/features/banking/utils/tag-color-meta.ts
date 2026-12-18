@@ -3,7 +3,6 @@ import type {TagColor} from '@wisp/contracts';
 export type TagColorMeta = {
   label: string;
   color: string;
-  /** Sets `--tag`, which `TagDot` and `TagPill` draw with. */
   className: string;
 };
 

@@ -12,7 +12,6 @@ import {IsCalendarDate} from '@core/validation/is-calendar-date';
 
 import {IsOwnPeriodField} from './period-query.dto';
 
-/** The local dates every period query takes: the range and the owner's today. Each query adds its interval. */
 export abstract class PeriodRangeQueryDto {
 	@IsOwnPeriodField()
 	@IsCalendarDate()
@@ -31,7 +30,6 @@ export class BankTransactionCashFlowQueryDto extends PeriodRangeQueryDto impleme
 	interval: CashFlowInterval;
 }
 
-/** The cash-flow query with day ends too, which only the balance trend reads. */
 export class BankBalanceTrendQueryDto extends PeriodRangeQueryDto implements BankBalanceTrendQuery {
 	@IsIn(BALANCE_TREND_INTERVALS)
 	interval: BalanceTrendInterval;

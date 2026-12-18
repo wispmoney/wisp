@@ -60,7 +60,6 @@ export function PanelCard({
   );
 }
 
-/** The panel's content once its query has data; a failure shows inside the card. */
 function Loaded<T>({
   query,
   failure,
@@ -91,9 +90,7 @@ export function Table({
 }: {
   label: string;
   head: string[];
-  /** `title` names the first cell in full where its class cuts it short. */
   rows: {key: string; title?: string; cells: ReactNode[]}[];
-  /** Scrolls sideways on a phone instead of squeezing its columns. */
   wide?: boolean;
   firstCellClassName?: string;
 }) {

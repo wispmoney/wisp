@@ -13,7 +13,6 @@ import {MoneyFlowPlaceholder, MoneyFlowView} from './money-flow';
 
 const titled = (label: string) => `Where your money went · ${label}`;
 
-/** A complete period's money flow; any other shows the last complete one before it and says why. */
 export function MoneyFlowSection({
   period,
   drawn,
@@ -23,11 +22,8 @@ export function MoneyFlowSection({
   today,
 }: {
   period: SpendingPeriod;
-  /** Undefined until the history says which period is complete, null when none is. */
   drawn: SpendingPeriod | null | undefined;
-  /** The history could not be read. */
   failure: {error: Error | null; retry: () => unknown} | undefined;
-  /** Whether the data reaches the period at all. */
   covered: boolean;
   compare: InsightsSearch['compare'];
   today: string;
@@ -104,7 +100,6 @@ function DrawnFlow({
   );
 }
 
-/** As tall as this device last drew it, so nothing under it moves. */
 function Loading() {
   const [height] = useState(() => insightsRows().moneyFlow);
   return (

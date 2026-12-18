@@ -11,7 +11,6 @@ export function useJoinAccounts() {
   const {mutateAsync, isPending} = useMutation<void, HttpError, BankAccountJoinRequest>({
     mutationFn: (body) =>
       api.post<void>('/bank-connections/join', body satisfies BankAccountJoinRequest),
-    // A join moves rows and imports between accounts and removes the imported one.
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({queryKey: JOIN_CANDIDATES_KEY}),

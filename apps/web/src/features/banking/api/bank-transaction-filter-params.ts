@@ -30,14 +30,12 @@ export function toBankTransactionFilter(
     ...(filters.merchantGroup && {merchantGroup: filters.merchantGroup}),
     ...(filters.incomeSource && {incomeSource: filters.incomeSource}),
     ...(filters.tagIds?.length && {tagIds: filters.tagIds}),
-    // The rows the nav badge counts.
     ...(filters.uncategorized && {uncategorized: true}),
     ...(filters.waiting && {waiting: true}),
     ...(search && {search}),
   };
 }
 
-/** The `filter[...]` query parameters for `filters`; the list and its totals take the same ones. */
 export function appendBankTransactionFilterParams(
   params: URLSearchParams,
   filters: BankTransactionFilterParams,

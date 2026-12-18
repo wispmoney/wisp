@@ -27,14 +27,12 @@ import {DetailHeader, DetailRow, DetailRows} from '../detail-sheet';
 const EXPIRES_SOON_DAYS = 14;
 const REVOKE_FAILED = "Couldn't revoke the token. Try again.";
 
-/** A token in the transaction-row shape; Revoke asks first, over Settings, showing which token it is. */
 export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
   const expired = token.expiresAt !== null && isPast(new Date(token.expiresAt));
   const expiresSoon =
     token.expiresAt !== null &&
     differenceInCalendarDays(new Date(token.expiresAt), new Date()) <= EXPIRES_SOON_DAYS;
   const [open, setOpen] = useState(false);
-  // Read when a revoke fails: the confirmation may have closed while it ran, and then only a toast can say so.
   const openRef = useRef(false);
   useEffect(
     () => () => {
@@ -67,7 +65,6 @@ export function AccessTokenCard({token}: {token: PersonalAccessToken}) {
       <span className='min-w-36 flex-1'>
         <span className='block text-body wrap-anywhere'>{token.name}</span>
         <span className='block text-body-small text-muted-foreground'>
-          {/* A phone has room for one of the two: the use, until the expiry is what needs attention. */}
           <span data-testid='access-token-usage' className={cn(expiresSoon && 'max-sm:hidden')}>
             {token.lastUsedAt ? `Last used ${lastUsed(token.lastUsedAt)}` : 'Never used'}
           </span>

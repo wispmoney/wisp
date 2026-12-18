@@ -21,7 +21,6 @@ export function CashFlowTab({
   period: SpendingPeriod;
   comparison: SpendingComparison;
   onCompare: (comparison: SpendingComparison) => void;
-  /** The comparison as the address keeps it, for the links that keep it too. */
   compare: InsightsSearch['compare'];
   today: string;
 }) {

@@ -8,22 +8,16 @@ const MIN_ARC = 2;
 
 export type TagShare = {label: string; cents: number; color?: string};
 
-/**
- * How much of the period's spending one part covers: every tag together, or the tag pointed at. One arc at a time, as a
- * purchase can carry several tags and slices would count it more than once.
- */
 export function TagRing({
   shown,
   total,
   currency,
 }: {
   shown: TagShare;
-  /** Cents of the whole period; zero without spending to take a share of. */
   total: number;
   currency: string | null;
 }) {
   const share = total > 0 ? shown.cents / total : 0;
-  // A part that is there shows, however small.
   const arc = share > 0 ? Math.max(MIN_ARC, Math.min(1, share) * AROUND) : 0;
   return (
     <div className='relative aspect-square w-full'>

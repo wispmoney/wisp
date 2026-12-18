@@ -9,7 +9,6 @@ import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
-/** The address's merchant: beside the page where it has room, else over it. */
 export function MerchantDetails({id, onClose}: {id: string | undefined; onClose: () => void}) {
   const hasRail = useHasRail();
   const phone = useIsMobile();

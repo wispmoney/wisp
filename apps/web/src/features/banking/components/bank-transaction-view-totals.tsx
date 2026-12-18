@@ -14,16 +14,10 @@ type Totals = Pick<
 
 type ViewTotalsProps = {
   totals: Totals | undefined;
-  /** The totals belong to the list on screen; until then the last settled ones stay. */
   settled: boolean;
   missingLinked: boolean;
 };
 
-/**
- * The last totals that matched the list on screen, with the dates they cover. While the list and its totals refetch
- * they stay, then swap once both have arrived, so the figures and their dates change once, in place, instead of jumping
- * as each lands. The key changes, and the line fades in again, only with the figures.
- */
 function useSettledTotals(totals: Totals | undefined, settled: boolean, scope: string) {
   const [shown, setShown] = useState<{totals: Totals; scope: string} | null>(
     settled && totals ? {totals, scope} : null,
@@ -48,17 +42,12 @@ function useSettledTotals(totals: Totals | undefined, settled: boolean, scope: s
 const signed = (value: string, currency: string) =>
   `${toCents(value) > 0 ? '+' : ''}${formatMoney(value, currency)}`;
 
-/**
- * The totals on one line, each label before its figure, for the footer pinned under the list. Below 36rem only the count
- * and Net stay; figures too wide for the line move to the next one whole.
- */
 export function SummaryStrip({
   totals,
   settled,
   missingLinked,
   scope,
 }: ViewTotalsProps & {
-  /** The dates the totals cover, such as "All dates" or "This month". */
   scope: string;
 }) {
   const shown = useSettledTotals(totals, settled, scope);
@@ -75,7 +64,6 @@ export function SummaryStrip({
   const money = currency
     ? [
         {label: 'Spent', figure: formatMoney(shown.totals.spending, currency), wide: true},
-        // Green only for money that came in; nothing in reads as a plain €0.00.
         {
           label: 'Income',
           figure: signed(shown.totals.income, currency),

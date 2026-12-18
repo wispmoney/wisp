@@ -23,7 +23,6 @@ export function useOneOffPurchases(interval: BreakdownInterval, period: string, 
     refetchInterval: HOME_REFRESH_INTERVAL_MS,
     refetchOnReconnect: 'always',
   });
-  // Purchases read on the other side of a currency change wait for their refetch.
   const oneOffs = data && accepted(data.baseCurrency) ? data : undefined;
   return {oneOffs, isError, error, refetch};
 }

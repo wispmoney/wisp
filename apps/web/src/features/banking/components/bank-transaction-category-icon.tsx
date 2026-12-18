@@ -8,9 +8,7 @@ import {BANK_TRANSACTION_CATEGORY_META} from '../utils/bank-transaction-category
 type BankTransactionCategoryIconProps = {
   category: BankTransactionCategory | null;
   activity?: boolean;
-  /** An uncategorized row has no category to show; `category` and `activity` are ignored. */
   uncategorized?: boolean;
-  /** In a line of text, before the category's name. */
   inline?: boolean;
   className?: string;
   iconClassName?: string;

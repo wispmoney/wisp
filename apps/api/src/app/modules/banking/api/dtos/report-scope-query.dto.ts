@@ -80,7 +80,7 @@ function hasPeriod({interval, period, to}: ReportScopeQueryDto): boolean {
 const IsReportScope = () =>
 	applyDecorators(
 		IsOptional(),
-		// `ValidateNested` alone accepts an array, whose missing account ids would read as every account.
+		// `ValidateNested` alone accepts an array.
 		IsObject(),
 		ValidateNested(),
 		Type(() => ReportScopeQueryDto),

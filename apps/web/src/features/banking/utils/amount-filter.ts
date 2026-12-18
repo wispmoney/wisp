@@ -1,19 +1,24 @@
 import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
 
-import type {BankTransactionFilterParams} from '../types/bank-transaction';
+import {type BankTransactionFilterParams, isAmountBound} from '../types/bank-transaction';
 
 export type AmountRange = NonNullable<BankTransactionFilterParams['amount']>;
 
 type Money = (value: number) => string;
 
-/** A bound as money, without cents when it has none; a bare number before the currency is known. */
 export function formatAmountBound(value: number, currency: string | null | undefined) {
   return Number.isInteger(value)
     ? formatWholeMoney(value, currency ?? null)
     : formatMoney(value, currency ?? null);
 }
 
-// Both ends of a range count, so the quick ranges stop a cent short of each other and no amount is in two.
+export function toAmountBound(text: string) {
+  const typed = text.trim().replace(',', '.');
+  if (!typed) return undefined;
+  const number = typed.replace(/^\.(\d)/, '0.$1').replace(/^(\d+)\.$/, '$1');
+  return isAmountBound(number) ? Number(number) : null;
+}
+
 export const AMOUNT_FILTER_PRESETS: readonly {
   id: string;
   range: AmountRange;

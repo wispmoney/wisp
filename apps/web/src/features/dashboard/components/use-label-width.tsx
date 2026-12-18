@@ -2,17 +2,11 @@ import {useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
-/** Between a value label and the plot. */
 export const Y_GAP = 6;
-/** The y axis' room before its labels are measured: about what `€32K` takes. */
 export const Y_PLACEHOLDER = 34;
 export const Y_TICK = 'numeric text-caption';
 export const X_TICK = 'text-caption';
 
-/**
- * The width of the widest of `labels` set in an axis' type: the y axis takes only that room, and the x axis spaces its
- * labels by it. Measured before paint, and again if the font loads later.
- */
 export function useLabelWidth(labels: string[], type = Y_TICK) {
   const ref = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(Y_PLACEHOLDER - Y_GAP);

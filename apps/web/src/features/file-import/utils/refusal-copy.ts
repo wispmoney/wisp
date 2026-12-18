@@ -9,10 +9,9 @@ import {
 
 import {layoutBank} from './supported-files';
 
-const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES} =
+const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} =
   BANK_IMPORT_DROP_LIMITS;
 
-/** A drop of several files is all or nothing, so every refusal says so. */
 export const NOTHING_IMPORTED = 'Nothing was imported.';
 
 type RefusalCopy = {title: string; description: string};
@@ -26,12 +25,10 @@ const REFUSAL_COPY: Record<
     description:
       "It isn't a statement format Wisp knows yet. Supported files lists the formats it reads.",
   },
-  // A table in no layout Wisp knows, while its columns cannot be worked out here.
   layout_unknown: {
     title: "Wisp doesn't know this file's layout yet",
     description: 'Try another export format from your bank, such as CAMT.053 or MT940.',
   },
-  // Working out the columns was tried and failed; the file stays chosen to try again.
   mapper_unavailable: {
     title: "Working out the columns didn't work this time",
     description: `Try again later. Each try counts towards the ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} allowed in 24 hours.`,
@@ -76,9 +73,7 @@ const REFUSAL_COPY: Record<
   },
   too_many_rows: {
     title: 'Too many transactions at once',
-    // The API's MAX_ROWS_PER_DROP.
-    description:
-      'One import can hold 20,000 transactions. Export shorter periods and import them one after another.',
+    description: `One import can hold ${MAX_ROWS_PER_DROP.toLocaleString('en')} transactions. Export shorter periods and import them one after another.`,
   },
   parse_failed: {
     title: "This file couldn't be read",
@@ -105,12 +100,10 @@ const REFUSAL_COPY: Record<
     title: 'These files belong to more than one bank',
     description: "Import each bank's files separately.",
   },
-  // Another drop is being read: the owner can only wait and import the same files again.
   import_busy: {
     title: 'Wisp is busy right now',
     description: 'Try again in a moment.',
   },
-  // Asked as a question when the refusal lists what to ask; these cover a refusal with nothing to ask.
   ambiguous_target_account: {
     title: 'This file fits more than one account',
     description: 'More than one of your accounts has the account number this file names.',
@@ -123,10 +116,6 @@ const REFUSAL_COPY: Record<
 
 const MAPPER_SENDS = 'It sends the column names and a masked sample of rows to the AI.';
 
-/**
- * A file laid out like a bank's CSV export whose rows do not read as that export's. Without the offer to work out
- * its columns, it already says nothing came in.
- */
 function layoutRefusalCopy(
   layout: string | undefined,
   {mappable}: {mappable: boolean},
@@ -165,10 +154,6 @@ export const LAYOUT_DISCARDED_COPY: RefusalCopy = {
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit'});
 
-/**
- * The limit on tries at working out columns in any 24 hours, whatever their outcome, with when the next may be
- * made: today or tomorrow.
- */
 function limitCopy(retryAt: string | undefined, now = new Date()): RefusalCopy {
   const at = retryAt ? new Date(retryAt) : null;
   const when = !at
@@ -185,24 +170,18 @@ const SAYS_NOTHING_IMPORTED: readonly BankImportErrorCode[] = ['layout_not_mappa
 const RETRYABLE_CODES: readonly BankImportErrorCode[] = ['account_busy', 'import_busy'];
 
 export type ImportFailure =
-  /** The API refused the drop: nothing was written. */
   | {
       kind: 'refused';
       code: BankImportErrorCode;
       title: string;
       description: string;
       retry: boolean;
-      /** The file (1-based) whose columns the owner is offered to work out; null when there is no such offer. */
       mapFile: number | null;
     }
   | {kind: 'question'; code: BankImportErrorCode; questions: BankImportAccountQuestion[]}
-  /** No refusal: the request failed. `toasted` failures were already reported by the api wrapper. */
   | {kind: 'failed'; error: unknown; toasted: boolean};
 
-/**
- * The refusal in an error reply, if it is one. A proxy in front of the API refuses an upload over its size limit,
- * which only the drop's files together can reach, with a 413 that is not the API's.
- */
+/** A proxy in front of the API refuses an upload over its size limit with a 413 that is not the API's. */
 export function toBankImportError(status: number, body: unknown): BankImportError | null {
   if (
     typeof body === 'object' &&
@@ -215,12 +194,7 @@ export function toBankImportError(status: number, body: unknown): BankImportErro
   return status === 413 ? {statusCode: 413, message: '', code: 'drop_too_large', file: null} : null;
 }
 
-/**
- * The refusal the API would answer a choice of files with for its size alone, so it is told before uploading: more
- * files than a drop holds, a file too large (by its position), or files too large together.
- */
 export function refuseBySize(files: readonly Pick<File, 'size'>[]): BankImportError | null {
-  // The status the API answers each with.
   const refusal = (code: BankImportErrorCode, file: number | null): BankImportError => ({
     statusCode: code === 'too_many_files' ? 422 : 413,
     message: '',
@@ -243,12 +217,6 @@ function refusalCopy(refusal: BankImportError, mappable: boolean) {
   return REFUSAL_COPY[refusal.code];
 }
 
-/**
- * What a refused import means for the owner. `fileNames` are the drop's files in the order sent: a refusal
- * names its file by position, and the name is shown when there was more than one to tell apart. With `mapper`
- * on, a table in no layout Wisp knows, or one that only looks like a bank's export, is offered to have its
- * columns worked out, and a failed try at that is offered again.
- */
 export function describeRefusal(
   refusal: BankImportError,
   fileNames: readonly string[],
@@ -271,7 +239,6 @@ export function describeRefusal(
   const copy = refusalCopy(refusal, mappable);
   const fileName =
     refusal.file !== null && fileNames.length > 1 ? fileNames[refusal.file - 1] : undefined;
-  // The layout copy says nothing came in from its file; with other files, the drop's outcome still needs saying.
   const nothingImported =
     (refusal.code === 'layout_not_recognized' && !mappable && !fileName) ||
     SAYS_NOTHING_IMPORTED.includes(refusal.code)

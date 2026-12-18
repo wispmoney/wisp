@@ -3,7 +3,6 @@ import {BANK_LIST, type Bank, bankNameKey} from '@wisp/contracts';
 import {browserRegion, countryName} from '@/utils/countries';
 import {matchesSearch} from '@/utils/text-search';
 
-/** The bank the owner picked: a `BANK_LIST` id or `OTHER_BANK_ID`; null when they picked none, as for a page drop. */
 export type PickedBankId = string | null;
 
 export const UNTESTED_NOTE =
@@ -17,7 +16,6 @@ export function bankShortName(bank: Pick<Bank, 'name'>) {
   return bank.name.replace(/\s*\(.*\)$/, '');
 }
 
-/** The listed bank an imported account's bank name names, by its name or its name without the note in brackets. */
 export function listedBankNamed(name: string): Bank | undefined {
   const key = bankNameKey(name);
   return BANK_LIST.find(
@@ -29,7 +27,6 @@ export function bankWhere(bank: Pick<Bank, 'country'>) {
   return bank.country ? countryName(bank.country) : 'Several countries';
 }
 
-/** The countries the bank picker and a "Tell us your bank" request offer: the EEA, Switzerland and the United Kingdom. */
 export const PICKER_COUNTRIES = [
   'AT',
   'BE',
@@ -135,10 +132,6 @@ export function pickerBanks(country: string, query: string): readonly Bank[] {
 
 type CatalogBank = {name: string; country: string};
 
-/**
- * The connectable bank whose logo a listed bank shows: the one of the same name (ignoring case, spacing and a note in
- * brackets) in the bank's country, or for a bank of several countries its `logoCountry`. Undefined when none is.
- */
 export function catalogMatch<T extends CatalogBank>(
   bank: Pick<Bank, 'name' | 'country' | 'logoCountry'>,
   catalog: readonly T[],
