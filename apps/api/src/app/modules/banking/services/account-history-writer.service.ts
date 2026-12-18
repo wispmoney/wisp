@@ -323,8 +323,11 @@ export class AccountHistoryWriterService {
 		);
 	}
 
-	/** Sync reads again from the oldest stored pending row, so the days from it on are not final. */
-	private async findFinalSyncDays(
+	/**
+	 * Sync reads again from the oldest stored pending row, so the days from it on are not final. Read without the sync
+	 * lock, as an import preview does, the answer can change before a write takes the lock.
+	 */
+	async findFinalSyncDays(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		account: Pick<BankAccount, 'id' | 'syncCoveredFrom' | 'syncCoveredThrough'> & {

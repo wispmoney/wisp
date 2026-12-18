@@ -98,6 +98,10 @@ describe('Bank import preview', () => {
 		);
 		expect(preview.body).toEqual({
 			rowCount: expect.any(Number),
+			rowsAdded: expect.any(Number),
+			rowsAlreadyPresent: 0,
+			rowsDoubtful: 0,
+			rowsNotInBank: 0,
 			dateFrom: '2026-03-01',
 			dateTo: '2026-03-05',
 			accounts: [
@@ -112,6 +116,10 @@ describe('Bank import preview', () => {
 					bankName: null,
 					imported: true,
 					rowCount: 7,
+					rowsAdded: 7,
+					rowsAlreadyPresent: 0,
+					rowsDoubtful: 0,
+					rowsNotInBank: 0,
 					dateFrom: '2026-03-02',
 					dateTo: '2026-03-04',
 				},
@@ -131,8 +139,9 @@ describe('Bank import preview', () => {
 				}),
 			],
 		});
-		const {rowCount, accounts: found} = preview.body as BankImportPreview;
+		const {rowCount, rowsAdded, accounts: found} = preview.body as BankImportPreview;
 		expect(rowCount).toBe(found.reduce((total, account) => total + account.rowCount, 0));
+		expect(rowsAdded).toBe(rowCount);
 		expect(await written(owner)).toEqual(nothing);
 
 		const imported = await send(agent, '/bank-imports', [ARCHIVE], {bankId: 'abn-amro'}).expect(201);
@@ -150,6 +159,10 @@ describe('Bank import preview', () => {
 		const again = await send(agent, '/bank-imports/preview', [ARCHIVE]).expect(200);
 		expect(again.body).toEqual({
 			rowCount: 7,
+			rowsAdded: 0,
+			rowsAlreadyPresent: 7,
+			rowsDoubtful: 0,
+			rowsNotInBank: 0,
 			dateFrom: '2026-03-02',
 			dateTo: '2026-03-04',
 			accounts: [
@@ -164,6 +177,10 @@ describe('Bank import preview', () => {
 					bankName: null,
 					imported: true,
 					rowCount: 7,
+					rowsAdded: 0,
+					rowsAlreadyPresent: 7,
+					rowsDoubtful: 0,
+					rowsNotInBank: 0,
 					dateFrom: '2026-03-02',
 					dateTo: '2026-03-04',
 				},
@@ -194,6 +211,76 @@ describe('Bank import preview', () => {
 		);
 		expect(named.body).toMatchObject({code: 'target_account_mismatch', file: null});
 		expect(await written(other.owner)).toEqual(nothing);
+	});
+
+	/** A synced account whose bank sync covers September to mid-November 2026, final from 9 September to 7 November. */
+	async function syncedHousehold() {
+		const {owner, agent} = await createOwner();
+		const connection = await fixtures.createConnection(owner, {
+			aspspName: 'Example Bank',
+			nextSyncAt: new Date('2030-01-01T00:00:00.000Z'),
+		});
+		const synced = await fixtures.createBankAccount(connection, {iban: EXAMPLE_IBAN});
+		await fixtures.bankAccounts.update(synced.id, {
+			syncCoveredFrom: '2026-09-01',
+			syncCoveredThrough: '2026-11-15',
+		});
+		await fixtures.createTransactions(synced, [
+			{amount: '-20.00', bookingDate: '2026-10-06'},
+			{amount: '-30.00', bookingDate: '2026-12-04', entryReference: 'BANK-2'},
+		]);
+		// One payment sync stored, one it never sent on a day it is final for, two after its coverage, and one after it
+		// whose only look-alike carries another reference.
+		const file = Buffer.from(
+			camt053([
+				{
+					iban: EXAMPLE_IBAN,
+					entries: [
+						camtDebit('-20.00', '2026-10-06', 'FILE-1'),
+						camtDebit('-8.00', '2026-10-05', 'FILE-2'),
+						camtDebit('-12.00', '2026-12-03', 'FILE-3'),
+						camtDebit('-30.00', '2026-12-04', 'FILE-4'),
+						camtDebit('-6.00', '2026-12-05', 'FILE-5'),
+					],
+				},
+			]),
+		);
+		return {owner, agent, synced, file};
+	}
+
+	it('says per account how many rows the import adds, finds in Wisp, asks about and leaves out as the bank never sent them, as its receipt counts them, writing nothing', async () => {
+		const {owner, agent, synced, file} = await syncedHousehold();
+		// A second statement repeating two payments after sync's coverage, one without its reference.
+		const repeat = Buffer.from(
+			camt053([
+				{
+					iban: EXAMPLE_IBAN,
+					entries: [camtDebit('-12.00', '2026-12-03', 'FILE-3'), camtDebit('-6.00', '2026-12-05')],
+				},
+			]),
+		);
+		const nothing = await written(owner);
+
+		const preview = (await send(agent, '/bank-imports/preview', [file, repeat]).expect(200))
+			.body as BankImportPreview;
+		const counts = {rowsAdded: 2, rowsAlreadyPresent: 3, rowsDoubtful: 1, rowsNotInBank: 1};
+		expect(preview).toMatchObject(counts);
+		expect(preview.accounts).toEqual([expect.objectContaining({id: synced.id, ...counts})]);
+		expect(await written(owner)).toEqual(nothing);
+
+		const summary = (await send(agent, '/bank-imports', [file, repeat]).expect(201)).body as BankImportSummary;
+		expect(summary).toMatchObject(counts);
+	});
+
+	it('counts a payment a bank update stored between the preview and the import as new, and the receipt finds it in Wisp', async () => {
+		const {agent, synced, file} = await syncedHousehold();
+		const preview = (await send(agent, '/bank-imports/preview', [file]).expect(200)).body as BankImportPreview;
+		expect(preview).toMatchObject({rowsAdded: 2, rowsAlreadyPresent: 1});
+
+		await fixtures.createTransaction(synced, {amount: '-12.00', bookingDate: '2026-12-03'});
+
+		const summary = (await send(agent, '/bank-imports', [file]).expect(201)).body as BankImportSummary;
+		expect(summary).toMatchObject({rowsAdded: 1, rowsAlreadyPresent: 2, rowsDoubtful: 1, rowsNotInBank: 1});
 	});
 
 	it('refuses a file it cannot read as the import does, with the same code and file, writing only the miss of the bank picked', async () => {
@@ -227,10 +314,10 @@ describe('Bank import preview', () => {
 		const preview = (await send(agent, '/bank-imports/preview', drop).expect(200)).body as BankImportPreview;
 		expect(preview.rowCount).toBe(8);
 		expect(preview.accounts).toHaveLength(1);
-		expect(preview.accounts[0]).toMatchObject({id: null, rowCount: 8});
+		expect(preview.accounts[0]).toMatchObject({id: null, rowCount: 8, rowsAdded: 8, rowsAlreadyPresent: 16});
 
 		const summary = (await send(agent, '/bank-imports', drop).expect(201)).body as BankImportSummary;
-		expect(summary).toMatchObject({rowsParsed: 24, rowsAdded: 8});
+		expect(summary).toMatchObject({rowsParsed: 24, rowsAdded: 8, rowsAlreadyPresent: 16});
 	});
 
 	async function previewThenImport(agent: TestAgent, drop: Buffer[], fields: Record<string, string> = {}) {
@@ -239,6 +326,8 @@ describe('Bank import preview', () => {
 		const summary = (await send(agent, '/bank-imports', drop, fields).expect(201)).body as BankImportSummary;
 		expect(preview.accounts).toHaveLength(1);
 		expect(summary.accounts).toHaveLength(1);
+		const {rowsAdded, rowsAlreadyPresent, rowsDoubtful, rowsNotInBank} = summary;
+		expect(preview.accounts[0]).toMatchObject({rowsAdded, rowsAlreadyPresent, rowsDoubtful, rowsNotInBank});
 		return {account: preview.accounts[0], summary};
 	}
 

@@ -634,6 +634,7 @@ describe('buildLayout', () => {
 			expect(proposed.mapping).toMatchObject({amount: 'positiveOut', direction: null});
 			expect(proposed.mapping.columns.filter(({field}) => /date/i.test(field))).toEqual([
 				{field: 'date', column: 1, header: 'Datum'},
+				{field: 'settlementDate', column: 2, header: 'Bokfört'},
 			]);
 			expect(proposed.rows).toEqual(rows);
 			expect(parseFile(file, [proposed.layout]).statements.map((statement) => statement.rows)).toEqual([rows]);
