@@ -103,6 +103,45 @@ const CLEARED_CATEGORY_FIELDS = {
 	categoryRerunAt: null,
 } as const satisfies CategoryFieldsUpdate;
 
+const STORED_CATEGORY_FIELDS = [
+	...(Object.keys(CLEARED_CATEGORY_FIELDS) as (keyof typeof CLEARED_CATEGORY_FIELDS)[]),
+	'categoryStatus',
+	'categoryInputHash',
+	'categoryUpdatedAt',
+] as const;
+
+/** Everything categorization stores on a row, for an undo to put back. */
+export type StoredCategoryFields = Pick<BankTransaction, (typeof STORED_CATEGORY_FIELDS)[number]>;
+
+export function storedCategoryFields(row: BankTransaction): StoredCategoryFields {
+	return Object.fromEntries(STORED_CATEGORY_FIELDS.map((field) => [field, row[field]])) as StoredCategoryFields;
+}
+
+/**
+ * The SET list that puts an earlier state back, from a record of `bank_transactions` columns aliased `earlier`. A row
+ * the model was working on waits for it again, as its answer may have been refused since. A row whose input a sync
+ * changed since keeps the new input's hash and is rechecked, as the sync would have done.
+ */
+export function restoredCategorySql({
+	current,
+	earlier,
+	inputChanged,
+}: {
+	current: string;
+	earlier: string;
+	/** A SQL condition. */
+	inputChanged: string;
+}): string {
+	const was = (name: keyof StoredCategoryFields) => column(earlier, name);
+	const waits = `(${was('categoryStatus')} = 'PROCESSING' OR (${inputChanged} AND ${modelCategorizableSql(earlier)}))`;
+	return [
+		...Object.keys(CLEARED_CATEGORY_FIELDS).map((field) => `"${field}" = ${column(earlier, field)}`),
+		`"categoryStatus" = CASE WHEN ${waits} THEN 'PENDING' ELSE ${was('categoryStatus')} END`,
+		`"categoryUpdatedAt" = CASE WHEN ${waits} THEN now() ELSE ${was('categoryUpdatedAt')} END`,
+		`"categoryInputHash" = CASE WHEN ${inputChanged} THEN ${column(current, 'categoryInputHash')} ELSE ${was('categoryInputHash')} END`,
+	].join(', ');
+}
+
 type ResetStatus = Extract<BankTransactionCategorizationStatus, 'PENDING' | 'NOT_APPLICABLE'>;
 
 /**

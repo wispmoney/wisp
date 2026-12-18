@@ -1,13 +1,15 @@
 import {Injectable, Logger} from '@nestjs/common';
-import {DataSource} from 'typeorm';
+import {DataSource, EntityManager} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
 import {safeErrorName} from '../banking.utils';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
+import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
 import {recomputeOwnTransfersAndCategories} from '../own-transfer/own-transfer-category';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {lockOwnTransfers, recognizesOwnTransfer} from '../own-transfer/own-transfer-recompute';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 
 @Injectable()
 export class OwnTransferService {
@@ -27,24 +29,31 @@ export class OwnTransferService {
 		transactionId: string,
 		override: OwnTransferOverride | null,
 	): Promise<boolean> {
+		// Before any shared lock, so another owner's row is answered 404 at once.
+		if (!(await findOwnedRow(this.dataSource.manager, ownerId, transactionId))) return false;
 		const requeuedIds = await this.dataSource.transaction(async (manager) => {
+			await lockOwnerCorrections(manager, ownerId);
 			await lockOwnTransfers(manager, ownerId);
+			if (!(await findOwnedRow(manager, ownerId, transactionId))) return null;
 			const stored =
 				override !== null &&
 				(await recognizesOwnTransfer(manager, ownerId, transactionId)) !== (override === 'MARKED')
 					? override
 					: null;
-			const [updated] = await manager.query<[unknown[], number]>(
+			const [updated] = await manager.query<[Array<{id: string}>, number]>(
 				`UPDATE "bank_transactions" transaction SET "ownTransferOverride" = $1
-				FROM "bank_accounts" account, "bank_connections" connection
-				WHERE transaction."id" = $2 AND account."id" = transaction."bankAccountId"
-					AND connection."id" = account."bankConnectionId" AND connection."accountId" = $3
+				WHERE transaction."id" = $2 AND ${ownedBankAccountSql('$3', 'transaction."bankAccountId"')}
+					AND transaction."ownTransferOverride" IS DISTINCT FROM $1
 				RETURNING transaction."id"`,
 				[stored, transactionId, ownerId],
 			);
-			if (updated.length === 0) return null;
-
-			return (await recomputeOwnTransfersAndCategories(manager, ownerId)).requeuedIds;
+			if (updated.length === 0) return [];
+			const recomputed = await recomputeOwnTransfersAndCategories(manager, ownerId);
+			// Unmarking one leg also changes its counterpart: every row the recompute changed is the owner's edit too.
+			await leaveEditedRowsOutOfUndo(manager, ownerId, [
+				...new Set([transactionId, ...recomputed.result.changedIds]),
+			]);
+			return recomputed.requeuedIds;
 		});
 		if (requeuedIds === null) return false;
 		// Rows that stopped being own transfers go back to the model once the transaction has committed.
@@ -56,4 +65,13 @@ export class OwnTransferService {
 		}
 		return true;
 	}
+}
+
+async function findOwnedRow(manager: EntityManager, ownerId: Account['id'], transactionId: string): Promise<boolean> {
+	const rows = await manager.query<unknown[]>(
+		`SELECT 1 FROM "bank_transactions" transaction
+		WHERE transaction."id" = $1 AND ${ownedBankAccountSql('$2', 'transaction."bankAccountId"')}`,
+		[transactionId, ownerId],
+	);
+	return rows.length > 0;
 }

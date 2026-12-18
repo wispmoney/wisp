@@ -105,6 +105,7 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['patch', '/bank-transactions/bulk-left-out-of-totals'],
 	['patch', `/bank-transactions/${RESOURCE_ID}/left-out-of-totals`],
 	['patch', '/bank-transactions/bulk-tag'],
+	['post', `/bank-transactions/undo/${RESOURCE_ID}`],
 	['patch', `/bank-transactions/${RESOURCE_ID}/note`],
 	['put', `/bank-transactions/${RESOURCE_ID}/tags`],
 	['post', '/tags'],

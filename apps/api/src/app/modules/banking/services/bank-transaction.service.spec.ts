@@ -13,6 +13,7 @@ import {ManualCategoryService} from '../categorization/manual-category.service';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {TagService} from '../tags/tag.service';
+import {AccountHistoryWriterService} from './account-history-writer.service';
 import {BankTransactionService} from './bank-transaction.service';
 import {OwnTransferService} from './own-transfer.service';
 import {ReportScopeService} from './report-scope.service';
@@ -69,6 +70,7 @@ function createService(dependencies: {bankTransactionRepository: unknown; bankCo
 		recurringSeriesService,
 		merchantLogoService,
 		tagService,
+		accountHistoryWriter,
 		reportScopeService,
 	} = {
 		bankConnectionRepository: {},
@@ -77,6 +79,7 @@ function createService(dependencies: {bankTransactionRepository: unknown; bankCo
 		recurringSeriesService: {},
 		merchantLogoService: {getLogoUrls: async () => new Map()},
 		tagService: {findForTransactions: async () => new Map()},
+		accountHistoryWriter: {},
 		reportScopeService: {},
 		...dependencies,
 	};
@@ -88,6 +91,7 @@ function createService(dependencies: {bankTransactionRepository: unknown; bankCo
 		recurringSeriesService as RecurringSeriesService,
 		merchantLogoService as unknown as MerchantLogoService,
 		tagService as unknown as TagService,
+		accountHistoryWriter as AccountHistoryWriterService,
 		reportScopeService as ReportScopeService,
 	);
 }

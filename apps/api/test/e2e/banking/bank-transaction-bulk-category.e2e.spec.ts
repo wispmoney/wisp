@@ -135,7 +135,7 @@ describe('Bulk category', () => {
 			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'SELECTED'})
 			.expect(200);
 
-		expect(response.body).toEqual({updated: 4});
+		expect(response.body).toEqual({updated: 4, undoId: expect.any(String)});
 		const inputHashes = new Map<string, string | null>();
 		for (const name of ['cafeA', 'cafeB', 'bakery', 'shop'] as const) {
 			const row = await reload(name);
@@ -173,7 +173,7 @@ describe('Bulk category', () => {
 			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
 			.expect(200);
 
-		expect(response.body).toEqual({updated: 6});
+		expect(response.body).toEqual({updated: 6, undoId: expect.any(String)});
 		for (const name of ['cafeA', 'cafeB', 'bakery', 'shop'] as const) {
 			expect({name, ...(await reload(name))}).toMatchObject({
 				name,
@@ -216,7 +216,7 @@ describe('Bulk category', () => {
 
 		const response = await agent.patch(UPDATE_PATH).send({filter, category: 'SHOPPING', scope: 'ALL'}).expect(200);
 
-		expect(response.body).toEqual({updated: 4});
+		expect(response.body).toEqual({updated: 4, undoId: expect.any(String)});
 		for (const name of ['cafeA', 'cafeB', 'cafeOther'] as const) {
 			expect({name, ...(await reload(name))}).toMatchObject({
 				name,

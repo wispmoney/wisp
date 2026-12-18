@@ -6,6 +6,7 @@ import {AiUsageModule} from '@core/anthropic/ai-usage.module';
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@core/queue/queue.constants';
 
 import {BankTransaction} from '../bank-transaction.entity';
+import {AccountHistoryModule} from '../services/account-history.module';
 import {BankTransactionCategorizationProcessor} from './bank-transaction-categorization.processor';
 import {BANK_TRANSACTION_CATEGORIZATION_PROVIDER} from './bank-transaction-categorization.provider';
 import {CategorizationContextLoader} from './categorization-context-loader.service';
@@ -21,6 +22,7 @@ import {ClaudeBankTransactionCategorizationProvider} from './providers/claude-ba
 
 @Module({
 	imports: [
+		AccountHistoryModule,
 		AiUsageModule,
 		BullModule.registerQueue({name: BANK_TRANSACTION_CATEGORIZATION_QUEUE}),
 		TypeOrmModule.forFeature([BankTransaction, BraveSearchMonth]),

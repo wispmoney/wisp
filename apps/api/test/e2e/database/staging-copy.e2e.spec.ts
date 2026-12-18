@@ -285,6 +285,14 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		transactionId,
 		tagId,
 	]);
+	const undoId = await one(
+		`INSERT INTO "correction_undos" ("accountId", "correction", "changed") VALUES ($1, $2, 1) RETURNING "id"`,
+		[accountId, {kind: 'TAG', tagId}],
+	);
+	await dataSource.query(`INSERT INTO "correction_undo_rows" ("undoId", "transactionId") VALUES ($1, $2)`, [
+		undoId,
+		transactionId,
+	]);
 	await dataSource.query(
 		`INSERT INTO "data_exports" ("accountId", "status", "content", "expiresAt") VALUES ($1, 'ready', '\\x00', now())`,
 		[accountId],

@@ -1,4 +1,4 @@
-import {Injectable, Logger} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {
 	BankTransactionBulkCategoryPreview,
@@ -12,10 +12,8 @@ import {Account} from '@modules/account/account.entity';
 
 import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
 import {BankTransaction} from '../bank-transaction.entity';
-import {safeErrorName} from '../banking.utils';
-import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
-import type {BulkCategoryFollowUps} from '../categorization/manual-category-follow-up';
 import {ManualCategoryService} from '../categorization/manual-category.service';
+import {lockOwnedTransactions, lockOwnerCorrections} from '../corrections/correction-records';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {toCategoryImpactTransaction} from './bank-transaction.service';
@@ -25,13 +23,10 @@ import {type ResolvedBulkSelection, findSelectedTransactions, resolveBulkSelecti
 /** The learned choices follow one correction's rules (`ManualCategoryService`). */
 @Injectable()
 export class BulkCategoryService {
-	private readonly logger = new Logger(BulkCategoryService.name);
-
 	constructor(
 		@InjectRepository(BankTransaction)
 		private readonly repository: Repository<BankTransaction>,
 		private readonly manualCategoryService: ManualCategoryService,
-		private readonly scheduler: CategorizationScheduler,
 		private readonly accountHistoryWriter: AccountHistoryWriterService,
 		private readonly recurringSeriesService: RecurringSeriesService,
 	) {}
@@ -43,7 +38,12 @@ export class BulkCategoryService {
 	): Promise<BankTransactionBulkCategoryPreview> {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
 		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
-		const followUps = await this.manualCategoryService.planBulkCategory(accountId, selected, category);
+		const followUps = await this.manualCategoryService.planBulkCategory(
+			this.repository.manager,
+			accountId,
+			selected,
+			category,
+		);
 		const {transactions, total} = await this.manualCategoryService.findBulkCategoryFollowUps(
 			accountId,
 			followUps,
@@ -75,7 +75,12 @@ export class BulkCategoryService {
 	): Promise<BankTransactionBulkCategoryResult> {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
 		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
-		const followUps = await this.manualCategoryService.planBulkCategory(accountId, selected, category);
+		const followUps = await this.manualCategoryService.planBulkCategory(
+			this.repository.manager,
+			accountId,
+			selected,
+			category,
+		);
 		const followUpRows =
 			scope === 'ALL'
 				? (
@@ -91,7 +96,7 @@ export class BulkCategoryService {
 			...followUpRows.map(({bankAccountId}) => bankAccountId),
 		]);
 
-		const {updated, recheckIds} = await this.accountHistoryWriter.write(
+		const {updated, recheckIds, undoId} = await this.accountHistoryWriter.write(
 			accountId,
 			{syncedConnectionIds},
 			async ({manager}) =>
@@ -99,28 +104,29 @@ export class BulkCategoryService {
 					manager,
 					accountId,
 					resolved,
-					followUps,
+					category,
 					followUpRows.map(({id}) => id),
 				),
 		);
-		// The write is committed: a failed enqueue leaves the rechecked rows PENDING for the scheduler's sweep.
-		try {
-			await this.scheduler.enqueueForTransactions(recheckIds);
-		} catch (error) {
-			this.logger.warn(`Enqueueing rows a bulk category rechecks failed: ${safeErrorName(error)}`);
-		}
-		return {updated};
+		await this.manualCategoryService.enqueueRechecked(recheckIds);
+		return {updated, undoId};
 	}
 
 	private async writeSelection(
 		manager: EntityManager,
 		accountId: Account['id'],
 		selection: ResolvedBulkSelection,
-		followUps: BulkCategoryFollowUps,
+		category: BankTransactionCategory,
 		followUpIds: readonly string[],
 	) {
-		const selected = await findSelectedTransactions(manager, accountId, selection);
-		return this.manualCategoryService.writeBulkCategory(manager, accountId, selected, followUps, followUpIds);
+		await lockOwnerCorrections(manager, accountId);
+		const matched = await findSelectedTransactions(manager, accountId, selection);
+		const selected = await lockOwnedTransactions(
+			manager,
+			accountId,
+			matched.map(({id}) => id),
+		);
+		return this.manualCategoryService.writeBulkCategory(manager, accountId, selected, category, followUpIds);
 	}
 }
 

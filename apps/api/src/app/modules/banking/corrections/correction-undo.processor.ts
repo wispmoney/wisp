@@ -1,0 +1,16 @@
+import {Processor, WorkerHost} from '@nestjs/bullmq';
+
+import {CORRECTION_UNDO_QUEUE} from '@core/queue/queue.constants';
+
+import {CorrectionUndoService} from './correction-undo.service';
+
+@Processor(CORRECTION_UNDO_QUEUE)
+export class CorrectionUndoCleanupProcessor extends WorkerHost {
+	constructor(private readonly correctionUndoService: CorrectionUndoService) {
+		super();
+	}
+
+	async process(): Promise<void> {
+		await this.correctionUndoService.deleteOld();
+	}
+}
