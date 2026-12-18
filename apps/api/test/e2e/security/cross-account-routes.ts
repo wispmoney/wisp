@@ -21,6 +21,7 @@ export type SeededOwner = {
 	merchantGroupId: string;
 	seriesKey: string;
 	tagId: string;
+	undoId: string;
 	exportId: string;
 	/** `/merchant-logos/<logo id>/<version>`. */
 	logoPath: string;
@@ -315,6 +316,29 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 404,
 	},
+	...(
+		[
+			['get /bank-transactions/cash-flow', `/bank-transactions/cash-flow?interval=month&${RANGE}`],
+			['get /bank-transactions/balance-trend', `/bank-transactions/balance-trend?interval=month&${RANGE}`],
+			[
+				'get /bank-transactions/period-spending',
+				`/bank-transactions/period-spending?interval=month&period=2026-10-01&${AS_OF}`,
+			],
+			['get /bank-transactions/stands-out', `/bank-transactions/stands-out?${AS_OF}`],
+			[
+				'get /bank-transactions/one-off-purchases',
+				`/bank-transactions/one-off-purchases?interval=year&period=2026-10-01&${AS_OF}`,
+			],
+			['get /merchants/ranking', `/merchants/ranking?interval=month&period=2026-10-01&${AS_OF}`],
+			['get /tags/spending', `/tags/spending?interval=month&period=2026-10-01&${AS_OF}`],
+			['get /recurring-series', `/recurring-series?${AS_OF}`],
+			['get /recurring-series/summary', `/recurring-series/summary?${AS_OF}`],
+		] as const
+	).map(([route, path]): CrossAccountCall => ({
+		route,
+		request: (a) => ({path: `${path}&${reportScope(a)}`}),
+		status: 404,
+	})),
 	{route: 'get /bank-transactions/totals', request: () => ({path: '/bank-transactions/totals'}), status: 200},
 	{route: 'get /bank-transactions/export', request: () => ({path: '/bank-transactions/export'}), status: 200},
 	{
@@ -469,6 +493,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 404,
 	},
+	{
+		route: 'post /bank-transactions/undo/:undoId',
+		request: (a) => ({path: `/bank-transactions/undo/${a.undoId}`}),
+		status: 404,
+	},
 
 	// Your data
 	{route: 'get /data-exports/latest', request: () => ({path: '/data-exports/latest'}), status: 200},
@@ -574,6 +603,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{
+		route: 'get /bank-imports/:importId/decided-rows',
+		request: (a) => ({path: `/bank-imports/${a.importId}/decided-rows`}),
+		status: 404,
+	},
+	{
 		route: 'post /bank-imports/:importId/doubtful-rows/:rowId/resolve',
 		request: (a) => ({
 			path: `/bank-imports/${a.importId}/doubtful-rows/${a.doubtfulRowId}/resolve`,
@@ -612,6 +646,27 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		request: (a) => ({
 			path: `/bank-imports/layout-proposals/${a.proposalId}/confirm`,
 			body: {bankName: 'Example Bank', currency: 'EUR'},
+		}),
+		status: 404,
+	},
+	{
+		route: 'post /bank-imports/layout-proposals/:proposalId/correct',
+		request: (a) => ({
+			path: `/bank-imports/layout-proposals/${a.proposalId}/correct`,
+			fields: {
+				mapping: JSON.stringify({
+					columns: [
+						{field: 'date', column: 1},
+						{field: 'amount', column: 4},
+					],
+					amount: 'signed',
+					direction: null,
+					balance: null,
+					accountLine: null,
+					dateFormat: 'DD/MM/YYYY',
+				}),
+			},
+			file: layoutFile('Example second file'),
 		}),
 		status: 404,
 	},

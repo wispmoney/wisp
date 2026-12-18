@@ -1,6 +1,7 @@
 import {BadRequestException, ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
 import type {
 	BankImportBanks,
+	BankImportCorrectedLayoutProposal,
 	BankImportLayoutColumn,
 	BankImportLayoutMapping,
 	BankImportLayoutPreview,
@@ -8,6 +9,7 @@ import type {
 	BankImportLayoutProposal as BankImportLayoutProposalResponse,
 	BankImportLayout as BankImportLayoutResponse,
 	ConfirmBankImportLayoutProposalRequest,
+	CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 import {
 	BANK_IMPORT_CURRENCIES,
@@ -31,6 +33,7 @@ import {
 import {BankImportLayoutProposal, LayoutProposalStatus} from './bank-import-layout-proposal.entity';
 import {BankImportLayout, savedLayoutId} from './bank-import-layout.entity';
 import {BankImportRefusalException} from './bank-import-refusal.exception';
+import {LAYOUT_UNREADABLE, OTHER_LAYOUT_FILE, correctLayout} from './layout-correction';
 import {recordLayoutMisses} from './layout-misses';
 import {LayoutMapper, LayoutMapperError} from './mapper/layout-mapper';
 import {LayoutAnswer, MAX_MAPPER_INPUT_BYTES, toMapperInput} from './mapper/layout-mapper.contract';
@@ -65,12 +68,20 @@ const PROPOSED_LAYOUT_ID = 'proposed';
 const PROPOSED_BANK = 'Proposed';
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
-export const LAYOUT_PROPOSAL_NOT_FOUND = 'Proposal not found.';
-export const LAYOUT_PROPOSAL_DECIDED = 'This proposal has already been decided.';
+export const LAYOUT_PROPOSAL_NOT_FOUND = 'Preview not found.';
+export const LAYOUT_PROPOSAL_CLOSED = 'This preview is no longer open.';
+export const LAYOUT_PROPOSAL_PENDING = "Wisp hasn't worked out this file's columns yet.";
+export const LAYOUT_PROPOSAL_UNUSABLE = "Wisp can't use this preview anymore. Work out the columns again.";
 export const LAYOUT_NOT_FOUND = 'Layout not found.';
 export const INVALID_BANK_NAME = 'Name the bank in 1 to 60 characters.';
 export const INVALID_CURRENCY = 'Choose the currency of this file.';
 export const CURRENCY_NOT_ASKED = 'This file states its currency.';
+function assertOpenProposal(
+	proposal: BankImportLayoutProposal,
+): asserts proposal is BankImportLayoutProposal & {layout: CsvLayout} {
+	if (proposal.status === 'proposed' && proposal.layout) return;
+	throw new ConflictException(proposal.status === 'proposed' ? LAYOUT_PROPOSAL_PENDING : LAYOUT_PROPOSAL_CLOSED);
+}
 /** A bank whose built-in files name no account: a layout under its name would share its imported-files accounts. */
 const reservedBankName = (bank: string) =>
 	`${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`;
@@ -99,7 +110,7 @@ export class BankImportLayoutService {
 			.getRepository(BankImportLayoutProposal)
 			.findOne({where: {id: proposalId, accountId: ownerId}});
 		if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
-		if (proposal.status !== 'proposed' || !proposal.layout) throw new ConflictException(LAYOUT_PROPOSAL_DECIDED);
+		assertOpenProposal(proposal);
 		const {layout} = proposal;
 		const [connections, layouts, fileAccounts] = await Promise.all([
 			this.dataSource.getRepository(BankConnection).find({
@@ -271,6 +282,47 @@ export class BankImportLayoutService {
 		};
 	}
 
+	async correct(
+		ownerId: Account['id'],
+		proposalId: string,
+		file: Buffer,
+		correction: CorrectBankImportLayoutProposalRequest,
+	): Promise<BankImportCorrectedLayoutProposal> {
+		const proposal = openProposal(
+			await this.dataSource
+				.getRepository(BankImportLayoutProposal)
+				.findOne({where: {id: proposalId, accountId: ownerId}}),
+		);
+		if (hashFile(file) !== proposal.fileHash) throw new BadRequestException(OTHER_LAYOUT_FILE);
+		const owner = await this.dataSource.getRepository(Account).findOneByOrFail({id: ownerId});
+		const defaultCurrency = owner.baseCurrency ?? 'EUR';
+		const corrected = correctLayout(proposal.layout, proposal.currencyNeeded, correction, defaultCurrency);
+		const validation = validateCsvLayout(corrected.layout);
+		if (!validation.ok) throw new BadRequestException(LAYOUT_UNREADABLE);
+		const preview = await this.parseRunner.preview(file, validation.layout);
+		if (!preview.ok) {
+			if (preview.code === 'several_accounts' || preview.code === 'parse_timeout')
+				throw this.refuse(preview.code);
+			throw new BadRequestException(LAYOUT_UNREADABLE);
+		}
+		const saved = await this.dataSource.transaction(async (manager) => {
+			const locked = await this.lockProposal(manager, ownerId, proposalId);
+			await manager
+				.getRepository(BankImportLayoutProposal)
+				.update({id: locked.id}, {layout: validation.layout, currencyNeeded: corrected.currencyNeeded});
+			return locked;
+		});
+		return {
+			id: saved.id,
+			expiresAt: saved.expiresAt.toISOString(),
+			currencyNeeded: corrected.currencyNeeded,
+			defaultCurrency,
+			mapping: mappingOf(validation.layout, saved.headerCells),
+			dateCheck: preview.dateCheck,
+			preview: previewOf(preview.statements),
+		};
+	}
+
 	async confirm(
 		ownerId: Account['id'],
 		proposalId: string,
@@ -305,7 +357,7 @@ export class BankImportLayoutService {
 				...(proposal.currencyNeeded ? {currency: {fixed: request.currency}} : {}),
 			});
 			// Only a layout stored by an older build of these checks gets here.
-			if (!validation.ok) throw new ConflictException(LAYOUT_PROPOSAL_DECIDED);
+			if (!validation.ok) throw new ConflictException(LAYOUT_PROPOSAL_UNUSABLE);
 			if (Buffer.byteLength(JSON.stringify(validation.layout)) > MAX_SAVED_LAYOUT_BYTES) {
 				throw new BankImportRefusalException('layout_not_mappable');
 			}
@@ -354,7 +406,7 @@ export class BankImportLayoutService {
 			return proposals.save(
 				proposals.create({
 					accountId: ownerId,
-					fileHash: createHash('sha256').update(file).digest('hex'),
+					fileHash: hashFile(file),
 					status: 'proposed' satisfies LayoutProposalStatus,
 					failureCode: null,
 					headerCells: sample.header,
@@ -383,14 +435,12 @@ export class BankImportLayoutService {
 		ownerId: Account['id'],
 		proposalId: string,
 	): Promise<BankImportLayoutProposal & {layout: CsvLayout}> {
-		const proposal = await manager.getRepository(BankImportLayoutProposal).findOne({
-			where: {id: proposalId, accountId: ownerId},
-			lock: {mode: 'pessimistic_write'},
-		});
-		if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
-		if (proposal.status !== 'proposed' || !proposal.layout) throw new ConflictException(LAYOUT_PROPOSAL_DECIDED);
-		if (proposal.expiresAt.getTime() <= Date.now()) throw new BankImportRefusalException('layout_proposal_expired');
-		return proposal as BankImportLayoutProposal & {layout: CsvLayout};
+		return openProposal(
+			await manager.getRepository(BankImportLayoutProposal).findOne({
+				where: {id: proposalId, accountId: ownerId},
+				lock: {mode: 'pessimistic_write'},
+			}),
+		);
 	}
 
 	/** A refusal of the proposal's one file, counted in the logs by its code alone. */
@@ -401,6 +451,17 @@ export class BankImportLayoutService {
 		this.logger.log(`Layout proposal refused: ${code}`);
 		return new BankImportRefusalException(code, 1, undefined, undefined, extra.retryAt);
 	}
+}
+
+function openProposal(proposal: BankImportLayoutProposal | null): BankImportLayoutProposal & {layout: CsvLayout} {
+	if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
+	assertOpenProposal(proposal);
+	if (proposal.expiresAt.getTime() <= Date.now()) throw new BankImportRefusalException('layout_proposal_expired');
+	return proposal;
+}
+
+function hashFile(file: Buffer): string {
+	return createHash('sha256').update(file).digest('hex');
 }
 
 async function lockOwner(manager: EntityManager, ownerId: Account['id']): Promise<void> {
@@ -581,6 +642,12 @@ export function buildLayout(
 			...(answer.counterpartyAccount === null ? {} : {counterpartyIban: answer.counterpartyAccount}),
 			...(answer.pending === null ? {} : {pendingColumn: answer.pending}),
 			description: answer.description,
+			// Where a layout can't join spilled text, its rows stay too wide to read.
+			...(sample.textSpills &&
+			answer.amount.kind !== 'debitCredit' &&
+			answer.description.includes(sample.columnCount - 1)
+				? {textSpills: true}
+				: {}),
 			...(sample.continuationColumn === null ? {} : {continuationColumn: sample.continuationColumn}),
 		},
 	};
@@ -620,6 +687,7 @@ export function mappingOf(layout: CsvLayout, header: readonly string[] | null): 
 	add('date', layout.bookingDate);
 	add('transactionDate', layout.transactionDate);
 	add('valueDate', layout.valueDate);
+	add('settlementDate', layout.yearlessSettlementDate);
 	const {amount} = layout;
 	if (amount.kind === 'debitCredit') {
 		add('moneyOut', amount.debitColumn);

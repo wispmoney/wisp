@@ -1,3 +1,4 @@
+import type {BankSyncStatus} from '@wisp/contracts';
 import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn} from 'typeorm';
 
 import {BankConnection} from './bank-connection.entity';
@@ -14,7 +15,7 @@ export class BankSyncRun {
 	bankConnection: BankConnection;
 
 	@Column({type: 'varchar', length: 16, default: 'RUNNING'})
-	status: string;
+	status: BankSyncStatus;
 
 	@CreateDateColumn({type: 'timestamptz'})
 	startedAt: Date;

@@ -1,4 +1,4 @@
-import type {BreakdownInterval, ComparedSpending} from './dashboard.js';
+import type {BreakdownInterval, ComparedSpending, ReportScope} from './dashboard.js';
 
 /** Longest tag name, in characters. */
 export const TAG_NAME_MAX_LENGTH = 40;
@@ -68,4 +68,13 @@ export type TagSpending = {
 	tagged: string;
 	/** Largest first. One that nets to zero is left out. */
 	tags: TagSpendingItem[];
+};
+
+/** `GET /tags/spending` with a scope: the tagged spending of its accounts through its last counted day. */
+export type ScopedTagSpending = Omit<TagSpending, 'tagged'> & {
+	/** Null when the period is unknown. */
+	tagged: string | null;
+	/** Tags with spending in a period it is compared with and none in this one, in no order. */
+	unspentTags: Array<Tag & ComparedSpending>;
+	scope: ReportScope;
 };

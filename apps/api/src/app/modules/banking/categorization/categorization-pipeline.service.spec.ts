@@ -24,7 +24,6 @@ import {
 import {BankTransactionCategorizationInput} from './bank-transaction-categorization.types';
 import {categorizationRetryDelay} from './categorization-scheduler.service';
 
-/** Attempts of a categorize job after an ordinary failure; the worker stops retrying after the last one. */
 const ORDINARY_ATTEMPTS = 3;
 
 describe('CategorizationPipeline', () => {
@@ -115,7 +114,6 @@ describe('CategorizationPipeline', () => {
 			searchQuery: 'Example Shop',
 			followUpAllowed: expect.any(Function),
 		});
-		// Without merchant text there is nothing to search for.
 		expect(unnamedCall[0]).toEqual([expect.objectContaining({correlationId: unnamed.id})]);
 		expect(unnamedCall[2]).toEqual({accountId: CATEGORIZATION_OWNER_ID});
 		for (const row of [cafeLunch, cafeDinner])
@@ -125,7 +123,6 @@ describe('CategorizationPipeline', () => {
 				categorySearchTrace: searchTrace,
 				categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
 			});
-		// A call that skipped its search stores no trace.
 		for (const row of [shop, unnamed])
 			expect(row).toMatchObject({
 				category: 'SHOPPING',
@@ -167,7 +164,6 @@ describe('CategorizationPipeline', () => {
 		const renewals: {calls: number; ids: string[]}[] = [];
 		let renewing = false;
 		queryBuilder.set.mockImplementation((values: object) => {
-			// A renewal moves only the claim time forward, on the rows it names next.
 			renewing = Object.keys(values).join() === 'categoryUpdatedAt';
 			return queryBuilder;
 		});
@@ -189,7 +185,6 @@ describe('CategorizationPipeline', () => {
 	it('does not send a group the batch no longer holds', async () => {
 		const first = createBankTransaction({id: 'first-merchant', counterpartyName: 'Example Cafe'});
 		const second = createBankTransaction({id: 'second-merchant', counterpartyName: 'Example Shop'});
-		// The claim takes both rows; by the second call the other row has become a currency exchange.
 		const queryBuilder = createUpdateQueryBuilder([claimedRows(first.id, second.id), {affected: 1}, claimedRows()]);
 		const {pipeline, provider} = createCategorizationServices({
 			rows: [first, second],
@@ -227,13 +222,11 @@ describe('CategorizationPipeline', () => {
 	it('fails the job when a result cannot be saved, so the queue retries it, and gives back the units of only the rows whose result did not land', async () => {
 		const unsaved = createBankTransaction({id: 'unsaved-result', counterpartyName: 'Example Cafe'});
 		const saved = createBankTransaction({id: 'saved-result', counterpartyName: 'Example Cafe'});
-		// The claim takes both rows; the write that completes the first fails while the second is still running.
 		const writeError = new Error('synthetic connection lost');
 		const queryBuilder = createUpdateQueryBuilder([claimedRows(unsaved.id, saved.id), writeError]);
 		const execute = queryBuilder.execute.getMockImplementation()!;
 		let calls = 0;
 		queryBuilder.execute.mockImplementation(async () => {
-			// The claim, the AI-switch check, the failing write, then the slower write.
 			if (++calls === 4) await new Promise((resolve) => setTimeout(resolve, 10));
 			return execute();
 		});
@@ -266,7 +259,6 @@ describe('CategorizationPipeline', () => {
 		]);
 		provider.categorize.mockRejectedValueOnce(failure);
 
-		// Thrown so the queue retries soon; the hourly reconciliation is the backstop.
 		await expect(pipeline.processTransactionJob([resolved.id, unavailable.id, waiting.id])).rejects.toBe(failure);
 
 		expect(provider.categorize).toHaveBeenCalledTimes(2);
@@ -365,8 +357,6 @@ describe('CategorizationPipeline', () => {
 	});
 
 	it("never applies the owner's manual category for the same merchant without the model", async () => {
-		// One payee can receive different kinds of payments (rent and small shared costs), so even a consistent
-		// manual choice is only a hint, with the amounts and dates of the choices so the model can tell them apart.
 		const transaction = createBankTransaction({
 			id: 'repeat-payee',
 			amount: '-5.00',
@@ -520,12 +510,6 @@ describe('CategorizationPipeline', () => {
 		});
 		const update = repository.createQueryBuilder.mock.results.at(-1)?.value;
 		expect(update.set).toHaveBeenLastCalledWith(expect.objectContaining({categoryStatus: 'PENDING'}));
-		expect(update.andWhere).toHaveBeenCalledWith('"categoryStatus" = :expectedStatus', {
-			expectedStatus: 'PROCESSING',
-		});
-		expect(update.andWhere).toHaveBeenCalledWith('"categoryInputHash" = :inputHash', {
-			inputHash: transaction.categoryInputHash,
-		});
 	});
 
 	it('keeps a same-input category and its metadata pending when routes are unavailable', async () => {

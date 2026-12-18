@@ -1,15 +1,16 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {
-  Account,
-  TwoFactorDisableRequest,
-  TwoFactorEnableRequest,
-  TwoFactorEnabled,
-  TwoFactorSetup,
-  TwoFactorSetupRequest,
+import {
+  type Account,
+  INVALID_PASSWORD_CODE,
+  type TwoFactorDisableRequest,
+  type TwoFactorEnableRequest,
+  type TwoFactorEnabled,
+  type TwoFactorSetup,
+  type TwoFactorSetupRequest,
 } from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, INVALID_PASSWORD_MESSAGE, api} from '@/utils/api';
+import {HttpError, api} from '@/utils/api';
 
 const useSetTwoFactorEnabled = () => {
   const queryClient = useQueryClient();
@@ -24,7 +25,7 @@ export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => voi
   useMutation<void, HttpError, TwoFactorSetupRequest>({
     mutationFn: async (dto) => {
       const setup = await api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
-        expectUnauthorized: INVALID_PASSWORD_MESSAGE,
+        expectUnauthorized: INVALID_PASSWORD_CODE,
       });
       // Only the open form owns the secret and the backup codes. Never return them into the mutation cache.
       onStarted(setup);
@@ -47,7 +48,7 @@ export const useDisableTwoFactor = () => {
   return useMutation<void, HttpError, TwoFactorDisableRequest>({
     mutationFn: async (dto) => {
       await api.post('/auth/two-factor/disable', dto, {
-        expectUnauthorized: INVALID_PASSWORD_MESSAGE,
+        expectUnauthorized: INVALID_PASSWORD_CODE,
       });
     },
     onSuccess: () => setTwoFactorEnabled(false),

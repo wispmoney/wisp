@@ -9,7 +9,6 @@ import {CategorizationContextLoader} from '@modules/banking/categorization/categ
 import {CategorizationPipeline} from '@modules/banking/categorization/categorization-pipeline.service';
 import {CategorizationRowStore} from '@modules/banking/categorization/categorization-row-store.service';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
-import {ManualCategoryService} from '@modules/banking/categorization/manual-category.service';
 
 /** A provider result as a test double writes it; the route and model default to the API's. */
 export type ProviderResult = Omit<BankTransactionCategorizationResult, 'provider' | 'model'> &
@@ -154,6 +153,5 @@ export function createCategorizationServices({
 		config,
 		limits as never,
 	);
-	const manualCategories = new ManualCategoryService(repository as never, contextLoader, scheduler);
-	return {scheduler, pipeline, manualCategories, queue, provider, repository, config, limits};
+	return {scheduler, pipeline, queue, provider, repository, config, limits};
 }

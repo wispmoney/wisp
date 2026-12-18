@@ -20,6 +20,7 @@ export const BANK_IMPORT_FILES_FIELD = 'files';
 export const BANK_IMPORT_ACCOUNT_FIELD = 'bankAccountId';
 export const BANK_IMPORT_ACCOUNT_CHOICES_FIELD = 'accountChoices';
 export const BANK_IMPORT_BANK_FIELD = 'bankId';
+export const BANK_IMPORT_MAPPING_FIELD = 'mapping';
 const TEXT_FIELDS: readonly string[] = [
 	BANK_IMPORT_ACCOUNT_FIELD,
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
@@ -56,9 +57,14 @@ function countingStreamHandler(request: UploadRequest, busboy: Writable) {
 
 // Without a storage or destination, multer keeps each file in memory as a buffer.
 const Upload = FilesInterceptor(BANK_IMPORT_FILES_FIELD, MAX_FILES_PER_DROP + 1, {
-	// The routes read three short text fields; more fields are refused instead of collected in memory. 4 KB holds an
-	// account choice for every currency a bank offers.
-	limits: {fileSize: MAX_FILE_BYTES, files: MAX_FILES_PER_DROP + 1, fields: TEXT_FIELDS.length, fieldSize: 4096},
+	// The routes read a few short text fields; more fields are refused instead of collected in memory. 16 KB holds an
+	// account choice for every currency a bank offers, and a corrected mapping that sends every heading back.
+	limits: {
+		fileSize: MAX_FILE_BYTES,
+		files: MAX_FILES_PER_DROP + 1,
+		fields: TEXT_FIELDS.length,
+		fieldSize: 16 * 1024,
+	},
 	// Counts files as they arrive, so a size refusal can name the file by its position.
 	fileFilter: (request, file, accept) => {
 		const counted = request as UploadRequest;
@@ -91,6 +97,7 @@ function discardBody(request: Request): Promise<void> {
  */
 @Injectable()
 export class BankImportUploadInterceptor implements NestInterceptor {
+	protected readonly textFields: readonly string[] = TEXT_FIELDS;
 	private readonly upload = new Upload();
 
 	constructor(private readonly queue: BankImportUploadQueue) {}
@@ -112,7 +119,7 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 			const checkedNext: CallHandler = {
 				handle: () => {
 					const body = request.body as Record<string, unknown> | undefined;
-					if (Object.keys(body ?? {}).some((field) => !TEXT_FIELDS.includes(field))) {
+					if (Object.keys(body ?? {}).some((field) => !this.textFields.includes(field))) {
 						throw new BadRequestException('Unexpected field.');
 					}
 					return next.handle();
@@ -150,4 +157,9 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 			response.off('close', onClose);
 		}
 	}
+}
+
+@Injectable()
+export class LayoutCorrectionUploadInterceptor extends BankImportUploadInterceptor {
+	protected override readonly textFields: readonly string[] = [BANK_IMPORT_MAPPING_FIELD];
 }

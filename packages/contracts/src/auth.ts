@@ -34,6 +34,12 @@ export type LogInRequest = {
 export const TWO_FACTOR_ERROR_CODES = ['two_factor_required', 'two_factor_invalid'] as const;
 export type TwoFactorErrorCode = (typeof TWO_FACTOR_ERROR_CODES)[number];
 
+/** Why the password asked again before a risky action answered 401: it is wrong. A 401 without a code is an ended session. */
+export const INVALID_PASSWORD_CODE = 'invalid_password';
+
+/** Why a signed-in request answered 403: the account's email isn't verified yet. */
+export const EMAIL_NOT_VERIFIED_CODE = 'email_not_verified';
+
 /** Sent with the password before a risky action. */
 export type ReauthRequest = {
 	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */

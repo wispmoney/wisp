@@ -4,10 +4,6 @@ import {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from './bank-account.entity';
 
-/**
- * An imported-files account and a synced account the owner chose not to join, so the pair is never offered again. It
- * goes with either account.
- */
 @Entity('bank_account_kept_apart')
 @Index('idx_bank_account_kept_apart_account', ['accountId'])
 export class BankAccountKeptApart {

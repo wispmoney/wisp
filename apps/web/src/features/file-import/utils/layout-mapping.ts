@@ -9,6 +9,7 @@ const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   date: 'Date',
   transactionDate: 'Transaction date',
   valueDate: 'Value date',
+  settlementDate: 'Settlement date',
   amount: 'Amount',
   direction: 'Money in or out',
   moneyOut: 'Money out',

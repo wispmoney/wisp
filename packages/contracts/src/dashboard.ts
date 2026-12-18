@@ -444,7 +444,7 @@ export type ReportScope = {
 	missingDays: Array<{bankAccountId: string} & DateRange>;
 };
 
-type Unknown<Totals> = {[Key in keyof Totals]: Totals[Key] | null};
+export type Unknown<Totals> = {[Key in keyof Totals]: Totals[Key] | null};
 
 /** `GET /bank-transactions/summary` with a scope: `through` and every total are null when the month is unknown. */
 export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals'> & {
@@ -479,3 +479,35 @@ export type ScopedBankTransactionBreakdown = Omit<BankTransactionBreakdown, 'per
 	periods: ScopedBankTransactionBreakdownPeriod[];
 	scope: ReportScope;
 };
+
+export type ScopedBankTransactionCashFlowPeriod = Omit<BankTransactionCashFlowPeriod, 'spending' | 'income' | 'net'> &
+	Unknown<Pick<BankTransactionCashFlowPeriod, 'spending' | 'income' | 'net'>> & {
+		/** Rows in the period left out of the totals. */
+		excluded: {missingBaseAmount: number};
+	};
+
+/**
+ * `GET /bank-transactions/cash-flow` with a scope. Like the scoped breakdown, it has every period asked for, each ending
+ * at its last day counted, with null totals when the period is unknown.
+ */
+export type ScopedBankTransactionCashFlow = Omit<BankTransactionCashFlow, 'periods'> & {
+	periods: ScopedBankTransactionCashFlowPeriod[];
+	scope: ReportScope;
+};
+
+/**
+ * `GET /bank-transactions/period-spending` with a scope. `through` and the total are null when the period is unknown,
+ * and an earlier period is compared with only when it is complete and known, as in the summary's usual months.
+ */
+export type ScopedPeriodSpending = Omit<PeriodSpending, 'total'> & {
+	total: Unknown<ComparedSpending>;
+	/** Spending rows from `start` through `through` left out of the total. */
+	excluded: {missingBaseAmount: number};
+	scope: ReportScope;
+};
+
+/**
+ * `GET /bank-transactions/balance-trend` with a scope: the balances of its accounts, each period ending at its last
+ * counted day. No period starts after that day.
+ */
+export type ScopedBankBalanceTrend = BankBalanceTrend & {scope: ReportScope};

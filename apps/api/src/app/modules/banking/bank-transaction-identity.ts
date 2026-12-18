@@ -38,7 +38,7 @@ export type BankTransactionStableIdentityFields = {
 const BANK_TRANSACTION_IDENTITY_VERSION = 'enable-banking-transaction-v2';
 
 function createBankTransactionCoreFingerprint(transaction: BankTransactionIdentityInput): string[] {
-	// Stored group keys hash these exact values, so their normalization must not change.
+	// docs/banking-invariants.md, "Transaction identity": stored group keys hash these values.
 	return [
 		normalizeIdentityDate(transaction.transactionDate),
 		normalizeIdentityDate(transaction.bookingDate),
@@ -149,8 +149,7 @@ export function assignBankTransactionStableIdentityKeys<T extends BankTransactio
 	}
 
 	const assignments = new Map<number, BankTransactionStableIdentityFields>();
-	// Booking can set or change both dates, so a pending row is looked up without them; `canBookPendingRow` then
-	// compares the dates the provider actually sent for the pending row.
+	// Booking can set or change both dates, so a pending row is looked up without them.
 	const transitionKey = (transaction: BankTransactionIdentityInput) =>
 		JSON.stringify([
 			transaction.bankAccountId,
@@ -229,7 +228,6 @@ export function assignBankTransactionStableIdentityKeys<T extends BankTransactio
 			}
 		}
 
-		// The same number of stored and new rows left over means the provider edited their details: pair them.
 		const pairedIncoming =
 			unmatchedIncoming.length === unmatchedExisting.size
 				? pairEditedRows([...unmatchedExisting], unmatchedIncoming, incomingReferences)
@@ -256,10 +254,6 @@ export function assignBankTransactionStableIdentityKeys<T extends BankTransactio
 	}));
 }
 
-/**
- * A booked row continues a stored pending row with the same reference and content. A date the provider sent for the
- * pending row must stay the same; a date the client filled in from `transactionDate` says nothing.
- */
 function canBookPendingRow(existing: BankTransactionIdentityInput, incoming: BankTransactionIdentityInput): boolean {
 	const keepsDate = (field: 'bookingDate' | 'valueDate', filled: boolean | undefined) =>
 		filled === true ||
@@ -275,11 +269,6 @@ function canBookPendingRow(existing: BankTransactionIdentityInput, incoming: Ban
 	);
 }
 
-/**
- * Pairs stored rows with the new rows of the same group whose details changed, most equal details first, then in
- * key and content order so every sync pairs the same way. A booked row never turns back into a pending one, and a
- * stored entry reference that this fetch still sends belongs to that row, not to one with another reference.
- */
 function pairEditedRows(
 	existingRows: Array<BankTransactionIdentityInput & BankTransactionStableIdentityFields>,
 	incomingRows: Array<{index: number; transaction: BankTransactionIdentityInput; contentKey: string}>,
@@ -342,7 +331,6 @@ function normalizeOptionalIdentityAmount(value: string | null): string | null {
 	return value === null ? null : normalizeIdentityAmount(value);
 }
 
-/** A decimal string in one canonical form, so `10.5` and `10.50` compare equal. */
 export function normalizeIdentityAmount(value: string): string {
 	const normalized = value.trim();
 	const match = normalized.match(/^([+-]?)(\d+)(?:\.(\d*))?$/);

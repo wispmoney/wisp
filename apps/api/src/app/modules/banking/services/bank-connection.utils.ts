@@ -2,7 +2,7 @@ import {Logger, ServiceUnavailableException} from '@nestjs/common';
 
 import {ConfigurationService} from '@core/config/config.service';
 
-import {BANKING_SERVICE_UNAVAILABLE} from '../api/constants/banking-messages.constants';
+import {BANKING_INTEGRATION_OFF} from '../api/constants/banking-messages.constants';
 import {BankingAuthorizationStateError} from '../errors/banking-authorization-state.error';
 import {BankingEncryptionError} from '../errors/banking-encryption.error';
 import {BankingConnectionLock} from './banking-connection-lock.service';
@@ -14,7 +14,7 @@ export function isBankingIntegrationEnabled(configurationService: ConfigurationS
 
 export function ensureBankingIntegrationEnabled(configurationService: ConfigurationService): void {
 	if (!isBankingIntegrationEnabled(configurationService)) {
-		throw new ServiceUnavailableException(BANKING_SERVICE_UNAVAILABLE);
+		throw new ServiceUnavailableException(BANKING_INTEGRATION_OFF);
 	}
 }
 

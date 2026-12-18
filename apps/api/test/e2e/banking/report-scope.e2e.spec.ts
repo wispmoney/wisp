@@ -4,10 +4,20 @@ import type {
 	BankTransaction,
 	BankTransactionTotals,
 	ReportScope,
+	ScopedBankBalanceTrend,
 	ScopedBankTransactionBreakdown,
+	ScopedBankTransactionCashFlow,
 	ScopedBankTransactionSummary,
 	ScopedBankTransactionsResponse,
+	ScopedMerchantRanking,
+	ScopedOneOffPurchases,
+	ScopedPeriodSpending,
+	ScopedRecurringSeriesLists,
+	ScopedRecurringSummary,
 	ScopedSpendingPace,
+	ScopedStandsOut,
+	ScopedTagSpending,
+	Tag,
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
@@ -28,6 +38,14 @@ const SUMMARY = `${LIST}/summary`;
 const PACE = `${LIST}/spending-pace`;
 const BREAKDOWN = `${LIST}/breakdown`;
 const TOTALS = `${LIST}/totals`;
+const CASH_FLOW = `${LIST}/cash-flow`;
+const PERIOD_SPENDING = `${LIST}/period-spending`;
+const RANKING = '/merchants/ranking';
+const TAG_SPENDING = '/tags/spending';
+const ONE_OFFS = `${LIST}/one-off-purchases`;
+const STANDS_OUT = `${LIST}/stands-out`;
+const BALANCE_TREND = `${LIST}/balance-trend`;
+const RECURRING = '/recurring-series';
 const AS_OF = '2026-10-18';
 const OCTOBER = {from: '2026-10-01', to: '2026-10-31'};
 const USUAL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
@@ -35,6 +53,7 @@ const NO_TOTALS = {spending: null, income: null, net: null, ownTransfers: null};
 
 type AccountName = 'current' | 'late' | 'stale' | 'new' | 'gapped' | 'hidden';
 
+const merchant = (name: string) => ({description: name, merchantKey: `EXPENSE:${name.toLowerCase()}`});
 const cents = (amount: string) => Math.round(Number(amount) * 100);
 const euros = (value: number) => (value / 100).toFixed(2);
 
@@ -59,10 +78,21 @@ describe('Report scope', () => {
 		agent = household.agent;
 		strangerAccountId = (await createBankingOwner(app, {baseCurrency: 'EUR'})).bankAccount.id;
 
-		await fixtures.bankAccounts.update({id: current.id}, {transactionsFetchedThrough: AS_OF});
+		await fixtures.bankAccounts.update(
+			{id: current.id},
+			{
+				transactionsFetchedThrough: AS_OF,
+				currentBalanceAmount: '1000.00',
+				balanceUpdatedAt: new Date(`${AS_OF}T12:00:00Z`),
+			},
+		);
 		const account = (name: string, transactionsFetchedThrough: string, isHidden = false) =>
 			fixtures.createBankAccount(connection, {name, transactionsFetchedThrough, isHidden});
 		const late = await account('Late', '2026-10-14');
+		await fixtures.bankAccounts.update(
+			{id: late.id},
+			{currentBalanceAmount: '500.00', balanceUpdatedAt: new Date('2026-10-14T12:00:00Z')},
+		);
 		const stale = await account('Stale', '2026-08-20');
 		const added = await account('New', AS_OF);
 		const gapped = await account('Gapped', AS_OF);
@@ -76,33 +106,54 @@ describe('Report scope', () => {
 			hidden: hidden.id,
 		};
 
+		const [rent, usualMarket, [trip]] = await Promise.all([
+			fixtures.createTransactions(
+				current,
+				USUAL_MONTHS.map((month) => bookedRow(`${month}-05`, '-100.00', merchant('Example Rent'))),
+			),
+			fixtures.createTransactions(
+				current,
+				USUAL_MONTHS.map((month) => bookedRow(`${month}-20`, '-50.00', merchant('Example Market'))),
+			),
+			fixtures.createTransactions(current, [
+				bookedRow('2026-10-02', '-30.00', merchant('Example Market')),
+				bookedRow('2026-10-15', '-20.00', merchant('Example Cafe')),
+			]),
+		]);
 		await fixtures.createTransactions(current, [
 			bookedRow('2026-01-01', '-1.00'),
-			...USUAL_MONTHS.flatMap((month) => [
-				bookedRow(`${month}-05`, '-100.00'),
-				bookedRow(`${month}-20`, '-50.00'),
-			]),
 			bookedRow('2026-10-01', '2000.00', {category: 'INCOME'}),
-			bookedRow('2026-10-02', '-30.00'),
 			bookedRow('2026-10-03', '-7.00', {currency: 'USD', amountInBaseCurrency: null}),
-			bookedRow('2026-10-15', '-20.00'),
+			bookedRow('2026-10-04', '300.00', {currency: 'USD', amountInBaseCurrency: null, category: 'INCOME'}),
 		]);
 		await fixtures.createTransactions(late, [
 			bookedRow('2026-01-02', '-10.00'),
-			bookedRow('2026-10-10', '-12.00', {category: 'GROCERIES'}),
+			bookedRow('2026-10-10', '-12.00', {category: 'GROCERIES', ...merchant('Example Market')}),
 		]);
 		await fixtures.createTransactions(stale, [
 			bookedRow('2026-01-03', '-10.00'),
-			bookedRow('2026-05-10', '-60.00'),
+			bookedRow('2026-05-10', '-60.00', merchant('Example Market')),
 			bookedRow('2026-10-05', '-5.00'),
 		]);
-		await fixtures.createTransactions(added, [bookedRow('2026-10-06', '-40.00')]);
+		const [shop] = await fixtures.createTransactions(added, [
+			bookedRow('2026-10-06', '-40.00', merchant('Example Shop')),
+		]);
 		await fixtures.createTransactions(gapped, [
 			bookedRow('2026-01-04', '-10.00'),
 			bookedRow('2026-10-02', '-9.00'),
 			bookedRow('2026-10-12', '-11.00'),
 		]);
 		await fixtures.createTransactions(hidden, [bookedRow('2026-10-08', '-999.00')]);
+		const tag = async (name: string, rows: Array<{id: string}>) => {
+			const {id} = (await agent.post('/tags').send({name}).expect(201)).body as Tag;
+			for (const row of rows)
+				await agent
+					.put(`${LIST}/${row.id}/tags`)
+					.send({tagIds: [id]})
+					.expect(200);
+		};
+		await tag('Trip', [trip, shop, usualMarket.at(-1)!]);
+		await tag('Home', rent);
 		await app.get<Repository<BankImport>>(getRepositoryToken(BankImport)).save({
 			accountId: owner.id,
 			bankConnectionId: connection.id,
@@ -153,6 +204,12 @@ describe('Report scope', () => {
 			person,
 		);
 
+	const getCashFlow = (names: AccountName[], range = {from: '2026-08-01', to: AS_OF}, asOf = range.to) =>
+		get<ScopedBankTransactionCashFlow>(CASH_FLOW, {interval: 'month', ...range, asOf, ...scopeOf(...names)});
+
+	const getPeriodSpending = (names: AccountName[], period = '2026-10-01', asOf = AS_OF, person = agent) =>
+		get<ScopedPeriodSpending>(PERIOD_SPENDING, {interval: 'month', period, asOf, ...scopeOf(...names)}, person);
+
 	async function listAll(names: AccountName[], date?: {from?: string; to?: string}, asOf = AS_OF) {
 		const rows: BankTransaction[] = [];
 		for (let pageIndex = 0; ; pageIndex++) {
@@ -183,6 +240,8 @@ describe('Report scope', () => {
 		const breakdown = await getBreakdown(names);
 		const incomeBreakdown = await getBreakdown(names, undefined, 'source');
 		const list = await listAll(names, OCTOBER);
+		const cashFlow = await getCashFlow(names);
+		const periodSpending = await getPeriodSpending(names);
 
 		expect(list.pages).toBe(pages);
 		expect({spending: spent(list.rows), income: received(list.rows)}).toEqual({spending, income});
@@ -190,6 +249,21 @@ describe('Report scope', () => {
 		expect(pace).toMatchObject({lastCoveredDay: through, spending, income});
 		expect(breakdown.periods.at(-1)).toMatchObject({start: '2026-10-01', end: through, total: spending});
 		expect(incomeBreakdown.periods.at(-1)).toMatchObject({end: through, total: income});
+		expect(cashFlow.periods.at(-1)).toMatchObject({
+			start: '2026-10-01',
+			end: through,
+			spending,
+			income,
+			net: euros(cents(income) - cents(spending)),
+		});
+		expect(cashFlow.scope).toEqual(breakdown.scope);
+		expect(periodSpending).toMatchObject({
+			through,
+			lastCoveredDay: through,
+			total: {spending, usual: summary.baseline.spendingByThrough},
+			excluded: breakdown.periods.at(-1)!.excluded,
+			scope: summary.scope,
+		});
 		expect(summary.scope).toMatchObject({from: '2026-10-01', through});
 		expect(pace.scope).toEqual(summary.scope);
 		expect(list.scope).toMatchObject({...summary.scope, newAccounts: list.scope.newAccounts});
@@ -205,7 +279,8 @@ describe('Report scope', () => {
 
 		const september = await listAll(names, {from: '2026-09-01', to: '2026-09-30'});
 		expect(breakdown.periods.find(({start}) => start === '2026-09-01')?.total).toBe(spent(september.rows));
-		return {summary, pace, breakdown, incomeBreakdown};
+		expect(cashFlow.periods.find(({start}) => start === '2026-09-01')?.spending).toBe(spent(september.rows));
+		return {summary, pace, breakdown, incomeBreakdown, cashFlow, periodSpending};
 	}
 
 	it('stops at the late bank’s day, names the accounts behind it and keeps the usual line beside a new account', async () => {
@@ -233,6 +308,303 @@ describe('Report scope', () => {
 		expect(pace.daily).toHaveLength(14);
 		expect(pace.uncovered).toEqual([{from: 15, to: 17}]);
 		expect(pace.usual).toMatchObject({months: USUAL_MONTHS, byLastCoveredDay: '110.00', month: '160.00'});
+	});
+
+	const RANKED: AccountName[] = ['current', 'late', 'stale', 'new'];
+	const october = (...chosen: AccountName[]) => ({
+		interval: 'month',
+		period: '2026-10-01',
+		asOf: AS_OF,
+		...scopeOf(...chosen),
+	});
+	const COMPARED = {usual: '0.00', previous: '0.00', lastYear: null};
+	const PAID_BEFORE = {spending: '0.00', usual: '100.00', previous: '100.00', lastYear: null};
+
+	it('ranks the chosen accounts’ merchants through the late bank’s day, with the ones paid only before', async () => {
+		const summary = await getSummary(RANKED);
+		const ranking = await get<ScopedMerchantRanking>(RANKING, october(...RANKED));
+
+		expect(ranking).toMatchObject({through: '2026-10-14', spending: '82.00', total: 2, scope: summary.scope});
+		expect(ranking.merchants).toEqual([
+			expect.objectContaining({
+				name: 'Example Market',
+				count: 2,
+				spending: '42.00',
+				...COMPARED,
+				usual: '10.00',
+				isNew: false,
+			}),
+			expect.objectContaining({name: 'Example Shop', count: 1, spending: '40.00', ...COMPARED, isNew: true}),
+		]);
+		expect(ranking.unspentMerchants).toEqual([
+			expect.objectContaining({name: 'Example Rent', kind: 'MERCHANT', ...PAID_BEFORE}),
+		]);
+
+		const late = await get<ScopedMerchantRanking>(RANKING, october('late'));
+		expect(late).toMatchObject({spending: '12.00', unspentMerchants: []});
+		expect(late.merchants).toEqual([expect.objectContaining({name: 'Example Market', isNew: true})]);
+	});
+
+	it('adds up the chosen accounts’ tagged spending through the late bank’s day, with the tags used only before', async () => {
+		const summary = await getSummary(RANKED);
+		const tags = await get<ScopedTagSpending>(TAG_SPENDING, october(...RANKED));
+
+		expect(tags).toMatchObject({through: '2026-10-14', tagged: '70.00', scope: summary.scope});
+		expect(tags.tags).toEqual([
+			expect.objectContaining({name: 'Trip', spending: '70.00', ...COMPARED, isNew: false}),
+		]);
+		expect(tags.unspentTags).toEqual([expect.objectContaining({name: 'Home', ...PAID_BEFORE})]);
+		expect(await get<ScopedTagSpending>(TAG_SPENDING, october('late'))).toMatchObject({
+			tagged: '0.00',
+			tags: [],
+			unspentTags: [],
+		});
+	});
+
+	const PICKED: AccountName[] = ['current', 'late', 'new'];
+
+	it('picks one-off purchases from the chosen accounts through the late bank’s day', async () => {
+		const pace = await getPace(PICKED);
+		const oneOffs = await get<ScopedOneOffPurchases>(ONE_OFFS, october(...PICKED));
+
+		expect(oneOffs).toMatchObject({through: '2026-10-14', scope: pace.scope});
+		expect(oneOffs.purchases.map(({amount, date}) => [date, euros(cents(amount))])).toEqual([
+			['2026-10-06', '-40.00'],
+			['2026-10-02', '-30.00'],
+			['2026-10-10', '-12.00'],
+		]);
+		const late = await get<ScopedOneOffPurchases>(ONE_OFFS, october('late'));
+		expect(late.purchases.map(({date}) => date)).toEqual(['2026-10-10']);
+	});
+
+	it('names what stands out in the chosen accounts through the late bank’s day', async () => {
+		const pace = await getPace(PICKED);
+		const standsOut = await get<ScopedStandsOut>(STANDS_OUT, {asOf: AS_OF, ...scopeOf(...PICKED)});
+
+		expect(standsOut).toMatchObject({
+			month: '2026-10',
+			items: [
+				{
+					kind: 'CATEGORY_ABOVE',
+					category: 'GROCERIES',
+					spending: '12.00',
+					usual: '0.00',
+					through: '2026-10-14',
+				},
+				{kind: 'ONE_OFF', transaction: {date: '2026-10-06', displayDescription: 'Example Shop'}},
+			],
+			scope: pace.scope,
+		});
+	});
+
+	it('gives the chosen accounts’ balances through the late bank’s day', async () => {
+		const trend = await get<ScopedBankBalanceTrend>(BALANCE_TREND, {
+			interval: 'month',
+			from: '2026-10-01',
+			to: AS_OF,
+			asOf: AS_OF,
+			...scopeOf('current', 'late'),
+		});
+
+		expect(trend.periods).toEqual([
+			{
+				start: '2026-10-01',
+				end: '2026-10-14',
+				complete: false,
+				total: '1520.00',
+				unknownBalances: 0,
+				accounts: expect.arrayContaining([
+					{id: ids.current, balance: '1020.00', ownBalance: '1020.00'},
+					{id: ids.late, balance: '500.00', ownBalance: '500.00'},
+				]),
+			},
+		]);
+		expect(trend.periods[0].accounts).toHaveLength(2);
+		expect(trend.scope).toEqual((await getCashFlow(['current', 'late'], {from: '2026-10-01', to: AS_OF})).scope);
+	});
+
+	/** An owner whose `late` bank is fetched through 2026-10-14; `paid` books one row a month on `day`. */
+	async function recurringOwner() {
+		const {agent: person, connection, bankAccount: first} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update({id: first.id}, {transactionsFetchedThrough: AS_OF});
+		const second = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
+		const late = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: '2026-10-14'});
+		await fixtures.createTransactions(late, [bookedRow('2026-01-05', '-1.00')]);
+		const paid = (name: string, day: string, amounts: string[]) =>
+			amounts.map((amount, index) =>
+				bookedRow(`2026-${String(index + 5).padStart(2, '0')}-${day}`, amount, {
+					category: 'SERVICES',
+					counterpartyName: name,
+					description: null,
+				}),
+			);
+		const scoped = (...chosen: Array<{id: string}>) => ({
+			asOf: AS_OF,
+			'scope[countThrough]': 'commonCoveredDay',
+			'scope[bankAccountIds][]': chosen.map(({id}) => id),
+		});
+		return {person, connection, first, second, late, paid, scoped};
+	}
+
+	it('lists a recurring payment under the account its latest payment came from, counting this month through the last counted day', async () => {
+		const {person, connection, first, second, late, paid, scoped} = await recurringOwner();
+		const stream = paid('Example Stream', '08', Array<string>(6).fill('-12.00'));
+		await fixtures.createTransactions(first, [
+			...stream.slice(0, 3),
+			...paid('Example Gym', '03', Array<string>(6).fill('-30.00')),
+			...paid('Example Club', '16', [...Array<string>(5).fill('-12.00'), '-15.00']),
+		]);
+		await fixtures.createTransactions(second, stream.slice(3));
+		const lists = (...chosen: Array<typeof first>) =>
+			get<ScopedRecurringSeriesLists>(RECURRING, scoped(...chosen), person);
+
+		const moved = await lists(second);
+		expect(moved.expenses.series).toEqual([
+			expect.objectContaining({name: 'Example Stream', transactionCount: 6, monthlyEquivalent: '12.00'}),
+		]);
+		expect(moved.expenses).toMatchObject({monthlyTotal: '12.00', thisMonth: {paid: '12.00'}});
+		expect(moved.scope).toMatchObject({bankAccountIds: [second.id], from: '2026-10-01', through: AS_OF});
+		expect((await lists(first)).expenses).toMatchObject({
+			series: [{name: 'Example Gym'}, {name: 'Example Club'}],
+			thisMonth: {paid: '45.00', remaining: '0.00'},
+		});
+		expect((await lists(first, second)).expenses.series.map(({name}) => name)).toEqual([
+			'Example Gym',
+			'Example Club',
+			'Example Stream',
+		]);
+
+		const behind = await lists(first, late);
+		expect(behind.scope).toMatchObject({from: '2026-10-01', through: '2026-10-14'});
+		expect(behind.expenses.thisMonth).toEqual({month: '2026-10', paid: '30.00', remaining: '12.00'});
+		const club = (lists: ScopedRecurringSeriesLists) =>
+			lists.expenses.series.find(({name}) => name === 'Example Club');
+		expect(club(await lists(first))).toMatchObject({latestAmount: '15.00', lastDate: '2026-10-16'});
+		expect(club(behind)).toMatchObject({
+			latestAmount: '12.00',
+			monthlyEquivalent: '12.00',
+			transactionCount: 5,
+			lastDate: '2026-09-16',
+			nextExpectedDate: '2026-10-16',
+			status: 'ACTIVE',
+			flags: [],
+			thisMonth: {paid: [], due: [{date: '2026-10-16', amount: '12.00', late: false}]},
+		});
+		expect(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(first, late), person)).toMatchObject({
+			expenseMonthlyTotal: '42.00',
+			expenseThisMonth: behind.expenses.thisMonth,
+			upcoming: [
+				{name: 'Example Club', nextExpectedDate: '2026-10-16'},
+				{name: 'Example Gym', nextExpectedDate: '2026-11-03'},
+			],
+			scope: behind.scope,
+		});
+		expect(
+			(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(first), person)).upcoming,
+		).toMatchObject([
+			{name: 'Example Gym', nextExpectedDate: '2026-11-03'},
+			{name: 'Example Club', nextExpectedDate: '2026-11-16'},
+		]);
+
+		const september = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: '2026-09-30'});
+		await fixtures.createTransactions(september, [bookedRow('2026-01-05', '-1.00')]);
+		const uncounted = await lists(first, september);
+		expect(uncounted.expenses.thisMonth).toEqual({month: '2026-10', paid: '0.00', remaining: '42.00'});
+		expect(uncounted.expenses.series.map(({name, nextExpectedDate}) => [name, nextExpectedDate])).toEqual([
+			['Example Gym', '2026-10-03'],
+			['Example Club', '2026-10-16'],
+		]);
+		expect(await get<ScopedRecurringSummary>(`${RECURRING}/summary`, scoped(second), person)).toMatchObject({
+			expenseMonthlyTotal: '12.00',
+			upcoming: [{name: 'Example Stream'}],
+			scope: moved.scope,
+		});
+	});
+
+	it('keeps the billing day of a recurring payment that moved accounts, through the last counted day', async () => {
+		const {person, first, second, late, scoped} = await recurringOwner();
+		const power = (date: string) =>
+			bookedRow(date, '-40.00', {category: 'SERVICES', counterpartyName: 'Example Power', description: null});
+		await fixtures.createTransactions(first, ['2026-05-03', '2026-06-03', '2026-07-03'].map(power));
+		await fixtures.createTransactions(second, ['2026-08-16', '2026-09-16', '2026-10-16'].map(power));
+		const series = async (...chosen: Array<typeof first>) => {
+			const {expenses} = await get<ScopedRecurringSeriesLists>(RECURRING, scoped(...chosen), person);
+			return {month: expenses.thisMonth, series: expenses.series.find(({name}) => name === 'Example Power')};
+		};
+
+		expect(await series(second)).toMatchObject({
+			month: {paid: '40.00', remaining: '0.00'},
+			series: {transactionCount: 6, anchorDay: 16, nextExpectedDate: '2026-11-16'},
+		});
+		expect(await series(second, late)).toMatchObject({
+			month: {paid: '0.00', remaining: '40.00'},
+			series: {
+				transactionCount: 5,
+				lastDate: '2026-09-16',
+				anchorDay: 16,
+				nextExpectedDate: '2026-10-16',
+				monthlyEquivalent: '40.00',
+				status: 'ACTIVE',
+				flags: [],
+				thisMonth: {paid: [], due: [{date: '2026-10-16', amount: '40.00', late: false}]},
+			},
+		});
+	});
+
+	it('expects next month’s payment made early after the last counted day', async () => {
+		const {person, first, late, paid, scoped} = await recurringOwner();
+		const asOf = '2026-10-31';
+		await fixtures.bankAccounts.update({id: first.id}, {transactionsFetchedThrough: asOf});
+		await fixtures.createTransactions(first, [
+			...paid('Example Hosting', '02', Array<string>(6).fill('-5.00')),
+			bookedRow('2026-10-29', '-5.00', {
+				category: 'SERVICES',
+				counterpartyName: 'Example Hosting',
+				description: null,
+			}),
+		]);
+		const hosting = async (...chosen: Array<typeof first>) =>
+			(
+				await get<ScopedRecurringSeriesLists>(RECURRING, {...scoped(...chosen), asOf}, person)
+			).expenses.series.find(({name}) => name === 'Example Hosting');
+
+		expect(await hosting(first)).toMatchObject({
+			nextExpectedDate: '2026-12-02',
+			nextMonth: {paid: [{date: '2026-10-29', amount: '5.00'}], due: []},
+		});
+		expect(await hosting(first, late)).toMatchObject({
+			nextExpectedDate: '2026-11-02',
+			nextMonth: {paid: [], due: [{date: '2026-11-02', amount: '5.00', late: false}]},
+		});
+	});
+
+	it('names the chosen accounts’ recurring price rises and new recurring payments through the last counted day', async () => {
+		const {person, first, late, paid, scoped} = await recurringOwner();
+		const asOf = '2026-10-31';
+		await fixtures.bankAccounts.update({id: first.id}, {transactionsFetchedThrough: asOf});
+		await fixtures.createTransactions(first, [
+			...paid('Example Stream', '16', [...Array<string>(4).fill('-10.00'), '-11.50', '-13.00']),
+			...['2026-10-15', '2026-10-22', '2026-10-29'].map((date) =>
+				bookedRow(date, '-7.50', {category: 'SERVICES', counterpartyName: 'Example Boxes', description: null}),
+			),
+		]);
+		const recurringLines = async (...chosen: Array<typeof first>) =>
+			(await get<ScopedStandsOut>(STANDS_OUT, {...scoped(...chosen), asOf}, person)).items.filter(
+				(item) => 'series' in item,
+			);
+
+		expect(await recurringLines(first)).toMatchObject([
+			{kind: 'PRICE_RISE', series: {name: 'Example Stream', latestAmount: '13.00'}, amount: '13.00'},
+			{kind: 'NEW_SERIES', series: {name: 'Example Boxes'}},
+		]);
+		expect(await recurringLines(first, late)).toMatchObject([
+			{
+				kind: 'PRICE_RISE',
+				series: {name: 'Example Stream', latestAmount: '11.50'},
+				priceChange: {amount: '1.50', since: '2026-09-16'},
+				amount: '11.50',
+			},
+		]);
 	});
 
 	it('counts every shown account on both sides of a statement gap, names its days and compares nothing', async () => {
@@ -263,7 +635,7 @@ describe('Report scope', () => {
 	});
 
 	it('takes usual from the one chosen account and says how many amounts have no exchange rate', async () => {
-		const {summary, pace, breakdown, incomeBreakdown} = await reconcile(['current'], {
+		const {summary, pace, breakdown, incomeBreakdown, cashFlow, periodSpending} = await reconcile(['current'], {
 			spending: '50.00',
 			income: '2000.00',
 			through: '2026-10-18',
@@ -274,7 +646,9 @@ describe('Report scope', () => {
 
 		expect(summary.baseline).toMatchObject({months: USUAL_MONTHS, spendingByThrough: '100.00'});
 		expect(pace.usual).toMatchObject({month: '150.00'});
-		expect(pace.excluded).toEqual(excluded);
+		expect(summary.excluded).toEqual({missingBaseAmount: 2});
+		expect(pace.excluded).toEqual({missingBaseAmount: 2});
+		expect(periodSpending.excluded).toEqual(excluded);
 		expect(
 			breakdown.periods.map(({start, complete, excluded: left}) => ({start, complete, excluded: left})),
 		).toEqual([
@@ -282,11 +656,12 @@ describe('Report scope', () => {
 			{start: '2026-09-01', complete: true, excluded: {missingBaseAmount: 0}},
 			{start: '2026-10-01', complete: false, excluded},
 		]);
-		expect(everyRow.periods.at(-1)!.excluded).toEqual(excluded);
+		expect(everyRow.periods.at(-1)!.excluded).toEqual({missingBaseAmount: 2});
+		expect(cashFlow.periods.map(({excluded: left}) => left.missingBaseAmount)).toEqual([0, 0, 2]);
 
 		const endsToday = await getBreakdown(['current'], {from: '2026-09-01', to: '2026-09-30'});
 		expect(endsToday.periods).toMatchObject([{end: '2026-09-30', complete: false, total: '150.00'}]);
-		expect(incomeBreakdown.periods.at(-1)!.excluded).toEqual({missingBaseAmount: 0});
+		expect(incomeBreakdown.periods.at(-1)!.excluded).toEqual(excluded);
 	});
 
 	it.each<[string, AccountName[], Expected]>([
@@ -328,6 +703,12 @@ describe('Report scope', () => {
 			{start: '2026-11-01', end: asOf, complete: false, total: null, parts: [], excluded: {missingBaseAmount: 0}},
 		]);
 		expect(list).toMatchObject({rows: [], scope: {through: null, heldBackBy}});
+		expect(await getPeriodSpending(names, '2026-11-01', asOf)).toMatchObject({
+			through: null,
+			total: {spending: null, usual: null, previous: null, lastYear: null},
+			categories: [],
+			scope: summary.scope,
+		});
 	});
 
 	it('counts through the newest covered day when every chosen account is out of date', async () => {
@@ -474,7 +855,15 @@ describe('Report scope', () => {
 		const incomeBreakdown = await breakdownOf(person, '2026-02-01', AS_OF, 'source');
 		const everyRow = await breakdownOf(person, '2026-02-01', AS_OF, 'allCategories');
 		const listed = await listOf(person, '2026-02-01', AS_OF);
+		const cashFlow = await get<ScopedBankTransactionCashFlow>(
+			CASH_FLOW,
+			{interval: 'month', from: '2026-02-01', to: AS_OF, asOf: AS_OF, ...scopeOf()},
+			person,
+		);
 
+		expect(cashFlow.periods.map(({spending, income, net}) => ({spending, income, net}))).toEqual(
+			Object.values(monthly).map(({spending, income, net}) => ({spending, income, net})),
+		);
 		for (const [month, totals] of Object.entries(monthly)) {
 			expect((await summaryOf(person, month)).totals).toEqual(totals);
 		}
@@ -507,6 +896,10 @@ describe('Report scope', () => {
 		const months = ['2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-09'];
 		expect(await summaryOf(person, '2026-10')).toMatchObject({baseline: {months, spendingByThrough: '4.17'}});
 		expect(await paceOf(person)).toMatchObject({usual: {months, month: '4.17'}});
+		expect(await getPeriodSpending([], '2026-10-01', AS_OF, person)).toMatchObject({
+			comparisons: {usual: {periods: months.map((month) => `${month}-01`)}},
+			total: {spending: '6.00'},
+		});
 	});
 
 	it.each([
@@ -635,6 +1028,15 @@ describe('Report scope', () => {
 			['spending pace', `${PACE}?asOf=${AS_OF}`],
 			['breakdown', `${BREAKDOWN}?interval=month&by=category&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
 			['transaction list', `${LIST}?asOf=${AS_OF}`],
+			['cash flow', `${CASH_FLOW}?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
+			['balance trend', `${BALANCE_TREND}?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
+			['period spending', `${PERIOD_SPENDING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+			['merchant ranking', `${RANKING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+			['tag spending', `${TAG_SPENDING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+			['stands out', `${STANDS_OUT}?asOf=${AS_OF}`],
+			['one-off purchases', `${ONE_OFFS}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+			['recurring payments', `${RECURRING}?asOf=${AS_OF}`],
+			['recurring summary', `${RECURRING}/summary?asOf=${AS_OF}`],
 		].flatMap(([read, url]) =>
 			refused.map(([input, query, status, message]) => ({read, input, url, query, status, message})),
 		),
@@ -666,7 +1068,7 @@ describe('Report scope', () => {
 		expect(summary).toMatchObject({
 			through: AS_OF,
 			totals: {spending: '127.00', income: '2000.00', net: '1873.00', ownTransfers: '0.00'},
-			excluded: {missingBaseAmount: 1},
+			excluded: {missingBaseAmount: 2},
 			baseline: {months: USUAL_MONTHS, spendingByThrough: '110.00'},
 		});
 		expect(Object.keys(summary)).not.toContain('scope');
@@ -702,6 +1104,42 @@ describe('Report scope', () => {
 			],
 		});
 		expect(Object.keys(list).sort()).toEqual(['total', 'transactions']);
-		expect(list).toMatchObject({total: 27});
+		expect(list).toMatchObject({total: 28});
+
+		const october = {interval: 'month', from: '2026-10-01', to: AS_OF, asOf: AS_OF};
+		const period = {interval: 'month', period: '2026-10-01', asOf: AS_OF};
+		const cashFlow = await get<{periods: object[]}>(CASH_FLOW, october);
+		expect(cashFlow.periods).toEqual([
+			{
+				start: '2026-10-01',
+				end: AS_OF,
+				complete: false,
+				covered: 'part',
+				spending: '127.00',
+				income: '2000.00',
+				net: '1873.00',
+			},
+		]);
+		expect(await get<object>(PERIOD_SPENDING, period)).toMatchObject({
+			through: AS_OF,
+			total: {spending: '127.00', usual: '110.00'},
+		});
+		const answers = await Promise.all(
+			[
+				[BALANCE_TREND, october],
+				[PERIOD_SPENDING, period],
+				[RANKING, period],
+				[TAG_SPENDING, period],
+				[STANDS_OUT, {asOf: AS_OF}],
+				[ONE_OFFS, period],
+				[RECURRING, {asOf: AS_OF}],
+				[`${RECURRING}/summary`, {asOf: AS_OF}],
+			].map(([path, query]) => get<object>(path as string, query as object)),
+		);
+		for (const answer of answers) {
+			expect(Object.keys(answer)).not.toEqual(
+				expect.arrayContaining([expect.stringMatching(/^(scope|excluded|unspentMerchants|unspentTags)$/)]),
+			);
+		}
 	});
 });

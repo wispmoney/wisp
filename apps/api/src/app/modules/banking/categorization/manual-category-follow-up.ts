@@ -1,30 +1,30 @@
 import {BANK_TRANSACTION_CATEGORIES, BankTransactionCategory} from '@wisp/contracts';
-import type {WhereExpressionBuilder} from 'typeorm';
+import type {SelectQueryBuilder, UpdateQueryBuilder, WhereExpressionBuilder} from 'typeorm';
 
+import type {BankTransaction} from '../bank-transaction.entity';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
 import {modelCategorizableSql} from './category-fields';
 
-/** Rows the owner did not select in the preview never change. */
 export type ManualCategoryFollowUp = {action: 'APPLY'; category: BankTransactionCategory} | {action: 'RECHECK'};
 export type ManualCategoryFollowUpAction = ManualCategoryFollowUp['action'];
 
 export type ManualCategoryCounts = Map<BankTransactionCategory, number>;
 
-/** Most rows a correction preview lists, and most rows one correction may update. */
 export const MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS = 500;
 
 export const REUSABLE_MANUAL_CATEGORIES: readonly BankTransactionCategory[] = BANK_TRANSACTION_CATEGORIES.filter(
 	(category) => category !== 'NEEDS_REVIEW',
 );
 
-// PROCESSING rows belong to a worker and NOT_APPLICABLE rows are never categorized.
+export type UnjoinedBankTransactionQuery = SelectQueryBuilder<BankTransaction> | UpdateQueryBuilder<BankTransaction>;
+
 const FOLLOW_UP_STATUSES = [...CLAIMABLE_CATEGORIZATION_STATUSES, 'COMPLETED'] as const;
 
 export function getUnanimousCategory(counts: ManualCategoryCounts | undefined): BankTransactionCategory | null {
 	return counts?.size === 1 ? [...counts.keys()][0] : null;
 }
 
-/** With AI categorization off, rows have no model to go back to, so mixed choices change nothing. */
 export function planManualCategoryFollowUp(
 	counts: ManualCategoryCounts | undefined,
 	recheckEnabled: boolean,
@@ -34,11 +34,7 @@ export function planManualCategoryFollowUp(
 	return recheckEnabled ? {action: 'RECHECK'} : null;
 }
 
-/**
- * `transactionIds` narrows this to the rows the owner selected; ids outside these rules match nothing. Column names are
- * unqualified, so the query must select from `bank_transactions` alone.
- */
-export function whereManualCategoryFollowUpCandidates<T extends WhereExpressionBuilder>(
+export function whereManualCategoryFollowUpCandidates<T extends UnjoinedBankTransactionQuery>(
 	query: T,
 	{
 		accountId,
@@ -55,11 +51,7 @@ export function whereManualCategoryFollowUpCandidates<T extends WhereExpressionB
 	query.where('"merchantKey" = :merchantKey', {merchantKey});
 	whereFollowUpWritable(query, accountId);
 	if (followUp.action === 'APPLY') {
-		query.andWhere(
-			// A row that already has the category keeps its source: offering it would change nothing visible.
-			'"category" IS DISTINCT FROM :followUpCategory',
-			{followUpCategory: followUp.category},
-		);
+		query.andWhere('"category" IS DISTINCT FROM :followUpCategory', {followUpCategory: followUp.category});
 	} else {
 		query.andWhere(`"categorySource" = 'HISTORY'`);
 	}
@@ -75,8 +67,7 @@ export type BulkCategoryFollowUps = {
 	recheckMerchantKeys: readonly string[];
 };
 
-/** Column names are unqualified, so the query must select from `bank_transactions` alone. */
-export function whereBulkCategoryFollowUpCandidates<T extends WhereExpressionBuilder>(
+export function whereBulkCategoryFollowUpCandidates<T extends UnjoinedBankTransactionQuery>(
 	query: T,
 	{
 		accountId,
@@ -116,14 +107,7 @@ export function whereBulkCategoryFollowUpCandidates<T extends WhereExpressionBui
 
 function whereFollowUpWritable(query: WhereExpressionBuilder, accountId: string): void {
 	query
-		.andWhere(
-			`"bankAccountId" IN (
-				SELECT bank_account.id FROM bank_accounts bank_account
-				INNER JOIN bank_connections connection ON connection.id = bank_account."bankConnectionId"
-				WHERE connection."accountId" = :accountId
-			)`,
-			{accountId},
-		)
+		.andWhere(ownedBankAccountSql(':accountId'), {accountId})
 		.andWhere(modelCategorizableSql())
 		.andWhere('"categoryStatus" IN (:...followUpStatuses)', {followUpStatuses: FOLLOW_UP_STATUSES})
 		.andWhere('"categoryInputHash" IS NOT NULL');

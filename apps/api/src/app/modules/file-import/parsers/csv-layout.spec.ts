@@ -85,14 +85,21 @@ describe('validateCsvLayout', () => {
 		expect(validateCsvLayout(headerless)).toEqual({ok: true, layout: headerless});
 		const pending = {...OWNED, pendingColumn: 0};
 		expect(validateCsvLayout(pending)).toEqual({ok: true, layout: pending});
-		const yearless = {...OWNED, yearlessSettlementDate: 1};
-		expect(validateCsvLayout(yearless)).toEqual({ok: true, layout: yearless});
 		const byDirection = {
 			...OWNED,
 			counterpartyName: {moneyIn: 2, moneyOut: 3},
 			counterpartyIban: {moneyIn: 4, moneyOut: 5},
 		};
 		expect(validateCsvLayout(byDirection)).toEqual({ok: true, layout: byDirection});
+	});
+
+	const SPILLING = {...OWNED, amount: {kind: 'signed', column: 2}, description: [5], textSpills: true};
+
+	it.each([
+		{name: 'spilling text', layout: SPILLING},
+		{name: 'settlement dates without a year', layout: {...OWNED, yearlessSettlementDate: 1}},
+	])("accepts an owner's layout with $name", ({layout}) => {
+		expect(validateCsvLayout(layout)).toEqual({ok: true, layout});
 	});
 
 	it.each([
@@ -148,6 +155,26 @@ describe('validateCsvLayout', () => {
 			name: 'a continuation column that holds no description',
 			value: {...OWNED, continuationColumn: 0},
 			error: 'continuationColumn',
+		},
+		{
+			name: 'spilling text whose last column is no description',
+			value: {...SPILLING, description: []},
+			error: 'textSpills',
+		},
+		{
+			name: 'spilling text in a comma separated file',
+			value: {...SPILLING, delimiter: ','},
+			error: 'textSpills',
+		},
+		{
+			name: 'spilling text without a header to spill past',
+			value: {...SPILLING, recognize: {columnCount: 6}},
+			error: 'textSpills',
+		},
+		{
+			name: 'spilling text beside amounts in two columns',
+			value: {...SPILLING, amount: OWNED.amount},
+			error: 'textSpills',
 		},
 		{name: 'a pending column outside the row', value: {...OWNED, pendingColumn: 6}, error: 'pendingColumn'},
 		{

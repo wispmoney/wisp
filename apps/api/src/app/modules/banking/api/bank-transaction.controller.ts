@@ -23,18 +23,25 @@ import type {
 	BankTransactionBulkTagResult,
 	BankTransactionCashFlow,
 	BankTransactionCategoryImpact,
+	BankTransactionCategoryUpdateResult,
 	BankTransactionDayTotals,
 	BankTransactionRecurring,
 	BankTransactionReviewCounts,
 	BankTransactionSummary,
 	BankTransactionTotals,
+	BankTransactionUndoResult,
 	BankTransactionsResponse,
 	OneOffPurchases,
 	PeriodSpending,
+	ScopedBankBalanceTrend,
 	ScopedBankTransactionBreakdown,
+	ScopedBankTransactionCashFlow,
 	ScopedBankTransactionSummary,
 	ScopedBankTransactionsResponse,
+	ScopedOneOffPurchases,
+	ScopedPeriodSpending,
 	ScopedSpendingPace,
+	ScopedStandsOut,
 	SpendingPace,
 	StandsOut,
 } from '@wisp/contracts';
@@ -44,6 +51,7 @@ import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
+import {CorrectionUndoService} from '../corrections/correction-undo.service';
 import {BankTransactionHistoryService} from '../services/bank-transaction-history.service';
 import {BankTransactionSummaryService} from '../services/bank-transaction-summary.service';
 import {BankTransactionService} from '../services/bank-transaction.service';
@@ -56,7 +64,6 @@ import {
 	BankTransactionBulkCategoryUpdateDto,
 } from './dtos/bank-transaction-bulk-category.dto';
 import {toBulkSelection} from './dtos/bank-transaction-bulk-selection.dto';
-import {BankBalanceTrendQueryDto, BankTransactionCashFlowQueryDto} from './dtos/bank-transaction-cash-flow-query.dto';
 import {BankTransactionCategoryImpactQueryDto} from './dtos/bank-transaction-category-impact.dto';
 import {BankTransactionCategoryUpdateDto} from './dtos/bank-transaction-category-update.dto';
 import {
@@ -65,18 +72,20 @@ import {
 } from './dtos/bank-transaction-left-out-of-totals.dto';
 import {BankTransactionOwnTransferUpdateDto} from './dtos/bank-transaction-own-transfer-update.dto';
 import {BankTransactionTotalsQueryDto} from './dtos/bank-transaction-query.dto';
-import {HomeReadQueryDto} from './dtos/home-read-query.dto';
 import {
 	BankTransactionBulkTagUpdateDto,
 	BankTransactionNoteUpdateDto,
 	BankTransactionTagsUpdateDto,
 } from './dtos/notes-and-tags.dto';
-import {OneOffPurchasesQueryDto} from './dtos/one-off-purchases-query.dto';
-import {PeriodSpendingQueryDto} from './dtos/period-spending-query.dto';
 import {RecurringSeriesQueryDto} from './dtos/recurring-series.dto';
 import {
+	ScopableBalanceTrendQueryDto,
 	ScopableBreakdownQueryDto,
+	ScopableCashFlowQueryDto,
+	ScopableOneOffPurchasesQueryDto,
+	ScopablePeriodSpendingQueryDto,
 	ScopableSpendingPaceQueryDto,
+	ScopableStandsOutQueryDto,
 	ScopableSummaryQueryDto,
 	ScopableTransactionsQueryDto,
 } from './dtos/report-scope-query.dto';
@@ -90,6 +99,7 @@ export class BankTransactionController {
 		private readonly bankTransactionSummaryService: BankTransactionSummaryService,
 		private readonly bankTransactionHistoryService: BankTransactionHistoryService,
 		private readonly bulkCategoryService: BulkCategoryService,
+		private readonly correctionUndoService: CorrectionUndoService,
 		private readonly oneOffPurchaseService: OneOffPurchaseService,
 		private readonly standsOutService: StandsOutService,
 	) {}
@@ -158,8 +168,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getPeriodSpending(
 		@CurrentAccount() account: Account,
-		@Query() query: PeriodSpendingQueryDto,
-	): Promise<PeriodSpending> {
+		@Query() query: ScopablePeriodSpendingQueryDto,
+	): Promise<PeriodSpending | ScopedPeriodSpending> {
 		return this.bankTransactionSummaryService.getPeriodSpending(account, query);
 	}
 
@@ -176,7 +186,10 @@ export class BankTransactionController {
 	@Get('stands-out')
 	@TokenReadable()
 	@Throttle(BROWSING_THROTTLE)
-	getStandsOut(@CurrentAccount() account: Account, @Query() query: HomeReadQueryDto): Promise<StandsOut> {
+	getStandsOut(
+		@CurrentAccount() account: Account,
+		@Query() query: ScopableStandsOutQueryDto,
+	): Promise<StandsOut | ScopedStandsOut> {
 		return this.standsOutService.getStandsOut(account, query);
 	}
 
@@ -185,8 +198,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getOneOffPurchases(
 		@CurrentAccount() account: Account,
-		@Query() query: OneOffPurchasesQueryDto,
-	): Promise<OneOffPurchases> {
+		@Query() query: ScopableOneOffPurchasesQueryDto,
+	): Promise<OneOffPurchases | ScopedOneOffPurchases> {
 		return this.oneOffPurchaseService.getOneOffPurchases(account, query);
 	}
 
@@ -195,8 +208,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getCashFlow(
 		@CurrentAccount() account: Account,
-		@Query() query: BankTransactionCashFlowQueryDto,
-	): Promise<BankTransactionCashFlow> {
+		@Query() query: ScopableCashFlowQueryDto,
+	): Promise<BankTransactionCashFlow | ScopedBankTransactionCashFlow> {
 		return this.bankTransactionSummaryService.getCashFlow(account, query);
 	}
 
@@ -205,8 +218,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getBalanceTrend(
 		@CurrentAccount() account: Account,
-		@Query() query: BankBalanceTrendQueryDto,
-	): Promise<BankBalanceTrend> {
+		@Query() query: ScopableBalanceTrendQueryDto,
+	): Promise<BankBalanceTrend | ScopedBankBalanceTrend> {
 		return this.bankTransactionSummaryService.getBalanceTrend(account, query);
 	}
 
@@ -287,6 +300,15 @@ export class BankTransactionController {
 		return this.bankTransactionService.tagBulk(account.id, toBulkSelection(dto), dto.tagId);
 	}
 
+	@Post('undo/:undoId')
+	@HttpCode(200)
+	undoCorrection(
+		@CurrentAccount() account: Account,
+		@Param('undoId', new ParseUUIDPipe({version: '4'})) undoId: string,
+	): Promise<BankTransactionUndoResult> {
+		return this.correctionUndoService.undo(account.id, undoId);
+	}
+
 	@Patch(':id/note')
 	updateNote(
 		@CurrentAccount() account: Account,
@@ -319,7 +341,7 @@ export class BankTransactionController {
 		@CurrentAccount() account: Account,
 		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
 		@Body() dto: BankTransactionCategoryUpdateDto,
-	): Promise<BankTransaction> {
+	): Promise<BankTransactionCategoryUpdateResult> {
 		return this.bankTransactionService.updateCategory(account.id, id, dto.category, dto.applyToTransactionIds);
 	}
 

@@ -45,7 +45,8 @@ export function hasGap(
 	return end < asOf && periodCoverage(start, through, coveredDays) !== 'whole';
 }
 
-const previousPeriodStart = (start: string, interval: CashFlowInterval) => periodStart(addDays(start, -1), interval);
+export const previousPeriodStart = (start: string, interval: CashFlowInterval) =>
+	periodStart(addDays(start, -1), interval);
 
 /**
  * The newest `limit` periods before `start` that one run of covered days holds whole, however long ago, as their first

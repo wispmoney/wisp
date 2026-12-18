@@ -461,7 +461,7 @@ describe('Hosted MCP', () => {
 						content: [
 							{
 								type: 'text',
-								text: 'Wisp API HTTP 404: Resource not found or not accessible to this token.',
+								text: "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it.",
 							},
 						],
 					});
@@ -581,7 +581,7 @@ describe('Hosted MCP', () => {
 						content: [
 							{
 								type: 'text',
-								text: 'Wisp API HTTP 404: Resource not found or not accessible to this token.',
+								text: "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it.",
 							},
 						],
 					});
@@ -655,7 +655,10 @@ describe('Hosted MCP', () => {
 				expect(forbidden).toMatchObject({
 					isError: true,
 					content: [
-						{type: 'text', text: 'Wisp API HTTP 404: Resource not found or not accessible to this token.'},
+						{
+							type: 'text',
+							text: "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it.",
+						},
 					],
 				});
 				const invalidPeriod = await client.callTool({
@@ -664,7 +667,9 @@ describe('Hosted MCP', () => {
 				});
 				expect(invalidPeriod).toMatchObject({
 					isError: true,
-					content: [{type: 'text', text: 'Wisp API HTTP 400: Request refused. Check tool input.'}],
+					content: [
+						{type: 'text', text: 'Wisp API HTTP 400: Wisp refused this request. Check the tool input.'},
+					],
 				});
 				const strict = await client.callTool({name: 'list_accounts', arguments: {accountId: otherOwner.id}});
 				expect(strict.isError).toBe(true);
@@ -675,7 +680,9 @@ describe('Hosted MCP', () => {
 				try {
 					expect(await client.callTool({name: 'list_accounts', arguments: {}})).toMatchObject({
 						isError: true,
-						content: [{type: 'text', text: 'Wisp API HTTP 500: Wisp API unavailable. Try again later.'}],
+						content: [
+							{type: 'text', text: "Wisp API HTTP 500: Wisp couldn't read this data. Try again later."},
+						],
 					});
 					expect(log).toHaveBeenCalledTimes(1);
 					expect(log).toHaveBeenCalledWith(

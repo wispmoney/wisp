@@ -334,13 +334,16 @@ describe('MCP tool registration', () => {
 	});
 
 	it.each([
-		[400, 'Wisp API HTTP 400: Request refused. Check tool input.'],
-		[401, 'Wisp API HTTP 401: Token rejected or expired.'],
-		[403, 'Wisp API HTTP 403: Permission denied. Check token scope and account access.'],
-		[404, 'Wisp API HTTP 404: Resource not found or not accessible to this token.'],
-		[422, 'Wisp API HTTP 422: Request refused. Check tool input.'],
+		[400, 'Wisp API HTTP 400: Wisp refused this request. Check the tool input.'],
+		[401, 'Wisp API HTTP 401: Wisp refused this access token. It may have expired.'],
+		[
+			403,
+			"Wisp API HTTP 403: This access token can't read this. Check the token's scope and the account's access.",
+		],
+		[404, "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it."],
+		[422, 'Wisp API HTTP 422: Wisp refused this request. Check the tool input.'],
 		[429, 'Wisp API HTTP 429: Too many requests. Try again later.'],
-		[503, 'Wisp API HTTP 503: Wisp API unavailable. Try again later.'],
+		[503, "Wisp API HTTP 503: Wisp couldn't read this data. Try again later."],
 	])('returns static error text when a read fails with HTTP %i', async (status, text) => {
 		respond = async () => {
 			throw new ToolReadError(status);
@@ -356,7 +359,7 @@ describe('MCP tool registration', () => {
 		try {
 			expect(await call('list_accounts')).toEqual({
 				isError: true,
-				content: [{type: 'text', text: 'Wisp API HTTP 500: Wisp API unavailable. Try again later.'}],
+				content: [{type: 'text', text: "Wisp API HTTP 500: Wisp couldn't read this data. Try again later."}],
 			});
 			expect(log).toHaveBeenCalledTimes(1);
 			expect(log).toHaveBeenCalledWith(

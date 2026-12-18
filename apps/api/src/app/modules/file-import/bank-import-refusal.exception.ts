@@ -44,12 +44,12 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	legacy_xls_not_supported: {
 		status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
 		message:
-			"Old Excel files (.xls) can't be read. Download the statement again as CAMT.053, MT940, CSV or Excel (.xlsx).",
+			"Wisp can't read old Office files such as .xls and .doc. Download the statement again as CAMT.053, MT940, CSV or an Excel .xlsx file.",
 	},
 	pdf_not_supported: {
 		status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
 		message:
-			"PDF statements can't be read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx).",
+			"Wisp can't read PDF files yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
 	},
 	file_too_large: {status: HttpStatus.PAYLOAD_TOO_LARGE, message: 'A file can be at most 10 MB.'},
 	drop_too_large: {
@@ -92,7 +92,7 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	},
 	import_busy: {
 		status: HttpStatus.SERVICE_UNAVAILABLE,
-		message: 'Other files are being imported. Try again in a moment.',
+		message: 'Wisp is busy right now. Try again in a moment.',
 	},
 };
 

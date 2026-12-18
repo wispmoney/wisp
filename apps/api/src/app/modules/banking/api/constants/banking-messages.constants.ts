@@ -14,17 +14,18 @@ function rangeMessage(subject: string, intervals: readonly BalanceTrendInterval[
 	return `The ${subject} range must run forward, end by the given date and cover at most ${limits.join(', ')} or ${last}.`;
 }
 
-export const BANKING_SERVICE_UNAVAILABLE = 'Banking service is unavailable. Try again in a moment.';
+export const BANKING_SERVICE_UNAVAILABLE = 'Wisp is busy right now. Try again in a moment.';
+export const BANKING_INTEGRATION_OFF = "Bank sync isn't available. Import a statement file instead.";
 export const BANKING_INTERNAL_ERROR = "Couldn't process the bank connection.";
-export const BANKING_SUPPORTED_BANKS_UNAVAILABLE = "Couldn't load the supported banks.";
+export const BANKING_SUPPORTED_BANKS_UNAVAILABLE = "Couldn't load the list of banks.";
 export const BANKING_AUTHORIZATION_START_FAILED = "Couldn't start connecting the bank.";
 export const BANKING_SELECTED_BANK_UNAVAILABLE = 'The selected bank is not available.';
 
 export const BANKING_CONNECTION_NOT_FOUND = 'Bank connection not found.';
 export const BANKING_CONNECTION_NOT_REMOVABLE = "This bank connection can't be removed in its current state.";
 export const BANKING_CONNECTION_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this bank connection.';
-export const BANKING_CONNECTION_NOT_AUTHORIZED = 'Bank connection is not authorized.';
-export const BANKING_CONNECTION_SESSION_UNAVAILABLE = 'Bank connection session is unavailable. Reconnect the bank.';
+export const BANKING_CONNECTION_NOT_AUTHORIZED = "This bank connection isn't active. Reconnect the bank.";
+export const BANKING_CONNECTION_SESSION_UNAVAILABLE = 'Wisp has no access to this bank. Reconnect the bank.';
 export const BANKING_BANK_SYNC_NOT_ENABLED = "This account doesn't have bank sync. Import a statement file instead.";
 export const BANKING_FILE_CONNECTION_NOT_SYNCABLE = 'Imported files are not synced with a bank.';
 export const BANKING_BALANCE_FROM_BANK = "This account's balance comes from its bank.";
@@ -36,10 +37,10 @@ export const BANKING_ACCOUNT_BANK_FROM_CONNECTION = "A synced account's bank com
 export const BANKING_ACCOUNT_JOIN_UNAVAILABLE = 'These accounts can no longer be joined. Reload and try again.';
 export const BANKING_ACCOUNT_JOIN_REPEATED = 'An account can be joined into one account only.';
 export const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
-export const BANKING_CONSENT_EXPIRED = "The bank's access has ended. Reconnect the bank.";
+export const BANKING_CONSENT_EXPIRED = "Wisp's access to this bank has ended. Reconnect the bank.";
 
 export const BANKING_PARTIAL_SYNC_ERROR = "Wisp couldn't sync some of this bank's data.";
-export const BANKING_FAILED_SYNC_ERROR = 'Bank sync failed.';
+export const BANKING_FAILED_SYNC_ERROR = "Wisp couldn't sync this bank.";
 export const BANKING_RATE_LIMITED_SYNC_ERROR =
 	'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.';
 export const BANKING_PERSISTENCE_SYNC_ERROR = "Wisp couldn't save this sync.";
@@ -49,6 +50,7 @@ export const BANKING_REFRESH_CONTEXT_UNAVAILABLE =
 	'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.';
 
 export const BANKING_TRANSACTION_NOT_FOUND = 'Bank transaction not found.';
+export const CORRECTION_NOT_FOUND = 'Change not found.';
 export const BANKING_RECURRING_SERIES_NOT_FOUND = 'Recurring payment not found.';
 export const BANKING_RECURRING_CONTINUATION_CHANGED = 'This recurring payment changed. Try again.';
 export const BANKING_RECURRING_SERIES_KEY_INVALID = 'Recurring payment key must be 32 lowercase hex characters.';

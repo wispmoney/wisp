@@ -171,7 +171,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		const resetToken = EmailUtils.extractToken(resetEmail?.Text);
 
 		const wrongPasswordResponse = await agent.delete('/accounts/me').send({password: 'wrong-password'}).expect(401);
-		expect(wrongPasswordResponse.body.message).toBe(INVALID_PASSWORD);
+		expect(wrongPasswordResponse.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(3);
 		expect(deleteSession).not.toHaveBeenCalled();
 		expect(await redis.get(ownedStateKey)).not.toBeNull();

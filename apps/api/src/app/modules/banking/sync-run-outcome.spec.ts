@@ -1,5 +1,6 @@
 import {EnableBankingClientError} from './services/enable-banking.client';
 import {
+	PreviousSyncState,
 	SyncCall,
 	decideCancelledRunOutcome,
 	decideSyncRunOutcome,
@@ -22,7 +23,7 @@ const previous = {
 	nextSyncAt: PREVIOUS_SYNC,
 	syncFailureCount: 2,
 	syncRetryCalls: null,
-};
+} satisfies PreviousSyncState;
 
 const session = (error?: unknown): SyncCall => ({kind: 'session', bankAccountId: null, error});
 const balances = (error?: unknown, bankAccountId = ACCOUNT): SyncCall => ({kind: 'balances', bankAccountId, error});
@@ -43,7 +44,7 @@ describe('decideSyncRunOutcome', () => {
 			'PARTIAL',
 			"Wisp couldn't sync some of this bank's data.",
 		],
-		['every call failed', [session(providerError('ASPSP_ERROR', 503))], 'FAILED', 'Bank sync failed.'],
+		['every call failed', [session(providerError('ASPSP_ERROR', 503))], 'FAILED', "Wisp couldn't sync this bank."],
 		[
 			'a failed transactions call still read some pages',
 			[transactions(providerError('provider_pagination_loop'), {transactionsReceived: 3})],
@@ -54,7 +55,7 @@ describe('decideSyncRunOutcome', () => {
 			'a failed transactions call read no rows',
 			[transactions(providerError('provider_pagination_loop'), {transactionsReceived: 0})],
 			'FAILED',
-			'Bank sync failed.',
+			"Wisp couldn't sync this bank.",
 		],
 		[
 			'every call succeeded but some rows were unreadable',
@@ -66,7 +67,7 @@ describe('decideSyncRunOutcome', () => {
 			'the session ended',
 			[session(providerError('EXPIRED_SESSION', 401))],
 			'FAILED',
-			"The bank's access has ended. Reconnect the bank.",
+			"Wisp's access to this bank has ended. Reconnect the bank.",
 		],
 		[
 			'the bank rate-limited a call after another succeeded',
@@ -78,7 +79,7 @@ describe('decideSyncRunOutcome', () => {
 			"the provider refused Wisp's application",
 			[session(providerError('UNAUTHORIZED_ACCESS', 401))],
 			'FAILED',
-			'Bank sync failed.',
+			"Wisp couldn't sync this bank.",
 		],
 		['no call was made', [], 'SUCCEEDED', null],
 	])('when %s, the run is %s with its message', (_case, calls, status, errorMessage) => {
@@ -257,7 +258,7 @@ describe('decideSyncRunOutcome', () => {
 		expect(outcome).toEqual({
 			run: {
 				status: 'FAILED',
-				errorMessage: 'Bank sync failed.',
+				errorMessage: "Wisp couldn't sync this bank.",
 				failures: [
 					{
 						kind: 'balances',
@@ -273,7 +274,7 @@ describe('decideSyncRunOutcome', () => {
 			connection: {
 				status: 'AUTHORIZED',
 				lastSyncedAt: PREVIOUS_SYNC,
-				lastSyncError: 'Bank sync failed.',
+				lastSyncError: "Wisp couldn't sync this bank.",
 				nextSyncAt: after(60 * 60 * 1000),
 				syncStartedAt: null,
 				syncStatus: 'FAILED',
@@ -295,7 +296,7 @@ describe('decideCancelledRunOutcome', () => {
 		expect(outcome).toEqual({
 			run: {
 				status: 'FAILED',
-				errorMessage: 'Bank sync failed.',
+				errorMessage: "Wisp couldn't sync this bank.",
 				failures: [
 					{kind: 'balances', bankAccountId: ACCOUNT, code: 'ASPSP_ERROR', httpStatus: 503, retryAfter: false},
 					{

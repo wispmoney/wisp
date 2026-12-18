@@ -1,6 +1,12 @@
 import {Controller, Get, Param, Query, UseInterceptors} from '@nestjs/common';
 import {Throttle} from '@nestjs/throttler';
-import type {MerchantGroup, MerchantGroupPeriods, MerchantGroupsResponse, MerchantRanking} from '@wisp/contracts';
+import type {
+	MerchantGroup,
+	MerchantGroupPeriods,
+	MerchantGroupsResponse,
+	MerchantRanking,
+	ScopedMerchantRanking,
+} from '@wisp/contracts';
 
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
@@ -9,7 +15,8 @@ import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 import {MerchantSpendingService} from '../services/merchant-spending.service';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
 import {BankTransactionCashFlowQueryDto} from './dtos/bank-transaction-cash-flow-query.dto';
-import {MerchantGroupsQueryDto, MerchantRankingQueryDto} from './dtos/merchant-query.dto';
+import {MerchantGroupsQueryDto} from './dtos/merchant-query.dto';
+import {ScopableMerchantRankingQueryDto} from './dtos/report-scope-query.dto';
 import {MerchantGroupIdPipe} from './pipes/merchant-group-id.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -29,7 +36,10 @@ export class MerchantController {
 	@Get('ranking')
 	@TokenReadable()
 	@Throttle(BROWSING_THROTTLE)
-	getRanking(@CurrentAccount() account: Account, @Query() query: MerchantRankingQueryDto): Promise<MerchantRanking> {
+	getRanking(
+		@CurrentAccount() account: Account,
+		@Query() query: ScopableMerchantRankingQueryDto,
+	): Promise<MerchantRanking | ScopedMerchantRanking> {
 		return this.merchantSpendingService.getRanking(account, query);
 	}
 

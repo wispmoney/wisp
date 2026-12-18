@@ -1,7 +1,7 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategory} from '@wisp/contracts';
-import {Repository, SelectQueryBuilder} from 'typeorm';
+import {EntityManager, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {CreditDebitIndicator, toBankTransactionDirection} from '../bank-transaction-direction';
 import {BankTransaction} from '../bank-transaction.entity';
@@ -35,7 +35,6 @@ import {ManualCategoryCounts, REUSABLE_MANUAL_CATEGORIES} from './manual-categor
 
 type ManualCategoryExample = PreviousManualCategory['recentExamples'][number];
 
-/** An IBAN the owner's rows show under this many merchant names is a payment processor's collection account. */
 const MIN_COLLECTION_ACCOUNT_MERCHANTS = 2;
 
 export type PaymentHistory = {
@@ -76,7 +75,6 @@ type RelatedMerchantRow = {
 const MIN_AI_RELATED_PAYMENTS = 2;
 
 function isRelatedEvidence({category, description, transactionStatus}: RelatedMerchantRow): boolean {
-	// A transfer's payee is a person, and a person and a business can share the start of a name.
 	if (category === 'TRANSFER_IN' || category === 'TRANSFER_OUT' || isTransferDescription(description)) return false;
 	// A card hold can stay beside its booked payment, which would count one purchase twice.
 	return transactionStatus?.trim().toUpperCase() !== 'PDNG';
@@ -95,7 +93,6 @@ export class CategorizationContextLoader {
 		private readonly repository: Repository<BankTransaction>,
 	) {}
 
-	/** Batches built by reconciliation can contain several accounts, so history is loaded and matched per account. */
 	async loadManualCategoryHistory(
 		batch: readonly ClaimedTransaction[],
 	): Promise<Map<string, PreviousManualCategory[]>> {
@@ -208,7 +205,6 @@ export class CategorizationContextLoader {
 					for (const {transaction, ownDate, keys} of entries) {
 						const from = monthsBefore(ownDate, COUNTERPARTY_HISTORY_MONTHS);
 						const earlier = rows.filter(({date}) => date >= from && date <= ownDate);
-						// `counterpartyHistory` is capped, so rows in review can crowd the merchant's own category out of it.
 						const ownKeys = counterpartyMerchantKeys(transaction);
 						if (earlier.some(({merchantKey}) => ownKeys.includes(merchantKey))) continue;
 						for (const key of keys) {
@@ -298,8 +294,6 @@ export class CategorizationContextLoader {
 					row.currency === transaction.currency &&
 					(!ownDate || !row.date || row.date <= ownDate),
 			);
-			// The owner's picks newest first. From AI rows, the two oldest per category: the payments that first
-			// stated a purpose stay in view when later rows carry the category without one.
 			const aiPerCategory = new Map<BankTransactionCategory, number>();
 			const payments = [
 				...earlier.filter(({source}) => source === 'MANUAL').slice(0, MAX_SAME_AMOUNT_MANUAL_PAYMENTS),
@@ -318,10 +312,6 @@ export class CategorizationContextLoader {
 		return paymentsByTransaction;
 	}
 
-	/**
-	 * A row whose stored category is no longer in the category list is left out. A payment processor's collection
-	 * account names no counterparty, so rows on one match by merchant name only.
-	 */
 	private async loadCounterpartyRows(
 		accountId: string,
 		batch: readonly ClaimedTransaction[],
@@ -376,7 +366,13 @@ export class CategorizationContextLoader {
 	async loadManualCategoryCounts(
 		accountId: string,
 		merchantKeys: readonly string[],
-		correction?: {transactionIds: readonly string[]; category: BankTransactionCategory},
+		{
+			correction,
+			manager,
+		}: {
+			correction?: {transactionIds: readonly string[]; category: BankTransactionCategory};
+			manager?: EntityManager;
+		} = {},
 	): Promise<Map<string, ManualCategoryCounts>> {
 		const category = correction
 			? 'CASE WHEN transaction.id = ANY(:correctedIds) THEN :correctedCategory ELSE transaction.category END'
@@ -384,7 +380,7 @@ export class CategorizationContextLoader {
 		const isManual = correction
 			? '(transaction."categorySource" = :manualSource OR transaction.id = ANY(:correctedIds))'
 			: 'transaction."categorySource" = :manualSource';
-		const rows = await this.merchantHistoryQuery(accountId, merchantKeys, category)
+		const rows = await this.merchantHistoryQuery(accountId, merchantKeys, {category, manager})
 			.select('transaction.merchantKey', 'merchantKey')
 			.addSelect(category, 'category')
 			.addSelect('COUNT(*)::int', 'count')
@@ -405,19 +401,18 @@ export class CategorizationContextLoader {
 		return history;
 	}
 
-	/** `category` lets a correction preview count one row under its new category. */
 	private merchantHistoryQuery(
 		accountId: string,
 		merchantKeys: readonly string[],
-		category = 'transaction.category',
+		{category = 'transaction.category', manager}: {category?: string; manager?: EntityManager} = {},
 	): SelectQueryBuilder<BankTransaction> {
-		return this.ownerHistoryQuery(accountId)
+		return this.ownerHistoryQuery(accountId, manager)
 			.andWhere(`${category} IN (:...reusableCategories)`, {reusableCategories: REUSABLE_MANUAL_CATEGORIES})
 			.andWhere('transaction."merchantKey" IN (:...merchantKeys)', {merchantKeys});
 	}
 
-	private ownerHistoryQuery(accountId: string): SelectQueryBuilder<BankTransaction> {
-		return this.repository
+	private ownerHistoryQuery(accountId: string, manager?: EntityManager): SelectQueryBuilder<BankTransaction> {
+		return (manager?.getRepository(BankTransaction) ?? this.repository)
 			.createQueryBuilder('transaction')
 			.innerJoin('transaction.bankAccount', 'bankAccount')
 			.innerJoin('bankAccount.bankConnection', 'connection')
@@ -439,7 +434,6 @@ export class CategorizationContextLoader {
 		);
 	}
 
-	/** Lets the model tell apart different kinds of payments to the same payee. */
 	private async loadManualCategoryExamples(
 		accountId: string,
 		merchantKeys: readonly string[],
@@ -485,7 +479,6 @@ export class CategorizationContextLoader {
 	}
 }
 
-/** Rows in `shown` are already in the transaction's `sameAmountPayments`. */
 function toCounterpartyHistory(
 	{transaction, input}: ClaimedTransaction,
 	{rows, collectionIbans}: {rows: readonly CounterpartyRow[]; collectionIbans: ReadonlySet<string>},
@@ -524,27 +517,22 @@ function toCounterpartyHistory(
 	return history;
 }
 
-/**
- * Payments on the transaction's own bank account first, then the most frequent. A category counts when the owner chose
- * it or the model chose it for several payments: one wrong answer would otherwise spread to every branch of a chain.
- */
 function toRelatedPayments(rows: readonly RelatedMerchantRow[], bankAccountId: string): RelatedMerchant['payments'] {
 	const groups = new Map<string, RelatedMerchant['payments'][number]>();
 	for (const row of rows) {
 		const sameAccount = row.bankAccountId === bankAccountId;
-		// HISTORY is a choice the owner applied from another of the merchant's payments.
 		const source = row.source === 'AI' ? 'AI' : 'MANUAL';
 		const key = JSON.stringify([sameAccount, row.category, source]);
 		const group = groups.get(key) ?? {category: row.category, source, sameAccount, count: 0};
 		group.count += 1;
 		groups.set(key, group);
 	}
-	const usable = ({category}: RelatedMerchant['payments'][number]) => {
+	const chosenByOwnerOrRepeated = ({category}: RelatedMerchant['payments'][number]) => {
 		const sameCategory = rows.filter((row) => row.category === category);
 		return sameCategory.length >= MIN_AI_RELATED_PAYMENTS || sameCategory.some(({source}) => source !== 'AI');
 	};
 	return [...groups.values()]
-		.filter(usable)
+		.filter(chosenByOwnerOrRepeated)
 		.sort(
 			(left, right) =>
 				Number(right.sameAccount) - Number(left.sameAccount) ||
@@ -555,7 +543,6 @@ function toRelatedPayments(rows: readonly RelatedMerchantRow[], bankAccountId: s
 		.slice(0, MAX_RELATED_MERCHANT_PAYMENT_GROUPS);
 }
 
-/** The transaction's merchant key in both directions, so payments to and from the counterparty both match. */
 function counterpartyMerchantKeys(transaction: BankTransaction): string[] {
 	const name = getMerchantKeyName(transaction.merchantKey);
 	return name ? getMerchantKeysForName(name) : [];
@@ -565,7 +552,6 @@ function ownTransactionDate(transaction: BankTransaction): string | null {
 	return transaction.transactionDate ?? transaction.bookingDate ?? transaction.valueDate;
 }
 
-/** The `YYYY-MM-DD` date `months` calendar months earlier, on the month's last day when it is shorter, as SQL does. */
 function monthsBefore(date: string, months: number): string {
 	const [year, month, day] = date.split('-').map(Number);
 	const target = new Date(Date.UTC(year, month - 1 - months, 1));

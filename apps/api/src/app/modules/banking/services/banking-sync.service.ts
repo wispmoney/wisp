@@ -9,7 +9,7 @@ import {
 	ServiceUnavailableException,
 } from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {BankSyncRun as BankSyncRunResponse, BankSyncStatus} from '@wisp/contracts';
+import type {BankSyncRun as BankSyncRunResponse} from '@wisp/contracts';
 import {isIP} from 'node:net';
 import {DataSource, Repository} from 'typeorm';
 
@@ -22,11 +22,11 @@ import {
 	BANKING_CONNECTION_SESSION_UNAVAILABLE,
 	BANKING_CONSENT_EXPIRED,
 	BANKING_FAILED_SYNC_ERROR,
+	BANKING_INTEGRATION_OFF,
 	BANKING_INTERNAL_ERROR,
 	BANKING_PERSISTENCE_SYNC_ERROR,
 	BANKING_REFRESH_CONTEXT_UNAVAILABLE,
 	BANKING_SELECTED_BANK_UNAVAILABLE,
-	BANKING_SERVICE_UNAVAILABLE,
 } from '../api/constants/banking-messages.constants';
 import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
@@ -168,7 +168,7 @@ export class BankingSyncService {
 		psu: EnableBankingPsuContext,
 		signal: AbortSignal,
 	): Promise<BankSyncRunResponse | null> {
-		if (!this.bankingIntegrationEnabled) throw new ServiceUnavailableException(BANKING_SERVICE_UNAVAILABLE);
+		if (!this.bankingIntegrationEnabled) throw new ServiceUnavailableException(BANKING_INTEGRATION_OFF);
 		const connection = await findOwnedConnection(this.bankConnectionRepository, accountId, connectionId);
 		if (connection.provider === BANK_CONNECTION_PROVIDERS.FILE) throw new FileConnectionNotSyncableException();
 		return this.runSynchronization(accountId, connectionId, psu, signal);
@@ -840,8 +840,7 @@ export class BankingSyncService {
 	): BankSyncRunResponse {
 		return {
 			id: run.id,
-			// Written only from BANK_SYNC_STATUSES.
-			status: run.status as BankSyncStatus,
+			status: run.status,
 			startedAt: run.startedAt.toISOString(),
 			finishedAt: run.finishedAt?.toISOString() ?? null,
 			requestedFrom: run.requestedFrom,

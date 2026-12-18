@@ -11,7 +11,7 @@ PostgreSQL is the record; BullMQ only schedules work.
 
 - A sync change to a hashed field sends a row back to `PENDING` unless it is `MANUAL`, keeping its category until the new one lands; a change to anything else keeps category and status. A row that stops being an own transfer goes back to `PENDING` with no category.
 
-- The worker claims a job's `PENDING`, `FAILED` and `SKIPPED` rows in one guarded update and every write is conditional on id, expected input hash and non-manual source, so a stale job cannot overwrite newer data.
+- The worker claims a job's `PENDING`, `FAILED` and `SKIPPED` rows in one guarded update and every write is conditional on id, input hash and non-manual source (claim time too, once claimed), so stale jobs overwrite nothing newer.
 - A row keeps its category, even one given for an older input, until a new one is applied: neither a claim nor a failed call clears it.
 - A stale `PROCESSING` claim counts as abandoned and can be claimed again (`src/app/modules/banking/categorization/category-fields.ts`). The worker renews the claims of the rows still waiting before every model call after the first, so a second worker never takes a long batch.
 - A database commit and a Redis enqueue are not atomic: the hourly sweep re-enqueues rows still waiting, including rows written without an enqueue.
@@ -25,11 +25,13 @@ PostgreSQL is the record; BullMQ only schedules work.
 
 The counterparty name comes only from the party the direction names, never from the opposite party, which may be the account holder (`banking-invariants.md`, provider field normalization). So debits without a named payee (fees, cash withdrawals) are keyed by their own bank text.
 
+A change to the key's output needs a migration that backfills stored keys, or old and new rows of one merchant stop matching.
+
 ## Pipeline order
 
 Read `CategorizationPipeline` before explaining a result.
 
-Own transfers and currency exchanges never reach the model, and `MANUAL` rows are never claimed or overwritten. Every other row goes to the model with its full sanitized input and the user's history, without fixed rules. An owner who turned AI categorization off (`accounts.aiCategorizationEnabled`) has no row sent: `CategorizationScheduler` marks rows still waiting `SKIPPED`, so those without a category stay uncategorized; a queued or retrying job checks the switch before each call. Turning it back on sends them at once, or at the hourly sweep. The column mapper and merchant logos ignore the switch, as the privacy notice says.
+Own transfers and currency exchanges never reach the model, and `MANUAL` rows are never claimed or overwritten. Every other row goes to the model with its full sanitized input and the user's history, without fixed rules. An owner who turned AI categorization off (`accounts.aiCategorizationEnabled`) has no row sent: `CategorizationScheduler` marks rows still waiting `SKIPPED`, so those without a category stay uncategorized; a queued or retrying job checks the switch before each call. Turning it back on sends them at once, or at the hourly sweep. A sync hands back every row it wrote, changed or not, so rows already `SKIPPED` are read separately and not written again. The hourly sweep takes `SKIPPED` rows of owners whose switch is on, because it can turn back on while a skip is still being written. The column mapper and merchant logos ignore the switch, as the privacy notice says.
 
 1. **Hints.** Every row carries `ownerBank`: its bank connection's name and country, never the holder's name. The user's `MANUAL` picks for the same `merchantKey`, one-offs included, are `previousManualCategories`; AI rows never are. Outgoing payments also get `sameAmountPayments` (below). `counterpartyHistory` lists the owner's recent earlier `COMPLETED` payments with the same counterparty; an IBAN the owner's rows show under several merchant names is a processor's and does not match. A merchant without categorized history gets `relatedMerchant`: the categories, per bank account, of the merchant whose name starts its own, possibly a different business. A failed lookup drops only its own hints.
 2. **One call per row group** (`CategorizationPipeline.groupRows`). A group never mixes accounts, even in a sweep's batch, so every call's usage record has one account.

@@ -23,7 +23,7 @@ import {TwoFactorService} from './two-factor.service';
 
 const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
 export {ACCOUNT_DELETED_EMAIL_SUBJECT};
-export const ACCOUNT_DELETED_MESSAGE = 'Account has been deleted.';
+export const ACCOUNT_DELETED_MESSAGE = 'Account deleted.';
 
 @Injectable()
 export class AccountDeletionService {

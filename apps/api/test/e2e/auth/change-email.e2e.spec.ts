@@ -161,7 +161,7 @@ describe('AuthController - Change email', () => {
 			const response = await requestChange(verifiedAgent, {newEmail, currentPassword: 'wrong-password'}).expect(
 				401,
 			);
-			expect(response.body.message).toBe(INVALID_PASSWORD);
+			expect(response.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
 
 			expect(await EmailUtils.findEmailByRecipient(newEmail, mailpitApiUrl)).toBeUndefined();
 			await verifiedAgent.get('/accounts/me').expect(200);

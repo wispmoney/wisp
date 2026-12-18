@@ -105,6 +105,7 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['patch', '/bank-transactions/bulk-left-out-of-totals'],
 	['patch', `/bank-transactions/${RESOURCE_ID}/left-out-of-totals`],
 	['patch', '/bank-transactions/bulk-tag'],
+	['post', `/bank-transactions/undo/${RESOURCE_ID}`],
 	['patch', `/bank-transactions/${RESOURCE_ID}/note`],
 	['put', `/bank-transactions/${RESOURCE_ID}/tags`],
 	['post', '/tags'],
@@ -133,11 +134,13 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['get', '/bank-imports'],
 	['delete', `/bank-imports/${RESOURCE_ID}`],
 	['get', `/bank-imports/${RESOURCE_ID}/doubtful-rows`],
+	['get', `/bank-imports/${RESOURCE_ID}/decided-rows`],
 	['post', `/bank-imports/${RESOURCE_ID}/doubtful-rows/${RESOURCE_ID}/resolve`],
 	['get', `/bank-imports/${RESOURCE_ID}/never-sent-rows`],
 	['post', `/bank-imports/${RESOURCE_ID}/never-sent-rows/add`],
 	['post', '/bank-imports/layout-proposals'],
 	['post', `/bank-imports/layout-proposals/${RESOURCE_ID}/confirm`],
+	['post', `/bank-imports/layout-proposals/${RESOURCE_ID}/correct`],
 	['post', `/bank-imports/layout-proposals/${RESOURCE_ID}/reject`],
 	['get', '/bank-imports/layouts'],
 	['get', `/bank-imports/layout-proposals/${RESOURCE_ID}/banks`],
@@ -254,7 +257,8 @@ describe('AuthGuard - protected routes', () => {
 			request(httpServer)[method](path).auth(unverifiedToken, {type: 'bearer'}),
 			method,
 		).expect(403);
-		if (method !== 'head') expect(response.body.message).toBe(EMAIL_NOT_VERIFIED);
+		if (method !== 'head')
+			expect(response.body).toMatchObject({code: 'email_not_verified', message: EMAIL_NOT_VERIFIED});
 		expect(response.headers['set-cookie']).toBeUndefined();
 	});
 
@@ -331,6 +335,7 @@ describe('AuthGuard - protected routes', () => {
 
 	it.each(VERIFIED_ROUTES)('%s %s rejects an unverified account with 403', async (method, path) => {
 		const response = await send(unverifiedAgent[method](path), method).expect(403);
-		if (method !== 'head') expect(response.body.message).toBe(EMAIL_NOT_VERIFIED);
+		if (method !== 'head')
+			expect(response.body).toMatchObject({code: 'email_not_verified', message: EMAIL_NOT_VERIFIED});
 	});
 });

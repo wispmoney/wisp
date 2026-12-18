@@ -1,9 +1,9 @@
 import {useIsMutating, useMutation, useQueryClient} from '@tanstack/react-query';
-import type {PasswordChangeRequest} from '@wisp/contracts';
+import {INVALID_PASSWORD_CODE, type PasswordChangeRequest} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, INVALID_PASSWORD_MESSAGE, api} from '@/utils/api';
+import {HttpError, api} from '@/utils/api';
 
 const CHANGE_PASSWORD_KEY = ['account', 'password'];
 
@@ -14,7 +14,7 @@ export const useChangePassword = () => {
   const {mutateAsync: changePassword} = useMutation<void, HttpError, PasswordChangeRequest>({
     mutationKey: CHANGE_PASSWORD_KEY,
     mutationFn: async (dto) => {
-      await api.post('/auth/change-password', dto, {expectUnauthorized: INVALID_PASSWORD_MESSAGE});
+      await api.post('/auth/change-password', dto, {expectUnauthorized: INVALID_PASSWORD_CODE});
     },
     onSuccess: () => {
       toast.success('Password changed.');

@@ -127,7 +127,7 @@ describe('AccountDeletionService', () => {
 		emailService.send.mockRejectedValue(new Error('queue down'));
 
 		await expect(service.deleteAccount(account.id, 'correct-password', undefined)).resolves.toEqual({
-			message: 'Account has been deleted.',
+			message: 'Account deleted.',
 		});
 	});
 });

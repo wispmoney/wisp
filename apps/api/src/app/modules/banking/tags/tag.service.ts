@@ -1,7 +1,10 @@
 import {BadRequestException, ConflictException, Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
+	type BreakdownInterval,
 	type PeriodSpendingQuery,
+	type Scopable,
+	type ScopedTagSpending,
 	type TagColor,
 	type Tag as TagResponse,
 	type TagSaveRequest,
@@ -22,6 +25,8 @@ import {
 } from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
+import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
+import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
 	SQL_BASE_AMOUNT,
@@ -30,8 +35,10 @@ import {
 } from '../services/bank-transaction-filters';
 import {type CoverageOwner, DataCoverageService} from '../services/data-coverage.service';
 import {ImportedRowRecordsRegistry} from '../services/imported-row-records';
+import {ReportScopeService} from '../services/report-scope.service';
 import {formatCents, periodStart} from '../summary/bank-transaction-summary';
-import {addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
+import {type Report, compareReportPeriod} from '../summary/report-scope';
+import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {Tag} from './tag.entity';
 
 @Injectable()
@@ -41,6 +48,7 @@ export class TagService {
 		@InjectRepository(BankTransaction) private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 		private readonly dataCoverageService: DataCoverageService,
+		private readonly reportScopeService: ReportScopeService,
 	) {}
 
 	/** The owner's tags by name, each with how many of the owner's transactions carry it. */
@@ -51,22 +59,58 @@ export class TagService {
 	/** Counted and compared like `BankTransactionSummaryService.getPeriodSpending`. */
 	async getSpending(
 		owner: ReportingOwner & CoverageOwner,
-		{interval, period, asOf}: PeriodSpendingQuery,
-	): Promise<TagSpending> {
+		query: PeriodSpendingQuery & {scope?: undefined},
+	): Promise<TagSpending>;
+	async getSpending(
+		owner: ReportingOwner & CoverageOwner,
+		query: Scopable<PeriodSpendingQuery>,
+	): Promise<TagSpending | ScopedTagSpending>;
+	async getSpending(
+		owner: ReportingOwner & CoverageOwner,
+		{scope, ...query}: Scopable<PeriodSpendingQuery>,
+	): Promise<TagSpending | ScopedTagSpending> {
+		const {interval, period, asOf} = query;
 		if (periodStart(period, interval) > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
-		const compared = comparePeriod(
-			{interval, period, asOf},
-			await this.dataCoverageService.findCoveredDays(owner, asOf),
+		if (!scope) {
+			const coveredDays = await this.dataCoverageService.findCoveredDays(owner, asOf);
+			return (await this.addUp(owner, {...comparePeriod(query, coveredDays), interval})).spending;
+		}
+
+		const report = await this.reportScopeService.scoped(owner, scope, asOf);
+		const {known, ...compared} = await compareReportPeriod(report, query, (periods) =>
+			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
 		);
-		const {start, end, through, periods} = compared;
+		const {spending, tags, current, earlier} = await this.addUp(
+			owner,
+			{...compared, interval},
+			report.bankAccountIds,
+		);
+		return {
+			...spending,
+			tagged: known ? spending.tagged : null,
+			unspentTags: tags.flatMap((tag) => {
+				const byPeriod = earlier.get(tag.id);
+				if (current.get(tag.id) || ![...(byPeriod?.values() ?? [])].some((cents) => cents > 0n)) return [];
+				return [{...toResponse(tag), ...compareSpending(0n, compared.periods, byPeriod)}];
+			}),
+			scope: report.describe({start: compared.start, end: compared.end}, compared.from),
+		};
+	}
+
+	private async addUp(
+		owner: ReportingOwner,
+		compared: ComparedPeriod & {interval: BreakdownInterval},
+		bankAccountIds?: Report['bankAccountIds'],
+	) {
+		const {interval, start, end, through, periods} = compared;
 		const [tags, rows, tagged, spentBefore] = await Promise.all([
 			this.tagRepository.find({where: {accountId: owner.id}}),
-			through ? this.findSpending(owner.id, compared.from, through) : [],
-			through ? this.findTaggedTotal(owner.id, start, through) : 0n,
-			this.findSpendingTags(owner.id, addDays(start, -1)),
+			through ? this.findSpending(owner.id, compared.from, through, bankAccountIds) : [],
+			through ? this.findTaggedTotal(owner.id, start, through, bankAccountIds) : 0n,
+			this.findSpendingTags(owner.id, addDays(start, -1), bankAccountIds),
 		]);
 		const {current, earlier} = addUpSpending(compared, rows);
-		return {
+		const spending: TagSpending = {
 			baseCurrency: totalsCurrency(owner),
 			interval,
 			start,
@@ -86,11 +130,17 @@ export class TagService {
 					...compareSpending(cents, periods, earlier.get(tag.id)),
 				})),
 		};
+		return {spending, tags, current, earlier};
 	}
 
 	/** Spending by tag and day, each amount rounded to minor units before summing, as the list's totals do. */
-	private async findSpending(accountId: Account['id'], from: string, to: string) {
-		const rows = await this.createTaggedSpendingQuery(accountId, {from, to})
+	private async findSpending(
+		accountId: Account['id'],
+		from: string,
+		to: string,
+		bankAccountIds: Report['bankAccountIds'],
+	) {
+		const rows = await this.createTaggedSpendingQuery(accountId, {from, to}, bankAccountIds)
 			.select('tagged."tagId"', 'key')
 			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
 			.addSelect(`COALESCE(SUM(ROUND(-${SQL_BASE_AMOUNT} * 100)), 0)::text`, 'spent')
@@ -101,8 +151,13 @@ export class TagService {
 	}
 
 	/** Spending with any tag; joining the tags would count a transaction once per tag. */
-	private async findTaggedTotal(accountId: Account['id'], from: string, to: string) {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
+	private async findTaggedTotal(
+		accountId: Account['id'],
+		from: string,
+		to: string,
+		bankAccountIds: Report['bankAccountIds'],
+	) {
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {date: {from, to}, cashFlows: ['SPENDING']});
 		const row = await query
 			.andWhere(
@@ -114,16 +169,20 @@ export class TagService {
 	}
 
 	/** The tags with spending up to and including `to`. */
-	private async findSpendingTags(accountId: Account['id'], to: string) {
-		const rows = await this.createTaggedSpendingQuery(accountId, {to})
+	private async findSpendingTags(accountId: Account['id'], to: string, bankAccountIds: Report['bankAccountIds']) {
+		const rows = await this.createTaggedSpendingQuery(accountId, {to}, bankAccountIds)
 			.select('tagged."tagId"', 'key')
 			.distinct()
 			.getRawMany<{key: string}>();
 		return new Set(rows.map(({key}) => key));
 	}
 
-	private createTaggedSpendingQuery(accountId: Account['id'], date: {from?: string; to: string}) {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId).innerJoin(
+	private createTaggedSpendingQuery(
+		accountId: Account['id'],
+		date: {from?: string; to: string},
+		bankAccountIds: Report['bankAccountIds'],
+	) {
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds).innerJoin(
 			'bank_transaction_tags',
 			'tagged',
 			'tagged."transactionId" = "transaction"."id"',
@@ -167,15 +226,15 @@ export class TagService {
 		if (id === intoId) throw new BadRequestException(TAG_MERGE_SAME);
 		return this.tagRepository.manager.transaction(async (manager) => {
 			await assertOwnedTags(manager, accountId, [id, intoId]);
-			// Transactions, then tags: the order a transaction's tag write takes them. A bulk add of the kept tag can
-			// still deadlock with this; Postgres aborts one and a retry works.
+			await lockOwnerCorrections(manager, accountId);
+			// Transactions, then tags: the order a transaction's tag write takes them.
 			const lockTagged = () =>
-				manager.query(
-					`SELECT 1 FROM "bank_transactions" WHERE "id" IN (
+				manager.query<Array<{id: string}>>(
+					`SELECT "id" FROM "bank_transactions" WHERE "id" IN (
 						SELECT tagged."transactionId" FROM "bank_transaction_tags" tagged
 						JOIN "tags" tag ON tag."id" = tagged."tagId"
 						WHERE tagged."tagId" = $2 AND tag."accountId" = $1
-					) ORDER BY "id" FOR UPDATE`,
+					) AND ${ownedBankAccountSql('$1')} ORDER BY "id" FOR UPDATE`,
 					[accountId, id],
 				);
 			await lockTagged();
@@ -184,15 +243,21 @@ export class TagService {
 				[accountId, id, intoId],
 			);
 			if (owned.length !== 2) throw new NotFoundException(TAG_NOT_FOUND);
-			// A bulk tag add that committed while this waited on the tags has rows the first lock didn't hold.
-			await lockTagged();
+			// An import that gave rows the tag while this waited on the tags has rows the first lock didn't hold.
+			const tagged = await lockTagged();
 			await manager.query(
 				`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 				SELECT tagged."transactionId", $3 FROM "bank_transaction_tags" tagged
 				JOIN "tags" tag ON tag."id" = tagged."tagId"
 				WHERE tagged."tagId" = $2 AND tag."accountId" = $1
+					AND ${ownedTransactionSql('$1', 'tagged."transactionId"')}
 				ON CONFLICT DO NOTHING`,
 				[accountId, id, intoId],
+			);
+			await leaveEditedRowsOutOfUndo(
+				manager,
+				accountId,
+				tagged.map((row) => row.id),
 			);
 			await this.importedRowRecords.records.replaceSavedTag(manager, accountId, id, intoId);
 			await manager.getRepository(Tag).delete({id, accountId});
@@ -203,8 +268,22 @@ export class TagService {
 
 	/** Deleting a tag takes it off every transaction that carries it. */
 	async delete(accountId: Account['id'], id: Tag['id']): Promise<void> {
-		const result = await this.tagRepository.delete({id, accountId});
-		if (!result.affected) throw new NotFoundException(TAG_NOT_FOUND);
+		await assertOwnedTags(this.tagRepository.manager, accountId, [id]);
+		await this.tagRepository.manager.transaction(async (manager) => {
+			await lockOwnerCorrections(manager, accountId);
+			const tagged = await manager.query<Array<{transactionId: string}>>(
+				`SELECT tagged."transactionId" FROM "bank_transaction_tags" tagged
+				WHERE tagged."tagId" = $2 AND ${ownedTransactionSql('$1', 'tagged."transactionId"')}`,
+				[accountId, id],
+			);
+			const result = await manager.getRepository(Tag).delete({id, accountId});
+			if (!result.affected) throw new NotFoundException(TAG_NOT_FOUND);
+			await leaveEditedRowsOutOfUndo(
+				manager,
+				accountId,
+				tagged.map((row) => row.transactionId),
+			);
+		});
 	}
 
 	/** Each transaction's tags by name; every id is the owner's row, which the caller has read already. */
@@ -226,6 +305,11 @@ export class TagService {
 		return tags;
 	}
 
+	/** Refuses (404) ids that are not all the owner's tags, for a caller about to take a shared lock. */
+	async assertOwned(accountId: Account['id'], ids: readonly string[]): Promise<void> {
+		await assertOwnedTags(this.tagRepository.manager, accountId, ids);
+	}
+
 	/** Gives the owner's row exactly these tags; a tag that is not the owner's refuses the request (404). */
 	async setTransactionTags(
 		manager: EntityManager,
@@ -234,6 +318,7 @@ export class TagService {
 		tagIds: readonly string[],
 	): Promise<void> {
 		const ids = [...new Set(tagIds)];
+		await lockOwnerCorrections(manager, accountId);
 		// Held until the caller commits, so a merge moving this row's tags waits or finishes first.
 		await manager.query(
 			`SELECT 1 FROM "bank_transactions" transaction
@@ -244,20 +329,27 @@ export class TagService {
 			[transactionId, accountId],
 		);
 		await assertOwnedTags(manager, accountId, ids);
-		await manager.query(
-			`DELETE FROM "bank_transaction_tags" WHERE "transactionId" = $1 AND NOT ("tagId" = ANY($2::uuid[]))`,
-			[transactionId, ids],
+		const [removed] = await manager.query<[unknown[], number]>(
+			`DELETE FROM "bank_transaction_tags" tagged USING "tags" tag
+			WHERE tag."id" = tagged."tagId" AND tag."accountId" = $3
+				AND tagged."transactionId" = $1 AND NOT (tagged."tagId" = ANY($2::uuid[]))
+				AND ${ownedTransactionSql('$3', 'tagged."transactionId"')}
+			RETURNING tagged."tagId"`,
+			[transactionId, ids, accountId],
 		);
-		await manager.query(
+		const added = await manager.query<unknown[]>(
 			`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
-			SELECT $1, tag_id FROM unnest($2::uuid[]) tag_id
-			ON CONFLICT DO NOTHING`,
-			[transactionId, ids],
+			SELECT $1, tag."id" FROM "tags" tag
+			WHERE tag."accountId" = $3 AND tag."id" = ANY($2::uuid[]) AND ${ownedTransactionSql('$3', '$1::uuid')}
+			ON CONFLICT DO NOTHING
+			RETURNING "tagId"`,
+			[transactionId, ids, accountId],
 		);
+		if (removed.length + added.length > 0) await leaveEditedRowsOutOfUndo(manager, accountId, [transactionId]);
 	}
 
 	/**
-	 * Adds the owner's tag to the owner's rows with these ids and returns how many it tagged, so a rerun tags none. A tag
+	 * Adds the owner's tag to the owner's rows with these ids and returns the ids it tagged, so a rerun tags none. A tag
 	 * that is not the owner's refuses the request (404).
 	 */
 	async tagTransactions(
@@ -265,10 +357,10 @@ export class TagService {
 		accountId: Account['id'],
 		transactionIds: readonly string[],
 		tagId: string,
-	): Promise<number> {
+	): Promise<string[]> {
 		await assertOwnedTags(manager, accountId, [tagId]);
 		// INSERT … RETURNING answers with the inserted rows alone.
-		const rows = await manager.query<unknown[]>(
+		const rows = await manager.query<Array<{transactionId: string}>>(
 			`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 			SELECT transaction."id", $2 FROM "bank_transactions" transaction
 			JOIN "bank_accounts" account ON account."id" = transaction."bankAccountId"
@@ -278,7 +370,7 @@ export class TagService {
 			RETURNING "transactionId"`,
 			[transactionIds, tagId, accountId],
 		);
-		return rows.length;
+		return rows.map(({transactionId}) => transactionId);
 	}
 }
 

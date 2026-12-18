@@ -58,7 +58,6 @@ function input(correlationId = 'transaction-1'): BankTransactionCategorizationIn
 	};
 }
 
-/** A call for one row, without a merchant search query (`plain`) or with one (`search`). */
 type CallKind = 'plain' | 'search';
 
 function categorizeOn(provider: ClaudeBankTransactionCategorizationProvider, kind: CallKind) {
@@ -69,7 +68,6 @@ function categorizeOn(provider: ClaudeBankTransactionCategorizationProvider, kin
 	);
 }
 
-/** How a call ended: a result, pending for a retry (the unavailable error), or failed (a retryable provider error). */
 async function outcomeOf(
 	provider: ClaudeBankTransactionCategorizationProvider,
 	kind: CallKind,
@@ -122,7 +120,6 @@ function classification(overrides: Record<string, unknown> = {}) {
 	};
 }
 
-/** The categorizing call's reply: the answer as the input of its one StructuredOutput tool call. */
 function response(classifications: unknown[], {lookUpMerchant = false} = {}) {
 	return {
 		stop_reason: 'tool_use',
@@ -135,7 +132,6 @@ function structuredOutput(input: unknown, name = 'StructuredOutput') {
 	return {type: 'tool_use', id: 'toolu_synthetic', name, input};
 }
 
-/** The tool the categorizing request offers, and only it: no server tool, an auto choice, one call. */
 const STRUCTURED_OUTPUT_REQUEST = {
 	tools: [
 		{name: 'StructuredOutput', description: expect.stringContaining('exactly once'), input_schema: contract.schema},
@@ -149,7 +145,6 @@ const SEARCH_RESULTS = [
 	{title: 'Example Cafe menu', hostname: 'cafe.example.test', snippet: 'Coffee, tea and cake.'},
 ];
 
-/** A categorizing reply that ran one web search with `query`, which a request without a server tool must never produce. */
 function searchedResponse(query: string) {
 	return {
 		stop_reason: 'tool_use',
@@ -169,7 +164,6 @@ function searchedResponse(query: string) {
 	};
 }
 
-/** The error the SDK throws for an HTTP error reply, with the body Anthropic sends. */
 function apiError(status: number, type: string, message: string) {
 	return {status, type, message: `${status} ${message}`, error: {type: 'error', error: {type, message}}};
 }
@@ -227,12 +221,10 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			thinking: {type: 'adaptive'},
 			...STRUCTURED_OUTPUT_REQUEST,
 		});
-		// The answer comes back through the tool, not a strict json_schema format.
 		expect(request.output_config).toEqual({effort});
 		expect(request.tools[0].input_schema.properties.classifications.items.properties.category.enum).toEqual(
 			BANK_TRANSACTION_CATEGORIES,
 		);
-		// Tools, instructions and categories form the cached prefix; the breakpoint sits on its last system block.
 		expect(request.system).toEqual([
 			{type: 'text', text: contract.instructions},
 			{type: 'text', text: expect.any(String), cache_control: {type: 'ephemeral'}},
@@ -295,7 +287,6 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			const [[first], [second]] = create.mock.calls;
 			expect(JSON.stringify([second.tools, second.system])).toBe(JSON.stringify([first.tools, first.system]));
 			expect(second.messages).not.toEqual(first.messages);
-			// One line per call with counts only: the second call reads the prefix the first one wrote.
 			const lines = log.mock.calls.map(([message]) => String(message));
 			expect(lines).toEqual([
 				expect.stringMatching(
@@ -318,7 +309,6 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('keeps the contract input schemas equal to the app input schema', () => {
-		// Regenerate with `npm run contract:input`.
 		expect(contract.input).toEqual(toInputContract().input);
 	});
 
@@ -413,7 +403,6 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				},
 			},
 		]);
-		// The search API receives the code-built query and the owner's bank country, nothing else.
 		expect(search.mock.calls).toEqual([[SEARCH_QUERY, 'NL']]);
 		expect(create).toHaveBeenCalledTimes(2);
 		const [[first], [second]] = create.mock.calls;
@@ -423,7 +412,6 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			transactions: [{...transaction, correlationId: '0'}],
 			merchantSearch: {query: SEARCH_QUERY, results: SEARCH_RESULTS},
 		});
-		// A change to the prompt, tools or messages these requests send, or to the input schema, changes the hash: bump the prompt version with it.
 		const promptRequestFields = create.mock.calls.map(([{system, tools, tool_choice, messages}]) => ({
 			system,
 			tools,
@@ -837,7 +825,6 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 					correlationId: 'a',
 					kind: 'BUSINESS',
 					brand: 'Example Shop',
-					// A business without a company sells under its own brand.
 					company: 'Example Shop',
 					domain: 'shop.example.test',
 					domainConfident: true,
@@ -855,7 +842,6 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 					correlationId: 'd',
 					kind: 'PAYMENT_SERVICE',
 					brand: 'Example Pay',
-					// Money a payment service moved never groups under another business.
 					company: 'Example Pay',
 					domain: 'pay.example.test',
 					domainConfident: false,

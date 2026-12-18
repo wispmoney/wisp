@@ -1,9 +1,11 @@
-import {Injectable, NotFoundException, UnauthorizedException} from '@nestjs/common';
+import {Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
+import {INVALID_PASSWORD_CODE} from '@wisp/contracts';
 import argon2 from 'argon2';
 import {QueryFailedError, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {codedException} from '@core/errors/coded-exception';
 import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
 
 import {Account} from './account.entity';
@@ -80,7 +82,7 @@ export class AccountService {
 	/** Confirms a signed-in account's password; a wrong one is a 401 that names it, unlike a missing session. */
 	async verifyPassword(hash: Account['password'], password: Account['password']) {
 		if (!(await this.isPasswordValid(hash, password))) {
-			throw new UnauthorizedException(INVALID_PASSWORD);
+			throw codedException(401, INVALID_PASSWORD_CODE, INVALID_PASSWORD);
 		}
 	}
 

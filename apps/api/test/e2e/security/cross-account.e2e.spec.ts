@@ -74,6 +74,8 @@ const OWNED_ROWS: Record<string, string> = {
 	ai_usage_records: 't."accountId" = $1',
 	tags: 't."accountId" = $1',
 	bank_transaction_tags: 't."tagId" IN (SELECT id FROM tags WHERE "accountId" = $1)',
+	correction_undos: 't."accountId" = $1',
+	correction_undo_rows: 't."undoId" IN (SELECT id FROM correction_undos WHERE "accountId" = $1)',
 	data_exports: 't."accountId" = $1',
 };
 /**
@@ -344,6 +346,14 @@ describe('Cross-account access', () => {
 			.send({note: `${label} example note about the gym`})
 			.expect(200);
 
+		// A correction the owner can undo.
+		const undoId: string = (
+			await agent
+				.patch('/bank-transactions/bulk-left-out-of-totals')
+				.send({transactionIds: [transaction.id], leftOutOfTotals: true})
+				.expect(200)
+		).body.undoId;
+
 		// The gym's merchant with a logo of its own domain.
 		await settle();
 		const merchantGroupId: string = (await agent.get('/merchants').expect(200)).body.merchants.find(
@@ -394,6 +404,7 @@ describe('Cross-account access', () => {
 			merchantGroupId,
 			seriesKey,
 			tagId,
+			undoId,
 			exportId,
 			logoPath: `/merchant-logos/${logo.id}/${logo.version}`,
 		};

@@ -76,7 +76,7 @@ describe('AuthService.logOut', () => {
 		expect(settled).toBe(false);
 
 		finish();
-		await expect(logout).resolves.toEqual({message: 'User logged out.'});
+		await expect(logout).resolves.toEqual({message: 'Logged out.'});
 	});
 
 	it('fails when the session store cannot end the session', async () => {

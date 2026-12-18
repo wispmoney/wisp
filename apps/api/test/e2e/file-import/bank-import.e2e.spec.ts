@@ -4,6 +4,7 @@ import type {
 	BankAccount as BankAccountResponse,
 	BankBalanceTrend,
 	BankConnection as BankConnectionResponse,
+	BankImportDecidedRow,
 	BankImportList,
 	BankImportNeverSentRow,
 	BankImportSummary,
@@ -2474,6 +2475,8 @@ describe('Bank imports', () => {
 			.field('bankAccountId', synced.id)
 			.field('accountChoices', JSON.stringify({'Revolut:EUR': synced.id}))
 			.expect(400);
+		const corrected = await drop(agent, [statement]).field('mapping', '{}').expect(400);
+		expect(corrected.body).toMatchObject({message: 'Unexpected field.'});
 		await expectNothingWritten();
 
 		const syncedRowsBefore = await transactions.find({where: {bankAccountId: synced.id}, order: {id: 'ASC'}});
@@ -2961,6 +2964,48 @@ describe('Bank imports', () => {
 		expect(afterNewDespiteNearby.body).toMatchObject({rowsAdded: 4, rowsAlreadyPresent: 5, rowsDoubtful: 0});
 		await resolve(asNew.id, {decision: 'new'}).expect(409);
 		await agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(200, []);
+		// Reopened, the import lists each answer with the transaction it added or named.
+		const addedBy = (reference: string) =>
+			transactions.findOneByOrFail({importId: imported.body.id, entryReference: reference});
+		const shown = (transaction: BankTransaction) => ({
+			id: transaction.id,
+			transactionDate: transaction.transactionDate,
+			bookingDate: transaction.bookingDate,
+			valueDate: transaction.valueDate,
+			amount: transaction.amount,
+			currency: transaction.currency,
+			displayDescription: transaction.displayDescription,
+			counterpartyName: transaction.counterpartyName,
+		});
+		const decided = (await agent.get(`/bank-imports/${imported.body.id}/decided-rows`).expect(200))
+			.body as BankImportDecidedRow[];
+		expect(
+			[...decided].sort((left, right) =>
+				(left.row.bankReference ?? '').localeCompare(right.row.bankReference ?? ''),
+			),
+		).toEqual([
+			{
+				id: asNew.id,
+				bankAccountId: account.id,
+				row: expect.objectContaining({amount: '-11.00', bankReference: 'FILE-REF-6'}),
+				decision: 'new',
+				transaction: shown(await addedBy('FILE-REF-6')),
+			},
+			{
+				id: asDuplicate.id,
+				bankAccountId: account.id,
+				row: expect.objectContaining({amount: '-13.00', bankReference: 'FILE-REF-7'}),
+				decision: 'duplicate',
+				transaction: candidate(doubtfulCandidates[3]),
+			},
+			{
+				id: asNewDespiteNearby.id,
+				bankAccountId: account.id,
+				row: expect.objectContaining({amount: '-17.00', bankReference: 'FILE-REF-8'}),
+				decision: 'new',
+				transaction: shown(await addedBy('FILE-REF-8')),
+			},
+		] satisfies BankImportDecidedRow[]);
 		expect(
 			(await transactions.find({where: {importId: imported.body.id}}))
 				.map(({entryReference}) => entryReference)
@@ -3304,6 +3349,7 @@ describe('Bank imports', () => {
 		}>;
 
 		await other.agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(404);
+		await other.agent.get(`/bank-imports/${imported.body.id}/decided-rows`).expect(404);
 		await other.agent
 			.post(`/bank-imports/${imported.body.id}/doubtful-rows/${row.id}/resolve`)
 			.set('Origin', ORIGIN)
@@ -4603,7 +4649,7 @@ describe('Bank imports', () => {
 			code: 'legacy_xls_not_supported',
 			file: 1,
 			message:
-				"Old Excel files (.xls) can't be read. Download the statement again as CAMT.053, MT940, CSV or Excel (.xlsx).",
+				"Wisp can't read old Office files such as .xls and .doc. Download the statement again as CAMT.053, MT940, CSV or an Excel .xlsx file.",
 		},
 		{
 			name: 'a PDF statement',
@@ -4612,7 +4658,7 @@ describe('Bank imports', () => {
 			code: 'pdf_not_supported',
 			file: 2,
 			message:
-				"PDF statements can't be read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx).",
+				"Wisp can't read PDF files yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
 		},
 		{
 			name: "a file with a bank's CSV header whose dates are written another way",
