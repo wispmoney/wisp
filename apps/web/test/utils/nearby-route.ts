@@ -1,9 +1,5 @@
 import type {BankTransaction} from '@wisp/contracts';
 
-/**
- * The page a date-bounded list request answers from `rows`, as the API does: up to a day newest first, from a day
- * oldest first, both ends included, with `total` counting every row in range.
- */
 export function datedPage(rows: BankTransaction[], params: URLSearchParams) {
   const to = params.get('filter[date][to]');
   const from = params.get('filter[date][from]');

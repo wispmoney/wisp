@@ -26,7 +26,6 @@ async function signInAs(page: Page, isEmailVerified: boolean) {
 async function expectFocusOutline(mark: Locator) {
   await expect(mark).toHaveCSS('outline-style', 'solid');
   await expect(mark).toHaveCSS('outline-width', '2px');
-  // Polled: the slot's colour transition eases the outline in.
   await expect
     .poll(() =>
       mark.evaluate((element) => {

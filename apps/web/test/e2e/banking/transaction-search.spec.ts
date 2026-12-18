@@ -30,7 +30,6 @@ test('searches with a long description and restores it from the URL', async ({pa
   await expect(page.getByText(`Nothing matches "${description.slice(0, 40)}…".`)).toBeVisible();
   await expectNoHorizontalOverflow(page);
   expect(new URL(page.url()).searchParams.get('search')).toBe(description);
-  // The list loads more in place, so an older link's page is dropped.
   expect(new URL(page.url()).searchParams.has('pageIndex')).toBe(false);
 
   await page.reload();

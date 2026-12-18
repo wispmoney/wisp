@@ -18,16 +18,11 @@ import {signInAsOperator} from '../../utils/operator';
 type Visitor = 'signed out' | 'seeded owner' | 'recurring owner' | 'unverified' | 'operator';
 
 type PageScan = {
-  /** The route's full path as the router lists it. */
   route: string;
   visitor: Visitor;
-  /** The address to open, when it differs from the route: real seeded values for its parameters. */
   open?: string | ((page: Page) => Promise<string>);
-  /** A width at which the route shows its own page rather than moving to another. */
   width?: number;
-  /** Mocks for what the seed can't hold. */
   mock?: (page: Page) => Promise<unknown>;
-  /** Content shown only once the page's data has loaded, so a pending, failed or empty read can't be scanned. */
   ready?: (page: Page) => Locator | Locator[];
 };
 
@@ -68,7 +63,6 @@ const PAGES: PageScan[] = [
     ready: (page) => page.getByRole('button', {name: /^Daily spending/}),
   },
   {
-    // An account's link opens it in the panel beside Accounts.
     route: '/accounts/$accountId',
     visitor: 'seeded owner',
     open: firstAccountPage,
@@ -206,7 +200,6 @@ async function firstAccountPage(page: Page) {
   return `/accounts/${connection.bankAccounts[0].id}`;
 }
 
-// Git ignores the route tree; the web server's `npm run build` generates it before any spec runs.
 function routerPaths() {
   const tree = readFileSync(`${import.meta.dirname}/../../../src/routeTree.gen.ts`, 'utf8');
   const block = /export interface FileRoutesByFullPath \{([^}]*)\}/.exec(tree);
@@ -236,14 +229,12 @@ for (const {route, visitor, open, width, mock, ready} of PAGES) {
     });
 
     test('has no serious or critical accessibility findings', async ({page}) => {
-      // The seeded owner's months stay inside the default periods and the monthly bars.
       if (visitor === 'seeded owner') await page.clock.setFixedTime(SEEDED_TRANSACTION_YEAR_NOW);
       await mock?.(page);
       const url =
         typeof open === 'function' ? await open(page) : (open ?? withoutTrailingSlash(route));
       await page.goto(url);
 
-      // A redirect to another page, such as the login page, would scan that page instead.
       await expect(page).toHaveURL(
         (address) =>
           withoutTrailingSlash(address.pathname) ===

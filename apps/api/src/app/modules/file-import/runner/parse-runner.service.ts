@@ -32,7 +32,6 @@ export class ParseRunnerService {
 	}
 
 	private async inSlot<T>(run: () => Promise<T>): Promise<T> {
-		// A finishing parse hands its slot straight to the next waiter, so no newcomer can take it in between.
 		if (this.active >= MAX_CONCURRENT_PARSES) await new Promise<void>((resolve) => this.waiting.push(resolve));
 		else this.active++;
 		try {

@@ -74,7 +74,6 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.reload();
     await expect(needRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
 
-    // What another tab's Close does to this one: it saves the dismissal, and this tab hears of it.
     await page.evaluate(() => {
       localStorage.setItem('wisp-install-card-dismissed', '1');
       window.dispatchEvent(
@@ -110,7 +109,7 @@ test.describe('Installing Wisp on Android', () => {
   });
 
   test("Add opens Chrome's own install prompt, once the browser offers one", async ({page}) => {
-    // Chrome's install event, as it fires shortly after the page loads; `prompt` records that it was opened.
+    // Chrome's install event, as it fires shortly after the page loads.
     await page.addInitScript(() => {
       const prompts: string[] = [];
       (window as unknown as {installPrompts: string[]}).installPrompts = prompts;

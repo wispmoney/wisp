@@ -59,7 +59,6 @@ for (const width of [1280, 390]) {
             .getByRole('navigation', {name: 'Wisp pages'})
             .getByRole('link', {name: 'Privacy notice'}),
         ).toHaveAttribute('aria-current', 'page');
-        // The contents list sits beside the text on a wide screen and folds open on a phone.
         if (width < 1024) await page.locator('summary', {hasText: 'On this page'}).click();
         await page
           .getByRole('link', {name: 'How long data stays', exact: true})

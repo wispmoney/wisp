@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
 import {RuleTester} from 'eslint';

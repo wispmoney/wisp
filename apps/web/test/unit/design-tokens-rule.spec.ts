@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
 import {ESLint, Linter, RuleTester} from 'eslint';
@@ -6,7 +5,6 @@ import {fileURLToPath} from 'node:url';
 
 import design from '../../eslint-rules/design.js';
 
-// Each RuleTester case becomes its own Playwright test.
 RuleTester.describe = (name: string, body: () => void) => test.describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
 RuleTester.itOnly = (name: string, body: () => void) => test.only(name, body);
@@ -212,7 +210,6 @@ ruleTester.run('design/bans', design.rules.bans, {
   ],
 });
 
-// Exception comments name the real design/tokens, so this suite loads the plugin they refer to.
 const exceptionTester = new RuleTester({
   languageOptions: {parser: tsParser},
   plugins: {design},

@@ -67,7 +67,7 @@
     },
     {
       "pattern": "apps/web/docs/env-boundaries.md",
-      "words": 975
+      "words": 983
     },
     {
       "pattern": "apps/web/docs/e2e-helpers.md",
@@ -143,7 +143,7 @@
     },
     {
       "pattern": "apps/api/docs/file-import.md",
-      "words": 2240
+      "words": 2414
     },
     {
       "pattern": "packages/contracts/README.md",
@@ -151,7 +151,7 @@
     },
     {
       "pattern": "docs/ci-and-images.md",
-      "words": 1560
+      "words": 1578
     },
     {
       "pattern": "docs/new-host.md",
@@ -169,7 +169,7 @@
   "defaultBudget": 2500,
   "overrides": {
     "apps/api/docs/banking-invariants.md": {
-      "words": 4109,
+      "words": 4149,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
     }
   },

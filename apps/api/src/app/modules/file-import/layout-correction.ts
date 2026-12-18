@@ -180,7 +180,6 @@ export function correctLayout(
 			...(balanceColumn === undefined ? {} : {balance: {column: balanceColumn, when: correction.balance}}),
 			...optional('accountIban', account),
 			...(correction.accountLine === null ? {} : {accountIbanLine: correction.accountLine - 1}),
-			// A column naming the account without an IBAN still keeps a later file to one account.
 			...(account === undefined && correction.accountLine === null
 				? optional('oneAccountColumn', oneAccountColumn)
 				: {}),
