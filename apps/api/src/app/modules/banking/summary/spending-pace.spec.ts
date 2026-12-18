@@ -1,5 +1,12 @@
 import {calendarGrid} from './calendar';
-import {type DailyCents, type HomePaceInput, buildHomePace, buildSpendingPace, usualPaceMonths} from './spending-pace';
+import {
+	type DailyCents,
+	type HomePaceInput,
+	buildHomePace,
+	buildSpendingPace,
+	comparedPaces,
+	usualPaceMonths,
+} from './spending-pace';
 
 const cents = (entries: Record<number, number>) =>
 	new Map(Object.entries(entries).map(([day, value]) => [Number(day), BigInt(value)]));
@@ -219,5 +226,39 @@ describe('usual pace', () => {
 		expect(pace.daily).toHaveLength(7);
 		expect(pace.daily.at(-1)).toEqual({day: 7, spending: '0.00', cumulative: '7.00'});
 		expect(pace.uncovered).toEqual([{from: 5, to: 7}]);
+	});
+});
+
+describe('compared paces', () => {
+	it('adds up the month before and the month a year earlier day by day, holding a shorter one at its last total', () => {
+		const {previous, lastYear} = comparedPaces(
+			{grid: calendarGrid('month'), start: '2026-03-01', throughDay: 3},
+			{previous: '2026-02-01', lastYear: '2025-03-01'},
+			new Map([
+				['2026-02-01', cents({3: 500, 28: 700})],
+				['2025-03-01', cents({1: 100, 31: 900})],
+			]),
+		);
+
+		expect(previous).toMatchObject({start: '2026-02-01', end: '2026-02-28', byThrough: '5.00', total: '12.00'});
+		expect(previous!.daily).toHaveLength(31);
+		expect(previous!.daily.slice(1, 3)).toEqual([
+			{day: 2, cumulative: '0.00'},
+			{day: 3, cumulative: '5.00'},
+		]);
+		expect(previous!.daily.at(-1)).toEqual({day: 31, cumulative: '12.00'});
+		expect(lastYear).toMatchObject({start: '2025-03-01', end: '2025-03-31', byThrough: '1.00', total: '10.00'});
+		expect(lastYear!.daily[0]).toEqual({day: 1, cumulative: '1.00'});
+		expect(lastYear!.daily.at(-2)).toEqual({day: 30, cumulative: '1.00'});
+	});
+
+	it('compares with nothing for a period without a complete one', () => {
+		expect(
+			comparedPaces(
+				{grid: calendarGrid('week'), start: '2026-10-12', throughDay: 0},
+				{previous: null, lastYear: null},
+				new Map(),
+			),
+		).toEqual({previous: null, lastYear: null});
 	});
 });

@@ -176,12 +176,12 @@ export class MerchantSpendingService {
 			findFirstTransactionDate(this.bankTransactionRepository, accountId),
 		]);
 		if (!exists) throw new NotFoundException(MERCHANT_NOT_FOUND);
-		const findTotals = async (days: DateRange, report?: Pick<Report, 'bankAccountIds' | 'calendar'>) => {
-			const totalsQuery = createOwnerScopedQuery(
-				this.bankTransactionRepository,
-				accountId,
-				report?.bankAccountIds,
-			);
+		const findTotals = async (
+			days: DateRange,
+			report?: Pick<Report, 'bankAccountIds' | 'calendar'>,
+			repository = this.bankTransactionRepository,
+		) => {
+			const totalsQuery = createOwnerScopedQuery(repository, accountId, report?.bankAccountIds);
 			applyBankTransactionFilters(totalsQuery, {date: days, merchantGroup: groupId});
 			const rows = await selectPeriodStart(totalsQuery, interval, report?.calendar ?? CALENDAR_MONTHS)
 				.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
@@ -211,14 +211,20 @@ export class MerchantSpendingService {
 		const firstDay = first ?? starts[0];
 		const description = report.describe({start: firstDay, end: to});
 		const windows = windowsFrom(periodWindows(interval, starts, to, asOf, starts[0], calendar), firstDay);
-		const [totals, stored] = await Promise.all([
-			findTotals({from: firstDay, to: description.through ?? addDays(firstDay, -1)}, report),
-			this.reportScopeService.findStoredPeriods(
-				accountId,
-				report,
-				windows.map((window) => ({from: window.from, to: window.end})),
-			),
-		]);
+		const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
+		const {totals, stored} = await this.bankTransactionRepository.manager.transaction(
+			'REPEATABLE READ',
+			async (manager) => {
+				const totals = await findTotals(days, report, manager.getRepository(BankTransaction));
+				const stored = await this.reportScopeService.findStoredPeriods(
+					accountId,
+					report,
+					windows.map((window) => ({from: window.from, to: window.end})),
+					manager,
+				);
+				return {totals, stored};
+			},
+		);
 		return {
 			baseCurrency,
 			interval,

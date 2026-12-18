@@ -139,6 +139,40 @@ export async function usualPeriodStarts(
 	return averagedPeriods(report, grid, needed, uncovered.length > 0 ? await findStored(uncovered) : new Set());
 }
 
+export type ComparedStarts = {previous: string | null; lastYear: string | null};
+
+export async function comparedPeriodStarts(
+	report: Report,
+	grid: PeriodGrid,
+	start: string,
+	findStored: FindStoredPeriods,
+): Promise<ComparedStarts> {
+	const {comparableDays} = countPeriod(report, grid, start);
+	const complete = (earlier: string | null) =>
+		earlier !== null && comparableDays.some(({from, to}) => from <= earlier && periodEndIn(grid, earlier) <= to)
+			? earlier
+			: null;
+	const starts = {
+		previous: complete(previousPeriodStart(start, grid)),
+		lastYear: complete(lastYearStart(start, grid)),
+	};
+	const uncovered = [starts.previous, starts.lastYear]
+		.filter((earlier): earlier is string => earlier !== null && !countPeriod(report, grid, earlier).covered)
+		.map((from) => ({from, to: periodEndIn(grid, from)}));
+	return knownComparedStarts(report, grid, starts, uncovered.length > 0 ? await findStored(uncovered) : new Set());
+}
+
+export function knownComparedStarts(
+	report: Report,
+	grid: PeriodGrid,
+	starts: ComparedStarts,
+	stored: ReadonlySet<string>,
+): ComparedStarts {
+	const known = (earlier: string | null) =>
+		earlier !== null && isKnown(countPeriod(report, grid, earlier), stored.has(earlier)) ? earlier : null;
+	return {previous: known(starts.previous), lastYear: known(starts.lastYear)};
+}
+
 export function averagedPeriods(
 	report: Report,
 	grid: PeriodGrid,

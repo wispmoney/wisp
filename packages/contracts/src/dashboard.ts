@@ -505,11 +505,35 @@ export type ScopedPeriod = {interval: PeriodInterval; start: string; end: string
  * baseline is the newest complete periods of its kind before it (`USUAL_PERIODS`), and for a custom range the range as
  * long just before it, when complete. Spending pace and stands out compare with the same periods.
  */
+/**
+ * An earlier period a scoped period is compared with, its spending added up day by day. Each day of this period is
+ * matched with as many days into it (in a year, the same date); a shorter one holds its last total.
+ */
+export type ComparedPace = {
+	start: string;
+	end: string;
+	/** Every day of this period. */
+	daily: Array<{day: number; cumulative: string}>;
+	/** Its spending through the same day as this period's last counted day. */
+	byThrough: string;
+	/** Its spending over the whole period. */
+	total: string;
+};
+
+/**
+ * The single earlier periods a scoped period is compared with besides its usual, each null unless complete and known:
+ * the one before (for a custom range, the range as long just before it), and for a month or quarter the same one a year
+ * earlier.
+ */
+export type PeriodComparisons = {previous: ComparedPace | null; lastYear: ComparedPace | null};
+
 export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals' | 'baseline'> &
 	ScopedPeriod & {
 		totals: Unknown<BankTransactionSummary['totals']>;
 		/** `months` lists the usual months of a month only; `periods` the first days of the usual periods of any kind. */
 		baseline: BankTransactionSummary['baseline'] & {periods: string[]};
+		/** Both null when the period is unknown. */
+		comparisons: PeriodComparisons;
 		scope: ReportScope;
 	};
 
@@ -525,6 +549,7 @@ export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income' | 'usu
 		excluded: {missingBaseAmount: number};
 		/** As in the scoped summary's `baseline`: `months` for a month only, `periods` for any kind. */
 		usual: (UsualPace & {periods: string[]}) | null;
+		comparisons: PeriodComparisons;
 		scope: ReportScope;
 	};
 

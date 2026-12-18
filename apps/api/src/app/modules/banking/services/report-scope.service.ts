@@ -1,6 +1,6 @@
 import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
 import type {DateRange, ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
-import {DataSource} from 'typeorm';
+import {DataSource, EntityManager} from 'typeorm';
 
 import type {Account} from '@modules/account/account.entity';
 
@@ -18,9 +18,11 @@ import {
 	periodGrid,
 } from '../summary/calendar';
 import {
+	type ComparedStarts,
 	type Report,
 	type ScopedReport,
 	commonDayReport,
+	comparedPeriodStarts,
 	ownerWideReport,
 	usualPeriodStarts,
 } from '../summary/report-scope';
@@ -106,12 +108,19 @@ export class ReportScopeService {
 		return usualPeriodStarts(report, grid, start, (periods) => this.findStoredPeriods(accountId, report, periods));
 	}
 
+	findComparedPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string): Promise<ComparedStarts> {
+		return comparedPeriodStarts(report, grid, start, (periods) =>
+			this.findStoredPeriods(accountId, report, periods),
+		);
+	}
+
 	async findStoredPeriods(
 		accountId: string,
 		report: Pick<Report, 'bankAccountIds'>,
 		periods: readonly DateRange[],
+		manager: EntityManager = this.dataSource.manager,
 	): Promise<Set<string>> {
-		const rows = await this.dataSource.manager.query<Array<{from: string}>>(
+		const rows = await manager.query<Array<{from: string}>>(
 			`SELECT to_char(period."from", 'YYYY-MM-DD') AS "from" FROM unnest($3::date[], $4::date[]) period("from", "to")
 			WHERE EXISTS (
 				SELECT 1 FROM "bank_transactions" "transaction"

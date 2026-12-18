@@ -9,6 +9,7 @@ import type {
 	ScopedBankTransactionCashFlow,
 	ScopedBankTransactionSummary,
 	ScopedBankTransactionsResponse,
+	ScopedMerchantGroupPeriods,
 	ScopedMerchantRanking,
 	ScopedOneOffPurchases,
 	ScopedPeriodSpending,
@@ -20,6 +21,7 @@ import type {
 	ScopedTagSpending,
 	Tag,
 } from '@wisp/contracts';
+import {createHash} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
@@ -54,6 +56,7 @@ const NO_TOTALS = {spending: null, income: null, net: null, ownTransfers: null};
 
 type AccountName = 'current' | 'late' | 'stale' | 'new' | 'gapped' | 'hidden';
 
+const md5 = (value: string) => createHash('md5').update(value).digest('hex');
 const merchant = (name: string) => ({description: name, merchantKey: `EXPENSE:${name.toLowerCase()}`});
 const cents = (amount: string) => Math.round(Number(amount) * 100);
 const euros = (value: number) => (value / 100).toFixed(2);
@@ -1060,6 +1063,38 @@ describe('Report scope', () => {
 		},
 	);
 
+	it('totals a merchant’s history from one reading when its only payment in a period is deleted during the request', async () => {
+		const {agent: person, connection, bankAccount: stopped} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(
+			{id: stopped.id},
+			{syncCoveredFrom: '2026-06-20', transactionsFetchedThrough: '2026-06-25'},
+		);
+		const started = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
+		const [only] = await fixtures.createTransactions(stopped, [
+			bookedRow('2026-07-05', '-10.00', merchant('Example Market')),
+		]);
+		await fixtures.createTransactions(started, [bookedRow('2026-09-01', '-6.00', merchant('Example Market'))]);
+		const service = app.get(ReportScopeService);
+		const findStoredPeriods = service.findStoredPeriods.bind(service);
+		const stored = jest.spyOn(service, 'findStoredPeriods').mockImplementation(async (...args) => {
+			await fixtures.transactions.delete(only.id);
+			return findStoredPeriods(...args);
+		});
+
+		try {
+			const history = await get<ScopedMerchantGroupPeriods>(
+				`/merchants/k_${md5('example market')}/periods`,
+				{interval: 'month', from: '2026-07-01', to: '2026-07-31', asOf: AS_OF, ...scopeOf()},
+				person,
+			);
+			expect(history.periods).toEqual([
+				{start: '2026-07-01', end: '2026-07-31', complete: true, spent: '10.00', received: '0.00', count: 1},
+			]);
+		} finally {
+			stored.mockRestore();
+		}
+	});
+
 	it('answers every requested period for an account with coverage and no transactions', async () => {
 		const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update(
@@ -1114,6 +1149,10 @@ describe('Report scope', () => {
 			['balance trend', `${BALANCE_TREND}?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
 			['period spending', `${PERIOD_SPENDING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
 			['merchant ranking', `${RANKING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+			[
+				'merchant history',
+				`/merchants/k_${md5('example market')}/periods?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`,
+			],
 			['tag spending', `${TAG_SPENDING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
 			['stands out', `${STANDS_OUT}?asOf=${AS_OF}`],
 			['one-off purchases', `${ONE_OFFS}?interval=month&period=2026-10-01&asOf=${AS_OF}`],

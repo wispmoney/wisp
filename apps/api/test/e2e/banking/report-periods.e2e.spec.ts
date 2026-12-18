@@ -2,6 +2,7 @@ import {INestApplication} from '@nestjs/common';
 import type {
 	BankTransaction,
 	BankTransactionCashFlow,
+	BankTransactionSummary,
 	MerchantGroupPeriods,
 	ReportScope,
 	ScopedBankBalanceTrend,
@@ -16,6 +17,7 @@ import type {
 	ScopedSpendingPace,
 	ScopedStandsOut,
 	ScopedTagSpending,
+	SpendingPace,
 	Tag,
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
@@ -447,6 +449,38 @@ describe('Report periods', () => {
 		]);
 	});
 
+	it('answers the summary and pace without a scope with their own fields only', async () => {
+		const summary = await get<BankTransactionSummary>(`${LIST}/summary`, {month: '2026-10', asOf: AS_OF});
+		const pace = await get<SpendingPace>(`${LIST}/spending-pace`, {asOf: AS_OF});
+
+		expect(Object.keys(summary).sort()).toEqual(
+			[
+				'baseCurrency',
+				'baseline',
+				'categories',
+				'daily',
+				'daysInMonth',
+				'excluded',
+				'month',
+				'through',
+				'totals',
+			].sort(),
+		);
+		expect(Object.keys(pace).sort()).toEqual(
+			[
+				'baseCurrency',
+				'daily',
+				'daysInMonth',
+				'income',
+				'lastCoveredDay',
+				'month',
+				'spending',
+				'uncovered',
+				'usual',
+			].sort(),
+		);
+	});
+
 	it.each([
 		['a custom range without its last day', {interval: 'custom', period: '2026-09-25'}],
 		['a custom range ending before it starts', {interval: 'custom', period: '2026-09-25', to: '2026-09-24'}],
@@ -497,6 +531,20 @@ describe('Report periods', () => {
 			expect(standsOut).toMatchObject({...QUARTER_DAYS, scope: QUARTER_SCOPE});
 			expect(standsOut.items).toMatchObject([{kind: 'ONE_OFF', transaction: {date: '2026-09-25'}}]);
 			expect(spending).toMatchObject({...QUARTER_DAYS, total: {spending: '264.60', usual: '113.00'}});
+			for (const read of [summary, pace]) {
+				expect(read.comparisons).toEqual({
+					previous: {
+						start: spending.comparisons.previous!.periods[0],
+						end: '2026-07-24',
+						daily: expect.any(Array),
+						byThrough: spending.total.previous,
+						total: spending.comparisons.previous!.wholePeriod,
+					},
+					lastYear: null,
+				});
+			}
+			expect(pace.comparisons.previous).toMatchObject({start: '2026-04-25'});
+			expect(await spentInList('2026-04-25', '2026-07-24')).toBe(pace.comparisons.previous!.total);
 			expect(await listed(QUARTER)).toMatchObject({spent: '264.60', scope: QUARTER_SCOPE});
 		});
 
@@ -552,6 +600,12 @@ describe('Report periods', () => {
 				categories: [{category: 'EATING_OUT', spending: '7.00', baselineAverage: '0.00'}],
 			});
 			expect(pace).toMatchObject({spending: '7.00', usual: {periods: weeks, byLastCoveredDay: '16.60'}});
+			expect(pace.comparisons).toMatchObject({
+				previous: {start: '2026-10-05', end: '2026-10-11'},
+				lastYear: null,
+			});
+			expect(pace.comparisons.previous!.daily).toHaveLength(7);
+			expect(pace.comparisons.previous!.byThrough).toBe(await spentInList('2026-10-05', '2026-10-07'));
 			expect(standsOut.items).toMatchObject([
 				{kind: 'CATEGORY_ABOVE', category: 'EATING_OUT', spending: '7.00', usual: '0.00', through: AS_OF},
 				{kind: 'ONE_OFF', transaction: {date: '2026-10-14'}},
@@ -603,6 +657,12 @@ describe('Report periods', () => {
 				baseline: {months: [], periods: BEFORE_RANGE, spendingByThrough: '0.60'},
 			});
 			expect(pace).toMatchObject({spending: '106.00', usual: {periods: BEFORE_RANGE, byLastCoveredDay: '0.60'}});
+			expect(summary.comparisons).toEqual(pace.comparisons);
+			expect(pace.comparisons).toMatchObject({
+				previous: {start: '2026-08-26', end: '2026-09-19', byThrough: '0.60', total: '0.60'},
+				lastYear: null,
+			});
+			expect(pace.comparisons.previous!.daily).toHaveLength(25);
 			expect(standsOut).toMatchObject({interval: 'custom', start: '2026-09-20', end: '2026-10-14'});
 			expect(standsOut.items).toMatchObject([{kind: 'ONE_OFF', transaction: {date: '2026-09-25'}}]);
 			expect((await listed(RANGE)).spent).toBe('106.00');
@@ -657,6 +717,17 @@ describe('Report periods', () => {
 			const merchantGroup = ranking.merchants[0].id;
 			expect((await listed({...QUARTER, filter: {merchantGroup}})).spent).toBe(ranking.merchants[0].spending);
 			expect((await listed({...RANGE, filter: {merchantGroup}})).spent).toBe('90.00');
+
+			const week = inScope('week', '2026-09-25');
+			const inWeek = (await get<ScopedMerchantRanking>('/merchants/ranking', week)).merchants.find(
+				({id}) => id === merchantGroup,
+			);
+			const weekHistory = await get<ScopedMerchantGroupPeriods>(history, {...week, interval: 'week'});
+			expect(weekHistory.periods).toEqual([
+				{start: '2026-09-21', end: '2026-09-27', complete: true, spent: '90.00', received: '0.00', count: 1},
+			]);
+			expect(inWeek?.spending).toBe('90.00');
+			expect((await listed({...week, filter: {merchantGroup}})).spent).toBe('90.00');
 			expect(range.periods.map(({start, end, spent}) => ({start, end, spent}))).toEqual([
 				{start: '2026-09-20', end: '2026-09-24', spent: '0.00'},
 				{start: '2026-09-25', end: '2026-10-14', spent: '90.00'},
@@ -695,7 +766,7 @@ describe('Report periods', () => {
 	describe('compared with last year', () => {
 		const LAST_YEAR_AS_OF = '2026-10-18';
 		const OCTOBER = {interval: 'month', period: '2026-10-01', asOf: LAST_YEAR_AS_OF, ...SCOPE};
-		let read: <T>(path: string) => Promise<T>;
+		let read: <T>(path: string, query?: object) => Promise<T>;
 
 		beforeAll(async () => {
 			const fixtures = new BankingFixtures(app);
@@ -728,7 +799,8 @@ describe('Report periods', () => {
 					.send({tagIds: [id]})
 					.expect(200);
 			}
-			read = async <T>(path: string) => (await owner.agent.get(path).query(OCTOBER).expect(200)).body as T;
+			read = async <T>(path: string, query: object = OCTOBER) =>
+				(await owner.agent.get(path).query(query).expect(200)).body as T;
 		});
 
 		it('lists the categories spent on only in a compared month, leaving out months read but not compared', async () => {
@@ -750,6 +822,32 @@ describe('Report periods', () => {
 			expect(ranking.unspentMerchants).toEqual([
 				expect.objectContaining({name: 'Example Shop', usual: '2.00', previous: '12.00', lastYear: '0.00'}),
 			]);
+		});
+
+		it('compares the scope’s month in the summary and pace with the month before and the same month last year, as period spending does', async () => {
+			const october = {
+				asOf: LAST_YEAR_AS_OF,
+				...SCOPE,
+				'scope[interval]': 'month',
+				'scope[period]': '2026-10-01',
+			};
+			const summary = await read<ScopedBankTransactionSummary>(`${LIST}/summary`, october);
+			const pace = await read<ScopedSpendingPace>(`${LIST}/spending-pace`, october);
+			const spending = await read<ScopedPeriodSpending>(`${LIST}/period-spending`, october);
+
+			expect(summary.comparisons).toEqual(pace.comparisons);
+			expect(pace.comparisons).toMatchObject({
+				previous: {start: '2026-09-01', end: '2026-09-30', byThrough: '42.00', total: '42.00'},
+				lastYear: {start: '2025-10-01', end: '2025-10-31', byThrough: '40.00', total: '40.00'},
+			});
+			expect(pace.comparisons.previous!.daily.slice(3, 7)).toEqual([
+				{day: 4, cumulative: '0.00'},
+				{day: 5, cumulative: '30.00'},
+				{day: 6, cumulative: '30.00'},
+				{day: 7, cumulative: '42.00'},
+			]);
+			expect(pace.comparisons.lastYear!.daily).toHaveLength(31);
+			expect(spending.total).toMatchObject({previous: '42.00', lastYear: '40.00'});
 		});
 
 		it('lists the tags used only in a compared month, leaving out months read but not compared', async () => {

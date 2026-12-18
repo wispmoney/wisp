@@ -1,7 +1,9 @@
 import {
 	type BaselineDay,
 	type BaselineTotal,
+	type ComparedPace,
 	type DateRange,
+	type PeriodComparisons,
 	type SpendingPaceDay,
 	USUAL_PACE_MONTHS,
 	type UsualPace,
@@ -120,6 +122,26 @@ export function buildHomePace({
 			month: formatCents(averageCents(usualTotals)),
 		},
 	};
+}
+
+export function comparedPaces(
+	{grid, start, throughDay}: {grid: PeriodGrid; start: string; throughDay: number},
+	starts: {previous: PeriodStart | null; lastYear: PeriodStart | null},
+	spending: ReadonlyMap<PeriodStart, DailyCents>,
+): PeriodComparisons {
+	const pace = (earlier: PeriodStart | null): ComparedPace | null => {
+		if (earlier === null) return null;
+		const series = cumulativeSeries(spending.get(earlier) ?? new Map(), comparedLength(grid, start, earlier));
+		const at = (day: number) => (day === 0 ? 0n : (series[Math.min(day, series.length) - 1] ?? 0n));
+		return {
+			start: earlier,
+			end: periodEndIn(grid, earlier),
+			daily: days(periodLength(grid, start)).map((day) => ({day, cumulative: formatCents(at(day))})),
+			byThrough: formatCents(at(throughDay)),
+			total: formatCents(series.at(-1) ?? 0n),
+		};
+	};
+	return {previous: pace(starts.previous), lastYear: pace(starts.lastYear)};
 }
 
 function uncoveredDays(

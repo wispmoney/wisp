@@ -19,6 +19,7 @@ import {
 	type CashFlowInterval,
 	type DateRange,
 	type HomeReadQuery,
+	type PeriodComparisons,
 	type PeriodScopable,
 	type PeriodSpending,
 	type PeriodSpendingCategory,
@@ -71,7 +72,15 @@ import {
 	periodGrid,
 	periodLength,
 } from '../summary/calendar';
-import {type Report, averagedPeriods, compareReportPeriod, countWindow, isKnown} from '../summary/report-scope';
+import {
+	type ComparedStarts,
+	type Report,
+	averagedPeriods,
+	compareReportPeriod,
+	countWindow,
+	isKnown,
+	knownComparedStarts,
+} from '../summary/report-scope';
 import {
 	type ComparedPeriod,
 	type ComparisonPeriods,
@@ -84,7 +93,7 @@ import {
 	periodCoverage,
 	periodEnd,
 } from '../summary/spending-comparison';
-import {buildHomePace, buildSpendingPace, summarizeBaseline} from '../summary/spending-pace';
+import {buildHomePace, buildSpendingPace, comparedPaces, summarizeBaseline} from '../summary/spending-pace';
 import {convertEcbAmountSql, newestEcbRatePairSql} from './bank-transaction-amount-conversion.utils';
 import {
 	SQL_BASE_AMOUNT,
@@ -159,12 +168,18 @@ export class BankTransactionSummaryService {
 			const {pace} = await this.buildPace(owner, asOf, await this.reportScopeService.ownerWide(owner, asOf), {
 				grid: calendarGrid('month'),
 				start: monthStart(asOf.slice(0, 7), CALENDAR_MONTHS),
+				compare: false,
 			});
-			return {...pace, usual: pace.usual && withoutPeriods(pace.usual)};
+			const {comparisons: _comparisons, ...unscoped} = pace;
+			return {...unscoped, usual: pace.usual && withoutPeriods(pace.usual)};
 		}
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {grid, start, end} = reportPeriod(scope, report.calendar, asOf, asOf);
-		const {pace, stored, missingBaseAmount} = await this.buildPace(owner, asOf, report, {grid, start});
+		const {pace, stored, missingBaseAmount, oldest} = await this.buildPace(owner, asOf, report, {
+			grid,
+			start,
+			compare: true,
+		});
 		const period = {start, end};
 		return {
 			...pace,
@@ -172,7 +187,7 @@ export class BankTransactionSummaryService {
 			interval: grid.interval,
 			...period,
 			excluded: {missingBaseAmount},
-			scope: report.describe(period, pace.usual?.periods[0] ?? start),
+			scope: report.describe(period, oldest),
 		};
 	}
 
@@ -181,17 +196,18 @@ export class BankTransactionSummaryService {
 		owner: ReportingOwner,
 		asOf: string,
 		report: Report,
-		{grid, start}: {grid: PeriodGrid; start: string},
+		{grid, start, compare}: {grid: PeriodGrid; start: string; compare: boolean},
 	): Promise<{
-		pace: Omit<SpendingPace, 'usual'> & Pick<ScopedSpendingPace, 'usual'>;
+		pace: Omit<SpendingPace, 'usual'> & Pick<ScopedSpendingPace, 'usual' | 'comparisons'>;
 		stored: boolean;
 		missingBaseAmount: number;
+		oldest: string;
 	}> {
 		const {lastCoveredDay, coveredDays} = report;
 		const end = periodEndIn(grid, start);
 		const last = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
 		const to = lastCoveredDay && lastCoveredDay >= start ? last : addDays(start, -1);
-		const {rows, usual, stored} = await this.readPeriods(owner.id, report, grid, start, to);
+		const {rows, usual, compared, stored} = await this.readPeriods(owner.id, report, {grid, start, to, compare});
 
 		const spending = new Map<string, Map<number, bigint>>();
 		let income = 0n;
@@ -209,6 +225,7 @@ export class BankTransactionSummaryService {
 			spending.set(rowStart, addTo(byDay, comparedDay(grid, start, row.date), -cents));
 		}
 		const pace = buildHomePace({grid, start, asOf, lastCoveredDay, coveredDays, usualStarts: usual, spending});
+		const throughDay = to < start ? 0 : dayOfPeriod(start, to);
 		return {
 			pace: {
 				baseCurrency: totalsCurrency(owner),
@@ -220,9 +237,11 @@ export class BankTransactionSummaryService {
 				spending: pace.daily.at(-1)?.cumulative ?? formatCents(0n),
 				income: formatCents(income),
 				usual: pace.usual,
+				comparisons: comparedPaces({grid, start, throughDay}, compared, spending),
 			},
 			stored,
 			missingBaseAmount,
+			oldest: oldestStart(start, pace.usual?.periods ?? [], compared),
 		};
 	}
 
@@ -361,10 +380,14 @@ export class BankTransactionSummaryService {
 		if (asOf < start) throw new BadRequestException(BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH);
 		if (!scope) {
 			const report = await this.reportScopeService.ownerWide(owner, asOf);
-			return (await this.buildSummary(owner, {grid, start, asOf}, report)).summary;
+			return (await this.buildSummary(owner, {grid, start, asOf, compare: false}, report)).summary;
 		}
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {summary, usual, stored} = await this.buildSummary(owner, {grid, start, asOf}, report);
+		const {summary, usual, comparisons, oldest, stored} = await this.buildSummary(
+			owner,
+			{grid, start, asOf, compare: true},
+			report,
+		);
 		const period = {start, end};
 		const scoped = {interval: grid.interval, ...period};
 		if (!isKnown(report.count(period), stored)) {
@@ -382,6 +405,7 @@ export class BankTransactionSummaryService {
 					spendingRangeByThrough: null,
 					incomeByThrough: null,
 				},
+				comparisons: {previous: null, lastYear: null},
 				scope: report.describe(period),
 			};
 		}
@@ -389,15 +413,22 @@ export class BankTransactionSummaryService {
 			...summary,
 			...scoped,
 			baseline: {...summary.baseline, periods: usual},
-			scope: report.describe(period, usual[0] ?? start),
+			comparisons,
+			scope: report.describe(period, oldest),
 		};
 	}
 
 	private async buildSummary(
 		owner: ReportingOwner,
-		{grid, start, asOf}: {grid: PeriodGrid; start: string; asOf: string},
+		{grid, start, asOf, compare}: {grid: PeriodGrid; start: string; asOf: string; compare: boolean},
 		report: Report,
-	): Promise<{summary: BankTransactionSummary; usual: string[]; stored: boolean}> {
+	): Promise<{
+		summary: BankTransactionSummary;
+		usual: string[];
+		comparisons: PeriodComparisons;
+		oldest: string;
+		stored: boolean;
+	}> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const periodDays = periodLength(grid, start);
@@ -409,10 +440,11 @@ export class BankTransactionSummaryService {
 		const {
 			rows,
 			usual: baselinePeriods,
+			compared: comparedStarts,
 			stored,
 		} = through
-			? await this.readPeriods(accountId, report, grid, start, through)
-			: {rows: [], usual: [], stored: false};
+			? await this.readPeriods(accountId, report, {grid, start, to: through, compare})
+			: {rows: [], usual: [], compared: NOT_COMPARED, stored: false};
 
 		const daily = new Map<number, bigint>();
 		const categories = new Map<BankTransactionCategoryFilterValue, CategoryTotal>();
@@ -422,6 +454,11 @@ export class BankTransactionSummaryService {
 		const baselineDaily = new Map(baselinePeriods.map((earlier) => [earlier, new Map<number, bigint>()]));
 		const baselineCategories = new Map<BankTransactionCategoryFilterValue, Map<string, bigint>>();
 		const baselineIncome = new Map<string, bigint>();
+		const comparedDaily = new Map(
+			[comparedStarts.previous, comparedStarts.lastYear].flatMap((earlier) =>
+				earlier ? [[earlier, new Map<number, bigint>()] as const] : [],
+			),
+		);
 
 		for (const row of rows) {
 			const rowStart = grid.startOf(row.date);
@@ -445,6 +482,8 @@ export class BankTransactionSummaryService {
 				categories.set(row.category, {cents: total.cents + spending, count: total.count + row.count});
 				continue;
 			}
+			const comparedDays = comparedDaily.get(rowStart);
+			if (comparedDays) addTo(comparedDays, day, spending);
 			const periodDaily = baselineDaily.get(rowStart);
 			if (!periodDaily) continue;
 			addTo(periodDaily, day, spending);
@@ -511,7 +550,13 @@ export class BankTransactionSummaryService {
 							: null,
 				})),
 		};
-		return {summary, usual: baselinePeriods, stored};
+		return {
+			summary,
+			usual: baselinePeriods,
+			comparisons: comparedPaces({grid, start, throughDay}, comparedStarts, comparedDaily),
+			oldest: oldestStart(start, baselinePeriods, comparedStarts),
+			stored,
+		};
 	}
 
 	async getCashFlow(
@@ -857,11 +902,28 @@ export class BankTransactionSummaryService {
 		return selectFlows(this.createFlowQuery(accountId, from, to)).getRawMany<FlowRow>();
 	}
 
-	private async readPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string, to: string) {
+	private async readPeriods(
+		accountId: string,
+		report: Report,
+		{grid, start, to, compare}: {grid: PeriodGrid; start: string; to: string; compare: boolean},
+	) {
 		const periods = await this.reportScopeService.findUsualPeriods(accountId, report, grid, start);
-		const rows = await this.findDayRows(accountId, periods.at(0) ?? start, to, report.bankAccountIds);
+		const candidates = compare
+			? await this.reportScopeService.findComparedPeriods(accountId, report, grid, start)
+			: NOT_COMPARED;
+		const rows = await this.findDayRows(
+			accountId,
+			oldestStart(start, periods, candidates),
+			to,
+			report.bankAccountIds,
+		);
 		const stored = new Set(rows.map((row) => grid.startOf(row.date)));
-		return {rows, usual: averagedPeriods(report, grid, periods, stored), stored: stored.has(start)};
+		return {
+			rows,
+			usual: averagedPeriods(report, grid, periods, stored),
+			compared: knownComparedStarts(report, grid, candidates, stored),
+			stored: stored.has(start),
+		};
 	}
 
 	/** Every row the list gives, in one statement: a total and what it leaves out agree while amounts are being converted. */
@@ -958,6 +1020,12 @@ function describeComparisons(
 		return compared && {periods: compared, wholePeriod: averageSpending(compared, whole)};
 	};
 	return {usual: describe('usual'), previous: describe('previous'), lastYear: describe('lastYear')};
+}
+
+const NOT_COMPARED: ComparedStarts = {previous: null, lastYear: null};
+
+function oldestStart(start: string, usual: readonly string[], {previous, lastYear}: ComparedStarts): string {
+	return [usual[0], previous, lastYear, start].filter((day): day is string => !!day).sort()[0];
 }
 
 function withoutPeriods({periods: _periods, ...usual}: UsualPace & {periods: string[]}): UsualPace {
