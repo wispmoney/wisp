@@ -137,7 +137,6 @@ describe('Bank sync capability', () => {
 		const listed = (await agent.get('/bank-connections').expect(200)).body as Array<{id: string}>;
 		expect(listed.map((listedConnection) => listedConnection.id)).toEqual([connection.id]);
 
-		// A switched-off account hears nothing about its ended bank access, however long ago it last synced.
 		const later = new Date(Date.now() + SYNC_BROKEN_AFTER_MS * 2);
 		await app.get(BankConnectionAlertService).scan(later);
 		expect(await fixtures.connections.findOneByOrFail({id: connection.id})).toMatchObject({syncAlertFor: null});
@@ -231,7 +230,6 @@ describe('Bank sync capability', () => {
 			.expect(201);
 		const state = startAuthorization.mock.calls.at(-1)?.[0].state;
 		if (!state) throw new Error('Authorization state was not created.');
-		// As an operator would set it, leaving the authorization in progress.
 		await accounts.update({id}, {bankSyncEnabled: false});
 
 		await request(httpServer)
@@ -303,7 +301,6 @@ describe('Bank sync capability', () => {
 			add.mockRestore();
 		}
 
-		// A job queued before bank sync was switched off finds nothing to do.
 		expect(await app.get(BankingSyncService).synchronizeAutomatically(fileOnly.id)).toBeNull();
 		expect(getSessionAccounts).not.toHaveBeenCalled();
 
@@ -318,7 +315,6 @@ describe('Bank sync capability', () => {
 		expect(await alerts.isStillDue(withoutSync.id, fileOnly.id, 'CONSENT_EXPIRING', consentValidUntil)).toBe(false);
 	});
 
-	/** A bank account left from live sync on an account that no longer has it. */
 	async function leftoverBankAccount(accountId: string) {
 		const connection = await fixtures.createConnection(
 			{id: accountId},

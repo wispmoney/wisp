@@ -4,13 +4,8 @@ import {gunzipSync} from 'node:zlib';
 
 import {waitFor} from './wait-utils';
 
-/** One envelope the SDK sent: its raw text, and the parsed event when it carries one. */
 export type ReceivedEnvelope = {raw: string; event?: Record<string, unknown>};
 
-/**
- * A stand-in for the error tracker on a local port: it accepts every envelope the Sentry SDK posts and keeps it, so
- * specs read what would have left the server.
- */
 export async function startErrorTrackingReceiver() {
 	const envelopes: ReceivedEnvelope[] = [];
 	const server = createServer((request, response) => {
@@ -29,7 +24,6 @@ export async function startErrorTrackingReceiver() {
 	return {
 		dsn: `http://e2e0public0key@127.0.0.1:${port}/1`,
 		envelopes,
-		/** The first event whose exception message contains `marker`, once it arrives. */
 		async eventWith(marker: string): Promise<ReceivedEnvelope> {
 			const found = await waitFor(
 				async () => envelopes.find(({event}) => JSON.stringify(event?.exception ?? '').includes(marker)),

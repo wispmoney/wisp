@@ -42,7 +42,6 @@ describe('Web vitals', () => {
 		return signedIn;
 	}
 
-	/** Every stored column of every sample, so a column that could link a sample to anyone shows up here. */
 	const storedSamples = () =>
 		dataSource.query<Record<string, unknown>[]>(
 			`SELECT to_jsonb(s) - 'id' AS "row" FROM "web_vital_samples" s ORDER BY s."metric"`,
@@ -86,7 +85,6 @@ describe('Web vitals', () => {
 	it('gives the operator each route and metric at the 75th percentile over the last 28 days, and deletes older samples', async () => {
 		const operator = await signedInOperator();
 		const now = jest.spyOn(getApp().get(Clock), 'now');
-		// Midday in Amsterdam, so whole days back stay on their calendar day across a clock change.
 		const asOf = new Date(`${dateInAppTimeZone(new Date())}T11:00:00.000Z`);
 		const daysAgo = (days: number) => new Date(asOf.getTime() - days * DAY_MS);
 		const report = async (days: number, route: string, metric: string, value: number) => {

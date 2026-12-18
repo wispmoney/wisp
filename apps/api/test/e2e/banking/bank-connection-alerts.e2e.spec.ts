@@ -34,8 +34,10 @@ const UNVERIFIED_EMAIL = 'alert-unverified@example.test';
 const BANK_NAME = 'Example Bank';
 const SYNTHETIC_IBAN = 'NL91ABNA0417164300';
 const OWNER_TIME_ZONE = 'Europe/Helsinki';
+const EMAIL_QUEUE_POLL_MS = 100;
+const EMAIL_QUEUE_WAIT_MS = 5_000;
+const TEST_TIMEOUT_FOR_SLOW_EMAIL_QUEUE_WAITS = 6 * EMAIL_QUEUE_WAIT_MS;
 
-/** How the owner's emails write a time: in the owner's zone, with its abbreviation. */
 const ownerTime = (instant: Date) =>
 	new Intl.DateTimeFormat('en-GB', {
 		timeZone: OWNER_TIME_ZONE,
@@ -50,9 +52,7 @@ const ownerTime = (instant: Date) =>
 const oneLine = (text: string) => text.replace(/\s+/g, ' ');
 
 describe('Bank connection email alerts', () => {
-	// Each scanAndDeliver() waits up to 5 s for the email queue, so the 5 s default would time out a slow run
-	// and let its late email land in the next test's mailbox.
-	jest.setTimeout(30_000);
+	jest.setTimeout(TEST_TIMEOUT_FOR_SLOW_EMAIL_QUEUE_WAITS);
 
 	let app: INestApplication;
 	let httpServer: Server;
@@ -133,10 +133,8 @@ describe('Bank connection email alerts', () => {
 		expect(oneLine(weekWarning.Text)).toContain(`ends on ${ownerTime(consentValidUntil)}.`);
 		expect(weekWarning.HTML).toContain(`href="${webBaseUrl}/accounts"`);
 
-		// The consent date moves into the last day without reauthorization.
 		await clearMailbox();
 		await connections.update(connection.id, {consentValidUntil: new Date(Date.now() + 20 * HOUR)});
-		// Keep the 7-day marker on the new date: the earlier warning covered this consent.
 		await connections.update(connection.id, {consentExpiringAlertFor: () => '"consentValidUntil"'});
 
 		await scanAndDeliver();
@@ -247,7 +245,6 @@ describe('Bank connection email alerts', () => {
 			status: 'SUCCEEDED',
 		});
 
-		// Sync breaks again: the next episode starts a day after that success.
 		await clearMailbox();
 		await scanAndDeliver(new Date(Date.now() + 23 * HOUR));
 		expect(await messagesTo(OWNER_EMAIL)).toHaveLength(0);
@@ -266,7 +263,6 @@ describe('Bank connection email alerts', () => {
 		await scanAndDeliver(new Date(finishedAt.getTime() + 60_000));
 		await expectMessages(OWNER_EMAIL, 1);
 
-		// The sync finished before the scan but only persisted its result after the alert transaction.
 		await fixtures.createSyncRun(connection, {finishedAt});
 		await connections.update(connection.id, {lastSyncedAt: finishedAt, syncStatus: 'SUCCEEDED'});
 		await clearMailbox();
@@ -329,7 +325,6 @@ describe('Bank connection email alerts', () => {
 		const runner = createRunner();
 		jest.spyOn(runner, 'commitTransaction').mockRejectedValueOnce(new Error('Commit failed.'));
 		const createQueryRunner = jest.spyOn(dataSource, 'createQueryRunner');
-		// The scan's candidate query runs first; fail the following transaction's commit.
 		createQueryRunner.mockImplementationOnce(createRunner).mockReturnValueOnce(runner);
 		try {
 			await scanAndDeliver();
@@ -444,7 +439,6 @@ describe('Bank connection email alerts', () => {
 		return connection;
 	}
 
-	/** Runs the real Example Bank reauthorization callback, which merges into the owner's existing connection. */
 	async function reauthorize(consentValidUntil: Date) {
 		jest.spyOn(enableBankingClient, 'startAuthorization').mockResolvedValueOnce({
 			url: 'https://auth.example.test/authorize',
@@ -470,13 +464,12 @@ describe('Bank connection email alerts', () => {
 			.expect('Location', `${webBaseUrl}/accounts?result=connected`);
 	}
 
-	/** Runs one scan and waits until the email worker has handed every queued email to Mailpit. */
 	async function scanAndDeliver(now = new Date()) {
 		await alerts.scan(now);
-		for (let attempt = 0; attempt < 50; attempt++) {
+		for (let waited = 0; waited < EMAIL_QUEUE_WAIT_MS; waited += EMAIL_QUEUE_POLL_MS) {
 			const counts = await emailQueue.getJobCounts('waiting', 'active', 'delayed', 'prioritized');
 			if (Object.values(counts).every((count) => count === 0)) return;
-			await new Promise((resolve) => setTimeout(resolve, 100));
+			await new Promise((resolve) => setTimeout(resolve, EMAIL_QUEUE_POLL_MS));
 		}
 		throw new Error('Queued emails were not delivered.');
 	}

@@ -23,7 +23,6 @@ describe('Reporting currency', () => {
 	let fixtures: BankingFixtures;
 	let accounts: Repository<Account>;
 	let service: ReportingCurrencyService;
-	/** Today in the app's time zone, as the suggestion counts it. */
 	let today: string;
 
 	beforeAll(() => {
@@ -60,7 +59,6 @@ describe('Reporting currency', () => {
 		const [eurAccount, gbpAccount] = bankAccounts;
 		await fixtures.createTransactions(gbpAccount, [
 			...booked(3, 3, {currency: 'GBP'}),
-			// Older than the window.
 			...booked(91, 4, {currency: 'GBP'}),
 		]);
 		await fixtures.createTransactions(eurAccount, [
@@ -68,7 +66,6 @@ describe('Reporting currency', () => {
 			...booked(0, 3, {transactionStatus: 'PDNG'}),
 			...booked(2, 2, {ownTransferEvidence: 'IBAN'}),
 			...booked(2, 2, CURRENCY_EXCHANGE_EVENT),
-			// Card spending abroad still counts in the account's own currency.
 			...booked(5, 1, {instructedAmount: '1.00', instructedCurrency: 'GBP'}),
 		]);
 		const unset = {
@@ -83,24 +80,19 @@ describe('Reporting currency', () => {
 		};
 		expect(await read(agent)).toEqual(unset);
 
-		// Authorizing knows the accounts but not their history yet.
 		await service.reconcileSafely(owner.id, {historySettled: false});
 		expect(await read(agent)).toEqual(unset);
 
-		// The first sync finished: 4 recent GBP rows against 3 EUR ones, since pending rows, own transfers and currency
-		// exchanges do not count. GBP is only suggested; nothing is saved.
 		await fixtures.createTransactions(gbpAccount, booked(4, 1, {currency: 'GBP'}));
 		await service.reconcileSafely(owner.id, {historySettled: true});
 		expect(await read(agent)).toEqual({...unset, setupRequired: true, suggestion: 'GBP'});
 		expect(await accounts.findOneByOrFail({id: owner.id})).toMatchObject({baseCurrency: null});
 
-		// A currency none of the accounts is in can be chosen.
 		const chosen = (await agent.put(ROUTE).send({currency: 'USD'}).expect(200)).body as ReportingCurrency;
 		const usd = {...unset, currency: 'USD', confirmed: true, recalculating: true};
 		expect(chosen).toEqual(usd);
 		expect(await read(agent)).toEqual(usd);
 
-		// Accounts in yet another currency never bring the question back.
 		await fixtures.createBankAccount(await fixtures.createConnection(owner, {aspspName: 'Example Second Bank'}), {
 			currency: 'CHF',
 		});
@@ -135,7 +127,6 @@ describe('Reporting currency', () => {
 		const [account] = await fixtures.bankAccounts.find({where: {bankConnection: {id: connection.id}}});
 		const [row] = await fixtures.createTransactions(account, booked(1, 1, {amount: '-4.20'}));
 
-		// Every amount is already in EUR, so the totals are complete at once.
 		await service.reconcileSafely(owner.id, {historySettled: false});
 		const automatic = {currency: 'EUR', confirmed: false, setupRequired: false, recalculating: false};
 		expect(await read(agent)).toMatchObject(automatic);
@@ -146,11 +137,9 @@ describe('Reporting currency', () => {
 		await service.reconcileSafely(owner.id, {historySettled: false});
 		expect(await read(agent)).toMatchObject(automatic);
 
-		// Once the sync finishes, the owner is asked, with the automatic currency kept until they choose.
 		await service.reconcileSafely(owner.id, {historySettled: true});
 		expect(await read(agent)).toMatchObject({...automatic, setupRequired: true, suggestion: null});
 
-		// Keeping it confirms it without converting anything again.
 		expect((await agent.put(ROUTE).send({currency: 'EUR'}).expect(200)).body).toMatchObject({
 			...automatic,
 			confirmed: true,
@@ -190,13 +179,11 @@ describe('Reporting currency', () => {
 		await service.reconcileSafely(owner.id, {historySettled: true});
 		expect(await read(agent)).toMatchObject({currency: null, setupRequired: true});
 
-		// The GBP bank is removed before the owner answers.
 		await fixtures.bankAccounts.update({id: gbpAccount.id}, {isActive: false});
 		await service.reconcileSafely(owner.id, {historySettled: false});
 		const automatic = {confirmed: false, setupRequired: false, suggestion: null, recalculating: false};
 		expect(await read(agent)).toMatchObject({...automatic, currency: 'EUR', connectedCurrencies: ['EUR']});
 
-		// Never chosen, it moves with the accounts.
 		await fixtures.bankAccounts.update({id: eurAccount.id}, {isActive: false});
 		await fixtures.createBankAccount(await fixtures.createConnection(owner, {aspspName: 'Example Second Bank'}), {
 			currency: 'CHF',
@@ -210,7 +197,6 @@ describe('Reporting currency', () => {
 		await service.reconcileSafely(owner.id, {historySettled: true});
 		expect(await read(agent)).toMatchObject({currency: null, setupRequired: true});
 
-		// The only connection, holding both accounts, is removed before the owner answers.
 		await fixtures.bankAccounts.update(
 			bankAccounts.map(({id}) => id),
 			{isActive: false},
@@ -251,7 +237,6 @@ describe('Reporting currency', () => {
 		const [account] = await fixtures.bankAccounts.find({where: {bankConnection: {id: connection.id}}});
 		await fixtures.createTransactions(account, booked(1, 1, {currency: 'GBP', amount: '-4.20'}));
 		await service.reconcileSafely(owner.id, {historySettled: false});
-		// The account as a request authenticated just before the owner changed currency read it.
 		const authenticated = await accounts.findOneByOrFail({id: owner.id});
 		const reader = app.get(McpReaderService).forAccount(authenticated);
 		expect(await reader.transactionTotals({filters: {}})).toMatchObject({baseCurrency: 'GBP', spending: '4.20'});

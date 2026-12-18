@@ -17,14 +17,13 @@ import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 import {waitFor} from '../../utils/wait-utils';
 
 enableMerchantLogosE2e();
 
 const OCTOBER = {interval: 'month', period: '2026-10-01', asOf: '2026-10-18'};
 
-/** A 128px field with a mark of `size` pixels in its middle. */
 async function artwork(background: string, mark?: {colour: string; size: number}): Promise<Buffer> {
 	const field = sharp({create: {width: 128, height: 128, channels: 4, background}});
 	if (mark) {
@@ -37,7 +36,6 @@ async function artwork(background: string, mark?: {colour: string; size: number}
 	return field.png().toBuffer();
 }
 
-/** Pixels on a mark's edge blend with what is behind it, so its colour can come out slightly off. */
 function expectNear(colour: string | null, expected: string): void {
 	const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 	expect(colour).toMatch(/^#[0-9a-f]{6}$/);
@@ -53,14 +51,12 @@ describe('Merchant logo colours', () => {
 	let fixtures: BankingFixtures;
 	let logos: Repository<MerchantLogo>;
 	let outside: jest.SpyInstance[];
-	/** The icon each site serves, by the hostname's first label. */
 	const icons = new Map<string, Buffer>();
 
 	beforeAll(() => {
 		app = getApp();
 		fixtures = new BankingFixtures(app);
 		logos = app.get(getRepositoryToken(MerchantLogo));
-		// Every merchant is a business with a site of its own: "Example Red" at red.example.test.
 		const identify = jest.spyOn(app.get(ClaudeBankTransactionCategorizationProvider), 'identifyMerchants');
 		identify.mockImplementation(async (inputs) =>
 			inputs.map(({correlationId, name}) => ({
@@ -84,7 +80,6 @@ describe('Merchant logo colours', () => {
 		outside = [identify, logoDev, fetch];
 	});
 
-	/** An owner who spent at "Example <label>" for each label, and their ranking by merchant name. */
 	async function ownerOf(labels: readonly string[]) {
 		const {owner, agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: OCTOBER.asOf});
@@ -111,7 +106,6 @@ describe('Merchant logo colours', () => {
 
 	it('ranks each merchant with the main colour of its stored logo, and none for a logo without enough colour', async () => {
 		icons.set('solid', await artwork('#cc3322'));
-		// A bigger black field doesn't count against the main one.
 		icons.set('marked', await artwork('#101010', {colour: '#2255cc', size: 72}));
 		icons.set('clear', await artwork('#00000000', {colour: '#22aa33', size: 64}));
 		icons.set('grey', await artwork('#8c8c8c', {colour: '#202020', size: 64}));
@@ -127,7 +121,6 @@ describe('Merchant logo colours', () => {
 		expect(merchants.get('speck')!.logoColor).toBeNull();
 		expect(merchants.get('unknown')).toMatchObject({logoUrl: null, logoColor: null});
 
-		// The site's new logo brings its own colour.
 		icons.set('solid', await artwork('#8833bb'));
 		const {id} = await logos.findOneByOrFail({domain: 'solid.example.test'});
 		await logos.update(id, {retryAfter: new Date()});
@@ -149,7 +142,6 @@ describe('Merchant logo colours', () => {
 				await queryRunner.release();
 			}
 		};
-		/** What a start does, with the schedulers a test run leaves out. */
 		const start = async () => {
 			config.set('NODE_ENV', 'development');
 			config.set('MERCHANT_LOGOS_CACHED_ONLY', true);
@@ -180,7 +172,6 @@ describe('Merchant logo colours', () => {
 		await waitFor(ranked, (rows) => ['stored', 'broken'].every((label) => rows.get(label)?.logoUrl));
 
 		await migrate('down');
-		// An image that can't be read, and one bigger than any logo this app stores.
 		await storeImage('broken.example.test', Buffer.from('not an image'));
 		await storeImage(
 			'huge.example.test',
@@ -192,7 +183,7 @@ describe('Merchant logo colours', () => {
 			const level = index.toString(16).padStart(2, '0');
 			await storeImage(`old-${index}.example.test`, await artwork(`#cc33${level}`));
 		}
-		const fingerprints = await tableFingerprinter(
+		const fingerprints = await fingerprinterOverPreMigrationColumns(
 			dataSource,
 			['merchants', 'merchant_logos'],
 			['mainColor', 'mainColorVersion'],
@@ -218,7 +209,6 @@ describe('Merchant logo colours', () => {
 			await service.fillColors();
 			expect(await rowVersions()).toEqual(versions);
 
-			// The version before this one replaces an image without knowing of its colour.
 			await storeImage('stored.example.test', await artwork('#8833bb'));
 			expect((await ranked()).get('stored')!.logoColor).toBeNull();
 			config.set('MERCHANT_LOGOS_CACHED_ONLY', false);
