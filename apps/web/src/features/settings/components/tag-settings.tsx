@@ -104,7 +104,6 @@ export function TagSettings() {
   );
 }
 
-/** A tag in the transaction-row shape: its colour, name and count. It opens the tag's edit form inside Settings. */
 function TagRow({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
   const form = useSettingsForm();
   return (
@@ -153,7 +152,6 @@ function TagCreateForm() {
       return;
     }
     setFailure(null);
-    // The tag list read again after the save would move an unchosen colour while the form is still open.
     setChosenColor(color);
     try {
       await createTag({name: trimmed, color});
@@ -206,7 +204,6 @@ function TagEditForm({
 }: {
   tag: TagWithCount;
   hasOthers: boolean;
-  /** The tag's row, which takes focus back when a merge opened from here closes. */
   row: HTMLElement;
 }) {
   const form = useSettingsForm();
@@ -224,9 +221,7 @@ function TagEditForm({
   const {tags} = useGetTags();
   const saved = tags?.find(({id}) => id === tag.id);
   const gone = tags !== undefined && !saved;
-  // What the fields started from: only a field changed from it is sent, so a change made elsewhere stays.
   const [base, setBase] = useState({name: tag.name, color: tag.color});
-  // Opened while an earlier change ran, the form shows that change's result once it ends.
   const [waiting, setWaiting] = useState(busy);
   if (waiting && !busy) {
     setWaiting(false);
@@ -237,7 +232,6 @@ function TagEditForm({
     }
   }
 
-  // A merge or deletion from a form closed while it ran removes the tag this one opened again.
   useEffect(() => {
     if (gone) form.close();
   }, [gone, form]);
@@ -285,7 +279,6 @@ function TagEditForm({
       >
         {failure && <FailureAlert>{failure}</FailureAlert>}
         <NameField
-          // It opens for its colour, merge and delete too, so phones keep the keyboard down until the name is tapped.
           autoFocus={!isMobile}
           value={name}
           disabled={busy}
@@ -296,7 +289,6 @@ function TagEditForm({
           }}
         />
         <ColorChoice value={color} disabled={busy} onChange={setColor} />
-        {/* Leaving while a save runs is allowed: a toast reports a failure. */}
         <SettingsFormActions>
           <Button type='submit' disabled={busy}>
             {isSaving ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
@@ -376,7 +368,6 @@ function mergedTransactionCount(
   return target.transactionCount + tag.transactionCount - overlapCount;
 }
 
-/** A field's own inset, so plain values start level with the text in the field between them. */
 const LIKE_FIELD = 'border border-transparent px-3';
 
 function TagMergeForm({tag}: {tag: TagWithCount}) {
@@ -487,7 +478,6 @@ function TagMergeForm({tag}: {tag: TagWithCount}) {
         )}
         <span className='wrap-anywhere text-foreground'>{tag.name}</span> will be deleted.
       </p>
-      {/* Leaving while a merge runs is allowed: a toast reports a failure. */}
       <SettingsFormActions>
         <Button type='submit' disabled={busy || overlap.isLoading}>
           {isMerging ? <PendingLabel>Merging…</PendingLabel> : 'Merge tag'}
@@ -514,7 +504,6 @@ function TagWithTransactions({tag, children}: {tag: TagWithCount; children: Reac
   );
 }
 
-/** The tag a merge keeps: its field opens the tags as a dropdown on desktop and a sheet on phones. */
 function MergeTargetRow({
   excludeId,
   target,
@@ -525,7 +514,6 @@ function MergeTargetRow({
   excludeId: string;
   target: TagWithCount | null;
   busy: boolean;
-  /** Set while the form was sent without a tag: the id its message takes. */
   problemId?: string;
   onPick: (tag: TagWithCount) => void;
 }) {
@@ -567,7 +555,6 @@ function MergeTargetRow({
             onEscapeKeyDown={escapeToTopmost}
             title='Merge into'
             description='Choose the tag to keep'
-            // Phones keep the keyboard down until the search is tapped.
             onOpenAutoFocus={(event) => event.preventDefault()}
           >
             <div className='flex h-[78dvh] min-h-0 flex-col'>

@@ -26,7 +26,6 @@ export function useCreatePersonalAccessToken(onCreated: (token: string) => void)
       const created = await api.post<CreatedPersonalAccessToken>(RESOURCE, dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,
       });
-      // Only the open dialog owns the secret. Never return it into the mutation/query cache.
       onCreated(created.token);
     },
     onSuccess: () => {

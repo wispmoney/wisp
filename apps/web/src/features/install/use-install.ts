@@ -8,11 +8,6 @@ import {
   subscribeInstallPrompt,
 } from '@/utils/installed-app';
 
-/**
- * How Wisp can be installed here: `installed` when it runs installed (or was just installed from this page),
- * `steps` on iPhone and iPad (Safari's Share › Add to Home Screen), `prompt` where the browser offered its own install
- * dialog (Chrome), `none` otherwise.
- */
 export type InstallWay = 'installed' | 'steps' | 'prompt' | 'none';
 
 export function useInstallWay(): InstallWay {
@@ -33,7 +28,6 @@ function readDismissed() {
   }
 }
 
-// Dismissed on this page, for a browser without storage; otherwise storage says, as any tab of this browser left it.
 let dismissedHere = false;
 const dismissListeners = new Set<() => void>();
 const subscribeDismissed = (listener: () => void) => {

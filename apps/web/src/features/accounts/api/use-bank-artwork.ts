@@ -12,11 +12,6 @@ export type BankArtworkLookup = (
   connection?: BankConnection | null,
 ) => Pick<BankConnectionAspsp, 'logo' | 'logoUrl'> | undefined;
 
-/**
- * The logo for a bank the owner has, by name, as `BankLogo` takes it: its synced connection's (the one given, else
- * one of that name), else for a bank only imported the connectable bank of a listed bank's name. Undefined leaves `BankLogo` its initials. `names` are the
- * banks shown, so the provider's bank list is read only when one of them needs it.
- */
 export function useBankArtwork(names: readonly (string | null)[]) {
   const logos: BankLogos = useBankLogos(true);
   const {data: connections = []} = useQuery({...bankConnectionsQueryOptions, enabled: false});

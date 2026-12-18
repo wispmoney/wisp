@@ -89,7 +89,6 @@ export type SettingsGroup = {
   sections: readonly (SettingsSection | UpcomingSettingsSection)[];
 };
 
-/** Settings in list order, grouped by what they're about. A section joins the list when its feature ships. */
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   {
     label: 'Account',

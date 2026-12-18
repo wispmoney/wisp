@@ -11,7 +11,6 @@ const ADDRESSES = [
   {label: 'Support', name: 'support@wispmoney.com', href: 'mailto:support@wispmoney.com'},
 ];
 
-/** Wisp's own addresses, so a link or an email can be checked before logging in. */
 export function OfficialAddresses() {
   return (
     <>

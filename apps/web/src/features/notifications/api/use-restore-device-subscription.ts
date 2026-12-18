@@ -18,15 +18,7 @@ import {
   useNotificationSettings,
 } from './use-notifications';
 
-/**
- * Subscribes this browser again without asking when notifications are still allowed but its subscription is gone
- * (clearing site data on Android removes the subscription and keeps the permission). It runs once Wisp answers with
- * the alert settings, and again when bank alerts are turned on, but not for a device that was turned off. Only a
- * confirmed session on a device that could be restored asks Wisp for the settings, once per app open, so other
- * devices, and the moment logout clears the session, read nothing. Failures stay silent and leave the device off, so
- * Allow notifications still works. An attempt that logout or bank alerts going off interrupts registers nothing and
- * ends any subscription it got.
- */
+/** Clearing site data on Android removes the push subscription and keeps the permission. */
 export function useRestoreDeviceSubscription(confirmed: boolean) {
   const queryClient = useQueryClient();
   const device = useDeviceSubscription();
@@ -39,13 +31,11 @@ export function useRestoreDeviceSubscription(confirmed: boolean) {
     enabled: confirmed && restorable,
     background: true,
   });
-  // Logout clears the confirmed session, so settings put back after it, by a failed save's rollback, start nothing.
   const publicKey = confirmed && settings?.preferences.bankConnections ? settings.publicKey : null;
 
   useEffect(() => {
     if (!publicKey) return;
     let stopped = false;
-    // Logging out cancels this signal before the signed-in layout unmounts.
     const signal = getSessionSignal();
     const isStopped = () => stopped || signal.aborted;
     void (async () => {
@@ -55,7 +45,6 @@ export function useRestoreDeviceSubscription(confirmed: boolean) {
       if (isStopped()) return;
       const registration = await subscribeAllowedDevice(publicKey, isStopped);
       if (!isStopped()) {
-        // Settings shows the device as on while Wisp registers it, so Allow is not offered meanwhile.
         queryClient.setQueryData(DEVICE_KEY, registration.endpoint);
         const registered = await api
           .put(SUBSCRIPTIONS, registration satisfies PushSubscriptionRegistration, {quiet: true})

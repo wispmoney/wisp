@@ -50,7 +50,6 @@ export function IntegrationsSettings() {
           </ul>
         )}
       </PropertyGroup>
-      {/* Under a list never loaded on this device, it waits for the tokens instead of being pushed down by them. */}
       {(size !== undefined || isError) && <McpConnectionSettings />}
     </>
   );

@@ -19,7 +19,6 @@ export function Step({
 }: {
   number: number;
   title: string;
-  /** Lets a form move focus to the step. */
   titleRef?: Ref<HTMLHeadingElement>;
   children: ReactNode;
 }) {

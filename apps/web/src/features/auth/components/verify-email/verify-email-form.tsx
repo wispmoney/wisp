@@ -17,16 +17,13 @@ import {EmailVerifyForm, emailVerifyFormSchema} from '../../types/email-verify.d
 
 type VerifyEmailFormProps = {
   email: string;
-  /** The code from the emailed link, if the screen was opened from it. */
   linkCode?: string;
-  /** The password this tab kept from sign-up or login; without it the form asks for it. */
   rememberedPassword?: string;
 };
 
 export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEmailFormProps) {
   const {verifyEmail, isPending: isVerifying} = useVerifyEmail();
   const asksPassword = rememberedPassword === undefined;
-  // Kept out of the form's errors, which would disable the button until a field changes.
   const [failure, setFailure] = useState<string | null>(null);
 
   const form = useForm<EmailVerifyForm>({
@@ -57,7 +54,6 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
 
   const onSubmit = (values: EmailVerifyForm) => confirm(values);
 
-  // The effect runs after every render; the ref keeps the link to one automatic confirmation.
   const submittedLink = useRef(false);
   useEffect(() => {
     if (submittedLink.current || !linkCode || asksPassword) return;

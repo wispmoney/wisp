@@ -20,14 +20,12 @@ const useSetTwoFactorEnabled = () => {
     );
 };
 
-/** A new secret for the authenticator app, after the password; two-factor authentication stays off until `useEnableTwoFactor`. */
 export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) =>
   useMutation<void, HttpError, TwoFactorSetupRequest>({
     mutationFn: async (dto) => {
       const setup = await api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,
       });
-      // Only the open form owns the secret and the backup codes. Never return them into the mutation cache.
       onStarted(setup);
     },
   });

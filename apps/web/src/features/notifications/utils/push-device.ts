@@ -2,11 +2,7 @@ import type {PushSubscriptionRegistration} from '@wisp/contracts';
 
 import {iosVersion, isStandalone} from '@/utils/installed-app';
 
-/**
- * Whether this browser can get Wisp's alerts, and if not, what would change that. iPhone and iPad deliver web push
- * only to apps added to the Home Screen on iOS 16.4 or later; on Android Wisp asks to be installed first, so alerts
- * open the app rather than a browser tab.
- */
+/** iPhone and iPad deliver web push only to apps added to the Home Screen on iOS 16.4 or later. */
 export type PushSupport =
   'supported' | 'ios-add-to-home-screen' | 'ios-update' | 'android-install' | 'unsupported';
 
@@ -23,10 +19,7 @@ export function getPushSupport(): PushSupport {
   return capable ? 'supported' : 'unsupported';
 }
 
-/**
- * The app icon shows `count`; nothing at zero. Only installed desktop Chrome and Edge and iPhone Home Screen apps
- * have the Badging API; other browsers are left alone.
- */
+/** Only installed desktop Chrome and Edge and iPhone Home Screen apps have the Badging API. */
 export function setAppBadge(count: number) {
   if (!('setAppBadge' in navigator)) return;
   const request = count > 0 ? navigator.setAppBadge(count) : navigator.clearAppBadge();
@@ -58,20 +51,14 @@ function toKey(base64url: string) {
   return Uint8Array.from(bytes, (char) => char.charCodeAt(0));
 }
 
-/**
- * Asks for permission (call it from a click: browsers only ask in response to one) and subscribes this browser with
- * the server's key. Resolves to what the API stores.
- */
+/** Call it from a click: browsers only ask for permission in response to one. */
 export async function subscribeDevice(publicKey: string): Promise<PushSubscriptionRegistration> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new NotificationPermissionError(permission);
   return subscribeAllowedDevice(publicKey);
 }
 
-/**
- * Subscribes this browser without asking, once notifications are allowed. iPhone and iPad may refuse it outside a
- * click.
- */
+/** iPhone and iPad may refuse to subscribe outside a click. */
 export async function subscribeAllowedDevice(
   publicKey: string,
   isStopped = () => false,
@@ -79,7 +66,6 @@ export async function subscribeAllowedDevice(
   const registration = await navigator.serviceWorker.ready;
   const existing = await registration.pushManager.getSubscription();
   if (existing) return toRegistration(existing);
-  // Logout can end an attempt while the browser answers; a stopped attempt creates no subscription.
   if (isStopped()) throw new Error('The subscription attempt was stopped.');
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
@@ -105,10 +91,6 @@ export async function unsubscribeDevice(): Promise<string | null> {
 
 const TURNED_OFF_KEY = 'wisp-device-alerts-off';
 
-/**
- * Whether this device was turned off in Settings, so Wisp leaves it unsubscribed until Allow is tapped. Unreadable
- * storage counts as turned off: the choice can't be known, so Wisp doesn't subscribe on its own.
- */
 export function isDeviceTurnedOff() {
   try {
     return localStorage.getItem(TURNED_OFF_KEY) === 'true';

@@ -20,25 +20,18 @@ import {X_TICK, Y_GAP, Y_TICK, useLabelWidth} from './use-label-width';
 
 const TONES = {out: 'var(--color-chart-primary)', in: 'var(--color-chart-in)'} as const;
 
-// A faded bar keeps 3:1 against the panel, the contrast a chart mark needs to be seen.
 const FADED = 0.7;
 
 export type PanelBarSeries = {
   key: string;
   tone: keyof typeof TONES;
-  /** Drawn as an outline over a faint fill, so it differs from the other series by more than colour. */
   outlined?: boolean;
 };
 
 const OUTLINED_FILL = 0.2;
 
-/** What the chart's title line says of the inspected bar: when, an amount kept whole after it, and a detail after that. */
 export type PanelChartNote = {when: string; amount?: string; detail?: string; icon?: ReactNode};
 
-/**
- * A chart's title with the inspected bar's note on the right of the same line, in place of `children` (a toggle, a
- * legend) while there is one. The line keeps its height either way, so nothing under it moves.
- */
 export function PanelChartTitle({
   id,
   title,
@@ -52,7 +45,6 @@ export function PanelChartTitle({
   note: PanelChartNote | null | undefined;
   children?: ReactNode;
 }) {
-  // Where an inspected amount can't fit beside the title, the title gives way first.
   const amountFirst = !!note?.amount;
   const line = useRef<HTMLDivElement>(null);
   const readout = useRef<HTMLParagraphElement>(null);
@@ -87,14 +79,12 @@ export function PanelChartTitle({
       >
         {title}
       </Heading>
-      {/* Both stay in one cell, so whichever is taller sets the line's height for good. */}
       <div
         className={cn(
           'grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-end',
           amountFirst ? 'flex-auto' : 'flex-1',
         )}
       >
-        {/* A control overhangs the line, so the title sits where it does on every chart. */}
         {children && (
           <div
             className={cn(
@@ -125,11 +115,6 @@ export function PanelChartTitle({
   );
 }
 
-/**
- * A properties panel's bars over time, on a value ruler from zero. Inspecting a bar hands its slot to `onInspect`
- * for the panel's headline and the title line's note to show, and null once inspection ends; there is no floating
- * readout, so nothing moves under the pointer.
- */
 export function PanelBarChart({
   rows,
   series,
@@ -142,18 +127,13 @@ export function PanelBarChart({
   size = 'panel',
   onInspect,
 }: {
-  /** One slot of bars each, every series' amount as a positive number. */
   rows: Record<string, number>[];
   series: PanelBarSeries[];
   currency: string | null;
-  /** The chart's description; the panel lists the exact values elsewhere. */
   label: string;
   xLabel: (index: number) => string;
-  /** The slots that may carry a label, every slot without; labels are thinned to fit. */
   xTicks?: number[];
-  /** A slot drawn faded: one still running, or one apart from the slot that matters. */
   faded?: (index: number) => boolean;
-  /** An amount marked by a faint dashed line. */
   usual?: number;
   size?: PanelChartSize;
   onInspect: (index: number | null) => void;
@@ -169,7 +149,6 @@ export function PanelBarChart({
   );
   const axis = axisFormatter(currency);
   const {width: labelWidth, measurer} = useLabelWidth(ticks.map((value) => axis.format(value)));
-  // A pixel spare: the measured label and the drawn one can round apart.
   const yWidth = labelWidth + Y_GAP + 1;
 
   return (
@@ -183,7 +162,6 @@ export function PanelBarChart({
       >
         <BarChart
           data={data}
-          // Room above the top gridline for half its label.
           margin={{left: 0, right: 4, top: 12, bottom: 0}}
           barGap={1}
           barCategoryGap='22%'
@@ -270,7 +248,7 @@ export function PanelBarChart({
   );
 }
 
-/** The tooltip's stand-in: it draws nothing and reports the inspected slot. Recharts fills in the other props. */
+/** Recharts fills in the other props. */
 function InspectedBar({
   active,
   payload,
@@ -284,10 +262,6 @@ function InspectedBar({
   return <Scrub index={active && row ? row.index : null} onScrub={onInspect} />;
 }
 
-/**
- * A label centred on its bar, moved inward only as far as needed: the chart cuts off what passes its edges, and the
- * value axis sits left of `left`.
- */
 function EdgeLabel({
   x,
   y,

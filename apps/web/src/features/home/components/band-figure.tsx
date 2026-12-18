@@ -4,13 +4,11 @@ import type {ReactNode} from 'react';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {cn} from '@/utils/cn';
 
-// Its width asks only for the figure, so the notes wrap before the band's two figures part.
 const FIGURE =
   'block min-w-0 flex-[1_1_min-content] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
 
 const PRIMARY_SIZE = {short: 'text-3xl leading-9', long: 'text-2xl leading-9'};
 
-/** One headline figure with its label and note; placeholders where `figure` or `note` is still loading. */
 export function BandFigure({
   label,
   figure,
@@ -21,7 +19,6 @@ export function BandFigure({
 }: {
   label: string;
   figure: string | undefined;
-  /** Null leaves the line empty. */
   note: ReactNode;
   to: LinkProps['to'];
   size?: 'primary' | 'secondary';
