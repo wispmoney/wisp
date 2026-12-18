@@ -74,6 +74,10 @@ export type UndatedRecurringSeries = {
 	priceChange: RecurringPriceChange | null;
 	priceHistory: PriceRun[] | null;
 	category: BankTransactionCategory | null;
+	/** The payments the billing day and next date are taken from, when not all of them: the current source's. */
+	calendarTransactionIds?: string[];
+	/** The payments a variable amount is taken from, when not all of them: the current name's or source's. */
+	priceTransactionIds?: string[];
 };
 
 /** `firstAmount` is what the run's first payment cost, which later drift inside it leaves alone. */
@@ -1072,6 +1076,44 @@ function isRegularGap(gap: number, rule: CadenceRule): boolean {
 }
 
 /**
+ * A series' figures as of its payments `rows`, in date order: what `buildSeries` gives for them with the cadence, amount
+ * kind and per-role payments detection used, each cut to `rows`. A role none of whose payments are in `rows` yet takes
+ * all of them. Null without a payment.
+ */
+export function seriesFrom(
+	entry: UndatedRecurringSeries,
+	rows: readonly RecurringCandidate[],
+): UndatedRecurringSeries | null {
+	if (rows.length === 0) return null;
+	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
+	const role = (ids: readonly string[] | undefined) => {
+		const kept = new Set(ids);
+		const cut = ids ? rows.filter(({id}) => kept.has(id)) : [];
+		return cut.length > 0 ? cut : rows;
+	};
+	const calendar = role(entry.calendarTransactionIds);
+	const built = buildSeries(rows, rule, entry.amountKind, {
+		calendarRows: () => calendar,
+		priceRows: role(entry.priceTransactionIds),
+	});
+	const {key, merchantKey, name, direction, currency, firstDate, category} = entry;
+	const counted = new Set(rows.map(({id}) => id));
+	return {
+		...built,
+		key,
+		merchantKey,
+		name,
+		direction,
+		currency,
+		restartTransactionIds: entry.restartTransactionIds.filter((id) => counted.has(id)),
+		firstDate,
+		category,
+		calendarTransactionIds: entry.calendarTransactionIds,
+		priceTransactionIds: entry.priceTransactionIds,
+	};
+}
+
+/**
  * Renders the newer part of an established monthly stream with the existing price/calendar contract. This does not
  * qualify a new series: callers must validate its complete union with the established history before exposing it.
  */
@@ -1124,6 +1166,7 @@ function buildSeries(
 	const latest = rows[rows.length - 1];
 	const expectedDate = (prefix: readonly RecurringCandidate[]) =>
 		addCycles(calendarRows?.(prefix) ?? prefix, rule, 1);
+	const calendar = calendarRows?.(rows) ?? rows;
 	const direction =
 		parseMerchantKey(first.merchantKey).direction === BANK_TRANSACTION_DIRECTIONS.INCOME
 			? BANK_TRANSACTION_DIRECTIONS.INCOME
@@ -1155,8 +1198,10 @@ function buildSeries(
 		firstDate: first.date,
 		lastDate: latest.date,
 		nextExpectedDate: expectedDate(rows),
-		anchorDay: rule.months > 0 ? rowsAnchorDay(calendarRows?.(rows) ?? rows) : null,
+		anchorDay: rule.months > 0 ? rowsAnchorDay(calendar) : null,
 		category: latest.category,
+		...(calendar.length !== rows.length && {calendarTransactionIds: calendar.map(({id}) => id)}),
+		...(priceRows.length !== rows.length && {priceTransactionIds: priceRows.map(({id}) => id)}),
 	};
 }
 

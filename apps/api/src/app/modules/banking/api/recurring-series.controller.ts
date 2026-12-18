@@ -1,5 +1,11 @@
 import {Body, Controller, Get, HttpCode, Param, Patch, Query, UseInterceptors} from '@nestjs/common';
-import type {RecurringChanges, RecurringSeriesLists, RecurringSummary} from '@wisp/contracts';
+import type {
+	RecurringChanges,
+	RecurringSeriesLists,
+	RecurringSummary,
+	ScopedRecurringSeriesLists,
+	ScopedRecurringSummary,
+} from '@wisp/contracts';
 
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
@@ -11,8 +17,8 @@ import {
 	RecurringChangesQueryDto,
 	RecurringContinuationUpdateDto,
 	RecurringSeriesHiddenUpdateDto,
-	RecurringSeriesQueryDto,
 } from './dtos/recurring-series.dto';
+import {ScopableRecurringSeriesQueryDto} from './dtos/report-scope-query.dto';
 import {SeriesKeyPipe} from './pipes/series-key.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -28,15 +34,18 @@ export class RecurringSeriesController {
 	@TokenReadable()
 	findAll(
 		@CurrentAccount() account: Account,
-		@Query() query: RecurringSeriesQueryDto,
-	): Promise<RecurringSeriesLists> {
-		return this.recurringSeriesService.list(account, query.asOf);
+		@Query() {asOf, scope}: ScopableRecurringSeriesQueryDto,
+	): Promise<RecurringSeriesLists | ScopedRecurringSeriesLists> {
+		return this.recurringSeriesService.list(account, asOf, scope);
 	}
 
 	@Get('summary')
 	@TokenReadable()
-	summary(@CurrentAccount() account: Account, @Query() query: RecurringSeriesQueryDto): Promise<RecurringSummary> {
-		return this.recurringSeriesService.summary(account, query.asOf);
+	summary(
+		@CurrentAccount() account: Account,
+		@Query() {asOf, scope}: ScopableRecurringSeriesQueryDto,
+	): Promise<RecurringSummary | ScopedRecurringSummary> {
+		return this.recurringSeriesService.summary(account, asOf, scope);
 	}
 
 	@Get('changes')

@@ -1,9 +1,15 @@
 import {applyDecorators} from '@nestjs/common';
 import {
+	type BankBalanceTrendQuery,
 	type BankTransactionBreakdownQuery,
+	type BankTransactionCashFlowQuery,
 	type BankTransactionSummaryQuery,
 	type HomeReadQuery,
+	type MerchantRankingQuery,
+	type OneOffPurchasesQuery,
+	type PeriodSpendingQuery,
 	REPORT_COUNT_THROUGH,
+	type RecurringSeriesQuery,
 	type ReportCountThrough,
 	type ReportScopeQuery,
 	type Scopable,
@@ -15,9 +21,14 @@ import {IsArray, IsIn, IsObject, IsOptional, IsUUID, ValidateIf, ValidateNested}
 import {IsCalendarDate} from '@core/validation/is-calendar-date';
 
 import {BankTransactionBreakdownQueryDto} from './bank-transaction-breakdown-query.dto';
+import {BankBalanceTrendQueryDto, BankTransactionCashFlowQueryDto} from './bank-transaction-cash-flow-query.dto';
 import {BankTransactionQueryDto} from './bank-transaction-query.dto';
 import {BankTransactionSummaryQueryDto} from './bank-transaction-summary-query.dto';
 import {HomeReadQueryDto} from './home-read-query.dto';
+import {MerchantRankingQueryDto} from './merchant-query.dto';
+import {OneOffPurchasesQueryDto} from './one-off-purchases-query.dto';
+import {PeriodSpendingQueryDto} from './period-spending-query.dto';
+import {RecurringSeriesQueryDto} from './recurring-series.dto';
 
 export class ReportScopeQueryDto implements ReportScopeQuery {
 	@IsIn(REPORT_COUNT_THROUGH)
@@ -55,6 +66,44 @@ export class ScopableBreakdownQueryDto
 	extends BankTransactionBreakdownQueryDto
 	implements Scopable<BankTransactionBreakdownQuery>
 {
+	@IsReportScope()
+	scope?: ReportScopeQueryDto;
+}
+
+export class ScopableCashFlowQueryDto
+	extends BankTransactionCashFlowQueryDto
+	implements Scopable<BankTransactionCashFlowQuery>
+{
+	@IsReportScope()
+	scope?: ReportScopeQueryDto;
+}
+
+export class ScopableBalanceTrendQueryDto extends BankBalanceTrendQueryDto implements Scopable<BankBalanceTrendQuery> {
+	@IsReportScope()
+	scope?: ReportScopeQueryDto;
+}
+
+export class ScopablePeriodSpendingQueryDto extends PeriodSpendingQueryDto implements Scopable<PeriodSpendingQuery> {
+	@IsReportScope()
+	scope?: ReportScopeQueryDto;
+}
+
+export class ScopableMerchantRankingQueryDto extends MerchantRankingQueryDto implements Scopable<MerchantRankingQuery> {
+	@IsReportScope()
+	scope?: ReportScopeQueryDto;
+}
+
+export class ScopableStandsOutQueryDto extends HomeReadQueryDto implements Scopable<HomeReadQuery> {
+	@IsReportScope()
+	scope?: ReportScopeQueryDto;
+}
+
+export class ScopableOneOffPurchasesQueryDto extends OneOffPurchasesQueryDto implements Scopable<OneOffPurchasesQuery> {
+	@IsReportScope()
+	scope?: ReportScopeQueryDto;
+}
+
+export class ScopableRecurringSeriesQueryDto extends RecurringSeriesQueryDto implements Scopable<RecurringSeriesQuery> {
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
 }

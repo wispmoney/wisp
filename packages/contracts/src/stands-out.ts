@@ -1,5 +1,5 @@
 import type {BankTransactionCategory} from './categories.js';
-import type {BreakdownInterval} from './dashboard.js';
+import type {BreakdownInterval, ReportScope} from './dashboard.js';
 import type {RecurringPriceChange, RecurringSeriesLine} from './recurring.js';
 import type {BankTransaction} from './transactions.js';
 
@@ -63,3 +63,19 @@ export type StandsOut = {
 	month: string;
 	items: StandsOutItem[];
 };
+
+/**
+ * `GET /bank-transactions/one-off-purchases` with a scope: the purchases of its accounts through its last counted day,
+ * none when the period is unknown.
+ */
+export type ScopedOneOffPurchases = Omit<OneOffPurchases, 'through'> & {
+	/** Null when the period is unknown. */
+	through: string | null;
+	scope: ReportScope;
+};
+
+/**
+ * `GET /bank-transactions/stands-out` with a scope: its accounts' spending through its last counted day, against the
+ * spending pace's usual months, and the recurring payments whose latest payment came from one of them.
+ */
+export type ScopedStandsOut = StandsOut & {scope: ReportScope};

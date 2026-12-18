@@ -142,8 +142,9 @@ export function limitToReportAccounts(
 export async function findFirstTransactionDate(
 	repository: Repository<BankTransaction>,
 	accountId: string,
+	bankAccountIds?: Report['bankAccountIds'],
 ): Promise<string | null> {
-	const row = await createOwnerScopedQuery(repository, accountId)
+	const row = await createOwnerScopedQuery(repository, accountId, bankAccountIds)
 		.select(`to_char(MIN("transaction"."date"), 'YYYY-MM-DD')`, 'first')
 		.getRawOne<{first: string | null}>();
 	return row?.first ?? null;

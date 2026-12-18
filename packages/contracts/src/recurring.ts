@@ -1,4 +1,5 @@
 import type {BankTransactionCategory} from './categories.js';
+import type {ReportScope} from './dashboard.js';
 
 export const RECURRING_CADENCES = ['WEEKLY', 'FOUR_WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY'] as const;
 export type RecurringCadence = (typeof RECURRING_CADENCES)[number];
@@ -241,3 +242,13 @@ export type RecurringSummary = {
 	incomeUnconvertedCount: number;
 	baseCurrency: string | null;
 };
+
+/**
+ * `GET /recurring-series` with a scope: the series whose latest payment came from one of its accounts, each with its
+ * whole history. The scope describes the calendar month of `asOf`; each series and this and next month's figures count
+ * payments through its last counted day, so a payment after that day is still expected and due.
+ */
+export type ScopedRecurringSeriesLists = RecurringSeriesLists & {scope: ReportScope};
+
+/** `GET /recurring-series/summary` with a scope, over the same series as the scoped lists. */
+export type ScopedRecurringSummary = RecurringSummary & {scope: ReportScope};
