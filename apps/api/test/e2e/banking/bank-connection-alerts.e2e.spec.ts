@@ -182,7 +182,7 @@ describe('Bank connection email alerts', () => {
 		['failed', {syncStatus: 'FAILED', lastSyncError: 'Synchronization failed.'}],
 		['rate limited', {syncStatus: 'RATE_LIMITED'}],
 		['stuck', {syncStatus: 'RUNNING', syncStartedAt: new Date(Date.now() - 2 * DAY)}],
-	])('alerts once when a %s connection has not synced for a day', async (_name, overrides) => {
+	] as const)('alerts once when a %s connection has not synced for a day', async (_name, overrides) => {
 		await createConnection(owner, {lastSyncedAt: new Date(Date.now() - 25 * HOUR), ...overrides});
 
 		await scanAndDeliver();
@@ -357,7 +357,10 @@ describe('Bank connection email alerts', () => {
 	});
 
 	it("emails each connection's own verified owner only", async () => {
-		const brokenSync = {lastSyncedAt: new Date(Date.now() - 2 * DAY), syncStatus: 'FAILED'};
+		const brokenSync = {
+			lastSyncedAt: new Date(Date.now() - 2 * DAY),
+			syncStatus: 'FAILED',
+		} satisfies DeepPartial<BankConnection>;
 		await createConnection(other, brokenSync);
 		await createConnection(unverified, brokenSync);
 		await createConnection(owner, {status: 'CANCELLED', ...brokenSync});

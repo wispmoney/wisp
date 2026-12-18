@@ -1,3 +1,4 @@
+import type {BankConnectionStatus, BankSyncStatus} from '@wisp/contracts';
 import {Exclude} from 'class-transformer';
 import {
 	Column,
@@ -53,7 +54,7 @@ export class BankConnection {
 	authorizationStateHash: string | null;
 
 	@Column({type: 'varchar', length: 50, default: 'PENDING_AUTHORIZATION'})
-	status: string;
+	status: BankConnectionStatus;
 
 	@Column({type: 'timestamptz', nullable: true})
 	consentValidUntil: Date | null;
@@ -71,7 +72,7 @@ export class BankConnection {
 	syncStartedAt: Date | null;
 
 	@Column({type: 'varchar', length: 32, default: 'IDLE'})
-	syncStatus: string;
+	syncStatus: BankSyncStatus;
 
 	@Column({type: 'integer', default: 0})
 	syncFailureCount: number;

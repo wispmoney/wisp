@@ -4,8 +4,6 @@ import {
 	type BankAccountBalanceSource,
 	type BankAccount as BankAccountResponse,
 	type BankConnection as BankConnectionResponse,
-	type BankConnectionStatus,
-	type BankSyncStatus,
 	bankNameSpelling,
 } from '@wisp/contracts';
 import {DataSource, Repository} from 'typeorm';
@@ -101,7 +99,7 @@ export class BankConnectionQueryService {
 				? {logo: bankLogoReference(connection.aspspName, connection.aspspCountry)}
 				: {}),
 			// Written only from BANK_CONNECTION_STATUSES.
-			status: connection.status as BankConnectionStatus,
+			status: connection.status,
 			consentValidUntil: connection.consentValidUntil?.toISOString() ?? null,
 			lastSyncedAt: connection.lastSyncedAt?.toISOString() ?? null,
 			lastSuccessfulSyncAt: lastSuccessfulSyncAtByConnectionId.get(connection.id)?.toISOString() ?? null,
@@ -109,7 +107,7 @@ export class BankConnectionQueryService {
 			lastSyncError: connection.lastSyncError,
 			nextSyncAt: connection.nextSyncAt?.toISOString() ?? null,
 			// Written only from BANK_SYNC_STATUSES.
-			syncStatus: connection.syncStatus as BankSyncStatus,
+			syncStatus: connection.syncStatus,
 			baseCurrency,
 			bankAccounts: (bankAccountsByConnectionId.get(connection.id) ?? []).map((bankAccount) =>
 				this.toBankAccountResponse(
