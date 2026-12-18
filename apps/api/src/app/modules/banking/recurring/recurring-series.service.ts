@@ -57,6 +57,7 @@ import {RecurringSeriesHide} from './recurring-series-hide.entity';
 import {RecurringSnapshot} from './recurring-snapshot.entity';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
+// docs/banking-invariants.md, "Concurrency patterns used here": when to change the rules version.
 export const RECURRING_DETECTION_RULES_VERSION = '18';
 const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
@@ -159,6 +160,7 @@ export class RecurringSeriesService {
 		private readonly reportScopeService: ReportScopeService,
 	) {}
 
+	// docs/banking-invariants.md, "Concurrency patterns used here": shared detection per history version.
 	private readonly detecting = new Map<string, {readers: number; versions: Map<string, Promise<Detection>>}>();
 
 	async list(owner: ReportingOwner, asOf: string, scope?: undefined): Promise<RecurringSeriesLists>;
@@ -481,6 +483,7 @@ export class RecurringSeriesService {
 		};
 	}
 
+	// docs/banking-invariants.md, "Concurrency patterns used here": when the leader computes and stores.
 	private async detect(accountId: Account['id']): Promise<Detection> {
 		const reads = this.detecting.get(accountId) ?? {readers: 0, versions: new Map<string, Promise<Detection>>()};
 		this.detecting.set(accountId, reads);
@@ -718,9 +721,13 @@ function toSeriesMonth({paid, due}: SeriesMonth): RecurringSeriesThisMonth {
 function isHidden(entry: UndatedRecurringSeries, hides: readonly RecurringSeriesHide[]): boolean {
 	if (hides.length === 0) return false;
 	const hiddenIds = new Set(hides.flatMap(({transactionIds}) => transactionIds));
-	const lastDecided = entry.transactionIds.findLastIndex((id) => hiddenIds.has(id));
-	const later = new Set(entry.transactionIds.slice(lastDecided + 1));
-	return !entry.restartTransactionIds.some((id) => later.has(id));
+	return !restartedAfterLastHidden(entry, hiddenIds);
+}
+
+function restartedAfterLastHidden(entry: UndatedRecurringSeries, hiddenIds: ReadonlySet<string>): boolean {
+	const lastHidden = entry.transactionIds.findLastIndex((id) => hiddenIds.has(id));
+	const paidAfterLastHidden = new Set(entry.transactionIds.slice(lastHidden + 1));
+	return entry.restartTransactionIds.some((id) => paidAfterLastHidden.has(id));
 }
 
 function linkContinuations(
@@ -829,24 +836,31 @@ function assignHides(
 ): Map<string, RecurringSeriesHide[]> {
 	const result = new Map<string, RecurringSeriesHide[]>();
 	for (const hide of hides) {
-		let best = detected.find(({key}) => key === hide.seriesKey);
-		if (!best) {
-			const decided = new Set(hide.transactionIds);
-			let bestShared = 0;
-			for (const series of detected) {
-				const shared = series.transactionIds.filter((id) => decided.has(id)).length;
-				if (shared > bestShared || (shared === bestShared && shared > 0 && best && series.key < best.key)) {
-					best = series;
-					bestShared = shared;
-				}
-			}
-		}
-		if (!best) continue;
-		const assigned = result.get(best.key) ?? [];
+		const owner = detected.find(({key}) => key === hide.seriesKey) ?? mostSharedPaymentsOwner(detected, hide);
+		if (!owner) continue;
+		const assigned = result.get(owner.key) ?? [];
 		assigned.push(hide);
-		result.set(best.key, assigned);
+		result.set(owner.key, assigned);
 	}
 	return result;
+}
+
+function mostSharedPaymentsOwner(
+	detected: readonly UndatedRecurringSeries[],
+	hide: RecurringSeriesHide,
+): UndatedRecurringSeries | undefined {
+	const decided = new Set(hide.transactionIds);
+	let best: UndatedRecurringSeries | undefined;
+	let bestShared = 0;
+	for (const series of detected) {
+		const shared = series.transactionIds.filter((id) => decided.has(id)).length;
+		const lowerKeyOnTie = shared === bestShared && shared > 0 && best && series.key < best.key;
+		if (shared > bestShared || lowerKeyOnTie) {
+			best = series;
+			bestShared = shared;
+		}
+	}
+	return best;
 }
 
 function compareDescending(a: bigint | null, b: bigint | null): number {

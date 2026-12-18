@@ -79,7 +79,7 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 	};
 	const connect = (a: PayeeNode, b: PayeeNode) => {
 		if (a.currency !== b.currency || a.direction !== b.direction) return;
-		if ((a.identifiedPerson && !isPerson(b)) || (b.identifiedPerson && !isPerson(a))) return;
+		if (joinsIdentifiedPersonToNonPerson(a, b)) return;
 		const [purpose] = a.categories;
 		if (a.categories.size !== 1 || b.categories.size !== 1 || purpose === null || !b.categories.has(purpose))
 			return;
@@ -148,6 +148,10 @@ function isPerson({identifiedPerson, transferPerson}: PayeeNode): boolean {
 	return identifiedPerson || transferPerson;
 }
 
+function joinsIdentifiedPersonToNonPerson(a: PayeeNode, b: PayeeNode): boolean {
+	return (a.identifiedPerson && !isPerson(b)) || (b.identifiedPerson && !isPerson(a));
+}
+
 function componentIdentity(members: readonly PayeeNode[]): string | undefined {
 	if (members.length > 1) {
 		const memberKeys = members.map(({key}) => key).sort();
@@ -162,8 +166,8 @@ function nodeKey({merchantKey, currency}: Pick<RecurringCandidate, 'merchantKey'
 
 function declaredNames({description, counterpartyName, transactionType, merchantKey}: RecurringEvidence): string[] {
 	const text = description?.trim() ?? '';
-	const cardName = extractCardMerchantName(text);
-	if (cardName) return [cardName];
+	const printedCardMerchant = extractCardMerchantName(text);
+	if (printedCardMerchant) return [printedCardMerchant];
 	const names = [counterpartyName, extractStructuredCounterpartyName(text)].filter((name) => name !== null);
 	if (names.length === 0 && transactionType === BANK_TRANSACTION_TYPES.TRANSFER) {
 		const pattern =

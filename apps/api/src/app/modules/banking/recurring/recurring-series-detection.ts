@@ -148,7 +148,7 @@ const AMOUNT_TOLERANCE_PERCENT = 15n;
 const AMOUNT_TOLERANCE_CENTS = 200n;
 const PRICE_CHANGE: Threshold = {percent: 5n, cents: 50n};
 const PRICE_CHANGE_SHOWN_PAYMENTS = 3;
-export const SPIKE: Threshold = {percent: 50n, cents: 500n};
+export const ONE_OFF_JUMP: Threshold = {percent: 50n, cents: 500n};
 const REPEAT_LOOKBACK_PAYMENTS = 3;
 const RECENT_PAYMENTS = 6;
 const HIGHER_THAN_USUAL: Threshold = {percent: 10n, cents: 500n};
@@ -156,7 +156,7 @@ const MIN_USUAL_PAYMENTS = 3;
 const MAX_OTHER_PAYMENTS_IN_YEARLY_SPAN = 3;
 const DAY_MS = 86_400_000;
 const GRACE_DAYS = 5;
-const MAX_MIDDLE_SPREAD_DAYS = GRACE_DAYS;
+const SAME_BILLING_DAY_MAX_SPREAD_DAYS = GRACE_DAYS;
 const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set<BankTransactionCategory>([
 	'TRANSFER_OUT',
 	'TRANSFER_IN',
@@ -303,7 +303,7 @@ function recognizePartition(rows: RecurringCandidate[], person: boolean): Recogn
 	const cadenceOf = (chain: readonly RecurringCandidate[]) => {
 		const rule = matchCadence(chain);
 		if (rule?.cadence !== 'YEARLY') return rule;
-		const coincidence = person || chain.some(isPersonTransferCategory) || isBusyPayee(rows, chain);
+		const coincidence = person || chain.some(isPersonTransferCategory) || isCoincidentalYearlyChain(rows, chain);
 		const enoughHistory =
 			chain.length >= 3 ||
 			(isSameAmount(chain) && !chain.every(({category}) => isOrdinaryRetailCategory(category)));
@@ -555,7 +555,7 @@ function isSameAmount(rows: readonly RecurringCandidate[]): boolean {
 	return rows.every(({amountCents}) => amountCents === rows[0].amountCents);
 }
 
-function isBusyPayee(rows: readonly RecurringCandidate[], chain: readonly RecurringCandidate[]): boolean {
+function isCoincidentalYearlyChain(rows: readonly RecurringCandidate[], chain: readonly RecurringCandidate[]): boolean {
 	const first = chain[0].date;
 	const last = chain[chain.length - 1].date;
 	const inChain = new Set(chain.map(({id}) => id));
@@ -1169,11 +1169,12 @@ function shownPayment(rows: readonly RecurringCandidate[]): RecurringCandidate {
 	for (let index = 1; index < rows.length; index++) {
 		const row = rows[index];
 		const next = rows[index + 1];
-		const followed = next !== undefined && !exceeds(next.amountCents, row.amountCents, SPIKE);
-		const seen = rows
+		const repeatedByNext = next !== undefined && !exceeds(next.amountCents, row.amountCents, ONE_OFF_JUMP);
+		const repeatsRecent = rows
 			.slice(Math.max(0, index - REPEAT_LOOKBACK_PAYMENTS), index)
 			.some(({amountCents}) => nearAmount(amountCents, row.amountCents));
-		if (followed || seen || !exceeds(row.amountCents, shown.amountCents, SPIKE)) shown = row;
+		const jumped = exceeds(row.amountCents, shown.amountCents, ONE_OFF_JUMP);
+		if (!jumped || repeatedByNext || repeatsRecent) shown = row;
 	}
 	return shown;
 }
@@ -1259,6 +1260,22 @@ function calendarPaymentDate(date: string, anchorDay: number): string {
 }
 
 function calendarAnchorDay(days: readonly number[], latestDay: number): number {
+	const unwrapped = unwrapAtLargestGap(days);
+	const middle = Math.floor(unwrapped.length / 2);
+	const wrap = (day: number) => ((day - 1) % 31) + 1;
+	const atLeastTwoPaymentsOnEachSide = unwrapped.length >= 4 && unwrapped.length % 2 === 0;
+	const billingDayMoved =
+		atLeastTwoPaymentsOnEachSide && unwrapped[middle] - unwrapped[middle - 1] > SAME_BILLING_DAY_MAX_SPREAD_DAYS;
+	if (billingDayMoved) {
+		const distance = (day: number) =>
+			Math.min(Math.abs(wrap(day) - latestDay), 31 - Math.abs(wrap(day) - latestDay));
+		const [lower, upper] = [unwrapped[middle - 1], unwrapped[middle]];
+		return wrap(distance(upper) < distance(lower) ? upper : lower);
+	}
+	return wrap(Math.round(medianNumber(unwrapped)));
+}
+
+function unwrapAtLargestGap(days: readonly number[]): number[] {
 	const sorted = [...days].sort((a, b) => a - b);
 	let start = 0;
 	let largestGap = sorted[0] + 31 - sorted[sorted.length - 1];
@@ -1269,20 +1286,7 @@ function calendarAnchorDay(days: readonly number[], latestDay: number): number {
 			start = index;
 		}
 	}
-	const unwrapped = sorted.map((day) => (day < sorted[start] ? day + 31 : day)).sort((a, b) => a - b);
-	const middle = Math.floor(unwrapped.length / 2);
-	const wrap = (day: number) => ((day - 1) % 31) + 1;
-	if (
-		unwrapped.length >= 4 &&
-		unwrapped.length % 2 === 0 &&
-		unwrapped[middle] - unwrapped[middle - 1] > MAX_MIDDLE_SPREAD_DAYS
-	) {
-		const distance = (day: number) =>
-			Math.min(Math.abs(wrap(day) - latestDay), 31 - Math.abs(wrap(day) - latestDay));
-		const [lower, upper] = [unwrapped[middle - 1], unwrapped[middle]];
-		return wrap(distance(upper) < distance(lower) ? upper : lower);
-	}
-	return wrap(Math.round(medianNumber(unwrapped)));
+	return sorted.map((day) => (day < sorted[start] ? day + 31 : day)).sort((a, b) => a - b);
 }
 
 function anchorDate(year: number, monthIndex: number, anchorDay: number): string {

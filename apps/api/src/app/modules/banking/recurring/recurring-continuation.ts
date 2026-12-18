@@ -49,10 +49,12 @@ export function findContinuationPairs(
 	}
 	for (const older of series) {
 		for (const group of tails.values()) {
-			const rows = group.filter(({amountCents}) => nearAmount(amountCents, parseCents(older.typicalAmount)));
-			if (rows.length === 0) continue;
-			if (!fixedMonthlyContinuation(older, rows, candidatesById)) continue;
-			const newer = monthlyContinuationPart(rows);
+			const nearPriceRows = group.filter(({amountCents}) =>
+				nearAmount(amountCents, parseCents(older.typicalAmount)),
+			);
+			if (nearPriceRows.length === 0) continue;
+			if (!fixedMonthlyContinuation(older, nearPriceRows, candidatesById)) continue;
+			const newer = monthlyContinuationPart(nearPriceRows);
 			const joined = joinContinuation(older, newer, candidatesById);
 			if (joined) pairs.push({older, newer, joined});
 		}

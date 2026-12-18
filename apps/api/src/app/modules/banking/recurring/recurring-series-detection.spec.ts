@@ -2601,7 +2601,7 @@ describe('detectRecurringSeries', () => {
 		).toEqual([6, 6]);
 	});
 
-	it('keeps each bank account’s payments to one payee apart', () => {
+	it('keeps a bill’s monthly rhythm when another account pays the same payee small irregular amounts', () => {
 		const bill = monthly(23, MAY_TO_OCT, '12.00', {merchantKey: 'EXPENSE:example mobile'});
 		const topUps = ['2026-05-01', '2026-05-09', '2026-06-14', '2026-08-02', '2026-08-05'].map((date) =>
 			payment(date, '2.50', {merchantKey: 'EXPENSE:example mobile', bankAccountId: 'account-2'}),
