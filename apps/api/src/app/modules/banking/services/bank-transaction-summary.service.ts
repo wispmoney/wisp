@@ -184,7 +184,7 @@ export class BankTransactionSummaryService {
 		const known = isKnown(report.count(period), stored);
 		return {
 			...pace,
-			...(!known && {spending: null, income: null, comparisons: {previous: null, lastYear: null}}),
+			...(!known && {spending: null, income: null, comparisons: NO_COMPARED_PACES}),
 			interval: grid.interval,
 			...period,
 			excluded: {missingBaseAmount},
@@ -406,7 +406,7 @@ export class BankTransactionSummaryService {
 					spendingRangeByThrough: null,
 					incomeByThrough: null,
 				},
-				comparisons: {previous: null, lastYear: null},
+				comparisons: NO_COMPARED_PACES,
 				scope: report.describe(period),
 			};
 		}
@@ -1024,6 +1024,7 @@ function describeComparisons(
 }
 
 const NOT_COMPARED: ComparedStarts = {previous: null, lastYear: null};
+const NO_COMPARED_PACES: PeriodComparisons = {previous: null, lastYear: null};
 
 function oldestStart(start: string, usual: readonly string[], {previous, lastYear}: ComparedStarts): string {
 	return [usual[0], previous, lastYear, start].filter((day): day is string => !!day).sort()[0];

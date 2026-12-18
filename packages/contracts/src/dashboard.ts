@@ -549,6 +549,7 @@ export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income' | 'usu
 		excluded: {missingBaseAmount: number};
 		/** As in the scoped summary's `baseline`: `months` for a month only, `periods` for any kind. */
 		usual: (UsualPace & {periods: string[]}) | null;
+		/** Both null when the period is unknown. */
 		comparisons: PeriodComparisons;
 		scope: ReportScope;
 	};
