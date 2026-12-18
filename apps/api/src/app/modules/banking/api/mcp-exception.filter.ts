@@ -1,8 +1,10 @@
 import {ArgumentsHost, Catch, HttpException} from '@nestjs/common';
+import {EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
 import {Request, Response} from 'express';
 import {STATUS_CODES} from 'node:http';
 
 import {ErrorReportingFilter} from '@core/error-tracking/error-reporting.filter';
+import {codedErrorBody} from '@core/errors/coded-exception';
 import {isMcpRequest} from '@core/personal-access-token/mcp-request';
 import {EMAIL_NOT_VERIFIED} from '@modules/auth/api/constants/api-messages.constants';
 
@@ -24,14 +26,13 @@ export class McpExceptionFilter extends ErrorReportingFilter {
 		) {
 			status = Number(exception.status);
 		}
-		let message = STATUS_CODES[status] ?? 'Internal Server Error';
-		if (exception instanceof HttpException && status === 403) {
-			const body = exception.getResponse();
-			if (typeof body === 'object' && 'message' in body && body.message === EMAIL_NOT_VERIFIED)
-				message = EMAIL_NOT_VERIFIED;
-		}
+		const body = exception instanceof HttpException && status === 403 ? exception.getResponse() : undefined;
+		const unverified = typeof body === 'object' && 'code' in body && body.code === EMAIL_NOT_VERIFIED_CODE;
+		const reply = unverified
+			? codedErrorBody(403, EMAIL_NOT_VERIFIED_CODE, EMAIL_NOT_VERIFIED)
+			: {statusCode: status, message: STATUS_CODES[status] ?? 'Internal Server Error'};
 		const response = host.switchToHttp().getResponse<Response>();
 		if (adapter.isHeadersSent(response)) adapter.end(response);
-		else adapter.reply(response, {statusCode: status, message}, status);
+		else adapter.reply(response, reply, status);
 	}
 }

@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {mockJson} from '../../utils/api-mocks';
+import {countAfterToasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
@@ -91,7 +92,10 @@ test.describe('Your data', () => {
     const dialog = page.getByRole('dialog', {name: 'Export all data'});
     await dialog.getByLabel('Current password').fill('example-wrong-password');
     await dialog.getByRole('button', {name: 'Export'}).click();
-    await expect(dialog.getByText('Invalid password.')).toBeVisible();
+    await expect(dialog.getByText('That password is wrong. Try again.')).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText('That password is wrong. Try again.'))).toBe(
+      1,
+    );
 
     await dialog.getByLabel('Current password').fill(password);
     await dialog.getByRole('button', {name: 'Export'}).click();

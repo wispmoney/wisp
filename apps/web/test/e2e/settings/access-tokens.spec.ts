@@ -1,3 +1,5 @@
+import type {CodedErrorResponse} from '@wisp/contracts';
+
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {createHookHarness} from '../../utils/hook-harness';
@@ -478,11 +480,21 @@ test('validates names, keeps creation open while pending, and offers manual copy
 test('a failed creation preserves the name for retry and clears the error when dismissed', async ({
   page,
 }) => {
-  let fail: 'rate-limit' | 'refused' | null = 'rate-limit';
+  let fail: 'rate-limit' | 'wrong-password' | 'refused' | null = 'rate-limit';
   await page.route('**/personal-access-tokens', (route) => {
     if (route.request().method() !== 'POST') return route.fulfill({json: []});
     if (fail === 'rate-limit')
       return route.fulfill({status: 429, json: {message: 'Synthetic rate limit'}});
+    if (fail === 'wrong-password')
+      return route.fulfill({
+        status: 401,
+        json: {
+          statusCode: 401,
+          error: 'Unauthorized',
+          message: 'Synthetic refusal',
+          code: 'invalid_password',
+        } satisfies CodedErrorResponse<'invalid_password'>,
+      });
     return fail === 'refused'
       ? route.fulfill({status: 400, json: {message: 'Synthetic failure'}})
       : route.fulfill({status: 201, json: {...tokenMetadata, token: secret}});
@@ -498,6 +510,11 @@ test('a failed creation preserves the name for retry and clears the error when d
   await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
   await expect(dialog.getByRole('button', {name: 'Create token', exact: true})).toBeEnabled();
   expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(0);
+  fail = 'wrong-password';
+  await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
+  const wrongPassword = 'That password is wrong. Try again.';
+  await expect(dialog.getByText(wrongPassword, {exact: true})).toBeVisible();
+  expect(await countAfterToasts(page, page.getByText(wrongPassword, {exact: true}))).toBe(1);
   fail = 'refused';
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
   await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");

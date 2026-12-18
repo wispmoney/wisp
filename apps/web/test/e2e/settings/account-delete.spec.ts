@@ -1,5 +1,6 @@
 import {expect, test} from '../../fixtures';
 import {overSettings} from '../../utils/settings';
+import {countAfterToasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Delete account', () => {
   test('should delete the account after password confirmation', async ({
@@ -39,6 +40,7 @@ test.describe('Account Settings: Delete account', () => {
     await accountSettingsPage.deletePasswordInput.fill('wrong-password');
     await accountSettingsPage.deleteConfirmButton.click();
     await expect(accountSettingsPage.deleteInvalidPasswordError).toBeVisible();
+    expect(await countAfterToasts(page, accountSettingsPage.deleteInvalidPasswordError)).toBe(1);
 
     await accountSettingsPage.deletePasswordInput.fill(password);
     await accountSettingsPage.deleteConfirmButton.click();

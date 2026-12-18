@@ -1,5 +1,5 @@
 import {onlineManager} from '@tanstack/react-query';
-import {TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
+import {EMAIL_NOT_VERIFIED_CODE, TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {formatRetryAfter, parseRetryAfter} from './retry-after';
@@ -60,12 +60,6 @@ function toasted<E extends HttpError>(error: E): E {
   error.toasted = true;
   return error;
 }
-
-/** Message the API's auth guard sends with a 403 for accounts that have not verified their email. */
-const EMAIL_NOT_VERIFIED_MESSAGE = 'Email not verified.';
-
-/** Message the API sends with a 401 when a signed-in account's password confirmation is wrong. */
-export const INVALID_PASSWORD_MESSAGE = 'Invalid password.';
 
 const isTwoFactorErrorCode = (code: string | undefined) =>
   TWO_FACTOR_ERROR_CODES.some((twoFactorCode) => twoFactorCode === code);
@@ -192,7 +186,7 @@ type RequestOptions = RequestInit & {
   /**
    * A 401 is an answer the caller handles, such as a wrong password, rather than an ended session.
    * It is then thrown as a plain HttpError, without the session-expired toast and sign-out.
-   * A message limits this to a 401 with that message; any other 401 is an ended session.
+   * A code limits this to a 401 with that code or a two-factor code; any other 401 is an ended session.
    */
   expectUnauthorized?: boolean | string;
   /**
@@ -260,14 +254,17 @@ async function request<T = unknown>(
       reply && 'code' in reply && typeof reply.code === 'string' ? reply.code : undefined;
 
     if (response.status === 401 && init?.expectUnauthorized !== true) {
-      const expectedMessage = init?.expectUnauthorized;
-      if (expectedMessage && reply && 'message' in reply) {
-        if (reply.message === expectedMessage)
-          throw new HttpError(response.status, expectedMessage, undefined, code);
-        // A route that asks for the password again also asks for the two-factor code when it's on.
-        if (typeof reply.message === 'string' && isTwoFactorErrorCode(code))
-          throw new HttpError(response.status, reply.message, undefined, code);
-      }
+      const expectedCode = init?.expectUnauthorized;
+      // A route that asks for the password again also asks for the two-factor code when it's on.
+      if (expectedCode && (code === expectedCode || isTwoFactorErrorCode(code)))
+        throw new HttpError(
+          response.status,
+          reply && 'message' in reply && typeof reply.message === 'string'
+            ? reply.message
+            : response.statusText,
+          undefined,
+          code,
+        );
       // Views still on screen while a signed-out tab leaves for /login are refused too; that is no news.
       if (init?.quiet || signedOut)
         throw new SessionExpiredError(response.status, response.statusText);
@@ -310,7 +307,7 @@ async function request<T = unknown>(
       throw new HttpError(response.status, response.statusText, undefined, code);
     }
     const error = (body ?? {message: response.statusText}) as {message: string};
-    if (response.status === 403 && error.message === EMAIL_NOT_VERIFIED_MESSAGE) {
+    if (response.status === 403 && code === EMAIL_NOT_VERIFIED_CODE) {
       toast.error('Email not verified', {
         description: 'Verify your email to keep using Wisp.',
         id: 'email-not-verified',

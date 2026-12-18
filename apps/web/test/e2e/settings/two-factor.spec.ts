@@ -8,6 +8,13 @@ import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode} from '../../utils/two-factor';
 
+async function expectWrongPasswordOnce(form: Locator) {
+  const message = 'That password is wrong. Try again.';
+  const page = form.page();
+  await expect(form.getByText(message, {exact: true})).toBeVisible();
+  expect(await countAfterToasts(page, page.getByText(message, {exact: true}))).toBe(1);
+}
+
 /** Whether anything in the dialog sticks out past its sides, which the page's own width check misses. */
 const scrollsSideways = (dialog: Locator) =>
   dialog.evaluate((element) => element.scrollWidth > element.clientWidth);
@@ -86,7 +93,7 @@ test.describe('Settings: two-factor authentication', () => {
     const password = setup.getByLabel('Current password', {exact: true});
     await password.fill('example-wrong-password');
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
-    await expect(setup.getByText('Invalid password.', {exact: true})).toBeVisible();
+    await expectWrongPasswordOnce(setup);
     await password.fill(freshAccount.password);
     await page.route('**/auth/two-factor/setup', (route) => route.fulfill({status: 500}));
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
@@ -232,6 +239,11 @@ test.describe('Settings: two-factor authentication', () => {
     await expectNoHorizontalOverflow(page);
     expect(await scrollsSideways(turnOff)).toBe(false);
     await backupCode.fill(backupCodes[0]);
+    const turnOffPassword = turnOff.getByLabel('Current password', {exact: true});
+    await turnOffPassword.fill('example-wrong-password');
+    await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
+    await expectWrongPasswordOnce(turnOff);
+    await turnOffPassword.fill(freshAccount.password);
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
     await expect(turnOff).toBeHidden();
     await expect(settings).toBeVisible();

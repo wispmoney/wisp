@@ -1,8 +1,8 @@
-import {TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
+import {INVALID_PASSWORD_CODE, TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
 import type {FieldValues, Path, UseFormSetError} from 'react-hook-form';
 import {z} from 'zod';
 
-import {HttpError, INVALID_PASSWORD_MESSAGE, errorCode, isAuthError} from './api';
+import {HttpError, errorCode, isAuthError} from './api';
 
 /** The authenticator app's six digits or a backup code, as typed; the API checks it. */
 export const twoFactorCodeSchema = z
@@ -17,6 +17,7 @@ export const twoFactorCodeOrNothing = (code: string | undefined) =>
 
 const TWO_FACTOR_REQUIRED_MESSAGE = 'Enter the code from your authenticator app or a backup code.';
 export const TWO_FACTOR_INVALID_MESSAGE = "That code didn't work. Enter a new one.";
+const INVALID_PASSWORD_MESSAGE = 'That password is wrong. Try again.';
 
 /**
  * Which field a refused re-ask belongs to: a wrong password, or a missing or wrong two-factor code. Null for any other
@@ -27,16 +28,14 @@ export function reauthFailure(
 ): {field: 'password' | 'twoFactorCode'; message: string} | null {
   // Read first: the auth-error check narrows `error` away, as its classes share HttpError's shape.
   const {status} = error;
-  const code = errorCode(error, TWO_FACTOR_ERROR_CODES);
-  if (status !== 401 || isAuthError(error)) return null;
-  if (code) {
-    return {
-      field: 'twoFactorCode',
-      message:
-        code === 'two_factor_required' ? TWO_FACTOR_REQUIRED_MESSAGE : TWO_FACTOR_INVALID_MESSAGE,
-    };
-  }
-  return {field: 'password', message: INVALID_PASSWORD_MESSAGE};
+  const code = errorCode(error, [...TWO_FACTOR_ERROR_CODES, INVALID_PASSWORD_CODE]);
+  if (status !== 401 || isAuthError(error) || !code) return null;
+  if (code === INVALID_PASSWORD_CODE) return {field: 'password', message: INVALID_PASSWORD_MESSAGE};
+  return {
+    field: 'twoFactorCode',
+    message:
+      code === 'two_factor_required' ? TWO_FACTOR_REQUIRED_MESSAGE : TWO_FACTOR_INVALID_MESSAGE,
+  };
 }
 
 /**
@@ -46,21 +45,11 @@ export function reauthFailure(
 export function showReauthFailure<T extends FieldValues>(
   form: {setError: UseFormSetError<T>},
   error: unknown,
-  {
-    passwordField = 'password' as Path<T>,
-    passwordMessage,
-  }: {passwordField?: Path<T>; passwordMessage?: string} = {},
+  {passwordField = 'password' as Path<T>}: {passwordField?: Path<T>} = {},
 ): boolean {
   const failure = error instanceof HttpError ? reauthFailure(error) : null;
   if (!failure) return false;
-  if (failure.field === 'twoFactorCode') {
-    form.setError('twoFactorCode' as Path<T>, {message: failure.message}, {shouldFocus: true});
-  } else {
-    form.setError(
-      passwordField,
-      {message: passwordMessage ?? failure.message},
-      {shouldFocus: true},
-    );
-  }
+  const field = failure.field === 'twoFactorCode' ? ('twoFactorCode' as Path<T>) : passwordField;
+  form.setError(field, {message: failure.message}, {shouldFocus: true});
   return true;
 }

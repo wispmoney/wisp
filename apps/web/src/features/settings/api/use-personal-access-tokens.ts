@@ -1,12 +1,13 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import type {
-  CreatedPersonalAccessToken,
-  PersonalAccessToken,
-  PersonalAccessTokenCreateRequest,
+import {
+  type CreatedPersonalAccessToken,
+  INVALID_PASSWORD_CODE,
+  type PersonalAccessToken,
+  type PersonalAccessTokenCreateRequest,
 } from '@wisp/contracts';
 import {toast} from 'sonner';
 
-import {HttpError, INVALID_PASSWORD_MESSAGE, api} from '@/utils/api';
+import {HttpError, api} from '@/utils/api';
 
 const TOKENS_QUERY_KEY = ['personal-access-tokens'] as const;
 const RESOURCE = '/personal-access-tokens';
@@ -23,7 +24,7 @@ export function useCreatePersonalAccessToken(onCreated: (token: string) => void)
   return useMutation<void, HttpError, PersonalAccessTokenCreateRequest>({
     mutationFn: async (dto) => {
       const created = await api.post<CreatedPersonalAccessToken>(RESOURCE, dto, {
-        expectUnauthorized: INVALID_PASSWORD_MESSAGE,
+        expectUnauthorized: INVALID_PASSWORD_CODE,
       });
       // Only the open dialog owns the secret. Never return it into the mutation/query cache.
       onCreated(created.token);

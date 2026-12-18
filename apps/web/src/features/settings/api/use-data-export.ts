@@ -1,8 +1,13 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import type {DataExport, DataExportCreateRequest, LatestDataExportResponse} from '@wisp/contracts';
+import {
+  type DataExport,
+  type DataExportCreateRequest,
+  INVALID_PASSWORD_CODE,
+  type LatestDataExportResponse,
+} from '@wisp/contracts';
 import {toast} from 'sonner';
 
-import {HttpError, INVALID_PASSWORD_MESSAGE, api, wasToasted} from '@/utils/api';
+import {HttpError, api, wasToasted} from '@/utils/api';
 
 const DATA_EXPORT_QUERY_KEY = ['dataExport'] as const;
 /** How often the page asks again while the file is being built. */
@@ -20,7 +25,7 @@ export const useStartDataExport = () => {
   const queryClient = useQueryClient();
   return useMutation<DataExport, HttpError, DataExportCreateRequest>({
     mutationFn: (dto) =>
-      api.post<DataExport>('/data-exports', dto, {expectUnauthorized: INVALID_PASSWORD_MESSAGE}),
+      api.post<DataExport>('/data-exports', dto, {expectUnauthorized: INVALID_PASSWORD_CODE}),
     onSuccess: (started) => queryClient.setQueryData(DATA_EXPORT_QUERY_KEY, started),
   });
 };

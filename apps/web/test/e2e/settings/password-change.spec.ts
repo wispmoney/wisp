@@ -93,9 +93,10 @@ test.describe('Account Settings: Password change', () => {
         error: 'passwordTooShortError',
       },
     ] as const) {
-      test(`should show error for ${name}`, async ({freshAccount, securitySettingsPage}) => {
+      test(`should show error for ${name}`, async ({page, freshAccount, securitySettingsPage}) => {
         await securitySettingsPage.changePassword(current ?? freshAccount.password, next);
         await expect(securitySettingsPage[error]).toBeVisible();
+        expect(await countAfterToasts(page, securitySettingsPage[error])).toBe(1);
       });
     }
   });

@@ -126,7 +126,7 @@ describe('Export all data', () => {
 		// The password is asked again first.
 		await owner.agent.post('/data-exports').send({}).expect(400);
 		const refused = await owner.agent.post('/data-exports').send({password: 'example-wrong-password'}).expect(401);
-		expect(refused.body.message).toBe(INVALID_PASSWORD);
+		expect(refused.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 
 		const started = await owner.agent
