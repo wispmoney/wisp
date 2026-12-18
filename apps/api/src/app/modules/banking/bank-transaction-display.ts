@@ -79,18 +79,18 @@ export function extractProcessorCollectedBusinessName({
 	if (!structuredName || !isPaymentProcessorName(structuredName)) return null;
 	const counterparty = normalizeBankTransactionText(counterpartyName);
 	if (counterparty && !isPaymentProcessorName(counterparty)) return null;
-	const remittance = readSepaField(text, /\bomschrijving:/i, /\s(?:kenmerk|machtiging|iban|bic|naam):/i);
+	const remittance = readSepaRemittance(text);
 	if (!remittance || REMITTANCE_NARRATIVE_PREFIX_PATTERN.test(remittance)) return null;
 	if (remittance.split(':', 1)[0].match(DIRECT_DEBIT_LEGAL_FORM_PATTERN)?.length !== 1) return null;
 	const businessName = remittance.match(DIRECT_DEBIT_BUSINESS_PATTERN)?.[1] ?? null;
 	return businessName && !isPaymentProcessorName(businessName) ? businessName : null;
 }
 
-function readSepaField(text: string, label: RegExp, nextLabel: RegExp): string | null {
-	const found = label.exec(text);
+function readSepaRemittance(text: string): string | null {
+	const found = /\bomschrijving:/i.exec(text);
 	if (!found) return null;
 	const value = text.slice(found.index + found[0].length);
-	const end = value.search(nextLabel);
+	const end = value.search(/\s(?:kenmerk|machtiging|iban|bic|naam):/i);
 	return (end === -1 ? value : value.slice(0, end)).trim();
 }
 

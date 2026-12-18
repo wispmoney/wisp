@@ -274,19 +274,34 @@ describe('getBankTransactionMerchantKey', () => {
 	it.each([
 		['a long run of separators', 'Example', 'Example'],
 		['a long run of separators before its legal form', 'Example', 'Example BV'],
-	])('keys a name with %s in under 250 ms', (_, start, end) => {
+	])('keys a name with %s in under 250 ms', (_, before, after) => {
 		const separators = ', '.repeat(20_000);
 		let key: string | null = null;
 
 		const elapsed = timed(() => {
 			key = getBankTransactionMerchantKey({
 				description: null,
-				counterpartyName: `${start}${separators}${end}`,
+				counterpartyName: `${before}${separators}${after}`,
 				creditDebitIndicator: 'DBIT',
 			});
 		});
 
 		expect(key).toBe(`EXPENSE:example${separators}example`);
+		expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
+	});
+
+	it('keys a SEPA name with many entity words before its legal form in under 250 ms', () => {
+		let key: string | null = null;
+
+		const elapsed = timed(() => {
+			key = getBankTransactionMerchantKey({
+				description: `SEPA Overboeking Naam: Example Shop${' EU'.repeat(20_000)} BV`,
+				counterpartyName: null,
+				creditDebitIndicator: 'DBIT',
+			});
+		});
+
+		expect(key).toBe('EXPENSE:example shop');
 		expect(elapsed).toBeLessThan(TIME_BUDGET_MS);
 	});
 

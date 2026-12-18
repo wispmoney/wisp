@@ -31,7 +31,8 @@ const LEGAL_FORM_PATTERN =
 	/([^\s,])[\s,]+(?:b\.?\s?v\.?|n\.v\.|gmbh|ltd\.?|limited|s\.?\s?(?:a\.?\s?)?r\.?\s?l\.?|s\.?\s?c\.?\s?a\.?|inc\.?|llc|plc)$/i;
 const SHORT_LEGAL_FORM_PATTERN = /([^\s,])[\s,]+(?:NV|AB|AG|SA|SE|A\.B\.|A\.G\.|S\.A\.)$/;
 const ENTITY_WORDS = '\\(?(?:eu|europe|benelux|nederland|netherlands|payments)\\)?';
-const ENTITY_WORD_PATTERN = new RegExp(`([^\\s,])[\\s,]+${ENTITY_WORDS}$`, 'i');
+const ENTITY_WORD_PATTERN = new RegExp(`^${ENTITY_WORDS}$`, 'i');
+const NAME_SEPARATOR = /[\s,]/;
 // Banks cut long names mid-word, which can leave one letter of a legal form after an entity word ("Europe S").
 const TRUNCATED_LEGAL_FORM_PATTERN = new RegExp(`([^\\s,])[\\s,]+${ENTITY_WORDS}\\s+[bglns]\\.?$`, 'i');
 const TRAILING_SEPARATOR = /[\s,;]/;
@@ -127,17 +128,27 @@ function stripLegalEntity(name: string): string {
 		const stripped = value.replace(SHORT_LEGAL_FORM_PATTERN, '$1');
 		return value !== value.toUpperCase() || MULTI_WORD_PATTERN.test(stripped) ? stripped : value;
 	};
-	let stripped = [
+	const stripped = [
 		(value: string) => value.replace(LEGAL_FORM_PATTERN, '$1'),
 		shortForm,
 		(value: string) => value.replace(TRUNCATED_LEGAL_FORM_PATTERN, '$1'),
 	].reduce((value, strip) => (value === trimmed ? strip(value) : value), trimmed);
 	if (stripped === trimmed || !stripped.trim()) return trimmed;
-	for (let next = stripped.replace(ENTITY_WORD_PATTERN, '$1'); next !== stripped && next.trim();) {
-		stripped = next;
-		next = stripped.replace(ENTITY_WORD_PATTERN, '$1');
+	return stripTrailingEntityWords(stripped);
+}
+
+function stripTrailingEntityWords(name: string): string {
+	let end = name.length;
+	for (;;) {
+		let wordStart = end;
+		while (wordStart > 0 && !NAME_SEPARATOR.test(name[wordStart - 1])) wordStart--;
+		let separatorStart = wordStart;
+		while (separatorStart > 0 && NAME_SEPARATOR.test(name[separatorStart - 1])) separatorStart--;
+		if (separatorStart === 0 || separatorStart === wordStart) break;
+		if (!ENTITY_WORD_PATTERN.test(name.slice(wordStart, end))) break;
+		end = separatorStart;
 	}
-	return stripped;
+	return name.slice(0, end);
 }
 
 // Card terminals append their number ("Example Rail 201"); drop it so every terminal of one merchant matches.
