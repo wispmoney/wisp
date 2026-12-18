@@ -1,11 +1,9 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
 import {RuleTester} from 'eslint';
 
 import copy from '../../eslint-rules/copy.js';
 
-// Each RuleTester case becomes its own Playwright test.
 RuleTester.describe = (name: string, body: () => void) => test.describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
 RuleTester.itOnly = (name: string, body: () => void) => test.only(name, body);

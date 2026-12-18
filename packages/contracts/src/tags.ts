@@ -3,7 +3,7 @@ import type {ComparedSpending, PeriodInterval, ReportScope} from './dashboard.js
 /** Longest tag name, in characters. */
 export const TAG_NAME_MAX_LENGTH = 40;
 
-/** The tag colours, in the order new tags take them. Keys, not colour values, so the web app can tune the shades. */
+/** The tag colours, in the order new tags take them. Keys, not colour values. */
 export const TAG_COLORS = ['blue', 'orange', 'teal', 'pink', 'green', 'violet', 'amber', 'sky'] as const;
 export type TagColor = (typeof TAG_COLORS)[number];
 

@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import {format} from 'date-fns';
 
@@ -18,7 +17,6 @@ const rangesOn = (today: Date) =>
   );
 
 test('each ready-made range covers its days, with weeks from Monday and running periods ending today', () => {
-  // A Wednesday.
   expect(rangesOn(new Date(2026, 10, 11))).toEqual({
     'This week': '2026-11-09 to 2026-11-11',
     'Last week': '2026-11-02 to 2026-11-08',
@@ -57,18 +55,15 @@ test('a range is named by the first ready-made range covering exactly its days, 
   const today = new Date(2026, 10, 11);
   const named = (from: Date, to: Date, on = today) => findDateFilterPreset({from, to}, on)?.label;
   expect(named(new Date(2026, 9, 1), new Date(2026, 9, 31))).toBe('Last month');
-  // A time of day on either end names the same days.
   expect(named(new Date(2026, 9, 13, 15, 30), new Date(2026, 10, 11, 9))).toBe('Last 30 days');
   expect(named(new Date(2026, 9, 2), new Date(2026, 9, 31))).toBeUndefined();
   expect(findDateFilterPreset({from: new Date(2026, 9, 1)}, today)).toBeUndefined();
   expect(findDateFilterPreset(undefined, today)).toBeUndefined();
-  // On the last day of a 30-day month two ranges cover the same days, and both count as in force.
   const april = new Date(2026, 3, 30);
   const sameDays = DATE_FILTER_PRESETS.filter((preset) =>
     coversSameDays({from: new Date(2026, 3, 1), to: april}, preset.getRange(april)),
   ).map((preset) => preset.label);
   expect(sameDays).toEqual(['This month', 'Last 30 days']);
-  // Monday the 1st: the week and the month so far are the same day.
   const mondayTheFirst = new Date(2026, 5, 1);
   expect(named(mondayTheFirst, mondayTheFirst, mondayTheFirst)).toBe('This week');
 });

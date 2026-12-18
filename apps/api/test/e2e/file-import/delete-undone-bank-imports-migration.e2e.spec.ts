@@ -8,7 +8,7 @@ import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 describe('DeleteUndoneBankImports migration', () => {
 	it('deletes the undone import records with their answered rows, keeps the others whole, applies nothing on a rerun, and reverts', async () => {
@@ -63,7 +63,11 @@ describe('DeleteUndoneBankImports migration', () => {
 			(await answered.findBy({bankAccountId: bankAccount.id})).map(({importId}) => importId);
 		const [before] = await stored();
 		expect(before.row).toMatchObject({id: kept.id, undoneAt: null});
-		const fingerprints = await tableFingerprinter(dataSource, ['accounts', 'bank_connections'], []);
+		const fingerprints = await fingerprinterOverPreMigrationColumns(
+			dataSource,
+			['accounts', 'bank_connections'],
+			[],
+		);
 		const untouched = await fingerprints();
 
 		await run('up');

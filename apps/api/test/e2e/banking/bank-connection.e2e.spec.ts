@@ -74,11 +74,9 @@ import {
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
-// Kept accounts take statement files.
 enableFileImportE2e();
 enableOperatorAlertsE2e();
 
-// The concrete adapter is exercised below against a mocked transport, never a live provider.
 process.env.ENABLE_BANKING_API_URL = 'https://provider.example.test';
 process.env.ENABLE_BANKING_APPLICATION_ID = 'test-only-placeholder';
 process.env.ENABLE_BANKING_PRIVATE_KEY_B64 = Buffer.from(
@@ -159,7 +157,6 @@ describe('BankConnectionController', () => {
 	});
 
 	beforeEach(async () => {
-		// Foreground refreshes share the bank catalog through Redis; each test starts from its own mocked catalog.
 		await redis.del('banking:aspsp-catalog:NL');
 	});
 
@@ -236,7 +233,6 @@ describe('BankConnectionController', () => {
 				expectedPresence,
 			);
 			expect(transport).toHaveBeenCalledTimes(3);
-			// The rows it wrote are converted right away, not at the next scheduled run.
 			expect(conversion).toHaveBeenCalledWith(`${connection.accountId}-rows`);
 			for (const [, init] of transport.mock.calls) {
 				const headers = new Headers(init?.headers);
@@ -280,8 +276,6 @@ describe('BankConnectionController', () => {
 				transactionsFetched: 5,
 			});
 			expect(await bankTransactionRepository.countBy({bankAccountId: bankAccount.id})).toBe(5);
-			// The account's own window now starts from the date this complete fetch covered. The longest history
-			// covers from the day after its earliest row (2026-08-22): the bank does not say how far back it served.
 			expect(await bankAccountRepository.findOneByOrFail({id: bankAccount.id})).toMatchObject({
 				transactionsFetchedThrough: response.body.requestedTo,
 				syncCoveredFrom: '2026-08-23',
@@ -331,7 +325,6 @@ describe('BankConnectionController', () => {
 			);
 			expect(getAspsps).not.toHaveBeenCalled();
 			expect(await bankTransactionRepository.countBy({bankAccountId: bankAccount.id})).toBe(5);
-			// The incremental fetch starts inside the covered range, so it extends that range.
 			expect(await bankAccountRepository.findOneByOrFail({id: bankAccount.id})).toMatchObject({
 				syncCoveredFrom: '2026-08-23',
 				syncCoveredThrough: second.body.requestedTo,
@@ -528,7 +521,6 @@ describe('BankConnectionController', () => {
 			expect(getAspsps).not.toHaveBeenCalled();
 			expect(getSessionAccounts).not.toHaveBeenCalled();
 			expect(await bankSyncRunRepository.countBy({bankConnection: {id: connection.id}})).toBe(1);
-			// Past both the provider cooldown and the five-minute foreground minimum.
 			await bankConnectionRepository.update(connection.id, {
 				nextSyncAt: new Date(Date.now() - 1),
 				lastSyncedAt: new Date(Date.now() - 5 * 60 * 1000 - 1000),
@@ -604,7 +596,6 @@ describe('BankConnectionController', () => {
 		'takes over a %s sync left RUNNING by a crashed process and finishes its run as interrupted',
 		async (entry) => {
 			const {connection} = await createAuthorizedConnection(`crashed-sync-${entry}`);
-			// The crashed process claimed the connection and started a run, then its lease expired.
 			const crashedRun = await fixtures.createSyncRun(connection, {status: 'RUNNING'});
 			await bankConnectionRepository.update(connection.id, {
 				syncStatus: 'RUNNING',
@@ -921,8 +912,6 @@ describe('BankConnectionController', () => {
 	])(
 		'keeps a removed bank’s accounts and history as imported files, and connecting the bank again with %s syncs into them',
 		async (_, reconnectedAccount) => {
-			// The flow's own user: its dollar statement changes the owner's reporting currency. West of UTC, an imported
-			// balance's stored day is the day before in the owner's time zone.
 			const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 			const timeZone = 'America/New_York';
 			await app
@@ -942,8 +931,6 @@ describe('BankConnectionController', () => {
 				description: 'Pending card payment',
 				status: 'PDNG',
 			};
-			// A marked EUR debit on the day of the earliest row, so the bank's coverage stays as it is; a marked USD credit
-			// of that day arrives in a CAMT.053 statement of an account the bank does not hold, which names its bank by BIC.
 			const exchangeDebit: EnableBankingTransaction = {
 				providerTransactionId: 'provider-transaction-kept-exchange',
 				entryReference: 'provider-entry-kept-exchange',
@@ -1007,7 +994,6 @@ describe('BankConnectionController', () => {
 						'statement.xml',
 					)
 					.expect(201);
-			// A statement imported while the bank synced is kept with the account.
 			const earlier = (await dropStatement('3.00', '2026-08-20')).body as {id: string};
 			const dollars = await owner.agent
 				.post('/bank-imports')
@@ -1057,9 +1043,7 @@ describe('BankConnectionController', () => {
 					{financialEventType: exchange, currencyExchangeCounterpartId: debit.id},
 				];
 			};
-			// An exchange pairs legs of one connection only, so the bank's half and the file's half stay apart.
 			expect(await exchangeLabels()).toEqual([unpaired, unpaired]);
-			// The dollar account as one whose statements named ABN AMRO.
 			await bankAccountRepository.update(dollarAccount.id, {bankIdentity: nameBankIdentity('ABN AMRO')});
 			deleteSession.mockClear();
 
@@ -1076,8 +1060,6 @@ describe('BankConnectionController', () => {
 				bankIdentity: 'name:abn amro',
 				currentBalanceAmount: synced.currentBalanceAmount,
 			});
-			// Both rows now sit on the imported-files connection, in accounts recording one bank, so the removal's exchange
-			// recompute pairs them.
 			expect(await exchangeLabels()).toEqual(await paired());
 			const keptRows = await bankTransactionRepository.findBy({bankAccountId: synced.id});
 			expect(keptRows.map(({providerTransactionId}) => providerTransactionId).sort()).toEqual(
@@ -1131,12 +1113,8 @@ describe('BankConnectionController', () => {
 				bankAccountId: synced.id,
 				importId: (dropped.body as {id: string}).id,
 			});
-			// The import recomputes exchanges over the whole history and keeps the pair.
 			expect(await exchangeLabels()).toEqual(await paired());
 
-			// The bank sends the kept rows again with a new one, and no longer the pending one; the account picks up
-			// where it was.
-			// The sync after the reconnection waits until the authorization's own follow-up has been checked.
 			let releaseSync = () => {};
 			const syncReleased = new Promise<void>((resolve) => (releaseSync = resolve));
 			getAccountTransactions.mockImplementation(async () => {
@@ -1152,9 +1130,7 @@ describe('BankConnectionController', () => {
 					accounts: [{uid: 'provider-account-kept-again', currency: 'EUR', ...reconnectedAccount}],
 				});
 				await callback({state: secondState, code: 'kept-again-code'}, 'connected');
-				// Back on its connection, the bank's half is apart from the file's again.
 				expect(await exchangeLabels()).toEqual([unpaired, unpaired]);
-				// Until the bank reports a balance, the imported one keeps its day, now in the owner's time zone.
 				const {balanceUpdatedAt} = await bankAccountRepository.findOneByOrFail({id: synced.id});
 				expect(dateInTimeZone(balanceUpdatedAt!, timeZone)).toBe(keptBalanceDay);
 			} finally {
@@ -1196,7 +1172,6 @@ describe('BankConnectionController', () => {
 				.where('accountId = :accountId', {accountId: owner.id})
 				.execute();
 		},
-		// The flow waits for its own user's verification email.
 		30_000,
 	);
 
@@ -1640,7 +1615,6 @@ describe('BankConnectionController', () => {
 			})
 		)[0];
 		if (!originalConnection) throw new Error('Authorized connection was not persisted.');
-		// The initial sync asks for each new account's longest history and records how far it got.
 		const firstRun = await waitFor(
 			() => bankSyncRunRepository.findOneBy({bankConnection: {id: originalConnection.id}, status: 'SUCCEEDED'}),
 			(run) => run !== null,
@@ -1660,7 +1634,6 @@ describe('BankConnectionController', () => {
 		if (!originalBankAccount) throw new Error('Bank account was not persisted.');
 		expect(originalBankAccount.iban).toBe('NL91ABNA0417164300');
 		expect(originalBankAccount.transactionsFetchedThrough).toBe(firstRun!.requestedTo);
-		// A longest history without rows says nothing about the past: it covers only the day it was fetched.
 		expect(originalBankAccount).toMatchObject({
 			syncCoveredFrom: firstRun!.requestedTo,
 			syncCoveredThrough: firstRun!.requestedTo,
@@ -1676,7 +1649,6 @@ describe('BankConnectionController', () => {
 			},
 		);
 		getAccountTransactions.mockClear();
-		// The bank serves the dormant account's last 80 days only, not the 207 Wisp asks for.
 		const dormantEarliestRow = addDays(firstRun!.requestedTo!, -80);
 		getAccountTransactions.mockImplementation(async (accountId) =>
 			fetchedTransactions(
@@ -1713,7 +1685,6 @@ describe('BankConnectionController', () => {
 			() => bankSyncRunRepository.countBy({bankConnection: {id: originalConnection.id}, status: 'SUCCEEDED'}),
 			(count) => count === 2,
 		);
-		// The connection has a successful run, yet the account the bank added has never been fetched.
 		expect(fetchWindows()).toHaveLength(3);
 		expect(fetchWindows()).toEqual(
 			expect.arrayContaining([
@@ -1739,7 +1710,6 @@ describe('BankConnectionController', () => {
 		const refreshedBankAccount = refreshedBankAccounts.find(({id}) => id === originalBankAccount.id);
 		expect(refreshedBankAccount?.providerAccountId).toBe('provider-account-rotated');
 		expect(refreshedBankAccount?.identificationHash).toBe('stable-account-reauth');
-		// The refreshed session reported no IBAN; the stored one is kept.
 		expect(refreshedBankAccount?.iban).toBe('NL91ABNA0417164300');
 		const today = firstRun!.requestedTo!;
 		const coverage = (providerAccountId: string) => {
@@ -1748,9 +1718,7 @@ describe('BankConnectionController', () => {
 			);
 			return [bankAccount?.syncCoveredFrom, bankAccount?.syncCoveredThrough];
 		};
-		// The incremental fetch asked from a week before the range, so the range now starts there.
 		expect(coverage('provider-account-rotated')).toEqual([addDays(today, -7), today]);
-		// The bank did not fill the dormant account's gap, so its range starts again after the earliest row it sent.
 		expect(coverage('provider-account-dormant')).toEqual([addDays(dormantEarliestRow, 1), today]);
 		expect(coverage('provider-account-added')).toEqual([today, today]);
 		getAccountTransactions.mockReset();
@@ -1845,7 +1813,6 @@ describe('BankConnectionController', () => {
 				{uid: 'provider-account-deleted-owner', identificationHash: 'hash-deleted-owner', currency: 'EUR'},
 			],
 		});
-		// The pending connection stays locked until the deletion waits too, so both are under way at once.
 		let pendingLocked!: () => void;
 		const holdsPending = new Promise<void>((resolve) => (pendingLocked = resolve));
 		let releasePending!: () => void;
@@ -1899,9 +1866,7 @@ describe('BankConnectionController', () => {
 			{currency: 'CHF', currentBalanceAmount: '50.00000000'},
 			{currency: 'USD', currentBalanceAmount: null},
 		]);
-		// Other suites may leave stored rates behind.
 		await fxRates.delete({currency: In(['USD', 'GBP', 'CHF'])});
-		// GBP and USD dates differ, so a cross rate must use the newest date both were published.
 		const rates = await fxRates.save([
 			{currency: 'USD', rateDate: '2026-09-01', rateToEur: '1.2', provider: 'ECB'},
 			{currency: 'USD', rateDate: '2026-09-02', rateToEur: '1.25', provider: 'ECB'},
@@ -1930,7 +1895,6 @@ describe('BankConnectionController', () => {
 		};
 
 		try {
-			// Converted amounts are up to date: syncs earlier in this file may have set a currency in the meantime.
 			await accounts.update(
 				{id: account.id},
 				{baseCurrency: null, baseAmountsRevision: () => '"baseCurrencyRevision"'},
@@ -2020,7 +1984,6 @@ describe('BankConnectionController', () => {
 			bankAccountId: bankAccount.id,
 			entryReference: pendingSkipped.entry_reference,
 		});
-		// The client fills both missing dates from the transaction date.
 		expect(stored).toMatchObject({
 			transactionStatus: 'PDNG',
 			bookingDate: '2026-08-24',
@@ -2040,7 +2003,6 @@ describe('BankConnectionController', () => {
 			categoryAppliedInputHash: storedAi.categoryInputHash,
 		});
 		await bankTransactionRepository.update(storedSkipped.id, {category: null, categoryStatus: 'SKIPPED'});
-		// Booking changes the dates, never what the payment was for.
 		const booked = {...pending, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
 		const bookedAi = {...pendingAi, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
 		const bookedSkipped = {...pendingSkipped, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
@@ -2080,8 +2042,6 @@ describe('BankConnectionController', () => {
 			[stored.id, storedAi.id, storedSkipped.id].sort(),
 		);
 
-		// A changed description goes back to the model, keeping the category it had until the new one lands; the
-		// owner's own category never changes.
 		const described = (row: typeof booked) => ({...row, remittance_information: ['Example Pharmacy card payment']});
 		await synchronizeProviderRows(connection.id, [
 			described(booked),
@@ -2186,7 +2146,6 @@ describe('BankConnectionController', () => {
 			baseAmountMethod: 'SAME',
 			baseAmountRateDate: null,
 		});
-		// Foreign amounts still wait for their ECB rate.
 		expect(rows.find(({currency}) => currency === 'USD')).toMatchObject({
 			amountInBaseCurrency: null,
 			baseAmountMethod: null,
@@ -2227,7 +2186,6 @@ describe('BankConnectionController', () => {
 			await fixtures.createConnection(owner, {aspspName: 'Example Bank'}),
 		);
 		const [incoming] = makeTransactions('scoped-write');
-		// Stored before methods were recorded, in the reporting currency: the conversion corrects its amount.
 		const otherRow = await fixtures.createTransaction(otherBankAccount, {
 			amount: '-6.00',
 			amountInBaseCurrency: '-5.00',
@@ -2348,10 +2306,8 @@ describe('BankConnectionController', () => {
 
 	it('removes pending rows a complete fetch no longer returns and keeps pending own transfers out of totals, so totals count each payment once', async () => {
 		const {connection, bankAccount} = await createAuthorizedConnection('pending-lifecycle-session');
-		// Dates follow the run date: a start more than 90 days back would turn the incremental fetch into a longest one.
 		const firstDay = addDays(dateInAppTimeZone(new Date()), -30);
 		const day = (offset: number) => addDays(firstDay, offset);
-		// The owner's savings account at another bank, which that bank's transfers name by IBAN and holder name.
 		const savingsIban = 'GB33BUKB20201555555555';
 		const holderName = 'Example Savings Holder';
 		const {connection: savingsConnection, bankAccounts: savingsAccounts} = await createAuthorizedConnectionFixture(
@@ -2373,7 +2329,6 @@ describe('BankConnectionController', () => {
 			bookingDate: day(1),
 			description: null,
 		});
-		// Answers a pending transfer that the bank later drops; it has no evidence of its own.
 		const savingsReleasedLeg = await fixtures.createTransaction(savingsAccounts[0], {
 			providerTransactionId: 'pending-lifecycle-savings-released-leg',
 			amount: '60.00',
@@ -2399,13 +2354,11 @@ describe('BankConnectionController', () => {
 		const booked = row('lifecycle-booked', '10.00', 'BOOK', firstDay);
 		const hold = row('lifecycle-hold', '50.00', 'PDNG');
 		const tipPending = row('lifecycle-tip', '20.00', 'PDNG');
-		// The final amount differs from the pending one, so the booked row is a new row, not the pending one updated.
 		const tipBooked = row('lifecycle-tip', '23.00', 'BOOK', day(2));
 		const transferPending = row('lifecycle-transfer', '40.00', 'PDNG', undefined, {
 			creditor_account: {iban: savingsIban},
 			remittance_information: ['Example savings top-up'],
 		});
-		// The bank books the transfer under a new reference, so the booked row replaces the pending one.
 		const transferBooked = {
 			...transferPending,
 			entry_reference: 'lifecycle-transfer-booked',
@@ -2421,7 +2374,6 @@ describe('BankConnectionController', () => {
 			creditor: {name: holderName},
 		});
 		const namedTransferBooked = {...namedTransferPending, status: 'BOOK', booking_date: day(1)};
-		// A card payment is never an own transfer, even when the merchant name is the holder's.
 		const cardPending = row('lifecycle-card', '5.00', 'PDNG', undefined, {
 			creditor: {name: holderName},
 			bank_transaction_code: {code: 'CCRD'},
@@ -2462,9 +2414,7 @@ describe('BankConnectionController', () => {
 				});
 				return [syncCoveredFrom, syncCoveredThrough];
 			};
-			// The pending rows carry only their transaction date, so the earliest row is on the first day.
 			expect(await coverage()).toEqual([day(1), firstRun!.requestedTo]);
-			// Pending payments count, as in the bank's own app; pending own transfers are internal until they book.
 			expect(await totals()).toMatchObject({count: 7, spending: '85.00', income: '0.00'});
 			const releasedTransfer = await bankTransactionRepository.findOneByOrFail({
 				bankAccountId: bankAccount.id,
@@ -2505,7 +2455,6 @@ describe('BankConnectionController', () => {
 				ownTransferCounterpartId: releasedTransfer.id,
 			});
 
-			// A fetch with a row the client cannot read is incomplete, so it removes nothing and covers nothing.
 			const unreadable = {entry_reference: 'lifecycle-unreadable', transaction_amount: {currency: 'EUR'}};
 			await bankAccountRepository.update(bankAccount.id, {syncCoveredThrough: day(10)});
 			expect(await synchronizeProviderRows(connection.id, [booked, unreadable])).toMatchObject({
@@ -2515,8 +2464,6 @@ describe('BankConnectionController', () => {
 			expect(await totals()).toMatchObject({count: 7, spending: '85.00'});
 			expect(await coverage()).toEqual([day(1), day(10)]);
 
-			// The hold and the second transfer were released, the tip and the IBAN transfer booked as new rows, the named
-			// transfer booked into its pending row and the card payment is still pending.
 			expect(
 				await synchronizeProviderRows(connection.id, [
 					booked,
@@ -2529,7 +2476,6 @@ describe('BankConnectionController', () => {
 				status: 'SUCCEEDED',
 				transactionsAdded: 2,
 			});
-			// The window reaches back to the oldest pending row, so the fetch covers every row it removes.
 			expect(getAccountTransactions.mock.lastCall?.[1]).toMatchObject({dateFrom: firstDay});
 			expect(await coverage()).toEqual([firstDay, firstRun!.requestedTo]);
 			const rows = await bankTransactionRepository.findBy({bankAccountId: bankAccount.id});
@@ -2562,7 +2508,6 @@ describe('BankConnectionController', () => {
 				ownTransferEvidence: 'IBAN',
 				ownTransferCounterpartId: bookedTransfer.id,
 			});
-			// The savings credit had evidence only through the released transfer, which no fetched row replaces.
 			expect(await bankTransactionRepository.findOneByOrFail({id: savingsReleasedLeg.id})).toMatchObject({
 				ownTransferEvidence: null,
 				ownTransferCounterpartId: null,
@@ -2960,7 +2905,6 @@ describe('BankConnectionController', () => {
 			exchangeRateUnitCurrency: 'USD',
 		};
 
-		// Reads like an exchange, but no leg on the owner's other account answers it: an ordinary incoming payment.
 		const lookalikeCredit: EnableBankingTransaction = {
 			providerTransactionId: 'provider-currency-exchange-lookalike',
 			entryReference: 'entry-currency-exchange-lookalike',
@@ -3046,7 +2990,6 @@ describe('BankConnectionController', () => {
 				}),
 			).toMatchObject({financialEventType: null, categoryStatus: 'PENDING', currencyExchangeCounterpartId: null});
 
-			// The only exchange of the day into GBP: its two legs are linked both ways.
 			const storedSource = exchangeRows.find(({currency}) => currency === 'EUR')!;
 			const storedTarget = exchangeRows.find(({currency}) => currency === 'GBP')!;
 			expect(storedSource.currencyExchangeCounterpartId).toBe(storedTarget.id);
@@ -3127,7 +3070,6 @@ describe('BankConnectionController', () => {
 			bookingDate: '2026-08-21',
 			valueDate: '2026-08-21',
 		};
-		// Payments with the same date, amount and currency, told apart only by their details.
 		const lookAlikes: EnableBankingTransaction[] = [
 			'Example Cafe',
 			'Example Bakery',
@@ -3186,8 +3128,6 @@ describe('BankConnectionController', () => {
 			).toMatchObject({id, createdAt});
 			const storedCount = await bankTransactionRepository.countBy({bankAccountId: bankAccounts[0].id});
 
-			// The bank renames the stored payment's entry reference, rewrites the look-alikes' descriptions and sends them
-			// in another order.
 			getAccountTransactions.mockResolvedValueOnce(
 				fetchedTransactions([
 					newPayment,
@@ -3211,7 +3151,6 @@ describe('BankConnectionController', () => {
 					description: `${counterpartyName} 22.08 Exampletown`,
 				});
 			}
-			// A later sync keeps when each row was first seen, so the list keeps the order of the first.
 			expect(await sameDayOrder()).toEqual(bankOrder);
 		} finally {
 			await bankConnectionRepository.delete(connection.id);
@@ -3293,7 +3232,6 @@ describe('BankConnectionController', () => {
 		).toMatchObject({ownTransferEvidence: null, ownTransferCounterpartId: null});
 
 		try {
-			// A resync with identical provider data keeps the owner's decision and changes nothing else.
 			await verifiedAgent
 				.patch(`/bank-transactions/${storedAbnLeg.id}/own-transfer`)
 				.send({override: 'UNMARKED'})
@@ -3338,7 +3276,6 @@ describe('BankConnectionController', () => {
 			[{providerAccountId: 'holder-name-bank', identificationHash: 'hash-holder-name-bank', name: holderName}],
 			'Example Bank',
 		);
-		// A second connection whose account IBAN the banks never report.
 		const {connection: walletConnection, bankAccounts: walletAccounts} = await createAuthorizedConnectionFixture(
 			'holder-name-wallet-session',
 			[
@@ -3382,7 +3319,6 @@ describe('BankConnectionController', () => {
 				creditor: {name: holderName},
 				bank_transaction_code: {code: 'CCRD'},
 			}),
-			// The holder as the debtor of a debit is the account's own side, not the other party.
 			row('holder-own-side', 'DBIT', '4.00', {debtor: {name: holderName}}),
 		];
 
@@ -3578,7 +3514,6 @@ describe('BankConnectionController', () => {
 		]);
 		getAccountBalances.mockClear();
 		getAccountTransactions.mockClear();
-		// A code Wisp does not know, with a Retry-After shorter than the minimum cooldown.
 		getAccountBalances.mockRejectedValueOnce(new EnableBankingClientError('TOO_MANY_REQUESTS_EXAMPLE', 429, 17));
 		getAccountBalances.mockResolvedValue(makeBalances());
 		getAccountTransactions.mockResolvedValue(fetchedTransactions([]));
@@ -3599,13 +3534,11 @@ describe('BankConnectionController', () => {
 				rateLimitSource: 'enable-banking',
 				retryAfterSeconds: 15 * 60,
 			});
-			// No other account is asked once the provider has said to slow down.
 			expect(getAccountBalances).toHaveBeenCalledTimes(1);
 			expect(getAccountTransactions).not.toHaveBeenCalled();
 			const saved = await bankConnectionRepository.findOneByOrFail({id: connection.id});
 			expect(saved).toMatchObject({status: 'AUTHORIZED', syncStatus: 'RATE_LIMITED'});
 			expect(saved.nextSyncAt!.getTime() - new Date(response!.finishedAt!).getTime()).toBe(15 * 60 * 1000);
-			// Neither account's transactions were fetched, so neither one's coverage moves.
 			const bankAccounts = await bankAccountRepository.findBy({bankConnection: {id: connection.id}});
 			expect(bankAccounts).toHaveLength(2);
 			for (const bankAccount of bankAccounts) expect(bankAccount).toMatchObject(covered);
@@ -3708,7 +3641,6 @@ describe('BankConnectionController', () => {
 			if (accountId === 'partial-failed-account') {
 				throw new EnableBankingClientError('ASPSP_ERROR', 503, 60);
 			}
-			// Two more rows arrived without a usable amount or currency.
 			return fetchedTransactions(makeTransactions('partial'), 2);
 		});
 		const warn = jest.spyOn(Logger.prototype, 'warn');
@@ -3727,14 +3659,12 @@ describe('BankConnectionController', () => {
 			});
 			if (!successfulBankAccount || !failedBankAccount) throw new Error('Expected both bank accounts.');
 			expect(await bankTransactionRepository.count({where: {bankAccountId: successfulBankAccount.id}})).toBe(5);
-			// Every page came back, so the window moves on, but rows it could not read leave the account uncovered.
 			expect(successfulBankAccount).toMatchObject({
 				transactionsFetchedThrough: response!.requestedTo,
 				syncCoveredFrom: null,
 				syncCoveredThrough: null,
 			});
 			expect(JSON.stringify(response)).not.toContain('ASPSP_ACCOUNT_NOT_ACCESSIBLE');
-			// The run keeps why it was partial, by Wisp account id, without provider ids or messages.
 			const failures = [
 				{
 					kind: 'transactions',
@@ -3772,7 +3702,6 @@ describe('BankConnectionController', () => {
 				`transactions[${failedBankAccount.id}] ASPSP_ERROR HTTP 503 Retry-After`,
 			])
 				expect(summary).toContain(part);
-			// A partial run counts as a sync but not as a successful one.
 			const connectionsResponse = await verifiedAgent.get('/bank-connections').expect(200);
 			expect(connectionsResponse.body.find(({id}: {id: string}) => id === connection.id)).toMatchObject({
 				status: 'AUTHORIZED',
@@ -3781,7 +3710,6 @@ describe('BankConnectionController', () => {
 				lastSuccessfulSyncAt: null,
 			});
 
-			// The retry comes after the short backoff and repeats only the two calls that failed.
 			const afterPartial = await bankConnectionRepository.findOneByOrFail({id: connection.id});
 			expect(afterPartial.syncRetryCalls).toEqual(
 				expect.arrayContaining([
@@ -3805,12 +3733,10 @@ describe('BankConnectionController', () => {
 
 			expect(getSessionAccounts).not.toHaveBeenCalled();
 			expect(getAccountBalances.mock.calls.map(([accountId]) => accountId)).toEqual(['partial-failed-account']);
-			// Never fetched completely, so the account still asks for its longest history.
 			expect(getAccountTransactions.mock.calls.map(([accountId, options]) => [accountId, options])).toEqual([
 				['partial-failed-account', {strategy: 'longest'}],
 			]);
 			expect(retry).toMatchObject({status: 'PARTIAL', accountsFetched: 1, balancesFetched: 2});
-			// The transactions call failed again in its own retry, so it waits for the next ordinary sync.
 			const afterRetry = await bankConnectionRepository.findOneByOrFail({id: connection.id});
 			expect(afterRetry).toMatchObject({syncStatus: 'PARTIAL', syncRetryCalls: null, syncFailureCount: 2});
 			expect(afterRetry.nextSyncAt!.getTime() - new Date(retry!.finishedAt!).getTime()).toBe(6 * 60 * 60 * 1000);
@@ -3830,7 +3756,6 @@ describe('BankConnectionController', () => {
 	it('records an unexpected exception during the provider fetch as an internal failure', async () => {
 		const {connection} = await createAuthorizedConnection('internal-failure-session');
 		const syncService = app.get(BankingSyncService);
-		// Stands in for a code bug: the message carries data, even a frame-shaped line, that must not reach the log or the run.
 		const fetchAccounts = jest
 			.spyOn(syncService as unknown as {fetchAccounts: () => Promise<never>}, 'fetchAccounts')
 			.mockRejectedValueOnce(new TypeError('Cannot read 12.34\n    at Example Shop'));
@@ -3873,7 +3798,6 @@ describe('BankConnectionController', () => {
 			booking_date: transaction.bookingDate,
 			remittance_information: [transaction.description],
 		}));
-		// The provider keeps answering with the key it already sent.
 		const transport = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
 			const parsed = new URL(String(url));
 			if (parsed.origin !== 'https://provider.example.test' || !parsed.pathname.endsWith('/transactions'))
@@ -3900,7 +3824,6 @@ describe('BankConnectionController', () => {
 					retryAfter: false,
 				},
 			]);
-			// Whether the pages covered the whole window is unknown, so the account keeps asking for its longest history.
 			expect(await bankAccountRepository.findOneByOrFail({id: bankAccount.id})).toMatchObject({
 				transactionsFetchedThrough: null,
 				syncCoveredFrom: null,
@@ -3928,7 +3851,6 @@ describe('BankConnectionController', () => {
 			}),
 		);
 		const queue = app.get<Queue>(getQueueToken(BANK_CONNECTION_SYNC_QUEUE));
-		// A job that is already waiting owns its connection.
 		const ownedJob = await queue.add(
 			SYNC_BANK_CONNECTION_JOB,
 			{connectionId: owned.id},
@@ -3953,7 +3875,6 @@ describe('BankConnectionController', () => {
 				[failing.id, queued.id].sort(),
 			);
 			expect(statusesWhenAdded.get(queued.id)).toBe('QUEUED');
-			// The connection whose job could not be added stays due, so the next dispatch tries again.
 			expect(await bankConnectionRepository.findOneByOrFail({id: failing.id})).toMatchObject({
 				syncStatus: 'QUEUED',
 				nextSyncAt: longAgo,
@@ -4002,7 +3923,6 @@ describe('BankConnectionController', () => {
 			expect(email?.Text).toContain('ExampleDatabaseOutage');
 			expect(email?.Text).not.toContain('ECONNREFUSED');
 
-			// The same failure again that day sends nothing more.
 			await expect(app.get(BankingSyncProcessor).process(scheduledRun())).rejects.toBe(outage);
 			await EmailUtils.findEmailByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL);
 			const response = await fetch(`${MAILPIT_API_URL}/api/v1/messages`);
@@ -4027,7 +3947,6 @@ describe('BankConnectionController', () => {
 			]),
 		);
 
-		// An own transfer between two other accounts, stored without its labels and untouched by the sync.
 		const {connection: otherConnection, bankAccounts: otherAccounts} = await createAuthorizedConnectionFixture(
 			'rollback-own-transfer-session',
 			[
@@ -4061,7 +3980,6 @@ describe('BankConnectionController', () => {
 				status: 500,
 				message: "Wisp couldn't save this sync.",
 			});
-			// Whether the failed commit stored anything is unknown, so own transfers are recomputed over the whole history.
 			expect(
 				(await bankTransactionRepository.findBy({id: In([debit.id, credit.id])})).map(
 					({ownTransferEvidence}) => ownTransferEvidence,
@@ -4177,8 +4095,6 @@ describe('BankConnectionController', () => {
 		return connection;
 	}
 
-	// Queues one fetch answer for each account, so a sync's one fetch per account uses them all. Each answer picks the
-	// rows by the account being fetched, since a sync reads its accounts in an order the test does not control.
 	function answerTransactionsByAccount(transactionsByAccount: Record<string, EnableBankingTransaction[]>) {
 		const answer = async (accountId: string) => fetchedTransactions(transactionsByAccount[accountId]);
 		Object.keys(transactionsByAccount).forEach(() => getAccountTransactions.mockImplementationOnce(answer));

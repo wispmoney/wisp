@@ -31,7 +31,6 @@ describe('AuthController - Reset Password', () => {
 	let passwordResetExpiration: string;
 	let webUrl: string;
 	let httpServer: Server;
-	// Successful resets change the seeded account's password; track it so later tests can log in.
 	let currentPassword = PW_RESET_ACCOUNT_PASSWORD;
 
 	beforeAll(async () => {

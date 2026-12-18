@@ -11,12 +11,10 @@ import {MailpitMessageSummaryResponse, MailpitResponse} from '../types/mailpit';
 import {SIX_DIGIT_REGEX, UUID_REGEX} from '../types/regex.constants';
 import {waitFor} from './wait-utils';
 
-/** Mailpit's HTTP API on the host port `scripts/e2e-stack.mjs` passes as `EMAIL_UI_PORT`. */
 export const MAILPIT_API_URL = `http://127.0.0.1:${process.env.EMAIL_UI_PORT ?? '8025'}`;
 
 const PENDING_EMAIL_STATES = ['waiting', 'active', 'delayed', 'prioritized', 'waiting-children'] as const;
 
-/** A single email normally leaves the queue in under 100 ms; past this, the wait is logged, early enough to fit Jest's 5 s timeout. */
 const SLOW_EMAIL_QUEUE_MS = 1_000;
 
 const isEmpty = (counts: Record<string, number>) => Object.values(counts).every((count) => count === 0);
@@ -45,7 +43,6 @@ export class EmailUtils {
 		return (await fullEmail.json()) as MailpitMessageSummaryResponse;
 	}
 
-	/** Every email to the address, oldest first, once the queue has sent what was asked for. */
 	static async findEmailsByRecipient(recipientEmail: string, apiUrl: string) {
 		await this.waitForEmailQueue();
 		const res = await fetch(`${apiUrl}/api/v1/messages`);
@@ -55,10 +52,6 @@ export class EmailUtils {
 			.reverse();
 	}
 
-	/**
-	 * Resolves once the email queue has sent, or given up on, every email queued so far, so Mailpit holds every email
-	 * the earlier requests asked for.
-	 */
 	private static async waitForEmailQueue() {
 		const queue = getApp().get<Queue<EmailJobData>>(getQueueToken(EMAIL_QUEUE));
 		const startedAt = Date.now();
@@ -73,10 +66,6 @@ export class EmailUtils {
 		}, isEmpty);
 	}
 
-	/**
-	 * Logs the jobs still holding the queue, so a slow run's CI log shows whether a send is stuck, retrying or not
-	 * picked up, even when Jest's timeout ends the test first.
-	 */
 	private static async reportPendingEmails(queue: Queue<EmailJobData>) {
 		const now = Date.now();
 		const jobs = await queue.getJobs([...PENDING_EMAIL_STATES]);

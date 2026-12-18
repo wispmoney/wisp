@@ -2,7 +2,6 @@ import type {Account as AccountResponse} from '@wisp/contracts';
 
 import {Account} from '../account.entity';
 
-/** The public account fields; never the password hash. */
 export function toAccountResponse(account: Account): AccountResponse {
 	return {
 		id: account.id,

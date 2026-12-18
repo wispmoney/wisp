@@ -11,8 +11,6 @@ type MerchantKeyRow = {
 	creditDebitIndicator: CreditDebitIndicator;
 };
 
-/** Recomputes stored merchant keys after the key started dropping "via"/"by" payment-processor tails. Only rows
- * whose key changes are written. */
 export class RefreshBankTransactionMerchantKeys20261014220000 implements MigrationInterface {
 	name = 'RefreshBankTransactionMerchantKeys20261014220000';
 
@@ -33,7 +31,5 @@ export class RefreshBankTransactionMerchantKeys20261014220000 implements Migrati
 		}
 	}
 
-	public async down(): Promise<void> {
-		// Merchant keys are derived; the previous output is not worth restoring.
-	}
+	public async down(): Promise<void> {}
 }

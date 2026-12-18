@@ -26,7 +26,6 @@ export const CURRENCY_EXCHANGE_EVENT = {
 	financialEventRuleVersion: BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
 } as const;
 
-/** A categorized, booked row in EUR unless overridden when persisted by BankingFixtures. */
 export function bookedRow(bookingDate: string | null, amount: string, overrides: DeepPartial<BankTransaction> = {}) {
 	return {
 		bookingDate,
@@ -41,10 +40,6 @@ export function bookedRow(bookingDate: string | null, amount: string, overrides:
 	} satisfies DeepPartial<BankTransaction>;
 }
 
-/**
- * Persists banking rows with minimal valid defaults, so callers (the dev seeder and e2e specs) only spell out
- * the fields they care about.
- */
 export class BankingFixtures {
 	readonly connections: Repository<BankConnection>;
 	readonly bankAccounts: Repository<BankAccount>;
@@ -119,7 +114,6 @@ export class BankingFixtures {
 					transactionStatus: 'BOOK',
 					...overrideValues,
 				};
-				// The row's real identity group, with a key no sync would allocate, so rows never collide.
 				const identity = {
 					stableIdentityGroupKey: createBankTransactionStableIdentityGroupKey(
 						values as BankTransactionIdentityInput,

@@ -41,7 +41,6 @@ const UNCATEGORIZED = {category: null, categoryStatus: 'FAILED', categorySource:
 
 type Category = BankTransactionCategorizationResult['category'];
 
-/** Calls for a row that stay open until finished, then answer it with `category`. */
 const pausedCalls: {id: string; category: Category; taken: boolean; start: () => void; finished: Promise<void>}[] = [];
 
 async function answer(
@@ -62,12 +61,10 @@ async function answer(
 	}));
 }
 
-// Replaced before the app starts, so no test reaches a model.
 const categorize = jest
 	.spyOn(ClaudeBankTransactionCategorizationProvider.prototype, 'categorize')
 	.mockImplementation(answer);
 
-/** A row the model categorized, with everything it stored about its answer. */
 function modelRow(bookingDate: string, amount: string, overrides: DeepPartial<BankTransaction> = {}) {
 	const hash = randomUUID();
 	return bookedRow(bookingDate, amount, {
@@ -104,7 +101,6 @@ describe('Undo a correction', () => {
 
 	afterAll(() => categorize.mockRestore());
 
-	/** Finished after each test too, so a failed one never leaves the queue's only worker waiting. */
 	const openCalls: (() => void)[] = [];
 	const openFaults: (() => Promise<unknown>)[] = [];
 
@@ -116,7 +112,6 @@ describe('Undo a correction', () => {
 
 	const undoPath = (undoId: string) => `/bank-transactions/undo/${undoId}`;
 
-	/** An owner with the given rows. `stored` reads them back, without the row's own write time. */
 	async function seed<Name extends string>(values: Record<Name, DeepPartial<BankTransaction>>) {
 		const {owner, agent, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const names = Object.keys(values) as Name[];
@@ -162,7 +157,6 @@ describe('Undo a correction', () => {
 		expect(categorize.mock.calls[0][0][0]).not.toHaveProperty('previousManualCategories');
 	});
 
-	/** The next call to the model for this row stays open until `finish`, which answers it with `category`. */
 	function pauseCallFor(id: string, category: Category) {
 		let start!: () => void;
 		const calling = new Promise<void>((resolve) => (start = resolve));
@@ -175,12 +169,10 @@ describe('Undo a correction', () => {
 
 	it('takes back a bulk category on every row the filter matched, its follow-ups and the rows the model answered since', async () => {
 		const {agent, read, stored} = await seed({
-			// Matched by the filter: the model's, uncategorized, and an earlier choice of the owner's.
 			cafe: modelRow('2026-09-10', '-10.00'),
 			uncategorized: modelRow('2026-09-09', '-11.00', UNCATEGORIZED),
 			shop: modelRow('2026-09-08', '-12.00', EXAMPLE_SHOP),
 			chosen: modelRow('2026-09-07', '-13.00', {category: 'HEALTH', categorySource: 'MANUAL'}),
-			// The cafe's choices then disagree, so nothing follows there; the shop's agree, so its other row follows.
 			shopFollower: modelRow('2026-08-08', '-14.00', EXAMPLE_SHOP),
 			cafeChoice: modelRow('2026-08-07', '-15.00', {category: 'HEALTH', categorySource: 'MANUAL'}),
 			cafeFromHistory: modelRow('2026-08-06', '-16.00', {category: 'HEALTH', categorySource: 'HISTORY'}),
@@ -309,7 +301,6 @@ describe('Undo a correction', () => {
 			.patch('/bank-transactions/bulk-category')
 			.send({transactionIds: Object.values(ids), category: 'TRAVEL', scope: 'SELECTED'})
 			.expect(200);
-		// As own-transfer recognition leaves a row after a sync brought its other leg.
 		await fixtures.transactions.update(ids.ownTransfer, {ownTransferEvidence: 'IBAN'});
 		await fixtures.transactions.delete(ids.deleted);
 
@@ -336,7 +327,6 @@ describe('Undo a correction', () => {
 			() => read('follower'),
 			(row) => row.categoryStatus === 'COMPLETED',
 		);
-		// As sync leaves a row that takes over a removed imported one with the owner's choice on it.
 		await fixtures.transactions.update(ids.follower, {category: 'GIFTS_AND_DONATIONS', categorySource: 'MANUAL'});
 
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 1});
@@ -404,7 +394,6 @@ describe('Undo a correction', () => {
 			waiting: modelRow('2026-09-10', '-10.00', {...UNCATEGORIZED, categoryStatus: 'PENDING'}),
 		});
 		const late = pauseCallFor(ids.waiting, 'HEALTH');
-		// Another worker than the queue's, so both can hold the row one after the other.
 		const otherWorker = app.get(CategorizationPipeline).processTransactionJob([ids.waiting]);
 		await late.calling;
 		const saved = await agent
@@ -436,7 +425,6 @@ describe('Undo a correction', () => {
 		const {agent, ids, read} = await seed({
 			waiting: modelRow('2026-09-10', '-10.00', {...UNCATEGORIZED, categoryStatus: 'PENDING'}),
 		});
-		// The stored hash is the one the worker computes, as after a sync, so a job for the restored row would be identical.
 		const loaded = await fixtures.transactions.findOneOrFail({
 			where: {id: ids.waiting},
 			relations: {bankAccount: {bankConnection: true}},
@@ -481,7 +469,6 @@ describe('Undo a correction', () => {
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 2, skipped: 0});
 		const released = jest.spyOn(app.get(CategorizationPipeline)['limits'], 'release');
 		late.finish();
-		// The worker gives back the unused answer's unit once it has tried to store it.
 		await waitFor(
 			async () => released.mock.calls.flatMap(([rows]) => rows.map(({id}) => id)),
 			(givenBack) => givenBack.includes(ids.follower),
@@ -557,7 +544,6 @@ describe('Undo a correction', () => {
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({transactionIds: [ids.shop], leftOutOfTotals: true})
 			.expect(200);
-		// Recognition doesn't count the row, so unmarking it keeps no decision.
 		await agent.patch(`/bank-transactions/${ids.shop}/own-transfer`).send({override: 'UNMARKED'}).expect(200);
 
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 0});
@@ -596,7 +582,6 @@ describe('Undo a correction', () => {
 			.send({transactionIds: legs, tagId: tag.id})
 			.expect(200);
 		await agent.patch(`/bank-transactions/${outgoing.id}/own-transfer`).send({override: 'UNMARKED'}).expect(200);
-		// Recognition pairs the other leg with nothing now.
 		expect(await counterpartOf(incoming.id)).toBeNull();
 
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 0, skipped: 2});
@@ -605,10 +590,6 @@ describe('Undo a correction', () => {
 		expect(other.tags).toEqual([expect.objectContaining({id: tag.id})]);
 	});
 
-	/**
-	 * The database refuses to fill this row from history until `recover`, so the queue keeps retrying. `retry` lifts the
-	 * fault and waits until the queue has run the queued follow-up, which it deletes once done.
-	 */
 	async function failFollowUpOf(id: string) {
 		const dataSource = app.get(DataSource);
 		await dataSource.query(`CREATE FUNCTION fail_follow_up() RETURNS trigger LANGUAGE plpgsql AS
@@ -627,7 +608,6 @@ describe('Undo a correction', () => {
 				(jobs) => jobs.length === 1,
 			);
 			await recover();
-			// Its first retry comes after five seconds.
 			await waitFor(
 				() => queue.getJob(queued.id!),
 				(job) => job === undefined,
@@ -716,7 +696,6 @@ describe('Undo a correction', () => {
 				now.mockRestore();
 			}
 
-			// The choice itself is unchanged and would still fill the row.
 			expect(await stored()).toEqual(before);
 		},
 	);
@@ -772,7 +751,6 @@ describe('Undo a correction', () => {
 				await lockOwnerCorrections(corrections.manager, owner.id);
 				if (fault) {
 					await fault.recover();
-					// The retry waits for the owner's corrections, and the undo behind it.
 					await waitFor(
 						() => lockWaits(dataSource),
 						(waiting) => waiting === 1,
@@ -784,11 +762,9 @@ describe('Undo a correction', () => {
 					() => lockWaits(dataSource),
 					(waiting) => waiting === (fault ? 2 : 1),
 				);
-				// As a join moves an imported row to the synced account that stands in for it.
 				if (!fault) await fixtures.transactions.update(ids.corrected, {bankAccountId: otherAccount.id});
 				await corrections.commitTransaction();
 
-				// A sync holds that bank for longer than the undo waits.
 				expect((await undo).status).toBe(409);
 				expect(await read('corrected')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
 				if (fault) expect(await readFollower()).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
@@ -869,7 +845,6 @@ describe('Undo a correction', () => {
 		}
 		await saves;
 
-		// The choices disagree, so the model decides.
 		await waitFor(
 			() => read('follower'),
 			(row) => row.categorySource === 'AI' && row.category === 'GROCERIES',
@@ -880,7 +855,6 @@ describe('Undo a correction', () => {
 		const {agent, ids, stored} = await seed({
 			chosen: modelRow('2026-09-10', '-10.00', {category: 'HEALTH', categorySource: 'MANUAL'}),
 			otherChoice: modelRow('2026-09-09', '-11.00', {category: 'TRAVEL', categorySource: 'MANUAL'}),
-			// Waiting for the model since an earlier correction.
 			waiting: modelRow('2026-09-08', '-12.00', {
 				category: 'HEALTH',
 				categorySource: 'HISTORY',
@@ -942,7 +916,6 @@ describe('Undo a correction', () => {
 		await agent.post(undoPath(second)).expect(200, {restored: 1, skipped: 0});
 		expect(await read('shop')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
 		expect(await recorded(second)).toEqual({rows: 0, correction: null});
-		// Chosen by hand again, the first category is a newer choice than the one it equals.
 		await correct('HEALTH');
 		await correct('TRAVEL');
 		await agent.post(undoPath(first)).expect(410);
@@ -999,7 +972,6 @@ describe('Undo a correction', () => {
 		}
 	});
 
-	/** What is kept of a correction beside its owner, counts and times; undefined when nothing is. */
 	const recorded = async (undoId: string) => {
 		const [found] = await app.get(DataSource).query<Array<{rows: number; correction: unknown}>>(
 			`SELECT undo."correction", (

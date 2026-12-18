@@ -3,11 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 
 const URL_KEYS = ['VITE_API_URL', 'VITE_APP_URL', 'VITE_EMAIL_UI_URL'] as const;
-// The E2E stack's addresses come from the stack as Compose resolves it (scripts/e2e-compose.sh, which reads the
-// shell and .env.development.local), never from a development env file's VITE_* values, which may name a
-// development API or inbox the specs would write to. process.env outranks env files, so the preview build and the
-// specs' own loadEnv calls read these. A checkout without its own stack uses the default stack's addresses
-// without asking Docker, so specs that mock every API call run where Docker isn't installed.
+// docs/env-boundaries.md, "Vite values": where the E2E stack's addresses come from.
 const ownStack =
   existsSync(`${import.meta.dirname}/.env.development.local`) ||
   Object.keys(process.env).some((key) => key.startsWith('WISP_E2E_'));
@@ -40,7 +36,6 @@ const appUrl = new URL(process.env.VITE_APP_URL!);
 const previewPort = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
 const everyPageSpec = 'e2e/accessibility/every-page.spec.ts';
-/** Sign-up and confirm, first import, Home, Transactions and Settings › Security, which run axe and also run in Firefox. */
 const mainFlowSpecs = [
   'e2e/auth/signup.spec.ts',
   'e2e/home/first-run.spec.ts',
@@ -52,7 +47,7 @@ const mainFlowSpecs = [
 
 export default defineConfig({
   webServer: {
-    // No `tsc -b` here: CI's Web build job typechecks, and Vite ignores types.
+    // ../../docs/ci-and-images.md, "What each job covers": no typecheck here.
     command: `npx tsr generate && npx vite build && npx vite preview --port ${previewPort} --strictPort`,
     url: appUrl.href,
     reuseExistingServer: !process.env.CI,
@@ -99,11 +94,10 @@ export default defineConfig({
       dependencies: ['setup'],
     },
     {
-      // Every iPhone browser is WebKit. Specs that set a phone width cover iPhone layouts here.
+      // Every iPhone browser is WebKit.
       name: 'webkit',
       testIgnore: [
         everyPageSpec,
-        // Saved-app specs need the service worker, which this project blocks.
         'e2e/home/offline.spec.ts',
         'e2e/auth/network-resilience.spec.ts',
         'e2e/banking/offline-retention.spec.ts',

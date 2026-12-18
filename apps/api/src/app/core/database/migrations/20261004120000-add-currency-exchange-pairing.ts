@@ -6,7 +6,6 @@ const TRANSACTIONS_TABLE = 'bank_transactions';
 const COUNTERPART_COLUMN = 'currencyExchangeCounterpartId';
 const COUNTERPART_INDEX = 'idx_bank_transactions_currency_exchange_counterpart';
 
-/** Links the two legs of each currency exchange and pairs the existing history. */
 export class AddCurrencyExchangePairing20261004120000 implements MigrationInterface {
 	name = 'AddCurrencyExchangePairing20261004120000';
 
@@ -41,7 +40,6 @@ export class AddCurrencyExchangePairing20261004120000 implements MigrationInterf
 		const owners = (await queryRunner.query(`SELECT DISTINCT "accountId" FROM "bank_connections"`)) as Array<{
 			accountId: string;
 		}>;
-		// An upgrade from before this migration runs it before the bank identity column exists.
 		const bankIdentityColumnExists = await queryRunner.hasColumn('bank_accounts', 'bankIdentity');
 		for (const {accountId} of owners) {
 			await recomputeCurrencyExchanges(queryRunner, accountId, {bankIdentityColumnExists});

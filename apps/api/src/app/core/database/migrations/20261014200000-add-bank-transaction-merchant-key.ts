@@ -15,10 +15,6 @@ type MerchantKeyRow = {
 	creditDebitIndicator: CreditDebitIndicator;
 };
 
-/**
- * Stores each transaction's merchant key so manual-category reuse can match in the database, and marks categories
- * that were filled from the owner's manual history with their own source.
- */
 export class AddBankTransactionMerchantKey20261014200000 implements MigrationInterface {
 	name = 'AddBankTransactionMerchantKey20261014200000';
 
@@ -52,7 +48,6 @@ export class AddBankTransactionMerchantKey20261014200000 implements MigrationInt
 			);
 		}
 
-		// Source and provider values are frozen here on purpose; later renames must not change this migration.
 		await queryRunner.query(
 			`UPDATE "${TRANSACTIONS_TABLE}" SET "categorySource" = 'HISTORY'
 			WHERE "categorySource" = 'AI' AND "categoryProvider" = 'manual-history'`,

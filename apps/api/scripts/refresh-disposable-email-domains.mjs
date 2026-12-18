@@ -1,5 +1,3 @@
-// Replaces the vendored disposable-domain list with the current upstream one (CC0 1.0):
-// https://github.com/disposable-email-domains/disposable-email-domains
 import {writeFileSync} from 'node:fs';
 
 const SOURCE =

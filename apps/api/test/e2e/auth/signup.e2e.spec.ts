@@ -77,7 +77,6 @@ describe('AuthController - Signup', () => {
 		expect(welcomeEmail?.From).toEqual({Name: EMAIL_FROM_E2E.name, Address: EMAIL_FROM_E2E.address});
 		expect(welcomeEmail?.ReplyTo).toEqual([{Name: '', Address: EMAIL_REPLY_TO_E2E}]);
 		expect(welcomeEmail?.Subject).toBe('Confirm your email for Wisp');
-		// The header is the only image: no other remote content, so opening the email tells nobody anything.
 		const images = welcomeEmail?.HTML.match(/<img\b[^>]*>/g) ?? [];
 		expect(images).toHaveLength(1);
 		expect(images[0]).toContain(`src="${webUrl}/email-header.png"`);
@@ -128,7 +127,6 @@ describe('AuthController - Signup', () => {
 				);
 			const before = await signUpsToday();
 			await signUp({email, password: uniquePassword()}).expect(202);
-			// The second sign-up looks the address up before the first one's account exists.
 			jest.spyOn(getApp().get(AccountService), 'findByEmail').mockResolvedValueOnce(null);
 
 			const reply = await signUp({email, password: uniquePassword()});
@@ -150,7 +148,6 @@ describe('AuthController - Signup', () => {
 			expect(account.baseCurrency).toBeNull();
 			expect(account.timeZone).toBe('Europe/Lisbon');
 			expect(account.passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(signedUpFrom);
-			// Test stacks give new accounts bank sync (BANK_SYNC_DEFAULT).
 			expect(account.bankSyncEnabled).toBe(true);
 			await expectWelcomeEmail(signUpDto.email, '');
 		});
@@ -319,7 +316,6 @@ describe('AuthController - Signup', () => {
 	});
 
 	describe('Repeated sign-ups and codes', () => {
-		/** How far the app's clock runs ahead of the real one. */
 		let clockOffsetMs = 0;
 		let credentials: SignUpDto;
 
@@ -355,7 +351,6 @@ describe('AuthController - Signup', () => {
 				oldCodeRightAfterReplacing = (await verify(firstCode, newPassword)).status;
 				return replaced;
 			});
-			// Deleting the ended sessions runs after the reply; hold it until a login with the new password has happened.
 			const sessions = getApp().get(SessionService);
 			const cleanUp = sessions.revokeEndedCredentials.bind(sessions);
 			let releaseCleanup!: () => void;
@@ -403,7 +398,6 @@ describe('AuthController - Signup', () => {
 			await accounts.update({email: credentials.email}, {createdAt: signedUpAt(7)});
 			await accounts.update({id: confirmed.id}, {createdAt: signedUpAt(30)});
 			await accounts.update({email: recent.email}, {createdAt: signedUpAt(6)});
-			// Signing up again today doesn't restart the seven days.
 			await signUp({email: credentials.email, password: uniquePassword()}).expect(202);
 			await EmailUtils.findEmailsByRecipient(credentials.email, mailpitApiUrl);
 			await EmailUtils.clearEmails(mailpitApiUrl);
@@ -411,7 +405,6 @@ describe('AuthController - Signup', () => {
 			await getApp().get(UnconfirmedAccountCleanupService).deleteUnconfirmed();
 
 			expect(await accounts.existsBy({email: credentials.email})).toBe(false);
-			// The address was never confirmed, so it gets no email about the deletion.
 			expect(await EmailUtils.findEmailByRecipient(credentials.email, mailpitApiUrl)).toBeUndefined();
 			await confirmed.agent.get('/accounts/me').expect(200);
 			expect(await accounts.existsBy({email: recent.email})).toBe(true);

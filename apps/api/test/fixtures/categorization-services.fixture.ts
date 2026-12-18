@@ -10,7 +10,6 @@ import {CategorizationPipeline} from '@modules/banking/categorization/categoriza
 import {CategorizationRowStore} from '@modules/banking/categorization/categorization-row-store.service';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 
-/** A provider result as a test double writes it; the route and model default to the API's. */
 export type ProviderResult = Omit<BankTransactionCategorizationResult, 'provider' | 'model'> &
 	Partial<Pick<BankTransactionCategorizationResult, 'provider' | 'model'>>;
 
@@ -18,16 +17,10 @@ export function withRoute(result: ProviderResult): BankTransactionCategorization
 	return {provider: 'claude-api', model: 'test-model', ...result};
 }
 
-/** The result of a claim update that took these rows. */
 export function claimedRows(...ids: string[]) {
 	return {affected: ids.length, raw: ids.map((id) => ({id}))};
 }
 
-/**
- * A query builder double shared by every query. Every owner has AI categorization on, so a query limited to owners
- * with it off finds no row. `results` answer (or, as errors, fail) the next other `execute` calls in order; after that, an update succeeds,
- * and a claim takes every row it asked for.
- */
 export function createUpdateQueryBuilder(
 	results: readonly ({affected: number; raw?: readonly {id: string}[]} | Error)[] = [],
 	rawRows: readonly {id: string}[] = [],
@@ -75,10 +68,8 @@ export function createUpdateQueryBuilder(
 	return builder;
 }
 
-/** The account every row belongs to unless a test gives it another. */
 export const CATEGORIZATION_OWNER_ID = 'owner-account-id';
 
-/** The categorization services over one repository, queue, provider and configuration double. */
 export function createCategorizationServices({
 	enabled = true,
 	webSearchEnabled = false,
@@ -102,7 +93,6 @@ export function createCategorizationServices({
 		upsertJobScheduler: jest.fn().mockResolvedValue({}),
 		removeJobScheduler: jest.fn().mockResolvedValue(true),
 	};
-	// Answers each call with the given results for its rows, or SHOPPING for rows without one.
 	const provider = {
 		categorize: jest.fn().mockImplementation(async (inputs: readonly BankTransactionCategorizationInput[]) => {
 			if (providerError) throw providerError;
@@ -127,7 +117,6 @@ export function createCategorizationServices({
 			throw new Error(`Unexpected config key: ${key}`);
 		}),
 	} as unknown as ConfigurationService;
-	// The owner `loadBatch` joins in; a test that needs another owner gives its rows their own.
 	for (const row of rows) row.bankAccount ??= {bankConnection: {accountId: CATEGORIZATION_OWNER_ID}} as never;
 	const repository = {
 		find: jest.fn().mockResolvedValue(rows),

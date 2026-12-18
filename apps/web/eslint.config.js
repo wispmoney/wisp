@@ -130,7 +130,7 @@ export default [
     },
   },
   {
-    // Tests quote the text they look for, old wording included.
+    // ../../docs/wording.md, "Checking": why tests are left out.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
     plugins: {copy},

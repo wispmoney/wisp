@@ -22,7 +22,6 @@ class WebVitalSampleDto {
 	@IsIn(WEB_VITAL_METRICS)
 	metric: WebVitalMetric;
 
-	/** Ten minutes in milliseconds bounds the timings; a layout shift score stays far below it. */
 	@IsNumber({allowNaN: false, allowInfinity: false})
 	@Min(0)
 	@Max(600_000)

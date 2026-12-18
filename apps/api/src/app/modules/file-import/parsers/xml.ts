@@ -2,11 +2,6 @@ import {DOMParser, type Element} from '@xmldom/xmldom';
 
 import {ParseRefusal} from './parse-result';
 
-/**
- * The root element of an XML document from an uploaded file. Documents declaring a DTD or entities are refused
- * before parsing, and the parser never expands custom entities or fetches anything; any markup error is
- * `parse_failed`.
- */
 export function parseXml(xml: string): Element | null {
 	if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new ParseRefusal('parse_failed');
 	try {

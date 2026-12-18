@@ -15,7 +15,6 @@ import {LogInDto} from '../api/dtos/login.dto';
 
 @Injectable()
 export class LocalStrategy extends PassportStrategy(Strategy) {
-	/** Hash of a random secret with the same cost as real passwords, verified when the email is unknown. */
 	private readonly dummyPasswordHash: Promise<string>;
 
 	constructor(
@@ -37,8 +36,6 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
 		}
 
 		const account = await this.accountService.findByEmail(credentials.email);
-		// An unknown email still costs one password check and gets the same answer as a wrong password,
-		// so neither the response nor its timing tells them apart.
 		const hash = account?.password ?? (await this.dummyPasswordHash);
 		const isPasswordValid = await this.accountService.isPasswordValid(hash, credentials.password);
 		if (!account || !isPasswordValid) {

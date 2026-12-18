@@ -52,17 +52,10 @@ export class AccountDeletionService {
 		return {message: ACCOUNT_DELETED_MESSAGE};
 	}
 
-	/**
-	 * Deletes the account and everything it holds, ending its sessions, tokens and bank consents. `farewell` emails the
-	 * address once the account is gone.
-	 */
 	async remove(account: Account, {farewell}: {farewell: boolean}): Promise<void> {
 		const accountId = account.id;
 		await this.sessionService.revokeAllCredentials(accountId, null);
 
-		// Close every bank consent at the provider first: once the rows are gone, Wisp can no longer name the sessions,
-		// so the ones the provider did not confirm are kept as pending provider deletes with the deletion. This takes no
-		// sync lease. A sync still running finds its connection gone at its fenced write and rolls back.
 		const withSession = await this.bankConnectionRepository.find({
 			select: {id: true, providerSessionId: true},
 			where: {accountId, providerSessionId: Not(IsNull())},
@@ -70,8 +63,6 @@ export class AccountDeletionService {
 		const unconfirmed = await this.consentRevocationService.revokeSessions(withSession);
 
 		const savedSince = await this.dataSource.transaction(async (manager) => {
-			// The owner's account row first, as an authorization callback takes it before saving a session: a session
-			// saved after the revocation above is read here, kept, and closed once the deletion commits.
 			await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
 			const tried = new Set(withSession.map(({providerSessionId}) => providerSessionId));
 			const current = await manager.getRepository(BankConnection).find({
@@ -82,8 +73,6 @@ export class AccountDeletionService {
 			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});
 			const provider = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
-			// Every refused session, even one a removal or bank sync switch-off recorded meanwhile: a second row costs a
-			// retry that finds the session gone, while a reconnect may have replaced it on its row.
 			await this.pendingProviderDeletes.record(manager, provider, 'session', unconfirmed);
 			return this.pendingProviderDeletes.record(
 				manager,
@@ -92,7 +81,6 @@ export class AccountDeletionService {
 				[...named].flatMap((reference) => (reference && !tried.has(reference) ? [reference] : [])),
 			);
 		});
-		// Not awaited: the rows are kept already, and the deletion does not wait on the provider a second time.
 		void this.pendingProviderDeletes.closeRecorded(savedSince);
 		await this.removeOutstandingTokens(accountId);
 		try {
