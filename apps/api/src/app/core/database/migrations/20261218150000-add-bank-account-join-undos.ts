@@ -11,7 +11,7 @@ export class AddBankAccountJoinUndos20261218150000 implements MigrationInterface
 				"accountId" uuid NOT NULL,
 				"importedBankAccountId" uuid NOT NULL,
 				"syncedBankAccountId" uuid NOT NULL,
-				"fingerprint" varchar(32),
+				"fingerprint" varchar(64),
 				"before" jsonb,
 				"undoneAt" TIMESTAMP WITH TIME ZONE,
 				"createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),

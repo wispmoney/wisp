@@ -32,7 +32,7 @@ export class BankAccountJoinUndo {
 	@Column({type: 'uuid'})
 	syncedBankAccountId: string;
 
-	@Column({type: 'varchar', length: 32, nullable: true})
+	@Column({type: 'varchar', length: 64, nullable: true})
 	fingerprint: string | null;
 
 	@Column({type: 'jsonb', nullable: true})

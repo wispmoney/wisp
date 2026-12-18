@@ -292,7 +292,7 @@ async function joinedAccountFingerprint(
 		[bankAccountId, ownerId, DERIVED_TRANSACTION_COLUMNS],
 	);
 	const imports = await records.fingerprintAccountRecords(manager, ownerId, importRecords);
-	return createHash('md5').update(`${transactions}|${imports}`).digest('hex');
+	return createHash('sha256').update(`${transactions}|${imports}`).digest('hex');
 }
 
 function restoredTransactionSql(column: string, undoId: string): string {
