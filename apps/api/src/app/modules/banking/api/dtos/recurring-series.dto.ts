@@ -1,6 +1,7 @@
 import type {
 	RecurringChangesQuery,
 	RecurringContinuationUpdate,
+	RecurringExpectedQuery,
 	RecurringSeriesHiddenUpdate,
 	RecurringSeriesQuery,
 } from '@wisp/contracts';
@@ -29,4 +30,12 @@ export class RecurringSeriesHiddenUpdateDto implements RecurringSeriesHiddenUpda
 export class RecurringContinuationUpdateDto implements RecurringContinuationUpdate {
 	@IsBoolean()
 	linked: boolean;
+}
+
+export class RecurringExpectedQueryDto extends RecurringSeriesQueryDto implements RecurringExpectedQuery {
+	@IsCalendarDate()
+	from: string;
+
+	@IsCalendarDate()
+	to: string;
 }

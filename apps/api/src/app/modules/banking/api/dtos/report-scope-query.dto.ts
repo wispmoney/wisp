@@ -9,6 +9,7 @@ import {
 	type OneOffPurchasesQuery,
 	type PeriodSpendingQuery,
 	REPORT_COUNT_THROUGH,
+	type RecurringExpectedQuery,
 	type RecurringSeriesQuery,
 	type ReportCountThrough,
 	type ReportScopeQuery,
@@ -28,7 +29,7 @@ import {HomeReadQueryDto} from './home-read-query.dto';
 import {MerchantRankingQueryDto} from './merchant-query.dto';
 import {OneOffPurchasesQueryDto} from './one-off-purchases-query.dto';
 import {PeriodSpendingQueryDto} from './period-spending-query.dto';
-import {RecurringSeriesQueryDto} from './recurring-series.dto';
+import {RecurringExpectedQueryDto, RecurringSeriesQueryDto} from './recurring-series.dto';
 
 export class ReportScopeQueryDto implements ReportScopeQuery {
 	@IsIn(REPORT_COUNT_THROUGH)
@@ -104,6 +105,14 @@ export class ScopableOneOffPurchasesQueryDto extends OneOffPurchasesQueryDto imp
 }
 
 export class ScopableRecurringSeriesQueryDto extends RecurringSeriesQueryDto implements Scopable<RecurringSeriesQuery> {
+	@IsReportScope()
+	scope?: ReportScopeQueryDto;
+}
+
+export class ScopableRecurringExpectedQueryDto
+	extends RecurringExpectedQueryDto
+	implements Scopable<RecurringExpectedQuery>
+{
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
 }

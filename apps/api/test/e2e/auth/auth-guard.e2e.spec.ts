@@ -53,9 +53,11 @@ const TOKEN_READABLE_PATHS = [
 	'/bank-transactions/breakdown?interval=year&by=category&from=2026-01-01&to=2026-10-18&asOf=2026-10-18',
 	'/bank-transactions/period-spending?interval=month&period=2026-10-01&asOf=2026-10-18',
 	'/bank-transactions/review-counts',
+	'/bank-transactions/counts',
 	'/recurring-series?asOf=2026-10-18',
 	'/recurring-series/summary?asOf=2026-10-18',
 	'/recurring-series/changes?month=2026-10&asOf=2026-10-18',
+	'/recurring-series/expected?asOf=2026-10-18&from=2026-10-18&to=2026-11-17',
 	'/merchants',
 	'/merchants/ranking?interval=month&period=2026-10-01&asOf=2026-10-18',
 	'/tags',
@@ -69,6 +71,8 @@ const MISSING_RESOURCE_PATHS = new Set(TOKEN_READABLE_PATHS.slice(-4));
 
 const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['post', '/auth/change-email/request'],
+	['get', '/auth/change-email'],
+	['delete', '/auth/change-email'],
 	['post', '/auth/change-email/verify'],
 	['post', '/auth/change-password'],
 	['post', '/auth/two-factor/setup'],
