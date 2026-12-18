@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import type {ErrorEvent} from '@sentry/browser';
 
@@ -6,7 +5,6 @@ import {scrubBreadcrumb, scrubErrorEvent} from '../../src/utils/error-event-scru
 
 const ACCOUNT_ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
 
-/** An event carrying everything an SDK or integration could add, all of it synthetic. */
 const event: ErrorEvent = {
   type: undefined,
   event_id: 'a'.repeat(32),

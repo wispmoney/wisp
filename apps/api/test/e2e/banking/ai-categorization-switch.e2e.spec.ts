@@ -37,7 +37,7 @@ const categorizeSpy = jest
 		}));
 	});
 
-// Its own file, so the database holds no other test's waiting rows for a start's sweep to send.
+// docs/e2e-and-seeding.md, "Reusing test setup": a sweep test runs in its own spec file.
 describe('AI categorization switch', () => {
 	jest.setTimeout(30_000);
 
@@ -60,7 +60,6 @@ describe('AI categorization switch', () => {
 			(await agent.get('/bank-transactions?filter[uncategorized]=true').expect(200)).body
 				.transactions as BankTransactionResponse[];
 
-		// Imported with AI on while the model is unavailable: the job waits a minute to retry.
 		unavailable = true;
 		await importStatement(agent, EXAMPLE_IBAN, [
 			{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
@@ -83,7 +82,6 @@ describe('AI categorization switch', () => {
 		expect(switched.body.aiCategorizationEnabled).toBe(false);
 		unavailable = false;
 		categorizeSpy.mockClear();
-		// Stands in for the minute passing: the retry finds the switch off and sends nothing.
 		await retry.promote();
 		await waitFor(
 			() => agent.get('/bank-transactions/review-counts'),
@@ -106,7 +104,7 @@ describe('AI categorization switch', () => {
 		expect(stored).toEqual(Array(3).fill({categoryLastError: null}));
 
 		const scheduler = app.get(CategorizationScheduler);
-		// xmin changes on every write to a row, so an unchanged xmin proves the sweep left the rows alone.
+		// xmin changes on every write to a row.
 		const rowVersions = () =>
 			app.get(DataSource).query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<
 				unknown[]
@@ -116,7 +114,6 @@ describe('AI categorization switch', () => {
 		expect(await rowVersions()).toEqual(versions);
 		expect(await queue.getJobCounts('waiting', 'active', 'delayed')).toEqual({waiting: 0, active: 0, delayed: 0});
 
-		// The other owner's switch is on while their row is still skipped, as after a save whose send failed.
 		const other = await ownerWithSkippedRow(OTHER_EXAMPLE_IBAN, 'Example Cafe');
 		await turnOnWithoutSending(other.id);
 
@@ -133,7 +130,6 @@ describe('AI categorization switch', () => {
 		const off = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Deli');
 		const on = await ownerWithSkippedRow(OTHER_EXAMPLE_IBAN, 'Example Cafe');
 		await turnOnWithoutSending(on.id);
-		// A save decides whether to send before it responds, so these calls are final once the responses arrive.
 		const send = jest.spyOn(app.get(CategorizationScheduler), 'enqueueSkippedForAccount');
 
 		await off.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);

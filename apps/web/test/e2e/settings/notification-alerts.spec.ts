@@ -2,7 +2,7 @@ import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 
 // Push delivery is driven through Chromium DevTools, and the headless shell denies notifications:
-// full Chromium in headless mode shows them. The WebKit project skips this file.
+// full Chromium in headless mode shows them.
 test.use({channel: 'chromium', storageState: {cookies: [], origins: []}});
 
 test.beforeEach(async ({page}) => {
@@ -17,7 +17,6 @@ test.beforeEach(async ({page}) => {
   );
 });
 
-/** The parts of a service worker's global scope these specs use; the test build has no worker types. */
 type WorkerScope = {
   registration: {
     getNotifications(filter?: {tag: string}): Promise<unknown[]>;

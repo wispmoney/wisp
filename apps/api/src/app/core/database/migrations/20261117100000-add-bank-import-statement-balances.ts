@@ -1,6 +1,5 @@
 import {MigrationInterface, QueryRunner, TableColumn} from 'typeorm';
 
-/** Imports keep the closing balance their statements state per account, and the gaps between their statements. */
 export class AddBankImportStatementBalances20261117100000 implements MigrationInterface {
 	name = 'AddBankImportStatementBalances20261117100000';
 

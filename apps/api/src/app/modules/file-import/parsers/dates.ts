@@ -14,11 +14,7 @@ const DATE_SYSTEMS: Record<DateSystem, {epochMs: number; firstDay: number; lastD
 	'1904': {epochMs: Date.UTC(1904, 0, 1), firstDay: 0, lastDay: 2_957_003},
 };
 
-/**
- * The calendar date of a spreadsheet day serial (days since the date system's first day, a fraction for the time of
- * day), rounded to the second first, with no time zone conversion; null for anything that is not a day from 1900 (1904
- * in that system) to 9999.
- */
+/** A spreadsheet day serial counts days since the date system's first day, with a fraction for the time of day. */
 export function serialDate(days: number, system: DateSystem): string | null {
 	const {epochMs, firstDay, lastDay} = DATE_SYSTEMS[system];
 	if (!Number.isFinite(days) || days < firstDay || days > lastDay) return null;

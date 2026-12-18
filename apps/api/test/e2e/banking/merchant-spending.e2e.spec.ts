@@ -56,8 +56,6 @@ describe('Merchant spending', () => {
 		const ownerBankAccount = ownerSetup.bankAccount;
 		const otherBankAccount = otherSetup.bankAccount;
 
-		// One company under two keys, spelled differently: its own brand, with no company recorded, and a
-		// product it sells under another name. A third key of the brand has no rows yet.
 		await merchants.save([
 			{accountId: owner.id, key: 'example burger nl', status: 'IDENTIFIED', brand: 'Example Burger'},
 			{
@@ -106,7 +104,6 @@ describe('Merchant spending', () => {
 				counterpartyName: 'Alex Example',
 				category: 'TRANSFER_IN',
 			}),
-			// An own transfer and a currency exchange never count toward a merchant, whatever their key.
 			bookedRow('2026-10-07', '-100.00', {
 				merchantKey: 'EXPENSE:alex example',
 				description: 'Transfer to Alex Example',
@@ -224,7 +221,6 @@ describe('Merchant spending', () => {
 		expect(search.body.merchants.map(({id}: {id: string}) => id)).toEqual([BURGER]);
 		const byName = await ownerAgent.get('/merchants').query({search: 'Exämple'}).expect(200);
 		expect(byName.body.merchants.map(({id}: {id: string}) => id)).toEqual([FRIEND]);
-		// Logos are looked up for the page only.
 		const logos = jest.spyOn(app.get(MerchantLogoService), 'getLogos');
 		try {
 			const page = await ownerAgent.get('/merchants').query({offset: '1', limit: '1'}).expect(200);
@@ -283,7 +279,6 @@ describe('Merchant spending', () => {
 			.get('/merchants')
 			.query({category: 'EATING_OUT', from: '2026-09-01', to: '2026-10-31'})
 			.expect(200);
-		// The brand's refund is a REFUND row, so it stays out of what was spent eating out.
 		expect(eatingOut.body).toEqual({
 			baseCurrency: 'EUR',
 			total: 1,
@@ -308,7 +303,6 @@ describe('Merchant spending', () => {
 			total: 1,
 			merchants: [{id: CORNER, spent: '10.00', count: 3}],
 		});
-		// Another owner's shopping with the same brand is theirs alone.
 		const other = await otherAgent.get('/merchants').query({category: 'SHOPPING'}).expect(200);
 		expect(other.body).toMatchObject({total: 1, merchants: [{id: BURGER, spent: '999.00', count: 1}]});
 		const transfersIn = await ownerAgent.get('/merchants').query({category: 'TRANSFER_IN'}).expect(200);
@@ -366,7 +360,6 @@ describe('Merchant spending', () => {
 
 		const corner = await ownerAgent.get(`/merchants/${CORNER}`).expect(200);
 		expect(corner.body).toMatchObject({spent: '10.00', count: 3, excluded: {missingBaseAmount: 1}});
-		// Money received from a payee is not a payment to them.
 		const friend = await ownerAgent.get(`/merchants/${FRIEND}`).expect(200);
 		expect(friend.body).toMatchObject({
 			name: 'Alex Exämple',
@@ -433,7 +426,6 @@ describe('Merchant spending', () => {
 		const market = {...at('example market'), category: 'GROCERIES'} as const;
 		const depot = {...at('example depot'), category: 'SHOPPING'} as const;
 
-		/** An owner whose account's transactions were last fetched completely through `fetchedThrough`. */
 		async function ownerWith(rows: ReturnType<typeof bookedRow>[], fetchedThrough = AS_OF) {
 			const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 			await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: fetchedThrough});
@@ -459,14 +451,12 @@ describe('Merchant spending', () => {
 		it('compares a running month’s merchants as its total, and names the category most of their spending went to', async () => {
 			const {get, rank} = await ownerWith([
 				...HISTORY,
-				// Mostly groceries over all time; in October mostly gifts.
 				bookedRow('2026-10-02', '-20.00', market),
 				bookedRow('2026-10-03', '-32.00', {...market, category: 'GIFTS_AND_DONATIONS'}),
 				bookedRow('2026-10-04', '2.00', {...market, merchantKey: 'INCOME:example market', category: 'REFUND'}),
 				bookedRow('2026-10-05', '-8.00', {...depot, category: null}),
 				bookedRow('2026-10-06', '-12.00', {...at('example cafe'), category: 'EATING_OUT'}),
 				bookedRow('2026-10-07', '-3.00', {...at('example cafe'), category: null}),
-				// A day after the given one.
 				bookedRow('2026-10-19', '-1000.00', {...at('example cafe'), category: 'EATING_OUT'}),
 			]);
 
@@ -528,7 +518,6 @@ describe('Merchant spending', () => {
 					},
 				],
 			} satisfies MerchantRanking);
-			// Every row has a merchant, so the merchants add up to the page's headline in each comparison.
 			expect((await get<PeriodSpending>('/bank-transactions/period-spending', OCTOBER)).total).toEqual({
 				spending: '73.00',
 				usual: '40.00',
@@ -544,7 +533,6 @@ describe('Merchant spending', () => {
 				through: '2026-09-30',
 				merchants: [
 					{id: DEPOT, spending: '660.00', usual: '0.00', isNew: true},
-					// March, the first of the six months, had no spending.
 					{id: MARKET, spending: '40.00', usual: '33.33', previous: '40.00'},
 				],
 			});
@@ -564,7 +552,6 @@ describe('Merchant spending', () => {
 		});
 
 		it('compares a running week through the same weekday of earlier weeks', async () => {
-			// 12 October 2026 is a Monday.
 			const {rank} = await ownerWith(
 				[
 					bookedRow('2026-09-20', '-1.00', depot),

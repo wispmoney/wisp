@@ -11,17 +11,12 @@ const INCOMPLETE_IDENTITY_SQL = `"stableIdentityKey" IS NULL OR "stableIdentityK
 	OR "stableIdentityGroupKey" IS NULL OR "stableIdentityGroupKey" = ''`;
 const DEDUPE_INDEX_NAME = 'idx_bank_transactions_account_dedupe';
 
-/**
- * Every transaction has a stable identity: completes the rows still missing one (the lowest free occurrence of the
- * row's group, as sync assigned them), makes both identity columns NOT NULL and drops the legacy `dedupeKey`.
- */
 export class RequireBankTransactionIdentity20261112210000 implements MigrationInterface {
 	name = 'RequireBankTransactionIdentity20261112210000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
 		if (!(await queryRunner.hasTable('bank_transactions'))) return;
 
-		// Occurrences are free per account, so read every row of the accounts that have an incomplete one.
 		const rows = (await queryRunner.query(
 			`SELECT ${BANK_TRANSACTION_IDENTITY_ROW_V2_COLUMNS}
 			FROM "bank_transactions"
@@ -58,8 +53,6 @@ export class RequireBankTransactionIdentity20261112210000 implements MigrationIn
 		if (!(await queryRunner.hasTable('bank_transactions'))) return;
 
 		if (!(await queryRunner.hasColumn('bank_transactions', 'dedupeKey'))) {
-			// A random UUID is what the previous sync stores for a row it no longer matches by a legacy key, so it keeps
-			// working, and rolling back the stable identities (20260928154959) refuses.
 			await queryRunner.query('ALTER TABLE "bank_transactions" ADD COLUMN "dedupeKey" varchar(64)');
 			await queryRunner.query('UPDATE "bank_transactions" SET "dedupeKey" = gen_random_uuid()::text');
 			await queryRunner.query('ALTER TABLE "bank_transactions" ALTER COLUMN "dedupeKey" SET NOT NULL');

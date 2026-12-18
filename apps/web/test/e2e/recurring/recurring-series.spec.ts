@@ -29,7 +29,6 @@ import {
 import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
 import {countAfterToasts} from '../../utils/toasts';
 
-// Every API call is mocked, so no seeded session is needed.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
 const GYM_KEY = 'a'.repeat(32);
@@ -93,7 +92,6 @@ function listOf(entries: RecurringSeries[]): RecurringSeriesList {
   const total = counted.reduce((sum, entry) => sum + Number(entry.monthlyEquivalent ?? 0), 0);
   const months = counted.map(({thisMonth}) => thisMonth!);
   return {
-    // Shown before hidden, as the API sorts them.
     series: [...shown].sort((a, b) => Number(a.hidden) - Number(b.hidden)),
     monthlyTotal: total.toFixed(2),
     unconvertedCount: counted.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
@@ -127,7 +125,6 @@ async function mockRecurring(page: Page) {
         lastDate: '2026-10-02',
         nextExpectedDate: '2026-10-30',
         priceHistory: [{amount: '24.00', from: '2026-04-17', to: '2026-10-02', count: 7}],
-        // Paid early in the month, and due again before it ends.
         thisMonth: {
           paid: [{date: '2026-10-02', amount: '24.00'}],
           due: [{date: '2026-10-30', amount: '24.00', late: false}],
@@ -184,7 +181,6 @@ async function mockRecurring(page: Page) {
         thisMonth: {paid: [], due: [{date: '2026-10-23', amount: '5.50', late: false}]},
       }),
       series({
-        // Billed in dollars: this month's amount is in euros, so each group adds up.
         key: APP_STORE_KEY,
         name: 'Example App Store',
         category: 'SERVICES',
@@ -239,7 +235,6 @@ async function mockRecurring(page: Page) {
     }),
   );
   await mockBankConnections(page, () => []);
-  // A series' detail reads its payments; specs that check them register their own answer.
   await page.route('**/bank-transactions?**', (route) =>
     ['fetch', 'xhr'].includes(route.request().resourceType())
       ? fulfillJson(route, {transactions: [], total: 0})
@@ -262,7 +257,6 @@ async function mockRecurring(page: Page) {
   return state;
 }
 
-/** Synthetic source rows returned by the drill endpoint, not input to a browser-side detector. */
 function payment(
   index: number,
   fields: Pick<
@@ -296,7 +290,6 @@ function payment(
 const monthLabels = (page: Page) => detail(page).locator('.recharts-xAxis-tick-labels text');
 
 async function openSeries(page: Page, key: string) {
-  // A series paid in full this month is listed only under the folded Paid section.
   const paid = page.getByRole('button', {name: /^Paid in /, expanded: false});
   if ((await row(page, key).count()) === 0 && (await paid.count()) > 0) await paid.click();
   await row(page, key).first().getByRole('button').click();
@@ -330,7 +323,6 @@ const properties = (page: Page) => detail(page).locator('dl > div');
 const hideSwitch = (page: Page) =>
   detail(page).getByRole('switch', {name: 'Hide from recurring bills and totals'});
 
-/** Every property keeps its label and value on one line each, and nothing is cut off. */
 async function expectPropertiesOnOneLine(page: Page) {
   for (const property of await properties(page).all()) {
     const lines = await property.evaluate((element) =>
@@ -365,8 +357,6 @@ for (const viewport of [
 ]) {
   const wide = viewport.width >= 1024;
 
-  // The seeded flow (recurring-month.spec.ts) covers the headline, the bar, the sections and hiding. These are the
-  // cases its seed has no room for: a bill paid and still due, price hints, a yearly bill, ended and hidden series.
   test(`puts a bill paid and still due in both places, hints at price changes and folds ended and hidden series at ${viewport.width}px`, async ({
     page,
   }) => {
@@ -391,7 +381,6 @@ for (const viewport of [
       '−€3.50 since Jan',
     );
     await expect(row(section(page, 'Tuesday 27 October'), APP_STORE_KEY)).toContainText('€9.19');
-    // Paid early in the month and due again before it ends, the gym is due on its day and in Paid.
     await expect(row(section(page, 'Friday 30 October'), GYM_KEY)).toContainText('Every 4 weeks');
     await page.getByRole('button', {name: /^Paid in October/}).click();
     await expect(section(page, 'Paid in October').getByTestId(/^recurring-series-/)).toHaveText([
@@ -411,7 +400,6 @@ for (const viewport of [
     );
     await expectNoHorizontalOverflow(page);
 
-    // Newest first, as the API lists a series' payments.
     const paymentsOf = new Map([
       [
         ENERGY_KEY,
@@ -553,7 +541,6 @@ for (const viewport of [
     await expect(properties(page).first()).toHaveText('Latest paymentTue 3 Mar');
     await closeDetails(page);
 
-    // A four-weekly bill costs thirteen payments a year: twelve of its monthly contribution. Its price never changed.
     await openSeries(page, GYM_KEY);
     await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per year€312');
     await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
@@ -608,7 +595,6 @@ for (const viewport of [
     const state = await mockRecurring(page);
     const previousKey = 'e5'.repeat(16);
     const currentKey = 'f6'.repeat(16);
-    // The joined series has its own key, which undo must keep using after the split.
     const joinedKey = 'a7'.repeat(16);
     const previous = series({
       key: previousKey,
@@ -641,7 +627,6 @@ for (const viewport of [
       },
     });
     const apart = series({...current, continuation: {...joined.continuation!, linked: false}});
-    // Another account's bill already kept apart from the same earlier history: unlinking still opens the new one.
     const sibling = series({...apart, key: 'b9'.repeat(16), name: 'Example Motion Othertown'});
     state.expenses = [sibling, joined];
     const writes: Array<{key: string; linked: boolean}> = [];
@@ -657,7 +642,6 @@ for (const viewport of [
 
     await expect(row(page, joinedKey)).toContainText('Example Motion Exampletown');
     await openSeries(page, joinedKey);
-    // On while the earlier payments count as this bill's.
     const include = detail(page).getByRole('switch', {
       name: 'Count Example Motion Ltd as the same payment',
     });
@@ -688,7 +672,6 @@ for (const viewport of [
     await expect(include).toBeChecked();
     await expect(include).toBeFocused();
 
-    // An open bill that leaves the list for another reason closes its details, never opening a bill listed before.
     await page.route('**/recurring-series/*/hidden', (route) => {
       state.expenses = [sibling];
       return route.fulfill({status: 204});
@@ -753,14 +736,12 @@ test('lists the quarterly and yearly bills due within a year under Coming up, so
       monthlyEquivalent: '10.00',
       nextExpectedDate: '2026-12-01',
     }),
-    // Past the twelve months from October.
     series({
       key: 'b1'.repeat(16),
       name: 'Example Licence',
       ...yearly,
       nextExpectedDate: '2027-10-02',
     }),
-    // Late, so This month lists it.
     series({
       key: 'b2'.repeat(16),
       name: 'Example Tax',
@@ -867,7 +848,6 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   await expect(page.getByTestId('recurring-chart').getByRole('img')).toHaveAccessibleName(
     'Paid €30.00',
   );
-  // Not converted yet, its own price is the amount, once.
   await expect(row(section(page, 'Tuesday 27 October'), APP_STORE_KEY)).toContainText('$9.99');
   await expect(row(section(page, 'Tuesday 27 October'), APP_STORE_KEY)).not.toContainText('€');
   await expect(row(section(page, 'Late'), {name: 'Example Hosting'})).toContainText('$5.00');
@@ -913,7 +893,6 @@ test('a later page of a recurring payment’s payments that fails keeps the list
     if (params.get('pagination[pageIndex]') === '2') await lastAnswered;
     const size = Number(params.get('pagination[pageSize]'));
     const index = Number(params.get('pagination[pageIndex]'));
-    // A payment synced after the first read moves every later page down by one.
     const start = Math.max(0, index * size - 1);
     return fulfillJson(route, {transactions: payments.slice(start, start + size), total: 45});
   });
@@ -951,9 +930,7 @@ test('a later page of a recurring payment’s payments that fails keeps the list
   await expect(loadMore).toBeHidden();
 });
 
-// The API owns consolidation and eligibility; this only verifies consumption of its DTOs.
 test('drills recurring series through to exactly their payments', async ({page}) => {
-  // Four histories opened and drilled one after another, then one again on a phone.
   test.slow();
   await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
   const state = await mockRecurring(page);
@@ -965,8 +942,6 @@ test('drills recurring series through to exactly their payments', async ({page})
   const lateKey = 'f6'.repeat(16);
   const histories = [
     {
-      // Due on the 31st, or the last day of a shorter month: September's payment was taken on
-      // 1 October and December's two weeks late, on 14 January.
       entry: series({
         key: cloudKey,
         name: 'Example Cloud',
@@ -1008,7 +983,6 @@ test('drills recurring series through to exactly their payments', async ({page})
         transactionCount: 3,
       }),
       year: '€624',
-      // Three payments in one month: one label.
       months: ['Sep'],
       payments: ['01', '08', '15'].map((day, index) =>
         payment(30 + index, {
@@ -1020,7 +994,6 @@ test('drills recurring series through to exactly their payments', async ({page})
       ),
     },
     {
-      // September's payment came two weeks late, on 6 October: too late to pay September, so it pays October.
       entry: series({
         key: lateKey,
         name: 'Example Parking',
@@ -1066,7 +1039,6 @@ test('drills recurring series through to exactly their payments', async ({page})
       ),
     },
     {
-      // More payments than one page of the details list.
       entry: series({
         key: longKey,
         name: 'Example Insurance',
@@ -1089,7 +1061,6 @@ test('drills recurring series through to exactly their payments', async ({page})
     },
   ];
   histories.push({
-    // Twelve payments over more than a year: labels carry their year, so fewer fit.
     entry: series({
       key: gapsKey,
       name: 'Example Video',
@@ -1120,7 +1091,6 @@ test('drills recurring series through to exactly their payments', async ({page})
     ),
   });
   histories.push({
-    // Over more than a year, each month carries its year.
     entry: series({
       key: yearlyKey,
       name: 'Example Domain',
@@ -1136,7 +1106,6 @@ test('drills recurring series through to exactly their payments', async ({page})
     }),
     year: '€12',
     months: ['Jan 24', 'Jan 25', 'Jan 26'],
-    // 2025's renewal was taken early, at the end of December 2024.
     payments: ['2024-01-10', '2024-12-30', '2026-01-10'].map((bookingDate, index) =>
       payment(80 + index, {
         bookingDate,
@@ -1146,14 +1115,12 @@ test('drills recurring series through to exactly their payments', async ({page})
       }),
     ),
   });
-  // Only a varying amount charts its payments, so each history is given as one.
   for (const history of histories) history.entry = {...history.entry, amountKind: 'VARIABLE'};
   state.expenses = histories.map(({entry}) => entry);
   const drillKeys: Array<string | null> = [];
   await page.route('**/bank-transactions?**', (route) => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
     const url = new URL(route.request().url());
-    // The API accepts only these page sizes.
     if (
       !['5', '10', '20', '30', '40', '50', '100'].includes(
         url.searchParams.get('pagination[pageSize]')!,
@@ -1187,7 +1154,6 @@ test('drills recurring series through to exactly their payments', async ({page})
       }),
     ).toBeVisible();
     await expect(monthLabels(page)).toHaveText(months);
-    // Labels stay apart and inside the chart, which cuts off anything past its edges.
     await animationsSettled(detail(page));
     const labels = await Promise.all((await monthLabels(page).all()).map(boxOf));
     const chart = await boxOf(detail(page).locator('svg.recharts-surface'));
@@ -1215,7 +1181,6 @@ test('drills recurring series through to exactly their payments', async ({page})
         await answered;
         await fulfillJson(route, last);
       });
-      // A payment opens inside the panel with the row already loaded, and Back returns to the series at that row.
       const lastLink = listed.last().getByRole('link');
       await lastLink.click();
       await expect(page).toHaveURL(new RegExp(`[?&]series=${entry.key}`));
@@ -1229,13 +1194,11 @@ test('drills recurring series through to exactly their payments', async ({page})
       await expect(page).not.toHaveURL(/[?&]payment=/);
       await expect(detail(page)).toBeVisible();
       await expect(lastLink).toBeFocused();
-      // The open payment is in the address, so a reload shows it again.
       await lastLink.click();
       await page.reload();
       await expect(page.getByTestId('bank-transaction-inspector-body')).toContainText('-€9.00');
       await page.getByRole('button', {name: 'Back to recurring payment'}).click();
       await expect(detail(page)).toBeVisible();
-      // An address naming no payment opens the series.
       await page.goto(`/recurring?series=${entry.key}&payment=totals`);
       await expect(detail(page)).toBeVisible();
       await expect(page).not.toHaveURL(/[?&]payment=/);
@@ -1262,7 +1225,6 @@ test('drills recurring series through to exactly their payments', async ({page})
     await expect(page).toHaveURL(new RegExp(`recurringSeriesKey=${entry.key}`));
     await expect.poll(() => drillKeys[drillKeys.length - 1]).toBe(entry.key);
     const transactionRows = page.getByTestId(/^bank-transaction-row-/);
-    // The Transactions page shows its own first page of fifty: every payment here.
     await expect(transactionRows).toHaveCount(payments.length);
     for (const source of payments) {
       await expect(page.getByTestId(`bank-transaction-row-${source.id}`)).toBeVisible();
@@ -1370,7 +1332,6 @@ test('lets a drill be cleared when its series is no longer found', async ({page}
   await page.route('**/bank-transactions?**', (route) => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
     const url = new URL(route.request().url());
-    // A correction moved a payment out, so the series is gone; a rate limit keeps the test from waiting out retries.
     return url.searchParams.get('filter[recurringSeriesKey]')
       ? fulfillJson(route, {statusCode: 429, message: 'ThrottlerException: Too Many Requests'}, 429)
       : fulfillJson(route, {transactions: [], total: 0});
@@ -1391,7 +1352,6 @@ for (const width of [1280, 390]) {
     await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
     const state = await mockRecurring(page);
     state.expenses = [
-      // October's rent, due on the 1st, was paid on 29 September and counts as paid in October.
       series({
         key: GYM_KEY,
         name: 'Example Rentals',
@@ -1403,7 +1363,6 @@ for (const width of [1280, 390]) {
         nextExpectedDate: '2026-11-01',
         thisMonth: {paid: [{date: '2026-09-29', amount: '650.00'}], due: []},
       }),
-      // September's phone bill has not arrived, and October's is due too.
       series({
         key: PHONE_KEY,
         name: 'Example Phone',
@@ -1422,7 +1381,6 @@ for (const width of [1280, 390]) {
     await page.goto('/recurring');
 
     await expect(figureOf(page)).toContainText('€60.00Bills this month€650.00 paid of €710.00');
-    // The bar's parts add up to the figures.
     await expect(page.getByTestId('recurring-chart').getByRole('img')).toHaveAccessibleName(
       'Paid €650.00, Late €30.00, Still due €30.00',
     );
@@ -1449,7 +1407,6 @@ test('says so when nothing recurring is found and when loading fails', async ({p
   );
   await mockBankConnections(page, () => []);
   let fail = false;
-  // A rate limit is final, so the page shows the error without waiting out the retries.
   await page.route('**/recurring-series?**', (route) =>
     fail
       ? fulfillJson(route, {statusCode: 429, message: 'ThrottlerException: Too Many Requests'}, 429)
@@ -1478,7 +1435,6 @@ for (const locale of ['en-GB', 'de-DE']) {
       await page.setViewportSize({width: 375, height: 700});
       await page.clock.setFixedTime(new Date('2026-10-28T10:00:00Z'));
       const state = await mockRecurring(page);
-      // The widest a fact gets: a large varying bill in a three-letter currency, due in weeks.
       state.expenses = [
         series({
           key: GYM_KEY,
@@ -1489,7 +1445,6 @@ for (const locale of ['en-GB', 'de-DE']) {
           latestAmount: '11482.40',
           monthlyEquivalent: '11482.40',
           amountRange: {low: '1648.00', high: '11694.00'},
-          // The longest "Next" label: three-digit days late.
           nextExpectedDate: '2026-06-28',
           flags: ['LATE'],
           firstDate: '2016-09-27',
@@ -1510,7 +1465,6 @@ test('hiding a series does not reload its payments', async ({page}) => {
   const paymentReads: string[] = [];
   await page.route('**/bank-transactions?**', (route) => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
-    // Home's recent transactions share the endpoint; only the series' own reads count.
     if (new URL(route.request().url()).searchParams.has('filter[recurringSeriesKey]'))
       paymentReads.push(route.request().url());
     return fulfillJson(route, {transactions: [], total: 0});
@@ -1521,6 +1475,5 @@ test('hiding a series does not reload its payments', async ({page}) => {
   await hideSwitch(page).click();
   await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
   await expect(hideSwitch(page)).toBeChecked();
-  // Hiding changes what counts, not which payments belong to the series.
   expect(paymentReads).toHaveLength(1);
 });

@@ -53,7 +53,6 @@ describe('joinStatements', () => {
 				balance('2026-10-05', '100.00'),
 				balance('2026-10-05', '90.00'),
 			),
-			// The same amount on the next day is another payment.
 			statement([row('2026-10-06', '-10.00')], balance('2026-10-06', '90.00'), balance('2026-10-06', '80.00')),
 		]);
 
@@ -76,7 +75,6 @@ describe('joinStatements', () => {
 			statement(
 				[
 					row('2026-10-06', '-20.00', 'R2'),
-					// Another payment of the same day, missing from the earlier file.
 					row('2026-10-06', '-20.00', 'R4'),
 					row('2026-10-07', '-10.00', 'R3'),
 				],
@@ -92,7 +90,6 @@ describe('joinStatements', () => {
 				row('2026-10-06', '-20.00', 'R4'),
 				row('2026-10-07', '-10.00', 'R3'),
 			],
-			// Both statements list their rows oldest first; the later statement goes first.
 			newestFirst: [
 				row('2026-10-07', '-10.00', 'R3'),
 				row('2026-10-06', '-20.00', 'R4'),
@@ -298,7 +295,6 @@ describe('listsOldestFirst', () => {
 		const newestFirst = [withBalance('2026-03-02', '5.00', '104.00'), withBalance('2026-03-02', '-1.00', '99.00')];
 		expect(listsOldestFirst(newestFirst, true)).toBe(false);
 		expect(listsOldestFirst([row('2026-03-03', '-1.00'), row('2026-03-02', '-2.00')], true)).toBe(false);
-		// Dates that fall decide before balances that follow the rows, and both before the format.
 		const datesAgainstBalances = [
 			withBalance('2026-03-03', '-1.00', '99.00'),
 			withBalance('2026-03-02', '-2.00', '97.00'),

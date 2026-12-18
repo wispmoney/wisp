@@ -114,7 +114,6 @@ describe('Processor-collected business identity', () => {
 				runner.query('SELECT to_jsonb(t) AS state, ctid::text AS tuple FROM bank_transactions t ORDER BY id');
 			const unrelatedTables = async () => {
 				const tables: Array<{tablename: string}> = await runner.query(
-					// Change notes record the writes to bank_transactions.
 					"SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('bank_transactions', 'bank_history_changes') ORDER BY tablename",
 				);
 				const states = [];
@@ -210,7 +209,6 @@ describe('Processor-collected business identity', () => {
 					cadence: string;
 					transactionCount: number;
 				}>;
-			// Cache the legacy empty result before the migration changes the stored candidate identity.
 			expect(await readSeries()).toEqual([]);
 			const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 			expect(migration).toBeDefined();
@@ -225,7 +223,6 @@ describe('Processor-collected business identity', () => {
 					businesses.map((name) => expect.objectContaining({name, cadence: 'MONTHLY', transactionCount: 4})),
 				),
 			);
-			// Fresh raw text goes through the same derivation boundary used by sync, without pre-filled identity.
 			const fresh = await Promise.all(
 				businesses.map((business) => fixtures.createTransaction(bank, rawRow(business, '2026-09'))),
 			);

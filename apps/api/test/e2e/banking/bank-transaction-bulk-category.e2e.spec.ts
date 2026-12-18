@@ -17,7 +17,6 @@ const EXAMPLE_SHOP = {description: 'Example Shop', counterpartyName: 'Example Sh
 const PREVIEW_PATH = '/bank-transactions/bulk-category/preview';
 const UPDATE_PATH = '/bank-transactions/bulk-category';
 
-/** A row automation has categorized, as sync leaves it: with an input hash. */
 function categorizedRow(bookingDate: string, amount: string, overrides: DeepPartial<BankTransaction> = {}) {
 	return bookedRow(bookingDate, amount, {categoryInputHash: `hash-${randomUUID()}`, ...overrides});
 }
@@ -35,11 +34,6 @@ describe('Bulk category', () => {
 		fixtures = new BankingFixtures(app);
 	});
 
-	/**
-	 * An owner with three payees and a second owner sharing one of them. The selection is two cafe rows, one bakery row
-	 * and one shop row. The owner chose Eating out for the bakery before, and Shopping for the shop, so a bulk Eating
-	 * out agrees with the bakery's choice and disagrees with the shop's.
-	 */
 	async function seed() {
 		const owner = await createBankingOwner(app, {baseCurrency: null});
 		const other = await createBankingOwner(app, {baseCurrency: null});
@@ -49,7 +43,6 @@ describe('Bulk category', () => {
 			cafeA: await create(owner.bankAccount, categorizedRow('2026-09-10', '-3.00', EXAMPLE_CAFE)),
 			cafeB: await create(owner.bankAccount, categorizedRow('2026-09-08', '-4.00', EXAMPLE_CAFE)),
 			cafeOther: await create(owner.bankAccount, categorizedRow('2026-09-09', '-5.00', EXAMPLE_CAFE)),
-			// The model already picked Eating out: changing it would change nothing visible.
 			cafeSame: await create(
 				owner.bankAccount,
 				categorizedRow('2026-09-07', '-6.00', {...EXAMPLE_CAFE, category: 'EATING_OUT'}),
@@ -102,7 +95,6 @@ describe('Bulk category', () => {
 			.send({transactionIds: selection, category: 'EATING_OUT'})
 			.expect(200);
 
-		// The shop's earlier choice disagrees, and with AI categorization off nothing is rechecked, so it lists no rows.
 		expect(response.body).toEqual({
 			selected: 4,
 			total: 2,
@@ -149,7 +141,6 @@ describe('Bulk category', () => {
 			});
 			expect(row.categoryAppliedInputHash).toBe(row.categoryInputHash);
 		}
-		// Each row stores the hash of its own input: the two cafe rows share one, the bakery and shop have their own.
 		expect(inputHashes.get('cafeA')).toMatch(/^[\da-f]{64}$/);
 		expect(inputHashes.get('cafeB')).toBe(inputHashes.get('cafeA'));
 		expect(new Set(inputHashes.values()).size).toBe(3);
@@ -157,7 +148,6 @@ describe('Bulk category', () => {
 		for (const name of ['cafeOther', 'cafeSame', 'bakeryOther', 'shopOther', 'otherOwnersCafe'] as const) {
 			expect({name, ...after[name]}).toEqual({name, ...before[name]});
 		}
-		// The single-row correction counts them as choices: Shopping for the other cafe row now disagrees with them.
 		const impact = await agent
 			.get(`/bank-transactions/${rows.cafeOther.id}/category-impact?category=SHOPPING`)
 			.expect(200);
@@ -200,7 +190,6 @@ describe('Bulk category', () => {
 	it('changes every row of the owner’s that the filter matches, and the rows its preview lists', async () => {
 		const {agent, rows, reload, snapshot} = await seed();
 		const before = await snapshot();
-		// The cafe rows from 8 September on: the second owner's cafe row matches the filter too, but is not theirs.
 		const filter = {search: 'Example Cafe', date: {from: '2026-09-08'}};
 
 		const preview = await agent.post(PREVIEW_PATH).send({filter, category: 'SHOPPING'}).expect(200);
@@ -256,7 +245,6 @@ describe('Bulk category', () => {
 			.patch(UPDATE_PATH)
 			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
 			.expect(404);
-		// A filter that matches none of the owner's rows selects nothing to change.
 		const filter = {search: 'Example Bakery', date: {to: '2026-09-01'}};
 		await agent.post(PREVIEW_PATH).send({filter, category: 'EATING_OUT'}).expect(404);
 		await agent.patch(UPDATE_PATH).send({filter, category: 'EATING_OUT', scope: 'ALL'}).expect(404);

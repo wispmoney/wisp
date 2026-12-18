@@ -30,7 +30,6 @@ describe('OFX and QFX files', () => {
 		const userDates = (date: string) => SGML_FILE.replace('<DTUSER>20260301', `<DTUSER>${date}`);
 
 		expect(parseFile(Buffer.from(prefixed, 'latin1'))).toEqual(parseFile(Buffer.from(SGML_FILE, 'latin1')));
-		// CHARSET:1252 is declared; the bytes decide.
 		expect(parseFile(Buffer.from(named, 'utf8')).statements[0].rows[1].counterpartyName).toBe('Café £5');
 		expect(parseFile(Buffer.from(named, 'latin1')).statements[0].rows[1].counterpartyName).toBe('Café £5');
 		expect(parseFile(LCL_FILE)).toMatchObject({
@@ -65,7 +64,6 @@ describe('OFX and QFX files', () => {
 			'<BANKTRANLIST>',
 			'<INTU.XID>\r\n<BANKTRANLIST>',
 		);
-		// The same vendor element closed in one place and left empty and unclosed in another.
 		const qfx = QFX_FILE.replace('<INTU.XID>example-1', '<INTU.XID>example-1</INTU.XID>').replace(
 			'<BANKTRANLIST><DTSTART>20260301120000<DTEND>20260331120000<STMTTRN><TRNTYPE>INT',
 			'<INTU.XID><BANKTRANLIST><DTSTART>20260301120000<DTEND>20260331120000<STMTTRN><TRNTYPE>INT',
@@ -91,7 +89,6 @@ describe('OFX and QFX files', () => {
 		const [none] = parseFile(Buffer.from(XML_FILE.replace(/<LEDGERBAL>.*<\/LEDGERBAL>/, ''))).statements;
 
 		expect(stated).toMatchObject({openingBalance: null, closingBalance: {date: '2026-03-05', amount: '-1234.50'}});
-		// A transaction is booked after it, so it may not include that one.
 		expect(early.closingBalance).toBeNull();
 		expect(unreadable).toMatchObject({closingBalance: null, rows: [{}, {}, {}]});
 		expect(none.closingBalance).toBeNull();
@@ -112,7 +109,6 @@ describe('OFX and QFX files', () => {
 			]),
 		);
 
-		// The longest ids the standard allows still pass the parent's check.
 		const longest = XML_FILE.replace(
 			'<BANKID>000000000</BANKID><ACCTID>000123456789</ACCTID>',
 			`<BANKID>${'1'.repeat(9)}</BANKID><BRANCHID>${'2'.repeat(22)}</BRANCHID><ACCTID>${'3'.repeat(22)}</ACCTID>`,
@@ -137,7 +133,6 @@ describe('OFX and QFX files', () => {
 		);
 		const unclosed = XML_FILE.replace('</BANKTRANLIST>', '');
 		const unclosedSgml = SGML_FILE.replace('</BANKTRANLIST>', '');
-		// An empty SGML leaf just before the list holds it until the statement's end tag.
 		const unclosedAfterLeaf = unclosedSgml.replace('<BANKTRANLIST>', '<INTU.XID>\r\n<BANKTRANLIST>');
 
 		expect(parseFile(Buffer.from(cdata, 'utf8')).statements[0].rows[0].counterpartyName).toBe(

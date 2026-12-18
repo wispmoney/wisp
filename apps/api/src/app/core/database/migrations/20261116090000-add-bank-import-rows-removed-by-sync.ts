@@ -1,6 +1,5 @@
 import {MigrationInterface, QueryRunner, TableColumn} from 'typeorm';
 
-/** Imports count the rows a later sync removed, and keep each one's owner edits to restore when it is added back. */
 export class AddBankImportRowsRemovedBySync20261116090000 implements MigrationInterface {
 	name = 'AddBankImportRowsRemovedBySync20261116090000';
 
@@ -30,7 +29,6 @@ export class AddBankImportRowsRemovedBySync20261116090000 implements MigrationIn
 			(await queryRunner.hasTable('bank_import_doubtful_rows')) &&
 			(await queryRunner.hasColumn('bank_import_doubtful_rows', 'ownerEdits'))
 		) {
-			// The previous code lists only rows the import never added; removed rows would sit unseen.
 			await queryRunner.query(`DELETE FROM "bank_import_doubtful_rows" WHERE "kind" = 'removed_by_sync'`);
 			await queryRunner.dropColumn('bank_import_doubtful_rows', 'ownerEdits');
 		}

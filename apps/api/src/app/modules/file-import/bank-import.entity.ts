@@ -6,10 +6,8 @@ import {BankConnection} from '@modules/banking/bank-connection.entity';
 
 export type BankImportClosingBalance = {bankAccountId: string; date: string; amount: string};
 
-/** The newest booking date among an account's rows in the drop. */
 export type BankImportAccountLastDay = {bankAccountId: string; date: string};
 
-/** One drop of statement files. The files themselves are discarded after parsing; only this record is kept. */
 @Entity('bank_imports')
 @Index('idx_bank_imports_account_created', ['accountId', 'createdAt'])
 @Index('idx_bank_imports_connection', ['bankConnectionId'])
@@ -24,10 +22,6 @@ export class BankImport {
 	@JoinColumn({name: 'accountId', foreignKeyConstraintName: 'fk_bank_imports_account'})
 	account?: Account;
 
-	/**
-	 * The synced connection the drop wrote to (a drop writes to one at most), otherwise the owner's imported-files
-	 * connection. Removing that connection removes this import record too.
-	 */
 	@Column({type: 'uuid'})
 	bankConnectionId: string;
 
@@ -35,14 +29,12 @@ export class BankImport {
 	@JoinColumn({name: 'bankConnectionId', foreignKeyConstraintName: 'fk_bank_imports_connection'})
 	bankConnection?: BankConnection;
 
-	/** sha256 hex of the file, or of the sorted per-file hashes for a drop of several files. */
 	@Column({type: 'varchar', length: 64})
 	fileHash: string;
 
 	@Column({type: 'varchar', length: 16})
 	format: BankImportFormat;
 
-	/** The bank the owner picked for the drop: a `BANK_LIST` id or `OTHER_BANK_ID`; null when they picked none. */
 	@Column({type: 'varchar', length: 64, nullable: true})
 	bankId: string | null;
 
@@ -67,18 +59,15 @@ export class BankImport {
 	@Column({type: 'integer', default: 0})
 	rowsMatchedByBalance: number;
 
-	/** Steps 3 and 4 of the ladder: same day, or the only candidate within three days. */
 	@Column({type: 'integer', default: 0})
 	rowsMatchedByDate: number;
 
 	@Column({type: 'integer', default: 0})
 	rowsDoubtful: number;
 
-	/** Rows on days bank sync is final for that it never sent, not added and still not added by the owner. */
 	@Column({type: 'integer', default: 0})
 	rowsNotInBank: number;
 
-	/** Rows of the import a later sync removed from days it is final for, still not added back by the owner. */
 	@Column({type: 'integer', default: 0})
 	rowsRemovedBySync: number;
 
@@ -94,14 +83,12 @@ export class BankImport {
 	@Column({type: 'uuid', array: true})
 	createdBankAccountIds: string[];
 
-	/** The account's balance may anchor on it while the import exists. */
 	@Column({type: 'jsonb', default: () => `'[]'::jsonb`})
 	closingBalances: BankImportClosingBalance[];
 
 	@Column({type: 'jsonb', default: () => `'[]'::jsonb`})
 	statementGaps: BankImportStatementGap[];
 
-	/** Per account the drop wrote to; an import recorded before these were kept has none, and `dateTo` stands in. */
 	@Column({type: 'jsonb', default: () => `'[]'::jsonb`})
 	accountLastDays: BankImportAccountLastDay[];
 

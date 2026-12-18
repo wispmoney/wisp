@@ -41,7 +41,6 @@ test.describe('Account Settings: Time zone', () => {
   });
 
   test.describe('changing it', () => {
-    // A fresh account per test, so changing the zone never touches the seeded accounts other specs use.
     test.beforeEach(async ({freshAccount, accountSettingsPage, homePage}) => {
       await accountSettingsPage.navigate();
       await expect(homePage.accountEmail).toHaveText(freshAccount.email);
@@ -51,14 +50,12 @@ test.describe('Account Settings: Time zone', () => {
       page,
       accountSettingsPage,
     }) => {
-      // An account created without a browser zone has the default one, marked in the list.
       await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
       await accountSettingsPage.editTimeZoneButton.click();
       const list = timeZoneList(page);
       await expect(list).toContainText(
         'Reminders, alerts and the times in emails follow this time zone.',
       );
-      // The list opens as wide as its field, with the search unfocused until Tab reaches it.
       await expect(list).toBeFocused();
       await animationsSettled(list);
       expect((await list.boundingBox())!.width).toBeCloseTo(

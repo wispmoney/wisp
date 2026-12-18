@@ -1,4 +1,3 @@
-// Whether file import is on, from the import list's answer: no page, so this uses Playwright's own `test`.
 import {expect, test} from '@playwright/test';
 import type {FetchQueryOptions} from '@tanstack/react-query';
 

@@ -3,11 +3,6 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 
 import {Account} from '@modules/account/account.entity';
 
-/**
- * One model call the API was billed for: its kind, account, model, token counts, searches and cost. It holds counts
- * only, never request or reply content. A deleted account's records stay, without the account, because the money
- * was spent.
- */
 @Entity('ai_usage_records')
 @Index('idx_ai_usage_records_created', ['createdAt'])
 @Index('idx_ai_usage_records_account_created', ['accountId', 'createdAt'])
@@ -40,11 +35,9 @@ export class AiUsageRecord {
 	@Column({type: 'integer'})
 	outputTokens: number;
 
-	/** Web searches whose results the call read. */
 	@Column({type: 'integer'})
 	searches: number;
 
-	/** USD at list price; null for a model without a list price (`claude-prices.ts`). */
 	@Column({type: 'numeric', precision: 14, scale: 9, nullable: true})
 	costUsd: string | null;
 

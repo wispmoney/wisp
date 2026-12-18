@@ -12,11 +12,6 @@ const ENERGY = ['61.00', '95.00', '48.00', '80.00', '77.00'];
 
 const payee = (name: string, category: string) => ({counterpartyName: name, description: name, category});
 
-/**
- * Seeds an owner whose payments, seen on 15 October 2026, fill each of the month's groups: a gym paid on the 3rd, a
- * varying energy bill late since the 12th, internet coming up on the 20th, salary due on the 25th, and a quarterly
- * insurance with nothing in October. Only the Recurring flow reads it; the flow puts back what it hides.
- */
 export async function seedRecurringData(app: INestApplicationContext) {
 	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
 	const fixtures = new BankingFixtures(app);

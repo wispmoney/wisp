@@ -8,7 +8,6 @@ import {WebVitalsReportDto} from './web-vitals-report.dto';
 export class WebVitalsController {
 	constructor(private readonly webVitals: WebVitalsService) {}
 
-	/** The web app sends one report per page load, so a client far above this is not a browser measuring itself. */
 	@Post()
 	@HttpCode(204)
 	@Throttle({default: {limit: 30, ttl: minutes(1)}})

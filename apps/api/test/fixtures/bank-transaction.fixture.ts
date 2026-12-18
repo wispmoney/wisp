@@ -1,6 +1,5 @@
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 
-/** An in-memory, already-normalized card payment for unit tests; override the fields a test depends on. */
 export function createBankTransaction(overrides: Partial<BankTransaction> = {}): BankTransaction {
 	return {
 		id: 'transaction-id',

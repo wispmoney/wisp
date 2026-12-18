@@ -43,7 +43,6 @@ describe('AddImportReminders migration', () => {
 				);
 			expect(withoutReminders(await accounts())).toEqual(withoutReminders(before));
 
-			// The account made before the migration finished setup without the step; one made after it gets it.
 			const steps = async (ids: string[]) =>
 				(
 					(await runner.query(

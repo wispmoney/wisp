@@ -151,7 +151,6 @@ describe('BankTransactionController', () => {
 
 		expect(response.body.total).toBe(4);
 		expect(categorizeSpy).not.toHaveBeenCalled();
-		// Newest first by the day each payment happened: the coffee was paid on the 24th and booked on the 26th.
 		expect(response.body.transactions.map(({description}: BankTransactionResponse) => description)).toEqual([
 			'Groceries',
 			'Coffee shop',
@@ -277,7 +276,6 @@ describe('BankTransactionController', () => {
 			})),
 		);
 		try {
-			// Give the higher id the earlier sync time, so ordering by id alone would put the earlier row first.
 			const [higherId, lowerId] = [...sameDayTransactions].sort((a, b) => b.id.localeCompare(a.id));
 			await bankTransactionRepository.update(higherId.id, {createdAt: new Date('2026-08-02T09:00:00Z')});
 			await bankTransactionRepository.update(lowerId.id, {createdAt: new Date('2026-08-02T18:00:00Z')});
@@ -428,7 +426,6 @@ describe('BankTransactionController', () => {
 		expect(filteredResponse.body.total).toBe(1);
 		expect(filteredResponse.body.transactions[0].description).toBe('Coffee shop');
 
-		// An older client's names for the date filter and the date order mean the same.
 		const olderClientResponse = await verifiedAgent
 			.get('/bank-transactions')
 			.query({
@@ -464,7 +461,6 @@ describe('BankTransactionController', () => {
 			await bankTransactionRepository.remove(longSearchTransaction);
 		}
 
-		// Search text is literal: LIKE wildcards and the escape character match only themselves.
 		const literalRows = await Promise.all(
 			['Example 50% off', 'Example 500 off', 'Example a_b', 'Example axb', 'Example c\\d', 'Example cd'].map(
 				(description) =>
@@ -751,7 +747,6 @@ describe('BankTransactionController', () => {
 			});
 
 		try {
-			// Own transfers take the transfer category for their direction; a manual category is kept.
 			await expect(categoryOf(outgoing.id)).resolves.toMatchObject({
 				category: 'TRANSFER_OUT',
 				categoryStatus: 'COMPLETED',
@@ -819,11 +814,9 @@ describe('BankTransactionController', () => {
 				ownTransferOverride: 'UNMARKED',
 				cashFlowTreatment: 'EXPENSE',
 			});
-			// No longer an own transfer: the transfer category is dropped so the row is categorized normally again.
 			expect(unmarked.body).toMatchObject({category: null, categoryStatus: 'PENDING', categorySource: null});
 			const freed = await verifiedAgent.get(`/bank-transactions/${incoming.id}`).expect(200);
 			expect(freed.body.ownTransfer).toEqual({evidence: 'NAME', counterpart: null});
-			// Marking it again agrees with what Wisp recognizes on its own, so no choice of the owner's is kept.
 			const remarked = await verifiedAgent.patch(overridePath).send({override: 'MARKED'}).expect(200);
 			expect(remarked.body).toEqual(pairOf(outgoing.id, incoming.id));
 
@@ -838,9 +831,6 @@ describe('BankTransactionController', () => {
 				category: 'TRANSFER_IN',
 			});
 
-			// Wisp pairs a payment out of the savings account with the earlier credit that names the savings IBAN; the
-			// owner's own mark would pair it with a same-day credit instead. Turning it off and on again gives Wisp's
-			// pairing back.
 			const savingsAccount = await fixtures.createBankAccount(revolutConnection, {
 				name: 'Example Savings',
 				iban: 'NL91ABNA0417164300',
@@ -895,7 +885,6 @@ describe('BankTransactionController', () => {
 			bookedRow(june(2), '-20.00', {valueDate: null, category: 'TRANSFER_OUT'}),
 			bookedRow(june(3), '5.00', {valueDate: null, category: 'REFUND'}),
 			bookedRow(june(4), '1000.00', {valueDate: null, category: 'INCOME'}),
-			// An own transfer without a converted amount is not missing from totals, which never count it.
 			bookedRow(june(5), '-50.00', {
 				valueDate: null,
 				category: null,
@@ -951,7 +940,6 @@ describe('BankTransactionController', () => {
 			);
 			expect(await idsFor({'filter[cashFlows][]': 'INCOME'})).toEqual([salary]);
 			expect(await idsFor({'filter[cashFlows][]': 'INTERNAL'})).toEqual(sorted(ownOut, ownIn, currencyExchange));
-			// The two kinds of internal movement, selectable on their own and alongside other cash flows.
 			expect(await idsFor({'filter[cashFlows][]': 'CURRENCY_EXCHANGE'})).toEqual([currencyExchange]);
 			expect(await idsFor({'filter[cashFlows][]': 'OWN_TRANSFER'})).toEqual(sorted(ownOut, ownIn));
 			expect(await idsFor({'filter[cashFlows][]': ['INCOME', 'CURRENCY_EXCHANGE']})).toEqual(
@@ -982,7 +970,6 @@ describe('BankTransactionController', () => {
 			bookedRow(may(3), '-50.00', {valueDate: null}),
 			bookedRow(may(4), '100.00', {valueDate: null, category: 'INCOME'}),
 			bookedRow(may(5), '-200.00', {valueDate: null}),
-			// Matched by its converted amount, not by the amount in its own currency.
 			bookedRow(may(6), '-80.00', {valueDate: null, currency: 'USD', amountInBaseCurrency: '-70.00'}),
 			bookedRow(may(7), '-60.00', {valueDate: null, amountInBaseCurrency: null}),
 		]);

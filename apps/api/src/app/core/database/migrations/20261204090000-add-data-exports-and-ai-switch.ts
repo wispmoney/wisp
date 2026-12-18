@@ -2,12 +2,10 @@ import {MigrationInterface, QueryRunner, Table} from 'typeorm';
 
 const DATA_EXPORTS_TABLE = 'data_exports';
 
-/** "Export all data" files, and the owner's switch for AI categorization, on for every existing account. */
 export class AddDataExportsAndAiSwitch20261204090000 implements MigrationInterface {
 	name = 'AddDataExportsAndAiSwitch20261204090000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(
 			`ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "aiCategorizationEnabled" boolean NOT NULL DEFAULT true`,
