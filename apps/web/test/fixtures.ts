@@ -22,10 +22,13 @@ export const APP_ORIGIN_HEADERS = {Origin: new URL(env.VITE_APP_URL).origin};
 
 export type TestAccount = {name: string; email: string; password: string};
 
-export async function createUnverifiedAccount(request: APIRequestContext): Promise<TestAccount> {
+export async function createUnverifiedAccount(
+  request: APIRequestContext,
+  email = faker.internet.email().toLowerCase(),
+): Promise<TestAccount> {
   const account = {
     name: '',
-    email: faker.internet.email().toLowerCase(),
+    email,
     password: faker.internet.password({length: 12}),
   };
   const signup = await request.post(`${API_URL}/auth/signup`, {
@@ -36,8 +39,11 @@ export async function createUnverifiedAccount(request: APIRequestContext): Promi
   return account;
 }
 
-export async function createVerifiedAccount(request: APIRequestContext): Promise<TestAccount> {
-  const account = await createUnverifiedAccount(request);
+export async function createVerifiedAccount(
+  request: APIRequestContext,
+  email?: string,
+): Promise<TestAccount> {
+  const account = await createUnverifiedAccount(request, email);
   const code = await EmailUtils.getVerificationCode(account.email);
   const verify = await request.post(`${API_URL}/auth/signup/verify`, {
     data: {email: account.email, code, password: account.password} satisfies EmailVerifyRequest,
@@ -48,7 +54,7 @@ export async function createVerifiedAccount(request: APIRequestContext): Promise
   return account;
 }
 
-async function logIn(request: APIRequestContext, account: TestAccount) {
+export async function logIn(request: APIRequestContext, account: TestAccount) {
   const login = await request.post(`${API_URL}/auth/login`, {
     data: {email: account.email, password: account.password},
     headers: APP_ORIGIN_HEADERS,
