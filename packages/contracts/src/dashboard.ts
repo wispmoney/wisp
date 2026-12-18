@@ -437,8 +437,8 @@ export type ReportPeriodQuery = {
 	to?: string;
 };
 
-/** The most days a custom range in a report scope covers. */
-export const REPORT_CUSTOM_PERIOD_MAX_DAYS = 366;
+/** The most days a custom range in a report scope covers, about ten years: the summary answers one entry a day. */
+export const REPORT_CUSTOM_PERIOD_MAX_DAYS = 3660;
 
 /** What a report covers, sent as `scope[...]` query parameters. Without it a report answers for every account. */
 export type ReportScopeQuery = {
@@ -455,7 +455,8 @@ export type ReportScopeQuery = {
  * read counts that period and its own period fields are refused (400), so a total, its chart, breakdown and
  * transactions can't be asked for different days: the summary's `month`, the compared reads' `interval`, `period`
  * and `to`, and the charts' `from` and `to`, whose periods (`interval`) then split it, the first and last cut to its
- * days. Recurring payments keep calendar months and ignore it.
+ * days; a period's `covered` still describes its whole calendar period. Recurring payments keep calendar months and
+ * ignore it.
  */
 export type Scopable<Query> = Query & {scope?: ReportScopeQuery};
 /** `Scopable<Query>` whose `Keys` are left out when the scope carries the period. */

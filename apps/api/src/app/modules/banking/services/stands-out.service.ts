@@ -164,9 +164,9 @@ export class StandsOutService {
 		through: string,
 	): Promise<DetectedRecurringSeries[]> {
 		if (!bankAccountIds) return bills.active;
-		const chosen = await this.recurringSeriesService.paidLatestFrom(accountId, bills.shown, bankAccountIds);
-		const counted = await this.recurringSeriesService.countedThrough(accountId, chosen, through);
-		return counted.map((entry) => atDate(entry, through)).filter(({status}) => status === 'ACTIVE');
+		const counted = await this.recurringSeriesService.countedThrough(accountId, bills.shown, through);
+		const chosen = await this.recurringSeriesService.paidLatestFrom(accountId, counted, bankAccountIds);
+		return chosen.map((entry) => atDate(entry, through)).filter(({status}) => status === 'ACTIVE');
 	}
 
 	private async findCategories(

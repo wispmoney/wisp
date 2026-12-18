@@ -394,6 +394,40 @@ describe('Stands out this month', () => {
 		expect(rises[0]).toMatchObject({priceChange: {amount: '5.00', since: '2026-10-09'}, amount: '15.00'});
 	});
 
+	it('names a past month’s price rise under the account that paid the bill then', async () => {
+		const paid = (date: string, amount: string) =>
+			bookedRow(date, amount, {counterpartyName: 'Example Streaming', description: null, category: 'SERVICES'});
+		const {agent, bankAccount, connection} = await household([
+			START,
+			...RENT,
+			...['03', '04', '05', '06'].map((month) => paid(`2026-${month}-28`, '-10.00')),
+			paid('2026-07-28', '-11.50'),
+		]);
+		const moved = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
+		await fixtures.createTransactions(moved, [
+			START,
+			...['08', '09', '10'].map((month) => paid(`2026-${month}-08`, '-11.50')),
+		]);
+		const july = async (account: {id: string}) =>
+			(
+				await agent
+					.get(STANDS_OUT)
+					.query({
+						asOf: AS_OF,
+						'scope[countThrough]': 'commonCoveredDay',
+						'scope[bankAccountIds][]': account.id,
+						'scope[interval]': 'month',
+						'scope[period]': '2026-07-01',
+					})
+					.expect(200)
+			).body as StandsOut;
+
+		expect((await july(bankAccount)).items).toContainEqual(
+			expect.objectContaining({kind: 'PRICE_RISE', priceChange: expect.objectContaining({since: '2026-07-28'})}),
+		);
+		expect((await july(moved)).items.map(line)).not.toContain('PRICE_RISE Example Streaming');
+	});
+
 	it('names nothing while there is no main currency', async () => {
 		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
 		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: AS_OF});

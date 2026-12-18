@@ -558,7 +558,7 @@ export class BankTransactionSummaryService {
 					...counted,
 					start: windowFrom,
 					covered: periodCoverage(
-						windowFrom,
+						window.start,
 						periodEnd(window.start, interval, calendar),
 						report.coveredDays,
 					),

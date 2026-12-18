@@ -148,7 +148,8 @@ export async function usualPeriodStarts(
 ): Promise<string[]> {
 	const {comparableDays} = countPeriod(report, grid, start);
 	const previous = previousPeriodStart(start, grid);
-	const complete = completePeriodsBefore(start, grid, comparableDays, Infinity).filter(
+	const limit = grid.interval === 'custom' ? 1 : Infinity;
+	const complete = completePeriodsBefore(start, grid, comparableDays, limit).filter(
 		(earlier) => grid.interval !== 'custom' || earlier === previous,
 	);
 	const isCovered = (earlier: string) => countPeriod(report, grid, earlier).covered;
