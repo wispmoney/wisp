@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Offline tests for move-tag.sh: each case runs a copy of the script in a temporary git repository
-# with a stub `released-revision.sh` beside it and a stub `docker` first on PATH. Nothing reaches
-# a registry.
-#
-#   .github/scripts/move-tag.test.sh
 set -Eeuo pipefail
 
 SCRIPTS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
@@ -19,7 +14,6 @@ commit() {
     C[$1]=$(git -C "$SB/repo" rev-parse HEAD)
 }
 
-# History: c1 - c2 - c3 on main, and b1 branching off c1 (never merged). The checkout is main at c3.
 new_sandbox() {
     SB=$(mktemp -d "$ROOT/case.XXXXXX")
     mkdir -p "$SB/bin" "$SB/repo/.github/scripts" "$SB/fake"
@@ -33,7 +27,6 @@ new_sandbox() {
     commit c2
     commit c3
     cp -- "$SCRIPTS_DIR/move-tag.sh" "$SB/repo/.github/scripts/move-tag.sh"
-    # The registry: $FAKE/<app>_<tag> holds the commit the tag's image was built from.
     cat >"$SB/repo/.github/scripts/released-revision.sh" <<'EOF'
 #!/usr/bin/env bash
 file=$FAKE/${1#*/}_$2
@@ -48,10 +41,8 @@ EOF
     : >"$SB/events.log"
 }
 
-# Usage: tag <app> <tag> <commit name>: the tag's image was built from that commit.
 tag() { echo "${C[$3]}" >"$SB/fake/$1_$2"; }
 
-# Runs move-tag.sh in the checkout; sets $status, output in $SB/out.
 move() {
     status=0
     (cd "$SB/repo" && env -i PATH="$SB/bin:/usr/local/bin:/usr/bin:/bin" FAKE="$SB/fake" \

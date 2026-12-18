@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Rewrite packages/contracts/src/ecb-currencies.ts from the ECB's list of euro reference rates, and print what
-// changed (one line per currency, nothing when the table is current). Exits non-zero on a reply it can't trust, so
-// a broken or partial reply never rewrites the table: one that lacks a currency the table lists counts as partial.
-//
-//   node .github/scripts/ecb-currencies.mjs [reply.csv]   (a saved reply instead of asking the ECB)
 import {readFileSync, writeFileSync} from 'node:fs';
 
 const TABLE = new URL('../../packages/contracts/src/ecb-currencies.ts', import.meta.url);

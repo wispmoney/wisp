@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Offline tests for release-trigger.sh: each case runs it with a stub `curl` first on PATH that
-# records the request and answers with a chosen HTTP status. Nothing reaches GitHub.
-#
-#   ops/test-release-trigger.sh
 set -Eeuo pipefail
 
 OPS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
@@ -17,7 +13,6 @@ new_sandbox() {
     SB=$(mktemp -d "$ROOT/case.XXXXXX")
     export SB
     mkdir -p "$SB/bin"
-    # Records its arguments and the config it reads on stdin, then prints the status code -w asks for.
     cat >"$SB/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >"$SB/args"
@@ -27,7 +22,6 @@ EOF
     chmod +x "$SB/bin/curl"
 }
 
-# Usage: run <status> [token]: runs the trigger against a stub GitHub answering <status>; sets $status.
 run() {
     echo "$1" >"$SB/status"
     status=0

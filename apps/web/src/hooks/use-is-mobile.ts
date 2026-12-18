@@ -11,7 +11,6 @@ const subscribe = (onChange: () => void) => {
   query.addEventListener('change', onChange);
   return () => query.removeEventListener('change', onChange);
 };
-/** Whether the screen is phone-sized now, for code outside React. */
 export const isMobileScreen = () => getMobileQuery().matches;
 
 export const useIsMobile = () => useSyncExternalStore(subscribe, isMobileScreen);

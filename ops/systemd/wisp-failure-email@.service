@@ -1,5 +1,3 @@
-# Installed by `sudo ops/install.sh production`, which fills in @USER@.
-# Every server unit names this hook: OnFailure=wisp-failure-email@%n.service. The instance is the failed unit.
 [Unit]
 Description=Email the operator that %i failed
 

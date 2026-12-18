@@ -1,9 +1,6 @@
 import {useSyncExternalStore} from 'react';
 
-/**
- * Tailwind's `lg`: from here a page has room for its right rail beside the list. In rem like the widths it makes room
- * for, so a larger default font opens the rail only where they still fit.
- */
+/** Tailwind's `lg`. */
 const RAIL_BREAKPOINT = '64rem';
 
 let railQuery: MediaQueryList | undefined;

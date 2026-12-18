@@ -19,7 +19,6 @@ import {BankTransactionBulkSelectionDto} from './bank-transaction-bulk-selection
 const trim = ({value}: {value: unknown}) => (typeof value === 'string' ? value.trim() : value);
 
 export class BankTransactionNoteUpdateDto implements BankTransactionNoteUpdate {
-	/** An empty note, once trimmed, is stored as none. */
 	@Transform(({value}: {value: unknown}) => (typeof value === 'string' ? value.trim() || null : value))
 	@ValidateIf((_dto, value) => value !== null)
 	@IsString()
@@ -38,7 +37,6 @@ export class TagSaveDto implements TagSaveRequest {
 	color?: TagColor;
 }
 
-/** A new name, a new colour, or both; a body with neither is refused. */
 export class TagUpdateDto implements TagUpdateRequest {
 	@ValidateIf((dto: TagUpdateDto) => dto.name !== undefined || dto.color === undefined)
 	@Transform(trim)

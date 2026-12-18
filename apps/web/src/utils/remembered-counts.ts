@@ -1,6 +1,5 @@
 import {readKnownSizes, saveKnownSize} from './known-sizes';
 
-/** How many rows each section of a page last held on this device, so loading can draw as many. */
 export type RowCounts = Record<string, number>;
 
 export function readRowCounts<T extends RowCounts>(page: string, first: T): T {

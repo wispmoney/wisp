@@ -37,7 +37,6 @@ describe('spending pace', () => {
 		expect(pace.baseline).toHaveLength(31);
 		expect(pace.baseline[0]).toEqual({day: 1, average: '1.33', low: '0.00', high: '3.00'});
 		expect(pace.baseline[17]).toEqual({day: 18, average: '2.00', low: '1.00', high: '3.00'});
-		// Day 30: February stays at its day-28 total.
 		expect(pace.baseline[29]).toEqual({day: 30, average: '5.17', low: '2.00', high: '10.00'});
 		expect(pace.baseline[30]).toEqual({day: 31, average: '5.17', low: '2.01', high: '10.00'});
 	});
@@ -98,7 +97,6 @@ describe('usual pace', () => {
 	});
 
 	it('averages the newest six complete months, each through the same day of the month', () => {
-		// 10.00 on the 1st and 90.00 on the 20th of every month April to September; March is a seventh month back.
 		const months = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
 		const spending = new Map([
 			['2026-03', cents({1: 100_000})],
@@ -174,7 +172,6 @@ describe('usual pace', () => {
 		expect(through('2026-10-15').daily).toHaveLength(15);
 		expect(through('2026-10-15').daily.at(-1)).toEqual({day: 15, spending: '4.00', cumulative: '9.00'});
 		expect(through('2026-10-15').uncovered).toEqual([{from: 16, to: 18}]);
-		// Today's own data may still come in.
 		expect(through('2026-10-18').uncovered).toEqual([]);
 		const gapped = buildHomePace({
 			month: '2026-10',

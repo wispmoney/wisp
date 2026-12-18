@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Exit 0 when a public GHCR image tag was built from a commit that includes the last change to the
-# given paths at <commit>; exit 1 when it is older, built off this history, unreadable or missing.
-# Needs the full history of the checkout.
-#
-#   released-is-current.sh wispmoney/api main HEAD^1 apps/api packages/contracts .dockerignore
 set -euo pipefail
 repo=$1 tag=$2 commit=$3
 shift 3

@@ -5,14 +5,9 @@ import {PendingLabel} from '@/components/shared/pending-label';
 import {fieldVariants} from '@/components/ui/field';
 import {cn} from '@/utils/cn';
 
-/** A field that reads as a heading line's action: its size, no border or fill, over the rows its touch target reaches. */
 export const FIELD_AS_TEXT =
   'relative z-10 h-7 w-fit gap-1.5 rounded-md border border-transparent bg-transparent px-2 text-body-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:bg-accent max-sm:h-11 pointer-coarse:h-11';
 
-/**
- * The field that opens a pick-one list in a properties panel. `busy` keeps it focusable while a choice saves, so
- * focus can come back to it when the list closes; it fades unless it reads "Saving…".
- */
 export function PickerTrigger({
   busy,
   variant = 'muted',
@@ -22,7 +17,6 @@ export function PickerTrigger({
   ...props
 }: Omit<ComponentProps<'button'>, 'type' | 'role'> & {
   busy?: boolean;
-  /** `outline` in a form of other fields; `text` at the end of a group's heading line, beside no other field. */
   variant?: 'muted' | 'outline' | 'quiet' | 'text';
 }) {
   return (
@@ -52,7 +46,6 @@ export function PickerTrigger({
   );
 }
 
-/** "Saving…" in a picker's place of its value while the choice saves, so nothing around the field moves. */
 export function PickerSaving() {
   return (
     <span data-saving='' className='flex min-w-0 items-center text-muted-foreground'>
@@ -61,7 +54,6 @@ export function PickerSaving() {
   );
 }
 
-/** Says "Saving…" to screen readers while a picker's choice saves; the field itself shows it on screen. */
 export function SavingAnnouncement({saving}: {saving: boolean}) {
   return (
     <span role='status' aria-live='polite' className='sr-only'>

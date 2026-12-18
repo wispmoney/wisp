@@ -45,12 +45,10 @@ import {cn} from '@/utils/cn';
 import {SetBottomSlotContext, SetTopSlotContext} from './phone-frame-slots';
 
 type NavItem = {
-  /** Names the item's icon motion on the phone tab bar (`data-tab-icon`). */
   id: 'home' | 'transactions' | 'insights' | 'recurring' | 'accounts';
   label: string;
   to: '/' | '/transactions' | '/insights' | '/recurring' | '/accounts';
   icon: typeof House;
-  /** Recurring opens from Home and Insights on phones, so it has no tab. */
   tab: boolean;
 };
 
@@ -78,16 +76,10 @@ function endingSoonLabel(endingSoon: number) {
   return `${endingSoon} banks need reconnecting soon`;
 }
 
-/**
- * What needs the owner sits on the page that settles it: uncategorized transactions as a count on Transactions, a bank
- * whose automatic sync needs attention, or whose consent ends within a week, as a dot on Accounts.
- */
 function useNavBadges() {
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const {bankConnections} = useGetAllBankConnections();
-  // One row can be in several review groups, so the badge counts what needs the owner once per row.
   const review = reviewCounts?.uncategorized ?? 0;
-  // Without bank sync, a bank left from before has no access to end or sync to fail.
   const connections = useBankSync() ? (bankConnections ?? []) : [];
   const problems = connections.filter(getAutomaticSyncProblemForConnection).length;
   const endingSoon = connections.filter(isConsentEndingSoon).length;
@@ -110,17 +102,13 @@ function Badge({badge, className}: {badge: NavBadge; className?: string}) {
   );
 }
 
-/**
- * The item's name with its badge in words, in one text so the comma follows the name directly. Its visible name and
- * badge are hidden from assistive technology instead.
- */
 function BadgeLabel({label, badge}: {label: string; badge: NavBadge}) {
   return <span className='sr-only'>{`${label}, ${badge.label}`}</span>;
 }
 
 /**
  * The router marks a Link current whenever the address holds the link's own search, so Home would stay marked under
- * a Settings opened over it. A page link names `settings` as absent, which an open Settings never matches.
+ * a Settings opened over it.
  */
 const PAGE_LINK = {
   search: {settings: undefined},
@@ -128,11 +116,9 @@ const PAGE_LINK = {
 } as const;
 
 function useIsActive() {
-  // The location being opened, which Link also marks: matchRoute keeps the previous page until the next one loads.
+  // matchRoute keeps the previous page until the next one loads.
   const pathname = useLocation({select: (location) => location.pathname});
-  // While Settings is open over a page, Settings is what the navigation marks.
   const settingsOpen = useSettingsView() !== undefined;
-  // Home only matches itself; every other item covers its subtree.
   return (item: NavItem) =>
     !settingsOpen &&
     (item.to === '/'
@@ -147,7 +133,6 @@ function HomeLink({
 }: {
   className: string;
   logoClassName?: string;
-  /** Beside the symbol, the wordmark for the size it is drawn at, making the horizontal lockup. */
   wordmark?: {symbolSize: number; className: string};
 }) {
   return (
@@ -165,7 +150,6 @@ function HomeLink({
   );
 }
 
-/** A label that names its item while the sidebar is open and stays readable to assistive technology when collapsed. */
 const LABEL = 'min-w-0 truncate group-data-[collapsible=icon]:sr-only';
 
 export function AppSidebar() {
@@ -179,7 +163,6 @@ export function AppSidebar() {
   return (
     <Sidebar data-testid='app-sidebar'>
       <SidebarHeader>
-        {/* The symbol keeps one box, open or collapsed, so it stays put while the wordmark comes and goes. */}
         <div className='flex items-center justify-between gap-1'>
           {expandable ? (
             <SidebarExpand>
@@ -276,7 +259,6 @@ export function AppSidebar() {
   );
 }
 
-/** Add data, on phones only: wider, the sidebar holds it. */
 export function PhoneAddData({className}: {className?: string}) {
   const {openMenu: addData} = useAddData();
   return (
@@ -292,7 +274,6 @@ export function PhoneAddData({className}: {className?: string}) {
   );
 }
 
-/** Settings, on phones only: wider, the sidebar holds it. */
 export function PhoneSettings({className}: {className?: string}) {
   return (
     <Button asChild variant='ghost' size='icon' className={cn('shrink-0 md:hidden', className)}>
@@ -303,7 +284,6 @@ export function PhoneSettings({className}: {className?: string}) {
   );
 }
 
-/** The phone frame's top: the open page's title row, or a sub-page's way back and title. */
 export function AppPhoneHeader() {
   return (
     <header
@@ -318,7 +298,6 @@ export function AppPhoneHeader() {
   );
 }
 
-/** The phone frame's bottom, above the tab bar: what a list keeps in view under its rows. */
 export function AppPhoneFooter() {
   return (
     <div
@@ -328,10 +307,6 @@ export function AppPhoneFooter() {
   );
 }
 
-/**
- * The tab the owner has just moved to while the tab bar shows, until its arrival has played: a tab bar hidden past md
- * and shown again would otherwise start it then.
- */
 function useArrivingTab(active: string | undefined) {
   const phone = useHasPhoneFrame();
   const [open, setOpen] = useState(active);

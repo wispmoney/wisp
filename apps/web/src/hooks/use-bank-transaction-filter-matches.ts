@@ -34,22 +34,15 @@ import {useDebouncedValue} from './use-debounced-value';
 
 const MATCHES_SHOWN = 24;
 
-/** A found value before it is drawn: its filter by id, and what marks it when not the filter's icon. */
 export type BankTransactionFilterMatch = Omit<FilterMenuMatch, 'filter' | 'lead'> & {
   filter: TransactionFilterId;
   mark?: {category: BankTransactionCategory | null} | {tagColor: Tag['color']};
 };
 
 type Candidate = BankTransactionFilterMatch & {
-  /** More words a value is found by, such as an account's bank. */
   words?: string;
 };
 
-/**
- * The filter values that match what is typed in the menu's search box: a value by any part of its name, and every
- * value of a filter whose own name starts with it ("tag" lists the tags). Merchants are matched by the server, the
- * rest here. Those whose name starts with it come first. `isSearching` while the server has not answered for it.
- */
 export function useBankTransactionFilterMatches(
   filters: BankTransactionFilterParams,
   query: string,
@@ -138,7 +131,6 @@ export function useBankTransactionFilterMatches(
       `${candidate.label} ${candidate.words ?? ''}`.toLowerCase().includes(needle) ||
       TRANSACTION_FILTERS[candidate.filter].label.toLowerCase().startsWith(needle),
   );
-  // The server's answer for an earlier word stays out until it has answered this one.
   const isSearching =
     merchantQuery !== needle || merchants.isPending || merchants.isPlaceholderData;
   const found: Candidate[] = isSearching

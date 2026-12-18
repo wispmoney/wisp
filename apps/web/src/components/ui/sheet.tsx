@@ -51,7 +51,6 @@ interface SheetContentProps
   extends
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {
-  /** The corner ×, for a sheet with nothing to confirm; one with a Cancel or its own close turns it off. */
   closeButton?: boolean;
 }
 

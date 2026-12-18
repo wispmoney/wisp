@@ -17,13 +17,11 @@ const STEPS: Record<string, number | undefined> = {
   ArrowLeft: -1,
 };
 
-/** A list where one option can be chosen: the chosen one shows a bare tick, never a box. */
 export function PickOneList({
   label,
   options,
   className,
 }: {
-  /** Names the group: "Sort by". */
   label: string;
   options: PickOneOption[];
   className?: string;
@@ -33,7 +31,6 @@ export function PickOneList({
       role='radiogroup'
       aria-label={label}
       className={cn(CHOICE_LIST, className)}
-      // Arrows only move the focus: choosing closes the list.
       onKeyDown={(event) => {
         const step = STEPS[event.key];
         if (!step) return;

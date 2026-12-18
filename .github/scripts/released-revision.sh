@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Print the commit (org.opencontainers.image.revision label) a public GHCR image tag was built from.
-#
-#   released-revision.sh wispmoney/api main
-#
-# Exits 3 when the tag does not exist.
 set -euo pipefail
 repo=$1 tag=$2
 token=$(curl -fsS -m 30 "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r .token)

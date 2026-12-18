@@ -22,13 +22,6 @@ const alertVariants = cva(
 
 type AlertProps = React.ComponentProps<'div'> & VariantProps<typeof alertVariants>;
 
-/**
- * An inline callout: a card of soft fill, tinted by its tone, with an optional leading icon, a title, a description
- * (muted under a title, full contrast on its own) and an action. It has no live-region role of its own: pass
- * `role='alert'` for a message that appears in answer to something the owner did, `role='status'` for a quieter
- * update, and nothing for a notice that is there from the start. A note the owner can close takes an `AlertDismiss`:
- * centered at its right end beside the action, in its top right corner on phones, where the action wraps below.
- */
 function Alert({className, variant, ...props}: AlertProps) {
   return <div data-slot='alert' className={cn(alertVariants({variant}), className)} {...props} />;
 }

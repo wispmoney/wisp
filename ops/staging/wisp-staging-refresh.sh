@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Replace the staging database with production data, or with seed data.
-#
-#   wisp-staging-refresh.sh refresh --confirm-production-backup-refresh   # run by `wisp-deploy staging`
-#   wisp-staging-refresh.sh seed --confirm-seeded-reset
-#
-# A refresh takes its data from the production server's encrypted owner-only copy, fetched over the
-# tailnet as the account in feed.env (see feed.env.example) and decrypted here. Restores into a
-# temporary database, applies the current schema, clears bank provider sessions, sync state and
-# two-factor settings, then swaps it in. If staging is unhealthy after the swap, the previous database
-# is restored. Never connects to production's database or copies its Redis.
 set -Eeuo pipefail
 shopt -s inherit_errexit
 
@@ -17,7 +7,6 @@ STATE_DIR=$HOME/.local/state/wisp-staging
 FEED_ENV=$CONFIG_DIR/feed.env
 FEED_SSH_DIR=$CONFIG_DIR/feed-ssh
 FEED_GNUPG=$CONFIG_DIR/feed-gnupg
-# Always the staging daemon, whatever the caller's environment points at.
 unset DOCKER_CONTEXT WISP_API_IMAGE WISP_WEB_IMAGE STAGING_DB_NAME STAGING_DB_USERNAME STAGING_DB_PASSWORD
 export DOCKER_HOST=unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/wisp-staging/docker.sock
 export DOCKER_CONFIG=$CONFIG_DIR/docker-config
@@ -48,11 +37,11 @@ psql_in() {
     compose exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$database" "$@"
 }
 sql() { psql_in postgres -Atc "$1" </dev/null; }
-# 0 = exists, 1 = missing, 2 = could not ask postgres.
+readonly DB_FOUND=0 DB_MISSING=1 DB_UNREACHABLE=2
 db_exists() {
     local found
-    found=$(sql "SELECT 1 FROM pg_database WHERE datname = '$1'") || return 2
-    [[ $found == 1 ]]
+    found=$(sql "SELECT 1 FROM pg_database WHERE datname = '$1'") || return "$DB_UNREACHABLE"
+    [[ $found == 1 ]] || return "$DB_MISSING"
 }
 drop_db() { sql "DROP DATABASE IF EXISTS \"$1\" WITH (FORCE)" >/dev/null; }
 run_api() { compose run --rm --no-deps -T -e "DB_NAME=$TEMP_DB" -e DB_SYNCHRONIZE=false api "$@"; }
@@ -67,17 +56,14 @@ healthy() {
 mkdir -p "$STATE_DIR"
 exec 8>"$STATE_DIR/refresh.lock"
 flock -n 8 || die 'another refresh is running'
-# Fetched and decrypted copies live here, private to the staging user, until the run ends.
 WORK=$(mktemp -d "$STATE_DIR/refresh.XXXXXX")
 trap 'rm -rf -- "$WORK"' EXIT
 
 if [[ $MODE == refresh ]]; then
-    # Only this setting is read; the file is not sourced.
     STAGING_FEED_SSH=$(if [[ -f $FEED_ENV ]]; then sed -n 's/^STAGING_FEED_SSH=//p' "$FEED_ENV" | tail -n 1; fi)
     [[ $STAGING_FEED_SSH =~ ^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$ ]] || die "STAGING_FEED_SSH in $FEED_ENV must be user@host"
     [[ -f $FEED_SSH_DIR/id_ed25519 && -f $FEED_SSH_DIR/known_hosts ]] || die "missing $FEED_SSH_DIR/id_ed25519 or known_hosts"
     log "fetching the owner-only copy from $STAGING_FEED_SSH"
-    # The server's feed account has one forced command that sends the newest copy.
     timeout 15m ssh -n -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
         -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$FEED_SSH_DIR/known_hosts" \
         -i "$FEED_SSH_DIR/id_ed25519" "$STAGING_FEED_SSH" >"$WORK/copy.dump.gpg" || die 'could not fetch the owner-only copy'
@@ -94,18 +80,17 @@ DB_NAME=$(compose exec -T postgres printenv POSTGRES_DB </dev/null)
 [[ $DB_USER =~ ^[A-Za-z0-9_]+$ && $DB_NAME =~ ^[A-Za-z0-9_]+$ ]] || die 'unexpected staging database user or name'
 [[ $DB_NAME != "$TEMP_DB" && $DB_NAME != "$PREVIOUS_DB" && $DB_NAME != postgres ]] || die "reserved staging database name: $DB_NAME"
 
-# After the swap has started, a failure puts the previous database back.
 SWAPPING=0
 restore_previous() {
     log 'the swap failed; restoring the previous database' >&2
     compose stop api web || true
-    local previous=0
+    local previous=$DB_FOUND
     db_exists "$PREVIOUS_DB" || previous=$?
-    if ((previous == 2)); then
+    if ((previous == DB_UNREACHABLE)); then
         log "ROLLBACK FAILED: could not query postgres; API and web stay stopped, old data may be in $PREVIOUS_DB" >&2
         return
     fi
-    if ((previous == 0)); then
+    if ((previous == DB_FOUND)); then
         if ! drop_db "$DB_NAME" || ! sql "ALTER DATABASE \"$PREVIOUS_DB\" RENAME TO \"$DB_NAME\"" >/dev/null; then
             log "ROLLBACK FAILED: old data is in $PREVIOUS_DB; API and web stay stopped" >&2
             return
@@ -127,15 +112,13 @@ on_exit() {
     exit "$status"
 }
 trap on_exit EXIT
-# Make a signal a failure, so an interrupted swap is still rolled back.
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
-# A run that died between the two renames leaves the live data only in $PREVIOUS_DB.
-current=0
+current=$DB_FOUND
 db_exists "$DB_NAME" || current=$?
-((current != 2)) || die 'could not query postgres'
-if ((current == 1)) && db_exists "$PREVIOUS_DB"; then
+((current != DB_UNREACHABLE)) || die 'could not query postgres'
+if ((current == DB_MISSING)) && db_exists "$PREVIOUS_DB"; then
     die "$DB_NAME is missing but $PREVIOUS_DB exists (interrupted swap); rename $PREVIOUS_DB back to $DB_NAME first"
 fi
 
@@ -147,7 +130,6 @@ if [[ $MODE == refresh ]]; then
     compose exec -T postgres pg_restore --list "$DUMP_PATH" >/dev/null
     compose exec -T postgres pg_restore --exit-on-error --no-owner --no-privileges -U "$DB_USER" -d "$TEMP_DB" "$DUMP_PATH"
     run_api node dist/scripts/schema.js
-    # Staging must never act on production bank consents.
     psql_in "$TEMP_DB" -q <<'SQL'
 BEGIN;
 DELETE FROM bank_sync_runs;
