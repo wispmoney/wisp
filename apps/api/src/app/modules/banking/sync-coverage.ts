@@ -11,6 +11,7 @@ export function recordsSyncCoverage(provider: string): boolean {
 	return SYNC_COVERAGE_PROVIDERS.has(provider);
 }
 
+// docs/banking-invariants.md, "Background and foreground sync": why the final-day margin.
 export const SYNC_FINAL_MARGIN_DAYS = INCREMENTAL_OVERLAP_DAYS + 1;
 
 export type FinalSyncDays = {from: string; through: string};

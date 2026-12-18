@@ -154,6 +154,7 @@ const unresolvedSql = (base: string) => `(
 
 export const needsConversionRatesSql = (base: string) => `(${TO_CONVERT_SQL(base)} OR ${unresolvedSql(base)})`;
 
+// docs/reporting-currency.md, "Reporting currency": `businessDate` must match `toWeekday`.
 const CONVERT_OWNER_SQL = `
 	WITH candidate AS (
 		SELECT

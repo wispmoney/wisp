@@ -19,25 +19,16 @@ export const UNPARSEABLE_TRANSACTIONS_CODE = 'unparseable_transactions';
 export const INTERRUPTED_SYNC_CODE = 'sync_interrupted';
 
 /** Enable Banking error codes (API reference, `ErrorCode`) meaning the session no longer grants access. */
-const SESSION_ENDED_CODES = new Set([
-	'CLOSED_SESSION',
-	'EXPIRED_SESSION',
-	'REVOKED_SESSION',
-	'SESSION_DOES_NOT_EXIST',
-	'PROVIDER_SESSION_NOT_AUTHORIZED',
-]);
+const SESSION_ENDED_CODES = new Set(['CLOSED_SESSION', 'EXPIRED_SESSION', 'REVOKED_SESSION', 'SESSION_DOES_NOT_EXIST']);
+const WISP_SESSION_ENDED_CODE = 'PROVIDER_SESSION_NOT_AUTHORIZED';
 /** Enable Banking error codes for rate limits. */
 const RATE_LIMIT_CODES = new Set(['ASPSP_RATE_LIMIT_EXCEEDED']);
 /**
  * Enable Banking refusing Wisp's own application credentials (JWT, key, clock or allowed IP) rather than the
  * user's session.
  */
-const APPLICATION_AUTH_CODES = new Set([
-	'AUTHORIZATION_NOT_PROVIDED',
-	'UNAUTHORIZED_ACCESS',
-	'UNAUTHORIZED_IP',
-	'PROVIDER_AUTHENTICATION_FAILED',
-]);
+const APPLICATION_AUTH_CODES = new Set(['AUTHORIZATION_NOT_PROVIDED', 'UNAUTHORIZED_ACCESS', 'UNAUTHORIZED_IP']);
+const WISP_APPLICATION_AUTH_CODE = 'PROVIDER_AUTHENTICATION_FAILED';
 
 export type ProviderFailureClass = 'session_ended' | 'rate_limited' | 'application_auth' | 'failed';
 
@@ -47,9 +38,10 @@ export function classifyProviderFailure(error: unknown): ProviderFailureClass {
 		.trim()
 		.toUpperCase()
 		.replace(/[\s-]+/g, '_');
-	if (SESSION_ENDED_CODES.has(code)) return 'session_ended';
+	if (SESSION_ENDED_CODES.has(code) || code === WISP_SESSION_ENDED_CODE) return 'session_ended';
 	if (error.providerStatus === 429 || RATE_LIMIT_CODES.has(code)) return 'rate_limited';
-	if (error.providerStatus === 401 || APPLICATION_AUTH_CODES.has(code)) return 'application_auth';
+	if (error.providerStatus === 401 || APPLICATION_AUTH_CODES.has(code) || code === WISP_APPLICATION_AUTH_CODE)
+		return 'application_auth';
 	return 'failed';
 }
 
