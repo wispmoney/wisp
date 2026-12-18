@@ -25,6 +25,7 @@ export const LAST_SEEN_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 
 type StoredSession = Session & AuthenticatedSession;
 
+// docs/auth-and-sessions.md, "Bearer tokens and sessions": the generation key's lifetime and floor.
 const ADVANCE_GENERATION_SCRIPT = `
 local current = tonumber(redis.call('HGET', KEYS[1], 'generation') or '0')
 local generation = math.max(current + 1, tonumber(ARGV[1]))
@@ -228,6 +229,7 @@ export class SessionService {
 		return sessions;
 	}
 
+	// docs/auth-and-sessions.md, "Bearer tokens and sessions": outside the session namespace.
 	private _generationKey(accountId: Account['id']) {
 		return `${this.REDIS_KEY}-generation:${accountId}`;
 	}

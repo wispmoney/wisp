@@ -1,5 +1,6 @@
 import type {Usage} from '@anthropic-ai/sdk/resources/messages';
 
+/** Anthropic prices in USD per million tokens; `cacheWrite` is the 5-minute cache's price, the only cache Wisp uses. */
 type ClaudePrice = {input: number; cacheRead: number; cacheWrite: number; output: number};
 
 /**

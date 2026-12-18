@@ -37,11 +37,12 @@ export class SignUpLimitsService {
 
 	async countAttempt(ip: string | undefined): Promise<void> {
 		// `request.ip` is the visitor's address only behind exactly one proxy (`trust proxy` in main.ts).
-		const ipHash = crypto
+		// docs/sign-up.md, "Sign-up": a keyed hash, never a plain one.
+		const keyedAddressHash = crypto
 			.createHmac('sha256', this.configurationService.get('SESSION_SECRET'))
 			.update(`sign-up-ip:${ip ?? 'unknown'}`)
 			.digest('hex');
-		await this.limiter.take(`${SIGN_UP_IP_KEY_PREFIX}${ipHash}`, [
+		await this.limiter.take(`${SIGN_UP_IP_KEY_PREFIX}${keyedAddressHash}`, [
 			{limit: this.configurationService.get('SIGN_UP_LIMIT_PER_IP_HOUR'), windowMs: HOUR_MS},
 			{limit: this.configurationService.get('SIGN_UP_LIMIT_PER_IP_DAY'), windowMs: 24 * HOUR_MS},
 		]);

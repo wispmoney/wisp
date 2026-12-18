@@ -66,6 +66,7 @@ export class AuthService {
 			await this.signUpLimitsService.ensureNotPaused();
 		}
 
+		// docs/sign-up.md, "Sign-up": the code goes first, and the ended sessions are deleted after the reply.
 		if (!existing.isEmailVerified) await this.emailVerifierService.discardSignUpCode(existing.id);
 		if (await this.accountService.replaceUnconfirmedPassword(existing.id, hash)) {
 			await this.sessionService.endAllSessions(existing.id, null);
@@ -98,6 +99,7 @@ export class AuthService {
 		const found = email === undefined ? null : await this.accountService.findByEmail(email);
 		const generation = await this.sessionService.readGeneration(found?.id);
 		const account = await check();
+		// docs/auth-and-sessions.md, "Bearer tokens and sessions": an address that moved between the reads.
 		if (account.id !== found?.id) throw refusal;
 		return {account, generation};
 	}

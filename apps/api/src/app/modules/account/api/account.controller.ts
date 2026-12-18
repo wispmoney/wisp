@@ -47,6 +47,7 @@ export class AccountController {
 		};
 		if (Object.keys(updates).length === 0) return toAccountResponse(account);
 		const saved = await this.accountService.updateSettings(account.id, updates);
+		// docs/categorization.md, "Pipeline order": the reply doesn't wait for the queue.
 		if (saved.turnedOnAiCategorization) void this.categorizationScheduler.enqueueSkippedForAccount(account.id);
 		return toAccountResponse(saved.account);
 	}
