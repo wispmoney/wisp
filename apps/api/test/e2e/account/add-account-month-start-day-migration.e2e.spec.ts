@@ -7,7 +7,7 @@ import {tableFingerprinter} from '../../utils/table-fingerprints';
 const MIGRATION_NAME = 'AddAccountMonthStartDay20261218130000';
 
 describe('AddAccountMonthStartDay migration', () => {
-	it('starts every account’s months on the 1st, keeps the day within a month, changes nothing else and runs again without a write', async () => {
+	it('starts every account’s months on the 1st, keeps the day within a month, changes nothing else, runs again without a write and rolls back', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
 		const {owner} = await createBankingOwner(app, {baseCurrency: 'EUR'});
@@ -28,6 +28,12 @@ describe('AddAccountMonthStartDay migration', () => {
 					monthStartDay: number;
 				}>
 			).map(({monthStartDay}) => monthStartDay);
+		const constraintId = async () =>
+			(
+				(await runner.query(
+					`SELECT oid::text AS "id" FROM pg_constraint WHERE conname = 'chk_accounts_month_start_day'`,
+				)) as Array<{id: string}>
+			)[0]?.id;
 		const setStartDay = (day: number) =>
 			runner.query(`UPDATE "accounts" SET "monthStartDay" = $2 WHERE "id" = $1`, [owner.id, day]);
 		await runner.startTransaction();
@@ -53,10 +59,18 @@ describe('AddAccountMonthStartDay migration', () => {
 			await expect(setStartDay(32)).rejects.toThrow(/chk_accounts_month_start_day/);
 			await runner.query('ROLLBACK TO SAVEPOINT out_of_range');
 
+			const constraint = await constraintId();
 			await migration!.up(runner);
 			expect(await schema()).toEqual(fromEntities);
+			expect(await constraintId()).toBe(constraint);
 			expect((await startDays()).sort()).toEqual([1, 31]);
+
+			await migration!.down(runner);
+			expect(await schema()).toEqual([]);
 			expect(await fingerprintOthers()).toEqual(others);
+			await migration!.up(runner);
+			expect(await schema()).toEqual(fromEntities);
+			expect(await startDays()).toEqual([1]);
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();

@@ -208,8 +208,13 @@ export class RecurringSeriesService {
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const month = monthPeriod(asOf.slice(0, 7));
 		const {through} = report.count(month);
+		const before = addDays(month.start, -1);
+		const {lastCoveredDay} = report;
 		return {
-			counted: {bankAccountIds: report.bankAccountIds, through: through ?? addDays(month.start, -1)},
+			counted: {
+				bankAccountIds: report.bankAccountIds,
+				through: through ?? (lastCoveredDay !== null && lastCoveredDay < before ? lastCoveredDay : before),
+			},
 			described: report.describe(month),
 		};
 	}

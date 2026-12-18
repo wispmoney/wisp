@@ -120,12 +120,14 @@ export function comparisonPeriods(
 }
 
 /**
- * `through` moved to the same point of the earlier period starting on `earlier`: as many days in for a week or custom
- * range, else the same day of the same month of it, a day its shorter month lacks being that month's last.
+ * `through` moved to the same point of the earlier period starting on `earlier`: as many days in, up to its last day,
+ * except in a year, where it is the same day of the same month, a day its shorter month lacks being that month's last.
  */
 function sameDayIn(earlier: string, grid: PeriodGrid, through: string): string {
-	if (grid.interval === 'week' || grid.interval === 'custom') {
-		return addDays(earlier, daysBetween(grid.startOf(through), through));
+	if (grid.interval !== 'year') {
+		const day = addDays(earlier, daysBetween(grid.startOf(through), through));
+		const last = periodEndIn(grid, earlier);
+		return day < last ? day : last;
 	}
 	const {calendar} = grid;
 	const month = monthOf(through, calendar);

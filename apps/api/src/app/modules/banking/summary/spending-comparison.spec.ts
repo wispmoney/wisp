@@ -4,7 +4,7 @@ import {comparePeriod, isCompared} from './spending-comparison';
 const coveredThrough = (to: string) => [{from: '2024-01-01', to}];
 
 describe('comparePeriod', () => {
-	it('compares a quarter with up to four complete ones before it, the one before and the same one a year earlier', () => {
+	it('compares a quarter with up to four complete ones before it, the one before and the same one a year earlier, through as many days', () => {
 		const quarter = comparePeriod(
 			{grid: calendarGrid('quarter', {monthStartDay: 25}), period: '2026-10-18', asOf: '2026-10-18'},
 			coveredThrough('2026-10-18'),
@@ -21,10 +21,12 @@ describe('comparePeriod', () => {
 				lastYear: ['2025-07-25'],
 			},
 		});
-		expect(isCompared(quarter, '2026-07-18')).toBe(true);
-		expect(isCompared(quarter, '2026-07-19')).toBe(false);
+		expect(isCompared(quarter, '2026-07-19')).toBe(true);
+		expect(isCompared(quarter, '2026-07-20')).toBe(false);
 		expect(isCompared(quarter, '2025-10-18')).toBe(true);
 		expect(isCompared(quarter, '2025-10-19')).toBe(false);
+		expect(isCompared(quarter, '2026-04-20')).toBe(true);
+		expect(isCompared(quarter, '2026-04-21')).toBe(false);
 	});
 
 	it('compares a month a year earlier that starts on its own last day', () => {

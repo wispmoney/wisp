@@ -15,7 +15,7 @@ export class AddAccountMonthStartDay20261218130000 implements MigrationInterface
 		await queryRunner.query(
 			`ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "monthStartDay" smallint NOT NULL DEFAULT '1'`,
 		);
-		await queryRunner.query(`ALTER TABLE "accounts" DROP CONSTRAINT IF EXISTS "${CONSTRAINT_NAME}"`);
+		if (await hasConstraint(queryRunner)) return;
 		await queryRunner.query(
 			`ALTER TABLE "accounts" ADD CONSTRAINT "${CONSTRAINT_NAME}" CHECK ("monthStartDay" BETWEEN 1 AND 31)`,
 		);
@@ -26,4 +26,12 @@ export class AddAccountMonthStartDay20261218130000 implements MigrationInterface
 		await queryRunner.query(`ALTER TABLE "accounts" DROP CONSTRAINT IF EXISTS "${CONSTRAINT_NAME}"`);
 		await queryRunner.query(`ALTER TABLE "accounts" DROP COLUMN IF EXISTS "monthStartDay"`);
 	}
+}
+
+async function hasConstraint(queryRunner: QueryRunner): Promise<boolean> {
+	const [{exists}] = (await queryRunner.query(
+		`SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = $1 AND conrelid = 'accounts'::regclass) AS "exists"`,
+		[CONSTRAINT_NAME],
+	)) as Array<{exists: boolean}>;
+	return exists;
 }

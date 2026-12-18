@@ -75,7 +75,6 @@ describe('Report periods', () => {
 		return (await agent.get(path).query(query).expect(200)).body as T;
 	}
 
-	/** What the scoped list gives from `from` through `to`, read a few rows a page. */
 	async function spentInList(from: string, to: string): Promise<string> {
 		const rows: BankTransaction[] = [];
 		for (let pageIndex = 0; ; pageIndex++) {

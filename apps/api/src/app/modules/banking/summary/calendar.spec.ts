@@ -3,7 +3,6 @@ import {type Calendar, calendarGrid, customGrid, dayOfMonth, monthOf} from './ca
 
 const startingOn = (monthStartDay: number): Calendar => ({monthStartDay});
 
-/** Every period from the one holding `from` until one starts after `to`, as first and last days. */
 function periodsFrom(grid: ReturnType<typeof calendarGrid>, from: string, to: string) {
 	const periods: Array<{start: string; end: string}> = [];
 	for (let start = grid.startOf(from); start <= to; start = grid.next(start)) {
@@ -90,4 +89,31 @@ describe('calendar', () => {
 		expect(grid.startOf('2026-03-03')).toBe('2026-03-03');
 		expect(grid.next('2026-03-03')).toBe('2026-03-10');
 	});
+
+	it.each(['Pacific/Kiritimati', 'America/Los_Angeles', 'Europe/Amsterdam'])(
+		'gives the same calendar dates across daylight saving changes and year ends with the process in %s',
+		(timeZone) => {
+			const processTimeZone = process.env.TZ;
+			process.env.TZ = timeZone;
+			try {
+				const months = calendarGrid('month', startingOn(30));
+				expect(periodsFrom(months, '2026-02-15', '2026-04-15')).toEqual([
+					{start: '2026-01-30', end: '2026-02-27'},
+					{start: '2026-02-28', end: '2026-03-29'},
+					{start: '2026-03-30', end: '2026-04-29'},
+				]);
+				expect(periodsFrom(calendarGrid('week'), '2026-10-24', '2026-11-02')).toEqual([
+					{start: '2026-10-19', end: '2026-10-25'},
+					{start: '2026-10-26', end: '2026-11-01'},
+					{start: '2026-11-02', end: '2026-11-08'},
+				]);
+				expect(periodsFrom(calendarGrid('year', startingOn(31)), '2026-12-31', '2027-01-31')).toEqual([
+					{start: '2026-01-31', end: '2027-01-30'},
+					{start: '2027-01-31', end: '2028-01-30'},
+				]);
+			} finally {
+				process.env.TZ = processTimeZone;
+			}
+		},
+	);
 });

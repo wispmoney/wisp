@@ -103,7 +103,7 @@ export class BankTransactionHistoryService {
 	}
 
 	/**
-	 * Spending by category or income by source per month or year. Each period's total equals cash flow's for it:
+	 * Spending by category or income by source per week, month, quarter or year. Each period's total equals cash flow's for it:
 	 * spending is net of refunds (a refund-only `REFUND` part is negative), own transfers and currency exchanges are
 	 * left out, and rows without a base-currency amount are not counted. `allCategories` instead counts every row the
 	 * list's category filter matches, in either direction, with its net base-currency amount.

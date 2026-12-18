@@ -77,7 +77,7 @@ const INVALID_INPUTS: ToolCase[] = [
 	['get_transaction', {id: '../summary'}, 'path injection'],
 	['get_transaction', {id: '00000000-0000-1000-8000-000000000001'}, 'UUID version'],
 	['get_transaction', {id: ID.replaceAll('-', '')}, 'UUID format'],
-	['spending_breakdown', {interval: 'week', by: 'category', from: '2040-01-01', to: '2040-01-02'}, 'interval'],
+	['spending_breakdown', {interval: 'day', by: 'category', from: '2040-01-01', to: '2040-01-02'}, 'interval'],
 	['spending_breakdown', {interval: 'month', by: 'merchant', from: '2040-01-01', to: '2040-01-02'}, 'dimension'],
 	['spending_breakdown', {interval: 'month', from: '2040-01-01', to: '2040-01-02'}, 'required dimension'],
 	['spending_breakdown', {interval: 'year', by: 'source', from: '2040-02-30', to: '2040-03-01'}, 'calendar date'],
@@ -316,6 +316,8 @@ describe('MCP tool registration', () => {
 			json(await call('list_merchants', args));
 		for (const limit of [1, 200])
 			json(await call('merchant_ranking', {interval: 'week', period: '2040-01-01', asOf: '2040-01-01', limit}));
+		for (const tool of ['cash_flow', 'balance_trend'])
+			json(await call(tool, {interval: 'quarter', from: '2040-01-01', to: '2040-03-31', asOf: '2040-03-31'}));
 		expect(calls.map(([method, [input]]) => [method, input])).toEqual(
 			[
 				...[5, 10, 20, 30, 40, 50, 100].map((pageSize) => [
@@ -329,6 +331,10 @@ describe('MCP tool registration', () => {
 				['listMerchants', {limit: 100}],
 				['merchantRanking', {interval: 'week', period: '2040-01-01', asOf: '2040-01-01', limit: 1}],
 				['merchantRanking', {interval: 'week', period: '2040-01-01', asOf: '2040-01-01', limit: 200}],
+				...['cashFlow', 'balanceTrend'].map((method) => [
+					method,
+					{interval: 'quarter', from: '2040-01-01', to: '2040-03-31', asOf: '2040-03-31'},
+				]),
 			].map(([method, input]) => [method, expect.objectContaining(input as object)]),
 		);
 	});

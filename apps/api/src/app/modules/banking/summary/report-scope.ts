@@ -109,7 +109,6 @@ export async function compareReportPeriod(
 	const lastYear = lastYearStart(start, grid);
 	const previous = previousPeriodStart(start, grid);
 	const complete = through ? completePeriodsBefore(start, grid, counted.comparableDays, Infinity) : [];
-	// Without usual, only the periods a year and one before are read.
 	const oldest =
 		usualCount === 0 ? previous : (complete.filter((from) => countOf(from).covered).at(-usualCount) ?? '');
 	const needed = complete.filter((from) => from >= oldest || from === lastYear);
