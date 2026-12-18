@@ -1,7 +1,7 @@
 import {Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import argon2 from 'argon2';
 import {INVALID_PASSWORD_CODE} from '@wisp/contracts';
+import argon2 from 'argon2';
 import {QueryFailedError, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
