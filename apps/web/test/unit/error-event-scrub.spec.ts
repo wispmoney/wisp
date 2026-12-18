@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import type {ErrorEvent} from '@sentry/browser';
+import {expect, test} from 'vitest';
 
 import {scrubBreadcrumb, scrubErrorEvent} from '../../src/utils/error-event-scrub';
 

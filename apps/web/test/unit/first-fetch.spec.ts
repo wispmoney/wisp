@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {awaitingFirstFetch, withData} from '../../src/features/home/utils/first-fetch';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';

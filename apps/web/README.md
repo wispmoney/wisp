@@ -1,6 +1,6 @@
 ## Wisp
 
-Wisp Web is the frontend of [Wisp](../../README.md): a personal-finance overview for connected bank accounts. Built with React 19, TypeScript, Vite, Tailwind CSS, and TanStack Router/Query; end-to-end tested with Playwright.
+Wisp Web is the frontend of [Wisp](../../README.md): a personal-finance overview for connected bank accounts. Built with React 19, TypeScript, Vite, Tailwind CSS, and TanStack Router/Query; tested with Vitest and Playwright.
 
 ## Prerequisites
 
@@ -40,7 +40,13 @@ $ npm run format:check
 
 ## Test
 
-End-to-end tests use Playwright against a disposable Docker stack (PostgreSQL, Redis, Mailpit, and the API). Playwright builds and previews the app itself.
+Pure-module tests in `test/unit` run in Vitest, with no browser or stack; CI runs them in `Web lint & format`:
+
+```bash
+$ npm run test:unit
+```
+
+End-to-end tests in `test/e2e` use Playwright against a disposable Docker stack (PostgreSQL, Redis, Mailpit, and the API). Playwright builds and previews the app itself.
 
 For a fully deterministic local run (reset services, fresh database and seed):
 

@@ -53,6 +53,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
   },
   testDir: './test',
+  testMatch: 'e2e/**/*.spec.ts',
   timeout: 10000,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

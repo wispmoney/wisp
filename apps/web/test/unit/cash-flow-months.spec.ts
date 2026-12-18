@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import type {PeriodSpending} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {
   cashFlowHistory,

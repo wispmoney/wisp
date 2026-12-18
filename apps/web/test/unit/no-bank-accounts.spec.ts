@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test} from 'vitest';
 
 import {bankQueryKeys} from '../../src/features/banking/api/query-keys';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';

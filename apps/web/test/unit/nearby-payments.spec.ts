@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test} from 'vitest';
 
 import {groupTotal, nearbyPayments} from '../../src/features/banking/utils/nearby-payments';
 
