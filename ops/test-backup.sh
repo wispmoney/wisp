@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Offline tests for backup.sh, restore-drill.sh and failure-email.sh: each case runs copies of the
-# scripts in a temporary sandbox with stub `docker`, `restic`, `df`, `sleep` and `journalctl` first
-# on PATH, and a local fake SMTP server. Nothing reaches a Docker daemon, a restic repository or a
-# mail provider.
-#
-#   ops/test-backup.sh
 set -Eeuo pipefail
 
 OPS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
@@ -18,7 +12,6 @@ new_sandbox() {
     SB=$(mktemp -d "$ROOT/case.XXXXXX")
     mkdir -p "$SB/bin" "$SB/ops/targets" "$SB/backups" "$SB/fake/live" "$SB/fake/drill" "$SB/tmp"
     cp -- "$OPS_DIR/backup.sh" "$OPS_DIR/restore-drill.sh" "$OPS_DIR/failure-email.sh" "$SB/ops/"
-    # The live database: one file per table holding its row count. A dump is "table count" lines.
     echo 120 >"$SB/fake/live/public.users"
     echo 48210 >"$SB/fake/live/public.transactions"
     echo 7 >"$SB/fake/live/public.bank_connections"
@@ -34,11 +27,9 @@ event() { echo "$*" >>"$FAKE/../events.log"; }
 live_dump() {
     local table
     for table in "$FAKE"/live/*; do echo "$(basename "$table") $(cat "$table")"; done
-    # pg_dump archives are binary and larger than any plausible empty file.
     head -c 2000 /dev/zero | tr '\0' '#'
     echo
 }
-# psql stub: the query lists tables or counts one table's rows in the given fake database.
 psql_answer() {
     local db=$1 query=${*: -1} table
     if [[ $query == *pg_tables* ]]; then
@@ -128,7 +119,6 @@ while (($#)); do
     [[ $1 == -n ]] && lines=$2
     shift
 done
-# A unit's journal ends with its failure; -n prints that many of its last lines.
 {
     seq -f 'backup.sh[812]: earlier line %g' 50
     echo 'backup.sh[812]: 2026-01-02 06:30:01 FAIL pg_dump failed for database wisp'
@@ -137,8 +127,6 @@ EOF
     chmod +x "$SB/bin/"*
 }
 
-# Usage: run <script> [args]: runs an ops script in the sandbox with the scheduled backup's settings;
-# sets $status, output in $SB/out, events of this run in $SB/run.log.
 run() {
     local script=$1 start
     shift
@@ -215,7 +203,6 @@ test_failed_retention_exits_with_an_error() {
 test_drill_passes_on_a_good_snapshot_and_removes_its_database() {
     run backup.sh
     expect_status 0
-    # Rows imported since the snapshot, within the tolerance.
     echo 48260 >"$SB/fake/live/public.transactions"
     run restore-drill.sh
     expect_status 0
@@ -270,8 +257,6 @@ test_drill_fails_when_row_counts_are_far_from_live() {
     expect_output 'restore drill FAILED'
 }
 
-# Usage: start_smtp: a local SMTP server that saves each message to $SB/fake/mail/<n>.eml, plus
-# the API settings and target file failure-email.sh reads.
 start_smtp() {
     mkdir -p "$SB/fake/mail"
     python3 - "$SB/fake/mail" "$SB/fake/smtp-port" <<'PY' &
@@ -313,7 +298,6 @@ with socketserver.TCPServer(('127.0.0.1', 0), Session) as server:
     server.serve_forever()
 PY
     SMTP_PID=$!
-    # Each case runs in its own subshell: this trap stops the server when the case ends.
     trap 'kill "$SMTP_PID" 2>/dev/null || true' EXIT
     for _ in $(seq 50); do
         [[ -s $SB/fake/smtp-port ]] && break
@@ -351,7 +335,6 @@ test_every_server_unit_sends_a_failure_email() {
     local unit missing=''
     for unit in "$OPS_DIR"/systemd/wisp-*.service; do
         [[ $unit == */wisp-failure-email@.service ]] && continue
-        # A user unit on the staging machine, which has no failure-email unit.
         [[ $unit == */wisp-staging-docker.service ]] && continue
         grep -qx 'OnFailure=wisp-failure-email@%n.service' "$unit" || missing+=" $(basename "$unit")"
     done

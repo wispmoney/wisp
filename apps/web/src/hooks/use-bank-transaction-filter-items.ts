@@ -17,7 +17,6 @@ import {useClearBankTransactionSearch} from './use-clear-bank-transaction-search
 
 const FILTER_IDS = Object.keys(TRANSACTION_FILTERS) as TransactionFilterId[];
 
-/** A menu filter, or the order, without its panel: what its menu row and its chip show. */
 export type BankTransactionFilterItem = Omit<FilterMenuItem, 'key' | 'pane'> & {
   key: TransactionFilterId | 'sort';
 };
@@ -49,7 +48,6 @@ export function useBankTransactionFilterItems(
     onReset: () => clear('sort'),
   };
   return {
-    // With one known account there is nothing to choose, so its filter is left out.
     filterItems: FILTER_IDS.filter((id) => id !== 'bankAccountIds' || showsAccountFilter).map(item),
     item,
     sortItem,

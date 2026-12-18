@@ -181,7 +181,6 @@ describe('AI allowance', () => {
 		]);
 		expect(await allowance(agent)).toEqual({left: 0, max: 3, dailyRefill: 2});
 
-		// The next day the hourly sweep finds the refill and sends the next newest rows.
 		now.mockImplementation(() => new Date(Date.now() + 24 * 60 * 60 * 1000));
 		expect(await allowance(agent)).toEqual({left: 2, max: 3, dailyRefill: 2});
 		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
@@ -271,14 +270,12 @@ describe('AI allowance', () => {
 			() => rows(agent),
 			(found) => found.every(({categoryStatus}) => categoryStatus === 'FAILED'),
 		);
-		// The next start's sweep retries failed rows.
 		await app.get(CategorizationScheduler).reconcilePendingTransactions();
 		await waitFor(
 			() => rows(agent),
 			(found) => found.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
 		);
 
-		// The three retried rows used the whole allowance, so a fourth waits.
 		await importRows(agent, 'DE89370400440532013000', ['2026-06-04']);
 		expect((await waitFor(() => rows(agent), settled))[0]).toEqual({
 			description: 'Example Shop 2026-06-04',
@@ -315,7 +312,6 @@ describe('AI allowance', () => {
 		await importRows(agent, 'NL91ABNA0417164300', ['2026-07-10']);
 		await waitFor(() => rows(agent), settled);
 		const rowId = (await rowIds(agent)).get('Example Shop 2026-07-10')!;
-		// The state a sync change leaves once the allowance is used up: sent for a re-check, which waits.
 		await useAllowance(id, 0, today());
 		await transactions.update(rowId, {categoryStatus: 'PENDING', categoryWaitingUntil: addDays(today(), 1)});
 
@@ -339,7 +335,6 @@ describe('AI allowance', () => {
 		const ids = [...(await rowIds(agent)).values()];
 		categorize.mockClear();
 
-		// The operator's re-run write from docs/ai-limits.md; the hourly sweep sends the rows.
 		await app.get(DataSource).query(
 			`UPDATE "bank_transactions" SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
 			WHERE "id" = ANY($1::uuid[]) AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI'`,
@@ -353,7 +348,6 @@ describe('AI allowance', () => {
 		);
 		expect(rerun.map(({categoryRerunAt}) => categoryRerunAt)).toEqual([null, null, null]);
 		expect(categorize).toHaveBeenCalledTimes(1);
-		// The first import used the whole allowance and the re-run none of it, so a new row waits.
 		await importRows(agent, 'DE89370400440532013000', ['2026-08-04']);
 		expect((await waitFor(() => rows(agent), settled))[0]).toEqual({
 			description: 'Example Shop 2026-08-04',
@@ -398,7 +392,6 @@ describe('AI allowance', () => {
 		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 
-		// The job is queued while the allowance has room; another import uses all but one unit before it runs.
 		await queue.pause();
 		try {
 			await importRows(agent, 'NL91ABNA0417164300', ['2026-11-01', '2026-11-02', '2026-11-03']);

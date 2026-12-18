@@ -24,7 +24,6 @@ describe('Notes and tags', () => {
 		fixtures = new BankingFixtures(app);
 	});
 
-	/** An owner with a hotel, a train ticket, a museum ticket and a salary in August. */
 	async function seed() {
 		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const [hotel, train, museum, salary] = await fixtures.createTransactions(owner.bankAccount, [
@@ -85,7 +84,6 @@ describe('Notes and tags', () => {
 			.send({transactionIds: [hotel.id, train.id], tagId: holiday.id})
 			.expect(200);
 		expect(bulk.body).toEqual({updated: 2, undoId: expect.any(String)});
-		// A rerun tags nothing new.
 		expect(
 			(
 				await agent
@@ -336,7 +334,6 @@ describe('Notes and tags', () => {
 			start: '2026-10-01',
 			end: '2026-10-31',
 			through: asOf,
-			// The trip's 260.50 already holds the 60.50 that is also work.
 			tagged: '260.50',
 			tags: [
 				{
@@ -349,7 +346,6 @@ describe('Notes and tags', () => {
 					previous: '0.00',
 					lastYear: '0.00',
 				},
-				// Usual averages April to September through the 18th: August's 30 and September's 60.
 				{
 					id: work.id,
 					name: 'Work',

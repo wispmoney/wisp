@@ -11,7 +11,6 @@ import {MAILPIT_API_URL} from '../../utils/email-utils';
 const MIGRATION_NAME = 'AddAccountCounting20261202200000';
 const TABLES = ['accounts', 'account_tallies'];
 
-/** Columns with their types, defaults and nullability, and the constraints, as the database describes them. */
 async function schemaOf(runner: QueryRunner) {
 	const columns = await runner.query(
 		`SELECT table_name, column_name, data_type, character_maximum_length, column_default, is_nullable
@@ -37,7 +36,6 @@ describe('AddAccountCounting migration', () => {
 		const neverImported = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const files = await new BankingFixtures(app).createConnection({id: existing.id}, {provider: 'file'});
 		const imports = app.get<Repository<BankImport>>(getRepositoryToken(BankImport));
-		// 23:30 UTC on 2 March is 3 March in Amsterdam.
 		for (const [index, createdAt] of ['2026-03-05T10:00:00.000Z', '2026-03-02T23:30:00.000Z'].entries()) {
 			await imports.save({
 				accountId: existing.id,

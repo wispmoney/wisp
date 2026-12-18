@@ -15,7 +15,6 @@ export const router = createRouter({
   notFoundMode: 'root',
   defaultNotFoundComponent: NotFound,
   scrollToTopSelectors: [PAGE_SCROLLER],
-  // A reload of Settings' address opens it over Home, as a fresh arrival does.
   unmaskOnReload: true,
 });
 

@@ -1,4 +1,3 @@
-/** Hands `blob` to the browser to save as `name`. */
 export function saveFile(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

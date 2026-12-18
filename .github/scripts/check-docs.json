@@ -43,7 +43,7 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 2700
+      "words": 2722
     },
     {
       "pattern": "**/PRODUCT.md",
@@ -51,7 +51,7 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 2016
+      "words": 1775
     },
     {
       "pattern": "apps/web/docs/product-ui-rules.md",
@@ -63,11 +63,11 @@
     },
     {
       "pattern": "apps/web/docs/pwa.md",
-      "words": 1120
+      "words": 1184
     },
     {
       "pattern": "apps/web/docs/env-boundaries.md",
-      "words": 950
+      "words": 975
     },
     {
       "pattern": "apps/web/docs/e2e-helpers.md",
@@ -87,7 +87,7 @@
     },
     {
       "pattern": "ops/README.md",
-      "words": 2130
+      "words": 2180
     },
     {
       "pattern": "apps/api/README.md",
@@ -111,7 +111,7 @@
     },
     {
       "pattern": "apps/api/docs/e2e-and-seeding.md",
-      "words": 1300
+      "words": 1325
     },
     {
       "pattern": "apps/api/docs/file-import-formats.md",
@@ -159,7 +159,7 @@
     },
     {
       "pattern": "docs/staging-feed.md",
-      "words": 700
+      "words": 738
     },
     {
       "pattern": "ops/staging/README.md",
@@ -169,7 +169,7 @@
   "defaultBudget": 2500,
   "overrides": {
     "apps/api/docs/banking-invariants.md": {
-      "words": 4118,
+      "words": 4156,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
     }
   },

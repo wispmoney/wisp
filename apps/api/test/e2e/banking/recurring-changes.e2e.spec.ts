@@ -13,7 +13,6 @@ const AS_OF = '2026-10-25';
 const MONTHS = ['03', '04', '05', '06', '07', '08', '09', '10'].map((month) => `2026-${month}`);
 
 const named = (name: string) => ({counterpartyName: name, description: name, category: 'SERVICES' as const});
-/** One payment a month from `from` through `to`, at the price the month has. */
 const monthly = (name: string, price: (month: string) => string, {from = '2026-03', to = '2026-10', day = '08'} = {}) =>
 	MONTHS.filter((month) => from <= month && month <= to).map((month) =>
 		bookedRow(`${month}-${day}`, price(month), named(name)),
@@ -46,19 +45,16 @@ describe('Recurring changes of a month', () => {
 	it('lists the price changes and new bills of the month asked for, at the prices of that month', async () => {
 		const streaming = (month: string) => {
 			if (month < '2026-06') return '-10.00';
-			// A few cents of drift in August, as an exchange rate brings.
 			if (month < '2026-08') return '-11.50';
 			return month < '2026-09' ? '-11.90' : '-9.00';
 		};
 		const {agent} = await household([
 			...monthly('Example Streaming', streaming),
-			// Ended since.
 			...monthly('Example Gym', () => '-30.00', {from: '2026-06', to: '2026-08', day: '12'}),
 			...monthly('Example Boxes', (month) => (month < '2026-09' ? '-7.50' : '-9.50'), {
 				from: '2026-06',
 				day: '15',
 			}),
-			// A cheaper first month.
 			...monthly('Example Lessons', (month) => (month < '2026-07' ? '-12.00' : '-24.00'), {
 				from: '2026-06',
 				day: '18',
@@ -111,13 +107,11 @@ describe('Recurring changes of a month', () => {
 		);
 
 		expect(await lines(agent, '2026-03')).toEqual([]);
-		// March's data starts on the 8th, after an earlier payment could have been made.
 		expect(await lines(agent, '2026-04')).toEqual([]);
 		expect(await lines(agent, '2026-07')).toEqual([]);
 	});
 
 	it('adds up the changes of a month with several, and lists none in one that ends at the price it began with', async () => {
-		// The tenth Friday from 3 April is 5 June.
 		const FIRST_IN_JUNE = 9;
 		const weekly = (name: string, inJune: string[]) =>
 			Array.from({length: 26}, (_, week) => {

@@ -8,10 +8,7 @@ import {TEXT_LINK} from '@/features/support/constants';
 import {HttpError} from '@/utils/api';
 import {pageHead} from '@/utils/page-title';
 
-/**
- * The link in an import reminder email, open logged in or out. The code after `#` stays in the browser, out of server
- * logs, and turning the reminder off needs nothing else.
- */
+/** The code after `#` stays in the browser, out of server logs. */
 export const Route = createFileRoute('/reminder-off')({
   component: ReminderOff,
   head: pageHead('Import reminder'),

@@ -6,15 +6,10 @@ import {PhoneSubPageBar} from './phone-sub-page-bar';
 
 type Back = ComponentProps<typeof PhoneSubPageBar>['back'];
 
-/**
- * A sub-page's way back to its parent: the phone header's back button, and above the title on wider screens a link
- * named for the parent. `title` goes to the phone header.
- */
 export function SubPageBackLink({back, title}: {back: Back; title?: string}) {
   return (
     <>
       <PhoneSubPageBar back={back} title={title} />
-      {/* Overhangs the title's row above it, so the title sits close to where every page's does. */}
       <Link
         to={back.to}
         search={back.search}

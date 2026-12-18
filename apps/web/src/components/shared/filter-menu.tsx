@@ -21,28 +21,22 @@ import {CountBadge} from './count-badge';
 import {SearchInput} from './search-input';
 import {TextAction} from './text-action';
 
-/** One filter, or the order: a row of the menu and the panel that sets it. */
 export type FilterMenuItem = {
   key: string;
-  /** The row's name, and its panel's title unless `title` gives one. */
   label: string;
   title?: string;
   icon: LucideIcon;
-  /** The value in force, shown on the row. */
   summary?: string;
   isSet: boolean;
   onReset: () => void;
   pane: React.ReactNode;
-  /** A panel that needs more room than a list of options, such as a calendar. */
   wide?: boolean;
 };
 
 export type FilterMenuGroup = {title: string; items: FilterMenuItem[]};
 
-/** A value the search box found: picking it sets or drops that value without opening its panel. */
 export type FilterMenuMatch = {
   id: string;
-  /** The filter the value belongs to, shown beside it. */
   filter: string;
   label: string;
   lead: React.ReactNode;
@@ -54,7 +48,6 @@ export type FilterMenuSearch = {
   query: string;
   onQueryChange: (query: string) => void;
   matches: FilterMenuMatch[];
-  /** More matches are on their way, so an empty list is not yet "nothing found". */
   isSearching?: boolean;
 };
 
@@ -69,10 +62,6 @@ const PANE_WIDTH = {wide: 'w-88', narrow: 'w-72'};
 const paneWidth = (item: Pick<FilterMenuItem, 'wide'>) =>
   item.wide ? PANE_WIDTH.wide : PANE_WIDTH.narrow;
 
-/**
- * A panel's options: they alone scroll, in the app's own scrollbar, and the box grows with them up to the panel's
- * height. Rows keep the box's width, so a long value is cut short rather than pushing it wider.
- */
 export function FilterPaneScroll({children}: {children: React.ReactNode}) {
   return (
     <ScrollArea type='auto' className={SCROLL} data-testid='filter-pane-scroll-area'>
@@ -81,10 +70,6 @@ export function FilterPaneScroll({children}: {children: React.ReactNode}) {
   );
 }
 
-/**
- * A panel of options to choose from. With `search` its box narrows them as cmdk matches them; with `onQueryChange`
- * too, the caller answers what is typed (a list the server searches) and cmdk shows every option given.
- */
 export function FilterCommand({
   search,
   query,
@@ -135,7 +120,6 @@ function PaneSurface({
     <PopoverSurface className={cn(PANEL, paneWidth(item), className)} data-testid={testId}>
       <div className='flex shrink-0 items-start justify-between px-4 pt-3.5 pb-0.5'>
         <h2 className='text-label text-muted-foreground'>{item.title ?? item.label}</h2>
-        {/* The button's box overhangs the header, so its text sits on the title's line, inset as the title is. */}
         <PaneReset item={item} className='-my-2 -mr-2' />
       </div>
       <div className='flex min-h-0 flex-auto flex-col'>{item.pane}</div>
@@ -163,7 +147,6 @@ function FilterOverlay({
   surfaces: React.ReactNode;
   sheetHeader: React.ReactNode;
   sheetBody: React.ReactNode;
-  /** The panel the sheet shows, whose Reset sits in its foot. */
   sheetItem?: FilterMenuItem;
   confirmLabel: string;
 }) {
@@ -176,10 +159,8 @@ function FilterOverlay({
         <PopoverContent
           align={align}
           variant='bare'
-          // Only its panels take the pointer: a press on the room kept beside them lands on the page, and closes it.
           className='pointer-events-none flex flex-row-reverse items-start gap-1.5'
           data-testid={testId}
-          // A touch screen keeps its keyboard closed until a search box is tapped.
           onOpenAutoFocus={(event) => {
             if (matchMedia('(pointer: coarse)').matches) event.preventDefault();
           }}
@@ -241,12 +222,6 @@ function MenuRow({
   );
 }
 
-/**
- * One menu for a list's filters and its order. On a desktop the menu stays under its button and a row's panel opens
- * beside it; on a phone it is a bottom sheet that steps into the panel, closed by a button saying what it will show.
- * Filters apply as they are set. The search box finds a value across every filter, and a filter by the start of its
- * name.
- */
 export function FilterMenu({
   label,
   count,
@@ -256,13 +231,10 @@ export function FilterMenu({
   onOpenChange,
   testId = 'filter-menu',
 }: {
-  /** Names the button and the phone sheet: "Filter and sort". */
   label: string;
-  /** How many filters and orders are in force, shown on the button. */
   count: number;
   groups: FilterMenuGroup[];
   search: FilterMenuSearch;
-  /** The phone sheet's closing button: "Show 12 transactions". */
   confirmLabel: string;
   onOpenChange?: (open: boolean) => void;
   testId?: string;
@@ -380,12 +352,7 @@ export function FilterMenu({
           <PopoverSurface className={cn(PANEL, PANEL_CAP, 'w-84')} data-testid={`${testId}-list`}>
             {list}
           </PopoverSurface>
-          {/*
-           * A panel's place, kept while none is open: the pop-up never changes size, so opening one cannot move the
-           * menu (a pop-up that grows is placed again, and lands a fraction of a pixel off on a scaled display). It
-           * takes the menu's height and adds none, so the panel in it is never taller than the menu's full list. Beside
-           * a short list of found filters the panel keeps its own height instead, and overhangs its place.
-           */}
+          {/* A pop-up that grows is placed again, and lands a fraction of a pixel off on a scaled display. */}
           <div className={cn('relative shrink-0 self-stretch', PANE_WIDTH.wide)}>
             {shown && (
               <PaneSurface
@@ -420,10 +387,6 @@ export function FilterMenu({
   );
 }
 
-/**
- * One filter's panel on its own, opened from `children` (its chip): a pop-up under it on a desktop, a bottom sheet on
- * a phone. The panel mounts only while open, so a closed chip loads nothing.
- */
 export function FilterPanel({
   item,
   confirmLabel,

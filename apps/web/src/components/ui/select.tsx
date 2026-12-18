@@ -5,7 +5,6 @@ import * as React from 'react';
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 
-// Radix owns the commit; each item only records its initiating input source.
 const SelectTouchSource = React.createContext<React.RefObject<string> | null>(null);
 
 function Select({

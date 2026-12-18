@@ -9,7 +9,6 @@ const bankingImportMessage = 'Banking never imports from file import; file impor
 const FILE_IMPORT_TABLES = '\\bbank_import';
 const RECURRING_TABLES = '\\brecurring_(series_hides|snapshots|continuation_unlinks)\\b';
 
-/** Refuses string and template literals that name another module's tables. */
 function namesTables(pattern, owner) {
 	const message = `Only ${owner} names its tables; call the module that owns them.`;
 	return [
@@ -46,8 +45,7 @@ module.exports = [
 		},
 	},
 	{
-		// Tests stay at the non-type-checked level: supertest bodies, jest mocks and their casts are untyped,
-		// so these rules flag almost every assertion and mock without finding real bugs.
+		// supertest bodies, jest mocks and their casts are untyped.
 		files: ['test/**/*.ts', 'src/**/*.spec.ts', 'eslint-rules/**/*.spec.ts'],
 		rules: {
 			'@typescript-eslint/no-unsafe-argument': 'off',
@@ -64,8 +62,6 @@ module.exports = [
 		},
 	},
 	{
-		// File import depends on banking, never the reverse: banking reaches import records, doubtful rows and
-		// recurring hides through the modules that own them (`ImportedRowRecords`, `recurring/`).
 		files: ['src/app/modules/banking/**/*.ts'],
 		rules: {
 			'no-restricted-imports': [
@@ -149,8 +145,6 @@ module.exports = [
 		},
 	},
 	{
-		// Migrations compute identity keys with the frozen copy in `migration-support/`, so a later change to the live
-		// module cannot change keys a shipped migration wrote.
 		files: ['src/app/core/database/migrations/**/*.ts'],
 		rules: {
 			'no-restricted-imports': [

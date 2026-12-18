@@ -33,16 +33,12 @@ import {
 } from '@modules/file-import/parsers/parse-result';
 import {sampleTable} from '@modules/file-import/parsers/table-sample';
 
-/** The folder of the real-file corpus (see `docs/real-file-corpus.md`); the check is skipped without it. */
 export const CORPUS_ENV = 'WISP_IMPORT_CORPUS';
-/** `subscription`: also rerun the column mapper on each CSV file through the local `claude` CLI. Off by default. */
 export const MAPPER_ENV = 'WISP_IMPORT_CORPUS_MAPPER';
 
 export type CorpusEntry = {
 	id: string;
-	/** Relative to the corpus folder. */
 	file: string;
-	/** A bank id of `BANK_LIST`, or the id a later layout will give a bank not listed yet. */
 	bank: string;
 };
 
@@ -63,14 +59,8 @@ export type Truth = {
 	kind: 'csv' | 'camt' | 'mt940' | 'ofx';
 	expect: 'read' | {refused: string};
 	rows: TruthRow[];
-	/**
-	 * The account's balance after the import, by `<account>|<currency>`, where the file states one. The account is
-	 * `None` for a file that names none: its one account in that currency.
-	 */
 	closing: Record<string, string>;
-	/** The file's balances let an altered amount or a missing row be detected. */
 	detectable: boolean;
-	/** Byte offsets: a digit of one row's amount, and one middle row's lines. */
 	damage: {amountDigit: number; row: [number, number]} | null;
 };
 
@@ -78,20 +68,15 @@ export type DamageKind = 'altered amount' | 'removed middle row' | 'cut mid-row'
 
 export type FileResult = {
 	entry: CorpusEntry;
-	/** What read the file: built-in layout ids and standard formats; empty when it was refused. */
 	readers: string[];
 	rows: number;
 	problems: string[];
-	/** Rows the second import of the same file added (or left doubtful). */
 	reimportAdded: number | null;
-	/** Accounts whose balance after the import was compared with the file's, and the ones that differ. */
 	balances: {checked: number; wrong: string[]};
-	/** Per damaged copy: refused, or read; `required` where the file's balances allow detecting it. */
 	damage: {kind: DamageKind; refused: boolean; required: boolean}[];
 	passed: boolean;
 };
 
-/** A verified bank proven only on the owner's own export, which never enters the corpus. */
 export type OwnerProvenBank = {bank: string; note: string};
 
 export function loadCorpus(dir: string): {
@@ -168,7 +153,6 @@ export function checkFile(dir: string, entry: CorpusEntry, truth: Truth): FileRe
 	return result;
 }
 
-/** The column mapper's layout for a CSV file, asked through the local `claude` CLI, read alone and compared. */
 export function rerunMapper(dir: string, entry: CorpusEntry, truth: Truth, model: string): string[] {
 	const bytes = readFileSync(join(dir, entry.file));
 	const sample = sampleTable(bytes);
@@ -237,7 +221,6 @@ function flatten(statements: readonly NormalizedStatement[]): FlatRow[] {
 }
 
 const norm = (text: string | null | undefined) => (text ?? '').toLowerCase().replace(/[^0-9a-z]/g, '');
-/** Exact units of 10^-8, so amounts compare and sum without rounding. */
 const units = (value: string) => {
 	const parsed = parseDecimal(value.trim(), '.');
 	if (!parsed) throw new Error('not a plain decimal');
@@ -246,11 +229,6 @@ const units = (value: string) => {
 const decimal = (value: string) => units(value).toString();
 const sameAccount = (left: string, right: string) => norm(left) === norm(right);
 
-/**
- * Field by field. Each truth row is paired with a read row of the same account, day and amount, one that matches
- * every field when there is one, so the order rows are read in never matters. A balance the file states only per
- * statement (CAMT, MT940, OFX) is checked through the account's balance, not per row.
- */
 function compareRows(rows: FlatRow[], truth: Truth): string[] {
 	if (rows.length !== truth.rows.length) return [`${rows.length} rows read, ${truth.rows.length} in the file`];
 	const day = (row: FlatRow) => row.bookingDate ?? row.valueDate;
@@ -318,17 +296,10 @@ function splitKey(key: string): [string, string] {
 
 type StoredRow = MatchExistingRow & {bookingDate: string | null; numbering: string; importId: string};
 
-/**
- * Imported-files accounts as an import writes them (`BankImportService.importFiles`): a drop's statements grouped
- * and joined per account and format, each format's rows run through the duplicate ladder against the rows stored so
- * far, the new ones stored; the balance is the newer of the rows' anchor and the newest stated closing balance, plus
- * the rows booked after it (`FileAccountBalanceService`).
- */
 class AccountStore {
 	private readonly accounts = new Map<string, {rows: StoredRow[]; closings: StatementBalance[]}>();
 	private imports = 0;
 
-	/** Returns how many rows the drop added or left doubtful. */
 	importDrop(statements: readonly NormalizedStatement[]): number {
 		const importId = String(++this.imports);
 		const evidence = new Map(statements.map((statement) => [statement, 1]));
@@ -366,7 +337,6 @@ class AccountStore {
 		return added;
 	}
 
-	/** Each account's balance by `<identifier>|<currency>`; null where nothing anchors it. */
 	balances(): Map<string, string | null> {
 		const out = new Map<string, string | null>();
 		for (const [key, {rows, closings}] of this.accounts) {
@@ -389,7 +359,6 @@ class AccountStore {
 		return out;
 	}
 
-	/** The stored rows within the ladder's window of the incoming days (`findMatchCandidates`). */
 	private candidates(
 		stored: StoredRow[],
 		rows: readonly NormalizedRow[],

@@ -8,9 +8,7 @@ const labelVariants = cva('peer-disabled:cursor-not-allowed peer-disabled:opacit
   variants: {
     variant: {
       default: 'text-label leading-none',
-      /** A small muted name over its field. */
       field: 'text-caption text-muted-foreground',
-      /** Takes the text style of where it stands, such as a row's label cell. */
       inherit: '',
     },
   },

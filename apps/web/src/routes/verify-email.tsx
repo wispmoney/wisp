@@ -29,7 +29,6 @@ export const Route = createFileRoute('/verify-email')({
       throw redirect({to: '/'});
     }
 
-    // A signed-out tab knows the address only from the link or the sign-up it came from.
     if (!context.isAuthenticated && !search.email) {
       toast.error('Invalid verification link', {
         description: 'Log in to request a new link.',
@@ -40,11 +39,6 @@ export const Route = createFileRoute('/verify-email')({
   },
 });
 
-/**
- * While a signed-in tab waits for its email to be verified, it re-checks the account when it
- * becomes visible and every few seconds while visible, so a link opened in another browser moves
- * it on as if the code had been entered here. A code being verified in this tab continues by itself.
- */
 function useContinueWhenVerifiedElsewhere(isWaiting: boolean) {
   const isVerifyingHere = useIsMutating({mutationKey: VERIFY_EMAIL_MUTATION_KEY}) > 0;
   const enabled = isWaiting && !isVerifyingHere;
@@ -66,11 +60,6 @@ function useContinueWhenVerifiedElsewhere(isWaiting: boolean) {
   }, [isVerified, continueVerified]);
 }
 
-/**
- * A signed-out tab gets a session only from a confirmation in another tab of this browser, which
- * shares its cookie, so it checks when it becomes visible again. The check stays out of the
- * account query: a failed check there signs the tab out.
- */
 function useContinueWhenConfirmedInAnotherTab(isSignedOut: boolean) {
   const isVerifyingHere = useIsMutating({mutationKey: VERIFY_EMAIL_MUTATION_KEY}) > 0;
   const continueVerified = useContinueVerified();

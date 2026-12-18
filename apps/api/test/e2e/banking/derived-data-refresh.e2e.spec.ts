@@ -29,7 +29,6 @@ import {createBankingOwner} from '../../utils/banking-utils';
 enableAiCategorizationE2e();
 enableMerchantLogosE2e();
 
-/** Replaces the model calls before the app boots, so no job, startup reconcile included, reaches the provider. */
 function stubProviders(): void {
 	jest.spyOn(ClaudeBankTransactionCategorizationProvider.prototype, 'categorize').mockImplementation(
 		async (transactions): Promise<readonly BankTransactionCategorizationResult[]> =>
@@ -77,7 +76,6 @@ describe('DerivedDataRefreshService', () => {
 		service = app.get(DerivedDataRefreshService);
 		categorizationQueue = app.get(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 		logoQueue = app.get(getQueueToken(MERCHANT_LOGO_QUEUE));
-		// The workers stay idle, so each test reads exactly the jobs its refresh queued.
 		await Promise.all([categorizationQueue.pause(), logoQueue.pause()]);
 	});
 
@@ -113,10 +111,6 @@ describe('DerivedDataRefreshService', () => {
 
 	const sortedIds = (...transactions: Array<{id: string}>) => transactions.map(({id}) => id).sort();
 
-	/**
-	 * An owner who has not chosen a reporting currency, with a EUR current account, a EUR savings account and a USD
-	 * account, all in the holder's name, and no history yet.
-	 */
 	async function createOwner() {
 		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
 		await fixtures.bankAccounts.update(bankAccount.id, {iban: EUR_IBAN, name: HOLDER, currency: 'EUR'});
@@ -128,7 +122,6 @@ describe('DerivedDataRefreshService', () => {
 		return {owner, current, savings, usd};
 	}
 
-	/** A transfer from the current account to savings: the debit names the savings IBAN. */
 	async function createSavingsTransfer(current: BankAccount, savings: BankAccount, amount: string, day: string) {
 		const leg: DeepPartial<BankTransaction> = {bookingDate: day, valueDate: day, description: 'Savings top-up'};
 		return [
@@ -142,7 +135,6 @@ describe('DerivedDataRefreshService', () => {
 		] as const;
 	}
 
-	/** A EUR to USD exchange whose debit names the holder, which alone would read as an own transfer. */
 	async function createExchange(current: BankAccount, usd: BankAccount) {
 		const leg: DeepPartial<BankTransaction> = {
 			bookingDate: '2026-01-10',
@@ -166,7 +158,6 @@ describe('DerivedDataRefreshService', () => {
 		] as const;
 	}
 
-	/** A card payment at a shop, which merchant logos identify. */
 	async function createPurchase(account: BankAccount, shop: string, day: string) {
 		return fixtures.createTransaction(account, {
 			bookingDate: day,
@@ -210,14 +201,12 @@ describe('DerivedDataRefreshService', () => {
 		const {owner, current, savings, usd} = await createOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		const [writtenDebit, writtenCredit] = await createSavingsTransfer(current, savings, '25.00', '2026-01-12');
-		// The pending row the sync removed was paired with this one; the pair it forms now is found only through it.
 		const [formerCounterpart, formerCounterpartPartner] = await createSavingsTransfer(
 			current,
 			savings,
 			'40.00',
 			'2026-01-14',
 		);
-		// Untouched by the sync, so its own-transfer labels wait for the daily whole-history recompute.
 		const [untouchedDebit, untouchedCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
 		const writtenPurchase = await createPurchase(current, 'Example Shop', '2026-01-17');
 		await createPurchase(current, 'Other Example Shop', '2026-01-18');
@@ -239,9 +228,7 @@ describe('DerivedDataRefreshService', () => {
 			ownTransferLeg(formerCounterpart),
 		]);
 		expect(await labels(untouchedDebit, untouchedCredit)).toEqual([unlabelled, unlabelled]);
-		// The history is settled and holds two currencies, so the owner is asked to choose.
 		expect(await accounts.findOneByOrFail({id: owner.id})).toMatchObject({baseCurrencyState: 'SETUP_PENDING'});
-		// Exchange legs and own transfers take no model category; the untouched purchase waits for the hourly logo reconcile.
 		expect(await queuedForCategorization()).toEqual(sortedIds(writtenPurchase));
 		expect(await ownerMerchants(owner)).toEqual([{key: 'example shop', queued: true}]);
 	});
@@ -251,7 +238,6 @@ describe('DerivedDataRefreshService', () => {
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		await service.refresh(owner.id, {kind: 'failed-sync-write'});
 		const [untouchedDebit, untouchedCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
-		// The sync rewrote the credit, which no longer pairs with the debit it did not write.
 		await fixtures.transactions.update(exchangeCredit.id, {description: 'Corrected provider description'});
 
 		await service.refresh(owner.id, {
@@ -291,11 +277,8 @@ describe('DerivedDataRefreshService', () => {
 			ownTransferLeg(untouchedCredit),
 			ownTransferLeg(untouchedDebit),
 		]);
-		// The import's history is complete once it commits and holds two currencies, so the owner is asked to choose.
 		expect(await accounts.findOneByOrFail({id: owner.id})).toMatchObject({baseCurrencyState: 'SETUP_PENDING'});
-		// The written own transfers take the transfer category without the model.
 		expect(await queuedForCategorization()).toEqual(sortedIds(writtenPurchase));
-		// Every merchant of the owner's history is queued for identification, and no other owner's.
 		expect(await ownerMerchants(owner)).toEqual([{key: 'example shop', queued: true}]);
 		expect(await ownerMerchants(other.owner)).toEqual([]);
 	});
@@ -315,17 +298,13 @@ describe('DerivedDataRefreshService', () => {
 
 			await service.refresh(owner.id, {kind});
 
-			// The savings transfer is no exchange leg, so only a whole-history own-transfer recompute labels it. The
-			// exchange debit names the holder, so only the exchange recompute keeps it from reading as an own transfer.
 			expect(await labels(exchangeDebit, exchangeCredit, transferDebit, transferCredit)).toEqual([
 				exchangeLeg,
 				exchangeLeg,
 				ownTransferLeg(transferCredit),
 				ownTransferLeg(transferDebit),
 			]);
-			// No history has been fetched yet, so the owner is not asked to choose among the two currencies.
 			expect(await accounts.findOneByOrFail({id: owner.id})).toMatchObject({baseCurrencyState: null});
-			// No row was written, so nothing is queued.
 			expect(await queuedForCategorization()).toEqual([]);
 			expect(await ownerMerchants(owner)).toEqual([]);
 		},
@@ -350,7 +329,6 @@ describe('DerivedDataRefreshService', () => {
 
 			await service.refresh(owner.id, {kind: 'converted-amounts', ...changed});
 
-			// The debit no longer pairs, so it reads as a one-sided own transfer by the holder's name.
 			expect(await labels(exchangeDebit, exchangeCredit, transferDebit, transferCredit)).toEqual([
 				{financialEventType: null, ownTransferEvidence: 'NAME', ownTransferCounterpartId: null},
 				unlabelled,
@@ -422,7 +400,6 @@ describe('DerivedDataRefreshService', () => {
 		const [exchangeDebit, exchangeCredit] = await createExchange(first.current, first.usd);
 		const [formerDebit, formerCredit] = await createExchange(second.current, second.usd);
 		await service.refresh(second.owner.id, {kind: 'failed-sync-write'});
-		// The provider corrected a description after the second owner's exchange was paired.
 		await fixtures.transactions.update(formerCredit.id, {description: 'Corrected provider description'});
 		const [firstDebit, firstCredit] = await createSavingsTransfer(
 			first.current,
@@ -439,7 +416,6 @@ describe('DerivedDataRefreshService', () => {
 
 		await service.recomputeAllLabels();
 
-		// The exchange debit names the holder, so it is labelled an exchange before own transfers would claim it.
 		expect(await labels(exchangeDebit, exchangeCredit, firstDebit, firstCredit, secondDebit, secondCredit)).toEqual(
 			[
 				exchangeLeg,

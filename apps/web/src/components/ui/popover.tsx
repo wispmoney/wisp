@@ -9,7 +9,6 @@ const PopoverTrigger = PopoverPrimitive.Trigger;
 
 const SURFACE = 'rounded-md border bg-popover text-popover-foreground shadow-md';
 
-/** A popover's box on its own, for a `bare` `PopoverContent` that holds several side by side. */
 const PopoverSurface = React.forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<'div'>>(
   ({className, ...props}, ref) => <div ref={ref} className={cn(SURFACE, className)} {...props} />,
 );
@@ -27,10 +26,6 @@ const CONTENT = {
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> & {
-    /**
-     * `fitted` and `bare` are as wide as what they hold. `fitted` leaves the padding to its `ScrollArea`; `bare` draws no
-     * box of its own, its `PopoverSurface`s do.
-     */
     variant?: keyof typeof CONTENT;
   }
 >(({className, align = 'center', sideOffset = 4, variant = 'surface', ...props}, ref) => (

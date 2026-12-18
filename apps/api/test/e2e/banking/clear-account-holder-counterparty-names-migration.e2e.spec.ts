@@ -60,7 +60,6 @@ describe('ClearAccountHolderCounterpartyNames migration', () => {
 		]);
 		const kept = [
 			...(await fixtures.createTransactions(bank, [
-				// For an own transfer the account holder is the real other party.
 				{...debit, counterpartyName: HOLDER, ownTransferEvidence: 'IBAN', displayDescription: HOLDER},
 				{
 					...debit,
@@ -72,7 +71,6 @@ describe('ClearAccountHolderCounterpartyNames migration', () => {
 				{...debit, counterpartyName: 'Example Holderson', description: 'Example payment'},
 				{...debit, counterpartyName: null, description: 'Example card payment'},
 			])),
-			// Another account's holder name is a payment to that person from this account.
 			await fixtures.createTransaction(otherBank, {
 				...debit,
 				counterpartyName: HOLDER,
@@ -80,7 +78,6 @@ describe('ClearAccountHolderCounterpartyNames migration', () => {
 			}),
 		];
 		const targets = [fee, salutation, topUp, copied];
-		// An owner decision on a series of rows the migration rewrites.
 		const hides = ds.getRepository(RecurringSeriesHide);
 		const hide = await hides.save({
 			accountId: owner.id,
@@ -149,7 +146,6 @@ describe('ClearAccountHolderCounterpartyNames migration', () => {
 					merchantKey: 'EXPENSE:example shop',
 				},
 			});
-			// Categories (the manual one included), amounts, dates and identity keys stay as they were.
 			expect(await otherColumns()).toEqual(before.other);
 			expect(await untouchedRows()).toEqual(before.untouched);
 			expect(await otherTables(ds, runner)).toEqual(before.tables);
@@ -171,10 +167,8 @@ describe('ClearAccountHolderCounterpartyNames migration', () => {
 	});
 });
 
-/** Row count and content hash of every other table: recurring decisions, merchants and categories stay as they are. */
 async function otherTables(ds: DataSource, runner: QueryRunner) {
 	const tables: Array<{tablename: string}> = await runner.query(
-		// Change notes record the writes to bank_transactions.
 		"SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('bank_transactions', 'bank_history_changes') ORDER BY tablename",
 	);
 	const states = [];

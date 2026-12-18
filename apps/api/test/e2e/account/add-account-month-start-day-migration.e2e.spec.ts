@@ -2,7 +2,7 @@ import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddAccountMonthStartDay20261218130000';
 
@@ -40,7 +40,7 @@ describe('AddAccountMonthStartDay migration', () => {
 		try {
 			const fromEntities = await schema();
 			expect(fromEntities).toHaveLength(2);
-			const fingerprintOthers = await tableFingerprinter(
+			const fingerprintOthers = await fingerprinterOverPreMigrationColumns(
 				runner,
 				['accounts', 'bank_connections', 'bank_accounts', 'bank_transactions'],
 				['monthStartDay'],
