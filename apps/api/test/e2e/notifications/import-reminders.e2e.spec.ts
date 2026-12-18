@@ -45,8 +45,8 @@ describe('Import reminders', () => {
 	afterAll(() => now.mockRestore());
 
 	/** An owner with two imported-files accounts, both imported on `IMPORTED_AT`. */
-	async function ownerWithTwoAccounts() {
-		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {timeZone: 'Europe/Amsterdam'});
+	async function ownerWithTwoAccounts(timeZone = 'Europe/Amsterdam') {
+		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {timeZone});
 		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2026-12-20', 'Example Bakery'));
 		await importFile(owner.agent, statement(OTHER_EXAMPLE_IBAN, '2026-12-21', 'Example Garage'));
 		await imports.update({accountId: owner.id}, {createdAt: IMPORTED_AT});
@@ -114,18 +114,6 @@ describe('Import reminders', () => {
 		});
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 28});
 		expect(await reminderOf(owner.agent, owner.second)).toMatchObject({day: null});
-		// With file import off, no job sends reminders.
-		const config = app.get(ConfigurationService);
-		const configured = config.get.bind(config);
-		const off = jest
-			.spyOn(config, 'get')
-			.mockImplementation((key) => (key === 'FILE_IMPORT_ENABLED' ? false : configured(key)));
-		try {
-			expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 28, nextEmailDate: null});
-		} finally {
-			off.mockRestore();
-		}
-
 		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: null}).expect(200);
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: null});
 	}, 30_000);
@@ -181,6 +169,35 @@ describe('Import reminders', () => {
 		expect(await runAt(at('2027-07-05'), email)).toHaveLength(4);
 		expect(await runAt(at('2027-08-05'), email)).toHaveLength(4);
 	}, 30_000);
+
+	it('names no next email day while file import, and with it the reminder job, is off', async () => {
+		const owner = await ownerWithTwoAccounts();
+		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 28}).expect(200);
+		const config = app.get(ConfigurationService);
+		const configured = config.get.bind(config);
+		const off = jest
+			.spyOn(config, 'get')
+			.mockImplementation((key) => (key === 'FILE_IMPORT_ENABLED' ? false : configured(key)));
+		try {
+			expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 28, nextEmailDate: null});
+		} finally {
+			off.mockRestore();
+		}
+	});
+
+	it('names the day of the next email by the last hourly run on a clock offset by half an hour', async () => {
+		await EmailUtils.clearEmails(MAILPIT_API_URL);
+		const owner = await ownerWithTwoAccounts('America/St_Johns');
+		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
+		// 23:20 on the owner's clock; the hourly job runs at 5 past each UTC hour, so that day's last run is at 23:35.
+		const lateImport = new Date('2027-01-23T02:50:00Z');
+		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-01-20', 'Example Market'), lateImport);
+		now.mockReturnValue(lateImport);
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({nextEmailDate: '2027-02-05'});
+
+		expect(await runAt(new Date('2027-02-06T02:05:00Z'), owner.credentials.email)).toHaveLength(0);
+		expect(await runAt(new Date('2027-02-06T03:05:00Z'), owner.credentials.email)).toHaveLength(1);
+	});
 
 	it('turns the reminder off from the link in its email, without logging in', async () => {
 		await EmailUtils.clearEmails(MAILPIT_API_URL);

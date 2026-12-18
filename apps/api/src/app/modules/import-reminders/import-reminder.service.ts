@@ -14,7 +14,7 @@ import {
 	IMPORT_REMINDER_SCHEDULER_ID,
 	SEND_IMPORT_REMINDERS_JOB,
 } from '@core/queue/queue.constants';
-import {dateInTimeZone, instantInTimeZone} from '@core/time/app-time-zone';
+import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
@@ -25,11 +25,11 @@ const IMPORT_REMINDER_NOT_FOUND = 'This reminder no longer exists.';
 const REMINDER_OFF_PATH = '/reminder-off';
 /** Reminders go out from this hour on the owner's clock, so none arrives at night. */
 const SEND_FROM_HOUR = 9;
-/** The hourly job runs at this minute past each hour. */
 const SEND_MINUTE = 5;
 /** A reminder day this soon after an import into the account sends nothing and counts nothing: the owner just did it. */
 const RECENT_IMPORT_DAYS = 14;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 
 type ReminderRow = {
@@ -77,6 +77,16 @@ function accountName(row: DueRow): string {
 }
 
 /**
+ * The last run on `date` on the owner's clock. The job runs at `SEND_MINUTE` past each UTC hour, so in a zone offset
+ * by part of an hour it is not at 23:05. Every zone's day has ended by noon UTC the next day.
+ */
+function lastRunOn(date: string, timeZone: string): number {
+	let run = Date.parse(`${date}T12:00:00Z`) + DAY_MS + SEND_MINUTE * 60 * 1000;
+	while (dateInTimeZone(new Date(run), timeZone) > date) run -= HOUR_MS;
+	return run;
+}
+
+/**
  * The first reminder day from today on the owner's clock on which `sendDue` emails: one with an hourly run still to come
  * after the recent-import pause ends, and not one it already emailed on. Days run from 1 to 28, so every month has one.
  */
@@ -95,8 +105,7 @@ function nextEmailDate(
 	const [year, month] = today.split('-').map(Number);
 	for (let offset = 0; ; offset++) {
 		const date = new Date(Date.UTC(year, month - 1 + offset, day)).toISOString().slice(0, 10);
-		const lastRun = instantInTimeZone(date, `23:${String(SEND_MINUTE).padStart(2, '0')}`, timeZone);
-		if ((date === today && sentToday) || lastRun.getTime() < firstSend) continue;
+		if ((date === today && sentToday) || lastRunOn(date, timeZone) < firstSend) continue;
 		return date;
 	}
 }

@@ -34,6 +34,7 @@ import {getApp, loginAgent} from '../../setup/e2e.setup';
 import {UUID_REGEX} from '../../types/regex.constants';
 import {createVerifiedAccount, expectValidationMessage, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 const TEST_WEB_BASE_URL = 'https://app.example.test';
 const TEST_SIBLING_ORIGIN = 'https://evil.example.test';
@@ -367,6 +368,51 @@ describe('AuthController - Change email', () => {
 			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
 			await expectAccountEmail(accountEmail);
 			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
+		});
+
+		it('answers a cancel sent while a confirmation is checking the link once the change is made', async () => {
+			const app = getApp();
+			const accounts = app.get(AccountService);
+			const account = await accounts.findByEmail(accountEmail);
+			let release!: () => void;
+			let entered!: () => void;
+			const enteredValidation = new Promise<void>((resolve) => {
+				entered = resolve;
+			});
+			const continueValidation = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			const emailExists = accounts.emailExists.bind(accounts);
+			const spy = jest.spyOn(accounts, 'emailExists').mockImplementationOnce(async (email) => {
+				const exists = await emailExists(email);
+				entered();
+				await continueValidation;
+				return exists;
+			});
+			try {
+				const confirming = app.get(EmailVerifierService).verifyEmailChange(account!, token, newEmailAddress);
+				await enteredValidation;
+				const cancelling = agent
+					.delete('/auth/change-email')
+					.set('Origin', webOrigin)
+					.then(({status}) => status);
+
+				expect(
+					await waitFor(
+						() => lockWaits(app.get(DataSource)),
+						(waiting) => waiting === 1,
+					),
+				).toBe(1);
+				release();
+				await confirming;
+				expect(await cancelling).toBe(204);
+				accountEmail = newEmailAddress;
+				await expectAccountEmail(newEmailAddress);
+				expect(await pendingChange(agent)).toBeNull();
+			} finally {
+				release();
+				spy.mockRestore();
+			}
 		});
 
 		it.each(REJECTED_ORIGINS)(

@@ -250,7 +250,7 @@ export class RecurringSeriesService {
 	private async readExpected(
 		owner: ReportingOwner,
 		{asOf, from, to}: RecurringExpectedQuery,
-		counted?: CountedMonth,
+		counted?: CountedThrough,
 	): Promise<RecurringExpectedPayments> {
 		const {detected, hidesBySeries, through} = await this.readCounted(owner.id, asOf, counted);
 		const series = detected
@@ -288,7 +288,7 @@ export class RecurringSeriesService {
 		};
 	}
 
-	private async readCounted(accountId: Account['id'], asOf: string, counted?: CountedMonth) {
+	private async readCounted(accountId: Account['id'], asOf: string, counted?: CountedThrough) {
 		const read = await this.readState(accountId);
 		const chosen = await this.paidLatestFrom(accountId, read.detected, counted?.bankAccountIds);
 		return {
@@ -301,7 +301,7 @@ export class RecurringSeriesService {
 	private async readLists(
 		owner: ReportingOwner,
 		asOf: string,
-		counted?: CountedMonth,
+		counted?: CountedThrough,
 	): Promise<RecurringSeriesLists> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
@@ -458,7 +458,7 @@ export class RecurringSeriesService {
 		return {...(await this.summarize(owner, asOf, counted)), scope: described};
 	}
 
-	private async summarize(owner: ReportingOwner, asOf: string, month?: CountedMonth): Promise<RecurringSummary> {
+	private async summarize(owner: ReportingOwner, asOf: string, month?: CountedThrough): Promise<RecurringSummary> {
 		const baseCurrency = totalsCurrency(owner);
 		const {expenses, income} = await this.readLists(owner, asOf, month);
 		const counted = ({hidden, status}: RecurringSeries) => !hidden && status === 'ACTIVE';
@@ -801,7 +801,7 @@ const NO_MONTHS = {thisMonth: null, nextMonth: null};
 type MonthPayment = {date: string; cents: bigint | null};
 type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[]};
 type PaidByMonth = {thisMonth: Map<string, MonthPayment[]>; nextMonth: Map<string, MonthPayment[]>};
-type CountedMonth = {bankAccountIds: Report['bankAccountIds']; through: string};
+type CountedThrough = {bankAccountIds: Report['bankAccountIds']; through: string};
 
 function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string, through: string): SeriesMonth {
 	return {

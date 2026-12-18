@@ -1478,6 +1478,11 @@ describe('RecurringSeries', () => {
 			expect(answer.payments.find(({series}) => series.name === 'Example Employer')?.series).toMatchObject({
 				direction: 'INCOME',
 			});
+			const year = await expected({...range, to: '2028-02-01'});
+			expect(year.payments.map(({date, series}) => [date, series.name])).toContainEqual([
+				'2028-01-31',
+				'Example Power',
+			]);
 		} finally {
 			await fixtures.connections.delete(fresh.connection.id);
 		}

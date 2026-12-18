@@ -48,7 +48,7 @@ export type ImportReminder = {
 	paused: boolean;
 	/**
 	 * `YYYY-MM-DD` on the owner's clock: the next reminder day its email can go out, today included until it has. A day
-	 * whose last send, just after 23:00, comes within 14 days of the newest import is passed over. Null while the
+	 * whose last hourly send comes within 14 days of the newest import is passed over. Null while the
 	 * reminder is off or stopped, or while file import is off.
 	 */
 	nextEmailDate: string | null;
