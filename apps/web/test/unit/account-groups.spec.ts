@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import type {BankAccount, BankConnection} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {groupAccounts} from '../../src/features/accounts/utils/account-groups';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';

@@ -1,9 +1,9 @@
-import {expect, test} from '@playwright/test';
 import {spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {expect, test} from 'vitest';
 
 const SCRIPT = new URL('../../scripts/check-entry-size.mjs', import.meta.url).pathname;
 
