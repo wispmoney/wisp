@@ -13,15 +13,15 @@ export async function settleTotalsCurrency<T>(
 	owner: ReportingOwner,
 	responseFromAmountsAlreadyRead: T,
 ): Promise<T> {
-	const response = responseFromAmountsAlreadyRead;
-	if (totalsCurrency(owner) === null || !namesCurrency(response)) return response;
+	if (totalsCurrency(owner) === null || !namesCurrency(responseFromAmountsAlreadyRead))
+		return responseFromAmountsAlreadyRead;
 	const [current] = await manager.query<Array<Pick<ReportingOwner, 'baseCurrency' | 'baseCurrencyRevision'>>>(
 		`SELECT "baseCurrency", "baseCurrencyRevision" FROM "accounts" WHERE "id" = $1`,
 		[owner.id],
 	);
 	const unchanged =
 		current?.baseCurrency === owner.baseCurrency && current.baseCurrencyRevision === owner.baseCurrencyRevision;
-	return unchanged ? response : (withoutCurrency(response) as T);
+	return unchanged ? responseFromAmountsAlreadyRead : (withoutCurrency(responseFromAmountsAlreadyRead) as T);
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
