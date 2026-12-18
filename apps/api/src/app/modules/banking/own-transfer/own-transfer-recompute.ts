@@ -13,10 +13,6 @@ export type OwnTransferRecomputeResult = {
 	changedIds: string[];
 };
 
-/**
- * Rows whose detection inputs (amount, currency, dates, status, type, exchange classification, counterparty IBAN or
- * name, description or override) changed since the last recompute. Without a scope the whole history is recomputed.
- */
 export type OwnTransferRecomputeScope = {transactionIds: readonly string[]};
 
 type AccountRow = Omit<OwnTransferAccount, 'bankGroup'> & {
@@ -38,12 +34,6 @@ const TRANSACTION_COLUMNS_SQL = `transaction."id", transaction."bankAccountId", 
 	transaction."ownTransferOverride" AS "override", transaction."ownTransferEvidence",
 	transaction."ownTransferCounterpartId"`;
 
-/**
- * Every row with the currency and amount of a changed row or of its stored counterpart (pairs are stored on both
- * legs). Legs pair only on the same currency and opposite amount, so these rows decide the changed rows, their
- * former counterparts and every pair that competes with them exactly as the whole history would. The amount index
- * finds them without reading the rest of the history.
- */
 const SCOPED_TRANSACTIONS_SQL = `WITH "changed" AS (
 		SELECT "id", "currency", "amount", "ownTransferCounterpartId"
 		FROM "bank_transactions"
@@ -62,29 +52,14 @@ const SCOPED_TRANSACTIONS_SQL = `WITH "changed" AS (
 		AND transaction."amount" IN ("amounts"."magnitude", -"amounts"."magnitude")
 		AND upper(transaction."currency") = "amounts"."currency"`;
 
-/** Serializes own-transfer writes for one owner until the surrounding transaction ends. */
 export async function lockOwnTransfers(executor: OwnTransferSqlExecutor, ownerId: string): Promise<void> {
 	await executor.query(`SELECT pg_advisory_xact_lock(hashtext('own-transfer:' || $1))`, [ownerId]);
 }
 
-/**
- * Recomputes own-transfer state for one owner. Must run inside a transaction: the advisory lock
- * serializes concurrent recomputes for the same owner and is released on commit or rollback.
- * Only rows whose evidence or counterpart changed are written.
- *
- * A scope limits the read to the rows that can pair with the changed ones. That gives the same result as the whole
- * history while the owner's accounts are unchanged; a change to them (a new account, holder name or currency) needs a
- * full recompute. An IBAN this fills in changes nothing outside the scope: a stored row naming it would have filled it
- * in when it was recomputed.
- */
 export async function recomputeOwnTransfers(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
 	scope?: OwnTransferRecomputeScope,
-	/**
-	 * Whether `bank_accounts.bankIdentity` exists yet. Only a migration that runs before it (`AddOwnTransferRecognition`)
-	 * says no; imported-files accounts, the only ones grouped by it, did not exist then either.
-	 */
 	{bankIdentityColumn = true}: {bankIdentityColumn?: boolean} = {},
 ): Promise<OwnTransferRecomputeResult> {
 	if (scope?.transactionIds.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
@@ -120,7 +95,6 @@ export async function recomputeOwnTransfers(
 		}
 		return [{id: transaction.id, evidence, counterpartId}];
 	});
-	// A stable row order keeps concurrent writers from locking the same rows in opposite orders.
 	changes.sort((first, second) => compareIds(first.id, second.id));
 
 	for (const batch of chunkArray(changes, BATCH_WRITE_CHUNK_SIZE)) {
@@ -140,10 +114,6 @@ export async function recomputeOwnTransfers(
 	return {accountIbansAdded, transactionsChanged: changes.length, changedIds: changes.map(({id}) => id)};
 }
 
-/**
- * Whether automatic recognition alone counts one of the owner's rows as an own transfer: the recompute's detection over
- * the rows that can pair with it, with the owner's decision on this row set aside. Null when the row is not the owner's.
- */
 export async function recognizesOwnTransfer(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
@@ -182,10 +152,6 @@ async function loadAccounts(
 	)) as AccountRow[];
 }
 
-/**
- * Fills a missing account IBAN when a counterparty IBAN seen in the owner's own ledger reproduces the
- * provider's account identification hash exactly. Never overwrites a stored IBAN.
- */
 async function addVerifiedAccountIbans(
 	executor: OwnTransferSqlExecutor,
 	accounts: AccountRow[],

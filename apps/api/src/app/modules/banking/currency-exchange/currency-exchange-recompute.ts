@@ -39,9 +39,7 @@ type LegRow = {
 
 export type CurrencyExchangeRecomputeResult = {
 	transactionsChanged: number;
-	/** Rows that became or stopped being exchanges; own-transfer detection reads that classification. */
 	reclassifiedIds: string[];
-	/** Rows that stopped being exchanges and went back to categorization; enqueue them after the commit. */
 	requeuedIds: string[];
 };
 
@@ -51,23 +49,13 @@ const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
 	JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
 	WHERE connection."accountId" = $1`;
 
-/**
- * Must run inside a transaction: the advisory lock serializes concurrent recomputes for the same owner and is released
- * on commit or rollback. A row that becomes an exchange leaves categorization unless its category is manual; one that
- * stops being an exchange goes back to the model.
- */
 export async function recomputeCurrencyExchanges(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
-	/**
-	 * Whether `bank_accounts.bankIdentity` exists yet. Only a migration that runs before it (`AddCurrencyExchangePairing`)
-	 * says no; imported-files accounts, the only ones grouped by it, did not exist then either.
-	 */
 	{bankIdentityColumn = true}: {bankIdentityColumn?: boolean} = {},
 ): Promise<CurrencyExchangeRecomputeResult> {
 	await executor.query(`SELECT pg_advisory_xact_lock(hashtext('currency-exchange:' || $1))`, [ownerId]);
 
-	// The text and code conditions only narrow the read; detectCurrencyExchangeMarker decides exactly.
 	const rows = (await executor.query(
 		`SELECT transaction."id", account."bankConnectionId" AS "connectionId", connection."provider",
 			${bankIdentityColumn ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}, transaction."bankAccountId",
@@ -88,7 +76,6 @@ export async function recomputeCurrencyExchanges(
 					transaction."bankTransactionDescription") ~* 'spot|exchange')`,
 		[ownerId],
 	)) as LegRow[];
-	// A stable row order keeps concurrent writers from locking the same rows in opposite orders.
 	rows.sort((first, second) => compareIds(first.id, second.id));
 
 	const candidates = rows.flatMap((row): Array<CurrencyExchangeCandidate & LegRow> => {
@@ -165,7 +152,7 @@ export async function recomputeCurrencyExchanges(
 	}
 
 	// Single-table updates keep every guard on the target row, so Postgres re-checks them when a concurrent write
-	// (for example a manual category) commits first.
+	// commits first.
 	for (const ids of chunkArray(becameExchange, BATCH_WRITE_CHUNK_SIZE)) {
 		await executor.query(
 			`UPDATE "bank_transactions" SET ${categoryResetSql('NOT_APPLICABLE')}

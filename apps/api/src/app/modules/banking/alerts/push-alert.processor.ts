@@ -11,17 +11,13 @@ import {BankConnectionAlertService} from './bank-connection-alert.service';
 import type {BankConnectionAlert} from './bank-connection-alerts';
 
 const TITLE = 'Wisp';
-/** What each alert says. Vague on purpose: a notification can be read on a locked screen without opening Wisp. */
+// A notification can be read on a locked screen without opening Wisp.
 const BODIES: Record<BankConnectionAlert, string> = {
 	CONSENT_EXPIRING: 'A bank needs reconnecting soon',
 	CONSENT_FINAL: 'Last day to reconnect a bank',
 	SYNC_BROKEN: 'A bank has stopped syncing',
 };
 
-/**
- * An alert waits until morning when raised at night, so it is checked again first: one that no longer applies (a
- * reauthorized or synced bank) is dropped.
- */
 @Processor(PUSH_NOTIFICATION_QUEUE)
 export class PushAlertProcessor extends WorkerHost {
 	constructor(

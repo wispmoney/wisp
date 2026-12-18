@@ -2,7 +2,6 @@ import {createHash} from 'node:crypto';
 
 import {isValidIban, normalizeIban, parseSepaDescriptionIban, verifyIbanAgainstIdentificationHash} from './iban';
 
-// Published example IBANs (ISO 13616 / bank documentation), not real accounts.
 const EXAMPLE_NL_IBAN = 'NL91ABNA0417164300';
 const EXAMPLE_GB_IBAN = 'GB82WEST12345698765432';
 const EXAMPLE_DE_IBAN = 'DE89370400440532013000';

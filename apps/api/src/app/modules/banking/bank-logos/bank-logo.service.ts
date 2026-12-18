@@ -35,7 +35,6 @@ export class BankLogoService {
 	async getMetadata(country: string, name: string): Promise<BankLogo> {
 		if (!/^[A-Z]{2}$/.test(country) || !name || name.length > 512) throw missing();
 		try {
-			// Only the provider catalog's URLs are fetch sources; a request cannot supply a fetch target.
 			const banks = await this.getCatalog(country);
 			const source = banks.find(
 				(bank) => bank.country === country && bank.name === name && bank.logoUrl,
@@ -60,7 +59,6 @@ export class BankLogoService {
 		return bytes;
 	}
 
-	/** One catalog read per country at a time, so a picker mounting many logos does not repeat it. */
 	private async getCatalog(country: string): Promise<EnableBankingAspsp[]> {
 		const known = this.catalogues.get(country);
 		if (known) return known;
@@ -90,7 +88,6 @@ export class BankLogoService {
 		const previous = await this.redis.get(sourceKey);
 		const cached = previous && (await this.redis.getBuffer(PREFIX + previous));
 		if (cached) return previous;
-		// Bound fetches and image decoding when a picker mounts many banks at once.
 		if (this.active >= 4) await new Promise<void>((resolve) => this.waiting.push(resolve));
 		this.active++;
 		try {
