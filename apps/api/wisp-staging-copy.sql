@@ -74,6 +74,9 @@ BEGIN
                 AND EXISTS (SELECT 1 FROM bank_transactions x JOIN bank_accounts a ON a."id" = x."bankAccountId"
                     JOIN bank_connections c ON c."id" = a."bankConnectionId"
                     WHERE x."id" = t."transactionId" AND c."accountId" = $1)'),
+        ('bank_account_join_undos', 'owned', 't."accountId" = $1'),
+        ('bank_account_join_undo_rows', 'owned',
+            'EXISTS (SELECT 1 FROM bank_account_join_undos u WHERE u."id" = t."undoId" AND u."accountId" = $1)'),
         -- Written by triggers on bank_transactions, so it is cut after them.
         ('bank_history_changes', 'owned', 't."accountId" = $1'),
         ('merchant_logos', 'shared', 'EXISTS (SELECT 1 FROM merchants m WHERE m."logoId" = t."id")'),

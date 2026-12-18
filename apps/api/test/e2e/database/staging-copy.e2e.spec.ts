@@ -293,6 +293,14 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		undoId,
 		transactionId,
 	]);
+	const joinUndoId = await one(
+		`INSERT INTO "bank_account_join_undos" ("accountId", "importedBankAccountId", "syncedBankAccountId") VALUES ($1, $2, $3) RETURNING "id"`,
+		[accountId, importedBankAccountId, bankAccountId],
+	);
+	await dataSource.query(
+		`INSERT INTO "bank_account_join_undo_rows" ("undoId", "transactionId", "before", "tagIds") VALUES ($1, $2, '{}', '{}')`,
+		[joinUndoId, transactionId],
+	);
 	await dataSource.query(
 		`INSERT INTO "data_exports" ("accountId", "status", "content", "expiresAt") VALUES ($1, 'ready', '\\x00', now())`,
 		[accountId],
