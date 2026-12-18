@@ -22,7 +22,7 @@ export const APP_ORIGIN_HEADERS = {Origin: new URL(env.VITE_APP_URL).origin};
 
 export type TestAccount = {name: string; email: string; password: string};
 
-export async function createVerifiedAccount(request: APIRequestContext): Promise<TestAccount> {
+export async function createUnverifiedAccount(request: APIRequestContext): Promise<TestAccount> {
   const account = {
     name: '',
     email: faker.internet.email().toLowerCase(),
@@ -33,7 +33,11 @@ export async function createVerifiedAccount(request: APIRequestContext): Promise
     headers: APP_ORIGIN_HEADERS,
   });
   expect(signup.status()).toBe(202);
+  return account;
+}
 
+export async function createVerifiedAccount(request: APIRequestContext): Promise<TestAccount> {
+  const account = await createUnverifiedAccount(request);
   const code = await EmailUtils.getVerificationCode(account.email);
   const verify = await request.post(`${API_URL}/auth/signup/verify`, {
     data: {email: account.email, code, password: account.password} satisfies EmailVerifyRequest,
@@ -44,9 +48,18 @@ export async function createVerifiedAccount(request: APIRequestContext): Promise
   return account;
 }
 
+async function logIn(request: APIRequestContext, account: TestAccount) {
+  const login = await request.post(`${API_URL}/auth/login`, {
+    data: {email: account.email, password: account.password},
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(login.status()).toBe(200);
+}
+
 type Fixtures = {
   defaultApi: void;
   freshAccount: TestAccount;
+  unverifiedAccount: TestAccount;
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 };
 
@@ -91,11 +104,7 @@ export const test = base.extend<Fixtures>({
   ],
   freshAccount: async ({page}, provide) => {
     const account = await createVerifiedAccount(page.request);
-    const login = await page.request.post(`${API_URL}/auth/login`, {
-      data: {email: account.email, password: account.password},
-      headers: APP_ORIGIN_HEADERS,
-    });
-    expect(login.status()).toBe(200);
+    await logIn(page.request, account);
     const name = faker.person.fullName();
     const named = await page.request.patch(`${API_URL}/accounts/me`, {
       data: {name},
@@ -103,6 +112,11 @@ export const test = base.extend<Fixtures>({
     });
     expect(named.status()).toBe(200);
     await provide({...account, name});
+  },
+  unverifiedAccount: async ({page}, provide) => {
+    const account = await createUnverifiedAccount(page.request);
+    await logIn(page.request, account);
+    await provide(account);
   },
   bankData: async ({page, freshAccount: _account}, provide) => {
     await provide(async (data) => {
