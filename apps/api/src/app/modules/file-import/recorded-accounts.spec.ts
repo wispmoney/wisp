@@ -36,12 +36,10 @@ describe('recordedAccounts', () => {
 		).toEqual({
 			bankAccountIds: ['file-a', 'synced-b', 'file-c'],
 			createdBankAccountIds: ['file-a'],
-			// A synced account takes its balance from bank sync, never from a file.
 			closingBalances: [
 				{bankAccountId: 'file-a', date: '2026-03-31', amount: '25.50'},
 				{bankAccountId: 'file-c', date: '2026-03-31', amount: '1.00'},
 			],
-			// Each account's own newest booking; one without any has none.
 			accountLastDays: [
 				{bankAccountId: 'file-a', date: '2026-03-30'},
 				{bankAccountId: 'synced-b', date: '2026-03-09'},

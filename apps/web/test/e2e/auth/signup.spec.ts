@@ -22,7 +22,6 @@ test.describe('Signup', () => {
       homePage,
       loginPage,
     }) => {
-      // Two sign-ups and a confirmation each hash a password on the API, three of the slowest steps in any flow.
       test.slow();
       await page.goto('/accounts?ref=example-newsletter');
       await expect(page).toHaveURL(/\/login\?ref=example-newsletter$/);
@@ -76,7 +75,6 @@ test.describe('Signup', () => {
       await verifyEmailPage.expectToBeOnPage();
       const message = await EmailUtils.findEmailByRecipient(email);
       const verificationLink = EmailUtils.extractOnboardingVerifyEmailLink(message?.Text);
-      // Opening the link loads the app afresh, as another tab or browser would, so it asks for the password.
       await page.goto(verificationLink);
       await verifyEmailPage.expectToBeOnPage();
       await expectAccessible(page);

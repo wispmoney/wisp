@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import type {BankAccount, BankConnection} from '@wisp/contracts';
 
@@ -27,7 +26,6 @@ const files: BankConnection = {
   bankAccounts: [
     imported('00000000-0000-4000-8000-0000000000f2', 'Example Bank'),
     imported('00000000-0000-4000-8000-0000000000f3', null),
-    // The same bank written another way still meets the synced one.
     imported(
       '00000000-0000-4000-8000-0000000000f4',
       ` ${MOCK_CONNECTION.aspspName.toUpperCase()} `,
@@ -57,7 +55,6 @@ test('accounts group by bank: imported ones join a synced bank of their name, ot
     [f2, f5],
     [f3],
   ]);
-  // A bank's subtotal needs one currency.
   expect(result.groups.map(({total}) => total)).toEqual([
     {amount: 1022.6, currency: 'EUR'},
     null,
@@ -124,7 +121,6 @@ test('balances in one currency add up in it; mixed currencies only in the report
       {currency: 'USD', currentBalanceAmount: '50.00', currentBalanceInBaseCurrency: '46.00'},
     ]),
   ).toEqual({amount: 146, currency: 'EUR'});
-  // A balance without a conversion leaves the total unknown, except a zero, which needs none.
   expect(
     inCurrencies('EUR', [
       {currency: 'EUR'},
@@ -137,7 +133,6 @@ test('balances in one currency add up in it; mixed currencies only in the report
       {currency: 'USD', currentBalanceAmount: '0.00', currentBalanceInBaseCurrency: null},
     ]),
   ).toEqual({amount: 10, currency: 'EUR'});
-  // Accounts with no balance are left out; with none known there is no total.
   expect(
     inCurrencies('EUR', [
       {currentBalanceAmount: '10.00'},

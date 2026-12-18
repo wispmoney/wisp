@@ -83,7 +83,6 @@ test.describe('Login', () => {
       await loginTab.goto('/login');
       await expect(new LoginPage(loginTab).emailInput).toBeVisible();
       await loginTab.close();
-      // Any other page's code is left unanswered, so it never arrives.
       await page.route('**/*.js', async (route) => {
         if (loginScripts.has(route.request().url())) await route.continue();
       });

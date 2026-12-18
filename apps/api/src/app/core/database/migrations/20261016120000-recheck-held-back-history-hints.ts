@@ -1,13 +1,5 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/**
- * The first recheck of rows filled from manual history (RecheckHistoryFilledCategories20261015200000) asked the model to
- * hold back whenever a row's amount differed from the owner's examples, so purchases from specialised businesses the
- * owner had already categorised went to NEEDS_REVIEW. This sends exactly those rows back to the model with the
- * narrower instruction: rows the v7 prompt answered NEEDS_REVIEW during that recheck, for a merchant the owner has
- * manual choices for. Their category stays until the model replaces it. The SQL is a frozen copy of the markers at
- * the time of writing.
- */
 export class RecheckHeldBackHistoryHints20261016120000 implements MigrationInterface {
 	name = 'RecheckHeldBackHistoryHints20261016120000';
 
@@ -39,7 +31,5 @@ export class RecheckHeldBackHistoryHints20261016120000 implements MigrationInter
 		);
 	}
 
-	public async down(): Promise<void> {
-		// The rows keep their category until the model replaces it; there is nothing to restore.
-	}
+	public async down(): Promise<void> {}
 }

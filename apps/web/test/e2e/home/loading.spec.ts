@@ -13,7 +13,6 @@ import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
-// Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
 /** Layout shifts as the browser reports them, with the elements that moved. Chromium only. */
@@ -65,7 +64,6 @@ async function recordShifts(page: Page) {
   });
 }
 
-/** When each of Home's answers arrives after it is asked for, in the order a real load tends to finish. */
 const STAGGER: [string, number][] = [
   ['**/bank-connections', 150],
   ['**/bank-transactions/spending-pace?**', 400],
@@ -90,7 +88,6 @@ async function staggerHome(page: Page, held: Promise<void> = Promise.resolve()) 
     });
 }
 
-/** A Home with logos on its bills, so their images load last. */
 async function mockLoadingHome(page: Page, reviewCounts = HOME_REVIEW_COUNTS) {
   await mockSyntheticHome(page, {reviewCounts});
   await mockPayeeLogo(page);
@@ -125,9 +122,7 @@ for (const width of [1440, 390]) {
     test.setTimeout(20_000);
     await page.setViewportSize({width, height: width > 500 ? 900 : 844});
     await recordShifts(page);
-    // The figures saved for offline use would fill Home at once; a visit after they expire loads everything again.
     await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
-    // On a phone the waiting row takes more lines than the others.
     await mockLoadingHome(page, {
       ...HOME_REVIEW_COUNTS,
       waiting: 1240,

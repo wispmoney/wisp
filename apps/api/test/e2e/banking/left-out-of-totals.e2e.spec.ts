@@ -25,10 +25,6 @@ describe('Leave out of totals', () => {
 		fixtures = new BankingFixtures(app);
 	});
 
-	/**
-	 * An owner with a monthly Example Gym payment from March to August, and in August an Example Shop payment, an
-	 * Example Market payment and a salary; and a second owner with a row of their own.
-	 */
 	async function seed() {
 		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update(
@@ -141,7 +137,6 @@ describe('Leave out of totals', () => {
 		expect(response.body).toMatchObject({id: augustGym.id, leftOutOfTotals: true});
 		const after = await reads(agent);
 		expect(after.totals).toMatchObject({spending: '70.00', income: '2000.00', count: 5});
-		// Its day keeps a header in the list, with nothing counted.
 		expect(after.dayTotals).toMatchObject({
 			days: expect.arrayContaining([{date: '2026-08-05', spending: '0.00', income: '0.00', net: '0.00'}]),
 		});
@@ -170,14 +165,11 @@ describe('Leave out of totals', () => {
 			);
 		expect(gymGroup(before.merchants)).toMatchObject({spent: '180.00'});
 		expect(gymGroup(after.merchants)).toMatchObject({spent: '150.00'});
-		// Recurring detection no longer sees the payment; the earlier ones still make the series.
 		expect(await recurringOf(agent, augustGym.id)).toBeNull();
 		const series = (await recurringOf(agent, gym.at(-2)!.id)) as {payments: Array<{id: string}>};
 		expect(series.payments.map(({id}) => id)).toEqual([gym[4].id, gym[3].id, gym[2].id]);
-		// The money did move.
 		expect(after.balanceTrend).toEqual(before.balanceTrend);
 
-		// The AI assistant reads the same totals.
 		const mcp = await mcpReads(owner.owner);
 		expect(mcp).toEqual({
 			totals: after.totals,
@@ -189,7 +181,6 @@ describe('Leave out of totals', () => {
 			recurring: after.recurring,
 		});
 
-		// The row stays in the list, marked, and the list can show only rows left out.
 		const august = await listed(agent, AUGUST);
 		expect(august.map(({id}) => id)).toContain(augustGym.id);
 		expect(august.find(({id}) => id === augustGym.id)).toMatchObject({leftOutOfTotals: true});
@@ -231,9 +222,7 @@ describe('Leave out of totals', () => {
 
 		expect(picked.body).toEqual({updated: 3, undoId: expect.any(String)});
 		expect(await totals()).toMatchObject({spending: '30.00', income: '2000.00'});
-		// An own transfer left out leaves the money moved between accounts too.
 		expect(await ownTransfers()).toBe('0.00');
-		// Rows already left out are not written again.
 		await agent
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({transactionIds: [shop.id, market.id, transfer.id], leftOutOfTotals: true})
@@ -275,7 +264,6 @@ describe('Leave out of totals', () => {
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({filter: {search: 'Example Shop'}, leftOutOfTotals: true})
 			.expect(404);
-		// A selection is the ids or the filter, never both, and the choice is a yes or no.
 		await owner.agent
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({transactionIds: [shop.id], filter: {search: 'Example Shop'}, leftOutOfTotals: true})

@@ -52,7 +52,6 @@ describe('AccountHistoryWriterService', () => {
 
 	afterEach(() => jest.restoreAllMocks());
 
-	/** Records a fetch of one row of the account inside the write the writer opened. */
 	const writeRow = (
 		write: AccountHistoryWrite,
 		account: BankAccount,
@@ -113,7 +112,6 @@ describe('AccountHistoryWriterService', () => {
 		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const leases = app.get(BankingConnectionLockService);
 		const sync = await leases.acquire(connection.id);
-		// The write says when it asks for the lease the sync holds.
 		const acquire = leases.acquire.bind(leases);
 		let leaseAsked!: () => void;
 		const writeAsks = new Promise<void>((resolve) => (leaseAsked = resolve));
@@ -185,7 +183,6 @@ describe('AccountHistoryWriterService', () => {
 
 		let fileLocked!: () => void;
 		const holdsFileConnection = new Promise<void>((resolve) => (fileLocked = resolve));
-		// Locks the bank connection after the imported-files one, as removing an import recorded under the bank does.
 		const write = writer.write(owner.id, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
 			expect(fileConnection).not.toBeNull();
 			fileLocked();
@@ -212,7 +209,6 @@ describe('AccountHistoryWriterService', () => {
 	it("commits an owner's first write creating the imported-files connection and a removal that keeps the bank accounts", async () => {
 		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		jest.spyOn(app.get(EnableBankingClient), 'deleteSession').mockResolvedValue(undefined);
-		// The removal stops once it holds its locks, until the write is under way.
 		const balances = app.get(FileAccountBalanceService);
 		const findAnchored = balances.findAnchoredByConnection.bind(balances);
 		let removalLocked!: () => void;
@@ -260,7 +256,6 @@ describe('AccountHistoryWriterService', () => {
 			complete?: boolean;
 		};
 
-		/** Records one fetch of the account as a sync run does, reading the account as the run found it. */
 		async function recordFetch(
 			owner: Account,
 			connection: BankConnection,
@@ -288,7 +283,6 @@ describe('AccountHistoryWriterService', () => {
 			status: 'BOOK',
 			...fields,
 		});
-		/** A pending card payment as the client reads it: both missing dates filled from the transaction date. */
 		const pending = (entryReference: string, amount: string, onDay: string) =>
 			booked({
 				entryReference,
@@ -323,7 +317,6 @@ describe('AccountHistoryWriterService', () => {
 
 			const first = await recordFetch(owner, connection, bankAccount.id, {
 				dateFrom: day(12),
-				// Two identical rows without a reference are two payments.
 				transactions: [pending('CARD-1', '20.00', day(3)), pending('CARD-2', '7.50', day(2)), shop, shop],
 			});
 			const stored = await rowsOf(bankAccount.id);
@@ -347,7 +340,6 @@ describe('AccountHistoryWriterService', () => {
 			const second = await recordFetch(owner, connection, bankAccount.id, {
 				dateFrom: day(12),
 				transactions: [
-					// Booking changes the dates, never what the payment was for.
 					{
 						...pending('CARD-1', '20.00', day(3)),
 						status: 'BOOK',
@@ -451,7 +443,6 @@ describe('AccountHistoryWriterService', () => {
 				transactions: [stillPending],
 			});
 
-			// Final through the day before the oldest pending row left after the removal: 13 days ago.
 			const remaining = (await rowsOf(bankAccount.id)).map(({id}) => id);
 			expect(remaining).toEqual(expect.arrayContaining([afterPending.id]));
 			expect(remaining).not.toContain(farBack.id);
@@ -532,7 +523,6 @@ describe('AccountHistoryWriterService', () => {
 				'USD-2': unconverted,
 			});
 
-			// As the conversion job leaves them.
 			for (const [entryReference, amount] of [
 				['USD-1', '-18.00'],
 				['USD-2', '-27.00'],
@@ -543,7 +533,6 @@ describe('AccountHistoryWriterService', () => {
 				dateFrom: day(12),
 				transactions: [
 					onDay({entryReference: 'EUR-1', amount: '12.34'}),
-					// Booking moved its dates, so the converted amount is stale.
 					{
 						...pending('USD-1', '20.00', day(3)),
 						currency: 'USD',
@@ -551,7 +540,6 @@ describe('AccountHistoryWriterService', () => {
 						bookingDate: day(1),
 						bookingDateFilled: false,
 					},
-					// A new description converts the same.
 					onDay({entryReference: 'USD-2', currency: 'USD', amount: '30.00', description: 'Example Shop'}),
 				],
 			});
@@ -632,7 +620,6 @@ describe('AccountHistoryWriterService', () => {
 					amountInBaseCurrency: '-5.00',
 					baseAmountMethod: 'SAME',
 				}),
-				// Another currency waits for the conversion.
 				expect.objectContaining({
 					id: added.result.ids[1],
 					entryReference: 'FILE-2',
@@ -656,7 +643,6 @@ describe('AccountHistoryWriterService', () => {
 			const fileAccount = await fixtures.createBankAccount(fileConnection, {currency: 'EUR'});
 			const record = await saveImport(owner, fileConnection.id, fileAccount.id);
 
-			// The change holds the reporting-currency lock, then locks the owner's row once the write waits.
 			let commitChange!: () => void;
 			const changeHolds = new Promise<void>((resolve) => (commitChange = resolve));
 			let changeStarted!: () => void;

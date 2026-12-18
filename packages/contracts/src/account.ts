@@ -18,14 +18,9 @@ export type Account = {
 	passwordChangedAt: string | null;
 	/** Whether the account may open the operator stats page, once its session passed two-factor authentication. */
 	isOperator: boolean;
-	/**
-	 * Whether new transactions go to the AI provider to be categorized. Off, they get only the own-transfer and
-	 * exchange rules and the owner's own picks, and stay uncategorized.
-	 */
+	/** Whether new transactions go to the AI provider to be categorized. */
 	aiCategorizationEnabled: boolean;
-	/**
-	 * Whether Home asks the owner to set an import reminder. Accounts made before reminders existed are never asked.
-	 */
+	/** Whether Home asks the owner to set an import reminder. */
 	importReminderStep: boolean;
 	/**
 	 * The day of the month the owner's months start on, 1 to 31: a month starts on it, or on the last day of a month too

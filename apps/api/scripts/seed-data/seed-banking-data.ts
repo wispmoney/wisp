@@ -15,7 +15,6 @@ const SEEDED_BANK_ACCOUNT_ID = '00000000-0000-4000-8000-000000000002';
 const SEEDED_SYNC_RUN_ID = '00000000-0000-4000-8000-000000000003';
 const SEEDED_BALANCE_IDS = ['00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000005'] as const;
 
-/** Seeds one authorized connection with an account, a sync run, balances, and transactions for the given account. */
 export async function seedBankingData(
 	app: INestApplicationContext,
 	{accountEmail = VERIFIED_ACCOUNT_EMAIL}: {accountEmail?: string} = {},
@@ -74,7 +73,6 @@ export async function seedBankingData(
 		},
 	]);
 	await fixtures.createTransactions(bankAccount, createSeedTransactions());
-	// The rows are all EUR, the owner's reporting currency: each is its own converted amount, as a sync stores it.
 	await app.get(DataSource).transaction(async (manager) => {
 		await lockReportingCurrencyForAmountWrites(manager, account.id);
 		await copySameCurrencyAmounts(manager, account.id, bankAccount.id);

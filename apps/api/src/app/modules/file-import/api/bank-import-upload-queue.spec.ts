@@ -14,7 +14,6 @@ function track(queue: BankImportUploadQueue, signal = new AbortController().sign
 	return Object.assign(state, {promise});
 }
 
-/** Lets settled promises run their callbacks; microtasks only, so it works under fake timers too. */
 async function flush() {
 	for (let turn = 0; turn < 5; turn++) await Promise.resolve();
 }
@@ -36,7 +35,6 @@ describe('BankImportUploadQueue', () => {
 		await flush();
 		expect([third.settled, fourth.settled]).toEqual([true, false]);
 
-		// A slot released twice is given back once: the fourth upload still waits for a real release.
 		second.release!();
 		await flush();
 		expect(fourth.settled).toBe(false);
@@ -47,7 +45,6 @@ describe('BankImportUploadQueue', () => {
 		third.release!();
 		fourth.release!();
 
-		// With every slot back, the next two start at once.
 		const again = [track(queue), track(queue), track(queue)];
 		await flush();
 		expect(again.map(({settled}) => settled)).toEqual([true, true, false]);
@@ -67,13 +64,11 @@ describe('BankImportUploadQueue', () => {
 		leaving.abort();
 		await flush();
 		expect(gone.error).toEqual(new UploadWaitEnded('aborted'));
-		// The two holders still hold both slots.
 		expect(next.settled).toBe(false);
 
 		holders[0].release!();
 		await flush();
 		expect(next.release).toBeDefined();
-		// An abort after the slot was granted changes nothing.
 		const late = new AbortController();
 		holders[1].release!();
 		const after = track(queue, late.signal);

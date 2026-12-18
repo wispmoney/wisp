@@ -37,16 +37,13 @@ type AiAllowancesE2e = Record<'free' | 'subscriber', {max: number; dailyRefill: 
 type AiFreePoolE2e = {usd: number; historyStopUsd: number; newestRows: number};
 type BraveSearchesE2e = Record<'free' | 'subscriber', number>;
 
-/** The web app's error tracking address the API hands out when error tracking is on; nothing is sent to it. */
 export const WEB_ERROR_TRACKING_E2E_DSN = 'https://e2e0web0key@errors.example.test/2';
-/** The image revision error tracking tags events with. */
 export const IMAGE_REVISION_E2E = '0123456789abcdef0123456789abcdef01234567';
 
 export function enableAiCategorizationE2e(): void {
 	aiCategorizationEnabled = true;
 }
 
-/** Categorizes with a model that has a list price, so usage records carry a cost; others use `test-model`. */
 export function useAiCategorizationModelE2e(model: string): void {
 	aiCategorizationModel = model;
 }
@@ -63,54 +60,44 @@ export function enableFileImportE2e(): void {
 	fileImportEnabled = true;
 }
 
-/** File import with its column mapper; specs replace `LayoutMapper.mapLayout`, so no model is called. */
 export function enableFileImportMapperE2e(): void {
 	fileImportEnabled = true;
 	fileImportMapperEnabled = true;
 }
 
-/** New accounts get no bank sync and import files, as in production; test stacks otherwise give it to them. */
 export function startNewAccountsFileFirstE2e(): void {
 	bankSyncDefault = false;
 	fileImportEnabled = true;
 }
 
-/** Gives the app an operator address, so operator alerts reach Mailpit. */
 export function enableOperatorAlertsE2e(): void {
 	operatorAlertsEnabled = true;
 }
 
-/** Gives the app a configured sender and Reply-To address, as production has; without it the code default sender is used. */
 export function configureEmailSenderE2e(): void {
 	emailSenderConfigured = true;
 }
 
-/** Keeps production's per-address sign-up limits; other specs sign up many times from the one test address. */
 export function limitSignUpsPerIpE2e(): void {
 	productionSignUpLimits = true;
 }
 
-/** Gives the app throwaway VAPID keys; specs replace `WebPushSender.send`, so no push service is contacted. */
 export function enableWebPushE2e(): void {
 	webPushEnabled = true;
 }
 
-/** Sends the API's errors to a local receiver, read with `receivedErrors()`, and gives the web app an address. */
 export function enableErrorTrackingE2e(): void {
 	errorTrackingEnabled = true;
 }
 
-/** Small AI allowances, so a spec can import past them; others keep the production sizes. */
 export function limitAiAllowancesE2e(allowances: AiAllowancesE2e): void {
 	aiAllowances = allowances;
 }
 
-/** A small free pool, so a spec can use it up with seeded usage records; others keep the production sizes. */
 export function limitAiFreePoolE2e(pool: AiFreePoolE2e): void {
 	aiFreePool = pool;
 }
 
-/** Small monthly search budgets, so a spec can search past them; others keep the production budgets. */
 export function limitBraveSearchesE2e(budgets: BraveSearchesE2e): void {
 	braveSearches = budgets;
 }
@@ -186,14 +173,12 @@ beforeAll(async () => {
 		delete process.env.IMAGE_REVISION;
 	}
 
-	// Merchant logos and the column mapper call the same model API, so they need a key; their specs replace the call.
 	if (aiCategorizationEnabled || merchantLogosEnabled || fileImportMapperEnabled) {
 		process.env.AI_CATEGORIZATION_MODEL = aiCategorizationModel;
 		process.env.ANTHROPIC_API_KEY = 'test-only-placeholder';
 	} else {
 		delete process.env.ANTHROPIC_API_KEY;
 	}
-	// Specs that search replace `BraveWebSearchClient.prototype.search`, so no search API is called.
 	if (aiCategorizationWebSearchEnabled) process.env.BRAVE_SEARCH_API_KEY = 'test-only-placeholder';
 	else delete process.env.BRAVE_SEARCH_API_KEY;
 
@@ -224,12 +209,10 @@ export function getApp() {
 	return app;
 }
 
-/** The web app's origin, which the API requires on every signed-in change. */
 export function webOrigin(): string {
 	return new URL(app.get(ConfigurationService).get('WEB_BASE_URL')).origin;
 }
 
-/** A signed-in agent that sends the web app's Origin, as the browser does; `.unset('Origin')` on a request drops it. */
 export async function loginAgent(httpServer: Server, email: string, password: string): Promise<TestAgent> {
 	const agent = request.agent(httpServer).set('Origin', webOrigin());
 	await agent.post('/auth/login').send({email, password}).expect(200);

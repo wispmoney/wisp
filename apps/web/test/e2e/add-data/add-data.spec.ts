@@ -23,7 +23,6 @@ const STATEMENT = [
   '</Stmt></BkToCstmrStmt></Document>',
 ].join('');
 
-/** Opens `path` and waits for the import list, which says file import is on and so turns the page drop on. */
 async function openWithImportOn(page: Page, path: string) {
   const importList = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/bank-imports' && response.ok(),
@@ -56,7 +55,6 @@ test.describe('Add data', () => {
     await page.setViewportSize({width: 1440, height: 900});
     await openWithImportOn(page, '/transactions');
     await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
-    // The sheet loads on first use. Held back, the drop lands before it has arrived and waits for it.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     let sheetAsked = false;
@@ -71,7 +69,6 @@ test.describe('Add data', () => {
       await dropOnPage(page, {name: 'example-statement.xml', content: STATEMENT});
       await expect.poll(() => sheetAsked).toBe(true);
       await expect(sheet).toHaveCount(0);
-      // Asking for Add data while the drop waits keeps the dropped file.
       await page.getByRole('button', {name: 'Add data'}).click();
     } finally {
       release();
@@ -89,7 +86,6 @@ test.describe('Add data', () => {
     await page.getByRole('link', {name: 'Accounts'}).click();
     const row = page.getByTestId(/^account-row-/);
     await expect(row).toHaveCount(1);
-    // The statement runs to March, over 35 days ago, so its bank asks for a newer file.
     const stale = page.getByTestId('bank-problem');
     await expect(stale).toContainText('Imported · up to 10 Mar');
     await expect(stale.getByRole('button', {name: 'Import a newer file'})).toBeVisible();

@@ -5,7 +5,6 @@ import {expect, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 import {openTransactionFilter} from '../../utils/transaction-filters';
 
-// Synthetic transactions seeded by the API's own-transfer seed (scripts/seed-data/seed-own-transfer-data.ts).
 const IBAN_PAIR_OUTGOING_ID = '00000000-0000-4000-8000-000000000101';
 const IBAN_PAIR_INCOMING_ID = '00000000-0000-4000-8000-000000000102';
 const ONE_SIDED_ID = '00000000-0000-4000-8000-000000000105';
@@ -23,10 +22,6 @@ async function openBankDetails(page: Page) {
 const ownTransferSetting = (page: Page) =>
   page.getByTestId('bank-transaction-inspector').getByTestId('own-transfer-setting');
 
-/**
- * Flips the switch back to what Wisp recognizes when an earlier failed attempt left it the other way; a flip that agrees
- * with Wisp keeps no choice, so every test starts from the seed.
- */
 async function restoreAutomaticRecognition(page: Page, transactionId: string, recognized: boolean) {
   await page.goto(`/transactions?transactionId=${transactionId}`);
   const toggle = ownTransferSetting(page).getByRole('switch', {name: 'Own transfer'});
@@ -51,7 +46,6 @@ test.describe('own transfers', () => {
   });
 
   test('labels recognized transfers, links the other side and filters them', async ({page}) => {
-    // The rows have a Category column where the list beside the rail is wide enough.
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
 
@@ -94,10 +88,8 @@ test.describe('own transfers', () => {
   });
 
   test('a one-line switch in the details marks and unmarks an own transfer', async ({page}) => {
-    // Several saves, each refetching the affected transactions.
     test.slow();
     await page.setViewportSize({width: 1440, height: 900});
-    // Every step ends on what Wisp recognizes, so the test is retry-safe and leaves the seed as-is.
     await page.goto(`/transactions?transactionId=${COINCIDENCE_OUTGOING_ID}`);
     const inspector = page.getByTestId('bank-transaction-inspector');
     const setting = ownTransferSetting(page);
@@ -109,7 +101,6 @@ test.describe('own transfers', () => {
     const movement = inspector.getByRole('region', {name: 'Internal movement'});
     const category = inspector.getByRole('combobox', {name: 'Transaction category'});
 
-    // The amount leads, then the facts as label and value rows.
     const amount = inspector.getByTestId('bank-transaction-detail-amount');
     const heading = inspector.getByRole('heading', {level: 2});
     await expect(amount).toBeVisible();
@@ -128,7 +119,6 @@ test.describe('own transfers', () => {
     await expect(setting).toHaveText('Own transfer');
     await expect(rowCategory).not.toContainText('Own transfer');
 
-    // The whole row flips the switch, not only the switch itself.
     await setting.click({position: {x: 8, y: 8}});
     await expect(toggle).toBeChecked();
     await expect(
@@ -139,7 +129,6 @@ test.describe('own transfers', () => {
     await expect(movement).toContainText('Excluded from income and spending');
     await expect(category).toHaveCount(0);
     await expect(properties.getByRole('term')).toContainText(['Date', 'Type', 'Note', 'Tags']);
-    // No total counts an own transfer, so leaving it out would change nothing.
     await expect(leaveOut).toHaveCount(0);
     await expect(rowCategory).toHaveText('Own transfer');
 

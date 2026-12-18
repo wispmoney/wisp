@@ -3,7 +3,6 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 
 import {Account} from '@modules/account/account.entity';
 
-/** A user's "Tell us your bank" request for a bank Wisp does not read yet. The name is plain text as typed. */
 @Entity('bank_requests')
 @Index('idx_bank_requests_account_created', ['accountId', 'createdAt'])
 export class BankRequest {
@@ -20,7 +19,6 @@ export class BankRequest {
 	@Column({type: 'varchar', length: 60})
 	bankName: string;
 
-	/** ISO 3166-1 alpha-2. */
 	@Column({type: 'varchar', length: 2})
 	country: string;
 

@@ -1,10 +1,5 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/**
- * Gives existing own transfers the transfer category that the own-transfer rule now assigns: TRANSFER_IN for money in,
- * TRANSFER_OUT for money out. Manual categories and currency exchanges keep theirs. The SQL is a frozen copy of the
- * rule at the time of writing.
- */
 export class CategorizeOwnTransfers20261014220000 implements MigrationInterface {
 	name = 'CategorizeOwnTransfers20261014220000';
 
@@ -31,7 +26,5 @@ export class CategorizeOwnTransfers20261014220000 implements MigrationInterface 
 		);
 	}
 
-	public async down(): Promise<void> {
-		// The previous categories were model output and are not kept; the rows stay categorized as transfers.
-	}
+	public async down(): Promise<void> {}
 }

@@ -240,7 +240,6 @@ function parseDrop(
 	accountChoices: unknown,
 	bankField: unknown,
 ): {files: Buffer[]; request: BankImportRequest} {
-	// Checked as an array: a tampered request must not pass a look-alike with a length.
 	if (!Array.isArray(files) || files.length === 0) throw new BadRequestException(NO_FILES);
 	const bankId = parseBankId(bankField);
 	if (bankAccountId !== undefined && !(typeof bankAccountId === 'string' && isUUID(bankAccountId))) {
@@ -262,10 +261,6 @@ function parseBankId(value: unknown): string | null {
 	return value;
 }
 
-/**
- * Anything but a JSON object from `<bank>:<currency>` to a bank account id or `new` answers no question the drop can
- * ask, so it is refused like a choice that does not fit.
- */
 function parseAccountChoices(value: unknown): AccountChoices {
 	let parsed: unknown;
 	try {

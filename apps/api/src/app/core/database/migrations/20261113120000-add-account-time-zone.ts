@@ -5,7 +5,6 @@ export class AddAccountTimeZone20261113120000 implements MigrationInterface {
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
 		if (!(await queryRunner.hasTable('accounts')) || (await queryRunner.hasColumn('accounts', 'timeZone'))) return;
-		// Existing accounts keep the zone every account used before accounts had their own.
 		await queryRunner.addColumn(
 			'accounts',
 			new TableColumn({

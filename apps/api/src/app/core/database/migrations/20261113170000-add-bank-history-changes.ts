@@ -1,10 +1,6 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
 const CHANGES_TABLE = 'bank_history_changes';
-/**
- * Columns whose changes never alter what reads of an owner's history detect: categorization bookkeeping, pair links,
- * rule versions and timestamps. Every other column counts, so a column added later counts until it is listed here.
- */
 const UNTRACKED_COLUMNS = [
 	'categoryStatus',
 	'categorySource',
@@ -30,17 +26,10 @@ const OWNER_OF = (rows: string) => `SELECT DISTINCT connection."accountId", txid
 	JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"`;
 const UNTRACKED = `ARRAY[${UNTRACKED_COLUMNS.map((column) => `'${column}'`).join(', ')}]::text[]`;
 
-/**
- * Notes, per owner and writing transaction, that the owner's bank transactions changed. The changes only ever add up,
- * so their sum is a version of the owner's history that a reader can compare without reading the rows. Writers insert
- * their own key and never wait for each other. Rows deleted together with their bank account leave no note: readers
- * include the owner's account ids in the version instead.
- */
 export class AddBankHistoryChanges20261113170000 implements MigrationInterface {
 	name = 'AddBankHistoryChanges20261113170000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// A fresh database gets its tables from synchronize, which installs this afterwards (`installSchemaExtras`).
 		if (!(await queryRunner.hasTable('bank_transactions')) || !(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(`CREATE TABLE IF NOT EXISTS "${CHANGES_TABLE}" (
 			"accountId" uuid NOT NULL,

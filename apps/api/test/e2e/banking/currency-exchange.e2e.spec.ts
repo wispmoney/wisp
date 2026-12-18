@@ -41,7 +41,6 @@ describe('Currency exchange recompute', () => {
 	type Leg = DeepPartial<BankTransaction>;
 	const categorized = {category: 'SHOPPING', categoryStatus: 'COMPLETED', categorySource: 'AI'} as const;
 
-	/** A EUR and a USD account at a bank Wisp knows nothing special about, with one leg on each. */
 	async function createLegs(account: Account, debit: Leg, credit: Leg) {
 		const connection = await fixtures.createConnection(account, {aspspName: 'Synthetic Bank'});
 		const [eurAccount, usdAccount] = await fixtures.createBankAccounts(connection, [
@@ -71,10 +70,6 @@ describe('Currency exchange recompute', () => {
 	const createExchange = (account: Account, description = 'Exchanged to USD') =>
 		createLegs(account, {description}, {description});
 
-	/**
-	 * A EUR and a USD account on the owner's imported-files connection, recording the given banks, with a €20 "Exchanged
-	 * to USD" debit on the first and a marked $900 credit on the second, on one day.
-	 */
 	async function createFileLegs(debitBank: string | null, creditBank: string | null) {
 		const files = await fixtures.createConnection(owner, {
 			provider: 'file',
@@ -169,7 +164,6 @@ describe('Currency exchange recompute', () => {
 	});
 
 	it('never hides a leg marked only by the exchange word when no other leg answers it', async () => {
-		// The credit carries the bank's exchange word, but the same-day debit in the other currency is a transfer.
 		const [debit, credit] = await createLegs(
 			owner,
 			{description: 'Transfer', bankTransactionDescription: 'Transfer'},
@@ -198,7 +192,6 @@ describe('Currency exchange recompute', () => {
 	});
 
 	it('never hides a marked leg that no other leg answers', async () => {
-		// An incoming payment whose text happens to read like an exchange, next to an unmarked same-day debit.
 		const [debit, credit] = await createLegs(
 			owner,
 			{description: 'Card payment'},
@@ -246,7 +239,6 @@ describe('Currency exchange recompute', () => {
 		const [debit, credit] = await createExchange(owner);
 		await recomputeCount(owner.id);
 		await fixtures.transactions.update(debit.id, {description: 'Corrected provider description'});
-		// An hour-old stamp, so only the reset itself can bring it up to date.
 		await fixtures.transactions.update([debit.id, credit.id], {
 			categoryUpdatedAt: new Date(Date.now() - 3_600_000),
 		});
@@ -254,7 +246,6 @@ describe('Currency exchange recompute', () => {
 
 		const {reclassifiedIds, requeuedIds} = await recompute(owner.id);
 
-		// The legs come back for own-transfer recognition, which skips exchange legs.
 		expect(reclassifiedIds.sort()).toEqual([debit.id, credit.id].sort());
 		expect(requeuedIds.sort()).toEqual([debit.id, credit.id].sort());
 		for (const leg of [debit, credit]) {

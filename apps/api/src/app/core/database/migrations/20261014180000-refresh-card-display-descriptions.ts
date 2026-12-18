@@ -9,8 +9,6 @@ type CardDisplayRow = {
 	displayDescription: string;
 };
 
-/** Recomputes stored display descriptions for card lines after the card merchant parser started dropping wallet,
- * card-detail and payment-processor noise. Only rows whose value changes are written. */
 export class RefreshCardDisplayDescriptions20261014180000 implements MigrationInterface {
 	name = 'RefreshCardDisplayDescriptions20261014180000';
 
@@ -32,7 +30,5 @@ export class RefreshCardDisplayDescriptions20261014180000 implements MigrationIn
 		}
 	}
 
-	public async down(): Promise<void> {
-		// Display descriptions are derived; the previous parser output is not worth restoring.
-	}
+	public async down(): Promise<void> {}
 }

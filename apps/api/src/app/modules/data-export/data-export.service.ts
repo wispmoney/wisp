@@ -26,15 +26,10 @@ import {writeZip} from './zip-writer';
 export const DATA_EXPORT_READY_SUBJECT = 'Your Wisp data is ready to download';
 const DATA_EXPORT_NOT_FOUND = 'This export is not available. Export your data again.';
 const VALID_MS = DATA_EXPORT_VALID_HOURS * 60 * 60 * 1000;
-/** An export still building after this is taken as lost, so asking again starts a new one. */
 const BUILDING_FOR_AT_MOST_MS = 60 * 60 * 1000;
 
 export type DataExportJobData = {exportId: string};
 
-/**
- * "Export all data": a job builds the zip (`buildDataExport`), the owner is emailed, and the file can be downloaded
- * by the owner's sessions for 24 hours before it is deleted. An account keeps only its newest export.
- */
 @Injectable()
 export class DataExportService implements OnModuleInit {
 	private readonly logger = new Logger(DataExportService.name);
@@ -62,7 +57,6 @@ export class DataExportService implements OnModuleInit {
 		);
 	}
 
-	/** Starts an export after the password (and two-factor code) check; one still building is returned instead. */
 	async request(
 		accountId: Account['id'],
 		password: string,
@@ -96,7 +90,6 @@ export class DataExportService implements OnModuleInit {
 		return toResponse(latest);
 	}
 
-	/** The zip, for the owner only, while it is ready and not expired; anything else is 404. */
 	async file(accountId: Account['id'], exportId: DataExport['id']): Promise<{content: Buffer; createdAt: Date}> {
 		const found = await this.repository
 			.createQueryBuilder('export')
@@ -126,7 +119,6 @@ export class DataExportService implements OnModuleInit {
 		await this.repository.update({id: exportId, status: 'building'}, {status: 'failed'});
 	}
 
-	/** Deletes every file past its 24 hours, and exports that never finished. */
 	async removeExpired(): Promise<number> {
 		const now = this.clock.now();
 		const result = await this.repository

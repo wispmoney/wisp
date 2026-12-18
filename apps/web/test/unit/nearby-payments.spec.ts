@@ -1,10 +1,8 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 
 import {groupTotal, nearbyPayments} from '../../src/features/banking/utils/nearby-payments';
 
 const row = (id: string, date: string) => ({id, date});
-// As the API answers: up to the day newest first, and from the day oldest day first with a day's rows newest first.
 const upTo = [
   row('c2', '2026-10-12'),
   row('c1', '2026-10-12'),

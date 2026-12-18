@@ -31,7 +31,6 @@ test.describe('the Transactions count away from Home', () => {
         boxOf(label),
         boxOf(link),
       ]);
-      // Plain text, smaller than the label and with no fill, ending where the item's padding starts.
       const look = (locator: typeof count) =>
         locator.evaluate((element) => {
           const style = getComputedStyle(element);
@@ -110,8 +109,6 @@ test.describe('the Wisp mark', () => {
     ]);
     expect(target.height).toBe(36);
     expect(symbol).toMatchObject({width: 24, height: 24});
-    // The master lockup in its units: the symbol 918.74 wide, then a 290.66 gap and the 1915-wide wordmark, its
-    // box level with the symbol's.
     const unit = symbol.width / 918.74;
     expect(Math.abs(wordmark.x - (symbol.x + symbol.width) - 290.66 * unit)).toBeLessThanOrEqual(
       0.5,

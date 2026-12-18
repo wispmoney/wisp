@@ -18,7 +18,6 @@ export type RecurringEvidence = RecurringCandidate & {
 	counterpartyName: string | null;
 	counterpartyIban?: string | null;
 	transactionType: string | null;
-	/** What merchant identification named the owner's merchant of this key; null until it answered. */
 	merchantKind?: MerchantKind | null;
 };
 
@@ -35,10 +34,6 @@ type PayeeNode = {
 	transferPerson: boolean;
 };
 
-/**
- * Two merchant keys are one payee when the bank declares the same name for both, or the same company in a structured
- * SEPA record written with different spacing. Direction, currency and a single shared payment purpose must also agree.
- */
 export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): RecurringCandidate[] {
 	const nodes = new Map<string, PayeeNode>();
 	const people = new Set<string>();
@@ -84,10 +79,7 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 	};
 	const connect = (a: PayeeNode, b: PayeeNode) => {
 		if (a.currency !== b.currency || a.direction !== b.direction) return;
-		// A person's payments never form a two-payment yearly series, so a payee identified as a person joins only payees
-		// already known as people: a shared name would otherwise carry that rule to a business or an unknown payee.
-		if ((a.identifiedPerson && !isPerson(b)) || (b.identifiedPerson && !isPerson(a))) return;
-		// A cross-key link needs one known payment purpose on both sides; one key's history is never split by purpose.
+		if (joinsIdentifiedPersonToNonPerson(a, b)) return;
 		const [purpose] = a.categories;
 		if (a.categories.size !== 1 || b.categories.size !== 1 || purpose === null || !b.categories.has(purpose))
 			return;
@@ -156,7 +148,10 @@ function isPerson({identifiedPerson, transferPerson}: PayeeNode): boolean {
 	return identifiedPerson || transferPerson;
 }
 
-/** Only an identity spanning several names or bank accounts needs history reconciliation. */
+function joinsIdentifiedPersonToNonPerson(a: PayeeNode, b: PayeeNode): boolean {
+	return (a.identifiedPerson && !isPerson(b)) || (b.identifiedPerson && !isPerson(a));
+}
+
 function componentIdentity(members: readonly PayeeNode[]): string | undefined {
 	if (members.length > 1) {
 		const memberKeys = members.map(({key}) => key).sort();
@@ -169,11 +164,10 @@ function nodeKey({merchantKey, currency}: Pick<RecurringCandidate, 'merchantKey'
 	return `${merchantKey}\u0000${currency}`;
 }
 
-/** Names the bank declares for the payee. A card merchant comes first, so a shared acquirer never bridges shops. */
 function declaredNames({description, counterpartyName, transactionType, merchantKey}: RecurringEvidence): string[] {
 	const text = description?.trim() ?? '';
-	const cardName = extractCardMerchantName(text);
-	if (cardName) return [cardName];
+	const printedCardMerchant = extractCardMerchantName(text);
+	if (printedCardMerchant) return [printedCardMerchant];
 	const names = [counterpartyName, extractStructuredCounterpartyName(text)].filter((name) => name !== null);
 	if (names.length === 0 && transactionType === BANK_TRANSACTION_TYPES.TRANSFER) {
 		const pattern =
@@ -186,7 +180,6 @@ function declaredNames({description, counterpartyName, transactionType, merchant
 	return names;
 }
 
-/** A company named in a structured SEPA record with an IBAN, compacted so spacing differences still match. */
 function structuredCompany(
 	row: RecurringEvidence,
 	direction: BankTransactionDirection,
@@ -194,12 +187,10 @@ function structuredCompany(
 	if (!row.counterpartyName || isPersonTransferCategory(row)) return null;
 	const description = row.description?.trim() ?? '';
 	if (!extractStructuredCounterpartyName(description) || !parseSepaDescriptionIban(description)) return null;
-	// A name the merchant key does not accept (a payment processor) identifies no company.
 	if (!normalizedPayeeName(row.counterpartyName, direction)) return null;
 	return {token: compact(row.counterpartyName), legal: endsWithLegalForm(row.counterpartyName.trim())};
 }
 
-/** The merchant-key form of a payee name, so legal forms and processor tails are handled in one place. */
 export function normalizedPayeeName(name: string, direction: BankTransactionDirection): string | null {
 	const key = getBankTransactionMerchantKey({
 		counterpartyName: name,

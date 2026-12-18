@@ -21,7 +21,6 @@ function payment(date: string, overrides: Partial<RecurringCandidate> = {}): Rec
 const OLDER_DATES = ['2036-01-11', '2036-02-11', '2036-03-11'];
 const NEWER_DATES = ['2036-07-08', '2036-08-09', '2036-09-10'];
 
-/** A plan paid under a company name, then a few months later under its branch name from another account. */
 function history(newer: Partial<RecurringCandidate> = {}, newerDates = NEWER_DATES): RecurringCandidate[] {
 	return [
 		...OLDER_DATES.map((date) => payment(date)),
@@ -410,7 +409,6 @@ describe('findContinuationPairs', () => {
 			'variable pricing',
 			() =>
 				history().map((row, index) =>
-					// A variable bill whose median sits within the fixed price's tolerance.
 					index < 3 ? row : {...row, amountCents: [1100n, 2500n, 5900n][index - 3], baseAmountCents: null},
 				),
 		],
@@ -466,7 +464,6 @@ describe('findContinuationPairs', () => {
 	});
 
 	it('does not pair histories whose union the detector would not keep whole', () => {
-		// Two yearly histories a decade apart: each is regular, the union is not.
 		const rows = history({}, ['2042-07-08', '2043-07-09'])
 			.slice(1)
 			.map((row, index) => (index < 2 ? {...row, date: ['2032-01-11', '2033-01-11'][index]} : row));

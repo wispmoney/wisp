@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import {BANK_TRANSACTION_CATEGORIES} from '@wisp/contracts';
 import {
@@ -15,7 +14,6 @@ import {
 import {BANK_TRANSACTION_CATEGORY_META} from '../../src/features/banking/utils/bank-transaction-category-meta';
 import {resolve} from '../utils/theme-css';
 
-/** Uncategorized is a state, not a category: it stays muted, so it has no colour of its own. */
 const CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter((category) => category !== 'NEEDS_REVIEW');
 
 function colourOf(category: (typeof CATEGORIES)[number], theme: 'light' | 'dark') {
@@ -24,7 +22,6 @@ function colourOf(category: (typeof CATEGORIES)[number], theme: 'light' | 'dark'
   return resolve(reference[1], theme);
 }
 
-/** A colour in OKLab, where the straight distance between two colours follows how different they look. */
 function oklab(hex: string) {
   const [r, g, b] = [1, 3, 5]
     .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -41,7 +38,6 @@ function oklab(hex: string) {
   ];
 }
 const difference = (a: string, b: string) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]));
-/** How far apart any two categories' colours are at least: clearly two colours side by side in a chart. */
 const MIN_DIFFERENCE = 0.04;
 
 for (const theme of ['light', 'dark'] as const) {
@@ -71,7 +67,6 @@ test('every category has its own icon and label', () => {
   const labels = CATEGORIES.map((category) => BANK_TRANSACTION_CATEGORY_META[category].label);
 
   expect(icons.size).toBe(CATEGORIES.length);
-  // The navigation's icons name places in the app, so no category borrows one.
   const navigation = new Set([
     House,
     ReceiptText,

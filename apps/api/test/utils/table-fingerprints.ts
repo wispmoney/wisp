@@ -1,10 +1,6 @@
 import type {DataSource, QueryRunner} from 'typeorm';
 
-/**
- * Reads each table's columns other than `excludedColumns` now, and returns a reader of every table's row count and
- * hash over those columns. Call it before a migration, so both fingerprints cover the columns that existed then.
- */
-export async function tableFingerprinter(
+export async function fingerprinterOverPreMigrationColumns(
 	database: DataSource | QueryRunner,
 	tables: readonly string[],
 	excludedColumns: readonly string[],
