@@ -31,6 +31,10 @@ ruleTester.run('copy/text', copy.rules.text, {
     {name: 'a query list parameter', code: `const a = 'connection.status IN (:...statuses)';`},
     {name: 'the umbrella term', code: `const a = <section aria-label='Internal movement' />;`},
     {name: 'a comment', code: `// Synchronization runs at night.\nconst a = 1;`},
+    {
+      name: 'a failure that names what failed',
+      code: `const a = "Couldn't load the list of banks.";`,
+    },
   ],
   invalid: [
     {
@@ -87,6 +91,16 @@ ruleTester.run('copy/text', copy.rules.text, {
       name: 'rate limit exceeded',
       code: `const a = 'Rate limit exceeded';`,
       errors: [{messageId: 'term'}],
+    },
+    {
+      name: 'base currency',
+      code: `const a = 'Totals are in the base currency.';`,
+      errors: [{messageId: 'term'}],
+    },
+    {
+      name: 'unable to',
+      code: `const a = 'Unable to load the list of banks.';`,
+      errors: [{messageId: 'unable'}],
     },
   ],
 });

@@ -9,7 +9,6 @@ import {
 	ALL_OTHER_SESSIONS_REVOKED,
 	CANNOT_REVOKE_CURRENT_SESSION,
 	INVALID_SESSION,
-	NO_OTHER_SESSIONS_TO_REVOKE,
 	SESSION_REVOKE_SUCCESS,
 } from '@core/session/api-messages.constants';
 import {SessionResponseDto} from '@core/session/session-response.dto';
@@ -222,7 +221,7 @@ describe('AuthController - Sessions', () => {
 				.delete('/auth/sessions')
 				.expect(200)
 				.expect((res) => {
-					expect(res.body.message).toBe(NO_OTHER_SESSIONS_TO_REVOKE);
+					expect(res.body.message).toBe(ALL_OTHER_SESSIONS_REVOKED);
 				});
 
 			const finalResponse = await agent.get('/auth/sessions').expect(200);

@@ -1,13 +1,14 @@
-export const PASSWORD_RESET_CONFIRMATION = 'If an account with this email exists, a password reset link has been sent.';
-export const PASSWORD_RESET_INVALID_TOKEN = 'Invalid or expired password reset token.';
-export const PASSWORD_RESET_SUCCESS = 'Password has been reset.';
-export const PASSWORD_CHANGE_SUCCESS = 'Password has been changed.';
-export const PASSWORD_SAME_AS_OLD = 'New password cannot be the same as the current password.';
+export const PASSWORD_RESET_CONFIRMATION =
+	'If an account uses this email, Wisp is sending a password reset link to it.';
+export const PASSWORD_RESET_INVALID_TOKEN = 'This password reset link is invalid or has expired. Ask for a new one.';
+export const PASSWORD_RESET_SUCCESS = 'New password saved.';
+export const PASSWORD_CHANGE_SUCCESS = 'Password changed.';
+export const PASSWORD_SAME_AS_OLD = 'This is your current password. Choose a new one.';
 
-export const EMAIL_INVALID_TOKEN = 'Invalid or expired email verification code.';
+export const EMAIL_INVALID_TOKEN = 'This verification code is wrong or has expired. Ask for a new one.';
 export const EMAIL_ALREADY_VERIFIED = 'Email is already verified.';
-export const EMAIL_VERIFICATION_SENT = 'Verification email sent.';
-export const EMAIL_CHANGE_SUCCESS = 'Email has been changed.';
+export const EMAIL_VERIFICATION_SENT = 'If this email needs verifying, Wisp is sending a verification email to it.';
+export const EMAIL_CHANGE_SUCCESS = 'Email changed.';
 export const EMAIL_NOT_VERIFIED = 'Email not verified.';
 
 export const DISPOSABLE_EMAIL_REFUSED =
@@ -15,10 +16,10 @@ export const DISPOSABLE_EMAIL_REFUSED =
 export const SIGN_UP_PAUSED = 'Sign-ups are paused for today. Try again tomorrow.';
 export const SIGN_UP_PAUSED_ALERT_SUBJECT = 'Wisp: sign-ups paused for today';
 
-export const LOGOUT_SUCCESS = 'User logged out.';
-export const LOGIN_SUCCESS = 'User logged in.';
+export const LOGOUT_SUCCESS = 'Logged out.';
+export const LOGIN_SUCCESS = 'Logged in.';
 
-export const INVALID_CREDENTIALS = 'Invalid credentials.';
+export const INVALID_CREDENTIALS = 'Invalid email or password.';
 /** Sent with a 401 when a signed-in account's password confirmation is wrong, unlike a missing session. */
 export const INVALID_PASSWORD = 'Invalid password.';
 

@@ -1,7 +1,7 @@
 import {Logger} from '@nestjs/common';
 
 import {
-	BANKING_SERVICE_UNAVAILABLE,
+	BANKING_INTEGRATION_OFF,
 	BANKING_SUPPORTED_BANKS_UNAVAILABLE,
 } from '../api/constants/banking-messages.constants';
 import {AspspCatalogService} from './aspsp-catalog.service';
@@ -27,7 +27,7 @@ describe('AspspCatalogService', () => {
 			enableBankingClient,
 		});
 
-		await expect(service.findSupportedAspsps()).rejects.toThrow(BANKING_SERVICE_UNAVAILABLE);
+		await expect(service.findSupportedAspsps()).rejects.toThrow(BANKING_INTEGRATION_OFF);
 		expect(enableBankingClient.getAspsps).not.toHaveBeenCalled();
 	});
 

@@ -1,7 +1,7 @@
 import Redis from 'ioredis';
 import {DataSource} from 'typeorm';
 
-import {BANKING_SERVICE_UNAVAILABLE} from '../api/constants/banking-messages.constants';
+import {BANKING_INTEGRATION_OFF, BANKING_SERVICE_UNAVAILABLE} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {BankSyncRun} from '../bank-sync-run.entity';
@@ -87,7 +87,7 @@ describe('BankingSyncService disabled integration', () => {
 				{ipAddress: '192.0.2.42'},
 				new AbortController().signal,
 			),
-		).rejects.toMatchObject({status: 503, message: BANKING_SERVICE_UNAVAILABLE});
+		).rejects.toMatchObject({status: 503, message: BANKING_INTEGRATION_OFF});
 		expect(bankConnectionRepository.findOne).not.toHaveBeenCalled();
 	});
 });
