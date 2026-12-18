@@ -180,3 +180,29 @@ describe('CategorizationScheduler reconciliation schedule', () => {
 		expect(queue.upsertJobScheduler).not.toHaveBeenCalled();
 	});
 });
+
+describe('CategorizationScheduler manual category follow-up', () => {
+	const followUp = {accountId: 'account-1', merchantKey: 'EXPENSE:example shop', transactionIds: ['sibling-1']};
+
+	it('does not hold the request open while Redis is unreachable', async () => {
+		jest.useFakeTimers();
+		try {
+			const {scheduler, queue} = createCategorizationServices();
+			queue.add.mockReturnValueOnce(new Promise(() => undefined));
+
+			const queued = scheduler.enqueueManualCategoryFollowUp(followUp);
+			await jest.advanceTimersByTimeAsync(2_000);
+
+			await expect(queued).resolves.toBeUndefined();
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it('does not fail the request when the follow-up cannot be queued', async () => {
+		const {scheduler, queue} = createCategorizationServices();
+		queue.add.mockRejectedValueOnce(new Error('redis down'));
+
+		await expect(scheduler.enqueueManualCategoryFollowUp(followUp)).resolves.toBeUndefined();
+	});
+});

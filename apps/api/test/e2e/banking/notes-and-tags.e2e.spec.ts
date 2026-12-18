@@ -78,7 +78,7 @@ describe('Notes and tags', () => {
 			.patch('/bank-transactions/bulk-tag')
 			.send({transactionIds: [hotel.id, train.id], tagId: holiday.id})
 			.expect(200);
-		expect(bulk.body).toEqual({updated: 2});
+		expect(bulk.body).toEqual({updated: 2, undoId: expect.any(String)});
 		// A rerun tags nothing new.
 		expect(
 			(
@@ -177,7 +177,7 @@ describe('Notes and tags', () => {
 			.send({filter: {categories: ['TRAVEL', 'TRANSPORTATION']}, tagId: trip.id})
 			.expect(200);
 
-		expect(bulk.body).toEqual({updated: 2});
+		expect(bulk.body).toEqual({updated: 2, undoId: expect.any(String)});
 		const tagged = await listed(agent, {'filter[tagIds][]': trip.id});
 		expect(tagged.transactions.map(({id}) => id).sort()).toEqual([hotel.id, train.id].sort());
 	});

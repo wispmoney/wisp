@@ -23,11 +23,13 @@ import type {
 	BankTransactionBulkTagResult,
 	BankTransactionCashFlow,
 	BankTransactionCategoryImpact,
+	BankTransactionCategoryUpdateResult,
 	BankTransactionDayTotals,
 	BankTransactionRecurring,
 	BankTransactionReviewCounts,
 	BankTransactionSummary,
 	BankTransactionTotals,
+	BankTransactionUndoResult,
 	BankTransactionsResponse,
 	OneOffPurchases,
 	PeriodSpending,
@@ -49,6 +51,7 @@ import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
+import {CorrectionUndoService} from '../corrections/correction-undo.service';
 import {BankTransactionHistoryService} from '../services/bank-transaction-history.service';
 import {BankTransactionSummaryService} from '../services/bank-transaction-summary.service';
 import {BankTransactionService} from '../services/bank-transaction.service';
@@ -96,6 +99,7 @@ export class BankTransactionController {
 		private readonly bankTransactionSummaryService: BankTransactionSummaryService,
 		private readonly bankTransactionHistoryService: BankTransactionHistoryService,
 		private readonly bulkCategoryService: BulkCategoryService,
+		private readonly correctionUndoService: CorrectionUndoService,
 		private readonly oneOffPurchaseService: OneOffPurchaseService,
 		private readonly standsOutService: StandsOutService,
 	) {}
@@ -296,6 +300,15 @@ export class BankTransactionController {
 		return this.bankTransactionService.tagBulk(account.id, toBulkSelection(dto), dto.tagId);
 	}
 
+	@Post('undo/:undoId')
+	@HttpCode(200)
+	undoCorrection(
+		@CurrentAccount() account: Account,
+		@Param('undoId', new ParseUUIDPipe({version: '4'})) undoId: string,
+	): Promise<BankTransactionUndoResult> {
+		return this.correctionUndoService.undo(account.id, undoId);
+	}
+
 	@Patch(':id/note')
 	updateNote(
 		@CurrentAccount() account: Account,
@@ -328,7 +341,7 @@ export class BankTransactionController {
 		@CurrentAccount() account: Account,
 		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
 		@Body() dto: BankTransactionCategoryUpdateDto,
-	): Promise<BankTransaction> {
+	): Promise<BankTransactionCategoryUpdateResult> {
 		return this.bankTransactionService.updateCategory(account.id, id, dto.category, dto.applyToTransactionIds);
 	}
 

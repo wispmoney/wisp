@@ -2,6 +2,8 @@ import {BadRequestException, ConflictException, Injectable, Logger, NotFoundExce
 import type {
 	BankImportAccountCandidate,
 	BankImportAccountQuestion,
+	BankImportDecidedRow,
+	BankImportDoubtfulCandidate,
 	BankImportDoubtfulRow as BankImportDoubtfulRowResponse,
 	BankImportFileRow,
 	BankImportLayoutPreview,
@@ -9,6 +11,7 @@ import type {
 	BankImportNeverSentRow,
 	BankImportPreview,
 	BankImportPreviewAccount,
+	BankImportPreviewCounts,
 	BankImportSummary,
 	ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
@@ -418,7 +421,10 @@ export class BankImportService {
 		// Two statements reaching one account are one account of the import, as its summary lists them: an account it
 		// creates for rows of a bank, a file that names none or one answered `new`, is that bank's, named ignoring case
 		// and spacing, as `FileAccounts` finds it.
-		const byAccount = new Map<string, {account: BankImportPreviewAccount; statements: AccountStatement[]}>();
+		const byAccount = new Map<
+			string,
+			{account: BankImportPreviewAccount; found: BankAccount | null; statements: AccountStatement[]}
+		>();
 		for (const entry of found) {
 			const {account, rows, target} = entry;
 			const key =
@@ -451,18 +457,37 @@ export class BankImportService {
 				bankName: synced ? account.bankConnection.aspspName.trim() : fileBankName(rows, learnedBanks),
 				imported: !synced,
 				rowCount: 0,
+				rowsAdded: 0,
+				rowsAlreadyPresent: 0,
+				rowsDoubtful: 0,
+				rowsNotInBank: 0,
 				dateFrom: days[0] ?? null,
 				dateTo: days.at(-1) ?? null,
 			};
-			byAccount.set(key, {account: previewed, statements: [{target, rows}]});
+			byAccount.set(key, {account: previewed, found: account ?? null, statements: [{target, rows}]});
 		}
-		for (const {account, statements: reaching} of byAccount.values()) {
-			account.rowCount = await rowsAddedToEmpty(reaching);
+		for (const {account, found: stored, statements: reaching} of byAccount.values()) {
+			account.rowCount = (await previewCounts(reaching, null, () => [])).rowsAdded;
+			const finalDays = stored
+				? await this.accountHistoryWriter.findFinalSyncDays(this.dataSource.manager, ownerId, stored)
+				: null;
+			Object.assign(
+				account,
+				await previewCounts(reaching, finalDays, (rows, numbering) =>
+					stored
+						? this.findMatchCandidates(this.dataSource.manager, ownerId, stored.id, rows, numbering)
+						: [],
+				),
+			);
 		}
 		const days = statements.flatMap(({rows}) => rows.flatMap((row) => matchDay(row) ?? [])).sort();
 		const accounts = [...byAccount.values()].map(({account}) => account);
 		return {
 			rowCount: sum(accounts.map(({rowCount}) => rowCount)),
+			rowsAdded: sum(accounts.map(({rowsAdded}) => rowsAdded)),
+			rowsAlreadyPresent: sum(accounts.map(({rowsAlreadyPresent}) => rowsAlreadyPresent)),
+			rowsDoubtful: sum(accounts.map(({rowsDoubtful}) => rowsDoubtful)),
+			rowsNotInBank: sum(accounts.map(({rowsNotInBank}) => rowsNotInBank)),
 			dateFrom: days[0] ?? null,
 			dateTo: days.at(-1) ?? null,
 			accounts,
@@ -613,20 +638,51 @@ export class BankImportService {
 				candidates: candidateIdsOf(doubtful, addedSince).flatMap((id) => {
 					const candidate = candidatesById.get(id);
 					if (!candidate || candidate.bankAccountId !== doubtful.bankAccountId) return [];
-					return [
-						{
-							id,
-							transactionDate: candidate.transactionDate,
-							bookingDate: candidate.bookingDate,
-							valueDate: candidate.valueDate,
-							amount: candidate.amount,
-							currency: candidate.currency,
-							displayDescription: candidate.displayDescription,
-							counterpartyName: candidate.counterpartyName,
-						},
-					];
+					return [toDoubtfulCandidate(candidate)];
 				}),
 			}))
+			.sort((left, right) => (matchDay(left.row) ?? '').localeCompare(matchDay(right.row) ?? ''));
+	}
+
+	async findDecidedRows(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImportDecidedRow[]> {
+		const record = await this.dataSource
+			.getRepository(BankImport)
+			.findOne({where: {id: importId, accountId: ownerId}});
+		if (!record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
+		const rows = await this.dataSource.getRepository(BankImportDoubtfulRow).find({
+			where: {importId: record.id, kind: 'doubtful', resolution: Not(IsNull())},
+			order: {id: 'ASC'},
+		});
+		const transactionIds = rows.flatMap(({resolvedTransactionId}) => resolvedTransactionId ?? []);
+		const transactions = transactionIds.length
+			? await this.dataSource.getRepository(BankTransaction).find({
+					select: {
+						id: true,
+						transactionDate: true,
+						bookingDate: true,
+						valueDate: true,
+						amount: true,
+						currency: true,
+						displayDescription: true,
+						counterpartyName: true,
+					},
+					where: {id: In(transactionIds), bankAccount: {bankConnection: {accountId: ownerId}}},
+				})
+			: [];
+		const transactionsById = new Map(transactions.map((transaction) => [transaction.id, transaction]));
+		return rows
+			.map((decided) => {
+				const transaction = decided.resolvedTransactionId
+					? transactionsById.get(decided.resolvedTransactionId)
+					: undefined;
+				return {
+					id: decided.id,
+					bankAccountId: decided.bankAccountId,
+					row: toFileRow(decided.row),
+					decision: decided.resolution!,
+					transaction: transaction ? toDoubtfulCandidate(transaction) : null,
+				};
+			})
 			.sort((left, right) => (matchDay(left.row) ?? '').localeCompare(matchDay(right.row) ?? ''));
 	}
 
@@ -1968,26 +2024,47 @@ async function matchOnAccount(
 }
 
 const PREVIEWED_IMPORT_ID = 'preview';
+/** Later than any rank `findMatchCandidates` gives a stored row, as rows a write adds are stamped after stored ones. */
+const PREVIEWED_FIRST_RANK = 8.64e15;
 
 /**
- * Each row is stamped just before the row stored before it, as `insertImportedTransactions` stamps rows, so the ladder
- * meets them in the stored order.
+ * Each row a part would add is stamped just before the row added before it, as `insertImportedTransactions` stamps
+ * rows, so the ladder meets them in the stored order.
  */
-async function rowsAddedToEmpty(statements: readonly AccountStatement[]): Promise<number> {
-	const stored: Array<StoredMatchRow & Pick<BankTransaction, 'transactionDate'>> = [];
+async function previewCounts(
+	statements: readonly AccountStatement[],
+	finalDays: FinalSyncDays | null,
+	findStored: (
+		rows: readonly NormalizedRow[],
+		numbering: string | null,
+	) => Promise<MatchExistingRow[]> | MatchExistingRow[],
+): Promise<BankImportPreviewCounts> {
+	const added: Array<StoredMatchRow & Pick<BankTransaction, 'transactionDate'>> = [];
+	const counts: LadderCounts = {
+		rowsAdded: 0,
+		rowsMatchedByReference: sum(statements.map(({rows}) => rows.repeated.reference)),
+		rowsMatchedByBalance: sum(statements.map(({rows}) => rows.repeated.balance)),
+		rowsMatchedByDate: sum(statements.map(({rows}) => rows.repeated.date)),
+		rowsDoubtful: 0,
+		rowsNotInBank: 0,
+	};
 	await matchOnAccount(
 		statements,
-		null,
-		(rows, numbering) => {
+		finalDays,
+		async (rows, numbering) => {
 			const window = matchWindow(rows);
-			return window ? stored.filter(window.contains).map((row) => toMatchCandidate(row, numbering)) : [];
+			return [
+				...(await findStored(rows, numbering)),
+				...(window ? added.filter(window.contains).map((row) => toMatchCandidate(row, numbering)) : []),
+			];
 		},
-		({numbering}, _outcomes, newRows) => {
+		({numbering}, outcomes, newRows) => {
+			addLadderCounts(counts, outcomes);
 			for (const row of newRows) {
 				const input = toTransactionInput(row, row.currency);
-				stored.push({
-					id: String(stored.length).padStart(6, '0'),
-					createdAt: new Date(-stored.length),
+				added.push({
+					id: `${PREVIEWED_IMPORT_ID}-${String(added.length).padStart(6, '0')}`,
+					createdAt: new Date(PREVIEWED_FIRST_RANK - added.length),
 					amount: input.amount,
 					currency: input.currency,
 					bookingDate: input.bookingDate ?? null,
@@ -2003,7 +2080,12 @@ async function rowsAddedToEmpty(statements: readonly AccountStatement[]): Promis
 			}
 		},
 	);
-	return stored.length;
+	return {
+		rowsAdded: counts.rowsAdded,
+		rowsAlreadyPresent: counts.rowsMatchedByReference + counts.rowsMatchedByBalance + counts.rowsMatchedByDate,
+		rowsDoubtful: counts.rowsDoubtful,
+		rowsNotInBank: counts.rowsNotInBank,
+	};
 }
 
 type MatchWindow = {
@@ -2236,6 +2318,19 @@ function toAccountCandidate(account: BankAccount): BankImportAccountCandidate {
 
 function normalizeStoredIban(iban: string | null): string | null {
 	return iban ? iban.replace(/\s+/g, '').toUpperCase() : null;
+}
+
+function toDoubtfulCandidate(transaction: BankTransaction): BankImportDoubtfulCandidate {
+	return {
+		id: transaction.id,
+		transactionDate: transaction.transactionDate,
+		bookingDate: transaction.bookingDate,
+		valueDate: transaction.valueDate,
+		amount: transaction.amount,
+		currency: transaction.currency,
+		displayDescription: transaction.displayDescription,
+		counterpartyName: transaction.counterpartyName,
+	};
 }
 
 function toFileRow(row: NormalizedRow): BankImportFileRow {

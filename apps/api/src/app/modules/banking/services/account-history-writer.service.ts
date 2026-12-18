@@ -96,10 +96,11 @@ export type AddedFileRows<T> = {
 };
 
 /**
- * Opens every write to an owner's transaction history (sync, import, doubtful and never-sent rows, import removal)
- * with its locks taken in one order: the sync leases of the synced connections, in id order; then, in the transaction, the
- * reporting-currency lock as its first statement, and the owner's account row and imported-files connection when the
- * write asks for it; then whatever the work locks (a sync's own connection, or an import record and its connection). Account deletion, connection
+ * Opens every write to an owner's transaction history (sync, import, doubtful and never-sent rows, import removal,
+ * corrections and their undo) with its locks taken in one order: the sync leases of the synced connections, in id order;
+ * then, in the transaction, the reporting-currency lock as its first statement, and the owner's account row and
+ * imported-files connection when the write asks for it; then whatever the work locks (a sync's own connection, an import
+ * record and its connection, or the account row and then transactions for a correction). Account deletion, connection
  * removal and authorization lock the account row, then the imported-files connection, before the bank's connections.
  */
 @Injectable()
@@ -322,8 +323,11 @@ export class AccountHistoryWriterService {
 		);
 	}
 
-	/** Sync reads again from the oldest stored pending row, so the days from it on are not final. */
-	private async findFinalSyncDays(
+	/**
+	 * Sync reads again from the oldest stored pending row, so the days from it on are not final. Read without the sync
+	 * lock, as an import preview does, the answer can change before a write takes the lock.
+	 */
+	async findFinalSyncDays(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		account: Pick<BankAccount, 'id' | 'syncCoveredFrom' | 'syncCoveredThrough'> & {
