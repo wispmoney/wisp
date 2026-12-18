@@ -54,9 +54,9 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Trends.** One period applies to every figure. Spending splits by category, merchant or tag. A tag's share is of all spending, because a transaction can carry several.
 
-**Upcoming.** Expected bills and income. Hiding a recurring payment only takes it off this page and totals; its transactions still count, and nothing is cancelled at the bank.
+**Upcoming.** Expected bills and income. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank.
 
-**Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Removing an imported account says what goes with it and offers hiding instead. After approving a bank, Wisp asks once whether imported accounts are the same ones. A join can be undone for an hour on the joined account, if nothing changed since.
+**Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Removing an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. A join can be undone for an hour on the joined account, if nothing changed since.
 
 **Settings.** Includes expiring, revocable, read-only access for AI tools. It has no clean-up controls.
 
