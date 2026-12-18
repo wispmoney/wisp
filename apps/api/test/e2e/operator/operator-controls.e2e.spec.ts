@@ -11,11 +11,7 @@ import {Account} from '@modules/account/account.entity';
 import {SIGN_UP_PAUSED} from '@modules/auth/api/constants/api-messages.constants';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
-import {
-	clearEarlierSpecFilesSignUpCounts,
-	createAccountCredentials,
-	createVerifiedAccount,
-} from '../../utils/auth-utils';
+import {clearSignUpCounts, createAccountCredentials, createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {signedInOperator} from '../../utils/operator-utils';
 
@@ -38,7 +34,7 @@ describe('Operator controls', () => {
 	});
 
 	beforeEach(async () => {
-		await clearEarlierSpecFilesSignUpCounts();
+		await clearSignUpCounts();
 	});
 
 	afterAll(async () => {

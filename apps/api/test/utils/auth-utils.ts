@@ -32,7 +32,7 @@ export function createAccountCredentials(): SignUpDto {
 	};
 }
 
-export async function clearEarlierSpecFilesSignUpCounts(): Promise<void> {
+export async function clearSignUpCounts(): Promise<void> {
 	const app = getApp();
 	const redis = app.get(REDIS);
 	const keys = await redis.keys(`${SIGN_UP_IP_KEY_PREFIX}*`);

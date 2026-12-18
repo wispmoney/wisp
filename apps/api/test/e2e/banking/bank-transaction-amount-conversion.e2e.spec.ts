@@ -20,7 +20,7 @@ import {
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent} from '../../setup/e2e.setup';
 
-// Synthetic reference rates (units of currency per 1 EUR).
+// Units of currency per 1 EUR, as the ECB quotes them.
 const SYNTHETIC_RATES: Readonly<Record<string, string>> = {GBP: '0.800000', USD: '1.250000', RON: '5.000000'};
 // Wednesday 2026-09-09, 17:00 in Berlin: that day's ECB rates should already be published.
 const NOW = new Date('2026-09-09T15:00:00.000Z');
