@@ -134,8 +134,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 			.update(PendingProviderDelete)
 			.set({
 				tries: () => '"tries" + 1',
-				// SET reads "tries" from before the update: the wait after retry n is the delay times 2^(n-1). It counts
-				// from the end of the provider call's time limit, however long the call takes.
+				// SET reads "tries" from before the update.
 				nextTryAt: () =>
 					`:now::timestamptz + make_interval(secs => :callTimeLimitSeconds + :delaySeconds * power(2, "tries"))`,
 			})

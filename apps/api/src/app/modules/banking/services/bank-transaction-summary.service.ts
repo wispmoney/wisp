@@ -608,7 +608,6 @@ export class BankTransactionSummaryService {
 					-- A bank reports an instant, taken on the owner's day; an imported balance stores its day at midnight UTC.
 					(a."balanceUpdatedAt" AT TIME ZONE CASE WHEN c."provider" = $6 THEN 'UTC' ELSE o."timeZone" END)::date
 						AS "reported",
-					-- Capped at the owner's today, so an account added late in their day counts today.
 					LEAST(
 						$5::date,
 						(a."createdAt" AT TIME ZONE o."timeZone")::date,
@@ -621,7 +620,6 @@ export class BankTransactionSummaryService {
 					AND a."currentBalanceAmount" IS NOT NULL AND ($7::uuid[] IS NULL OR a."id" = ANY($7::uuid[]))
 			), native AS (
 				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
-					-- Only an end some account has history by is listed.
 					CASE WHEN ends."end" >= (SELECT MIN("first") FROM accounts) THEN a."current" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."end"

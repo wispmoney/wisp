@@ -168,7 +168,7 @@ type BankTransactionValues = ReturnType<BankTransactionPersistenceService['toBan
 
 const stampedRowsByTransaction = new WeakMap<QueryRunner, number>();
 
-export function listedOrderCreatedAt(repository: Pick<Repository<BankTransaction>, 'manager'>, count: number) {
+function listedOrderCreatedAt(repository: Pick<Repository<BankTransaction>, 'manager'>, count: number) {
 	const runner = repository.manager.queryRunner;
 	const first = runner ? (stampedRowsByTransaction.get(runner) ?? 0) : 0;
 	if (runner) stampedRowsByTransaction.set(runner, first + count);

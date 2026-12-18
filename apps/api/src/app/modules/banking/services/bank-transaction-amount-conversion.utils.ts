@@ -5,7 +5,7 @@ export const MAX_ECB_PUBLICATION_GAP_DAYS = 5;
 
 export const FX_RATE_MAX_AGE_DAYS = 7;
 
-/** SQL expressions supplied by our queries, never user input. ECB rates use EUR as their unit. */
+/** ECB rates use EUR as their unit. */
 export function ecbRateSql(currency: string, rate: string): string {
 	return `CASE WHEN ${currency} = 'EUR' THEN 1 ELSE ${rate} END`;
 }

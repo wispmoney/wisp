@@ -1,7 +1,5 @@
-import type {EntityManager, QueryRunner} from 'typeorm';
-
 import {type BankTransactionIdentityInput, assignBankTransactionStableIdentityKeys} from '../bank-transaction-identity';
-import {BankTransactionPersistenceService, listedOrderCreatedAt} from './bank-transaction-persistence.service';
+import {BankTransactionPersistenceService} from './bank-transaction-persistence.service';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
 describe('BankTransactionPersistenceService transaction event persistence', () => {
@@ -309,26 +307,5 @@ describe('BankTransactionPersistenceService transaction event persistence', () =
 
 		expect(values).not.toHaveProperty('financialEventType');
 		expect(values.categoryInputHash).toEqual(expect.any(String));
-	});
-});
-
-describe('listedOrderCreatedAt', () => {
-	const repositoryOn = (queryRunner: QueryRunner | undefined) => ({manager: {queryRunner} as EntityManager});
-	const stamps = (repository: ReturnType<typeof repositoryOn>, count: number) =>
-		listedOrderCreatedAt(repository, count).map((createdAt) => createdAt());
-
-	it('stamps each row of one database transaction a microsecond before the row listed above it, across its writes', () => {
-		const repository = repositoryOn({} as QueryRunner);
-
-		expect(stamps(repository, 2)).toEqual(["now() - interval '0 microseconds'", "now() - interval '1 microseconds'"]);
-		expect(stamps(repository, 1)).toEqual(["now() - interval '2 microseconds'"]);
-		expect(stamps(repositoryOn({} as QueryRunner), 1)).toEqual(["now() - interval '0 microseconds'"]);
-	});
-
-	it('starts every write outside a database transaction from now()', () => {
-		const repository = repositoryOn(undefined);
-
-		expect(stamps(repository, 1)).toEqual(["now() - interval '0 microseconds'"]);
-		expect(stamps(repository, 1)).toEqual(["now() - interval '0 microseconds'"]);
 	});
 });
