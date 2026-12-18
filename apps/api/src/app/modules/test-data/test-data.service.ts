@@ -46,7 +46,6 @@ export class TestDataService {
 		return {connectionId: connection.id, bankAccounts};
 	}
 
-	/** In test mode the conversion queue is off (`BankTransactionAmountConversionQueueService`), so this does its pass. */
 	private async convertAmounts(ownerId: Account['id']): Promise<void> {
 		await this.dataSource.transaction(async (manager) => {
 			await lockReportingCurrencyForAmountWrites(manager, ownerId);
