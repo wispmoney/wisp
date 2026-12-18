@@ -2,7 +2,6 @@ import {performance} from 'node:perf_hooks';
 
 import {isSvg} from './merchant-svg';
 
-/** Comments whose closing and opening markers run together, as a crafted or broken icon may start. */
 function chainedComments(count: number): string {
 	return '<!--' + '--><!--'.repeat(count);
 }

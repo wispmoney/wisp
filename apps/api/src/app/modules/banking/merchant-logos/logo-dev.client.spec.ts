@@ -12,7 +12,6 @@ describe('toLogoDevResult', () => {
 		expect(url.origin + url.pathname).toBe('https://img.logo.dev/assets/example-asset');
 		expect(Object.fromEntries(url.searchParams)).toEqual({signature: 'abc', format: 'png', size: '256'});
 
-		// A vector is sharp at any size, whatever its coordinate size.
 		expect(toLogoDevResult(200, found({width: 24, height: 24, format: 'svg', is_vector: true}))).toMatchObject({
 			status: 'found',
 			size: 512,
@@ -28,7 +27,6 @@ describe('toLogoDevResult', () => {
 		expect(toLogoDevResult(200, {data: {url: 'not a url', source: {width: 64, height: 64}}})).toEqual({
 			status: 'none',
 		});
-		// Still indexing, rate limited or failing: the next day. Out of the month's credits: a week later.
 		const day = 24 * 60 * 60 * 1000;
 		for (const status of [202, 429, 500])
 			expect(toLogoDevResult(status, null)).toEqual({status: 'later', retryAfterMs: day});

@@ -2,10 +2,6 @@ import sharp, {OutputInfo} from 'sharp';
 
 import {resizeMask} from './mask-resample';
 
-/**
- * Earlier versions stay served unchanged for cached clients. `mask-v2` adds the ring-window rule; `mask-v3` also
- * takes the corner colour as background for line art (`isLineArt`) or an open mark (`isOpenMark`) at any band dominance.
- */
 export const MERCHANT_LOGO_MASK_VERSIONS = ['mask-v1', 'mask-v2', 'mask-v3'] as const;
 export type MerchantLogoMaskVersion = (typeof MERCHANT_LOGO_MASK_VERSIONS)[number];
 export const MERCHANT_LOGO_MASK_VERSION: MerchantLogoMaskVersion = 'mask-v3';
@@ -62,7 +58,6 @@ function aospAlpha(rgb: Buffer): Float64Array {
 	return alpha;
 }
 
-/** Continuous minimum coverage over a known flat field, suppressing ill-conditioned gamut directions. */
 function matteFor(rgb: Buffer, field: Colour): Float64Array {
 	const matte = new Float64Array(rgb.length / 3);
 	for (let i = 0; i < matte.length; i++) {
@@ -104,11 +99,6 @@ function cornerFieldFor(rgb: Buffer, width: number, height: number, frame: numbe
 	};
 }
 
-/**
- * A ring mark: the edge field is one colour band around a plain, centred disc of the corner colour. Taking the band
- * as background would turn that empty window into a solid disc of ink, so the corner colour is the background instead.
- * Only a plain window qualifies; a badge with any mark inside (a glyph, a dot, an "O") keeps its field as background.
- */
 function isRingWindow(
 	rgb: Buffer,
 	width: number,
@@ -169,15 +159,9 @@ function isRingWindow(
 		disc += Number(inside);
 		if (inside && !outer[i] && !outside[i]) inter++;
 	}
-	// Rings have round windows (0.98+); padded badge glyphs like hexagons or rounded squares score 0.91-0.93.
 	return inter / (area + disc - inter) >= 0.96;
 }
 
-/**
- * A mark drawn straight on the corner colour: taking the corner colour as background leaves the inside mostly
- * uncovered (it is not a plate) and no substantial corner-coloured detail sealed off by the edge field (it is not a
- * badge around a glyph).
- */
 function isOpenMark(
 	rgb: Buffer,
 	width: number,
@@ -189,7 +173,6 @@ function isOpenMark(
 ): boolean {
 	const count = width * height;
 	const candidate = matteFor(rgb, cornerField);
-	// Only the selected field is a barrier. Preserve substantial white detail enclosed by that field.
 	const open = Uint8Array.from({length: count}, (_, i) => Number(distance(rgb, i, background) >= 0.04));
 	const reachable = new Uint8Array(count);
 	const queue: number[] = [];
@@ -219,13 +202,8 @@ function isOpenMark(
 	return filled / inner < 0.75 && enclosed / count <= 0.01;
 }
 
-/**
- * Line art: every pixel of the edge field lies within a thin stroke (a few percent of the tile) of another colour.
- * A badge or plate always has a thicker solid area of its field around or between its glyphs.
- */
 function isLineArt(rgb: Buffer, width: number, height: number, background: Colour): boolean {
 	const count = width * height;
-	// Two-pass city-block distance from each field pixel to the nearest pixel of another colour.
 	const steps = Float64Array.from({length: count}, (_, i) => (distance(rgb, i, background) < 0.04 ? Infinity : 0));
 	for (let i = 0; i < count; i++) {
 		if (i % width) steps[i] = Math.min(steps[i], steps[i - 1] + 1);
@@ -277,7 +255,6 @@ export function sourceForegroundMatte(
 	const cornerField = corner.field;
 	const agreeingCorners =
 		corner.cornerAgreement > 0.95 && Math.max(...cornerField.map((v, c) => Math.abs(v - background[c]))) > 0.1;
-	// A plate touching the frame is told apart from an open mark only by the frame; line art needs the corners alone.
 	const distinctCorners = agreeingCorners && corner.frameAgreement > 0.8;
 	if (version === 'mask-v3') {
 		if (
@@ -390,7 +367,6 @@ export async function createMerchantLogoMask(
 	if (!solid.length) solid = Array.from(matte.keys()).filter((i) => matte[i] > 0.1);
 	if (!solid.length) return null;
 	if (median(solid.map((i) => alpha[i])) < 128) for (let i = 0; i < alpha.length; i++) alpha[i] = 255 - alpha[i];
-	// Placement uses pre-lift support so faint field noise cannot change the mark's scale or centring.
 	const placement = Uint8Array.from(alpha, (a, i) => Number(roundEven(a * matte[i]) > 0));
 	const lifted = liftReadableInk(rgb, alpha, matte, background, dominance, frame);
 	const result = Uint8Array.from(alpha, (a, i) => clip(roundEven(a * matte[i])));

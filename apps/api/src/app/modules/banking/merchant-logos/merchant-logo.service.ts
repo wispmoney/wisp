@@ -61,7 +61,6 @@ export type FetchMerchantLogoJobData = {logoId: string};
 export type MerchantLogoJobData = IdentifyMerchantsJobData | FetchMerchantLogoJobData | Record<string, never>;
 
 const BATCH_SIZE = merchantContract.maxMerchants;
-/** Logos per fill-in job, so merchants and logos waiting in the same queue get their turn between two of them. */
 const COLOR_BATCH_SIZE = 20;
 const MAX_ATTEMPTS = 3;
 const RECONCILE_INTERVAL_MS = 60 * 60 * 1000;
@@ -72,14 +71,12 @@ const READY_REFRESH_MS = 180 * DAY_MS;
 const HOMEPAGE_BYTES = 512 * 1024;
 const MANIFEST_BYTES = 64 * 1024;
 const ICON_BYTES = 1024 * 1024;
-/** A public favicon service, asked for a site's icon with only its hostname when the site serves none we can use. */
 const FAVICON_SERVICE_URL = 'https://icons.duckduckgo.com/ip3/';
 
 const {PENDING, IDENTIFIED, NONE} = MERCHANT_STATUSES;
 const WAITING = 'WAITING';
 const {READY, MISSING} = MERCHANT_LOGO_STATUSES;
 
-/** A refresh that fails keeps the logo it has and the names that confirmed it. */
 function failedFetchStatus(
 	logo: Pick<MerchantLogo, 'status'>,
 	parked: boolean | undefined,
@@ -89,12 +86,10 @@ function failedFetchStatus(
 	return exhausted ? MISSING : PENDING;
 }
 
-/** A logo URL path: the version changes whenever the image does, so browsers can cache it forever. */
 function logoPath(id: string, version: string): string {
 	return `/merchant-logos/${id}/${version}`;
 }
 
-/** Display and merchant spending; recurring detection reads only the stored kind. Categories and merchant keys never read it. */
 @Injectable()
 export class MerchantLogoService implements OnApplicationBootstrap {
 	private readonly logger = new Logger(MerchantLogoService.name);
@@ -135,7 +130,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		if (scheduled) await this.enqueueSafely(RECONCILE_MERCHANT_LOGOS_JOB);
 	}
 
-	/** Never fails the sync; the hourly reconcile picks up anything missed, such as a row that stopped being an own transfer. */
 	async enqueueForOwnerSafely(accountId: string, transactionIds?: readonly string[]): Promise<void> {
 		if (!this.canAcquire()) return;
 		try {
@@ -159,22 +153,17 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			take: 200,
 		});
 		for (const {id} of due) await this.enqueueLogo(id);
-		// During a rollout the previous version's worker can take the start's job without doing it, or store a logo
-		// without its colour.
 		await this.enqueueSafely(FILL_MERCHANT_LOGO_COLORS_JOB);
 	}
 
 	async identifyMerchants(merchantIds: readonly string[]): Promise<void> {
 		if (!this.canAcquire()) return;
 		const ids = In([...new Set(merchantIds)].slice(0, BATCH_SIZE));
-		// A job can name several owners: only the first one's merchants are sent, so the model never sees another
-		// account's names, and the rest stay pending for their own batch.
 		const found = await this.merchants.find({
 			where: {id: ids, status: PENDING, retryAfter: Or(IsNull(), LessThanOrEqual(new Date()))},
 			order: {id: 'ASC'},
 		});
 		const merchants = found.filter(({accountId}) => accountId === found[0]?.accountId);
-		// The merchants stay pending, so the hourly reconcile sends them once the pool resets.
 		if (merchants.length > 0 && (await this.aiLimits.freePoolStopped(merchants[0].accountId))) return;
 		const byId = new Map(merchants.map((merchant) => [merchant.id, merchant]));
 		const inputs: MerchantIdentificationInput[] = [];
@@ -193,14 +182,12 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		try {
 			results = await this.provider.identifyMerchants(inputs, merchants[0].accountId);
 		} catch (error) {
-			// Both routes unavailable: stay pending for the hourly retry. Anything else counts as a failed attempt.
 			if (error instanceof BankTransactionCategorizationUnavailableError) return;
 			for (const {correlationId} of inputs) await this.recordFailedIdentification(correlationId);
 			return;
 		}
 		for (const result of results) {
 			const merchant = byId.get(result.correlationId)!;
-			// A payment service the statement names on its own shows its own logo.
 			const named = result.kind === 'BUSINESS' || result.kind === 'PAYMENT_SERVICE';
 			const status = named && result.brand ? IDENTIFIED : NONE;
 			const domain = toMerchantDomain(result.domain);
@@ -221,8 +208,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 						retryAfter: null,
 					},
 				);
-				// Recurring detection reads the kind and reuses its stored result until the owner's history version
-				// changes, so a changed kind adds a note to that version.
 				if (affected && merchant.kind !== result.kind)
 					await manager.query(
 						`INSERT INTO "bank_history_changes" ("accountId", "transactionId") VALUES ($1, txid_current())
@@ -234,15 +219,10 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		}
 	}
 
-	/**
-	 * The homepage's names are the evidence that the domain belongs to the brand, so names and image are stored
-	 * together. A logo without a loaded homepage shows only for a domain the model was sure of.
-	 */
 	async fetchLogo(logoId: string): Promise<void> {
 		if (!this.canAcquire()) return;
 		const logo = await this.logos.findOneBy({id: logoId});
 		if (!logo || (logo.retryAfter && logo.retryAfter > new Date())) return;
-		// A domain stored before identification checked it is never looked up, and is not picked up again.
 		if (!toMerchantDomain(logo.domain)) {
 			await this.logos.update(logo.id, {status: MISSING, attempts: 0, retryAfter: null});
 			return;
@@ -261,18 +241,14 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			if (candidate && candidate.size > (icon?.size ?? 0)) icon = candidate;
 		};
 		if (!homepage?.parked) {
-			// logo.dev does not need the homepage, so a confirmed logo is still renewed from it.
 			const logoDev = await this.logoDev.findLogo(logo.domain);
 			if (logoDev.status === 'later') askLogoDevAfterMs = logoDev.retryAfterMs;
 			if (logoDev.status === 'found' && logoDev.size >= MIN_ICON_SIZE) {
 				const image = await this.fetchIconFrom(logoDev.url);
-				// The download is enlarged to a fixed size, so the original's size is the one that counts.
+				// logo.dev always enlarges the download to the requested size.
 				if (image) icon = {...image, size: logoDev.size, source: logoDev.url.split('?')[0]};
 			}
-			// A refresh without the homepage only takes a logo at least as sharp as the confirmed one it has.
 			if (keepConfirmed && (icon?.size ?? 0) < (logo.sourceSize ?? 0)) icon = null;
-			// The site's own icons, then the favicon service's, when logo.dev has no large logo: the largest wins.
-			// A site that refuses its homepage often still serves its icons at the conventional paths.
 			if (!keepConfirmed && (icon?.size ?? 0) < MERCHANT_LOGO_SIZE)
 				larger(await this.fetchSiteIcon(homepage, origin));
 			if (!keepConfirmed && (icon?.size ?? 0) < MERCHANT_LOGO_SIZE)
@@ -280,8 +256,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		}
 		const now = new Date();
 		if (icon) {
-			// Without its homepage the site is read again sooner, so its own names can confirm it; when logo.dev could
-			// not answer yet, it is asked again when it said.
 			const refreshMs = askLogoDevAfterMs ?? (homepage ? READY_REFRESH_MS : MISSING_RECHECK_MS);
 			const version = createHash('sha256').update(icon.png).digest('hex');
 			await this.logos.update(logo.id, {
@@ -307,18 +281,12 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			status: failedFetchStatus(logo, homepage?.parked, exhausted),
 			attempts: exhausted ? 0 : attempts,
 			fetchedAt: now,
-			// When logo.dev could not answer yet, it is asked again when it said.
 			retryAfter: new Date(
 				now.getTime() + (askLogoDevAfterMs ?? (exhausted ? MISSING_RECHECK_MS : RETRY_DELAYS_MS[attempts - 1])),
 			),
 		});
 	}
 
-	/**
-	 * Works out the colour of a few stored logos that have none for their current image, then queues itself while more
-	 * remain. A logo without a usable colour is marked as done too, so the fill-in ends, and a stopped one goes on from
-	 * where it was.
-	 */
 	async fillColors(): Promise<void> {
 		if (!this.isEnabled()) return;
 		const logos = await this.logos
@@ -330,7 +298,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			.getMany();
 		for (const {id, version} of logos) {
 			const stored = await this.logos.findOne({select: {id: true, image: true}, where: {id, version: version!}});
-			// Replaced since it was listed, which brought its own colour.
 			if (!stored) continue;
 			const mainColor = stored.image && (await this.findColor(id, stored.image));
 			await this.logos.update({id, version: version!}, {mainColor, mainColorVersion: version});
@@ -343,7 +310,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		return new Map([...logos].map(([id, {url}]) => [id, url]));
 	}
 
-	/** Own transfers and currency exchanges move the owner's own money, so they never show a merchant's logo. */
 	async getLogos(
 		accountId: string,
 		transactions: readonly Pick<
@@ -360,7 +326,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			(key): key is string => key !== null,
 		);
 		if (!keys.length) return shown;
-		// The listed merchants, plus the owner's other merchants with a logo, which may share a brand with them.
 		const merchants = await this.merchants
 			.createQueryBuilder('merchant')
 			.leftJoinAndSelect('merchant.logo', 'logo')
@@ -392,7 +357,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		return shown;
 	}
 
-	/** The PNG for a logo one of the owner's merchants shows; anything else is not found. */
 	async getLogoImage(accountId: string, logoId: string, version: string): Promise<Buffer> {
 		if (!this.isEnabled()) throw new NotFoundException(MERCHANT_LOGO_NOT_FOUND);
 		const logo = await this.logos
@@ -415,7 +379,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 
 	private async addMerchants(accountId: string, transactionIds?: readonly string[]): Promise<void> {
 		await this.dataSource.query(
-			// The lateral name is the SQL form of getMerchantKeyName.
 			`INSERT INTO merchants ("accountId", key)
 			SELECT DISTINCT c."accountId", merchant.name
 			FROM bank_transactions t
@@ -440,7 +403,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			},
 			order: {id: 'ASC'},
 		});
-		// Each batch holds one owner's merchants, so the model never sees another account's names.
 		const byOwner = new Map<string, Merchant[]>();
 		for (const merchant of pending) {
 			const owned = byOwner.get(merchant.accountId) ?? [];
@@ -461,7 +423,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		}
 	}
 
-	/** Declared icon sizes are often wrong, so every smaller icon is tried. */
 	private async fetchSiteIcon(
 		homepage: Homepage | null,
 		origin: string,
@@ -487,7 +448,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		return best;
 	}
 
-	/** Sites often declare icons they no longer serve. */
 	private async fetchIconFrom(url: string): Promise<(MerchantLogoImage & {source: string}) | null> {
 		try {
 			const response = await this.fetcher.fetch(toPublicHttpsUrl(url).href, {
@@ -501,7 +461,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		}
 	}
 
-	/** An image that can't be read has no colour, and is not tried again until the logo changes. */
 	private async findColor(logoId: string, image: Buffer): Promise<string | null> {
 		try {
 			return await findLogoColor(image);
@@ -527,10 +486,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		);
 	}
 
-	/**
-	 * A payment service moved someone else's money: it keeps its own brand even when a business of that brand recorded
-	 * another company.
-	 */
 	private async identifiedCompany(result: MerchantIdentification, accountId: string): Promise<string | null> {
 		if (result.kind === 'PAYMENT_SERVICE') return result.brand;
 		return this.toCompany(accountId, result.brand!, result.company);
@@ -541,11 +496,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		return this.logos.findOneByOrFail({domain});
 	}
 
-	/**
-	 * One brand has one company per owner, the first one recorded, because the model can name a different company for
-	 * another key of the same brand, which would split its spending. Brands match as grouping does, by lowercased
-	 * trimmed name.
-	 */
 	private async toCompany(accountId: string, brand: string, proposed: string | null): Promise<string> {
 		const [sibling]: Array<{company: string}> = await this.dataSource.query(
 			`SELECT "company" FROM merchants
@@ -569,7 +519,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		);
 	}
 
-	/** Only what the categorization web search would see: no amounts, dates or references. */
 	private async toIdentificationInput(
 		merchant: Merchant,
 	): Promise<MerchantIdentificationInput | typeof WAITING | null> {
@@ -584,7 +533,6 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			.addOrderBy('transaction.createdAt', 'DESC')
 			.getMany();
 		if (rows.length > 0 && rows.every(({categoryWaitingUntil}) => categoryWaitingUntil !== null)) return WAITING;
-		// Filter before taking the recent sample so older business evidence on the same key remains eligible.
 		const candidates = rows.filter((row) => !isTransferDescriptionMerchantKey(row)).slice(0, 20);
 		const [newest] = candidates;
 		if (!newest) return null;
