@@ -26,7 +26,7 @@ const TEXT_FIELDS: readonly string[] = [
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_BANK_FIELD,
 ];
-const MAX_TEXT_FIELD_BYTES_FOR_ALL_CURRENCY_CHOICES_OR_FULL_MAPPING = 16 * 1024;
+const MAX_TEXT_FIELD_BYTES = 16 * 1024;
 const MAX_UPLOAD_BYTES = MAX_DROP_BYTES + MULTIPART_ALLOWANCE_BYTES;
 const BUSY_RETRY_AFTER_SECONDS = 10;
 const FILES_SEEN = Symbol('bankImportFilesSeen');
@@ -58,7 +58,7 @@ const Upload = FilesInterceptor(BANK_IMPORT_FILES_FIELD, MAX_FILES_PER_DROP + 1,
 		fileSize: MAX_FILE_BYTES,
 		files: MAX_FILES_PER_DROP + 1,
 		fields: TEXT_FIELDS.length,
-		fieldSize: MAX_TEXT_FIELD_BYTES_FOR_ALL_CURRENCY_CHOICES_OR_FULL_MAPPING,
+		fieldSize: MAX_TEXT_FIELD_BYTES,
 	},
 	fileFilter: (request, file, accept) => {
 		const counted = request as UploadRequest;
