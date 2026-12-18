@@ -4,7 +4,6 @@ import {cn} from '@/utils/cn';
 
 import {BankLogo} from './bank-logo';
 
-/** Provider wordmarks keep a wide slot at fixed height instead of shrinking into a square. */
 export function BankWordmark({
   bank,
   size = 'md',

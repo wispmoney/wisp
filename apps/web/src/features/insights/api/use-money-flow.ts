@@ -6,7 +6,6 @@ import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-
 import {buildMoneyFlow} from '../utils/money-flow';
 import type {SpendingPeriod} from '../utils/spending-period';
 
-/** Where an ended period's money went; `flow` is undefined while it loads, and null when no money moved. */
 export function useMoneyFlow({interval, start, end}: SpendingPeriod, today: string) {
   const sources = useGetBankTransactionBreakdown(interval, 'source', start, end, today);
   const categories = useGetBankTransactionBreakdown(interval, 'category', start, end, today);

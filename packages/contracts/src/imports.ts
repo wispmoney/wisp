@@ -361,7 +361,7 @@ export type BankImportNeverSentRow = {
 };
 
 /**
- * What one drop may hold, so the web refuses a choice before uploading it, and the archive limit its copy names. The
+ * What one drop may hold, so the web refuses a choice before uploading it, and the limits its copy names. The
  * API keeps its own copy in its parse limits, which its parse child loads alone; a unit test there compares the two.
  */
 export const BANK_IMPORT_DROP_LIMITS = {
@@ -369,6 +369,7 @@ export const BANK_IMPORT_DROP_LIMITS = {
 	MAX_FILES_PER_DROP: 20,
 	MAX_DROP_BYTES: 25 * 1024 * 1024,
 	MAX_ARCHIVE_ENTRIES: 500,
+	MAX_ROWS_PER_DROP: 20_000,
 };
 
 /** At most this many rows per `AddBankImportNeverSentRowsRequest`. */

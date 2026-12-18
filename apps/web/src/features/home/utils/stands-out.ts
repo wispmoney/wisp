@@ -10,10 +10,6 @@ import {
 import {categoryLabel, wholeCents} from '@/features/dashboard/utils/format';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 
-/**
- * A line's words; a one-off's category follows its detail with its icon. `currency` is the one the totals are in; a
- * recurring payment keeps its own.
- */
 export function standsOutWords(
   item: StandsOutItem,
   currency: string | null,

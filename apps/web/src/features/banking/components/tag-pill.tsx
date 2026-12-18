@@ -27,7 +27,6 @@ export function TagLabel({tag, wrap = false}: {tag: Pick<Tag, 'name' | 'color'>;
   );
 }
 
-/** `field` is control-sized and takes an action, such as a remove button, as its children. */
 export function TagPill({
   tag,
   size = 'row',

@@ -17,7 +17,6 @@ import {
   Tag,
 } from 'lucide-react';
 
-/** The filters the menu offers, in its order. */
 export const TRANSACTION_FILTERS = {
   date: {label: 'Date', icon: Calendar},
   categories: {label: 'Categories', icon: Shapes},
@@ -31,10 +30,6 @@ export const TRANSACTION_FILTERS = {
 
 export type TransactionFilterId = keyof typeof TRANSACTION_FILTERS;
 
-/**
- * The filters only a link or a button on the page sets (a total's rows, one recurring payment, the uncategorized or
- * waiting rows): the menu has no panel for them.
- */
 export const LINK_FILTER_ICONS = {
   uncategorized: CircleAlert,
   waiting: Clock,

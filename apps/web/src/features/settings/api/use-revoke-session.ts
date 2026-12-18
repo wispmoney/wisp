@@ -29,7 +29,6 @@ export const useRevokeSession = () => {
     },
   });
 
-  // A session that is already gone needs no retry: its toast says so and the list refreshes.
   const revokeSession = async (input: {id: Session['id']}) => {
     try {
       await mutateAsync(input);

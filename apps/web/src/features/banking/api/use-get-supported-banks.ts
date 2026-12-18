@@ -11,12 +11,10 @@ export const supportedBanksQueryOptions = queryOptions({
   queryFn: async () => {
     return await api.get<BankConnectionAspsp[]>('/bank-connections/aspsps');
   },
-  // The provider's bank list rarely changes; Home shows its logos on every visit.
   staleTime: 60 * 60_000,
   retry: false,
 });
 
-/** The API refuses the bank list to an account without bank sync, so such an account never asks for it. */
 export const useGetSupportedBanks = (enabled: boolean) => {
   const bankSync = useBankSync();
   const {

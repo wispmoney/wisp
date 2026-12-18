@@ -3,7 +3,6 @@ import {type ReactNode, useRef, useState} from 'react';
 import {Tooltip, TooltipContent, TooltipPortal, TooltipTrigger} from '@/components/ui/tooltip';
 import {cn} from '@/utils/cn';
 
-/** Tips wrap rather than run off a phone screen, and sit above sticky table cells and dialogs. */
 const TIP = 'max-w-[min(--spacing(80),calc(100vw-(--spacing(8))))] text-body-small';
 
 const READOUT =

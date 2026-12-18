@@ -54,9 +54,7 @@ export function AccountsHeader({
   showTotal,
 }: {
   attention: number;
-  /** Today's total across all accounts, when it adds up. */
   total: Money | null;
-  /** The total's own figure has scrolled under the row. */
   showTotal: boolean;
 }) {
   return (
@@ -84,7 +82,6 @@ export function AccountsHeader({
         </Button>
       )}
       <PhoneAddData className='-mr-2 ml-auto' />
-      {/* Today's total, drawn as generated content so the page's text holds the figure once. */}
       {total && (
         <span
           aria-hidden='true'
@@ -122,13 +119,11 @@ export function AccountsList({
   isError: boolean;
   error: unknown;
   onRetry: () => unknown;
-  /** Each account's last covered day; undefined while Data coverage is not known. */
   coveredThrough: (accountId: string) => string | null | undefined;
   bankSync: boolean;
   now: number;
   openId: string | undefined;
   onOpen: (accountId: string) => void;
-  /** Statement files can be imported: a stale imported bank offers a newer file. */
   onImport?: (event: MouseEvent<HTMLElement>) => void;
   candidates: BankAccountJoinCandidate[];
   onReview: (connectionId: string) => void;
@@ -146,8 +141,6 @@ export function AccountsList({
     ),
   );
 
-  // The total stays the same component from loading to loaded, so a point pinned on its line or focus on its range
-  // picker outlasts the list's arrival.
   if (isPending)
     return (
       <div className='@container grid grid-cols-1'>
@@ -161,7 +154,6 @@ export function AccountsList({
   const {groups, total, hidden} = groupAccounts(connections, now, bankSync, {showHidden});
   if (groups.length === 0 && hidden.length === 0) return empty;
   const synced = connections.filter((connection) => !isFileConnection(connection));
-  // Bank sync given back after it was taken away: every bank's access ended with it.
   const allEnded =
     bankSync &&
     synced.length > 0 &&
@@ -291,7 +283,6 @@ function BankSection({
   };
 
   return (
-    // The scroll padding keeps room for the heading; taking its height back lands the heading at its pinned place.
     <section
       aria-labelledby={headingId}
       id={id}
@@ -374,7 +365,6 @@ function AccountRow({
   onOpen,
 }: {
   entry: AccountEntry;
-  /** An imported account's own source line, where the bank's heading does not say it. */
   label: AccountFreshness | null;
   open: boolean;
   onOpen: (accountId: string) => void;
@@ -491,7 +481,6 @@ function AccountsSkeleton() {
   );
 }
 
-/** No accounts yet: Import a file without bank sync; Connect a bank, and Import a file where it is on, with it. */
 export function AccountsEmpty({
   bankSync,
   importOn,

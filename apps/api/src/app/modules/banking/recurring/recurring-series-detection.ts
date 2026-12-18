@@ -219,18 +219,33 @@ export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' 
 	return addDays(entry.firstDate, -(nominalDays + toleranceDays));
 }
 
+/** Keeps the next payment's day after a short month (WISP-398). */
 export function expectedDatesThrough(entry: UndatedRecurringSeries, until: string): string[] {
+	return datesFromNext(entry, Number(entry.nextExpectedDate.slice(8, 10)), entry.nextExpectedDate, until);
+}
+
+export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string, to: string): string[] {
+	const anchorDay = entry.anchorDay ?? Number(entry.nextExpectedDate.slice(8, 10));
+	return datesFromNext(entry, anchorDay, from, to);
+}
+
+function datesFromNext(entry: UndatedRecurringSeries, anchorDay: number, from: string, until: string): string[] {
 	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
 	const dates: string[] = [];
-	const anchorDay = Number(entry.nextExpectedDate.slice(8, 10));
 	const [year, month] = entry.nextExpectedDate.split('-').map(Number);
-	for (let cycles = 0; ; cycles++) {
+	const [fromYear, fromMonth] = from.split('-').map(Number);
+	const skipped =
+		rule.months > 0
+			? Math.floor(((fromYear - year) * 12 + fromMonth - month) / rule.months) - 1
+			: Math.floor((Date.parse(from) - Date.parse(entry.nextExpectedDate)) / DAY_MS / rule.nominalDays);
+	for (let cycles = Math.max(0, skipped); ; cycles++) {
 		const date =
 			rule.months > 0
 				? anchorDate(year, month - 1 + rule.months * cycles, anchorDay)
 				: addDays(entry.nextExpectedDate, rule.nominalDays * cycles);
-		if (date > until) return dates;
-		dates.push(date);
+		// `toISOString` writes a year past 9999 as `+010000`, which sorts before every four-digit year.
+		if (date > until || date.startsWith('+')) return dates;
+		if (date >= from) dates.push(date);
 	}
 }
 

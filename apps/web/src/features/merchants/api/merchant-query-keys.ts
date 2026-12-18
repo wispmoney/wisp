@@ -1,6 +1,5 @@
 import type {CashFlowInterval} from '@wisp/contracts';
 
-/** Merchant totals are derived from transactions, so `invalidateBankDerivedData` marks them stale too. */
 export const merchantQueryKeys = {
   root: ['merchants'] as const,
   list: (
@@ -16,6 +15,5 @@ export const merchantQueryKeys = {
     [...merchantQueryKeys.root, 'periods', id, interval, from, to, asOf] as const,
   ranking: (interval: CashFlowInterval, period: string, asOf: string) =>
     [...merchantQueryKeys.root, 'ranking', interval, period, asOf] as const,
-  /** Pages of one group's transactions; kept apart from transaction lists, whose caches hold one page. */
   transactions: (id: string) => [...merchantQueryKeys.root, 'transactions', id] as const,
 };

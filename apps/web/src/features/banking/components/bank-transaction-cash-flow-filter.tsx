@@ -34,7 +34,6 @@ export function BankTransactionCashFlowFilter({filters}: {filters: BankTransacti
               data-filter-selected={selection}
               onSelect={() => void handleSelect(eventType)}
               checked={isSelected}
-              // Currency exchanges and own transfers narrow Internal movements, so they sit under it.
               className={cn(isInternalMovementKind(eventType) && 'pl-8')}
             >
               <CheckboxMark

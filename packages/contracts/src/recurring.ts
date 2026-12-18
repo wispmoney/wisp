@@ -252,3 +252,39 @@ export type ScopedRecurringSeriesLists = RecurringSeriesLists & {scope: ReportSc
 
 /** `GET /recurring-series/summary` with a scope, over the same series as the scoped lists. */
 export type ScopedRecurringSummary = RecurringSummary & {scope: ReportScope};
+
+/** The most days `GET /recurring-series/expected` answers for at once. */
+export const RECURRING_EXPECTED_MAX_DAYS = 366;
+
+/** `GET /recurring-series/expected` query. */
+export type RecurringExpectedQuery = RecurringSeriesQuery & {
+	/** `YYYY-MM-DD`, the range's first and last day, at most `RECURRING_EXPECTED_MAX_DAYS` days. */
+	from: string;
+	to: string;
+};
+
+/** One payment a counted series is expected to make. */
+export type RecurringExpectedPayment = {
+	date: string;
+	/** The series' usual amount in the base currency; null when not known yet. */
+	amount: string | null;
+	series: RecurringSeriesBrief;
+};
+
+/**
+ * `GET /recurring-series/expected`: every payment the counted series (shown and active on `asOf`) are expected to make
+ * from `from` through `to`, oldest first. A series' expected days start at its next payment, so a late payment dated
+ * before `from` is not among them, and a payment made early for a later month is not expected again.
+ */
+export type RecurringExpectedPayments = {
+	from: string;
+	to: string;
+	payments: RecurringExpectedPayment[];
+	/** The payments' known amounts added up, per direction. */
+	expenseTotal: string;
+	incomeTotal: string;
+	baseCurrency: string | null;
+};
+
+/** `GET /recurring-series/expected` with a scope, over the same series as the scoped lists. */
+export type ScopedRecurringExpectedPayments = RecurringExpectedPayments & {scope: ReportScope};

@@ -17,7 +17,6 @@ import {bankQueryKeys} from './query-keys';
 type UpdateBankTransactionCategoryInput = {
   id: BankTransaction['id'];
   category: BankTransactionCategory;
-  /** The owner's other rows from the preview that change too; omitted changes only this row. */
   applyToTransactionIds?: BankTransaction['id'][];
 };
 
@@ -39,14 +38,11 @@ export const useUpdateBankTransactionCategory = () => {
       replaceListedTransaction(queryClient, updatedTransaction, (filters) =>
         matchesBankTransactionFilters(updatedTransaction, filters),
       );
-      // The API also changes the rows the owner selected from the same merchant, so refetch every
-      // list and every other cached detail, not just the corrected row.
       await invalidateBankDerivedData(queryClient, {exceptTransactionId: id});
     },
   });
 
   const updateBankTransactionCategory = async (input: UpdateBankTransactionCategoryInput) => {
-    // The select and its status line show progress and the saved category; only failures toast.
     try {
       return await mutateAsync(input);
     } catch (error) {
@@ -64,7 +60,6 @@ function matchesBankTransactionFilters(
   transaction: BankTransaction,
   filters: BankTransactionFilterParams | undefined,
 ) {
-  // A row picked a category for leaves the uncategorized list at once.
   if (filters?.uncategorized && !isUncategorized(transaction)) return false;
   const categories = filters?.categories;
   if (

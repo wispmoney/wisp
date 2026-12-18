@@ -34,7 +34,6 @@ const NEEDS_INSTALL: PushSupport[] = ['ios-add-to-home-screen', 'android-install
 const LABEL = 'Bank connections';
 const STATUS = 'When a bank stops syncing or is about to';
 
-/** Why this device has no switch, in the switch row's place and shape. */
 const deviceNote = (children: ReactNode) => (
   <div className='border-b border-border/60 py-1.5 first:pt-3'>
     <p className='text-body font-medium'>{LABEL}</p>
@@ -48,10 +47,6 @@ function currentPermission(): NotificationPermission | null {
   return 'Notification' in window ? Notification.permission : null;
 }
 
-/**
- * Bank connection alerts on this device: one switch for the browser's permission, its subscription and the account's
- * choice. Off ends only this device's alerts; On also turns the account's choice back on where it was off.
- */
 function BankAlerts({settings}: {settings?: Settings}) {
   const [support] = useState(getPushSupport);
   const [permission, setPermission] = useState(currentPermission);
@@ -63,7 +58,6 @@ function BankAlerts({settings}: {settings?: Settings}) {
   const publicKey = settings?.publicKey;
   if (settings && !publicKey) return deviceNote("This server isn't set up to send notifications.");
   if (support !== 'supported') {
-    // Installing first: a row that starts it where this device lets a page, the steps in words where it doesn't.
     const canInstall =
       NEEDS_INSTALL.includes(support) && (installWay === 'steps' || installWay === 'prompt');
     return canInstall ? (
@@ -134,7 +128,6 @@ export function NotificationSettings() {
   const imports = useBankImports();
   const importShown =
     !bankSync || imports.state === 'on' || (imports.state === 'unknown' && imports.isFetching);
-  // Bank connections are the only topic, so an account without bank sync has nothing to be notified of.
   const {data: settings, isError, error, refetch} = useNotificationSettings({enabled: bankSync});
 
   return (

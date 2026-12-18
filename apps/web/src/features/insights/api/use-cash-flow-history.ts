@@ -6,7 +6,6 @@ import {useSettledCurrencyAccepted} from '@/features/reporting-currency/api/use-
 
 import {cashFlowHistory} from '../utils/cash-flow-months';
 
-/** What came in and went out in every month, read once so that stepping through periods asks for nothing new. */
 export function useCashFlowHistory(today: string) {
   const {cashFlow, isPlaceholderData, isError, error, refetch} = useGetBankTransactionCashFlow(
     'month',

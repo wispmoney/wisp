@@ -14,7 +14,6 @@ type BankLogoProps = {
   testId?: string;
 };
 
-/** Original-colour artwork on one uniform bordered plate, shared with the picker's wide wordmark. */
 export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}: BankLogoProps) {
   const metadataUrl = bank.logo?.metadataUrl;
   const slot = useRef<HTMLSpanElement>(null);
@@ -40,7 +39,6 @@ export function BankLogo({bank, className, imageClassName, testId = 'bank-logo'}
 
   const [failed, setFailed] = useState<string>();
   const src = logo?.url ?? (!metadataUrl ? bank.logoUrl : undefined);
-  // Current API URLs are relative to its base, including the production /api proxy path.
   const url = src && (src.startsWith('/') ? `${import.meta.env.VITE_API_URL}${src}` : src);
   const artwork = () => {
     if (url && src !== failed)

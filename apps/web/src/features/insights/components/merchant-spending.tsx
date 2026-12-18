@@ -27,14 +27,11 @@ export function MerchantSpending({
   today,
   search,
 }: {
-  /** What the rows compare with; they show without a change while it is missing. */
   spending: PeriodSpending | undefined;
-  /** Whether `spending` is still on its way. */
   waiting: boolean;
   period: SpendingPeriod;
   comparison: SpendingComparison;
   today: string;
-  /** The page's address, which a merchant's details open over. */
   search: InsightsSearch;
 }) {
   const [logoStyle] = useMerchantLogoStyle();

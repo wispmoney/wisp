@@ -11,7 +11,6 @@ import {formatDay} from '../utils/spending-period';
 
 const DAY = 'd MMM yyyy';
 
-/** The combined balance at the end of a month with its change over the 12 months before. */
 export function BalanceFigure({month, today}: {month: string; today: string}) {
   const {bankConnections} = useGetAllBankConnections();
   const known = bankConnections ? balanceDays(bankConnections) : null;
@@ -30,7 +29,6 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
       />
     );
   const {latest, until, yearBefore, currency, points} = balance ?? {};
-  // An older balance is carried forward, so it is dated by the day it was known for.
   const day = latest && known && known.oldest < latest.end ? known.oldest : latest?.end;
   const change = latest?.cents != null && yearBefore ? latest.cents - yearBefore.cents : null;
   return (
@@ -84,7 +82,6 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
 
 const WIDTH = 120;
 const HEIGHT = 32;
-/** Room for the line's stroke. */
 const INSET = 2;
 
 function BalanceLine({points, loading = false}: {points: number[]; loading?: boolean}) {

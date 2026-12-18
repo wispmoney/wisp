@@ -18,7 +18,6 @@ import {SpendingTab} from './spending-tab';
 
 type PageProps = {
   search: InsightsSearch;
-  /** Adds to the history, so Back returns to the tab, period and comparison before. */
   onChange: (next: Partial<InsightsSearch>) => void;
   onMerchantClose: () => void;
 };

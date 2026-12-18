@@ -85,10 +85,8 @@ function Stats({stats}: {stats: OperatorStats}) {
   );
 }
 
-/** The smallest axis top, so a chart of zeros still has a scale. */
 const MINIMUM_AXIS = 4;
 
-/** Axis ticks from 0 past `top` in steps of 1, 2 or 5 times a power of ten, about four of them. */
 function axisTicks(top: number): number[] {
   const magnitude = 10 ** Math.floor(Math.log10(top / 4));
   const step = [1, 2, 5, 10].map((factor) => factor * magnitude).find((size) => size * 4 >= top)!;
