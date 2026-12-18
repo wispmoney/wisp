@@ -17,39 +17,24 @@ export type DerivedDataChange =
 			writtenIds: readonly string[];
 			formerCounterpartIds: readonly string[];
 	  }
-	/** A sync write that threw: its rows may have committed even so, and which ones is unknown. */
 	| {kind: 'failed-sync-write'}
 	| {kind: 'file-write'; writtenIds: readonly string[]}
-	/**
-	 * A bank authorization that committed a connection, or the owner setting an imported-files account's bank: account
-	 * IBANs, currencies or banks may have changed.
-	 */
 	| {kind: 'authorization'}
-	/**
-	 * A committed connection or account removal, or a join: accounts may be gone, moved onto the imported-files
-	 * connection, or their rows moved into another account.
-	 */
 	| {kind: 'removal'}
 	| {kind: 'converted-amounts'; amountsConverted: boolean; reportingCurrencyChanged: boolean};
 
 type RefreshPlan = {
 	reconcile: {historySettled: boolean} | null;
-	/**
-	 * The rows own transfers can have changed around besides the reclassified exchanges; null is the whole history, and
-	 * `if-reclassified` the whole history only when the exchange recompute reclassified a row or failed.
-	 */
-	ownTransferIds: readonly string[] | null | 'if-reclassified';
-	/** Rows to queue for categorization; merchant logos are queued only when there are any. */
+	ownTransferIds: readonly string[] | 'all' | 'all-if-reclassified';
 	writtenIds: readonly string[];
-	/** The rows to queue for merchant logos; null is the owner's whole history. */
-	logoTransactionIds: readonly string[] | null;
+	logoTransactionIds: readonly string[] | 'all';
 };
 
+// apps/api/docs/derived-data-writes.md, "Refresh after a write": a write whose changed rows are unknown refreshes the whole history.
 function planRefresh(change: DerivedDataChange): RefreshPlan | null {
 	switch (change.kind) {
 		case 'sync-write':
 			return {
-				// The run finished, so the owner can be asked to choose among several currencies now.
 				reconcile: {historySettled: true},
 				ownTransferIds: [...change.writtenIds, ...change.formerCounterpartIds],
 				writtenIds: change.writtenIds,
@@ -58,35 +43,30 @@ function planRefresh(change: DerivedDataChange): RefreshPlan | null {
 		case 'failed-sync-write':
 			return {
 				reconcile: null,
-				ownTransferIds: null,
+				ownTransferIds: 'all',
 				writtenIds: [],
 				logoTransactionIds: [],
 			};
 		case 'file-write':
 			return {
-				// An import can add accounts in another currency, and its history is complete once it commits.
 				reconcile: {historySettled: true},
-				ownTransferIds: null,
+				ownTransferIds: 'all',
 				writtenIds: change.writtenIds,
-				logoTransactionIds: null,
+				logoTransactionIds: 'all',
 			};
 		case 'authorization':
 		case 'removal':
 			return {
-				// Accounts that all hold one currency set it right away; a choice among several waits for a sync.
 				reconcile: {historySettled: false},
-				ownTransferIds: null,
+				ownTransferIds: 'all',
 				writtenIds: [],
 				logoTransactionIds: [],
 			};
 		case 'converted-amounts':
-			// Same-day exchanges are matched on converted amounts, so new ones can complete a pairing, and a reporting
-			// currency change replaced them all. Own-transfer detection reads no converted amount, only whether a row is an
-			// exchange leg.
 			if (!change.amountsConverted && !change.reportingCurrencyChanged) return null;
 			return {
 				reconcile: null,
-				ownTransferIds: 'if-reclassified',
+				ownTransferIds: 'all-if-reclassified',
 				writtenIds: [],
 				logoTransactionIds: [],
 			};
@@ -97,17 +77,12 @@ function ownTransferScope(
 	ownTransferIds: RefreshPlan['ownTransferIds'],
 	reclassifiedIds: readonly string[] | null,
 ): OwnTransferRecomputeScope | undefined | 'skip' {
-	if (ownTransferIds === null) return undefined;
-	// A failed exchange recompute may still have committed, so which rows it reclassified is unknown.
+	if (ownTransferIds === 'all') return undefined;
 	if (reclassifiedIds === null) return undefined;
-	if (ownTransferIds === 'if-reclassified') return reclassifiedIds.length > 0 ? undefined : 'skip';
+	if (ownTransferIds === 'all-if-reclassified') return reclassifiedIds.length > 0 ? undefined : 'skip';
 	return {transactionIds: [...new Set([...ownTransferIds, ...reclassifiedIds])]};
 }
 
-/**
- * Each step tolerates the failure of an earlier one; the daily recompute corrects the exchanges and own transfers a
- * failure left behind.
- */
 @Injectable()
 export class DerivedDataRefreshService {
 	private readonly logger = new Logger(DerivedDataRefreshService.name);
@@ -125,44 +100,35 @@ export class DerivedDataRefreshService {
 		if (plan.reconcile) await this.reportingCurrencyService.reconcileSafely(ownerId, plan.reconcile);
 		await this.recomputeLabels(ownerId, plan);
 		if (plan.writtenIds.length === 0) return;
-		await this.merchantLogoService.enqueueForOwnerSafely(ownerId, plan.logoTransactionIds ?? undefined);
+		await this.merchantLogoService.enqueueForOwnerSafely(
+			ownerId,
+			plan.logoTransactionIds === 'all' ? undefined : plan.logoTransactionIds,
+		);
 	}
 
-	/**
-	 * Daily safety net: per owner, recomputes exchanges, then own transfers over the whole history, then queues the former
-	 * exchange legs for categorization, so a change no refresh saw (a crash between a write's commit and its refresh, a
-	 * write whose commit was not acknowledged, a recompute that failed) is corrected within a day.
-	 */
 	async recomputeAllLabels(): Promise<void> {
 		const owners: Array<{accountId: string}> = await this.dataSource.query(
 			'SELECT DISTINCT "accountId" FROM "bank_connections" ORDER BY "accountId"',
 		);
 		for (const {accountId} of owners) {
-			await this.recomputeLabels(accountId, {ownTransferIds: null, writtenIds: []});
+			await this.recomputeLabels(accountId, {ownTransferIds: 'all', writtenIds: []});
 		}
 	}
 
-	/**
-	 * Exchanges go first: own-transfer detection skips exchange legs. Both run before the enqueues, so new exchanges and
-	 * own transfers are labelled before the worker can claim a row.
-	 */
+	// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": exchanges, then own transfers, then the categorization enqueues.
 	private async recomputeLabels(
 		ownerId: Account['id'],
 		{ownTransferIds, writtenIds}: Pick<RefreshPlan, 'ownTransferIds' | 'writtenIds'>,
 	): Promise<void> {
 		const exchanges = await this.recomputeExchanges(ownerId);
-		// Own transfers can only change around the given rows and the rows whose exchange classification changed, so a
-		// write that changed none of them does no own-transfer work.
 		const scope = ownTransferScope(ownTransferIds, exchanges?.reclassifiedIds ?? null);
 		if (scope !== 'skip') await this.recomputeOwnTransfers(ownerId, scope);
 		const writtenQueued = await this.enqueueCategorization(writtenIds, 'Transaction');
-		// Rows that stopped being exchanges go back to the model; written ones are queued already unless that failed.
 		const queued = new Set(writtenQueued ? writtenIds : []);
 		const formerLegIds = (exchanges?.requeuedIds ?? []).filter((id) => !queued.has(id));
 		await this.enqueueCategorization(formerLegIds, 'Former exchange');
 	}
 
-	/** Null when the recompute failed: it may still have committed, so which rows changed is unknown. */
 	private async recomputeExchanges(
 		ownerId: Account['id'],
 	): Promise<{reclassifiedIds: string[]; requeuedIds: string[]} | null> {
@@ -178,7 +144,6 @@ export class DerivedDataRefreshService {
 		}
 	}
 
-	/** A failed scoped recompute is retried over the whole history; a failed whole-history one waits for the next day. */
 	private async recomputeOwnTransfers(ownerId: Account['id'], scope?: OwnTransferRecomputeScope): Promise<void> {
 		try {
 			await this.recomputeOwnTransfersOnce(ownerId, scope);
@@ -200,7 +165,6 @@ export class DerivedDataRefreshService {
 		const {result, requeuedIds} = await this.dataSource.transaction((manager) =>
 			recomputeOwnTransfersAndCategories(manager, ownerId, scope),
 		);
-		// Rows that stopped being own transfers go back to the model once the transaction has committed.
 		await this.enqueueCategorization(requeuedIds, 'Former own-transfer');
 		if (result.transactionsChanged > 0 || result.accountIbansAdded > 0) {
 			this.logger.log(

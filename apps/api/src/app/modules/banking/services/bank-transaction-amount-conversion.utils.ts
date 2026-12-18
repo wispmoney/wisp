@@ -1,25 +1,19 @@
 import {addDays, normalizeBankCode} from '../banking.utils';
 
-/** The longest span between consecutive ECB publications: Easter, or Christmas next to a weekend. */
+// ECB: at most 5 days pass between publications (Easter, or Christmas next to a weekend).
 export const MAX_ECB_PUBLICATION_GAP_DAYS = 5;
 
-/**
- * The oldest reference rate a conversion may use, in days before the transaction date: the longest ECB
- * publication gap ({@link MAX_ECB_PUBLICATION_GAP_DAYS}) plus a margin. Also the lookback when fetching a range.
- */
-export const FX_RATE_MAX_AGE_DAYS = 7;
+export const FX_RATE_MAX_AGE_DAYS = MAX_ECB_PUBLICATION_GAP_DAYS + 2;
 
-/** SQL expressions supplied by our queries, never user input. ECB rates use EUR as their unit. */
+// ECB: rates are quoted per euro, so EUR's own rate is 1.
 export function ecbRateSql(currency: string, rate: string): string {
 	return `CASE WHEN ${currency} = 'EUR' THEN 1 ELSE ${rate} END`;
 }
 
-/** Exact base-currency cents, pivoting through EUR with Postgres numeric arithmetic. */
 export function convertEcbAmountSql(amount: string, sourceRate: string, baseRate: string): string {
 	return `ROUND(${amount} / ${sourceRate} * ${baseRate}, 2)`;
 }
 
-/** Use as `LEFT JOIN LATERAL (...) rate ON TRUE`. */
 export function newestEcbRatePairSql(currency: string, base: string, onOrBefore: string): string {
 	return `
 		SELECT dates."rateDate",
@@ -38,11 +32,10 @@ export function newestEcbRatePairSql(currency: string, base: string, onOrBefore:
 		LIMIT 1`;
 }
 
-/** ECB reference rates are published around 16:00 CET on TARGET business days. */
+// ECB: reference rates are published around 16:00 CET on TARGET business days.
 const ECB_PUBLICATION_HOUR = 16;
 const ECB_TIME_ZONE = 'Europe/Berlin';
 
-/** The newest ECB rate date that should already be published at `now`. ECB holidays are not modelled. */
 export function latestExpectedEcbRateDate(now: Date): string {
 	const parts = Object.fromEntries(
 		new Intl.DateTimeFormat('en-CA', {
