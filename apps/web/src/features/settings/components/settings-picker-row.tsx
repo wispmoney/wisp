@@ -8,10 +8,6 @@ import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
-/**
- * A setting picked from a list: the field in its row opens the list as a dropdown on desktop and a sheet on phones.
- * While a choice saves, the field reads "Saving…" and stays shut, so a second choice can't race the first.
- */
 export function SettingsPickerRow({
   id,
   label,
@@ -25,10 +21,8 @@ export function SettingsPickerRow({
   label: string;
   value: ReactNode;
   saving: boolean;
-  /** What the choice changes, under the list. */
   description: string;
   'data-testid'?: string;
-  /** The list; a pick calls `close` first. */
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -43,7 +37,6 @@ export function SettingsPickerRow({
       aria-expanded={open}
       busy={saving}
       data-testid={testId}
-      // The fill starts left of the column, so the value lines up with the plain values in the rows around it.
       className='-ml-3.25 w-[calc(100%+--spacing(3.25))] max-sm:h-11 pointer-coarse:h-11'
     >
       {saving ? <PickerSaving /> : <span className='min-w-0 truncate'>{value}</span>}
@@ -67,7 +60,6 @@ export function SettingsPickerRow({
             onEscapeKeyDown={escapeToTopmost}
             title={label}
             description={description}
-            // Phones keep the keyboard down until the search is tapped.
             onOpenAutoFocus={(event) => event.preventDefault()}
           >
             <div className='flex h-[78dvh] min-h-0 flex-col'>{body}</div>
@@ -81,7 +73,6 @@ export function SettingsPickerRow({
             onEscapeKeyDown={escapeToTopmost}
             align='start'
             aria-label={label}
-            // The list opens with nothing focused, so the search doesn't light up; Tab reaches it.
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               (event.currentTarget as HTMLElement).focus();

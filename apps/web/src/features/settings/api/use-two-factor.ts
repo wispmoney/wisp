@@ -12,6 +12,8 @@ import {
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api} from '@/utils/api';
 
+import {handOverOutsideCache} from './hand-over-outside-cache';
+
 const useSetTwoFactorEnabled = () => {
   const queryClient = useQueryClient();
   return (twoFactorEnabled: boolean) =>
@@ -20,25 +22,24 @@ const useSetTwoFactorEnabled = () => {
     );
 };
 
-/** A new secret for the authenticator app, after the password; two-factor authentication stays off until `useEnableTwoFactor`. */
 export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) =>
   useMutation<void, HttpError, TwoFactorSetupRequest>({
-    mutationFn: async (dto) => {
-      const setup = await api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
-        expectUnauthorized: INVALID_PASSWORD_CODE,
-      });
-      // Only the open form owns the secret and the backup codes. Never return them into the mutation cache.
-      onStarted(setup);
-    },
+    mutationFn: handOverOutsideCache(
+      (dto: TwoFactorSetupRequest) =>
+        api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
+          expectUnauthorized: INVALID_PASSWORD_CODE,
+        }),
+      onStarted,
+    ),
   });
 
 export const useEnableTwoFactor = (onEnabled: (backupCodes: string[]) => void) => {
   const setTwoFactorEnabled = useSetTwoFactorEnabled();
   return useMutation<void, HttpError, TwoFactorEnableRequest>({
-    mutationFn: async (dto) => {
-      const {backupCodes} = await api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto);
-      onEnabled(backupCodes);
-    },
+    mutationFn: handOverOutsideCache(
+      (dto: TwoFactorEnableRequest) => api.post<TwoFactorEnabled>('/auth/two-factor/enable', dto),
+      ({backupCodes}) => onEnabled(backupCodes),
+    ),
     onSuccess: () => setTwoFactorEnabled(true),
   });
 };

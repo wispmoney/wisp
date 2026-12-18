@@ -19,7 +19,6 @@ export function formatFileSize(bytes: number) {
   return `${new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(bytes / 1024 / 1024)} MB`;
 }
 
-/** The part of a file name kept whole when the name is cut short: its end, where versions and extensions differ. */
 export function fileNameTail(name: string) {
   const tailLength = Math.min(12, Math.floor(name.length / 2));
   return {
@@ -49,10 +48,6 @@ export function formatDateRange(from: string | null, to: string | null) {
   return `${format(start, sameYear ? 'd MMM' : 'd MMM yyyy')} – ${format(end, 'd MMM yyyy')}`;
 }
 
-/**
- * Whether an account's name already ends with its currency code as a whole word (`Revolut EUR`, `Card · usd`), so a
- * detail line under it need not repeat the code. Elsewhere the code stays, keeping same-named accounts apart.
- */
 export function nameEndsWithCurrency(name: string, currency: string) {
   const code = currency.trim();
   if (!code) return false;
@@ -78,7 +73,6 @@ export function summaryTitle(summary: Pick<BankImportSummary, 'filesCount'>) {
   return `Imported ${plural(summary.filesCount, 'file')}`;
 }
 
-/** An import's first line in the Imports list: `3 files · 212 new`, `1 file · nothing new`. */
 export function importHeadline(summary: Pick<BankImportSummary, 'filesCount' | 'rowsAdded'>) {
   const files = plural(summary.filesCount, 'file');
   const added = summary.rowsAdded === 0 ? 'nothing new' : `${formatCount(summary.rowsAdded)} new`;
@@ -89,10 +83,6 @@ export function possibleDuplicates(count: number) {
   return plural(count, 'possible duplicate');
 }
 
-/**
- * What removing an import does, as the API does it: the rows it still owns go (rows bank sync has taken over are
- * no longer its own), and an account it created goes once no other import's rows are in it.
- */
 export function removeDescription(
   summary: Pick<BankImportSummary, 'rowsAdded' | 'accounts'>,
   {
@@ -102,7 +92,6 @@ export function removeDescription(
   }: {
     intoSyncedAccount: boolean;
     nameOf: (account: BankImportAccount) => string;
-    /** The account's import reminder is on, so it goes with the account. */
     remindedOf?: (account: BankImportAccount) => boolean;
   },
 ) {

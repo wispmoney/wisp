@@ -7,7 +7,6 @@ import {HttpError, api} from '@/utils/api';
 
 const CHANGE_PASSWORD_KEY = ['account', 'password'];
 
-/** Pending counts a change from a form closed while it ran, so one opened again waits for it. */
 export const useChangePassword = () => {
   const queryClient = useQueryClient();
   const isPending = useIsMutating({mutationKey: CHANGE_PASSWORD_KEY}) > 0;

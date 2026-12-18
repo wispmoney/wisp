@@ -9,10 +9,6 @@ import {formatMonth} from '@/features/dashboard/utils/month';
 
 import {LINE_HEIGHT, LINE_WIDTH, paceLine} from '../utils/pace-line';
 
-/**
- * The month as one line over the usual one; days still to come are empty. Pointing at it, tapping it or moving along it
- * with the arrow keys reads one day.
- */
 export function PaceLine({pace}: {pace: SpendingPace}) {
   const [picked, setPicked] = useState<number | null>(null);
   const line = paceLine(pace);
@@ -101,9 +97,7 @@ export function PaceLine({pace}: {pace: SpendingPace}) {
             <span className='absolute inset-y-0 w-px bg-border' style={{left: line.left(at)}} />
             <div
               data-testid='pace-reading'
-              // Beside the figures the line starts too near the page's top edge for a reading above it.
               className='absolute bottom-full z-10 mb-2 whitespace-nowrap @xl:top-full @xl:bottom-auto @xl:mt-2 @xl:mb-0'
-              // Slides from the line's left end to its right, so it never leaves the line's width.
               style={{left: line.left(at), translate: `-${line.left(at)}`}}
             >
               <Readout>
@@ -135,7 +129,6 @@ export function PaceLine({pace}: {pace: SpendingPace}) {
   );
 }
 
-/** Shaped as a month about halfway: a filled line up to today, and the usual one to its end. */
 export function PaceLineLoading() {
   const spent = `0,${LINE_HEIGHT - 8} 100,78 180,60 300,44`;
   return (

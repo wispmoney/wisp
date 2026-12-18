@@ -26,7 +26,6 @@ import {DetailHeader, DetailRow, DetailRows} from '../detail-sheet';
 
 const LOG_OUT_FAILED = "Couldn't log out the device. Try again.";
 
-/** When a session was last used, rounded: under five minutes is now. */
 const lastActive = (lastSeenAt: string) =>
   differenceInMinutes(new Date(), new Date(lastSeenAt)) < 5
     ? 'Active now'
@@ -46,20 +45,16 @@ function SessionStatus({session}: {session: Session}) {
   );
 }
 
-/** A logged-in device in the transaction-row shape; Log out asks first, over Settings, showing which device it is. */
 export function SessionCard({session}: {session: Session}) {
   const icon = (className: string) =>
     createElement(getSessionIcon(session), {className, 'aria-hidden': true});
-  // Read when a logout fails: the confirmation may have started closing, and still be animating out, by then.
   const openRef = useRef(false);
-  // Leaving the page takes the confirmation with it without closing it.
   useEffect(
     () => () => {
       openRef.current = false;
     },
     [],
   );
-  // Kept here, above the confirmation, so one reopened while a logout runs shows it running and how it ended.
   const logOut = useLogOutSession(session, openRef);
 
   return (
@@ -177,7 +172,6 @@ function useLogOutSession(session: Session, openRef: RefObject<boolean>) {
   return {logOut, isPending, failed};
 }
 
-/** Once logged out, the device leaves the list, and its confirmation closes with it. */
 function LogOutSession({
   logOut,
   isPending,

@@ -51,15 +51,15 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 1900
+      "words": 2016
     },
     {
       "pattern": "apps/web/docs/product-ui-rules.md",
-      "words": 1660
+      "words": 1686
     },
     {
       "pattern": "apps/web/docs/file-import.md",
-      "words": 920
+      "words": 948
     },
     {
       "pattern": "apps/web/docs/pwa.md",
@@ -139,7 +139,7 @@
     },
     {
       "pattern": "apps/api/docs/reporting-currency.md",
-      "words": 718
+      "words": 742
     },
     {
       "pattern": "apps/api/docs/file-import.md",

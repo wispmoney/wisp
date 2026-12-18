@@ -8,7 +8,6 @@ const WEEKS_SHOWN = 26;
 const MONTHS_SHOWN = 12;
 const YEARS_SHOWN = 10;
 
-/** A caller tracking the day with `useLocalDate` passes it, so the window and its `asOf` turn over together. */
 export function latestWindow(interval: CashFlowInterval, today = localDate()) {
   if (interval === 'week') {
     const thisWeek = startOfWeek(parseCalendarDate(today), {weekStartsOn: 1});

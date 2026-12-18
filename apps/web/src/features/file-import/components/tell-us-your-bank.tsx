@@ -54,7 +54,6 @@ export function TellUsYourBankStep({
   const ids = {name: useId(), country: useId(), files: useId()};
   const [draft, setDraft] = useState(() => firstDraft(bankId));
   const {sendBankRequest, isPending} = useBankRequest();
-  // A failed send the api wrapper did not already report; the form stays filled for Send again.
   const [failed, setFailed] = useState(false);
   const bankName = bankNameSpelling(draft.bankName);
   const complete = bankName.length > 0 && draft.country.length > 0 && draft.fileTypes.length > 0;

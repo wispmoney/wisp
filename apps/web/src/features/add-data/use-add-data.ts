@@ -8,10 +8,8 @@ import type {ImportStep} from '@/features/file-import/components/use-file-import
 
 export type ConnectResult = 'connected' | ReturnedResult;
 
-/** The click that opens the sheet: focus goes back to its button when the sheet closes. */
 export type Opener = {currentTarget: EventTarget | null};
 
-/** What the shell asks of the Add data sheet, which loads only once it is first asked. */
 export type AddDataAsk =
   | {kind: 'menu'}
   | {kind: 'import'}
@@ -29,15 +27,10 @@ export type AddData = {
   showImport: (step: ImportStep, opener?: Opener) => void;
   connectReturned: (result: ConnectResult) => void;
   importOn: boolean;
-  /** Whether the account may connect banks; without it, every way in leads to the import. */
   bankSync: boolean;
   isStarting: boolean;
   dropEnabled: boolean;
   importDropped: (files: File[]) => void;
-  /**
-   * The empty Home says it is shown (`true`) and gone (`false`): while it is, Add data opens as the first run, a
-   * centred dialog whose import closes on the filled Home.
-   */
   setFirstRun: (shown: boolean) => void;
 };
 

@@ -23,7 +23,6 @@ const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   pending: 'Pending',
 };
 
-/** A field read on rows of one direction only, as payer and payee columns are. */
 const ONLY_FOR: Record<'moneyIn' | 'moneyOut', string> = {
   moneyIn: 'on money in',
   moneyOut: 'on money out',
@@ -66,7 +65,6 @@ export function previewRowTitle(row: BankImportLayoutPreviewRow) {
   return row.description || row.counterparty || 'Transaction';
 }
 
-/** `Wisp read 03/04/2026 as 3 April 2026`: the date check of a file whose dates read both ways. */
 export function dateCheckCopy({written, date}: {written: string; date: string}) {
   const read = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
@@ -77,7 +75,6 @@ export function dateCheckCopy({written, date}: {written: string; date: string}) 
   return `Wisp read ${written} as ${read}`;
 }
 
-/** The bank choice that reveals a field for a bank Wisp does not list; no bank name holds a control character. */
 export const OTHER_BANK = '\u0000other';
 
 export function guessedBankChoice(guess: string | null, banks: readonly string[]): string {

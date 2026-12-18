@@ -9,12 +9,10 @@ function isPastTimestamp(value: string | null | undefined, now = Date.now()): bo
 
 export const FILE_CONNECTION_PROVIDER = 'file';
 
-/** Imported files: no bank behind it, so it has no consent, sync or re-authorization. */
 export function isFileConnection(connection: Pick<BankConnection, 'provider'>) {
   return connection.provider === FILE_CONNECTION_PROVIDER;
 }
 
-/** Connections that can hold accounts: authorized now or authorized before their consent ended. */
 export function isConnectedBank(connection: BankConnection) {
   return connection.status === 'AUTHORIZED' || connection.status === 'EXPIRED';
 }
@@ -31,7 +29,6 @@ export function isReauthorizationRequired(connection: BankConnection) {
   return isPastTimestamp(connection.consentValidUntil);
 }
 
-/** An authorized bank whose consent is still valid but ends within the window the owner is emailed in. */
 export function isConsentEndingSoon(connection: BankConnection) {
   if (
     isFileConnection(connection) ||
@@ -48,10 +45,6 @@ type AutomaticSyncProblem = {
   description: string;
 };
 
-/**
- * Background sync is automatic and silent by design: only a status that needs attention
- * (rate-limited, failed or partial for too long, or expired consent) has anything to say.
- */
 function getAutomaticSyncProblem(
   status: BankConnection['syncStatus'],
   error: string | null,
@@ -82,11 +75,7 @@ function getAutomaticSyncProblem(
   }
 }
 
-/**
- * Failed, partial and rate-limited syncs retry on their own, so they only count once the bank has gone
- * `SYNC_BROKEN_AFTER_MS` without a fully successful sync (since it was connected, if it never had one),
- * when the owner is also emailed.
- */
+// docs/product-ui-rules.md, "Density and copy": a sync problem shows once the owner is emailed.
 function isSyncBroken(connection: BankConnection, now = Date.now()) {
   const lastSuccess = connection.lastSuccessfulSyncAt ?? connection.createdAt;
   return now - Date.parse(lastSuccess) >= SYNC_BROKEN_AFTER_MS;
@@ -103,7 +92,6 @@ export function getAutomaticSyncProblemForConnection(
   return getAutomaticSyncProblem(connection.syncStatus, connection.lastSyncError);
 }
 
-/** The bank is waiting out a provider rate limit, so a refresh now would only be refused. */
 export function isInRateLimitCooldown(connection: BankConnection, now = Date.now()) {
   if (connection.syncStatus !== 'RATE_LIMITED' || !connection.nextSyncAt) return false;
   return Date.parse(connection.nextSyncAt) > now;

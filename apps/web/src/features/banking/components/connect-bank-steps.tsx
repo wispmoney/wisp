@@ -37,7 +37,6 @@ const prefetchedBanks = {...supportedBanksQueryOptions, meta: {background: true}
 
 export type ConnectingBank = Pick<BankConnectionAspsp, 'name' | 'country'>;
 
-/** How the bank's redirect ended when nothing was connected. */
 export type ReturnedResult = 'no_accounts' | 'cancelled' | 'error';
 
 export type ConnectStep =
@@ -64,12 +63,10 @@ export function ConnectBankSteps({
   onBack?: () => void;
   onConnect: (bank: ConnectingBank) => void | Promise<void>;
   isStarting: boolean;
-  /** Why the last hand-off to the bank failed to start, shown on the step that tries again. */
   startFailure: string | null;
   onImportInstead?: () => void;
 }) {
   const {supportedBanks, isPending, isError, error, refetch} = useGetSupportedBanks(true);
-  // The pages already load the connections; read them without fetching again.
   const {data: bankConnections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
 
   const countries = useMemo(() => getCountryOptions(supportedBanks ?? []), [supportedBanks]);
@@ -103,7 +100,6 @@ export function ConnectBankSteps({
     return () => onStep({kind: 'bank'});
   };
   const stepBody = () => {
-    // The chosen bank needs nothing from the list, so a later refresh of it never replaces Continue.
     if (step.kind === 'confirm')
       return (
         <ConfirmStep
@@ -145,7 +141,6 @@ export function ConnectBankSteps({
         key={country.code}
         country={country}
         banks={banks}
-        // Once the user searches or picks, a late guess from connected banks no longer moves the country.
         onInteract={() => onCountryCode(country.code)}
         onChangeCountry={() => onStep({kind: 'country'})}
         onSelect={(option) => {
@@ -166,7 +161,6 @@ export function ConnectBankSteps({
       backLabel={step.kind === 'bank' ? 'Back to Add data' : 'Back'}
       scroll={false}
       body={
-        // On phones one height for every step and for loading; on desktop the sheet's own height.
         <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
           {stepBody()}
         </div>
@@ -199,7 +193,6 @@ export function ConnectBankButton({
       )}
       disabled={isStarting}
       onClick={onClick}
-      // Start loading the banks when the pointer or focus reaches the button, so they are often ready by the click.
       onPointerEnter={() => void queryClient.prefetchQuery(prefetchedBanks)}
       onFocus={() => void queryClient.prefetchQuery(prefetchedBanks)}
       data-testid='connect-bank-button'
@@ -375,7 +368,6 @@ function BankStepSkeleton() {
           <Search className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
           <Input disabled tabIndex={-1} placeholder='Search banks' className='h-11 pl-9' />
         </div>
-        {/* The list's own insets, without its scroll area: the rows past the sheet's end are cut off. */}
         <div className='-mx-2 min-h-0 flex-1 overflow-hidden'>
           <ul className='grid pr-5 pl-2'>
             {SKELETON_NAME_WIDTHS.map((width, index) => (
@@ -403,8 +395,6 @@ function ConfirmStep({
   onContinue: () => void;
 }) {
   return (
-    // Scrolls on a short screen, so a failure above Continue never pushes it out of reach. The content box fills the
-    // area as a column, so the bank sits centred above the actions.
     <ScrollArea
       type='auto'
       data-testid='bank-connection-confirm-scroll-area'

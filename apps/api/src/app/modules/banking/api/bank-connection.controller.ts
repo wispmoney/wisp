@@ -145,7 +145,6 @@ export class BankConnectionController {
 				},
 				abortController.signal,
 			);
-			// Synchronized moments ago: nothing was fetched, so there is no run to return.
 			if (!run) response.status(204);
 			return run;
 		} catch (error) {
@@ -166,7 +165,6 @@ export class BankConnectionController {
 	): Promise<BankAccount> {
 		await this.fileAccountBalanceService.setStatedBalance(account, connectionId, accountId, dto.amount);
 		const updated = await this.bankConnectionQueryService.findAccount(account, connectionId, accountId);
-		// Only a removal committing right after the balance was stored gets here.
 		if (!updated) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 		return updated;
 	}
@@ -180,7 +178,6 @@ export class BankConnectionController {
 	): Promise<BankAccount> {
 		await this.bankAccountSettingsService.update(account.id, connectionId, accountId, dto);
 		const updated = await this.bankConnectionQueryService.findAccount(account, connectionId, accountId);
-		// Only a removal committing right after the update gets here.
 		if (!updated) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 		return updated;
 	}

@@ -8,7 +8,6 @@ export const dashboardQueryKeys = {
     ['bank-dashboard', 'balance-trend', interval, from, to, asOf] as const,
   breakdown: (interval: string, by: string, from: string, to: string, asOf: string) =>
     ['bank-dashboard', 'breakdown', interval, by, from, to, asOf] as const,
-  /** Spending and income of every row the Transactions page's filters match; under this root so bank-derived invalidation refreshes it. */
   listTotals: (filters: BankTransactionFilterParams) =>
     ['bank-dashboard', 'list-totals', filters] as const,
   dayTotals: (filters: BankTransactionFilterParams, span: {from: string; to: string} | null) =>
@@ -21,13 +20,10 @@ export const dashboardQueryKeys = {
   spendingPace: (asOf: string) => ['bank-dashboard', 'spending-pace', asOf] as const,
   standsOutRoot: ['bank-dashboard', 'stands-out'] as const,
   standsOut: (asOf: string) => ['bank-dashboard', 'stands-out', asOf] as const,
-  /** Which of the last 30 days each account's data covers; imports and syncs move it, so it lives here too. */
   coverage: (asOf: string) => ['bank-dashboard', 'coverage', asOf] as const,
   recentTransactions: ['bank-dashboard', 'recent-transactions'] as const,
-  /** Pages of a category's transactions; kept apart from the Transactions page's lists. */
   categoryTransactions: (filters: BankTransactionFilterParams) =>
     ['bank-dashboard', 'category-transactions', filters] as const,
-  /** Each tag's spending in a period; tag changes refresh it too. */
   tagSpending: (interval: string, period: string, asOf: string) =>
     ['bank-dashboard', 'tag-spending', interval, period, asOf] as const,
 };

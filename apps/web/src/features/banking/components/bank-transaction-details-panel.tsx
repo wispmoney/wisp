@@ -28,25 +28,13 @@ const SCROLL_AREA =
 type BankTransactionDetailsPanelProps = {
   transactionId: BankTransaction['id'];
   onClose: () => void;
-  /** The heading's element: the phone sheet names its dialog with it. */
   renderTitle?: (title: ReactNode) => ReactNode;
-  /** Moves focus to the heading when the panel opens, so the keyboard continues inside it. */
   focusOnOpen?: boolean;
-  /**
-   * Keeps Close in its corner while the details scroll, on the panel's own fill so it reads as on top of them. The phone
-   * sheet, which also closes by swiping down, lets it scroll away with the summary instead.
-   */
   pinClose?: boolean;
-  /** A Back in the top-left corner, for details opened from another panel's list. */
   back?: {label: string; onBack: () => void};
-  /**
-   * Opens another transaction picked inside these details, for a page that keeps its own address for it. Without it,
-   * those links open it on Transactions.
-   */
   onOpenTransaction?: (id: BankTransaction['id']) => void;
 };
 
-/** The transaction a plain left click on a link inside the details opens, if any. */
 function pickedTransaction(event: MouseEvent<HTMLElement>) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
     return null;
@@ -71,7 +59,6 @@ export function BankTransactionDetailsPanel({
   const [draft, setDraft] = useState<CategoryDraft | null>(null);
   const [historyMerchantId, setHistoryMerchantId] = useState<string | null>(null);
   const [shownId, setShownId] = useState(transactionId);
-  // Another row opened in the panel drops a step started on the previous one.
   if (shownId !== transactionId) {
     setShownId(transactionId);
     setDraft(null);
@@ -81,12 +68,10 @@ export function BankTransactionDetailsPanel({
   useEffect(() => {
     if (focusOnOpen) headingRef.current?.focus({preventScroll: true});
   }, [focusOnOpen, transactionId]);
-  // The details stay mounted under the merchant, so Back returns to the same scroll and the same button.
   const historyRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
-  // Safari resets the scroll of a hidden element, so the details' scroll is put back by hand.
+  // Safari resets the scroll of a hidden element.
   const returnScrollRef = useRef<{viewport: Element; top: number} | null>(null);
-  // Another payment picked from the history: its details replace these, and focus goes to their heading.
   const focusHeadingRef = useRef(false);
   useEffect(() => {
     if (historyMerchantId) {
@@ -113,7 +98,6 @@ export function BankTransactionDetailsPanel({
     returnScrollRef.current = null;
     setHistoryMerchantId(null);
   };
-  // A category picked before the history opened can still ask to move other payments; that step comes first.
   const startDraft = (next: CategoryDraft) => {
     dropHistory();
     setDraft(next);
@@ -211,7 +195,6 @@ export function BankTransactionDetailsPanel({
         {pinClose && !historyMerchantId && closeButton}
         {pinClose && !historyMerchantId && backButton}
         <ScrollArea
-          // Another payment opened in the panel starts at its own top.
           key={transactionId}
           type='auto'
           data-testid='bank-transaction-inspector-body'
@@ -264,8 +247,6 @@ export function BankTransactionDetailsPanel({
             <div
               ref={historyRef}
               tabIndex={-1}
-              // A payment picked from the history opens in these details. Picking the one already open closes the
-              // history before its link navigates, so the page hosting these details stays.
               onClickCapture={(event) => {
                 const picked = pickedTransaction(event);
                 if (!picked) return;

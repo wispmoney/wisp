@@ -25,7 +25,6 @@ import {SettingsFormActions} from '../settings-form';
 
 type PasswordReauthFormProps = {
   form: UseFormReturn<PasswordReauthDto>;
-  /** Prefixes the fields' ids. */
   id: string;
   submitLabel: string;
   pendingLabel: string;
@@ -33,24 +32,13 @@ type PasswordReauthFormProps = {
   testId?: string;
   isPending: boolean;
   onSubmit: (body: PasswordReauthRequest) => Promise<unknown>;
-  /** Shown under the fields for a failure that is neither a refused password or code nor already toasted. */
   failure?: string;
-  /**
-   * `dialog` fills a dialog without its own `ResponsiveDialogBody`: the fields go in a body with `bodyClassName`, the
-   * buttons in the dialog's footer, and a failure shows as an alert. `settings` is a form inside Settings, whose Cancel
-   * calls `onCancel`.
-   */
   layout?: 'inline' | 'dialog' | 'settings';
   onCancel?: () => void;
   bodyClassName?: string;
-  /** Asks for the two-factor code; by default while two-factor authentication is on. */
   asksForCode?: boolean;
 };
 
-/**
- * A dialog's password re-ask (and two-factor code when it is on) with its Cancel and confirm buttons. A refused password
- * or code shows on its field.
- */
 export function PasswordReauthForm({
   form,
   id,

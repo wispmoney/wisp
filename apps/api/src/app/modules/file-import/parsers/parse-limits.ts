@@ -1,7 +1,7 @@
 /**
  * Upload and parse limits for one drop. The parse runner and the upload route both read them, so this file imports
  * nothing: the parse child loads it alone. `BANK_IMPORT_DROP_LIMITS` in `@wisp/contracts` repeats the first three
- * for the web to refuse a choice before uploading it, and `MAX_ARCHIVE_ENTRIES` for its copy.
+ * for the web to refuse a choice before uploading it, and `MAX_ARCHIVE_ENTRIES` and `MAX_ROWS_PER_DROP` for its copy.
  */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_FILES_PER_DROP = 20;

@@ -4,7 +4,6 @@ import {TextAction} from '@/components/shared/text-action';
 import {useInstallWay} from '../use-install';
 import {InstallButton} from './install-button';
 
-/** Offers installing Wisp where this device lets a page start it or has steps to follow. */
 export function InstallSetting() {
   const way = useInstallWay();
   if (way !== 'steps' && way !== 'prompt') return null;

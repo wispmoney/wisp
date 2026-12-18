@@ -1,7 +1,3 @@
-/**
- * Pure rules for what stands out on Home this month. Every limit is relative to the owner's own figures, never an amount
- * of money. Money is integer cents (`bigint`) throughout.
- */
 import {
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionCategory,
@@ -18,58 +14,39 @@ import type {PriceRun} from '../recurring/recurring-series-detection';
 import {averageCents, formatCents, parseCents} from './bank-transaction-summary';
 import {type Calendar, dateOfDay, dayOfMonth, monthLength, monthStart} from './calendar';
 
-/** With fewer complete months than this, no category is compared. */
 const MIN_COMPARED_MONTHS = 3;
 const MAX_ABOVE = 2;
 const MAX_BELOW = 1;
-/** Above: over the highest compared month by more than this, ... */
 const ABOVE_HIGHEST_PERCENT = 10n;
-/** ... over their average by at least this, ... */
 const ABOVE_AVERAGE_PERCENT = 25n;
-/** ... and by at least this share of the usual monthly spending. */
 const ABOVE_MONTHLY_PERCENT = 2n;
-/** Below: no claim before this day of the month, while a usual purchase may simply still come. */
 const BELOW_FROM_DAY = 20;
-/** Below: under the lowest compared month by more than this, ... */
 const BELOW_LOWEST_PERCENT = 10n;
-/** ... at most this share of the average, ... */
 const BELOW_AVERAGE_PERCENT = 50n;
-/** ... and only for a category whose average is at least this share of the usual monthly spending. */
 const BELOW_MONTHLY_PERCENT = 4n;
-/** How long a price rise and a new recurring payment stand out. */
 const PRICE_RISE_DAYS = 45;
 const NEW_SERIES_DAYS = 60;
 
 const NO_CATEGORY = new Set<BankTransactionCategoryFilterValue>(['REFUND', BANK_TRANSACTION_UNCATEGORIZED]);
 
-/** One day's spending of one category on one account. */
 export type CategoryDaySpending = {
 	month: string;
 	day: number;
 	category: BankTransactionCategoryFilterValue;
 	bankAccountId: string;
-	/** Whether a recurring bill claims it. */
 	recurring: boolean;
 	cents: bigint;
 };
 
 export type CategoryComparison = {
-	/** This month, `YYYY-MM`. */
 	month: string;
 	calendar: Calendar;
 	lastCoveredDay: string | null;
-	/** The complete months to compare with. */
 	months: readonly string[];
-	/** The days each account's data covers. */
 	accounts: ReadonlyMap<string, readonly DateRange[]>;
 	spending: readonly CategoryDaySpending[];
 };
 
-/**
- * The categories far above or below the same days of the owner's own earlier months, largest gap first. Recurring
- * payments are left out, so a bill a few days early or late makes no line. Uncategorized spending could belong to any
- * category: a claim has to hold with it counted in, so months the AI has not reached yet don't look low.
- */
 export function findCategoriesStandingOut({
 	month,
 	calendar,
@@ -84,17 +61,19 @@ export function findCategoriesStandingOut({
 	const usualMonthly = averageCents(
 		months.map((earlier) => sum(spending.filter((row) => row.month === earlier).map(({cents}) => cents))),
 	);
-	const byCategory = new Map<BankTransactionCategoryFilterValue, CategoryDaySpending[]>();
+	const notRecurringByCategory = new Map<BankTransactionCategoryFilterValue, CategoryDaySpending[]>();
 	for (const row of spending) {
 		if (row.recurring) continue;
-		const rows = byCategory.get(row.category);
+		const rows = notRecurringByCategory.get(row.category);
 		if (rows) rows.push(row);
-		else byCategory.set(row.category, [row]);
+		else notRecurringByCategory.set(row.category, [row]);
 	}
-	const unplaced = byCategory.get(BANK_TRANSACTION_UNCATEGORIZED) ?? [];
+	const uncategorized = notRecurringByCategory.get(BANK_TRANSACTION_UNCATEGORIZED) ?? [];
+	const withUncategorized = (rows: readonly CategoryDaySpending[], target: string, day: number) =>
+		spentBy(rows, target, day) + spentBy(uncategorized, target, day);
 
 	const found: Array<{item: CategoryStandsOut; gap: bigint}> = [];
-	for (const [category, rows] of byCategory) {
+	for (const [category, rows] of notRecurringByCategory) {
 		if (NO_CATEGORY.has(category)) continue;
 		const item = (kind: CategoryStandsOut['kind'], day: number): CategoryStandsOut => ({
 			kind,
@@ -105,28 +84,25 @@ export function findCategoriesStandingOut({
 		});
 
 		const spent = spentBy(rows, month, throughDay);
-		const atMost = months.map(
-			(earlier) => spentBy(rows, earlier, throughDay) + spentBy(unplaced, earlier, throughDay),
-		);
-		if (isAbove(spent, atMost, usualMonthly)) {
+		const earlierWithUncategorized = months.map((earlier) => withUncategorized(rows, earlier, throughDay));
+		if (isAbove(spent, earlierWithUncategorized, usualMonthly)) {
 			const usual = averageCents(months.map((earlier) => spentBy(rows, earlier, throughDay)));
 			found.push({item: item('CATEGORY_ABOVE', throughDay), gap: spent - usual});
 			continue;
 		}
 
-		// An account this category is usually paid from may be behind the others: compare up to the day it has reached.
-		const payers = new Set(
+		const usualPayers = new Set(
 			rows.filter((row) => months.includes(row.month)).map(({bankAccountId}) => bankAccountId),
 		);
-		const day = Math.min(
+		const dayEveryPayerReached = Math.min(
 			throughDay,
-			...[...payers].map((id) => coveredDaysFromMonthStart({month, calendar}, accounts.get(id) ?? [])),
+			...[...usualPayers].map((id) => coveredDaysFromMonthStart({month, calendar}, accounts.get(id) ?? [])),
 		);
-		if (day < BELOW_FROM_DAY) continue;
-		const earlier = months.map((compared) => spentBy(rows, compared, day));
-		const seen = spentBy(rows, month, day);
-		if (isBelow(seen + spentBy(unplaced, month, day), earlier, usualMonthly))
-			found.push({item: item('CATEGORY_BELOW', day), gap: averageCents(earlier) - seen});
+		if (dayEveryPayerReached < BELOW_FROM_DAY) continue;
+		const earlier = months.map((compared) => spentBy(rows, compared, dayEveryPayerReached));
+		const seen = spentBy(rows, month, dayEveryPayerReached);
+		if (isBelow(withUncategorized(rows, month, dayEveryPayerReached), earlier, usualMonthly))
+			found.push({item: item('CATEGORY_BELOW', dayEveryPayerReached), gap: averageCents(earlier) - seen});
 	}
 	return found
 		.sort((a, b) => {
@@ -168,7 +144,6 @@ function coveredDaysFromMonthStart(
 		: monthLength(month, calendar);
 }
 
-/** How far the price on `asOf` is above the lowest one before it, counting only prices of the last `PRICE_RISE_DAYS`. */
 export function recentPriceRise(history: readonly PriceRun[], asOf: string): PriceChangeWithin | null {
 	const runs = history.filter((run) => run.from <= asOf);
 	const from = addDays(asOf, -PRICE_RISE_DAYS);
@@ -184,7 +159,6 @@ export function isFirstPaidRecently(firstDate: string, asOf: string): boolean {
 	return firstDate >= addDays(asOf, -NEW_SERIES_DAYS) && firstDate <= asOf;
 }
 
-/** The lines to show, most telling kind first. */
 export function pickStandsOut({
 	categories,
 	priceRises,

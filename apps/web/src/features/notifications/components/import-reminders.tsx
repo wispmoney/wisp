@@ -41,7 +41,6 @@ const DAYS = Array.from(
   },
 );
 
-/** The monthly reminder email each imported account can have, all sent on one day the owner picks. */
 export function ImportReminders() {
   const reminders = useImportReminders();
   const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
@@ -114,7 +113,6 @@ function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
           aria-label='Send on'
           value={sameDay ? String(day) : ''}
           shown={sameDay ? `Send on the ${ordinal(day)}` : 'Send on different days'}
-          // With every reminder off there is nothing to save a day on.
           disabled={on.length === 0}
           options={DAYS}
           onValueChange={(value) =>
@@ -158,7 +156,6 @@ function ReminderRow({
 }: {
   reminder: ImportReminder;
   name: string;
-  /** The day a reminder turned on here gets. */
   day: number;
   mark: ReactNode;
 }) {

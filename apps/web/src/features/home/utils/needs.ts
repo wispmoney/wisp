@@ -18,7 +18,6 @@ export type Need =
   | {kind: 'reminder'}
   | {kind: 'install'};
 
-/** What needs the owner, most pressing first: what has stopped or is about to, what is out of date, then what can wait. */
 export function needsOf({
   connections,
   now,
@@ -28,7 +27,6 @@ export function needsOf({
   reminderStep,
   install,
 }: {
-  /** Banks the account may sync; empty without bank sync. */
   connections: BankConnection[];
   now: number;
   reminders: ReturnType<typeof reminderToDos>;
