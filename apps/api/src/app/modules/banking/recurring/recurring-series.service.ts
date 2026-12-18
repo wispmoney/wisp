@@ -243,14 +243,14 @@ export class RecurringSeriesService {
 		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
 		const period = {start: null, end: query.asOf};
 		const {through} = report.count(period);
-		const counted = {bankAccountIds: report.bankAccountIds, through: through ?? query.asOf};
+		const counted = {bankAccountIds: through ? report.bankAccountIds : [], through: through ?? query.asOf};
 		return {...(await this.readExpected(owner, query, counted)), scope: report.describe(period)};
 	}
 
 	private async readExpected(
 		owner: ReportingOwner,
 		{asOf, from, to}: RecurringExpectedQuery,
-		counted?: CountedThrough,
+		counted: CountedThrough,
 	): Promise<RecurringExpectedPayments> {
 		const {detected, hidesBySeries, through} = await this.readCounted(owner.id, asOf, counted);
 		const series = detected

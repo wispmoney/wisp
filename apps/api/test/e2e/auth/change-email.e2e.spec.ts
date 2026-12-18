@@ -99,7 +99,6 @@ describe('AuthController - Change email', () => {
 		return agent.post('/auth/change-email/verify').set('Origin', webOrigin).send(body);
 	}
 
-	/** Holds the next confirmation inside its check of the address, under the account lock, until released. */
 	function pauseEmailCheck(accounts: AccountService) {
 		let entered!: () => void;
 		let release!: () => void;

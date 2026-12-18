@@ -1478,15 +1478,32 @@ describe('RecurringSeries', () => {
 			expect(answer.payments.find(({series}) => series.name === 'Example Employer')?.series).toMatchObject({
 				direction: 'INCOME',
 			});
-			const earlier = await expected({asOf: '2027-01-20', from: '2027-01-20', to: '2027-02-10'});
-			expect(earlier.payments.map(({date, series}) => [date, series.name])).toContainEqual([
-				'2027-01-31',
-				'Example Power',
-			]);
 			const year = await expected({...range, to: '2028-02-01'});
 			expect(year.payments.map(({date, series}) => [date, series.name])).toContainEqual([
 				'2028-01-31',
 				'Example Power',
+			]);
+		} finally {
+			await fixtures.connections.delete(fresh.connection.id);
+		}
+	});
+
+	it('expects a payment due after asOf even when it is already booked', async () => {
+		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		try {
+			await fixtures.createTransactions(
+				fresh.bankAccount,
+				['2026-10-15', '2026-11-15', '2026-12-15', '2027-01-15'].map((date) =>
+					bookedRow(date, '-40.00', {counterpartyName: 'Example Power', description: 'Example Power'}),
+				),
+			);
+			const {body} = await fresh.agent
+				.get('/recurring-series/expected')
+				.query({asOf: '2027-01-10', from: '2027-01-10', to: '2027-02-20'})
+				.expect(200);
+			expect((body as RecurringExpectedPayments).payments.map(({date, series}) => [date, series.name])).toEqual([
+				['2027-01-15', 'Example Power'],
+				['2027-02-15', 'Example Power'],
 			]);
 		} finally {
 			await fixtures.connections.delete(fresh.connection.id);

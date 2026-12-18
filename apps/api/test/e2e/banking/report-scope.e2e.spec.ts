@@ -535,7 +535,7 @@ describe('Report scope', () => {
 	});
 
 	it('expects the payments of the series counted under the chosen accounts, through the last day they all cover', async () => {
-		const {person, first, second, late, paid, scoped} = await recurringOwner();
+		const {person, connection, first, second, late, paid, scoped} = await recurringOwner();
 		const stream = paid('Example Stream', '08', Array<string>(6).fill('-12.00'));
 		await fixtures.createTransactions(first, [
 			...stream.slice(0, 3),
@@ -580,6 +580,9 @@ describe('Report scope', () => {
 			],
 			scope: lateExpected.scope,
 		});
+		const unsynced = await fixtures.createBankAccount(connection);
+		await fixtures.createTransactions(unsynced, paid('Example Lessons', '20', Array<string>(6).fill('-25.00')));
+		expect(await expected([unsynced])).toEqual({payments: [], scope: expect.objectContaining({through: null})});
 	});
 
 	it('keeps the billing day of a recurring payment that moved accounts, through the last counted day', async () => {
