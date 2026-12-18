@@ -39,7 +39,6 @@ import {lockWaits, waitFor} from '../../utils/wait-utils';
 const TEST_WEB_BASE_URL = 'https://app.example.test';
 const TEST_SIBLING_ORIGIN = 'https://evil.example.test';
 
-// Use a reserved same-site pair so the regression models a sibling subdomain, not just a cross-site Origin.
 process.env.WEB_BASE_URL = TEST_WEB_BASE_URL;
 
 const REJECTED_ORIGINS: [kind: string, origin: string | undefined][] = [
@@ -80,7 +79,6 @@ describe('AuthController - Change email', () => {
 		await EmailUtils.clearEmails(mailpitApiUrl);
 	});
 
-	/** Sends a form-encoded (CORS-simple) request, which is what the Origin check has to stop. */
 	function sendWithOrigin(test: request.Test, origin: string | undefined, body: object) {
 		if (origin === undefined) test.unset('Origin');
 		else test.set('Origin', origin);
@@ -215,7 +213,6 @@ describe('AuthController - Change email', () => {
 	});
 
 	describe('POST /auth/change-email/verify', () => {
-		// Successful verifications change the seeded account's email; track it so each test can log in.
 		let accountEmail = EMAIL_CHANGE_ACCOUNT_EMAIL;
 		let agent: TestAgent;
 		let token: string;
@@ -296,7 +293,6 @@ describe('AuthController - Change email', () => {
 						requestCompleted = true;
 					});
 
-				// Wait until the request either completes without waiting or waits on the account row lock.
 				let waitingOnLock = false;
 				for (let attempt = 0; attempt < 100 && !requestCompleted && !waitingOnLock; attempt++) {
 					const [result] = await app
@@ -507,7 +503,6 @@ describe('AuthController - Change email', () => {
 		});
 
 		it('refuses a link whose address another account has taken since', async () => {
-			// Another verified account requests the same target email and verifies it first.
 			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
 			await requestChange(otherAccount.agent, {
 				newEmail: newEmailAddress,

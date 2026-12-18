@@ -5,7 +5,6 @@ export type WebVitalMetric = (typeof WEB_VITAL_METRICS)[number];
 /** Longest route template a speed report may name, in characters. */
 export const WEB_VITALS_ROUTE_MAX_LENGTH = 200;
 
-/** A route parameter as the web app's router names it (`$accountId`), or a fixed lowercase path word. */
 const KEPT_ROUTE_SEGMENT = /^(\$[A-Za-z]+|[a-z]+(-[a-z]+)*)$/;
 
 /**

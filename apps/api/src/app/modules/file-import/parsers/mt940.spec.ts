@@ -13,7 +13,6 @@ const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name));
 const ABN_AMRO_FILE = fixture('MT940260305120000.STA');
 
-/** One statement of another bank: opening 100.00 on 2026-10-05, the given entries, closing at the running total. */
 const statement = (entries: string[], closing: string, header: string[] = []) =>
 	[
 		...header,
@@ -69,7 +68,6 @@ describe('parseMt940', () => {
 						currency: 'EUR',
 						balanceAfter: '87.50',
 						bankReference: 'BANKREF-1',
-						// Free text in no known layout names no payee.
 						counterpartyName: null,
 						counterpartyIban: null,
 						remittanceInformation: null,
@@ -331,7 +329,6 @@ describe('parseMt940', () => {
 			[':61:2610051005D10,00NTRFNONREF//B1', ':86:166?00GUTSCHRIFT?20Fee 10 \x80?32Jörg Müller'],
 			'90,00',
 		);
-		// ŁÓDŹ ŚLĄSK ŻÓŁTA in Windows-1250 and in ISO-8859-2, for an account the IBAN places in Poland.
 		const polish = (name: number[]) =>
 			Buffer.concat([
 				Buffer.from(

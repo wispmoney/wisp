@@ -29,10 +29,6 @@ import {
 
 const resetError = (code: PasswordResetErrorCode, message: string) => codedException(400, code, message);
 
-/**
- * An account has at most one live reset link: a new request replaces it, and a reset, password
- * change or email change ends it. Redis holds only the token's hash.
- */
 @Injectable()
 export class PasswordResetService {
 	private readonly REDIS_KEY;
@@ -81,7 +77,6 @@ export class PasswordResetService {
 			throw resetError('invalid_token', PASSWORD_RESET_INVALID_TOKEN);
 		}
 
-		// Checked before the token is consumed, so the link still works with a different password.
 		const account = await this._assertPasswordIsNew(accountId, password);
 		const hash = await this.accountService.hashPassword(password);
 

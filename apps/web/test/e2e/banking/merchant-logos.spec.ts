@@ -37,7 +37,6 @@ const CONNECTION_ID = '00000000-0000-4000-8000-000000000720';
 const LOGO = `/merchant-logos/00000000-0000-4000-8000-000000000730/${'a'.repeat(64)}`;
 const BROKEN_LOGO = `/merchant-logos/00000000-0000-4000-8000-000000000731/${'b'.repeat(64)}`;
 const RECOVERED_LOGO = BROKEN_LOGO.replace('b'.repeat(64), 'c'.repeat(64));
-// Synthetic white RGBA, 128px canvas, 104px mark: alpha 64, 128, 192, 255, transparent outside.
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAABwElEQVR4nO3SwU1DARQDwZRGaZRGZ58a9kk4SBlLe/dhXs/zvPS5vf2AABAAAkAACAABIAAEgAAQAPqPAL5GfY/6GbUaADEAYgAAAMCh1QCIARADAAAADq0GQAyAGAAAAHBoNQBiAMQAAACAQ6sBEAMgBgAAABxaDYAYADEAAADg0GoAxACIAQAAAIdWAyAGQAwAAAA4tBoAMQBiAAAAwKHVAIgBEAMAAAAOrQZADIAYAAAAcGg1AGIAxAAAAIBDqwEQAyAGAAAAHFoNgBgAMQAAAODQagDEAIgBAAAAh1YDIAZADAAAADi0GgAxAGIAAADAodUAiAEQAwAAAA6tBkAMgBgAAABwaDUAYgDEAAAAgEOrARADIAYAAAAcWg2AGAAxAAAA4NBqAMQAiAEAAACHVgMgBkAMAAAAOLQaADEAYgAAAMCh1QCIARADAAAADq0GQAyAGAAAAHBoNQBiAMQAAACAQ6sBEAMgBgAAABxaDYAYADEAAADg0GoAxACIAQAAAIdWAyAGQAwAAAA4tBoAMQBiAAAAwKHVAIgBEAMAAAAOrQZADAB9bm8/IAAEgAAQAAJAAAgAASAABID+ul8gA6oorVvsJAAAAABJRU5ErkJggg==',
   'base64',
@@ -92,7 +91,6 @@ const ownTransfer = transaction(4, 'Example Savings', {
   category: 'TRANSFER_OUT',
   transactionType: 'TRANSFER',
   cashFlowTreatment: 'INTERNAL',
-  // The other leg is a listed transaction, so the inspector can move between them.
   ownTransfer: {
     evidence: 'IBAN',
     counterpart: {
@@ -137,7 +135,6 @@ test.afterEach(async () => {
   }
 });
 
-/** JSON is mocked; images use real HTTP, the API's CORP policy and a synthetic cookie gate. */
 async function mockMerchantLogos(page: Page) {
   const state = {
     logoRequests: [] as string[],
@@ -203,7 +200,6 @@ async function mockMerchantLogos(page: Page) {
   );
   await mockJson(page, '**/health', {});
   await mockJson(page, '**/error-tracking', {dsn: null} satisfies ErrorTrackingConfig);
-  // A signed-in page sends its speed samples as it is hidden.
   await page.route('**/web-vitals', (route) => route.fulfill({status: 204}));
   await mockJson(page, '**/tags', [] satisfies TagWithCount[]);
   await mockFileImportOff(page, API_URL);
@@ -262,10 +258,6 @@ async function expectLogo(tile: Locator, theme: Theme, src = LOGO) {
   await expectCategoryTint(tile, theme);
 }
 
-/**
- * Inspect the browser's composited screenshot, not a canvas drawing of the unfiltered source: the
- * mark's alpha blends the category's colour over the tile's own field, read where alpha is 0.
- */
 async function expectTintedPixels(tile: Locator, theme: Theme) {
   const screenshot = await tile.screenshot({scale: 'css', animations: 'disabled'});
   const pixels = await tile.page().evaluate(async (base64) => {
@@ -277,7 +269,6 @@ async function expectTintedPixels(tile: Locator, theme: Theme) {
     canvas.height = image.height;
     const context = canvas.getContext('2d')!;
     context.drawImage(image, 0, 0);
-    // Flat centres avoid interpolation boundaries and the round tile's edge.
     return [8, 24, 50, 78, 104].map((sourceX) => {
       const x = 1 + Math.floor((sourceX * (image.width - 2)) / 128);
       return Array.from(context.getImageData(x, Math.floor(image.height / 2), 1, 1).data);
@@ -302,7 +293,7 @@ async function expectTintedPixels(tile: Locator, theme: Theme) {
   });
 }
 
-/** A tile: its colour (the category's, or the neutral grey) on the same colour at 10%, with a 30% edge (Chromium reports the mixes in oklab). */
+/** Chromium reports the mixes in oklab. */
 async function expectCategoryTint(
   tile: Locator,
   theme: Theme,
@@ -350,7 +341,6 @@ async function expectTileBeforeTitle(tile: Locator, title: Locator) {
   expect(tileBox.y + tileBox.height).toBeGreaterThan(titleBox.y);
 }
 
-// Route fixtures own these requests; service-worker/offline behaviour has separate coverage.
 test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
 for (const width of [1440, 390]) {
@@ -373,7 +363,6 @@ for (const width of [1440, 390]) {
           .getByRole('region', {name: 'Transactions'})
           .getByRole('link', {name: 'Open in Transactions', exact: true})
           .click();
-        // A row under the pointer shows its checkbox in place of its tile.
         await page.mouse.move(0, 0);
         await expect(page).toHaveURL(/\/transactions\?(.*&)?date=/);
         const listUrl = page.url();
@@ -384,7 +373,6 @@ for (const width of [1440, 390]) {
         await expectRowTiles(tableTile, theme);
         const maskRequests = state.logoRequests.length;
         const otherTheme = theme === 'light' ? 'dark' : 'light';
-        // Switch the live CSS theme without remounting or replacing the loaded mask.
         await tableTile(withLogo)
           .locator('img')
           .evaluate((el) => el.setAttribute('data-loaded-mask', 'same'));
@@ -417,7 +405,6 @@ for (const width of [1440, 390]) {
           tableTile(withLogo),
           tableRow(withLogo).getByText('Example Market', {exact: true}),
         );
-        // The list is on one line where it is wide enough for its Category column.
         const listSize = width < 1024 ? {row: 60, tile: 36} : {row: 44, tile: 24};
         await expectTransactionRowSize(tableRow(withLogo), tableTile(withLogo), listSize);
         await expectTransactionRowSize(tableRow(ownTransfer), tableTile(ownTransfer), listSize);
@@ -553,7 +540,6 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(categoryUrl);
         await expect(recent).toBeVisible();
 
-        // The existing failed tile recovers when a later refresh supplies a new source version.
         const recoveringTile = recentRow(brokenLogo).getByTestId('merchant-logo-tile');
         await recentRow(brokenLogo).evaluate((el) => el.setAttribute('data-mounted-row', 'same'));
         state.rows[2].merchantLogoUrl = RECOVERED_LOGO;
@@ -615,7 +601,6 @@ test.describe('merchant logo style', () => {
     const category = appearanceSettingsPage.categoryColoursButton;
     const brand = appearanceSettingsPage.brandColoursButton;
     await expect(category).toHaveAttribute('aria-checked', 'true');
-    // Choosing an option leaves both buttons where they were.
     const boxes = async () => ({
       category: await category.boundingBox(),
       brand: await brand.boundingBox(),

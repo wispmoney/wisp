@@ -4,7 +4,6 @@ export class AddBankAccountStatedBalance20261113160000 implements MigrationInter
 	name = 'AddBankAccountStatedBalance20261113160000';
 
 	async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('bank_accounts'))) return;
 		await queryRunner.query(
 			'ALTER TABLE "bank_accounts" ADD COLUMN IF NOT EXISTS "statedBalanceAmount" numeric(20,8)',

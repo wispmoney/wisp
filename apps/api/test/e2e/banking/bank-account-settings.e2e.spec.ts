@@ -31,11 +31,6 @@ describe('Bank account settings', () => {
 		fixtures = new BankingFixtures(app);
 	});
 
-	/**
-	 * An owner whose main account holds an Example Market payment and a salary in August, and whose second account holds
-	 * a monthly Example Gym payment from March to August, an Example Shop payment and a transfer to the main account;
-	 * and a second owner with an account of their own.
-	 */
 	async function seed() {
 		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.bankAccounts.update(
@@ -123,7 +118,6 @@ describe('Bank account settings', () => {
 	it('names the account as the owner renamed it in every account read, and goes back to the bank’s name', async () => {
 		const {owner, card, shop, transfer} = await seed();
 		const {agent} = owner;
-		// The main account's leg of the transfer, paired with the card's.
 		const [received] = await fixtures.createTransactions(owner.bankAccount, [
 			bookedRow('2026-08-15', '100.00', {
 				creditDebitIndicator: 'CRDT',
@@ -156,13 +150,11 @@ describe('Bank account settings', () => {
 			id: transfer.id,
 			bankAccountAlias: 'Holiday card',
 		});
-		// The AI assistant lists the account by the same name.
 		const assistant = await app.get(McpReaderService).forAccount(owner.owner).listAccounts();
 		expect(assistant.flatMap(({bankAccounts}) => bankAccounts).find(({id}) => id === card.id)).toMatchObject({
 			alias: 'Holiday card',
 		});
 
-		// A blank name goes back to the bank's, as null does.
 		await agent
 			.patch(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
 			.send({alias: '   '})
@@ -201,7 +193,6 @@ describe('Bank account settings', () => {
 		expect(response.body).toMatchObject({id: card.id, isHidden: true, currentBalanceAmount: '200.00000000'});
 		expect(await accountOf(agent, owner.bankAccount.id)).toMatchObject({isHidden: false});
 		const after = await reads(agent);
-		// The list still counts the account's rows.
 		expect(after.totals).toMatchObject({spending: '20.00', income: '2000.00', count: 5});
 		expect(after.summary).toMatchObject({totals: {spending: '20.00', income: '2000.00', ownTransfers: '0.00'}});
 		expect(
@@ -229,17 +220,14 @@ describe('Bank account settings', () => {
 		expect(spentAt(before.merchants, 'Example Gym')).toBe('180.00');
 		expect(spentAt(after.merchants, 'Example Gym') ?? '0.00').toBe('0.00');
 		expect(spentAt(after.merchants, 'Example Market')).toBe('20.00');
-		// Recurring detection no longer sees the account's payments.
 		expect(await recurringOf(agent, gym.at(-1)!.id)).toBeNull();
 		expect(after.recurring).not.toEqual(before.recurring);
-		// The balance total leaves the account out; the account keeps its own balance.
 		const august = (body: unknown) => (body as BankBalanceTrend).periods.at(-1)!;
 		expect(august(before.balanceTrend)).toMatchObject({total: '1700.00'});
 		expect(august(after.balanceTrend)).toMatchObject({
 			total: '1500.00',
 			accounts: expect.arrayContaining([{id: card.id, balance: '200.00', ownBalance: '200.00'}]),
 		});
-		// Before the main account's history, only the hidden account has a balance: no total, but its own history.
 		const march = (body: unknown) => (body as BankBalanceTrend).periods[0];
 		expect(march(before.balanceTrend)).toMatchObject({start: '2026-03-01', total: '500.00'});
 		expect(march(after.balanceTrend)).toMatchObject({
@@ -248,7 +236,6 @@ describe('Bank account settings', () => {
 			accounts: expect.arrayContaining([{id: card.id, balance: '500.00', ownBalance: '500.00'}]),
 		});
 
-		// The AI assistant reads the same totals.
 		const reader = app.get(McpReaderService).forAccount(owner.owner);
 		expect(await reader.transactionTotals({filters: {date: {from: '2026-08-01', to: '2026-08-31'}}})).toEqual(
 			after.totals,
@@ -256,7 +243,6 @@ describe('Bank account settings', () => {
 		expect(await reader.monthSummary({month: '2026-08', asOf: AS_OF})).toEqual(after.summary);
 		expect(await reader.listRecurring({asOf: AS_OF})).toEqual(after.recurring);
 
-		// Its rows stay in the list, marked.
 		const rows = await listed(agent, AUGUST);
 		expect(rows.find(({id}) => id === shop.id)).toMatchObject({bankAccountHidden: true, leftOutOfTotals: false});
 		expect(rows.filter(({bankAccountId}) => bankAccountId === owner.bankAccount.id)).toEqual(
@@ -289,7 +275,6 @@ describe('Bank account settings', () => {
 			fixtures.transactions.count({where: {bankAccount: {bankConnection: {accountId: account.id}}}});
 		const rowsBefore = {owner: await rows(owner.owner), other: await rows(other.owner)};
 		const otherPath = `/bank-connections/${other.connection.id}/accounts/${other.bankAccount.id}`;
-		// The owner's own account, named under the other owner's connection.
 		const crossedPath = `/bank-connections/${other.connection.id}/accounts/${card.id}`;
 
 		for (const path of [otherPath, crossedPath]) {
@@ -297,7 +282,6 @@ describe('Bank account settings', () => {
 			await owner.agent.patch(path).send({isHidden: true}).expect(404);
 			await owner.agent.delete(path).send({confirmation: 'DELETE'}).expect(404);
 		}
-		// A synced account goes with its connection's removal, and a removal is confirmed.
 		await owner.agent
 			.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
 			.send({confirmation: 'DELETE'})

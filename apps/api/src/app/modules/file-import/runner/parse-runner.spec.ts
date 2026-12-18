@@ -6,7 +6,6 @@ import {camt053, createZip} from '../../../../../test/fixtures/statement-file.fi
 import {MAX_ARCHIVE_UNPACKED_BYTES, MAX_FILE_BYTES} from '../parsers/parse-limits';
 import {PARSE_MEMORY_LIMIT_MB, parseChildArgs, runParseChild} from './parse-runner';
 
-// Each case starts a real child process; the TypeScript entry compiles on start.
 jest.setTimeout(30_000);
 
 const script = (source: string) => ['-e', source];
@@ -55,7 +54,6 @@ describe('runParseChild', () => {
 		const outcome = await runParseChild(await file());
 
 		expect(outcome).toEqual({ok: false, code});
-		// The work happened in the child: this process did not take on the unpacked bytes.
 		expect(process.memoryUsage().rss - before).toBeLessThan(MAX_ARCHIVE_UNPACKED_BYTES);
 	});
 
@@ -132,7 +130,6 @@ function camt53WithEntry(): string {
 	return camt053([{entries: [{amount: '12.50', reference: 'EXAMPLE-1', info: 'Example Shop'}]}]);
 }
 
-/** A zip whose only entry inflates to `size` zero bytes but declares 100; built in chunks to stay small here. */
 async function zipBomb(size: number): Promise<Buffer> {
 	const deflate = createDeflateRaw({level: 9});
 	const output: Buffer[] = [];

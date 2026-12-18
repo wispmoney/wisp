@@ -1,14 +1,9 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/**
- * The sign-up source tag on accounts, the operator settings row (the daily sign-up limit and the support banner) and
- * the per-day count. The settings row is inserted here because the app only reads it.
- */
 export class AddSignUpLimits20261202120000 implements MigrationInterface {
 	name = 'AddSignUpLimits20261202120000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(`ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "signUpRef" character varying(64)`);
 		await queryRunner.query(

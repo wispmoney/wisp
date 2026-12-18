@@ -47,7 +47,7 @@ export class AccountController {
 		};
 		if (Object.keys(updates).length === 0) return toAccountResponse(account);
 		const saved = await this.accountService.updateSettings(account.id, updates);
-		// The response doesn't wait for the queue: a late one could overwrite a newer save in the client's cache.
+		// docs/categorization.md, "Pipeline order": the reply doesn't wait for the queue.
 		if (saved.turnedOnAiCategorization) void this.categorizationScheduler.enqueueSkippedForAccount(account.id);
 		return toAccountResponse(saved.account);
 	}

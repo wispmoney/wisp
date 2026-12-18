@@ -78,7 +78,6 @@ describe('BankTransactionSummary', () => {
 		};
 
 		await fixtures.createTransactions(ownerBankAccount, [
-			// Baseline months.
 			bookedRow('2026-07-05', '-20.00', {category: 'GROCERIES'}),
 			bookedRow('2026-07-10', '1000.00', {category: 'INCOME'}),
 			bookedRow('2026-07-20', '-100.00', {category: 'GROCERIES'}),
@@ -86,7 +85,6 @@ describe('BankTransactionSummary', () => {
 			bookedRow('2026-08-31', '-300.00'),
 			bookedRow('2026-09-01', '-60.00', {category: 'TRANSFER_OUT'}),
 			bookedRow('2026-09-30', '-15.00', {category: 'GROCERIES'}),
-			// Viewed month.
 			bookedRow('2026-10-01', '-12.30', {category: 'GROCERIES', description: 'Example filter match'}),
 			bookedRow('2026-10-03', '-7.70', {category: 'GROCERIES'}),
 			bookedRow('2026-10-05', '-50.00', {category: 'TRANSFER_OUT'}),
@@ -97,7 +95,6 @@ describe('BankTransactionSummary', () => {
 			bookedRow('2026-10-09', '100.00', {category: null, ownTransferEvidence: 'IBAN'}),
 			bookedRow('2026-10-10', '-40.00', exchange),
 			bookedRow('2026-10-12', '-9.99', {amountInBaseCurrency: null}),
-			// After the cut-off day, and not booked yet.
 			bookedRow('2026-10-19', '-1000.00', {category: 'GROCERIES'}),
 			bookedRow(null, '-20.00', {transactionStatus: 'PDNG'}),
 		]);
@@ -110,7 +107,6 @@ describe('BankTransactionSummary', () => {
 		]);
 		await fixtures.createTransactions(otherBankAccount, [
 			bookedRow('2026-09-10', '-40.00', {category: 'GROCERIES'}),
-			// A credit not categorized yet still counts as income.
 			bookedRow('2026-09-12', '25.00', {category: null}),
 			bookedRow('2026-10-02', '-999.00', {category: 'GROCERIES'}),
 		]);
@@ -152,7 +148,6 @@ describe('BankTransactionSummary', () => {
 		});
 		expect(body.baseline.daily).toHaveLength(31);
 		expect(body.baseline.daily[17]).toEqual({day: 18, average: '36.67', low: '20.00', high: '60.00'});
-		// September stops at day 30.
 		expect(body.baseline.daily[30]).toEqual({day: 31, average: '175.00', low: '75.00', high: '330.00'});
 
 		expect(body.categories).toEqual([
@@ -163,7 +158,6 @@ describe('BankTransactionSummary', () => {
 		]);
 	});
 
-	/** Sums the list filtered the way a dashboard drill link does, in cents, as the summary signs it. */
 	async function listed(
 		cashFlow: 'SPENDING' | 'INCOME',
 		from: string,
@@ -297,7 +291,6 @@ describe('BankTransactionSummary', () => {
 		const october = {'filter[date][from]': '2026-10-01', 'filter[date][to]': '2026-10-09'};
 		const {body} = await ownerAgent.get('/bank-transactions/day-totals').query(october).expect(200);
 
-		// A refund counts against spending; own transfers and exchanges add nothing, but their day is still listed.
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
 			days: [
@@ -401,7 +394,6 @@ describe('BankTransactionSummary', () => {
 			bookedRow('2026-10-02', '-10.00', {category: 'GROCERIES'}),
 		]);
 
-		// Fetched today, a week ago, and before the month ended.
 		for (const asOf of ['2026-10-18', '2026-10-25', '2026-11-03']) {
 			const {body} = await agent.get(SUMMARY).query({month: '2026-10', asOf}).expect(200);
 
@@ -422,7 +414,6 @@ describe('BankTransactionSummary', () => {
 				bookedRow(`${month}-05`, '-20.00', {category: 'GROCERIES'}),
 			),
 		);
-		// A reconnect whose bank sent nothing between 6 and 9 August.
 		await fixtures.bankAccounts.update(
 			{id: bankAccount.id},
 			{syncCoveredFrom: '2026-08-10', syncCoveredThrough: '2026-10-18', transactionsFetchedThrough: '2026-10-18'},
@@ -438,7 +429,6 @@ describe('BankTransactionSummary', () => {
 		});
 		expect((await read('2026-09')).baseline.months).toEqual(['2026-05', '2026-06', '2026-07']);
 
-		// The data stops on 20 August, after the same gap.
 		await fixtures.bankAccounts.update(
 			{id: bankAccount.id},
 			{syncCoveredThrough: '2026-08-20', transactionsFetchedThrough: '2026-08-20'},
@@ -480,14 +470,12 @@ describe('BankTransactionSummary', () => {
 
 		expect(body).toMatchObject({through: '2026-09-30', daysInMonth: 30, totals: {spending: '75.00'}});
 		expect(body.daily).toHaveLength(30);
-		// August's spending on the 31st counts: 120.00 in July, 330.00 in August.
 		expect(body.baseline).toMatchObject({
 			months: ['2026-07', '2026-08'],
 			spendingByThrough: '225.00',
 			spendingRangeByThrough: {low: '120.00', high: '330.00'},
 			incomeByThrough: '500.00',
 		});
-		// The pace chart still compares the same days; the headline uses whole months.
 		expect(body.baseline.daily[29]).toEqual({day: 30, average: '75.00', low: '30.00', high: '120.00'});
 		expect(body.categories).toEqual([
 			{category: 'TRANSFER_OUT', spending: '60.00', count: 1, baselineAverage: '0.00'},
@@ -581,7 +569,6 @@ describe('BankTransactionSummary', () => {
 				waitingLast: null,
 			});
 
-			// Each count opens a list with exactly that many rows.
 			const {waitingUntil, waitingLast, ...listedCounts} = body as BankTransactionReviewCounts;
 			const listTotal = async (filter: Record<string, string | string[]>, agent = ownerAgent) =>
 				(await agent.get('/bank-transactions').query(filter).expect(200)).body.total;
@@ -601,9 +588,7 @@ describe('BankTransactionSummary', () => {
 				.query({'filter[uncategorized]': 'true'})
 				.expect(200);
 			expect(totals.count).toBe(body.uncategorized);
-			// An older link's name for the same rows.
 			expect(await listTotal({'filter[needsAttention]': 'true'})).toBe(2);
-			// Another owner's list holds only their own row.
 			const {body: otherCounts} = await otherAgent.get('/bank-transactions/review-counts').expect(200);
 			expect(otherCounts.uncategorized).toBe(1);
 			expect(await listTotal({'filter[uncategorized]': 'true'}, otherAgent)).toBe(1);
@@ -641,7 +626,6 @@ describe('BankTransactionSummary', () => {
 				baseCurrency: 'EUR',
 				interval: 'month',
 				periods: [
-					// The first payment is on 5 July, so July is a partial month, though the sync covered it from the 1st.
 					period('2026-07-01', '2026-07-31', false, '120.00', '1000.00', 'whole'),
 					period('2026-08-01', '2026-08-31', true, '330.00', '0.00'),
 					period('2026-09-01', '2026-09-30', true, '75.00', '0.00'),
@@ -684,7 +668,6 @@ describe('BankTransactionSummary', () => {
 				.query({interval: 'month', from: '2026-08-01', to: '2026-09-30', asOf: '2026-09-30'})
 				.expect(200);
 			expect(body.periods).toEqual([
-				// Nothing records which days this account's data covers.
 				period('2026-08-01', '2026-08-31', false, '40.00', '0.00', 'none'),
 				period('2026-09-01', '2026-09-30', false, '15.00', '0.00', 'none'),
 			]);
@@ -723,7 +706,6 @@ describe('BankTransactionSummary', () => {
 			expect(body.periods).toEqual([
 				period('2026-09-28', '2026-10-04', true, '46.60', '0.00'),
 				period('2026-10-05', '2026-10-11', true, '48.00', '2000.00'),
-				// The week ends today, so it is still running.
 				period('2026-10-12', '2026-10-18', false, '0.00', '0.00', 'whole'),
 			]);
 			for (const row of body.periods) {
@@ -768,7 +750,6 @@ describe('BankTransactionSummary', () => {
 				.expect(200);
 
 			expect(body.periods).toEqual([
-				// History starts on Sunday 5 July.
 				period('2026-06-29', '2026-07-05', false, '20.00', '0.00'),
 				period('2026-07-06', '2026-07-12', true, '0.00', '1000.00'),
 			]);
@@ -820,7 +801,6 @@ describe('BankTransactionSummary', () => {
 				{currency: 'EUR', currentBalanceAmount: '1000.00'},
 				{currency: 'SEK', currentBalanceAmount: '10000.00'},
 			]);
-			// Left out: inactive, or on a connection that was cancelled.
 			const inactive = await fixtures.createBankAccount(connection, {
 				isActive: false,
 				currentBalanceAmount: '5.00',
@@ -833,7 +813,6 @@ describe('BankTransactionSummary', () => {
 				bookedRow('2019-01-10', '500.00'),
 				bookedRow('2019-02-05', '-200.00'),
 				bookedRow('2019-03-20', '300.00'),
-				// Pending rows have no booking day yet, so they never move a past balance.
 				bookedRow(null, '-50.00', {transactionStatus: 'PDNG'}),
 			]);
 			await fixtures.createTransactions(kronaAccount, [bookedRow('2019-02-15', '1000.00', {currency: 'SEK'})]);
@@ -859,14 +838,12 @@ describe('BankTransactionSummary', () => {
 
 			expect(body.baseCurrency).toBe('EUR');
 			expect(body.interval).toBe('month');
-			// December comes before any history, so it is left out.
 			expect(
 				body.periods.map((period: {accounts: {id: string}[]}) => ({
 					...period,
 					accounts: [...period.accounts].sort((a, b) => a.id.localeCompare(b.id)),
 				})),
 			).toEqual([
-				// The krona account starts on 15 February.
 				{
 					start: '2019-01-01',
 					end: '2019-01-31',
@@ -943,7 +920,6 @@ describe('BankTransactionSummary', () => {
 				.query({interval: 'day', from: '2019-01-30', to: '2019-02-06', asOf: '2026-10-18'})
 				.expect(200);
 			expect(body.interval).toBe('day');
-			// The month-end balance of 31 January is 900.00; the 200.00 debit lands on 5 February.
 			expect(
 				body.periods.map(({start, end, complete, total}: Record<string, unknown>) => ({
 					start,
@@ -966,18 +942,14 @@ describe('BankTransactionSummary', () => {
 		it('rebuilds day ends from the bank-reported balance, counting what it already holds however late it is booked', async () => {
 			const connection = await fixtures.createConnection(owner);
 			try {
-				// Reported on Sunday 8 March.
 				const account = await fixtures.createBankAccount(connection, {
 					currentBalanceAmount: '500.00',
 					balanceUpdatedAt: new Date('2020-03-08T18:00:00Z'),
 				});
 				await fixtures.createTransactions(account, [
 					bookedRow('2020-03-02', '-30.00'),
-					// In the balance: Saturday's card payment, booked on Monday.
 					bookedRow('2020-03-09', '-100.00', {transactionDate: '2020-03-07'}),
-					// In the balance: booked by the reported day.
 					bookedRow('2020-03-07', '-20.00', {transactionDate: '2020-03-09'}),
-					// Not in the balance: made after the reported day, or still pending.
 					bookedRow('2020-03-09', '-40.00', {transactionDate: '2020-03-09'}),
 					bookedRow('2020-03-09', '-80.00', {
 						transactionDate: '2020-03-07',
@@ -996,7 +968,6 @@ describe('BankTransactionSummary', () => {
 				).toEqual([
 					{end: '2020-03-06', balance: '620.00'},
 					{end: '2020-03-07', balance: '600.00'},
-					// From the reported day on, the bank's balance.
 					{end: '2020-03-08', balance: '500.00'},
 					{end: '2020-03-09', balance: '500.00'},
 				]);
@@ -1009,22 +980,18 @@ describe('BankTransactionSummary', () => {
 			const {owner: westOwner, agent, connection: bank} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 			await accounts.update({id: westOwner.id}, {timeZone: 'America/New_York'});
 			const files = await fixtures.createConnection(westOwner, {provider: 'file'});
-			// Reported at 23:30 on Sunday 1 March in New York, already Monday in UTC.
 			const reportedLate = await fixtures.createBankAccount(bank, {
 				currentBalanceAmount: '500.00',
 				balanceUpdatedAt: new Date('2020-03-02T04:30:00Z'),
 			});
-			// Added at 23:30 on Friday 28 February in New York, already Saturday in UTC.
 			const addedLate = await fixtures.createBankAccount(bank, {currentBalanceAmount: '100.00'});
 			await fixtures.bankAccounts.update(addedLate.id, {createdAt: new Date('2020-02-29T04:30:00Z')});
-			// An imported balance holds the rows booked by 1 March.
 			const imported = await fixtures.createBankAccount(files, {
 				currentBalanceAmount: '300.00',
 				balanceUpdatedAt: new Date('2020-03-01T00:00:00.000Z'),
 			});
 			await fixtures.createTransactions(reportedLate, [
 				bookedRow('2020-02-25', '-30.00'),
-				// Not in the balance: made and booked on Monday.
 				bookedRow('2020-03-02', '-40.00', {transactionDate: '2020-03-02'}),
 			]);
 			await fixtures.createTransactions(imported, [
@@ -1056,7 +1023,6 @@ describe('BankTransactionSummary', () => {
 				.get(TREND)
 				.query({interval: 'week', from: '2019-02-18', to: '2019-02-24', asOf: '2026-10-18'})
 				.expect(200);
-			// No SEK rate is published before 28 February.
 			expect(body.periods).toEqual([expect.objectContaining({end: '2019-02-24', total: null})]);
 			expect((body as BankBalanceTrend).periods[0].accounts).toContainEqual({
 				id: kronaAccount.id,

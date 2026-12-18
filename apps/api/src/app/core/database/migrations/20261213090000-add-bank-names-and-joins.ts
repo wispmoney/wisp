@@ -4,20 +4,10 @@ import {MigrationInterface, QueryRunner} from 'typeorm';
 import {CSV_LAYOUTS} from '@modules/file-import/parsers/csv-layouts';
 import {FORMAT_BANKS} from '@modules/file-import/parsers/parse-result';
 
-/**
- * Adds how each account's bank is spelled, the pairs of accounts an owner kept apart (none yet), and each import's
- * last booking day per account.
- *
- * The spelling of a name identity comes from, in order: the account's own connection when it syncs; the owner's
- * synced connections, the built-in banks and readers, and the owner's saved layouts that name the same bank; else the
- * identity's own key. A BIC or no identity gets none. An import of several accounts gets each one's last day from its
- * rows still recorded under it; the others keep the import's own last day.
- */
 export class AddBankNamesAndJoins20261213090000 implements MigrationInterface {
 	name = 'AddBankNamesAndJoins20261213090000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('bank_accounts'))) return;
 		if (!(await queryRunner.hasColumn('bank_accounts', 'bankName'))) {
 			await queryRunner.query(`ALTER TABLE "bank_accounts" ADD "bankName" character varying(255)`);
@@ -79,7 +69,6 @@ export class AddBankNamesAndJoins20261213090000 implements MigrationInterface {
 	}
 }
 
-/** As `bankNameSpelling` and `bankNameKey` in `@wisp/contracts`, copied so this migration keeps its output. */
 function spelling(name: string): string {
 	return name.trim().replace(/\s+/g, ' ');
 }

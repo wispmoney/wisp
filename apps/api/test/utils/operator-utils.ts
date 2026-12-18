@@ -8,10 +8,6 @@ import {createVerifiedAccount} from './auth-utils';
 import {MAILPIT_API_URL} from './email-utils';
 import {enableTwoFactor} from './two-factor-utils';
 
-/**
- * A new operator account, not counted, signed in with a session that turned two-factor authentication on, which the operator
- * routes accept as a passed two-factor authentication.
- */
 export async function signedInOperator(
 	app: INestApplication,
 ): Promise<Awaited<ReturnType<typeof createVerifiedAccount>>> {

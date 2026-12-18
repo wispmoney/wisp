@@ -91,7 +91,6 @@ const emailTemplates: Array<{name: string; context: Record<string, string>}> = [
 	},
 ];
 
-// Renders through the configured mailer adapter, including CSS inlining and the plain-text part, as sent emails are.
 const renderEmailTemplate = (name: string, context: Record<string, string>) =>
 	new Promise<{html: string; text: string}>((resolvePromise, reject) => {
 		const mail = {

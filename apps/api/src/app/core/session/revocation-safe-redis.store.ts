@@ -5,16 +5,9 @@ import Redis from 'ioredis';
 
 type Callback = (err?: unknown) => void;
 
-/**
- * A RedisStore that never recreates a session deleted while a request using it was in flight.
- *
- * Authenticated requests save their session again whenever they change it (SessionMiddleware refreshes a
- * stale `lastSeenAt`), and RedisStore saves with a plain SET. A request that loaded its session before a
- * logout or revocation would otherwise write the deleted session back and keep it usable.
- *
- * Touch is disabled: unchanged sessions cost no Redis command, and the stored expiry moves only with a save,
- * which is also the only time express-session sends the cookie again, so the two expire together.
- */
+// RedisStore saves with a plain SET, so a request that loaded its session before a logout or revocation would
+// otherwise write the deleted session back. With touch disabled, the stored expiry moves only with a save, which is
+// also the only time express-session sends the cookie again.
 export class RevocationSafeRedisStore extends RedisStore {
 	// Relies on express-session's Session#save passing the same object createSession returned.
 	private readonly loadedSessions = new WeakSet<object>();
@@ -33,7 +26,6 @@ export class RevocationSafeRedisStore extends RedisStore {
 	}
 
 	override async set(sid: string, sess: SessionData, cb?: Callback): Promise<void> {
-		// New sessions (login, signup) are created normally. Sessions here always expire (cookie maxAge).
 		const expires = sess.cookie.expires;
 		const ttl = expires ? Math.ceil((new Date(expires).getTime() - Date.now()) / 1000) : 0;
 		if (!this.loadedSessions.has(sess) || ttl <= 0) {

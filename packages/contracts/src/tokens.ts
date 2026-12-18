@@ -24,7 +24,6 @@ export type CreatedPersonalAccessToken = PersonalAccessToken & {token: string};
 
 /** `POST /personal-access-tokens` */
 export type PersonalAccessTokenCreateRequest = ReauthRequest & {
-	/** The account's password: a token reads the account's data without a session, so creating one asks again. */
 	password: string;
 	name: string;
 	/** Omitted means 90. */

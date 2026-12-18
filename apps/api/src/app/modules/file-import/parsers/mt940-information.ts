@@ -45,7 +45,6 @@ const SLASH_KEYS = [
 ];
 const SLASH_KEY = new RegExp(`/(${SLASH_KEYS.join('|')})/`, 'g');
 const SLASH_START = new RegExp(`^/?(${SLASH_KEYS.join('|')})/`);
-/** An IBAN-shaped account at the start of a line of free text, then the name. */
 const LEADING_ACCOUNT = /^([A-Z]{2}\d{2}[A-Z0-9]{11,30})(?:\s+(.*))?$/;
 /**
  * The Polish keywords that name the other party in free text, up to the next `;`: the payer of a credit (`OD:`,
