@@ -123,7 +123,7 @@ describe('AuthController - Change password', () => {
 			};
 
 			const response = await agent.post('/auth/change-password').send(changePasswordDto).expect(401);
-			expect(response.body.message).toBe(INVALID_PASSWORD);
+			expect(response.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
 			await agent.get('/accounts/me').expect(200);
 			await otherAgent.get('/accounts/me').expect(200);
 		});

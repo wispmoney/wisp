@@ -9,7 +9,7 @@ export const EMAIL_INVALID_TOKEN = 'This verification code is wrong or has expir
 export const EMAIL_ALREADY_VERIFIED = 'Email is already verified.';
 export const EMAIL_VERIFICATION_SENT = 'If this email needs verifying, Wisp is sending a verification email to it.';
 export const EMAIL_CHANGE_SUCCESS = 'Email changed.';
-export const EMAIL_NOT_VERIFIED = 'Email not verified.';
+export const EMAIL_NOT_VERIFIED = "Your email isn't verified yet. Verify it to keep using Wisp.";
 
 export const DISPOSABLE_EMAIL_REFUSED =
 	"This looks like a disposable email address. Sign up with an address you'll keep.";
@@ -21,7 +21,7 @@ export const LOGIN_SUCCESS = 'Logged in.';
 
 export const INVALID_CREDENTIALS = 'Invalid email or password.';
 /** Sent with a 401 when a signed-in account's password confirmation is wrong, unlike a missing session. */
-export const INVALID_PASSWORD = 'Invalid password.';
+export const INVALID_PASSWORD = 'That password is wrong. Enter your current password.';
 
 export const TWO_FACTOR_REQUIRED = 'Enter the code from your authenticator app or a backup code.';
 export const TWO_FACTOR_INVALID =

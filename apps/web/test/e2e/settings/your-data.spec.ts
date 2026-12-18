@@ -91,7 +91,7 @@ test.describe('Your data', () => {
     const dialog = page.getByRole('dialog', {name: 'Export all data'});
     await dialog.getByLabel('Current password').fill('example-wrong-password');
     await dialog.getByRole('button', {name: 'Export'}).click();
-    await expect(dialog.getByText('Invalid password.')).toBeVisible();
+    await expect(dialog.getByText('That password is wrong. Enter your current password.')).toBeVisible();
 
     await dialog.getByLabel('Current password').fill(password);
     await dialog.getByRole('button', {name: 'Export'}).click();

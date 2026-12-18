@@ -38,7 +38,7 @@ describe('Two-factor authentication', () => {
 			.post('/auth/two-factor/setup')
 			.send({password: 'example-wrong-password'})
 			.expect(401);
-		expect(wrongSetupPassword.body.message).toBe(INVALID_PASSWORD);
+		expect(wrongSetupPassword.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
 		const {body: setup} = await agent
 			.post('/auth/two-factor/setup')
 			.send({password: credentials.password})
@@ -122,7 +122,7 @@ describe('Two-factor authentication', () => {
 			.post('/auth/two-factor/disable')
 			.send({password: 'example-wrong-password', twoFactorCode: backupCodes[0]})
 			.expect(401);
-		expect(wrongPassword.body.message).toBe(INVALID_PASSWORD);
+		expect(wrongPassword.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
 		const noCode = await agent.post('/auth/two-factor/disable').send({password: credentials.password}).expect(401);
 		expect(noCode.body.code).toBe('two_factor_required');
 		const wrongCode = await agent
@@ -209,7 +209,7 @@ describe('Two-factor authentication', () => {
 		const code = authenticatorCode(secret, 1);
 
 		const wrongPassword = await agent[method](path).send(body('example-wrong-password', code)).expect(401);
-		expect(wrongPassword.body.message).toBe(INVALID_PASSWORD);
+		expect(wrongPassword.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
 		const noCode = await agent[method](path).send(body(credentials.password)).expect(401);
 		expect(noCode.body.code).toBe('two_factor_required');
 		const wrongCode = await agent[method](path).send(body(credentials.password, '000000')).expect(401);

@@ -86,7 +86,7 @@ test.describe('Settings: two-factor authentication', () => {
     const password = setup.getByLabel('Current password', {exact: true});
     await password.fill('example-wrong-password');
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
-    await expect(setup.getByText('Invalid password.', {exact: true})).toBeVisible();
+    await expect(setup.getByText('That password is wrong. Enter your current password.', {exact: true})).toBeVisible();
     await password.fill(freshAccount.password);
     await page.route('**/auth/two-factor/setup', (route) => route.fulfill({status: 500}));
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();

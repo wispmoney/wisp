@@ -41,11 +41,7 @@ export function PasswordChangeForm() {
       close();
     } catch (error) {
       const shown =
-        mounted.current &&
-        showReauthFailure(form, error, {
-          passwordField: 'currentPassword',
-          passwordMessage: 'Invalid current password.',
-        });
+        mounted.current && showReauthFailure(form, error, {passwordField: 'currentPassword'});
       if (!shown) reportFailure(error);
     }
   }

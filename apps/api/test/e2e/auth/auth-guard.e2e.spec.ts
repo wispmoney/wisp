@@ -334,6 +334,7 @@ describe('AuthGuard - protected routes', () => {
 
 	it.each(VERIFIED_ROUTES)('%s %s rejects an unverified account with 403', async (method, path) => {
 		const response = await send(unverifiedAgent[method](path), method).expect(403);
-		if (method !== 'head') expect(response.body.message).toBe(EMAIL_NOT_VERIFIED);
+		if (method !== 'head')
+			expect(response.body).toMatchObject({code: 'email_not_verified', message: EMAIL_NOT_VERIFIED});
 	});
 });

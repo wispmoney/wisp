@@ -40,7 +40,9 @@ export class SecuritySettingsPage {
     this.newPasswordInput = page.getByTestId('password-input').nth(1);
     this.confirmPasswordButton = page.getByTestId('change-password-confirm');
     this.passwordChangedSuccessToast = page.getByText('Password changed.');
-    this.invalidCurrentPasswordError = page.getByText('Invalid current password.');
+    this.invalidCurrentPasswordError = page.getByText(
+      'That password is wrong. Enter your current password.',
+    );
     this.requiredError = page.getByText('Required');
     this.passwordTooShortError = page.getByText('Too short. Must be at least 8 characters.');
   }

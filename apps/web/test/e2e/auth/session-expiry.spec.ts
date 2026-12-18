@@ -1,6 +1,6 @@
 import type {Account, BankConnection} from '@wisp/contracts';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
+import {UNVERIFIED_USER_AUTH_FILE, VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {API_URL, expect, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
 
@@ -44,14 +44,21 @@ test.describe('auth errors during a session', () => {
 
   test('redirects to email verification when the API requires a verified email', async ({
     page,
+    playwright,
     verifyEmailPage,
   }) => {
+    // The API's own refusal for an unverified account, so the app is tested against its real reply.
+    const unverified = await playwright.request.newContext({
+      storageState: UNVERIFIED_USER_AUTH_FILE,
+    });
     await page.route('**/bank-transactions?*', async (route) => {
       if (!['fetch', 'xhr'].includes(route.request().resourceType())) {
         await route.continue();
         return;
       }
-      await fulfillJson(route, {message: 'Email not verified.', statusCode: 403}, 403);
+      const refusal = await unverified.get(route.request().url());
+      expect(refusal.status()).toBe(403);
+      await fulfillJson(route, await refusal.json(), 403);
     });
     // The verification page moves on once the account reads as verified, which the seeded one is.
     await page.route(`${API_URL}/accounts/me`, async (route) => {
@@ -63,6 +70,7 @@ test.describe('auth errors during a session', () => {
     await expect(page.getByText('Email not verified', {exact: true})).toBeVisible();
     await expect(page).toHaveURL(/\/verify-email$/);
     await expect(verifyEmailPage.pageTitle).toBeVisible();
+    await unverified.dispose();
   });
 });
 

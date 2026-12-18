@@ -1,4 +1,5 @@
 import {ArgumentsHost, Catch, HttpException} from '@nestjs/common';
+import {EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
 import {Request, Response} from 'express';
 import {STATUS_CODES} from 'node:http';
 
@@ -27,7 +28,7 @@ export class McpExceptionFilter extends ErrorReportingFilter {
 		let message = STATUS_CODES[status] ?? 'Internal Server Error';
 		if (exception instanceof HttpException && status === 403) {
 			const body = exception.getResponse();
-			if (typeof body === 'object' && 'message' in body && body.message === EMAIL_NOT_VERIFIED)
+			if (typeof body === 'object' && 'code' in body && body.code === EMAIL_NOT_VERIFIED_CODE)
 				message = EMAIL_NOT_VERIFIED;
 		}
 		const response = host.switchToHttp().getResponse<Response>();

@@ -7,9 +7,11 @@ import {
 	UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import {Reflector} from '@nestjs/core';
+import {EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {codedException} from '@core/errors/coded-exception';
 import {isMcpOriginAllowed} from '@core/personal-access-token/mcp-origin.middleware';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {isTokenRequest} from '@core/personal-access-token/token-request';
@@ -42,7 +44,7 @@ export class AuthGuard implements CanActivate {
 			const token = mcpTokenOnly
 				? await this.authenticateMcp(context, request)
 				: await this.authenticateReader(context, request);
-			if (!token.account.isEmailVerified) throw new ForbiddenException(EMAIL_NOT_VERIFIED);
+			if (!token.account.isEmailVerified) throw codedException(403, EMAIL_NOT_VERIFIED_CODE, EMAIL_NOT_VERIFIED);
 			request.user = token.account;
 			await this.tokens.recordUse(token.id);
 			return true;
@@ -74,7 +76,7 @@ export class AuthGuard implements CanActivate {
 			context.getClass(),
 		]);
 		if (!isSkipEmailVerification && user && !user.isEmailVerified) {
-			throw new ForbiddenException(EMAIL_NOT_VERIFIED);
+			throw codedException(403, EMAIL_NOT_VERIFIED_CODE, EMAIL_NOT_VERIFIED);
 		}
 
 		// SameSite cookies still reach sibling hosts of the same site (other devices on one tailnet), so every
