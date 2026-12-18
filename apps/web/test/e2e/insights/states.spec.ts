@@ -4,7 +4,6 @@ import {API_URL, expect, test} from '../../fixtures';
 import {SETTLED_REPORTING_CURRENCY, fulfillJson, mockJson} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 
-// Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({
   storageState: {cookies: [], origins: []},
   serviceWorkers: 'block',
@@ -87,7 +86,6 @@ for (const {state, settings, says} of [
       return fulfillJson(route, {...SETTLED_REPORTING_CURRENCY, ...settings});
     });
     try {
-      // A total that names no currency waits for the settings, under headings that stand already.
       const answered = page.waitForResponse('**/bank-transactions/period-spending?**');
       await page.goto('/insights');
       await (await answered).finished();

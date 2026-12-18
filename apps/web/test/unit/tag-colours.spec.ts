@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import {BANK_TRANSACTION_CATEGORIES, TAG_COLORS, type TagColor} from '@wisp/contracts';
 
@@ -18,11 +17,7 @@ const tagColour = (color: TagColor, theme: Theme) =>
 
 const difference = (a: string, b: string) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]));
 
-/** Two tags' dots side by side on a row read as two colours. */
 const MIN_BETWEEN_TAGS = 0.085;
-/** A tag dot never passes for a category tile: lighter and softer in light, a step darker in dark. In light the limit
- *  is lower because the dot's shape already sets it apart from an icon on a tile, and tags sit lighter (OKLab
- *  lightness about 0.68 against the categories' 0.55); the closest pair is about 0.10. */
 const MIN_FROM_CATEGORIES: Record<Theme, number> = {light: 0.1, dark: 0.065};
 
 for (const theme of ['light', 'dark'] as const) {

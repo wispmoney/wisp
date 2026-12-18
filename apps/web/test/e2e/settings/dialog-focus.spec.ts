@@ -26,7 +26,6 @@ const session = (id: string, isCurrent: boolean) => ({
   isCurrent,
 });
 
-// Phone width, so every settings dialog renders as a drawer above the tab bar.
 test.use({viewport: {width: 390, height: 850}, storageState: {cookies: [], origins: []}});
 
 const token = {
@@ -104,7 +103,6 @@ for (const drawer of drawers) {
 
       if (dismissal === 'Escape') await page.keyboard.press('Escape');
       else await dialog.getByRole('button', {name: cancel, exact: true}).click();
-      // Read mid-close, while the drawer is still animating out.
       expect(await readPlacement()).toEqual(before);
 
       await expect(dialog).toBeHidden();
@@ -286,7 +284,6 @@ for (const {name, viewport, dismissal} of [
     // By test id: an open sheet hides Settings behind it from roles.
     expect((await boxOf(page.getByTestId('settings-dialog'))).y).toBe(settingsTop);
 
-    // The first Escape closes only the list.
     await page.keyboard.press('Escape');
     await expect(picker).toBeHidden();
     await expect(field).toBeFocused();

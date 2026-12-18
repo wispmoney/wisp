@@ -3,11 +3,6 @@ import {type FinalSyncDays, isFinalSyncDay} from '@modules/banking/sync-coverage
 
 export type ImportOutcome = MatchOutcome | {kind: 'notInBank'; candidateIds: string[]};
 
-/**
- * The ladder's outcomes with one rule on top: on a day bank sync is final for, a file row the ladder did not match is
- * a payment sync never sent, so it is neither added nor asked about. Matched rows, and every row of another day,
- * keep the ladder's outcome.
- */
 export function decideOnFinalDays(
 	rows: readonly Pick<MatchIncomingRow, 'bookingDate' | 'valueDate'>[],
 	outcomes: readonly MatchOutcome[],

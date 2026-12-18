@@ -7,8 +7,8 @@ export async function boxOf(locator: Locator) {
 }
 
 /**
- * Where two measurements of the same layout differ by 0.05px or more, as `path: before → after`. WebKit and a drawer's
- * transform put the same box a few hundred-thousandths of a pixel apart, so exact equality fails where nothing moved.
+ * WebKit and a drawer's transform put the same box a few hundred-thousandths of a pixel apart, so exact equality fails
+ * where nothing moved.
  */
 export function layoutShifts(before: unknown, after: unknown): string[] {
   return shifts(before, after, 'value');
@@ -52,12 +52,7 @@ export async function expectLoaded(scope: Page | Locator) {
   await expect(scope.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
-/**
- * Waits until `scope`, its contents and its ancestors have no finite animation left running (open, fold or slide), so
- * boxes read afterwards come from one settled frame. A container sliding in moves everything inside it. Polls rather
- * than awaiting `finished`, which WebKit rejects when an animation is cancelled; endless ones such as spinners are
- * ignored.
- */
+/** Polls rather than awaiting `finished`, which WebKit rejects when an animation is cancelled. */
 export async function animationsSettled(scope: Locator) {
   await expect
     .poll(() =>
@@ -73,13 +68,11 @@ export async function animationsSettled(scope: Locator) {
 }
 
 /**
- * Drags an open phone drawer down by its handle with a finger and lets go, the way a person closes it, then expects it
- * gone. Touches go through Chromium's DevTools protocol, so other browsers close it with Escape instead. The drawer
- * ignores drags for half a second after it opens, so a swipe that comes too early is made again.
+ * Touches go through Chromium's DevTools protocol, so other browsers close it with Escape instead. The drawer ignores
+ * drags for half a second after it opens, so a swipe that comes too early is made again.
  */
 export async function swipeDrawerDown(page: Page, drawer: Locator) {
   if (page.context().browser()?.browserType().name() !== 'chromium') {
-    // Pressed before the drawer is open, Escape would close whatever lies under it.
     await expect(drawer).toBeVisible();
     await animationsSettled(drawer);
     await page.keyboard.press('Escape');
@@ -94,7 +87,7 @@ export async function swipeDrawerDown(page: Page, drawer: Locator) {
   }).toPass({intervals: [500]});
 }
 
-/** Puts a finger down at `from`, moves it `distance` pixels straight down over twelve frames and lifts it. Chromium only. */
+/** Chromium only. */
 export async function dragFingerDown(page: Page, from: {x: number; y: number}, distance: number) {
   const touch = await page.context().newCDPSession(page);
   await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [from]});
@@ -125,7 +118,6 @@ export async function expectWholeRowTarget(row: Locator) {
   await expect(row.getByRole('button')).toHaveCount(0);
 }
 
-/** Nothing scrolls sideways: neither the window nor the content card. */
 export async function expectNoHorizontalOverflow(page: Page) {
   await expect
     .poll(() =>
@@ -140,15 +132,11 @@ export async function expectNoHorizontalOverflow(page: Page) {
     .toBe(true);
 }
 
-/** What scrolls the page at every width; behind the app shell the window never does. */
 export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }
 
-/**
- * Scrolls the page with the wheel over `over`, as its owner would, and waits until the page stops moving: WebKit eases
- * a wheel scroll over several frames and can fire `scrollend` before it settles.
- */
+/** WebKit eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
 export async function wheelPage(over: Locator, by: number) {
   const page = over.page();
   const box = await boxOf(over);
@@ -164,14 +152,8 @@ export async function wheelPage(over: Locator, by: number) {
   });
 }
 
-/** The content card the pages sit in from `md` up: its box, hairline and colour. */
 export const contentCard = (page: Page) => page.locator('[data-sidebar="inset"]');
 
-/**
- * An open details panel from `lg` up is a card of its own, 8px from the window's edges and from the content card, which
- * narrows for it, so the card's right edge stays the card's: with a mouse, on a page that scrolls, the card's own
- * scrollbar is what shows and takes the pointer there.
- */
 export async function expectPanelBesideCard(page: Page, panel: Locator, what: string) {
   const {width, height} = page.viewportSize()!;
   await expect(panel).toBeVisible();
@@ -201,11 +183,6 @@ export async function expectPanelBesideCard(page: Page, panel: Locator, what: st
     .toEqual({gap: 8, edgeInCard: true});
 }
 
-/**
- * Whether a panel (a sheet, drawer, dialog or details card) is painted the card colour, and the parts inside it that
- * show the page or content colour as a band: painted that colour without a control's boxed edge, as a field or an
- * outline button has. Expect `{fill: 'card', bands: []}`.
- */
 const panelSurface = (panel: Locator) =>
   panel.evaluate((element) => {
     const colourOf = (value: string) => {
@@ -240,10 +217,7 @@ export async function expectOnCard(panel: Locator) {
   await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
 
-/**
- * Playwright runs a page's init scripts in no set order, so each one only seeds an empty storage; a theme stored on a
- * page that has loaded is written straight away, before the reload or navigation that renders it.
- */
+/** Playwright runs a page's init scripts in no set order, so each one only seeds an empty storage. */
 export async function storeTheme(page: Page, theme: 'light' | 'dark') {
   await page.addInitScript((value) => {
     if (!localStorage.getItem('vite-ui-theme')) localStorage.setItem('vite-ui-theme', value);
@@ -292,7 +266,6 @@ export function effectiveOpacity(locator: Locator) {
   });
 }
 
-/** Whether an element sits fully inside the nearest ancestor that scrolls it. Pass to `locator.evaluate`. */
 export function isInScroller(element: Element) {
   let scroller = element.parentElement;
   while (scroller && !['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY))
@@ -302,7 +275,6 @@ export function isInScroller(element: Element) {
   return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
 }
 
-/** Runs `check` with the page's text at 150%, as a browser's large-text setting makes it, then sets it back. */
 export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 150%; }'});
   // Charts size themselves from a ResizeObserver, which reports in the next frame.
@@ -313,11 +285,7 @@ export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 100%; }'});
 }
 
-/**
- * Runs `check` with a 24px default font, as the browser's font-size setting gives it. Unlike `atLargeText`, rem media
- * queries move too, so a rail that needs 64rem closes as it does for someone with that setting. Chromium only, through
- * DevTools.
- */
+/** Unlike `atLargeText`, rem media queries move too. Chromium only, through DevTools. */
 export async function atLargeDefaultFont(page: Page, check: () => Promise<void>) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.setFontSizes', {fontSizes: {standard: 24}});
@@ -330,10 +298,7 @@ export async function atLargeDefaultFont(page: Page, check: () => Promise<void>)
 
 type AuthPageEntrance = {element: string; shownAtOnce: boolean};
 
-/**
- * Records whether each auth page heading (by its text) and form card is at full opacity when it enters the page, before
- * its first frame is painted. Chrome counts an element as the page's largest paint only once it is painted at non-zero opacity.
- */
+/** Chrome counts an element as the page's largest paint only once it is painted at non-zero opacity. */
 export async function recordAuthPageEntrances(page: Page) {
   await page.addInitScript(() => {
     const entrances: AuthPageEntrance[] = [];
@@ -359,7 +324,6 @@ export async function recordAuthPageEntrances(page: Page) {
     );
 }
 
-/** Whether a box is drawn as a circle: as wide as tall, with corners rounded by at least half its side. */
 export const isRound = (locator: Locator) =>
   locator.evaluate((element) => {
     const {width, height} = element.getBoundingClientRect();
@@ -368,7 +332,6 @@ export const isRound = (locator: Locator) =>
     );
   });
 
-/** Wheels the details' scroller, as a person would, until the element is wholly in view. */
 export async function wheelIntoView(page: Page, locator: Locator) {
   const inView = () =>
     locator.evaluate((element) => {
@@ -407,7 +370,6 @@ export async function wheelIntoView(page: Page, locator: Locator) {
   }).toPass();
 }
 
-/** Where a text field's text starts: its box less its border and padding. */
 export function fieldTextStart(field: Locator) {
   return field.evaluate((element) => {
     const {borderLeftWidth, paddingLeft} = getComputedStyle(element);

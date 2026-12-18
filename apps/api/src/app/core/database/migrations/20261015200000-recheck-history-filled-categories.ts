@@ -1,15 +1,5 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/**
- * Sends rows that were filled from the owner's manual history automatically back to the model. A manual choice is
- * now only a hint, so these rows get a fresh classification with that hint. Their category stays while the model
- * runs, and also if the model call fails; the startup reconciliation enqueues them.
- *
- * Rows the owner selected in a correction preview are kept. Until this release both paths wrote the same markers, so
- * a preview-confirmed row is recognised by a manual correction for the same merchant and owner shortly before it: the
- * follow-up runs in the same request, and a queued retry within about twenty minutes. Before the preview shipped,
- * every history row was automatic. The SQL is a frozen copy of the markers at the time of writing.
- */
 export class RecheckHistoryFilledCategories20261015200000 implements MigrationInterface {
 	name = 'RecheckHistoryFilledCategories20261015200000';
 
@@ -45,7 +35,5 @@ export class RecheckHistoryFilledCategories20261015200000 implements MigrationIn
 		);
 	}
 
-	public async down(): Promise<void> {
-		// The rows keep their category until the model replaces it; there is nothing to restore.
-	}
+	public async down(): Promise<void> {}
 }

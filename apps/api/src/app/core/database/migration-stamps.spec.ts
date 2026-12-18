@@ -8,10 +8,7 @@ const SHARED_STAMPS_THAT_RAN = [
 	['20261014220000-categorize-own-transfers.ts', '20261014220000-refresh-bank-transaction-merchant-keys.ts'],
 ];
 
-/**
- * TypeORM orders migrations by the stamp at the end of each class's `name` and records them by that name, so every
- * file's stamp is the stamp of its class and its `name`, and no two files share one.
- */
+// TypeORM orders migrations by the stamp at the end of each class's `name` and records them by that name.
 function migrationStampProblems(files: readonly MigrationFile[]): string[] {
 	const problems: string[] = [];
 	const filesByStamp = new Map<string, string[]>();

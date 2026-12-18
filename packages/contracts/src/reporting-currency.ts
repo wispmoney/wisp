@@ -13,10 +13,7 @@ export const REPORTING_CURRENCIES: readonly string[] = [
 export type ReportingCurrency = {
 	/** Null until one is chosen, or picked automatically while every account holds the same currency. */
 	currency: string | null;
-	/**
-	 * The owner chose this currency (or had it before choosing existed); Wisp asks again only once it is
-	 * `currencyUnavailable`.
-	 */
+	/** The owner chose this currency; Wisp asks again only once it is `currencyUnavailable`. */
 	confirmed: boolean;
 	/**
 	 * The owner is asked to choose: their accounts are in several currencies and none is chosen yet, or

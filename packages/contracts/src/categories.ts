@@ -188,10 +188,7 @@ export const BANK_TRANSACTION_CATEGORY_DEFINITIONS: readonly BankTransactionCate
 	},
 ];
 
-/**
- * The categories as owners read them (exports, AI clients). The model reads `NEEDS_REVIEW` under its own name and
- * description; owners know those rows as uncategorized.
- */
+/** The categories as owners read them (exports, AI clients), with `NEEDS_REVIEW` as uncategorized. */
 export const BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS: readonly BankTransactionCategoryDefinition[] =
 	BANK_TRANSACTION_CATEGORY_DEFINITIONS.map((definition) =>
 		definition.value === 'NEEDS_REVIEW'

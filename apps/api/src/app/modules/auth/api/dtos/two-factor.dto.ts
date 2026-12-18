@@ -9,7 +9,6 @@ import {IsNotEmpty, IsOptional, IsString, Length, Matches} from 'class-validator
 
 import {Account} from '@modules/account/account.entity';
 
-/** The second step a risky action asks for with the password: the app's six digits or a backup code, as typed. */
 export class ReauthDto implements ReauthRequest {
 	@IsOptional()
 	@IsString()
@@ -23,7 +22,6 @@ export class TwoFactorEnableDto implements TwoFactorEnableRequest {
 	code: string;
 }
 
-/** The password asked again before a risky action, with the two-factor code when it is on. */
 export class PasswordReauthDto extends ReauthDto implements PasswordReauthRequest {
 	@IsNotEmpty()
 	@IsString()

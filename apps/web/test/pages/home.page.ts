@@ -2,10 +2,8 @@ import {Locator, Page, expect} from '@playwright/test';
 
 export class HomePage {
   readonly page: Page;
-  /** The signed-in account's name and email, as Settings' Profile shows them (`openProfile`). */
   readonly accountName: Locator;
   readonly accountEmail: Locator;
-  /** The desktop sidebar, which the app shows only once it has the signed-in account. */
   readonly sidebar: Locator;
   readonly settingsLink: Locator;
   readonly logOutButton: Locator;
@@ -14,7 +12,6 @@ export class HomePage {
   readonly alreadyVerifiedToastTitle: Locator;
   readonly emptyStateTitle: Locator;
   readonly chooseBankButton: Locator;
-  /** Home's headline: what was spent this month, the line of its days, and the balance. */
   readonly monthBand: Locator;
   readonly pace: Locator;
   readonly paceFigure: Locator;
@@ -54,15 +51,13 @@ export class HomePage {
       .getByRole('heading', {level: 1, name: /^(Home|Good (morning|afternoon|evening), .+)$/});
   }
 
-  /** One of Home's sections by its heading. */
   section(name: string) {
     return this.page.getByRole('main').getByRole('region', {name, exact: true});
   }
 
   /**
-   * Waits for Home's own title, not only its URL. The previous page stays on screen while Home's code loads, and leaving
-   * before it has loaded makes WebKit abort the import. The router then reloads Home, which cancels the next
-   * `page.goto`.
+   * The previous page stays on screen while Home's code loads, and leaving before it has loaded makes WebKit abort the
+   * import. The router then reloads Home, which cancels the next `page.goto`.
    */
   async expectToBeOnPage() {
     const url = '/';
@@ -76,7 +71,6 @@ export class HomePage {
     await expect(this.welcomeToastDescription).toBeVisible();
   }
 
-  /** Opens Settings' Profile from the shell, without reloading the page. */
   async openProfile() {
     await this.settingsLink.click();
     await expect(this.page).toHaveURL(/\/settings\/profile$/);
@@ -87,7 +81,6 @@ export class HomePage {
     await expect(this.accountEmail).toBeVisible();
   }
 
-  /** Logs out from Settings, opening it first unless it is already open. */
   async logOut() {
     if (!(await this.page.getByTestId('settings-dialog').isVisible()))
       await this.settingsLink.click();

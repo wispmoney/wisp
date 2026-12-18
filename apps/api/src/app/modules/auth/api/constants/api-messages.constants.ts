@@ -20,7 +20,6 @@ export const LOGOUT_SUCCESS = 'Logged out.';
 export const LOGIN_SUCCESS = 'Logged in.';
 
 export const INVALID_CREDENTIALS = 'Invalid email or password.';
-/** Sent with a 401 when a signed-in account's password confirmation is wrong, unlike a missing session. */
 export const INVALID_PASSWORD = 'That password is wrong. Enter your current password.';
 
 export const TWO_FACTOR_REQUIRED = 'Enter the code from your authenticator app or a backup code.';

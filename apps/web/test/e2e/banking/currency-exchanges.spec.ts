@@ -2,7 +2,6 @@ import {OWN_TRANSFER_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {expect, test} from '../../fixtures';
 import {boxOf, pageScroller} from '../../utils/layout';
 
-// Synthetic exchange legs seeded by the API's own-transfer seed (scripts/seed-data/seed-own-transfer-data.ts).
 const EXCHANGE_OUTGOING_ID = '00000000-0000-4000-8000-000000000111';
 const EXCHANGE_INCOMING_ID = '00000000-0000-4000-8000-000000000112';
 const UNMATCHED_EXCHANGE_ID = '00000000-0000-4000-8000-000000000113';

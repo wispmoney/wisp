@@ -10,10 +10,6 @@ import {Clock} from '@core/time/clock';
 import {recordVisit} from './account-counts';
 import {Account} from './account.entity';
 
-/**
- * Stores the day a signed-in session used the app, for the account counts. Personal access tokens (MCP, scripts) are
- * not visits. The account is read fresh for every request, so a day already stored costs nothing more.
- */
 @Injectable()
 export class AccountVisitInterceptor implements NestInterceptor {
 	private readonly logger = new Logger(AccountVisitInterceptor.name);

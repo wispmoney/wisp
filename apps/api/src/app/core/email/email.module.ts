@@ -13,7 +13,6 @@ import {EmailProcessor} from './email.processor';
 import {EmailService} from './email.service';
 
 const DEFAULT_EMAIL_FROM = '"Wisp" <no-reply@localhost>';
-/** The header lockup in the web app's static files (`apps/web/public`). */
 const EMAIL_HEADER_IMAGE_PATH = '/email-header.png';
 const OFFICIAL_ADDRESSES_PATH = '/help#official-addresses';
 
@@ -60,7 +59,6 @@ export const createMailerOptions = (config: ConfigurationService) => {
 	const host = config.get('EMAIL_HOST');
 	const username = config.get('EMAIL_USERNAME');
 	const password = config.get('EMAIL_PASSWORD');
-	// The schema accepts both or neither; Mailpit and other unauthenticated relays configure neither.
 	const auth = username && password ? {user: username, pass: password} : undefined;
 	const replyTo = config.get('EMAIL_REPLY_TO');
 	const webBaseUrl = config.get('WEB_BASE_URL');
@@ -85,7 +83,6 @@ export const createMailerOptions = (config: ConfigurationService) => {
 				dir: join(__dirname, 'templates/partials'),
 				options: {strict: true},
 			},
-			// Handlebars `@data` for every template: the layout's header image and official-addresses link.
 			data: {
 				headerImageUrl: createWebUrl(EMAIL_HEADER_IMAGE_PATH, webBaseUrl),
 				officialAddressesUrl: createWebUrl(OFFICIAL_ADDRESSES_PATH, webBaseUrl),

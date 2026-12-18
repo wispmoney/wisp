@@ -1,4 +1,3 @@
-// The CI step's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import {spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';

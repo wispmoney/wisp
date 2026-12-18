@@ -7,10 +7,6 @@ import {Account} from './account.entity';
 export const PASSWORD_CHANGED_SUBJECT = 'Your Wisp password was changed';
 export const TWO_FACTOR_TURNED_OFF_SUBJECT = 'Two-factor authentication was turned off for your Wisp account';
 
-/**
- * Notices to the account's address after a security change, always sent. Each is queued after the change is
- * committed, and a queue failure is logged without failing the change.
- */
 @Injectable()
 export class SecurityEmailService {
 	private readonly logger = new Logger(SecurityEmailService.name);
