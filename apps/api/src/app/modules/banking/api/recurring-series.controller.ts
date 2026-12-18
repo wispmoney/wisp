@@ -3,7 +3,6 @@ import type {
 	RecurringChanges,
 	RecurringSeriesLists,
 	RecurringSummary,
-	ReportScope,
 	ScopedRecurringSeriesLists,
 	ScopedRecurringSummary,
 } from '@wisp/contracts';
@@ -14,9 +13,6 @@ import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {RecurringChangesService} from '../recurring/recurring-changes.service';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
-import {ReportScopeService} from '../services/report-scope.service';
-import {type ScopedReport} from '../summary/report-scope';
-import {periodEnd} from '../summary/spending-comparison';
 import {
 	RecurringChangesQueryDto,
 	RecurringContinuationUpdateDto,
@@ -32,35 +28,24 @@ export class RecurringSeriesController {
 	constructor(
 		private readonly recurringSeriesService: RecurringSeriesService,
 		private readonly recurringChangesService: RecurringChangesService,
-		private readonly reportScopeService: ReportScopeService,
 	) {}
 
 	@Get()
 	@TokenReadable()
-	async findAll(
+	findAll(
 		@CurrentAccount() account: Account,
 		@Query() {asOf, scope}: ScopableRecurringSeriesQueryDto,
 	): Promise<RecurringSeriesLists | ScopedRecurringSeriesLists> {
-		if (!scope) return this.recurringSeriesService.list(account, asOf);
-		const report = await this.reportScopeService.scoped(account, scope, asOf);
-		return {
-			...(await this.recurringSeriesService.list(account, asOf, report.bankAccountIds)),
-			scope: describeMonth(report, asOf),
-		};
+		return this.recurringSeriesService.list(account, asOf, scope);
 	}
 
 	@Get('summary')
 	@TokenReadable()
-	async summary(
+	summary(
 		@CurrentAccount() account: Account,
 		@Query() {asOf, scope}: ScopableRecurringSeriesQueryDto,
 	): Promise<RecurringSummary | ScopedRecurringSummary> {
-		if (!scope) return this.recurringSeriesService.summary(account, asOf);
-		const report = await this.reportScopeService.scoped(account, scope, asOf);
-		return {
-			...(await this.recurringSeriesService.summary(account, asOf, report.bankAccountIds)),
-			scope: describeMonth(report, asOf),
-		};
+		return this.recurringSeriesService.summary(account, asOf, scope);
 	}
 
 	@Get('changes')
@@ -91,10 +76,4 @@ export class RecurringSeriesController {
 	): Promise<void> {
 		await this.recurringSeriesService.updateContinuation(account.id, key, dto.linked);
 	}
-}
-
-/** What a scoped report counts of the calendar month of `asOf`, the month the lists' figures are for. */
-function describeMonth(report: ScopedReport, asOf: string): ReportScope {
-	const start = `${asOf.slice(0, 7)}-01`;
-	return report.describe({start, end: periodEnd(start, 'month')});
 }

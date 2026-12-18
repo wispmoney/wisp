@@ -23,6 +23,7 @@ import {
 import {RecurringSnapshot} from '@modules/banking/recurring/recurring-snapshot.entity';
 import {BankTransactionAmountConversionProcessor} from '@modules/banking/services/bank-transaction-amount-conversion.processor';
 import {BankTransactionAmountConversionJobData} from '@modules/banking/services/bank-transaction-amount-conversion.queue.service';
+import {ReportScopeService} from '@modules/banking/services/report-scope.service';
 import {parseCents} from '@modules/banking/summary/bank-transaction-summary';
 
 import {
@@ -2236,6 +2237,7 @@ describe('RecurringSeries', () => {
 					unlinks,
 					snapshots,
 					app.get(MerchantLogoService),
+					app.get(ReportScopeService),
 				);
 				expect((await restarted.list(freshOwner, asOf)).expenses).toEqual(split);
 				const next = await fixtures.createTransaction(
@@ -2497,6 +2499,7 @@ describe('RecurringSeries', () => {
 			app.get(getRepositoryToken(RecurringContinuationUnlink)),
 			snapshots,
 			app.get(MerchantLogoService),
+			app.get(ReportScopeService),
 		);
 		const readRestarted = async () =>
 			JSON.parse(

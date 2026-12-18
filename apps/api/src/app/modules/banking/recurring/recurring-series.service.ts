@@ -13,6 +13,9 @@ import type {
 	RecurringSeriesThisMonth,
 	RecurringSummary,
 	RecurringThisMonth,
+	ReportScopeQuery,
+	ScopedRecurringSeriesLists,
+	ScopedRecurringSummary,
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
@@ -32,8 +35,10 @@ import {
 	SQL_MERCHANT_KEY_NAME,
 	createOwnerScopedQuery,
 } from '../services/bank-transaction-filters';
+import type {CoverageOwner} from '../services/data-coverage.service';
+import {ReportScopeService} from '../services/report-scope.service';
 import {daysInMonth, formatCents, previousMonths} from '../summary/bank-transaction-summary';
-import type {Report} from '../summary/report-scope';
+import {type Report, monthPeriod} from '../summary/report-scope';
 import {type ContinuationPair, findContinuationPairs} from './recurring-continuation';
 import {RecurringContinuationUnlink} from './recurring-continuation-unlink.entity';
 import {type RecurringEvidence, inferRecurringIdentities} from './recurring-payee-identity';
@@ -177,26 +182,53 @@ export class RecurringSeriesService {
 		@InjectRepository(RecurringSnapshot)
 		private readonly snapshotRepository: Repository<RecurringSnapshot>,
 		private readonly merchantLogoService: MerchantLogoService,
+		private readonly reportScopeService: ReportScopeService,
 	) {}
 
 	/** Keep each version available until overlapping reads have left their older database snapshots. */
 	private readonly detecting = new Map<string, {readers: number; versions: Map<string, Promise<Detection>>}>();
 
-	/** With `bankAccountIds`, only the series whose latest payment came from one of them, each with its whole history. */
+	async list(owner: ReportingOwner, asOf: string, scope?: undefined): Promise<RecurringSeriesLists>;
 	async list(
+		owner: ReportingOwner & CoverageOwner,
+		asOf: string,
+		scope?: ReportScopeQuery,
+	): Promise<RecurringSeriesLists | ScopedRecurringSeriesLists>;
+	async list(
+		owner: ReportingOwner & CoverageOwner,
+		asOf: string,
+		scope?: ReportScopeQuery,
+	): Promise<RecurringSeriesLists | ScopedRecurringSeriesLists> {
+		if (!scope) return this.readLists(owner, asOf);
+		const {counted, described} = await this.countMonth(owner, asOf, scope);
+		return {...(await this.readLists(owner, asOf, counted)), scope: described};
+	}
+
+	private async countMonth(owner: CoverageOwner, asOf: string, scope: ReportScopeQuery) {
+		const report = await this.reportScopeService.scoped(owner, scope, asOf);
+		const month = monthPeriod(asOf);
+		const {through} = report.count(month);
+		return {
+			counted: {bankAccountIds: report.bankAccountIds, through: through ?? addDays(month.start, -1)},
+			described: report.describe(month),
+		};
+	}
+
+	private async readLists(
 		owner: ReportingOwner,
 		asOf: string,
-		bankAccountIds?: Report['bankAccountIds'],
+		counted?: CountedMonth,
 	): Promise<RecurringSeriesLists> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const read = await this.readState(accountId);
-		const state = {...read, detected: await this.paidLatestFrom(accountId, read.detected, bankAccountIds)};
+		const state = {...read, detected: await this.paidLatestFrom(accountId, read.detected, counted?.bankAccountIds)};
+		const through = counted?.through ?? asOf;
 		const [paid, logos] = await Promise.all([
-			this.paidByMonth(accountId, state.detected, asOf),
+			this.paidByMonth(accountId, state.detected, asOf, through),
 			this.latestPaymentLogos(accountId, state.detected),
 		]);
-		const extras = {paid, logos};
+		const extras = {paid, logos, through};
 		return {
 			expenses: listFor(state, 'EXPENSE', baseCurrency, asOf, extras),
 			income: listFor(state, 'INCOME', baseCurrency, asOf, extras),
@@ -204,13 +236,15 @@ export class RecurringSeriesService {
 	}
 
 	/**
-	 * What each series paid by `asOf` for its calendar month and for the next. A payment a few days off its due date
-	 * across a month boundary counts in the month it was due (`paymentMonth`), so one made early can be next month's.
+	 * What each series paid through `through` for the calendar month of `asOf` and for the next; a payment after it is
+	 * still due. A payment a few days off its due date across a month boundary counts in the month it was due
+	 * (`paymentMonth`), so one made early can be next month's.
 	 */
 	private async paidByMonth(
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
 		asOf: string,
+		through: string,
 	): Promise<PaidByMonth> {
 		const seriesById = new Map(detected.flatMap((entry) => entry.transactionIds.map((id) => [id, entry])));
 		const month = asOf.slice(0, 7);
@@ -233,8 +267,10 @@ export class RecurringSeriesService {
 			const entry = seriesById.get(id)!;
 			const into = {[month]: paid.thisMonth, [followingMonth(month)]: paid.nextMonth}[paymentMonth(entry, date)];
 			if (!into) continue;
-			const payment = {date, cents: baseAmountCents === null ? null : BigInt(baseAmountCents)};
-			into.set(entry.key, [...(into.get(entry.key) ?? []), payment]);
+			const payments = into.get(entry.key) ?? {paid: [], uncounted: []};
+			if (date > through) payments.uncounted.push(date);
+			else payments.paid.push({date, cents: baseAmountCents === null ? null : BigInt(baseAmountCents)});
+			into.set(entry.key, payments);
 		}
 		return paid;
 	}
@@ -263,7 +299,6 @@ export class RecurringSeriesService {
 		};
 	}
 
-	/** The series whose latest payment came from one of `bankAccountIds`; all of them without. */
 	async paidLatestFrom<Series extends Pick<UndatedRecurringSeries, 'transactionIds'>>(
 		accountId: Account['id'],
 		series: readonly Series[],
@@ -296,13 +331,25 @@ export class RecurringSeriesService {
 		return byKey;
 	}
 
+	async summary(owner: ReportingOwner, asOf: string, scope?: undefined): Promise<RecurringSummary>;
 	async summary(
-		owner: ReportingOwner,
+		owner: ReportingOwner & CoverageOwner,
 		asOf: string,
-		bankAccountIds?: Report['bankAccountIds'],
-	): Promise<RecurringSummary> {
+		scope?: ReportScopeQuery,
+	): Promise<RecurringSummary | ScopedRecurringSummary>;
+	async summary(
+		owner: ReportingOwner & CoverageOwner,
+		asOf: string,
+		scope?: ReportScopeQuery,
+	): Promise<RecurringSummary | ScopedRecurringSummary> {
+		if (!scope) return this.summarize(owner, asOf);
+		const {counted, described} = await this.countMonth(owner, asOf, scope);
+		return {...(await this.summarize(owner, asOf, counted)), scope: described};
+	}
+
+	private async summarize(owner: ReportingOwner, asOf: string, month?: CountedMonth): Promise<RecurringSummary> {
 		const baseCurrency = totalsCurrency(owner);
-		const {expenses, income} = await this.list(owner, asOf, bankAccountIds);
+		const {expenses, income} = await this.readLists(owner, asOf, month);
 		const counted = ({hidden, status}: RecurringSeries) => !hidden && status === 'ACTIVE';
 		const upcoming = [...expenses.series, ...income.series]
 			.filter(counted)
@@ -593,7 +640,7 @@ function listFor(
 	direction: RecurringSeriesDirection,
 	baseCurrency: string | null,
 	asOf: string,
-	{paid, logos}: {paid: PaidByMonth; logos: ReadonlyMap<string, string>},
+	{paid, logos, through}: {paid: PaidByMonth; logos: ReadonlyMap<string, string>; through: string},
 ): RecurringSeriesList {
 	const series = detected
 		.filter((entry) => entry.direction === direction)
@@ -616,10 +663,10 @@ function listFor(
 	const counted = series.filter(isCounted);
 	const monthlyTotal = counted.reduce((sum, {entry}) => sum + (entry.monthlyEquivalent ?? 0n), 0n);
 	const months = new Map(
-		counted.map(({entry}) => [entry.key, seriesMonth(entry, paid.thisMonth.get(entry.key) ?? [], asOf)]),
+		counted.map(({entry}) => [entry.key, seriesMonth(entry, paid.thisMonth.get(entry.key), asOf, through)]),
 	);
 	const nextMonths = new Map(
-		counted.map(({entry}) => [entry.key, seriesNextMonth(entry, paid.nextMonth.get(entry.key) ?? [], asOf)]),
+		counted.map(({entry}) => [entry.key, seriesNextMonth(entry, paid.nextMonth.get(entry.key), asOf)]),
 	);
 
 	return {
@@ -640,27 +687,40 @@ function listFor(
 /** A payment in base-currency cents; null until converted, or when a series has no usual base amount yet. */
 type MonthPayment = {date: string; cents: bigint | null};
 type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[]};
-type PaidByMonth = {thisMonth: Map<string, MonthPayment[]>; nextMonth: Map<string, MonthPayment[]>};
+/** A series' payments in a month; one booked after the last counted day stays due. */
+type SeriesPayments = {paid: MonthPayment[]; uncounted: string[]};
+type PaidByMonth = {thisMonth: Map<string, SeriesPayments>; nextMonth: Map<string, SeriesPayments>};
+type CountedMonth = {bankAccountIds: Report['bankAccountIds']; through: string};
 
-function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string): SeriesMonth {
+function seriesMonth(
+	entry: DetectedRecurringSeries,
+	{paid, uncounted}: SeriesPayments = {paid: [], uncounted: []},
+	asOf: string,
+	through: string,
+): SeriesMonth {
 	return {
 		paid,
-		due: expectedDatesThrough(entry, monthEnd(asOf.slice(0, 7))).map((date) => ({
+		due: [...uncounted, ...expectedDatesThrough(entry, monthEnd(asOf.slice(0, 7)))].map((date) => ({
 			date,
 			cents: entry.usualBaseAmount,
-			late: asOf > date,
+			late: through > date,
 		})),
 	};
 }
 
 /** The calendar month after `asOf`'s: payments made early for it, and those expected in it. */
-function seriesNextMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string): SeriesMonth {
+function seriesNextMonth(
+	entry: DetectedRecurringSeries,
+	{paid, uncounted}: SeriesPayments = {paid: [], uncounted: []},
+	asOf: string,
+): SeriesMonth {
 	const month = followingMonth(asOf.slice(0, 7));
 	return {
 		paid,
-		due: expectedDatesThrough(entry, monthEnd(month))
-			.filter((date) => date.slice(0, 7) === month)
-			.map((date) => ({date, cents: entry.usualBaseAmount, late: false})),
+		due: [
+			...uncounted,
+			...expectedDatesThrough(entry, monthEnd(month)).filter((date) => date.slice(0, 7) === month),
+		].map((date) => ({date, cents: entry.usualBaseAmount, late: false})),
 	};
 }
 

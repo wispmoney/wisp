@@ -9,8 +9,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {RecurringChangesService, toSeriesLine} from '../recurring/recurring-changes.service';
 import {type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
-import type {Report} from '../summary/report-scope';
-import {periodEnd} from '../summary/spending-comparison';
+import {type Report, monthPeriod} from '../summary/report-scope';
 import {usualPaceMonths} from '../summary/spending-pace';
 import {
 	type CategoryComparison,
@@ -71,8 +70,7 @@ export class StandsOutService {
 		const covered = await this.dataCoverageService.findCovered(owner, asOf);
 		const {accounts} = covered;
 		const months = await this.reportScopeService.findUsualMonths(owner.id, report, month);
-		const start = `${month}-01`;
-		const period = {start, end: periodEnd(start, 'month')};
+		const period = monthPeriod(asOf);
 		const items = await this.pick(owner, asOf, covered, {
 			lastCoveredDay: report.lastCoveredDay,
 			months,
@@ -83,10 +81,6 @@ export class StandsOutService {
 		return {...items, scope: report.describe(period, `${months[0] ?? month}-01`)};
 	}
 
-	/**
-	 * The lines of the month of `asOf`. With `bankAccountIds`, only those accounts' spending through `through`, and the
-	 * recurring payments whose latest payment came from one of them.
-	 */
 	private async pick(
 		owner: ReportingOwner,
 		asOf: string,
@@ -101,18 +95,23 @@ export class StandsOutService {
 		if (baseCurrency === null) return {baseCurrency, month, items: []};
 		const {bankAccountIds, through = asOf} = counted;
 		const bills = await this.recurringSeriesService.findBills(owner.id, asOf);
-		const active = await this.recurringSeriesService.paidLatestFrom(owner.id, bills.active, bankAccountIds);
+		const active = through
+			? await this.recurringSeriesService.paidLatestFrom(owner.id, bills.active, bankAccountIds)
+			: [];
 
 		const priceRises = active.flatMap((entry) => {
-			const rise = recentPriceRise(entry.priceHistory ?? [], asOf);
+			const rise = through && recentPriceRise(entry.priceHistory ?? [], through);
 			return rise ? [{entry, ...rise}] : [];
 		});
 		const risen = new Set(priceRises.map(({entry}) => entry));
 		const [categories, newSeries, oneOffs] = await Promise.all([
 			this.findCategories(owner.id, month, counted, bills),
+			// Owner-wide coverage: a series is judged on its whole history, as the scoped Recurring list shows it.
 			this.recurringChangesService.findNew(
 				owner.id,
-				active.filter((entry) => !risen.has(entry) && isFirstPaidRecently(entry.firstDate, asOf)),
+				active.filter(
+					(entry) => !risen.has(entry) && !!through && isFirstPaidRecently(entry.firstDate, through),
+				),
 				covered,
 			),
 			through

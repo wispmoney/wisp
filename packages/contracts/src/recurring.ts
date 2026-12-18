@@ -245,7 +245,8 @@ export type RecurringSummary = {
 
 /**
  * `GET /recurring-series` with a scope: the series whose latest payment came from one of its accounts, each with its
- * whole history. The scope describes the calendar month of `asOf`.
+ * whole history. The scope describes the calendar month of `asOf`; this and next month's figures count payments through
+ * its last counted day, and a payment after that day is still due.
  */
 export type ScopedRecurringSeriesLists = RecurringSeriesLists & {scope: ReportScope};
 

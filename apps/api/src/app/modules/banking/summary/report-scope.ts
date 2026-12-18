@@ -85,7 +85,6 @@ export function countWindow(
 	return {end: through, complete, known: true};
 }
 
-/** Which of `periods` (by first day) store a transaction of the report's accounts. */
 export type FindStoredPeriods = (periods: readonly DateRange[]) => Promise<ReadonlySet<string>>;
 
 /**
@@ -169,6 +168,11 @@ function countMonth(report: Report, month: string): CountedPeriod {
 }
 
 /** Every account, through the newest day any of them covers. */
+export function monthPeriod(asOf: string): {start: string; end: string} {
+	const start = `${asOf.slice(0, 7)}-01`;
+	return {start, end: periodEnd(start, 'month')};
+}
+
 export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string): Report {
 	return {
 		bankAccountIds: undefined,

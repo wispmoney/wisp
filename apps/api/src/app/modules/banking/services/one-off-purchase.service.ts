@@ -42,7 +42,6 @@ type Biggest = {
 	limit: number;
 	/** Leaves out payments without a category. */
 	categorizedOnly?: boolean;
-	/** Only these accounts' purchases, and these accounts' 12 months to tell them by. */
 	bankAccountIds?: Report['bankAccountIds'];
 };
 

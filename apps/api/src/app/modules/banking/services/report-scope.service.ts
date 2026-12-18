@@ -48,7 +48,6 @@ export class ReportScopeService {
 		});
 	}
 
-	/** Which of the periods, by first day, hold a transaction of the report's accounts. */
 	async findStoredPeriods(
 		accountId: string,
 		report: Pick<Report, 'bankAccountIds'>,

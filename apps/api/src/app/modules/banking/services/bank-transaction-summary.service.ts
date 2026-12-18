@@ -107,6 +107,7 @@ type FlowRow = {
 type MonthRow = Omit<FlowRow, 'flow' | 'amount'> & {
 	ownTransfers: string;
 	missingBaseAmount: number;
+	missingSpendingBaseAmount: number;
 } & ({flow: FlowRow['flow']; amount: string} | {flow: null; amount: string | null});
 type CategoryTotal = {cents: bigint; count: number};
 
@@ -235,7 +236,7 @@ export class BankTransactionSummaryService {
 		);
 		const missingBaseAmount = rows
 			.filter((row) => `${row.month}-${String(row.day).padStart(2, '0')}` >= start)
-			.reduce((count, row) => count + row.missingBaseAmount, 0);
+			.reduce((count, row) => count + row.missingSpendingBaseAmount, 0);
 		return {
 			...spending,
 			...(!known && {total: {spending: null, usual: null, previous: null, lastYear: null}}),
@@ -599,7 +600,6 @@ export class BankTransactionSummaryService {
 		return {...trend, scope: description};
 	}
 
-	/** The balances at the end of each period, cut at `lastDay`; with `bankAccountIds`, only theirs. */
 	private async buildBalanceTrend(
 		owner: ReportingOwner,
 		{interval, asOf}: BankBalanceTrendQueryDto,
@@ -800,6 +800,10 @@ export class BankTransactionSummaryService {
 				'ownTransfers',
 			)
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_MISSING_BASE_AMOUNT})::int`, 'missingBaseAmount')
+			.addSelect(
+				`COUNT(*) FILTER (WHERE ${SQL_SPENDING} AND ${SQL_BASE_AMOUNT} IS NULL)::int`,
+				'missingSpendingBaseAmount',
+			)
 			.getRawMany<MonthRow>();
 	}
 
@@ -814,7 +818,7 @@ export class BankTransactionSummaryService {
 		return new Set(rows.map(({category}) => category));
 	}
 
-	/** Every row the list gives per period, in one statement: a total and what it leaves out agree while amounts are being converted. */
+	/** One statement, so a total and what it leaves out agree while amounts are being converted. */
 	private findPeriodRows(
 		accountId: string,
 		interval: CashFlowInterval,
