@@ -13,19 +13,12 @@ export function bankLogoKey(name: string, country: string) {
   return `${country.trim().toUpperCase()}:${name.trim().toLowerCase()}`;
 }
 
-/**
- * Logos of the connected banks. The provider's bank list is large and is not saved for offline
- * use, so the logos it gives the connected banks are kept as their own small query, which is.
- */
 export const useBankLogos = (enabled: boolean) => {
   const queryClient = useQueryClient();
-  // Every connection, whichever of them the caller shows, so that each page saves the same logos.
   const {data: connections, dataUpdatedAt} = useQuery({
     ...bankConnectionsQueryOptions,
     enabled: false,
   });
-  // Older saved responses can lack references; current connections need no provider-catalogue request.
-  // Imported files have no bank, so no logo either.
   const lacksLogo = !!connections?.some(
     (connection) => !connection.logo && !isFileConnection(connection),
   );
@@ -54,8 +47,6 @@ export const useBankLogos = (enabled: boolean) => {
     return logos;
   }, [supportedBanks, connections, lacksLogo]);
 
-  // Written again with each fetch of the bank list, so the saved logos stay within the offline age
-  // limit while the app is open.
   useEffect(() => {
     if (logos) queryClient.setQueryData(bankQueryKeys.connectedBankLogos, logos);
   }, [logos, dataUpdatedAt, queryClient]);

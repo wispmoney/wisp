@@ -3,7 +3,6 @@ import type {ComponentProps, ReactNode} from 'react';
 import {Button} from '@/components/ui/button';
 import {cn} from '@/utils/cn';
 
-/** A line under a bank's heading: what the bank needs, and the action that answers it in place. */
 export function BankLine({
   icon,
   children,

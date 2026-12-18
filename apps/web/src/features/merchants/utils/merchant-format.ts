@@ -21,7 +21,6 @@ export function formatFrequency(
   return per(365.25, 'year', 'About yearly');
 }
 
-/** A payee that only ever paid the owner: its figures are what came in. */
 export function receivesOnly(merchant: Pick<MerchantGroup, 'paymentCount' | 'received'>) {
   return merchant.paymentCount === 0 && toCents(merchant.received) > 0;
 }

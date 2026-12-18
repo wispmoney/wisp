@@ -57,9 +57,7 @@ export function MerchantDetail({
   merchant: MerchantGroup;
   onBack?: () => void;
   backLabel: string;
-  /** Opens a payment in the Transactions list as it is now, instead of filtering it to this merchant. */
   keepListView?: boolean;
-  /** The transaction whose details opened this history, marked in its list. */
   currentTransactionId?: string;
   onClose: () => void;
 }) {
@@ -77,7 +75,6 @@ export function MerchantDetail({
   if (merchant.averagePayment !== null)
     facts.push({label: 'Average', value: formatMoney(merchant.averagePayment, currency)});
   if (frequency) facts.push({label: 'How often', value: frequency});
-  // A payee that only pays the owner has no payments to it: its dates are those of what came in.
   const [first, latest] = incomeOnly
     ? [merchant.firstDate, merchant.lastDate]
     : [merchant.firstPaymentDate, merchant.lastPaymentDate];
@@ -105,10 +102,8 @@ export function MerchantDetail({
   const total = incomeOnly
     ? `+${formatMoney(merchant.received, currency)}`
     : formatMoney(merchant.spent, currency);
-  // A chart of one or two payments says nothing their list doesn't.
   const periods = usePeriodsChart(merchant, hasIncome, merchant.count >= 3);
   const shown = periods.shown;
-  // The headline keeps one size while a bar takes it over.
   const widest = Math.max(total.length, periods.longest);
 
   return (
@@ -152,7 +147,6 @@ export function MerchantDetail({
   );
 }
 
-/** The names a merchant goes by on statements, folded under its facts; the busiest first. */
 function StatementNames({merchant}: {merchant: MerchantGroup}) {
   const [open, setOpen] = useState(false);
   const currency = merchant.baseCurrency;
@@ -204,7 +198,6 @@ function StatementNames({merchant}: {merchant: MerchantGroup}) {
   );
 }
 
-/** Back and Close in the corners where the transaction details keep their Close, so leaving moves nothing. */
 export function MerchantPanelButtons({
   onBack,
   backLabel,
@@ -231,10 +224,6 @@ export function MerchantPanelButtons({
   );
 }
 
-/**
- * The merchant's spending per period, with the headline a bar takes over while it is inspected: its period's amount,
- * and the period in place of the caption.
- */
 function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: boolean) {
   const [interval, setInterval] = useState<CashFlowInterval>('month');
   const [inspected, setInspected] = useState<number | null>(null);
@@ -259,7 +248,6 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
   const currency = loaded?.baseCurrency ?? merchant.baseCurrency;
   const money = (value: string | number) =>
     interval === 'year' ? formatWholeMoney(value, currency) : formatMoney(value, currency);
-  // A period with money in and nothing spent shows what came in, not nothing.
   const showsReceived = (period: MerchantGroupPeriod) =>
     incomeOnly || (toCents(period.spent) <= 0 && toCents(period.received) > 0);
   const figure = (period: MerchantGroupPeriod) =>

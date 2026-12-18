@@ -51,9 +51,7 @@ function BalanceForm({
   currency: string;
   initial?: string;
   autoFocus?: boolean;
-  /** The dialog's Cancel: given, the form fills the dialog's body and footer. */
   onCancel?: () => void;
-  /** Asked beside the summary's own actions: Save is outlined, so Done stays the main one. */
   optional?: boolean;
   onSaved: (account: BankAccount) => void;
 }) {
@@ -85,7 +83,6 @@ function BalanceForm({
       {isPending ? <PendingLabel>Saving…</PendingLabel> : 'Save'}
     </Button>
   );
-  // The currency sits over the field's right padding, so a long amount scrolls under neither it nor the edge.
   const amountField = (
     <div className='relative'>
       <Input
@@ -162,17 +159,12 @@ function BalanceForm({
   );
 }
 
-/**
- * The import summary's question for each imported-files account it wrote to that has no balance. Optional: the
- * summary closes without it. A saved balance stays shown as saved, though the account then leaves the list.
- */
 export function ImportBalancePrompts({summary}: {summary: BankImportSummary}) {
   const known = useKnownAccounts();
   const [saved, setSaved] = useState<
     Array<{account: AccountWithoutBalance; balance: BankAccount['currentBalanceAmount']}>
   >([]);
   const asking = summary.accountsWithoutBalance;
-  // In the order the summary lists its accounts, so a saved row stays where it was.
   const order = summary.accounts.map(({id}) => id);
   const rows = [
     ...asking.filter(({id}) => !saved.some((entry) => entry.account.id === id)),
@@ -224,7 +216,6 @@ export function ImportBalancePrompts({summary}: {summary: BankImportSummary}) {
   );
 }
 
-/** A stored balance (scale 8) as the field shows it: two decimals, cut rather than rounded through a float. */
 function toTwoDecimals(amount: string) {
   const [whole, fraction = ''] = amount.split('.');
   return `${whole}.${fraction.padEnd(2, '0').slice(0, 2)}`;

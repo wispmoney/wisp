@@ -206,6 +206,7 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
             outOfDate: false,
             day: 28,
             paused: false,
+            nextEmailDate: '2026-11-28',
           },
         ],
       } satisfies ImportReminderList);

@@ -21,7 +21,6 @@ import {SpendingList, SpendingListRow} from './spending-rows';
 import {ShareLayout, SpendingSharesLoading} from './spending-shares';
 import {TagRing} from './tag-ring';
 
-/** Every share is of the whole period: a transaction can carry several tags, so the tags don't add up to one. */
 export function TagSpending({
   spending,
   waiting,
@@ -29,9 +28,7 @@ export function TagSpending({
   comparison,
   today,
 }: {
-  /** What the rows compare with; they show without a change while it is missing. */
   spending: PeriodSpending | undefined;
-  /** Whether `spending` is still on its way. */
   waiting: boolean;
   period: SpendingPeriod;
   comparison: SpendingComparison;
@@ -55,7 +52,6 @@ export function TagSpending({
         onRetry={byTag.refetch}
       />
     );
-  // The ring and every share need the period's whole spending, so the tags wait for it.
   if (!byTag.spending || waiting)
     return (
       <SpendingSharesLoading count={remembered} things='tags' label='Loading spending by tag' />
@@ -69,7 +65,6 @@ export function TagSpending({
     );
   const total = sharedTotal((spending?.categories ?? []).map((row) => toCents(row.spending)));
   const rows = all ? tags : tags.slice(0, TOP_ROWS);
-  // The API leaves out a tag whose spending nets to zero, so a lone tag can be less than all that is tagged.
   const alone = count === 1 && tags[0].spending === tagged;
   const pointed = alone ? tags[0] : tags.find(({id}) => id === active);
   const tagShare = pointed && {

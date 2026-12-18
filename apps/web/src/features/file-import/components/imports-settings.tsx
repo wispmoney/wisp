@@ -5,7 +5,6 @@ import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
 import {useBankImports} from '../api/use-bank-imports';
 import {ImportsList} from './imports-list';
 
-/** Settings › Your data: every import across accounts, to find one to look at or undo. Nothing while import is off. */
 export function ImportsSettings() {
   const imports = useBankImports();
   const addData = useAddData();

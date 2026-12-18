@@ -44,7 +44,6 @@ function LatestExport({latest}: {latest: DataExport}) {
     <div className={ROW}>
       <span role='status' className='min-w-0 flex-1'>
         <span className='block text-body'>Your file is ready</span>
-        {/* "Downloading…" widens the button; cut short meanwhile, this line doesn't wrap and move the row. */}
         <span
           className={cn(
             'block text-body-small text-muted-foreground',
@@ -86,7 +85,6 @@ function LatestExportBone() {
 
 const HOUR = 60 * 60 * 1000;
 
-/** Whether a file was there when this last loaded, and is not past its time since. */
 function useExpectedExport(latest: DataExport | null | undefined) {
   const [now] = useState(() => Date.now());
   const expectedUntil = () => {

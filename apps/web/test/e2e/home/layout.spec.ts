@@ -146,6 +146,7 @@ async function mockWorstHome(page: Page) {
       outOfDate: index < 2,
       day: null,
       paused: false,
+      nextEmailDate: null,
     })),
   } satisfies ImportReminderList);
   const recurring = homeRecurring();

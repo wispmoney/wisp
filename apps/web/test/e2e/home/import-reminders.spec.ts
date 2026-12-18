@@ -37,6 +37,7 @@ function reminders(): ImportReminder[] {
     outOfDate: AGES[index] > 35,
     day: null,
     paused: false,
+    nextEmailDate: null,
   }));
 }
 

@@ -9,7 +9,6 @@ export function ShowAll({
 }: {
   count: number;
   things: string;
-  /** Left out while the rows load, which keeps the button's room without showing it. */
   onShow?: (fromKeyboard: boolean) => void;
 }) {
   if (count <= TOP_ROWS) return null;

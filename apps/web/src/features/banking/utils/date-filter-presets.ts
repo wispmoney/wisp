@@ -21,8 +21,6 @@ export type DateFilterPreset = {
 
 const MONDAY = {weekStartsOn: 1} as const;
 
-// Ranges use midnight dates, matching what the calendar produces for a picked day. Two can cover the same days (This
-// week and This month on a Monday the 1st); the first listed names the range.
 export const DATE_FILTER_PRESETS: DateFilterPreset[] = [
   {label: 'This week', getRange: (today) => ({from: startOfWeek(today, MONDAY), to: today})},
   {
@@ -52,7 +50,6 @@ export const DATE_FILTER_PRESETS: DateFilterPreset[] = [
   {label: 'Last 365 days', getRange: (today) => ({from: subDays(today, 364), to: today})},
 ];
 
-/** The ready-made range that covers exactly these days, if any. */
 export function findDateFilterPreset(
   range: {from?: Date; to?: Date} | undefined,
   today: Date,

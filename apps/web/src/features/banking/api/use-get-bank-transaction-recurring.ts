@@ -5,7 +5,6 @@ import {api} from '@/utils/api';
 
 import {recurringQueryKeys} from './recurring-query-keys';
 
-/** Exact recurring membership of one owned transaction, judged on the client's local day. */
 export function useGetBankTransactionRecurring(id: string, asOf: string) {
   return useQuery({
     queryKey: [...recurringQueryKeys.root, 'transaction', id, asOf],

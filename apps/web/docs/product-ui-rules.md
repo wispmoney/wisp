@@ -19,6 +19,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - No explanatory sentences under charts and cards.
 - An info icon only for a definition the screen cannot show (a formula, a computed rule such as "usual"), never to restate labels or the legend.
 - Hide an empty-state card that has nothing to act on. On phones, also hide all-clear status lines; problems and expiring-consent warnings still show.
+- Background sync stays silent: expired consent shows at once, any other sync problem only after `SYNC_BROKEN_AFTER_MS` without a successful sync, when its owner is also emailed.
 - Words over signed percentages: "€X now · €Y less than on <d Mon>", and nothing more. No caveats, not even conditional ones.
 - Before rewording a headline figure, read how it is computed and make the words match what the chart shows.
 - The offline indicator never covers UI: a small inline label with detail in a tooltip (beside a phone title, the word, or the icon on Transactions and, below 375px, on Insights, Recurring and sub-pages), never a floating or undismissable banner. No toast that blocks the screen or cannot be closed.

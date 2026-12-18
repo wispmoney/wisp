@@ -106,6 +106,12 @@ export type EmailChangeVerifyRequest = {
 	email: string;
 };
 
+/**
+ * `GET /auth/change-email`: the address an email change waits to be confirmed for, until its link expires; null when
+ * none waits. `DELETE /auth/change-email` cancels it (204), so its link no longer works and the email stays as it is.
+ */
+export type PendingEmailChange = {pending: {email: string; expiresAt: string} | null};
+
 /** `POST /auth/change-password` */
 export type PasswordChangeRequest = ReauthRequest & {
 	currentPassword: string;

@@ -32,7 +32,6 @@ import {BANK_TRANSACTION_CATEGORY_LABELS} from '../types/bank-transaction';
 export type BankTransactionCategoryMeta = {
   label: string;
   icon: LucideIcon;
-  /** The category's colour for charts, dots and inline styles: a theme variable, so it follows light and dark. */
   color: string;
   colorClassName: string;
 };
@@ -195,15 +194,10 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
 };
 
-/** Every category an owner can pick: `NEEDS_REVIEW` is the AI's answer, never the owner's. */
 export const PICKABLE_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
   (category) => category !== 'NEEDS_REVIEW',
 );
 
-/**
- * Money in and money moved between accounts. The rest are left unlabelled: a payment's direction,
- * not its category, says whether money came in or went out, so they are not all spending.
- */
 const CATEGORY_GROUP_OF: Partial<Record<BankTransactionCategory, string>> = {
   INCOME: 'Money in',
   REFUND: 'Money in',

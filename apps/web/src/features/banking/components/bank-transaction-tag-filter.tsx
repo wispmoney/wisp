@@ -8,7 +8,6 @@ import {useGetTags} from '../api/use-notes-and-tags';
 import {BankTransactionFilterParams} from '../types/bank-transaction';
 import {TagLabel} from './tag-pill';
 
-/** The tag options for the filter menu: a row matches when it carries any picked tag. */
 export function BankTransactionTagFilter({filters}: {filters: BankTransactionFilterParams}) {
   const {tags, isPending, isError, error, refetch} = useGetTags();
   const {selectedValues, toggle} = useBankTransactionArrayFilter(filters, 'tagIds');
