@@ -5,7 +5,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {tableFingerprinter} from '../../utils/table-fingerprints';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddBankAccountJoinUndos20261218150000';
 
@@ -52,7 +52,7 @@ describe('AddBankAccountJoinUndos migration', () => {
 		await runner.startTransaction();
 		try {
 			const fromEntities = await schema();
-			const fingerprintOthers = await tableFingerprinter(
+			const fingerprintOthers = await fingerprinterOverPreMigrationColumns(
 				runner,
 				['accounts', 'bank_connections', 'bank_accounts', 'bank_transactions', 'bank_imports'],
 				[],
@@ -65,7 +65,7 @@ describe('AddBankAccountJoinUndos migration', () => {
 			expect(await schema()).toEqual(fromEntities);
 			const undoId = await record(owner.id);
 
-			const fingerprintUndos = await tableFingerprinter(
+			const fingerprintUndos = await fingerprinterOverPreMigrationColumns(
 				runner,
 				['bank_account_join_undos', 'bank_account_join_undo_rows'],
 				[],
