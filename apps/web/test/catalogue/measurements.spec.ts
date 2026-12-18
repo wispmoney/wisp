@@ -4,13 +4,13 @@ import {expectAccessible} from '../utils/accessibility';
 import {
   COLOURS,
   COMPONENTS,
-  DRAWN_FROM_WIDE,
   type Expectation,
   type Measured,
   type Painted,
   RING_TRACES_FILL,
   ROW_FILL,
   TEXT_STYLES,
+  TOUCH_KEEPS_WIDE_HEIGHT,
 } from './expected';
 
 // Still frames: a spinning icon's box changes size as it turns.
@@ -67,7 +67,6 @@ async function read(page: Page, {sample, part}: Expectation, properties: string[
 
 type Area = {left: number; right: number; top: number; bottom: number; corner: string};
 
-/** Where a sample paints its fill (`kind` 'fill') or its focus ring ('ring'), on itself or on its ::before. */
 async function paintedArea(page: Page, sample: string, kind: 'fill' | 'ring') {
   return page.locator(`[data-sample="${sample}"]`).evaluate((host, kind): Area | null => {
     for (const pseudo of [null, '::before', '::after']) {
@@ -231,12 +230,11 @@ type Hit = {
   right: number;
   top: number;
   bottom: number;
-  /** Drawn mid-press, shrunk for the moment of the press. */
-  pressed: boolean;
+  shrunkByPress: boolean;
   clippedBy?: string;
 };
 
-/** Every control's hit area: its box joined with any positioned ::before or ::after, which take presses too. */
+// A positioned ::before or ::after takes presses for its element.
 async function hitAreas(page: Page) {
   return page.locator('button, a').evaluateAll((controls) =>
     controls.map((control): Hit => {
@@ -274,7 +272,7 @@ async function hitAreas(page: Page) {
         control.getAttribute('aria-label') ??
         control.textContent?.trim().slice(0, 30) ??
         '';
-      return {name, ...hit, pressed: control.matches('[data-force~="press"]'), clippedBy};
+      return {name, ...hit, shrunkByPress: control.matches('[data-force~="press"]'), clippedBy};
     }),
   );
 }
@@ -294,7 +292,7 @@ for (const width of [320, 390, 1280]) {
       const hits = await hitAreas(page);
       expect(hits.length).toBeGreaterThan(40);
       const small = hits.filter(
-        (hit) => !hit.pressed && (hit.right - hit.left < 44 || hit.bottom - hit.top < 44),
+        (hit) => !hit.shrunkByPress && (hit.right - hit.left < 44 || hit.bottom - hit.top < 44),
       );
       expect(small.map((hit) => hit.name)).toEqual([]);
       expect(
@@ -308,7 +306,7 @@ for (const width of [320, 390, 1280]) {
       );
       expect(crossing).toEqual([]);
       if (width < 1000) return;
-      for (const [sample, height] of Object.entries(DRAWN_FROM_WIDE)) {
+      for (const [sample, height] of Object.entries(TOUCH_KEEPS_WIDE_HEIGHT)) {
         const box = (await page.locator(`[data-sample="${sample}"]`).boundingBox())!;
         expect(box.height, `${sample} draws ${height} px`).toBeCloseTo(height, 1);
       }

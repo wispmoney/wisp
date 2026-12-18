@@ -26,7 +26,6 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon?: ReactNode;
   trailingIcon?: ReactNode;
   busy?: boolean;
-  /** Shown instead of the label while `busy`; the button keeps the width of the wider of the two. */
   busyLabel?: ReactNode;
   children: ReactNode;
 };

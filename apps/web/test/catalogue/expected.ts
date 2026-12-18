@@ -460,8 +460,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
 };
 
-/** Pairs of samples whose focus ring must trace the area a hover or press fills: same box, same corner. */
-/** A row's hover and press fill reaches past its box on both sides, with the row corner. */
 export const ROW_FILL = {left: -6, right: -6, top: 0, bottom: 0, corner: '11px'};
 
 export const RING_TRACES_FILL: [fill: string, ring: string][] = [
@@ -472,5 +470,9 @@ export const RING_TRACES_FILL: [fill: string, ring: string][] = [
   ['soft', 'soft-focus'],
 ];
 
-/** What a control draws from 1000 px, which a touch screen keeps while its hit area grows to 44 px. */
-export const DRAWN_FROM_WIDE: Record<string, number> = {primary: 40, soft: 36, icon: 36, text: 34};
+export const TOUCH_KEEPS_WIDE_HEIGHT: Record<string, number> = {
+  primary: 40,
+  soft: 36,
+  icon: 36,
+  text: 34,
+};
