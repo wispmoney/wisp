@@ -126,6 +126,7 @@ export function DoubtfulRowsReview({
     const done = {...saved};
     const failures: {id: string; failure: unknown}[] = [];
     let latest: BankImportSummary | null = null;
+    // docs/file-import.md, "File import screens": answers saved one at a time.
     for (const row of unsaved) {
       try {
         latest = await resolveDoubtfulRow({importId: summary.id, rowId: row.id, ...picks[row.id]});

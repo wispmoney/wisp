@@ -19,7 +19,7 @@ import {HttpError, wasToasted} from '@/utils/api';
 import {
   useAddNeverSentRows,
   useBankImportNeverSentRows,
-  useRefreshNeverSentRows,
+  useFindAddedNeverSentRows,
 } from '../api/use-bank-import-never-sent-rows';
 import {formatCount, plural} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
@@ -98,7 +98,7 @@ function NeverSentList({
     refetch,
   } = useBankImportNeverSentRows(summary.id, true);
   const {addNeverSentRows} = useAddNeverSentRows();
-  const refreshRows = useRefreshNeverSentRows(summary.id);
+  const findAddedRows = useFindAddedNeverSentRows(summary.id);
   const [adding, setAdding] = useState<readonly string[] | null>(null);
   const [shown, setShown] = useState(GROUPS_PAGE);
 
@@ -139,7 +139,7 @@ function NeverSentList({
           id: `bank-import-add-failed-${summary.id}`,
         });
       if (!(failure instanceof HttpError && failure.status === 404))
-        void refreshRows().then(onAdded);
+        void findAddedRows().then(onAdded);
     } finally {
       setAdding(null);
     }

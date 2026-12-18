@@ -27,10 +27,10 @@ export function useBankImportNeverSentRows(importId: string, enabled: boolean) {
   });
 }
 
-export function useRefreshNeverSentRows(importId: string) {
+export function useFindAddedNeverSentRows(importId: string) {
   const queryClient = useQueryClient();
   return async (): Promise<string[]> => {
-    const before = (
+    const listedBeforeRead = (
       queryClient.getQueryData<BankImportNeverSentRow[]>(
         bankImportQueryKeys.neverSentRows(importId),
       ) ?? []
@@ -55,7 +55,7 @@ export function useRefreshNeverSentRows(importId: string) {
         return [...previous, ...fresh.filter(({id}) => !known.has(id))];
       },
     );
-    return before.filter((id) => !listed.has(id));
+    return listedBeforeRead.filter((id) => !listed.has(id));
   };
 }
 

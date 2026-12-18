@@ -51,7 +51,8 @@ open the sheet at the import's first step. No copy calls import a fallback or as
 - **Account question.** Native radio rows, so arrow keys move between them.
 - **Possible duplicates** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
   preselected, and a saved answer is final. When every row is on a synced account, a line says
-  the bank has usually sent them already, so any can be skipped.
+  the bank has usually sent them already, so any can be skipped. Answers save one at a time, so the
+  last summary the API returns is the newest.
 - **Imports list.** In Settings › Your data (every import), and in an account's panel for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Its confirmation names the imported accounts going with it.
