@@ -1,33 +1,24 @@
 import {safeErrorName} from './banking.utils';
 import {EnableBankingClientError} from './services/enable-banking.client';
 
-/**
- * Why part of a sync run failed. Stored in `bank_sync_runs.failures` and logged, so it holds only our own ids,
- * provider error codes and HTTP statuses: never provider messages, bodies or financial data.
- */
 export type BankSyncFailure = {
 	kind: 'session' | 'balances' | 'transactions' | 'internal' | 'cancelled' | 'interrupted';
 	bankAccountId: string | null;
 	code: string;
 	httpStatus: number | null;
 	retryAfter: boolean;
-	/** Transactions the provider sent without a usable amount or currency, which were not imported. */
 	droppedTransactions?: number;
 };
 
 export type BankSyncRetryCall = {
 	kind: 'session' | 'balances' | 'transactions';
-	/** Wisp's bank account id; null for the session read. */
 	bankAccountId: string | null;
 };
 
 export const UNPARSEABLE_TRANSACTIONS_CODE = 'unparseable_transactions';
 export const INTERRUPTED_SYNC_CODE = 'sync_interrupted';
 
-/**
- * Enable Banking error codes (API reference, `ErrorCode`) meaning the session no longer grants access, plus
- * Wisp's own code for a session the provider reports in another status than AUTHORIZED. Only re-authorization helps.
- */
+/** Enable Banking error codes (API reference, `ErrorCode`) meaning the session no longer grants access. */
 const SESSION_ENDED_CODES = new Set([
 	'CLOSED_SESSION',
 	'EXPIRED_SESSION',
@@ -35,11 +26,11 @@ const SESSION_ENDED_CODES = new Set([
 	'SESSION_DOES_NOT_EXIST',
 	'PROVIDER_SESSION_NOT_AUTHORIZED',
 ]);
-/** Enable Banking error codes for rate limits; HTTP 429 counts as one whatever its code. */
+/** Enable Banking error codes for rate limits. */
 const RATE_LIMIT_CODES = new Set(['ASPSP_RATE_LIMIT_EXCEEDED']);
 /**
  * Enable Banking refusing Wisp's own application credentials (JWT, key, clock or allowed IP) rather than the
- * user's session, plus Wisp failing to sign its JWT. HTTP 401 with any code other than a session one counts too.
+ * user's session.
  */
 const APPLICATION_AUTH_CODES = new Set([
 	'AUTHORIZATION_NOT_PROVIDED',
@@ -48,11 +39,6 @@ const APPLICATION_AUTH_CODES = new Set([
 	'PROVIDER_AUTHENTICATION_FAILED',
 ]);
 
-/**
- * How a failed provider call affects the run: `session_ended` expires the connection, `rate_limited` and
- * `application_auth` stop the run's remaining calls (the first with a cooldown, the second for an ordinary retry),
- * and `failed` fails only that call.
- */
 export type ProviderFailureClass = 'session_ended' | 'rate_limited' | 'application_auth' | 'failed';
 
 export function classifyProviderFailure(error: unknown): ProviderFailureClass {
@@ -76,7 +62,6 @@ export function toBankSyncFailure(
 		return {
 			kind,
 			bankAccountId,
-			// The code comes from the provider's response, so only plain code characters are kept.
 			code: error.code.replace(/[^\w.-]/g, '_').slice(0, 100),
 			httpStatus: error.providerStatus ?? null,
 			retryAfter: error.retryAfterPresent,
@@ -85,7 +70,6 @@ export function toBankSyncFailure(
 	return {kind, bankAccountId, code: safeErrorName(error), httpStatus: null, retryAfter: false};
 }
 
-/** One log line per failure list: kinds, codes, statuses and our ids only. */
 export function describeBankSyncFailures(failures: readonly BankSyncFailure[]): string {
 	return failures
 		.map((failure) =>
@@ -100,7 +84,6 @@ export function describeBankSyncFailures(failures: readonly BankSyncFailure[]): 
 		.join(', ');
 }
 
-/** The error name and stack frames, without the message, which can carry data and span several lines. */
 export function safeErrorStack(error: unknown): string {
 	const name = safeErrorName(error);
 	if (!(error instanceof Error) || typeof error.stack !== 'string') return name;

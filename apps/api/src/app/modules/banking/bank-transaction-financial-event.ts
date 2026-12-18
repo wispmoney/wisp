@@ -37,11 +37,9 @@ export type CurrencyExchangeMarkerInput = {
 	bankTransactionDescription: string | null | undefined;
 };
 
-/** One leg's own evidence that it is half of a currency exchange; only a matching other leg makes it one. */
 export type CurrencyExchangeMarker = {
 	indicator: 'DBIT' | 'CRDT';
 	currency: string;
-	/** The currency bought, when the leg names it; a credit leg always buys its own currency. */
 	targetCurrency: string | null;
 };
 
@@ -57,11 +55,7 @@ export function parseCurrencyExchangeTarget(description: string | null | undefin
 	return normalized ? (EXCHANGE_TO_PHRASE.exec(normalized)?.[1].toUpperCase() ?? null) : null;
 }
 
-/**
- * Each text and code counts only as a whole. Enable Banking sends the ISO 20022 family as the code, without its domain;
- * a code that carries the domain must name FORX. The leg must move its own account's currency, and conflicting
- * evidence is no marker.
- */
+/** Enable Banking sends the ISO 20022 family as the code, without its domain. */
 export function detectCurrencyExchangeMarker(input: CurrencyExchangeMarkerInput): CurrencyExchangeMarker | null {
 	const accountCurrency = normalizeCurrency(input.accountCurrency);
 	const currency = normalizeCurrency(input.transactionCurrency);

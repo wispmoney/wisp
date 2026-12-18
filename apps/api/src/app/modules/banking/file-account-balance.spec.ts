@@ -26,7 +26,6 @@ describe('findFileAnchor', () => {
 	});
 
 	it('keeps a repeated balance that a loop returns to, and exact cents', () => {
-		// 100.10 → 100.30 → 100.10 → 99.99: the loop cancels, the last row closes the day.
 		expect(
 			findFileAnchor([
 				row('2026-03-02', '0.20', '100.30'),

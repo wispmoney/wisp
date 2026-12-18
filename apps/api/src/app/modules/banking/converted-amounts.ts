@@ -11,17 +11,8 @@ import {
 	ecbRateSql,
 } from './services/bank-transaction-amount-conversion.utils';
 
-/*
- * The amount in the reporting currency (`amountInBaseCurrency`, with its `baseAmountMethod` and `baseAmountRateDate`):
- * every write and clear of it. Each function runs in a transaction that already holds the reporting-currency lock
- * (`lockReportingCurrencyForAmountWrites`, or `lockReportingCurrencyForChange` for a change), so the currency it reads
- * or is given cannot change before the transaction commits.
- */
+// docs/reporting-currency.md, "Reporting currency": callers hold the reporting-currency lock.
 
-/**
- * Transaction columns a converted amount is derived from, with their Postgres types. When any of them changes, the
- * stored amount is stale: a history write clears it and the conversion re-checks them before writing.
- */
 const CONVERSION_INPUT_COLUMNS = [
 	['amount', 'numeric'],
 	['currency', 'varchar'],
@@ -31,22 +22,18 @@ const CONVERSION_INPUT_COLUMNS = [
 	['instructedCurrency', 'varchar'],
 ] as const;
 
-/** A stored row as a history write found it, before changing it. */
 export type ConversionInputs = Pick<BankTransaction, 'id' | (typeof CONVERSION_INPUT_COLUMNS)[number][0]>;
 
 function conversionInputsSql(alias: string): string {
 	return `ROW(${CONVERSION_INPUT_COLUMNS.map(([column]) => `${alias}."${column}"`).join(', ')})`;
 }
 
-/** Rows without a conversion method are (re)converted, including amounts stored before methods were recorded. */
 const PENDING_SQL = `t."baseAmountMethod" IS NULL`;
 
-/** The "same currency" rule: a row already in the reporting currency is its own converted amount, in exact cents. */
 const inReportingCurrencySql = (alias: string, reportingCurrency: string) =>
 	`${alias}."currency" = ${reportingCurrency}`;
 const sameCurrencyAmountSql = (alias: string) => `ROUND(${alias}."amount", 2)`;
 
-/** Rows already in the reporting currency are stored at once, so they never wait for the conversion job. */
 export async function copySameCurrencyAmounts(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -69,7 +56,6 @@ export async function copySameCurrencyAmounts(
 	);
 }
 
-/** Compares the rows as the write found them with the stored ones, so rows the write left keep their amounts. */
 export async function clearStaleConvertedAmounts(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -96,7 +82,6 @@ export async function clearStaleConvertedAmounts(
 	}
 }
 
-/** Clears and copies in one step, so no amount is ever read as the new currency while it is in the old one. */
 export async function convertAgainForChange(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -128,13 +113,6 @@ export async function convertAgainForChange(
 
 export const CONVERSION_RATE_DATE_SQL = `COALESCE(t."transactionDate", t."bookingDate")`;
 
-/**
- * The reference rate for the transaction's rate date: the newest final one (the publication of that date's business
- * day itself, or, once a later publication is stored, the previous one, for an ECB holiday). While none is final,
- * the newest stored one stands in, so the row counts in totals at once; {@link correctableSql} converts it again once
- * the day's own publication is stored. Both at most `$3` days before the rate date.
- * Holidays are inferred, not looked up: a weekday ECB skipped for any other reason is treated the same way.
- */
 const rateLateral = (alias: string, currency: string) => `
 	LEFT JOIN LATERAL (
 		SELECT rate."rateToEur", rate."rateDate"
@@ -153,12 +131,6 @@ const rateLateral = (alias: string, currency: string) => `
 		LIMIT 1
 	) ${alias} ON TRUE`;
 
-/**
- * An ECB amount converted with a stand-in rate whose own publication is now stored: a rate of the row's currency or
- * the reporting currency (`base`) newer than the older of the two rates used (the stored rate date), on or before the
- * rate date. A holiday row already uses the final rate, since no publication falls between it and the rate date; a
- * row that is converted again to the same amount is not written.
- */
 const correctableSql = (base: string) => `(
 	t."baseAmountMethod" = 'ECB' AND EXISTS (
 		SELECT 1 FROM "bank_transaction_fx_rates" newer
@@ -168,11 +140,6 @@ const correctableSql = (base: string) => `(
 	)
 )`;
 const TO_CONVERT_SQL = (base: string) => `(${PENDING_SQL} OR ${correctableSql(base)})`;
-/**
- * An ECB amount that may still use a stand-in: its rate is older than its day's business day, and for its currency or
- * the reporting currency (`base`) no publication after its day is stored, so neither the day's own rate nor a holiday
- * is known yet. A pass fetches rates for it like for an unconverted row, whatever its age or account.
- */
 const unresolvedSql = (base: string) => `(
 	t."baseAmountMethod" = 'ECB'
 	AND t."baseAmountRateDate" < ${CONVERSION_RATE_DATE_SQL} - CASE EXTRACT(ISODOW FROM ${CONVERSION_RATE_DATE_SQL}) WHEN 6 THEN 1 WHEN 7 THEN 2 ELSE 0 END
@@ -187,14 +154,6 @@ const unresolvedSql = (base: string) => `(
 
 export const needsConversionRatesSql = (base: string) => `(${TO_CONVERT_SQL(base)} OR ${unresolvedSql(base)})`;
 
-/**
- * Converts every unconverted transaction of one owner into their reporting currency (`$2`), in exact cents:
- * same currency → copied; bank-reported amount in the base currency → `INSTRUCTED`; otherwise via the
- * ECB reference rates (pivoting through EUR) of the newest final publication at most {@link FX_RATE_MAX_AGE_DAYS}
- * days before the transaction, or until that is published the newest stored one, converted again once it is.
- * Rows without a usable rate stay pending and are retried on the next run.
- * The update re-checks the inputs, so a row a concurrent sync changed is left for the next run.
- */
 const CONVERT_OWNER_SQL = `
 	WITH candidate AS (
 		SELECT
@@ -204,7 +163,6 @@ const CONVERT_OWNER_SQL = `
 			t."instructedCurrency",
 			t."instructedAmount",
 			${CONVERSION_RATE_DATE_SQL} AS "rateDate",
-			-- Weekends use Friday's publication; toWeekday in the utils applies the same rule to fetch ranges.
 			${CONVERSION_RATE_DATE_SQL} - CASE EXTRACT(ISODOW FROM ${CONVERSION_RATE_DATE_SQL}) WHEN 6 THEN 1 WHEN 7 THEN 2 ELSE 0 END
 				AS "businessDate",
 			${conversionInputsSql('t')} AS "inputs"
@@ -258,7 +216,6 @@ const CONVERT_OWNER_SQL = `
 			AND ${TO_CONVERT_SQL('$2')}
 			AND ${conversionInputsSql('t')} IS NOT DISTINCT FROM converted."inputs"
 			AND converted."baseAmountMethod" IS NOT NULL
-			-- A stand-in whose newer rate does not change it yet is left as it is, so it counts as no conversion.
 			AND (t."amountInBaseCurrency", t."baseAmountMethod", t."baseAmountRateDate")
 				IS DISTINCT FROM (converted."amountInBaseCurrency", converted."baseAmountMethod", converted."baseAmountRateDate")
 		RETURNING 1

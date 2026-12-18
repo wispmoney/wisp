@@ -1,22 +1,14 @@
 import {normalizeIdentityAmount} from './bank-transaction-identity';
 
 /**
- * The duplicate ladder: decides which incoming rows (a statement file's, or a sync's) are already stored as
- * another row of the same account. Pure; amounts are signed decimal strings and dates `YYYY-MM-DD`.
- */
-
-/**
- * How many calendar days apart two rows may be for steps 1 and 4, and how far around the incoming dates to look. On
- * the reference step it keeps a reference a bank reuses for a later payment (monthly rent, a weekly transfer) from
- * naming the earlier one, while one payment's dates in two sources (a booking moved over a weekend) stay within it.
+ * Banks reuse a reference for a later payment (monthly rent, a weekly transfer), and one payment's dates can differ
+ * between two sources (a booking moved over a weekend).
  */
 export const MATCH_WINDOW_DAYS = 3;
 
-/** `sameDayGroup`: paired inside a same-day look-alike group by `pairLookAlikeGroups`. */
 export type MatchStep = 'reference' | 'balance' | 'sameDay' | 'nearby' | 'sameDayGroup';
 
 export type MatchIncomingRow = {
-	/** The row's counterparty and description, read only to order the pairs of a look-alike group. */
 	text?: string | null;
 	amount: string;
 	currency: string;
@@ -29,12 +21,7 @@ export type MatchIncomingRow = {
 export type MatchExistingRow = MatchIncomingRow & {
 	id: string;
 	createdAt: Date;
-	/**
-	 * Its reference is in the incoming rows' own numbering (at an import: a row an earlier import stored), so the
-	 * reference fallback keeps it. Rows without it are in the other source's numbering.
-	 */
 	sameNumbering?: boolean;
-	/** The import that stored it, or null (the default) for bank sync: the file whose own rows its reference is compared among. */
 	source?: string | null;
 };
 
@@ -42,10 +29,6 @@ export type MatchOutcome =
 	{kind: 'matched'; existingId: string; step: MatchStep} | {kind: 'new'} | {kind: 'doubtful'; candidateIds: string[]};
 
 export type MatchOptions = {
-	/**
-	 * Step 3 pairs a same-day group only when it holds one incoming and one existing row; larger groups go on to
-	 * step 4, where they are doubtful. For callers that carry an existing row's own data over (sync adoption).
-	 */
 	uniqueCandidatesOnly?: boolean;
 };
 
@@ -53,24 +36,6 @@ export function matchDay(row: Pick<MatchIncomingRow, 'bookingDate' | 'valueDate'
 	return row.bookingDate ?? row.valueDate;
 }
 
-/**
- * One outcome per incoming row, in input order. Each step runs over every still-unclaimed row before the next;
- * an existing row is claimed by at most one incoming row.
- *
- * 1. Reference: the incoming reference equals the reference of exactly one unclaimed existing row with the same
- *    amount and currency at most `MATCH_WINDOW_DAYS` away.
- * 2. Balance: exactly one unclaimed existing row with the same amount, currency, value date and balance after.
- * 3. Same day: rows with the same amount, currency and day pair off in order (incoming order; existing rows by
- *    `createdAt`, then `id`), unless `uniqueCandidatesOnly` is set and the group holds more than one either side.
- *    An incoming row skips existing rows whose reference conflicts with its own.
- * 4. Nearby: the only unclaimed existing row with the same amount and currency at most `MATCH_WINDOW_DAYS` away,
- *    when no other remaining incoming row has it as a candidate and its reference does not conflict. No candidate
- *    is new; anything else is doubtful.
- *
- * Two references conflict when both are non-empty after trimming and differ: the rows are different payments, so
- * steps 3 and 4 never pair them on their own. A row without a reference conflicts with nothing. Only identity
- * references count, here and in the reference fallback (`identityReferences`).
- */
 export function matchTransactions(
 	incomingRows: readonly MatchIncomingRow[],
 	existingRows: readonly MatchExistingRow[],
@@ -126,7 +91,6 @@ export function matchTransactions(
 	);
 	for (const [key, group] of incomingByDay) {
 		const existingGroup = existingByDay.get(key) ?? [];
-		// Pairing look-alikes is only safe when the caller treats them as interchangeable.
 		if (options.uniqueCandidatesOnly && (group.length > 1 || existingGroup.length > 1)) continue;
 		for (const {row, index} of group) {
 			const position = existingGroup.findIndex((other) => !referencesConflict(row, other));
@@ -162,25 +126,11 @@ export function matchTransactions(
 	return outcomes as MatchOutcome[];
 }
 
-/**
- * How many rows must be probed (`probeReferences`) before the incoming references count as unrelated to the other
- * source's. A chosen value, not a measured one: enough rows that two sources sharing references have shown at least
- * one of them.
- */
 export const REFERENCE_FALLBACK_MIN_PROBED_ROWS = 20;
 
-/**
- * The same, between two statement formats on an imported-files account the statement's IBAN names: both sides are
- * the owner's files of that one account, so fewer rows show whether they share a numbering. Chosen, not measured.
- */
 export const REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES = 5;
 
 export type ReferenceProbe = {
-	/**
-	 * Incoming rows with a reference that have at least one existing row in the other source's numbering (not
-	 * `sameNumbering`) with the same amount and currency at most `MATCH_WINDOW_DAYS` away that carries a reference
-	 * too: rows whose twin, if stored, could show whether the two sources share references.
-	 */
 	probedRows: number;
 	rowsWithStoredReference: number;
 };
@@ -216,12 +166,6 @@ export type ReferenceFallbackOptions = MatchOptions & {
 	minProbedRows?: number;
 };
 
-/**
- * When at least `minProbedRows` rows were probed and none of the incoming references is one the other source stored,
- * the other source's references are set aside and the ladder runs with `uniqueCandidatesOnly`: rows then match by
- * balance or date, and same-day look-alike groups are held as doubtful rather than paired in order. Rows marked
- * `sameNumbering` keep their references, so they still match or conflict.
- */
 export function matchWithReferenceFallback(
 	incomingRows: readonly MatchIncomingRow[],
 	existingRows: readonly MatchExistingRow[],
@@ -244,14 +188,6 @@ export function matchWithReferenceFallback(
 	};
 }
 
-/**
- * Pairs what the ladder left doubtful inside same-day look-alike groups: when the doubtful incoming rows and the
- * unclaimed existing rows with one amount, currency and day are equally many and no two of them have
- * conflicting references, they are taken as the same payments. Pairs go most similar `text` first (the share of
- * words in common, case folded), then in incoming order against existing rows by
- * `createdAt` and `id`. Two indistinguishable rows may swap; nothing is added or lost. Other outcomes are returned
- * as they were.
- */
 export function pairLookAlikeGroups(
 	incomingRows: readonly MatchIncomingRow[],
 	existingRows: readonly MatchExistingRow[],
@@ -315,25 +251,16 @@ function words(text: string | null | undefined): Set<string> {
 	);
 }
 
-/** Called on rows `identityReferences` returned, whose references are trimmed or null. */
 function referencesConflict(left: MatchIncomingRow, right: MatchIncomingRow): boolean {
 	return !!left.reference && !!right.reference && left.reference !== right.reference;
 }
 
-/**
- * Words a bank writes where it has no reference for an entry (SWIFT `NONREF`, ISO 20022 `NOTPROVIDED` and the
- * like), compared upper-cased with everything but letters and digits removed; a value of only zeros or no letter
- * or digit at all is one too.
- */
+/** Words a bank writes where it has no reference for an entry (SWIFT `NONREF`, ISO 20022 `NOTPROVIDED` and the like). */
 const PLACEHOLDER_REFERENCE = /^(?:NONREF|NOREF|NOREFERENCE|NOTPROVIDED|NOTAVAILABLE|NONE|NA|NULL|UNKNOWN|0*)$/;
 
 /**
- * The rows with only the references that identify a payment, trimmed; every other reference becomes null. A
- * placeholder identifies nothing. Nor does a reference more than one row of its own source carries, among the rows
- * compared: the incoming rows (one file's, or one sync's), or the existing rows of one `source` (an import, or bank sync).
- * Banks fill the field with a transaction-type code, a card scheme or a number that restarts every day, and those
- * repeat within a file. A reused reference that does not repeat within one file is held off by the reference step's
- * `MATCH_WINDOW_DAYS`.
+ * Banks fill the reference field with a transaction-type code, a card scheme or a number that restarts every day, and
+ * those repeat within a file.
  */
 function identityReferences<Incoming extends MatchIncomingRow, Existing extends MatchExistingRow>(
 	incoming: readonly Incoming[],

@@ -7,18 +7,9 @@ export type CarryRow = {
 	currency: string;
 	bookingDate: string | null;
 	valueDate: string | null;
-	/** Counterparty and description, as the duplicate ladder reads them. */
 	text: string | null;
 };
 
-/**
- * Where each removed imported row's manual category and own-transfer choice go: a row of `pool` with the same amount
- * and currency within `MATCH_WINDOW_DAYS` days that no other removed row went to. The rows go day by day in the order
- * they come (the caller sorts them by day), so a file that dates every payment a day or two from sync keeps each
- * row's edits on its own twin. Within one day the best pairs go first: the same day, then the fewest days apart, then
- * the most similar text, then the removed row that comes first, then the lowest id. Null where none is left. The
- * caller leaves out of `pool` the rows that took over an imported row in this sync.
- */
 export function pickCarryTargets(removed: readonly CarryRow[], pool: readonly CarryRow[]): Map<string, string | null> {
 	const targets = new Map<string, string | null>(removed.map(({id}) => [id, null]));
 	const taken = new Set<string>();

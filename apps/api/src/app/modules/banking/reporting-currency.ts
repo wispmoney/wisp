@@ -4,19 +4,10 @@ import type {Account} from '@modules/account/account.entity';
 
 export type ReportingOwner = Pick<Account, 'id' | 'baseCurrency' | 'baseCurrencyRevision' | 'baseAmountsRevision'>;
 
-/**
- * The currency an owner's combined totals are in, or null while they have none: no reporting currency yet, or one
- * that just changed and whose amounts the conversion job has not finished a pass for. Money responses label their
- * figures with this, so a figure is never shown in a currency its amounts are not in.
- */
 export function totalsCurrency(owner: ReportingOwner): string | null {
 	return owner.baseCurrencyRevision === owner.baseAmountsRevision ? owner.baseCurrency : null;
 }
 
-/**
- * A money response read for `owner`, with every `baseCurrency` in it cleared when the owner's reporting currency
- * changed after `owner` was read: its amounts may then be in either currency. Call it once the amounts are read.
- */
 export async function settleTotalsCurrency<T>(manager: EntityManager, owner: ReportingOwner, response: T): Promise<T> {
 	if (totalsCurrency(owner) === null || !namesCurrency(response)) return response;
 	const [current] = await manager.query<Array<Pick<ReportingOwner, 'baseCurrency' | 'baseCurrencyRevision'>>>(
@@ -49,17 +40,11 @@ function withoutCurrency(value: unknown): unknown {
 
 const LOCK_KEY = `hashtext('reporting-currency:' || $1)`;
 
-/**
- * Taken first in every transaction that writes converted amounts (`amountInBaseCurrency`): sync and import writes, the
- * conversion job. A change of reporting currency takes it exclusively ({@link lockReportingCurrencyForChange}), so it
- * waits for those writers to commit and then clears what they wrote, and they wait for it and then read the new
- * currency. Taken any later, after the transaction has locked transaction rows, it could deadlock with a change.
- */
+// docs/reporting-currency.md, "Reporting currency": taken first, before any transaction row lock.
 export async function lockReportingCurrencyForAmountWrites(manager: EntityManager, ownerId: string): Promise<void> {
 	await manager.query(`SELECT pg_advisory_xact_lock_shared(${LOCK_KEY})`, [ownerId]);
 }
 
-/** Taken first by a transaction that sets or changes an owner's reporting currency. */
 export async function lockReportingCurrencyForChange(manager: EntityManager, ownerId: string): Promise<void> {
 	await manager.query(`SELECT pg_advisory_xact_lock(${LOCK_KEY})`, [ownerId]);
 }
