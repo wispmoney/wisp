@@ -1,11 +1,9 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/** The corrections owners can undo and the rows each one changed; both start empty. */
 export class AddCorrectionUndos20261217090000 implements MigrationInterface {
 	name = 'AddCorrectionUndos20261217090000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts')) || !(await queryRunner.hasTable('bank_transactions'))) return;
 		await queryRunner.query(`
 			CREATE TABLE IF NOT EXISTS "correction_undos" (

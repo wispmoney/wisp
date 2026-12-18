@@ -61,4 +61,4 @@ By kind of text:
 
 ## Checking
 
-Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The rest is checked in review, so read new text against this file before opening a PR.
+Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The lint covers only `apps/web/src`: tests quote the text they look for, old wording included. The rest is checked in review, so read new text against this file before opening a PR.

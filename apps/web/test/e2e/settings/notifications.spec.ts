@@ -7,7 +7,6 @@ import {EMPTY_REVIEW_COUNTS, mockJson} from '../../utils/api-mocks';
 import {clickSwitchRowCorner, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
-// A throwaway VAPID public key; the browser's push service is replaced below.
 const PUBLIC_KEY =
   'BE9REd2wuwnXNoYqo5snAjISJAwtTxv9Y3vH7d8WU9xUcmm7iivjJ6eypA8yRl59qfLWC9mWQIg-cgrpoaiq2zA';
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/example-device';
@@ -30,9 +29,7 @@ type PushStub = {
   subscribed: boolean;
   /** How many subscribe calls fail first, as iPhone and iPad may fail one that no click started. */
   subscribeRefusals: number;
-  /** Subscribe calls wait until `window.__release()` releases the oldest waiting call. */
   holdSubscribe: boolean;
-  /** Waiting for `navigator.serviceWorker.ready` waits the same way. */
   holdReady: boolean;
   held: number;
   subscribeCalls: number;
@@ -40,10 +37,6 @@ type PushStub = {
   badges: number[];
 };
 
-/**
- * Replaces the browser's notification permission, push manager and app badge, so the flow runs the same in every
- * browser without a push service.
- */
 async function stubPush(page: Page, initial: Partial<PushStub> = {}) {
   await page.addInitScript(
     ({initial, endpoint, keys}) => {
@@ -147,7 +140,6 @@ async function recordSubscriptionRequests(page: Page) {
   return requests;
 }
 
-/** Toasts disappear on their own, so this records every one shown on later page loads. */
 async function recordToasts(page: Page) {
   await page.addInitScript(() => {
     const toasts: string[] = [];
@@ -163,7 +155,6 @@ async function recordToasts(page: Page) {
 
 const deviceGroup = (page: Page) =>
   page.getByRole('region', {name: 'Notifications on this device', exact: true});
-/** Says why this device has no switch. */
 const deviceNote = (page: Page) => deviceGroup(page).getByRole('status');
 const deviceSwitch = (page: Page) =>
   deviceGroup(page).getByRole('switch', {name: 'Bank connections'});
@@ -175,7 +166,7 @@ test.beforeEach(async ({page}) => {
   await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
 });
 
-/** Chrome's install event, as it fires shortly after the page loads; `prompt` records that it was opened. */
+/** Chrome's install event, as it fires shortly after the page loads. */
 const offerInstall = (page: Page) =>
   page.addInitScript(() => {
     const prompts: string[] = [];
@@ -221,7 +212,6 @@ test.describe('Notification settings', () => {
   test('subscribes again without asking when the subscription is gone but notifications are allowed, unless this device was turned off', async ({
     page,
   }) => {
-    // Each page load starts with no subscription, as after clearing site data; localStorage survives reloads here.
     await stubPush(page, {permission: 'granted'});
     await mockJson(page, `${API_URL}/notifications`, settings());
     const requests = await recordSubscriptionRequests(page);
@@ -289,7 +279,6 @@ test.describe('Notification settings', () => {
     expect(saves).toEqual([{bankConnections: true}, {bankConnections: true}]);
     expect(requests[0]).toEqual(put);
 
-    // Off is this device's alone: the account's choice, which other devices follow, is not saved again.
     await deviceSwitch(page).click();
     await expect(deviceSwitch(page)).not.toBeChecked();
     expect((await pushState(page)).subscribed).toBe(false);
@@ -375,7 +364,6 @@ test.describe('Notification settings', () => {
       expect(await toasts()).toEqual([]);
       expect(requests).toEqual([]);
 
-      // A subscription the browser kept fails to register the same quiet way when Wisp opens, then succeeds.
       await setPushOnLoad(page, {subscribed: true});
       failed = false;
       await page.reload();
@@ -402,7 +390,6 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
-    // Tests run without the offline shell, which in production keeps the section's code for when the connection drops.
     await expect(deviceSwitch(page)).toBeVisible();
     // Playwright still answers mocked routes while the context is offline, so a reply already on its way would tell
     // Wisp it is reachable again. A real lost connection fails every request.
@@ -431,7 +418,6 @@ test.describe('Notification settings', () => {
       await stubPush(page, {permission: 'granted'});
       const held: (() => void)[] = [];
       const holdUntilReleased = () => new Promise<void>((release) => held.push(release));
-      // Only the first read waits: the section, loading its code beside Settings, can read again as it appears.
       let firstRead = true;
       await page.route(`${API_URL}/notifications`, async (route) => {
         if (firstRead) {
@@ -449,7 +435,6 @@ test.describe('Notification settings', () => {
       try {
         await page.goto('/settings/notifications');
         await expect.poll(() => held.length).toBe(1);
-        // Settings reads the same request, so the restore attempt starts only once that read is answered.
         await expect(
           settingsDialog(page).getByRole('heading', {name: 'Notifications', exact: true}),
         ).toBeVisible();
@@ -460,7 +445,6 @@ test.describe('Notification settings', () => {
         await expect.poll(async () => (await pushState(page)).held).toBe(1);
 
         await page.getByTestId('log-out-button').click();
-        // The attempt goes on while Wisp confirms the logout.
         await expect.poll(() => held.length).toBe(1);
         await page.evaluate((hold) => {
           const push = window as unknown as {__push: PushStub; __release: () => void};
@@ -507,7 +491,6 @@ test.describe('Notification settings', () => {
 
     test.setTimeout(30000);
     await page.goto('/settings/notifications');
-    // A failed load is retried three times, a few seconds apart, before it is reported.
     await expect(
       page.getByRole('heading', {name: "Couldn't load notification settings"}),
     ).toBeVisible({timeout: 15000});
@@ -564,7 +547,6 @@ test.describe('Notification settings', () => {
       userAgent:
         'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1',
       status: 'Notifications need iOS 16.4 or later. Update this device to turn them on.',
-      // Home Screen apps came before notifications did, so installing is still offered.
       install: true,
     },
     {
@@ -658,7 +640,6 @@ test.describe('Notification settings', () => {
 
     await page.goto('/settings/notifications');
     await expect(deviceSwitch(page)).toBeChecked();
-    // One row can need attention for several reasons; the icon counts it once, like the tab.
     await expect.poll(async () => (await pushState(page)).badges).toEqual([2]);
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
@@ -666,7 +647,6 @@ test.describe('Notification settings', () => {
     await expect(page).toHaveURL(/\/login/);
     await expect.poll(async () => (await pushState(page)).badges.slice(-1)[0]).toBe(0);
     expect((await pushState(page)).subscribed).toBe(false);
-    // A logged-out device stays unsubscribed although notifications are still allowed.
     await page.waitForTimeout(1000);
     expect((await pushState(page)).subscribed).toBe(false);
     expect(requests).toHaveLength(1);
@@ -690,7 +670,6 @@ test.describe('Notification settings', () => {
     await page.goto('/settings/notifications');
     await expect(deviceSwitch(page)).toBeChecked();
     await expect.poll(() => requests.length).toBe(1);
-    // The saved account lets Wisp open without a connection.
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
       .not.toBeNull();
@@ -704,7 +683,6 @@ test.describe('Notification settings', () => {
     await page.reload();
 
     await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeVisible();
-    // The subscription check that would register this device has had time to run.
     await expect.poll(async () => (await pushState(page)).permission).toBe('granted');
     await page.waitForTimeout(1000);
     expect(await toasts()).toEqual([]);
@@ -759,7 +737,6 @@ test.describe('Notification settings', () => {
       const reads = await countSettingsReads(page, (route) => route.fulfill({json: settings()}));
       await recordSubscriptionRequests(page);
       await page.goto('/settings/appearance');
-      // The saved account lets Wisp open without a connection.
       await expect
         .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
         .not.toBeNull();
@@ -782,7 +759,6 @@ test.describe('Notification settings', () => {
       await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeVisible();
 
       try {
-        // Reconnecting probes Wisp, then asks it to confirm the session, which is held here.
         unreachable = false;
         await page.evaluate(() => window.dispatchEvent(new Event('focus')));
         await expect(page.locator('[role="status"]:visible', {hasText: /^Offline/})).toBeHidden();

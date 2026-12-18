@@ -7,10 +7,6 @@ const PROVENANCE_COLUMNS = [
 	new TableColumn({name: 'baseAmountRateDate', type: 'date', isNullable: true}),
 ];
 
-/**
- * Stores base-currency amounts as exact cents with how they were converted. Rows already in the owner's base
- * currency keep a rounded copy; all others are cleared so the conversion job recomputes them with provenance.
- */
 export class StoreBankTransactionBaseAmountProvenance20261003200000 implements MigrationInterface {
 	name = 'StoreBankTransactionBaseAmountProvenance20261003200000';
 

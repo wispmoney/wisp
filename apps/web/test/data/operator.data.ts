@@ -23,7 +23,6 @@ function counts(signUps: number[], activated: number[], rest: Pick<OperatorCount
   } satisfies OperatorCounts;
 }
 
-/** Three sources, one with a long referring host, as the stats page receives them. */
 export function createOperatorStats(): OperatorStats {
   const sources: OperatorSourceCounts[] = [
     {
@@ -54,7 +53,6 @@ export function createOperatorStats(): OperatorStats {
   };
 }
 
-/** A credit period part-spent, with one call no list price covers. */
 export function createOperatorAiSpend(): OperatorAiSpend {
   return {
     periodStart: '2026-11-01',
@@ -70,7 +68,6 @@ export function createOperatorAiSpend(): OperatorAiSpend {
   };
 }
 
-/** One bank in each list, one of them with a long typed name. */
 export function createOperatorBanks(): OperatorBanks {
   return {
     requests: [

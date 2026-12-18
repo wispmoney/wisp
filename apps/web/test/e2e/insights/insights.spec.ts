@@ -14,7 +14,6 @@ const intervalResponse = (page: Page, path: string, interval = 'month') =>
   });
 
 test.describe('Insights over the seeded history', () => {
-  // The seeded clock's 1 October is a local date, so the calendar is pinned too.
   test.use({storageState: VERIFIED_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
 
   test.beforeEach(async ({page}) => {
@@ -52,7 +51,6 @@ test.describe('Insights over the seeded history', () => {
     );
     await page.reload();
     await expect(page.getByRole('radio', {name: 'Cash flow'})).toBeChecked();
-    // August's data stops on the 26th and no month before it is covered whole.
     const moneyFlow = page.getByRole('region', {name: 'Where your money went', exact: true});
     await expect(moneyFlow).toContainText('Your data covers only part of August 2026.');
   });

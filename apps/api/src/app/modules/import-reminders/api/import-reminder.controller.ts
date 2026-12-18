@@ -27,7 +27,6 @@ export class ImportReminderController {
 		return this.importReminderService.update(account.id, bankAccountId, dto.day);
 	}
 
-	/** The link in a reminder email: its code alone turns that reminder off, without logging in. */
 	@Public()
 	@Post('unsubscribe')
 	@HttpCode(204)

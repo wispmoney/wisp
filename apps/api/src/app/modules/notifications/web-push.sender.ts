@@ -5,15 +5,10 @@ import {ConfigurationService} from '@core/config/config.service';
 
 import type {PushSubscription} from './push-subscription.entity';
 
-/** A day: an alert older than that is stale, so the push service may drop it. */
 const PUSH_TTL_SECONDS = 24 * 60 * 60;
-/** A push service that does not answer must not hold up the alerts queued behind it. */
 const PUSH_TIMEOUT_MS = 10_000;
 
-/**
- * The only code that talks to browser push services (Apple, Google, Mozilla, Microsoft). Payloads are encrypted for
- * the subscribing browser. Failures throw `WebPushError` with the push service's status code.
- */
+// Failures throw `WebPushError` with the push service's status code.
 @Injectable()
 export class WebPushSender {
 	private readonly vapid: {publicKey: string; privateKey: string; subject: string} | null;

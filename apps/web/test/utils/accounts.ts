@@ -17,7 +17,6 @@ export async function mockAccountsApi(
     imports?: BankImportSummary[];
     transactions?: BankTransaction[];
     trend?: BankBalanceTrend;
-    /** Each account's last covered day, by account id. */
     coveredThrough?: Record<string, string | null>;
     joinCandidates?: BankAccountJoinCandidate[];
   },
@@ -78,7 +77,6 @@ export async function mockAccountsApi(
 }
 
 export function balanceTrend(
-  /** `rate`: the reporting-currency amount of one unit of the account's own currency; 1 when absent. */
   accounts: {id: string; start: number; step: number; rate?: number}[],
   months = 12,
 ): BankBalanceTrend {

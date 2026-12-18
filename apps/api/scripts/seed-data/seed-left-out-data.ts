@@ -7,7 +7,6 @@ import {Account} from '@modules/account/account.entity';
 import {BankingFixtures, bookedRow} from './banking-fixtures';
 import {LEFT_OUT_ACCOUNT_EMAIL} from './seed.constants';
 
-/** Fixed ids, so the web spec can count every row in totals again before each run. */
 export const SEEDED_LEFT_OUT_IDS = {
 	cafe: '00000000-0000-4000-8000-000000000501',
 	bookshop: '00000000-0000-4000-8000-000000000502',
@@ -15,10 +14,6 @@ export const SEEDED_LEFT_OUT_IDS = {
 	salary: '00000000-0000-4000-8000-000000000504',
 } as const;
 
-/**
- * Seeds an owner for leaving rows out of totals: three payments (Example Cafe, Example Bookshop, Example Market) and a
- * salary, all counted, in EUR.
- */
 export async function seedLeftOutData(app: INestApplicationContext) {
 	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
 	const account = await accounts.findOneByOrFail({email: LEFT_OUT_ACCOUNT_EMAIL});

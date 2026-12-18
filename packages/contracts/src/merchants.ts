@@ -2,9 +2,8 @@ import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from '
 import type {CashFlowInterval, ComparedSpending, PeriodInterval, ReportScope, SpendingComparison} from './dashboard.js';
 
 /**
- * A merchant group's id: `b_` plus the MD5 of the lowercased company (or brand, until one is named) for merchants
- * identified with a brand, otherwise `k_` plus the MD5 of the merchant key without its direction (people and merchants
- * without a brand). Stable for as long as the company, brand or key is.
+ * A merchant group's id: `b_` for a `BRAND` group, `k_` for a `MERCHANT` group. Stable for as long as the company,
+ * brand or merchant key is.
  */
 export const MERCHANT_GROUP_ID_PATTERN = '^[bk]_[0-9a-f]{32}$';
 
@@ -19,7 +18,6 @@ export const MERCHANT_LIST_DEFAULT_LIMIT = 50;
 export const MERCHANT_LIST_MAX_LIMIT = 100;
 export const MERCHANT_SEARCH_MAX_LENGTH = 200;
 export const MERCHANT_RANKING_DEFAULT_LIMIT = 50;
-/** More than an owner pays in a year, so Insights reads them all at once. */
 export const MERCHANT_RANKING_MAX_LIMIT = 50_000;
 
 /**
