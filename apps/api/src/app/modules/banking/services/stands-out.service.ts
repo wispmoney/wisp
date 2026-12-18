@@ -7,6 +7,7 @@ import {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../bank-transaction.entity';
 import {RecurringChangesService, toSeriesLine} from '../recurring/recurring-changes.service';
+import {type DetectedRecurringSeries, atDate} from '../recurring/recurring-series-detection';
 import {type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {type Report, monthPeriod} from '../summary/report-scope';
@@ -95,9 +96,7 @@ export class StandsOutService {
 		if (baseCurrency === null) return {baseCurrency, month, items: []};
 		const {bankAccountIds, through = asOf} = counted;
 		const bills = await this.recurringSeriesService.findBills(owner.id, asOf);
-		const active = through
-			? await this.recurringSeriesService.paidLatestFrom(owner.id, bills.active, bankAccountIds)
-			: [];
+		const active = through ? await this.activeThrough(owner.id, bills, bankAccountIds, through) : [];
 
 		const priceRises = active.flatMap((entry) => {
 			const rise = through && recentPriceRise(entry.priceHistory ?? [], through);
@@ -141,6 +140,18 @@ export class StandsOutService {
 			oneOffs: oneOffs.map((transaction): StandsOutItem => ({kind: 'ONE_OFF', transaction})),
 		});
 		return {baseCurrency, month, items};
+	}
+
+	private async activeThrough(
+		accountId: Account['id'],
+		bills: RecurringBills,
+		bankAccountIds: Report['bankAccountIds'],
+		through: string,
+	): Promise<DetectedRecurringSeries[]> {
+		if (!bankAccountIds) return bills.active;
+		const chosen = await this.recurringSeriesService.paidLatestFrom(accountId, bills.shown, bankAccountIds);
+		const counted = await this.recurringSeriesService.countedThrough(accountId, chosen, through);
+		return counted.map((entry) => atDate(entry, through)).filter(({status}) => status === 'ACTIVE');
 	}
 
 	private async findCategories(

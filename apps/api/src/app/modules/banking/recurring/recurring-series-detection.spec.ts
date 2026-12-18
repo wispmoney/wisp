@@ -5,6 +5,7 @@ import {
 	detectRecurringSeries,
 	detectUndatedRecurringSeries,
 	paymentMonth,
+	seriesFrom,
 } from './recurring-series-detection';
 
 const TODAY = '2026-10-17';
@@ -54,6 +55,78 @@ describe('atDate', () => {
 			priceChange: {amount: '1.50', since: '2026-10-08'},
 		});
 		expect(undated.priceChange).toEqual({amount: '1.50', since: '2026-10-08'});
+	});
+});
+
+describe('seriesFrom', () => {
+	const recurringPayeeKey = 'EXPENSE:automatic-recurring:example-membership';
+	const linked = (rows: RecurringCandidate[]) => rows.map((row) => ({...row, recurringPayeeKey}));
+	const rebuilt = (rows: readonly RecurringCandidate[], through: string) => {
+		const [entry] = detectUndatedRecurringSeries(rows);
+		return {
+			entry,
+			rebuilt: seriesFrom(
+				entry,
+				rows.filter(({date}) => date <= through),
+			),
+		};
+	};
+
+	it('gives the series detection built from all its payments', () => {
+		const histories = [
+			// A renamed variable bill, priced from its current names.
+			linked([
+				...Array.from({length: 24}, (_, index) =>
+					payment(isoMonth(2024, index + 7, 3), '16.00', {merchantKey: 'EXPENSE:example old name'}),
+				),
+				...['50.00', '25.00', '100.00', '75.00'].map((amount, index) =>
+					payment(`2026-${String(index + 7).padStart(2, '0')}-10`, amount, {
+						merchantKey: `EXPENSE:example new name ${index % 2}`,
+					}),
+				),
+			]),
+			// A bill back on an earlier account, dated from the current one's stream.
+			linked([
+				...monthly(3, ['2026-01', '2026-02', '2026-03'], '24.00'),
+				...monthly(15, ['2026-04', '2026-05', '2026-06'], '24.00', {bankAccountId: 'account-2'}),
+				...['2026-07-15', '2026-08-11', '2026-09-09', '2026-10-07'].map((date) => payment(date, '24.00')),
+			]),
+		];
+		for (const rows of histories) {
+			const {entry, rebuilt: whole} = rebuilt(rows, '9999-12-31');
+			expect(whole).toEqual(entry);
+		}
+	});
+
+	it('dates and prices a series from the payments through a day, each taken from the ones detection used', () => {
+		const old = Array.from({length: 24}, (_, index) =>
+			payment(isoMonth(2024, index + 7, 3), '16.00', {merchantKey: 'EXPENSE:example old name'}),
+		);
+		const current = ['50.00', '25.00', '100.00', '75.00'].map((amount, index) =>
+			payment(`2026-${String(index + 7).padStart(2, '0')}-10`, amount, {
+				merchantKey: `EXPENSE:example new name ${index % 2}`,
+			}),
+		);
+		expect(rebuilt(linked([...old, ...current]), '2026-09-30').rebuilt).toMatchObject({
+			typicalAmount: '50.00',
+			lastDate: '2026-09-10',
+			nextExpectedDate: '2026-10-10',
+			transactionIds: [...old, ...current.slice(0, 3)].map(({id}) => id),
+		});
+
+		const moved = linked([
+			...monthly(3, ['2026-05', '2026-06', '2026-07'], '40.00'),
+			...monthly(16, ['2026-08', '2026-09', '2026-10'], '40.00', {bankAccountId: 'account-2'}),
+		]);
+		expect(rebuilt(moved, '2026-10-14').rebuilt).toMatchObject({
+			anchorDay: 16,
+			lastDate: '2026-09-16',
+			nextExpectedDate: '2026-10-16',
+		});
+	});
+
+	it('gives nothing before the first payment', () => {
+		expect(rebuilt(monthly(8, MAY_TO_OCT, '10.00'), '2026-05-07').rebuilt).toBeNull();
 	});
 });
 

@@ -521,6 +521,36 @@ describe('Report scope', () => {
 		});
 	});
 
+	it('keeps the billing day of a recurring payment that moved accounts, through the last counted day', async () => {
+		const {person, first, second, late, scoped} = await recurringOwner();
+		const power = (date: string) =>
+			bookedRow(date, '-40.00', {category: 'SERVICES', counterpartyName: 'Example Power', description: null});
+		await fixtures.createTransactions(first, ['2026-05-03', '2026-06-03', '2026-07-03'].map(power));
+		await fixtures.createTransactions(second, ['2026-08-16', '2026-09-16', '2026-10-16'].map(power));
+		const series = async (...chosen: Array<typeof first>) => {
+			const {expenses} = await get<ScopedRecurringSeriesLists>(RECURRING, scoped(...chosen), person);
+			return {month: expenses.thisMonth, series: expenses.series.find(({name}) => name === 'Example Power')};
+		};
+
+		expect(await series(second)).toMatchObject({
+			month: {paid: '40.00', remaining: '0.00'},
+			series: {transactionCount: 6, anchorDay: 16, nextExpectedDate: '2026-11-16'},
+		});
+		expect(await series(second, late)).toMatchObject({
+			month: {paid: '0.00', remaining: '40.00'},
+			series: {
+				transactionCount: 5,
+				lastDate: '2026-09-16',
+				anchorDay: 16,
+				nextExpectedDate: '2026-10-16',
+				monthlyEquivalent: '40.00',
+				status: 'ACTIVE',
+				flags: [],
+				thisMonth: {paid: [], due: [{date: '2026-10-16', amount: '40.00', late: false}]},
+			},
+		});
+	});
+
 	it('expects next month’s payment made early after the last counted day', async () => {
 		const {person, first, late, paid, scoped} = await recurringOwner();
 		const asOf = '2026-10-31';
@@ -553,18 +583,28 @@ describe('Report scope', () => {
 		const asOf = '2026-10-31';
 		await fixtures.bankAccounts.update({id: first.id}, {transactionsFetchedThrough: asOf});
 		await fixtures.createTransactions(first, [
-			...paid('Example Stream', '16', [...Array<string>(5).fill('-10.00'), '-11.50']),
+			...paid('Example Stream', '16', [...Array<string>(4).fill('-10.00'), '-11.50', '-13.00']),
 			...['2026-10-15', '2026-10-22', '2026-10-29'].map((date) =>
 				bookedRow(date, '-7.50', {category: 'SERVICES', counterpartyName: 'Example Boxes', description: null}),
 			),
 		]);
 		const recurringLines = async (...chosen: Array<typeof first>) =>
-			(await get<ScopedStandsOut>(STANDS_OUT, {...scoped(...chosen), asOf}, person)).items.flatMap((item) =>
-				'series' in item ? [`${item.kind} ${item.series.name}`] : [],
+			(await get<ScopedStandsOut>(STANDS_OUT, {...scoped(...chosen), asOf}, person)).items.filter(
+				(item) => 'series' in item,
 			);
 
-		expect(await recurringLines(first)).toEqual(['PRICE_RISE Example Stream', 'NEW_SERIES Example Boxes']);
-		expect(await recurringLines(first, late)).toEqual([]);
+		expect(await recurringLines(first)).toMatchObject([
+			{kind: 'PRICE_RISE', series: {name: 'Example Stream', latestAmount: '13.00'}, amount: '13.00'},
+			{kind: 'NEW_SERIES', series: {name: 'Example Boxes'}},
+		]);
+		expect(await recurringLines(first, late)).toMatchObject([
+			{
+				kind: 'PRICE_RISE',
+				series: {name: 'Example Stream', latestAmount: '11.50'},
+				priceChange: {amount: '1.50', since: '2026-09-16'},
+				amount: '11.50',
+			},
+		]);
 	});
 
 	it('counts every shown account on both sides of a statement gap, names its days and compares nothing', async () => {
