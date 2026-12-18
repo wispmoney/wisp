@@ -14,7 +14,7 @@ const ts = createRequire(path.join(here, '../../apps/web/package.json'))('typesc
 const NAMES_FILE = '.github/scripts/comment-names.json';
 const FORMS =
   `open with an outside name from ${NAMES_FILE} ("Safari: …"), ` +
-  'link a doc heading by its repo-root path (`docs/example.md, "Heading": <the rule>`) or an issue (`<issue URL>: <the rule>`), ' +
+  'link a doc heading by its repo-root path (`docs/example.md, "Heading": <the rule>`) or an issue (`WISP-123: <the rule>`), ' +
   'or delete the comment';
 
 function scriptKind(file) {
@@ -137,7 +137,8 @@ function body(text) {
 }
 
 const LINK =
-  /^https:\/\/(?:linear\.app\/[\w-]+\/issue\/[A-Z]+-\d+|github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+|(?:www\.rfc-editor\.org|datatracker\.ietf\.org|[\w.-]+\.whatwg\.org|www\.w3\.org|tc39\.es)\/)\S*: \S/;
+  /^https:\/\/(?:github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+|(?:www\.rfc-editor\.org|datatracker\.ietf\.org|[\w.-]+\.whatwg\.org|www\.w3\.org|tc39\.es)\/)\S*: \S/;
+const ISSUE = /^WISP-\d+: \S/;
 const DOC_LINK = /^(\S+\.md), "([^"]+)": \S/;
 
 function headingsOf(text) {
@@ -194,7 +195,7 @@ function problemOf(comment, file, context) {
       return null;
   }
   const first = body(comment.text)[0] ?? '';
-  if (LINK.test(first)) return null;
+  if (LINK.test(first) || ISSUE.test(first)) return null;
   const link = DOC_LINK.exec(first);
   if (link) return docLinkProblem(link, context);
   if (names.some((name) => first.startsWith(`${name}: `))) return null;
