@@ -18,6 +18,7 @@ const ABN_AMRO_LINE_WIDTH = 65;
 const NO_REFERENCE = 'NONREF';
 const MAX_ENTRY_DATE_DISTANCE_DAYS = 180;
 const DAY_MS = 86_400_000;
+const FIRST_TWO_DIGIT_YEAR = 1980;
 const ACCOUNT_COUNTRY = /^:25:\/?([A-Z]{2})\d{2}/m;
 /**
  * MT940: the SWIFT basic header's logical terminal address is the BIC's first eight characters, a terminal and the
@@ -162,11 +163,8 @@ function parseStatement(statement: RawStatement): NormalizedStatement {
 	};
 }
 
-/**
- * MT940: the sending bank's BIC is the sender of a SWIFT output message, else the basic header's address, else a
- * header of the BIC over the message type (`940`), as ABN AMRO writes it. A bank's name can look like a BIC, so any
- * other header gives none.
- */
+// apps/api/docs/file-import-formats.md, "Statement file formats": the BIC comes only from a SWIFT header or a BIC line
+// over `940`, since a bank's name can look like a BIC.
 function headerBic(header: readonly string[]): string | null {
 	const text = header.join('');
 	const swift = OUTPUT_HEADER.exec(text)?.[1] ?? BASIC_HEADER.exec(text)?.[1];
@@ -278,20 +276,27 @@ function joinFields(fields: InformationFields[]): InformationFields | null {
 }
 
 function shortDateText(value: string): string {
-	const year = Number(value.slice(0, 2));
-	return `${year < 80 ? 2000 + year : 1900 + year}-${value.slice(2, 4)}-${value.slice(4, 6)}`;
+	return `${yearOfTwoDigits(Number(value.slice(0, 2)))}-${value.slice(2, 4)}-${value.slice(4, 6)}`;
+}
+
+function yearOfTwoDigits(twoDigits: number): number {
+	const year = FIRST_TWO_DIGIT_YEAR - (FIRST_TWO_DIGIT_YEAR % 100) + twoDigits;
+	return year < FIRST_TWO_DIGIT_YEAR ? year + 100 : year;
 }
 
 /**
- * MT940: `YYMMDD`, years running from 1980 to 2079. Interest and fee entries counted in 30-day months (30/360), and
- * the balances after them, can be dated 29 to 31 of a month that is shorter, such as 30 February: that is the
- * month's last day.
+ * MT940: dates are `YYMMDD`. Interest and fee entries counted in 30-day months (30/360), and the balances after them,
+ * can be dated 29 to 31 of a month that is shorter, such as 30 February.
  */
 function dateOf(value: string): string {
 	const date = shortDateText(value);
 	if (isCalendarDate(date)) return date;
 	const [year, month, day] = date.split('-').map(Number);
 	if (month < 1 || month > 12 || day < 29 || day > 31) throw new ParseRefusal('parse_failed');
+	return lastDayOfMonth(year, month);
+}
+
+function lastDayOfMonth(year: number, month: number): string {
 	return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 

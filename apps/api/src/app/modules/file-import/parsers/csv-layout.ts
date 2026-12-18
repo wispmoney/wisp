@@ -154,7 +154,7 @@ export const CSV_DATE_FORMATS = [
 	'DD.MM.YY',
 	'DD MMM YYYY',
 	'DD MMM YY',
-	/** CSV: Hungarian banks write `2026.10.05.`, which this format reads too. */
+	// apps/api/docs/file-import-formats.md, "Statement file formats": `YYYY.MM.DD` takes a trailing dot (`2026.10.05.`).
 	'YYYY.MM.DD',
 ] as const;
 export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number];

@@ -6,7 +6,10 @@ import {amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance, institutionBic} from './parse-result';
 import {child, children, parseXml} from './xml';
 
-/** CAMT.053: statements (camt.053) and account reports (camt.052), any version. */
+/**
+ * CAMT.053: the namespace names the message, camt.053 for a statement or camt.052 for an account report, and its
+ * version.
+ */
 const CAMT_NAMESPACE = /^urn:iso:std:iso:20022:tech:xsd:camt\.05([23])\.001\.\d+$/;
 const CAMT_NAMESPACE_PREFIXES = [
 	'urn:iso:std:iso:20022:tech:xsd:camt.053.001.',
@@ -279,10 +282,8 @@ function trimAmount(amount: string): string {
 	return amount.replace(/^0+(?=\d)/, '');
 }
 
-/**
- * CAMT.053: `Dt` as written without its time zone, if any, or the date part of `DtTm` as written; no timezone
- * conversion.
- */
+/** CAMT.053: a date is `Dt`, which may end with a time zone, or `DtTm`. */
+// apps/api/docs/file-import-formats.md, "Statement file formats": the date is read as written, its time zone dropped.
 function dateOf(container: Element | null): string | null {
 	const value =
 		text(child(container, 'Dt'))?.replace(DATE_ZONE, '') ?? text(child(container, 'DtTm'))?.slice(0, 10) ?? null;

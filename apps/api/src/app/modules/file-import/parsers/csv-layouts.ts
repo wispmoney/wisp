@@ -1195,7 +1195,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 	{
 		id: 'unicredit-it-two-line-header',
 		bank: 'UniCredit',
-		// UniCredit: the account line and a header split over two lines are skipped.
+		// UniCredit: the export starts with an account line, then a header split over two lines.
 		recognize: {columnCount: 5},
 		skipBefore: 3,
 		delimiter: ';',
@@ -1496,7 +1496,7 @@ export const CSV_LAYOUTS: readonly CsvLayout[] = [
 		valueDate: 2,
 		amount: {kind: 'signed', column: 3},
 		// BNP Paribas Fortis: Tegenpartij holds the other party's IBAN on a transfer and the payment's kind on a card
-		// payment: not read.
+		// payment.
 		counterpartyName: 8,
 		description: [9, 10],
 	},

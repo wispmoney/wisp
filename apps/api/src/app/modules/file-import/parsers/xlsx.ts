@@ -89,7 +89,8 @@ function cellValue(cell: Element, sharedStrings: readonly string[]): XlsxCell | 
 	}
 	if (type === 'str') return {type: 'string', value};
 	if (type === 'n') return {type: 'number', value};
-	// XLSX: boolean, error and ISO date cells never appear in a statement export.
+	// apps/api/docs/file-import-formats.md, "Statement file formats": a workbook cell that is neither text nor a number
+	// refuses the file.
 	throw new ParseRefusal('parse_failed');
 }
 

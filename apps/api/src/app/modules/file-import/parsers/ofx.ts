@@ -13,11 +13,8 @@ const OFX_PROLOGUE = /^(?:OFXHEADER\s*:|(?:<\?xml\b[^>]*\?>\s*)?<\?OFX\b|<OFX\s*
 /** OFX: a download can keep HTTP-style header lines above the OFX header (`Content-Type: application/x-ofx`). */
 const DOWNLOAD_HEADER_LINES = /^(?:\s*(?!OFXHEADER\s*:)[A-Za-z][A-Za-z0-9-]*:[^\r\n]*\r?\n){1,5}/i;
 const MAX_DEPTH = 256;
-/**
- * OFX: only a document type definition tells an aggregate from an SGML leaf left empty, so the aggregates the reader
- * walks must be closed by their own end tag; any other element an ancestor's end tag closes was a leaf.
- */
-const READ_AGGREGATES = new Set([
+/** OFX: only a document type definition tells an aggregate from an SGML leaf left empty. */
+const AGGREGATES_CLOSED_BY_OWN_END_TAG = new Set([
 	'BANKMSGSRSV1',
 	'STMTTRNRS',
 	'STMTRS',
@@ -63,8 +60,7 @@ export function parseOfx(bytes: Uint8Array): NormalizedStatement[] {
 
 /**
  * OFX: 2.x files declare UTF-8, which ASCII is part of, and some exports declare another charset and write UTF-8. A 1.x
- * header declares `CHARSET:1252` or `CHARSET:8859-1` (both Windows-1252, which the latter is a subset of); a file that
- * declares neither must be UTF-8.
+ * header may declare `CHARSET:1252` or `CHARSET:8859-1` (both Windows-1252, which the latter is a subset of).
  */
 function decode(bytes: Uint8Array): string {
 	try {
@@ -83,11 +79,11 @@ function decode(bytes: Uint8Array): string {
 
 /**
  * OFX: text right after an element's tag makes it a leaf, which the next tag ends whether or not it is an end tag
- * (SGML leaves have none). An end tag closes the element it names and every element opened after it. One of those that
- * holds no text was an SGML leaf left empty (aggregates always have an end tag), so the elements read into it belong to
- * its parent, after it. Some banks leave out `</BANKTRANLIST>`: the end of its statement closes it, and what follows
- * its transactions (such as `LEDGERBAL`) belongs to the statement.
+ * (SGML leaves have none). An end tag closes the element it names and every element opened after it; aggregates
+ * always have an end tag.
  */
+// apps/api/docs/file-import-formats.md, "Statement file formats": the statement's end tag closes an unclosed
+// `BANKTRANLIST`.
 function parseOfxTree(text: string): OfxElement {
 	const start = /<OFX\s*>/i.exec(text);
 	if (!start) throw new ParseRefusal('unsupported_format');
@@ -136,7 +132,7 @@ function parseOfxTree(text: string): OfxElement {
 					parent.splice(parent.indexOf(element) + 1, 0, ...after);
 					continue;
 				}
-				if (READ_AGGREGATES.has(element.name)) throw new ParseRefusal('parse_failed');
+				if (AGGREGATES_CLOSED_BY_OWN_END_TAG.has(element.name)) throw new ParseRefusal('parse_failed');
 				parent.splice(parent.indexOf(element) + 1, 0, ...element.children.splice(0));
 			}
 			open.length = position;

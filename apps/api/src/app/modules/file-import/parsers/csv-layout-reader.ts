@@ -82,12 +82,15 @@ const SWAPPED_DATE_FORMATS: Partial<Record<CsvDateFormat, CsvDateFormat>> = {
 	'MM/DD/YY': 'DD/MM/YY',
 };
 const EARLIEST_PLAUSIBLE_DATE = '1990-01-01';
+/** XLSX: a number cell holds a binary float written out in full, such as `195.49999999999997`. */
+const WORKBOOK_NUMBER_DECIMALS = 8;
 const STYLED_AMOUNT =
 	/^(?<open>\()?\s*(?<lead>[+-])?\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<sign>[+-])?\s*(?<number>\d[\d.,'\s]*?)\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<trail>-)?\s*(?<close>\))?$/u;
 /** IBAN: statements print one above the table grouped in blocks of four, or compact. */
 const IBAN_IN_TEXT = /\b[A-Z]{2}\d{2}(?:(?: [A-Z0-9]{4}){2,7}(?: [A-Z0-9]{1,4})?|[A-Z0-9]{11,30})\b/g;
 
-/** Triodos Bank: a counterparty cell holds a BIC (8 or 11 characters), a space and an IBAN written compact. */
+// apps/api/docs/file-import-formats.md, "Statement file formats": a counterparty cell holding a BIC, a space and an
+// IBAN is read as that IBAN.
 const BIC_AND_IBAN = /^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\s+([A-Z]{2}\d{2}[A-Z0-9]{11,30})$/;
 
 class RowProblem extends Error {}
@@ -685,8 +688,7 @@ function parseAmount(cell: TableCell, layout: CsvLayout, signed: boolean): Decim
 	if (cell.number) {
 		const number = Number(text);
 		if (!Number.isFinite(number) || Math.abs(number) >= 1e15 || (!signed && number < 0)) throw new RowProblem();
-		// XLSX: numbers are binary floats; eight decimals undo the rounding noise.
-		const amount = parseDecimal(number.toFixed(8).replace(/\.?0+$/, ''), '.');
+		const amount = parseDecimal(number.toFixed(WORKBOOK_NUMBER_DECIMALS).replace(/\.?0+$/, ''), '.');
 		if (!amount) throw new RowProblem();
 		return amount;
 	}

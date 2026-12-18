@@ -35,8 +35,8 @@ const NOT_PROVIDED = 'NOTPROVIDED';
 
 /**
  * ABN AMRO: writes the counterparty into the description of its MT940 and TXT exports, in one of two shapes:
- * `/TRTP/…/IBAN/…/NAME/…/REMI/…/EREF/…` (split on the known keys only, since a value may hold `/`), or
- * `SEPA …  IBAN: …  Naam: …  Omschrijving: …` (labels in any case, values with runs of spaces collapsed). Any other
+ * `/TRTP/…/IBAN/…/NAME/…/REMI/…/EREF/…`, whose values may hold `/`, or
+ * `SEPA …  IBAN: …  Naam: …  Omschrijving: …`, with labels in any case and values padded with runs of spaces. Other
  * text (card payments, bank fees) names no counterparty.
  */
 export function abnAmroDescriptionFields(text: string): DescriptionFields {
@@ -67,7 +67,6 @@ export function splitOnKeys(text: string, keys: RegExp, clean: (value: string) =
 	const values = new Map<string, string>();
 	for (const [index, match] of matches.entries()) {
 		const key = match[1].toUpperCase();
-		// ABN AMRO: the slash that closes a value opens the next key.
 		const end = matches[index + 1]?.index ?? text.length;
 		if (!values.has(key)) values.set(key, clean(text.slice(match.index + match[0].length, end)));
 	}

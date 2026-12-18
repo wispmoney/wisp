@@ -109,7 +109,7 @@ function headerNamesDate(
 	return Array.from({length: columnCount}, (_, column) => column).some((column) => {
 		const filled = rows.map((row) => (row[column] ?? '').trim()).filter((cell) => cell !== '');
 		const dates = filled.filter((cell) => DATE_SHAPE.test(cell) || (workbook && SERIAL_DATE.test(cell))).length;
-		// CSV: pending rows may say `offen` or `Ej bokfört` where the others have a date.
+		// comdirect: a payment not booked yet is dated "offen".
 		return dates > 0 && dates * 2 >= filled.length && namesDate(header[column] ?? '');
 	});
 }

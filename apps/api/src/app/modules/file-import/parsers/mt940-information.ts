@@ -63,19 +63,17 @@ const PARTY_KEYWORDS = {
 const NOT_PROVIDED = 'NOTPROVIDED';
 
 /**
- * MT940: the counterparty and text of an `:86:` field (its lines, the first without the tag) in one of the three
- * published layouts banks use:
+ * MT940: an `:86:` field (its lines, the first without the tag) follows one of three published layouts banks use:
  *
  * - German `?nn` subfields (DK): posting text in `?00`, purpose in `?20` to `?29` and `?60` to `?63` with SEPA
- *   keywords such as `EREF+` and `SVWZ+`, the account in `?31` and the name in `?32` and `?33`. Lines are joined as
- *   written, and a subfield continues the one before it without a space only when that one is full.
+ *   keywords such as `EREF+` and `SVWZ+`, the account in `?31` and the name in `?32` and `?33`.
  * - SWIFT-style codes (`/EREF/`, `/CNTP/account/BIC/name/city/`, `/BENM//NAME/`, `/ORDP//NAME/`, `/REMI/`, and
- *   `/ORDP/name?city` on a credit or `/BENM/name?account` on a debit, `?` standing for a line break), the first
- *   code's slash sometimes left out: the field is written continuously, so lines are joined without a space. The
- *   description is the values without their codes.
- * - Free text: lines joined with a space. A first line that leads with an account names the counterparty, and so do
- *   the Polish keywords (`PARTY_KEYWORDS`); other free text names none, since banks' narrative takes any shape.
+ *   `/ORDP/name?city` on a credit or `/BENM/name?account` on a debit, `?` standing for a line break), written
+ *   continuously, the first code's slash sometimes left out.
+ * - Free text, in any shape; Polish banks name the other party by keywords (`PARTY_KEYWORDS`).
  */
+// apps/api/docs/file-import-formats.md, "Statement file formats": free text names the counterparty only by a leading
+// IBAN or a Polish keyword.
 export function informationFields(lines: readonly string[], credit: boolean): InformationFields {
 	const joined = lines.join('');
 	const separator = GERMAN_LAYOUT.exec(joined)?.[1];
