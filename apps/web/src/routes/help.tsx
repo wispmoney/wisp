@@ -18,7 +18,6 @@ type Answer = {
   link: {label: string} & Pick<LinkProps, 'to' | 'search'>;
 };
 
-/** The name of a button, tab or screen, in bold so an instruction reads clearly around it. */
 function Name({children}: {children: string}) {
   return <strong className='font-medium text-foreground'>{children}</strong>;
 }
@@ -136,7 +135,6 @@ const ANSWERS: Answer[] = [
   },
 ];
 
-/** Short answers that each link to the screen where the owner does it, open logged in or out. */
 export const Route = createFileRoute('/help')({
   component: Help,
   head: pageHead('Help'),

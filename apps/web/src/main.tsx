@@ -48,9 +48,7 @@ window.addEventListener('pagehide', (event) => {
 window.addEventListener('pageshow', (event) => {
   if (!event.persisted) return;
   if (keepRestoredPageForLogout()) {
-    void completePendingLogout().catch(() => {
-      /* Retried on reconnect or the next request, as after any unconfirmed logout. */
-    });
+    void completePendingLogout().catch(() => {});
     return;
   }
   document.documentElement.style.visibility = 'hidden';
@@ -69,7 +67,7 @@ const root = ReactDOM.createRoot(rootElement, {
 });
 
 // Logout is coordinated across tabs with Web Locks, which browsers expose only on HTTPS and
-// localhost. Without them a signed-out session could be trusted again, so the app does not start.
+// localhost.
 if (!('locks' in navigator)) {
   root.render(
     <ThemeProvider storageKey='vite-ui-theme'>
@@ -87,9 +85,6 @@ if (!('locks' in navigator)) {
       <App />
     </PersistQueryClientProvider>
   );
-  // Each route's component is a separate chunk. Loading the first page's chunks before rendering
-  // lets the page subscribe to the opening requests (useAppOpenBankRefresh) while they are in
-  // flight, instead of mounting after they finish and fetching again.
   const [initialRoutes] = router.getMatchedRoutes(router.state.location.pathname);
   const loadInitialPage = () =>
     Promise.all([
@@ -98,15 +93,10 @@ if (!('locks' in navigator)) {
     ]).catch(() => {
       /* The router loads the chunk again, and reloads the page if it is gone. */
     });
-  // Without a saved account this browser is often signed out (new, or its data was cleared), so the
-  // session check comes first. When Wisp answers that there is no session, it renders at once and
-  // the router shows login. Otherwise the early result is dropped and the start continues as with a
-  // saved account: App checks the session itself once the page's code has loaded.
   const loadInitialPageForSession = async () => {
     queryClient.removeQueries({queryKey: CURRENT_ACCOUNT_KEY, exact: true});
     await loadInitialPage();
   };
-  // Offline, the check would wait for a connection; App shows that Wisp cannot be reached instead.
   const ready =
     hasSavedAccount() || !onlineManager.isOnline()
       ? loadInitialPage()

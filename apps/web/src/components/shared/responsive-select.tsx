@@ -22,23 +22,16 @@ type ResponsiveSelectProps = Omit<
   ComponentProps<typeof SelectTrigger>,
   'value' | 'onChange' | 'children'
 > & {
-  /** The sheet's title, the field's own label. */
   title: string;
-  /** What is being chosen, read by assistive technology only. */
   description: string;
   value: string;
-  /** What the field shows instead of the chosen option's label. */
   shown?: string;
-  /** While a choice saves, the field reads "Saving…" and stays shut. */
   saving?: boolean;
-  /** `text` reads as the action at the end of a group's heading line. */
   variant?: 'outline' | 'text';
-  /** `startsGroup` draws the desktop list's line above the option. */
   options: readonly {value: string; label: string; startsGroup?: boolean}[];
   onValueChange: (value: string) => void;
 };
 
-/** A short pick-one list in a form: the app's select on desktop, a sheet on phones. Other props go to the field. */
 export function ResponsiveSelect({
   title,
   description,

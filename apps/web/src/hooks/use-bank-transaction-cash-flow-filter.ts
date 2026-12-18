@@ -9,10 +9,6 @@ import {
 
 import {useBankTransactionArrayFilter} from './use-bank-transaction-array-filter';
 
-/**
- * The cash flow filter's values and how one is switched: Currency exchange and Own transfer narrow Internal
- * movements, so both together are the parent and the parent alone is both.
- */
 export function useBankTransactionCashFlowFilter(filters: BankTransactionFilterParams) {
   const {selectedValues, setSelectedValues} = useBankTransactionArrayFilter(filters, 'cashFlows');
   const internalKinds = selectedValues.includes('INTERNAL')

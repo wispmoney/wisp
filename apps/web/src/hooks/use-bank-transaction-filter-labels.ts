@@ -22,7 +22,6 @@ import {useReportingCurrency} from '@/features/reporting-currency/api/use-report
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
 
-/** A filter in force: `label` is short enough for a chip ("Groceries +2"), `full` names every value. */
 export type FilterLabel = {key: BankTransactionFilterKey; label: string; full: string};
 
 const one = (key: BankTransactionFilterKey, label: string): FilterLabel => ({
@@ -31,7 +30,6 @@ const one = (key: BankTransactionFilterKey, label: string): FilterLabel => ({
   full: label,
 });
 
-/** The first value and how many more. A value that can't be named (deleted since the link was made) leaves a count. */
 function several(
   key: BankTransactionFilterKey,
   names: string[],
@@ -58,7 +56,6 @@ export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']
     : `${day(range.from)} – ${day(range.to)}`;
 }
 
-/** `today` is the page's `useLocalDate()` day, so preset names follow it past midnight. */
 export function useBankTransactionFilterLabels(
   filters: BankTransactionFilterParams,
   today: string,
@@ -121,7 +118,6 @@ export function useBankTransactionFilterLabels(
     chips.push(
       one(
         'baseAmount',
-        // Only links from a total set it: to list the rows the total leaves out, or exactly the ones it adds up.
         filters.baseAmount === 'MISSING'
           ? `Not in ${currency} totals`
           : `Included in ${currency} totals`,
@@ -136,7 +132,6 @@ export function useBankTransactionFilterLabels(
     );
   if (filters.recurringSeriesKey) chips.push(one('recurringSeriesKey', 'One recurring payment'));
   if (filters.merchantGroup) chips.push(one('merchantGroup', merchantName ?? 'One merchant'));
-  // An older link holds the payer's merchant key, which starts with its direction.
   if (filters.incomeSource)
     chips.push(one('incomeSource', filters.incomeSource.replace(/^INCOME:/, '')));
   if (filters.tagIds?.length)

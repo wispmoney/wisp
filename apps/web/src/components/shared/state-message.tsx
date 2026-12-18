@@ -13,9 +13,7 @@ type StateMessageProps = {
   title: string;
   description: React.ReactNode;
   detail?: React.ReactNode;
-  /** The title's heading level; a page's only state is its `h1`. */
   titleAs?: 'h1' | 'h2' | 'h3';
-  /** Shown under the state, as a hint of what the page will hold. */
   preview?: React.ReactNode;
   className?: string;
   children?: React.ReactNode;
@@ -117,9 +115,7 @@ export function LoadErrorState({
         detail={
           failure.code ? (
             <>
-              {failure.code} ·{' '}
-              {/* Each failure brings a new error, also from a refetch or a new request the state stays mounted for. */}
-              <FailedAt key={failureKey(error)} />
+              {failure.code} · <FailedAt key={failureKey(error)} />
             </>
           ) : undefined
         }

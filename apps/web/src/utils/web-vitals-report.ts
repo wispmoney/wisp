@@ -1,10 +1,6 @@
 import type {WebVitalMetric, WebVitalSample, WebVitalsReport} from '@wisp/contracts';
 import {type Metric, onCLS, onINP, onLCP, onTTFB} from 'web-vitals';
 
-/**
- * Collects this page load's Core Web Vitals and hands them to `send` as one report each time the page is hidden, which
- * is when the library settles CLS, INP and LCP. A page shown again from the back-forward cache reports anew.
- */
 export function reportWebVitals(route: string, send: (report: WebVitalsReport) => void) {
   const latest = new Map<WebVitalMetric, number>();
   const keep = ({name, value}: Metric) => latest.set(name as WebVitalMetric, value);

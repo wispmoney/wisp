@@ -39,7 +39,6 @@ function useSidebar() {
   return context;
 }
 
-/** Below this width the page needs the room, so the sidebar shows only its icons. */
 const SIDEBAR_WIDE_QUERY = '(min-width: 1024px)';
 
 const subscribeWide = (onChange: () => void) => {
@@ -49,7 +48,6 @@ const subscribeWide = (onChange: () => void) => {
 };
 const isWide = () => matchMedia(SIDEBAR_WIDE_QUERY).matches;
 
-/** Whether this device last left the sidebar collapsed. Storage can be unavailable, so it falls back to open. */
 function readOpen() {
   try {
     return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'true';
@@ -133,7 +131,6 @@ const Sidebar = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
         data-state={state}
         data-collapsible={state === 'collapsed' ? 'icon' : ''}
       >
-        {/* Holds the sidebar's width in the page's flow, under the fixed sidebar. */}
         <div className='relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-out group-data-[collapsible=icon]:w-(--sidebar-width-icon) motion-reduce:transition-none' />
         <div
           className={cn(
@@ -152,7 +149,6 @@ const Sidebar = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
 );
 Sidebar.displayName = 'Sidebar';
 
-/** Collapses the open sidebar, at the right of its header row. */
 const SidebarTrigger = React.forwardRef<
   React.ElementRef<typeof Button>,
   React.ComponentProps<typeof Button>
@@ -181,10 +177,6 @@ const SidebarTrigger = React.forwardRef<
 });
 SidebarTrigger.displayName = 'SidebarTrigger';
 
-/**
- * Collapsed, the header's mark is what expands the sidebar: it shows its children, and the expand icon in their place
- * while hovered or focused.
- */
 function SidebarExpand({children}: {children: React.ReactNode}) {
   const {toggleSidebar} = useSidebar();
   return (
@@ -207,7 +199,6 @@ function SidebarExpand({children}: {children: React.ReactNode}) {
   );
 }
 
-/** A labelled button in the sidebar's header, its icon in line with the items' icons, open or collapsed. */
 const SidebarAction = React.forwardRef<
   React.ElementRef<typeof Button>,
   React.ComponentProps<typeof Button>
@@ -225,12 +216,9 @@ const SidebarAction = React.forwardRef<
 SidebarAction.displayName = 'SidebarAction';
 
 // `--color-background` is overridden rather than `--background`: custom properties resolve where they are declared
-// (`:root`), so only the Tailwind colour name reaches the utilities inside the card.
-// Phones have no card: below md it is the frame between the top of the screen and the tab bar, whose 3.5rem row,
-// 1px border and safe area it leaves free. `top` and `bottom` stay put while the page scrolls between them.
-// The viewport is relative so what is placed in it moves with the page. Radix wraps the page in a display:table div
-// that grows to its widest line; `block` keeps it at the card's width. On phones overscroll reaches the document,
-// which a browser's pull-to-refresh needs.
+// (`:root`), so only the Tailwind colour name reaches the utilities inside the card. Radix wraps the page in a
+// display:table div that grows to its widest line; `block` keeps it at the card's width. On phones overscroll
+// reaches the document, which a browser's pull-to-refresh needs.
 const SidebarInset = React.forwardRef<
   HTMLElement,
   React.ComponentProps<'main'> & {top?: React.ReactNode; bottom?: React.ReactNode}
@@ -256,7 +244,6 @@ const SidebarInset = React.forwardRef<
           'data-page-scroller': '',
           className: 'relative overscroll-contain max-md:overscroll-auto',
         }}
-        // Above the page's sticky bars, so they never cover the bar or its thumb.
         scrollbarProps={{
           className: 'z-30',
           style: {
@@ -272,10 +259,6 @@ const SidebarInset = React.forwardRef<
 });
 SidebarInset.displayName = 'SidebarInset';
 
-/**
- * Collapsed, the controls sit in a 36px column with 10px either side, each icon where it is open. A touch screen's
- * 44px targets take 6px of that margin, so their icons stay where they are open.
- */
 const COARSE_ICON_INSET = 'pointer-coarse:group-data-[collapsible=icon]:px-1.5';
 
 const SidebarHeader = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
@@ -357,9 +340,7 @@ const SidebarMenuButton = React.forwardRef<
   React.ComponentProps<'button'> & {
     asChild?: boolean;
     isActive?: boolean;
-    /** On a muted panel beside white content, light lifts the active item onto the content's white. */
     lifted?: boolean;
-    /** Ends something, such as Log out. */
     destructive?: boolean;
     tooltip?: string;
   }
@@ -403,13 +384,11 @@ const SidebarMenuButton = React.forwardRef<
 );
 SidebarMenuButton.displayName = 'SidebarMenuButton';
 
-/** Names a sidebar control beside it while the sidebar is collapsed to icons. */
 function SidebarTooltip({label, children}: {label: string; children: React.ReactElement}) {
   const {state} = useSidebar();
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      {/* Out of the sidebar's z-10 layer, so it shows over the content card's sticky bars. */}
       <TooltipPortal>
         <TooltipContent side='right' align='center' hidden={state !== 'collapsed'}>
           {label}

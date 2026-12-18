@@ -43,11 +43,6 @@ export const Route = createRootRouteWithContext<{
   },
 });
 
-/**
- * Links that open a merchant (`?merchants=open`, `?merchant=`) or a recurring series (`?recurring=open`, `?series=`)
- * over any page land on Insights or Recurring, with that merchant or series open. A month opened over Home or
- * Insights (`?month=YYYY-MM`) lands on Insights for that month.
- */
 function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
   const {recurring, series, merchants, merchant, month} = search as Record<string, unknown>;
   const page = pathname.replace(/\/$/, '');
@@ -105,11 +100,9 @@ function Root() {
         <AppSidebar />
         <PhoneFrameProvider>
           <SidebarInset top={<AppPhoneHeader />} bottom={<AppPhoneFooter />}>
-            {/* Desktop has no header, so the offline label sits above the column's top-right corner. */}
             <div className='absolute top-2 right-4 z-10 max-md:hidden'>
               <OfflineStatus />
             </div>
-            {/* Relative for the overlay that files dragged over any page show. */}
             <div data-testid='page-content' className='relative min-w-0'>
               <AddDataDrop />
               <Outlet />
