@@ -161,6 +161,7 @@ describe('BankingAuthorizationStateService', () => {
 				'banking:authorization:state-two',
 			]);
 			expect(redis.del).toHaveBeenNthCalledWith(2, ['banking:authorization-index:account:account-id']);
+			expect(redis.del).toHaveBeenCalledTimes(2);
 		});
 
 		it('wraps Redis failures into the typed storage error', async () => {
@@ -197,6 +198,7 @@ describe('BankingAuthorizationStateService', () => {
 				'banking:authorization-index:connection:connection-one',
 				'banking:authorization-index:connection:connection-two',
 			]);
+			expect(redis.del).toHaveBeenCalledTimes(2);
 		});
 
 		it('converts Redis failures into a typed storage error', async () => {
