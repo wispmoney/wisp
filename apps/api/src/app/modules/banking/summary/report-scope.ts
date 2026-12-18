@@ -164,6 +164,8 @@ export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string)
 	};
 }
 
+const BEFORE_EVERY_DATE = '';
+
 export function commonDayReport(
 	accounts: readonly AccountCoverage[],
 	asOf: string,
@@ -197,7 +199,7 @@ export function commonDayReport(
 	const completeDays = lastCoveredDay ? withoutGaps([{from: anyCovered[0].from, to: lastCoveredDay}], gaps) : [];
 
 	const count = ({start, end}: ReportPeriod) => {
-		const from = start ?? '';
+		const from = start ?? BEFORE_EVERY_DATE;
 		const through = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
 		if (!lastCoveredDay || through < from)
 			return {through: null, covered: false, comparableDays: completeDays, missingDays: []};

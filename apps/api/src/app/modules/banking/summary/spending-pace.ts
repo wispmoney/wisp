@@ -91,7 +91,7 @@ export function buildHomePace({
 						daily: spending.get(earlier) ?? new Map(),
 					})),
 	});
-	const usualTotals = months.map((earlier) =>
+	const wholeMonthTotals = months.map((earlier) =>
 		[...(spending.get(earlier)?.values() ?? [])].reduce((sum, cents) => sum + cents, 0n),
 	);
 	const uncovered = uncoveredDays(
@@ -107,7 +107,7 @@ export function buildHomePace({
 			months: [...months],
 			daily: pace.baseline,
 			byLastCoveredDay: throughDay === 0 ? formatCents(0n) : pace.baseline[throughDay - 1].average,
-			month: formatCents(averageCents(usualTotals)),
+			month: formatCents(averageCents(wholeMonthTotals)),
 		},
 	};
 }

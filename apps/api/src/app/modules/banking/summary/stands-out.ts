@@ -61,17 +61,19 @@ export function findCategoriesStandingOut({
 	const usualMonthly = averageCents(
 		months.map((earlier) => sum(spending.filter((row) => row.month === earlier).map(({cents}) => cents))),
 	);
-	const byCategory = new Map<BankTransactionCategoryFilterValue, CategoryDaySpending[]>();
+	const notRecurringByCategory = new Map<BankTransactionCategoryFilterValue, CategoryDaySpending[]>();
 	for (const row of spending) {
 		if (row.recurring) continue;
-		const rows = byCategory.get(row.category);
+		const rows = notRecurringByCategory.get(row.category);
 		if (rows) rows.push(row);
-		else byCategory.set(row.category, [row]);
+		else notRecurringByCategory.set(row.category, [row]);
 	}
-	const unplaced = byCategory.get(BANK_TRANSACTION_UNCATEGORIZED) ?? [];
+	const uncategorized = notRecurringByCategory.get(BANK_TRANSACTION_UNCATEGORIZED) ?? [];
+	const withUncategorized = (rows: readonly CategoryDaySpending[], target: string, day: number) =>
+		spentBy(rows, target, day) + spentBy(uncategorized, target, day);
 
 	const found: Array<{item: CategoryStandsOut; gap: bigint}> = [];
-	for (const [category, rows] of byCategory) {
+	for (const [category, rows] of notRecurringByCategory) {
 		if (NO_CATEGORY.has(category)) continue;
 		const item = (kind: CategoryStandsOut['kind'], day: number): CategoryStandsOut => ({
 			kind,
@@ -82,27 +84,25 @@ export function findCategoriesStandingOut({
 		});
 
 		const spent = spentBy(rows, month, throughDay);
-		const atMost = months.map(
-			(earlier) => spentBy(rows, earlier, throughDay) + spentBy(unplaced, earlier, throughDay),
-		);
-		if (isAbove(spent, atMost, usualMonthly)) {
+		const earlierWithUncategorized = months.map((earlier) => withUncategorized(rows, earlier, throughDay));
+		if (isAbove(spent, earlierWithUncategorized, usualMonthly)) {
 			const usual = averageCents(months.map((earlier) => spentBy(rows, earlier, throughDay)));
 			found.push({item: item('CATEGORY_ABOVE', throughDay), gap: spent - usual});
 			continue;
 		}
 
-		const payers = new Set(
+		const usualPayers = new Set(
 			rows.filter((row) => months.includes(row.month)).map(({bankAccountId}) => bankAccountId),
 		);
-		const day = Math.min(
+		const dayEveryPayerReached = Math.min(
 			throughDay,
-			...[...payers].map((id) => coveredDaysFromMonthStart({month, calendar}, accounts.get(id) ?? [])),
+			...[...usualPayers].map((id) => coveredDaysFromMonthStart({month, calendar}, accounts.get(id) ?? [])),
 		);
-		if (day < BELOW_FROM_DAY) continue;
-		const earlier = months.map((compared) => spentBy(rows, compared, day));
-		const seen = spentBy(rows, month, day);
-		if (isBelow(seen + spentBy(unplaced, month, day), earlier, usualMonthly))
-			found.push({item: item('CATEGORY_BELOW', day), gap: averageCents(earlier) - seen});
+		if (dayEveryPayerReached < BELOW_FROM_DAY) continue;
+		const earlier = months.map((compared) => spentBy(rows, compared, dayEveryPayerReached));
+		const seen = spentBy(rows, month, dayEveryPayerReached);
+		if (isBelow(withUncategorized(rows, month, dayEveryPayerReached), earlier, usualMonthly))
+			found.push({item: item('CATEGORY_BELOW', dayEveryPayerReached), gap: averageCents(earlier) - seen});
 	}
 	return found
 		.sort((a, b) => {
