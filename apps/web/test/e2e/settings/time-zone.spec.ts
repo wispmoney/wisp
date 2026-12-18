@@ -1,10 +1,18 @@
 import type {Locator, Page} from '@playwright/test';
 
-import {expect, test} from '../../fixtures';
+import {
+  expect,
+  home,
+  profileSettings,
+  settingsDialog,
+  sidebar,
+  signupForm,
+  test,
+  verifyEmailForm,
+} from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, layoutShifts} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
-import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const timeZoneList = (page: Page) => page.getByRole('dialog', {name: 'Time zone'});
@@ -23,35 +31,32 @@ test.describe('Account Settings: Time zone', () => {
   test.describe('a new account', () => {
     test.use({timezoneId: 'Europe/Lisbon'});
 
-    test("starts in the browser's time zone", async ({
-      signupPage,
-      verifyEmailPage,
-      homePage,
-      accountSettingsPage,
-    }) => {
+    test("starts in the browser's time zone", async ({page}) => {
       await EmailUtils.clearEmails();
-      await signupPage.navigate();
-      const email = await signupPage.fillAndSubmitForm();
-      await verifyEmailPage.expectToBeOnPage();
-      await verifyEmailPage.inputCodeAndSubmit(await EmailUtils.getVerificationCode(email));
-      await homePage.expectToBeOnPage();
-      await homePage.expectUserLoggedIn();
-      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Lisbon');
+      await page.goto('/signup');
+      const email = await signupForm(page).signUp();
+      await expect(page).toHaveURL(/\/verify-email/);
+      await expect(verifyEmailForm(page).heading).toBeVisible();
+      await verifyEmailForm(page).enterCode(await EmailUtils.getVerificationCode(email));
+      await home(page).arrived();
+      await sidebar(page).settings.click();
+      await expect(page).toHaveURL(/\/settings\/profile$/);
+      await expect(profileSettings(page).email).toBeVisible();
+      await expect(profileSettings(page).timeZone).toHaveText('Europe/Lisbon');
     });
   });
 
   test.describe('changing it', () => {
-    test.beforeEach(async ({freshAccount, accountSettingsPage, homePage}) => {
-      await accountSettingsPage.navigate();
-      await expect(homePage.accountEmail).toHaveText(freshAccount.email);
+    test.beforeEach(async ({page, freshAccount}) => {
+      await page.goto('/settings/profile');
+      await expect(profileSettings(page).email).toContainText(freshAccount.email);
     });
 
     test('opens a list on the current zone, searches it, Escape clears the search and then leaves the zone as it was, and a chosen zone is saved and kept after reload', async ({
       page,
-      accountSettingsPage,
     }) => {
-      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
-      await accountSettingsPage.editTimeZoneButton.click();
+      await expect(profileSettings(page).timeZone).toHaveText('Europe/Amsterdam');
+      await profileSettings(page).timeZone.click();
       const list = timeZoneList(page);
       await expect(list).toContainText(
         'Reminders, alerts and the times in emails follow this time zone.',
@@ -59,11 +64,15 @@ test.describe('Account Settings: Time zone', () => {
       await expect(list).toBeFocused();
       await animationsSettled(list);
       expect((await list.boundingBox())!.width).toBeCloseTo(
-        (await accountSettingsPage.editTimeZoneButton.boundingBox())!.width,
+        (await profileSettings(page).timeZone.boundingBox())!.width,
         0,
       );
       await page.keyboard.press('Tab');
-      await expect(accountSettingsPage.timeZoneSearch).toBeFocused();
+      await expect(
+        page
+          .getByRole('dialog', {name: 'Time zone'})
+          .getByRole('searchbox', {name: 'Search time zones'}),
+      ).toBeFocused();
       const current = list.getByRole('button', {name: 'Europe/Amsterdam'});
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(current).toBeInViewport();
@@ -77,54 +86,64 @@ test.describe('Account Settings: Time zone', () => {
       await next.hover();
       await expect.poll(() => rowTint(next)).toBe('hover');
       expect(await rowTint(current)).toBe('selection');
-      await accountSettingsPage.timeZoneSearch.fill('no such place');
+      await page
+        .getByRole('dialog', {name: 'Time zone'})
+        .getByRole('searchbox', {name: 'Search time zones'})
+        .fill('no such place');
       await expect(list.getByText('No time zone called "no such place"')).toBeVisible();
 
-      await accountSettingsPage.timeZoneSearch.fill('new york');
+      await page
+        .getByRole('dialog', {name: 'Time zone'})
+        .getByRole('searchbox', {name: 'Search time zones'})
+        .fill('new york');
       await page.keyboard.press('Escape');
-      await expect(accountSettingsPage.timeZoneSearch).toHaveValue('');
+      await expect(
+        page
+          .getByRole('dialog', {name: 'Time zone'})
+          .getByRole('searchbox', {name: 'Search time zones'}),
+      ).toHaveValue('');
       await expect(list).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(list).toBeHidden();
-      await expect(settingsDialog(page)).toBeVisible();
-      await expect(accountSettingsPage.editTimeZoneButton).toBeFocused();
-      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
+      await expect(settingsDialog(page).root).toBeVisible();
+      await expect(profileSettings(page).timeZone).toBeFocused();
+      await expect(profileSettings(page).timeZone).toHaveText('Europe/Amsterdam');
 
-      await accountSettingsPage.chooseTimeZone('new york', 'America/New York');
+      await profileSettings(page).chooseTimeZone('new york', 'America/New York');
       await expect(list).toBeHidden();
-      await expect(accountSettingsPage.timeZone).toHaveText('America/New York');
+      await expect(profileSettings(page).timeZone).toHaveText('America/New York');
       expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
 
       await page.reload();
-      await expect(accountSettingsPage.timeZone).toHaveText('America/New York');
+      await expect(profileSettings(page).timeZone).toHaveText('America/New York');
     });
 
     test.describe('on a phone', () => {
       test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-      test('opens a sheet on the current zone without focusing the search', async ({
-        page,
-        accountSettingsPage,
-      }) => {
-        await accountSettingsPage.editTimeZoneButton.tap();
+      test('opens a sheet on the current zone without focusing the search', async ({page}) => {
+        await profileSettings(page).timeZone.tap();
 
         const list = timeZoneList(page);
         const current = list.getByRole('button', {name: 'Europe/Amsterdam'});
         await expect(current).toBeInViewport();
-        await expect(accountSettingsPage.timeZoneSearch).not.toBeFocused();
+        await expect(
+          page
+            .getByRole('dialog', {name: 'Time zone'})
+            .getByRole('searchbox', {name: 'Search time zones'}),
+        ).not.toBeFocused();
         await animationsSettled(list);
         expect(await readRows(current)).toMatchObject({height: 44, gap: 2});
 
         await list.getByRole('button', {name: 'Close'}).tap();
         await expect(list).toBeHidden();
-        await expect(settingsDialog(page)).toBeVisible();
-        await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
+        await expect(settingsDialog(page).root).toBeVisible();
+        await expect(profileSettings(page).timeZone).toHaveText('Europe/Amsterdam');
       });
     });
 
     test('a saving zone reads Saving… in its field without moving the row, keeps its list shut, and a failed save is reported once as a toast', async ({
       page,
-      accountSettingsPage,
     }) => {
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
@@ -134,20 +153,17 @@ test.describe('Account Settings: Time zone', () => {
         return route.fulfill({status: 500, json: {message: 'Internal server error'}});
       });
 
-      const row = settingsDialog(page).locator('#setting-time-zone');
+      const row = settingsDialog(page).root.locator('#setting-time-zone');
       const label = row.getByText('Time zone', {exact: true});
       const before = {row: await row.boundingBox(), label: await label.boundingBox()};
       try {
-        await accountSettingsPage.chooseTimeZone('helsinki', 'Europe/Helsinki');
+        await profileSettings(page).chooseTimeZone('helsinki', 'Europe/Helsinki');
         await expect(timeZoneList(page)).toBeHidden();
-        await expect(accountSettingsPage.editTimeZoneButton).toHaveText('Saving…');
+        await expect(profileSettings(page).timeZone).toHaveText('Saving…');
         expect(
           layoutShifts(before, {row: await row.boundingBox(), label: await label.boundingBox()}),
         ).toEqual([]);
-        await expect(accountSettingsPage.editTimeZoneButton).toHaveAttribute(
-          'aria-disabled',
-          'true',
-        );
+        await expect(profileSettings(page).timeZone).toHaveAttribute('aria-disabled', 'true');
       } finally {
         release();
       }
@@ -157,7 +173,7 @@ test.describe('Account Settings: Time zone', () => {
       expect(
         await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
       ).toBe(1);
-      await expect(accountSettingsPage.timeZone).toHaveText('Europe/Amsterdam');
+      await expect(profileSettings(page).timeZone).toHaveText('Europe/Amsterdam');
     });
   });
 });

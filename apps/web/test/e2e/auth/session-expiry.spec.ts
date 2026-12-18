@@ -1,7 +1,17 @@
 import type {Account, BankConnection} from '@wisp/contracts';
 
 import {UNVERIFIED_USER_AUTH_FILE, VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {API_URL, expect, test} from '../../fixtures';
+import {
+  API_URL,
+  accountDeletion,
+  expect,
+  loginForm,
+  profileSettings,
+  securitySettings,
+  sidebar,
+  test,
+  verifyEmailForm,
+} from '../../fixtures';
 import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -22,11 +32,7 @@ test.describe('auth errors during a session', () => {
     await (await connectionsResponse).finished();
   });
 
-  test('redirects to login when the session expires mid-session', async ({
-    page,
-    context,
-    loginPage,
-  }) => {
+  test('redirects to login when the session expires mid-session', async ({page, context}) => {
     await context.clearCookies();
     const searchResponse = page.waitForResponse(
       (response) =>
@@ -37,14 +43,13 @@ test.describe('auth errors during a session', () => {
     expect((await searchResponse).status()).toBe(401);
 
     await expect(page.getByText('Your session has expired')).toBeVisible();
-    await loginPage.expectToBeOnPage();
-    await expect(loginPage.emailInput).toBeVisible();
+    await expect(page).toHaveURL('/login');
+    await expect(loginForm(page).email).toBeVisible();
   });
 
   test('redirects to email verification when the API requires a verified email', async ({
     page,
     playwright,
-    verifyEmailPage,
   }) => {
     const unverified = await playwright.request.newContext({
       storageState: UNVERIFIED_USER_AUTH_FILE,
@@ -68,7 +73,7 @@ test.describe('auth errors during a session', () => {
     await expect(prompt).toBeVisible();
     expect(await countAfterToasts(page, prompt)).toBe(1);
     await expect(page).toHaveURL(/\/verify-email$/);
-    await expect(verifyEmailPage.pageTitle).toBeVisible();
+    await expect(verifyEmailForm(page).heading).toBeVisible();
     await unverified.dispose();
   });
 });
@@ -76,72 +81,67 @@ test.describe('auth errors during a session', () => {
 test('redirects to login when the session expires before an email change is sent', async ({
   page,
   freshAccount,
-  accountSettingsPage,
-  homePage,
-  loginPage,
 }) => {
   const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
-  await accountSettingsPage.navigate();
-  await expect(homePage.accountEmail).toHaveText(freshAccount.email);
+  await page.goto('/settings/profile');
+  await expect(profileSettings(page).email).toContainText(freshAccount.email);
   await (await connectionsResponse).finished();
 
-  await accountSettingsPage.changeEmailButton.click();
-  await accountSettingsPage.newEmailInput.fill('new-user@example.com');
-  await accountSettingsPage.emailChangePasswordInput.fill(freshAccount.password);
+  await profileSettings(page).changeEmail.click();
+  await profileSettings(page).newEmail.fill('new-user@example.com');
+  await profileSettings(page).currentPassword.fill(freshAccount.password);
   await page.context().clearCookies();
   const requestResponse = page.waitForResponse(`${API_URL}/auth/change-email/request`);
-  await accountSettingsPage.sendVerificationLinkButton.click();
+  await profileSettings(page).sendLink.click();
   expect((await requestResponse).status()).toBe(401);
 
   await expect(page.getByText('Your session has expired')).toBeVisible();
-  await loginPage.expectToBeOnPage();
+  await expect(page).toHaveURL('/login');
+  await expect(loginForm(page).email).toBeVisible();
 });
 
 test('redirects to login when the session expires before a password change is sent', async ({
   page,
   freshAccount,
-  securitySettingsPage,
-  loginPage,
 }) => {
   const initialResponses = [
     `${API_URL}/bank-connections`,
     `${API_URL}/auth/sessions`,
     `${API_URL}/accounts/me`,
   ].map((url) => page.waitForResponse(url));
-  await securitySettingsPage.navigate();
+  await page.goto('/settings/security');
   for (const response of initialResponses) await (await response).finished();
 
   await page.context().clearCookies();
   const changeResponse = page.waitForResponse(`${API_URL}/auth/change-password`);
-  await securitySettingsPage.changePassword(freshAccount.password, 'newSecurePassword123');
+  await securitySettings(page).changePasswordTo(freshAccount.password, 'newSecurePassword123');
   expect((await changeResponse).status()).toBe(401);
 
   await expect(page.getByText('Your session has expired')).toBeVisible();
-  await loginPage.expectToBeOnPage();
+  await expect(page).toHaveURL('/login');
+  await expect(loginForm(page).email).toBeVisible();
 });
 
 test('redirects to login when the session expires before an account deletion is sent', async ({
   page,
   freshAccount,
-  accountSettingsPage,
-  homePage,
-  loginPage,
 }) => {
   const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
-  await accountSettingsPage.navigateToYourData();
-  await expect(homePage.sidebar).toBeVisible();
+  await page.goto('/settings/data');
+  await expect(sidebar(page).navigation).toBeVisible();
   await (await connectionsResponse).finished();
 
-  await accountSettingsPage.deleteAccountButton.click();
-  await accountSettingsPage.deletePasswordInput.fill(freshAccount.password);
+  await accountDeletion(page).open.click();
+  await accountDeletion(page).password.fill(freshAccount.password);
   await page.context().clearCookies();
   const deleteResponse = page.waitForResponse(
     (response) =>
       response.request().method() === 'DELETE' && response.url() === `${API_URL}/accounts/me`,
   );
-  await accountSettingsPage.deleteConfirmButton.click();
+  await accountDeletion(page).confirm.click();
   expect((await deleteResponse).status()).toBe(401);
 
   await expect(page.getByText('Your session has expired')).toBeVisible();
-  await loginPage.expectToBeOnPage();
+  await expect(page).toHaveURL('/login');
+  await expect(loginForm(page).email).toBeVisible();
 });

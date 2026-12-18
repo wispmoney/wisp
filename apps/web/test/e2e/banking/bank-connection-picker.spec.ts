@@ -3,15 +3,14 @@ import type {BankConnection, BankConnectionAspsp} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {HOME_CONNECTION} from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
+import {addDataSheet, expect, sidebar, test} from '../../fixtures';
 import {
   fulfillJson,
+  mockApi,
   mockBankConnections,
-  mockJson,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
-import {addDataButton, openConnect} from '../../utils/bank-picker';
 import {
   boxOf,
   expectNoHorizontalOverflow,
@@ -103,7 +102,7 @@ async function mockPickerPage(
   }: {banks?: BankConnectionAspsp[]; connections?: BankConnection[]} = {},
 ) {
   await page.emulateMedia({reducedMotion: 'reduce'});
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({
@@ -113,30 +112,30 @@ async function mockPickerPage(
     }),
   );
   await mockBankConnections(page, connections);
-  await mockJson(page, '**/bank-connections/*/refresh', {});
-  await mockJson(page, '**/bank-connections/aspsps', banks);
-  await mockJson(page, '**/bank-connections/aspsps/logos/*/region-*', {
+  await mockApi(page, '**/bank-connections/*/refresh', {});
+  await mockApi(page, '**/bank-connections/aspsps', banks);
+  await mockApi(page, '**/bank-connections/aspsps/logos/*/region-*', {
     url: '/example-bank-light.svg',
   });
-  await mockJson(page, '**/bank-connections/aspsps/logos/DE/broken', {url: BROKEN_LOGO_URL});
-  await mockJson(page, '**/bank-connections/aspsps/logos/NL/example', {
+  await mockApi(page, '**/bank-connections/aspsps/logos/DE/broken', {url: BROKEN_LOGO_URL});
+  await mockApi(page, '**/bank-connections/aspsps/logos/NL/example', {
     url: '/example-bank-light.svg',
   });
   await page.route('**/example-bank-light.svg', (route) =>
     route.fulfill({status: 200, contentType: 'image/svg+xml', body: NARROW_LOGO}),
   );
-  await mockJson(page, '**/bank-transactions/balance-trend?**', {
+  await mockApi(page, '**/bank-transactions/balance-trend?**', {
     baseCurrency: 'EUR',
     interval: 'month',
     periods: [],
   });
-  await mockJson(page, '**/bank-connections/coverage?**', {
+  await mockApi(page, '**/bank-connections/coverage?**', {
     from: '2026-11-10',
     to: '2026-12-09',
     lastCoveredDay: null,
     accounts: [],
   });
-  await mockJson(page, '**/bank-connections/join-candidates', []);
+  await mockApi(page, '**/bank-connections/join-candidates', []);
   const authorizations: unknown[] = [];
   await page.route('**/bank-connections/authorize', async (route) => {
     authorizations.push(route.request().postDataJSON());
@@ -228,7 +227,7 @@ test.describe('Connect a bank', () => {
       let height!: number;
       try {
         await page.goto('/accounts');
-        picker = await openConnect(page);
+        picker = await addDataSheet(page).openConnect();
         await expect.poll(() => bankRequests).toBe(1);
         expect(await picker.getByRole('status').ariaSnapshot()).toBe('- status: Loading banks…');
         const skeleton = picker.getByTestId('bank-step-skeleton');
@@ -405,7 +404,7 @@ test.describe('Connect a bank', () => {
       test(`starts with ${name}`, async ({page}) => {
         await mockPickerPage(page, {connections});
         await page.goto('/accounts');
-        const picker = await openConnect(page);
+        const picker = await addDataSheet(page).openConnect();
         await expect(picker.getByTestId('bank-connection-country')).toHaveText(`${expected}Change`);
         await expect(picker.getByRole('searchbox')).toHaveAttribute('placeholder', placeholder);
       });
@@ -427,7 +426,7 @@ test.describe('Connect a bank', () => {
       });
       try {
         await page.goto('/accounts');
-        const picker = await openConnect(page);
+        const picker = await addDataSheet(page).openConnect();
         const country = picker.getByTestId('bank-connection-country');
         await expect(country).toHaveText('NetherlandsChange');
         const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
@@ -452,14 +451,14 @@ test.describe('Connect a bank', () => {
   }) => {
     const authorizations = await mockPickerPage(page);
     await page.goto('/accounts');
-    const trigger = addDataButton(page);
-    const picker = await openConnect(page);
+    const trigger = sidebar(page).addData;
+    const picker = await addDataSheet(page).openConnect();
     await picker.getByTestId('bank-connection-country').click();
     await picker.getByRole('button', {name: /^Finland/}).click();
     await picker.getByRole('button', {name: 'Demo Pankki', exact: true}).click();
     await expect(picker.getByRole('heading', {name: 'Connect Demo Pankki'})).toBeVisible();
 
-    await mockJson(page, '**/bank-connections', {message: 'Unavailable'}, 500);
+    await mockApi(page, '**/bank-connections', {message: 'Unavailable'}, 500);
     const refreshed = page.waitForResponse(
       (response) => response.url().endsWith('/bank-connections') && response.status() === 500,
     );
@@ -473,7 +472,7 @@ test.describe('Connect a bank', () => {
     await expect(picker).toBeHidden();
     await expect(trigger).toBeFocused();
 
-    await openConnect(page);
+    await addDataSheet(page).openConnect();
     expect(await picker.getByRole('heading').first().textContent()).toBe('Connect a bank');
     await expect(picker.getByTestId('bank-connection-country')).toHaveText('FinlandChange');
     expect(authorizations).toEqual([]);
@@ -487,7 +486,7 @@ test.describe('Connect a bank', () => {
       await fulfillJson(route, {retryAfterSeconds: 30}, 429);
     });
     await page.goto('/accounts');
-    const picker = await openConnect(page);
+    const picker = await addDataSheet(page).openConnect();
     const alert = picker.getByRole('alert');
     await expect(alert.getByRole('heading')).toHaveText("Couldn't load banks");
     await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
@@ -504,7 +503,7 @@ test.describe('Connect a bank', () => {
   test('counts one country in the singular', async ({page}) => {
     await mockPickerPage(page, {banks: [{name: 'Beispielbank', country: 'DE'}]});
     await page.goto('/accounts');
-    const picker = await openConnect(page);
+    const picker = await addDataSheet(page).openConnect();
     await picker.getByTestId('bank-connection-country').click();
     await expect(picker.getByRole('searchbox', {name: 'Search countries'})).toHaveAttribute(
       'placeholder',
@@ -515,7 +514,7 @@ test.describe('Connect a bank', () => {
   test('says so when the provider offers no banks', async ({page}) => {
     await mockPickerPage(page, {banks: []});
     await page.goto('/accounts');
-    const picker = await openConnect(page);
+    const picker = await addDataSheet(page).openConnect();
     await expect(picker.getByText('No banks are available to connect right now.')).toBeVisible();
     await expect(picker.getByRole('status')).toHaveCount(0);
   });
@@ -530,7 +529,7 @@ test.describe('Connect a bank', () => {
       test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
       await mockPickerPage(page, {banks: WORST_CASE_BANKS, connections: []});
       await page.goto('/accounts');
-      const picker = await openConnect(page);
+      const picker = await addDataSheet(page).openConnect();
       await expect(picker.getByTestId('bank-connection-country')).toHaveText('GermanyChange');
       const viewport = picker.locator('[data-radix-scroll-area-viewport]');
       const [list, sheet] = await Promise.all([boxOf(viewport), boxOf(picker)]);
@@ -574,7 +573,7 @@ test.describe('Connect a bank', () => {
       await page.route('**/assets/nl-*.svg', (route) => route.fulfill({status: 404, body: ''}));
       await page.goto('/accounts');
       await expectTheme(page, theme);
-      const picker = await openConnect(page);
+      const picker = await addDataSheet(page).openConnect();
       const country = picker.getByTestId('bank-connection-country');
       await expect(country).toHaveText('GermanyChange');
       const height = await sheetHeight(picker);

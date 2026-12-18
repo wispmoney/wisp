@@ -2,9 +2,9 @@ import type {Page, Request, Route} from '@playwright/test';
 import type {NotificationSettings} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
-import {API_URL, expect, test} from '../../fixtures';
-import {EMPTY_REVIEW_COUNTS, mockJson} from '../../utils/api-mocks';
-import {clickSwitchRowCorner, settingsDialog} from '../../utils/settings';
+import {API_URL, expect, settingsDialog, test} from '../../fixtures';
+import {EMPTY_REVIEW_COUNTS, mockApi} from '../../utils/api-mocks';
+import {clickSwitchRowCorner} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const PUBLIC_KEY =
@@ -188,7 +188,7 @@ test.describe('Notification settings', () => {
     page,
   }) => {
     await stubPush(page);
-    await mockJson(page, `${API_URL}/notifications`, settings());
+    await mockApi(page, `${API_URL}/notifications`, settings());
     const requests = await recordSubscriptionRequests(page);
 
     await page.goto('/settings/notifications');
@@ -213,7 +213,7 @@ test.describe('Notification settings', () => {
     page,
   }) => {
     await stubPush(page, {permission: 'granted'});
-    await mockJson(page, `${API_URL}/notifications`, settings());
+    await mockApi(page, `${API_URL}/notifications`, settings());
     const requests = await recordSubscriptionRequests(page);
     const put = {method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}};
 
@@ -289,7 +289,7 @@ test.describe('Notification settings', () => {
     page,
   }) => {
     await stubPush(page, {permission: 'granted', holdSubscribe: true});
-    await mockJson(
+    await mockApi(
       page,
       `${API_URL}/notifications`,
       settings({preferences: {bankConnections: false}}),
@@ -305,7 +305,7 @@ test.describe('Notification settings', () => {
     await deviceSwitch(page).click();
     await expect.poll(async () => (await pushState(page)).held).toBe(1);
     await page.keyboard.press('Escape');
-    await expect(settingsDialog(page)).toBeHidden();
+    await expect(settingsDialog(page).root).toBeHidden();
     await page.evaluate(() => (window as unknown as {__release: () => void}).__release());
     await expect.poll(() => saves).toEqual([{bankConnections: true}]);
   });
@@ -314,7 +314,7 @@ test.describe('Notification settings', () => {
     page,
   }) => {
     await stubPush(page, {permission: 'granted', subscribeRefusals: 1});
-    await mockJson(page, `${API_URL}/notifications`, settings());
+    await mockApi(page, `${API_URL}/notifications`, settings());
     const requests = await recordSubscriptionRequests(page);
     const toasts = await recordToasts(page);
 
@@ -347,7 +347,7 @@ test.describe('Notification settings', () => {
       page,
     }) => {
       await stubPush(page, {permission: 'granted'});
-      await mockJson(page, `${API_URL}/notifications`, settings());
+      await mockApi(page, `${API_URL}/notifications`, settings());
       const requests = await recordSubscriptionRequests(page);
       const toasts = await recordToasts(page);
       let failed = false;
@@ -384,7 +384,7 @@ test.describe('Notification settings', () => {
     context,
   }) => {
     await stubPush(page, {permission: 'granted', holdSubscribe: true});
-    await mockJson(page, `${API_URL}/notifications`, settings());
+    await mockApi(page, `${API_URL}/notifications`, settings());
     const requests = await recordSubscriptionRequests(page);
     const toasts = await recordToasts(page);
 
@@ -436,7 +436,7 @@ test.describe('Notification settings', () => {
         await page.goto('/settings/notifications');
         await expect.poll(() => held.length).toBe(1);
         await expect(
-          settingsDialog(page).getByRole('heading', {name: 'Notifications', exact: true}),
+          settingsDialog(page).root.getByRole('heading', {name: 'Notifications', exact: true}),
         ).toBeVisible();
         await page.evaluate((hold) => {
           (window as unknown as {__push: PushStub}).__push[hold] = true;
@@ -467,7 +467,7 @@ test.describe('Notification settings', () => {
 
   test('says how to unblock notifications when permission is refused', async ({page}) => {
     await stubPush(page, {answer: 'denied'});
-    await mockJson(page, `${API_URL}/notifications`, settings());
+    await mockApi(page, `${API_URL}/notifications`, settings());
     const requests = await recordSubscriptionRequests(page);
 
     await page.goto('/settings/notifications');
@@ -495,17 +495,17 @@ test.describe('Notification settings', () => {
       page.getByRole('heading', {name: "Couldn't load notification settings"}),
     ).toBeVisible({timeout: 15000});
     fail = false;
-    await settingsDialog(page).getByRole('button', {name: 'Try again'}).click();
+    await settingsDialog(page).root.getByRole('button', {name: 'Try again'}).click();
     await expect(deviceSwitch(page)).toBeEnabled();
   });
 
   test("Appearance opens the browser's install prompt where it offers one", async ({page}) => {
     await stubPush(page);
-    await mockJson(page, `${API_URL}/notifications`, settings());
+    await mockApi(page, `${API_URL}/notifications`, settings());
     await offerInstall(page);
 
     await page.goto('/settings/appearance');
-    const install = settingsDialog(page).getByRole('button', {name: 'Install Wisp'});
+    const install = settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'});
     await install.click();
     await expect
       .poll(() =>
@@ -518,7 +518,7 @@ test.describe('Notification settings', () => {
 
   test('says when this server sends no notifications', async ({page}) => {
     await stubPush(page);
-    await mockJson(page, `${API_URL}/notifications`, settings({publicKey: null}));
+    await mockApi(page, `${API_URL}/notifications`, settings({publicKey: null}));
 
     await page.goto('/settings/notifications');
 
@@ -530,8 +530,8 @@ test.describe('Notification settings', () => {
     page,
   }) => {
     await stubPush(page);
-    await mockJson(page, '**/accounts/me', {...account, bankSyncEnabled: false});
-    await mockJson(page, `${API_URL}/notifications`, settings());
+    await mockApi(page, '**/accounts/me', {...account, bankSyncEnabled: false});
+    await mockApi(page, `${API_URL}/notifications`, settings());
 
     await page.goto('/settings/notifications');
 
@@ -565,7 +565,7 @@ test.describe('Notification settings', () => {
         page,
       }) => {
         await stubPush(page, {permission: 'granted'});
-        await mockJson(page, `${API_URL}/notifications`, settings());
+        await mockApi(page, `${API_URL}/notifications`, settings());
         const requests = await recordSubscriptionRequests(page);
 
         await page.goto('/settings/notifications');
@@ -577,8 +577,10 @@ test.describe('Notification settings', () => {
         expect(requests).toEqual([]);
 
         await page.goto('/settings/appearance');
-        const settingsRow = settingsDialog(page).getByRole('button', {name: 'Install Wisp'});
-        await expect(settingsDialog(page).getByRole('radiogroup', {name: 'Theme'})).toBeVisible();
+        const settingsRow = settingsDialog(page).root.getByRole('button', {name: 'Install Wisp'});
+        await expect(
+          settingsDialog(page).root.getByRole('radiogroup', {name: 'Theme'}),
+        ).toBeVisible();
         await expect(settingsRow).toHaveCount(install ? 1 : 0);
         if (install) {
           // Before iOS 16.4 only Safari adds to the Home Screen, so the steps say where to go.
@@ -601,7 +603,7 @@ test.describe('Notification settings', () => {
       page,
     }) => {
       await stubPush(page, {permission: 'granted'});
-      await mockJson(page, `${API_URL}/notifications`, settings());
+      await mockApi(page, `${API_URL}/notifications`, settings());
       const requests = await recordSubscriptionRequests(page);
 
       await page.goto('/settings/notifications');
@@ -619,8 +621,8 @@ test.describe('Notification settings', () => {
     page,
   }) => {
     await stubPush(page, {permission: 'granted', subscribed: true});
-    await mockJson(page, `${API_URL}/notifications`, settings());
-    await mockJson(page, '**/bank-transactions/review-counts', {
+    await mockApi(page, `${API_URL}/notifications`, settings());
+    await mockApi(page, '**/bank-transactions/review-counts', {
       ...EMPTY_REVIEW_COUNTS,
       needsReview: 2,
       categorizationFailed: 1,
@@ -665,7 +667,7 @@ test.describe('Notification settings', () => {
     page,
   }) => {
     await stubPush(page, {permission: 'granted', subscribed: true});
-    await mockJson(page, `${API_URL}/notifications`, settings());
+    await mockApi(page, `${API_URL}/notifications`, settings());
     const requests = await recordSubscriptionRequests(page);
     await page.goto('/settings/notifications');
     await expect(deviceSwitch(page)).toBeChecked();
@@ -748,7 +750,7 @@ test.describe('Notification settings', () => {
         await confirmation;
         return route.fulfill({json: account});
       });
-      await mockJson(page, `${API_URL}/health`, {status: 'ok'});
+      await mockApi(page, `${API_URL}/health`, {status: 'ok'});
       let unreachable = true;
       await page.route(`${API_URL}/**`, (route) =>
         unreachable ? route.abort('internetdisconnected') : route.fallback(),

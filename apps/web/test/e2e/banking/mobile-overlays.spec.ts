@@ -1,12 +1,12 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {mockJson} from '../../utils/api-mocks';
+import {mockApi} from '../../utils/api-mocks';
 import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({storageState: {cookies: [], origins: []}});
 
 test.beforeEach(async ({page}) => {
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({
@@ -15,7 +15,7 @@ test.beforeEach(async ({page}) => {
       email: 'user@example.com',
     }),
   );
-  await mockJson(page, '**/bank-connections/aspsps', [
+  await mockApi(page, '**/bank-connections/aspsps', [
     {name: 'Example Bank', country: 'NL', logoUrl: null},
   ]);
 });

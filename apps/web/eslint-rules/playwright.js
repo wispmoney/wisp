@@ -96,6 +96,7 @@ const releaseInFinally = {
 };
 
 const TOASTS = '[data-sonner-toast]';
+const TOAST_HELPER = 'toasts';
 
 const countAfterToasts = {
   meta: {
@@ -115,7 +116,9 @@ const countAfterToasts = {
         seen.add(variable);
         return variable.references.some(({writeExpr}) => locatesToasts(writeExpr, seen));
       }
-      if (node?.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return false;
+      if (node?.type !== 'CallExpression') return false;
+      if (node.callee.type === 'Identifier') return node.callee.name === TOAST_HELPER;
+      if (node.callee.type !== 'MemberExpression') return false;
       const {property, object} = node.callee;
       return (
         (property.name === 'locator' && node.arguments[0]?.value === TOASTS) ||
@@ -133,6 +136,87 @@ const countAfterToasts = {
   },
 };
 
+const textOf = (node) => {
+  if (node.type === 'Literal') return typeof node.value === 'string' ? node.value : null;
+  if (node.type === 'TemplateLiteral') return node.quasis.map(({value}) => value.cooked).join('');
+  return null;
+};
+
+const testId = {
+  meta: {
+    type: 'suggestion',
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          reasons: {type: 'object', additionalProperties: {type: 'array', items: {type: 'string'}}},
+        },
+        required: ['reasons'],
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      reason:
+        'Find this by role, label or text, as people do. A test id is allowed only where it is listed under its reason in eslint.config.js: {{reasons}}.',
+    },
+  },
+  create(context) {
+    const {reasons} = context.options[0];
+    const listed = new Set(Object.values(reasons).flat());
+    const report = (node) =>
+      context.report({node, messageId: 'reason', data: {reasons: Object.keys(reasons).join('; ')}});
+    const checkText = (node) => {
+      if (textOf(node)?.includes('data-testid')) report(node);
+    };
+    return {
+      "CallExpression[callee.property.name='getByTestId']"(node) {
+        if (!listed.has(node.arguments[0]?.value)) report(node);
+      },
+      Literal: checkText,
+      TemplateLiteral: checkText,
+    };
+  },
+};
+
+const toastHelper = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {helper: 'Find toasts with toasts(page) (test/utils/toasts.ts).'},
+  },
+  create(context) {
+    const check = (node) => {
+      if (textOf(node) === TOASTS) context.report({node, messageId: 'helper'});
+    };
+    return {Literal: check, TemplateLiteral: check};
+  },
+};
+
+const typedMock = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {
+      type: 'Name the response type from @wisp/contracts, as in mockApi<Account>(page, url, body), so the mock answers what the API answers.',
+    },
+  },
+  create(context) {
+    return {
+      "CallExpression[callee.name='mockApi']"(node) {
+        if (!node.typeArguments) context.report({node, messageId: 'type'});
+      },
+    };
+  },
+};
+
+export const SPEC_LINES = {max: 800, skipBlankLines: false, skipComments: false};
+
 export default {
-  rules: {'release-in-finally': releaseInFinally, 'count-after-toasts': countAfterToasts},
+  rules: {
+    'release-in-finally': releaseInFinally,
+    'count-after-toasts': countAfterToasts,
+    'test-id': testId,
+    'toast-helper': toastHelper,
+    'typed-mock': typedMock,
+  },
 };

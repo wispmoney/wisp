@@ -34,8 +34,8 @@ import {
   rankingPage,
   seriesLine,
 } from '../../data/home-history.data';
-import {API_URL, expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {API_URL, expect, home, test} from '../../fixtures';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -129,7 +129,7 @@ const worstConnections = (): BankConnection[] => [
 const LONG_PAYEE = 'Example Municipal Water, Waste and Energy Services Cooperative Netherlands';
 
 async function mockWorstHome(page: Page) {
-  await mockJson(
+  await mockApi(
     page,
     '**/accounts/me',
     createAccount({
@@ -138,8 +138,8 @@ async function mockWorstHome(page: Page) {
     }),
   );
   const accounts = worstConnections()[0].bankAccounts;
-  await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
-  await mockJson(page, `${API_URL}/import-reminders`, {
+  await mockApi(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+  await mockApi(page, `${API_URL}/import-reminders`, {
     reminders: accounts.map(({id}, index) => ({
       bankAccountId: id,
       lastImportedAt: index < 2 ? '2015-11-23T10:00:00.000Z' : '2026-11-01T10:00:00.000Z',
@@ -172,7 +172,7 @@ async function mockWorstHome(page: Page) {
   );
   await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
   const standsOut = homeStandsOut();
-  await mockJson(page, '**/bank-transactions/stands-out?**', {
+  await mockApi(page, '**/bank-transactions/stands-out?**', {
     ...standsOut,
     items: standsOut.items.map((item): StandsOutItem => {
       if ('category' in item)
@@ -257,7 +257,7 @@ for (const [name, history, connections] of [
   ['worst-case', worstCase, worstConnections],
 ] as const) {
   for (const {width, theme} of layouts) {
-    test(`Home fits ${name} data at ${width}px in ${theme}`, async ({page, homePage}) => {
+    test(`Home fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
@@ -276,11 +276,11 @@ for (const [name, history, connections] of [
               }
             : undefined,
       });
-      await mockJson(page, '**/bank-transactions/stands-out?**', homeStandsOut());
+      await mockApi(page, '**/bank-transactions/stands-out?**', homeStandsOut());
       if (name === 'worst-case') await mockWorstHome(page);
       await page.goto('/');
       await expectTheme(page, theme);
-      await expect(homePage.paceFigure).toBeVisible();
+      await expect(home(page).pace).toBeVisible();
       await expectLoaded(page);
       await page.evaluate(() => document.fonts.ready);
       const capture = async (view: string) => {
@@ -308,10 +308,10 @@ for (const [name, history, connections] of [
         outside: await outside(page.getByRole('main'), 'a, button, li, h2, svg'),
       });
       expect.soft(await broken()).toEqual({amounts: [], outside: []});
-      const latest = homePage.section('Latest transactions').getByRole('link').nth(1);
+      const latest = home(page).section('Latest transactions').getByRole('link').nth(1);
       expect.soft((await boxOf(latest)).height).toBe(60);
       expect.soft((await boxOf(latest.getByTestId('merchant-logo-tile'))).height).toBe(36);
-      const oneOff = homePage
+      const oneOff = home(page)
         .section('Stands out this month')
         .getByRole('link', {name: /^One-off purchase/});
       expect.soft((await boxOf(oneOff.getByTestId('merchant-logo-tile'))).height).toBe(36);
@@ -325,7 +325,7 @@ for (const [name, history, connections] of [
         });
       expect.soft((await boxOf(page.getByRole('heading', {level: 1}))).height).toBeLessThan(30);
       if (name === 'worst-case') {
-        const needs = homePage.section('Needs you');
+        const needs = home(page).section('Needs you');
         await expect(needs.getByTestId('need-title')).toHaveText([
           'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',
           'Reconnect Example Cooperative Savings and Loan Association of Luxembourg',
@@ -335,17 +335,17 @@ for (const [name, history, connections] of [
           '52,840 transactions will be categorized from 28 Oct 2027',
           'Set an import reminder',
         ]);
-        await expect(homePage.section('Coming up').getByRole('listitem')).toHaveCount(6);
-        await expect(homePage.section('Stands out this month').getByRole('listitem')).toHaveCount(
+        await expect(home(page).section('Coming up').getByRole('listitem')).toHaveCount(6);
+        await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(
           4,
         );
-        await expect(homePage.monthBand.getByTestId('pace-run')).toHaveCount(2);
-        await homePage.paceLine.focus();
+        await expect(home(page).monthBand.getByTestId('pace-run')).toHaveCount(2);
+        await home(page).paceLine.focus();
         for (const key of ['Home', 'End']) {
-          await homePage.paceLine.press(key);
-          await expect(homePage.monthBand.getByTestId('pace-reading')).toBeVisible();
+          await home(page).paceLine.press(key);
+          await expect(home(page).monthBand.getByTestId('pace-reading')).toBeVisible();
           await expectNoHorizontalOverflow(page);
-          const reading = await boxOf(homePage.monthBand.getByTestId('pace-reading'));
+          const reading = await boxOf(home(page).monthBand.getByTestId('pace-reading'));
           expect.soft(reading.x).toBeGreaterThanOrEqual(0);
           expect.soft(reading.y).toBeGreaterThanOrEqual(0);
           expect.soft(reading.x + reading.width).toBeLessThanOrEqual(width);
@@ -364,19 +364,18 @@ for (const {height, pinned} of [
 ])
   test(`in a desktop window ${height}px tall the title ${pinned ? 'and the month stay' : 'alone stays'} on screen while Home scrolls`, async ({
     page,
-    homePage,
   }) => {
     await page.setViewportSize({width: 1280, height});
     await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
     await mockWorstHome(page);
     await page.goto('/');
-    await expect(homePage.paceLine).toBeVisible();
+    await expect(home(page).paceLine).toBeVisible();
     await expectLoaded(page);
     const title = page.getByRole('heading', {level: 1});
-    const needs = homePage.section('Needs you');
+    const needs = home(page).section('Needs you');
     const before = await boxOf(needs);
 
-    await homePage.section('Latest transactions').getByRole('link').last().focus();
+    await home(page).section('Latest transactions').getByRole('link').last().focus();
     await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
     await expect(title).toBeInViewport({ratio: 1});
     const [line, none] = [await themeColour(page, 'border'), 'rgba(0, 0, 0, 0)'];
@@ -384,15 +383,15 @@ for (const {height, pinned} of [
       'border-bottom-color',
       pinned ? none : line,
     );
-    await expect(homePage.monthBand).toHaveCSS('border-bottom-color', pinned ? line : none);
+    await expect(home(page).monthBand).toHaveCSS('border-bottom-color', pinned ? line : none);
     if (!pinned) {
-      await expect(homePage.paceLine).not.toBeInViewport();
+      await expect(home(page).paceLine).not.toBeInViewport();
       return;
     }
-    await expect(homePage.paceLine).toBeInViewport({ratio: 1});
+    await expect(home(page).paceLine).toBeInViewport({ratio: 1});
     const action = needs.getByRole('button', {name: 'Reconnect'}).first();
     await action.focus();
-    const band = await boxOf(homePage.monthBand);
+    const band = await boxOf(home(page).monthBand);
     await expect
       .poll(async () => (await boxOf(action)).y)
       .toBeGreaterThanOrEqual(band.y + band.height);
@@ -533,7 +532,7 @@ for (const [name, data] of Object.entries(shellData)) {
         connections: data.connections,
         reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: data.uncategorized},
       });
-      await mockJson(page, '**/accounts/me', data.account);
+      await mockApi(page, '**/accounts/me', data.account);
       await page.goto('/insights');
       await expectTheme(page, theme);
       await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();
@@ -697,11 +696,11 @@ for (const {width, theme} of [
     await page.setViewportSize({width, height: 1000});
     await storeTheme(page, theme);
     await mockSyntheticHome(page, {history: worstInsights()});
-    await mockJson(page, '**/tags', worstTags);
+    await mockApi(page, '**/tags', worstTags);
     await page.route('**/merchants/ranking?**', (route) =>
       fulfillJson(route, rankingPage(worstRanking, new URL(route.request().url()).searchParams)),
     );
-    await mockJson(page, '**/tags/spending?**', {
+    await mockApi(page, '**/tags/spending?**', {
       baseCurrency: 'EUR',
       interval: 'month',
       start: '2026-10-01',

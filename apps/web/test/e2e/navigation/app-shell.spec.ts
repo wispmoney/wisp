@@ -1,8 +1,8 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
-import {mockEmptyRecurringLists, mockJson} from '../../utils/api-mocks';
+import {expect, settingsDialog, test} from '../../fixtures';
+import {mockApi, mockEmptyRecurringLists} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -15,15 +15,14 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
-import {settingsDialog} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
 async function mockPages(page: Page) {
   await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: 3}});
   await mockEmptyRecurringLists(page);
-  await mockJson(page, '**/bank-connections/aspsps', []);
-  await mockJson(page, '**/notifications', {publicKey: null, preferences: {bankConnections: true}});
+  await mockApi(page, '**/bank-connections/aspsps', []);
+  await mockApi(page, '**/notifications', {publicKey: null, preferences: {bankConnections: true}});
 }
 
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
@@ -194,9 +193,9 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await sidebar.getByRole('link', {name: 'Settings'}).click();
   await expect(page).toHaveURL(/\/settings\/profile$/);
   await expect(page).toHaveTitle('Settings · Wisp');
-  await expect(settingsDialog(page)).toBeVisible();
+  await expect(settingsDialog(page).root).toBeVisible();
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
-  await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).click();
+  await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).click();
   await expect(page).toHaveURL(/\/insights(?:\?|$)/);
 
   const [logo, expandIcon] = [expand.locator('svg').first(), expand.locator('svg').nth(1)];
@@ -756,7 +755,7 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
     expect(status, colorScheme).toBe(shown);
   }
   const signedIn = await statusBar(page);
-  await mockJson(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
+  await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
   await page.goto('/login');
   await expect(page.getByTestId('app-tab-bar')).toHaveCount(0);
   for (const colorScheme of ['light', 'dark'] as const) {

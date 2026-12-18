@@ -1,9 +1,9 @@
 import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, expect, settingsDialog, test} from '../../fixtures';
 import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {overSettings} from '../../utils/settings';
 
 const account = createAccount({
   id: '00000000-0000-4000-8000-000000000001',
@@ -46,7 +46,7 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   await page.goto('/settings/security');
   const row = page.getByTestId('session-card');
   await expect(row).toContainText(location);
-  await animationsSettled(settingsDialog(page));
+  await animationsSettled(settingsDialog(page).root);
   const logOut = row.getByRole('button', {name: 'Log out Safari on a phone', exact: true});
   const detail = await row.getByText(location).evaluate((element) => ({
     box: element.getBoundingClientRect().toJSON() as DOMRect,
@@ -79,7 +79,7 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   expect(widths.scroll).toBeLessThanOrEqual(widths.content);
   await dialog.getByRole('button', {name: 'Cancel', exact: true}).tap();
   await expect(dialog).toBeHidden();
-  await expect(settingsDialog(page)).toBeVisible();
+  await expect(settingsDialog(page).root).toBeVisible();
   await expect(logOut).toBeFocused();
 });
 
@@ -95,7 +95,7 @@ test('a pending name save keeps running when its form is left, and the form open
   });
   await page.goto('/settings/profile');
   const edit = page.getByTestId('edit-name-button');
-  const settings = settingsDialog(page);
+  const settings = settingsDialog(page).root;
   await expect(edit).toBeVisible();
   await animationsSettled(settings);
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -138,7 +138,7 @@ test('Edit tag opens without the keyboard, keeping focus in the form, and New ta
     }),
   );
   await page.goto('/settings/tags');
-  const settings = settingsDialog(page);
+  const settings = settingsDialog(page).root;
   await settings.getByRole('button', {name: /^Example trip/}).tap();
   const edit = settings.getByRole('region', {name: 'Edit tag'});
   const name = edit.getByRole('textbox', {name: 'Name'});
@@ -161,7 +161,7 @@ test('a successful name save returns keyboard focus to Edit', async ({page}) => 
   await page.getByTestId('edit-name-button').click();
   await page.getByTestId('name-input').fill('Another Example');
   await page.getByTestId('save-name-button').click();
-  await expect(settingsDialog(page).getByRole('region', {name: 'Change name'})).toBeHidden();
+  await expect(settingsDialog(page).root.getByRole('region', {name: 'Change name'})).toBeHidden();
   await expect(page.getByTestId('edit-name-button')).toBeFocused();
 });
 

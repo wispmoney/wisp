@@ -2,20 +2,27 @@ import type {Page, Request, Route} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {API_URL, createVerifiedAccount, expect, test} from '../../fixtures';
-import {HomePage} from '../../pages/home.page';
-import {LoginPage} from '../../pages/login.page';
-import {SecuritySettingsPage} from '../../pages/security-settings.page';
-import {SignupPage} from '../../pages/signup.page';
+import {
+  API_URL,
+  createVerifiedAccount,
+  expect,
+  filterPanel,
+  loginForm,
+  profileSettings,
+  securitySettings,
+  settingsDialog,
+  sidebar,
+  signupForm,
+  test,
+} from '../../fixtures';
 import {
   fulfillJson,
   routeBankConnectionsApi,
   transformBankConnections,
 } from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
-import {openTransactionFilter} from '../../utils/transaction-filters';
 
 function logOutOnServer(page: Page) {
   return page.request.post(`${API_URL}/auth/logout`, {
@@ -88,9 +95,10 @@ async function saveTransactions(page: Page) {
     .toBe(true);
 }
 
-async function expectSignedInAs(home: HomePage, account: {name: string}) {
-  await home.openProfile();
-  await expect(home.accountName).toHaveText(account.name);
+async function expectSignedInAs(page: Page, account: {name: string}) {
+  await sidebar(page).settings.click();
+  await expect(page).toHaveURL(/\/settings\/profile$/);
+  await expect(profileSettings(page).name).toContainText(account.name);
 }
 
 test('does not send an unreachable session check to login', async ({page}) => {
@@ -244,7 +252,7 @@ test.describe('saved app', () => {
         return withSecondAccount(connections);
       });
       await page.goto('/transactions');
-      const filters = await openTransactionFilter(page, 'Bank accounts');
+      const filters = await filterPanel(page).open('Bank accounts');
       const chip = page.getByRole('button', {name: /^Remove filter: .*Daily spending/});
       await filters.getByRole('option', {name: /Daily spending/}).click();
       await expect(page).toHaveURL(/bankAccountIds/);
@@ -256,7 +264,7 @@ test.describe('saved app', () => {
       await loseConnection(page);
       await expect.poll(() => failedRequests).toContain('/bank-connections');
       await expect(savedStatus(page)).toBeVisible();
-      await openTransactionFilter(page, 'Bank accounts');
+      await filterPanel(page).open('Bank accounts');
       await expect(chip).toBeVisible();
       await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
       await page.keyboard.press('Escape');
@@ -265,7 +273,7 @@ test.describe('saved app', () => {
       await restoreConnection(page);
       await expect(savedStatus(page)).not.toBeVisible({timeout: 15000});
       await expect.poll(() => connectionRequests).toBeGreaterThan(loadedRequests);
-      await openTransactionFilter(page, 'Bank accounts');
+      await filterPanel(page).open('Bank accounts');
       await expect(chip).toBeVisible();
       await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
     });
@@ -278,7 +286,7 @@ test.describe('saved app', () => {
       await page.goto('/transactions');
       await expect(page.getByText('Coffee shop')).toBeVisible();
       await expect(savedStatus(page)).toBeVisible();
-      const filters = await openTransactionFilter(page, 'Bank accounts');
+      const filters = await filterPanel(page).open('Bank accounts');
       const pane = filters.getByTestId('filter-pane-scroll-area');
       await expect(pane.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
@@ -300,7 +308,7 @@ test.describe('saved app', () => {
         });
       });
       await page.goto('/transactions');
-      const filters = await openTransactionFilter(page, 'Bank accounts');
+      const filters = await filterPanel(page).open('Bank accounts');
       const pane = filters.getByTestId('filter-pane-scroll-area');
       await expect(pane.getByRole('option', {name: /Secondary spending/})).toBeVisible();
 
@@ -358,7 +366,7 @@ test.describe('saved app', () => {
       await route.fulfill({response});
     });
     await page.goto('/settings/security');
-    await expect(new SecuritySettingsPage(page).currentSessionCard).toBeVisible();
+    await expect(securitySettings(page).thisDevice).toBeVisible();
     await expect
       .poll(async () => ((await readCache(page))?.timestamp ?? 0) > sessionsLoadedAt)
       .toBe(true);
@@ -404,19 +412,18 @@ test('logging out while Wisp is unreachable clears saved data', async ({
   page,
   context,
   freshAccount: _account,
-  homePage,
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await waitForOfflineShell(page);
   await context.setOffline(true);
   await expect(savedStatus(page)).toBeVisible();
-  await homePage.logOut();
+  await settingsDialog(page).logOut();
   await expect.poll(() => readCache(page)).toBe(null);
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(sidebar(page).navigation).toBeHidden();
   await expect(page.getByText("Couldn't confirm the logout")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);
@@ -427,12 +434,11 @@ test('logging out while Wisp is unreachable clears saved data', async ({
 test('asks for a secure connection where the browser has no Web Locks', async ({
   page,
   freshAccount,
-  homePage,
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   // Browsers withhold Web Locks on plain HTTP origins other than localhost.
   await page.addInitScript(() => {
@@ -444,7 +450,7 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   });
   await page.reload();
   await expect(page.getByRole('heading', {name: 'Wisp needs a secure connection'})).toBeVisible();
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(sidebar(page).navigation).toBeHidden();
   await expect(page.getByText(freshAccount.name)).not.toBeVisible();
   expect(apiRequests).toEqual([]);
   expect(errors).toEqual([]);
@@ -454,41 +460,39 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
   page,
   context,
   freshAccount,
-  homePage,
 }) => {
   await context.clock.install();
   await context.clearCookies();
   const other = await context.newPage();
-  const otherLogin = new LoginPage(other);
-  await otherLogin.navigate();
-  await expect(otherLogin.submitButton).toBeVisible();
-  await new LoginPage(page).login(freshAccount.email, freshAccount.password);
-  await expectSignedInAs(homePage, freshAccount);
+  const otherLogin = loginForm(other);
+  await other.goto('/login');
+  await expect(otherLogin.submit).toBeVisible();
+  await loginForm(page).logIn(freshAccount.email, freshAccount.password);
+  await expectSignedInAs(page, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
 
-  await otherLogin.emailInput.fill('nobody@example.com');
-  await otherLogin.passwordInput.fill('not-the-password');
-  await otherLogin.submitButton.click();
-  await expect(otherLogin.invalidCredentialsError).toBeVisible();
+  await otherLogin.email.fill('nobody@example.com');
+  await otherLogin.password.fill('not-the-password');
+  await otherLogin.submit.click();
+  await expect(other.getByText('Invalid email or password.')).toBeVisible();
   await flushPersistence(other);
   expect(await readCache(page)).not.toBe(null);
-  await expect(homePage.accountName).toHaveText(freshAccount.name);
+  await expect(profileSettings(page).name).toContainText(freshAccount.name);
 });
 
 test('a logout that could not reach Wisp is completed once it is reachable again', async ({
   page,
   context,
   freshAccount: _account,
-  homePage,
 }) => {
   test.setTimeout(30000);
   await page.goto('/transactions');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await waitForOfflineShell(page);
   await context.setOffline(true);
   await expect(savedStatus(page)).toBeVisible();
-  await homePage.logOut();
+  await settingsDialog(page).logOut();
   await expect.poll(() => readCache(page)).toBe(null);
 
   await context.setOffline(false);
@@ -497,21 +501,20 @@ test('a logout that could not reach Wisp is completed once it is reachable again
       timeout: 20_000,
     })
     .toBe(401);
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(sidebar(page).navigation).toBeHidden();
   expect(await readCache(page)).toBe(null);
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(sidebar(page).navigation).toBeHidden();
 });
 
 test('logout clears private data even when its pending marker cannot be stored', async ({
   page,
   context,
   freshAccount: _account,
-  homePage,
 }) => {
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await page.evaluate(() => {
     const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!.value as (
@@ -527,9 +530,9 @@ test('logout clears private data even when its pending marker cannot be stored',
   await waitForOfflineShell(page);
   await context.setOffline(true);
   await expect(savedStatus(page)).toBeVisible();
-  await homePage.logOut();
+  await settingsDialog(page).logOut();
   await expect.poll(() => readCache(page)).toBe(null);
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(sidebar(page).navigation).toBeHidden();
   await context.setOffline(false);
   await expect
     .poll(() => serverSessionStatus(page), {
@@ -542,20 +545,18 @@ test('two reconnecting tabs finish a pending logout only once', async ({
   page,
   context,
   freshAccount,
-  homePage,
 }) => {
   test.setTimeout(30000);
   await page.goto('/');
-  await expectSignedInAs(homePage, freshAccount);
+  await expectSignedInAs(page, freshAccount);
   const other = await context.newPage();
-  const otherHome = new HomePage(other);
   await other.goto('/');
-  await expectSignedInAs(otherHome, freshAccount);
+  await expectSignedInAs(other, freshAccount);
   await waitForOfflineShell(page);
   await waitForOfflineShell(other);
   await context.setOffline(true);
   await expect(savedStatus(page)).toBeVisible();
-  await homePage.logOut();
+  await settingsDialog(page).logOut();
   await expect.poll(() => readCache(page)).toBe(null);
   let requests = 0;
   let release!: () => void;
@@ -578,15 +579,14 @@ test('two reconnecting tabs finish a pending logout only once', async ({
   for (const tab of [page, other])
     expect(await tab.evaluate(() => localStorage.getItem('wisp-pending-logout'))).toBe(null);
   expect(await serverSessionStatus(page)).toBe(401);
-  await expect(homePage.sidebar).toBeHidden();
-  await expect(otherHome.sidebar).toBeHidden();
+  await expect(sidebar(page).navigation).toBeHidden();
+  await expect(sidebar(other).navigation).toBeHidden();
 });
 
 test('an account save finishing after logout in another tab does not restore saved data', async ({
   page,
   context,
   freshAccount,
-  homePage,
 }) => {
   await context.clock.install();
   await page.goto('/settings/profile');
@@ -611,25 +611,23 @@ test('an account save finishing after logout in another tab does not restore sav
 
     const other = await context.newPage();
     await other.goto('/');
-    await new HomePage(other).logOut();
+    await settingsDialog(other).logOut();
     await expect(other).toHaveURL(/\/login$/);
     await expect.poll(() => readCache(page)).toBe(null);
-    await expect(homePage.accountName).not.toBeVisible();
+    await expect(profileSettings(page).name).not.toBeVisible();
   } finally {
     releaseSave();
   }
   await expect(nameSaveOutcome(page)).toBeVisible();
   await flushPersistence(page);
   expect(await readCache(page)).toBe(null);
-  await expect(homePage.accountName).not.toBeVisible();
+  await expect(profileSettings(page).name).not.toBeVisible();
 });
 
 test('a save finishing after logout and a new login does not sign out the new account', async ({
   page,
   request,
   freshAccount,
-  homePage,
-  loginPage,
 }) => {
   const next = await createVerifiedAccount(request);
   await page.goto('/settings/profile');
@@ -651,12 +649,13 @@ test('a save finishing after logout and a new login does not sign out the new ac
     await expect.poll(() => saveHeld).toBe(true);
     await page.keyboard.press('Escape');
     await expect(overSettings(page)).toBeHidden();
-    await homePage.logOut();
-    await loginPage.emailInput.fill(next.email);
-    await loginPage.passwordInput.fill(next.password);
-    await loginPage.submitButton.click();
-    await homePage.openProfile();
-    await expect(homePage.accountEmail).toHaveText(next.email);
+    await settingsDialog(page).logOut();
+    await loginForm(page).email.fill(next.email);
+    await loginForm(page).password.fill(next.password);
+    await loginForm(page).submit.click();
+    await sidebar(page).settings.click();
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(profileSettings(page).email).toContainText(next.email);
     await expect.poll(() => readCache(page)).not.toBe(null);
   } finally {
     releaseSave();
@@ -664,26 +663,20 @@ test('a save finishing after logout and a new login does not sign out the new ac
   await expect(nameSaveOutcome(page)).toHaveText(/Couldn't save your name/);
   expect(await readCache(page)).not.toBe(null);
   await expect(page).not.toHaveURL(/\/login$/);
-  await expect(homePage.accountEmail).toHaveText(next.email);
+  await expect(profileSettings(page).email).toContainText(next.email);
   expect(await serverSessionStatus(page)).toBe(200);
 });
 
-test('logout clears saved data in other open tabs too', async ({
-  page,
-  context,
-  freshAccount,
-  homePage,
-}) => {
+test('logout clears saved data in other open tabs too', async ({page, context, freshAccount}) => {
   await page.goto('/');
-  await expectSignedInAs(homePage, freshAccount);
+  await expectSignedInAs(page, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
   const other = await context.newPage();
-  const otherHome = new HomePage(other);
   await other.goto('/');
-  await expectSignedInAs(otherHome, freshAccount);
-  await homePage.logOut();
+  await expectSignedInAs(other, freshAccount);
+  await settingsDialog(page).logOut();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(otherHome.sidebar).toBeHidden();
+  await expect(sidebar(other).navigation).toBeHidden();
   await expect.poll(() => readCache(other)).toBe(null);
   await expect(other).toHaveURL(/\/login$/);
 });
@@ -692,17 +685,16 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   page,
   context,
   freshAccount,
-  homePage,
 }) => {
   await context.clearCookies();
-  await new LoginPage(page).login(freshAccount.email, freshAccount.password);
-  await expectSignedInAs(homePage, freshAccount);
-  await homePage.logOut();
+  await loginForm(page).logIn(freshAccount.email, freshAccount.password);
+  await expectSignedInAs(page, freshAccount);
+  await settingsDialog(page).logOut();
   await expect(page).toHaveURL(/\/login$/);
 
   const other = await context.newPage();
-  await new LoginPage(other).login(freshAccount.email, freshAccount.password);
-  await expectSignedInAs(new HomePage(other), freshAccount);
+  await loginForm(other).logIn(freshAccount.email, freshAccount.password);
+  await expectSignedInAs(other, freshAccount);
   const sessionFound = page.waitForResponse(
     (response) => new URL(response.url()).pathname.endsWith('/accounts/me') && response.ok(),
   );
@@ -710,7 +702,7 @@ test('a signed-out tab that finds a new session signs out again when that sessio
   await context.setOffline(false);
   await sessionFound;
   await page.getByRole('link', {name: 'Wisp home'}).click();
-  await expectSignedInAs(homePage, freshAccount);
+  await expectSignedInAs(page, freshAccount);
 
   await logOutOnServer(page);
   await refocus(page);
@@ -721,36 +713,33 @@ test('a logout in another tab leaves a signed-out tab where it is', async ({
   page,
   context,
   freshAccount,
-  homePage,
 }) => {
   await context.clearCookies();
-  const other = new SignupPage(await context.newPage());
-  await other.navigate();
-  await other.emailInput.fill('person@example.com');
-  await new LoginPage(page).login(freshAccount.email, freshAccount.password);
-  await expectSignedInAs(homePage, freshAccount);
+  const other = await context.newPage();
+  await other.goto('/signup');
+  await signupForm(other).email.fill('person@example.com');
+  await loginForm(page).logIn(freshAccount.email, freshAccount.password);
+  await expectSignedInAs(page, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
-  await other.page.evaluate((key) => {
+  await other.evaluate((key) => {
     window.addEventListener('storage', (event) => {
       if (event.key === key && event.newValue === null) document.body.dataset.cacheRemoved = '';
     });
   }, CACHE_KEY);
-  await homePage.logOut();
+  await settingsDialog(page).logOut();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(other.page.locator('body[data-cache-removed]')).toBeAttached();
-  await expect(other.page).toHaveURL(/\/signup$/);
-  await expect(other.emailInput).toHaveValue('person@example.com');
+  await expect(other.locator('body[data-cache-removed]')).toBeAttached();
+  await expect(other).toHaveURL(/\/signup$/);
+  await expect(signupForm(other).email).toHaveValue('person@example.com');
 });
 
 test('a session check answered after a logout in another tab does not sign that tab in', async ({
   page,
   context,
   freshAccount: _account,
-  homePage,
 }) => {
   await context.clock.install();
   const other = await context.newPage();
-  const otherHome = new HomePage(other);
   let releaseCheck!: () => void;
   const checkReleased = new Promise<void>((resolve) => (releaseCheck = resolve));
   let heldCheck: Request | undefined;
@@ -767,9 +756,9 @@ test('a session check answered after a logout in another tab does not sign that 
     await expect.poll(() => !!heldCheck).toBe(true);
 
     await page.goto('/');
-    await expect(homePage.sidebar).toBeVisible();
+    await expect(sidebar(page).navigation).toBeVisible();
     await expect.poll(() => readCache(page)).not.toBe(null);
-    await homePage.logOut();
+    await settingsDialog(page).logOut();
     await expect(page).toHaveURL(/\/login$/);
     await expect.poll(() => checks).toBe(2);
     await expect(other).toHaveURL(/\/login$/);
@@ -782,7 +771,7 @@ test('a session check answered after a logout in another tab does not sign that 
   }
   await flushPersistence(other);
   await expect(other).toHaveURL(/\/login$/);
-  await expect(otherHome.sidebar).toBeHidden();
+  await expect(sidebar(other).navigation).toBeHidden();
   expect(await readCache(other)).toBe(null);
 });
 
@@ -823,11 +812,10 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   page,
   context,
   freshAccount: _account,
-  homePage,
 }) => {
   await context.clock.install();
   await page.goto('/transactions');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await context.setOffline(true);
   await expect(savedStatus(page)).toBeVisible();
@@ -859,16 +847,15 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await flushPersistence(page);
   expect(await readCache(page)).toBe(null);
   await expect(page).toHaveURL(/\/login$/);
-  await expect(new LoginPage(page).submitButton).toBeVisible();
+  await expect(loginForm(page).submit).toBeVisible();
 });
 
 test('confirms a saved session before routing on an online reload', async ({
   page,
   freshAccount: _account,
-  homePage,
 }) => {
   await page.goto('/settings/appearance');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   expect((await logOutOnServer(page)).status()).toBe(200);
 
@@ -885,14 +872,14 @@ test('confirms a saved session before routing on an online reload', async ({
     await page.reload();
     await expect.poll(() => checkHeld).toBe(true);
     await expect(
-      settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true}),
+      settingsDialog(page).root.getByRole('radiogroup', {name: 'Theme', exact: true}),
     ).toHaveCount(0);
-    await expect(homePage.sidebar).toBeHidden();
+    await expect(sidebar(page).navigation).toBeHidden();
   } finally {
     releaseCheck();
   }
   await expect(page).toHaveURL(/\/login$/);
-  await expect(new LoginPage(page).submitButton).toBeVisible();
+  await expect(loginForm(page).submit).toBeVisible();
   await expect.poll(() => readCache(page)).toBe(null);
 });
 
@@ -901,11 +888,10 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
     page,
     context,
     freshAccount: _account,
-    homePage,
   }) => {
     test.setTimeout(30000);
     await page.goto('/help');
-    await expect(homePage.sidebar).toBeVisible();
+    await expect(sidebar(page).navigation).toBeVisible();
     await waitForOfflineShell(page);
     await expect.poll(() => readCache(page)).not.toBe(null);
 
@@ -929,8 +915,8 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
     else await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await rejectedCheck;
     await expect(page).toHaveURL(/\/login$/);
-    await expect(new LoginPage(page).submitButton).toBeVisible();
-    await expect(homePage.sidebar).toBeHidden();
+    await expect(loginForm(page).submit).toBeVisible();
+    await expect(sidebar(page).navigation).toBeHidden();
     await expect.poll(() => readCache(page)).toBe(null);
   });
 }
@@ -939,10 +925,9 @@ test('a session revoked on the server clears saved data and is not reopened offl
   page,
   context,
   freshAccount: _account,
-  homePage,
 }) => {
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   const revoked = await logOutOnServer(page);
   expect(revoked.status()).toBe(200);
@@ -953,5 +938,5 @@ test('a session revoked on the server clears saved data and is not reopened offl
   await context.setOffline(true);
   await page.reload();
   await expect(unreachableHeading(page)).toBeVisible();
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(sidebar(page).navigation).toBeHidden();
 });

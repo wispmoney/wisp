@@ -34,7 +34,7 @@ A mocked spec is a UI integration test, not full-stack coverage: report it separ
 
 CI retries a failed test twice, so a test that fails and then passes leaves the run green. The `Web E2E tests` job lists every such test, with its first error, in its run summary and log. A flake is fixed at its cause, in the test or in the product, found from the first attempt's error; the trace (`on-first-retry`) records the retry, not the failure. Raising a timeout, adding retries or sleeps, skipping or loosening a tolerance without a measured reason is not a fix.
 
-- The router changes the address first and keeps the previous page on screen while the next page's code loads. An early `page.goto` can abort the import in WebKit. Wisp suppresses chunk recovery for that departure. Wait for something only the new page renders before navigating away, as `HomePage.expectToBeOnPage` and `LoginPage.expectToBeOnPage` do.
+- The router changes the address first and keeps the previous page on screen while the next page's code loads. An early `page.goto` can abort the import in WebKit. Wisp suppresses chunk recovery for that departure. Wait for something only the new page renders before navigating away, as `home(page).arrived()` (`test/parts/home.ts`) does.
 - Each attempt's report is its own artifact, so a rerun keeps the failed try's error and page snapshot (`error-context`): `gh run download <run> -n playwright-report-attempt-<n>`, then open the report. A shard's blob report (`playwright-blob-<shard>`) holds it too for one day, until that shard reruns.
 - CPU throttling rarely reproduces a race between a user action and React's next render. Send the action from a `MutationObserver` in the same task the element appears in, then once with `setTimeout(…, 0)`: a race goes red on the first only. `test/e2e/banking/file-import.spec.ts` ("lists the supported files") presses Escape this way.
 
@@ -83,7 +83,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Phone screenshots are viewport shots: `fullPage` paints the tab bar mid-list.
 - Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
 - Theme: set it with `storeTheme` and assert the rendered theme with `expectTheme` (`test/utils/layout.ts`); ESLint rejects an emulated scheme or a hand-written `vite-ui-theme` write outside the theme's own specs.
-- A panel of the Transactions filter menu scrolls only inside its Radix scroll-area viewport (`[data-radix-scroll-area-viewport]`, `FilterPaneScroll` in `src/components/shared/filter-menu.tsx`); the options have no scroll box of their own. `openTransactionFilter` and `closeTransactionFilters` in `test/utils/transaction-filters.ts` work on either layout.
+- A panel of the Transactions filter menu scrolls only inside its Radix scroll-area viewport (`[data-radix-scroll-area-viewport]`, `FilterPaneScroll` in `src/components/shared/filter-menu.tsx`); the options have no scroll box of their own. `filterPanel` (`test/parts/filter-panel.ts`) works on either layout.
 
 ## Merchant logo rendering
 

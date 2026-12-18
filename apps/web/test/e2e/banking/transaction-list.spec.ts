@@ -18,15 +18,15 @@ import {BANK_TRANSACTION_CATEGORIES, BANK_TRANSACTION_MAX_TAGS, TAG_COLORS} from
 import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
-import {expect, test} from '../../fixtures';
+import {expect, filterPanel, test} from '../../fixtures';
 import {
   EMPTY_REVIEW_COUNTS,
   expectFailedPageRetried,
   failLaterPages,
   fulfillJson,
+  mockApi,
   mockBankConnections,
   mockBankRefresh,
-  mockJson,
 } from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -52,9 +52,7 @@ import {
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {
-  closeTransactionFilters,
   filterChip,
-  openTransactionFilter,
   showUncategorized,
   transactionsUncategorized,
   uncategorizedChip,
@@ -157,9 +155,9 @@ async function mockLedger(
         };
   };
   await page.clock.setFixedTime(NOW);
-  await mockJson(page, '**/accounts/me', createAccount({baseCurrency: 'EUR'}));
+  await mockApi(page, '**/accounts/me', createAccount({baseCurrency: 'EUR'}));
   await mockBankConnections(page, [connection(accounts)]);
-  await mockJson(page, '**/bank-connections/aspsps', []);
+  await mockApi(page, '**/bank-connections/aspsps', []);
   await mockBankRefresh(page);
   await page.route(/\/merchants\/[bk]_[\da-f]{32}$/, (route) =>
     fulfillJson(route, {message: 'Merchant not found'}, 404),
@@ -507,9 +505,9 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   }
   await page.keyboard.press('Escape');
 
-  await openTransactionFilter(page, 'Newest first', 'Sort by');
+  await filterPanel(page).open('Newest first', 'Sort by');
   await page.getByRole('radio', {name: 'Largest in first'}).click();
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await expect(ledger(page).getByRole('heading')).toHaveCount(0);
   await expect(page.getByRole('list', {name: 'Transactions'})).toBeVisible();
   await expect(listRows(page).first()).toContainText('Example Shop 6');
@@ -551,7 +549,7 @@ test.describe('west of UTC', () => {
       await held;
       await route.fallback();
     });
-    await openTransactionFilter(page, 'Categories');
+    await filterPanel(page).open('Categories');
     await page.getByRole('option', {name: 'Shopping', exact: true}).click();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('bank-transaction-filters')).toBeHidden();
@@ -581,7 +579,7 @@ test.describe('west of UTC', () => {
       await daysHeld;
       await route.fallback();
     });
-    await openTransactionFilter(page, 'Categories');
+    await filterPanel(page).open('Categories');
     await page.getByRole('option', {name: 'Groceries', exact: true}).click();
     await page.keyboard.press('Escape');
     try {
@@ -614,7 +612,7 @@ test.describe('west of UTC', () => {
       await route.fallback();
     });
     try {
-      const datePanel = await openTransactionFilter(page, 'Date');
+      const datePanel = await filterPanel(page).open('Date');
       await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
       await page.keyboard.press('Escape');
       await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
@@ -677,7 +675,7 @@ test.describe('west of UTC', () => {
       await route.fallback();
     });
     try {
-      await openTransactionFilter(page, 'Categories');
+      await filterPanel(page).open('Categories');
       await page.getByRole('option', {name: 'Education', exact: true}).click();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
@@ -717,7 +715,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
     await route.fallback();
   });
   try {
-    const datePanel = await openTransactionFilter(page, 'Date');
+    const datePanel = await filterPanel(page).open('Date');
     await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
     await page.keyboard.press('Escape');
     await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
@@ -874,7 +872,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await expect(uncategorizedChip(page)).toHaveText('1 uncategorized');
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 
-  const menu = await openTransactionFilter(page, 'Categories');
+  const menu = await filterPanel(page).open('Categories');
   await expect(menu.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
   await page.getByRole('option', {name: 'Shopping', exact: true}).click();
   await page.keyboard.press('Escape');
@@ -1023,7 +1021,7 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   });
   [rows[2], rows[3]] = [leg(rows[2], rows[3]), leg(rows[3], rows[2])];
   await mockLedger(page, rows);
-  await mockJson(page, '**/bank-connections/aspsps', []);
+  await mockApi(page, '**/bank-connections/aspsps', []);
   await page.setViewportSize({width: 1440, height: 900});
   const rail = page.getByRole('complementary', {name: 'Transaction details'});
 
@@ -1303,7 +1301,7 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
     }));
   const viewport = pane.locator('[data-radix-scroll-area-viewport]');
 
-  await openTransactionFilter(page, 'Date');
+  await filterPanel(page).open('Date');
   const dateBox = await boxOf(pane);
   expect(dateBox.x + dateBox.width).toBeLessThan(listBox.x);
   expect(dateBox.y).toBe(listBox.y);
@@ -1313,7 +1311,7 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
     true,
   );
 
-  await openTransactionFilter(page, 'Categories');
+  await filterPanel(page).open('Categories');
   await expect(filters.first()).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   const fullHeight = (await boxOf(pane)).height;
@@ -1338,7 +1336,7 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   await expect(page).not.toHaveURL(/categories=/);
   await pane.getByRole('option', {name: 'Home improvement', exact: true}).click();
 
-  await openTransactionFilter(page, 'Bank accounts');
+  await filterPanel(page).open('Bank accounts');
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   const accounts = pane.getByRole('option');
   await expect(accounts).toHaveCount(3);
@@ -1398,7 +1396,7 @@ test('the menu’s layout holds as its panels open: one search line, title inset
   await expect(filterSearch).toBeFocused();
   expect(await searchLine(filterSearch)).toEqual(SEARCH_LINE);
 
-  await openTransactionFilter(page, 'Categories');
+  await filterPanel(page).open('Categories');
   expect(await searchLine(pane.getByPlaceholder('Search categories…'))).toEqual(SEARCH_LINE);
   const textLeft = (heading: Locator) =>
     heading.evaluate((element) => {
@@ -1418,7 +1416,7 @@ test('the menu’s layout holds as its panels open: one search line, title inset
   expect(second.y - first.y).toBe(third.y - second.y);
   expect(await isRound(options.first().locator('[data-state]').first())).toBe(true);
 
-  await openTransactionFilter(page, 'Category source');
+  await filterPanel(page).open('Category source');
   await pane.getByRole('option', {name: 'From your history', exact: true}).click();
   const source = list.getByRole('button', {name: /^Category source/});
   await expect(source).toHaveText('Category sourceFrom your history');
@@ -1428,7 +1426,7 @@ test('the menu’s layout holds as its panels open: one search line, title inset
       .evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
 
-  await openTransactionFilter(page, 'Date');
+  await filterPanel(page).open('Date');
   await pane.getByRole('radio', {name: 'Custom', exact: true}).click();
   await expect(pane.locator('select')).toHaveCount(0);
   await pane.getByRole('combobox', {name: 'Month', exact: true}).click();
@@ -1454,7 +1452,7 @@ test('with more than eight bank accounts, their panel narrows them from a search
   ]);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  const panel = await openTransactionFilter(page, 'Bank accounts');
+  const panel = await filterPanel(page).open('Bank accounts');
   await expect(panel.getByRole('option')).toHaveCount(9);
   await panel.getByPlaceholder('Search bank accounts…').fill('account 7');
   await expect(panel.getByRole('option')).toHaveText(['Example account 7Mock ASPSP·EUR']);
@@ -1501,7 +1499,7 @@ test('a merchant chosen in the menu is named on its row and its chip before its 
   await page.goto('/transactions');
   const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
   try {
-    const panel = await openTransactionFilter(page, 'Merchant');
+    const panel = await filterPanel(page).open('Merchant');
     await panel.getByRole('option', {name: 'Example Bakery', exact: true}).click();
     await expect.poll(() => lookups.length).toBe(1);
     await expect(chips).toHaveText(['Example Bakery']);
@@ -1540,10 +1538,10 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
     await held;
     await fulfillJson(route, payer);
   });
-  await mockJson(page, `**/merchants/${listed[1].id}`, listed[1]);
+  await mockApi(page, `**/merchants/${listed[1].id}`, listed[1]);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?merchantGroup=${payer.id}`);
-  const panel = await openTransactionFilter(page, 'Merchant');
+  const panel = await filterPanel(page).open('Merchant');
   const options = panel.getByRole('option');
   const ticked = panel.locator('[role="option"][data-checked]');
   try {
@@ -1565,7 +1563,7 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
   await expect(ticked).toHaveCount(0);
 
   await page.goto(`/transactions?merchantGroup=${listed[1].id}`);
-  await openTransactionFilter(page, 'Merchant');
+  await filterPanel(page).open('Merchant');
   await expect(options).toHaveText(['Example Bakery', 'Example Bookshop']);
   await expect(ticked).toHaveText(['Example Bookshop']);
 });
@@ -1594,7 +1592,7 @@ test.describe('on a scaled display', () => {
       const menu = await edges(list);
 
       for (const filter of ['Categories', 'Cash flow', 'Date']) {
-        await openTransactionFilter(page, filter);
+        await filterPanel(page).open(filter);
         expect(await edges(list), `${filter}: the menu stays put`).toEqual(menu);
         const box = await edges(pane);
         expect(box.right, `${filter}: beside the menu`).toBeLessThan(menu.left);
@@ -1602,12 +1600,12 @@ test.describe('on a scaled display', () => {
         expect(box.top).toBe(menu.top);
         expect(box.bottom, `${filter}: no taller than the menu`).toBeLessThanOrEqual(menu.bottom);
       }
-      await openTransactionFilter(page, 'Categories');
+      await filterPanel(page).open('Categories');
       expect(
         await viewport.evaluate((element) => element.scrollHeight > element.clientHeight),
       ).toBe(true);
 
-      await openTransactionFilter(page, 'Date');
+      await filterPanel(page).open('Date');
       await pane.getByRole('radio', {name: 'Custom', exact: true}).click();
       const day = pane.getByRole('gridcell', {name: '5', exact: true}).first();
       await pane.getByRole('radiogroup').hover();
@@ -2552,7 +2550,7 @@ for (const width of [320, 1440]) {
       categoryWaitingUntil: '2027-10-28',
     };
     await mockLedger(page, rows, {accounts: 'several'});
-    await mockJson(page, '**/bank-transactions/review-counts', {
+    await mockApi(page, '**/bank-transactions/review-counts', {
       ...EMPTY_REVIEW_COUNTS,
       waiting: 52840,
       waitingUntil: '2027-10-28',
@@ -2675,7 +2673,7 @@ for (const theme of ['light', 'dark'] as const) {
         ...Array.from({length: 30}, (_, index) => row(20 + index, '2026-11-09')),
       ];
       await mockLedger(page, rows, {accounts: 'several', bulkOthers: worstCaseOthers()});
-      await mockJson(page, '**/bank-transactions/review-counts', {
+      await mockApi(page, '**/bank-transactions/review-counts', {
         ...EMPTY_REVIEW_COUNTS,
         needsReview: 1,
         uncategorized: 1,
@@ -4136,12 +4134,12 @@ test('with every filter in force, the filter menu fits each filter on its row at
     }
     if (width < 768) {
       await expectOnCard(panel);
-      await openTransactionFilter(page, 'Newest first', 'Sort by');
+      await filterPanel(page).open('Newest first', 'Sort by');
       for (const option of await panel.getByRole('radio').all())
         expect((await boxOf(option)).height, `${width}px sort option`).toBeGreaterThanOrEqual(48);
     }
     if (width < 1024) {
-      await openTransactionFilter(page, 'Categories');
+      await filterPanel(page).open('Categories');
       const [sheet, options] = await Promise.all([
         panel.evaluate((element) => getComputedStyle(element).backgroundColor),
         panel

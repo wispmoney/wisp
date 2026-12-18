@@ -1,10 +1,24 @@
 # E2E test helpers
 
-The shared helpers of the Playwright suite under `test/`, and the rules for reusing them. Running specs, mocks and traps are in `docs/browser-and-e2e-testing.md`.
+How a Playwright spec under `test/e2e` is written, and the shared helpers it uses. Running specs, mocks and traps are in `docs/browser-and-e2e-testing.md`.
+
+## Writing a spec
+
+`test/e2e/banking/income-filter.spec.ts` shows the whole pattern.
+
+- Import `test`, `expect` and the part helpers from `test/fixtures.ts`.
+- Each test creates its own data through the real API. `freshAccount` signs up a new account (signup, emailed code, verify) and signs the page in without the log-in screen; `bankData` adds a bank connection with its accounts and transactions. Only the sign-up and log-in specs go through those screens.
+- A part helper (`test/parts/`) takes a page or locator and returns locators and actions for one significant part of a screen, such as `transactionRow`, `filterPanel`, `addDataSheet` or `sidebar`. It never asserts, so every assertion stays in the spec. A helper only one spec uses stays in that spec.
+- Find elements by role, label or text. A test id is allowed only for a reason `TEST_ID_REASONS` in `eslint.config.js` lists, such as a chart mark or a hidden file input.
+- Mock only what the API can't produce on demand: server errors, offline, slow replies and bank-provider screens. Use `mockApi<Type>(page, url, body)` (`test/utils/api-mocks.ts`) with the response type from `@wisp/contracts`.
+- Find toasts with `toasts(page)` (`test/utils/toasts.ts`).
+- Keep a spec under 800 lines; split a longer one along its flows.
+
+ESLint checks these rules, with Playwright's recommended set. Files that broke them when the rules came in are listed in `eslint-rules/test-exemptions.json` with the rules each may still break. The list only shrinks (`scripts/check-test-exemptions.mjs`, run in CI): fix a file, then delete its entry.
 
 ## Helpers
 
-Look in `test/fixtures.ts`, `test/data/` (typed HTTP response fixtures, one module per contract) and `test/utils/` before writing a local helper. Fully mocked specs already get the defaults `test/fixtures.ts` registers; mock only what the scenario changes.
+Look in `test/fixtures.ts`, `test/parts/`, `test/data/` (typed HTTP response fixtures, one module per contract) and `test/utils/` before writing a local helper. Fully mocked specs already get the defaults `test/fixtures.ts` registers; mock only what the scenario changes.
 
 - Home and Insights show placeholders of the loaded size while sections load, so measure only after `expectLoaded` (`test/utils/layout.ts`) or a loaded value.
 - Compare before-and-after positions with `layoutShifts` (`test/utils/layout.ts`): WebKit and drawer transforms shift boxes by fractions of a pixel.

@@ -11,7 +11,7 @@ import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {createOperatorStats} from '../../data/operator.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {mockApi, mockJson} from '../../utils/api-mocks';
+import {mockApi} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
 import {signInAsOperator} from '../../utils/operator';
 
@@ -108,7 +108,7 @@ const PAGES: PageScan[] = [
     route: '/settings/tags/',
     visitor: 'seeded owner',
     mock: (page) =>
-      mockJson(page, `${API_URL}/tags`, [
+      mockApi(page, `${API_URL}/tags`, [
         {
           id: '00000000-0000-4000-8000-0000000000a1',
           name: 'Example trip',
@@ -127,7 +127,7 @@ const PAGES: PageScan[] = [
     route: '/settings/integrations/',
     visitor: 'seeded owner',
     mock: (page) =>
-      mockJson(page, `${API_URL}/personal-access-tokens`, [
+      mockApi(page, `${API_URL}/personal-access-tokens`, [
         {
           id: '00000000-0000-4000-8000-0000000000b1',
           name: 'Example token',

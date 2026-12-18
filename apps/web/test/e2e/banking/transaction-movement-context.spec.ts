@@ -5,7 +5,7 @@ import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {mockBankConnections, mockBankRefresh, mockJson} from '../../utils/api-mocks';
+import {mockApi, mockBankConnections, mockBankRefresh} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -62,7 +62,7 @@ for (const width of [1440, 768, 390, 320]) {
     test.describe(`${exchange ? 'exchange' : 'own transfer'} account context at ${width}px`, () => {
       test.use({storageState: {cookies: [], origins: []}, viewport: {width, height: 900}});
       test('aligns account facts and follows the linked leg', async ({page}) => {
-        await mockJson(
+        await mockApi(
           page,
           '**/accounts/me',
           createAccount({
@@ -97,7 +97,7 @@ for (const width of [1440, 768, 390, 320]) {
                 : [],
           })),
         );
-        await mockJson(
+        await mockApi(
           page,
           '**/bank-connections/aspsps',
           ['Alpha', 'Beta'].map((name) => ({
@@ -133,8 +133,8 @@ for (const width of [1440, 768, 390, 320]) {
           destination.ownTransfer = {evidence: 'IBAN', counterpart: counterpart(source)};
         }
         for (const leg of [source, destination])
-          await mockJson(page, `**/bank-transactions/${leg.id}`, leg);
-        await mockJson(page, `${API_URL}/bank-transactions?**`, {
+          await mockApi(page, `**/bank-transactions/${leg.id}`, leg);
+        await mockApi(page, `${API_URL}/bank-transactions?**`, {
           transactions: [source, destination],
           total: 2,
         });
@@ -220,7 +220,7 @@ test.describe('the Own transfer switch', () => {
     page,
   }) => {
     test.slow();
-    await mockJson(
+    await mockApi(
       page,
       '**/accounts/me',
       createAccount({
@@ -324,7 +324,7 @@ for (const theme of ['light', 'dark'] as const) {
       page,
     }) => {
       await storeTheme(page, theme);
-      await mockJson(
+      await mockApi(
         page,
         '**/accounts/me',
         createAccount({
@@ -361,8 +361,8 @@ for (const theme of ['light', 'dark'] as const) {
         creditDebitIndicator: 'CRDT',
       };
       source.currencyExchangeCounterpart = counterpart(destination);
-      await mockJson(page, `**/bank-transactions/${OUT}`, source);
-      await mockJson(page, `${API_URL}/bank-transactions?**`, {transactions: [source], total: 1});
+      await mockApi(page, `**/bank-transactions/${OUT}`, source);
+      await mockApi(page, `${API_URL}/bank-transactions?**`, {transactions: [source], total: 1});
       await page.goto(`/transactions?transactionId=${OUT}`);
       await expectTheme(page, theme);
 

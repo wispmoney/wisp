@@ -1,12 +1,13 @@
 import type {Page} from '@playwright/test';
 import type {
+  Account,
   RecurringPaidPayment,
   RecurringSeries,
   RecurringSeriesList,
   RecurringSeriesLists,
 } from '@wisp/contracts';
 
-import {fulfillJson, mockBankConnections, mockJson} from '../utils/api-mocks';
+import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
 import {createBankTransaction} from './bank-transaction.data';
 
@@ -378,7 +379,7 @@ export function emptyMonthRecurring(): RecurringSeriesLists {
 }
 
 export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists) {
-  await mockJson(
+  await mockApi<Account>(
     page,
     '**/accounts/me',
     createAccount({

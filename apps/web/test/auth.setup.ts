@@ -33,9 +33,9 @@ import {
   VERIFIED_ACCOUNT_EMAIL,
   VERIFIED_ACCOUNT_PASSWORD,
 } from './constants/seed.constants';
-import {HomePage} from './pages/home.page';
-import {LoginPage} from './pages/login.page';
-import {VerifyEmailPage} from './pages/verify-email.page';
+import {home} from './parts/home';
+import {loginForm} from './parts/login-form';
+import {verifyEmailForm} from './parts/verify-email-form';
 
 type LandingPage = 'home' | 'verify-email';
 
@@ -105,18 +105,16 @@ const userConfig: UserConfig[] = [
 
 for (const {email, password, authFile, landsOn} of userConfig) {
   setup(`authenticate as ${email}`, async ({page}) => {
-    const loginPage = new LoginPage(page);
-    await loginPage.login(email, password);
+    await loginForm(page).logIn(email, password);
 
     switch (landsOn) {
       case 'home': {
-        const homePage = new HomePage(page);
-        await homePage.expectToBeOnPage();
+        await home(page).arrived();
         break;
       }
       case 'verify-email': {
-        const verifyEmailPage = new VerifyEmailPage(page);
-        await verifyEmailPage.expectToBeOnPage();
+        await page.waitForURL(/\/verify-email/);
+        await verifyEmailForm(page).heading.waitFor();
         break;
       }
     }

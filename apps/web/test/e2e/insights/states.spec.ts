@@ -1,7 +1,7 @@
 import {createAccount} from '../../data/account.data';
 import {HOME_CONNECTION, homeHistory, mockSyntheticHome} from '../../data/home-history.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {SETTLED_REPORTING_CURRENCY, fulfillJson, mockJson} from '../../utils/api-mocks';
+import {SETTLED_REPORTING_CURRENCY, fulfillJson, mockApi} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({
@@ -12,8 +12,8 @@ test.use({
 
 test('Insights asks for a statement file before there is any data, at 320px', async ({page}) => {
   await page.setViewportSize({width: 320, height: 700});
-  await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
-  await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+  await mockApi(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
+  await mockApi(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
   await page.goto('/insights');
 
   await expect(

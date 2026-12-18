@@ -1,5 +1,7 @@
 import type {Page, Route} from '@playwright/test';
 import type {
+  Account,
+  BankAccountJoinCandidate,
   BankBalanceTrend,
   BankConnection,
   BankTransaction,
@@ -27,7 +29,7 @@ import type {
   TagWithCount,
 } from '@wisp/contracts';
 
-import {fulfillJson, mockBankConnections, mockJson} from '../utils/api-mocks';
+import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
 
 export const HOME_CONNECTION: BankConnection = {
@@ -87,12 +89,16 @@ export async function mockSyntheticHome(
 ) {
   if (clock === 'installed') await page.clock.install({time: HOME_NOW});
   else await page.clock.setFixedTime(HOME_NOW);
-  await mockJson(page, '**/accounts/me', createAccount({email: 'owner@example.com'}));
+  await mockApi<Account>(page, '**/accounts/me', createAccount({email: 'owner@example.com'}));
   await page.route('**/bank-connections/*/refresh', (route) => route.fulfill({status: 204}));
   await mockBankConnections(page, connections);
-  await mockJson(page, '**/bank-transactions/review-counts', reviewCounts);
-  await mockJson(page, '**/tags', [] satisfies TagWithCount[]);
-  await mockJson(page, '**/bank-connections/join-candidates', []);
+  await mockApi<BankTransactionReviewCounts>(
+    page,
+    '**/bank-transactions/review-counts',
+    reviewCounts,
+  );
+  await mockApi<TagWithCount[]>(page, '**/tags', []);
+  await mockApi<BankAccountJoinCandidate[]>(page, '**/bank-connections/join-candidates', []);
   await mockHomeHistory(page, history, {transactionsPerMonth});
 }
 
@@ -866,7 +872,7 @@ export async function mockHomeHistory(
   {transactionsPerMonth = 15}: {transactionsPerMonth?: number} = {},
 ) {
   await mockHistoryEndpoints(page, history);
-  await mockJson(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
+  await mockApi<StandsOut>(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
   const recurring = homeRecurring();
   await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
   await page.route('**/merchants/ranking?**', (route) =>

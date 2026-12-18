@@ -10,7 +10,7 @@ import {
   homeHistory,
   mockSyntheticHome,
 } from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
+import {expect, home, test} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
 import {createHookHarness} from '../../utils/hook-harness';
 
@@ -35,7 +35,6 @@ test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterda
 
 test('Home refreshes its figures and the review badge when a polled sync completes', async ({
   page,
-  homePage,
 }) => {
   let current: BankConnection = {...HOME_CONNECTION, syncStatus: 'QUEUED'};
   let completed = false;
@@ -72,7 +71,7 @@ test('Home refreshes its figures and the review badge when a polled sync complet
     });
   });
   await page.goto('/');
-  await expect(homePage.paceFigure).toHaveText('€1,200');
+  await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
@@ -85,7 +84,7 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   completed = true;
   current = {...current, syncStatus: 'SUCCEEDED', lastSyncedAt: '2026-11-05T12:00:30.000Z'};
   await expect.poll(() => connectionReads, {timeout: 15_000}).toBe(3);
-  await expect(homePage.paceFigure).toHaveText('€1,600');
+  await expect(home(page).pace.getByText('€1,600', {exact: true})).toBeVisible();
   await expect(
     page.getByRole('link', {name: 'Transactions, 4 uncategorized'}).first(),
   ).toBeVisible();

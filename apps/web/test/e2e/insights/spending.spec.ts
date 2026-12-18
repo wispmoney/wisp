@@ -22,7 +22,7 @@ import {
   seriesLine,
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {choosePeriod, compareWith, pickComparison, shownPeriod} from '../../utils/insights';
 import {boxOf, expectLoaded, storeTheme} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -462,9 +462,9 @@ test('a month lists its one-off purchases and what changed in its bills, each op
   const recurring = homeRecurring();
   const [bill] = recurring.expenses.series;
   recurring.expenses.series.push({...bill, key: GYM_KEY, name: 'Example Gym'});
-  await mockJson(page, '**/recurring-series?**', recurring);
+  await mockApi(page, '**/recurring-series?**', recurring);
   for (const purchase of [FLIGHT, DESK])
-    await mockJson(page, `**/bank-transactions/${purchase.id}`, purchase);
+    await mockApi(page, `**/bank-transactions/${purchase.id}`, purchase);
   await page.goto('/insights?period=2026-03');
 
   await expect(oneOffs(page).getByRole('listitem')).toHaveText([
@@ -621,7 +621,7 @@ for (const {width, by, count} of [
     await page.route('**/merchants/ranking?**', (route) =>
       fulfillJson(route, rankingPage(SHOPS, new URL(route.request().url()).searchParams)),
     );
-    await mockJson(page, '**/tags', [TRIP]);
+    await mockApi(page, '**/tags', [TRIP]);
     await page.route('**/tags/spending?**', (route) =>
       fulfillJson(route, tagSpendingOf('2026-10-01')),
     );
@@ -715,7 +715,7 @@ test('spending that fails to load leaves the controls, merchants and tags, and T
   page,
 }) => {
   await mockSyntheticHome(page);
-  await mockJson(page, '**/tags', [TRIP]);
+  await mockApi(page, '**/tags', [TRIP]);
   let failing = true;
   await page.route('**/bank-transactions/period-spending?**', (route) =>
     failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
@@ -911,7 +911,7 @@ test('grouping by tag shows how much of the period is tagged and each tag’s sh
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await mockSyntheticHome(page);
-  await mockJson(page, '**/tags', [TRIP]);
+  await mockApi(page, '**/tags', [TRIP]);
   await mockTagSpending(page);
   await page.goto('/insights');
   await groupBy(page, 'Tag').click();
@@ -956,8 +956,8 @@ test('the ring shows what is tagged, not the only tag listed, when a refund canc
   page,
 }) => {
   await mockSyntheticHome(page);
-  await mockJson(page, '**/tags', [TRIP]);
-  await mockJson(page, '**/tags/spending?**', {...tagSpendingOf('2026-11-01'), tagged: '0.00'});
+  await mockApi(page, '**/tags', [TRIP]);
+  await mockApi(page, '**/tags/spending?**', {...tagSpendingOf('2026-11-01'), tagged: '0.00'});
   await page.goto('/insights?by=tag');
   const centre = page.getByTestId('donut-centre');
   await expect(centre).toHaveText('Tagged€0');
@@ -967,8 +967,8 @@ test('the ring shows what is tagged, not the only tag listed, when a refund canc
 
 test('the ring shows what is tagged when one refund cancels every tag out', async ({page}) => {
   await mockSyntheticHome(page);
-  await mockJson(page, '**/tags', [TRIP]);
-  await mockJson(page, '**/tags/spending?**', {
+  await mockApi(page, '**/tags', [TRIP]);
+  await mockApi(page, '**/tags/spending?**', {
     ...tagSpendingOf('2026-11-01'),
     tags: [],
     tagged: '60.00',
@@ -982,7 +982,7 @@ test('when the period’s spending can’t be read, the tags show their amounts 
   page,
 }) => {
   await mockSyntheticHome(page);
-  await mockJson(page, '**/tags', [TRIP]);
+  await mockApi(page, '**/tags', [TRIP]);
   await mockTagSpending(page);
   await page.route('**/bank-transactions/period-spending?**', (route) =>
     fulfillJson(route, {message: 'Too Many Requests'}, 429),
@@ -999,9 +999,9 @@ test('when the period’s spending can’t be read, the tags show their amounts 
 
 test('a month of refunds only shows what is tagged without a share', async ({page}) => {
   await mockSyntheticHome(page);
-  await mockJson(page, '**/tags', [TRIP]);
+  await mockApi(page, '**/tags', [TRIP]);
   const {tags, ...rest} = tagSpendingOf('2026-11-01');
-  await mockJson(page, '**/tags/spending?**', {
+  await mockApi(page, '**/tags/spending?**', {
     ...rest,
     tagged: '-150.00',
     tags: [
@@ -1010,7 +1010,7 @@ test('a month of refunds only shows what is tagged without a share', async ({pag
     ],
   });
   const spending = homeHistory().periodSpendingOf('month', '2026-11-01', '2026-11-05');
-  await mockJson(page, '**/bank-transactions/period-spending?**', {
+  await mockApi(page, '**/bank-transactions/period-spending?**', {
     ...spending,
     total: {...spending.total, spending: '-150.00'},
     categories: [{...spending.categories[0], spending: '-150.00'}],
@@ -1024,7 +1024,7 @@ test('the tags wait for the period’s spending, which their shares are measured
   page,
 }) => {
   await mockSyntheticHome(page);
-  await mockJson(page, '**/tags', [TRIP]);
+  await mockApi(page, '**/tags', [TRIP]);
   await mockTagSpending(page);
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
@@ -1067,7 +1067,7 @@ for (const {by, read, section} of [
     page,
   }) => {
     await mockSyntheticHome(page);
-    await mockJson(page, '**/tags', [TRIP]);
+    await mockApi(page, '**/tags', [TRIP]);
     let failing = true;
     await page.route(read, (route) =>
       failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),

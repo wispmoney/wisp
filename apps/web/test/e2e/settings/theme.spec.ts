@@ -1,16 +1,16 @@
+import type {Page} from '@playwright/test';
+
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {expect, test} from '../../fixtures';
-import {AppearanceSettingsPage} from '../../pages/appearance-settings.page';
+import {expect, profileSettings, test} from '../../fixtures';
 
 test.use({storageState: VERIFIED_USER_AUTH_FILE});
 
-async function expectSelected(page: AppearanceSettingsPage, selected: 'light' | 'dark' | 'system') {
-  const options = {
-    light: page.lightThemeButton,
-    dark: page.darkThemeButton,
-    system: page.systemThemeButton,
-  };
-  for (const [theme, option] of Object.entries(options)) {
+const themeOption = (page: Page, name: string) => page.getByRole('radio', {name, exact: true});
+const storedTheme = (page: Page) => page.evaluate(() => localStorage.getItem('vite-ui-theme'));
+
+async function expectSelected(page: Page, selected: 'Light' | 'Dark' | 'System') {
+  for (const theme of ['Light', 'Dark', 'System']) {
+    const option = themeOption(page, theme);
     await expect(option).toHaveAttribute('aria-checked', String(theme === selected));
     const fill = expect.poll(() =>
       option.evaluate((element) => getComputedStyle(element).backgroundColor),
@@ -21,56 +21,58 @@ async function expectSelected(page: AppearanceSettingsPage, selected: 'light' | 
 }
 
 test.describe('Theme Switcher', () => {
-  test.beforeEach(async ({appearanceSettingsPage}) => {
-    await appearanceSettingsPage.navigate();
+  test.beforeEach(async ({page}) => {
+    await page.goto('/settings/appearance');
   });
 
-  test('should follow the system theme by default', async ({page, appearanceSettingsPage}) => {
+  test('should follow the system theme by default', async ({page}) => {
     await page.evaluate(() => localStorage.removeItem('vite-ui-theme'));
     await page.emulateMedia({colorScheme: 'light'});
     await page.reload();
 
-    await expect(appearanceSettingsPage.htmlElement).toHaveClass(/light/);
-    await expectSelected(appearanceSettingsPage, 'system');
-    await expect(appearanceSettingsPage.themeOptions).toHaveText(['Light', 'Dark', 'System']);
+    await expect(page.locator('html')).toHaveClass(/light/);
+    await expectSelected(page, 'System');
+    await expect(page.getByRole('radiogroup', {name: 'Theme'}).getByRole('radio')).toHaveText([
+      'Light',
+      'Dark',
+      'System',
+    ]);
   });
 
-  test('should switch to light theme', async ({appearanceSettingsPage}) => {
-    await appearanceSettingsPage.lightThemeButton.click();
+  test('should switch to light theme', async ({page}) => {
+    await themeOption(page, 'Light').click();
 
-    await expect(appearanceSettingsPage.htmlElement).toHaveClass(/light/);
-    expect(await appearanceSettingsPage.getStoredTheme()).toBe('light');
-    await expectSelected(appearanceSettingsPage, 'light');
+    await expect(page.locator('html')).toHaveClass(/light/);
+    expect(await storedTheme(page)).toBe('light');
+    await expectSelected(page, 'Light');
 
-    await appearanceSettingsPage.lightThemeButton.click();
-    await expectSelected(appearanceSettingsPage, 'light');
-    expect(await appearanceSettingsPage.getStoredTheme()).toBe('light');
+    await themeOption(page, 'Light').click();
+    await expectSelected(page, 'Light');
+    expect(await storedTheme(page)).toBe('light');
   });
 
   test('should switch to dark theme, toasts included, over a light system theme', async ({
     page,
-    appearanceSettingsPage,
-    accountSettingsPage,
   }) => {
     await page.emulateMedia({colorScheme: 'light'});
-    await appearanceSettingsPage.lightThemeButton.click();
-    await expect(appearanceSettingsPage.htmlElement).toHaveClass(/light/);
-    await appearanceSettingsPage.darkThemeButton.click();
+    await themeOption(page, 'Light').click();
+    await expect(page.locator('html')).toHaveClass(/light/);
+    await themeOption(page, 'Dark').click();
 
-    await expect(appearanceSettingsPage.htmlElement).toHaveClass(/dark/);
-    expect(await appearanceSettingsPage.getStoredTheme()).toBe('dark');
-    await expectSelected(appearanceSettingsPage, 'dark');
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    expect(await storedTheme(page)).toBe('dark');
+    await expectSelected(page, 'Dark');
     await page.reload();
-    await expect(appearanceSettingsPage.htmlElement).toHaveClass(/dark/);
-    await expectSelected(appearanceSettingsPage, 'dark');
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expectSelected(page, 'Dark');
 
     await page.route('**/accounts/me', (route) =>
       route.request().method() === 'PATCH'
         ? route.fulfill({status: 429, json: {retryAfterSeconds: 30}})
         : route.fallback(),
     );
-    await accountSettingsPage.navigate();
-    await accountSettingsPage.changeName('Example Name');
+    await page.goto('/settings/profile');
+    await profileSettings(page).rename('Example Name');
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
     await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute(
       'data-sonner-theme',
@@ -78,15 +80,15 @@ test.describe('Theme Switcher', () => {
     );
   });
 
-  test('should switch to system theme', async ({page, appearanceSettingsPage}) => {
+  test('should switch to system theme', async ({page}) => {
     await page.emulateMedia({colorScheme: 'light'});
-    await appearanceSettingsPage.darkThemeButton.click();
-    await expect(appearanceSettingsPage.htmlElement).toHaveClass(/dark/);
+    await themeOption(page, 'Dark').click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
 
-    await appearanceSettingsPage.systemThemeButton.click();
+    await themeOption(page, 'System').click();
 
-    await expect(appearanceSettingsPage.htmlElement).toHaveClass(/light/);
-    expect(await appearanceSettingsPage.getStoredTheme()).toBe('system');
-    await expectSelected(appearanceSettingsPage, 'system');
+    await expect(page.locator('html')).toHaveClass(/light/);
+    expect(await storedTheme(page)).toBe('system');
+    await expectSelected(page, 'System');
   });
 });

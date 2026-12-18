@@ -8,8 +8,8 @@ import {
   mockPayeeLogo,
   mockSyntheticHome,
 } from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {expect, home, test} from '../../fixtures';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -91,7 +91,7 @@ async function staggerHome(page: Page, held: Promise<void> = Promise.resolve()) 
 async function mockLoadingHome(page: Page, reviewCounts = HOME_REVIEW_COUNTS) {
   await mockSyntheticHome(page, {reviewCounts});
   await mockPayeeLogo(page);
-  await mockJson(page, '**/bank-transactions/stands-out?**', homeStandsOut());
+  await mockApi(page, '**/bank-transactions/stands-out?**', homeStandsOut());
   const recurring = homeRecurring();
   recurring.expenses.series = recurring.expenses.series.map((series) => ({
     ...series,
@@ -115,7 +115,6 @@ async function settledShifts(page: Page) {
 for (const width of [1440, 390]) {
   test(`at ${width}px, a repeat visit to Home fills each section in without moving its heading`, async ({
     page,
-    homePage,
     browserName,
   }) => {
     test.skip(browserName !== 'chromium', 'Layout shift entries are a Chromium API');
@@ -130,8 +129,8 @@ for (const width of [1440, 390]) {
       waitingLast: '2026-12-28',
     });
     await page.goto('/');
-    await expect(homePage.section('Coming up')).toContainText('Example Mobile');
-    await expect(homePage.section('Needs you')).toContainText('1,240 transactions');
+    await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+    await expect(home(page).section('Needs you')).toContainText('1,240 transactions');
     await expectLoaded(page.getByRole('main'));
 
     let release!: () => void;
@@ -146,9 +145,9 @@ for (const width of [1440, 390]) {
           all.map((one) => [one.textContent, Math.round(one.getBoundingClientRect().top)]),
         );
     try {
-      await expect(homePage.section('Latest transactions')).toBeVisible();
-      await expect(homePage.monthBand).toContainText('Spent in November');
-      await expect(homePage.monthBand).not.toContainText('€');
+      await expect(home(page).section('Latest transactions')).toBeVisible();
+      await expect(home(page).monthBand).toContainText('Spent in November');
+      await expect(home(page).monthBand).not.toContainText('€');
     } finally {
       release();
     }
@@ -160,7 +159,7 @@ for (const width of [1440, 390]) {
       'Coming up',
       'Latest transactions',
     ]);
-    await expect(homePage.paceFigure).toHaveText('€1,200');
+    await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
     await expectLoaded(page.getByRole('main'));
     expect(await headings()).toEqual(loading);
 
@@ -169,7 +168,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('Home shows each section as soon as its own data arrives', async ({page, homePage}) => {
+test('Home shows each section as soon as its own data arrives', async ({page}) => {
   await mockLoadingHome(page);
   const held: (() => void)[] = [];
   for (const url of [
@@ -184,24 +183,24 @@ test('Home shows each section as soon as its own data arrives', async ({page, ho
 
   try {
     await page.goto('/');
-    await expect(homePage.paceFigure).toHaveText('€1,200');
-    await expect(homePage.balanceFigure).toHaveText('€24,300');
-    await expect(homePage.balance).toHaveAttribute('aria-busy', 'true');
+    await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
+    await expect(home(page).balance.getByText('€24,300', {exact: true})).toBeVisible();
+    await expect(home(page).balance).toHaveAttribute('aria-busy', 'true');
     for (const [name, loading] of [
       ['Stands out this month', 'Loading stands out this month'],
       ['Coming up', 'Loading coming up'],
       ['Latest transactions', 'Loading latest transactions'],
     ])
-      await expect(homePage.section(name).locator('[aria-busy="true"]')).toContainText(loading);
+      await expect(home(page).section(name).locator('[aria-busy="true"]')).toContainText(loading);
     await expect.poll(() => held.length).toBe(3);
   } finally {
     held.forEach((release) => release());
   }
 
-  await expect(homePage.balanceNote).toHaveText('€50 due by 19 Nov');
-  await expect(homePage.section('Stands out this month')).toContainText('Example Gym');
-  await expect(homePage.section('Coming up')).toContainText('Example Mobile');
-  await expect(homePage.section('Latest transactions')).toContainText('Example Shop 1');
+  await expect(home(page).balance.getByText('€50 due by 19 Nov', {exact: true})).toBeVisible();
+  await expect(home(page).section('Stands out this month')).toContainText('Example Gym');
+  await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+  await expect(home(page).section('Latest transactions')).toContainText('Example Shop 1');
 });
 
 const SECTIONS = {
@@ -256,10 +255,7 @@ for (const {read, url, section, failed, loaded} of [
     loaded: 'Example Shop 1',
   },
 ])
-  test(`when ${read} fails, the rest of Home stays and Try again fills it in`, async ({
-    page,
-    homePage,
-  }) => {
+  test(`when ${read} fails, the rest of Home stays and Try again fills it in`, async ({page}) => {
     await mockLoadingHome(page);
     let failing = true;
     await page.route(url, (route) =>
@@ -269,11 +265,11 @@ for (const {read, url, section, failed, loaded} of [
     );
     await page.goto('/');
 
-    const failedSection = homePage.section(section);
+    const failedSection = home(page).section(section);
     await expect(failedSection).toContainText(failed);
     expect(await countAfterToasts(page, page.getByText(failed))).toBe(1);
     for (const [name, text] of Object.entries(SECTIONS))
-      if (name !== section) await expect(homePage.section(name)).toContainText(text);
+      if (name !== section) await expect(home(page).section(name)).toContainText(text);
     if (section === 'This month')
       await expect(failedSection).toContainText(loaded === '€1,200' ? '€24,300' : '€1,200');
 

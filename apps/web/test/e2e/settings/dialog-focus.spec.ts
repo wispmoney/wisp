@@ -2,10 +2,10 @@ import type {Locator, Page} from '@playwright/test';
 import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, expect, settingsDialog, test} from '../../fixtures';
 import {mockBankConnections, mockEmptyHome} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 const account = createAccount({
@@ -154,7 +154,7 @@ for (const width of [390, 1024]) {
     const still = (motion: Awaited<ReturnType<typeof motionOf>>) =>
       motion.animation === 'none' &&
       motion.transition.split(',').every((duration) => parseFloat(duration) === 0);
-    expect(still(await motionOf(settingsDialog(page)))).toBe(true);
+    expect(still(await motionOf(settingsDialog(page).root))).toBe(true);
     const trigger = page.getByTestId('delete-account-button');
     await trigger.click();
     const dialog = overSettings(page);
@@ -179,7 +179,7 @@ for (const width of [390, 1440]) {
     ).getByRole('link', {name: 'Settings', exact: true});
     await gear.focus();
     await page.keyboard.press('Enter');
-    const settings = settingsDialog(page);
+    const settings = settingsDialog(page).root;
     await expect(settings).toBeVisible();
     await animationsSettled(settings);
     await expectOnCard(settings);
@@ -208,7 +208,7 @@ const tags: TagWithCount[] = Array.from({length: 24}, (_, index) => ({
 async function openMergePicker(page: Page) {
   await page.route(`${API_URL}/tags`, (route) => route.fulfill({json: tags}));
   await page.goto('/settings/tags');
-  const settings = settingsDialog(page);
+  const settings = settingsDialog(page).root;
   const trigger = settings.getByRole('button', {name: /^Example tag 1 \d+ transactions?$/});
   await trigger.click();
   await settings
@@ -335,13 +335,13 @@ test('an export that fails to start after Back closed Settings says so in a toas
   try {
     await page.goto('/');
     await page.getByRole('link', {name: 'Settings', exact: true}).first().click();
-    await settingsDialog(page).getByRole('link', {name: 'Your data'}).click();
+    await settingsDialog(page).root.getByRole('link', {name: 'Your data'}).click();
     await page.getByTestId('data-export-button').click();
     await overSettings(page).getByLabel('Current password').fill('example-password');
     await page.getByTestId('data-export-confirm').click();
     await expect(page.getByTestId('data-export-confirm')).toHaveText('Starting export…');
     await page.goBack();
-    await expect(settingsDialog(page)).toHaveCount(0);
+    await expect(settingsDialog(page).root).toHaveCount(0);
   } finally {
     release();
   }

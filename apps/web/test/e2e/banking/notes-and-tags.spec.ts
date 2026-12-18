@@ -1,7 +1,14 @@
 import type {Locator, Page} from '@playwright/test';
 import {TAG_NAME_MAX_LENGTH, type TagWithCount} from '@wisp/contracts';
 
-import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  filterPanel,
+  settingsDialog,
+  test,
+} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   animationsSettled,
@@ -11,9 +18,8 @@ import {
   layoutShifts,
   storeTheme,
 } from '../../utils/layout';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
-import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
   {name: 'Example Bakery', amount: '12.00', day: '2026-09-20'},
@@ -120,7 +126,7 @@ test.describe('notes and tags', () => {
     await details.getByRole('button', {name: 'Close transaction details'}).click();
     await expect(rowButton(page, 'Example Bakery')).toHaveAccessibleName(/tagged Italy/);
 
-    const panel = await openTransactionFilter(page, 'Tags');
+    const panel = await filterPanel(page).open('Tags');
     await panel.getByRole('option', {name: /Rome trip/}).click();
     await page.keyboard.press('Escape');
     const chips = page.getByTestId('bank-transaction-filter-chips');
@@ -138,7 +144,7 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
 
     await page.goto('/settings/tags');
-    const settings = settingsDialog(page);
+    const settings = settingsDialog(page).root;
     const edit = settings.getByRole('region', {name: 'Edit tag'});
     const colour = (label: string) => edit.getByRole('radio', {name: label});
     await settings.getByRole('button', {name: /^Italy/}).click();
@@ -328,7 +334,7 @@ test.describe('notes and tags', () => {
     freshAccount: _account,
   }) => {
     await page.goto('/settings/tags');
-    const settings = settingsDialog(page);
+    const settings = settingsDialog(page).root;
     await expect(
       settings.getByText('No tags yet. Create one here or from a transaction.'),
     ).toBeVisible();

@@ -1,10 +1,9 @@
 import type {RecurringSeriesLists} from '@wisp/contracts';
 
 import {RECURRING_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
-import {settingsDialog} from '../../utils/settings';
 
 test.use({storageState: RECURRING_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
 
@@ -126,14 +125,14 @@ for (const viewport of [
     await expect(page.getByRole('button', {name: 'Show 1 hidden'})).toBeVisible();
     if (wide) {
       await page.getByRole('link', {name: 'Settings', exact: true}).click();
-      await expect(settingsDialog(page)).toBeVisible();
+      await expect(settingsDialog(page).root).toBeVisible();
     }
     await page.getByRole('button', {name: 'Undo'}).click();
     await expect(page.getByText('Hidden from recurring payments.')).toBeHidden();
     if (wide) {
-      await expect(settingsDialog(page)).toBeVisible();
+      await expect(settingsDialog(page).root).toBeVisible();
       await page.keyboard.press('Escape');
-      await expect(settingsDialog(page)).toBeHidden();
+      await expect(settingsDialog(page).root).toBeHidden();
     }
     await expect(row(section(page, 'Late'), ENERGY)).toBeVisible();
     await expect(figureOf(page)).toContainText('Left to pay in October€117.00');

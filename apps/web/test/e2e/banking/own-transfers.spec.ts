@@ -1,9 +1,8 @@
 import type {Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {expect, test} from '../../fixtures';
+import {expect, filterPanel, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
-import {openTransactionFilter} from '../../utils/transaction-filters';
 
 const HOLDER = 'Jane Example';
 const TRAVEL_IBAN = 'GB82WEST12345698765432';
@@ -112,7 +111,7 @@ test.describe('own transfers', () => {
     await expect(movement).toContainText('Account not connected');
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
 
-    await openTransactionFilter(page, 'Cash flow');
+    await filterPanel(page).open('Cash flow');
     await page.getByRole('option', {name: 'Own transfer', exact: true}).click();
     await expect(page.getByTestId(/^bank-transaction-row-/)).toHaveCount(5);
     await expect(page).toHaveURL(/OWN_TRANSFER/);
