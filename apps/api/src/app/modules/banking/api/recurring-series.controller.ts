@@ -1,8 +1,10 @@
 import {Body, Controller, Get, HttpCode, Param, Patch, Query, UseInterceptors} from '@nestjs/common';
 import type {
 	RecurringChanges,
+	RecurringExpectedPayments,
 	RecurringSeriesLists,
 	RecurringSummary,
+	ScopedRecurringExpectedPayments,
 	ScopedRecurringSeriesLists,
 	ScopedRecurringSummary,
 } from '@wisp/contracts';
@@ -18,7 +20,7 @@ import {
 	RecurringContinuationUpdateDto,
 	RecurringSeriesHiddenUpdateDto,
 } from './dtos/recurring-series.dto';
-import {ScopableRecurringSeriesQueryDto} from './dtos/report-scope-query.dto';
+import {ScopableRecurringExpectedQueryDto, ScopableRecurringSeriesQueryDto} from './dtos/report-scope-query.dto';
 import {SeriesKeyPipe} from './pipes/series-key.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -46,6 +48,15 @@ export class RecurringSeriesController {
 		@Query() {asOf, scope}: ScopableRecurringSeriesQueryDto,
 	): Promise<RecurringSummary | ScopedRecurringSummary> {
 		return this.recurringSeriesService.summary(account, asOf, scope);
+	}
+
+	@Get('expected')
+	@TokenReadable()
+	expected(
+		@CurrentAccount() account: Account,
+		@Query() {scope, ...query}: ScopableRecurringExpectedQueryDto,
+	): Promise<RecurringExpectedPayments | ScopedRecurringExpectedPayments> {
+		return this.recurringSeriesService.expected(account, query, scope);
 	}
 
 	@Get('changes')

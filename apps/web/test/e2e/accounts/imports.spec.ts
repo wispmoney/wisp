@@ -84,6 +84,7 @@ test.describe('imports in Settings and on Accounts', () => {
           outOfDate: false,
           day: 1,
           paused: false,
+          nextEmailDate: '2026-12-01',
         },
       ],
     });
