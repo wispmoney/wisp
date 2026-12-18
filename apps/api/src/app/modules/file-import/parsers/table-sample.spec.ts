@@ -335,6 +335,43 @@ describe('sampleTable', () => {
 		}
 	});
 
+	describe('with rows that run past the header', () => {
+		const HEADER = 'Date;Amount;Currency;Note';
+		const SPILLING = ['2026-03-02;-12.50;EUR;Example;one;two', '2026-03-03;-4.20;EUR;Example;one'];
+		const sampled = (...rows: string[]) => sampleTable(Buffer.from([HEADER, ...rows, ''].join('\n')));
+
+		it('joins their cells past the header when most rows have some, in differing numbers', () => {
+			const sample = sampled(...SPILLING, '2026-03-04;-1.00;EUR;Example')!;
+
+			expect(sample).toMatchObject({
+				textSpills: true,
+				columnCount: 4,
+				rowCount: 3,
+				header: HEADER.split(';'),
+			});
+			expect(sample.masked.rows.map((row) => row[3])).toEqual(['Aaaaaaa aaa aaa', 'Aaaaaaa aaa', 'Aaaaaaa']);
+		});
+
+		it.each([
+			{name: 'filled in every row', last: '1.10'},
+			{name: 'empty in one row', last: ''},
+		])('keeps a cell every row has, $name, as a column the header does not name', ({last}) => {
+			const rows = ['7.50', '3.30', last].map((cell, day) => `2026-03-0${day + 2};-12.50;EUR;Example;${cell}`);
+
+			expect(sampled(...rows)).toMatchObject({textSpills: false, columnCount: 5});
+		});
+
+		it('finds no table when the last row is cut short', () => {
+			expect(sampled(...SPILLING, '2026-03-04;-1.00')).toBeNull();
+		});
+
+		it('finds no table when a line has all its values past the header, as it could pass for the header', () => {
+			const unclear = 'Date unavailable;Example Person;;123;Internal memo';
+
+			expect(sampled(unclear, ...SPILLING, '2026-03-04;-1.00;EUR;Example')).toBeNull();
+		});
+	});
+
 	it('finds no table when rows of its width follow a line of another width, which skipping would drop', () => {
 		const text = [
 			'Date;Amount;Currency;Note',

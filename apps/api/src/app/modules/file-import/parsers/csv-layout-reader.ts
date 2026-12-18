@@ -17,7 +17,7 @@ import {CSV_LAYOUTS} from './csv-layouts';
 import {type DateSystem, isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
-import {looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
+import {joinSpilled, looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
@@ -171,9 +171,10 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		const expected = [...(recognize.preamble ?? []), recognize.header];
 		const head = workbook ? source.workbookRows() : source.head(layout, skipBefore + expected.length);
 		if (!head || !expected.every((row, index) => sameCells(head[skipBefore + index], row, workbook))) return null;
-		const records = workbook ? head : source.records(layout);
-		if (options.owned && records && skipped(records, skipBefore + expected.length)) return {skipsRows: true};
-		const read = records && readTable(records, skipBefore + expected.length, layout, options);
+		const start = skipBefore + expected.length;
+		const records = workbook ? head : withSpilledText(source.records(layout), start, layout);
+		if (options.owned && records && skipped(records, start)) return {skipsRows: true};
+		const read = records && readTable(records, start, layout, options);
 		if (read === 'severalAccounts') return {severalAccounts: true};
 		return read ? {read} : {nearMiss: layout.id};
 	}
@@ -188,6 +189,47 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 	const read = readTable(records, skipBefore, layout, options);
 	if (read === 'severalAccounts') return options.owned ? {severalAccounts: true} : null;
 	return read ? {read} : null;
+}
+
+/**
+ * Null when a joined row could hide what it is: a balance line, named in a cell of its own, or a row an unquoted
+ * delimiter shifts, its amount moved right.
+ */
+function withSpilledText(records: TableCell[][] | null, start: number, layout: CsvLayout): TableCell[][] | null {
+	if (!layout.textSpills || !records) return records;
+	const last = csvLayoutColumnCount(layout) - 1;
+	const afterMoney = Math.max(...moneyColumns(layout)) + 1;
+	const spills = (row: readonly TableCell[], line: number) => line >= start && row.length > last + 1;
+	const unclear = (row: readonly TableCell[]) => {
+		// Spilled text may hold a bare number, such as a reference, which is no amount when the amount cell writes
+		// decimals: what a delimiter moves there from a text is a piece of that text.
+		const wholeAmount = moneyColumns(layout).some(
+			(column) => /\d/.test(row[column].text) && !row[column].text.includes(layout.decimalMark),
+		);
+		return row.some(
+			(cell, column) =>
+				balanceLineOf(cell.text) !== null ||
+				(column >= afterMoney &&
+					(wholeAmount || !/^\d+$/.test(cell.text.trim())) &&
+					readsAsAmount(cell, layout)),
+		);
+	};
+	if (records.some((row, line) => spills(row, line) && unclear(row))) return null;
+	return records.map((row, line) =>
+		spills(row, line)
+			? [...row.slice(0, last), {text: joinSpilled(row.slice(last).map(({text}) => text)), number: false}]
+			: row,
+	);
+}
+
+function readsAsAmount(cell: TableCell, layout: CsvLayout): boolean {
+	try {
+		parseAmount(cell, layout, true);
+		return true;
+	} catch (error) {
+		if (error instanceof RowProblem) return false;
+		throw error;
+	}
 }
 
 /** Text lines whose every cell is empty (a line padded with delimiters) are no lines, as blank lines are not. */

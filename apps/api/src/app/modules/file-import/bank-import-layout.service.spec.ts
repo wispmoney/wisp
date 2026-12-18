@@ -834,6 +834,162 @@ describe('buildLayout', () => {
 		});
 	});
 
+	describe('with text that spills into cells past the header', () => {
+		const answer: Partial<LayoutAnswer> = {
+			dateFormat: 'YYYY-MM-DD',
+			bookingDate: 2,
+			valueDate: 3,
+			amount: {kind: 'signed', column: 7},
+			decimalMark: ',',
+			thousandsSeparator: '.',
+			currency: {column: 6},
+			description: [8, 9],
+		};
+		const file = fixture('livebank-spilling-text-synthetic.csv');
+
+		it('reads every field of its rows, the spilled text joined, when proposing the layout and through the saved one', () => {
+			const row = (bookingDate: string, valueDate: string, amount: string, description: string) => ({
+				bookingDate,
+				valueDate,
+				transactionDate: null,
+				amount,
+				creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
+				currency: 'EUR',
+				balanceAfter: null,
+				bankReference: null,
+				counterpartyName: null,
+				counterpartyIban: null,
+				remittanceInformation: null,
+				description,
+				bankTransactionCode: null,
+				bankTransactionSubCode: null,
+				referenceNumber: null,
+			});
+			const rows = [
+				row('2026-10-09', '2026-10-09', '150.00', 'Datenträger-Umsatz Example Person REF: EXAMPLE0001'),
+				row(
+					'2026-10-07',
+					'2026-10-08',
+					'0.00',
+					'Verständigung Example notice Bonuszins 0,60 % ab 01.10.2026 Basiszins 0,50 % unverändert. Gesamtzinssatz 1,10 % Details: example.com',
+				),
+				row('2026-10-05', '2026-10-05', '-1100.00', 'Internetauftrag Example rent'),
+				row(
+					'2026-10-02',
+					'2026-10-02',
+					'5000.00',
+					'Datenträger-Umsatz Example Employer Example salary REF: EXAMPLE0002',
+				),
+			];
+			const proposed = propose(file, answer);
+
+			expect(proposed.rows).toEqual(rows);
+			expect(parseFile(file, [proposed.layout]).statements.map((statement) => statement.rows)).toEqual([rows]);
+		});
+
+		it.each([
+			{
+				name: 'a balance line whose name is followed by more text',
+				row: '00000000;1;2026-10-01;;;"";EUR;85,00;"Example";"Closing balance";"Example note"',
+			},
+			{
+				name: 'a row an unquoted delimiter shifts, its amount in a text column',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19,50;"Example";"Example Shop"',
+			},
+			{
+				name: 'such a row whose amount is a whole number',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;19;"Example";"Example Shop"',
+			},
+			{
+				name: 'a row two unquoted delimiters shift, its amount in the last column',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;Example;(19);"Example";"Example Shop"',
+			},
+			{
+				name: 'such a row whose whole amount writes its currency',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;Example;19 EUR;"Example";"Example Shop"',
+			},
+			{
+				name: 'such a row that ends in an empty cell',
+				row: '00000000;1;2026-10-01;2026-10-01;;"";EUR;45;-19,50;"Example";',
+			},
+		])('refuses a file with $name through the saved layout', ({row}) => {
+			const {layout} = propose(file, {...answer, description: [9]});
+			const later = Buffer.concat([file, Buffer.from(`${row}\r\n`)]);
+
+			expect(() => parseFile(later, [layout])).toThrow('layout_not_recognized');
+		});
+
+		it.each([
+			{name: 'one delimiter into the last column', between: [], shifted: 'A3;45;19;Example'},
+			{name: 'two delimiters past the last column', between: [], shifted: 'A3;45;Example;19;Example'},
+			{
+				name: 'two delimiters into the last column',
+				between: ['Art'],
+				shifted: 'A3;45;Example;19;Art;Example',
+			},
+			{
+				name: 'two delimiters into a column between the amount and the last one',
+				between: ['Ort', 'Art'],
+				shifted: 'A3;45;Example;19;Ort;Art;Example',
+			},
+		])('refuses a whole amount shifted by $name', ({between, shifted}) => {
+			const row = (...cells: string[]) => cells.join(';');
+			const rows = lines(
+				row('Datum', 'Waehrung', 'Referenz', 'Betrag', ...between, 'Text'),
+				row('2026-10-02', 'EUR', 'A1', '-12,50', ...between, 'Example', 'Shop'),
+				row('2026-10-03', 'EUR', 'A2', '-4,20', ...between, 'Example', 'Cafe', '12345'),
+			);
+			const {layout} = propose(Buffer.from(rows), {
+				...answer,
+				bookingDate: 0,
+				valueDate: null,
+				amount: {kind: 'signed', column: 3},
+				currency: {column: 1},
+				description: [4 + between.length],
+			});
+			const later = Buffer.from(`${rows}2026-10-04;EUR;${shifted}\n`);
+
+			expect(() => parseFile(later, [layout])).toThrow('layout_not_recognized');
+		});
+
+		it('refuses a file with money out and money in columns, where a stray delimiter would turn one into the other', () => {
+			const rows = lines(
+				'Datum;Waehrung;Referenz;Soll;Haben;Text',
+				'2026-10-02;EUR;A1;12,50;;Example;Shop',
+				'2026-10-03;EUR;A2;4,20;;Example;Cafe;Note',
+				'2026-10-04;EUR;A3;;19,00;Example;Shop',
+			);
+
+			expect(() =>
+				propose(Buffer.from(rows), {
+					...answer,
+					bookingDate: 0,
+					valueDate: null,
+					amount: {kind: 'debitCredit', moneyOutColumn: 3, moneyInColumn: 4},
+					currency: {column: 1},
+					description: [5],
+				}),
+			).toThrow('layout_not_recognized');
+		});
+
+		it('refuses the file when the last column is no description', () => {
+			expect(() => propose(file, {...answer, description: [8]})).toThrow('layout_not_recognized');
+		});
+
+		it('finds no table in a comma separated file, where an amount with an unquoted decimal comma makes a row wider too', () => {
+			const commas = Buffer.from(
+				lines(
+					'Datum,Betrag,Name,Text',
+					'2026-10-02,-12,50,Shop,Note',
+					'2026-10-05,-4,Cafe,Note',
+					'2026-10-06,-7,10,Cafe,Note',
+				),
+			);
+
+			expect(sampleTable(commas)).toBeNull();
+		});
+	});
+
 	describe('with the opening and closing balance as the first and last line of the table', () => {
 		const answer: Partial<LayoutAnswer> = {
 			dateFormat: 'DD/MM/YY',
