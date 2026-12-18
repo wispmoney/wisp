@@ -1,21 +1,10 @@
-import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 
 // Push delivery is driven through Chromium DevTools, and the headless shell denies notifications:
 // full Chromium in headless mode shows them.
-test.use({channel: 'chromium', storageState: {cookies: [], origins: []}});
+test.use({channel: 'chromium'});
 
-test.beforeEach(async ({page}) => {
-  await page.route('**/accounts/me', (route) =>
-    route.fulfill({
-      json: createAccount({
-        id: '00000000-0000-4000-8000-000000000001',
-        name: 'Alex Example',
-        email: 'alex@example.com',
-      }),
-    }),
-  );
-});
+test.beforeEach(async ({freshAccount: _account}) => {});
 
 type WorkerScope = {
   registration: {
