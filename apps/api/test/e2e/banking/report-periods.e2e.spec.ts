@@ -2,6 +2,7 @@ import {INestApplication} from '@nestjs/common';
 import type {
 	BankTransaction,
 	BankTransactionCashFlow,
+	MerchantGroupPeriods,
 	ScopedBankBalanceTrend,
 	ScopedBankTransactionBreakdown,
 	ScopedBankTransactionCashFlow,
@@ -115,6 +116,14 @@ describe('Report periods', () => {
 			{start: '2026-07-25', end: '2026-08-24', total: '78.00'},
 			{start: '2026-08-25', end: '2026-09-24', total: '89.60'},
 			{start: '2026-09-25', end: AS_OF, total: '97.00'},
+		]);
+		expect(breakdown.periods.at(-1)?.parts).toMatchObject([
+			{key: 'SHOPPING', amount: '90.00'},
+			{key: 'EATING_OUT', amount: '7.00'},
+		]);
+		expect(breakdown.periods.at(-2)?.parts).toMatchObject([
+			{key: 'SHOPPING', amount: '80.00'},
+			{key: 'GROCERIES', amount: '9.60'},
 		]);
 		for (const {start, end, total} of breakdown.periods) expect(await spentInList(start, end)).toBe(total);
 	});
@@ -332,19 +341,47 @@ describe('Report periods', () => {
 		]);
 	});
 
-	it('ends each balance at the end of a month that starts on the 25th', async () => {
+	it.each([
+		[
+			'month',
+			[
+				{start: '2026-07-25', end: '2026-08-24'},
+				{start: '2026-08-25', end: '2026-09-24'},
+				{start: '2026-09-25', end: AS_OF},
+			],
+		],
+		['quarter', [{start: '2026-07-25', end: AS_OF}]],
+	])('ends each balance at the end of a %s made of months from the 25th', async (interval, expected) => {
 		const trend = await get<ScopedBankBalanceTrend>(`${LIST}/balance-trend`, {
-			interval: 'month',
-			from: '2026-08-01',
+			interval,
+			from: '2026-07-26',
 			to: AS_OF,
 			asOf: AS_OF,
 			...SCOPE,
 		});
 
-		expect(trend.periods.map(({start, end}) => ({start, end}))).toEqual([
-			{start: '2026-07-25', end: '2026-08-24'},
-			{start: '2026-08-25', end: '2026-09-24'},
-			{start: '2026-09-25', end: AS_OF},
+		expect(trend.periods.map(({start, end}) => ({start, end}))).toEqual(expected);
+	});
+
+	it('totals a merchant per calendar quarter in its history', async () => {
+		const ranking = await get<ScopedMerchantRanking>('/merchants/ranking', {
+			interval: 'year',
+			period: AS_OF,
+			asOf: AS_OF,
+			...SCOPE,
+		});
+		const history = await get<MerchantGroupPeriods>(`/merchants/${ranking.merchants[0].id}/periods`, {
+			interval: 'quarter',
+			from: '2026-01-01',
+			to: AS_OF,
+			asOf: AS_OF,
+		});
+
+		expect(history.periods.map(({start, end, spent}) => ({start, end, spent}))).toEqual([
+			{start: '2026-01-01', end: '2026-03-31', spent: '60.00'},
+			{start: '2026-04-01', end: '2026-06-30', spent: '150.00'},
+			{start: '2026-07-01', end: '2026-09-30', spent: '240.00'},
+			{start: '2026-10-01', end: AS_OF, spent: '0.00'},
 		]);
 	});
 
@@ -397,5 +434,74 @@ describe('Report periods', () => {
 			.query({...query, asOf: AS_OF, ...SCOPE})
 			.expect(400);
 		expect(response.body.message).toEqual(expect.arrayContaining([CUSTOM_PERIOD_RANGE]));
+	});
+
+	describe('compared with last year', () => {
+		const LAST_YEAR_AS_OF = '2026-10-18';
+		const OCTOBER = {interval: 'month', period: '2026-10-01', asOf: LAST_YEAR_AS_OF, ...SCOPE};
+		let read: <T>(path: string) => Promise<T>;
+
+		beforeAll(async () => {
+			const fixtures = new BankingFixtures(app);
+			const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update(
+				{id: owner.bankAccount.id},
+				{transactionsFetchedThrough: LAST_YEAR_AS_OF},
+			);
+			const at = (name: string, category: string) => ({
+				category,
+				description: name,
+				merchantKey: `EXPENSE:${name.toLowerCase()}`,
+			});
+			const market = at('Example Market', 'GROCERIES');
+			const [, , cinema, shop] = await fixtures.createTransactions(owner.bankAccount, [
+				bookedRow('2025-09-10', '-5.00', market),
+				bookedRow('2025-10-10', '-40.00', market),
+				bookedRow('2025-12-05', '-9.00', at('Example Cinema', 'ENTERTAINMENT')),
+				bookedRow('2026-09-07', '-12.00', at('Example Shop', 'SHOPPING')),
+				...['04', '05', '06', '07', '08', '09'].map((month) => bookedRow(`2026-${month}-05`, '-30.00', market)),
+				bookedRow('2026-10-02', '-20.00', market),
+			]);
+			for (const [name, transaction] of [
+				['Night out', cinema],
+				['Home', shop],
+			] as const) {
+				const {id} = (await owner.agent.post('/tags').send({name}).expect(201)).body as Tag;
+				await owner.agent
+					.put(`${LIST}/${transaction.id}/tags`)
+					.send({tagIds: [id]})
+					.expect(200);
+			}
+			read = async <T>(path: string) => (await owner.agent.get(path).query(OCTOBER).expect(200)).body as T;
+		});
+
+		it('lists the categories spent on only in a compared month, leaving out months read but not compared', async () => {
+			const spending = await read<ScopedPeriodSpending>(`${LIST}/period-spending`);
+
+			expect(spending.comparisons).toMatchObject({
+				usual: {periods: ['2026-04-01', '2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01']},
+				previous: {periods: ['2026-09-01']},
+				lastYear: {periods: ['2025-10-01']},
+			});
+			expect(spending.unspentCategories).toEqual([
+				{category: 'SHOPPING', spending: '0.00', usual: '2.00', previous: '12.00', lastYear: '0.00'},
+			]);
+		});
+
+		it('lists the merchants paid only in a compared month, leaving out months read but not compared', async () => {
+			const ranking = await read<ScopedMerchantRanking>('/merchants/ranking');
+
+			expect(ranking.unspentMerchants).toEqual([
+				expect.objectContaining({name: 'Example Shop', usual: '2.00', previous: '12.00', lastYear: '0.00'}),
+			]);
+		});
+
+		it('lists the tags used only in a compared month, leaving out months read but not compared', async () => {
+			const tags = await read<ScopedTagSpending>('/tags/spending');
+
+			expect(tags.unspentTags).toEqual([
+				expect.objectContaining({name: 'Home', usual: '2.00', previous: '12.00', lastYear: '0.00'}),
+			]);
+		});
 	});
 });

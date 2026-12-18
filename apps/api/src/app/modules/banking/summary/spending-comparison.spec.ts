@@ -94,4 +94,13 @@ describe('comparePeriod', () => {
 			]),
 		});
 	});
+
+	it('compares a custom range that ends on the last date a query takes', () => {
+		const range = comparePeriod(
+			{grid: customGrid('2026-10-01', '9999-12-31'), period: '2026-10-01', asOf: '2026-10-18'},
+			coveredThrough('2026-10-18'),
+		);
+
+		expect(range).toMatchObject({start: '2026-10-01', end: '9999-12-31', through: '2026-10-18', ended: false});
+	});
 });

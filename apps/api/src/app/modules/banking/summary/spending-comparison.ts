@@ -167,7 +167,6 @@ export function comparePeriod(
 	return {interval: grid.interval, grid, start, end, through, ended, periods, from};
 }
 
-/** The first days of every earlier period some comparison averages. */
 export function comparedStarts(periods: ComparisonPeriods): Set<string> {
 	return new Set(SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []));
 }

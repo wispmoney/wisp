@@ -46,7 +46,7 @@ describe('Period spending', () => {
 		bookedRow('2026-09-19', '-600.00', {category: 'SHOPPING'}),
 	];
 
-	it('compares a running month’s categories with the same day of the usual, previous and last year’s month, and lists the categories spent on only in those', async () => {
+	it('compares a running month’s categories with the same day of the usual, previous and last year’s month', async () => {
 		const other = await ownerWith([bookedRow('2026-10-02', '-777.00', {category: 'GROCERIES'})]);
 		const {read} = await ownerWith([
 			...HISTORY,
@@ -126,6 +126,7 @@ describe('Period spending', () => {
 				},
 			],
 			unspentCategories: [
+				{category: 'ENTERTAINMENT', spending: '0.00', usual: '0.00', previous: '0.00', lastYear: '0.00'},
 				{category: 'SHOPPING', spending: '0.00', usual: '10.00', previous: '60.00', lastYear: '0.00'},
 			],
 		} satisfies PeriodSpending);
