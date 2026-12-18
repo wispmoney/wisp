@@ -9,6 +9,7 @@ How frontend code is written: rules the code follows but does not state. What sc
 - Every colour, size, space, corner, shadow and duration is a named value from `src/index.css`.
 - A component arrives with all its states on the catalogue page and its expected measurements, in the same change.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
+- Until Base UI, a named value or the catalogue page is in the code, the first change that needs it adds it.
 - Parts in `src/components/ui` built on Radix, vaul, cmdk or sonner serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps are under "Older parts" below.
 
 ## Feedback: one message per event
@@ -64,7 +65,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Settings
 
-- Settings is a dialog over a page (`src/features/settings/utils/settings-address.ts`). `/settings/<section>` redirects to the page underneath with `?settings=<section>`, masked so the address bar keeps the first form. That page is the one the person was on, or Home on a fresh arrival.
+- Settings is a dialog over a page (`src/features/settings/utils/settings-address.ts`). `/settings/<section>` redirects to the page underneath with `?settings=<section>`, masked so the address bar keeps the first form. That page is the one the person was on, or Home on a fresh arrival; a phone shows Home once Settings closes.
 - Opening adds a history entry, so Back closes it; switching sections replaces it. Links stay plain `<Link to='/settings/<section>'>`. Sections are registered in `src/features/settings/sections.ts`; unshipped ones aren't listed, announced ones show as disabled "Coming soon" rows.
 - A form replaces its section's content through `useSettingsForm().open({title, content}, event.currentTarget)`; Cancel and success call `close()`, which closes only the form that called it. `src/features/settings/components/name-change-form.tsx` is the pattern.
 - A yes/no confirmation opens over Settings, and Escape and Cancel close only it (`src/features/settings/components/session/confirm-action-dialog.tsx`).
@@ -105,4 +106,4 @@ For screens that still use them.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
 - Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space.
-- Recharts: use `ChartContainer` and `ChartTooltip` for the pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.
+- Recharts draws the charts that aren't rebuilt yet: use `ChartContainer` and `ChartTooltip` for the pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

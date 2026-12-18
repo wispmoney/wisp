@@ -6,7 +6,7 @@ Why Wisp looks and behaves as it does, for anyone who changes a screen. It holds
 - **Components** live in code, each shown in every state on the catalogue page, a development-only page of the app.
 - **Expected measurements** are browser tests that compare both with what the browser draws.
 
-A screen that isn't built from these yet keeps its old components until it is rebuilt. New work uses the new ones.
+Until a value, a component or the catalogue page named here exists in code, follow this doc and add it with the first change that needs it. A screen that isn't built from these yet keeps its old components until it is rebuilt.
 
 ## The idea
 
@@ -96,7 +96,7 @@ Motion explains where something came from or that a press was felt. It is short,
 
 ## Words
 
-Few. A sentence stays only if it helps someone choose, understand a consequence or recover. No text under a chart or heading that repeats it. Wording rules: `docs/frontend-conventions.md`, Copy.
+Few. A sentence stays only if it helps someone choose, understand a consequence or recover. No text under a chart or heading that repeats it. Tone and wording: `docs/wording.md` at the repository root.
 
 ## Logo and icons
 
