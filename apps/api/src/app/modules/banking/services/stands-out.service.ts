@@ -29,7 +29,7 @@ import {
 	recentPriceRise,
 } from '../summary/stands-out';
 import {
-	SQL_BASE_AMOUNT,
+	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORY_KEY,
 	SQL_RECURRING_BILL,
 	applyBankTransactionFilters,
@@ -120,7 +120,6 @@ export class StandsOutService {
 		const risen = new Set(priceRises.map(({entry}) => entry));
 		const [categories, newSeries, oneOffs] = await Promise.all([
 			this.findCategories(owner.id, counted, bills),
-			// Owner-wide coverage: a series is judged on its whole history, as the scoped Recurring list shows it.
 			this.recurringChangesService.findNew(
 				owner.id,
 				active.filter(
@@ -201,7 +200,7 @@ export class StandsOutService {
 			.addSelect(SQL_CATEGORY_KEY, 'category')
 			.addSelect('"transaction"."bankAccountId"', 'bankAccountId')
 			.addSelect(SQL_RECURRING_BILL, 'recurring')
-			.addSelect(`SUM(-ROUND(${SQL_BASE_AMOUNT} * 100))::text`, 'cents')
+			.addSelect(`SUM(-${SQL_BASE_AMOUNT_CENTS})::text`, 'cents')
 			.setParameters(recurringBillParameters(bills))
 			.groupBy('1')
 			.addGroupBy('2')

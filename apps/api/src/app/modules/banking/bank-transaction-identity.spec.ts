@@ -4,6 +4,7 @@ import {
 	allocateNextBankTransactionStableIdentityKey,
 	assignBankTransactionStableIdentityKeys,
 	createBankTransactionStableIdentityKeyForGroup,
+	normalizeIdentityAmount,
 } from './bank-transaction-identity';
 
 describe('bank transaction stable identity assignment', () => {
@@ -427,5 +428,28 @@ describe('bank transaction stable identity assignment', () => {
 		const allocation = allocateNextBankTransactionStableIdentityKey('synthetic-group', new Set([firstKey]));
 
 		expect(allocation).toEqual({stableIdentityKey: secondKey, nextOccurrence: 3});
+	});
+});
+
+describe('normalizeIdentityAmount', () => {
+	it.each([
+		['12.50', '12.5'],
+		['007.10', '7.1'],
+		['-0.00', '0'],
+		['+3', '3'],
+		['-4.000', '-4'],
+		['1,50', '1,50'],
+	])('writes %s as %s', (amount, expected) => {
+		expect(normalizeIdentityAmount(amount)).toBe(expected);
+	});
+
+	it('writes an amount with a long run of zeros in under 250 ms', () => {
+		const amount = `0.${'0'.repeat(50_000)}1`;
+		const start = performance.now();
+
+		const normalized = normalizeIdentityAmount(amount);
+
+		expect(normalized).toBe(amount);
+		expect(performance.now() - start).toBeLessThan(250);
 	});
 });

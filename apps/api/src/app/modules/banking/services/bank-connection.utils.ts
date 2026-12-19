@@ -18,7 +18,6 @@ export function ensureBankingIntegrationEnabled(configurationService: Configurat
 	}
 }
 
-/** A log-safe code for an error: typed banking errors keep their code, anything else is `internal_error`. */
 export function safeErrorCode(error: unknown): string {
 	if (error instanceof EnableBankingClientError) return `provider_${toLogSafeCode(error.code)}`;
 	if (error instanceof BankingAuthorizationStateError) return `authorization_state_${error.code}`;
@@ -26,7 +25,6 @@ export function safeErrorCode(error: unknown): string {
 	return 'internal_error';
 }
 
-/** Stops renewing and releases the lock; a release failure is logged, never thrown. */
 export async function releaseLockSafely(lock: BankingConnectionLock, logger: Logger, warning: string): Promise<void> {
 	lock.stop();
 	try {

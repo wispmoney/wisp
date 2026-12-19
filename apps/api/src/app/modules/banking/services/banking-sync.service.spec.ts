@@ -173,7 +173,6 @@ type LockOwner = {
 	expiresAt: number;
 };
 
-/** The run's transaction answering raw queries: the owner's account is found, every other query reads nothing. */
 const transactionQuery = () =>
 	jest.fn(async (sql: string) => (sql.includes('FOR KEY SHARE OF bank_account') ? [{id: 'bank-account-id'}] : []));
 
@@ -368,7 +367,6 @@ describe('BankingSyncService synchronization lock', () => {
 				retryAfterSeconds: cooldownSeconds,
 			});
 
-			// The rate limit stops the run before the account's transactions are requested.
 			expect(enableBankingClient.getAccountTransactions).not.toHaveBeenCalled();
 			const connectionUpdate = transactionRepository.update.mock.calls
 				.map(([, values]) => values)
@@ -456,7 +454,6 @@ describe('BankingSyncService synchronization lock', () => {
 	it('returns a committed run when lock renewal fails after the commit', async () => {
 		transactionGate.resolve(NO_TRANSACTIONS);
 		const derivedDataRefresh = {
-			// Runs after the sync transaction commits.
 			refresh: jest.fn(async () => {
 				renewalShouldFail = true;
 				await jest.advanceTimersByTimeAsync((15 * 60 * 1000) / 3 + 1);
@@ -502,7 +499,6 @@ describe('BankingSyncService synchronization lock', () => {
 			bankSyncRunRepository,
 			dataSource: {
 				transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) => {
-					// The lease is lost once the write has begun, before it commits.
 					renewalShouldFail = true;
 					await jest.advanceTimersByTimeAsync((15 * 60 * 1000) / 3 + 1);
 					await callback({

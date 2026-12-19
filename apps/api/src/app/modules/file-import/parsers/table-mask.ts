@@ -64,7 +64,6 @@ export function maskTable(table: FoundTableParts): MaskedTable {
 }
 
 function columnHint(values: readonly string[]): ColumnHint {
-	// A Map keeps insertion order.
 	const counts = new Map<string, number>();
 	for (const value of values) {
 		const shape = maskText(value);
@@ -82,10 +81,6 @@ function maskCell(value: string): string {
 	return ISO_CURRENCY_CODES.has(value) ? value : maskText(value);
 }
 
-/**
- * Every numeric character becomes `9` (not only decimal digits: ², ½, Ⅻ) and every letter `a` or `A`; the combining
- * marks after a masked character are dropped, so an accent written as a mark masks like one written in its letter.
- */
 function maskText(text: string): string {
 	let masked = false;
 	return [...text]

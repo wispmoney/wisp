@@ -38,7 +38,7 @@ export function looksLikeRevolutCsv(bytes: Uint8Array): boolean {
 	return /^[^\r\n]*/.exec(head)?.[0] === HEADER_LINE;
 }
 
-/** Reads Revolut's CSV statement (UTF-8, CRLF, fields quoted when they hold a comma). */
+/** Revolut: the CSV statement is UTF-8 with CRLF, fields quoted when they hold a comma. */
 export function parseRevolutCsv(bytes: Uint8Array): NormalizedStatement[] {
 	let text: string;
 	try {
@@ -68,8 +68,8 @@ export function parseRevolutCsv(bytes: Uint8Array): NormalizedStatement[] {
 }
 
 /**
- * Reads Revolut's Excel statement: the CSV's columns on the first sheet, dates as day serials (with a time
- * fraction) and amounts as numbers.
+ * Revolut: the Excel statement has the CSV's columns on the first sheet, dates as day serials (with a time fraction)
+ * and amounts as numbers.
  */
 export function parseRevolutXlsx(bytes: Uint8Array): NormalizedStatement[] {
 	const {
@@ -104,7 +104,7 @@ export function parseRevolutXlsx(bytes: Uint8Array): NormalizedStatement[] {
 	);
 }
 
-/** Spreadsheets store binary floats written out in full (`195.49999999999997`, `1.0000000001E8`). */
+/** XLSX: spreadsheets store binary floats written out in full (`195.49999999999997`, `1.0000000001E8`). */
 function spreadsheetNumber(written: string): string {
 	const [, sign, whole, fraction = '', exponent = '0'] =
 		/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d{1,3}))?$/.exec(written) ?? [];
@@ -123,7 +123,7 @@ function spreadsheetNumber(written: string): string {
 }
 
 /**
- * Revolut keeps a running balance per product and currency over its completed rows; rows of other states (pending,
+ * Revolut: keeps a running balance per product and currency over its completed rows; rows of other states (pending,
  * reverted) state no balance.
  */
 function revolutStatements(records: readonly RevolutRecord[], format: StatementFormat): NormalizedStatement[] {
@@ -160,7 +160,7 @@ function revolutStatements(records: readonly RevolutRecord[], format: StatementF
 
 function checkRunningBalance(balances: Map<string, bigint>, record: RevolutRecord, currency: string): void {
 	if (record.text('State') !== IMPORTED_STATE) {
-		// Revolut states no balance for a row that has not completed.
+		// Revolut: states no balance for a row that has not completed.
 		if (record.number('Balance') !== null) throw new ParseRefusal('parse_failed');
 		return;
 	}

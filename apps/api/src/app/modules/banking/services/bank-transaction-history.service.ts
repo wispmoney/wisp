@@ -47,13 +47,11 @@ type SourceRow = {
 };
 type SourceDetails = Pick<BankTransactionBreakdownPart, 'label' | 'merchantLogoUrl' | 'category' | 'merchantGroupId'>;
 
-/** A merchant is one source under all its names; income without a merchant group keeps its own. */
 const SQL_SOURCE_KEY = `COALESCE(${SQL_MERCHANT_GROUP}, ${SQL_INCOME_SOURCE})`;
 
 const COUNTED_SQL: Record<BankTransactionBreakdownQueryDto['by'], string> = {
 	category: SQL_SPENDING,
 	source: SQL_INCOME,
-	// Every row the list's category filter matches: a category, else uncategorized unless a financial event.
 	allCategories: `("transaction"."category" IS NOT NULL OR "transaction"."financialEventType" IS NULL)`,
 };
 
@@ -107,12 +105,6 @@ export class BankTransactionHistoryService {
 		};
 	}
 
-	/**
-	 * Spending by category or income by source per week, month, quarter or year. Each period's total equals cash flow's for it:
-	 * spending is net of refunds (a refund-only `REFUND` part is negative), own transfers and currency exchanges are
-	 * left out, and rows without a base-currency amount are not counted. `allCategories` instead counts every row the
-	 * list's category filter matches, in either direction, with its net base-currency amount.
-	 */
 	private async buildBreakdown(
 		owner: ReportingOwner,
 		{interval, by, to, asOf}: Omit<BankTransactionBreakdownQuery, 'from'>,
@@ -136,9 +128,7 @@ export class BankTransactionHistoryService {
 		const partsQuery = () => storedQuery().andWhere(inParts);
 
 		const [historyStart, rows, sources] = await Promise.all([
-			// A scoped report answers for every period asked for.
 			bankAccountIds ? starts[0] : findFirstTransactionDate(this.bankTransactionRepository, accountId),
-			// One statement, so a total and what it leaves out agree while amounts are being converted.
 			selectPeriodStart(bankAccountIds ? storedQuery() : partsQuery(), interval, calendar)
 				.addSelect(`CASE WHEN ${inParts} THEN ${key} END`, 'key')
 				.addSelect(`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}), 0), 2)::text`, 'amount')
@@ -158,16 +148,13 @@ export class BankTransactionHistoryService {
 							`(array_agg("transaction"."category" ORDER BY "transaction"."date" DESC, "transaction"."id" DESC))[1]`,
 							'category',
 						)
-						// A source's rows are all of one group or all of none.
 						.addSelect(`MIN(${SQL_MERCHANT_GROUP})`, 'merchantGroupId')
 						.groupBy('1')
 						.getRawMany<SourceRow>()
 				: Promise.resolve([]),
 		]);
 		const details = await this.sourceDetails(accountId, sources);
-		// Spending sums are negative in the ledger; the breakdown reports them as positive amounts.
 		const sign = by === 'category' ? -1n : 1n;
-		// Base amounts have two decimals, so a period's total is exactly the sum of its parts.
 		const totalByStart = new Map<string, bigint>();
 		const partsByStart = new Map<string, PartRow[]>();
 		const storedPeriods = new Map<string, {missingBaseAmount: number}>();
@@ -204,7 +191,6 @@ export class BankTransactionHistoryService {
 		return {breakdown: {baseCurrency, interval, by, periods}, storedPeriods};
 	}
 
-	/** A merchant has the name and logo its details panel shows; a source without one has its most common name. */
 	private async sourceDetails(
 		accountId: Account['id'],
 		sources: readonly SourceRow[],

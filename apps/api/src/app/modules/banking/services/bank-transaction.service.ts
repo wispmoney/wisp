@@ -146,7 +146,6 @@ export class BankTransactionService {
 		return {transactions: await this.toResponses(accountId, transactions), total};
 	}
 
-	/** The Transactions list's filter as Wisp's own CSV, every matching row. */
 	async exportCsv(accountId: Account['id'], filter: BankTransactionQueryDto['filter']): Promise<string> {
 		const seriesKey = filter?.recurringSeriesKey;
 		const recurringIds = seriesKey
@@ -189,7 +188,6 @@ export class BankTransactionService {
 		return response;
 	}
 
-	/** The owner's transactions with these ids, in the ids' order; an id that is not theirs is left out. */
 	async findByIds(accountId: Account['id'], ids: readonly string[]): Promise<BankTransactionResponse[]> {
 		if (ids.length === 0) return [];
 		const transactions = await this.createOwnerScopedQuery(accountId)
@@ -256,10 +254,6 @@ export class BankTransactionService {
 		return this.findById(accountId, id);
 	}
 
-	/**
-	 * Recurring detection, the one stored value that reads the flag, detects again on its next read: the flag is part of
-	 * the owner's history version.
-	 */
 	async updateLeftOutOfTotals(
 		accountId: Account['id'],
 		id: BankTransaction['id'],
@@ -274,10 +268,6 @@ export class BankTransactionService {
 		return this.findById(accountId, id);
 	}
 
-	/**
-	 * A selection holding a row that is not the owner's, or a filter matching none, is refused (404) and nothing is
-	 * written. A filter is matched again inside the write.
-	 */
 	async updateBulkLeftOutOfTotals(
 		accountId: Account['id'],
 		selection: BulkSelection,
@@ -330,10 +320,6 @@ export class BankTransactionService {
 		return this.findById(accountId, id);
 	}
 
-	/**
-	 * A selection holding a row that is not the owner's, a filter matching none, or a tag that is not the owner's is
-	 * refused (404) and nothing is written. A filter is matched again inside the write.
-	 */
 	async tagBulk(
 		accountId: Account['id'],
 		selection: BulkSelection,
@@ -345,10 +331,7 @@ export class BankTransactionService {
 		);
 	}
 
-	/**
-	 * `write` returns the ids it changed. Takes no sync lease: it writes only columns sync leaves alone, so it never
-	 * waits for a running sync.
-	 */
+	// docs/banking-invariants.md, "Connection removal and sync coordination": no sync lease.
 	private async correctSelection(
 		accountId: Account['id'],
 		selection: BulkSelection,
@@ -356,7 +339,6 @@ export class BankTransactionService {
 		write: (manager: EntityManager, transactionIds: readonly string[]) => Promise<string[]>,
 	): Promise<{updated: number; undoId?: string}> {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		// Before any shared lock, so a row that is not the owner's is answered 404 at once.
 		await findSelectedTransactions(this.bankTransactionRepository.manager, accountId, resolved);
 		return this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
@@ -386,24 +368,20 @@ export class BankTransactionService {
 	}
 
 	private createOwnerScopedQuery(accountId: Account['id']) {
-		return (
-			this.bankTransactionRepository
-				.createQueryBuilder('transaction')
-				.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
-				.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
-				.innerJoin('connection.account', 'account')
-				// Recognition only links legs of the same owner.
-				.leftJoinAndSelect('transaction.ownTransferCounterpart', 'counterpart')
-				.leftJoinAndSelect('counterpart.bankAccount', 'counterpartBankAccount')
-				.leftJoinAndSelect('counterpartBankAccount.bankConnection', 'counterpartConnection')
-				.leftJoinAndSelect('transaction.currencyExchangeCounterpart', 'exchangeCounterpart')
-				.leftJoinAndSelect('exchangeCounterpart.bankAccount', 'exchangeCounterpartBankAccount')
-				.leftJoinAndSelect('exchangeCounterpartBankAccount.bankConnection', 'exchangeCounterpartConnection')
-				.where('account.id = :accountId', {accountId})
-		);
+		return this.bankTransactionRepository
+			.createQueryBuilder('transaction')
+			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
+			.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
+			.innerJoin('connection.account', 'account')
+			.leftJoinAndSelect('transaction.ownTransferCounterpart', 'counterpart')
+			.leftJoinAndSelect('counterpart.bankAccount', 'counterpartBankAccount')
+			.leftJoinAndSelect('counterpartBankAccount.bankConnection', 'counterpartConnection')
+			.leftJoinAndSelect('transaction.currencyExchangeCounterpart', 'exchangeCounterpart')
+			.leftJoinAndSelect('exchangeCounterpart.bankAccount', 'exchangeCounterpartBankAccount')
+			.leftJoinAndSelect('exchangeCounterpartBankAccount.bankConnection', 'exchangeCounterpartConnection')
+			.where('account.id = :accountId', {accountId});
 	}
 
-	/** Responses with each transaction's merchant logo and group, looked up once for the whole list. */
 	private async toResponses(
 		accountId: Account['id'],
 		transactions: BankTransaction[],
@@ -528,7 +506,6 @@ export class BankTransactionService {
 	}
 }
 
-/** Sets the flag on the owner's rows with these ids; returns the ids it changed, so a rerun writes none. */
 async function writeLeftOutOfTotals(
 	manager: EntityManager,
 	accountId: Account['id'],
@@ -559,7 +536,6 @@ export function toCategoryImpactTransaction(row: BankTransaction): BankTransacti
 	};
 }
 
-/** The stored categorization columns as the API reports them; a row categorization has not reached is PENDING. */
 function toCategorizationFields(
 	transaction: Pick<BankTransaction, 'category' | 'categoryStatus' | 'categorySource'>,
 ): Pick<BankTransactionResponse, 'category' | 'categoryStatus' | 'categorySource'> {

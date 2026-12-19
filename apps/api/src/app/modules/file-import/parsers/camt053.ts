@@ -6,7 +6,10 @@ import {amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance, institutionBic} from './parse-result';
 import {child, children, parseXml} from './xml';
 
-/** Statements (camt.053) and account reports (camt.052), any version. */
+/**
+ * CAMT.053: the namespace names the message, camt.053 for a statement or camt.052 for an account report, and its
+ * version.
+ */
 const CAMT_NAMESPACE = /^urn:iso:std:iso:20022:tech:xsd:camt\.05([23])\.001\.\d+$/;
 const CAMT_NAMESPACE_PREFIXES = [
 	'urn:iso:std:iso:20022:tech:xsd:camt.053.001.',
@@ -17,7 +20,7 @@ const CAMT_MESSAGES = {
 	'2': {message: 'BkToCstmrAcctRpt', statement: 'Rpt'},
 } as const;
 const SNIFF_BYTES = 4096;
-/** An `xs:decimal` amount, which may leave out the zero before the point (`.21`). */
+/** CAMT.053: an `xs:decimal` amount may leave out the zero before the point (`.21`). */
 const DECIMAL = /^(?:\d{1,15}(?:\.\d{1,8})?|\.\d{1,8})$/;
 const DATE_ZONE = /(?:Z|[+-]\d{2}:\d{2})$/;
 const CURRENCY = /^[A-Z]{3}$/;
@@ -34,10 +37,8 @@ export function looksLikeCamt053(bytes: Uint8Array): boolean {
 }
 
 /**
- * Reads a bank-to-customer statement (CAMT.053, any `camt.053.001.*` version) into one normalized statement per
- * `Stmt`, and an account report (camt.052) the same way per `Rpt`: a report has the same shape, and only its booked
- * entries are read, as for a statement. Its balances follow the statement's rules, which use only the opening and
- * closing booked balances (`PRCD`/`OPBD`, `CLBD`), never an interim one (`ITBD`), since more can be booked that day.
+ * CAMT.053: an account report (camt.052) has a statement's shape, `Rpt` for `Stmt`. An interim balance (`ITBD`) can
+ * change as more is booked that day; the opening (`PRCD`/`OPBD`) and closing (`CLBD`) booked balances cannot.
  */
 export function parseCamt053(bytes: Uint8Array): NormalizedStatement[] {
 	const root = parseXml(decode(bytes));
@@ -108,7 +109,7 @@ function parseStatement(statement: Element): NormalizedStatement {
 
 function entryStatus(entry: Element): string | null {
 	const status = child(entry, 'Sts');
-	// Later versions wrap the code: <Sts><Cd>BOOK</Cd></Sts>.
+	// CAMT.053: later versions wrap the code: <Sts><Cd>BOOK</Cd></Sts>.
 	return (text(child(status, 'Cd')) ?? text(status))?.toUpperCase() ?? null;
 }
 
@@ -127,7 +128,7 @@ function parseEntry(entry: Element): NormalizedRow & {units: bigint; scale: numb
 	const ultimate = agreed(details.map((detail) => ultimatePartyOf(detail, indicator)));
 	const counterpartyName = counterparty?.[0] ?? ultimate ?? null;
 	const entryInformation = text(child(entry, 'AddtlNtryInf'));
-	// An ultimate party behind a named one (a shop behind a payment provider) is kept in the text.
+	// CAMT.053: an ultimate party stands behind a named one, such as a shop behind a payment provider.
 	const description =
 		[entryInformation, ultimate !== counterpartyName ? ultimate : null].filter(Boolean).join(' ') || null;
 	const domain = child(child(entry, 'BkTxCd'), 'Domn');
@@ -160,7 +161,7 @@ function counterpartyOf(detail: Element, indicator: 'CRDT' | 'DBIT'): [string | 
 	const parties = child(detail, 'RltdPties');
 	const [partyName, accountName] = indicator === 'DBIT' ? ['Cdtr', 'CdtrAcct'] : ['Dbtr', 'DbtrAcct'];
 	const party = child(parties, partyName);
-	// Later versions nest the party: <Cdtr><Pty><Nm>.
+	// CAMT.053: later versions nest the party: <Cdtr><Pty><Nm>.
 	const name = text(child(party, 'Nm')) ?? text(child(child(party, 'Pty'), 'Nm'));
 	const iban =
 		text(child(child(child(parties, accountName), 'Id'), 'IBAN'))
@@ -170,8 +171,8 @@ function counterpartyOf(detail: Element, indicator: 'CRDT' | 'DBIT'): [string | 
 }
 
 /**
- * The remittance text: the unstructured lines, then of each structured block its additional text and the creditor's
- * reference (a Belgian structured communication, an RF reference, a Swiss QR reference), as written.
+ * CAMT.053: the remittance is unstructured lines and structured blocks, each with additional text and the creditor's
+ * reference (a Belgian structured communication, an RF reference, a Swiss QR reference).
  */
 function remittanceLines(remittance: Element | null): string[] {
 	const structured = children(remittance, 'Strd');
@@ -182,7 +183,10 @@ function remittanceLines(remittance: Element | null): string[] {
 	].filter((line): line is string => Boolean(line));
 }
 
-/** The party the payment is finally for (a debit) or from (a credit), when the file names one. */
+/**
+ * CAMT.053: the ultimate party is the one the payment is finally for (a debit) or from (a credit), when the file names
+ * one.
+ */
 function ultimatePartyOf(detail: Element, indicator: 'CRDT' | 'DBIT'): string | null {
 	const party = child(child(detail, 'RltdPties'), indicator === 'DBIT' ? 'UltmtCdtr' : 'UltmtDbtr');
 	return text(child(party, 'Nm')) ?? text(child(child(party, 'Pty'), 'Nm'));
@@ -194,7 +198,7 @@ function agreed<T>(values: T[]): T | null {
 	return values.every((value) => JSON.stringify(value) === JSON.stringify(first)) ? first : null;
 }
 
-/** The BIC of the bank that holds the account: `Acct/Svcr/FinInstnId/BIC`, or `BICFI` in later versions. */
+/** CAMT.053: the BIC of the bank that holds the account is `Acct/Svcr/FinInstnId/BIC`, or `BICFI` in later versions. */
 function servicerBic(account: Element | null): string | null {
 	const institution = child(child(account, 'Svcr'), 'FinInstnId');
 	return (text(child(institution, 'BIC')) ?? text(child(institution, 'BICFI')))?.toUpperCase() ?? null;
@@ -203,11 +207,11 @@ function servicerBic(account: Element | null): string | null {
 type EntryOrder = 'newest_first';
 
 /**
- * How a bank orders the entries of one statement, by the servicer's BIC. The standard leaves the order open and
- * reconciling cannot tell (opening plus the sum equals closing in any order).
+ * CAMT.053: the standard leaves the order of a statement's entries open, and reconciling cannot tell it (opening plus
+ * the sum equals closing in any order).
  */
 function entryOrder(bic: string | null): EntryOrder | null {
-	// ABN AMRO lists entries newest first.
+	// ABN AMRO: lists CAMT.053 entries newest first.
 	if (bic?.startsWith('ABNA')) return 'newest_first';
 	return null;
 }
@@ -222,7 +226,7 @@ function reconcileBalances(
 	const opening = openingElement ? balanceAmount(openingElement) : null;
 	const closing = closingElement ? balanceAmount(closingElement) : null;
 	const scale = amountScale(...[opening, closing].flatMap((amount) => (amount ? [amount] : [])), ...rows);
-	// A balance counts as stated with its day (`Dt/Dt`, or the date part of `Dt/DtTm`).
+	// CAMT.053: a balance's day is `Dt/Dt`, or the date part of `Dt/DtTm`.
 	const stated = (element: Element | undefined, amount: typeof opening): StatementBalance | null => {
 		const date = element ? dateOf(child(element, 'Dt')) : null;
 		return amount && date ? {date, amount: formatUnits(amount.units, scale)} : null;
@@ -278,7 +282,8 @@ function trimAmount(amount: string): string {
 	return amount.replace(/^0+(?=\d)/, '');
 }
 
-/** `Dt` as written without its time zone, if any, or the date part of `DtTm` as written; no timezone conversion. */
+/** CAMT.053: a date is `Dt`, which may end with a time zone, or `DtTm`. */
+// apps/api/docs/file-import-formats.md, "Statement file formats": the date is read as written, its time zone dropped.
 function dateOf(container: Element | null): string | null {
 	const value =
 		text(child(container, 'Dt'))?.replace(DATE_ZONE, '') ?? text(child(container, 'DtTm'))?.slice(0, 10) ?? null;
