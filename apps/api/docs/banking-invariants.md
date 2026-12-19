@@ -37,6 +37,7 @@ Provider callbacks, background sync, deletion and Redis authorization state over
 
 - Sync and connection removal share one per-connection Redis lease (`banking:sync:<connection-id>`, `src/app/modules/banking/services/banking-connection-lock.service.ts`). Removal fails with 409 while sync holds it.
 - Account deletion takes no lease. A sync write that locked its connection first commits before the deletion removes it, and reports ownership lost if its run went before it reported; a later one finds its connection gone.
+- Bulk corrections (`correctSelection`) take no sync lease: they write only owner edits, which a sync carries onto a row only where it has none, adding tags beside its own.
 - Connection removal and account deletion first delete each connection's provider session (`DELETE /sessions/{id}`, which closes the bank consent where the bank supports it), then the rows. Removal does it under the lease, after the same refusals the transaction checks, so a refused removal revokes nothing. Revocation (`src/app/modules/banking/services/banking-consent-revocation.service.ts`) is best-effort, logging failures by code and status. An unconfirmed session becomes a pending provider delete (`src/app/modules/banking/services/pending-provider-delete.service.ts`) in the transaction that drops it, as no row names it later. Switching bank sync off and a refused callback record first, then drop confirmed ones; so does account deletion for a session saved meanwhile. Rows outlive their account.
 - A sweep every minute retries due rows through the provider's adapter, counting each try before calling. After the last try a row stays, given up; an operator alert (one a day at most, without the reference) says where.
 - Sync re-reads the owned connection **after** acquiring the lease, or it continues with a stale entity. Every success, failure and status write is fenced by the run identity (`syncStatus = RUNNING` + `syncStartedAt`); a zero-row fenced update means ownership was lost: roll back.
@@ -105,7 +106,17 @@ Defined in `src/app/modules/banking/services/bank-transaction-filters.ts`; read 
 - Never add amounts across currencies.
 - The breakdown (`/bank-transactions/breakdown`) splits cash flow's spending by category and income by source, so each period's total equals cash flow's. Refund credits stay in `REFUND`, which can be negative. A source is a merchant group and reconciles with the list's `merchantGroup` filter; income without one keeps `SQL_INCOME_SOURCE`, for `incomeSource`.
 - Merchant totals (`/merchants`, optionally of one `category`) reuse them over `SQL_MERCHANT_GROUP` and reconcile with the list so filtered; own transfers and currency exchanges belong to no group.
+- A total and what it leaves out come from one statement, so they agree during conversion.
 - The ledger (order, days, filter) and all totals use `date`: transaction, else booking, else value date.
+
+## Stands out
+
+Limits are in `src/app/modules/banking/summary/stands-out.ts`.
+
+- Every spending limit is a share of the owner's own spending, never an amount of money, so it holds for any income and currency.
+- A category is compared with the same days of the owner's complete earlier periods of the same kind, and needs several of them (`MIN_COMPARED_PERIODS`): a custom range, compared with one range, names no category. Recurring payments are left out, so a bill paid a few days early or late makes no line.
+- A claim must hold with uncategorized spending counted in, or a period the AI hasn't reached would look low.
+- A "below" claim waits until most of the period has passed, since a usual purchase may still come, and stops at the last day every account the category is usually paid from covers.
 
 ## Alerts
 

@@ -1,16 +1,26 @@
 import {
 	type BaselineDay,
 	type BaselineTotal,
+	type ComparedPace,
 	type DateRange,
-	MIN_USUAL_PACE_MONTHS,
+	type PeriodComparisons,
 	type SpendingPaceDay,
 	USUAL_PACE_MONTHS,
 	type UsualPace,
 } from '@wisp/contracts';
 
+import {addDays} from '../banking.utils';
 import {averageCents, formatCents} from './bank-transaction-summary';
-import {CALENDAR_MONTHS, type Calendar, calendarGrid, dateOfDay, dayOfMonth, monthLength, monthStart} from './calendar';
-import {completePeriodsBefore} from './spending-comparison';
+import {
+	type PeriodGrid,
+	type PeriodStart,
+	calendarGrid,
+	comparedLength,
+	dayOfPeriod,
+	periodEndIn,
+	periodLength,
+} from './calendar';
+import {baselineCounts, completePeriodsBefore, usualPeriods} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
 
@@ -54,49 +64,50 @@ export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]
 }
 
 export type HomePaceInput = {
-	month: string;
+	grid: PeriodGrid;
+	start: string;
 	asOf: string;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
-	usualMonths?: readonly string[];
-	spending: ReadonlyMap<string, DailyCents>;
-	calendar?: Calendar;
+	usualStarts?: readonly PeriodStart[];
+	spending: ReadonlyMap<PeriodStart, DailyCents>;
 };
 
 export function buildHomePace({
-	month,
+	grid,
+	start,
 	asOf,
 	lastCoveredDay,
 	coveredDays,
-	usualMonths: months = usualPaceMonths(month, coveredDays),
+	usualStarts = completePeriodsBefore(start, grid, coveredDays, usualPeriods(grid.interval)),
 	spending,
-	calendar = CALENDAR_MONTHS,
 }: HomePaceInput): {
 	daily: SpendingPaceDay[];
 	uncovered: Array<{from: number; to: number}>;
-	usual: UsualPace | null;
+	usual: (UsualPace & {periods: string[]}) | null;
 } {
-	const monthDays = monthLength(month, calendar);
-	const start = monthStart(month, calendar);
-	const throughDay = lastCoveredDay && lastCoveredDay >= start ? dayOfMonth(lastCoveredDay, calendar) : 0;
+	const length = periodLength(grid, start);
+	const end = periodEndIn(grid, start);
+	const last = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
+	const throughDay = lastCoveredDay && lastCoveredDay >= start ? dayOfPeriod(start, last) : 0;
 	const pace = buildSpendingPace({
-		daysInMonth: monthDays,
+		daysInMonth: length,
 		throughDay,
-		daily: spending.get(month) ?? new Map(),
+		daily: spending.get(start) ?? new Map(),
 		baseline:
-			months.length < MIN_USUAL_PACE_MONTHS
+			usualStarts.length < baselineCounts(grid.interval).least
 				? []
-				: months.map((earlier) => ({
-						days: monthLength(earlier, calendar),
+				: usualStarts.map((earlier) => ({
+						days: comparedLength(grid, start, earlier),
 						daily: spending.get(earlier) ?? new Map(),
 					})),
 	});
-	const wholeMonthTotals = months.map((earlier) =>
+	const usualTotals = usualStarts.map((earlier) =>
 		[...(spending.get(earlier)?.values() ?? [])].reduce((sum, cents) => sum + cents, 0n),
 	);
 	const uncovered = uncoveredDays(
-		{month, calendar},
-		Math.max(throughDay, dayOfMonth(asOf, calendar) - 1),
+		start,
+		Math.min(length, Math.max(throughDay, dayOfPeriod(start, asOf) - 1)),
 		coveredDays,
 	);
 	if (pace.baseline.length === 0) return {daily: pace.daily, uncovered, usual: null};
@@ -104,22 +115,43 @@ export function buildHomePace({
 		daily: pace.daily,
 		uncovered,
 		usual: {
-			months: [...months],
+			months: grid.interval === 'month' ? usualStarts.map((earlier) => earlier.slice(0, 7)) : [],
+			periods: [...usualStarts],
 			daily: pace.baseline,
 			byLastCoveredDay: throughDay === 0 ? formatCents(0n) : pace.baseline[throughDay - 1].average,
-			month: formatCents(averageCents(wholeMonthTotals)),
+			month: formatCents(averageCents(usualTotals)),
 		},
 	};
 }
 
+export function comparedPaces(
+	{grid, start, throughDay}: {grid: PeriodGrid; start: string; throughDay: number},
+	starts: {previous: PeriodStart | null; lastYear: PeriodStart | null},
+	spending: ReadonlyMap<PeriodStart, DailyCents>,
+): PeriodComparisons {
+	const pace = (earlier: PeriodStart | null): ComparedPace | null => {
+		if (earlier === null) return null;
+		const series = cumulativeSeries(spending.get(earlier) ?? new Map(), comparedLength(grid, start, earlier));
+		const at = (day: number) => (day === 0 ? 0n : (series[Math.min(day, series.length) - 1] ?? 0n));
+		return {
+			start: earlier,
+			end: periodEndIn(grid, earlier),
+			daily: days(periodLength(grid, start)).map((day) => ({day, cumulative: formatCents(at(day))})),
+			byThrough: formatCents(at(throughDay)),
+			total: formatCents(series.at(-1) ?? 0n),
+		};
+	};
+	return {previous: pace(starts.previous), lastYear: pace(starts.lastYear)};
+}
+
 function uncoveredDays(
-	{month, calendar}: {month: string; calendar: Calendar},
+	start: string,
 	lastDay: number,
 	coveredDays: readonly DateRange[],
 ): Array<{from: number; to: number}> {
 	const runs: Array<{from: number; to: number}> = [];
 	for (const day of days(lastDay)) {
-		const date = dateOfDay(month, day, calendar);
+		const date = addDays(start, day - 1);
 		if (coveredDays.some((range) => range.from <= date && date <= range.to)) continue;
 		const last = runs.at(-1);
 		if (last && last.to === day - 1) last.to = day;

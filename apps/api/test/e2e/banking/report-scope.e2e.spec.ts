@@ -9,6 +9,7 @@ import type {
 	ScopedBankTransactionCashFlow,
 	ScopedBankTransactionSummary,
 	ScopedBankTransactionsResponse,
+	ScopedMerchantGroupPeriods,
 	ScopedMerchantRanking,
 	ScopedOneOffPurchases,
 	ScopedPeriodSpending,
@@ -20,6 +21,7 @@ import type {
 	ScopedTagSpending,
 	Tag,
 } from '@wisp/contracts';
+import {createHash} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
@@ -27,6 +29,8 @@ import {
 	BANKING_ACCOUNT_NOT_FOUND,
 	REPORT_HIDDEN_ACCOUNT,
 } from '@modules/banking/api/constants/banking-messages.constants';
+import {DataCoverageService} from '@modules/banking/services/data-coverage.service';
+import {MerchantSpendingService} from '@modules/banking/services/merchant-spending.service';
 import {ReportScopeService} from '@modules/banking/services/report-scope.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
@@ -54,6 +58,7 @@ const NO_TOTALS = {spending: null, income: null, net: null, ownTransfers: null};
 
 type AccountName = 'current' | 'late' | 'stale' | 'new' | 'gapped' | 'hidden';
 
+const md5 = (value: string) => createHash('md5').update(value).digest('hex');
 const merchant = (name: string) => ({description: name, merchantKey: `EXPENSE:${name.toLowerCase()}`});
 const cents = (amount: string) => Math.round(Number(amount) * 100);
 const euros = (value: number) => (value / 100).toFixed(2);
@@ -700,6 +705,7 @@ describe('Report scope', () => {
 		expect(summary.scope.bankAccountIds).not.toContain(ids.hidden);
 		expect(summary.baseline).toEqual({
 			months: [],
+			periods: [],
 			daily: [],
 			spendingByThrough: null,
 			spendingRangeByThrough: null,
@@ -789,6 +795,21 @@ describe('Report scope', () => {
 			categories: [],
 			scope: summary.scope,
 		});
+	});
+
+	it('compares a period without a counted day with nothing, though the one before is complete', async () => {
+		const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(
+			{id: bankAccount.id},
+			{syncCoveredFrom: '2026-09-01', transactionsFetchedThrough: '2026-10-31'},
+		);
+		await fixtures.createTransactions(bankAccount, [bookedRow('2026-10-05', '-10.00')]);
+		const november = {asOf: '2026-11-10', ...scopeOf(), 'scope[interval]': 'month', 'scope[period]': '2026-11-01'};
+
+		const pace = await get<ScopedSpendingPace>(PACE, november, person);
+		const summary = await get<ScopedBankTransactionSummary>(SUMMARY, november, person);
+		expect(pace).toMatchObject({spending: null, comparisons: {previous: null, lastYear: null}});
+		expect(summary).toMatchObject({through: null, comparisons: {previous: null, lastYear: null}});
 	});
 
 	it('counts through the newest covered day when every chosen account is out of date', async () => {
@@ -1042,10 +1063,10 @@ describe('Report scope', () => {
 			const [only] = await fixtures.createTransactions(stopped, [bookedRow('2026-07-05', '-10.00')]);
 			await fixtures.createTransactions(started, [bookedRow('2026-09-01', '-6.00')]);
 			const service = app.get(ReportScopeService);
-			const findUsualMonths = service.findUsualMonths.bind(service);
-			const months = jest.spyOn(service, 'findUsualMonths').mockImplementation(async (...args) => {
-				const found = await findUsualMonths(...args);
-				expect(found).toEqual(['2026-07', '2026-09']);
+			const findUsualPeriods = service.findUsualPeriods.bind(service);
+			const usualPeriods = jest.spyOn(service, 'findUsualPeriods').mockImplementation(async (...args) => {
+				const found = await findUsualPeriods(...args);
+				expect(found).toEqual(['2026-07-01', '2026-09-01']);
 				await fixtures.transactions.delete(only.id);
 				return found;
 			});
@@ -1053,7 +1074,76 @@ describe('Report scope', () => {
 			try {
 				expect(await get<object>(path, {...query, ...scopeOf()}, person)).toMatchObject(expected);
 			} finally {
-				months.mockRestore();
+				usualPeriods.mockRestore();
+			}
+		},
+	);
+
+	it('totals a merchant’s history from one reading when its only payment in a period is deleted during the request', async () => {
+		const {agent: person, connection, bankAccount: stopped} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(
+			{id: stopped.id},
+			{syncCoveredFrom: '2026-06-20', transactionsFetchedThrough: '2026-06-25'},
+		);
+		const started = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
+		const [only] = await fixtures.createTransactions(stopped, [
+			bookedRow('2026-07-05', '-10.00', merchant('Example Market')),
+		]);
+		await fixtures.createTransactions(started, [bookedRow('2026-09-01', '-6.00', merchant('Example Market'))]);
+		const service = app.get(ReportScopeService);
+		const findStoredPeriods = service.findStoredPeriods.bind(service);
+		const stored = jest.spyOn(service, 'findStoredPeriods').mockImplementation(async (...args) => {
+			await fixtures.transactions.delete(only.id);
+			return findStoredPeriods(...args);
+		});
+
+		try {
+			const history = await get<ScopedMerchantGroupPeriods>(
+				`/merchants/k_${md5('example market')}/periods`,
+				{interval: 'month', from: '2026-07-01', to: '2026-07-31', asOf: AS_OF, ...scopeOf()},
+				person,
+			);
+			expect(history.periods).toEqual([
+				{start: '2026-07-01', end: '2026-07-31', complete: true, spent: '10.00', received: '0.00', count: 1},
+			]);
+		} finally {
+			stored.mockRestore();
+		}
+	});
+
+	it.each([
+		['its existence', () => app.get(MerchantSpendingService), 'groupExists'],
+		['the accounts’ coverage', () => app.get(DataCoverageService), 'findCovered'],
+	] as const)(
+		'totals a merchant’s history from one reading when its only payment is deleted right after %s is read',
+		async (_read, service, method) => {
+			const {agent: person, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update(
+				{id: bankAccount.id},
+				{syncCoveredFrom: '2026-09-01', transactionsFetchedThrough: AS_OF},
+			);
+			const [payment] = await fixtures.createTransactions(bankAccount, [
+				bookedRow('2026-10-03', '-10.00', merchant('Example Market')),
+			]);
+			const target = service() as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+			const original = target[method].bind(target);
+			const read = jest.spyOn(target, method).mockImplementation(async (...args: unknown[]) => {
+				const found = await original(...args);
+				await fixtures.transactions.delete(payment.id);
+				return found;
+			});
+
+			try {
+				const history = await get<ScopedMerchantGroupPeriods>(
+					`/merchants/k_${md5('example market')}/periods`,
+					{interval: 'month', from: '2026-10-01', to: '2026-10-05', asOf: AS_OF, ...scopeOf()},
+					person,
+				);
+				expect(history.periods).toMatchObject([
+					{start: '2026-10-01', end: '2026-10-05', spent: '10.00', count: 1},
+				]);
+			} finally {
+				read.mockRestore();
 			}
 		},
 	);
@@ -1112,6 +1202,10 @@ describe('Report scope', () => {
 			['balance trend', `${BALANCE_TREND}?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
 			['period spending', `${PERIOD_SPENDING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
 			['merchant ranking', `${RANKING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+			[
+				'merchant history',
+				`/merchants/k_${md5('example market')}/periods?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`,
+			],
 			['tag spending', `${TAG_SPENDING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
 			['stands out', `${STANDS_OUT}?asOf=${AS_OF}`],
 			['one-off purchases', `${ONE_OFFS}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
@@ -1152,7 +1246,19 @@ describe('Report scope', () => {
 			excluded: {missingBaseAmount: 2},
 			baseline: {months: USUAL_MONTHS, spendingByThrough: '110.00'},
 		});
-		expect(Object.keys(summary)).not.toContain('scope');
+		expect(Object.keys(summary).sort()).toEqual(
+			[
+				'baseCurrency',
+				'baseline',
+				'categories',
+				'daily',
+				'daysInMonth',
+				'excluded',
+				'month',
+				'through',
+				'totals',
+			].sort(),
+		);
 		expect(Object.keys(pace).sort()).toEqual(
 			[
 				'baseCurrency',

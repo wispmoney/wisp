@@ -146,7 +146,7 @@ describe('BankingAuthorizationStateService', () => {
 	});
 
 	describe('removeForAccount', () => {
-		it('deletes the states in the account index and the index itself', async () => {
+		it('deletes the states in the account index and the index itself, keeping consumed markers so a racing callback reads consumed, not expired', async () => {
 			redis.smembers.mockResolvedValueOnce([
 				'banking:authorization:state-one',
 				'banking:authorization:state-two',
@@ -161,6 +161,7 @@ describe('BankingAuthorizationStateService', () => {
 				'banking:authorization:state-two',
 			]);
 			expect(redis.del).toHaveBeenNthCalledWith(2, ['banking:authorization-index:account:account-id']);
+			expect(redis.del).toHaveBeenCalledTimes(2);
 		});
 
 		it('wraps Redis failures into the typed storage error', async () => {
@@ -178,7 +179,7 @@ describe('BankingAuthorizationStateService', () => {
 			expect(redis.del).not.toHaveBeenCalled();
 		});
 
-		it('deletes the indexed states of every given connection once', async () => {
+		it('deletes the indexed states of every given connection once, keeping their consumed markers', async () => {
 			redis.smembers
 				.mockResolvedValueOnce(['banking:authorization:state-one'])
 				.mockResolvedValueOnce(['banking:authorization:state-one', 'banking:authorization:state-two']);
@@ -197,6 +198,7 @@ describe('BankingAuthorizationStateService', () => {
 				'banking:authorization-index:connection:connection-one',
 				'banking:authorization-index:connection:connection-two',
 			]);
+			expect(redis.del).toHaveBeenCalledTimes(2);
 		});
 
 		it('converts Redis failures into a typed storage error', async () => {

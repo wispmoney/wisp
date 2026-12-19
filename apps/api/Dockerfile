@@ -1,6 +1,6 @@
 # `@wisp/contracts` is a `file:../../packages/contracts` dependency, so it sits two levels above the app directory
 # here too.
-FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /usr/src/app
 
 RUN apk add --no-cache python3 make g++
@@ -16,7 +16,7 @@ COPY apps/api/scripts/ ./scripts/
 COPY apps/api/nest-cli.json ./
 RUN npm run build
 
-FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runtime-dependencies
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime-dependencies
 
 RUN apk add --no-cache python3 make g++
 
@@ -32,7 +32,7 @@ RUN node -e 'require("node:fs").writeFileSync("/tmp/dev-dependencies.json", JSON
 
 COPY --from=builder --chown=node:node /usr/src/app/dist ./dist
 
-FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runtime
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime
 
 ENV NODE_ENV=production
 
