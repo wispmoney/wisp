@@ -162,11 +162,7 @@ jobs:
                   if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
                       range=HEAD^1..HEAD
                   else
-                      if ! base=$(.github/scripts/last-passed-main.sh "$GITHUB_REPOSITORY"); then
-                          echo "::error::Could not read the last main commit whose CI/CD run passed"
-                          exit 1
-                      fi
-                      range=$(.github/scripts/secret-scan-range.sh "$base")
+                      range=$(.github/scripts/secret-scan-range.sh "$GITHUB_REPOSITORY")
                   fi
                   echo "Scanning $range"
                   "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --config .gitleaks.toml --log-opts="$range" .
