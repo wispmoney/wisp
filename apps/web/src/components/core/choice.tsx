@@ -35,7 +35,7 @@ export function ChoiceLabel({
   return (
     <>
       {mark}
-      <span className={cn('min-w-0 truncate', checked && 'text-action')}>{children}</span>
+      <span className={cn('min-w-0 flex-1 truncate', checked && 'text-action')}>{children}</span>
     </>
   );
 }

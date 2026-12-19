@@ -1,5 +1,12 @@
 import {format, isSameYear, isToday, isYesterday, parseISO} from 'date-fns';
 
+import type {BankTransaction} from '@wisp/contracts';
+
+import {
+  formatBankTransactionActivity,
+  formatBankTransactionCategory,
+  isUncategorized,
+} from '@/features/banking/utils/formatters';
 import {amountRoundsToZero, getCurrencyFormatter} from '@/utils/format-currency';
 
 export function dayTitle(day: string, today: Date) {
@@ -25,4 +32,23 @@ export function signedAmount(amount: number, currency: string) {
   const zero = amountRoundsToZero(amount, currency);
   const text = getCurrencyFormatter(currency).format(zero ? 0 : amount);
   return !zero && amount > 0 ? `+${text}` : text;
+}
+
+export function categoryOf(transaction: BankTransaction) {
+  const activity = formatBankTransactionActivity(transaction);
+  if (activity) return {label: activity, kind: 'activity' as const};
+  if (isUncategorized(transaction)) return {label: 'Uncategorized', kind: 'uncategorized' as const};
+  if (transaction.categoryWaitingUntil !== null)
+    return {
+      label: transaction.category
+        ? `${formatBankTransactionCategory(transaction.category)} · Waiting`
+        : 'Waiting',
+      kind: 'waiting' as const,
+    };
+  if (!transaction.category && ['PENDING', 'PROCESSING'].includes(transaction.categoryStatus))
+    return {label: 'Categorizing…', kind: 'waiting' as const};
+  return {
+    label: formatBankTransactionCategory(transaction.category),
+    kind: 'category' as const,
+  };
 }

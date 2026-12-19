@@ -169,3 +169,195 @@ test('a correction works by keyboard alone, and a transaction corrected out of t
   await expect(details).toBeHidden();
   await expect(transactionRow(page, second.id)).toBeFocused();
 });
+
+async function reviewWithSecondTicked(page: Page) {
+  const {first, second, third} = await importBakery(page);
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/transactions');
+  const details = transactionDetails(page);
+  await transactionRow(page, first.id).click();
+  await chooseCategory(details, 'Groceries');
+  await details.getByRole('checkbox', {name: /-€8\.10/}).click();
+  return {details, first, second, third};
+}
+
+const correctionUrl = (id: string) => `**/bank-transactions/${id}/category`;
+
+test('a correction the server refuses keeps the draft, says nothing changed, and saves on Try again', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const {details, first, second} = await reviewWithSecondTicked(page);
+  await page.route(correctionUrl(first.id), (route) =>
+    route.fulfill({status: 500, json: {message: 'Internal server error'}}),
+  );
+
+  await details.getByRole('button', {name: 'Update 2 transactions'}).click();
+  await expect(details.getByRole('status')).toHaveText(
+    "Couldn't save the change. Nothing was changed.",
+  );
+  await expect(details.getByRole('heading', {name: 'Review changes'})).toBeVisible();
+  await expect(details.getByRole('checkbox', {name: /-€8\.10/})).toBeChecked();
+  await expect(page.getByRole('region', {name: /Notifications/}).getByRole('listitem')).toHaveCount(
+    0,
+  );
+  expect((await categories(page, first))[0].category).toBeNull();
+
+  await page.unroute(correctionUrl(first.id));
+  await details.getByRole('button', {name: 'Try again'}).click();
+  await expect(details.getByRole('button', {name: 'Undo'})).toBeVisible();
+  expect((await categories(page, first, second)).map(({category}) => category)).toEqual([
+    'GROCERIES',
+    'GROCERIES',
+  ]);
+});
+
+test('when the connection drops during a correction, Wisp checks whether it arrived before offering another try', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const {details, first} = await reviewWithSecondTicked(page);
+  await page.route(correctionUrl(first.id), (route) => route.abort('internetdisconnected'));
+
+  await details.getByRole('button', {name: 'Update 2 transactions'}).click();
+  await expect(details.getByRole('status')).toHaveText(
+    "Couldn't save the change. Nothing was changed.",
+  );
+  await expect(details.getByRole('checkbox', {name: /-€8\.10/})).toBeChecked();
+
+  await page.unroute(correctionUrl(first.id));
+  await page.route(correctionUrl(first.id), async (route) => {
+    await route.fetch();
+    await route.abort('internetdisconnected');
+  });
+  await details.getByRole('button', {name: 'Try again'}).click();
+  await expect(details.getByRole('heading', {name: 'Transaction'})).toBeVisible();
+  await expect(details.getByRole('button', {name: /^Category/})).toContainText('Groceries');
+  expect((await categories(page, first))[0]).toEqual(MANUAL_GROCERIES);
+});
+
+test('a saved correction shows as saved even when refreshing the list fails, and the refresh can be tried again', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  test.setTimeout(30_000);
+  const {details, second} = await reviewWithSecondTicked(page);
+  let listFails = true;
+  await page.route(
+    (url) => url.pathname.endsWith('/bank-transactions'),
+    (route) =>
+      listFails
+        ? route.fulfill({status: 500, json: {message: 'Internal server error'}})
+        : route.fallback(),
+  );
+
+  await details.getByRole('button', {name: 'Update 2 transactions'}).click();
+  await expect(details.getByRole('button', {name: 'Undo'})).toBeVisible();
+  await expect(details.getByRole('button', {name: /^Category/})).toContainText('Groceries');
+  // TanStack Query: a failing list read is tried three more times, about seven seconds, before it counts as failed.
+  await expect(
+    details.getByText("Saved. Couldn't refresh the rest of your transactions."),
+  ).toBeVisible({timeout: 15_000});
+  await expect(page.getByTestId(`bank-transaction-row-${second.id}`)).not.toContainText(
+    'Groceries',
+  );
+
+  listFails = false;
+  await details.getByRole('button', {name: 'Try again'}).click();
+  await expect(
+    details.getByText("Saved. Couldn't refresh the rest of your transactions."),
+  ).toBeHidden();
+  await expect(page.getByTestId(`bank-transaction-row-${second.id}`)).toContainText('Groceries');
+});
+
+const impactUrl = (id: string) => `**/bank-transactions/${id}/category-impact?*`;
+
+test('until the similar transactions load, the correction offers Try again and saves nothing', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const {first} = await importBakery(page);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  const writes = recordWrites(page);
+  const details = transactionDetails(page);
+  let fails = true;
+  await page.route(impactUrl(first.id), (route) =>
+    fails
+      ? route.fulfill({status: 500, json: {message: 'Internal server error'}})
+      : route.fallback(),
+  );
+
+  await transactionRow(page, first.id).click();
+  await chooseCategory(details, 'Groceries');
+  await expect(details.getByText("Couldn't find similar transactions")).toBeVisible();
+  await expect(details.getByRole('button', {name: /^Update/})).toBeHidden();
+  expect(writes).toEqual([]);
+
+  fails = false;
+  await details.getByRole('button', {name: 'Try again'}).click();
+  await expect(details.getByRole('group', {name: '2 similar transactions'})).toBeVisible();
+  await expect(details.getByRole('button', {name: 'Update 1 transaction'})).toBeVisible();
+});
+
+test('a correction that sends similar transactions back to automatic categorization says so, and names how many are shown', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const {first, second, third} = await importBakery(page);
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/transactions');
+  const details = transactionDetails(page);
+  const listed = [second, third].map((row) => ({
+    id: row.id,
+    transactionDate: null,
+    bookingDate: row.bookingDate,
+    displayDescription: 'Example Bakery',
+    amount: row.amount,
+    currency: 'EUR',
+    category: 'GROCERIES',
+    categoryStatus: 'COMPLETED',
+    categorySource: 'HISTORY',
+  }));
+  await page.route(impactUrl(first.id), (route) =>
+    route.fulfill({json: {action: 'RECHECK', category: null, transactions: listed, total: 640}}),
+  );
+
+  await transactionRow(page, first.id).click();
+  await chooseCategory(details, 'Eating out');
+  await expect(details.getByRole('group', {name: '2 similar transactions'})).toContainText(
+    'Tick the ones to categorize again automatically.',
+  );
+  await expect(details.getByText('Showing the newest 2 of 640.')).toBeVisible();
+});
+
+test('merchant history lists every transaction at the merchant, loads more on scrolling, and opens one', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const payments = Array.from({length: 14}, (_, index) => ({
+    name: 'Example Bakery',
+    amount: `-${index + 1}.00`,
+    day: `2026-11-${String(index + 1).padStart(2, '0')}`,
+  }));
+  await importStatement(page, payments);
+  const rows = await importedTransactions(page);
+  const newest = rows.find(({amount}) => Number(amount) === -14)!;
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  const details = transactionDetails(page);
+
+  await transactionRow(page, newest.id).click();
+  await details.getByRole('button', {name: /^Merchant history/}).click();
+  await expect(details.getByRole('heading', {name: 'Merchant history'})).toBeVisible();
+  const listed = details.getByRole('list', {name: 'Merchant transactions'}).getByRole('listitem');
+  await expect(listed).toHaveCount(10);
+  const box = (await listed.first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 3000);
+  await expect(listed).toHaveCount(14);
+
+  await listed.filter({hasText: '-€1.00'}).getByRole('button').click();
+  await expect(details.getByRole('heading', {name: 'Transaction'})).toBeVisible();
+  await expect(details.getByTestId('transaction-amount')).toHaveText('-€1.00');
+});

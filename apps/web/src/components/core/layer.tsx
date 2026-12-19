@@ -164,7 +164,7 @@ export function Layer({
   useStepFocus(open, title, titleRef, bodyNode);
 
   let presentation: Presentation = 'sheet';
-  if (wide) presentation = panel ? 'panel' : 'popover';
+  if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
     const target = openerOf(opener);
     return target?.isConnected ? target : true;

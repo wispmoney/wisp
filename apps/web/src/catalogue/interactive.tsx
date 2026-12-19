@@ -237,6 +237,15 @@ function PanelDemo() {
         opener={opener}
         panel={host}
         onClose={() => pop()}
+        action={
+          <Button
+            variant='text'
+            data-sample='panel-undo'
+            className='mx-0 min-h-control px-2 wide:min-h-layer-button wide:text-control'
+          >
+            Undo
+          </Button>
+        }
       >
         <TransactionBody key={openId} />
       </Layer>

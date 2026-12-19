@@ -1,28 +1,33 @@
 import type {BankTransaction} from '@wisp/contracts';
+import {Link} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
+import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {
-  formatBankTransactionCategory,
   formatBankTransactionDate,
+  formatBankTransactionExchangeRate,
   formatBankTransactionType,
   formatOwnTransferEvidence,
-  isUncategorized,
   resolveBankTransactionAccountLabel,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
-import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
+import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
+import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
+import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
+import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 
-import {signedAmount} from '../../utils/lines';
+import {inTotalsLabel, isMovement, undoMessage} from '../../utils/details';
+import {categoryOf, signedAmount} from '../../utils/lines';
 import {CategoryMark} from '../transaction-row';
 import type {Step} from './transaction-details';
-import {inTotalsLabel, isMovement, undoMessage} from '../../utils/details';
 
+const NAV_ROW =
+  'row-surface flex w-full items-center gap-3 border-t border-rule py-3.5 text-left font-text';
 const FIELD =
   'row-surface flex min-h-property w-full items-center justify-between gap-4 text-left font-text wide:min-h-property-wide';
 const FIELD_LABEL = 'shrink-0 text-property text-ink-quiet';
@@ -63,8 +68,8 @@ export function IdentityMark({transaction}: {transaction: BankTransaction}) {
 }
 
 function categoryValue(transaction: BankTransaction) {
-  if (isUncategorized(transaction)) return 'Choose category';
-  return formatBankTransactionCategory(transaction.category);
+  const {label, kind} = categoryOf(transaction);
+  return kind === 'uncategorized' ? 'Choose category' : label;
 }
 
 export function DetailsStep({
@@ -146,6 +151,7 @@ export function DetailsStep({
           onClick={exchange || transaction.bankAccountHidden ? undefined : () => onStep('totals')}
         />
       </div>
+      {!movement && <RecurringRow transaction={transaction} />}
       {!movement && transaction.merchantGroupId && (
         <MerchantHistoryRow
           merchantGroupId={transaction.merchantGroupId}
@@ -171,6 +177,31 @@ export function DetailsStep({
   );
 }
 
+function RecurringRow({transaction}: {transaction: BankTransaction}) {
+  const asOf = useLocalDate();
+  const {data: series} = useGetBankTransactionRecurring(transaction.id, asOf);
+  if (!series) return null;
+  return (
+    <Link
+      to='/upcoming'
+      search={{series: series.key}}
+      data-testid='recurring-series'
+      className={NAV_ROW}
+    >
+      <span className='min-w-0 flex-1'>
+        <span className='block text-row text-ink'>Recurring payment</span>
+        <span className='mt-0.5 block text-detail text-ink-quiet'>
+          {RECURRING_CADENCE_LABELS[series.cadence]} ·{' '}
+          {series.status === 'ENDED'
+            ? 'Ended'
+            : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`}
+        </span>
+      </span>
+      <ChevronRight aria-hidden className='size-4.25 shrink-0 icon-stroke text-ink-quiet' />
+    </Link>
+  );
+}
+
 function MerchantHistoryRow({
   merchantGroupId,
   onOpen,
@@ -180,11 +211,7 @@ function MerchantHistoryRow({
 }) {
   const {merchant} = useGetMerchant(merchantGroupId);
   return (
-    <button
-      type='button'
-      onClick={onOpen}
-      className='row-surface flex w-full items-center gap-3 border-t border-rule py-3.5 text-left font-text'
-    >
+    <button type='button' onClick={onOpen} className={NAV_ROW}>
       <span className='min-w-0 flex-1'>
         <span className='block text-row text-ink'>Merchant history</span>
         <span className='mt-0.5 block text-detail text-ink-quiet'>
@@ -205,26 +232,55 @@ function BankDetails({
   transaction: BankTransaction;
   onTransfer: () => void;
 }) {
-  const lines = [
-    transaction.description || 'No description from your bank',
+  const exchangeRate = formatBankTransactionExchangeRate(transaction);
+  const money = (amount: string | null, currency: string | null) =>
+    amount && currency ? `${Number(amount).toFixed(2)} ${currency}` : null;
+  const withScheme = (value: string | null, scheme: string | null) =>
+    value && (scheme ? `${value} (${scheme})` : value);
+  const facts: [string, string | null][] = [
+    ['Original description', transaction.description || 'Not provided by your bank'],
     [
-      transaction.bankName,
-      formatBankTransactionType(transaction.transactionType),
-      transaction.bookingDate && `Booked ${formatBankTransactionDate(transaction.bookingDate)}`,
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    transaction.counterpartyName && `Other party · ${transaction.counterpartyName}`,
-    transaction.referenceNumber && `Reference · ${transaction.referenceNumber}`,
-    transaction.ownTransfer && formatOwnTransferEvidence(transaction.ownTransfer.evidence),
-  ].filter(Boolean);
+      'Transaction date',
+      transaction.transactionDate && formatBankTransactionDate(transaction.transactionDate),
+    ],
+    ['Booking date', transaction.bookingDate && formatBankTransactionDate(transaction.bookingDate)],
+    ['Value date', transaction.valueDate && formatBankTransactionDate(transaction.valueDate)],
+    ['Other party', transaction.counterpartyName],
+    ['Transaction type', formatBankTransactionType(transaction.transactionType)],
+    ['Account', resolveBankTransactionAccountLabel(transaction)],
+    ['Bank', `${transaction.bankName} (${transaction.bankCountry})`],
+    ['Merchant category code', transaction.merchantCategoryCode],
+    ['Provider classification', transaction.providerTransactionDescription],
+    [
+      'Balance after transaction',
+      money(transaction.balanceAfterAmount, transaction.balanceAfterCurrency),
+    ],
+    ['Instructed amount', money(transaction.instructedAmount, transaction.instructedCurrency)],
+    ['Exchange rate', withScheme(exchangeRate, transaction.exchangeRateType)],
+    [
+      'Payment reference',
+      withScheme(transaction.referenceNumber, transaction.referenceNumberScheme),
+    ],
+  ];
   return (
-    <div data-testid='bank-details' className='flex flex-col gap-2 pb-3 text-detail text-ink-soft'>
-      {lines.map((line) => (
-        <p key={line as string} className='wrap-anywhere'>
-          {line}
+    <div data-testid='bank-details' className='flex flex-col gap-3 pb-3'>
+      <dl className='grid grid-cols-1 gap-x-6 gap-y-3 @md:grid-cols-2'>
+        {facts
+          .filter((fact): fact is [string, string] => Boolean(fact[1]))
+          .map(([label, value]) => (
+            <div key={label} className='min-w-0'>
+              <dt className='text-detail text-ink-quiet'>{label}</dt>
+              <dd className='mt-0.5 text-property-value font-normal wrap-anywhere text-ink'>
+                {value}
+              </dd>
+            </div>
+          ))}
+      </dl>
+      {transaction.ownTransfer && (
+        <p className='text-detail text-ink-soft'>
+          {formatOwnTransferEvidence(transaction.ownTransfer.evidence)}
         </p>
-      ))}
+      )}
       {transaction.financialEventType !== 'CURRENCY_EXCHANGE' && (
         <Button variant='text' className='mx-0 self-start' onClick={onTransfer}>
           {transaction.ownTransfer ? 'Unmark own transfer' : 'Mark as own transfer'}
@@ -253,7 +309,11 @@ export function DetailsUnavailable({
       />
     );
   return (
-    <div role='status' aria-label='Loading transaction' className='flex flex-col items-center gap-3 py-6'>
+    <div
+      role='status'
+      aria-label='Loading transaction'
+      className='flex flex-col items-center gap-3 py-6'
+    >
       <span className='size-identity-mark rounded-full bg-surface' />
       <span className='h-6 w-40 rounded-focus bg-surface' />
       <span className='h-10 w-32 rounded-focus bg-surface' />

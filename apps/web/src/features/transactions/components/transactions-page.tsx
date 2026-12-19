@@ -659,7 +659,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       />
       <TransactionDetails
         transactionId={transactionId}
-        panel={wide ? detailsHost : null}
+        panel={detailsHost}
         opener={detailsOpener}
         onClose={() => closeTransaction(false)}
         onOpenTransaction={(id) => openTransaction(id, null)}

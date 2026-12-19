@@ -876,6 +876,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '8px'},
       ...paint('backgroundColor', SURFACE),
     },
+    {
+      sample: 'panel-undo',
+      opener: 'panel-row-shop',
+      both: {height: 44, fontSize: 14.8, fontWeight: '535'},
+      wide: {height: 36, fontSize: 13.44, fontWeight: '530'},
+      ...paint('color', ACTION),
+    },
   ],
   Dialog: [
     {
