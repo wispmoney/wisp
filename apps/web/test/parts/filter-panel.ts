@@ -16,7 +16,7 @@ export function filterPanel(page: Page) {
       .filter({hasNot: list.getByRole('searchbox')})
       .last(),
     async open(label: string, title = label) {
-      // Radix keeps a closed panel on screen, marked `data-state="closed"`, until its fade ends.
+      // Radix: keeps a closed panel on screen, marked `data-state="closed"`, until its fade ends.
       if (!(await root.and(page.locator('[data-state="open"]')).isVisible())) await trigger.click();
       if (await back.isVisible()) await back.click();
       const row = root.getByRole('button', {name: new RegExp(`^${label}`)});

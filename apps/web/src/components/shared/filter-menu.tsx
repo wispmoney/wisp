@@ -185,7 +185,7 @@ function FilterOverlay({
       <DrawerContent
         data-testid={testId}
         className={SHEET}
-        // Focus goes to the sheet, not its search box: focusing a field would raise the phone's keyboard over it.
+        // Browsers: focusing a field raises a phone's keyboard over the sheet, so focus goes to the sheet, not its search box.
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (event.currentTarget as HTMLElement | null)?.focus();
@@ -365,7 +365,7 @@ export function FilterMenu({
           >
             {list}
           </PopoverSurface>
-          {/* A pop-up that grows is placed again, and lands a fraction of a pixel off on a scaled display. */}
+          {/* Radix: a pop-up that grows is placed again, and lands a fraction of a pixel off on a scaled display. */}
           <div className={cn('relative shrink-0 self-stretch', PANE_WIDTH.wide)}>
             {shown && (
               <PaneSurface
