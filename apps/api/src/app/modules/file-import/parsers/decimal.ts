@@ -11,6 +11,24 @@ export function parseDecimal(text: string, separator: '.' | ','): Decimal | null
 	return {units: sign === '-' ? -units : units, scale: fraction.length};
 }
 
+/** XLSX: spreadsheets store binary floats written out in full (`195.49999999999997`, `1.0000000001E8`). */
+export function parseWorkbookNumber(written: string): Decimal | null {
+	const [, sign, whole, fraction = '', exponent = '0'] =
+		/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d{1,3}))?$/.exec(written) ?? [];
+	if (whole === undefined || whole + fraction === '') return null;
+	const digits = whole + fraction;
+	const point = whole.length + Number(exponent);
+	const padded = point < 0 ? '0'.repeat(-point) + digits : digits.padEnd(point, '0');
+	const pointIndex = Math.max(point, 0);
+	const integer = padded.slice(0, pointIndex).replace(/^0+(?=\d)/, '') || '0';
+	if (integer.length > 15) return null;
+	const withRoundingDigit = BigInt(
+		integer + padded.slice(pointIndex, pointIndex + AMOUNT_SCALE + 1).padEnd(AMOUNT_SCALE + 1, '0'),
+	);
+	const units = (withRoundingDigit + 5n) / 10n;
+	return parseDecimal(formatUnits(sign === '-' ? -units : units, AMOUNT_SCALE).replace(/\.?0+$/, ''), '.');
+}
+
 export function formatUnits(units: bigint, scale: number): string {
 	const negative = units < 0n;
 	const absolute = (negative ? -units : units).toString().padStart(AMOUNT_SCALE + 1, '0');
