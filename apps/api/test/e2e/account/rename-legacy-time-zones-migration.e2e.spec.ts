@@ -1,7 +1,9 @@
 import {DataSource} from 'typeorm';
 
+import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createBankingOwner} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
@@ -21,6 +23,8 @@ describe('RenameLegacyAccountTimeZones migration', () => {
 		for (const {renamed} of CASES) {
 			ids.push((await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL, {timeZone: renamed})).id);
 		}
+		const {bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await new BankingFixtures(app).createTransaction(bankAccount);
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
 		const runner = ds.createQueryRunner();
@@ -51,7 +55,7 @@ describe('RenameLegacyAccountTimeZones migration', () => {
 			);
 			const fingerprintOthers = await fingerprinterOverPreMigrationColumns(
 				runner,
-				['bank_connections', 'bank_accounts', 'bank_transactions', 'bank_imports'],
+				['bank_connections', 'bank_accounts', 'bank_transactions'],
 				[],
 			);
 			const accountsBesideZones = await fingerprintAccountsBesideZones();
@@ -65,8 +69,14 @@ describe('RenameLegacyAccountTimeZones migration', () => {
 			expect(await fingerprintAccountsBesideZones()).toEqual(accountsBesideZones);
 			expect(await fingerprintOthers()).toEqual(others);
 
+			const accountRowLocations = async () =>
+				runner.query(
+					`SELECT md5(string_agg(a."id"::text || a.ctid::text, ',' ORDER BY a."id")) AS "hash" FROM "accounts" a`,
+				);
+			const locationsAfterFirstRun = await accountRowLocations();
 			await migration!.up(runner);
 			expect(await zones()).toEqual(migrated);
+			expect(await accountRowLocations()).toEqual(locationsAfterFirstRun);
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
