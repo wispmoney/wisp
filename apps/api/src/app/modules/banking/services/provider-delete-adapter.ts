@@ -4,10 +4,6 @@ import {EnableBankingClient, EnableBankingClientError} from './enable-banking.cl
 
 const WISP_CLIENT_CODES = new Set(['invalid_provider_response', 'provider_unreachable']);
 
-/**
- * Deletes one reference at one bank data provider. Resolves null once the provider confirms it gone or reports it
- * already gone, else the failure by code only, never the reference or the provider's message.
- */
 export type ProviderDeleteAdapter = {
 	delete(kind: ProviderDeleteKind, reference: string, signal?: AbortSignal): Promise<string | null>;
 };

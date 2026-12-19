@@ -261,7 +261,8 @@ export type BankTransactionsQuery = BankTransactionTotalsQuery & {
 
 /**
  * `GET /bank-transactions` query with a scope: the filtered rows of the scope's accounts through its last counted day,
- * none when nothing in the filter's dates is counted.
+ * none when nothing in the filter's dates is counted. When the scope carries a period, the rows are of its days, and a
+ * `filter[date]` narrows them further.
  */
 export type ScopableBankTransactionsQuery = BankTransactionsQuery & {
 	scope?: ReportScopeQuery;

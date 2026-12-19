@@ -24,37 +24,28 @@ import {FileAccountBalance, FileAccountBalanceService} from './file-account-bala
 import {lockExistingFileConnection, lockFileConnection} from './file-connection';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
-/** How long a write waits for a sync of a connection it writes to, then refuses as busy. */
 const SYNC_LEASE_WAIT_MS = 10_000;
 const FILE_CONNECTION_LOCKS = {create: lockFileConnection, existing: lockExistingFileConnection};
 
 export type AccountHistoryWriteLocks = {
-	/** Synced connections the write changes, whose sync lease it takes. A sync run passes none: it holds its own. */
 	syncedConnectionIds?: readonly BankConnection['id'][];
-	/** Sync leases the caller already holds, as a sync run its own: checked before commit, neither taken nor released. */
 	heldLeases?: readonly BankingConnectionLock[];
-	/** The owner's imported-files connection, locked for the write: `create` makes it when missing. */
 	fileConnection?: 'create' | 'existing';
 };
 
 export type AccountHistoryWrite = {
 	ownerId: Account['id'];
 	manager: EntityManager;
-	/** The locked imported-files connection when asked for; null when the owner has none (`existing`) or it went. */
 	fileConnection: BankConnection | null;
 };
 
 export type BankFetch = {
 	bankAccount: BankAccount;
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>;
-	/** Every fetched row; after a failed later page, the rows of the pages before it. */
 	transactions: readonly EnableBankingTransaction[];
 	fetchOptions: EnableBankingTransactionFetchOptions;
-	/** Every transaction page was fetched, so the account's watermark may advance. */
 	succeeded: boolean;
-	/** Every page was fetched and every row read, so pending rows the fetch did not return are gone. */
 	complete: boolean;
-	/** The date a complete fetch covers, in the app's time zone. */
 	fetchedThrough: string;
 };
 
@@ -64,25 +55,15 @@ export type RecordedBankFetch = {
 };
 
 export type FileRowsTarget = {
-	/** The account as read inside the write. */
 	account: BankAccount;
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>;
 	importId: ImportedTransactionsTarget['importId'];
 };
 
-/**
- * What adding file rows does with a row on a day bank sync is final for: `drop` it, as sync sent every payment of that
- * day, or `add` it, for a row the owner chose to add (a never-sent row, a doubtful row answered `new`).
- */
 export type OnFinalSyncDays = 'drop' | 'add';
 
 export type FileRowsWrite = {
-	/**
-	 * The days bank sync is final for on the account, as the write's locks hold them (`findFinalSyncDays`), so the
-	 * work can record the rows it leaves out there.
-	 */
 	finalDays: FinalSyncDays | null;
-	/** A row on a final day (`fileRowDay`) is left out unless the write adds them (`OnFinalSyncDays`). */
 	insert: (
 		transactions: readonly BankTransactionInput[],
 		numbering: Pick<ImportedTransactionsTarget, 'statementNumbering'>,
@@ -95,14 +76,6 @@ export type AddedFileRows<T> = {
 	change: Extract<DerivedDataChange, {kind: 'file-write'}>;
 };
 
-/**
- * Opens every write to an owner's transaction history (sync, import, doubtful and never-sent rows, import removal,
- * corrections and their undo) with its locks taken in one order: the sync leases of the synced connections, in id order;
- * then, in the transaction, the reporting-currency lock as its first statement, and the owner's account row and
- * imported-files connection when the write asks for it; then whatever the work locks (a sync's own connection, an import
- * record and its connection, or the account row and then transactions for a correction). Account deletion, connection
- * removal and authorization lock the account row, then the imported-files connection, before the bank's connections.
- */
 @Injectable()
 export class AccountHistoryWriterService {
 	private readonly logger = new Logger(AccountHistoryWriterService.name);
@@ -186,7 +159,6 @@ export class AccountHistoryWriterService {
 					syncCoveredFrom: coverage.from,
 					syncCoveredThrough: coverage.through,
 				});
-				// Sync is final for these days now: imported rows there it never sent go.
 				const finalDays = await this.findFinalSyncDays(manager, ownerId, {
 					id: bankAccount.id,
 					syncCoveredFrom: coverage.from,
@@ -219,10 +191,6 @@ export class AccountHistoryWriterService {
 		};
 	}
 
-	/**
-	 * Refuses an account or an import that is not the owner's (404) before anything is written. An imported-files
-	 * account has its balance recomputed from its rows; a synced account keeps the one sync reports.
-	 */
 	async addFileRows<T>(
 		{ownerId, manager}: AccountHistoryWrite,
 		{account, connection, importId}: FileRowsTarget,
@@ -253,16 +221,10 @@ export class AccountHistoryWriterService {
 				return insertedTransactionIds;
 			},
 		});
-		// Decided by the connection the account is on now, which a removal keeping it may have changed since it was read.
 		const balance = await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
 		return {result, balance, change: {kind: 'file-write', writtenIds}};
 	}
 
-	/**
-	 * Joins an imported-files account into a synced account that holds the same real account (`joinImportedRows`), then
-	 * sweeps the joined rows off the days the synced account's sync is final for, as its next sync would, and deletes
-	 * the emptied account. The caller holds the synced connection's lease and the imported-files connection's lock.
-	 */
 	async joinAccounts(
 		{ownerId, manager}: AccountHistoryWrite,
 		{
@@ -323,10 +285,6 @@ export class AccountHistoryWriterService {
 		);
 	}
 
-	/**
-	 * Sync reads again from the oldest stored pending row, so the days from it on are not final. Read without the sync
-	 * lock, as an import preview does, the answer can change before a write takes the lock.
-	 */
 	async findFinalSyncDays(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -374,15 +332,10 @@ export class AccountHistoryWriterService {
 	}
 }
 
-/**
- * A file row's day as file import matches it (`matchDay`): its booking date, or its value date when the statement gave
- * none, so a booking date filled in from the transaction date does not count.
- */
 function fileRowDay(row: BankTransactionInput): string | null {
 	return (row.bookingDateFilled ? null : row.bookingDate) ?? row.valueDate ?? null;
 }
 
-/** Locks the account as its rows' foreign key does, so it stays until commit. */
 async function lockOwnedAccount(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -398,7 +351,6 @@ async function lockOwnedAccount(
 	if (owned.length === 0) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 }
 
-/** Updates one of the owner's accounts, as a repository update does, its `updatedAt` too. */
 async function updateOwnedAccount(
 	manager: EntityManager,
 	ownerId: Account['id'],

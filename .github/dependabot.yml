@@ -71,6 +71,9 @@ updates:
       # @tanstack/zod-adapter: supports Zod 3 only.
       - dependency-name: zod
         versions: ['4.x.x']
+      # Playwright 1.66's WebKit freezes when the file import shows a long list of rows; retry on the next minor.
+      - dependency-name: '@playwright/test'
+        versions: ['1.66.x']
 
   - package-ecosystem: npm
     directory: /apps/web/lighthouse

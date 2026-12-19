@@ -17,6 +17,8 @@ const median = (values) => {
   const middle = Math.floor((sorted.length - 1) / 2);
   return sorted.length % 2 ? sorted[middle] : (sorted[middle] + sorted[middle + 1]) / 2;
 };
+const valuesOf = (lhrs, auditId) => lhrs.map((lhr) => lhr.audits[auditId]?.numericValue);
+const NO_VALUE = 'no value';
 const format = (auditId, value) =>
   auditId === 'cumulative-layout-shift' ? value.toFixed(3) : `${Math.round(value)} ms`;
 
@@ -46,7 +48,9 @@ const rows = [...runsByPath].map(([path, lhrs]) => {
     return `| ${path} | ${lhrs.length} | ${METRICS.map(() => 'no budget').join(' | ')} |`;
   }
   const cells = METRICS.map(([auditId]) => {
-    const value = median(lhrs.map((lhr) => lhr.audits[auditId].numericValue));
+    const values = valuesOf(lhrs, auditId).filter((value) => value !== undefined);
+    if (!values.length) return NO_VALUE;
+    const value = median(values);
     const [level, {maxNumericValue: budget}] = assertions[auditId];
     if (value <= budget) return `${format(auditId, value)} ✅ / ${format(auditId, budget)}`;
     if (level === 'warn') warned = true;
@@ -69,8 +73,18 @@ const summary = [
   ...errors.map((error) => `\n**Failed:** ${error}`),
 ];
 
+const runValues = [...runsByPath].map(
+  ([path, lhrs]) =>
+    `${path}: ${METRICS.map(
+      ([auditId, name]) =>
+        `${name} ${valuesOf(lhrs, auditId)
+          .map((value) => (value === undefined ? NO_VALUE : format(auditId, value)))
+          .join(', ')}`,
+    ).join('; ')}`,
+);
+
 for (const error of errors) console.log(`::error title=Lighthouse::${error}`);
 if (process.env.GITHUB_STEP_SUMMARY)
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary.join('\n')}\n`);
-else console.log(summary.join('\n'));
+console.log([...summary, '', '### Each run', '', ...runValues].join('\n'));
 if (errors.length) process.exitCode = 1;
