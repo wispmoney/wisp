@@ -1,11 +1,10 @@
 import type {Locator, Page, Request} from '@playwright/test';
-import type {BankConnection, BankTransactionReviewCounts} from '@wisp/contracts';
+import type {Account} from '@wisp/contracts';
 
-import {createAccount} from '../../data/account.data';
-import {HOME_CONNECTION, mockSyntheticHome, monthTransactions} from '../../data/home-history.data';
-import {API_URL, expect, home, test} from '../../fixtures';
+import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
+import {API_URL, addDataSheet, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {transformBankConnections} from '../../utils/api-mocks';
 import {sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
@@ -59,7 +58,7 @@ async function dropOn(page: Page, area: Locator) {
   await area.dispatchEvent('drop', {dataTransfer: transfer});
 }
 
-async function mockImports(page: Page, {hold = true} = {}) {
+async function holdImports(page: Page, {hold = true} = {}) {
   const imports: Request[] = [];
   let release!: () => void;
   const held = hold ? new Promise<void>((resolve) => (release = resolve)) : undefined;
@@ -70,17 +69,19 @@ async function mockImports(page: Page, {hold = true} = {}) {
     }
     await route.fallback();
   });
-  await page.route(`${API_URL}/bank-transactions/review-counts`, async (route) => {
-    if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.fallback();
-    const response = await route.fetch();
-    const counts = (await response.json()) as BankTransactionReviewCounts;
-    await route.fulfill({
-      response,
-      json: imports.length > 0 ? {...counts, needsReview: 3, uncategorized: 3} : counts,
-    });
-  });
   return {imports, release};
 }
+
+async function withAccount(page: Page, changes: Partial<Account>) {
+  await page.route(`${API_URL}/accounts/me`, async (route) => {
+    const response = await route.fetch();
+    const account = (await response.json()) as Account;
+    await route.fulfill({response, json: {...account, ...changes}});
+  });
+}
+
+const dropHint = 'Already have the file? Drop it anywhere on this page.';
+const dropArea = (sheet: Locator) => sheet.getByRole('group', {name: 'Drop statement files here'});
 
 async function pickAbnAmro(sheet: Locator) {
   await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
@@ -93,7 +94,9 @@ async function checkAndImport(sheet: Locator) {
   await expect(sheet).toContainText(
     '3 transactions from 2 Mar – 10 Mar 2026. Rename an account if you like.',
   );
-  const found = sheet.getByTestId('bank-import-found-account');
+  const found = sheet
+    .getByRole('listitem')
+    .filter({has: sheet.page().getByRole('textbox', {name: /^Name of account/})});
   await expect(found).toHaveCount(1);
   await expect(found).toContainText('New');
   await expect(found).toContainText('EUR · 3 transactions · 2 Mar – 10 Mar 2026');
@@ -116,7 +119,7 @@ async function expectFilledHome(page: Page) {
   await expect(page.getByText('Imported 1 file')).toBeVisible();
   const main = page.getByRole('main');
   const needs = main.getByRole('region', {name: 'Needs you', exact: true});
-  await expect(needs.getByRole('listitem').first()).toContainText(/^3 uncategorized/);
+  await expect(needs.getByRole('listitem').first()).toContainText(/^Set an import reminder/);
   await expectImportedRows(page);
 }
 
@@ -129,16 +132,14 @@ test.describe('First run', () => {
     freshAccount,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    const {imports, release} = await mockImports(page);
+    const {imports, release} = await holdImports(page);
     await openHome(page);
 
     await expect(page.getByRole('heading', {level: 1})).toHaveText(
       new RegExp(`^Good (morning|afternoon|evening), ${freshAccount.name.split(' ')[0]}$`),
     );
     await expect(home(page).emptyStateTitle).toBeVisible();
-    await expect(page.getByTestId('first-run-drop-hint')).toContainText(
-      'Already have the file? Drop it anywhere on this page.',
-    );
+    await expect(page.getByText(dropHint)).toBeVisible();
     await expect(
       page.getByRole('region', {name: 'What fills in here'}).getByRole('listitem'),
     ).toHaveText([
@@ -149,13 +150,11 @@ test.describe('First run', () => {
     await expectAccessible(page);
 
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
-    const sheet = page.getByTestId('add-data-sheet');
+    const sheet = addDataSheet(page).root;
     await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
     await expectAccessible(page);
     await pickAbnAmro(sheet);
-    await expect(sheet.getByTestId('first-import-ai-notice')).toContainText(
-      'What Wisp sends to the AI',
-    );
+    await expect(sheet.getByRole('note', {name: 'What Wisp sends to the AI'})).toBeVisible();
     await animationsSettled(sheet);
     await expectAccessible(page);
     const box = await boxOf(sheet);
@@ -164,7 +163,7 @@ test.describe('First run', () => {
     expect(box.height).toBeLessThan(900);
 
     try {
-      await dropOn(page, sheet.getByTestId('bank-import-drop-area'));
+      await dropOn(page, dropArea(sheet));
       await expect(sheet.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
       await expectAccessible(page);
       await checkAndImport(sheet);
@@ -192,18 +191,18 @@ test.describe('First run on an iPhone', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    const {imports} = await mockImports(page, {hold: false});
+    const {imports} = await holdImports(page, {hold: false});
     await openHome(page);
     await expect(home(page).emptyStateTitle).toBeVisible();
-    await expect(page.getByTestId('first-run-drop-hint')).toHaveCount(0);
+    await expect(page.getByText(dropHint)).toHaveCount(0);
 
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
-    const sheet = page.getByTestId('add-data-sheet');
+    const sheet = addDataSheet(page).root;
     await pickAbnAmro(sheet);
     await expect(sheet).toContainText(
       "Banking apps usually can't export a statement, but your bank's website can. Open it in your browser, download the file, then choose it here.",
     );
-    await expect(sheet.getByTestId('bank-import-drop-area')).toHaveCount(0);
+    await expect(dropArea(sheet)).toHaveCount(0);
     const choose = sheet.getByRole('button', {name: 'Choose the file'});
     expect((await boxOf(choose)).width).toBeGreaterThan(300);
     const chooser = page.waitForEvent('filechooser');
@@ -225,14 +224,14 @@ test.describe('First run on an iPhone', () => {
 });
 
 test.describe('First run without bank sync', () => {
-  test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+  test.use({serviceWorkers: 'block'});
 
   test('offers only a statement file on the empty Home at 320px, with no way to a bank', async ({
     page,
+    freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 320, height: 700});
-    await mockApi(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
-    await mockApi(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+    await withAccount(page, {bankSyncEnabled: false});
     await page.goto('/');
 
     await expect(home(page).emptyStateTitle).toBeVisible();
@@ -258,38 +257,41 @@ test.describe('First run without bank sync', () => {
 });
 
 test.describe('Home while a new bank fetches', () => {
-  test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+  test.use({timezoneId: 'Europe/Amsterdam'});
 
-  test('waits for the first fetch over still rows, then shows its figures', async ({page}) => {
-    let connection: BankConnection = {
-      ...HOME_CONNECTION,
-      lastSyncedAt: null,
-      lastSuccessfulSyncAt: null,
-      syncStatus: 'RATE_LIMITED',
-    };
-    await mockSyntheticHome(page, {connections: () => [connection], clock: 'installed'});
-    await page.route('**/bank-transactions?**', (route) =>
-      ['fetch', 'xhr'].includes(route.request().resourceType()) &&
-      connection.lastSyncedAt === null &&
-      !new URL(route.request().url()).searchParams.has('filter[date][from]')
-        ? fulfillJson(route, monthTransactions('2026-11', 0))
-        : route.fallback(),
+  test('waits for the first fetch over still rows, then shows its figures', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{}]});
+    let fetched = false;
+    await transformBankConnections(page, (connections) =>
+      fetched
+        ? connections
+        : connections.map((connection) => ({
+            ...connection,
+            lastSyncedAt: null,
+            lastSuccessfulSyncAt: null,
+            syncStatus: 'RATE_LIMITED',
+          })),
     );
-    await mockApi(page, '**/accounts/me', createAccount({email: 'owner@example.com', name: ''}));
+    await withAccount(page, {name: ''});
+    await page.clock.install({time: HOME_NOW});
     await page.goto('/');
 
     await expect(page.getByRole('heading', {name: 'Your data is on its way'})).toBeVisible();
     await expect(page.getByRole('main')).toContainText(
-      `${HOME_CONNECTION.aspspName} is sending your transactions.`,
+      'Example Bank is sending your transactions.',
     );
     await expect(home(page).monthBand).toHaveCount(0);
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Home');
     await expect(home(page).section('Latest transactions')).toBeVisible();
     await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(0);
 
-    connection = {...HOME_CONNECTION};
+    await bankData(homeBankData());
+    fetched = true;
     await page.clock.runFor(5_000);
-    await expect(home(page).pace).toBeVisible();
+    await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
     await expect(page.getByRole('heading', {name: 'Your data is on its way'})).toHaveCount(0);
   });
 });

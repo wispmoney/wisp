@@ -32,7 +32,6 @@ export function FoundAccounts({
           return (
             <li
               key={account.id ?? `new-${index}`}
-              data-testid='bank-import-found-account'
               className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg border p-3'
             >
               <label htmlFor={field} className='sr-only'>

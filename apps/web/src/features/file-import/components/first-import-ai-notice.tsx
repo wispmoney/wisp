@@ -14,7 +14,7 @@ export function FirstImportAiNotice() {
   const categorizing = currentAccount?.aiCategorizationEnabled !== false;
 
   return (
-    <Alert role='note' aria-label='What Wisp sends to the AI' data-testid='first-import-ai-notice'>
+    <Alert role='note' aria-label='What Wisp sends to the AI'>
       <Sparkles aria-hidden='true' />
       <AlertTitle>What Wisp sends to the AI</AlertTitle>
       <AlertDescription className='grid gap-2'>
