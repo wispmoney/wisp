@@ -1,6 +1,7 @@
 import {INestApplication} from '@nestjs/common';
 import type {
 	BankConnection,
+	BankTransactionCategoryImpact,
 	BankTransactionsResponse,
 	TestBankDataRequest,
 	TestBankDataResponse,
@@ -162,6 +163,48 @@ describe('Test-mode bank data', () => {
 			date: '2026-11-10',
 			bookingDate: null,
 			transactionStatus: 'PDNG',
+		});
+	});
+
+	it('stores rows the way a bank sync does, so correcting one offers its category for the same merchant’s other rows', async () => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const shop = {
+			amount: '-10.00',
+			description: 'Example Shop',
+			category: 'GROCERIES',
+			categoryStatus: 'COMPLETED',
+			categorySource: 'AI',
+		} as const;
+		const data = (
+			await caller.agent
+				.post('/test-data/bank-connections')
+				.send({
+					accounts: [
+						{
+							transactions: [
+								{...shop, bookingDate: '2026-11-10'},
+								{...shop, bookingDate: '2026-11-09'},
+								{...shop, bookingDate: '2026-11-08', description: 'Example Cafe'},
+							],
+						},
+					],
+				} satisfies TestBankDataRequest)
+				.expect(201)
+		).body as TestBankDataResponse;
+		const [[corrected, sameShop]] = data.bankAccounts.map(({transactionIds}) => transactionIds);
+
+		const impact = (
+			await caller.agent
+				.get(`/bank-transactions/${corrected}/category-impact`)
+				.query({category: 'SHOPPING'})
+				.expect(200)
+		).body as BankTransactionCategoryImpact;
+
+		expect(impact).toMatchObject({
+			action: 'APPLY',
+			category: 'SHOPPING',
+			total: 1,
+			transactions: [expect.objectContaining({id: sameShop, category: 'GROCERIES'})],
 		});
 	});
 });

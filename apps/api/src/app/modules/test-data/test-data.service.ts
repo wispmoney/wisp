@@ -5,6 +5,8 @@ import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {createBankTransactionCategorizationInputHash} from '@modules/banking/categorization/bank-transaction-categorization-input';
 import {convertOwnerAmounts} from '@modules/banking/converted-amounts';
 import {lockReportingCurrencyForAmountWrites} from '@modules/banking/reporting-currency';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
@@ -38,6 +40,15 @@ export class TestDataService {
 					transactionStatus: pending ? 'PDNG' : 'BOOK',
 					transactionType: BANK_TRANSACTION_TYPES.OTHER,
 					...stored,
+				})),
+			);
+			await this.dataSource.getRepository(BankTransaction).save(
+				transactions.map((transaction) => ({
+					id: transaction.id,
+					categoryInputHash: createBankTransactionCategorizationInputHash({
+						...transaction,
+						bankAccount: {...bankAccount, bankConnection: connection},
+					}),
 				})),
 			);
 			bankAccounts.push({id: bankAccount.id, transactionIds: transactions.map(({id}) => id)});
