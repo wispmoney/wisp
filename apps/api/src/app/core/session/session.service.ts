@@ -59,7 +59,7 @@ export class SessionService {
 
 	async findActiveSessionIds(accountId: Account['id'], sessionIds: readonly string[]): Promise<Set<string>> {
 		if (sessionIds.length === 0) return new Set();
-		const values = await this.redisClient.mget(sessionIds.map((sessionId) => `${this.REDIS_KEY}:${sessionId}`));
+		const values = await this.redisClient.mget(sessionIds.map((sessionId) => this._sessionKey(sessionId)));
 		return new Set(
 			sessionIds.filter((_sessionId, index) => {
 				const value = values[index];
@@ -73,7 +73,7 @@ export class SessionService {
 			throw new ConflictException(CANNOT_REVOKE_CURRENT_SESSION);
 		}
 
-		const sessionKey = `${this.REDIS_KEY}:${sessionIdToRevoke}`;
+		const sessionKey = this._sessionKey(sessionIdToRevoke);
 		const sessionDataString = await this.redisClient.get(sessionKey);
 		if (!sessionDataString) {
 			throw new NotFoundException(INVALID_SESSION);
@@ -135,8 +135,7 @@ export class SessionService {
 		const session: StoredSession = request.session;
 		const accountId = session.passport?.user;
 		if (!accountId) return;
-		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
-		const generation = Number(stored ?? 0);
+		const {generation, keeper} = await this._readGenerationState(accountId);
 		if ((session.generation ?? 0) >= generation) return;
 		if (session.id === keeper) {
 			session.generation = generation;
@@ -179,8 +178,7 @@ export class SessionService {
 	}
 
 	private async _deleteEndedSessions(accountId: Account['id']) {
-		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
-		const generation = Number(stored ?? 0);
+		const {generation, keeper} = await this._readGenerationState(accountId);
 		const ended = (await this._findStoredSessions(accountId)).filter(
 			({id, data}) => id !== keeper && (data.generation ?? 0) < generation,
 		);
@@ -190,7 +188,7 @@ export class SessionService {
 
 		const pipeline = this.redisClient.pipeline();
 		for (const {id} of ended) {
-			pipeline.del(`${this.REDIS_KEY}:${id}`);
+			pipeline.del(this._sessionKey(id));
 		}
 		await pipeline.exec();
 
@@ -227,6 +225,15 @@ export class SessionService {
 			if (cursor === '0') break;
 		}
 		return sessions;
+	}
+
+	private async _readGenerationState(accountId: Account['id']) {
+		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
+		return {generation: Number(stored ?? 0), keeper};
+	}
+
+	private _sessionKey(sessionId: string) {
+		return `${this.REDIS_KEY}:${sessionId}`;
 	}
 
 	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": the generation key sits outside the namespace session scans match.

@@ -1,6 +1,6 @@
 import {HttpException, HttpStatus, Inject, Injectable} from '@nestjs/common';
 import Redis from 'ioredis';
-import crypto from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 
 import {REDIS} from '@core/redis/redis.constants';
 
@@ -56,7 +56,7 @@ export class SlidingWindowLimiter {
 				1,
 				key,
 				now,
-				`${now}-${crypto.randomUUID()}`,
+				`${now}-${randomUUID()}`,
 				longest,
 				...windows.flatMap((window) => [window.limit, window.windowMs]),
 			),

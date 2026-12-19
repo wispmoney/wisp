@@ -10,6 +10,10 @@ import {IsNull, Repository} from 'typeorm';
 
 import {PersonalAccessToken} from './personal-access-token.entity';
 
+function hashToken(token: string) {
+	return createHash('sha256').update(token).digest('hex');
+}
+
 @Injectable()
 export class PersonalAccessTokenService {
 	constructor(@InjectRepository(PersonalAccessToken) private readonly tokens: Repository<PersonalAccessToken>) {}
@@ -20,7 +24,7 @@ export class PersonalAccessTokenService {
 			this.tokens.create({
 				accountId,
 				name,
-				tokenHash: createHash('sha256').update(token).digest('hex'),
+				tokenHash: hashToken(token),
 				prefix: token.slice(0, 20),
 				scopes: ['read'],
 				lastUsedAt: null,
@@ -52,7 +56,7 @@ export class PersonalAccessTokenService {
 		const saved = await this.tokens
 			.createQueryBuilder('token')
 			.innerJoinAndSelect('token.account', 'account')
-			.where('token.tokenHash = :tokenHash', {tokenHash: createHash('sha256').update(token).digest('hex')})
+			.where('token.tokenHash = :tokenHash', {tokenHash: hashToken(token)})
 			.andWhere('token.revokedAt IS NULL')
 			.andWhere('(token.expiresAt IS NULL OR token.expiresAt > CURRENT_TIMESTAMP)')
 			.getOne();
