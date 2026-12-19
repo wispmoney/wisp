@@ -65,6 +65,7 @@ export function LoadFailed({
         icon={<RotateCcw />}
         busy={retrying}
         busyLabel='Trying again…'
+        data-home-focus='retry'
         onClick={() => void retry()}
       >
         Try again

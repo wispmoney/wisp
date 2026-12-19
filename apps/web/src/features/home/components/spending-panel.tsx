@@ -316,7 +316,9 @@ function useFocusOpener(section: RefObject<HTMLElement | null>) {
   const restored = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!opener || restored.current === key) return;
-    const target = section.current?.querySelector<HTMLElement>(`[data-home-focus='${opener}']`);
+    const target =
+      section.current?.querySelector<HTMLElement>(`[data-home-focus='${opener}']`) ??
+      section.current?.querySelector<HTMLElement>("[data-home-focus='retry']");
     if (!target) return;
     restored.current = key;
     target.focus({preventScroll: true});

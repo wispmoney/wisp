@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {
+  HOME_ACCOUNT_ID,
   HOME_REVIEW_COUNTS,
   PAYEE_LOGO,
   homeRecurring,
@@ -310,6 +311,27 @@ test('when Spending fails and another month is chosen, Spending loads that month
   }
   await expect(spending.getByTestId('month-button')).toHaveAccessibleName('Month, 1 – 31 Oct');
   await expect(spending).toContainText('€2,000.00');
+});
+
+test('when Show all accounts leads to a Spending failure, focus moves to its Try again', async ({
+  page,
+  homePage,
+}) => {
+  await mockLoadingHome(page);
+  await page.route('**/bank-transactions/spending-pace?**', (route) =>
+    route.request().resourceType() === 'document' ||
+    new URL(route.request().url()).searchParams.has('scope[bankAccountIds][]')
+      ? route.fallback()
+      : fulfillJson(route, {message: 'Too Many Requests'}, 429),
+  );
+  await page.goto(`/?accounts=${encodeURIComponent(JSON.stringify([HOME_ACCOUNT_ID]))}`);
+
+  const spending = homePage.spending;
+  const showAll = spending.getByRole('link', {name: 'Show all accounts'});
+  await showAll.focus();
+  await page.keyboard.press('Enter');
+  await expect(spending).toContainText("Couldn't load this month's spending");
+  await expect(spending.getByRole('button', {name: 'Try again'})).toBeFocused();
 });
 
 for (const {device, viewport} of [
