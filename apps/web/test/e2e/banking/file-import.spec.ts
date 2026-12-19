@@ -1479,6 +1479,12 @@ test.describe('statement file import on Accounts', () => {
       bankName: 'Example Bank',
       imported: false,
     };
+    const atOtherBank = {
+      details: null,
+      currency: 'EUR',
+      bankName: 'Example Other Bank',
+      imported: false,
+    };
     const logo =
       'data:image/svg+xml,' +
       encodeURIComponent(
@@ -1507,11 +1513,12 @@ test.describe('statement file import on Accounts', () => {
                   maskedIdentifier: 'NL** **** **** 4300',
                 },
                 {
-                  ...atExampleBank,
-                  bankAccountId: savings.id,
-                  alias: 'Rainy day',
+                  ...atOtherBank,
+                  bankAccountId: 'a0000000-0000-4000-8000-000000000001',
+                  name: null,
+                  alias: null,
                   cashAccountType: 'SVGS',
-                  maskedIdentifier: 'NL** **** **** 1234',
+                  maskedIdentifier: null,
                 },
                 {
                   bankAccountId: FILE_ACCOUNT_ID,
@@ -1523,6 +1530,21 @@ test.describe('statement file import on Accounts', () => {
                   currency: 'EUR',
                   bankName: 'Imported files',
                   imported: true,
+                },
+                {
+                  ...atOtherBank,
+                  bankAccountId: 'a0000000-0000-4000-8000-000000000002',
+                  name: 'Zulu',
+                  alias: 'Atlas',
+                  cashAccountType: 'CACC',
+                  maskedIdentifier: null,
+                },
+                {
+                  ...atExampleBank,
+                  bankAccountId: savings.id,
+                  alias: 'Rainy day',
+                  cashAccountType: 'SVGS',
+                  maskedIdentifier: 'NL** **** **** 1234',
                 },
               ],
               newAccount: false,
@@ -1543,7 +1565,7 @@ test.describe('statement file import on Accounts', () => {
       question.getByText("Few of these transactions match what's already in Example Holder."),
     ).toBeVisible();
     const radios = question.getByRole('radio');
-    await expect(radios).toHaveCount(3);
+    await expect(radios).toHaveCount(5);
     for (const radio of await radios.all()) await expect(radio).not.toBeChecked();
     await expect(radios.nth(0)).toHaveAccessibleName(
       /^Example Holder\s*Current account · ••4300 · Example Bank$/,
@@ -1551,17 +1573,25 @@ test.describe('statement file import on Accounts', () => {
     await expect(radios.nth(1)).toHaveAccessibleName(
       /^Rainy day\s*Savings · ••1234 · Example Bank$/,
     );
-    await expect(radios.nth(2)).toHaveAccessibleName(/^Example Bank EUR\s*Imported$/);
+    await expect(radios.nth(2)).toHaveAccessibleName(
+      /^Atlas\s*Current account · Example Other Bank$/,
+    );
+    await expect(radios.nth(3)).toHaveAccessibleName(/^Example Bank EUR\s*Imported$/);
+    await expect(radios.nth(4)).toHaveAccessibleName(/^Savings\s*Example Other Bank$/);
     const tiles = question.getByTestId('bank-import-account-tile');
-    await expect(tiles).toHaveCount(3);
+    await expect(tiles).toHaveCount(5);
     for (const index of [0, 1])
       await expect(tiles.nth(index).getByTestId('bank-logo').locator('img')).toHaveAttribute(
         'src',
         logo,
       );
-    await expect(tiles.nth(2).getByTestId('bank-logo')).toHaveCount(0);
-    await expect(tiles.nth(2).locator('svg.lucide-files')).toBeVisible();
-    for (const [index, type] of ['wallet', 'piggy-bank', 'landmark'].entries())
+    await expect(tiles.nth(3).getByTestId('bank-logo')).toHaveCount(0);
+    await expect(tiles.nth(3).locator('svg.lucide-files')).toBeVisible();
+    for (const [index, type] of [
+      [0, 'wallet'],
+      [1, 'piggy-bank'],
+      [3, 'landmark'],
+    ] as const)
       await expect(tiles.nth(index).locator(`svg.lucide-${type}`)).toBeVisible();
     const continueButton = dialog.getByRole('button', {name: 'Continue'});
     await expect(continueButton).toBeDisabled();
