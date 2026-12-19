@@ -1,10 +1,10 @@
 import {InfiniteQueryObserver} from '@tanstack/react-query';
+import {expect, test} from 'vitest';
 
-import {dashboardQueryKeys} from '../../../src/features/banking/api/aggregate-query-keys';
-import {bankQueryKeys} from '../../../src/features/banking/api/query-keys';
-import type {BankTransactionFilterParams} from '../../../src/features/banking/types/bank-transaction';
-import {expect, test} from '../../fixtures';
-import {createHookHarness} from '../../utils/hook-harness';
+import {dashboardQueryKeys} from '../../src/features/banking/api/aggregate-query-keys';
+import {bankQueryKeys} from '../../src/features/banking/api/query-keys';
+import type {BankTransactionFilterParams} from '../../src/features/banking/types/bank-transaction';
+import {createHookHarness} from '../utils/hook-harness';
 
 function mutationHarness(response: Record<string, unknown>, reject = false) {
   const request = () =>
