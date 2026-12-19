@@ -29,7 +29,7 @@ export type ParseChildOptions = {
 	maxOutputBytes?: number;
 };
 
-/** Jest compiles in memory and writes no `.js`, so a source checkout runs the TypeScript entry through ts-node. */
+/** Jest: compiles in memory and writes no `.js`, so a source checkout runs the TypeScript entry through ts-node. */
 export function parseChildArgs(directory = __dirname): string[] {
 	const memoryLimit = `--max-old-space-size=${PARSE_MEMORY_LIMIT_MB}`;
 	const compiled = join(directory, 'parse-runner.child.js');
@@ -99,7 +99,7 @@ function runChild(
 		const timer = setTimeout(() => stop('parse_timeout'), timeoutMs);
 
 		child.on('error', () => stop('parse_failed'));
-		// A child that exits before reading all input closes the pipe.
+		// Node.js: a child that exits before reading all input closes the pipe, which errors on stdin.
 		child.stdin.on('error', () => undefined);
 		child.stdout.on('data', (chunk: Buffer) => {
 			outputBytes += chunk.length;

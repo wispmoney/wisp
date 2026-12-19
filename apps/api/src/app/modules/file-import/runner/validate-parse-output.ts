@@ -235,7 +235,7 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 	const plain = (cell: string) => MASKED.test(cell) || ISO_CURRENCY_CODES.has(cell);
 	const rowCell = (cell: string) => plain(cell) || isPlainWord(cell);
 	const maskedCells = (value: unknown, allowed: (cell: string) => boolean) => {
-		// Lengths count characters, which a string longer than the basic plane holds two units of.
+		// JavaScript: a string counts a character outside the basic plane as two units.
 		const cells = textCells(value, MAX_LAYOUT_COLUMNS, 2 * MAX_MASKED_CELL_LENGTH);
 		if (!cells.every(allowed)) throw new ParseRefusal('parse_failed');
 		return cells;

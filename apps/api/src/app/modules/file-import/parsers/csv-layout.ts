@@ -42,8 +42,8 @@ type CsvLayoutColumns = {
 };
 
 /**
- * A field a file writes in two columns, one per direction: a statement with payer and payee columns holds the account
- * holder on one side of every row and the other party on the other.
+ * CSV: a statement with payer and payee columns holds the account holder on one side of every row and the other
+ * party on the other.
  */
 export type CsvByDirection = {moneyIn: number; moneyOut: number};
 
@@ -103,10 +103,13 @@ export function decodeTable(bytes: Uint8Array, encoding: CsvTextEncoding): strin
 	}
 }
 
-/** Signs Western text writes (`¡`, `£`, `¥`, `¼`, `¾`, `¿`) that Windows-1250 reads as letters: no evidence of it. */
+/**
+ * Windows-1250: reads signs Western text writes (`¡`, `£`, `¥`, `¼`, `¾`, `¿`) as letters, so they are no evidence of
+ * it.
+ */
 const WESTERN_SIGNS = new Set([0xa1, 0xa3, 0xa5, 0xbc, 0xbe, 0xbf]);
 
-/** Polish, Czech and Hungarian letters such as `ł`, `ą` and `Ż` are symbols in Windows-1252 (`³`, `¹`, `¯`). */
+/** Windows-1252: Polish, Czech and Hungarian letters such as `ł`, `ą` and `Ż` are symbols in it (`³`, `¹`, `¯`). */
 export function detectEncoding(bytes: Uint8Array): CsvTextEncoding {
 	if (bytes[0] === UTF16LE_BOM[0] && bytes[1] === UTF16LE_BOM[1]) return 'utf-16le';
 	if (decodeTable(bytes, 'utf-8') !== null) return 'utf-8';
@@ -151,14 +154,14 @@ export const CSV_DATE_FORMATS = [
 	'DD.MM.YY',
 	'DD MMM YYYY',
 	'DD MMM YY',
-	/** `2026.10.05`, or `2026.10.05.` as Hungarian banks write it. */
+	// apps/api/docs/file-import-formats.md, "Statement file formats": `YYYY.MM.DD` takes a trailing dot (`2026.10.05.`).
 	'YYYY.MM.DD',
 ] as const;
 export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number];
 
 export type CsvAmount =
 	| {kind: 'signed'; column: number}
-	/** One signed column as a card statement may write it: a purchase is positive, a refund or repayment negative. */
+	/** CSV: a card statement may write one signed column: a purchase positive, a refund or repayment negative. */
 	| {kind: 'positiveOut'; column: number}
 	| {kind: 'direction'; column: number; directionColumn: number; debit: string; credit: string}
 	| {kind: 'debitCredit'; debitColumn: number; creditColumn: number};
