@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 import {createWorkbook} from '../../../../../test/fixtures/statement-file.fixture';
-import {CsvLayout} from './csv-layout';
+import {CsvLayout, MAX_LAYOUT_COLUMNS} from './csv-layout';
 import {readCsvLayout} from './csv-layout-reader';
 import {CSV_LAYOUTS} from './csv-layouts';
 import {parseFile} from './parse-file';
@@ -311,12 +311,24 @@ describe('bank CSV layouts', () => {
 		expect(refusal(text.replace(from, to))).toEqual({code: 'layout_unknown', layout: null});
 	});
 
+	it('leaves a file with a known header and a quoted field left open to the other readers', () => {
+		const text = `${fixture('knab-synthetic.csv')}\n"Example Shop`;
+
+		expect(refusal(text)).toEqual({code: 'unsupported_format', layout: null});
+	});
+
 	it.each([
 		{
 			name: 'any CSV with as many columns',
 			text: `${Array.from({length: 19}, (_, index) => `c${index}`).join(',')}\n`,
 		},
 		{name: 'a file without rows', text: '\n\n'},
+		{
+			name: 'a table wider than any layout',
+			text: Array.from({length: 2}, (_, row) =>
+				Array.from({length: MAX_LAYOUT_COLUMNS + 1}, (_, column) => `${row}${column}`).join(','),
+			).join('\n'),
+		},
 	])('leaves $name to no layout', ({text}) => {
 		expect(refusal(text)).toEqual({code: 'unsupported_format', layout: null});
 	});

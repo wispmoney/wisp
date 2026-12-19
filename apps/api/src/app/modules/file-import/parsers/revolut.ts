@@ -3,7 +3,7 @@ import {CURRENCY_CODE} from './currency-codes';
 import {checkedDate, serialDate} from './dates';
 import {AMOUNT_SCALE, amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementFormat} from './parse-result';
-import {readFirstSheet} from './xlsx';
+import {type XlsxSheet, readFirstSheet} from './xlsx';
 
 const REVOLUT_HEADER = [
 	'Type',
@@ -70,11 +70,11 @@ export function parseRevolutCsv(bytes: Uint8Array): NormalizedStatement[] {
  * Revolut: the Excel statement has the CSV's columns on the first sheet, dates as day serials (with a time fraction)
  * and amounts as numbers.
  */
-export function parseRevolutXlsx(bytes: Uint8Array): NormalizedStatement[] {
+export function parseRevolutXlsx(file: Uint8Array | XlsxSheet): NormalizedStatement[] {
 	const {
 		rows: [header, ...rows],
 		dateSystem,
-	} = readFirstSheet(bytes);
+	} = file instanceof Uint8Array ? readFirstSheet(file) : file;
 	const names = header?.map((cell) => (cell?.type === 'string' ? cell.value : null));
 	if (names?.join(',') !== HEADER_LINE || names.length !== REVOLUT_HEADER.length) {
 		throw new ParseRefusal('unsupported_format');

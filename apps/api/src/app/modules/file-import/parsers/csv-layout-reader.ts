@@ -1,6 +1,6 @@
 import {unguardFormula} from '../../banking/export/wisp-export-header';
 import {normalizeIban} from '../../banking/own-transfer/iban';
-import {readCsv} from './csv';
+import {type CsvDialect, closesQuotes, readCsv} from './csv';
 import {
 	BalanceLine,
 	CsvByDirection,
@@ -101,11 +101,11 @@ type ReadRow = NormalizedRow & {iban: string | null; otherId: string | null; uni
 type Attempt = {read: CsvLayoutRead} | {nearMiss: string} | {skipsRows: true} | {severalAccounts: true} | null;
 
 export function readCsvLayout(
-	bytes: Uint8Array,
+	file: Uint8Array | TableSource,
 	layouts: readonly CsvLayout[] = CSV_LAYOUTS,
 	options: CsvLayoutReadOptions = {},
 ): CsvLayoutRead | null {
-	const source = new TableSource(bytes);
+	const source = file instanceof TableSource ? file : new TableSource(file);
 	const ordered = [
 		...layouts.filter(({recognize}) => 'header' in recognize),
 		...layouts.filter(({recognize}) => !('header' in recognize)),
@@ -173,12 +173,13 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		if (read === 'severalAccounts') return {severalAccounts: true};
 		return read ? {read} : {nearMiss: layout.id};
 	}
-	const records = workbook ? source.workbookRows() : source.records(layout);
-	const first = records?.[skipBefore];
-	if (!records || !first) return null;
+	const first = (workbook ? source.workbookRows() : source.head(layout, skipBefore + 1))?.[skipBefore];
+	if (!first) return null;
 	// XLSX: a workbook does not store the empty cells at a row's end, so its first row may be narrower.
 	const width = rowWidth(first, workbook);
 	if (workbook ? width > recognize.columnCount : width !== recognize.columnCount) return null;
+	const records = workbook ? source.workbookRows() : source.records(layout);
+	if (!records) return null;
 	if (skipped(records, skipBefore)) return options.owned ? {skipsRows: true} : null;
 	const read = readTable(records, skipBefore, layout, options);
 	if (read === 'severalAccounts') return options.owned ? {severalAccounts: true} : null;
@@ -220,35 +221,34 @@ function readsAsAmount(cell: TableCell, layout: CsvLayout): boolean {
 	}
 }
 
-class TableSource {
+export class TableSource {
 	private readonly texts = new Map<CsvTextEncoding, string | null>();
-	private sheet?: TableCell[][] | null;
+	private replacedText?: string;
+	private readonly closed = new Map<string, boolean>();
 	private readonly parsed = new Map<string, TableCell[][] | null>();
+	private cells?: TableCell[][] | null;
 
-	constructor(private readonly bytes: Uint8Array) {}
+	constructor(
+		private readonly bytes: Uint8Array,
+		private sheet?: XlsxSheet | null,
+	) {}
 
 	head(layout: CsvLayout, rows: number): TableCell[][] | null {
 		if (layout.source === 'xlsx') return null;
-		const records = this.records(layout);
-		if (records) return records.slice(0, rows);
-		try {
-			const text = new TextDecoder('utf-8').decode(this.bytes);
-			return withoutEmptyLines(toCells(readCsv(text, {delimiter: layout.delimiter, quote: layout.quote}))).slice(
-				0,
-				rows,
-			);
-		} catch {
-			return null;
-		}
+		const dialect = {delimiter: layout.delimiter, quote: layout.quote};
+		const text = this.text(layout.encoding);
+		if (text !== null && this.closes(text, layout.encoding, dialect)) return firstRecords(text, dialect, rows);
+		this.replacedText ??= new TextDecoder('utf-8').decode(this.bytes);
+		return this.closes(this.replacedText, 'replaced', dialect)
+			? firstRecords(this.replacedText, dialect, rows)
+			: null;
 	}
 
 	records(layout: CsvLayout): TableCell[][] | null {
 		if (layout.source === 'xlsx') return null;
-		const key = JSON.stringify([layout.encoding, layout.delimiter, layout.quote]);
+		const key = dialectKey(layout.encoding, layout);
 		if (!this.parsed.has(key)) {
-			if (!this.texts.has(layout.encoding))
-				this.texts.set(layout.encoding, decodeTable(this.bytes, layout.encoding));
-			const text = this.texts.get(layout.encoding)!;
+			const text = this.text(layout.encoding);
 			let records: TableCell[][] | null = null;
 			try {
 				records =
@@ -263,11 +263,42 @@ class TableSource {
 		return this.parsed.get(key)!;
 	}
 
-	workbookRows(): TableCell[][] | null {
+	workbook(): XlsxSheet | null {
 		if (this.sheet === undefined) {
-			this.sheet = isZip(this.bytes) && isXlsx(this.bytes) ? workbookCells(readFirstSheet(this.bytes)) : null;
+			this.sheet = isZip(this.bytes) && isXlsx(this.bytes) ? readFirstSheet(this.bytes) : null;
 		}
 		return this.sheet;
+	}
+
+	workbookRows(): TableCell[][] | null {
+		if (this.cells === undefined) {
+			const sheet = this.workbook();
+			this.cells = sheet && workbookCells(sheet);
+		}
+		return this.cells;
+	}
+
+	private text(encoding: CsvTextEncoding): string | null {
+		if (!this.texts.has(encoding)) this.texts.set(encoding, decodeTable(this.bytes, encoding));
+		return this.texts.get(encoding)!;
+	}
+
+	private closes(text: string, encoding: CsvTextEncoding | 'replaced', dialect: CsvDialect): boolean {
+		const key = dialectKey(encoding, dialect);
+		if (!this.closed.has(key)) this.closed.set(key, closesQuotes(text, dialect));
+		return this.closed.get(key)!;
+	}
+}
+
+function dialectKey(encoding: CsvTextEncoding | 'replaced', {delimiter, quote}: CsvDialect): string {
+	return JSON.stringify([encoding, delimiter, quote]);
+}
+
+function firstRecords(text: string, dialect: CsvDialect, rows: number): TableCell[][] {
+	for (let limit = rows; ; limit *= 2) {
+		const records = readCsv(text, dialect, limit);
+		const kept = withoutEmptyLines(toCells(records));
+		if (kept.length >= rows || records.length < limit) return kept.slice(0, rows);
 	}
 }
 

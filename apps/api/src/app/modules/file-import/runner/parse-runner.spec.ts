@@ -2,8 +2,9 @@ import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {createDeflateRaw} from 'node:zlib';
 
-import {camt053, createZip} from '../../../../../test/fixtures/statement-file.fixture';
-import {MAX_ARCHIVE_UNPACKED_BYTES, MAX_FILE_BYTES} from '../parsers/parse-limits';
+import {camt053, createWorkbook, createZip} from '../../../../../test/fixtures/statement-file.fixture';
+import {CsvLayout} from '../parsers/csv-layout';
+import {MAX_ARCHIVE_UNPACKED_BYTES, MAX_FILE_BYTES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {PARSE_MEMORY_LIMIT_MB, parseChildArgs, runParseChild} from './parse-runner';
 
 jest.setTimeout(30_000);
@@ -55,6 +56,51 @@ describe('runParseChild', () => {
 
 		expect(outcome).toEqual({ok: false, code});
 		expect(process.memoryUsage().rss - before).toBeLessThan(MAX_ARCHIVE_UNPACKED_BYTES);
+	});
+
+	it.each([
+		{name: 'a CSV at the upload limit', file: () => largestCsv()},
+		{
+			name: 'a workbook of the most rows a drop takes',
+			file: () =>
+				createWorkbook([
+					LARGE_TABLE_HEADER,
+					...Array.from({length: MAX_ROWS_PER_DROP}, (_, row) => [
+						largeTableDate(row),
+						`Example Shop ${row}`,
+						-((row % 900) + 1.5),
+						'EUR',
+					]),
+				]),
+		},
+	])('offers the column mapper for $name that no layout reads', async ({file}) => {
+		const outcome = await runParseChild(file());
+
+		expect(outcome).toEqual({ok: false, code: 'layout_unknown'});
+	});
+
+	it('reads every row of a CSV at the upload limit with a saved layout', async () => {
+		const layout: CsvLayout = {
+			id: 'learned-large',
+			bank: 'Example Bank',
+			recognize: {header: LARGE_TABLE_HEADER},
+			delimiter: ';',
+			quote: '"',
+			encoding: 'utf-8',
+			decimalMark: ',',
+			dateFormat: 'DD/MM/YYYY',
+			currency: {column: 3},
+			bookingDate: 0,
+			amount: {kind: 'signed', column: 2},
+			description: [1],
+		};
+
+		const outcome = await runParseChild(largestCsv(), {}, [layout]);
+
+		expect(outcome).toMatchObject({ok: true, result: {layouts: ['learned-large']}});
+		const rows = outcome.ok ? outcome.result.statements.flatMap((statement) => statement.rows) : [];
+		expect(rows).toHaveLength(MAX_ROWS_PER_DROP);
+		expect(rows.at(-1)).toMatchObject({bookingDate: '2026-03-08', amount: '-200.50', currency: 'EUR'});
 	});
 
 	it('kills a parse that never returns and reports a timeout', async () => {
@@ -125,6 +171,26 @@ describe('runParseChild', () => {
 		).toEqual([]);
 	});
 });
+
+const LARGE_TABLE_HEADER = ['Valuta', 'Omschrijving', 'Bedrag', 'Munt'];
+
+function largeTableDate(row: number): string {
+	return `${String((row % 28) + 1).padStart(2, '0')}/03/2026`;
+}
+
+function largestCsv(): Buffer {
+	const header = LARGE_TABLE_HEADER.join(';');
+	const width = Math.floor((MAX_FILE_BYTES - header.length) / MAX_ROWS_PER_DROP) - 2;
+	const lines = Array.from({length: MAX_ROWS_PER_DROP}, (_, row) => {
+		const amount = `-${(row % 900) + 1},50;EUR`;
+		const date = `${largeTableDate(row)};`;
+		return `${date}${`Example Shop ${row} `.padEnd(width - date.length - amount.length - 1, 'x')};${amount}`;
+	});
+	const file = Buffer.from([header, ...lines].join('\r\n'));
+	expect(file.length).toBeGreaterThan(MAX_FILE_BYTES - 1024 * 1024);
+	expect(file.length).toBeLessThanOrEqual(MAX_FILE_BYTES);
+	return file;
+}
 
 function camt53WithEntry(): string {
 	return camt053([{entries: [{amount: '12.50', reference: 'EXAMPLE-1', info: 'Example Shop'}]}]);
