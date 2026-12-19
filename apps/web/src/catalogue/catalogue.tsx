@@ -24,13 +24,13 @@ import {Badge} from '@/components/core/badge';
 import {Button} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {EmptyState} from '@/components/core/empty-state';
-import {IconButton} from '@/components/core/icon-button';
+import {IconButton, IconLink} from '@/components/core/icon-button';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Total} from '@/components/core/total';
-import {NavItemContent} from '@/components/shell/nav-item';
+import {BankDot, NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM, PROFILE} from '@/components/shell/nav-look';
 import {cn} from '@/utils/cn';
 
@@ -215,7 +215,7 @@ const SAMPLE_NAV = [
   },
 ];
 
-const SAMPLE_NAV_NAMES = ['nav-current', undefined, 'nav-item'];
+const SAMPLE_NAV_NAMES = ['nav-current', 'nav-hover', 'nav-item', 'nav-focus'];
 
 export function Catalogue() {
   const dark = document.documentElement.classList.contains('dark');
@@ -462,6 +462,15 @@ export function Catalogue() {
           <Specimen state='Disabled'>
             <IconButton disabled label='Close' icon={<X />} />
           </Specimen>
+          <Specimen state='Link, with a mark'>
+            <IconLink
+              data-sample='icon-link'
+              to='/'
+              label='Accounts, a bank needs attention'
+              icon={<Wallet aria-hidden />}
+              mark={<BankDot data-sample='icon-link-mark' className='absolute top-1.5 right-1.5' />}
+            />
+          </Specimen>
         </Specimens>
       </Chapter>
 
@@ -513,13 +522,42 @@ export function Catalogue() {
               </nav>
             </div>
           </Specimen>
+          <Specimen state='Pressed item'>
+            <a href='#navigation' data-sample='nav-press' data-force='press' className={NAV_ITEM}>
+              <NavItemContent icon={House} label='Home' badge={null} current={false} />
+            </a>
+          </Specimen>
           <Specimen state='Profile button, with an initial and without'>
             <div className='flex gap-4'>
               <a href='#navigation' data-sample='profile' aria-label='Settings' className={PROFILE}>
                 A
               </a>
-              <a href='#navigation' data-force='focus' aria-label='Settings' className={PROFILE}>
+              <a
+                href='#navigation'
+                data-sample='profile-focus'
+                data-force='focus'
+                aria-label='Settings'
+                className={PROFILE}
+              >
                 <UserRound aria-hidden className='size-soft-glyph icon-stroke' />
+              </a>
+              <a
+                href='#navigation'
+                data-sample='profile-press'
+                data-force='press'
+                aria-label='Settings'
+                className={PROFILE}
+              >
+                A
+              </a>
+              <a
+                href='#navigation'
+                data-sample='profile-current'
+                aria-current='page'
+                aria-label='Settings'
+                className={PROFILE}
+              >
+                A
               </a>
             </div>
           </Specimen>

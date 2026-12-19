@@ -19,4 +19,5 @@ export const NAV_ITEM = cn(
 export const PROFILE = cn(
   'grid size-avatar shrink-0 cursor-pointer place-items-center rounded-full bg-tint font-text text-avatar text-action',
   'hit-area press transition-[scale,opacity] duration-press max-wide:border-3 max-wide:border-paper',
+  'aria-[current=page]:bg-action aria-[current=page]:text-on-action',
 );

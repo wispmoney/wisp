@@ -8,6 +8,7 @@ import {mockEmptyRecurringLists, mockJson} from '../../utils/api-mocks';
 import {addDataButton} from '../../utils/bank-picker';
 import {
   boxOf,
+  expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
   layoutShifts,
@@ -126,6 +127,7 @@ test('the top bar reaches every page under its own tab title, marking the open o
   await navItem(page, 'Trends').hover();
   await expect.poll(async () => (await itemLook(navItem(page, 'Trends'))).colour).toBe(action);
 
+  await expectLoaded(page);
   expect(await columnState(page)).toMatchObject({
     box: {x: 0, y: 62, width: 1440, height: 560 - 62},
     scrolls: true,
@@ -199,10 +201,12 @@ test('the top bar reaches every page under its own tab title, marking the open o
   await expect(page).toHaveTitle('Settings · Wisp');
   await expect(settingsDialog(page)).toBeVisible();
   await expect(profile).toHaveAttribute('aria-current', 'page');
+  await expect(profile).toHaveCSS('background-color', action);
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
   await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).click();
   await expect(page).toHaveURL(/\/trends(?:\?|$)/);
   await expect(profile).not.toHaveAttribute('aria-current');
+  await expect(profile).not.toHaveCSS('background-color', action);
 
   await page.getByTestId('wordmark').click();
   await expect(page).toHaveURL(HOME);
@@ -228,6 +232,8 @@ test('the top bar reaches every page under its own tab title, marking the open o
     boxOf(navItem(page, 'Transactions')),
   ]);
   expect(second.x - (first.x + first.width)).toBeCloseTo(23.1, 0);
+  const label = await boxOf(navItem(page, 'Home').getByText('Home', {exact: true}));
+  expect({x: label.x, width: label.width}).toEqual({x: first.x, width: first.width});
   await page.setViewportSize({width: 1440, height: 560});
 
   await context.setOffline(true);
@@ -582,9 +588,11 @@ for (const {width, text} of [
       ['/transactions', 'Transactions'],
       ['/trends', 'Trends'],
       ['/upcoming', 'Upcoming'],
+      ['/accounts', 'Accounts'],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', {level: 1, name: heading})).toBeVisible();
+      await expectLoaded(page);
       await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
       await expect(primary(page)).toBeVisible();
       await expectNoHorizontalOverflow(page);
@@ -609,29 +617,33 @@ for (const {width, text} of [
   });
 }
 
-for (const {width, height} of [
-  {width: 720, height: 450},
-  {width: 640, height: 400},
-  {width: 500, height: 450},
-]) {
-  test(`at 200% zoom of a ${width * 2}px window nothing scrolls sideways and the dock fits`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height});
-    await mockPages(page);
-    for (const [path, heading] of [
-      ['/transactions', 'Transactions'],
-      ['/trends', 'Trends'],
-      ['/upcoming', 'Upcoming'],
-      ['/accounts', 'Accounts'],
-    ] as const) {
-      await page.goto(path);
-      await expect(page.getByRole('heading', {level: 1, name: heading})).toBeVisible();
-      await expectNoHorizontalOverflow(page);
-      expect((await dockPlace(page)).x).toBeGreaterThanOrEqual(16);
-    }
-  });
-}
+test.describe('at 200% zoom', () => {
+  test.use({deviceScaleFactor: 2});
+
+  for (const {width, height} of [
+    {width: 720, height: 450},
+    {width: 640, height: 400},
+    {width: 500, height: 450},
+  ]) {
+    test(`at 200% zoom of a ${width * 2}px window nothing scrolls sideways and the dock fits`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height});
+      await mockPages(page);
+      for (const [path, heading] of [
+        ['/transactions', 'Transactions'],
+        ['/trends', 'Trends'],
+        ['/upcoming', 'Upcoming'],
+        ['/accounts', 'Accounts'],
+      ] as const) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', {level: 1, name: heading})).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+        expect((await dockPlace(page)).x).toBeGreaterThanOrEqual(16);
+      }
+    });
+  }
+});
 
 test.describe('the seeded owner', () => {
   test.use({storageState: HOME_USER_AUTH_FILE});
@@ -646,7 +658,7 @@ test.describe('the seeded owner', () => {
       await expect(home.title).toBeVisible();
       const wide = width >= 1000;
       const header = page.getByTestId(wide ? 'app-top-bar' : 'app-phone-header');
-      const ways: [string, Locator, RegExp, string][] = [
+      const ways: [string, Locator, RegExp, string, Locator?][] = [
         ['Transactions', navItem(page, 'Transactions'), /\/transactions/, 'Transactions'],
         ['Trends', navItem(page, 'Trends'), /\/trends/, 'Trends'],
         ['Upcoming', navItem(page, 'Upcoming'), /\/upcoming/, 'Upcoming'],
@@ -655,13 +667,23 @@ test.describe('the seeded owner', () => {
           wide ? navItem(page, 'Accounts') : header.getByRole('link', {name: /^Accounts/}),
           /\/accounts/,
           'Accounts',
+          page.getByRole('main').getByRole('button', {name: /^Current account/}),
         ],
       ];
-      for (const [name, way, url, heading] of ways) {
+      for (const [name, way, url, heading, detail] of ways) {
         await way.click();
         await expect(page, name).toHaveURL(url);
         await expect(page.getByRole('heading', {level: 1, name: heading})).toBeVisible();
+        await expectLoaded(page);
         await expectNoHorizontalOverflow(page);
+        if (detail) {
+          await detail.click();
+          await expect(page, `${name} detail`).toHaveURL(/\/accounts\?accountId=/);
+          await expectLoaded(page);
+          await expectNoHorizontalOverflow(page);
+          await page.keyboard.press('Escape');
+          await expect(page).toHaveURL(/\/accounts$/);
+        }
         await page.goBack();
         await expect(page).toHaveURL(HOME);
         await expect(home.title).toBeVisible();

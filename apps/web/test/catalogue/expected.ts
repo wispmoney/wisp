@@ -351,6 +351,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'icon-press', ...PRESS},
     {sample: 'icon-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
+    {
+      sample: 'icon-link',
+      both: {width: 44, height: 44, borderRadius: '999px'},
+      wide: {width: 36, height: 36, borderRadius: '8px'},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'icon-link-mark',
+      both: {width: 8, height: 8},
+      ...paint('backgroundColor', COLOURS.negative),
+    },
   ],
   Badge: [
     {
@@ -406,6 +417,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 44, height: 44, fontSize: 15.04, fontWeight: '630', borderTopWidth: 3},
       wide: {width: 34, height: 34, fontSize: 13.6, borderTopWidth: 0},
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
+    },
+    {sample: 'nav-hover', ...paint('color', ACTION)},
+    {sample: 'nav-focus', part: '::after', ...FOCUS},
+    {sample: 'nav-press', ...PRESS},
+    {
+      sample: 'profile-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '3.35544e+07px'},
+    },
+    {sample: 'profile-press', ...PRESS},
+    {
+      sample: 'profile-current',
+      ...paints(paint('backgroundColor', ACTION), paint('color', COLOURS['on-action'])),
     },
     {sample: 'wordmark', both: {height: 35}},
   ],

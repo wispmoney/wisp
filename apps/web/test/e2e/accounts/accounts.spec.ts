@@ -174,7 +174,7 @@ test.describe('accounts', () => {
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
 
     const scroller = pageScroller(page);
-    await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height + 1);
+    await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height - 1);
     const closedAt = await scroller.evaluate((element) => element.scrollTop);
     expect(closedAt).toBeGreaterThan(0);
     await expect(row).not.toBeInViewport();

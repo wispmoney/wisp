@@ -469,17 +469,17 @@ function TransactionsPage() {
           data-offline-icon=''
           className='@container'
         >
-          <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
+          <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-2xl:sr-only')}>
             Transactions
           </h1>
-          <div className={cn('flex flex-1', searchOpen && '@max-xl:hidden')}>
+          <div className={cn('flex flex-1', searchOpen && '@max-2xl:hidden')}>
             {uncategorizedChip('header')}
           </div>
           {searchOpen && (
             <Button
               variant='ghost'
               size='back'
-              className='-ml-3 shrink-0 @xl:hidden'
+              className='-ml-3 shrink-0 @2xl:hidden'
               aria-label='Close search'
               onClick={closeSearch}
             >
@@ -489,13 +489,13 @@ function TransactionsPage() {
           <LedgerSearch
             key={searchRun}
             search={filters.search}
-            wrapperClassName={cn('@xl:w-64', searchOpen ? '@max-xl:flex-1' : '@max-xl:hidden')}
+            wrapperClassName={cn('@2xl:w-64', searchOpen ? '@max-2xl:flex-1' : '@max-2xl:hidden')}
           />
-          <div className={cn('-mr-2 flex shrink-0 items-center', searchOpen && '@max-xl:hidden')}>
+          <div className={cn('-mr-2 flex shrink-0 items-center', searchOpen && '@max-2xl:hidden')}>
             <Button
               variant={filters.search ? 'secondary' : 'ghost'}
               size='icon'
-              className='shrink-0 @xl:hidden'
+              className='shrink-0 @2xl:hidden'
               aria-label={filters.search ? `Search: ${filters.search}` : 'Search'}
               onClick={() => setSearchOpen(true)}
             >

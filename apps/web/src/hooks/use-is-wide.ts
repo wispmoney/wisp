@@ -9,5 +9,4 @@ const subscribe = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
-/** Whether the top bar shows instead of the dock. */
 export const useIsWide = () => useSyncExternalStore(subscribe, () => getWideQuery().matches);

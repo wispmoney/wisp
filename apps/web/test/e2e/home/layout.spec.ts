@@ -854,7 +854,7 @@ for (const [name, data] of Object.entries(insightsData)) {
     {width: 320, theme: 'light'},
     {width: 320, theme: 'dark'},
   ] as const) {
-    test(`Insights fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
+    test(`Trends fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 1000});
@@ -976,6 +976,7 @@ for (const [name, data] of Object.entries(insightsData)) {
         await capture(`insights-cash-flow-${view}`);
         const inside = async () => {
           const {width: section} = await boxOf(months);
+          await page.mouse.move(0, 0);
           if (section >= 12 * 44)
             await months
               .getByRole('link', {name: view === 'year' ? /^June 2025/ : /^November 2026/})

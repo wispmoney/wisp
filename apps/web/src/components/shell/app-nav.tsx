@@ -10,8 +10,7 @@ import {
   Wallet,
 } from 'lucide-react';
 
-import {IconButton} from '@/components/core/icon-button';
-import {ICON_BUTTON} from '@/components/core/icon-button-look';
+import {IconButton, IconLink} from '@/components/core/icon-button';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
@@ -42,7 +41,7 @@ const NAV_ITEMS: NavItem[] = [
   {label: 'Accounts', to: '/accounts', icon: Wallet, wideOnly: true},
 ];
 
-const ACCOUNTS = NAV_ITEMS[4];
+const ACCOUNTS = NAV_ITEMS.find((item) => item.to === '/accounts')!;
 
 const SETTINGS = '/settings';
 
@@ -114,25 +113,23 @@ export function AppNav() {
   );
 }
 
-/** Accounts from Home's title row below 1000 px, where the dock leaves it out. */
 export function AccountsButton({className}: {className?: string}) {
   const badge = useNavBadges()(ACCOUNTS);
   return (
-    <Link
+    <IconLink
       to='/accounts'
       {...PAGE_LINK}
-      aria-label={badge ? `Accounts, ${badge.label}` : 'Accounts'}
+      label={badge ? `Accounts, ${badge.label}` : 'Accounts'}
+      icon={<Wallet aria-hidden />}
+      mark={badge && <BankDot className='absolute top-1.5 right-1.5' />}
       data-testid='accounts-button'
-      className={cn(ICON_BUTTON, className)}
-    >
-      <Wallet aria-hidden />
-      {badge && <BankDot className='absolute top-1.5 right-1.5' />}
-    </Link>
+      className={className}
+    />
   );
 }
 
 function initialOf(name: string | undefined) {
-  const first = name?.trim().charAt(0);
+  const [first] = name?.trim() ?? '';
   return first ? first.toLocaleUpperCase() : undefined;
 }
 

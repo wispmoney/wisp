@@ -28,7 +28,6 @@ export const insightsSearchSchema = z.object({
 
 export type InsightsSearch = z.infer<typeof insightsSearchSchema>;
 
-/** A category's page: its period, and the tab and comparison to go back to Trends with. */
 export const insightsSubPageSearchSchema = z.object({
   /** `month`, `6m`, `all`, a month or a year; the last 12 months without it. */
   period: z

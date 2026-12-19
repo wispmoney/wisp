@@ -1,4 +1,5 @@
 import type {LucideIcon} from 'lucide-react';
+import type {ComponentProps} from 'react';
 
 import {Badge} from '@/components/core/badge';
 import {badgeCount} from '@/utils/badge-count';
@@ -6,7 +7,6 @@ import {cn} from '@/utils/cn';
 
 export type NavBadge = {count: number | null; label: string};
 
-/** What a navigation item shows: its icon, its name, and a count or a dot. */
 export function NavItemContent({
   icon: Icon,
   label,
@@ -20,11 +20,11 @@ export function NavItemContent({
 }) {
   return (
     <>
-      <span className='relative grid shrink-0 place-items-center'>
+      <span className='relative grid shrink-0 place-items-center wide:max-roomy:hidden'>
         <Icon
           aria-hidden
           className={cn(
-            'size-tab-glyph wide:size-nav-glyph wide:max-roomy:hidden',
+            'size-tab-glyph wide:size-nav-glyph',
             current ? 'icon-stroke-current' : 'icon-stroke',
           )}
         />
@@ -53,6 +53,12 @@ export function NavItemContent({
   );
 }
 
-export function BankDot({className}: {className?: string}) {
-  return <i aria-hidden className={cn('size-2 shrink-0 rounded-full bg-negative', className)} />;
+export function BankDot({className, ...props}: ComponentProps<'i'>) {
+  return (
+    <i
+      aria-hidden
+      className={cn('size-2 shrink-0 rounded-full bg-negative', className)}
+      {...props}
+    />
+  );
 }

@@ -795,7 +795,6 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   const rail = page.getByRole('complementary', {name: 'Transaction details'});
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
   await expect(opened).toHaveAttribute('aria-current', 'true');
-  // Once the rail has slid in and the list has narrowed, they sit side by side, the rail a card 8px inside the window.
   await expect
     .poll(async () => {
       const [list, railBox, pageRight] = await Promise.all([
@@ -809,7 +808,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
         edges: [railBox.y, railBox.height, pageRight - railBox.x - railBox.width],
       };
     })
-    .toEqual({beside: true, narrowed: true, edges: [8, 900 - 16, 8]});
+    .toEqual({beside: true, narrowed: true, edges: [75 + 8, 900 - 75 - 16, 8]});
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
   await page.reload();
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
@@ -3683,7 +3682,8 @@ test('with a larger default font, the phone header stays in reach over the scrol
     (scroller, by) => scroller.scrollBy(0, by),
     (await boxOf(october)).y + 200,
   );
-  expect(Math.round((await boxOf(october)).y)).toBe(Math.round((await boxOf(header)).height));
+  const headerBox = await boxOf(header);
+  expect(Math.round((await boxOf(october)).y)).toBe(Math.round(headerBox.y + headerBox.height));
   const more = await boxOf(header.getByRole('button', {name: 'More', exact: true}));
   await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
   await expect(page.getByRole('menuitem', {name: 'Select'})).toBeVisible();
