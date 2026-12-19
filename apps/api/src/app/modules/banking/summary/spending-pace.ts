@@ -1,20 +1,26 @@
-/**
- * Pure spending-pace math: a month's spending added up day by day, against earlier months added up the same way. The
- * month summary and Home compare with the same usual months, the complete ones before it. Money is integer cents
- * (`bigint`) throughout and leaves through `formatCents`.
- */
 import {
 	type BaselineDay,
 	type BaselineTotal,
+	type ComparedPace,
 	type DateRange,
-	MIN_USUAL_PACE_MONTHS,
+	type PeriodComparisons,
 	type SpendingPaceDay,
 	USUAL_PACE_MONTHS,
 	type UsualPace,
 } from '@wisp/contracts';
 
-import {averageCents, daysInMonth, formatCents} from './bank-transaction-summary';
-import {completePeriodsBefore} from './spending-comparison';
+import {addDays} from '../banking.utils';
+import {averageCents, formatCents} from './bank-transaction-summary';
+import {
+	type PeriodGrid,
+	type PeriodStart,
+	calendarGrid,
+	comparedLength,
+	dayOfPeriod,
+	periodEndIn,
+	periodLength,
+} from './calendar';
+import {baselineCounts, completePeriodsBefore, usualPeriods} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
 
@@ -22,7 +28,6 @@ export type SpendingPaceInput = {
 	daysInMonth: number;
 	throughDay: number;
 	daily: DailyCents;
-	/** Earlier months to compare with, each with its own length so shorter months stop at their last day. */
 	baseline: ReadonlyArray<{days: number; daily: DailyCents}>;
 };
 
@@ -43,7 +48,6 @@ export function buildSpendingPace(input: SpendingPaceInput): {daily: SpendingPac
 	return {daily, baseline};
 }
 
-/** Average and observed low-high band; callers supply at least one baseline month. */
 export function summarizeBaseline(totals: readonly bigint[]): BaselineTotal {
 	const hasBand = totals.length > 1;
 	return {
@@ -53,81 +57,101 @@ export function summarizeBaseline(totals: readonly bigint[]): BaselineTotal {
 	};
 }
 
-/**
- * The complete months the usual pace of `month` averages, oldest first: the newest `USUAL_PACE_MONTHS` before it that
- * one run of covered days holds whole, from the 1st to the last day, however long ago.
- */
 export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]): string[] {
-	return completePeriodsBefore(`${month}-01`, 'month', coveredDays, USUAL_PACE_MONTHS).map((start) =>
+	return completePeriodsBefore(`${month}-01`, calendarGrid('month'), coveredDays, USUAL_PACE_MONTHS).map((start) =>
 		start.slice(0, 7),
 	);
 }
 
 export type HomePaceInput = {
-	month: string;
-	/** Today, a day of `month`. */
+	grid: PeriodGrid;
+	start: string;
 	asOf: string;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
-	usualMonths?: readonly string[];
-	/** Spending by month (`YYYY-MM`) and day; days after the last covered day are ignored. */
-	spending: ReadonlyMap<string, DailyCents>;
+	usualStarts?: readonly PeriodStart[];
+	spending: ReadonlyMap<PeriodStart, DailyCents>;
 };
 
-/**
- * Each earlier month is added up through the same day of the month. No usual pace while fewer than
- * `MIN_USUAL_PACE_MONTHS` complete months exist.
- */
 export function buildHomePace({
-	month,
+	grid,
+	start,
 	asOf,
 	lastCoveredDay,
 	coveredDays,
-	usualMonths: months = usualPaceMonths(month, coveredDays),
+	usualStarts = completePeriodsBefore(start, grid, coveredDays, usualPeriods(grid.interval)),
 	spending,
 }: HomePaceInput): {
 	daily: SpendingPaceDay[];
 	uncovered: Array<{from: number; to: number}>;
-	usual: UsualPace | null;
+	usual: (UsualPace & {periods: string[]}) | null;
 } {
-	const monthDays = daysInMonth(month);
-	// A last covered day before this month leaves none of it covered.
-	const throughDay = lastCoveredDay?.startsWith(month) ? Number(lastCoveredDay.slice(8)) : 0;
+	const length = periodLength(grid, start);
+	const end = periodEndIn(grid, start);
+	const last = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
+	const throughDay = lastCoveredDay && lastCoveredDay >= start ? dayOfPeriod(start, last) : 0;
 	const pace = buildSpendingPace({
-		daysInMonth: monthDays,
+		daysInMonth: length,
 		throughDay,
-		daily: spending.get(month) ?? new Map(),
+		daily: spending.get(start) ?? new Map(),
 		baseline:
-			months.length < MIN_USUAL_PACE_MONTHS
+			usualStarts.length < baselineCounts(grid.interval).least
 				? []
-				: months.map((earlier) => ({days: daysInMonth(earlier), daily: spending.get(earlier) ?? new Map()})),
+				: usualStarts.map((earlier) => ({
+						days: comparedLength(grid, start, earlier),
+						daily: spending.get(earlier) ?? new Map(),
+					})),
 	});
-	const usualTotals = months.map((earlier) =>
+	const usualTotals = usualStarts.map((earlier) =>
 		[...(spending.get(earlier)?.values() ?? [])].reduce((sum, cents) => sum + cents, 0n),
 	);
-	const uncovered = uncoveredDays(month, Math.max(throughDay, Number(asOf.slice(8)) - 1), coveredDays);
+	const uncovered = uncoveredDays(
+		start,
+		Math.min(length, Math.max(throughDay, dayOfPeriod(start, asOf) - 1)),
+		coveredDays,
+	);
 	if (pace.baseline.length === 0) return {daily: pace.daily, uncovered, usual: null};
 	return {
 		daily: pace.daily,
 		uncovered,
 		usual: {
-			months: [...months],
+			months: grid.interval === 'month' ? usualStarts.map((earlier) => earlier.slice(0, 7)) : [],
+			periods: [...usualStarts],
 			daily: pace.baseline,
 			byLastCoveredDay: throughDay === 0 ? formatCents(0n) : pace.baseline[throughDay - 1].average,
-			// Not the last point of the line, which leaves out the last days of months longer than this one.
 			month: formatCents(averageCents(usualTotals)),
 		},
 	};
 }
 
+export function comparedPaces(
+	{grid, start, throughDay}: {grid: PeriodGrid; start: string; throughDay: number},
+	starts: {previous: PeriodStart | null; lastYear: PeriodStart | null},
+	spending: ReadonlyMap<PeriodStart, DailyCents>,
+): PeriodComparisons {
+	const pace = (earlier: PeriodStart | null): ComparedPace | null => {
+		if (earlier === null) return null;
+		const series = cumulativeSeries(spending.get(earlier) ?? new Map(), comparedLength(grid, start, earlier));
+		const at = (day: number) => (day === 0 ? 0n : (series[Math.min(day, series.length) - 1] ?? 0n));
+		return {
+			start: earlier,
+			end: periodEndIn(grid, earlier),
+			daily: days(periodLength(grid, start)).map((day) => ({day, cumulative: formatCents(at(day))})),
+			byThrough: formatCents(at(throughDay)),
+			total: formatCents(series.at(-1) ?? 0n),
+		};
+	};
+	return {previous: pace(starts.previous), lastYear: pace(starts.lastYear)};
+}
+
 function uncoveredDays(
-	month: string,
+	start: string,
 	lastDay: number,
 	coveredDays: readonly DateRange[],
 ): Array<{from: number; to: number}> {
 	const runs: Array<{from: number; to: number}> = [];
 	for (const day of days(lastDay)) {
-		const date = `${month}-${String(day).padStart(2, '0')}`;
+		const date = addDays(start, day - 1);
 		if (coveredDays.some((range) => range.from <= date && date <= range.to)) continue;
 		const last = runs.at(-1);
 		if (last && last.to === day - 1) last.to = day;

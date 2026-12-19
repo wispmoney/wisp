@@ -48,7 +48,6 @@ export type ReauthRequest = {
 
 /** `POST /auth/two-factor/setup` */
 export type TwoFactorSetupRequest = {
-	/** The account's password, asked again before two-factor authentication can be turned on. */
 	password: string;
 };
 
@@ -96,7 +95,6 @@ export type SignUpResendRequest = {
 /** `POST /auth/change-email/request` */
 export type EmailChangeRequest = ReauthRequest & {
 	newEmail: string;
-	/** Confirms the change, so a session alone cannot move the account to another inbox. */
 	currentPassword: string;
 };
 
@@ -105,6 +103,12 @@ export type EmailChangeVerifyRequest = {
 	token: string;
 	email: string;
 };
+
+/**
+ * `GET /auth/change-email`: the address an email change waits to be confirmed for, until its link expires; null when
+ * none waits. `DELETE /auth/change-email` cancels it (204), so its link no longer works and the email stays as it is.
+ */
+export type PendingEmailChange = {pending: {email: string; expiresAt: string} | null};
 
 /** `POST /auth/change-password` */
 export type PasswordChangeRequest = ReauthRequest & {

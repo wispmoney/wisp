@@ -52,9 +52,9 @@ const FOLLOW_UP_JOB_OPTIONS = {
 	removeOnComplete: true,
 	removeOnFail: {age: 7 * 86_400, count: 100},
 } as const;
-// PostgreSQL takes at most 65,535 bind parameters per query.
+// PostgreSQL: at most 65,535 bind parameters per query.
 const ENQUEUE_LOOKUP_CHUNK_SIZE = 1_000;
-// The queue connection retries forever while Redis is down, so an enqueue from a request must not hold it open.
+// BullMQ: the queue connection retries forever while Redis is down.
 const ENQUEUE_TIMEOUT_MS = 2_000;
 export const CATEGORIZATION_RETRY_BACKOFF_TYPE = 'categorization-retry';
 const UNAVAILABLE_RETRY_DELAYS_MS = [60_000, 120_000, 300_000, 600_000, 1_200_000] as const;
@@ -129,7 +129,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		]);
 	}
 
-	// docs/categorization.md, "Pipeline order": rows already skipped.
+	// apps/api/docs/categorization.md, "Pipeline order": rows already SKIPPED are read separately and not written again.
 	private async leaveForOwner(transactionIds: readonly string[]): Promise<string[]> {
 		const claimable = claimableCondition();
 		const result = await this.repository
@@ -153,7 +153,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		return [...((result.raw ?? []) as {id: string}[]), ...alreadySkipped].map(({id}) => id);
 	}
 
-	// docs/corrections-and-undo.md, "Retried follow-ups": no fixed job id.
+	// apps/api/docs/corrections-and-undo.md, "Retried follow-ups": each failed follow-up gets its own job with no fixed job id.
 	async enqueueManualCategoryFollowUp(data: ManualCategoryFollowUpJobData): Promise<void> {
 		await this.waitForEnqueue(
 			this.queue.add(APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB, data, FOLLOW_UP_JOB_OPTIONS),
@@ -178,7 +178,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		await this.waitForEnqueue(enqueued, 'Skipped transaction categorization');
 	}
 
-	// The queue connection retries while Redis is down, so an add that outlasts this wait still lands once it returns.
+	// BullMQ: the queue connection retries while Redis is down, so an add that outlasts this wait still lands later.
 	private async waitForEnqueue(added: Promise<unknown>, label: string): Promise<void> {
 		let timer: NodeJS.Timeout | undefined;
 		const timeout = new Promise<never>((_, reject) => {
@@ -198,7 +198,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		}
 	}
 
-	// docs/categorization.md, "Pipeline order": skipped rows of owners whose switch is on.
+	// apps/api/docs/categorization.md, "Pipeline order": the hourly sweep takes SKIPPED rows of owners whose switch is on.
 	async reconcilePendingTransactions({includeFailed = true}: {includeFailed?: boolean} = {}): Promise<void> {
 		if (!this.isEnabled()) return;
 

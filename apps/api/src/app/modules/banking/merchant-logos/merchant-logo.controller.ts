@@ -17,7 +17,7 @@ export class MerchantLogoController {
 		private readonly masks: MerchantLogoMaskService,
 	) {}
 
-	/** Every mask algorithm version stays served, so clients holding an older URL keep their logo. */
+	// apps/api/docs/merchant-logos.md, "Serving": the logo's owner is checked before any mask lookup.
 	@Get(':logoId/:version/:algorithm')
 	@Throttle({default: {limit: 1200, ttl: minutes(1)}})
 	async getMask(
@@ -29,13 +29,11 @@ export class MerchantLogoController {
 	): Promise<StreamableFile> {
 		if (!MERCHANT_LOGO_MASK_VERSIONS.some((known) => known === algorithm))
 			throw new NotFoundException(MERCHANT_LOGO_NOT_FOUND);
-		// Recheck ownership, READY status, version and feature flag before any shared derivative lookup.
 		const original = await this.merchantLogoService.getLogoImage(account.id, logoId, version);
 		const image = await this.masks.getImage(original, algorithm as MerchantLogoMaskVersion);
 		return this.png(response, image);
 	}
 
-	/** A list page loads one logo per merchant shown, so the limit is per image request, well above browsing. */
 	@Get(':logoId/:version')
 	@Throttle({default: {limit: 1200, ttl: minutes(1)}})
 	async getLogo(
@@ -48,7 +46,6 @@ export class MerchantLogoController {
 		return this.png(response, image);
 	}
 
-	/** Called after a successful lookup: only found images may be cached as immutable. */
 	private png(response: Response, image: Buffer): StreamableFile {
 		response.set({
 			'Cache-Control': 'private, max-age=31536000, immutable',

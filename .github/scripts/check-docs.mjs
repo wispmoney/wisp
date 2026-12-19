@@ -1,27 +1,4 @@
 #!/usr/bin/env node
-// Checks the living docs against the repository: every backticked path and every
-// `npm run` script they name must exist, and every doc must stay within its word budget.
-// Plain Node, no dependencies. Settings live in check-docs.json next to this file.
-//
-// - Path rule: a code span with no whitespace that contains `/` or ends in a configured
-//   extension must name a tracked file or directory, relative to the repository root, the
-//   doc's directory or the doc's app (the nearest directory above it with a package.json).
-//   Placeholders (`<`), globs (`*`), elisions (`...`, `…`) and URLs are skipped, and so are
-//   paths outside the repository: absolute (`/`), home (`~`) or variable (`$`) paths,
-//   scoped npm packages (`@scope/name`) and `NAME=value` assignments. Paths that exist only
-//   after a build or outside git are listed in `allowMissing` with a reason.
-// - Script rule: `npm run X` and `npm --prefix <dir> run X`, in code spans and fenced
-//   blocks, need script X in <dir>/package.json (root-relative, else doc-relative), or
-//   without a prefix in the doc's app package.json.
-// - Call rule: a code span that is a bare call, `name()` or `name(args)` with no spaces and
-//   no dot before the name, must name an identifier some tracked code file (any configured
-//   extension but `.md`) contains as a word. Dotted calls are library methods and are skipped.
-// - Budget rule: words as `wc -w` counts them; first matching `budgets` entry, else
-//   `defaultBudget`. A file may exceed it only through an `overrides` entry with a reason.
-//
-// Usage: node .github/scripts/check-docs.mjs [--config <file>]
-// Run from anywhere inside the git checkout; only tracked files count as existing.
-
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
@@ -29,14 +6,12 @@ import {fileURLToPath} from 'node:url';
 
 const posix = path.posix;
 
-// `**/` matches any number of directories (including none), `*` anything but `/`.
 export function globToRegExp(glob) {
   let source = '';
   for (let i = 0; i < glob.length; i++) {
     const char = glob[i];
     if (char === '*' && glob[i + 1] === '*') {
       if (i === glob.length - 2 && source.endsWith('/')) {
-        // A trailing `/**` also matches the directory itself.
         source = `${source.slice(0, -1)}(?:/.*)?`;
         i += 1;
       } else if (glob[i + 2] === '/') {
@@ -59,7 +34,6 @@ export function globToRegExp(glob) {
 
 const matchesAny = (file, globs = []) => globs.some((glob) => globToRegExp(glob).test(file));
 
-// Same rule as `wc -w`: words are runs of non-whitespace.
 export function countWords(text) {
   return text.split(/[ \t\n\v\f\r]+/).filter(Boolean).length;
 }
@@ -99,13 +73,11 @@ export function validateConfig(config) {
   return errors;
 }
 
-// The budget table applies first match wins; overrides replace it for one file.
 export function baseBudget(file, config) {
   const rule = (config.budgets ?? []).find((budget) => globToRegExp(budget.pattern).test(file));
   return rule ? rule.words : config.defaultBudget;
 }
 
-// A token is skipped when it is a placeholder, a glob, an elision or a URL.
 export function isSkippedToken(token) {
   return (
     /\s/.test(token) ||
@@ -117,7 +89,6 @@ export function isSkippedToken(token) {
   );
 }
 
-// Paths that cannot be in the repository, and names that only look like paths.
 export function isOutsideRepo(token) {
   return (
     /^[/~$]/.test(token) ||
@@ -132,13 +103,10 @@ export function isPathToken(token, extensions) {
   return extensions.some((extension) => token.endsWith(extension) && token !== extension);
 }
 
-// The function a span calls, when it is a bare call such as `useThing()` or `boxOf(page)`.
 export function callName(token) {
   return /^([A-Za-z_$][\w$]*)\([^\s`]*\)$/.exec(token)?.[1] ?? null;
 }
 
-// Each code span on a line, with fenced blocks reported separately (they hold commands,
-// not path references).
 export function* codeSegments(text) {
   const lines = text.split('\n');
   let fence = null;
@@ -146,7 +114,7 @@ export function* codeSegments(text) {
     const lineNumber = index + 1;
     const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
     if (fence) {
-      // A closing fence is the fence character alone (at least as many), with no info string.
+      // CommonMark: a closing fence is the opening fence's character alone, at least as many, with no info string.
       const close = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
       if (close && close[1][0] === fence[0] && close[1].length >= fence.length) {
         fence = null;
@@ -166,7 +134,6 @@ export function* codeSegments(text) {
   }
 }
 
-// `npm run X` and `npm --prefix <dir> run X` (other flags before `run` are allowed).
 export function* npmScripts(text) {
   const command =
     /\bnpm((?:\s+(?:--prefix(?:=|\s+)\S+|-{1,2}[\w-]+(?:=\S+)?))*)\s+run(?:-script)?\s+([^\s`'"]+)/g;
@@ -201,7 +168,6 @@ export function checkDocs({tracked, read, config}) {
     }
     return packageCache.get(file);
   };
-  // The app a doc belongs to: the nearest directory at or above it with a package.json.
   const appDirOf = (docDir) => {
     for (let dir = docDir; ; dir = posix.dirname(dir)) {
       if (files.has(posix.join(dir, 'package.json'))) return dir;
@@ -210,7 +176,6 @@ export function checkDocs({tracked, read, config}) {
   };
 
   const extensions = config.extensions ?? [];
-  // Every word in the tracked code files, read once on the first call the docs name.
   let codeWords = null;
   const inCode = (name) => {
     if (codeWords === null) {
@@ -325,7 +290,7 @@ function main(argv) {
     config,
   });
   const annotate = process.env.GITHUB_ACTIONS === 'true';
-  // Workflow-command escaping, as the Actions toolkit does it.
+  // GitHub Actions: workflow commands escape `%`, CR and LF in data, and also `:` and `,` in properties.
   const escapeData = (value) =>
     String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
   const escapeProperty = (value) => escapeData(value).replaceAll(':', '%3A').replaceAll(',', '%2C');

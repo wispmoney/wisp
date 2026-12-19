@@ -45,7 +45,7 @@ function withoutCurrency(value: unknown): unknown {
 
 const LOCK_KEY = `hashtext('reporting-currency:' || $1)`;
 
-// docs/reporting-currency.md, "Reporting currency": taken first, before any transaction row lock.
+// apps/api/docs/reporting-currency.md, "Amount writes": taken first, before any transaction row lock.
 export async function lockReportingCurrencyForAmountWrites(manager: EntityManager, ownerId: string): Promise<void> {
 	await manager.query(`SELECT pg_advisory_xact_lock_shared(${LOCK_KEY})`, [ownerId]);
 }

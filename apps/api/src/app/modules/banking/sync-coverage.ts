@@ -4,14 +4,14 @@ import {BANK_CONNECTION_PROVIDERS} from './services/banking-sync.constants';
 
 export const INCREMENTAL_OVERLAP_DAYS = 7;
 
-// docs/banking-invariants.md, "Background and foreground sync": which providers record coverage.
+// apps/api/docs/banking-invariants.md, "Background and foreground sync": add a provider only once its fetch time, re-read window and partial syncs are known.
 const SYNC_COVERAGE_PROVIDERS: ReadonlySet<string> = new Set([BANK_CONNECTION_PROVIDERS.ENABLE_BANKING]);
 
 export function recordsSyncCoverage(provider: string): boolean {
 	return SYNC_COVERAGE_PROVIDERS.has(provider);
 }
 
-// docs/banking-invariants.md, "Background and foreground sync": why the final-day margin.
+// apps/api/docs/banking-invariants.md, "Background and foreground sync": one day past the re-read keeps a payment a file dates by purchase day and sync by booking day on one side of the edge.
 export const SYNC_FINAL_MARGIN_DAYS = INCREMENTAL_OVERLAP_DAYS + 1;
 
 export type FinalSyncDays = {from: string; through: string};
@@ -47,10 +47,7 @@ export type CompleteTransactionFetch = {
 	fetchedOn: string;
 };
 
-/**
- * A bank serves a `default` fetch from the date it asked for or refuses it, and never says how far back a `longest`
- * fetch served.
- */
+// Enable Banking: serves a `default` fetch from the date asked for or refuses it, and never says how far back a `longest` fetch served.
 export function extendSyncCoverage(previous: SyncCoverage | null, fetch: CompleteTransactionFetch): SyncCoverage {
 	const fetchFrom = minDate(coveredFrom(fetch), fetch.fetchedOn);
 	if (!previous || fetchFrom > addDays(previous.through, 1)) return {from: fetchFrom, through: fetch.fetchedOn};

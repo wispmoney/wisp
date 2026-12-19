@@ -8,7 +8,7 @@ import {addDataButton} from '../../utils/bank-picker';
 import {boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
-// Headless Chromium hides scrollbars; desktop Chrome on Linux and Windows takes room for them.
+// Chromium: hides scrollbars when headless; desktop Chrome on Linux and Windows takes room for them.
 test.use({
   storageState: {cookies: [], origins: []},
   timezoneId: 'Europe/Amsterdam',
@@ -19,10 +19,9 @@ test.skip(({browserName}) => browserName !== 'chromium', 'Only Chromium shows th
 const scrolls = (page: Page) =>
   pageScroller(page).evaluate((scroller) => scroller.scrollHeight > scroller.clientHeight);
 
-// CSS locators: an open menu or dialog hides the page from the accessibility tree.
+// Radix: an open menu or dialog hides the page from the accessibility tree.
 const column = async (page: Page) => {
   const shellX = (await boxOf(page.locator('main'))).x;
-  // The column holding the page's heading, not the loading bar that lingers beside it after a load.
   const content = await boxOf(
     page
       .getByTestId('page-content')
@@ -41,7 +40,6 @@ const title = (page: Page) =>
 
 const mockPages = async (page: Page) => {
   await mockSyntheticHome(page);
-  // Accounts asks for more than Home; in CI an unmocked request reaches the API and signs out.
   await mockJson(page, '**/bank-connections/aspsps', []);
   await mockJson(page, '**/notifications', {
     publicKey: null,
@@ -56,7 +54,6 @@ for (const width of [1440, 1280]) {
     await page.setViewportSize({width, height: 640});
     await mockPages(page);
 
-    // Home is longer than the window; Accounts, with one bank, is not.
     await page.goto('/');
     await expect(page.getByTestId('pace-figure')).toBeVisible();
     expect(await scrolls(page)).toBe(true);
@@ -80,7 +77,6 @@ for (const width of [1440, 1280]) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    // Transactions puts its search beside the title once it lists rows; the title rows compare without one.
     await mockJson(page, '**/bank-transactions?**', {transactions: [], total: 0});
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -118,7 +114,6 @@ for (const width of [320, 390]) {
       await expectLoaded(page);
       expect(layoutShifts(home, await place()), path).toEqual([]);
     }
-    // A bank to reconnect puts the count of banks needing attention beside the title.
     await mockBankConnections(page, [
       {...HOME_CONNECTION, status: 'EXPIRED', syncStatus: 'EXPIRED'},
     ]);
@@ -195,7 +190,6 @@ test('keeps the title row of Upcoming and Accounts at the top while the page scr
     ['/upcoming', 'Upcoming'],
     ['/accounts', 'Accounts'],
   ] as const) {
-    // Each page needs a list longer than the window.
     if (path === '/upcoming') await mockRecurringPage(page, demoRecurring());
     else
       await mockBankConnections(
@@ -237,7 +231,6 @@ test('keeps the title row of Upcoming and Accounts at the top while the page scr
     expect(pinned.label, path).toBeCloseTo(row.height, 1);
   }
 
-  // A pinned bank heading is a bar of its own, with the logo in its middle.
   const centres = await page
     .locator('[data-pinned-list] > section')
     .nth(1)
@@ -255,7 +248,6 @@ test('keeps the title row of Upcoming and Accounts at the top while the page scr
     });
   expect(centres.logo).toBeCloseTo(centres.bar, 1);
 
-  // Scrolled under the row, the total shows at its right, in line with each bank's total; back at the top it goes.
   const total = page.getByTestId('accounts-header-total');
   const figure = await page.getByTestId('accounts-total-figure').textContent();
   await expect(total).toHaveCSS('opacity', '1');

@@ -159,7 +159,6 @@ function worstCase() {
       rowsAdded: 12_345,
       rowsDoubtful: 1_284,
     }),
-    // One drop into four accounts, with gaps: the summary lists every account and each gap.
     bankImport('00000000-0000-4000-8000-0000000000b1', {
       createdAt: ago(2),
       filesCount: 1,
@@ -306,7 +305,6 @@ test.describe('accounts layout', () => {
             expect(buttonBox.x + buttonBox.width, name).toBeLessThanOrEqual(width);
           }
         }
-        // Beside a long bank name, the name gives way: the source label stays whole.
         for (const label of await page.getByTestId('account-freshness').all()) {
           const box = await boxOf(label);
           expect(box.x + box.width, name).toBeLessThanOrEqual(width);
@@ -372,11 +370,9 @@ test.describe('accounts layout', () => {
           );
         const panelBox = await boxOf(panel);
         expect(panelBox.x + panelBox.width, name).toBeLessThanOrEqual(width);
-        // The rail sits beside the list on wide screens; phones open the account in a sheet.
         let across: number = width;
         if (width >= 1280) across = 416;
         else if (width >= 1024) across = 320;
-        // Less its border.
         expect(across - panelBox.width, name).toBeGreaterThanOrEqual(0);
         expect(across - panelBox.width, name).toBeLessThanOrEqual(2);
         for (const part of await panel.locator('dl > div, section, .numeric').all()) {
@@ -387,7 +383,6 @@ test.describe('accounts layout', () => {
         for (const figure of await panel.locator('.numeric').all())
           expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
         if (name === 'demo') {
-          // The range picker sits at the right of the line above the chart.
           const rangeBox = await boxOf(panel.getByRole('radiogroup', {name: 'Balance range'}));
           const noteBox = await boxOf(panel.getByTestId('balance-change'));
           expect(rangeBox.x, 'picker right of the note').toBeGreaterThanOrEqual(
@@ -399,7 +394,6 @@ test.describe('accounts layout', () => {
           expect(rangeBox.y + rangeBox.height, 'picker on the note row').toBeGreaterThanOrEqual(
             noteBox.y,
           );
-          // Every fact row is as tall as a row with a field, and its label sits level with its value.
           const rows = [
             ...(await panel.locator('dl > div').all()),
             panel.getByTestId('account-hidden-setting'),
@@ -435,7 +429,6 @@ test.describe('accounts layout', () => {
           expect(Math.abs(text - value), `${name}: ${label} text`).toBeLessThan(1);
         };
         const clearUntilUsed = async (field: Locator) => {
-          // The colours don't depend on the data, and this test is near its time limit.
           if (name === 'demo') return;
           const clear = 'rgba(0, 0, 0, 0)';
           const grey = await page.evaluate(() => {
@@ -494,7 +487,6 @@ test.describe('accounts layout', () => {
         await page.screenshot({path: testInfo.outputPath(`import-${name}-${width}-${theme}.png`)});
       }
 
-      // The longest total a figure can hold keeps its size and one line, the range picker giving way below it.
       data = {
         ...demo(),
         connections: [
@@ -513,8 +505,6 @@ test.describe('accounts layout', () => {
       await expectTotalHeader(page, width, {besideFigure: width >= 1024});
       await expectNoHorizontalOverflow(page);
       if (width >= 1024) {
-        // Scrolled under the pinned title row, that total fits on the row beside the title and a bank's warning.
-        // Four more banks of empty accounts give the page room to scroll.
         const [longest] = data.connections;
         data.connections = [
           {...longest, consentValidUntil: new Date(Date.now() - DAY).toISOString()},
@@ -567,7 +557,6 @@ test.describe('accounts balance line', () => {
       const now = new Date();
       const monthsBack = (months: number) =>
         iso(new Date(now.getFullYear(), now.getMonth() - months, 1));
-      // Over three years of history, so All is labelled by year.
       let historyStart = monthsBack(40);
       await mockAccountsApi(page, () => ({connections: [MOCK_CONNECTION], imports: []}));
       await page.route('**/bank-transactions/balance-trend?**', (route) => {
@@ -605,7 +594,6 @@ test.describe('accounts balance line', () => {
         ['3 months', /^[A-Z][a-z]{2}$/, 90, undefined],
         ['1 year', /^[A-Z][a-z]{2}$/, 13, undefined],
         ['All time', /^\d{4}$/, 42, undefined],
-        // Fourteen months, labelled with their year: the latest one is wide enough to overhang the right edge.
         ['All time', /^[A-Z][a-z]{2} \d{2}$/, 15, latestMonth],
       ] as const) {
         if (latest) {
@@ -614,7 +602,6 @@ test.describe('accounts balance line', () => {
         } else await ranges.getByRole('radio', {name: range}).click();
         const labels = chart.locator('.recharts-xAxis-tick-labels text');
         await expect(labels.first()).toHaveText(label);
-        // The range's points are in: a header row and one per point (3 months of days, 89 to 92).
         await expect
           .poll(() => total.getByRole('table').getByRole('row').count(), range)
           .toBeGreaterThanOrEqual(rows);
@@ -642,10 +629,6 @@ test.describe('accounts balance line', () => {
   }
 });
 
-/**
- * The total's figure stays on one line, unclipped, and the range picker sits whole on the figure's row at its right
- * or, where the two don't fit, under the figure; on phones each range is a 44px target.
- */
 async function expectTotalHeader(
   page: Page,
   width: number,

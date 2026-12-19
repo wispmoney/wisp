@@ -16,7 +16,6 @@ import {formatDay} from '../utils/spending-period';
 import {SPENDING_LINK} from '../utils/spending-row-classes';
 import {PeriodList} from './period-list';
 
-/** The bills whose price changed in the month, and the ones first paid in it. */
 export function RecurringChanges({month, today}: {month: string; today: string}) {
   const {changes, isError, error, refetch} = useRecurringChanges(month, today);
   return (
@@ -35,7 +34,6 @@ export function RecurringChanges({month, today}: {month: string; today: string})
   );
 }
 
-/** At the month's own price, which a later change leaves as it was. */
 function noteOf(change: RecurringChange) {
   const {series, amount} = change;
   if (change.kind === 'NEW_SERIES')

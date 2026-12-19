@@ -277,7 +277,6 @@ for (const viewport of [
       expect(actions[0]!.y).toBeLessThan(actions[1]!.y);
       const opener = await shoppingRows.boundingBox();
       expect(opener!.height).toBeGreaterThanOrEqual(44);
-      // The group's whole first row ticks it: a press on the category names, away from the box.
       await step.getByText('Shopping', {exact: true}).click();
       await expect(shopping).not.toBeChecked();
       await expect(shoppingRows).toHaveText('0 of 2 payments');
@@ -285,7 +284,6 @@ for (const viewport of [
       await expect(shopping).toBeChecked();
       const firstRow = await first.locator('xpath=ancestor::label[1]').boundingBox();
       expect(firstRow!.height).toBe(60);
-      // Rows run edge to edge, as the Transactions list's do.
       expect(firstRow!.width).toBe((await step.boundingBox())!.width);
       const tile = await step.getByTestId('merchant-logo-tile').first().boundingBox();
       expect([tile!.width, tile!.height]).toEqual([36, 36]);
@@ -298,7 +296,6 @@ for (const viewport of [
       await expect(shopping).toHaveAttribute('aria-checked', 'mixed');
       await expect(shoppingRows).toHaveText('1 of 2 payments');
       await food.uncheck();
-      // Holds the refresh that follows the save, while the step shows its pending state.
       let releaseRefresh!: () => void;
       const refreshHeld = new Promise<void>((resolve) => {
         releaseRefresh = resolve;
@@ -506,7 +503,6 @@ for (const viewport of [
         step.getByRole('checkbox', {name: 'Shopping to AI re-checks', exact: true}),
       ).toBeChecked();
       await expect(step.getByText('AI re-checks', {exact: true})).toHaveCount(2);
-      // The outcome is unknown, so only the corrected payment's own swap carries an arrow.
       await expect(step.locator('svg.lucide-arrow-right')).toHaveCount(1);
       await step.getByRole('button', {name: 'Re-check newest 3', exact: true}).click();
       await expect(step).toBeHidden();
@@ -562,7 +558,6 @@ for (const viewport of [
       expect(await move.evaluate(isCut)).toBe(false);
       expect(await step.getByText('28 Sep 2025', {exact: true}).evaluate(isCut)).toBe(false);
       await page.addStyleTag({content: 'html { font-size: 150%; }'});
-      // At 320px large text wraps the primary label; the other actions grow with it.
       const actionHeights = () =>
         Promise.all(
           [move, step.getByRole('button', {name: 'Just this one', exact: true})].map(
@@ -595,7 +590,6 @@ for (const viewport of [
           exact: true,
         })
         .check();
-      // A long name wraps in full: these rows don't open, and its end can tell two payments apart.
       const longName = step.getByText('Example Regional Department Store Terminal 202', {
         exact: true,
       });
@@ -608,7 +602,7 @@ for (const viewport of [
         : step.getByTestId('category-impact-body').locator('> [data-radix-scroll-area-viewport]');
       const body = await viewport.boundingBox();
       const x = body!.x + body!.width / 2;
-      // Touch gestures are sent with Chromium DevTools; WebKit scrolls with the wheel.
+      // Playwright: only Chromium's DevTools protocol can send touches.
       if (phone && browserName === 'chromium') {
         const cdp = await page.context().newCDPSession(page);
         await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: true});
@@ -633,7 +627,6 @@ for (const viewport of [
       await expect
         .poll(() => viewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(100);
-      // Only the list scrolls: the question stays put above it.
       expect((await step.getByRole('heading', {level: 2}).boundingBox())!.y).toBe(headingTop);
 
       if (phone) {
@@ -736,7 +729,6 @@ for (const viewport of [
         await requested;
         await page.getByRole('button', {name: 'Close transaction details'}).click();
         await expect(page.getByTestId('bank-transaction-inspector')).toBeHidden();
-        // A false offline transition would show the banner and start a health probe after 10s.
         await page.clock.runFor(11_000);
         await expect(
           page.getByTitle(

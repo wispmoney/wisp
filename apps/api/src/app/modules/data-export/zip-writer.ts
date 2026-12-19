@@ -14,7 +14,7 @@ const VERSION = 20;
 
 export type ZipEntry = {name: string; content: Buffer; modifiedAt: Date};
 
-/** A zip archive of the entries, each deflated. Sizes stay under 4 GB, so no Zip64 records are written. */
+// ZIP: archives under 4 GB need no Zip64 records.
 export async function writeZip(entries: readonly ZipEntry[]): Promise<Buffer> {
 	const locals: Buffer[] = [];
 	const centrals: Buffer[] = [];
@@ -66,7 +66,7 @@ export async function writeZip(entries: readonly ZipEntry[]): Promise<Buffer> {
 	return Buffer.concat([...locals, directory, end]);
 }
 
-/** MS-DOS time and date fields, in UTC, which zip readers show as written. */
+// ZIP: MS-DOS time and date fields carry no zone, and readers show them as written.
 function dosDateTime(value: Date): [number, number] {
 	const time = (value.getUTCHours() << 11) | (value.getUTCMinutes() << 5) | Math.floor(value.getUTCSeconds() / 2);
 	const date = ((value.getUTCFullYear() - 1980) << 9) | ((value.getUTCMonth() + 1) << 5) | value.getUTCDate();

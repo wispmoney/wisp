@@ -76,14 +76,13 @@ export const isInternalMovementKind = (
   value: string,
 ): value is BankTransactionInternalMovementKind =>
   (BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value);
-// `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight, the day before west of UTC.
+// https://tc39.es/ecma262/#sec-date-time-string-format: `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight.
 const toDate = (value: unknown) => {
   if (typeof value !== 'string') return value;
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return parseCalendarDate(value);
   return new Date(value);
 };
 
-/** A recurring series' key: 32 lowercase hex characters. */
 export const recurringSeriesKeySchema = z.string().regex(/^[0-9a-f]{32}$/);
 
 export function isBankTransactionCategoryFilterValue(
@@ -94,7 +93,6 @@ export function isBankTransactionCategoryFilterValue(
 
 const AMOUNT_BOUND = new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN);
 
-/** Whether the text is a bound the amount filter's API reads. */
 export const isAmountBound = (text: string) => AMOUNT_BOUND.test(text);
 
 const amountBound = z
@@ -111,7 +109,6 @@ export const bankTransactionSearchParamsSchema = z
       })
       .optional(),
     bankAccountIds: z.array(z.string().uuid()).optional(),
-    // A saved link may name a category the list no longer has; that filter is dropped, not the whole link.
     categories: z
       .array(z.string())
       .transform((values) => values.filter(isBankTransactionCategoryFilterValue))
@@ -131,7 +128,6 @@ export const bankTransactionSearchParamsSchema = z
       })
       .optional(),
     baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
-    /** The size of the amount in the reporting currency, both ends included; a link with bounds the list can't read lists every amount. */
     amount: z
       .object({min: amountBound.optional(), max: amountBound.optional()})
       .refine(({min, max}) => min === undefined || max === undefined || min <= max)
@@ -142,14 +138,11 @@ export const bankTransactionSearchParamsSchema = z
     recurringSeriesKey: recurringSeriesKeySchema.optional(),
     merchantGroup: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional(),
     incomeSource: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
-    /** Only the rows the nav badge counts: the ones that wait for the owner to pick a category. */
     uncategorized: z.literal(true).optional(),
-    /** Only the rows past the AI allowance that have no category yet. */
     waiting: z.literal(true).optional(),
     tagIds: z.array(z.string().uuid()).optional(),
     transactionId: z.string().optional(),
     oneByOne: z.literal(true).optional(),
-    /** The orders the page offers; an older link's category or source order falls back to newest first. */
     sort: z
       .object({
         by: z.enum(['date', 'amount'] as const satisfies readonly BankTransactionSortField[]),
@@ -157,7 +150,6 @@ export const bankTransactionSearchParamsSchema = z
       })
       .optional()
       .catch(undefined),
-    /** An older link's name for `uncategorized`. */
     needsAttention: z.literal(true).optional(),
   })
   .transform(({needsAttention, ...search}) => ({
@@ -202,14 +194,12 @@ export type BankTransactionCategorizationFields = Pick<
   'category' | 'categoryStatus' | 'categorySource' | 'categoryConfidence'
 >;
 
-/** Shared by list rows and connection summaries; summaries omit the currency-exchange counterpart. */
 export type BankTransactionFinancialEventFields = Pick<
   BankTransaction,
   'financialEventType' | 'financialEventSource' | 'financialEventRuleVersion' | 'cashFlowTreatment'
 > &
   Partial<Pick<BankTransaction, 'currencyExchangeCounterpart'>>;
 
-/** Absent on connection summaries, which only carry the treatment. */
 export type BankTransactionOwnTransferFields = Partial<
   Pick<BankTransaction, 'ownTransfer' | 'ownTransferOverride'>
 >;

@@ -39,7 +39,6 @@ type LedgerProps = {
 
 type LedgerSelection = {
   rows: RowSelection;
-  /** While rows are picked, or a phone is in Select mode, a press picks a row instead of opening it. */
   picking: boolean;
 };
 
@@ -49,10 +48,8 @@ const DAY_HEADING =
 const ROW = 'grid grid-cols-[auto_minmax(0,1fr)]';
 const ROW_LEAD = 'grid place-items-center pl-(--page-inset)';
 const ROW_TILE = '@2xl:size-6';
-// One set of tracks for every row, so Category sits in the same place with or without accounts.
 const ROW_BODY =
   'grid min-h-15 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 pr-(--page-inset) pl-3 @2xl:min-h-11 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_9rem] @2xl:py-1';
-/** More rows than the tallest screen shows; the page clips them to the room the list has. */
 const SKELETON_DAYS = [3, 5, 4, 6, 2, 5, 4, 3, 6, 4, 5, 3];
 
 const dayOf = (transaction: BankTransaction) => transaction.date ?? '';
@@ -93,7 +90,6 @@ export function BankTransactionLedger({
 
   if (transactions.length === 0) return empty;
 
-  // The bank names the account unless it holds several in one currency; then the account's own name does.
   const accountLabel = (transaction: BankTransaction) => {
     if (!showAccount) return null;
     return needsAccountName(transaction.bankAccountId)
@@ -129,7 +125,6 @@ export function BankTransactionLedger({
   }
 
   return (
-    // The rows lay out by the list's own width, which the rail beside it narrows.
     <div className='@container -mx-(--page-inset) grid gap-2' data-testid='bank-transaction-ledger'>
       {[...days].map(([day, rows]) => {
         const label = formatLedgerDay(day);
@@ -194,7 +189,6 @@ function SkeletonDay({rows, showAccount}: {rows: number; showAccount: boolean}) 
   );
 }
 
-/** The list while it loads: day headings and rows of the sizes and columns the loaded ones take. */
 export function BankTransactionLedgerSkeleton() {
   const {accounts} = useActiveBankAccounts();
   const showAccount = accounts.length > 1;
@@ -208,7 +202,6 @@ export function BankTransactionLedgerSkeleton() {
   );
 }
 
-/** One day of the list's shape for an empty page, fading out. It never pulses, so it doesn't read as loading. */
 export function BankTransactionLedgerPreview() {
   return (
     <div className='@container -mx-(--page-inset) [mask-image:linear-gradient(to_bottom,black_30%,transparent)] [&_.animate-pulse]:animate-none'>
@@ -217,11 +210,9 @@ export function BankTransactionLedgerPreview() {
   );
 }
 
-/** A note icon and the row's first tag, with how many more it has; both give way to the title. */
 function NoteAndTagMarks({transaction}: {transaction: BankTransaction}) {
   const [first, ...more] = transaction.tags;
   if (!transaction.note && !first) return null;
-  // The least the marks need: the note icon, and a tag's dot with its "+19" when the name is cut to nothing.
   const room = transaction.note
     ? {few: 'min-w-10', many: 'min-w-17'}
     : {few: 'min-w-5', many: 'min-w-12'};
@@ -241,7 +232,6 @@ function NoteAndTagMarks({transaction}: {transaction: BankTransaction}) {
         />
       )}
       {first && (
-        // Hover only: the row is the button, and its name already lists every tag.
         <Tooltip>
           <TooltipTrigger asChild>
             <span className='flex min-w-0' data-testid='ledger-row-tags'>
@@ -274,11 +264,6 @@ function LeftOutTag({hiddenAccount}: {hiddenAccount: boolean}) {
   );
 }
 
-/**
- * The row's tile, with its checkbox over it. The box shows in the tile's place on a picked row, under the pointer,
- * with keyboard focus on it and, on a touch screen, on every row while rows are being picked. A tap on the tile
- * always reaches the box, so it picks the row.
- */
 function RowLead({
   transaction,
   title,
@@ -288,7 +273,6 @@ function RowLead({
   transaction: BankTransaction;
   title: string;
   selection?: LedgerSelection;
-  /** Whether the click on the box ends a long press on it, which already picked the row. */
   endsLongPress: () => boolean;
 }) {
   const tile = (
@@ -325,7 +309,7 @@ function RowLead({
         <Checkbox
           checked={picked}
           aria-label={`Select ${title}`}
-          // A click carries Shift for a range; the box's own toggle would drop it.
+          // Radix: a Checkbox's onCheckedChange gets no event, so no Shift key.
           onClick={(event) => {
             event.preventDefault();
             if (endsLongPress()) return;
@@ -358,7 +342,6 @@ function LedgerRow({
   const isCategorizing =
     !transaction.category && ['PENDING', 'PROCESSING'].includes(transaction.categoryStatus);
   const waiting = transaction.categoryWaitingUntil !== null;
-  // An uncategorized row shows no category: there is no guess to show, and the owner picks one.
   const uncategorized = !activity && isUncategorized(transaction);
   const categoryLabel = () => {
     if (uncategorized) return 'Uncategorized';
@@ -382,10 +365,8 @@ function LedgerRow({
   );
   const date = formatBankTransactionCompactDate(dayOf(transaction) || null);
   const pending = isPendingBankTransaction(transaction);
-  // A hidden account's rows count in no total either, so they are marked the same way.
   const hiddenAccount = transaction.bankAccountHidden && !transaction.leftOutOfTotals;
   const leftOut = transaction.leftOutOfTotals || transaction.bankAccountHidden;
-  // Merchant logos fill most tiles, so the category keeps its own icon beside its name.
   const categoryMark = (
     <BankTransactionCategoryIcon
       category={toBankTransactionCategory(transaction.category)}
@@ -407,8 +388,6 @@ function LedgerRow({
       data-testid={`bank-transaction-row-${transaction.id}`}
       {...longPress.handlers}
       className={cn(
-        // The row with its tile takes the hover and open washes, edge to edge. A held finger picks the row, so it
-        // must not select the row's text or open the phone's own menu.
         ROW,
         'group/row items-stretch hover:wash-hover pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
         (picked || selected) && 'wash-selection hover:wash-selection-hover',
@@ -421,8 +400,7 @@ function LedgerRow({
         selection={selection}
         endsLongPress={longPress.endsLongPress}
       />
-      {/* The row's visible text is its name, so speech input can say what it shows (WCAG 2.5.3); what the marks stand
-          for is added after it. */}
+      {/* https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html: a control's name holds its visible text. */}
       <button
         type='button'
         aria-current={selected || undefined}
@@ -491,7 +469,6 @@ function LedgerRow({
           <span
             className={cn(
               'text-right text-body whitespace-nowrap',
-              // Counted in no total: struck through and quiet, income too.
               leftOut && 'line-through *:text-muted-foreground',
             )}
             data-testid='ledger-row-amount'

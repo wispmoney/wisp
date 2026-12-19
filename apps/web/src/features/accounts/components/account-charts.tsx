@@ -15,7 +15,6 @@ export function TotalSection({
   onRange,
   figureRef,
 }: {
-  /** Undefined while the accounts load. */
   total: Money | null | undefined;
   range: BalanceRange;
   onRange: (range: BalanceRange) => void;
@@ -27,14 +26,9 @@ export function TotalSection({
   const widest = longest([today ?? '', ...view.figures]);
   return (
     <section aria-label='Total balance' data-testid='accounts-total'>
-      {/*
-       * The range picker sits on the figure's row while the widest figure the line can show fits beside it, and moves
-       * under it otherwise; the hidden widest figure holds that width, so scrubbing never moves the picker.
-       */}
       <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
         <div className='min-w-0'>
           <p className='text-body-small text-muted-foreground'>Across all accounts</p>
-          {/* Mixed currencies add up only in the reporting currency, and only with every conversion. */}
           {total === undefined && !view.shownFigure && <FigurePlaceholder />}
           {figure && (
             <div className='mt-1 grid'>
@@ -45,7 +39,6 @@ export function TotalSection({
               >
                 {figure}
               </p>
-              {/* Drawn as generated content, so the page's text holds the figure once. */}
               <span
                 aria-hidden='true'
                 data-widest={widest}
@@ -71,7 +64,6 @@ export function TotalSection({
   );
 }
 
-/** As wide as a four-figure total, the usual case for whether the range picker fits beside it. */
 function FigurePlaceholder() {
   const typical = formatCurrency(1000, 'EUR');
   return (

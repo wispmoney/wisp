@@ -5,14 +5,16 @@ import {
 	type BankTransactionCategorizationStatus,
 	type BankTransactionCategory,
 	type BankTransactionCategoryStatusFilterValue,
+	type CashFlowInterval,
 } from '@wisp/contracts';
-import {Brackets, type Repository, SelectQueryBuilder} from 'typeorm';
+import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 'typeorm';
 
 import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-query.dto';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
-import {SPIKE} from '../recurring/recurring-series-detection';
+import {ONE_OFF_JUMP} from '../recurring/recurring-series-detection';
+import type {Calendar} from '../summary/calendar';
 import type {Report} from '../summary/report-scope';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
@@ -21,40 +23,35 @@ const PENDING = 'PENDING' satisfies BankTransactionCategorizationStatus;
 const PROCESSING = 'PROCESSING' satisfies BankTransactionCategorizationStatus;
 const SKIPPED = 'SKIPPED' satisfies BankTransactionCategorizationStatus;
 
-/** The row's amount in the owner's base currency; null until it is converted. */
 export const SQL_BASE_AMOUNT = '"transaction"."amountInBaseCurrency"';
-/** The first day of the row's week, month or year (`YYYY-MM-DD`, as `periodStarts` gives it); binds `:interval`. */
-export const SQL_PERIOD_START = `to_char(date_trunc(:interval, "transaction"."date"::timestamp), 'YYYY-MM-DD')`;
+export const SQL_BASE_AMOUNT_CENTS = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
+const SQL_DAY = '"transaction"."date"::timestamp';
+const sqlMonthStart = (month: string) =>
+	`(${month} + (LEAST(:monthStartDay, EXTRACT(DAY FROM ${month} + interval '1 month' - interval '1 day')::int) - 1) * interval '1 day')`;
+const SQL_CALENDAR_MONTH = `date_trunc('month', ${SQL_DAY})`;
+const SQL_MONTH_NAME = `(CASE WHEN ${SQL_DAY} >= ${sqlMonthStart(SQL_CALENDAR_MONTH)} THEN ${SQL_CALENDAR_MONTH} ELSE ${SQL_CALENDAR_MONTH} - interval '1 month' END)`;
+const SQL_PERIOD_START = `to_char(CASE WHEN :interval = 'week' THEN date_trunc('week', ${SQL_DAY}) ELSE ${sqlMonthStart(`date_trunc(:interval, ${SQL_MONTH_NAME})`)} END, 'YYYY-MM-DD')`;
 
-// Provider writes persist canonical currency and direction codes.
+export function selectPeriodStart<T extends ObjectLiteral>(
+	query: SelectQueryBuilder<T>,
+	interval: CashFlowInterval,
+	{monthStartDay}: Calendar,
+): SelectQueryBuilder<T> {
+	return query.select(SQL_PERIOD_START, 'start').setParameters({interval, monthStartDay});
+}
+
 const INDICATOR_SQL = '"transaction"."creditDebitIndicator"';
-// Null-safe on purpose: these predicates are negated, and `NOT (NULL OR FALSE)` would drop ordinary rows.
+// PostgreSQL: `NOT (NULL OR FALSE)` is NULL, and a NULL condition drops the row.
 export const SQL_INTERNAL = `("transaction"."financialEventType" IS NOT DISTINCT FROM '${BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE}' OR "transaction"."ownTransferEvidence" IS NOT NULL)`;
-/** Rows the owner left out of totals: they stay in the list and in balances, and no total counts them. */
 export const SQL_LEFT_OUT = `("transaction"."leftOutOfTotals")`;
-/** Rows of an account the owner hid; needs the owner-scoped `bankAccount` alias (`createOwnerScopedQuery`). */
 export const SQL_HIDDEN_ACCOUNT = `("bankAccount"."isHidden")`;
-/**
- * The one rule for whether a row counts in spending and income, and so in every total built on them (cash flow, the
- * breakdown, the list's totals, the month summary, merchants, recurring detection): it is no internal movement, the
- * owner has not left it out, and its account is not hidden. Balances never read it, because the money did move.
- */
 export const SQL_COUNTED_IN_TOTALS = `(NOT ${SQL_INTERNAL} AND NOT ${SQL_LEFT_OUT} AND NOT ${SQL_HIDDEN_ACCOUNT})`;
-/** Debits, including payments to other people, plus refund credits, which reduce spending. */
 export const SQL_SPENDING = `(${SQL_COUNTED_IN_TOTALS} AND (${INDICATOR_SQL} = 'DBIT' OR (${INDICATOR_SQL} = 'CRDT' AND "transaction"."category" = '${REFUND}')))`;
 export const SQL_INCOME = `(${SQL_COUNTED_IN_TOTALS} AND ${INDICATOR_SQL} = 'CRDT' AND "transaction"."category" IS DISTINCT FROM '${REFUND}')`;
-/** The own transfers the summary totals as moved between accounts; one left out of totals or on a hidden account is not among them. */
 export const SQL_OWN_TRANSFER_DEBIT = `("transaction"."ownTransferEvidence" IS NOT NULL AND ${INDICATOR_SQL} = 'DBIT' AND NOT ${SQL_LEFT_OUT} AND NOT ${SQL_HIDDEN_ACCOUNT})`;
-/** Rows a total would count but cannot yet, for want of a base-currency amount. */
 export const SQL_MISSING_BASE_AMOUNT = `(${SQL_COUNTED_IN_TOTALS} AND ${SQL_BASE_AMOUNT} IS NULL)`;
 
-/**
- * A payment of one of the owner's recurring bills; binds `recurringBillParameters`. Detection reads booked rows only, so
- * a pending payment to the payee of a bill counts as that bill's when the bill's next payment is nearer than its last,
- * and its amount is near the last by detection's own share without its fixed amount: a small bill doubling is as unusual
- * as a big one.
- */
-export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM unnest(:latestBillPaymentIds::uuid[], :billsDueFrom::date[]) bill("paymentId", "dueFrom") JOIN "bank_transactions" latest ON latest."id" = bill."paymentId" WHERE "transaction"."date" >= bill."dueFrom" AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${SPIKE.percent} / 100)))`;
+export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM unnest(:latestBillPaymentIds::uuid[], :billsDueFrom::date[]) bill("paymentId", "dueFrom") JOIN "bank_transactions" latest ON latest."id" = bill."paymentId" WHERE "transaction"."date" >= bill."dueFrom" AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${ONE_OFF_JUMP.percent} / 100)))`;
 export const recurringBillParameters = (bills: {
 	transactionIds: readonly string[];
 	due: ReadonlyArray<{latestTransactionId: string; from: string}>;
@@ -64,17 +61,11 @@ export const recurringBillParameters = (bills: {
 	billsDueFrom: bills.due.map(({from}) => from),
 });
 
-/** The SQL form of getMerchantKeyName: the stored merchant key without its direction. */
 export const SQL_MERCHANT_KEY_NAME = `substring("transaction"."merchantKey" from position(':' in "transaction"."merchantKey") + 1)`;
 export function sqlMerchantGroupName(alias: string): string {
 	return `COALESCE(NULLIF(btrim(${alias}."company"), ''), btrim(${alias}."brand"))`;
 }
 
-/**
- * The row's merchant group (`MERCHANT_GROUP_ID_PATTERN`): the owner's merchant identified with a brand groups by the
- * lowercased name of its company, any other merchant key is its own group. Own transfers, currency exchanges and rows
- * without a merchant key have none. Needs the owner-scoped `connection` alias.
- */
 export const SQL_MERCHANT_GROUP = `(CASE WHEN "transaction"."merchantKey" IS NULL OR ${SQL_INTERNAL} OR ${SQL_MERCHANT_KEY_NAME} = '' THEN NULL ELSE COALESCE((SELECT 'b_' || md5(lower(${sqlMerchantGroupName('merchant')})) FROM "merchants" merchant WHERE merchant."accountId" = "connection"."accountId" AND merchant."key" = ${SQL_MERCHANT_KEY_NAME} AND merchant."status" = '${MERCHANT_STATUSES.IDENTIFIED}' AND btrim(merchant."brand") <> ''), 'k_' || md5(${SQL_MERCHANT_KEY_NAME})) END)`;
 
 const CASH_FLOW_SQL: Record<BankTransactionCashFlowFilterValue, string> = {
@@ -87,19 +78,10 @@ const CASH_FLOW_SQL: Record<BankTransactionCashFlowFilterValue, string> = {
 };
 
 export const SQL_CATEGORIZATION_FAILED = `("transaction"."categoryStatus" = '${FAILED}' AND "transaction"."category" IS NULL)`;
-/**
- * A row the list's category filter lists under `UNCATEGORIZED`: one the AI could not place, or one with no category
- * that is not a financial event, which takes none.
- */
 export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ("transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL))`;
-/** The key breakdowns group a row's category by, so each part's key lists that part's rows in the category filter. */
 export const SQL_CATEGORY_KEY = `COALESCE(NULLIF("transaction"."category", 'NEEDS_REVIEW'), '${BANK_TRANSACTION_UNCATEGORIZED}')`;
 export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND "transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL)`;
 
-/**
- * Waiting: no category yet and past the owner's AI allowance. A categorized row whose re-check waits keeps its category
- * and is not waiting.
- */
 export const SQL_WAITING = `("transaction"."categoryWaitingUntil" IS NOT NULL AND "transaction"."category" IS NULL)`;
 
 const CATEGORY_STATUS_SQL: Record<BankTransactionCategoryStatusFilterValue, string> = {
@@ -111,10 +93,8 @@ const anyOf = (conditions: string[]) => `(${conditions.join(' OR ')})`;
 
 export const SQL_INCOME_SOURCE = `COALESCE(NULLIF("transaction"."merchantKey", ''), "transaction"."displayDescription")`;
 const SQL_CATEGORIZATION_SKIPPED = `("transaction"."categoryStatus" = '${SKIPPED}' AND "transaction"."category" IS NULL)`;
-/** Uncategorized: the rows that wait for the owner to pick a category, each once. */
 export const SQL_UNCATEGORIZED = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_CATEGORIZATION_FAILED} OR ${SQL_CATEGORIZATION_SKIPPED})`;
 
-/** Owner-scoped ledger query; transaction and bankAccount aliases are shared with the filters below. */
 export function createOwnerScopedQuery(
 	repository: Repository<BankTransaction>,
 	accountId: string,
@@ -129,7 +109,6 @@ export function createOwnerScopedQuery(
 	return query;
 }
 
-/** Undefined limits nothing; an empty list matches no row. */
 export function limitToReportAccounts(
 	query: SelectQueryBuilder<BankTransaction>,
 	bankAccountIds: Report['bankAccountIds'],
@@ -138,7 +117,6 @@ export function limitToReportAccounts(
 		query.andWhere('"bankAccount"."id" = ANY(:reportAccountIds::uuid[])', {reportAccountIds: bankAccountIds});
 }
 
-/** The owner's first transaction `date` over every row, internal ones included: where their history starts. */
 export async function findFirstTransactionDate(
 	repository: Repository<BankTransaction>,
 	accountId: string,
@@ -154,7 +132,6 @@ export function filterDates(filter: BankTransactionFilterQueryDto | undefined) {
 	return filter?.date ?? filter?.bookingDate;
 }
 
-/** Shared so every summary number reconciles with a filtered list. */
 export function applyBankTransactionFilters(
 	query: SelectQueryBuilder<BankTransaction>,
 	filter: BankTransactionFilterQueryDto | undefined,
@@ -182,8 +159,6 @@ export function applyBankTransactionFilters(
 					});
 				}
 				if (includesUncategorized) {
-					// The summary keys spending rows without a usable category as UNCATEGORIZED. They match this
-					// condition because every financial event type is internal, so spending rows never carry one.
 					if (categorizedCategories.length > 0) categoryQuery.orWhere(SQL_NO_USABLE_CATEGORY);
 					else categoryQuery.where(SQL_NO_USABLE_CATEGORY);
 				}
@@ -212,15 +187,12 @@ export function applyBankTransactionFilters(
 		query.andWhere(anyOf(filter.cashFlows.map((cashFlow) => CASH_FLOW_SQL[cashFlow])));
 	}
 	if (filter?.baseAmount) {
-		// MISSING lists exactly the rows totals leave out (`excluded.missingBaseAmount`); rows no total counts (own
-		// transfers, currency exchanges, rows left out) are not missing from them.
 		query.andWhere(
 			filter.baseAmount === 'PRESENT'
 				? `"transaction"."amountInBaseCurrency" IS NOT NULL`
 				: SQL_MISSING_BASE_AMOUNT,
 		);
 	}
-	// A row not yet converted has no size to compare, so neither bound matches it.
 	if (filter?.amount?.min !== undefined) {
 		query.andWhere(`ABS(${SQL_BASE_AMOUNT}) >= :amountMin::numeric`, {amountMin: filter.amount.min});
 	}
@@ -254,7 +226,6 @@ export function applyBankTransactionFilters(
 	if (search) {
 		query.andWhere(
 			new Brackets((searchQuery) => {
-				// The search is literal text: escape LIKE's wildcards and its escape character.
 				const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
 				searchQuery
 					.where(`transaction.description ILIKE :search ESCAPE '\\'`, {search: pattern})

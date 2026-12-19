@@ -10,5 +10,4 @@ export const SIGN_UP_REFUSAL_MESSAGES: Record<SignUpErrorCode, string> = {
 
 const SIGN_UP_ERROR_CODES = Object.keys(SIGN_UP_REFUSAL_MESSAGES) as SignUpErrorCode[];
 
-/** The typed reason sign-up or an address correction was refused. */
 export const signUpRefusal = (error: HttpError) => errorCode(error, SIGN_UP_ERROR_CODES);

@@ -12,7 +12,6 @@ import {lockReportingCurrencyForChange} from '../reporting-currency';
 import {BankTransactionAmountConversionQueueService} from './bank-transaction-amount-conversion.queue.service';
 import {SQL_INTERNAL} from './bank-transaction-filters';
 
-/** How far back the suggestion counts transactions. A starting point, not a measured optimum. */
 export const SUGGESTION_WINDOW_DAYS = 90;
 
 const SUPPORTED: ReadonlySet<string> = new Set(REPORTING_CURRENCIES);
@@ -31,19 +30,6 @@ const SUGGESTION_SQL = `
 	ORDER BY "count" DESC, "transaction"."currency"
 	LIMIT 2`;
 
-/**
- * The owner's reporting currency: the one currency every combined total is in.
- *
- * - While every active account holds one currency, Wisp uses it (`AUTOMATIC`), as soon as the accounts are known,
- *   and follows it while the owner has not chosen one.
- * - Once accounts hold several and a sync or import has finished, the owner is asked once (`SETUP_PENDING`) and
- *   nothing is guessed: an automatic currency stays meanwhile, and without one, the currency most recent transactions
- *   are in is only suggested.
- * - A chosen currency (`CONFIRMED`) never changes by itself. Once Wisp can't convert into the current currency (it
- *   isn't in {@link REPORTING_CURRENCIES}) and an account holds another one, the owner is asked again.
- *
- * Changing it clears every converted amount in the same transaction and lets the conversion job convert them again.
- */
 @Injectable()
 export class ReportingCurrencyService {
 	private readonly logger = new Logger(ReportingCurrencyService.name);
@@ -58,7 +44,6 @@ export class ReportingCurrencyService {
 		const account = await manager.getRepository(Account).findOneByOrFail({id: ownerId});
 		const connectedCurrencies = await findConnectedCurrencies(manager, ownerId);
 		const state = account.baseCurrencyState;
-		// Amounts already in the currency are copied, not converted, so it only matters once an account holds another one.
 		const currencyUnavailable =
 			account.baseCurrency !== null &&
 			!SUPPORTED.has(account.baseCurrency) &&
@@ -89,10 +74,6 @@ export class ReportingCurrencyService {
 		};
 	}
 
-	/**
-	 * Saves the owner's choice. Choosing the current currency only confirms it; another one is converted to from
-	 * scratch. A currency outside {@link REPORTING_CURRENCIES} is refused, also the current one.
-	 */
 	async choose(ownerId: Account['id'], currency: string): Promise<ReportingCurrency> {
 		const revision = await this.dataSource.transaction(async (manager) => {
 			await lockReportingCurrencyForChange(manager, ownerId);
@@ -110,10 +91,6 @@ export class ReportingCurrencyService {
 		return this.get(ownerId);
 	}
 
-	/**
-	 * `historySettled` says a sync or import of history has finished, so the owner can be asked now; an authorization
-	 * only knows the accounts. Never throws: the next event retries.
-	 */
 	async reconcileSafely(ownerId: Account['id'], {historySettled}: {historySettled: boolean}): Promise<void> {
 		try {
 			const revision = await this.dataSource.transaction(async (manager) => {
@@ -125,7 +102,6 @@ export class ReportingCurrencyService {
 				const state = account.baseCurrencyState;
 				if (state === 'CONFIRMED') return null;
 				const currencies = await findConnectedCurrencies(manager, ownerId);
-				// Unchosen, the currency follows the accounts' only one, also once others are gone and nothing is left to ask.
 				if (currencies.length === 1) {
 					if (account.baseCurrency !== currencies[0]) {
 						return changeBaseCurrency(manager, ownerId, currencies[0], 'AUTOMATIC');
@@ -136,7 +112,6 @@ export class ReportingCurrencyService {
 				} else if (currencies.length > 1 && historySettled && state !== 'SETUP_PENDING') {
 					await manager.getRepository(Account).update({id: ownerId}, {baseCurrencyState: 'SETUP_PENDING'});
 				} else if (currencies.length === 0 && state === 'SETUP_PENDING') {
-					// No accounts left to ask about; the next ones decide again.
 					await manager
 						.getRepository(Account)
 						.update({id: ownerId}, {baseCurrencyState: account.baseCurrency === null ? null : 'AUTOMATIC'});
@@ -150,7 +125,6 @@ export class ReportingCurrencyService {
 		}
 	}
 
-	/** `current` is one Wisp can no longer convert into; null on a tie or without any. */
 	private async findSuggestion(
 		manager: EntityManager,
 		ownerId: string,
@@ -168,7 +142,6 @@ export class ReportingCurrencyService {
 		return rows[0].currency;
 	}
 
-	/** The 15-minute conversion run catches up if this fails. */
 	private async enqueueConversion(ownerId: string, reason: number | 'rows'): Promise<void> {
 		try {
 			await this.conversionQueue.enqueueConversion(`${ownerId}-${reason}`);
@@ -190,10 +163,6 @@ async function findConnectedCurrencies(manager: EntityManager, ownerId: string):
 	return rows.map(({currency}) => currency);
 }
 
-/**
- * Returns the bumped revision the conversion job has to finish before totals are ready again, or null when nothing is
- * left to convert. Runs under {@link lockReportingCurrencyForChange}.
- */
 async function changeBaseCurrency(
 	manager: EntityManager,
 	ownerId: string,
@@ -207,13 +176,12 @@ async function changeBaseCurrency(
 	);
 	const toConvert = await convertAgainForChange(manager, ownerId, currency);
 	if (!toConvert) {
-		// Also finishes an earlier change still waiting for its conversion pass: nothing is left for it to convert.
 		await manager.query(`UPDATE "accounts" SET "baseAmountsRevision" = "baseCurrencyRevision" WHERE "id" = $1`, [
 			ownerId,
 		]);
 		return null;
 	}
-	// TypeORM answers an UPDATE on PostgreSQL with [rows, affected].
+	// TypeORM: answers an UPDATE on PostgreSQL with [rows, affected].
 	const [[{baseCurrencyRevision}]] = await manager.query<[Array<{baseCurrencyRevision: number}>, number]>(
 		`UPDATE "accounts" SET "baseCurrencyRevision" = "baseCurrencyRevision" + 1 WHERE "id" = $1
 		RETURNING "baseCurrencyRevision"`,

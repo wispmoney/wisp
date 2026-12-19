@@ -12,7 +12,7 @@ import {IMPORT_TILE} from '../utils/import-tile';
 import {dragHasFiles, useCanDropFiles} from './drop-files';
 import {SupportedFiles} from './supported-files';
 
-/** Any file can be chosen, since banks name their exports with odd extensions. */
+// apps/web/docs/file-import.md, "File import screens": the picker accepts any extension.
 export function FileChoice({
   onFiles,
   disabled,
@@ -23,13 +23,12 @@ export function FileChoice({
   const input = useRef<HTMLInputElement>(null);
   const canDrop = useCanDropFiles();
   const [over, setOver] = useState(false);
-  // dragenter and dragleave fire for every child, so the area counts how deep the drag is.
+  // https://html.spec.whatwg.org/multipage/dnd.html#dndevents: dragenter and dragleave fire for every child crossed.
   const depth = useRef(0);
   const latestDrop = useRef(0);
   const latest = useRef({onFiles});
   useEffect(() => {
     latest.current = {onFiles};
-    // Becoming unavailable, like unmounting, drops a folder still being read.
     if (disabled) latestDrop.current += 1;
   }, [onFiles, disabled]);
   useEffect(
@@ -62,7 +61,8 @@ export function FileChoice({
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           latestDrop.current += 1;
-          // Cleared so choosing the same file again still counts as a choice.
+          // https://html.spec.whatwg.org/multipage/input.html#file-upload-state-(type=file): choosing the same file
+          // again fires no change.
           event.target.value = '';
           if (files.length > 0) onFiles(files);
         }}
@@ -92,7 +92,6 @@ export function FileChoice({
             depth.current = 0;
             setOver(false);
             if (disabled) return;
-            // Reading a folder takes a moment; a choice made meanwhile, or this area going away, wins over it.
             const drop = ++latestDrop.current;
             droppedFiles(event.dataTransfer).then(
               (files) => {
@@ -137,7 +136,6 @@ export function FileChoice({
   );
 }
 
-/** The chosen files: each name cut short in the middle, so the endings that tell them apart stay, and its size. */
 export function FileList({files}: {files: readonly File[]}) {
   return (
     <ul aria-label='Chosen files' className='divide-y rounded-md border'>

@@ -2,7 +2,6 @@ import {useCallback, useState} from 'react';
 
 import {pageScroller} from '@/utils/page-scroller';
 
-/** Whether the element given the returned ref has scrolled wholly above the page's top, or above `inset` px under it. */
 export function useScrolledAbove(inset = 0) {
   const [above, setAbove] = useState(false);
   const ref = useCallback(

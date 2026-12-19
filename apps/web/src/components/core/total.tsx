@@ -1,7 +1,6 @@
 import {getCurrencyFormatter} from '@/utils/format-currency';
 
 type TotalProps = {
-  /** `null` when the figure isn't known: it shows blank, never zero. */
   amount: number | null;
   currency: string;
 };

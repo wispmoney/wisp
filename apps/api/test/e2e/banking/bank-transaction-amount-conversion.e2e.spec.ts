@@ -20,11 +20,10 @@ import {
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent} from '../../setup/e2e.setup';
 
-// Synthetic reference rates (units of currency per 1 EUR).
+// ECB: quotes units of currency per 1 EUR.
 const SYNTHETIC_RATES: Readonly<Record<string, string>> = {GBP: '0.800000', USD: '1.250000', RON: '5.000000'};
-// Wednesday 2026-09-09, 17:00 in Berlin: that day's ECB rates should already be published.
+// ECB: publishes a day's rates around 16:00 Berlin time.
 const NOW = new Date('2026-09-09T15:00:00.000Z');
-// The same Wednesday at 10:00 in Berlin, before that day's publication.
 const BEFORE_PUBLICATION = new Date('2026-09-09T08:00:00.000Z');
 
 const UNCONVERTED = {amountInBaseCurrency: null, baseAmountMethod: null, baseAmountRateDate: null};
@@ -49,9 +48,7 @@ describe('BankTransactionAmountConversionService', () => {
 	let service: BankTransactionAmountConversionService;
 	let fetchSpy: jest.SpyInstance;
 	let ecbRequests: Array<{currency: string; from: string; to: string}>;
-	/** The newest date the synthetic ECB has published, or null when it is unavailable. */
 	let publishedThrough: string | null;
-	/** Weekdays without a synthetic ECB publication. */
 	let holidays: Set<string>;
 
 	beforeAll(async () => {
@@ -101,7 +98,6 @@ describe('BankTransactionAmountConversionService', () => {
 		return fixtures.createBankAccount(connection, {currency, ...overrides});
 	}
 
-	/** Rows default to the bank account's currency, so each test only spells out what it varies. */
 	function createRows(bankAccount: BankAccount, rows: DeepPartial<BankTransaction>[]) {
 		return fixtures.createTransactions(
 			bankAccount,
@@ -164,13 +160,11 @@ describe('BankTransactionAmountConversionService', () => {
 					{amount: '-10.00', currency: 'NOK', bookingDate: '2026-09-04'},
 				]);
 			const [eurRow] = await createRows(eurAccount, [{amount: '-1.005', bookingDate: '2026-09-04'}]);
-			// Ten days before the transaction: too old to stand in for a missing publication.
 			await fxRates.save({currency: 'NOK', rateDate: '2026-08-25', rateToEur: '11.5', provider: 'ECB'});
 
 			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 8, converted: 6});
 
 			expect(await stored(sameCurrency.id)).toEqual(same('-12.35'));
-			// -1.005 rounds half away from zero.
 			expect(await stored(eurRow.id)).toEqual(same('-1.01'));
 			expect(await stored(instructed.id)).toEqual({
 				amountInBaseCurrency: '-11.94',
@@ -201,7 +195,6 @@ describe('BankTransactionAmountConversionService', () => {
 				{...exchange, amount: '-100.00', creditDebitIndicator: 'DBIT'},
 				{...exchange, amount: '-20.00', creditDebitIndicator: 'DBIT'},
 			]);
-			// 124.50 USD and 25.10 USD are 99.60 EUR and 20.08 EUR at the synthetic rate.
 			const [smallCredit, largeCredit] = await createRows(usdAccount, [
 				{...exchange, amount: '25.10', creditDebitIndicator: 'CRDT'},
 				{...exchange, amount: '124.50', creditDebitIndicator: 'CRDT'},
@@ -230,7 +223,6 @@ describe('BankTransactionAmountConversionService', () => {
 			await service.backfill(NOW);
 
 			expect(await stored(ownerRow.id)).toEqual(ecb('-12.50', '2026-09-04'));
-			// -10 GBP / 0.8 * 1.25 = -15.625 USD.
 			expect(await stored(otherRow.id)).toEqual(ecb('-15.63', '2026-09-04'));
 		});
 
@@ -259,12 +251,10 @@ describe('BankTransactionAmountConversionService', () => {
 			expect(await stored(yesterday.id)).toEqual(ecb('-12.50', '2026-09-08'));
 			expect(await stored(saturday.id)).toEqual(ecb('-12.50', '2026-09-04'));
 
-			// Until it is published, later runs look at the row again but neither download stored rates nor rewrite it.
 			ecbRequests = [];
 			await expect(service.backfill(BEFORE_PUBLICATION)).resolves.toEqual({scanned: 1, converted: 0});
 			expect(ecbRequests).toEqual([]);
 
-			// The day's own rate differs from the one that stood in; only that row changes.
 			await fxRates.save({currency: 'GBP', rateDate: '2026-09-09', rateToEur: '0.5', provider: 'ECB'});
 			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 1, converted: 1});
 			expect(await stored(today.id)).toEqual(ecb('-20.00', '2026-09-09'));
@@ -285,8 +275,6 @@ describe('BankTransactionAmountConversionService', () => {
 		});
 
 		it('corrects a row once either of its two rates is published, whichever came first', async () => {
-			// GBP into USD for one owner and USD into GBP for the other: on the same day, Wednesday's GBP rate is out while
-			// USD's still stands in with Tuesday's, so each owner has one final and one stand-in rate.
 			await accounts.update({id: owner.id}, {baseCurrency: 'USD'});
 			await accounts.update({id: otherOwner.id}, {baseCurrency: 'GBP'});
 			const [gbpRow] = await createRows(await createBankAccount(owner, 'GBP'), [
@@ -318,7 +306,6 @@ describe('BankTransactionAmountConversionService', () => {
 			const [row] = await createRows(await createBankAccount(owner, 'GBP', {isActive: false}), [
 				{amount: '-10.00', bookingDate: '2026-08-20'},
 			]);
-			// ECB is down and only the publication before the row's day is stored.
 			await fxRates.save({currency: 'GBP', rateDate: '2026-08-19', rateToEur: '0.5', provider: 'ECB'});
 			publishedThrough = null;
 			await expect(service.backfill(NOW)).resolves.toMatchObject({converted: 1});
@@ -336,7 +323,6 @@ describe('BankTransactionAmountConversionService', () => {
 				{amount: '-10.00', bookingDate: '2026-09-03'},
 				{amount: '-10.00', bookingDate: '2026-09-08'},
 			]);
-			// No publication on Thursday 2026-09-03 (a synthetic holiday) or yet on Tuesday 2026-09-08.
 			await fxRates.save(
 				['2026-08-31', '2026-09-01', '2026-09-02', '2026-09-04', '2026-09-07'].map((rateDate) => ({
 					currency: 'GBP',
@@ -349,7 +335,6 @@ describe('BankTransactionAmountConversionService', () => {
 
 			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 2, converted: 2});
 			expect(await stored(holiday.id)).toEqual(ecb('-20.00', '2026-09-02'));
-			// Tuesday's stands in with Monday's rate; the holiday row already has its final one and is not converted again.
 			expect(await stored(unpublished.id)).toEqual(ecb('-12.50', '2026-09-07'));
 			await fxRates.save({currency: 'GBP', rateDate: '2026-09-08', rateToEur: '0.8', provider: 'ECB'});
 			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 1, converted: 1});
@@ -492,10 +477,8 @@ describe('BankTransactionAmountConversionService', () => {
 			const transactions = await transactionsThemselves(ids);
 			ecbRequests = [];
 
-			// USD is no account's currency; its rates are fetched for the history anyway.
 			await agent.put('/reporting-currency').send({currency: 'USD'}).expect(200);
 
-			// No figure is labelled USD before the amounts are in USD, and no EUR amount is left to be read as USD.
 			expect(await readiness()).toMatchObject({
 				currency: 'USD',
 				recalculating: true,
@@ -506,7 +489,6 @@ describe('BankTransactionAmountConversionService', () => {
 			await service.backfill(NOW);
 
 			expect(ecbRequests).toContainEqual(expect.objectContaining({currency: 'USD'}));
-			// -10 EUR * 1.25; -10 GBP / 0.8 * 1.25 = -15.625; 20 GBP / 0.8 * 1.25; CHF has no rate.
 			expect(await storedAmounts(ids)).toEqual([
 				ecb('-12.50', '2026-09-04'),
 				ecb('-15.63', '2026-09-04'),
@@ -533,7 +515,6 @@ describe('BankTransactionAmountConversionService', () => {
 			await agent.put('/reporting-currency').send({currency: 'GBP'}).expect(200);
 			await service.backfill(NOW);
 
-			// Rows already in GBP were copied; the others are reported as left out of the totals, not waited for.
 			expect(await readiness()).toMatchObject({
 				currency: 'GBP',
 				recalculating: false,
@@ -561,7 +542,6 @@ describe('BankTransactionAmountConversionService', () => {
 				where: {id: gbpAccount.id},
 				relations: {bankConnection: true},
 			});
-			// A sync's write of rows, some of them in the reporting currency (EUR).
 			const sync = writer.write(owner.id, {}, async (write) => {
 				await writer.recordBankFetch(write, {
 					bankAccount: gbpAccount,
@@ -603,13 +583,11 @@ describe('BankTransactionAmountConversionService', () => {
 		it('discards a conversion pass that started before a change', async () => {
 			const {ids} = await eurOwnerWithHistory();
 			await fixtures.transactions.update({id: In(ids)}, {amountInBaseCurrency: null, baseAmountMethod: null});
-			// The pass waits on ECB while the owner switches to GBP.
 			let answerEcb!: () => void;
 			const ecbAnswered = new Promise<void>((resolve) => (answerEcb = resolve));
 			let asked!: () => void;
 			const ecbAsked = new Promise<void>((resolve) => (asked = resolve));
 			const respond = fetchSpy.getMockImplementation()!;
-			// Only the history fetch, which comes after the pass read the owner's currency.
 			fetchSpy.mockImplementation(async (input: string) => {
 				if (new URL(input).searchParams.get('startPeriod')! < '2026-09-01') {
 					asked();
@@ -625,7 +603,6 @@ describe('BankTransactionAmountConversionService', () => {
 			answerEcb();
 			await pass;
 
-			// Nothing in EUR came back: only the rows copied by the change itself hold amounts.
 			expect(await storedAmounts(ids)).toEqual([UNCONVERTED, same('-10.00'), same('20.00'), UNCONVERTED]);
 			expect(await readiness()).toMatchObject({currency: 'GBP', recalculating: true});
 

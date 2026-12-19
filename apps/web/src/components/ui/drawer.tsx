@@ -17,10 +17,6 @@ const DrawerPortal = DrawerPrimitive.Portal;
 
 const DrawerClose = DrawerPrimitive.Close;
 
-/**
- * The corner × of a drawer with nothing to confirm, labelled Close. Place it in a `relative` header; the default sits
- * level with a 56px row.
- */
 const DrawerCornerClose = ({className}: {className?: string}) => (
   <DrawerPrimitive.Close asChild>
     <Button
@@ -46,7 +42,7 @@ const DrawerOverlay = React.forwardRef<
 ));
 DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 
-// Browser bars and rounding also shorten the visual viewport, by less than any on-screen keyboard does.
+// Visual Viewport API: browser bars and rounding also shorten the visual viewport, by less than any keyboard does.
 const KEYBOARD_MIN_HEIGHT = 100;
 
 function subscribeToVisualViewport(onChange: () => void) {
@@ -54,13 +50,13 @@ function subscribeToVisualViewport(onChange: () => void) {
   return () => window.visualViewport?.removeEventListener('resize', onChange);
 }
 
-/** The height the on-screen keyboard leaves in view, or null while none is open. */
 function useHeightAboveKeyboard() {
   return React.useSyncExternalStore(
     subscribeToVisualViewport,
     () => {
       const viewport = window.visualViewport;
-      // A pinch-zoomed page also has a short visual viewport; its height times the zoom is the room in layout pixels.
+      // Visual Viewport API: a pinch-zoomed page also has a short visual viewport; its height times its scale is the
+      // room in layout pixels.
       const height = viewport ? viewport.height * viewport.scale : window.innerHeight;
       return window.innerHeight - height > KEYBOARD_MIN_HEIGHT ? Math.round(height) : null;
     },
@@ -79,10 +75,9 @@ const DrawerContent = React.forwardRef<
     if (typeof ref === 'function') ref(node);
     else if (ref) ref.current = node;
   };
-  // vaul writes a `bottom` and a height on the sheet for the on-screen keyboard, and counts keyboard height changes to
+  // Vaul: writes a `bottom` and a height on the sheet for the on-screen keyboard, and counts keyboard height changes to
   // tell open from closed: a keyboard that changes height once makes it miss the close and leave both in place. Its
-  // `repositionInputs` stays on, as that also holds iOS Safari's page still under a focused field. So this places the
-  // sheet while the keyboard is open, and clears what vaul wrote once it has closed.
+  // `repositionInputs` also holds iOS Safari's page still under a focused field.
   React.useEffect(() => {
     if (aboveKeyboard !== null) return;
     content.current?.style.removeProperty('bottom');

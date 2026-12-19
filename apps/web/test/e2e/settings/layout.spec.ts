@@ -72,14 +72,12 @@ const data = {
       UNCATEGORIZED: 4999,
       ...(year === 0 ? {EDUCATION: 1} : {}),
     })),
-    // The allowance config has no upper bound, so a seven-digit maximum is possible.
     allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
     waiting: 987_654,
     card: 'Gemeinschaftskonto Ferienwohnung Ostseeküste Kreditkartenabrechnung · EUR',
   },
 };
 
-/** Nothing in Settings, or in a list opened over it, is wider than its box or scrolls sideways inside it. */
 async function expectSettingsFits(settings: Locator) {
   await expect
     .poll(() =>
@@ -88,7 +86,6 @@ async function expectSettingsFits(settings: Locator) {
         return Array.from(dialog.querySelectorAll<HTMLElement>('*'))
           .filter(
             (element) =>
-              // A code block scrolls its code sideways by design.
               !element.closest('figure') &&
               ['auto', 'scroll'].includes(getComputedStyle(element).overflowX) &&
               element.scrollWidth > element.clientWidth + 0.5,
@@ -128,8 +125,7 @@ function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
   };
 }
 
-// A switch's target is its whole row (`SwitchRow`), which flips it from anywhere. A link inside a sentence is
-// exempt from target sizes (WCAG 2.5.8, inline).
+// https://www.w3.org/TR/WCAG22/#target-size-minimum: a link inside a sentence is exempt from target sizes.
 const smallTargets = (root: Locator) =>
   root.evaluate((element) =>
     Array.from(element.querySelectorAll<HTMLElement>('a, button:not([role="switch"])'))
@@ -170,7 +166,7 @@ async function capture(page: Page, view: string) {
   await mkdir(process.env.SETTINGS_CAPTURE_DIR, {recursive: true});
   await page.screenshot({
     path: join(process.env.SETTINGS_CAPTURE_DIR, `${view}.png`),
-    // A full-page capture would paint the phone tab bar mid-page.
+    // Playwright: a full-page capture paints a phone's fixed tab bar mid-page.
     fullPage: page.viewportSize()!.width >= 768,
   });
 }
@@ -185,7 +181,6 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
     {width: 320, theme: 'dark'},
   ] as const) {
     test(`Settings fits ${name} data at ${width}px in ${theme}`, async ({page}) => {
-      // Four sections and four forms, each at two text sizes.
       test.setTimeout(30_000);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
@@ -211,6 +206,7 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
             outOfDate: false,
             day: 28,
             paused: false,
+            nextEmailDate: '2026-11-28',
           },
         ],
       } satisfies ImportReminderList);
@@ -232,7 +228,6 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
         const list = settings.getByRole('navigation', {name: 'Settings sections'});
         await expect(list).toBeVisible();
         await animationsSettled(settings);
-        // Full screen on phones.
         expect(await boxOf(settings)).toEqual({x: 0, y: 0, width, height: 900});
         await expectSettingsFits(settings);
         await capture(page, `list-${name}-${theme}-${width}`);
@@ -266,7 +261,6 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
         expect(title.x).toBeGreaterThan(nav.x + nav.width);
       }
 
-      // Each Profile form fits inside Settings too, at 150% text.
       await atLargeText(page, async () => {
         await expectSettingsFits(settings);
         for (const {button, title} of [
@@ -282,7 +276,6 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
           await settings.getByRole('button', {name: 'Back to Profile'}).click();
           await expect(form).toBeHidden();
         }
-        // Time zone and Main currency are picked from a list over Settings: a dropdown, a sheet on phones.
         for (const {button, title} of [
           {button: 'edit-time-zone-button', title: 'Time zone'},
           {button: 'edit-reporting-currency-button', title: 'Main currency'},
@@ -343,7 +336,6 @@ for (const [name, {account, years, allowance, waiting, card}] of Object.entries(
   }
 }
 
-/** Logged-in devices with long names, IPv6 addresses and places, this device first. */
 const worstSessions = [
   {
     id: 'current-session',
@@ -425,7 +417,6 @@ for (const {width, theme} of [
   });
 }
 
-/** One tag per colour with long, unbreakable and non-Latin names and five-digit counts. */
 const worstTags: TagWithCount[] = [
   'W'.repeat(TAG_NAME_MAX_LENGTH),
   'Renovation of the kitchen and bathroom 2026',
@@ -442,7 +433,6 @@ const worstTags: TagWithCount[] = [
   transactionCount: 99_999 - index,
 }));
 
-/** Names of the elements in `root` wider than their box or past its right edge. */
 const overflowing = (root: Locator, selector: string) =>
   root.evaluate((element, selector) => {
     const right = element.getBoundingClientRect().right;
@@ -530,7 +520,6 @@ for (const {width, theme, text} of [
 }
 
 const worstAccountName = data['worst-case'].card.split(' · ')[0];
-/** Imports into long-named accounts, the newest still holding rows to look at. */
 const worstImports = Array.from({length: 7}, (_, index) =>
   importSummary({
     id: `00000000-0000-4000-8000-00000000070${index}`,
@@ -587,7 +576,6 @@ for (const {width, theme} of [
     await expect(settings.getByText('Your file is ready')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     if (width === 390) {
-      // "Downloading…" is wider than "Download", and the line beside it stays one line tall.
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
       await page.route('**/data-exports/*/file', async (route) => {

@@ -27,7 +27,6 @@ export function fulfillJson(route: Route, body: unknown, status = 200) {
   return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
 }
 
-/** Answers the app's own requests to `url` with `body`; page loads of the same path still reach the preview server. */
 export function mockApi(page: Page, url: string, body: unknown, status = 200) {
   return page.route(url, (route) =>
     ['fetch', 'xhr'].includes(route.request().resourceType())
@@ -36,7 +35,7 @@ export function mockApi(page: Page, url: string, body: unknown, status = 200) {
   );
 }
 
-/** Sends a navigation on to `location`; WebKit refuses to fulfill a mocked 3xx. */
+/** WebKit: refuses to fulfill a mocked 3xx. */
 export function fulfillRedirect(route: Route, location: string) {
   return route.fulfill({
     contentType: 'text/html',
@@ -92,10 +91,8 @@ export function mockJson(page: Page, url: string, body: unknown, status = 200) {
   return page.route(url, (route) => fulfillJson(route, body, status));
 }
 
-/** The API's answer to every import route while the deployment has file import off. */
 export const FILE_IMPORT_OFF = {statusCode: 404, message: 'Not Found'};
 
-/** Answers the import list, which is also how Connections learns whether file import is on, as off. */
 export function mockFileImportOff(page: Page, apiUrl: string) {
   return mockJson(page, `${apiUrl}/bank-imports`, FILE_IMPORT_OFF, 404);
 }
@@ -104,10 +101,6 @@ export function mockBankRefresh(page: Page) {
   return mockJson(page, '**/bank-connections/*/refresh', successfulBankRefresh);
 }
 
-/**
- * Intercepts the API's `GET /bank-connections` request. Navigations to the old `/bank-connections`
- * page address share the URL pattern, so they are passed through.
- */
 export function routeBankConnectionsApi(page: Page, handler: (route: Route) => Promise<void>) {
   return page.route('**/bank-connections', async (route) => {
     if (route.request().resourceType() === 'document') {
@@ -122,7 +115,6 @@ export async function mockBankConnections(
   page: Page,
   connections: BankConnection[] | (() => BankConnection[]),
 ) {
-  // Accounts asks which imported accounts may be one of these banks' accounts: none, unless a spec says so.
   await page.route('**/bank-connections/join-candidates', (route) => fulfillJson(route, []));
   return routeBankConnectionsApi(page, (route) =>
     fulfillJson(route, typeof connections === 'function' ? connections() : connections),
@@ -162,13 +154,7 @@ export const SETTLED_REPORTING_CURRENCY: ReportingCurrency = {
   recalculating: false,
 };
 
-/**
- * Answers Home's requests, the Transactions page's totals and day totals, and the navigation's review counts,
- * with empty data. Home requests its history while the connections load, so a fully mocked spec that opens Home
- * without banks still sends them.
- */
 export async function mockEmptyHome(page: Page) {
-  // Registered by the fully mocked fixture before each spec's more specific routes.
   await mockJson(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
   await mockJson(page, '**/bank-transactions/*/recurring?**', null);
   const interval = (route: Route) =>

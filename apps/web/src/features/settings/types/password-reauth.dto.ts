@@ -2,7 +2,6 @@ import {z} from 'zod';
 
 import {twoFactorCodeSchema} from '@/utils/reauth';
 
-/** The password asked again before a risky action, with the two-factor code when two-factor authentication is on. */
 export const passwordReauthDtoSchema = z.object({
   password: z
     .string()

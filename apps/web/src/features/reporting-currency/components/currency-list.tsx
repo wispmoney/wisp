@@ -91,7 +91,6 @@ export function CurrencyList({
         data-testid='currency-search'
       />
       <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
-        {/* Clear of the scrollbar on the right, so it never touches a row. */}
         <div className='pr-5 pl-2'>{choices}</div>
       </ScrollArea>
     </div>

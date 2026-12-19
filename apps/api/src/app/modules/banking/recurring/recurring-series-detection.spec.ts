@@ -4,6 +4,7 @@ import {
 	atDate,
 	detectRecurringSeries,
 	detectUndatedRecurringSeries,
+	expectedDatesBetween,
 	paymentMonth,
 	seriesFrom,
 } from './recurring-series-detection';
@@ -33,12 +34,10 @@ function monthly(day: number, months: string[], amount: string, overrides: Parti
 
 const MAY_TO_OCT = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
 
-/** The given day in a month counted from January of `year` (1-based, may overflow into later years). */
 function isoMonth(year: number, month: number, day: number): string {
 	return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
 }
 
-/** A day shortly after a payment, before the next one is due. */
 function soonAfter(date: string): string {
 	return addDays(date, 3);
 }
@@ -74,7 +73,6 @@ describe('seriesFrom', () => {
 
 	it('gives the series detection built from all its payments', () => {
 		const histories = [
-			// A renamed variable bill, priced from its current names.
 			linked([
 				...Array.from({length: 24}, (_, index) =>
 					payment(isoMonth(2024, index + 7, 3), '16.00', {merchantKey: 'EXPENSE:example old name'}),
@@ -85,7 +83,6 @@ describe('seriesFrom', () => {
 					}),
 				),
 			]),
-			// A bill back on an earlier account, dated from the current one's stream.
 			linked([
 				...monthly(3, ['2026-01', '2026-02', '2026-03'], '24.00'),
 				...monthly(15, ['2026-04', '2026-05', '2026-06'], '24.00', {bankAccountId: 'account-2'}),
@@ -133,21 +130,53 @@ describe('seriesFrom', () => {
 describe('paymentMonth', () => {
 	it('counts a payment within its rhythm’s tolerance of a slot in that slot’s month, and any other in its own', () => {
 		const monthly = {cadence: 'MONTHLY', anchorDay: 1, nextExpectedDate: '2026-12-01'} as const;
-		// Three days early for December, two days late for November, and 11 days before December's slot, past the
-		// six-day tolerance.
 		expect(paymentMonth(monthly, '2026-11-28')).toBe('2026-12');
 		expect(paymentMonth(monthly, '2026-11-03')).toBe('2026-11');
 		expect(paymentMonth(monthly, '2026-11-20')).toBe('2026-11');
-		// A yearly bill due 20 January, paid 17 days early: December holds no slot of it.
 		const yearly = {cadence: 'YEARLY', anchorDay: 20, nextExpectedDate: '2027-01-20'} as const;
 		expect(paymentMonth(yearly, '2027-01-03')).toBe('2027-01');
 		expect(paymentMonth(yearly, '2026-12-31')).toBe('2027-01');
-		// A quarterly bill due in January, April, July and October, paid early at the end of March.
 		const quarterly = {cadence: 'QUARTERLY', anchorDay: 5, nextExpectedDate: '2026-10-05'} as const;
 		expect(paymentMonth(quarterly, '2027-03-28')).toBe('2027-04');
 		expect(paymentMonth({cadence: 'WEEKLY', anchorDay: null, nextExpectedDate: '2026-12-01'}, '2026-11-30')).toBe(
 			'2026-11',
 		);
+	});
+});
+
+describe('expectedDatesBetween', () => {
+	it('expects a month-end bill on each month’s last day after a short month, and a weekly one every seven days', () => {
+		const [monthEnd] = detectUndatedRecurringSeries(
+			['2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31'].map((date) =>
+				payment(date, '10.00'),
+			),
+		);
+		expect(monthEnd).toMatchObject({anchorDay: 31, nextExpectedDate: '2027-02-28'});
+		expect(expectedDatesBetween(monthEnd, '2027-03-01', '2027-04-30')).toEqual(['2027-03-31', '2027-04-30']);
+
+		const [weekly] = detectUndatedRecurringSeries(
+			['2027-01-07', '2027-01-14', '2027-01-21', '2027-01-28'].map((date) => payment(date, '5.00')),
+		);
+		expect(expectedDatesBetween(weekly, '2027-02-05', '2027-02-18')).toEqual(['2027-02-11', '2027-02-18']);
+	});
+
+	it('expects payments in a range far from the next payment, up to the last calendar day', () => {
+		const [monthEnd] = detectUndatedRecurringSeries(
+			['2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31'].map((date) =>
+				payment(date, '10.00'),
+			),
+		);
+		const [weekly] = detectUndatedRecurringSeries(
+			['2027-01-07', '2027-01-14', '2027-01-21', '2027-01-28'].map((date) => payment(date, '5.00')),
+		);
+		const started = performance.now();
+		expect(expectedDatesBetween(monthEnd, '9999-11-01', '9999-12-31')).toEqual(['9999-11-30', '9999-12-31']);
+		expect(expectedDatesBetween(weekly, '9999-12-14', '9999-12-31')).toEqual([
+			'9999-12-16',
+			'9999-12-23',
+			'9999-12-30',
+		]);
+		expect(performance.now() - started).toBeLessThan(500);
 	});
 });
 
@@ -256,7 +285,6 @@ describe('detectRecurringSeries', () => {
 								key: original.key,
 								firstDate: previous[0].date,
 								amountKind,
-								// Variable: the median of the current period; this month costs what was paid in it.
 								typicalAmount: amountKind === 'VARIABLE' ? ['50.00', '50.00', '62.50'][count] : '17.00',
 								monthlyEquivalent: amountKind === 'VARIABLE' ? [5000n, 2500n, 10000n][count] : 1700n,
 								nextExpectedDate: ['2026-12-10', '2027-01-10', '2027-02-10'][count],
@@ -278,8 +306,6 @@ describe('detectRecurringSeries', () => {
 					expect(after).toMatchObject({
 						key: original.key,
 						amountKind,
-						// A fixed price keeps 17.00 through a one-off; a variable median barely moves, and the month
-						// the 175.00 was paid in costs 175.00.
 						typicalAmount: amountKind === 'VARIABLE' ? '87.50' : '17.00',
 						monthlyEquivalent: amountKind === 'VARIABLE' ? 17500n : 1700n,
 					});
@@ -695,7 +721,6 @@ describe('detectRecurringSeries', () => {
 				nextExpectedDate: '2037-04-24',
 				transactionIds: current.map(({id}) => id),
 			});
-			// The raw partition recognizes two price parts; reconciliation must exclude the tiny extra charges.
 			expect(
 				detectRecurringSeries(
 					rows.map((row) => ({...row, merchantKey: recurringPayeeKey, recurringPayeeKey: undefined})),
@@ -959,7 +984,6 @@ describe('detectRecurringSeries', () => {
 			payment('2026-04-01', '12.00'),
 			payment('2026-05-03', '12.00'),
 			payment('2026-05-30', '12.00'),
-			// July skipped.
 			payment('2026-08-01', '12.00'),
 			payment('2026-09-02', '12.00'),
 			payment('2026-10-01', '12.00'),
@@ -1448,7 +1472,6 @@ describe('detectRecurringSeries', () => {
 		const ongoing = dates.map((date, index) => payment(date, index % 2 ? '36.00' : '15.00'));
 		const other = dates.slice(0, 4).map((date, index) => payment(date, index % 2 ? '600.00' : '300.00'));
 		const result = detectRecurringSeries([...ongoing, ...other], '2040-01-12');
-		// Without enough evidence to separate the plans, leave them unresolved rather than sum one false bill.
 		expect(
 			result.every(
 				({transactionIds}) =>
@@ -1571,7 +1594,6 @@ describe('detectRecurringSeries', () => {
 
 	it('finds no bill in varying purchases with different purposes at one shop', () => {
 		const shop = {merchantKey: 'EXPENSE:example marketplace'};
-		// Two purchases a day apart rule out one bill; the monthly-looking rest must not become one either.
 		const rows = [
 			payment('2026-04-29', '86.52', {...shop, category: 'SHOPPING'}),
 			payment('2026-06-01', '4.99', {...shop, category: 'SERVICES'}),
@@ -1771,7 +1793,6 @@ describe('detectRecurringSeries', () => {
 		expect(change(2)).toEqual({amount: '-3.50', since: '2026-05-23'});
 		expect(change(3)).toEqual({amount: '-3.50', since: '2026-05-23'});
 		expect(change(4)).toBeNull();
-		// A series no longer paid has no current price to compare.
 		expect(detectRecurringSeries([...older, newer[0]], '2026-08-01')[0]).toMatchObject({
 			status: 'ENDED',
 			priceChange: null,
@@ -1807,7 +1828,6 @@ describe('detectRecurringSeries', () => {
 			return detectRecurringSeries(history, soonAfter(history[history.length - 1].date));
 		};
 
-		// 36.00 is flagged, and the month it was paid in costs it, but the shown amount stays near the usual 5.00.
 		expect(shown(10)).toEqual([
 			expect.objectContaining({
 				amountKind: 'VARIABLE',
@@ -1817,11 +1837,9 @@ describe('detectRecurringSeries', () => {
 				flags: ['HIGHER_THAN_USUAL'],
 			}),
 		]);
-		// Paid again, it is no longer above what came before.
 		expect(shown(10, ['35.80'])).toEqual([
 			expect.objectContaining({typicalAmount: '5.00', monthlyEquivalent: 3580n, flags: []}),
 		]);
-		// A small bill doubling is under 5.00 away: a fixed price change, shown at once and never flagged.
 		const small = ['2.00', '2.40', '2.00', '2.20', '4.50'].map((amount, index) =>
 			payment(isoMonth(2026, 3 + index, 9), amount, {merchantKey: 'EXPENSE:example small bill'}),
 		);
@@ -2226,7 +2244,6 @@ describe('detectRecurringSeries', () => {
 		expect(detectRecurringSeries(rows, TODAY)).toEqual([
 			expect.objectContaining({
 				amountKind: 'VARIABLE',
-				// The median sits between the two amounts; this month costs what was paid in it.
 				typicalAmount: '30.00',
 				monthlyEquivalent: 4200n,
 				flags: [],
@@ -2365,7 +2382,6 @@ describe('detectRecurringSeries', () => {
 				transactionIds: rows.map(({id}) => id),
 				restartTransactionIds: [],
 			});
-			// The usual day lies between the 30th and the 1st, never halfway through the month.
 			expect(nextDates).toContain(series.nextExpectedDate);
 		},
 	);
@@ -2455,7 +2471,6 @@ describe('detectRecurringSeries', () => {
 			),
 		),
 	)('keeps generated boundary histories near day $day from $year with drift $drift', ({year, day, drift}) => {
-		// Starting in October crosses the year boundary and both ordinary and leap Februaries.
 		const due = (month: number) =>
 			Date.UTC(year, month, Math.min(day, new Date(Date.UTC(year, month + 1, 0)).getUTCDate()));
 		const rows = Array.from({length: 8}, (_, index) =>
@@ -2504,7 +2519,6 @@ describe('detectRecurringSeries', () => {
 			category: 'TRANSFER_OUT' as const,
 		}));
 
-		// A named person seen elsewhere as a transfer, now under a plain counterparty name.
 		const knownPerson = [payment('2025-06-03', '25.00'), payment('2026-06-02', '25.00')].map((row) => ({
 			...row,
 			merchantKey: 'EXPENSE:jo sample',
@@ -2514,7 +2528,6 @@ describe('detectRecurringSeries', () => {
 			merchantKey: 'EXPENSE:jo sample',
 			personTransfer: true,
 		};
-		// Two transfers a year apart beside one uncategorised payment to the same payee.
 		const mixed = [
 			{...payment('2025-05-10', '40.00'), category: 'TRANSFER_OUT' as const},
 			{...payment('2026-01-20', '12.00'), category: null},
@@ -2617,7 +2630,6 @@ describe('detectRecurringSeries', () => {
 	});
 
 	it('does not treat a one-word transfer name as a person', () => {
-		// Same amount, so only the payee grouping keeps them apart.
 		const transfers = monthly(28, MAY_TO_OCT, '50.00', {merchantKey: 'EXPENSE:transfer to example'});
 		const shop = monthly(12, MAY_TO_OCT, '50.00', {merchantKey: 'EXPENSE:example'});
 
@@ -2626,9 +2638,8 @@ describe('detectRecurringSeries', () => {
 		).toEqual([6, 6]);
 	});
 
-	it('keeps each bank account’s payments to one payee apart', () => {
+	it('keeps a bill’s monthly rhythm when another account pays the same payee small irregular amounts', () => {
 		const bill = monthly(23, MAY_TO_OCT, '12.00', {merchantKey: 'EXPENSE:example mobile'});
-		// Irregular top-ups to the same payee from another account.
 		const topUps = ['2026-05-01', '2026-05-09', '2026-06-14', '2026-08-02', '2026-08-05'].map((date) =>
 			payment(date, '2.50', {merchantKey: 'EXPENSE:example mobile', bankAccountId: 'account-2'}),
 		);
@@ -2642,7 +2653,6 @@ describe('detectRecurringSeries', () => {
 		const rows = [
 			...monthly(28, MAY_TO_OCT, '650.00', {merchantKey: 'EXPENSE:alex-sam example', personTransfer: true}),
 			...monthly(2, MAY_TO_OCT, '20.00', {merchantKey: 'INCOME:alex example'}),
-			// Shares the first and last word of a merchant but names no transferred-to person.
 			...monthly(5, MAY_TO_OCT, '9.99', {merchantKey: 'EXPENSE:example cloud storage'}),
 			...monthly(6, MAY_TO_OCT, '4.99', {merchantKey: 'EXPENSE:example storage'}),
 		];
@@ -2681,18 +2691,15 @@ describe('detectRecurringSeries', () => {
 			expect(detectRecurringSeries(rows, '2026-06-10')).toEqual([
 				expect.objectContaining({typicalAmount: '78.50', flags: ['HIGHER_THAN_USUAL']}),
 			]);
-			// Within the usual spread, or only just above it, is not unusual.
 			expect(
 				detectRecurringSeries(bill(['61.00', '95.00', '48.00', '80.00', '77.00', '99.00']), '2026-06-10'),
 			).toEqual([expect.objectContaining({flags: []})]);
-			// Higher pay is not a warning.
 			const income = rows.map((row) => ({
 				...row,
 				merchantKey: 'INCOME:example employer',
 				category: 'INCOME' as const,
 			}));
 			expect(detectRecurringSeries(income, '2026-06-10')).toEqual([expect.objectContaining({flags: []})]);
-			// An ended bill is not flagged.
 			expect(detectRecurringSeries(rows, '2026-09-01')).toEqual([
 				expect.objectContaining({status: 'ENDED', flags: []}),
 			]);

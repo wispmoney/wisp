@@ -1,7 +1,27 @@
-import {buildHomePace, buildSpendingPace, usualPaceMonths} from './spending-pace';
+import {calendarGrid} from './calendar';
+import {
+	type DailyCents,
+	type HomePaceInput,
+	buildHomePace,
+	buildSpendingPace,
+	comparedPaces,
+	usualPaceMonths,
+} from './spending-pace';
 
 const cents = (entries: Record<number, number>) =>
 	new Map(Object.entries(entries).map(([day, value]) => [Number(day), BigInt(value)]));
+
+const monthPace = ({
+	month,
+	spending,
+	...input
+}: Omit<HomePaceInput, 'grid' | 'start' | 'spending'> & {month: string; spending: ReadonlyMap<string, DailyCents>}) =>
+	buildHomePace({
+		...input,
+		grid: calendarGrid('month'),
+		start: `${month}-01`,
+		spending: new Map([...spending].map(([key, daily]) => [`${key}-01`, daily])),
+	});
 
 describe('spending pace', () => {
 	it('builds a zero-filled cumulative pace through the cut-off day', () => {
@@ -37,7 +57,6 @@ describe('spending pace', () => {
 		expect(pace.baseline).toHaveLength(31);
 		expect(pace.baseline[0]).toEqual({day: 1, average: '1.33', low: '0.00', high: '3.00'});
 		expect(pace.baseline[17]).toEqual({day: 18, average: '2.00', low: '1.00', high: '3.00'});
-		// Day 30: February stays at its day-28 total.
 		expect(pace.baseline[29]).toEqual({day: 30, average: '5.17', low: '2.00', high: '10.00'});
 		expect(pace.baseline[30]).toEqual({day: 31, average: '5.17', low: '2.01', high: '10.00'});
 	});
@@ -98,7 +117,6 @@ describe('usual pace', () => {
 	});
 
 	it('averages the newest six complete months, each through the same day of the month', () => {
-		// 10.00 on the 1st and 90.00 on the 20th of every month April to September; March is a seventh month back.
 		const months = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
 		const spending = new Map([
 			['2026-03', cents({1: 100_000})],
@@ -106,7 +124,7 @@ describe('usual pace', () => {
 			['2026-10', cents({2: 2500, 14: 500})],
 		]);
 
-		const pace = buildHomePace({
+		const pace = monthPace({
 			month: '2026-10',
 			asOf: '2026-10-14',
 			lastCoveredDay: '2026-10-14',
@@ -126,7 +144,7 @@ describe('usual pace', () => {
 			['2025-12', cents({10: 1000, 30: 4000})],
 			['2026-01', cents({10: 2000, 31: 5000})],
 		]);
-		const pace = buildHomePace({
+		const pace = monthPace({
 			month: '2026-02',
 			asOf: '2026-02-12',
 			lastCoveredDay: '2026-02-12',
@@ -143,7 +161,7 @@ describe('usual pace', () => {
 			['2026-10', cents({1: 700})],
 		]);
 		const pace = (from: string) =>
-			buildHomePace({
+			monthPace({
 				month: '2026-10',
 				asOf: '2026-10-05',
 				lastCoveredDay: '2026-10-05',
@@ -163,7 +181,7 @@ describe('usual pace', () => {
 			['2026-10', cents({1: 500, 15: 400, 20: 99_900})],
 		]);
 		const through = (lastCoveredDay: string | null) =>
-			buildHomePace({
+			monthPace({
 				month: '2026-10',
 				asOf: '2026-10-19',
 				lastCoveredDay,
@@ -174,9 +192,8 @@ describe('usual pace', () => {
 		expect(through('2026-10-15').daily).toHaveLength(15);
 		expect(through('2026-10-15').daily.at(-1)).toEqual({day: 15, spending: '4.00', cumulative: '9.00'});
 		expect(through('2026-10-15').uncovered).toEqual([{from: 16, to: 18}]);
-		// Today's own data may still come in.
 		expect(through('2026-10-18').uncovered).toEqual([]);
-		const gapped = buildHomePace({
+		const gapped = monthPace({
 			month: '2026-10',
 			asOf: '2026-10-19',
 			lastCoveredDay: '2026-10-15',
@@ -194,5 +211,54 @@ describe('usual pace', () => {
 			usual: expect.objectContaining({byLastCoveredDay: '0.00', month: '20.00'}),
 		});
 		expect(through(null).daily).toEqual([]);
+	});
+
+	it('paces a past week through its last day, its uncovered days ending there', () => {
+		const pace = buildHomePace({
+			grid: calendarGrid('week'),
+			start: '2026-10-05',
+			asOf: '2026-10-18',
+			lastCoveredDay: '2026-10-18',
+			coveredDays: [...covered('2026-09-01', '2026-10-08'), ...covered('2026-10-17', '2026-10-18')],
+			spending: new Map([['2026-10-05', cents({1: 500, 3: 200})]]),
+		});
+
+		expect(pace.daily).toHaveLength(7);
+		expect(pace.daily.at(-1)).toEqual({day: 7, spending: '0.00', cumulative: '7.00'});
+		expect(pace.uncovered).toEqual([{from: 5, to: 7}]);
+	});
+});
+
+describe('compared paces', () => {
+	it('adds up the month before and the month a year earlier day by day, holding a shorter one at its last total', () => {
+		const {previous, lastYear} = comparedPaces(
+			{grid: calendarGrid('month'), start: '2026-03-01', throughDay: 3},
+			{previous: '2026-02-01', lastYear: '2025-03-01'},
+			new Map([
+				['2026-02-01', cents({3: 500, 28: 700})],
+				['2025-03-01', cents({1: 100, 31: 900})],
+			]),
+		);
+
+		expect(previous).toMatchObject({start: '2026-02-01', end: '2026-02-28', byThrough: '5.00', total: '12.00'});
+		expect(previous!.daily).toHaveLength(31);
+		expect(previous!.daily.slice(1, 3)).toEqual([
+			{day: 2, cumulative: '0.00'},
+			{day: 3, cumulative: '5.00'},
+		]);
+		expect(previous!.daily.at(-1)).toEqual({day: 31, cumulative: '12.00'});
+		expect(lastYear).toMatchObject({start: '2025-03-01', end: '2025-03-31', byThrough: '1.00', total: '10.00'});
+		expect(lastYear!.daily[0]).toEqual({day: 1, cumulative: '1.00'});
+		expect(lastYear!.daily.at(-2)).toEqual({day: 30, cumulative: '1.00'});
+	});
+
+	it('compares with nothing for a period without a complete one', () => {
+		expect(
+			comparedPaces(
+				{grid: calendarGrid('week'), start: '2026-10-12', throughDay: 0},
+				{previous: null, lastYear: null},
+				new Map(),
+			),
+		).toEqual({previous: null, lastYear: null});
 	});
 });

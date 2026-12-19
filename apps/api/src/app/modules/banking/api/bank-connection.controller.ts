@@ -37,6 +37,7 @@ import {Public} from '@modules/auth/decorators/public.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {BankingSyncCooldownError} from '../errors/banking-sync-cooldown.error';
+import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
 import {AspspCatalogService} from '../services/aspsp-catalog.service';
 import {BankAccountJoinService} from '../services/bank-account-join.service';
 import {BankAccountSettingsService} from '../services/bank-account-settings.service';
@@ -66,6 +67,7 @@ export class BankConnectionController {
 	constructor(
 		private readonly aspspCatalogService: AspspCatalogService,
 		private readonly bankAccountJoinService: BankAccountJoinService,
+		private readonly bankAccountJoinUndoService: BankAccountJoinUndoService,
 		private readonly bankAccountSettingsService: BankAccountSettingsService,
 		private readonly bankAuthorizationService: BankAuthorizationService,
 		private readonly bankConnectionQueryService: BankConnectionQueryService,
@@ -118,6 +120,15 @@ export class BankConnectionController {
 		await this.bankAccountJoinService.join(account.id, dto);
 	}
 
+	@Post('join/undo/:undoId')
+	@HttpCode(204)
+	async undoJoin(
+		@CurrentAccount() account: Account,
+		@Param('undoId', new ParseUUIDPipe({version: '4'})) undoId: string,
+	): Promise<void> {
+		await this.bankAccountJoinUndoService.undo(account.id, undoId);
+	}
+
 	@Post(':connectionId/refresh')
 	@UseGuards(BankSyncGuard)
 	@HttpCode(200)
@@ -145,7 +156,6 @@ export class BankConnectionController {
 				},
 				abortController.signal,
 			);
-			// Synchronized moments ago: nothing was fetched, so there is no run to return.
 			if (!run) response.status(204);
 			return run;
 		} catch (error) {
@@ -166,7 +176,6 @@ export class BankConnectionController {
 	): Promise<BankAccount> {
 		await this.fileAccountBalanceService.setStatedBalance(account, connectionId, accountId, dto.amount);
 		const updated = await this.bankConnectionQueryService.findAccount(account, connectionId, accountId);
-		// Only a removal committing right after the balance was stored gets here.
 		if (!updated) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 		return updated;
 	}
@@ -180,7 +189,6 @@ export class BankConnectionController {
 	): Promise<BankAccount> {
 		await this.bankAccountSettingsService.update(account.id, connectionId, accountId, dto);
 		const updated = await this.bankConnectionQueryService.findAccount(account, connectionId, accountId);
-		// Only a removal committing right after the update gets here.
 		if (!updated) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 		return updated;
 	}

@@ -4,8 +4,8 @@ import {toast} from 'sonner';
 import {useStartBankConnection} from '@/features/banking/api/use-start-bank-connection';
 import type {ConnectingBank as Bank} from '@/features/banking/components/connect-bank-steps';
 import {wasToasted} from '@/utils/api';
+import {writeStorage} from '@/utils/storage';
 
-/** The bank this tab last left for, so its return can offer to try it again. */
 const CONNECTING_KEY = 'wisp-connecting-bank';
 
 export function takeConnectingBank(): Bank | null {
@@ -32,11 +32,6 @@ export const CONNECT_START_FAILED_TOAST = {
   description: 'Try again in a moment.',
 };
 
-/**
- * Hands off to a bank's own site to connect it, or to reconnect a connection whose access has ended or never
- * finished: the bank returns to Accounts with the result. `connect` rejects for its caller to report; `reconnect`
- * starts from a row with no surface of its own, so it toasts.
- */
 export function useConnectBank() {
   const {startBankConnection, isPending} = useStartBankConnection();
 
@@ -45,14 +40,11 @@ export function useConnectBank() {
       aspspName: bank.name,
       aspspCountry: bank.country,
     });
-    try {
-      sessionStorage.setItem(
-        CONNECTING_KEY,
-        JSON.stringify({name: bank.name, country: bank.country}),
-      );
-    } catch {
-      // Without storage the return still says what happened, only not at which bank.
-    }
+    writeStorage(
+      'session',
+      CONNECTING_KEY,
+      JSON.stringify({name: bank.name, country: bank.country}),
+    );
     window.location.assign(authorizationUrl);
   };
 

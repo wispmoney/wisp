@@ -17,7 +17,6 @@ async function signIn(page: Page) {
   await mockApi(page, '**/accounts/me', createAccount({id: ACCOUNT_ID}));
 }
 
-/** Hides the page as switching tabs or closing it does, which is when speed samples are sent. */
 async function hidePage(page: Page) {
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});
@@ -43,7 +42,6 @@ test('an error goes to the tracker named by the server, with route templates and
       {name: 'example_cookie', value: 'cookie-secret-value', url: 'http://localhost:5173'},
     ]);
 
-  /** Throws `message` in the page until the tracker has received it, and returns its envelopes. */
   async function throwUntilSent(message: string) {
     const envelopes = () =>
       sent.map((request) => request.postData() ?? '').filter((body) => body.includes(message));
@@ -64,7 +62,6 @@ test('an error goes to the tracker named by the server, with route templates and
   }
 
   await page.goto(ACCOUNT_PAGE);
-  // Error tracking loads after the page, so the first error shows it has started.
   const first = await throwUntilSent(`${MARKER} on the account page`);
   expect(first.event).toMatchObject({transaction: '/accounts'});
   await page
@@ -116,10 +113,9 @@ test("a signed-in page load's speed samples go to the API under the route it ope
   await page.goto(ACCOUNT_PAGE);
   await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
   await started;
-  // Input ends the browser's largest-paint tracking, so the page settles first.
+  // Browsers: input ends largest-paint tracking.
   await page.waitForLoadState('networkidle');
-  // The library settles LCP on the first trusted key or click and each metric on its own schedule, so press and hide
-  // until both samples have gone out.
+  // web-vitals: settles LCP on the first trusted key or click and each metric on its own schedule.
   const metrics = () => reports.flatMap(({samples}) => samples.map(({metric}) => metric));
   await expect
     .poll(async () => {
@@ -143,7 +139,6 @@ test('a signed-out page load sends no speed samples', async ({page}) => {
   });
 
   await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
-  // Monitoring asks for the error tracker as it starts measuring.
   const started = page.waitForRequest('**/error-tracking');
   await page.goto('/login');
   await expect(page.getByRole('textbox').first()).toBeVisible();
@@ -151,7 +146,6 @@ test('a signed-out page load sends no speed samples', async ({page}) => {
   await page.keyboard.press('Shift');
   await hidePage(page);
 
-  // The report would be sent while hiding; a later request, answered after it, proves none went out.
   await page.evaluate(() => fetch('/manifest.webmanifest'));
   expect(reports).toBe(0);
 });

@@ -120,8 +120,6 @@ for (const {email, password, authFile, landsOn} of userConfig) {
         break;
       }
     }
-    // The app saves its offline copy on a timer, so whether it lands before this capture varies.
-    // Tests start signed in with nothing saved, and save their own copy when they need one.
     const state = await page.context().storageState();
     const origins = state.origins.map((origin) => ({
       ...origin,

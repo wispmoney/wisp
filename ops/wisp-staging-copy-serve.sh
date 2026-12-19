@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# The staging feed account's only command (forced in its authorized_keys): write the newest encrypted owner-only copy
-# to stdout. Whatever command the client asks for is ignored.
-#
-#   [OUTBOX=<dir>] wisp-staging-copy-serve.sh
+# OpenSSH: a `command=` in authorized_keys runs in place of whatever command the client asks for.
 set -Eeuo pipefail
 
 OUTBOX=${OUTBOX:-/var/lib/wisp-staging-copy}

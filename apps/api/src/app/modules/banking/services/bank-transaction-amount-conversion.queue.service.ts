@@ -17,7 +17,6 @@ import {safeErrorName} from '../banking.utils';
 
 export type BankTransactionAmountConversionJobData = Record<string, never>;
 
-/** Transactions arrive through bank sync or statement import; either needs their amounts converted. */
 export function isAmountConversionEnabled(configurationService: ConfigurationService): boolean {
 	return (
 		Boolean(configurationService.get('BANKING_INTEGRATION_ENABLED')) ||
@@ -25,10 +24,9 @@ export function isAmountConversionEnabled(configurationService: ConfigurationSer
 	);
 }
 
-// Bumped when a migration clears stored amounts, so they reconvert on deploy instead of on the next tick.
+// apps/api/docs/reporting-currency.md, "Conversion jobs": a migration that clears stored amounts raises this version.
 const BACKFILL_JOB_ID = 'bank-transaction-amount-backfill-v2';
 const CONVERSION_INTERVAL_MS = 15 * 60 * 1000;
-// Daily at a quiet hour: the whole-history own-transfer recompute that backs the scoped one after each sync.
 const OWN_TRANSFER_RECOMPUTE_PATTERN = '0 3 * * *';
 
 @Injectable()
@@ -66,17 +64,14 @@ export class BankTransactionAmountConversionQueueService implements OnModuleInit
 		try {
 			await this.enqueueBackfill();
 		} catch (error) {
-			// The 15-minute conversion run picks up the same rows.
 			this.logger.warn(`FX backfill enqueue failed: ${safeErrorName(error)}`);
 		}
 	}
 
-	/** A pass still waiting under the same key covers a second request; the 15-minute run catches anything a running pass missed. */
 	async enqueueConversion(key: string): Promise<void> {
-		// Tests run without schedulers or the boot backfill and run conversion passes themselves.
 		if (this.configurationService.get('NODE_ENV') === 'test') return;
 		const jobId = `reporting-currency-${key}`;
-		// A failed pass keeps its id for a day, and the queue ignores a job added under it: clear it first.
+		// BullMQ: ignores a job added under the id of a retained failed job.
 		const previous = await this.queue.getJob(jobId);
 		if (previous && (await previous.getState()) === 'failed') await previous.remove();
 		await this.queue.add(

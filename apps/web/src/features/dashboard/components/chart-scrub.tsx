@@ -1,6 +1,5 @@
 import {useEffect, useLayoutEffect, useRef} from 'react';
 
-/** Reports the point the readout would show, and null once none is: on change, and when the readout goes. */
 export function Scrub({
   index,
   onScrub,

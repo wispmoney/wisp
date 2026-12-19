@@ -63,6 +63,8 @@ import {
 	OTHER_EXAMPLE_IBAN,
 	camt053,
 	createZip,
+	exampleAccountsStatement,
+	exampleNlIban,
 } from '../../fixtures/statement-file.fixture';
 import {
 	OPERATOR_ALERT_E2E_EMAIL,
@@ -84,30 +86,22 @@ const ARCHIVE = readFileSync(join(FIXTURES, 'camt053-synthetic.zip'));
 const STATEMENT_FILES = ['020326', '030326', '040326'].map((day) =>
 	readFileSync(join(FIXTURES, `0417164300_99999999_${day}000000.xml`)),
 );
-// The same account and days as the CAMT.053 files plus 5 March, in each of ABN AMRO's other export formats.
 const CAMT_FILES = [...STATEMENT_FILES, readFileSync(join(FIXTURES, '0417164300_99999999_050326000000.xml'))];
 const MT940_FILE = readFileSync(join(FIXTURES, 'MT940260305120000.STA'));
 const TXT_FILE = readFileSync(join(FIXTURES, 'TXT260305120000.TAB'));
-// One Revolut export with EUR and RON rows, as CSV and as a workbook.
 const REVOLUT_CSV = readFileSync(join(FIXTURES, 'account-statement_2026-03-01_2026-03-05_en-gb_a0b1c2.csv'));
 const REVOLUT_XLSX = readFileSync(join(FIXTURES, 'account-statement_2026-03-01_2026-03-05_en-gb_a0b1c2.xlsx'));
-// A Rabobank CSV export of two accounts that states balances, and an OFX statement that states none per row.
 const RABOBANK_CSV = readFileSync(join(FIXTURES, 'rabobank-synthetic.csv'));
 const OFX_FILE = readFileSync(join(FIXTURES, 'ofx-sgml-synthetic.ofx'));
 const ING_CSV = readFileSync(join(FIXTURES, 'ing-synthetic.csv'));
-// One account's 10 rows in CAMT.053 and in an MT940 export that numbers the same payments in another scheme.
 const CROSS_NUMBERING_CAMT = readFileSync(join(FIXTURES, 'cross-numbering-camt-synthetic.xml'));
 const CROSS_NUMBERING_MT940 = readFileSync(join(FIXTURES, 'cross-numbering-mt940-synthetic.sta'));
-// References that name no payment, on EXAMPLE_IBAN: CAMT.053 `NONREF`, and an MT940 whose bank reference is a
-// transaction-type code, repeated within the file and reused for April's rent.
 const NONREF_CAMT = readFileSync(join(FIXTURES, 'nonref-camt-synthetic.xml'));
 const TYPE_CODE_MT940 = readFileSync(join(FIXTURES, 'type-code-reference-mt940-synthetic.sta'));
-// Statements naming their account by bank code and account number, no IBAN: an OFX of 25 October rows and one of 6
-// other rows (BANKID 20041, BRANCHID 01005, ACCTID 0500013M026), and an MT940 of BLZ 37040044, Konto 0532013000.
 const BANK_CODE_OFX = readFileSync(join(FIXTURES, 'bank-code-account-ofx-synthetic.ofx'));
 const BANK_CODE_OTHER_ROWS_OFX = readFileSync(join(FIXTURES, 'bank-code-account-other-rows-ofx-synthetic.ofx'));
 const BLZ_MT940 = readFileSync(join(FIXTURES, 'blz-account-mt940-synthetic.sta'));
-// Enable Banking's identification hash of EXAMPLE_IBAN in EUR, in the shape it uses for IBAN accounts.
+// Enable Banking: hashes an IBAN account's identification in this shape.
 const EXAMPLE_IBAN_HASH = [
 	Buffer.from(
 		JSON.stringify([
@@ -135,30 +129,34 @@ const OTHER_STATEMENT = Buffer.from(
 		},
 	]),
 );
-// The archive's 7 rows in booking order; its statements list them newest first.
-// [booking date, value date, amount, bank reference, balance after]
+const archiveRow = (
+	bookingDate: string,
+	valueDate: string,
+	amount: string,
+	entryReference: string,
+	balanceAfterAmount: string,
+) => ({bookingDate, valueDate, amount, entryReference, balanceAfterAmount});
+// ABN AMRO: its statements list rows newest first.
 const ARCHIVE_ROWS = [
-	['2026-03-02', '2026-03-01', '-12.50000000', '6061000000000001', '987.50000000'],
-	['2026-03-02', '2026-03-02', '-850.00000000', '6061000000000002', '137.50000000'],
-	['2026-03-02', '2026-03-02', '2500.00000000', '6061000000000003', '2637.50000000'],
-	['2026-03-04', '2026-03-03', '-12.50000000', '6063000000000001', '2625.00000000'],
-	['2026-03-04', '2026-03-03', '-12.50000000', '6063000000000002', '2612.50000000'],
-	['2026-03-04', '2026-03-04', '-39.99000000', '6063000000000003', '2572.51000000'],
-	['2026-03-04', '2026-03-04', '-1.95000000', '6063000000000004', '2570.56000000'],
+	archiveRow('2026-03-02', '2026-03-01', '-12.50000000', '6061000000000001', '987.50000000'),
+	archiveRow('2026-03-02', '2026-03-02', '-850.00000000', '6061000000000002', '137.50000000'),
+	archiveRow('2026-03-02', '2026-03-02', '2500.00000000', '6061000000000003', '2637.50000000'),
+	archiveRow('2026-03-04', '2026-03-03', '-12.50000000', '6063000000000001', '2625.00000000'),
+	archiveRow('2026-03-04', '2026-03-03', '-12.50000000', '6063000000000002', '2612.50000000'),
+	archiveRow('2026-03-04', '2026-03-04', '-39.99000000', '6063000000000003', '2572.51000000'),
+	archiveRow('2026-03-04', '2026-03-04', '-1.95000000', '6063000000000004', '2570.56000000'),
 ];
-// Two days of rows on the archive's account, as MT940 lists them: oldest first, and so do their balances.
-// [booking date, amount]
-const OLDEST_FIRST_ROWS = [
+type Mt940Row = readonly [bookingDate: string, amount: string];
+// MT940: lists rows oldest first, and their balances too.
+const OLDEST_FIRST_ROWS: readonly Mt940Row[] = [
 	['2026-03-02', '-10.00'],
 	['2026-03-02', '-20.00'],
 	['2026-03-02', '30.00'],
 	['2026-03-04', '-40.00'],
 	['2026-03-04', '-50.00'],
-] as const;
+];
 
-function mt940OfArchiveAccount(
-	statements: ReadonlyArray<ReadonlyArray<readonly [day: string, amount: string]>>,
-): Buffer {
+function mt940OfArchiveAccount(statements: ReadonlyArray<readonly Mt940Row[]>): Buffer {
 	let cents = 100_000;
 	const money = (value: number) =>
 		`${Math.abs(value / 100)
@@ -189,7 +187,10 @@ function mt940OfArchiveAccount(
 	});
 	return Buffer.from([...lines, ''].join('\r\n'));
 }
-const MARCH_ROWS = [...ARCHIVE_ROWS, ['2026-03-05', '2026-03-05', '-24.95000000', '6064000000000001', '2545.61000000']];
+const MARCH_ROWS = [
+	...ARCHIVE_ROWS,
+	archiveRow('2026-03-05', '2026-03-05', '-24.95000000', '6064000000000001', '2545.61000000'),
+];
 const REVOLUT_HEADER = 'Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance';
 
 type RevolutRow = readonly [day: string, amount: string, currency: string];
@@ -204,14 +205,12 @@ function revolutStatement(rows: readonly RevolutRow[]): Buffer {
 	return Buffer.from([REVOLUT_HEADER, ...lines, ''].join('\r\n'));
 }
 
-// What a synced Revolut EUR account holds in the guard tests: rows from 1 to 10 March.
 const SYNCED_REVOLUT_ROWS = [
 	['2026-03-01', '-40.00'],
 	['2026-03-04', '-41.00'],
 	['2026-03-07', '-42.00'],
 	['2026-03-10', '-43.00'],
 ] as const;
-// Five EUR rows within those dates, none of them stored there.
 const UNSTORED_EUR_ROWS = [
 	['2026-03-02', '-3.10', 'EUR'],
 	['2026-03-03', '-3.20', 'EUR'],
@@ -259,7 +258,6 @@ describe('Bank imports', () => {
 	async function createOwner(): Promise<{owner: Account; agent: TestAgent; cookie: string}> {
 		const fresh = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		await accounts.update({id: fresh.id}, {baseCurrency: 'EUR'});
-		// A session of its own for requests sent byte by byte, outside the agent.
 		const login = await request(httpServer)
 			.post('/auth/login')
 			.set('Origin', ORIGIN)
@@ -271,10 +269,7 @@ describe('Bank imports', () => {
 
 	type RawReply = {status: number; body: Record<string, unknown> | null};
 
-	/**
-	 * A drop sent over a socket of its own: its headers and the first part's header go out at once, the files only on
-	 * `finish`. Without `declareLength` the body is sent chunked, with no Content-Length to check.
-	 */
+	/** Node.js: sends a body without a Content-Length chunked. */
 	async function openUpload(cookie: string, files: Buffer[], {declareLength = true} = {}) {
 		await listen();
 		const boundary = 'example-e2e-boundary';
@@ -315,7 +310,6 @@ describe('Bank imports', () => {
 		return {
 			reply,
 			finish: () => {
-				// Written in parts, so a body that grows too large is refused while it streams.
 				for (let offset = 0; offset < rest.length; offset += 1024 * 1024)
 					upload.write(rest.subarray(offset, offset + 1024 * 1024));
 				upload.end();
@@ -345,7 +339,6 @@ describe('Bank imports', () => {
 		};
 	}
 
-	/** Checked after everything already queued has run. */
 	const hasSettled = (promise: Promise<unknown>) =>
 		Promise.race([
 			promise.then(
@@ -355,7 +348,6 @@ describe('Bank imports', () => {
 			new Promise<boolean>((resolve) => setImmediate(() => resolve(false))),
 		]);
 
-	/** `bankId`: the bank the owner picked, sent ahead of the files. */
 	function drop(agent: TestAgent, files: Buffer[], {bankId}: {bankId?: string} = {}) {
 		const upload = agent.post('/bank-imports').set('Origin', ORIGIN);
 		if (bankId !== undefined) upload.field('bankId', bankId);
@@ -391,7 +383,7 @@ describe('Bank imports', () => {
 		await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
 	});
 
-	/** Until the test ends, so overlapping requests share one listener. */
+	/** supertest: starts a server per request on an app that isn't listening, so overlapping requests need one listener. */
 	async function listen() {
 		if (!httpServer.listening) await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
 	}
@@ -408,7 +400,6 @@ describe('Bank imports', () => {
 		};
 	}
 
-	/** Pauses the next call of `method` on `target` until `release`, then runs it. */
 	function pauseNext<T extends object, K extends keyof T & string>(target: T, method: K) {
 		const original = (target[method] as (...args: unknown[]) => Promise<unknown>).bind(target);
 		let reachedCall!: () => void;
@@ -425,7 +416,6 @@ describe('Bank imports', () => {
 		return {reached, release, restore: () => spy.mockRestore()};
 	}
 
-	/** Pauses the next imported-files balance recompute, inside its caller's transaction, until `release`. */
 	function pauseNextRecompute() {
 		return pauseNext(app.get(FileAccountBalanceService), 'recompute');
 	}
@@ -466,7 +456,6 @@ describe('Bank imports', () => {
 		return Buffer.from(camt053([{otherId: '001234', servicerBic, ...balances, entries}]));
 	}
 
-	/** How many bank account rows the database hands back while `work` runs. */
 	async function countAccountReads<T>(work: () => Promise<T>): Promise<{reply: T; reads: number}> {
 		let reads = 0;
 		const subscriber: EntitySubscriberInterface<BankAccount> = {
@@ -481,14 +470,6 @@ describe('Bank imports', () => {
 		} finally {
 			dataSource.subscribers.splice(dataSource.subscribers.indexOf(subscriber), 1);
 		}
-	}
-
-	/** A Dutch example IBAN of ABN AMRO's bank code with valid check digits, one per `number`. */
-	function exampleNlIban(number: number): string {
-		const bban = `ABNA${String(number).padStart(10, '0')}`;
-		const digits = `${bban}NL00`.replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
-		const check = 98 - Number(BigInt(digits) % 97n);
-		return `NL${String(check).padStart(2, '0')}${bban}`;
 	}
 
 	function debit(amount: string, bookingDate: string, info: string): CamtEntry {
@@ -555,7 +536,6 @@ describe('Bank imports', () => {
 		const conversion = jest.spyOn(app.get(BankTransactionAmountConversionQueueService), 'enqueueConversion');
 
 		const first = await drop(agent, [ARCHIVE]).expect(201);
-		// The rows it added are converted right away, not at the next scheduled run.
 		expect(conversion).toHaveBeenCalledWith(`${owner.id}-rows`);
 		conversion.mockRestore();
 
@@ -578,7 +558,6 @@ describe('Bank imports', () => {
 			name: 'NL91 ABNA 0417 1643 00',
 			currency: 'EUR',
 			isActive: true,
-			// The archive's last closing balance.
 			currentBalanceAmount: '2570.56000000',
 		});
 		expect(first.body).toEqual({
@@ -614,17 +593,16 @@ describe('Bank imports', () => {
 
 		const rows = await ownerRows(owner);
 		expect(
-			rows.map(({bookingDate, valueDate, amount, entryReference, balanceAfterAmount}) => [
+			rows.map(({bookingDate, valueDate, amount, entryReference, balanceAfterAmount}) => ({
 				bookingDate,
 				valueDate,
 				amount,
 				entryReference,
 				balanceAfterAmount,
-			]),
+			})),
 		).toEqual(ARCHIVE_ROWS);
 		expect(rows.every((row) => row.importId === first.body.id && row.bankAccountId === account.id)).toBe(true);
-		// The statements list each day's rows newest first, and the transaction list shows them in that order.
-		const newestFirst = ARCHIVE_ROWS.map(([, , , reference]) => reference).reverse();
+		const newestFirst = ARCHIVE_ROWS.map(({entryReference}) => entryReference).reverse();
 		expect(await listed(agent, 'entryReference')).toEqual(newestFirst);
 		expect(rows[2]).toMatchObject({
 			creditDebitIndicator: 'CRDT',
@@ -636,7 +614,6 @@ describe('Bank imports', () => {
 			balanceAfterCurrency: 'EUR',
 			bankTransactionCode: 'RCDT',
 			bankTransactionSubCode: 'ESCT',
-			// Same-currency amounts count in totals straight away.
 			amountInBaseCurrency: '2500.00',
 			baseAmountMethod: 'SAME',
 		});
@@ -668,8 +645,6 @@ describe('Bank imports', () => {
 		const history = await agent.get('/bank-imports').expect(200);
 		expect((history.body as BankImportList).imports.map(({id}) => id)).toEqual([unzipped.body.id, again.body.id]);
 
-		// MT940 lists rows oldest first, yet the list shows each day's newest row first: the statement's dates tell
-		// its order, and within statements of one day each, its running balances do.
 		await agent.delete(`/bank-imports/${unzipped.body.id}`).set('Origin', ORIGIN).expect(204);
 		const newestFirstAmounts = OLDEST_FIRST_ROWS.map(([, amount]) => `${amount}000000`).reverse();
 		for (const statements of [[OLDEST_FIRST_ROWS], [OLDEST_FIRST_ROWS.slice(0, 3), OLDEST_FIRST_ROWS.slice(3)]]) {
@@ -705,7 +680,6 @@ describe('Bank imports', () => {
 		const archiveAccount = touched.find(({created}) => !created)!;
 		const otherAccount = touched.find(({created}) => created)!;
 		expect(archiveAccount.id).toBe(archive.body.accounts[0].id);
-		// Before the undo, the import list says which accounts it would leave empty and remove: the one it created.
 		const listedImports = ((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
 		expect(listedImports.find(({id}) => id === overlapping.body.id)!.accounts).toEqual(
 			expect.arrayContaining([
@@ -721,13 +695,12 @@ describe('Bank imports', () => {
 
 		const rows = await ownerRows(owner);
 		expect(rows.map(({entryReference}) => entryReference)).toEqual(
-			ARCHIVE_ROWS.map(([, , , reference]) => reference),
+			ARCHIVE_ROWS.map(({entryReference}) => entryReference),
 		);
 		expect(rows.every(({importId}) => importId === archive.body.id)).toBe(true);
 		expect(await bankAccounts.findOneBy({id: otherAccount.id})).toBeNull();
 		expect(await bankAccounts.findOneBy({id: archiveAccount.id})).not.toBeNull();
 		expect(await imports.findOneBy({id: overlapping.body.id})).toBeNull();
-		// Now the account's only import: undoing it would remove the account too.
 		const [left] = ((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
 		expect(left.accounts).toEqual([expect.objectContaining({id: archiveAccount.id, removedWithImport: true})]);
 
@@ -752,7 +725,6 @@ describe('Bank imports', () => {
 			balanceSource: 'file',
 			latestBalances: [],
 		});
-		// Each day ends on the balance after its last row; the history starts on the first booking day.
 		const archiveDays = await marchBalances(agent);
 		expect(archiveDays.slice(0, 4)).toEqual([
 			['2026-03-02', '2637.50'],
@@ -795,11 +767,11 @@ describe('Bank imports', () => {
 		const {owner, agent} = await createOwner();
 		const other = await createOwner();
 		const sameBookings = statement(
-			ARCHIVE_ROWS.map(([bookingDate, valueDate, amount, reference]) => ({
+			ARCHIVE_ROWS.map(({bookingDate, valueDate, amount, entryReference}) => ({
 				amount: amount.slice(0, -6),
 				bookingDate,
 				valueDate,
-				reference,
+				reference: entryReference,
 			})),
 		);
 
@@ -856,7 +828,6 @@ describe('Bank imports', () => {
 		const accountId = (first.body as BankImportSummary).accounts[0].id;
 		const connectionId = (await fileConnection(owner))!.id;
 		await setBalance(agent, connectionId, accountId, '100.00').expect(200);
-		// As if the owner had entered it on 10 March.
 		await bankAccounts.update({id: accountId}, {statedBalanceDate: '2026-03-10'});
 
 		await drop(agent, [statement([{amount: '-2.00', bookingDate: '2026-03-05', reference: 'R-2'}])]).expect(201);
@@ -871,7 +842,6 @@ describe('Bank imports', () => {
 			statement([
 				{amount: '-20.00', bookingDate: '2026-03-12', reference: 'R-3'},
 				{amount: '5.00', bookingDate: '2026-03-15', reference: 'R-4'},
-				// No booking date: it counts on its value date.
 				{amount: '-11.00', bookingDate: null, valueDate: '2026-03-14'},
 				{amount: '-11.00', bookingDate: '2026-03-16'},
 			]),
@@ -891,7 +861,6 @@ describe('Bank imports', () => {
 			balanceSourceDate: '2026-03-10',
 		});
 
-		// Two rows of the same amount lie within three days of this one: the owner decides.
 		const doubtful = await drop(agent, [statement([{amount: '-11.00', bookingDate: '2026-03-15'}])]).expect(201);
 		expect(doubtful.body).toMatchObject({rowsAdded: 0, rowsDoubtful: 1});
 		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '63.00000000'});
@@ -903,8 +872,6 @@ describe('Bank imports', () => {
 			.expect(200);
 		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '52.00000000'});
 
-		// A statement dated before the entered balance leaves it: 52.00, less the 10.00 booked on 8 March, which is
-		// before the day it was entered.
 		await drop(agent, [
 			statement([{amount: '-10.00', bookingDate: '2026-03-08', reference: 'R-5'}], {
 				opening: '1000.00',
@@ -917,7 +884,6 @@ describe('Bank imports', () => {
 			balanceSourceDate: '2026-03-10',
 		});
 
-		// One dated after it wins: 900.00 after 17 March, plus nothing booked since.
 		await drop(agent, [
 			statement([{amount: '-30.00', bookingDate: '2026-03-17', reference: 'R-6'}], {
 				opening: '930.00',
@@ -936,7 +902,6 @@ describe('Bank imports', () => {
 			balanceSourceDate: '2026-03-17',
 		});
 
-		// Entering a balance again, today, takes over from the statement.
 		await setBalance(agent, connectionId, accountId, '75.00').expect(200);
 		expect(await accountReply(agent, accountId)).toMatchObject({
 			currentBalanceAmount: '75.00000000',
@@ -947,7 +912,6 @@ describe('Bank imports', () => {
 
 	it("takes the closing balance a statement of any bank states when its rows' order is unknown, until its import is removed", async () => {
 		const {agent} = await createOwner();
-		// Two entries of a bank whose entry order Wisp does not know: no row gets a balance after.
 		const stated = statement(
 			[
 				{amount: '-10.00', bookingDate: '2026-10-05', reference: 'R1'},
@@ -974,7 +938,6 @@ describe('Bank imports', () => {
 		});
 		expect(await accountReply(agent, accountId)).toMatchObject({balanceSource: 'file'});
 
-		// Rows booked after it move it; a file that states no balance leaves it the newest.
 		const later = await drop(agent, [
 			statement([{amount: '-5.00', bookingDate: '2026-10-08', reference: 'R3'}], {servicerBic: 'EXAMPLEXX'}),
 		]).expect(201);
@@ -1034,7 +997,6 @@ describe('Bank imports', () => {
 		expect((await ownerRows(owner)).map(rowContent)).toEqual((await ownerRows(oneByOne.owner)).map(rowContent));
 		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '55.00000000'});
 
-		// The next statement opens at 50.00 where the one before closed at 55.00: 5.00 went out that no file holds.
 		const ninth = statement(
 			[{amount: '-10.00', bookingDate: '2026-10-09', reference: 'R4'}],
 			balances('50.00', '40.00', '2026-10-09', '2026-10-09'),
@@ -1047,7 +1009,6 @@ describe('Bank imports', () => {
 		const history = (await agent.get('/bank-imports').expect(200)).body as BankImportList;
 		expect(history.imports.map(({statementGaps}) => statementGaps)).toEqual([[gap], []]);
 
-		// On a synced account only the days bank sync does not cover are named, and nothing when it covers them all.
 		const intoSynced = async (syncCoveredFrom: string) => {
 			const synced = await createOwner();
 			const connection = await fixtures.createConnection(synced.owner, {
@@ -1080,7 +1041,6 @@ describe('Bank imports', () => {
 			),
 		]).expect(201);
 		const fileAccountId = (first.body as BankImportSummary).accounts[0].id;
-		// The record of this drop hangs on the synced connection; its rows for the imported-files account are doubtful.
 		const mixed = await drop(agent, [
 			Buffer.from(
 				camt053([
@@ -1102,13 +1062,11 @@ describe('Bank imports', () => {
 				.send({decision: 'new'})
 				.then((reply) => reply);
 
-		// The save pauses after storing its balance, before its transaction commits.
 		const {reached: saveReached, release, restore} = pauseNextRecompute();
 		try {
 			const save = setBalance(agent, fileConnectionId, fileAccountId, '50.00').then((reply) => reply);
 			await saveReached;
 			const resolution = resolve(row.id);
-			// The resolution then waits on a lock the save holds.
 			await waitFor(
 				() => lockWaits(dataSource),
 				(waiting) => waiting > 0,
@@ -1121,10 +1079,8 @@ describe('Bank imports', () => {
 			release();
 			restore();
 		}
-		// Today's entered balance, with every row booked on or before today already in it.
 		expect(await balanceFields(fileAccountId)).toMatchObject({currentBalanceAmount: '50.00000000'});
 
-		// Another drop into both accounts pauses once it holds the imported-files connection.
 		const importer = app.get(BankImportService) as unknown as {
 			resolveTargets: (...args: unknown[]) => Promise<unknown>;
 		};
@@ -1151,7 +1107,6 @@ describe('Bank imports', () => {
 			await importHolds;
 			const leasesAsked = leases.mock.calls.length;
 			const resolution = resolve(otherRow.id);
-			// The resolution waits for the drop: for its sync lock, or (out of order) for the connection it holds.
 			await waitFor(
 				async () => ({locks: await lockWaits(dataSource), leases: leases.mock.calls.length}),
 				({locks, leases: asked}) => locks > 0 || asked > leasesAsked,
@@ -1169,11 +1124,6 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: fileAccountId})).toBe(5);
 	});
 
-	/**
-	 * An imported-files account with a row a sync removed, listed on a drop recorded under a synced connection: the
-	 * state a sync of the account while it was synced again, then a removal of that bank keeping it, leaves. Its days
-	 * are ten days before today.
-	 */
 	async function keptAccountWithRemovedRow() {
 		await listen();
 		const {owner, agent} = await createOwner();
@@ -1191,7 +1141,6 @@ describe('Bank imports', () => {
 			),
 		]).expect(201);
 		const fileAccountId = (first.body as BankImportSummary).accounts[0].id;
-		// The record of this drop hangs on the synced connection; its row for the imported-files account is doubtful.
 		const mixed = await drop(agent, [
 			Buffer.from(
 				camt053([
@@ -1238,7 +1187,6 @@ describe('Bank imports', () => {
 			const save = setBalance(agent, fileConnectionId, fileAccountId, '60.00').then((reply) => reply);
 			await saveReached;
 			const addedBack = addBack();
-			// The add waits on a lock the save holds, then recomputes the balance over the saved one.
 			await waitFor(
 				() => lockWaits(dataSource),
 				(waiting) => waiting > 0,
@@ -1265,7 +1213,6 @@ describe('Bank imports', () => {
 			expect(busy.status).toBe(409);
 			expect(busy.body).toMatchObject({code: 'account_busy'});
 
-			// The record still hangs on the syncing connection, which no account of the add is on now.
 			const otherBank = await fixtures.createConnection(owner, {
 				aspspName: 'Example Bank',
 				nextSyncAt: new Date('2030-01-01T00:00:00.000Z'),
@@ -1282,10 +1229,6 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: fileAccountId})).toBe(2);
 	});
 
-	/**
-	 * Moves the account to the connection, as an authorization taking it back to its bank does, when the next write
-	 * asks for a sync lease: after the write read the account, before it holds its locks.
-	 */
 	function takeBackOnNextLease(bankAccountId: string, connectionId: string) {
 		const leaseService = app.get(BankingConnectionLockService);
 		const acquire = leaseService.acquire.bind(leaseService);
@@ -1367,7 +1310,6 @@ describe('Bank imports', () => {
 		const {owner, agent} = await createOwner();
 		await drop(agent, [ARCHIVE]).expect(201);
 		const connection = (await fileConnection(owner))!;
-		// Give both connections every state that makes a bank connection due and alertable.
 		const due = {
 			nextSyncAt: new Date(Date.now() - 60_000),
 			consentValidUntil: new Date(Date.now() + 60 * 60 * 1000),
@@ -1411,7 +1353,6 @@ describe('Bank imports', () => {
 		const connection = (await fileConnection(owner))!;
 		const rows = await ownerRows(owner);
 
-		// Imported files have nowhere else to be kept, so removing them always needs the DELETE confirmation.
 		await agent.delete(`/bank-connections/${connection.id}`).send({keepAccounts: true}).expect(400);
 		expect(await ownerRows(owner)).toEqual(rows);
 		await agent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(204);
@@ -1425,7 +1366,6 @@ describe('Bank imports', () => {
 		const {owner, agent} = await createOwner();
 		const archive = await drop(agent, [ARCHIVE]).expect(201);
 		const removedAlone = await drop(agent, [OTHER_STATEMENT]).expect(201);
-		// One drop into both accounts: it stays for the account that is kept.
 		const shared = await drop(agent, [
 			Buffer.from(
 				camt053([
@@ -1442,7 +1382,6 @@ describe('Bank imports', () => {
 							},
 						],
 					},
-					// Two statements of the removed account with a gap between them.
 					{
 						...ofOtherAccount([{amount: '-4.00', bookingDate: '2026-03-07'}]),
 						sequence: '2',
@@ -1471,13 +1410,11 @@ describe('Bank imports', () => {
 		const keptBefore = await keptRows();
 		expect(keptBefore).toHaveLength(ARCHIVE_ROWS.length + 1);
 		expect(await transactions.countBy({bankAccountId: removedId})).toBe(4);
-		// Another owner's imported-files account, which the owner cannot remove.
 		const otherOwner = await createOwner();
 		const othersImport = await drop(otherOwner.agent, [OTHER_STATEMENT]).expect(201);
 		const othersAccountId: string = othersImport.body.accounts[0].id;
 		const othersConnection = (await fileConnection(otherOwner.owner))!;
 		const othersRows = await transactions.findBy({bankAccountId: othersAccountId});
-		// Two open questions about the removed account's rows on the shared import, and the kept account's own one.
 		const question = (bankAccountId: string, amount: string) =>
 			doubtfulRows.create({
 				importId: shared.body.id,
@@ -1522,7 +1459,6 @@ describe('Bank imports', () => {
 		expect(await bankAccounts.findOneBy({id: removedId})).toBeNull();
 		expect(await transactions.countBy({bankAccountId: removedId})).toBe(0);
 		expect(await imports.findOneBy({id: removedAlone.body.id})).toBeNull();
-		// The shared import keeps only the kept account, and only its open question.
 		expect(await imports.findOneByOrFail({id: shared.body.id})).toMatchObject({
 			bankAccountIds: [keptId],
 			createdBankAccountIds: [],
@@ -1552,7 +1488,6 @@ describe('Bank imports', () => {
 		{name: 'its identification hash', values: {identificationHash: EXAMPLE_IBAN_HASH}},
 	])('imports into the account bank sync holds, recognized by $name', async ({values}) => {
 		const {owner, agent} = await createOwner();
-		// An imported-files account with the same IBAN loses to the synced one.
 		await drop(agent, [STATEMENT_FILES[0]]).expect(201);
 		const fileAccount = await bankAccounts.findOneByOrFail({
 			bankConnection: {accountId: owner.id, provider: 'file'},
@@ -1574,14 +1509,53 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: fileAccount.id})).toBe(3);
 	});
 
+	it('imports up to 100 imported accounts, refuses a drop that would make more with nothing written, and takes one again once removing an account makes room', async () => {
+		const {owner, agent} = await createOwner();
+		const upTo = (count: number) => exampleAccountsStatement(Array.from({length: count}, (_, index) => index + 1));
+		await drop(agent, [upTo(99)]).expect(201);
+		const connection = (await fileConnection(owner))!;
+		const held = () => bankAccounts.countBy({bankConnection: {id: connection.id}});
+
+		expect((await drop(agent, [exampleAccountsStatement([1, 100, 101])]).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'account_limit_reached',
+			message:
+				"Couldn't add more than 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+			file: null,
+		});
+		expect(await held()).toBe(99);
+		expect(await imports.countBy({accountId: owner.id})).toBe(1);
+
+		await drop(agent, [upTo(100)]).expect(201);
+		expect(await held()).toBe(100);
+		const oneMore = exampleAccountsStatement([1, 101]);
+		await drop(agent, [oneMore]).expect(409);
+
+		const pastLimit = await fixtures.createBankAccount(connection, {iban: exampleNlIban(102)});
+		const again = await drop(agent, [upTo(100)]).expect(201);
+		expect(again.body).toMatchObject({rowsAdded: 0, rowsAlreadyPresent: 100});
+
+		const unused = await bankAccounts.findOneByOrFail({
+			bankConnection: {id: connection.id},
+			iban: exampleNlIban(50),
+		});
+		for (const removed of [pastLimit, unused])
+			await agent
+				.delete(`/bank-connections/${connection.id}/accounts/${removed.id}`)
+				.set('Origin', ORIGIN)
+				.send({confirmation: 'DELETE'})
+				.expect(204);
+		await drop(agent, [oneMore]).expect(201);
+		expect(await held()).toBe(100);
+	});
+
 	it('imports a statement named by a bank code and account number into the synced account whose IBAN holds them, once its rows confirm it', async () => {
 		const {owner, agent} = await createOwner();
-		// A published example IBAN: bank 20041, branch 01005, account 0500013M026, key 06.
+		// IBAN: FR1420041010050500013M02606 is a published example: bank 20041, branch 01005, account 0500013M026, key 06.
 		const frConnection = await fixtures.createConnection(owner, {aspspName: 'Example Bank FR'});
 		const frAccount = await fixtures.createBankAccount(frConnection, {iban: 'FR1420041010050500013M02606'});
 		const deConnection = await fixtures.createConnection(owner, {aspspName: 'Example Bank DE'});
 		const deAccount = await fixtures.createBankAccount(deConnection, {iban: OTHER_EXAMPLE_IBAN});
-		// 25 October payments as bank sync stores them, numbered in sync's own scheme.
 		const october = Array.from({length: 25}, (_, day) => ({
 			day: `2026-10-${String(day + 1).padStart(2, '0')}`,
 			amount: `-${day + 1}.00`,
@@ -1600,7 +1574,6 @@ describe('Bank imports', () => {
 			{bookingDate: '2026-10-05', valueDate: '2026-10-05', amount: '-10.00', creditDebitIndicator: 'DBIT'},
 		]);
 
-		// The OFX statement's own numbering never meets sync's, so its rows match by date.
 		const imported = await drop(agent, [BANK_CODE_OFX]).expect(201);
 
 		expect(imported.body).toMatchObject({
@@ -1615,7 +1588,6 @@ describe('Bank imports', () => {
 		} satisfies Partial<BankImportSummary>);
 		expect(await fileConnection(owner)).toBeNull();
 
-		// An MT940 statement naming its account by BLZ and Kontonummer goes to the account of that IBAN.
 		expect((await drop(agent, [BLZ_MT940]).expect(201)).body).toMatchObject({
 			format: 'mt940',
 			rowsAdded: 1,
@@ -1624,7 +1596,6 @@ describe('Bank imports', () => {
 		});
 		expect(await fileConnection(owner)).toBeNull();
 
-		// Rows the account does not hold within its dates: the owner is asked, and `new` keeps them apart.
 		const refused = await drop(agent, [BANK_CODE_OTHER_ROWS_OFX]).expect(409);
 		expect(refused.body).toMatchObject({
 			code: 'target_account_unconfirmed',
@@ -1681,7 +1652,6 @@ describe('Bank imports', () => {
 			]).expect(201);
 			const [account] = (first.body as BankImportSummary).accounts;
 
-			// The Revolut statement, routed to the account by the owner, names its bank; the other states a BIC.
 			const together = await drop(agent, [
 				revolutStatement([[namedDay, '-7.00', 'EUR']]),
 				localAccountStatement('EXMPDEFF', [debit('2.00', '2026-10-20', 'Example Shop')]),
@@ -1734,7 +1704,7 @@ describe('Bank imports', () => {
 			format: 'camt053',
 			rowsAdded: 8,
 		});
-		// TXT books each row on its value date, MT940 on its statement's date.
+		// apps/api/docs/file-import-formats.md, "Statement file formats": an ABN AMRO MT940 entry without an entry date is booked on the statement's date.
 		for (const [file, format, dateFrom] of [
 			[TXT_FILE, 'abnAmroTxt', '2026-03-01'],
 			[MT940_FILE, 'mt940', '2026-03-02'],
@@ -1770,18 +1740,12 @@ describe('Bank imports', () => {
 			rowsAlreadyPresent: 16,
 			rowsDoubtful: 0,
 		});
-		// CAMT.053 is matched first whatever the drop order, so the rows stored are its own, with bank references.
 		expect((await ownerRows(allAtOnce.owner)).map(rowContent)).toEqual(camtRows.map(rowContent));
-		// The account records the bank the strongest evidence names, whatever the statements' order: ABN AMRO's TXT
-		// format names its bank, which outranks the BIC the CAMT.053 and MT940 statements state. An account keeps the
-		// bank it recorded first.
 		const recordedBank = async (summary: {accounts: Array<{id: string}>}) =>
 			(await bankAccounts.findOneByOrFail({id: summary.accounts[0].id})).bankIdentity;
 		expect(await recordedBank(mixed.body as BankImportSummary)).toBe('name:abn amro');
 		expect(await recordedBank(camtAfter.body as BankImportSummary)).toBe('name:abn amro');
 
-		// A second format that numbers the same payments in another scheme adds and asks nothing on an account its
-		// IBAN names. Each row records the numbering it came in, and removing that format's import deletes nothing.
 		const otherNumbering = await createOwner();
 		const camtImport = await drop(otherNumbering.agent, [CROSS_NUMBERING_CAMT]).expect(201);
 		expect(camtImport.body).toMatchObject({rowsAdded: 10});
@@ -1800,7 +1764,6 @@ describe('Bank imports', () => {
 		await otherNumbering.agent.delete(`/bank-imports/${mt940Import.body.id}`).set('Origin', ORIGIN).expect(204);
 		expect(await transactions.countBy({bankAccountId: fileAccountId})).toBe(10);
 
-		// One changed reference in the same format still conflicts, as references of one numbering are compared.
 		const changed = Buffer.from(
 			CROSS_NUMBERING_CAMT.toString('utf8').replace('ING202610050002', 'ING202610059999'),
 		);
@@ -1809,7 +1772,6 @@ describe('Bank imports', () => {
 			rowsDoubtful: 1,
 		});
 
-		// Rows whose numbering is unknown (stored before it was recorded) keep their references against any format.
 		const unknownNumbering = await createOwner();
 		const unknown = await drop(unknownNumbering.agent, [CROSS_NUMBERING_CAMT]).expect(201);
 		await transactions.update({importId: unknown.body.id}, {statementNumbering: null});
@@ -1818,7 +1780,6 @@ describe('Bank imports', () => {
 			rowsDoubtful: 10,
 		});
 
-		// A bank whose CAMT.053 and MT940 exports give each payment the same unique reference: matched by it.
 		const sameReferences = await createOwner();
 		await drop(sameReferences.agent, [
 			Buffer.from(
@@ -1852,7 +1813,6 @@ describe('Bank imports', () => {
 			rowsDoubtful: 0,
 		});
 
-		// An account named by another id than an IBAN is not confirmed by it: the references stay and conflict.
 		const byOtherId = await createOwner();
 		const otherId = (file: Buffer) =>
 			Buffer.from(
@@ -1878,7 +1838,7 @@ describe('Bank imports', () => {
 		const account = await fixtures.createBankAccount(connection, {iban: EXAMPLE_IBAN});
 		await fixtures.createTransactions(
 			account,
-			MARCH_ROWS.map(([bookingDate, valueDate, amount, entryReference, balanceAfterAmount]) => ({
+			MARCH_ROWS.map(({bookingDate, valueDate, amount, entryReference, balanceAfterAmount}) => ({
 				bookingDate,
 				valueDate,
 				amount,
@@ -1906,8 +1866,6 @@ describe('Bank imports', () => {
 		const {owner, agent} = await createOwner();
 		const connection = await fixtures.createConnection(owner, {aspspName: ' revolut '});
 		const synced = await fixtures.createBankAccount(connection, {currency: 'EUR'});
-		// As bank sync stores them: booked on the started date, without balances. The fee, the exchange and the
-		// incoming transfer are missing.
 		await fixtures.createTransactions(
 			synced,
 			[
@@ -1956,7 +1914,6 @@ describe('Bank imports', () => {
 				{name: 'Revolut RON', currency: 'RON', created: true},
 			],
 		});
-		// Both accounts record Revolut as their bank, so the import's exchange recompute pairs the EUR to RON exchange.
 		const accountIds = (csv.body as BankImportSummary).accounts.map(({id}) => id);
 		expect((await bankAccounts.findBy({id: In(accountIds)})).map(({bankIdentity}) => bankIdentity)).toEqual([
 			'name:revolut',
@@ -1989,7 +1946,6 @@ describe('Bank imports', () => {
 		]).expect(201);
 		const [account] = (first.body as BankImportSummary).accounts;
 
-		// Two copies of one statement, of which only the second file states the other bank's BIC.
 		const refused = await drop(agent, [
 			localAccountStatement(null, [debit('5.00', '2026-10-22', 'Example Shop')]),
 			localAccountStatement('EXMPNL2A', [debit('5.00', '2026-10-22', 'Example Shop')]),
@@ -2000,7 +1956,6 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: account.id})).toBe(1);
 		expect(await imports.countBy({accountId: owner.id})).toBe(1);
 
-		// The file named is the one disagreeing with the account's bank, even when it comes before one agreeing with it.
 		const older = await drop(agent, [
 			localAccountStatement('EXMPNL2A', [debit('3.00', '2026-10-01', 'Example Shop')]),
 			localAccountStatement('EXMPDEFF', [debit('4.00', '2026-10-25', 'Example Shop')]),
@@ -2033,7 +1988,6 @@ describe('Bank imports', () => {
 		]).expect(422);
 		expect(other.body).toMatchObject({code: 'account_bank_conflict', file: 1});
 
-		// A bank's name, from a statement the owner routes to the account, neither replaces its BIC nor hides it.
 		await drop(agent, [revolutStatement([['2026-10-27', '-7.00', 'EUR']])])
 			.field('accountChoices', JSON.stringify({'Revolut:EUR': account.id}))
 			.expect(201);
@@ -2065,7 +2019,6 @@ describe('Bank imports', () => {
 		const {owner, agent} = await createOwner();
 		const synced = await fixtures.createConnection(owner, {nextSyncAt: new Date('2030-01-01T00:00:00.000Z')});
 		const syncedAccount = await fixtures.createBankAccount(synced, {iban: EXAMPLE_IBAN});
-		// One drop into the synced account and a local account number: its record hangs on the synced connection.
 		const mixed = await drop(agent, [
 			Buffer.from(camt053([{entries: [{amount: '4.00', reference: 'SYNCED-1', bookingDate: '2026-10-15'}]}])),
 			localAccountStatement('EXMPDEFF', [debit('2.00', '2026-10-15', 'Example Shop')]),
@@ -2101,7 +2054,6 @@ describe('Bank imports', () => {
 		expect(fresh.body).toMatchObject({code: 'account_bank_conflict', file: 2});
 		expect(await bankAccounts.countBy({bankConnection: {accountId: owner.id}})).toBe(0);
 
-		// Also when the account the id names records no bank yet.
 		const first = await drop(agent, [
 			localAccountStatement(null, [debit('9.00', '2026-09-20', 'Monthly fee')]),
 		]).expect(201);
@@ -2189,7 +2141,6 @@ describe('Bank imports', () => {
 			description: 'Exchanged to USD',
 		});
 		await agent.delete(`/bank-connections/${revolut.id}`).send({keepAccounts: true}).expect(204);
-		// A statement that names no bank, with the other leg of the exchange.
 		const unnamed = await drop(agent, [
 			localAccountStatement(null, [debit('7.00', '2026-10-27', 'Exchanged to USD')]),
 		]).expect(201);
@@ -2214,12 +2165,10 @@ describe('Bank imports', () => {
 
 		expect(reply.body).toMatchObject({id: eur.id, bankName: 'revolut'});
 		expect(await bankAccounts.findOneByOrFail({id: eur.id})).toMatchObject({bankIdentity: 'name:revolut'});
-		// Exchange legs pair within the bank the owner set.
 		expect(await transactions.findOneByOrFail({id: leg.id})).toMatchObject({
 			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
 			currencyExchangeCounterpartId: credit.id,
 		});
-		// A later statement that names only the bank goes to the account set to it.
 		const later = await drop(agent, [revolutStatement([['2026-10-29', '-2.00', 'EUR']])]).expect(201);
 		expect(later.body).toMatchObject({rowsAdded: 1, accounts: [{id: eur.id, created: false}]});
 
@@ -2286,7 +2235,6 @@ describe('Bank imports', () => {
 			['2500.00000000', '3237.50000000', null, 'Example Employer BV'],
 			['-39.99000000', '3197.51000000', null, 'Voorbeeld Café'],
 		]);
-		// A bank not yet verified has no reader of its own to miss.
 		const again = await drop(agent, [RABOBANK_CSV], {bankId: 'boursobank'}).expect(201);
 		expect(again.body).toMatchObject({
 			bankId: 'boursobank',
@@ -2295,7 +2243,6 @@ describe('Bank imports', () => {
 			rowsAdded: 0,
 			rowsAlreadyPresent: 5,
 		});
-		// The credit card export names no account: its rows go by bank and currency, never to the current account.
 		const currentRows = await transactions.countBy({bankAccountId: current.id});
 		const card = await drop(agent, [readFileSync(join(FIXTURES, 'rabobank-creditcard-synthetic.csv'))], {
 			bankId: 'rabobank',
@@ -2311,7 +2258,6 @@ describe('Bank imports', () => {
 		});
 		expect(await transactions.countBy({bankAccountId: current.id})).toBe(currentRows);
 
-		// The same rows exported in another layout of the same bank are found already there, even in one drop.
 		const bunqDutch = readFileSync(join(FIXTURES, 'bunq-nl-synthetic.csv'));
 		const bunqEnglish = Buffer.from(
 			bunqDutch
@@ -2331,7 +2277,6 @@ describe('Bank imports', () => {
 			rowsAlreadyPresent: 3,
 		});
 
-		// ING's own readers are its CSV layouts, MT940 and CAMT.053: an OFX file read under ING is a miss.
 		const ofx = await drop(agent, [OFX_FILE], {bankId: 'ing-nl'}).expect(201);
 
 		expect(ofx.body).toMatchObject({
@@ -2341,7 +2286,6 @@ describe('Bank imports', () => {
 			rowsParsed: 3,
 			rowsAdded: 3,
 			accounts: [{name: 'NL91 ABNA 0417 1643 00', currency: 'EUR', created: true}],
-			// Its ledger balance, dated after every transaction, is the account's balance.
 			accountsWithoutBalance: [],
 		});
 		expect(await imports.findOneByOrFail({id: ofx.body.id})).toMatchObject({format: 'ofx', layout: null});
@@ -2383,24 +2327,20 @@ describe('Bank imports', () => {
 	it('refuses a statement that names no account when it overlaps the synced account of its bank without one stored row, and imports it where the owner chooses', async () => {
 		const {owner, agent} = await createOwner();
 		const other = await createOwner();
-		// An imported-files account in EUR, and an account in another currency.
 		await drop(agent, [STATEMENT_FILES[0]]).expect(201);
 		const fileAccount = await bankAccounts.findOneByOrFail({
 			bankConnection: {accountId: owner.id, provider: 'file'},
 		});
 		const {connection, account: synced} = await createSyncedRevolutAccount(owner);
-		// The names the Connections page shows travel with each candidate.
 		await bankAccounts.update(
 			{id: synced.id},
 			{details: 'Example details', alias: 'Example spending', cashAccountType: 'CACC', maskedIdentifier: '*4300'},
 		);
-		// A Revolut EUR account bank sync no longer reports: it neither competes for the statement nor is offered.
 		await fixtures.createBankAccount(connection, {name: 'Example closed EUR', currency: 'EUR', isActive: false});
 		const dollarAccount = await fixtures.createBankAccount(await fixtures.createConnection(owner), {
 			currency: 'USD',
 		});
 		const othersAccount = await fixtures.createBankAccount(await fixtures.createConnection(other.owner));
-		// Five unstored rows within the account's dates, one after them, and a currency without a synced account.
 		const statement = revolutStatement([
 			...UNSTORED_EUR_ROWS,
 			['2026-03-20', '-3.60', 'EUR'],
@@ -2463,7 +2403,6 @@ describe('Bank imports', () => {
 			[[statement], JSON.stringify({'Revolut:EUR': 'other'})],
 			[[statement], JSON.stringify({'Revolut:EUR': othersAccount.id})],
 			[[statement], JSON.stringify({'Revolut:EUR': dollarAccount.id})],
-			// A statement that names its own account is not asked about.
 			[[STATEMENT_FILES[2]], JSON.stringify({'Revolut:EUR': 'new'})],
 		] as const) {
 			const mismatch = await drop(agent, [...files])
@@ -2503,11 +2442,9 @@ describe('Bank imports', () => {
 	it('refuses a statement that names no account when only a coincidental few of its rows within the dates the synced account holds are stored there, also when bank sync no longer reports that account', async () => {
 		const {owner, agent} = await createOwner();
 		const {account: synced} = await createSyncedRevolutAccount(owner);
-		// The only Revolut EUR account still receives the statement, and is offered first.
 		await bankAccounts.update({id: synced.id}, {isActive: false});
 		const storedBefore = await ownerRows(owner);
 
-		// Six rows within the account's dates, one of them stored there.
 		const refused = await drop(agent, [
 			revolutStatement([...UNSTORED_EUR_ROWS, ['2026-03-04', '-41.00', 'EUR']]),
 		]).expect(409);
@@ -2618,7 +2555,6 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: euroAccounts[0].id})).toBe(0);
 		expect(await poundRows()).toEqual(poundRowsBefore);
 
-		// The same answers again find the imported-files account the first one created.
 		const again = await drop(agent, [statement])
 			.field('accountChoices', JSON.stringify({'Revolut:EUR': euroAccounts[1].id, 'Revolut:GBP': 'new'}))
 			.expect(201);
@@ -2631,7 +2567,6 @@ describe('Bank imports', () => {
 			],
 		});
 
-		// Once a bank and currency has its imported-files account, the question offers that account instead of a new one.
 		const fileCandidate = (account: BankAccount) => ({
 			bankAccountId: account.id,
 			name: account.name,
@@ -2673,7 +2608,6 @@ describe('Bank imports', () => {
 
 		expect(mixed.body).toMatchObject({rowsAdded: 5});
 		expect(await imports.findOneByOrFail({id: mixed.body.id})).toMatchObject({bankConnectionId: connection.id});
-		// Removing the imported-files connection takes its own account; the record still removes the synced rows.
 		const files = (await fileConnection(owner))!;
 		await agent.delete(`/bank-connections/${files.id}`).send({confirmation: 'DELETE'}).expect(204);
 		expect(await transactions.countBy({bankAccountId: synced.id, importId: mixed.body.id})).toBe(3);
@@ -2686,8 +2620,6 @@ describe('Bank imports', () => {
 		expect(await imports.countBy({accountId: owner.id})).toBe(0);
 		expect(await transactions.countBy({bankAccountId: synced.id})).toBe(0);
 
-		// Removing the synced connection takes the record, and with it the balance its statements gave the
-		// imported-files account, whose rows stay.
 		const other = await createOwner();
 		const otherConnection = await fixtures.createConnection(other.owner);
 		await fixtures.createBankAccount(otherConnection, {iban: EXAMPLE_IBAN});
@@ -2747,7 +2679,6 @@ describe('Bank imports', () => {
 			balanceAfterAmount: '470.00',
 			balanceAfterCurrency: 'EUR',
 		});
-		// A row a sync stored without a reference, with the identity keys sync gives it.
 		const sameDay = await synced({amount: '-5.00', bookingDate: '2026-03-10'});
 		await transactions.update(
 			{id: sameDay.id},
@@ -2763,7 +2694,6 @@ describe('Bank imports', () => {
 			await synced({amount: '-13.00', bookingDate: '2026-03-09'}),
 			await synced({amount: '-13.00', bookingDate: '2026-03-11'}),
 		];
-		// The only row near the file's -17.00, but its bank reference names another payment.
 		const otherReference = await synced({
 			amount: '-17.00',
 			bookingDate: '2026-03-12',
@@ -2798,7 +2728,6 @@ describe('Bank imports', () => {
 						entry('17.00', '2026-03-10', 'FILE-REF-8'),
 					],
 				},
-				// One entry between an opening and a closing balance carries its balance after.
 				{
 					sequence: '2',
 					opening: '500.00',
@@ -2828,7 +2757,6 @@ describe('Bank imports', () => {
 			['FILE-REF-3B', '-5.00000000'],
 			['FILE-REF-5', '-9.00000000'],
 		]);
-		// The added look-alike of the same-day row shares its identity group as a row of its own; no stored row changed.
 		expect(added[0]).toMatchObject({stableIdentityGroupKey: storedById.get(sameDay.id)!.stableIdentityGroupKey});
 		expect(added[0].stableIdentityKey).not.toBe(storedById.get(sameDay.id)!.stableIdentityKey);
 		expect(await stored()).toEqual(storedBefore);
@@ -2836,7 +2764,6 @@ describe('Bank imports', () => {
 		expect(await bankAccounts.findOneByOrFail({id: account.id})).toEqual(accountBefore);
 		expect(await fixtures.balances.countBy({bankAccountId: account.id})).toBe(0);
 		expect(await fileConnection(owner)).toBeNull();
-		// Bank sync reports this account's balance; the owner cannot enter one.
 		const refusedBalance = await agent
 			.put(`/bank-connections/${connection.id}/accounts/${account.id}/balance`)
 			.set('Origin', ORIGIN)
@@ -2918,7 +2845,6 @@ describe('Bank imports', () => {
 		await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400);
 		const afterNew = await resolve(asNew.id, {decision: 'new'}).expect(200);
 		expect(afterNew.body).toMatchObject({rowsAdded: 3, rowsAlreadyPresent: 4, rowsDoubtful: 2});
-		// The re-dropped file's same question now also offers the row that answer added, and choosing it adds nothing.
 		const [addedAsNew] = await transactions.findBy({importId: imported.body.id, entryReference: 'FILE-REF-6'});
 		const againListed = (await agent.get(`/bank-imports/${again.body.id}/doubtful-rows`).expect(200))
 			.body as Array<{
@@ -2952,7 +2878,6 @@ describe('Bank imports', () => {
 			transactionId: doubtfulCandidates[3].id,
 		}).expect(200);
 		expect(afterDuplicate.body).toMatchObject({rowsAdded: 3, rowsAlreadyPresent: 5, rowsDoubtful: 1});
-		// The answer adds its row even once bank sync is final for the row's day.
 		const setCoverage = (from: string | null, through: string | null) =>
 			bankAccounts.query(
 				`UPDATE "bank_accounts" SET "syncCoveredFrom" = $2, "syncCoveredThrough" = $3 WHERE "id" = $1`,
@@ -2964,7 +2889,6 @@ describe('Bank imports', () => {
 		expect(afterNewDespiteNearby.body).toMatchObject({rowsAdded: 4, rowsAlreadyPresent: 5, rowsDoubtful: 0});
 		await resolve(asNew.id, {decision: 'new'}).expect(409);
 		await agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(200, []);
-		// Reopened, the import lists each answer with the transaction it added or named.
 		const addedBy = (reference: string) =>
 			transactions.findOneByOrFail({importId: imported.body.id, entryReference: reference});
 		const shown = (transaction: BankTransaction) => ({
@@ -3018,10 +2942,6 @@ describe('Bank imports', () => {
 		expect(await transactions.find({where: {bankAccountId: account.id}, order: {id: 'ASC'}})).toEqual(storedBefore);
 		expect(await bankAccounts.findOneByOrFail({id: account.id})).toEqual(accountBefore);
 
-		// A bank that writes a placeholder or a transaction-type code where the reference goes, and reuses one
-		// reference for a monthly payment: none of them names a payment. The placeholder and the code repeated
-		// within the file neither match nor conflict, so those rows match sync's by date; April's rent is a
-		// payment of its own, as its reference names March's only from more than three days away.
 		await synced({amount: '-1200.00', bookingDate: '2026-03-26', entryReference: '6091 BGINB'});
 		const untrusted = await drop(agent, [NONREF_CAMT, TYPE_CODE_MT940]).expect(201);
 		expect(untrusted.body).toMatchObject({
@@ -3039,8 +2959,6 @@ describe('Bank imports', () => {
 		).toEqual([['2026-04-27', '-1200.00000000']]);
 		await agent.delete(`/bank-imports/${untrusted.body.id}`).set('Origin', ORIGIN).expect(204);
 
-		// A bank whose statement references are never the ones sync stored: 21 April payments on days of their own,
-		// and two equal ones on one day.
 		const april = Array.from({length: 21}, (_, day) => ({
 			amount: `-${101 + day}.00`,
 			bookingDate: `2026-04-${String(day + 1).padStart(2, '0')}`,
@@ -3050,7 +2968,6 @@ describe('Bank imports', () => {
 		await synced({...coffee, entryReference: 'SYNC-C1'});
 		await synced({...coffee, entryReference: 'SYNC-C2'});
 		const storedWithApril = await transactions.find({where: {bankAccountId: account.id}, order: {id: 'ASC'}});
-		// An earlier statement of that bank added a payment sync never delivered, in the file's own numbering.
 		const earlier = await drop(agent, [
 			Buffer.from(camt053([{entries: [entry('99.00', '2026-04-09', 'FILE-OLD')]}])),
 		]).expect(201);
@@ -3067,14 +2984,12 @@ describe('Bank imports', () => {
 							entry('2.50', coffee.bookingDate, 'FILE-C1'),
 							entry('2.50', coffee.bookingDate, 'FILE-C2'),
 							entry('55.00', '2026-04-15', 'FILE-NEW'),
-							// Another payment of the same amount a day after the earlier statement's.
 							entry('99.00', '2026-04-10', 'FILE-NEXT'),
 						],
 					},
 				]),
 			);
 
-		// One reference sync stored is enough to keep the statement's references: every other row stays doubtful.
 		const sharingOne = await drop(agent, [aprilStatement((day) => (day === 0 ? 'SYNC-0' : `FILE-${day}`))]).expect(
 			201,
 		);
@@ -3088,8 +3003,6 @@ describe('Bank imports', () => {
 
 		const unrelated = await drop(agent, [aprilStatement((day) => `FILE-${day}`)]).expect(201);
 
-		// The statement's IBAN is the account's, so its references are set aside, and the two equal coffees pair with
-		// sync's two of that day.
 		const fallback = {
 			rowsAdded: 1,
 			rowsAlreadyPresent: 23,
@@ -3098,7 +3011,6 @@ describe('Bank imports', () => {
 			rowsDoubtful: 1,
 		} satisfies Partial<BankImportSummary>;
 		expect(unrelated.body).toMatchObject(fallback);
-		// The row next to the earlier statement's keeps the reference conflict with it, so it is asked about.
 		const heldReferences = async (importId: string) =>
 			(
 				(await agent.get(`/bank-imports/${importId}/doubtful-rows`).expect(200)).body as Array<{
@@ -3117,15 +3029,12 @@ describe('Bank imports', () => {
 		).toEqual(storedWithApril);
 		await agent.delete(`/bank-imports/${unrelated.body.id}`).set('Origin', ORIGIN).expect(204);
 
-		// Named by the account's id with the statement's IBAN agreeing: the same.
 		const named = await drop(agent, [aprilStatement((day) => `FILE-${day}`)])
 			.field('bankAccountId', account.id)
 			.expect(201);
 		expect(named.body).toMatchObject(fallback);
 		await agent.delete(`/bank-imports/${named.body.id}`).set('Origin', ORIGIN).expect(204);
 
-		// A statement that names its account by no IBAN, sent to this account by its id: the owner's choice confirms
-		// it, so its references are set aside the same way.
 		const chosen = await drop(agent, [aprilStatement((day) => `FILE-${day}`, {otherId: 'EXAMPLE-ACCOUNT-7'})])
 			.field('bankAccountId', account.id)
 			.expect(201);
@@ -3133,7 +3042,6 @@ describe('Bank imports', () => {
 		expect(await heldReferences(chosen.body.id)).toEqual([['FILE-NEXT', [earlierRow.id]]]);
 		await agent.delete(`/bank-imports/${chosen.body.id}`).set('Origin', ORIGIN).expect(204);
 
-		// Under 20 probed rows the references count, and every row they set apart from sync's is held.
 		const fewProbed = await drop(agent, [
 			Buffer.from(
 				camt053([
@@ -3155,8 +3063,6 @@ describe('Bank imports', () => {
 		} satisfies Partial<BankImportSummary>);
 		await agent.delete(`/bank-imports/${fewProbed.body.id}`).set('Origin', ORIGIN).expect(204);
 
-		// An account bank sync knows by the hash of its IBAN only, named by its id: the statement's IBAN confirms it
-		// all the same.
 		await bankAccounts.update(account.id, {iban: null, identificationHash: EXAMPLE_IBAN_HASH});
 		const byHash = await drop(agent, [aprilStatement((day) => `FILE-${day}`)])
 			.field('bankAccountId', account.id)
@@ -3164,8 +3070,6 @@ describe('Bank imports', () => {
 		expect(byHash.body).toMatchObject(fallback);
 		await agent.delete(`/bank-imports/${byHash.body.id}`).set('Origin', ORIGIN).expect(204);
 
-		// Bank sync fetched 20 March to 31 May completely, so it is final for 28 March to 23 May: a row of those days
-		// it never sent is not added and not asked about, only listed for the owner to add.
 		await bankAccounts.update(account.id, {syncCoveredFrom: '2026-03-20', syncCoveredThrough: '2026-05-31'});
 		const final = await drop(agent, [aprilStatement((day) => `FILE-${day}`)]).expect(201);
 		expect(final.body).toMatchObject({
@@ -3198,7 +3102,6 @@ describe('Bank imports', () => {
 			agent.post(`/bank-imports/${importId}/never-sent-rows/add`).set('Origin', ORIGIN).send({rowIds});
 		await add(final.body.id, []).expect(400);
 		await add(final.body.id, ['not-a-uuid']).expect(400);
-		// A row the bank never sent is added, never answered as a doubtful row.
 		await agent
 			.post(`/bank-imports/${final.body.id}/doubtful-rows/${notSentNew.id}/resolve`)
 			.set('Origin', ORIGIN)
@@ -3206,10 +3109,7 @@ describe('Bank imports', () => {
 			.expect(404);
 		const addedOne = await add(final.body.id, [notSentNext.id]).expect(200);
 		expect(addedOne.body).toMatchObject({rowsAdded: 1, rowsAlreadyPresent: 23, rowsDoubtful: 0, rowsNotInBank: 1});
-		// All or none: one of the two is added already.
 		await add(final.body.id, [notSentNew.id, notSentNext.id]).expect(409);
-		// An add waits for a change of reporting currency under way, then writes its amounts in the new currency: the
-		// EUR row gets no GBP amount copied from it.
 		let commitChange!: () => void;
 		const changeHolds = new Promise<void>((resolve) => (commitChange = resolve));
 		let changeStarted!: () => void;
@@ -3252,8 +3152,6 @@ describe('Bank imports', () => {
 		await agent.delete(`/bank-imports/${final.body.id}`).set('Origin', ORIGIN).expect(204);
 		expect(await transactions.countBy({importId: final.body.id})).toBe(0);
 
-		// Sync reads again from a pending row until it books, so the days from it on are not final: there the drop
-		// adds what is new, as on any other day. Removing the import takes the never-sent rows with the rest.
 		await synced({amount: '-3.00', bookingDate: '2026-04-12', transactionStatus: 'PDNG'});
 		const pending = await drop(agent, [aprilStatement((day) => `FILE-${day}`)]).expect(201);
 		expect(pending.body).toMatchObject({
@@ -3268,9 +3166,6 @@ describe('Bank imports', () => {
 		await agent.delete(`/bank-imports/${pending.body.id}`).set('Origin', ORIGIN).expect(204);
 		expect(await doubtfulRows.countBy({importId: pending.body.id})).toBe(0);
 
-		// Removing the bank but keeping its accounts makes the account's balance follow its rows: the newest day a
-		// stored row states its balance after, plus every row booked after that day. A row the owner adds then whose
-		// statement states its balance after moves that day.
 		await transactions.delete({bankAccountId: account.id, transactionStatus: 'PDNG'});
 		const withBalance = await drop(agent, [
 			Buffer.from(
@@ -3296,7 +3191,6 @@ describe('Bank imports', () => {
 		};
 		const balance = async () => Number((await balanceFields(account.id)).currentBalanceAmount);
 		await agent.delete(`/bank-connections/${connection.id}`).send({keepAccounts: true}).expect(204);
-		// The synced row of 12 March states its balance after.
 		expect(await balance()).toBe(470 + (await bookedAfter('2026-03-12')));
 		const [withBalanceRow] = (await agent.get(`/bank-imports/${withBalance.body.id}/never-sent-rows`).expect(200))
 			.body as BankImportNeverSentRow[];
@@ -3307,7 +3201,6 @@ describe('Bank imports', () => {
 	it('keeps doubtful and never-sent rows and their decisions to the owner', async () => {
 		const {owner, agent} = await createOwner();
 		const other = await createOwner();
-		// Bank sync is final for April only.
 		const account = await fixtures.createBankAccount(await fixtures.createConnection(owner), {
 			iban: EXAMPLE_IBAN,
 			syncCoveredFrom: '2026-03-24',
@@ -3402,7 +3295,6 @@ describe('Bank imports', () => {
 	it('imports into the account the request names, and refuses an account the drop does not belong to', async () => {
 		const {owner, agent} = await createOwner();
 		const other = await createOwner();
-		// An old and a new connection to the same bank both hold the account.
 		const [oldAccount, newAccount] = [
 			await fixtures.createBankAccount(await fixtures.createConnection(owner, {status: 'EXPIRED'}), {
 				iban: EXAMPLE_IBAN,
@@ -3422,7 +3314,6 @@ describe('Bank imports', () => {
 		});
 
 		const ambiguous = await drop(agent, [STATEMENT_FILES[0]]).expect(409);
-		// A statement with an IBAN is answered with bankAccountId, so no per-bank question is asked.
 		expect(ambiguous.body).toMatchObject({code: 'ambiguous_target_account', file: null, accountQuestions: []});
 
 		const named = await drop(agent, [STATEMENT_FILES[0]]).field('bankAccountId', newAccount.id).expect(201);
@@ -3533,7 +3424,6 @@ describe('Bank imports', () => {
 								reference: 'FILE-ADOPT-8',
 								info: 'Example Coffee Bar',
 							},
-							// Without a bank reference, so nothing but the pending rule keeps sync's pending row off it.
 							{
 								amount: '33.00',
 								bookingDate: '2026-03-25',
@@ -3560,7 +3450,6 @@ describe('Bank imports', () => {
 			{category: 'GROCERIES', categorySource: 'MANUAL', categoryStatus: 'COMPLETED'},
 		);
 		await transactions.update({id: held.id}, {categoryStatus: 'PROCESSING'});
-		// A stored row of an account without imports: a look-alike a few days off stays separate.
 		const plainRow = await fixtures.createTransaction(plainAccount, {
 			amount: '-60.00',
 			bookingDate: '2026-03-21',
@@ -3568,7 +3457,6 @@ describe('Bank imports', () => {
 		});
 		const delivered: Record<string, EnableBankingTransaction[]> = {
 			'adoption-account': [
-				// Without a bank reference of its own, the sync row matches the imported row on amount and day.
 				{
 					providerTransactionId: 'provider-adopt-1',
 					amount: '25.00',
@@ -3625,7 +3513,6 @@ describe('Bank imports', () => {
 					valueDate: '2026-03-23',
 					description: 'Example Florist',
 				},
-				// Two look-alikes on one day, as many as the import holds: paired by their descriptions.
 				{
 					providerTransactionId: 'provider-group-1',
 					amount: '8.00',
@@ -3648,7 +3535,6 @@ describe('Bank imports', () => {
 					valueDate: '2026-03-24',
 					description: 'Example Tea House Amsterdam',
 				},
-				// A look-alike a day after the group, whose candidates the group took: a payment of its own.
 				{
 					providerTransactionId: 'provider-group-3',
 					amount: '8.00',
@@ -3660,7 +3546,6 @@ describe('Bank imports', () => {
 					valueDate: '2026-03-25',
 					description: 'Example Juice Bar',
 				},
-				// A pending payment takes over nothing.
 				{
 					providerTransactionId: 'provider-pending-1',
 					entryReference: 'PROVIDER-REF-9',
@@ -3669,7 +3554,6 @@ describe('Bank imports', () => {
 					creditDebitIndicator: 'DBIT',
 					status: 'PDNG',
 					transactionDate: '2026-03-25',
-					// As the client fills them from the transaction date, and says so.
 					bookingDate: '2026-03-25',
 					bookingDateFilled: true,
 					valueDate: '2026-03-25',
@@ -3698,8 +3582,6 @@ describe('Bank imports', () => {
 				accountIds: ['adoption-account', 'adoption-plain-account'],
 			}),
 			jest.spyOn(client, 'getAccountBalances').mockResolvedValue([]),
-			// A row it could not read keeps every fetch of the account incomplete, so sync records no coverage for it:
-			// its days stay outside coverage, where sync asks about what it cannot settle.
 			jest.spyOn(client, 'getAccountTransactions').mockImplementation(async (providerAccountId) => ({
 				transactions: delivered[providerAccountId] ?? [],
 				unparseableCount: providerAccountId === 'adoption-account' ? 1 : 0,
@@ -3730,12 +3612,10 @@ describe('Bank imports', () => {
 			expect(adopted.stableIdentityKey).not.toBe(twin.stableIdentityKey);
 			const synced = (providerTransactionId: string) =>
 				transactions.findOneByOrFail({bankAccountId: account.id, providerTransactionId});
-			// Two imported look-alikes give the sync row two candidates, so it is inserted next to them.
 			expect(await transactions.countBy({importId: imported.body.id, id: In(lookAlikes.map(({id}) => id))})).toBe(
 				2,
 			);
 			const lookAlikeSynced = await synced('provider-look-alike-1');
-			// A group as large on both sides is taken over pair by pair, the closest descriptions together.
 			expect(await transactions.findOneByOrFail({id: coffeeBar.id})).toMatchObject({
 				importId: null,
 				providerTransactionId: 'provider-group-1',
@@ -3746,12 +3626,10 @@ describe('Bank imports', () => {
 			});
 			const pendingSynced = await synced('provider-pending-1');
 			expect(await transactions.findOneByOrFail({id: pharmacy.id})).toMatchObject({importId: imported.body.id});
-			// The row the worker holds keeps its file fields and its import until a sync can write it.
 			expect(await transactions.findOneByOrFail({id: held.id})).toMatchObject({
 				importId: imported.body.id,
 				providerTransactionId: null,
 			});
-			// The imported row of the same amount and day carries another bank reference: another payment, kept apart.
 			expect(await transactions.findOneByOrFail({id: otherPayment.id})).toMatchObject({
 				importId: imported.body.id,
 				providerTransactionId: null,
@@ -3764,7 +3642,6 @@ describe('Bank imports', () => {
 				bookingDate: '2026-03-21',
 				amount: '-60.00000000',
 			});
-			// What sync could not settle is asked under the import, once per imported row, both rows staying.
 			const otherReferenceSynced = await synced('provider-other-reference-1');
 			const questions = async () =>
 				(
@@ -3809,9 +3686,6 @@ describe('Bank imports', () => {
 			expect(await questions()).toHaveLength(3);
 			expect(await imports.findOneByOrFail({id: imported.body.id})).toMatchObject({rowsDoubtful: 3});
 
-			// The next sync finds the adopted row by its new identity, and takes over the row the worker released. The
-			// pending payment books: it is asked about next to the imported row, never merged on its own. A late row
-			// of the florist's day takes over that imported row, whose question goes.
 			await transactions.update({id: held.id}, {categoryStatus: 'COMPLETED'});
 			const pendingIndex = delivered['adoption-account'].findIndex(
 				({providerTransactionId}) => providerTransactionId === 'provider-pending-1',
@@ -3833,7 +3707,6 @@ describe('Bank imports', () => {
 				valueDate: '2026-03-23',
 				description: 'Example Florist',
 			});
-			// Another look-alike of the kiosk's day joins the questions already asked about its imported rows.
 			delivered['adoption-account'].push({
 				providerTransactionId: 'provider-late-2',
 				amount: '15.00',
@@ -3870,9 +3743,6 @@ describe('Bank imports', () => {
 			expect(asked).toHaveLength(3);
 			expect(await imports.findOneByOrFail({id: imported.body.id})).toMatchObject({rowsDoubtful: 3});
 
-			// The same payment: the imported row goes, its manual category and own-transfer choice move to the synced
-			// row that has none. Two different payments: both stay. Where the synced row has its own category, it
-			// keeps it.
 			const question = (importedTransactionId: string) =>
 				asked.find((item) => item.importedTransactionId === importedTransactionId)!;
 			const resolve = (importedTransactionId: string, body: object) =>
@@ -3911,8 +3781,6 @@ describe('Bank imports', () => {
 			);
 			const before = await imports.findOneByOrFail({id: imported.body.id});
 			await resolve(lookAlikes[0].id, {decision: 'duplicate', transactionId: pendingSynced.id}).expect(400);
-			// An edit to the imported row while the answer is saved, after the row was read, is never lost silently:
-			// either its choice moves too, or it finds the row gone.
 			const readImported = Repository.prototype.findOne;
 			let edit: Promise<{affected?: number}> | undefined;
 			const editing = jest.spyOn(Repository.prototype, 'findOne').mockImplementation(async function (
@@ -3959,7 +3827,6 @@ describe('Bank imports', () => {
 			expect(await transactions.findOneByOrFail({id: lookAlikes[1].id})).toMatchObject({
 				importId: imported.body.id,
 			});
-			// The owner saves choices on the synced row while the answer is being saved, after it was read: they stay.
 			const read = Repository.prototype.findOne;
 			const racing = jest.spyOn(Repository.prototype, 'findOne').mockImplementation(async function (
 				this: Repository<BankTransaction>,
@@ -4037,18 +3904,15 @@ describe('Bank imports', () => {
 				camt053([
 					{
 						entries: [
-							// Inside coverage, before its first 8 days are over: kept, and never asked about.
 							entry('12.00', '2026-03-04', 'Example Early', 'FILE-SWEEP-1'),
 							entry('12.00', '2026-03-04', 'Example Early', 'FILE-SWEEP-2'),
 							entry('9.00', '2026-03-09', 'Example Margin', 'FILE-SWEEP-3'),
-							// The first final day.
 							entry('9.50', '2026-03-10', 'Example Edge', 'FILE-SWEEP-4'),
 							entry('25.00', '2026-03-15', 'Example Shop', 'FILE-SWEEP-5'),
 							entry('15.00', '2026-03-18', 'Example Kiosk', 'FILE-SWEEP-6'),
 							entry('15.00', '2026-03-18', 'Example Kiosk Corner', 'FILE-SWEEP-7'),
 							entry('40.00', '2026-03-20', 'Example Pharmacy', 'FILE-SWEEP-8'),
 							entry('0.40', '2026-03-22', 'Example Pocket'),
-							// On the day of a pending row, which sync reads again: not final.
 							entry('5.00', '2026-03-26', 'Example Late', 'FILE-SWEEP-10'),
 							entry('5.00', '2026-03-26', 'Example Late', 'FILE-SWEEP-12'),
 						],
@@ -4075,7 +3939,6 @@ describe('Bank imports', () => {
 			{id: kiosk2.id},
 			{category: 'HEALTH', categorySource: 'MANUAL', categoryStatus: 'COMPLETED'},
 		);
-		// Left out of totals, a note and a tag: edits the row keeps.
 		await transactions.update({id: pocket.id}, {leftOutOfTotals: true, note: 'Example note'});
 		const pocketTag = (await agent.post('/tags').set('Origin', ORIGIN).send({name: 'Example pocket'}).expect(201))
 			.body as Tag;
@@ -4099,7 +3962,6 @@ describe('Bank imports', () => {
 				leftOutOfTotals: true,
 			},
 		);
-		// A row sync stored before, a day from the pharmacy row, with a category of its own.
 		const storedPharmacy = await fixtures.createTransaction(account, {
 			amount: '-40.00',
 			bookingDate: '2026-03-21',
@@ -4109,7 +3971,6 @@ describe('Bank imports', () => {
 			{id: storedPharmacy.id},
 			{category: 'HEALTH', categorySource: 'MANUAL', categoryStatus: 'COMPLETED'},
 		);
-		// A row sync stored before, a day from the row without edits on the first final day.
 		const storedEdge = await fixtures.createTransaction(account, {
 			amount: '-9.50',
 			bookingDate: '2026-03-11',
@@ -4135,7 +3996,6 @@ describe('Bank imports', () => {
 			description,
 		});
 		const delivered: EnableBankingTransaction[] = [
-			// The earliest row: complete coverage starts the day after it.
 			{
 				...booked('provider-sweep-salary', '900.00', '2026-03-01', 'Example Employer'),
 				creditDebitIndicator: 'CRDT',
@@ -4175,12 +4035,10 @@ describe('Bank imports', () => {
 			(await agent.get(`/bank-imports/${importId}/never-sent-rows`).expect(200)).body as BankImportNeverSentRow[];
 
 		try {
-			// Without coverage (a row it could not read), sync asks about the look-alikes it cannot settle.
 			expect(await synchronize()).toMatchObject({status: 'PARTIAL'});
 			expect(await transactions.findOneByOrFail({id: shop.id})).toMatchObject({importId: null});
 			expect((await openQuestions()).sort()).toEqual([early1.id, early2.id, kiosk1.id, kiosk2.id].sort());
 			expect(await imports.findOneByOrFail({id: importId})).toMatchObject({rowsDoubtful: 4});
-			// The owner says one kiosk row is a payment of its own: that answer outlasts the sweep.
 			const asked = (await agent.get(`/bank-imports/${importId}/doubtful-rows`).expect(200)).body as Array<{
 				id: string;
 				importedTransactionId: string | null;
@@ -4195,11 +4053,8 @@ describe('Bank imports', () => {
 			const before = await imports.findOneByOrFail({id: importId});
 			expect(before).toMatchObject({rowsDoubtful: 3});
 
-			// A complete fetch of the whole history: coverage from 2 March, final days 10 to 25 March (the pending row's
-			// day is read again).
 			unreadable = 0;
 			await bankAccounts.update({id: account.id}, {transactionsFetchedThrough: null});
-			// A look-alike of the two late rows: inside coverage, so not asked about, and not final, so not removed.
 			delivered.push(booked('provider-sweep-late', '5.00', '2026-03-26', 'Example Late'));
 			expect(await synchronize()).toMatchObject({status: 'SUCCEEDED'});
 			expect(await bankAccounts.findOneByOrFail({id: account.id})).toMatchObject({syncCoveredFrom: '2026-03-02'});
@@ -4207,8 +4062,6 @@ describe('Bank imports', () => {
 				transactions.findOneByOrFail({bankAccountId: account.id, providerTransactionId});
 			const kioskSynced = await synced('provider-sweep-kiosk');
 
-			// On final days, imported rows nothing took over are gone; the rest stay as they were, and so does the row
-			// the owner answered was a payment of its own, with its category.
 			for (const removed of [edge, kiosk1, pharmacy, pocket]) {
 				expect(await transactions.findOneBy({id: removed.id})).toBeNull();
 			}
@@ -4224,8 +4077,6 @@ describe('Bank imports', () => {
 				importId: null,
 				providerTransactionId: 'provider-sweep-shop',
 			});
-			// Edits move to the closest look-alike sync sent, each only where it has none of its own; one look-alike
-			// takes one removed row's edits.
 			expect(await transactions.findOneByOrFail({id: kioskSynced.id})).toMatchObject({
 				category: 'SHOPPING',
 				categorySource: 'MANUAL',
@@ -4241,7 +4092,6 @@ describe('Bank imports', () => {
 			expect((await agent.get(`/bank-transactions/${storedPharmacy.id}`).expect(200)).body.tags).toEqual([
 				pocketTag,
 			]);
-			// A hidden series follows each removed payment to its look-alike, edits or not, and drops one without.
 			expect((await hides.findOneByOrFail({id: hide.id})).transactionIds).toEqual([
 				kioskSynced.id,
 				storedEdge.id,
@@ -4251,7 +4101,6 @@ describe('Bank imports', () => {
 				category: null,
 				ownTransferOverride: null,
 			});
-			// Questions about removed rows go with them; inside coverage none are asked, those already open stay.
 			expect((await openQuestions()).sort()).toEqual([early1.id, early2.id].sort());
 			expect(await imports.findOneByOrFail({id: importId})).toMatchObject({
 				rowsDoubtful: 2,
@@ -4259,7 +4108,6 @@ describe('Bank imports', () => {
 				rowsRemovedBySync: 4,
 			});
 			const removedRows = await listed();
-			// In booking order; rows of one day in any order.
 			expect(
 				removedRows
 					.map(({kind, row}) => [kind, row.bookingDate, row.amount, row.bankReference])
@@ -4279,8 +4127,6 @@ describe('Bank imports', () => {
 			const list = (await agent.get('/bank-imports').expect(200)).body as BankImportList;
 			expect(list.imports.find(({id}) => id === importId)).toMatchObject({rowsRemovedBySync: 4});
 
-			// One request takes at most 500 rows: 501 is refused before anything is read, and 500 rows that are not the
-			// import's are not found. Nothing is added either way.
 			const addBack = (rowIds: string[]) =>
 				agent.post(`/bank-imports/${importId}/never-sent-rows/add`).set('Origin', ORIGIN).send({rowIds});
 			const unknownIds = (count: number) =>
@@ -4289,7 +4135,6 @@ describe('Bank imports', () => {
 			await addBack(unknownIds(500)).expect(404);
 			expect(await imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 4});
 
-			// A tag merged away meanwhile comes back as the tag it was merged into.
 			const keptTag = (await agent.post('/tags').set('Origin', ORIGIN).send({name: 'Example kept'}).expect(201))
 				.body as Tag;
 			await agent
@@ -4298,7 +4143,6 @@ describe('Bank imports', () => {
 				.send({intoTagId: keptTag.id})
 				.expect(200);
 
-			// Added back in one request, all or none: rows of the import again, with the edits they had.
 			const removedPharmacy = removedRows.find(({row}) => row.bankReference === 'FILE-SWEEP-8')!;
 			const removedPocket = removedRows.find(({row}) => row.bankReference === null)!;
 			const addedBack = await agent
@@ -4319,7 +4163,6 @@ describe('Bank imports', () => {
 			expect((await agent.get(`/bank-transactions/${pocketBack.id}`).expect(200)).body.tags).toEqual([keptTag]);
 			expect((await listed()).map(({row}) => row.bankReference)).toEqual(['FILE-SWEEP-4', 'FILE-SWEEP-6']);
 
-			// A later file's row the bank never sent, added by the owner.
 			const later = await drop(agent, [
 				Buffer.from(camt053([{entries: [entry('30.00', '2026-03-24', 'Example Gift', 'FILE-SWEEP-11')]}])),
 			]).expect(201);
@@ -4348,11 +4191,6 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({importId})).toBe(0);
 	});
 
-	/**
-	 * A drop into bank A's synced account, whose account then moves to bank B, as an authorization taking a kept account
-	 * back does. A bakery row B's sync stored is filed under A's import too, with the identity B's sync gives it. B's
-	 * next sync takes that row over, is final for the shop row's day, never sent it, and so sweeps it from A's import.
-	 */
 	async function rowsOfAnotherBanksImport() {
 		const {owner, agent} = await createOwner();
 		const bankA = await fixtures.createConnection(owner, {nextSyncAt: new Date('2030-01-01T00:00:00.000Z')});
@@ -4396,7 +4234,6 @@ describe('Bank imports', () => {
 			valueDate: day,
 			description: 'Example Bakery',
 		});
-		// Coverage from 2 March; the pending row's day is read again, so the final days end the day before it.
 		const delivered: EnableBankingTransaction[] = [
 			{...booked('provider-race-salary', '900.00', '2026-03-01'), creditDebitIndicator: 'CRDT'},
 			booked('provider-race-bakery', '3.00', '2026-03-20'),
@@ -4418,7 +4255,6 @@ describe('Bank imports', () => {
 			return app.get(BankingSyncService).synchronizeAutomatically(bankB.id);
 		};
 		try {
-			// A row it could not read: no coverage, so nothing is final yet.
 			expect(await syncBankB()).toMatchObject({status: 'PARTIAL'});
 		} catch (error) {
 			spies.forEach((spy) => spy.mockRestore());
@@ -4444,7 +4280,6 @@ describe('Bank imports', () => {
 
 	it("lets a sync take over and sweep rows of another bank's import while that bank is removed, the removal waiting for the sync", async () => {
 		const {importId, rowId, bakeryId, syncBankB, removeBankA, restore} = await rowsOfAnotherBanksImport();
-		// The sync pauses holding its locks, once it took over the bakery row and before it sweeps the shop row.
 		const sweep = pauseNext(app.get(ImportedRowRecordsService), 'recordTakenOver');
 		try {
 			const sync = syncBankB();
@@ -4474,7 +4309,6 @@ describe('Bank imports', () => {
 
 	it("lets a sync that reaches a row of another bank's import while that bank is being removed wait for the removal, and keep the row the import left", async () => {
 		const {importId, rowId, syncBankB, removeBankA, restore} = await rowsOfAnotherBanksImport();
-		// The removal pauses after deleting the bank with its import, before it commits.
 		const removing = pauseNext(app.get(FileAccountBalanceService), 'recomputeAll');
 		try {
 			const removal = removeBankA();
@@ -4538,8 +4372,6 @@ describe('Bank imports', () => {
 		};
 		try {
 			expect(await synchronize()).toMatchObject({status: 'SUCCEEDED', transactionsAdded: 1});
-			// The import's row, booked, with exactly the identity the pending row computes (as a file from the same
-			// bank could give it).
 			const stored = await transactions.findOneByOrFail({providerTransactionId: 'provider-pending-equal'});
 			await transactions.update(stored.id, {
 				importId: imported.body.id,
@@ -4728,12 +4560,9 @@ describe('Bank imports', () => {
 		const response = await drop(agent, files(), {bankId: 'ing-nl'}).expect(status);
 
 		expect(response.body).toMatchObject({code, file, ...(message ? {message} : {})});
-		// Only a near miss of a bank's CSV layout names the layout.
 		expect(response.body.layout).toBe(layout);
 		expect(await fileConnection(owner)).toBeNull();
 		expect(await imports.countBy({accountId: owner.id})).toBe(0);
-		// A file a reader refused under a verified bank is a miss of that bank; one refused at the upload's limits
-		// reached no reader.
 		expect(await missesOf(owner)).toEqual(
 			beforeReading ? [] : [{bankId: 'ing-nl', outcome: 'refused', refusalCode: code}],
 		);
@@ -4741,7 +4570,6 @@ describe('Bank imports', () => {
 
 	it('imports a drop just under 25 MB together', async () => {
 		const {owner, agent} = await createOwner();
-		// Statements padded with trailing newlines, which the XML reader skips.
 		const size = Math.floor(MAX_DROP_BYTES / STATEMENT_FILES.length) - 4096;
 		const padded = STATEMENT_FILES.map((file) => Buffer.concat([file, Buffer.alloc(size - file.length, 0x0a)]));
 		expect(padded.reduce((total, file) => total + file.length, 0)).toBeGreaterThan(MAX_DROP_BYTES - 16 * 1024);
@@ -4776,7 +4604,6 @@ describe('Bank imports', () => {
 			const second = await openUpload(cookie, [STATEMENT_FILES[1]]);
 			await slots.asked(2);
 			await Promise.all(slots.waits);
-			// The third is sent whole, yet waits until an earlier upload is done.
 			const third = await openUpload(cookie, [STATEMENT_FILES[2]]);
 			third.finish();
 			await slots.asked(3);
@@ -4784,7 +4611,6 @@ describe('Bank imports', () => {
 			await slots.asked(4);
 			leaving.leave();
 			await expect(slots.waits[3]).rejects.toThrow();
-			// Leaving freed no slot it never held: the next upload waits too.
 			const fifth = await openUpload(cookie, [MT940_FILE]);
 			fifth.finish();
 			await slots.asked(5);
@@ -4801,7 +4627,6 @@ describe('Bank imports', () => {
 			slots.restore();
 		}
 
-		// Every slot came back: two more drops run at once.
 		await Promise.all([drop(agent, [TXT_FILE]).expect(201), drop(agent, [CAMT_FILES[3]]).expect(201)]);
 	});
 
@@ -4874,14 +4699,12 @@ describe('Bank imports', () => {
 		const refused = await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(429);
 		expect(refused.body).toMatchObject({retryAt: expect.any(String)});
 		expect(await bankRequests.countBy({accountId: owner.id})).toBe(BANK_REQUEST_MAX_PER_DAY);
-		// The limit is per account.
 		const other = await createOwner();
 		await other.agent
 			.post('/bank-imports/bank-requests')
 			.set('Origin', ORIGIN)
 			.send({bankName: 'Example Bank', country: 'NL', fileTypes: ['csv']})
 			.expect(204);
-		// A day later the oldest request leaves the window.
 		await bankRequests.update({id: stored.id}, {createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000 - 1000)});
 		await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(204);
 	});
@@ -4958,7 +4781,6 @@ describe('Bank imports', () => {
 			expect(email?.Text).not.toContain(owner.email);
 		}
 
-		// A later day with nothing new sends nothing; another run on the day of a digest sends nothing, even with something new.
 		await digest.send(new Date(now.getTime() + 24 * 60 * 60 * 1000));
 		await asked(first.owner, 'Example Later Bank', 'NL', now);
 		await digest.send(now);

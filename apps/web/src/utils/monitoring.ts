@@ -10,7 +10,6 @@ const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 let reportError: ((error: unknown) => void) | undefined;
 
-/** The route template of a path the router shows (`/accounts/$accountId`), never the address itself. */
 export function routeTemplateOf(pathname: string): string {
   const page: {id: string} | undefined = router.getMatchedRoutes(pathname)[2];
   return page ? routeTemplate(page.id) : '/not-found';
@@ -18,18 +17,12 @@ export function routeTemplateOf(pathname: string): string {
 
 export const currentRouteTemplate = () => routeTemplateOf(router.state.location.pathname);
 
-/**
- * An error a React error boundary caught, which never reaches the window's error handlers. The router's not-found
- * signal also passes through boundaries, and is no error.
- */
+// React: an error an error boundary caught never reaches the window's error handlers.
+// TanStack Router: its not-found signal also passes through error boundaries.
 export function reportCaughtError(error: unknown) {
   if (error instanceof Error) reportError?.(error);
 }
 
-/**
- * Starts speed measurement and, when the server names an error tracker, error tracking. The entry loads this module on
- * its own, and error tracking loads only when it is on, so neither weighs on the entry script.
- */
 export function startMonitoring() {
   measureSpeed(currentRouteTemplate());
 
@@ -40,12 +33,9 @@ export function startMonitoring() {
       const {startErrorTracking} = await import('./error-tracking');
       reportError = startErrorTracking(config.dsn);
     })
-    .catch(() => {
-      /* Offline or refused: this page load reports no errors. */
-    });
+    .catch(() => {});
 }
 
-/** Each page load's samples belong to the route it opened on, as field data tools count them. */
 function measureSpeed(route: string) {
   reportWebVitals(route, (report) => {
     const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
@@ -55,10 +45,8 @@ function measureSpeed(route: string) {
       credentials: 'include',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(report),
-      // The report goes out while the page is being hidden or closed.
+      // https://fetch.spec.whatwg.org/#request-keepalive-flag: a keepalive request outlives the page that sends it.
       keepalive: true,
-    }).catch(() => {
-      /* A lost sample is not worth a retry. */
-    });
+    }).catch(() => {});
   });
 }

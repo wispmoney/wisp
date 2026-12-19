@@ -14,7 +14,6 @@ import {useStartDataExport} from '../../api/use-data-export';
 import {PasswordReauthForm} from '../password-reauth/password-reauth-form';
 import {usePasswordReauthForm} from '../password-reauth/use-password-reauth-form';
 
-/** Asks for the password (and the two-factor code when it is on), then starts the export. */
 export function DataExportDialog({children}: {children: React.ReactNode}) {
   const [isOpen, setIsOpen] = useState(false);
   const start = useStartDataExport();
@@ -22,7 +21,6 @@ export function DataExportDialog({children}: {children: React.ReactNode}) {
 
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open);
-    // Don't keep a typed password or a stale error around in a closed dialog.
     if (!open) form.reset();
   };
 

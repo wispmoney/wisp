@@ -11,10 +11,6 @@ import {
 
 import {Account} from '@modules/account/account.entity';
 
-/**
- * One browser's Web Push subscription. It belongs to the signed-in session that registered it: logging out removes it,
- * and delivery skips and removes it once that session no longer belongs to the owner.
- */
 @Entity('push_subscriptions')
 export class PushSubscription {
 	@PrimaryGeneratedColumn('uuid', {primaryKeyConstraintName: 'pk_push_subscriptions'})
@@ -28,7 +24,7 @@ export class PushSubscription {
 	@JoinColumn({name: 'accountId', foreignKeyConstraintName: 'fk_push_subscriptions_account'})
 	account: Account;
 
-	/** The push service URL; a browser has one per subscription, so a new owner takes it over. */
+	// Web Push: an endpoint belongs to one browser subscription.
 	@Index('idx_push_subscriptions_endpoint', {unique: true})
 	@Column({type: 'varchar', length: 2048})
 	endpoint: string;

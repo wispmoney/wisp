@@ -11,13 +11,10 @@ type Reply = {
 	status?: number;
 	headers?: IncomingHttpHeaders;
 	body?: Buffer[];
-	/** Never answers, or answers and then sends no more of the body. */
 	stall?: 'headers' | 'body';
-	/** Destroying the response never completes, like a response whose socket already closed. */
 	wedged?: boolean;
 };
 
-/** A fake DNS and HTTPS transport that records requests; URL and address checks stay real. */
 function network(replies: Reply[] = [{}], addresses: LookupAddress[] = [{address: '93.184.215.14', family: 4}]) {
 	const lookup = jest.fn(async () => addresses);
 	const requests: RequestOptions[] = [];
@@ -153,7 +150,6 @@ describe('MerchantSiteFetcher', () => {
 
 	it('decompresses a page and keeps only its beginning when truncation is allowed', async () => {
 		const page = Buffer.from(`<title>Example Shop</title>${'x'.repeat(5000)}`);
-		// The beginning is returned without waiting for the rest of the response to tear down.
 		const fake = network([{headers: {'content-encoding': 'gzip'}, body: [gzipSync(page)], wedged: true}]);
 		const result = await new MerchantSiteFetcher(fake).fetch('https://shop.example.test/', {
 			accept: 'text/html',

@@ -6,9 +6,11 @@ import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, chunkArray} from '@modules/banking/banking.utils';
+import {restoreRows, whileTransactionExistsSql} from '@modules/banking/join-undo/restore-rows';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 import {
 	AccountImportCoverage,
+	AccountRecordsCopy,
 	ImportedRowQuestion,
 	ImportedRowRecords,
 	ImportedRowRecordsRegistry,
@@ -22,7 +24,8 @@ import type {NormalizedRow} from './parsers/parse-result';
 
 @Injectable()
 export class ImportedRowRecordsService implements ImportedRowRecords {
-	// Registered as the provider is made, before any lifecycle hook starts the queue workers whose syncs use it.
+	// apps/api/docs/file-import.md, "Imported rows and later syncs": it registers as constructed, before the queue
+	// workers start.
 	constructor(registry: ImportedRowRecordsRegistry) {
 		registry.register(this);
 	}
@@ -144,7 +147,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			);
 		}
 
-		// Open questions go with their rows; answered ones stop pointing at a row that is gone.
 		const ids = removed.map(({row}) => row.id);
 		const [closed]: [Array<{importId: string}>, number] = await manager.query(
 			`DELETE FROM "bank_import_doubtful_rows" doubtful
@@ -185,7 +187,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<StatementClosingBalance | null> {
-		// Joined through the account's own connection, so only its owner's imports count.
 		const [statement]: StatementClosingBalance[] = await manager.query(
 			`SELECT closing->>'date' AS "date", closing->>'amount' AS "amount"
 			FROM "bank_accounts" bank_account
@@ -200,8 +201,9 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		return statement ?? null;
 	}
 
+	// apps/api/docs/file-import.md, "Final days and writing": an import covers each account through its day in
+	// `accountLastDays`.
 	async findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]> {
-		// Joined through each account's own connection, so only the owner's accounts that still exist count.
 		return manager.query(
 			`SELECT bank_account."id" AS "bankAccountId",
 				to_char(
@@ -219,8 +221,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				AND connection."accountId" = $1
 			LEFT JOIN LATERAL jsonb_array_elements(bank_import."statementGaps") gap
 				ON gap->>'bankAccountId' = written."id"::text
-			-- An import recorded before last days were kept takes its own last day for each account; one that kept them
-			-- gives an account without a dated row none.
 			LEFT JOIN LATERAL (
 				SELECT day->>'date' AS "date" FROM jsonb_array_elements(bank_import."accountLastDays") day
 				WHERE day->>'bankAccountId' = written."id"::text
@@ -269,7 +269,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				)`,
 			[bankAccountId, ownerId],
 		);
-		// An open row of the account leaves its import's counts as it goes with the account.
 		await manager.query(
 			`UPDATE "bank_imports" bank_import SET
 				"rowsDoubtful" = GREATEST(0, bank_import."rowsDoubtful" - open."doubtful"),
@@ -376,14 +375,90 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 						bankAccountId: renamed(gap.bankAccountId),
 					})),
 					accountLastDays: [...lastDays].map(([bankAccountId, date]) => ({bankAccountId, date})),
-					// Filed under the synced connection, whose removal would take it along, only once it holds no other
-					// imported-files account's rows: those keep their undo, closing balance and covered days.
 					...(record.bankConnection?.provider === BANK_CONNECTION_PROVIDERS.FILE && !stillFiled.has(record.id)
 						? {bankConnectionId: to.connectionId}
 						: {}),
 				},
 			);
 		}
+	}
+
+	async copyAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountIds: readonly BankAccount['id'][],
+	): Promise<AccountRecordsCopy> {
+		const importIds = [
+			...new Set(
+				(await Promise.all(bankAccountIds.map((id) => this.findImportsOfAccount(manager, ownerId, id)))).flat(),
+			),
+		].sort();
+		const [{imports, rows}] = await manager.query<Array<{imports: unknown[]; rows: unknown[]}>>(
+			`SELECT COALESCE((
+				SELECT jsonb_agg(to_jsonb(bank_import) ORDER BY bank_import."id") FROM "bank_imports" bank_import
+				WHERE bank_import."id" = ANY($1::uuid[]) AND bank_import."accountId" = $3
+			), '[]'::jsonb) AS "imports", COALESCE((
+				SELECT jsonb_agg(to_jsonb(kept) ORDER BY kept."id") FROM "bank_import_doubtful_rows" kept
+				JOIN "bank_imports" bank_import ON bank_import."id" = kept."importId"
+				WHERE kept."bankAccountId" = ANY($2::uuid[]) AND bank_import."accountId" = $3
+			), '[]'::jsonb) AS "rows"`,
+			[importIds, bankAccountIds, ownerId],
+		);
+		return {bankAccountIds: [...bankAccountIds], importIds, imports, rows};
+	}
+
+	async fingerprintAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		{bankAccountIds, importIds}: AccountRecordsCopy,
+	): Promise<string> {
+		const [{fingerprint}] = await manager.query<Array<{fingerprint: string}>>(
+			`SELECT md5(COALESCE((
+				SELECT string_agg(to_jsonb(bank_import)::text, '|' ORDER BY bank_import."id") FROM "bank_imports" bank_import
+				WHERE bank_import."id" = ANY($1::uuid[]) AND bank_import."accountId" = $3
+			), '') || '#' || COALESCE((
+				SELECT string_agg(to_jsonb(kept)::text, '|' ORDER BY kept."id") FROM "bank_import_doubtful_rows" kept
+				JOIN "bank_imports" bank_import ON bank_import."id" = kept."importId"
+				WHERE kept."bankAccountId" = ANY($2::uuid[]) AND bank_import."accountId" = $3
+			), '')) AS "fingerprint"`,
+			[importIds, bankAccountIds, ownerId],
+		);
+		return fingerprint;
+	}
+
+	async restoreAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		{bankAccountIds, imports, rows}: AccountRecordsCopy,
+		fileConnection: {from: BankConnection['id']; to: BankConnection['id']},
+	): Promise<void> {
+		await restoreRows(manager, {
+			table: 'bank_imports',
+			rowsAsEarlier: `jsonb_populate_recordset(NULL::"bank_imports", $1::jsonb) earlier`,
+			where: `earlier."accountId" = $4`,
+			values: {
+				bankConnectionId: `CASE WHEN earlier."bankConnectionId" = $2::uuid THEN $3::uuid
+					ELSE earlier."bankConnectionId" END`,
+			},
+			onConflict: 'replace',
+			params: [JSON.stringify(imports), fileConnection.from, fileConnection.to, ownerId],
+		});
+		await manager.query(
+			`DELETE FROM "bank_import_doubtful_rows" kept USING "bank_imports" bank_import
+			WHERE kept."bankAccountId" = ANY($1::uuid[]) AND bank_import."id" = kept."importId"
+				AND bank_import."accountId" = $2`,
+			[bankAccountIds, ownerId],
+		);
+		await restoreRows(manager, {
+			table: 'bank_import_doubtful_rows',
+			rowsAsEarlier: `jsonb_populate_recordset(NULL::"bank_import_doubtful_rows", $1::jsonb) earlier`,
+			where: `earlier."importId" IN (SELECT "id" FROM "bank_imports" WHERE "accountId" = $2)
+				AND (earlier."importedTransactionId" IS NULL
+					OR earlier."importedTransactionId" IN (SELECT "id" FROM "bank_transactions"))`,
+			values: {resolvedTransactionId: whileTransactionExistsSql('earlier."resolvedTransactionId"')},
+			onConflict: 'replace',
+			params: [JSON.stringify(rows), ownerId],
+		});
 	}
 
 	async replaceSavedTag(manager: EntityManager, ownerId: Account['id'], from: string, into: string): Promise<void> {
@@ -413,7 +488,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	}
 }
 
-/** The imported row as a statement row, the shape a question shows; amounts keep at least two decimals. */
 function toImportedRowSnapshot(transaction: BankTransaction): NormalizedRow {
 	const decimal = (value: string | null) => value?.replace(/^(-?\d+\.\d{2}\d*?)0+$/, '$1') ?? null;
 	return {
@@ -435,7 +509,6 @@ function toImportedRowSnapshot(transaction: BankTransaction): NormalizedRow {
 	};
 }
 
-/** Of these imports, the ones naming, or holding rows of, an imported-files account other than `except`. */
 async function findImportsWithOtherFileAccounts(
 	manager: EntityManager,
 	ownerId: Account['id'],

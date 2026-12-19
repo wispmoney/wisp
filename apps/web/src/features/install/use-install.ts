@@ -7,12 +7,8 @@ import {
   isStandalone,
   subscribeInstallPrompt,
 } from '@/utils/installed-app';
+import {writeStorage} from '@/utils/storage';
 
-/**
- * How Wisp can be installed here: `installed` when it runs installed (or was just installed from this page),
- * `steps` on iPhone and iPad (Safari's Share › Add to Home Screen), `prompt` where the browser offered its own install
- * dialog (Chrome), `none` otherwise.
- */
 export type InstallWay = 'installed' | 'steps' | 'prompt' | 'none';
 
 export function useInstallWay(): InstallWay {
@@ -33,12 +29,10 @@ function readDismissed() {
   }
 }
 
-// Dismissed on this page, for a browser without storage; otherwise storage says, as any tab of this browser left it.
 let dismissedHere = false;
 const dismissListeners = new Set<() => void>();
 const subscribeDismissed = (listener: () => void) => {
   dismissListeners.add(listener);
-  // Another tab's dismissal arrives as a storage event.
   const onStorage = (event: StorageEvent) => {
     if (event.key === DISMISSED_KEY) listener();
   };
@@ -51,11 +45,7 @@ const subscribeDismissed = (listener: () => void) => {
 const getDismissed = () => dismissedHere || readDismissed();
 
 function dismiss() {
-  try {
-    localStorage.setItem(DISMISSED_KEY, '1');
-  } catch {
-    // Without storage the card stays hidden until the page reloads.
-  }
+  writeStorage('local', DISMISSED_KEY, '1');
   dismissedHere = true;
   dismissListeners.forEach((listener) => listener());
 }

@@ -160,7 +160,6 @@ test.describe('Connect a bank from Add data', () => {
     await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
 
-    // The bank list is kept for an hour; a refresh after that fails while the chosen bank is on screen.
     listFails = true;
     await page.clock.fastForward('01:01:00');
     const refresh = page.waitForResponse('**/bank-connections/aspsps');
@@ -196,7 +195,7 @@ test.describe('Connect a bank from Add data', () => {
       return action.y >= shown.y && action.y + action.height <= shown.y + shown.height;
     };
     expect(await inView()).toBe(true);
-    // Touches go through Chromium's DevTools protocol.
+    // Playwright: only Chromium's DevTools protocol can send touches.
     if (browserName === 'chromium') {
       await viewport.evaluate((element) => element.scrollTo({top: 0}));
       const touch = await page.context().newCDPSession(page);

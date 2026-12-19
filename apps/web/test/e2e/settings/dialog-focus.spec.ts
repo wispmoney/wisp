@@ -27,7 +27,6 @@ const session = (id: string, isCurrent: boolean) => ({
   isCurrent,
 });
 
-// Phone width, so every settings dialog renders as a drawer above the tab bar.
 test.use({viewport: {width: 390, height: 850}, storageState: {cookies: [], origins: []}});
 
 const token = {
@@ -105,7 +104,6 @@ for (const drawer of drawers) {
 
       if (dismissal === 'Escape') await page.keyboard.press('Escape');
       else await dialog.getByRole('button', {name: cancel, exact: true}).click();
-      // Read mid-close, while the drawer is still animating out.
       expect(await readPlacement()).toEqual(before);
 
       await expect(dialog).toBeHidden();
@@ -228,7 +226,7 @@ async function openMergePicker(page: Page) {
 }
 
 const scrollTopOf = (list: Locator) => list.evaluate((element) => element.scrollTop);
-// True once a touch fling has stopped moving the list, so a following wheel is not swallowed by it.
+// Browsers: a touch fling still moving the list swallows a following wheel.
 const settled = (list: Locator) => {
   let last = -1;
   return async () => {
@@ -282,10 +280,9 @@ for (const {name, viewport, dismissal} of [
     await list.hover();
     await page.mouse.wheel(0, 3000);
     await expect(picker.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
-    // By test id: an open sheet hides Settings behind it from roles.
+    // Radix: an open sheet hides the page behind it from the accessibility tree.
     expect((await boxOf(page.getByTestId('settings-dialog'))).y).toBe(settingsTop);
 
-    // The first Escape closes only the list.
     await page.keyboard.press('Escape');
     await expect(picker).toBeHidden();
     await expect(field).toBeFocused();

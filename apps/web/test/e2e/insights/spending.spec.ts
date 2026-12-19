@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import type {
   BankTransaction,
   BankTransactionBreakdown,
+  OneOffPurchases,
   PeriodSpending,
   RecurringChange,
   TagSpending,
@@ -26,7 +27,6 @@ import {choosePeriod, compareWith, pickComparison, shownPeriod} from '../../util
 import {boxOf, expectLoaded, storeTheme} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
-// Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
 const figure = (page: Page) => page.getByTestId('spending-figure');
@@ -46,7 +46,6 @@ const SHOPS = Array.from({length: 214}, (_, index) =>
     {mainCategory: index === 0 ? 'GROCERIES' : null},
   ),
 );
-// Shop 1 spends a third more than usual, Shop 2 is new, and Shop 3 moved by less than a fifth.
 Object.assign(SHOPS[0], {usual: '300.00', previous: '500.00'});
 Object.assign(SHOPS[1], {usual: '0.00', previous: '0.00', isNew: true});
 Object.assign(SHOPS[2], {usual: '350.00', previous: '350.00'});
@@ -65,7 +64,6 @@ const FLIGHT = oneOffPurchase('a1', {
   category: 'TRAVEL',
   amountInBaseCurrency: '-1500.00',
 });
-// Its own amount is in dollars; the list shows what it cost in the main currency.
 const DESK = oneOffPurchase('a2', {
   date: '2026-03-20',
   displayDescription: 'Example Desk',
@@ -80,7 +78,6 @@ const WATCH = oneOffPurchase('a3', {
   category: 'NEEDS_REVIEW',
   amountInBaseCurrency: '-200.00',
 });
-// Waits to be categorized, so it asks nothing of the owner.
 const LAMP = oneOffPurchase('a4', {
   date: '2026-03-24',
   displayDescription: 'Example Lamp',
@@ -90,7 +87,6 @@ const LAMP = oneOffPurchase('a4', {
 });
 const MOBILE = seriesLine(PHONE_KEY, 'Example Mobile', '20.00');
 const GYM = seriesLine(GYM_KEY, 'Example Gym', '45.00');
-/** Bills that cost something else today than in March. */
 const MARCH_CHANGES: RecurringChange[] = [
   {
     kind: 'PRICE_CHANGE',
@@ -106,12 +102,11 @@ const MARCH_CHANGES: RecurringChange[] = [
   },
   {kind: 'NEW_SERIES', series: GYM, firstDate: '2026-03-20', amount: '30.50'},
 ];
-const purchasesOf = (interval: 'month' | 'year', period: string): BankTransaction[] => {
+const purchasesOf = (interval: OneOffPurchases['interval'], period: string): BankTransaction[] => {
   if (interval === 'year') return period === '2026-01-01' ? [FLIGHT] : [];
   return period === '2026-03-01' ? [FLIGHT, DESK, WATCH, LAMP] : [];
 };
 const changesOf = (month: string) => (month === '2026-03' ? MARCH_CHANGES : []);
-/** The dates the Transactions page asks its rows for after `open`. */
 async function listedDates(page: Page, open: () => Promise<void>) {
   const asked = page.waitForRequest(
     (request) =>
@@ -129,7 +124,6 @@ test('stepping to a month, changing the comparison and opening a category each s
   await mockSyntheticHome(page);
   await page.goto('/trends');
 
-  // November has only its rent so far, the same as every month's by the 5th.
   await expect(page.getByRole('radio', {name: 'Spending'})).toBeChecked();
   await expect(figure(page)).toHaveText('Spent so far, to 5 Nov€1,200About the same as usual');
   await expect(page.getByRole('button', {name: 'Next month'})).toBeDisabled();
@@ -137,7 +131,6 @@ test('stepping to a month, changing the comparison and opening a category each s
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.click();
   await expect(page).toHaveURL('/trends?period=2026-10');
-  // Usual averages April to September, and March's flight is in none of them.
   await expect(figure(page)).toHaveText('Spent€2,000About the same as usual');
   for (let step = 0; step < 7; step++) await previous.click();
   await expect(page).toHaveURL('/trends?period=2026-03');
@@ -199,7 +192,6 @@ test('the donut shows the biggest change at rest, and a slice shows itself on th
     history: homeHistory({
       spending: (month) => {
         if (month === '2026-11') return {HOUSING_AND_UTILITIES: 1200};
-        // Housing moves under a fifth of its usual, and Personal care under 0.5% of the usual month.
         return month === '2026-10'
           ? {...MANY, HOUSING_AND_UTILITIES: 1300, GROCERIES: 800, PERSONAL_CARE: 23, REFUND: -40}
           : {...MANY};
@@ -210,7 +202,6 @@ test('the donut shows the biggest change at rest, and a slice shows itself on th
 
   const centre = page.getByTestId('donut-centre');
   await expect(centre).toHaveText('Biggest changeGroceries+€300');
-  // Seven slices and the rest together; the refund took nothing, so it has a row and no slice.
   await expect(rows(page)).toHaveCount(10);
   await expect(rows(page).first()).toHaveText('Housing and utilities51%€1,300');
   await expect(rows(page).nth(1)).toHaveText('Groceries31%€800+€300');
@@ -235,7 +226,6 @@ test('the donut shows the biggest change at rest, and a slice shows itself on th
   await expect(page).toHaveURL('/trends/categories/GROCERIES?period=2026-10');
   await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
   await expect(page).toHaveURL('/trends?period=2026-10');
-  // The ring's widest arc is Housing's; its right edge is three o'clock from the centre.
   const box = await boxOf(donut(page));
   await page.mouse.click(box.x + box.width * 0.92, box.y + box.height * 0.5);
   await expect(page).toHaveURL('/trends/categories/HOUSING_AND_UTILITIES?period=2026-10');
@@ -272,7 +262,6 @@ test('a month whose data stops early counts the same days on a category’s page
       ),
     } satisfies PeriodSpending);
   });
-  // Through the whole month there is €10 more, after the last covered day.
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const amount = new URL(route.request().url()).searchParams.get('to') === '2026-10-20' ? 30 : 40;
     return fulfillJson(route, {
@@ -377,7 +366,6 @@ test('a year adds up its months, compares through the same day, and opens its ca
   await mockSyntheticHome(page);
   await page.goto('/trends?period=2025-08&compare=lastYear');
 
-  // August 2024 is before the history, so there is nothing to compare with.
   await expect(figure(page)).toHaveText(
     'Spent€2,000Not enough history to compare with August 2024',
   );
@@ -388,7 +376,6 @@ test('a year adds up its months, compares through the same day, and opens its ca
   await expect(compareWith(page)).toHaveText('usual');
   await page.getByRole('button', {name: 'Next year'}).click();
   await expect(page).toHaveURL('/trends?period=2026&compare=lastYear');
-  // Only 2025 is whole, and one year is not a usual one.
   await expect(figure(page)).toHaveText(
     'Spent so far, to 5 Nov€22,700Not enough history to compare with usual',
   );
@@ -398,7 +385,6 @@ test('a year adds up its months, compares through the same day, and opens its ca
   await expect(figure(page)).toHaveText('Spent so far, to 5 Nov€22,700€1,500 more than 2025');
   await rows(page).filter({hasText: 'Travel'}).getByRole('link').click();
   await expect(page).toHaveURL('/trends/categories/TRAVEL?period=2026&compare=previous');
-  // One €1,500 flight over ten complete months.
   await expect(page.getByTestId('category-figure')).toHaveText([
     'Spent€1,500',
     'Average month€150',
@@ -411,7 +397,6 @@ test('a year adds up its months, compares through the same day, and opens its ca
   await expect(choice.getByRole('button', {name: 'Next year'})).toBeDisabled();
   await choice.getByRole('button', {name: 'Previous year'}).click();
   await choice.getByRole('button', {name: 'Previous year'}).click();
-  // The history starts in December 2024.
   await expect(choice.getByRole('radio', {name: 'November 2024'})).toBeDisabled();
   await expect(choice.getByRole('button', {name: 'Previous year'})).toBeDisabled();
   await choice.getByRole('radio', {name: 'December 2024'}).click();
@@ -462,7 +447,6 @@ test('a period outside the data says which days the data covers', async ({page})
   await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
     'Your data ends on 28 October 2026.',
   );
-  // A month between two stretches of data.
   await page.goto('/trends?period=2026-08');
   await expect(page.getByRole('region', {name: 'No data for August 2026'})).toContainText(
     "Your data doesn't cover these days.",
@@ -495,7 +479,6 @@ test('a month lists its one-off purchases and what changed in its bills, each op
     .getByText('Uncategorized', {exact: true});
   await expect(uncategorized).toHaveClass(/text-warning/);
   await expect(oneOffs(page).locator('.text-warning', {hasText: 'Uncategorized'})).toHaveCount(1);
-  // At March's prices: the phone went up again since, and the gym costs more now.
   await expect(changes(page).getByRole('listitem')).toHaveText([
     'Example Mobile went up €2.50€15.00 since 14 Mar',
     'Example Streaming and Television went down €3.00€9.00 since 2 Mar',
@@ -732,19 +715,16 @@ test('spending that fails to load leaves the controls, merchants and tags, and T
 test('a category whose spending is rate-limited while its history fails says how long to wait', async ({
   page,
 }) => {
-  // The server error is retried before it counts as failed.
   test.slow();
   await mockSyntheticHome(page);
   let serverErrorFinal!: () => void;
   const serverErrorDone = new Promise<void>((resolve) => (serverErrorFinal = resolve));
   let serverErrors = 0;
   await page.route('**/bank-transactions/cash-flow?**', (route) => {
-    // The query client retries a server error three times, so the fourth answer is final.
     if (++serverErrors === 4) serverErrorFinal();
     return fulfillJson(route, {message: 'Synthetic server error'}, 500);
   });
   await page.route('**/bank-transactions/breakdown?**', async (route) => {
-    // Answered once the history has failed for good, so the page holds both failures.
     await serverErrorDone;
     return fulfillJson(route, {retryAfterSeconds: 30}, 429);
   });
@@ -772,7 +752,6 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await groupBy(page, 'Merchant').click();
   await expect(page).toHaveURL('/trends?period=2026-10&by=merchant');
 
-  // Ten from €400 down to €220 and 204 of €1 come to €3,304.
   const list = merchants(page).getByRole('listitem');
   await expect(list).toHaveCount(10);
   await expect(list.nth(0)).toHaveText('Example Shop 112%€400+€100');
@@ -828,7 +807,6 @@ for (const theme of ['light', 'dark'] as const)
     await storeTheme(page, theme);
     await mockSyntheticHome(page);
     await page.route('**/merchant-logos/**', (route) => route.fulfill({status: 404}));
-    // Two reds, a light yellow, a dark blue, a pale brown, and a logo without enough colour.
     const colors = ['#cc3322', '#dd2c20', '#ffdd00', '#102a83', '#a08a78', null];
     const shops = SHOPS.slice(0, 9).map((shop, index) => ({
       ...shop,
@@ -864,20 +842,17 @@ for (const theme of ['light', 'dark'] as const)
     });
     const lightness = theme === 'light' ? 0.56 : 0.765;
     expect(oklch.map((color) => color.lightness)).toEqual(Array(5).fill(lightness));
-    // The logos' own OKLCH hues; only the brown is below the cap on chroma.
     for (const [index, hue] of [30, 29, 98, 266, 61].entries())
       expect(Math.abs(oklch[index].hue - hue), colors[index]!).toBeLessThan(3);
     expect(oklch.slice(0, 4).map(({chroma}) => chroma)).toEqual(Array(4).fill(0.13));
     expect(oklch[4].chroma).toBeLessThan(0.05);
     expect(branded.slice(5)).toEqual([neutral, neutral, rest]);
 
-    // Two merchants of nearly one colour are still named, by the centre and by their rows.
     await slices.getByRole('link').nth(1).focus();
     await expect(page.getByTestId('donut-centre')).toContainText('Example Shop 2');
     await expect(merchants(page).getByRole('listitem').nth(1)).toContainText('Example Shop 2');
   });
 
-/** October: twelve tags of which two share a purchase, the last one only refunded. November: the trip alone. */
 const tagSpendingOf = (period: string): TagSpending => {
   const october = period === '2026-10-01';
   const spent = (index: number) => (index === 11 ? -40 : 600 - index * 50);
@@ -921,7 +896,6 @@ test('grouping by tag shows how much of the period is tagged and each tag’s sh
   const list = tagged(page).getByRole('listitem');
   const centre = page.getByTestId('donut-centre');
   await expect(list).toHaveText(['Lisbon trip20%€240+€150']);
-  // Alone, a tag is everything that is tagged.
   await expect(centre).toHaveText('Lisbon trip€24020% of spending');
 
   await page.getByRole('button', {name: 'Previous month'}).click();

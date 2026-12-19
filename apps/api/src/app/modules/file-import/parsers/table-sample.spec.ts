@@ -141,11 +141,9 @@ describe('maskTable', () => {
 		});
 
 		expect(masked.columns).toEqual([
-			// Ties keep the order the shapes first appear in.
 			{shapes: ['99,99', '9.999,99', '', '9,99'], sameValue: false},
 			{shapes: ['AA99999999999999999999'], sameValue: true},
 			{shapes: ['Aa', 'Aaa'], sameValue: false},
-			// No exceptions: currency codes and short values are masked too.
 			{shapes: ['Aaaaaaa Aaaa', 'a'.repeat(60), 'AAA'], sameValue: false},
 		]);
 		expect(JSON.stringify(masked.columns)).not.toMatch(/Example|DE89|Bij|EUR|1|2|3|4|5/);
@@ -251,7 +249,6 @@ describe('sampleTable', () => {
 	});
 
 	it("never sends a short export's names as written, however often one of them repeats", () => {
-		// A week of Starling card payments: a name written twice looks like a direction column.
 		const sample = sampleTable(fixture('starling-short-names-synthetic.csv'))!;
 
 		expect(sample.masked.rows.map((row) => row[1])).toEqual(['Aaaaaa Aaaa', 'Aaa Aaaa', 'Aaa Aaaaaaa']);
@@ -296,14 +293,12 @@ describe('sampleTable', () => {
 			expect(JSON.stringify(toMapperInput(sample))).not.toMatch(/Jane|Roe|Elm|Springfield/);
 			expect(() => validateSampleOutput({ok: true, sample})).not.toThrow();
 		}
-		// A header that names the date column is sent as written, in whatever language or compound.
 		for (const date of ['Buchungstag', 'Booking date', 'dateOp', 'Data Contabile', 'Bokföringsdag', 'Fecha']) {
 			const header = `${date};Amount;Currency;Name;Text;Ref`;
 			expect(sampleTable(Buffer.from([header, ...rows, ''].join('\n')))?.masked.header).toEqual(
 				header.split(';'),
 			);
 		}
-		// Rows not booked yet may say so where the others have a date.
 		const pending = [
 			'Buchungstag;Betrag;Waehrung;Name;Text;Ref',
 			'offen;-1,00;EUR;Shop;Card;Ref',
@@ -321,7 +316,6 @@ describe('sampleTable', () => {
 		];
 		const title = 'Kontoinhaber Example Person;;;;;';
 		const header = 'Datum;Betrag;Waehrung;Name;Referenz;Text';
-		// A title padded out to the table's width right above the rows, and a name line between the header and the rows.
 		for (const [lines, skipBefore] of [
 			[[title, ...rows], 1],
 			[[header, 'Example Person;;;;;', ...rows], 2],
@@ -384,7 +378,6 @@ describe('sampleTable', () => {
 		].join('\n');
 
 		expect(sampleTable(Buffer.from(text))).toBeNull();
-		// Rows of another width above the table are counted, so a layout never skips them.
 		const wider = [
 			'Date;Amount;Currency;Note',
 			'2026-03-02;-12.50;EUR;Example;Examplestad',
@@ -400,7 +393,6 @@ describe('sampleTable', () => {
 				Buffer.from(text.replace(';extra', '').replace('2026-03-06;-3.00;EUR;Example', 'Total;-22.70')),
 			),
 		).toMatchObject({rowCount: 4, skipAfter: 1, rowsBelow: 0});
-		// A last line cut short is counted, so a layout never skips the last row of a whole file.
 		expect(sampleTable(fixture('starling-cut-last-line-synthetic.csv'))).toMatchObject({
 			rowCount: 3,
 			skipAfter: 1,
@@ -409,7 +401,7 @@ describe('sampleTable', () => {
 	});
 
 	it('finds a table padded with delimiters, and counts no padded or summary line around it as a row', () => {
-		// Postbank pads every line to the table's 18 columns, the balance lines above and below it too.
+		// Postbank: pads every line to the table's 18 columns, the balance lines above and below it too.
 		expect(sampleTable(fixture('postbank-padded-synthetic.csv'))).toMatchObject({
 			columnCount: 18,
 			skipBefore: 6,
@@ -419,13 +411,13 @@ describe('sampleTable', () => {
 			rowCount: 3,
 			header: expect.arrayContaining(['Buchungstag', 'Betrag', 'Währung']),
 		});
-		// Intesa pads empty lines too; they are no lines at all.
+		// Intesa Sanpaolo: pads empty lines too.
 		expect(sampleTable(fixture('intesa-padded-synthetic.csv'))).toMatchObject({
 			skipBefore: 2,
 			skipAfter: 0,
 			rowCount: 3,
 		});
-		// Sparda writes a line of values above a header of its own, and ends each row with a delimiter.
+		// Sparda-Bank: writes a line of values above a header of its own, and ends each row with a delimiter.
 		expect(sampleTable(fixture('sparda-summary-line-synthetic.csv'))).toMatchObject({
 			rowsAbove: 0,
 			header: ['Buchungstag', 'Wertstellungstag', 'Verwendungszweck', 'Umsatz', 'Währung'],
@@ -541,7 +533,6 @@ describe('sampleTable', () => {
 			header: expect.arrayContaining(['Date']),
 			rowCount: 3,
 		});
-		// With no header between, a narrower row above the table is a row its layout would drop: counted, not skipped.
 		expect(
 			sampleTable(
 				Buffer.from(
@@ -549,7 +540,6 @@ describe('sampleTable', () => {
 				),
 			),
 		).toMatchObject({rowsAbove: 1});
-		// A placeholder in a date column is no word: the last row is a row.
 		expect(
 			sampleTable(
 				Buffer.from(
@@ -557,7 +547,6 @@ describe('sampleTable', () => {
 				),
 			),
 		).toMatchObject({skipAfter: 0, rowCount: 3});
-		// Eight-digit references are no dates: a last row with a word there is a row.
 		expect(
 			sampleTable(
 				Buffer.from(
@@ -565,7 +554,6 @@ describe('sampleTable', () => {
 				),
 			),
 		).toMatchObject({skipAfter: 0, rowCount: 3});
-		// A line cut short below the table with a date where the rows have one is a row a layout would drop.
 		expect(
 			sampleTable(
 				Buffer.from(
@@ -573,12 +561,10 @@ describe('sampleTable', () => {
 				),
 			),
 		).toMatchObject({rowsBelow: 1});
-		// A date with a four-letter month is a value too.
 		const wide = (rows: string[]) => Buffer.from(['Date;Amount;Description;A;B;C;D;E', ...rows, ''].join('\n'));
 		const wideRows = ['01 Sept 2026;-4.20;Cafe;a;b;c;d;e', '02 Sept 2026;-5.20;Cafe;a;b;c;d;e'];
 		expect(sampleTable(wide([...wideRows, '05 Sept 2026;-12.50;Shop;;;;;']))).toMatchObject({rowCount: 3});
 		expect(sampleTable(wide(['05 Sept 2026;-12.50;Shop;;;;;', ...wideRows]))).toMatchObject({rowCount: 3});
-		// A last row with text in a column the rows above fill with numbers is a row all the same.
 		expect(
 			sampleTable(
 				Buffer.from(
@@ -586,7 +572,6 @@ describe('sampleTable', () => {
 				),
 			),
 		).toMatchObject({skipAfter: 0, rowCount: 2});
-		// A footer of the table's width whose date cell holds a word is a line below it, not a row.
 		expect(sampleTable(sparse([...full, '2026-10-09;-62.10;Energy;Home;x;y', 'Saldo;2433.40;;;;']))).toMatchObject({
 			skipAfter: 1,
 			rowsBelow: 0,
@@ -614,7 +599,6 @@ describe('sampleTable', () => {
 			header: expect.arrayContaining(['Buchungsdatum', 'Währung']),
 			rowCount: 3,
 		});
-		// Text in windows-1252 stays so.
 		expect(sampleTable(fixture('comdirect-pending-synthetic.csv'))?.shape).toMatchObject({
 			encoding: 'windows-1252',
 		});
@@ -634,7 +618,6 @@ describe('sampleTable', () => {
 
 	it('masks every numeric character in the column shapes, so a superscript in any row cannot stop the sample', () => {
 		const lines = fixture('headerless-direction-synthetic.csv').toString('utf8').split('\r\n');
-		// Row 4 is none of the first, middle and last rows the model sees as rows.
 		lines[3] = lines[3].replace(/,[^,]*$/, ',Huur 50m²');
 		const sample = sampleTable(Buffer.from(lines.join('\r\n')));
 

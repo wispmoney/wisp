@@ -12,7 +12,7 @@ export function isValidIban(value: string): boolean {
 	return ibanRemainder(value.slice(4) + value.slice(0, 4)) === 1;
 }
 
-/** ISO 13616's check: letters as their base-36 values (A = 10), the resulting number modulo 97. */
+// ISO 13616: the check reads letters as their base-36 values (A = 10) and takes the number modulo 97.
 export function ibanRemainder(characters: string): number {
 	let remainder = 0;
 	for (const character of characters) {
@@ -43,10 +43,7 @@ export function isIbanIdentificationHash(identificationHash: string): boolean {
 	}
 }
 
-/**
- * Checks a candidate IBAN against Enable Banking's account identification hash. The hash format is
- * observed rather than documented, so any unexpected shape fails closed.
- */
+// Enable Banking: the account identification hash format is observed, not documented.
 export function verifyIbanAgainstIdentificationHash(
 	identificationHash: string,
 	iban: string,

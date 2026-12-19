@@ -38,7 +38,7 @@ export type BankTransactionStableIdentityFields = {
 const BANK_TRANSACTION_IDENTITY_VERSION = 'enable-banking-transaction-v2';
 
 function createBankTransactionCoreFingerprint(transaction: BankTransactionIdentityInput): string[] {
-	// docs/banking-invariants.md, "Transaction identity": stored group keys hash these values.
+	// apps/api/docs/banking-invariants.md, "Transaction identity": the group hash uses the stored values as they are, so changing its normalization changes every stored key.
 	return [
 		normalizeIdentityDate(transaction.transactionDate),
 		normalizeIdentityDate(transaction.bookingDate),
@@ -149,7 +149,7 @@ export function assignBankTransactionStableIdentityKeys<T extends BankTransactio
 	}
 
 	const assignments = new Map<number, BankTransactionStableIdentityFields>();
-	// Booking can set or change both dates, so a pending row is looked up without them.
+	// apps/api/docs/banking-invariants.md, "Transaction identity": booking may set a pending row's missing or filled-in dates, so the candidate lookup leaves both out.
 	const transitionKey = (transaction: BankTransactionIdentityInput) =>
 		JSON.stringify([
 			transaction.bankAccountId,
@@ -337,7 +337,10 @@ export function normalizeIdentityAmount(value: string): string {
 	if (!match) return normalized.toLowerCase();
 
 	const integer = match[2].replace(/^0+(?=\d)/, '');
-	const fraction = (match[3] ?? '').replace(/0+$/, '');
+	const digits = match[3] ?? '';
+	let fractionEnd = digits.length;
+	while (digits[fractionEnd - 1] === '0') fractionEnd--;
+	const fraction = digits.slice(0, fractionEnd);
 	const isZero = integer === '0' && fraction.length === 0;
 	const sign = !isZero && match[1] === '-' ? '-' : '';
 

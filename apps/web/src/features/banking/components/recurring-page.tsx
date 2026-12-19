@@ -61,7 +61,6 @@ const VIEW_KEY = 'wisp-recurring-view';
 const LATE_ID = 'recurring-late';
 const DAY_HEADING = cn(SECTION_HEADING, 'px-4');
 const LIST = 'divide-y divide-border/60';
-// A section scrolled to lands with its label at the label's pinned place, not below the room kept for it.
 const SECTION_SCROLL_MARGIN = '-scroll-mt-8';
 const ROW_GRID =
   'min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 @2xl:min-h-11 @2xl:grid-cols-[auto_minmax(0,3fr)_minmax(0,4fr)_9rem] @2xl:py-0.5';
@@ -75,7 +74,6 @@ function scrollToSection(id: string) {
   });
 }
 
-/** The view picked last in this tab; This month until one is picked. */
 function useView() {
   const [view, setView] = useState<View>(() =>
     sessionStorage.getItem(VIEW_KEY) === 'all' ? 'all' : 'month',
@@ -147,11 +145,9 @@ export function RecurringPage({
   const [shown, setShown] = useState<{
     panel: string;
     series: RecurringSeries;
-    /** Keys listed when it was shown: the series it became is one that was not. */
     known: Set<string>;
   } | null>(null);
   const opened = all.find(({key}) => key === search.series);
-  // Linking or unlinking gives the series a new key; the panel stays open on the series it became.
   const relinked =
     search.series && !opened && shown
       ? (all.find(({key}) => key === shown.series.key) ??
@@ -165,7 +161,6 @@ export function RecurringPage({
       known: new Set(all.map(({key}) => key)),
     });
   }
-  // A list restored from storage or kept from before a change may not hold the series yet.
   const settled = !!lists && query.isFetchedAfterMount && query.fetchStatus === 'idle';
   useEffect(() => {
     if (settled && search.series && search.series !== selected?.key)
@@ -173,7 +168,6 @@ export function RecurringPage({
   }, [settled, selected, search.series, onChange]);
 
   const accepted = useFiguresCurrencyAccepted();
-  // Lists read mid-conversion or in another currency wait for their refetch; empty ones have nothing to label.
   const waiting =
     !!lists &&
     [lists.expenses, lists.income].some(
@@ -231,7 +225,6 @@ export function RecurringPage({
   const details = (pinClose: boolean) =>
     selected && (
       <SeriesPanel
-        // A new series starts with its own payments and chart, not the last one's.
         key={shown?.panel ?? selected.key}
         series={selected}
         baseCurrency={ctx.baseCurrency}
@@ -248,7 +241,6 @@ export function RecurringPage({
       <RecurringHeader
         late={late}
         onLate={() => {
-          // Late is only in This month; it has to render before it can be scrolled to.
           flushSync(() => pickView('month'));
           scrollToSection(LATE_ID);
         }}
@@ -597,10 +589,6 @@ function allNote({expenses}: RecurringSeriesLists): Note {
   ];
 }
 
-/**
- * The headline over a bar and one line of figures. Both views' notes keep their room here unseen, so switching views
- * leaves the list under it in place.
- */
 function Summary({
   label,
   figure,
@@ -612,10 +600,8 @@ function Summary({
 }: {
   label: string;
   figure: string;
-  /** Set when either view's figure is long, so both views set their figure in one size that fits. */
   long: boolean;
   note: Note;
-  /** This view's note and the other view's. */
   reserve: [string, string];
   lists: RecurringSeriesLists;
   children: React.ReactNode;
@@ -668,7 +654,6 @@ function Unconverted({lists}: {lists: RecurringSeriesLists}) {
   );
 }
 
-/** A price change or a higher latest payment, in amber when it costs more; else a varying amount's range. */
 function priceHint(series: RecurringSeries): Pick<RowProps, 'hint' | 'hintTone'> {
   const rise = series.priceChange !== null && Number(series.priceChange.amount) > 0;
   const tone = rise || series.flags.includes('HIGHER_THAN_USUAL') ? riseTone(series) : 'muted';
@@ -763,16 +748,13 @@ function PastFolds({lists, ctx}: {lists: RecurringSeriesLists; ctx: Ctx}) {
 type RowProps = {
   ctx: Ctx;
   series: RecurringSeries;
-  /** Under the name on narrow lists; its own column on wide ones. */
   detail: string;
   amount: string;
   hint?: string | null;
   hintTone?: 'warning' | 'success' | 'muted';
-  /** Paid, ended or hidden: shown quieter. */
   done?: boolean;
 };
 
-/** Transactions' hairline row: tile, name over a detail line; on wide lists the detail becomes a column. */
 function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = false}: RowProps) {
   const selected = ctx.selectedKey === series.key;
   return (
@@ -837,10 +819,6 @@ function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = fals
   );
 }
 
-/**
- * A series' details, or one of its payments opened from them with Back to return. The details stay mounted under the
- * payment, so Back returns to the same scroll and the same row.
- */
 function SeriesPanel({
   series,
   baseCurrency,
@@ -868,7 +846,7 @@ function SeriesPanel({
   };
   useEffect(() => {
     if (paymentId || !returnTo.current) return;
-    // Safari resets a hidden scroll area to the top, so the list's place is put back before the row takes focus.
+    // Safari: resets the scroll of a hidden element.
     const area = viewport();
     if (area) area.scrollTop = returnTo.current.scrollTop;
     listRef.current
@@ -878,7 +856,7 @@ function SeriesPanel({
   }, [paymentId]);
   return (
     <>
-      {/* Radix wraps content in a display:table div that grows to its widest row; keep it at the panel's width. */}
+      {/* Radix: ScrollArea wraps its content in a display:table div that grows to its widest row. */}
       <ScrollArea
         type='auto'
         hidden={paymentId !== null}
@@ -914,10 +892,6 @@ function SeriesPanel({
   );
 }
 
-/**
- * Rows per placeholder group: This month has a day per payment date, mostly one payment each; All has a group per
- * category of a few series. Enough groups to run past a tall screen, as the loaded list mostly does.
- */
 const PLACEHOLDER_GROUPS = {month: [1, 1, 2, 1, 1, 1, 2, 1], all: [3, 2, 2, 1, 2]} as const;
 
 function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
@@ -981,7 +955,6 @@ function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
   );
 }
 
-/** The series a link or unlink turned `series` into: the same earlier history, with `linked` flipped. */
 function relinkedSeries(series: RecurringSeries, all: RecurringSeries[], known: Set<string>) {
   const before = series.continuation;
   if (!before) return null;
@@ -995,6 +968,5 @@ function relinkedSeries(series: RecurringSeries, all: RecurringSeries[], known: 
       other.direction === series.direction,
   );
   const fresh = matches.filter(({key}) => !known.has(key));
-  // Still two bills that could each be the one it became: closing beats opening the wrong one.
   return fresh.length === 1 ? fresh[0] : null;
 }

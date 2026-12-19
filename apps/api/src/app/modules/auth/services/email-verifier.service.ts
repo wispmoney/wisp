@@ -1,4 +1,5 @@
 import {BadRequestException, Inject, Injectable, Logger} from '@nestjs/common';
+import type {PendingEmailChange as PendingEmailChangeResponse} from '@wisp/contracts';
 import Redis from 'ioredis';
 import ms from 'ms';
 import crypto from 'node:crypto';
@@ -34,7 +35,6 @@ export const EMAIL_CHANGED_SUBJECT = 'Your Wisp email was changed';
 export const SIGN_UP_ATTEMPT_SUBJECT = 'You already have a Wisp account';
 export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'Someone tried to use your email on another Wisp account';
 
-/** Notices to an address's owner that someone tried to use it; past these, attempts go unreported. */
 const ADDRESS_IN_USE_NOTICE_WINDOWS = [
 	{limit: 1, windowMs: 60 * 60 * 1000},
 	{limit: 3, windowMs: 24 * 60 * 60 * 1000},
@@ -45,13 +45,8 @@ const SIGNUP_CODE_SEND_WINDOWS = [
 	{limit: 5, windowMs: 24 * 60 * 60 * 1000},
 ];
 
-/** Wrong guesses a signup code survives; the last one deletes it, so only a resent code works. */
 export const SIGNUP_CODE_MAX_ATTEMPTS = 5;
 
-/**
- * Checks a signup code atomically: a match consumes it, a miss counts an attempt and deletes the
- * code on the last allowed one. KEYS[1] is the code hash, ARGV the submitted hash and the limit.
- */
 const CHECK_SIGNUP_CODE_SCRIPT = `
 local stored = redis.call('HGET', KEYS[1], 'codeHash')
 if not stored then return 0 end
@@ -71,7 +66,6 @@ export class EmailVerifierService {
 	private readonly EXPIRATION_MS: number;
 	private readonly REDIS_KEY;
 	private readonly WEB_BASE_URL;
-	/** Hash of a random secret with the same cost as real passwords, checked when the address has no account. */
 	private readonly dummyPasswordHash: Promise<string>;
 
 	constructor(
@@ -89,11 +83,6 @@ export class EmailVerifierService {
 		this.dummyPasswordHash = accountService.hashPassword(crypto.randomBytes(32).toString('base64url'));
 	}
 
-	/**
-	 * Confirms the address when both the code and the sign-up password match. Asking for the password means a second
-	 * sign-up with an unconfirmed address can't leave its own password on an account the inbox's owner then confirms.
-	 * A wrong password counts as a wrong guess of the code, and an unknown address costs the same password check.
-	 */
 	async verifySignup(code: string, email: Account['email'], password: Account['password']) {
 		const account = await this.accountService.findByEmail(email);
 		const isPasswordValid = await this.accountService.isPasswordValid(
@@ -117,7 +106,6 @@ export class EmailVerifierService {
 		return await this.accountService.findById(account.id);
 	}
 
-	/** Every address takes the same limits and gets the same reply. */
 	async resendWelcomeEmail(email: Account['email']) {
 		await this.limiter.take(signupCodeSendsKey(this.REDIS_KEY, email), SIGNUP_CODE_SEND_WINDOWS);
 		const account = await this.accountService.findByEmail(email);
@@ -149,7 +137,6 @@ export class EmailVerifierService {
 		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
-	/** Sent in place of telling the person who tried; the limits keep repeated attempts from flooding the owner's inbox. */
 	async sendAddressInUseNotice(owner: Account, attempt: 'sign-up' | 'email-change') {
 		const waitMs = await this.limiter.takeOrGetWait(
 			addressInUseNoticesKey(this.REDIS_KEY, owner.email),
@@ -208,13 +195,12 @@ export class EmailVerifierService {
 				throw new BadRequestException(EMAIL_INVALID_TOKEN);
 			}
 
-			if (await this.accountService.emailExists(newEmail)) {
+			if (await this.accountService.emailExists(newEmail, repository)) {
 				throw new BadRequestException(EMAIL_INVALID_TOKEN);
 			}
 			try {
 				await repository.update({id: current.id}, {email: newEmail});
 			} catch (error) {
-				// Each confirmation locks only its own account, so two can race for one free address.
 				if (isUniqueViolation(error)) throw new BadRequestException(EMAIL_INVALID_TOKEN);
 				throw error;
 			}
@@ -222,10 +208,8 @@ export class EmailVerifierService {
 			return current;
 		});
 
-		// A reset link sent to the old address must not outlive the change.
 		await this.passwordResetService.revokeForAccount(account.id);
 
-		// The change is committed. A queue failure must not report a failed verification to the user.
 		try {
 			await this.emailService.send(
 				{
@@ -241,6 +225,21 @@ export class EmailVerifierService {
 		}
 		return {message: EMAIL_CHANGE_SUCCESS};
 	}
+	async findPendingEmailChange(accountId: Account['id']): Promise<PendingEmailChangeResponse> {
+		const key = emailChangeKey(this.REDIS_KEY, accountId);
+		const pending = await this._getPendingEmailChange(key);
+		// Redis: PTTL is negative once the key expired between the two reads.
+		const expiresInMs = pending ? await this.redisClient.pttl(key) : -1;
+		if (!pending || expiresInMs < 0) return {pending: null};
+		return {pending: {email: pending.email, expiresAt: new Date(Date.now() + expiresInMs).toISOString()}};
+	}
+
+	async cancelEmailChange(accountId: Account['id']): Promise<void> {
+		await this.accountService.withLockedAccount(accountId, async () => {
+			await this.redisClient.del(emailChangeKey(this.REDIS_KEY, accountId));
+		});
+	}
+
 	private _createUrl(path: string, params: Record<string, string>) {
 		return createWebUrl(path, this.WEB_BASE_URL, params);
 	}

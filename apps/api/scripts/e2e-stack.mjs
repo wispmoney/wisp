@@ -1,6 +1,3 @@
-// Runs a command (the E2E suite) against a fresh Compose stack owned by this checkout, then removes the stack.
-// The project name comes from the checkout's path and Docker picks the host ports, so every worktree gets its own
-// PostgreSQL, Redis and Mailpit.
 import {spawn, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {realpathSync} from 'node:fs';
@@ -25,7 +22,6 @@ function removeStack() {
 	compose(['down', '-v', '--remove-orphans']);
 }
 
-/** The host port Docker published for a service's container port, e.g. `127.0.0.1:49153` → `49153`. */
 function hostPort(service, containerPort) {
 	return compose(['port', service, String(containerPort)], {capture: true})
 		.trim()
@@ -36,7 +32,7 @@ function hostPort(service, containerPort) {
 const [command, ...commandArgs] = process.argv.slice(2);
 if (!command) throw new Error('Usage: node scripts/e2e-stack.mjs <command> [args...]');
 
-// Ctrl-C reaches Docker and the command directly; wait for them to exit so the stack is still removed.
+// Node.js: a SIGINT listener keeps Ctrl-C from exiting the process.
 process.on('SIGINT', () => {});
 console.log(`E2E stack: ${project}`);
 removeStack();

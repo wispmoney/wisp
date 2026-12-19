@@ -1,6 +1,5 @@
 import {addMonths, endOfMonth, format, parse} from 'date-fns';
 
-/** `YYYY-MM`, the month format the summary API and the Home URL use. */
 export const MONTH_PATTERN = /^(19|20)\d{2}-(0[1-9]|1[0-2])$/;
 
 function parseMonth(month: string) {

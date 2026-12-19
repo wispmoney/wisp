@@ -53,12 +53,10 @@ import {MaskedTable} from './parsers/table-mask';
 import {TableSample} from './parsers/table-sample';
 import {ParseRunnerService} from './runner/parse-runner.service';
 
-/** The codes a file or its owner may name: the active ISO 4217 ones, and the former ones the ECB has rates for. */
 const IMPORT_CURRENCY_CODES: ReadonlySet<string> = new Set([...ISO_CURRENCY_CODES, ...BANK_IMPORT_CURRENCIES]);
 
 export const PROPOSAL_LIFETIME_MS = 60 * 60 * 1000;
 export const MAX_SAVED_LAYOUTS = 50;
-/** A saved layout's JSON at most: an owner's 50 always fit one request to the parse child. */
 export const MAX_SAVED_LAYOUT_BYTES = 16 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_BANK_NAME_LENGTH = 60;
@@ -82,14 +80,9 @@ function assertOpenProposal(
 	if (proposal.status === 'proposed' && proposal.layout) return;
 	throw new ConflictException(proposal.status === 'proposed' ? LAYOUT_PROPOSAL_PENDING : LAYOUT_PROPOSAL_CLOSED);
 }
-/** A bank whose built-in files name no account: a layout under its name would share its imported-files accounts. */
 const reservedBankName = (bank: string) =>
 	`${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`;
 
-/**
- * Works out the columns of a file no reader claims, with one model call that sees only a masked sample, and keeps the
- * layouts owners confirm. A layout is offered only when it reads every row of the file.
- */
 @Injectable()
 export class BankImportLayoutService {
 	private readonly logger = new Logger(BankImportLayoutService.name);
@@ -101,10 +94,6 @@ export class BankImportLayoutService {
 		private readonly configurationService: ConfigurationService,
 	) {}
 
-	/**
-	 * Never Revolut, whose own files already name their accounts' bank. Only names the proposal's layout can be confirmed
-	 * under (`layoutBankRefusal`).
-	 */
 	async knownBanks(ownerId: Account['id'], proposalId: string): Promise<BankImportBanks> {
 		const proposal = await this.dataSource
 			.getRepository(BankImportLayoutProposal)
@@ -115,7 +104,6 @@ export class BankImportLayoutService {
 		const [connections, layouts, fileAccounts] = await Promise.all([
 			this.dataSource.getRepository(BankConnection).find({
 				select: {aspspName: true},
-				// Only a connection that holds bank data is the owner's bank: never a pending, cancelled or failed one.
 				where: {
 					accountId: ownerId,
 					provider: Not(BANK_CONNECTION_PROVIDERS.FILE),
@@ -191,7 +179,6 @@ export class BankImportLayoutService {
 		if (!result.affected) throw new NotFoundException(LAYOUT_NOT_FOUND);
 	}
 
-	/** Every model call counts against the owner's daily limit; a refusal before it does not. */
 	async propose(
 		ownerId: Account['id'],
 		file: Buffer,
@@ -222,7 +209,6 @@ export class BankImportLayoutService {
 		const sampled = await this.parseRunner.sample(file);
 		if (!sampled.ok) throw this.refuse(sampled.code);
 		const {sample} = sampled;
-		// A layout skipping lines that look like rows would drop them from this file and every later one.
 		if (
 			sample.rowsAbove > 0 ||
 			sample.rowsBelow > 0 ||
@@ -231,8 +217,6 @@ export class BankImportLayoutService {
 		) {
 			throw this.refuse('layout_not_mappable');
 		}
-		// Any answer for a header the layout cannot hold fails validation or saving, and a request this large is no bank
-		// export.
 		const input = toMapperInput(sample);
 		if (
 			(sample.header &&
@@ -330,7 +314,6 @@ export class BankImportLayoutService {
 	): Promise<BankImportLayoutResponse> {
 		const bankName = typeof request.bankName === 'string' ? layoutBankName(request.bankName) : null;
 		if (bankName === null) throw new BadRequestException(INVALID_BANK_NAME);
-		// Revolut needs no layout, so it is refused before the proposal is read; the full check runs under the lock.
 		const reserved = reservedBank(bankName);
 		if (reserved) throw new BadRequestException(reservedBankName(reserved));
 		return this.dataSource.transaction(async (manager) => {
@@ -356,7 +339,6 @@ export class BankImportLayoutService {
 				bank: bankName,
 				...(proposal.currencyNeeded ? {currency: {fixed: request.currency}} : {}),
 			});
-			// Only a layout stored by an older build of these checks gets here.
 			if (!validation.ok) throw new ConflictException(LAYOUT_PROPOSAL_UNUSABLE);
 			if (Buffer.byteLength(JSON.stringify(validation.layout)) > MAX_SAVED_LAYOUT_BYTES) {
 				throw new BankImportRefusalException('layout_not_mappable');
@@ -376,10 +358,6 @@ export class BankImportLayoutService {
 		});
 	}
 
-	/**
-	 * Records the proposal before the model is asked, under the owner's row lock, so two requests at once cannot both
-	 * pass the daily limit.
-	 */
 	private reserve(
 		ownerId: Account['id'],
 		file: Buffer,
@@ -396,7 +374,6 @@ export class BankImportLayoutService {
 				order: {createdAt: 'ASC'},
 			});
 			if (recent.length >= BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY) {
-				// The oldest of the day's calls leaves the window first.
 				const retryAt = new Date(
 					recent[recent.length - BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY].createdAt.getTime() + DAY_MS,
 				);
@@ -443,7 +420,6 @@ export class BankImportLayoutService {
 		);
 	}
 
-	/** A refusal of the proposal's one file, counted in the logs by its code alone. */
 	private refuse(
 		code: ConstructorParameters<typeof BankImportRefusalException>[0],
 		extra: {retryAt?: string} = {},
@@ -481,16 +457,10 @@ function reservedBank(name: string): string | undefined {
 	return STATEMENT_BANKS.find((bank) => reservationKey(bank) === reservationKey(name));
 }
 
-/** Compatibility forms count as the bank they spell, so full-width or ligature letters cannot take a reserved name. */
 function reservationKey(name: string): string {
 	return bankNameKey(name.normalize('NFKC'));
 }
 
-/**
- * Why a layout cannot be saved under the bank name (`layoutBankName` of it), null when it can: Revolut's files need
- * no layout, and a layout whose files name no account goes by its bank, so it cannot take the bank of a built-in one
- * that names none either.
- */
 function layoutBankRefusal(bankName: string, layout: CsvLayout): string | null {
 	const reserved =
 		reservedBank(bankName) ??
@@ -505,22 +475,13 @@ function bankNameOf(value: string | null): string | null {
 	return name || null;
 }
 
-/** A masked IBAN, compact or in blocks of four: two letters, two digits and 11 to 30 letters or digits. */
+/** IBAN: two letters, two digits and 11 to 30 letters or digits, compact or in blocks of four. */
 const MASKED_IBAN = /^[Aa]{2}99[Aa9]{11,30}$/;
 const MASKED_IBAN_IN_TEXT = /(?<![Aa9])[Aa]{2}99(?:(?: [Aa9]{4}){2,7}(?: [Aa9]{1,4})?|[Aa9]{11,30})(?![Aa9])/;
-/** An old account number, digits only, which the reader leaves out of a counterparty account. */
 const MASKED_ACCOUNT_NUMBER = /^9+$/;
 const MASKED_BIC_AND_IBAN = /^[A9]{8}(?:[A9]{3})? [Aa]{2}99[Aa9]{11,30}$/;
 const MASKED_DATE_WITHOUT_YEAR = /^9{1,2}[./-]9{1,2}\.?$/;
 
-/**
- * The answer without the columns and line its values cannot fill, judged by the sample's masked shapes: an account
- * column whose values are not all IBANs (a sort code and account number, a card number), an account line without an
- * IBAN, a counterparty account column holding something other than IBANs and old account numbers, and a balance
- * column holding one value on every row (the balance when the file was made, not one after each row). Such a file
- * then names no account and is asked about by bank and currency, rather than refused. A non-IBAN account column is
- * still checked to hold one account (`oneAccountColumn` in `buildLayout`), so a file of several is refused.
- */
 function withReadableAccounts(answer: LayoutAnswer, sample: TableSample): LayoutAnswer {
 	const holds = (columns: number | {moneyIn: number; moneyOut: number}, fits: (shape: string) => boolean) =>
 		(typeof columns === 'number' ? [columns] : [columns.moneyIn, columns.moneyOut]).every((column) =>
@@ -550,11 +511,7 @@ function withReadableAccounts(answer: LayoutAnswer, sample: TableSample): Layout
 	};
 }
 
-/**
- * Currency symbols that name one currency each. `$`, `¥`, `kr` and the like are shared by several and name none;
- * letter symbols count only where the model sees them as written (a header cell), as masking hides them elsewhere.
- */
-const CURRENCY_SYMBOLS: ReadonlyMap<string, string> = new Map([
+const SINGLE_CURRENCY_SYMBOLS: ReadonlyMap<string, string> = new Map([
 	['€', 'EUR'],
 	['£', 'GBP'],
 	['zł', 'PLN'],
@@ -583,7 +540,7 @@ function currencyShown(code: string, masked: MaskedTable): boolean {
 	];
 	const tokens = [
 		code,
-		...[...CURRENCY_SYMBOLS].filter(([, symbolCode]) => symbolCode === code).map(([symbol]) => symbol),
+		...[...SINGLE_CURRENCY_SYMBOLS].filter(([, symbolCode]) => symbolCode === code).map(([symbol]) => symbol),
 	];
 	return tokens.some((token) => {
 		const word = new RegExp(`(?<!\\p{L})${token}(?!\\p{L})`, 'u');
@@ -599,7 +556,6 @@ export function buildLayout(
 	const {shape} = sample;
 	const answer = withReadableAccounts(proposed, sample);
 	if (answer.currency && 'code' in answer.currency && !IMPORT_CURRENCY_CODES.has(answer.currency.code)) return null;
-	// A code the file never showed the model is a guess: the owner picks the currency instead.
 	if (answer.currency && 'code' in answer.currency && !currencyShown(answer.currency.code, sample.masked)) {
 		answer.currency = null;
 	}
@@ -629,7 +585,6 @@ export function buildLayout(
 			dateFormat: answer.dateFormat,
 			...(answer.account && 'column' in answer.account ? {accountIban: answer.account.column} : {}),
 			...(answer.account && 'line' in answer.account ? {accountIbanLine: answer.account.line} : {}),
-			// An account column left out for holding no IBAN still checks that a later file names one account.
 			...(!answer.account && proposed.account && 'column' in proposed.account
 				? {oneAccountColumn: proposed.account.column}
 				: {}),
@@ -642,7 +597,6 @@ export function buildLayout(
 			...(answer.counterpartyAccount === null ? {} : {counterpartyIban: answer.counterpartyAccount}),
 			...(answer.pending === null ? {} : {pendingColumn: answer.pending}),
 			description: answer.description,
-			// Where a layout can't join spilled text, its rows stay too wide to read.
 			...(sample.textSpills &&
 			answer.amount.kind !== 'debitCredit' &&
 			answer.description.includes(sample.columnCount - 1)

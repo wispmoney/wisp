@@ -38,7 +38,6 @@ export function HomePage() {
         <AccountsButton className='wide:hidden' />
         <ProfileButton className='wide:hidden' />
       </PageHeader>
-      {/* Not a grid: a pinned grid item can't leave its row. */}
       <div className='flex flex-col gap-8 pt-4'>
         <HomeBody />
       </div>
@@ -79,7 +78,6 @@ function HomeBody() {
 
 function FirstFetch({connections, children}: {connections: BankConnection[]; children: ReactNode}) {
   const {data, isError} = useLatestTransactions();
-  // Without the newest transactions to say whether any exist, some other data is taken as in.
   const hasTransactions = isError || (data && data.total > 0);
   return awaitingFirstFetch(connections, hasTransactions) ? (
     <>

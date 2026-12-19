@@ -75,7 +75,9 @@ The model can name a plausible domain that belongs to someone else, so only the 
 - Set `Cache-Control: private, max-age=31536000, immutable` inside the handler after the lookup (`@Res({passthrough: true})`, return a typed `StreamableFile`). `@Header()` runs before the handler and would cache a 404 as immutable; the E2E asserts a refusal has no `cache-control`.
 - The version is the image hash, so a new image gets a new URL.
 - `GET /merchant-logos/:id/:version/:algorithm` serves every version in `MERCHANT_LOGO_MASK_VERSIONS` so a client holding an older URL keeps its logo. It runs `getLogoImage` before any derivative lookup, cache hits included, so it refuses whatever the logo route refuses; an empty or undecodable mask is an uncached 404.
-- Mask versions and their rules are documented in `src/app/modules/banking/merchant-logos/merchant-logo-mask.ts`. Redis caches only successful derivative PNGs; nothing in the database changes. Any pixel-affecting algorithm change requires a new algorithm version; earlier versions keep their exact output.
+- `mask-v2` takes the corner colour as background when the edge band rings a plain, centred, round window (`isRingWindow`): ring windows measure 0.98 or more, padded badge shapes 0.91 to 0.93.
+- `mask-v3` also takes it for line art (`isLineArt`), and for a mark drawn on the corner colour (`isOpenMark`) however much of the edge the band covers; earlier versions do that only below half.
+- Redis caches only successful derivative PNGs; nothing in the database changes. Any pixel-affecting algorithm change requires a new algorithm version; earlier versions keep their exact output.
 - Before adding a version, byte-diff it against the previous one over the stored logos (restored backup) and a public corpus covering plain, edge-to-edge, badge, rounded-square and full-bleed icons, and review every changed mask.
 
 ## Tests

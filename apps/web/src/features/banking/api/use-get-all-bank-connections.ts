@@ -30,7 +30,6 @@ export const bankConnectionsQueryOptions = queryOptions({
   queryFn: async ({client}) => {
     const connections = await api.get<BankConnection[]>('/bank-connections');
     const previous = client.getQueryData<BankConnection[]>(bankQueryKeys.connections);
-    // Sync completion only covers ingestion; the API exposes no derived-work revision.
     if (hasSyncAdvanced(previous, connections)) await invalidateBankDerivedData(client);
     return connections;
   },

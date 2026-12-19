@@ -1,6 +1,3 @@
-/**
- * Categorization and currency conversion finish after a sync without any signal the browser can
- * watch, so Home refetches its financial data on this interval while the tab is visible. Data this
- * recent is reused when the owner returns to a month, instead of being fetched again.
- */
+// apps/web/docs/frontend-conventions.md, "Query caches": Home's figures poll, as categorization and conversion finish
+// unseen.
 export const HOME_REFRESH_INTERVAL_MS = 30_000;

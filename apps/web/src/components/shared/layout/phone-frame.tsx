@@ -39,10 +39,6 @@ const subscribeToShort = (onChange: () => void) => {
   return () => SHORT.removeEventListener('change', onChange);
 };
 
-/**
- * Renders `children` in place, or in the frame's `slot` while `framed`. They live in one element that moves between the
- * two, so a phone turned mid-task keeps an open sheet, typed text and focus.
- */
 function Held({framed, slot, children}: {framed: boolean; slot: Slot; children: ReactNode}) {
   const place = useRef<HTMLDivElement>(null);
   const [host] = useState(() => {
@@ -66,12 +62,10 @@ function Held({framed, slot, children}: {framed: boolean; slot: Slot; children: 
   );
 }
 
-/** On phones, holds a page's title row above what scrolls; wider, leaves it where it is. */
 export function PhoneFrameTop({children}: {children: ReactNode}) {
   const framed = useHasPhoneFrame();
   return (
     <>
-      {/* Tells AppBodyLayout the title row has its own space above. */}
       {framed && <div data-framed-title='' hidden />}
       <Held framed={framed} slot={useContext(TopSlotContext)}>
         {children}

@@ -15,7 +15,6 @@ const fixture = (name: string) => readFileSync(join(FIXTURES, name));
 
 describe('saved layout limits', () => {
 	it("keep an owner's every saved layout inside one request to the file reader", () => {
-		// The request line also holds the mode and the JSON list around the layouts.
 		expect(MAX_SAVED_LAYOUTS * (MAX_SAVED_LAYOUT_BYTES + 1) + 64).toBeLessThan(MAX_REQUEST_BYTES);
 	});
 });
@@ -61,7 +60,7 @@ describe('buildLayout', () => {
 	const lines = (...rows: string[]) => [...rows, ''].join('\n');
 
 	it('leaves out an account column that holds no IBAN, so the file names no account and goes by bank and currency', () => {
-		// Lloyds writes the sort code and the account number in two columns.
+		// Lloyds: writes the sort code and the account number in two columns.
 		const file = fixture('lloyds-sort-code-synthetic.csv');
 		const answer: Partial<LayoutAnswer> = {
 			amount: {kind: 'debitCredit', moneyOutColumn: 5, moneyInColumn: 6},
@@ -85,20 +84,16 @@ describe('buildLayout', () => {
 				],
 			},
 		]);
-		// A column that holds more than one account is checked as one account, so the reader refuses the file
-		// rather than merge them.
 		const twoAccounts = file.toString('utf8').split('\n');
 		twoAccounts[3] = twoAccounts[3].replace('12345678', '87654321');
 		twoAccounts[4] = twoAccounts[4].replace('12345678', '87654321');
 		expect(() => propose(Buffer.from(twoAccounts.join('\n')), answer)).toThrow('several_accounts');
-		// The layout saved from a one-account file keeps that column to check: a later file of two is refused.
 		expect(proposed.layout.oneAccountColumn).toBe(3);
 		expect(proposed.layout.accountIban).toBeUndefined();
 		expect(() =>
 			readCsvLayout(Buffer.from(twoAccounts.join('\n')), [proposed.layout], {owned: true, today: '2026-11-15'}),
 		).toThrow('several_accounts');
 		expect(readCsvLayout(file, [proposed.layout], {owned: true, today: '2026-11-15'})?.statements).toHaveLength(1);
-		// A column of IBANs is the account.
 		const ibans = Buffer.from(file.toString('utf8').replace(/12345678/g, 'GB33BUKB20201555555555'));
 		expect(propose(ibans, answer).statements).toEqual([
 			expect.objectContaining({accountIban: 'GB33BUKB20201555555555', bank: null}),
@@ -106,7 +101,7 @@ describe('buildLayout', () => {
 	});
 
 	it('leaves out an account column of no IBAN in a file too short to show one value on every row', () => {
-		// Raiffeisenbank (CZ): an account number with a bank code, in a one-row export.
+		// Raiffeisenbank: its Czech export writes an account number with a bank code.
 		const proposed = propose(fixture('raiffeisen-cz-one-row-synthetic.csv'), {
 			dateFormat: 'DD.MM.YYYY',
 			bookingDate: 1,
@@ -124,7 +119,7 @@ describe('buildLayout', () => {
 	});
 
 	it('skips the rows a bank ends the description of with its words for not booked yet, whatever file the layout came from', () => {
-		// mBank (PL) ends the description of a card payment not settled yet with "transakcja nierozliczona".
+		// mBank: its Polish export ends the description of a card payment not settled yet with "transakcja nierozliczona".
 		const file = fixture('mbank-pl-synthetic.csv').toString('utf8').replace(/ PLN;/g, ' EUR;');
 		const settled = file
 			.split('\n')
@@ -138,7 +133,6 @@ describe('buildLayout', () => {
 			description: [1],
 		});
 
-		// Written in another case and padded, as a re-saved spreadsheet can write it.
 		const later = file.replace('transakcja nierozliczona"', 'Transakcja Nierozliczona  "');
 		const read = readCsvLayout(Buffer.from(later), [layout], {owned: true, today: '2026-11-15'});
 		expect(read?.statements.flatMap(({rows}) => rows.map(({amount}) => amount))).toEqual([
@@ -150,7 +144,7 @@ describe('buildLayout', () => {
 	});
 
 	it('leaves out a balance column that holds one value on every row: the current balance, not one per row', () => {
-		// Boursorama repeats the account's balance at the time of the export on every row.
+		// Boursorama: repeats the account's balance at the time of the export on every row.
 		const proposed = propose(fixture('boursorama-current-balance-synthetic.csv'), {
 			dateFormat: 'YYYY-MM-DD',
 			valueDate: 1,
@@ -241,7 +235,7 @@ describe('buildLayout', () => {
 	});
 
 	it("dates a card statement's rows by settlement, and keeps the purchase date as the transaction date", () => {
-		// KBC's card export: datum verrichting is the purchase, Datum verrekening the settlement.
+		// KBC: in its card export, datum verrichting is the purchase and Datum verrekening the settlement.
 		const proposed = propose(fixture('kbc-creditcard-synthetic.csv'), {
 			bookingDate: 4,
 			transactionDate: 3,
@@ -264,7 +258,7 @@ describe('buildLayout', () => {
 	});
 
 	it('skips the rows the answer names as not booked yet', () => {
-		// comdirect dates a card payment not booked yet offen, with -- as its value date.
+		// comdirect: dates a card payment not booked yet offen, with -- as its value date.
 		const proposed = propose(fixture('comdirect-pending-synthetic.csv'), {
 			dateFormat: 'DD.MM.YYYY',
 			valueDate: 1,
@@ -458,8 +452,6 @@ describe('buildLayout', () => {
 		expect(rowsOf(proposed)).toEqual(rows);
 	});
 
-	// The answers the mapper's instructions ask for on files where description text and the holder's account are easy
-	// to mistake for the other party's (`LAYOUT_MAPPER_INSTRUCTIONS`).
 	it.each<{name: string; fixture: string; answer: Partial<LayoutAnswer>; rows: unknown[]}>([
 		{
 			name: 'PKO BP, labelled cells under empty headings',
@@ -514,7 +506,6 @@ describe('buildLayout', () => {
 	});
 
 	it("refuses a file whose answer takes a source or target account column for the holder's account", () => {
-		// The holder's account moves between the two columns with the direction, so either holds several values.
 		const file = fixture('pekao-source-target-synthetic.csv');
 		for (const column of [4, 5]) {
 			const answer: Partial<LayoutAnswer> = {
@@ -538,7 +529,7 @@ describe('buildLayout', () => {
 	});
 
 	it('reads a transaction written over several lines as one row, its text joined', () => {
-		// Société Générale writes the rest of a payment's text on lines that fill the text column only, the last row's too.
+		// Société Générale: writes the rest of a payment's text on lines that fill the text column only, the last row's too.
 		const file = fixture('continuation-lines-synthetic.csv');
 		const proposed = propose(file, {
 			valueDate: 5,
@@ -1078,7 +1069,6 @@ describe('buildLayout', () => {
 				'EUR',
 			)!;
 
-			// The proposal stores `sample.header` as its header cells.
 			expect(sample.header).toBeNull();
 			expect(built.layout).toMatchObject({recognize: {columnCount: 6}});
 			expect(JSON.stringify(built.layout)).not.toMatch(/Kontoinhaber|Example|Person/);
@@ -1102,7 +1092,6 @@ describe('buildLayout', () => {
 			lines(...above, header, `05.10.2026;${amounts[0]};${text}`, `06.10.2026;${amounts[1]};${text}`);
 		const plain = file('Datum;Betrag;Text', ['-12,50', '-4,20']);
 
-		// A valid code the file never shows: the owner picks the currency, starting from their own.
 		expect(built(plain, 'CHF')).toMatchObject({currencyNeeded: true, layout: {currency: {fixed: 'GBP'}}});
 		expect(built(file('Datum;Betrag;Text', ['-12,50 CHF', '-4,20 CHF']), 'CHF')).toMatchObject({
 			currencyNeeded: true,
@@ -1114,13 +1103,11 @@ describe('buildLayout', () => {
 		]) {
 			expect(built(shown, 'CHF')).toMatchObject({currencyNeeded: false, layout: {currency: {fixed: 'CHF'}}});
 		}
-		// An unambiguous symbol the model saw names its currency; a shared one, or another currency's, does not.
 		const euros = file('Datum;Betrag;Text', ['-12,50 €', '-4,20 €']);
 		expect(built(euros, 'EUR')).toMatchObject({currencyNeeded: false, layout: {currency: {fixed: 'EUR'}}});
 		expect(built(euros, 'GBP')).toMatchObject({currencyNeeded: true});
 		expect(built(file('Datum;Kwota (zł);Text', ['-12,50', '-4,20']), 'PLN')).toMatchObject({currencyNeeded: false});
 		expect(built(file('Datum;Betrag;Text', ['-12,50 $', '-4,20 $']), 'USD')).toMatchObject({currencyNeeded: true});
-		// Masked letters show the model nothing: zł in a row is sent as aa.
 		expect(built(file('Datum;Betrag;Text', ['-12,50 zł', '-4,20 zł']), 'PLN')).toMatchObject({
 			currencyNeeded: true,
 		});
@@ -1141,7 +1128,7 @@ describe('buildLayout', () => {
 				description: [2],
 			}).rows?.map(({bookingDate}) => bookingDate),
 		).toEqual(['2026-10-02', '2026-10-05', '2026-10-09']);
-		// Barclaycard's headerless export holds nothing besides a date and an amount that every row must pass.
+		// Barclaycard: its headerless export holds nothing besides a date and an amount.
 		const file = fixture('barclaycard-uk-short-year-synthetic.csv');
 		const built = buildLayout(
 			layoutAnswerSchema.parse({...ANSWER, dateFormat: 'DD MMM YY', amount: {kind: 'signed', column: 6}}),

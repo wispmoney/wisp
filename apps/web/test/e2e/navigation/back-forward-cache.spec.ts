@@ -51,7 +51,6 @@ async function mockSession(context: BrowserContext) {
         ? fulfillJson(route, session.account)
         : fulfillJson(route, {message: 'Unauthorized'}, 401),
   );
-  // Added once the page has loaded, so it runs after Wisp's own pageshow listener on the same event.
   await context.addInitScript((key) => {
     window.addEventListener('load', () => {
       window.addEventListener('pageshow', (event) => {
@@ -65,7 +64,7 @@ async function mockSession(context: BrowserContext) {
   return session;
 }
 
-/** Only the chrome project lets the browser restore a page; the others load it again on Back. */
+/** Playwright: only its branded Chrome restores a page from the back-forward cache. */
 async function expectRestoredHiddenByChrome(page: Page) {
   const restores = await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY);
   expect(JSON.parse(restores ?? '[]')).toEqual(
@@ -187,7 +186,7 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
   await openProfile(page, firstAccount);
   const documents = documentRequests(page);
 
-  // A page frozen in the back-forward cache can be handed storage events it missed when restored.
+  // Browsers: a page frozen in the back-forward cache can be handed storage events it missed when restored.
   await page.evaluate(() => {
     window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
     window.dispatchEvent(new StorageEvent('storage', {key: 'wisp-offline-cache', newValue: null}));
@@ -203,9 +202,7 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
 });
 
 for (const {failure, retryWithin} of [
-  // A page that found Wisp unreachable checks again every 10 seconds.
   {failure: 'unreachable', retryWithin: 15_000},
-  // Wisp answered, so the page stays online and only the restore retries the logout.
   {failure: 'answering with an error', retryWithin: 5_000},
 ] as const) {
   test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}`, async ({

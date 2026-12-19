@@ -19,7 +19,6 @@ import {
 } from '../use-add-data';
 import type {SheetHandle} from './add-data-sheet';
 
-// The sheet holds the import's steps and the bank list, so it loads only once Add data is first asked for.
 const AddDataSheet = lazy(() =>
   import('./add-data-sheet').then((module) => ({default: module.AddDataSheet})),
 );
@@ -29,21 +28,17 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const importOn = imports.state === 'on';
   const bankSync = useBankSync();
   const {connect, isStarting} = useConnectBank();
-  // Mounted from the first ask on, then kept, so the sheet can animate closed and an import keeps its state.
   const [wanted, setWanted] = useState(false);
   const [sheet, setSheet] = useState<SheetState>({open: false, busy: false});
   const sheetRef = useRef<SheetHandle | null>(null);
-  // The ask made while the sheet was still loading, answered as it arrives. A drop's files wait here, and a later
-  // ask does not replace them: the sheet opens at their import either way.
   const pending = useRef<AddDataAsk | null>(null);
-  // Where focus goes back to when the sheet closes, since it opens from many places.
   const openerRef = useRef<HTMLElement | null>(null);
-  // A second report of the same return (React's development double run) keeps the bank the first one read.
+  // React: StrictMode runs effects twice in development.
   const returnedBank = useRef<ConnectingBank | null>(null);
   const firstRunRef = useRef(false);
 
   const ask = useCallback((next: AddDataAsk, event?: Opener) => {
-    // From the click, not the focused element: Safari on iPhone does not focus a tapped button.
+    // Safari: on iOS, tapping a button does not focus it.
     openerRef.current = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     if (sheetRef.current) return sheetRef.current.answer(next);
     if (pending.current?.kind !== 'drop') pending.current = next;
@@ -57,7 +52,6 @@ export function AddDataProvider({children}: {children: ReactNode}) {
     handle.answer(waiting);
   }, []);
 
-  // The same actions from render to render, so a page's effect that calls one runs once.
   const actions = useMemo(
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
@@ -83,7 +77,6 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const value = useMemo<AddData>(
     () => ({
       ...actions,
-      // One import at a time: a drop waits until the running one has answered.
       dropEnabled: !sheet.open && !sheet.busy,
       importOn,
       bankSync,

@@ -1,10 +1,7 @@
 import {useEffect} from 'react';
 
-/**
- * While the signed-in app is open, a phone's status bar takes the content colour its page has there; signed-out pages
- * keep index.html's. A browser takes the first theme-color tag whose media matches, so this one goes ahead of those,
- * and follows the theme class on `html`.
- */
+// https://html.spec.whatwg.org/multipage/semantics.html#meta-theme-color: the first theme-color tag whose media matches
+// wins.
 export function ContentThemeColor() {
   useEffect(() => {
     const root = document.documentElement;

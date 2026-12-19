@@ -85,13 +85,17 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - An opened item (a transaction, a merchant) lives in the search: a push from another page, `replace` when switching items.
 - Input limits that reach the URL use one exported constant for the schema and the input's `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
+- Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once; any other answer is dropped and `App` checks again, as with a saved account.
 
 ## Query caches
 
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll. Ingestion finishing does not mean categorization, conversion or matching has.
+- Home's figures poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal the browser can watch.
+- A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): an old figure kept while new ones load would be added to new ones under the new currency's name. A money response naming another currency, or none, reads the settings again; one that lands during that read is checked once the read is in, since the read may have begun before the change. A read can cache the new currency before a choice's answer arrives, so the chooser checks both the noted and the cached currency.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep it and `setQueriesData` before caching another shape under an existing root.
 - A mutation that changes a server-filtered field can patch cached lists for an immediate result, then invalidates the derived data, since the server decides membership and totals (`src/features/banking/api/use-update-bank-transaction-category.ts`).
+- `useCurrentAccount` reads only query fields that change with the account. TanStack Query re-renders a component only for the result fields it reads, so a field that changes when a refetch merely starts (`isFetching`) would push the stale account into the router context while a caller navigates.
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData`, as the Transactions page does (`src/routes/transactions/index.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is an entry in `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); a param outside misses the request, Clear filters and chips. The menu counts only `TRANSACTION_FILTERS`.
 
@@ -105,6 +109,7 @@ For screens that still use them.
 - Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
 - Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. Inside a grid track with the default `min-width: auto`, wide content then widens the whole sheet; give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`) where the content should keep the scroller's width, and measure the ancestors, not only the scrolled element. A table that scrolls sideways keeps the table box.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
+- A sheet or dialog that opens on a search field focuses itself, not the field (`focusSheetNotSearch` in `src/components/shared/filter-menu.tsx`), so a phone keeps its keyboard closed until the field is tapped. The bank picker in file import relies on its host doing this.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
 - Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space.
 - Recharts draws the charts that aren't rebuilt yet: use `ChartContainer` and `ChartTooltip` for the pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

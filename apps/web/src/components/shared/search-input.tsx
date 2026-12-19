@@ -8,10 +8,8 @@ import {cn} from '@/utils/cn';
 type SearchInputProps = Omit<ComponentProps<'input'>, 'ref' | 'type' | 'value' | 'onChange'> & {
   value: string;
   onValueChange: (value: string) => void;
-  /** Runs after the clear button or Escape empties the field, so a caller can drop its debounce. */
   onClear?: () => void;
   wrapperClassName?: string;
-  /** `field` stands on a page, `bar` in a page's title row; `panel` heads a menu, panel or pop-up as `CommandInput` does. */
   variant?: 'field' | 'bar' | 'panel';
 };
 
@@ -31,10 +29,6 @@ function ClearButton({onClick, className}: {onClick: () => void; className: stri
   );
 }
 
-/**
- * A search field with a leading icon and a clear button that shows once there is text. Escape clears a filled field;
- * on an empty one it reaches whatever else handles it, such as a dialog closing.
- */
 export function SearchInput({
   value,
   onValueChange,
@@ -51,7 +45,6 @@ export function SearchInput({
     inputRef.current?.focus();
   };
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
-    // Escape during IME composition cancels the composition, not the search.
     if (event.key !== 'Escape' || event.isComposing || event.target !== inputRef.current || !value)
       return;
     event.preventDefault();
@@ -59,8 +52,7 @@ export function SearchInput({
     clear();
   });
 
-  // Dialogs listen for Escape on the document in the capture phase and close before the field sees the key, so the
-  // field listens on the window, which the capture phase reaches first.
+  // Radix: a dialog listens for Escape on the document in the capture phase and closes before the field sees the key.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => onEscape(event);
     window.addEventListener('keydown', onKeyDown, {capture: true});
@@ -99,7 +91,6 @@ export function SearchInput({
         className={cn(
           'pl-9 [&::-webkit-search-cancel-button]:appearance-none',
           value && 'pr-12 sm:pr-9 pointer-coarse:pr-12',
-          // On phones the bar has 2px over the field, too little for an outline around it.
           variant === 'bar' && 'max-md:focus-visible:-outline-offset-2',
           className,
         )}

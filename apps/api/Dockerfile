@@ -1,6 +1,5 @@
-# Built from the repository root. `@wisp/contracts` is a `file:../../packages/contracts` dependency, so it sits two
-# levels above the app directory here too.
-FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
+# apps/api/docs/migrations-and-image.md, "Image": `@wisp/contracts` sits two levels above the app directory.
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /usr/src/app
 
 RUN apk add --no-cache python3 make g++
@@ -16,7 +15,7 @@ COPY apps/api/scripts/ ./scripts/
 COPY apps/api/nest-cli.json ./
 RUN npm run build
 
-FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runtime-dependencies
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime-dependencies
 
 RUN apk add --no-cache python3 make g++
 
@@ -32,9 +31,8 @@ RUN node -e 'require("node:fs").writeFileSync("/tmp/dev-dependencies.json", JSON
 
 COPY --from=builder --chown=node:node /usr/src/app/dist ./dist
 
-FROM node:26.15.0-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runtime
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime
 
-# Without NODE_ENV the config falls back to development, which this image has no env file for.
 ENV NODE_ENV=production
 
 RUN apk add --no-cache curl libstdc++
@@ -44,14 +42,12 @@ WORKDIR /usr/src/app
 COPY --from=runtime-dependencies --chown=node:node /usr/src/app/ ./
 COPY --from=runtime-dependencies --chown=node:node /usr/packages/ /usr/packages/
 COPY --from=runtime-dependencies /tmp/dev-dependencies.json /tmp/dev-dependencies.json
-# ops/wisp-staging-copy.sh copies /usr/src/app/wisp-staging-copy.sql out of the running API, so the rules match the released schema.
 COPY apps/api/wisp-staging-copy.sql ./wisp-staging-copy.sql
 COPY apps/api/scripts/runtime-image-smoke.js /tmp/runtime-image-smoke.js
 RUN node /tmp/runtime-image-smoke.js \
     && rm /tmp/dev-dependencies.json /tmp/runtime-image-smoke.js
 
-# The commit this image is built from; error events carry it as their release. Set last, so a new commit reuses
-# every cached layer above.
+# Docker: an ARG invalidates the cache of every layer after it.
 ARG IMAGE_REVISION=
 ENV IMAGE_REVISION=$IMAGE_REVISION
 

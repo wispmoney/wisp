@@ -12,7 +12,6 @@ export function isOrdinaryRetailCategory(category: string | null): boolean {
 	return category !== null && ORDINARY_RETAIL_CATEGORIES.has(category);
 }
 
-/** Regular shopping dates alone are not evidence of a bill. Existing owner decisions are handled by the caller. */
 export function isOrdinaryRetailExpense(
 	series: Pick<DetectedRecurringSeries, 'direction' | 'transactionIds'>,
 	candidatesById: ReadonlyMap<string, RecurringCandidate>,

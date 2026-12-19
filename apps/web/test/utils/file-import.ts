@@ -25,7 +25,6 @@ export const CHECKING = MOCK_CONNECTION.bankAccounts[0];
 export const FILE_ACCOUNT_ID = '00000000-0000-4000-8000-000000000401';
 
 export const LAYOUT_ID = '00000000-0000-4000-8000-000000000601';
-/** The owner's own banks to pick a layout's bank from, as the API sorts them. */
 export const KNOWN_BANKS = ['ABN AMRO', 'Example Bank', 'ING'];
 export const RESERVED_BANK_NAME =
   "Revolut's own exports already import into your Revolut accounts. Name this bank differently.";
@@ -92,7 +91,6 @@ export const IMPORTED_FILES: BankConnection = {
       currentBalanceAmount: '-42.10',
       balanceSource: 'file',
       balanceSourceDate: '2026-10-30',
-      // Its statements named no bank.
       bankName: null,
     },
   ],
@@ -116,7 +114,6 @@ export type ImportApi = {
 };
 
 export type UploadAnswer = ((route: Route, api: ImportApi) => Promise<void>) & {
-  /** A refusal answers the preview, and the drop is never imported. */
   refusal?: true;
   summary?: BankImportSummary;
 };
@@ -184,12 +181,10 @@ export async function mockFileImport(
     neverSentRows?: BankImportNeverSentRow[];
     holdAdd?: () => Promise<void>;
     failAdds?: Record<number, number>;
-    /** Whether the deployment works out the columns of a table it does not know. */
     mapper?: boolean;
     proposals?: ((route: Route) => Promise<void>)[];
     layouts?: BankImportLayout[];
     banks?: string[];
-    /** How many reads of the banks fail first (429, which the query does not retry). */
     banksFailures?: number;
   } = {},
 ) {
@@ -275,7 +270,6 @@ export async function mockFileImport(
     if (!answer) throw new Error('Unexpected proposal');
     await answer(route);
   });
-  // The API answers a confirmed proposal's list of banks with a conflict.
   const confirmed = new Set<string>();
   const proposalOf = (route: Route) =>
     new URL(route.request().url()).pathname.split('/').slice(-2)[0];
@@ -426,13 +420,11 @@ export async function openImport(page: Page) {
   return sheet;
 }
 
-/** Add data again: an import left unfinished opens where it was. */
 export async function reopenImport(page: Page) {
   await addDataButton(page).click();
   return page.getByTestId('add-data-sheet');
 }
 
-/** Polled: a phone sheet slides in, so its controls settle into place after it opens. */
 export async function expectInsideViewport(page: Page, locator: ReturnType<Page['locator']>) {
   const viewport = page.viewportSize()!;
   await expect

@@ -5,7 +5,6 @@ import {formatWholeMoney} from './money';
 
 type CategoryKey = keyof typeof BANK_TRANSACTION_CATEGORY_META;
 
-/** A stored category the list no longer has reads as Uncategorized, like a row with no category. */
 export function categoryLabel(key: string) {
   return (
     BANK_TRANSACTION_CATEGORY_META[key as CategoryKey]?.label ??

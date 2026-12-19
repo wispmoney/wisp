@@ -1,14 +1,11 @@
-// design/exceptions is its own rule because a disable comment hides what the rule it names reports on its lines.
+// ESLint: a disable comment hides every report of the rule it names on its lines.
 import {readFileSync} from 'node:fs';
 
-// A hex colour stands alone or sits in CSS punctuation (`[#fff]`, `1px #fff`, `(#fff,`, `1px_#fff`).
 const HEX = /(?<=^|[\s[(,:_])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?=$|[\s\]),;/_])/gi;
-// Words a colour follows in CSS shorthands: a length (`2px #000`) or a border style (`solid #000`).
 const CSS_BEFORE_COLOUR =
   /(?:\d(?:px|r?em|%)|\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset))\s$/i;
 const COLOUR_FUNCTION = /\b(?:rgba?|hsla?|oklch)\(/gi;
 
-// Attributes and properties whose `#…` value is a fragment or an id, never a colour.
 const FRAGMENT_KEYS = new Set(['href', 'to', 'hash', 'id']);
 
 const TYPE = ['text', 'leading', 'tracking', 'font'];
@@ -58,18 +55,13 @@ const RADIUS = CORNERS.map((corner) => `rounded${corner}`);
 const CHECKED_UTILITIES = new Set([...TYPE, ...SPACING, ...GAPS, ...SIZE, ...COLOUR, ...RADIUS]);
 
 const SIZE_UTILITIES = new Set(SIZE);
-// Parts of a value that come from the system or the device: a token (`var(--color-chart-1)`), a spacing step
-// (`--spacing(4)`), a safe-area inset (`env(safe-area-inset-bottom)`) and the 1px hairline.
 const SYSTEM_PARTS = /var\(--[\w-]+\)|--spacing\([\d.]+\)|env\([\w-]+\)|(?<![\d.])1px(?![a-z])/g;
-// Absolute lengths are one-offs. Text-relative lengths (em, ch) also are, except on size utilities, where
-// they size a column or a line to the text it holds (`w-[8em]`, `max-w-[60ch]`). Lengths relative to the
-// viewport, the container or the parent (dvh, vw, %) have no scale step and pass.
-// A unit ends at anything but a letter: `_` separates values inside a class (`rounded-[8px_8px_0_0]`).
+// Tailwind: an arbitrary value separates its parts with `_` (`rounded-[8px_8px_0_0]`).
 const ABSOLUTE = /\d(?:px|rem|pt|pc|cm|mm|in|q)(?![a-z])/i;
 const TEXT_RELATIVE = /\d(?:em|ch|ex|lh|rlh)(?![a-z])/i;
-// `leading-[1.1]`, `font-[550]`: a bare number on a type utility is a one-off too.
 const BARE_NUMBER = /^-?(?:\d*\.)?\d+$/;
 
+// apps/web/DESIGN.md, "Enforcement": em and ch pass on size utilities, where they size a column to its text.
 function isOneOff(utility, value) {
   const own = value.replace(SYSTEM_PARTS, '');
   if (ABSOLUTE.test(own)) return true;
@@ -106,21 +98,20 @@ function arbitraryClasses(text) {
   return found;
 }
 
+const isProseNumber = (match, before) =>
+  /^#\d+$/.test(match) && /[a-z]\s$/i.test(before) && !CSS_BEFORE_COLOUR.test(before);
+
 function rawColours(text) {
   const found = [];
   for (const match of text.matchAll(HEX)) {
-    // "Row #123": a number after a word is prose, not a colour. After a length or a border style it is a colour.
-    const before = text.slice(0, match.index);
-    if (/^#\d+$/.test(match[0]) && /[a-z]\s$/i.test(before) && !CSS_BEFORE_COLOUR.test(before))
-      continue;
-    found.push(match[0]);
+    if (!isProseNumber(match[0], text.slice(0, match.index))) found.push(match[0]);
   }
   for (const match of text.matchAll(COLOUR_FUNCTION)) found.push(match[0]);
   return found;
 }
 
 function keyOf(node) {
-  // A template literal's text sits below the literal, and a JSX value below its braces (`href={`#${id}`}`).
+  // ESTree: a `TemplateElement` sits below its `TemplateLiteral`, and a JSX attribute value below its `JSXExpressionContainer`.
   let value = node.type === 'TemplateElement' ? node.parent : node;
   if (value.parent?.type === 'JSXExpressionContainer') value = value.parent;
   const parent = value.parent;
@@ -130,7 +121,6 @@ function keyOf(node) {
   return undefined;
 }
 
-/** Visits every string and template part a class list can sit in, skipping module paths. */
 function stringVisitors(check) {
   return {
     Literal(node) {
@@ -232,7 +222,7 @@ const TEXT_NOT_COLOUR = new Set([
 ]);
 
 function isTextColour(utility) {
-  // `text-sm/6` sets a line height with the size; `text-primary/90` an opacity with the colour.
+  // Tailwind: `text-sm/6` sets a line height with the size, and `text-primary/90` an opacity with the colour.
   const match = utility.match(/^text-([^/]+)/);
   return !!match && !match[1].startsWith('[') && !TEXT_NOT_COLOUR.has(match[1]);
 }

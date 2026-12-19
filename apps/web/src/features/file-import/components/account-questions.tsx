@@ -78,11 +78,6 @@ function questionHint(question: BankImportAccountQuestion, code: BankImportError
   return 'You have more than one account this could be.';
 }
 
-/**
- * Which account each statement that names none goes to: one question per bank and currency, each with the
- * accounts it could be, and a new account until the imported-files account of that bank and currency exists (it is
- * then a candidate). Nothing is preselected.
- */
 export function AccountQuestions({
   code,
   questions,

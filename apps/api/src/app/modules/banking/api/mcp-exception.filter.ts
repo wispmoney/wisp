@@ -8,7 +8,7 @@ import {codedErrorBody} from '@core/errors/coded-exception';
 import {isMcpRequest} from '@core/personal-access-token/mcp-request';
 import {EMAIL_NOT_VERIFIED} from '@modules/auth/api/constants/api-messages.constants';
 
-/** Parser failures happen before a controller filter can run and may carry the raw request body. */
+// NestJS: body parser failures happen before a controller filter can run and may carry the raw request body.
 @Catch()
 export class McpExceptionFilter extends ErrorReportingFilter {
 	override catch(exception: unknown, host: ArgumentsHost) {

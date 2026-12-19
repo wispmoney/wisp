@@ -1,11 +1,9 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/** Two-factor authentication: every existing account starts with it off. */
 export class AddAccountTwoFactor20261202160000 implements MigrationInterface {
 	name = 'AddAccountTwoFactor20261202160000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts'))) return;
 		await queryRunner.query(`ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "twoFactorSecret" varchar(255)`);
 		await queryRunner.query(

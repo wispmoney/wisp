@@ -3,7 +3,6 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 
 import {Account} from '@modules/account/account.entity';
 
-/** One change an operator made with a stats-page control: who, which control, the new value and when. */
 @Entity('operator_changes')
 @Index('idx_operator_changes_created', ['createdAt'])
 export class OperatorChange {
@@ -20,11 +19,9 @@ export class OperatorChange {
 	@Column({type: 'varchar', length: 32})
 	control: OperatorControl;
 
-	/** The new banner text, the new daily limit, or `set` or `cleared` for the not-counted flag. */
 	@Column({type: 'text'})
 	value: string;
 
-	/** The account a not-counted change marked; never shown on the stats page. */
 	@Column({type: 'uuid', nullable: true})
 	accountId: string | null;
 

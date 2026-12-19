@@ -3,10 +3,6 @@ import {type Page, expect} from '@playwright/test';
 export const addDataButton = (page: Page) =>
   page.getByRole('button', {name: 'Add data'}).filter({visible: true}).first();
 
-/**
- * Opens Connect a bank from Add data. With file import on, Add data first offers both ways in; with it off, it opens on
- * the bank list.
- */
 export async function openConnect(page: Page) {
   await addDataButton(page).click();
   const picker = page.getByTestId('add-data-sheet');

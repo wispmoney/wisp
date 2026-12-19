@@ -10,16 +10,16 @@ const BANK_CONNECTION_QUERY_SERVICE_DEPENDENCIES = [
 	'bankAccountBalanceRepository',
 	'dataSource',
 	'fileAccountBalanceService',
+	'joinUndos',
 ] as const;
 
-/** An owner whose base currency is not chosen yet, so balances are not converted. */
 const OWNER = {id: 'owner-account-id', baseCurrency: null, baseCurrencyRevision: 0, baseAmountsRevision: 0};
 
-// Read only for an imported-files account with both a file and an entered balance, which no test here has.
 const unusedDataSource = {} as DataSource;
 
 const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
 	fileAccountBalanceService: new FileAccountBalanceService(unusedDataSource, new ImportedRowRecordsRegistry()),
+	joinUndos: {findUndoable: async () => new Map()},
 };
 
 function createBankConnectionQueryService(

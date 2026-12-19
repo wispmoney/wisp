@@ -89,7 +89,6 @@ export function correctLayout(
 		byColumn.set(entry.column, [...(byColumn.get(entry.column) ?? []), entry.field]);
 		byField.set(entry.field, [...(byField.get(entry.field) ?? []), entry]);
 	}
-	// A date column that says a word such as `offen` on rows not booked yet also marks them pending.
 	for (const [column, fields] of byColumn) {
 		const pendingOnDate =
 			fields.length === 2 && fields.includes('pending') && fields.some((field) => DATE_FIELDS.has(field));
@@ -180,7 +179,6 @@ export function correctLayout(
 			...(balanceColumn === undefined ? {} : {balance: {column: balanceColumn, when: correction.balance}}),
 			...optional('accountIban', account),
 			...(correction.accountLine === null ? {} : {accountIbanLine: correction.accountLine - 1}),
-			// A column naming the account without an IBAN still keeps a later file to one account.
 			...(account === undefined && correction.accountLine === null
 				? optional('oneAccountColumn', oneAccountColumn)
 				: {}),

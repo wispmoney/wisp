@@ -11,7 +11,6 @@ import {SPENDING_LINK, SPENDING_ROW} from '../utils/spending-row-classes';
 import {shareLabel} from '../utils/spending-slices';
 import {SpendingChange} from './spending-change';
 
-/** One category's, merchant's or tag's spending in the period. */
 export type SpendingRow = {
   key: string;
   label: string;
@@ -19,7 +18,6 @@ export type SpendingRow = {
   icon: ReactNode;
   change: Change | null;
   link: NavigateOptions;
-  /** Set where the row opens details beside the list: whether they are open. */
   selected?: boolean;
 };
 
@@ -46,11 +44,9 @@ export function SpendingListRow({
 }: {
   row: SpendingRow;
   currency: string | null;
-  /** Its part of the donut; left out where rows overlap. */
   share?: number;
   active?: boolean;
   onActive?: (active: boolean) => void;
-  /** Lets a long name take a second line, where the owner wrote it and its end can tell it apart. */
   wrap?: boolean;
 }) {
   return (
@@ -112,7 +108,6 @@ export function SpendingListLoading({
 }: {
   count: number;
   columns?: 1 | 2;
-  /** Where the loaded rows are not the size of a {@link SpendingListRow}. */
   rowClassName?: string;
   label: string;
 }) {

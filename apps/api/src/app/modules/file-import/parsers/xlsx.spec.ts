@@ -6,7 +6,6 @@ import {isXlsx, readFirstSheet} from './xlsx';
 const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const RELATIONSHIPS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
-/** A workbook whose first sheet is `sheetData`, with a shared strings table when `strings` is given. */
 function workbook(sheetData: string, strings?: string[]): Buffer {
 	const sharedStrings = strings
 		? `<Relationship Id="rId2" Type="${RELATIONSHIPS}/sharedStrings" Target="sharedStrings.xml"/>`
@@ -38,7 +37,6 @@ function workbook(sheetData: string, strings?: string[]): Buffer {
 	]);
 }
 
-/** The column letters of a zero-based column index. */
 function columnLetters(index: number): string {
 	let letters = '';
 	for (let rest = index + 1; rest > 0; rest = Math.floor((rest - 1) / 26)) {

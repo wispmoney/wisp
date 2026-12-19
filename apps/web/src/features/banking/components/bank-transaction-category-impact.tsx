@@ -16,11 +16,13 @@ import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
+import {useEscapeBeforeSheet} from '../use-escape-before-sheet';
 import {
   formatBankTransactionCategory,
   formatBankTransactionDate,
   toBankTransactionCategory,
 } from '../utils/formatters';
+import {ignoreReportedError} from '../utils/ignore-reported-error';
 import type {CategoryDraft} from './bank-transaction-category-draft';
 import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 import {MerchantLogoTile} from './merchant-logo-tile';
@@ -30,18 +32,15 @@ type ImpactRow = BankTransactionCategoryImpact['transactions'][number];
 type BankTransactionCategoryImpactStepProps = {
   transaction: Pick<BankTransaction, 'id' | 'displayDescription' | 'category' | 'merchantLogoUrl'>;
   draft: CategoryDraft;
-  /** The save went through, with the other transactions it took along. */
   onSaved: (applyToTransactionIds: string[]) => void;
   onCancel: () => void;
 };
 
-// A row's checkbox draws its own focus outline, so the row only takes the hover wash.
 const ROW_INTERACTION = 'hover:wash-hover';
 const HAIRLINE = 'border-border/60';
 const ROWS = cn('divide-y divide-border/60 border-t', HAIRLINE);
 const ROW_TRACKS = 'grid min-h-15 items-center gap-3 px-5 py-2';
 
-// A long target ("Move newest 100 to Taxes and government") wraps; the footer's equal rows keep the three actions one height.
 const FOOTER_BUTTON = 'h-full min-h-8 py-1 text-center whitespace-normal';
 
 const tickState = (ticked: number, total: number): boolean | 'indeterminate' => {
@@ -87,10 +86,6 @@ function RecheckChip() {
   );
 }
 
-/**
- * "Shopping → Travel". The arrow stays with the target, so a wrapped swap reads "Shopping" / "→ Travel".
- * An AI re-check has no known target, so it shows no arrow: "Shopping · AI re-checks".
- */
 function Swap({from, to}: {from: string | null; to: BankTransactionCategory | null}) {
   return (
     <span className='inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
@@ -112,7 +107,6 @@ function Swap({from, to}: {from: string | null; to: BankTransactionCategory | nu
   );
 }
 
-/** The tile, name, amount and date of one other transaction; `category` adds where it sits now. */
 function RowFacts({
   row,
   logoUrl,
@@ -131,12 +125,9 @@ function RowFacts({
           cashFlowTreatment: 'EXPENSE',
         }}
       />
-      {/* The amount shares the name's line, so the date below always has the full width. */}
       <span className='min-w-0'>
         <span className='flex flex-wrap items-baseline justify-between gap-x-3 text-body'>
-          {/* Wraps in full: these rows don't open, and a name's end can be what tells two apart. */}
           <span className='min-w-0 wrap-anywhere'>{row.displayDescription}</span>
-          {/* An amount wider than the row breaks rather than running past its edge. */}
           <span className='max-w-full min-w-0 [&>span]:wrap-anywhere [&>span]:whitespace-normal'>
             <CurrencyAmount amount={Number(row.amount)} currency={row.currency} />
           </span>
@@ -315,28 +306,12 @@ export function BankTransactionCategoryImpactStep({
   const {updateBankTransactionCategory, isPending} = useUpdateBankTransactionCategory();
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const onConfirm = async (applyToTransactionIds: string[]) => {
-    try {
-      await updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds});
-      onSaved(applyToTransactionIds);
-    } catch {
-      // The mutation toast reports the error; keep the step and its selection so the owner can retry.
-    }
-  };
+  const onConfirm = (applyToTransactionIds: string[]) =>
+    updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds})
+      .then(() => onSaved(applyToTransactionIds))
+      .catch(ignoreReportedError);
   useEffect(() => headingRef.current?.focus({preventScroll: true}), []);
-  // Captured on the window, ahead of the sheet's own Escape, so Escape leaves this step and keeps the panel open; while
-  // the save runs it does neither.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      event.preventDefault();
-      if (!isPending) onCancel();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isPending, onCancel]);
-  // Held from opening: the saved transaction reaches the cache before the dialog closes.
+  useEscapeBeforeSheet(onCancel, isPending);
   const [from] = useState(transaction.category);
   const rows = impact.transactions;
   const [selected, setSelected] = useState(() => new Set(rows.map(({id}) => id)));
@@ -356,10 +331,8 @@ export function BankTransactionCategoryImpactStep({
     });
 
   const recheck = impact.action === 'RECHECK';
-  // The server decides what the other rows get; it can differ from the category just picked.
   const applied = impact.category ?? category;
   const target = formatBankTransactionCategory(applied);
-  // Rows match by merchant, not by text, so name it only when every row reads the same.
   const sameName = rows.every((row) => row.displayDescription === transaction.displayDescription);
   const name = sameName ? transaction.displayDescription : 'matching';
   const word = rows.every((row) => Number(row.amount) < 0) ? 'payment' : 'transaction';
@@ -372,7 +345,6 @@ export function BankTransactionCategoryImpactStep({
   const scope = capped ? 'newest' : 'all';
   const [only] = rows;
   const single = shown === 1 && !capped;
-  // One source category moving exactly as the header's line says: the rows stand alone, without their group's line.
   const ungrouped =
     !recheck && applied === category && groups.length === 1 && groups[0][0] === from;
   const named = sameName ? `${name} ` : '';
@@ -402,10 +374,6 @@ export function BankTransactionCategoryImpactStep({
       data-testid='category-impact'
       className='flex min-h-0 flex-1 flex-col'
     >
-      {/*
-        The list keeps about two rows (one closed group), so a short window or large text never squeezes it to
-        nothing: past that the whole step scrolls.
-      */}
       <StepScroller>
         <header className='grid shrink-0 gap-2 p-5'>
           <h2
@@ -496,7 +464,6 @@ export function BankTransactionCategoryImpactStep({
           </>
         )}
       </StepScroller>
-      {/* Stacked: the rail and the sheet are narrow, so the primary action comes first and takes the width. */}
       <footer className='grid shrink-0 auto-rows-[1fr] gap-2 border-t p-5'>
         <Button
           disabled={isPending || count === 0}

@@ -2,7 +2,7 @@ import type {BankAccount} from '@wisp/contracts';
 
 import {formatBankingWords} from './formatters';
 
-/** The account's own name when it has one; provider names are often just the holder's name. */
+// Enable Banking: an account's name from the bank is often just the holder's name.
 export function accountName(
   account: Pick<BankAccount, 'alias' | 'details' | 'name' | 'cashAccountType'>,
 ) {

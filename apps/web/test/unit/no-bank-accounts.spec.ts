@@ -1,4 +1,3 @@
-// What the Transactions page may take from the connections already loaded: no page, so this uses Playwright's own `test`.
 import {expect, test} from '@playwright/test';
 
 import {bankQueryKeys} from '../../src/features/banking/api/query-keys';

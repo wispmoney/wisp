@@ -35,10 +35,6 @@ const enableSchema = z.object({
 });
 type EnableDto = z.infer<typeof enableSchema>;
 
-/**
- * Turning two-factor authentication on, inside Settings: password, then the app's code, then the backup codes. Each
- * opening asks for a new secret, and the secret and backup codes leave memory when the form closes.
- */
 export function TwoFactorSetupForm() {
   const {close, hold} = useSettingsForm();
   const [setupData, setSetupData] = useState<TwoFactorSetup>();
@@ -50,7 +46,6 @@ export function TwoFactorSetupForm() {
   const passwordForm = usePasswordReauthForm();
 
   const submit = async ({code}: EnableDto) => {
-    // Leaving while turning on runs would drop the backup codes it returns, which are shown only once.
     hold(true);
     try {
       await enable.mutateAsync({code});
@@ -71,14 +66,12 @@ export function TwoFactorSetupForm() {
         isPending={setup.isPending}
         onCancel={close}
         onSubmit={async ({password}) => {
-          // A setup left running could replace the secret behind the code a retry shows.
           hold(true);
           try {
             await setup.mutateAsync({password});
           } finally {
             hold(false);
           }
-          // The password is not needed again; drop it from the form.
           passwordForm.reset();
         }}
       />
@@ -101,7 +94,6 @@ function StepDescription({children}: {children: ReactNode}) {
   return <p className='text-body-small text-muted-foreground'>{children}</p>;
 }
 
-/** A step that replaces the one before takes focus with its first line, since the control that moved it is gone. */
 function useFocusOnMount<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => ref.current?.focus(), []);
@@ -154,7 +146,7 @@ function AuthenticatorStep({
   const first = useFocusOnMount<HTMLHeadingElement>();
   const isPhone = useIsMobile();
   const [qrShown, setQrShown] = useState(false);
-  // Authenticator apps need a white quiet zone of 4 modules, in either theme.
+  // ISO/IEC 18004: a QR code needs a light quiet zone 4 modules wide.
   const qrCode = (
     <QRCodeSVG
       value={setupData.otpauthUrl}
@@ -171,8 +163,6 @@ function AuthenticatorStep({
         <Steps aria-label='Setup steps' className='border-t-0 [&>li:first-child]:pt-1'>
           <Step number={1} title='Add Wisp to your authenticator app' titleRef={first}>
             {isPhone ? (
-              // A phone can't scan its own screen, so the app is opened or given the key, and the code waits for
-              // an app on another device.
               <div className='space-y-4 pt-2'>
                 <Button asChild variant='outline' className='w-full text-foreground'>
                   <a href={setupData.otpauthUrl}>Open authenticator app</a>
@@ -241,7 +231,6 @@ function AuthenticatorStep({
   );
 }
 
-/** The secret in groups of four, easier to type; Copy gives it without the gaps. */
 function SetupKey({
   label,
   secret,
@@ -249,7 +238,6 @@ function SetupKey({
 }: {
   label: string;
   secret: string;
-  /** More actions beside Copy. */
   children?: ReactNode;
 }) {
   const {copy, copied, failed} = useCopy(secret);

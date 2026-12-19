@@ -33,7 +33,7 @@ import {
 
 const SCAN_INTERVAL_MS = 60 * 60 * 1000;
 const ALERTABLE_STATUSES = [BANK_CONNECTION_STATUSES.AUTHORIZED, BANK_CONNECTION_STATUSES.EXPIRED];
-// Copy the stored value in SQL so the marker compares equal at full database precision.
+// PostgreSQL: a timestamp keeps microseconds that a JavaScript Date loses.
 const CONSENT_MARKER_UPDATES: Record<
 	Exclude<BankConnectionAlert, typeof BANK_CONNECTION_ALERTS.SYNC_BROKEN>,
 	QueryDeepPartialEntity<BankConnection>
@@ -83,10 +83,8 @@ export class BankConnectionAlertService implements OnModuleInit {
 			.innerJoin('connection.account', 'account')
 			.select('connection.id', 'id')
 			.where('connection.status IN (:...statuses)', {statuses: ALERTABLE_STATUSES})
-			// Imported files never sync, so they can neither expire nor stop syncing.
 			.andWhere('connection.provider = :provider', {provider: BANK_CONNECTION_PROVIDERS.ENABLE_BANKING})
 			.andWhere('account.isEmailVerified = true')
-			// An account without bank sync hears nothing about the bank access it no longer uses.
 			.andWhere('account.bankSyncEnabled = true')
 			.orderBy('connection.id', 'ASC')
 			.getRawMany<{id: string}>();
@@ -110,11 +108,6 @@ export class BankConnectionAlertService implements OnModuleInit {
 		return sent;
 	}
 
-	/**
-	 * Re-reads the connection under a row lock, records one alert as sent and queues its email and push in one
-	 * transaction: concurrent scans and syncs wait for the marker, and a failed enqueue rolls back only this alert's
-	 * marker. Both jobs are keyed by the episode, so the retry queues neither twice.
-	 */
 	private sendAlert(connectionId: string, alert: BankConnectionAlert, now: Date): Promise<boolean> {
 		return this.dataSource.transaction(async (manager) => {
 			const connection = await this.readAlertState(manager, {id: connectionId}, true);
@@ -147,7 +140,6 @@ export class BankConnectionAlertService implements OnModuleInit {
 		});
 	}
 
-	/** A reauthorization or successful sync since the alert was raised ends it, and so does losing bank sync. */
 	async isStillDue(
 		accountId: Account['id'],
 		connectionId: BankConnection['id'],
@@ -173,7 +165,6 @@ export class BankConnectionAlertService implements OnModuleInit {
 			...(lock ? {lock: {mode: 'pessimistic_write' as const}} : {}),
 		});
 		if (!storedConnection) return null;
-		// lastSyncedAt also advances for PARTIAL runs that may not have fetched any bank data.
 		const lastSuccess = await manager
 			.getRepository(BankSyncRun)
 			.createQueryBuilder('run')
@@ -238,7 +229,6 @@ export class BankConnectionAlertService implements OnModuleInit {
 	}
 }
 
-/** The marker value an alert is raised for: the consent end date, or the last success (creation if none). */
 function alertEpisode(
 	connection: Pick<BankConnectionAlertState, 'consentValidUntil' | 'createdAt' | 'lastSuccessfulSyncAt'>,
 	alert: BankConnectionAlert,
@@ -248,7 +238,6 @@ function alertEpisode(
 		: (connection.consentValidUntil as Date);
 }
 
-/** A date and time in the owner's time zone, with the zone's abbreviation: `16 November 2026 at 22:30 EET`. */
 function formatDateTime(value: Date, timeZone: Account['timeZone']): string {
 	let format = dateTimeFormats.get(timeZone);
 	if (!format) {

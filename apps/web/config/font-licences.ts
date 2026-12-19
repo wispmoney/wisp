@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import type {Plugin} from 'vite';
 
-/** Their licence (SIL Open Font License) asks that it travel with the fonts. */
+// SIL Open Font License: the licence travels with the fonts.
 const FONT_PACKAGES = {
   geist: '@fontsource-variable/geist',
   newsreader: '@fontsource-variable/newsreader',

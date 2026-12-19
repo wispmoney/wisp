@@ -3,10 +3,6 @@ import {MatchExistingRow, matchDay, matchTransactions} from '@modules/banking/ba
 import {amountScale, formatUnits, parseDecimal} from './parsers/decimal';
 import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} from './parsers/parse-result';
 
-/**
- * Where one statement does not open at the balance the statement before it closed at: entries between them are
- * missing. `amount` is what they add up to (the opening minus the earlier closing), a signed decimal string.
- */
 export type StatementGap = {from: string; to: string; amount: string};
 
 export type RepeatedRows = {reference: number; balance: number; date: number};
@@ -16,21 +12,11 @@ export type JoinedStatements = {
 	newestFirst: NormalizedRow[];
 	repeated: RepeatedRows;
 	gaps: StatementGap[];
-	/**
-	 * The newest closing balance the statements state, dated the later of its own day and its statement's last
-	 * booking day: a statement's closing balance includes every entry of it.
-	 */
 	closingBalance: StatementBalance | null;
 };
 
-/**
- * As if each statement had been dropped after the ones before it. A statement that opens at the previous one's closing
- * balance follows on from it and is taken whole, even where its first day is the other's last. Rows of other days, and
- * look-alikes within one statement, are always kept.
- */
 export function joinStatements(statements: readonly NormalizedStatement[]): JoinedStatements {
 	const rows: NormalizedRow[] = [];
-	// Each statement's rows newest first; statements come oldest first, so the later ones go in front.
 	const newestFirstByStatement: NormalizedRow[][] = [];
 	const repeated: RepeatedRows = {reference: 0, balance: 0, date: 0};
 	const gaps: StatementGap[] = [];
@@ -48,7 +34,6 @@ export function joinStatements(statements: readonly NormalizedStatement[]): Join
 		const oldestFirst = listsOldestFirst(statement.rows, OLDEST_FIRST_FORMATS.has(statement.format));
 		newestFirstByStatement.unshift(oldestFirst ? [...kept].reverse() : kept);
 
-		// A statement that repeats rows of an earlier one overlaps it, so it cannot open where the previous one closed.
 		const overlaps = kept.length < statement.rows.length;
 		if (previous?.closingBalance && statement.openingBalance && !followsOn && !overlaps) {
 			const from = previous.closingBalance.date;
@@ -71,11 +56,7 @@ export function joinStatements(statements: readonly NormalizedStatement[]): Join
 	return {rows, newestFirst: newestFirstByStatement.flat(), repeated, gaps, closingBalance};
 }
 
-/**
- * Formats whose statements usually list their rows oldest first. This decides only a statement whose dates and
- * balances leave its order open: Revolut's exports and ABN AMRO's TXT export list oldest first, and MT940 statement
- * lines nearly always run from the opening to the closing balance. CAMT, OFX and bank CSV files come in either order.
- */
+// apps/api/docs/file-import-formats.md, "Statement file formats": rows of these formats are read oldest first.
 export const OLDEST_FIRST_FORMATS: ReadonlySet<StatementFormat> = new Set([
 	'revolutCsv',
 	'revolutXlsx',
@@ -83,12 +64,6 @@ export const OLDEST_FIRST_FORMATS: ReadonlySet<StatementFormat> = new Set([
 	'abnAmroTxt',
 ]);
 
-/**
- * Whether a statement lists its rows oldest first. Its dates decide when they rise more often than they fall between
- * neighbouring rows, or the other way round. When they don't (one day, or as many rises as falls), the balances after
- * neighbouring rows decide, by which of the two each row's amount leads to. Otherwise the order the format is known to
- * list in stands (`formatListsOldestFirst`), and else the file's: banks list newest first.
- */
 export function listsOldestFirst(rows: readonly NormalizedRow[], formatListsOldestFirst = false): boolean {
 	const neighbours = rows.slice(1).map((later, index) => [rows[index], later] as const);
 	const byDates = sum(
@@ -106,7 +81,6 @@ export function listsOldestFirst(rows: readonly NormalizedRow[], formatListsOlde
 function balanceDirection(earlier: NormalizedRow, later: NormalizedRow): number {
 	if (earlier.balanceAfter === null || later.balanceAfter === null) return 0;
 	const [before, after] = [units(earlier.balanceAfter), units(later.balanceAfter)];
-	// Rows whose amounts cancel out (a payment and its refund, two zero rows) fit either way and tell nothing.
 	const forward = before + units(later.amount) === after;
 	const backward = after + units(earlier.amount) === before;
 	if (forward === backward) return 0;
@@ -121,11 +95,6 @@ function sum(values: readonly number[]): number {
 	return values.reduce((total, value) => total + value, 0);
 }
 
-/**
- * The days of each gap bank sync does not cover (`from` to `through`, inclusive), as one gap per uncovered stretch
- * with the gap's whole amount: on a covered day sync has every transaction, so nothing is missing there. Without
- * coverage every gap stays whole.
- */
 export function gapsOutsideCoverage(
 	gaps: readonly StatementGap[],
 	coverage: {from: string; through: string} | null,
@@ -167,7 +136,6 @@ function withoutRepeated(
 			matchDay(row) === day ? [{...toMatchRow(row), id: String(position), createdAt: new Date(position)}] : [],
 		);
 		if (existing.length === 0) continue;
-		// One day at a time, so a row never matches an earlier statement's row of another day.
 		const outcomes = matchTransactions(
 			indexes.map((index) => toMatchRow(incoming[index])),
 			existing,

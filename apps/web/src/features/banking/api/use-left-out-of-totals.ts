@@ -12,7 +12,6 @@ import {HttpError, api, wasToasted} from '@/utils/api';
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {bankQueryKeys} from './query-keys';
 
-/** The switch shows progress and the saved state, so only a failure the `api` wrapper did not report toasts. */
 export const useUpdateLeftOutOfTotals = () => {
   const queryClient = useQueryClient();
   const {mutate, isPending, variables} = useMutation<
@@ -26,7 +25,6 @@ export const useUpdateLeftOutOfTotals = () => {
       } satisfies BankTransactionLeftOutOfTotalsUpdate),
     onSuccess: async (updated, {id}) => {
       queryClient.setQueryData(bankQueryKeys.transaction(id), updated);
-      // Every list, total and recurring series reads the flag, so all of them are read again.
       await invalidateBankDerivedData(queryClient, {exceptTransactionId: id});
     },
     onError: (error) => {

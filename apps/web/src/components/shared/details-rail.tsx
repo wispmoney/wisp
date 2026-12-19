@@ -19,7 +19,6 @@ export function DetailsRail({
   return (
     <aside
       aria-label={label}
-      // Toasts move clear of it (index.css).
       data-side-sheet=''
       data-state='open'
       data-details-rail=''

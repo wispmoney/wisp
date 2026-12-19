@@ -6,8 +6,6 @@ import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
 import {settingsDialog} from '../../utils/settings';
 
-// The owner seeded with this month's payments (apps/api/scripts/seed-data/seed-recurring-data.ts); only this flow reads
-// it, and it puts back what it hides.
 test.use({storageState: RECURRING_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
 
 const AS_OF = '2026-10-15';
@@ -16,7 +14,6 @@ const GYM = {name: 'Example Gym'};
 const INTERNET = {name: 'Example Internet'};
 
 test.beforeEach(async ({page}) => {
-  // A retry starts from the seed: a series an earlier attempt hid is counted again.
   const lists = (await (
     await page.request.get(`${API_URL}/recurring-series?asOf=${AS_OF}`)
   ).json()) as RecurringSeriesLists;
@@ -56,7 +53,6 @@ for (const viewport of [
       parts.map((part) => part.getBoundingClientRect().width),
     );
     expect(widths).toHaveLength(3);
-    // Each part's length follows its amount.
     expect(widths[1] / widths[0]).toBeCloseTo(77 / 29.99, 1);
     expect(widths[2] / widths[0]).toBeCloseTo(40 / 29.99, 1);
     const listTop = await boxOf(page.locator('main section[aria-label] h2').first());
@@ -128,8 +124,6 @@ for (const viewport of [
     await expect(figureOf(page)).toContainText('Left to pay in October€40.00');
     await expect(section(page, 'Late')).toBeHidden();
     await expect(page.getByRole('button', {name: 'Show 1 hidden'})).toBeVisible();
-    // A toast's action answers what happened on the page, so Settings opened over it stays open.
-    // Phones open Settings from Home alone.
     if (wide) {
       await page.getByRole('link', {name: 'Settings', exact: true}).click();
       await expect(settingsDialog(page)).toBeVisible();

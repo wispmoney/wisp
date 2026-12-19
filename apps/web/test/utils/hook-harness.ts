@@ -10,10 +10,6 @@ import ts from 'typescript';
 
 type ModuleExports = Record<string, unknown>;
 
-/**
- * Runs real `src` hooks against a real QueryClient with chosen modules (usually `@/utils/api`)
- * replaced, for cache behavior the public API cannot seed.
- */
 export function createHookHarness(stubs: Record<string, unknown>) {
   const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: Infinity}}});
   const require = createRequire(resolve('package.json'));
@@ -33,7 +29,7 @@ export function createHookHarness(stubs: Record<string, unknown>) {
       if (name === '@tanstack/react-query') return reactQuery;
       if (name.startsWith('@/')) return load(resolve('src', `${name.slice(2)}.ts`));
       if (name === '@wisp/contracts') return load(resolve('../../packages/contracts/src/index.ts'));
-      // The contracts package is ESM, so its relative imports end in `.js`.
+      // TypeScript: ESM relative imports end in `.js`.
       if (name.startsWith('.'))
         return load(resolve(filename, '..', `${name.replace(/\.js$/, '')}.ts`));
       return require(name);

@@ -39,7 +39,6 @@ useAiCategorizationModelE2e('claude-haiku-5-5');
 enableMerchantLogosE2e();
 enableFileImportMapperE2e();
 
-/** The counts every stubbed reply reports. */
 const USAGE = {
 	input_tokens: 1200,
 	cache_read_input_tokens: 3000,
@@ -47,9 +46,9 @@ const USAGE = {
 	output_tokens: 400,
 	server_tool_use: {web_search_requests: 0},
 };
-/** USAGE at Haiku 5.5's list price: 1200 × 0.10 + 3000 × 0.01 + 500 × 0.125 + 400 × 0.50 USD per million tokens. */
+/** Anthropic: USAGE at Haiku 5.5's list price is 1200 × 0.10 + 3000 × 0.01 + 500 × 0.125 + 400 × 0.50 USD per million tokens. */
 const HAIKU_COST = '0.000412500';
-/** USAGE at Sonnet 5.5's list price: 1200 × 2 + 3000 × 0.10 + 500 × 2.50 + 400 × 10 USD per million tokens. */
+/** Anthropic: USAGE at Sonnet 5.5's list price is 1200 × 2 + 3000 × 0.10 + 500 × 2.50 + 400 × 10 USD per million tokens. */
 const SONNET_COST = '0.007950000';
 const HAIKU_ROW = {
 	model: 'claude-haiku-5-5',
@@ -79,15 +78,10 @@ const LAYOUT_ANSWER: LayoutAnswer = {
 	account: null,
 };
 
-/** Merchant text the model sees; none of it may reach a usage record. */
 const MERCHANT_TEXT = ['Example Bookshop', 'Example Bakery', 'Example Gadgets', 'Example Florist', 'Example Cafe'];
 
 let lookUpMerchant = false;
 
-/**
- * The model API stand-in for categorization and merchant identification: it answers each request in the shape its
- * kind expects, with USAGE's counts. A categorizing answer asks for a lookup while `lookUpMerchant` is set.
- */
 const create = jest.fn(async (request: MessageCreateParamsNonStreaming) => {
 	const input = JSON.parse(request.messages[0].content as string);
 	if (request.tools) {
@@ -140,7 +134,6 @@ describe('AI usage records', () => {
 		records = app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
 		transactions = app.get<Repository<BankTransaction>>(getRepositoryToken(BankTransaction));
 		fixtures = new BankingFixtures(app);
-		// Nothing leaves the process: both model clients, the search API and the logo sources are replaced.
 		(app.get(ClaudeBankTransactionCategorizationProvider) as unknown as {client: unknown}).client = {
 			messages: {create},
 		};
@@ -226,10 +219,9 @@ describe('AI usage records', () => {
 	it("records a batch holding two accounts' rows as one call per account, each under its own account", async () => {
 		const first = await createOwner();
 		const second = await createOwner();
-		const firstIds = await seedRows(first.owner, ['Example Florist']);
-		const secondIds = await seedRows(second.owner, ['Example Florist']);
+		const firstIds = await seedRows(first.owner, ['Example Flower Stall']);
+		const secondIds = await seedRows(second.owner, ['Example Flower Stall']);
 
-		// One job, as the hourly sweep builds it from every account's pending rows.
 		await app.get(CategorizationScheduler).enqueueForTransactions([...firstIds, ...secondIds]);
 
 		const [firstRecords, secondRecords] = await waitFor(
@@ -238,7 +230,10 @@ describe('AI usage records', () => {
 		);
 		expect(firstRecords).toEqual([expect.objectContaining({...HAIKU_ROW, kind: 'CATEGORIZE', searches: 0})]);
 		expect(secondRecords).toEqual([expect.objectContaining({...HAIKU_ROW, kind: 'CATEGORIZE', searches: 0})]);
-		expect(categorizeCalls()).toHaveLength(2);
+		const callsForTheseRows = categorizeCalls()
+			.map(([request]) => JSON.parse(request.messages[0].content as string) as {transactions: unknown[]})
+			.filter((input) => JSON.stringify(input).includes('Example Flower Stall'));
+		expect(callsForTheseRows.map(({transactions}) => transactions.length)).toEqual([1, 1]);
 	});
 
 	it('records the second call after a merchant lookup as its own kind, with the search it read', async () => {

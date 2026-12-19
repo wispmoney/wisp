@@ -29,7 +29,6 @@ const MARKS: Record<StandsOutItem['kind'], {icon: LucideIcon; tone: string}> = {
   ONE_OFF: {icon: Receipt, tone: 'text-muted-foreground'},
 };
 
-/** What is unusual for the owner this month, in the API's order. */
 export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: number}) {
   const {items, baseCurrency} = standsOut;
   const list = useRef<HTMLUListElement>(null);

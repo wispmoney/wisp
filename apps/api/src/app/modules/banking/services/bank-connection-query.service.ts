@@ -2,6 +2,7 @@ import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankAccountBalanceSource,
+	type BankAccountJoinUndo,
 	type BankAccount as BankAccountResponse,
 	type BankConnection as BankConnectionResponse,
 	bankNameSpelling,
@@ -17,6 +18,7 @@ import {identityBankName} from '../bank-identity';
 import {bankLogoReference} from '../bank-logos/bank-logo-reference';
 import {BankSyncRun} from '../bank-sync-run.entity';
 import {selectPreferredBalance} from '../banking.utils';
+import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {convertEcbAmountSql, newestEcbRatePairSql} from './bank-transaction-amount-conversion.utils';
 import {
@@ -39,6 +41,7 @@ export class BankConnectionQueryService {
 		private readonly bankAccountBalanceRepository: Repository<BankAccountBalance>,
 		private readonly dataSource: DataSource,
 		private readonly fileAccountBalanceService: FileAccountBalanceService,
+		private readonly joinUndos: BankAccountJoinUndoService,
 	) {}
 
 	async findAll(owner: ReportingOwner): Promise<BankConnectionResponse[]> {
@@ -47,7 +50,6 @@ export class BankConnectionQueryService {
 		const connections = await this.bankConnectionRepository
 			.createQueryBuilder('connection')
 			.where('connection.accountId = :accountId', {accountId})
-			// An attempt that never finished authorizing holds no accounts: a finished one merges into the bank's connection.
 			.andWhere('connection.status NOT IN (:...unfinished)', {unfinished: UNFINISHED_AUTHORIZATION_STATUSES})
 			.orderBy('connection.createdAt', 'DESC')
 			.getMany();
@@ -66,23 +68,29 @@ export class BankConnectionQueryService {
 			.orderBy('bankAccount.createdAt', 'ASC')
 			.getMany();
 		const providers = new Map(connections.map(({id, provider}) => [id, provider]));
-		const [latestBalancesByAccountId, convertedBalances, lastSuccessfulSyncAtByConnectionId, balanceSources] =
-			await Promise.all([
-				this.findLatestBalancesByAccountId(
-					accountId,
-					bankAccounts.map(({id}) => id),
-				),
-				this.convertBalances(bankAccounts, baseCurrency),
-				this.findLastSuccessfulSyncAt(accountId, connectionIds),
-				this.fileAccountBalanceService.findBalanceSources(
-					this.dataSource.manager,
-					accountId,
-					bankAccounts.map((bankAccount) => ({
-						...bankAccount,
-						provider: providers.get(bankAccount.bankConnection.id)!,
-					})),
-				),
-			]);
+		const [
+			latestBalancesByAccountId,
+			convertedBalances,
+			lastSuccessfulSyncAtByConnectionId,
+			balanceSources,
+			joinUndos,
+		] = await Promise.all([
+			this.findLatestBalancesByAccountId(
+				accountId,
+				bankAccounts.map(({id}) => id),
+			),
+			this.convertBalances(bankAccounts, baseCurrency),
+			this.findLastSuccessfulSyncAt(accountId, connectionIds),
+			this.fileAccountBalanceService.findBalanceSources(
+				this.dataSource.manager,
+				accountId,
+				bankAccounts.map((bankAccount) => ({
+					...bankAccount,
+					provider: providers.get(bankAccount.bankConnection.id)!,
+				})),
+			),
+			this.joinUndos.findUndoable(accountId),
+		]);
 		const bankAccountsByConnectionId = new Map<string, BankAccount[]>();
 		for (const bankAccount of bankAccounts) {
 			const connectionAccounts = bankAccountsByConnectionId.get(bankAccount.bankConnection.id) ?? [];
@@ -114,6 +122,7 @@ export class BankConnectionQueryService {
 					latestBalancesByAccountId.get(bankAccount.id) ?? [],
 					convertedBalances.get(bankAccount.id),
 					balanceSources.get(bankAccount.id) ?? null,
+					joinUndos.get(bankAccount.id) ?? null,
 				),
 			),
 		}));
@@ -129,7 +138,6 @@ export class BankConnectionQueryService {
 		return connection?.bankAccounts.find(({id}) => id === bankAccountId) ?? null;
 	}
 
-	/** `lastSyncedAt` also advances for partial runs, so the last fully successful run is read from the run history. */
 	private async findLastSuccessfulSyncAt(
 		accountId: Account['id'],
 		connectionIds: string[],
@@ -182,10 +190,6 @@ export class BankConnectionQueryService {
 		return latestBalancesByAccountId;
 	}
 
-	/**
-	 * Converts current balances with the newest stored ECB rates up to today, at a date both currencies were
-	 * published. Approximate by design: unlike transactions, a balance has no single historical date.
-	 */
 	private async convertBalances(
 		bankAccounts: BankAccount[],
 		baseCurrency: string | null,
@@ -222,6 +226,7 @@ export class BankConnectionQueryService {
 		latestBalances: BankAccountBalance[],
 		convertedBalance: ConvertedBalance | undefined,
 		balanceSource: {source: BankAccountBalanceSource; date: string | null} | null,
+		joinUndo: BankAccountJoinUndo | null,
 	): BankAccountResponse {
 		const primaryBalance = selectPreferredBalance(latestBalances);
 
@@ -254,11 +259,11 @@ export class BankConnectionQueryService {
 				observedAt: balance.observedAt.toISOString(),
 				isPrimary: primaryBalance?.id === balance.id,
 			})),
+			joinUndo,
 		};
 	}
 }
 
-/** A synced account's bank is its connection's; an imported-files account's is the one its bank identity names. */
 function bankNameOf(
 	account: Pick<BankAccount, 'bankIdentity' | 'bankName'>,
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>,

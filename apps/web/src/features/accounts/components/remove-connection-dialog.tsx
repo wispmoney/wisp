@@ -46,7 +46,6 @@ export function RemoveConnectionDialog({
   onOpenChange: (open: boolean) => void;
   onRemoved: (removal: {kept: boolean}) => void;
 }) {
-  // Kept here, not in the step: crossing the phone breakpoint swaps the dialog for a drawer and remounts the step.
   const failure = useFailureReport(REMOVAL_FAILED, {
     toastId: `bank-connection-remove-failed-${connection.id}`,
     toast: REMOVAL_FAILED_TOAST,
@@ -56,7 +55,6 @@ export function RemoveConnectionDialog({
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent dismiss='cancel' className='md:w-120'>
-        {/* While it fades out, the dialog shows its bank but takes no more input; every opening starts afresh. */}
         <div inert={!open} className='contents'>
           <RemoveStep
             key={String(open)}
@@ -84,7 +82,6 @@ function RemoveStep({
 }) {
   const [keepAccounts, setKeepAccounts] = useState(true);
   const {deleteBankConnection, isPending: isDeleting} = useDeleteBankConnection();
-  // A removal started before the dialog was closed and reopened is still this connection's.
   const isPending =
     useIsMutating({
       mutationKey: DELETE_BANK_CONNECTION_KEY,
@@ -98,8 +95,6 @@ function RemoveStep({
   const accountCount = connection.bankAccounts.length;
   const accountsPhrase =
     accountCount === 1 ? 'account and its' : `${accountCount} accounts and their`;
-  // Keeping is a choice only for a bank with accounts; imported files have nowhere else to go.
-  // Choosing to delete confirms it.
   const choosing = destructive && accountCount > 0 && !isFileConnection(connection);
   const keeping = choosing && keepAccounts;
   const confirmingDelete = destructive && !keeping;

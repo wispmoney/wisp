@@ -11,7 +11,6 @@ import {ToolReader, createToolServer} from './tools';
 const ID = '00000000-0000-4000-8000-000000000001';
 const MERCHANT = `k_${'0123456789abcdef'.repeat(2)}`;
 
-/** The smallest valid input for each tool; the override cases add one unknown field to it. */
 const VALID_INPUTS: Record<string, Record<string, unknown>> = {
 	list_accounts: {},
 	list_recurring: {},
@@ -77,7 +76,7 @@ const INVALID_INPUTS: ToolCase[] = [
 	['get_transaction', {id: '../summary'}, 'path injection'],
 	['get_transaction', {id: '00000000-0000-1000-8000-000000000001'}, 'UUID version'],
 	['get_transaction', {id: ID.replaceAll('-', '')}, 'UUID format'],
-	['spending_breakdown', {interval: 'week', by: 'category', from: '2040-01-01', to: '2040-01-02'}, 'interval'],
+	['spending_breakdown', {interval: 'day', by: 'category', from: '2040-01-01', to: '2040-01-02'}, 'interval'],
 	['spending_breakdown', {interval: 'month', by: 'merchant', from: '2040-01-01', to: '2040-01-02'}, 'dimension'],
 	['spending_breakdown', {interval: 'month', from: '2040-01-01', to: '2040-01-02'}, 'required dimension'],
 	['spending_breakdown', {interval: 'year', by: 'source', from: '2040-02-30', to: '2040-03-01'}, 'calendar date'],
@@ -245,7 +244,6 @@ describe('MCP tool registration', () => {
 		for (const [name, args, method, readerArgs] of cases) {
 			calls = [];
 			expect(json(await call(name, args))).toEqual(body);
-			// Optional inputs the caller left out reach the reader as absent, so the API defaults apply.
 			expect(JSON.parse(JSON.stringify(calls))).toEqual([[method, readerArgs]]);
 		}
 
@@ -331,6 +329,15 @@ describe('MCP tool registration', () => {
 				['merchantRanking', {interval: 'week', period: '2040-01-01', asOf: '2040-01-01', limit: 200}],
 			].map(([method, input]) => [method, expect.objectContaining(input as object)]),
 		);
+	});
+
+	it.each([
+		['cash_flow', 'cashFlow'],
+		['balance_trend', 'balanceTrend'],
+	])('passes a quarter to %s', async (name, method) => {
+		const range = {interval: 'quarter', from: '2040-01-01', to: '2040-03-31', asOf: '2040-03-31'};
+		json(await call(name, range));
+		expect(calls).toEqual([[method, [range]]]);
 	});
 
 	it.each([

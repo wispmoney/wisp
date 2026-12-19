@@ -3,9 +3,12 @@ import {Server as HttpServer} from 'node:http';
 import {Server} from 'node:net';
 import request, {Response} from 'supertest';
 import TestAgent from 'supertest/lib/agent';
+import {DataSource} from 'typeorm';
 
+import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {SignUpDto} from '@modules/auth/api/dtos/signup.dto';
+import {SIGN_UP_IP_KEY_PREFIX} from '@modules/auth/sign-up/sign-up-limits.service';
 
 import {getApp, webOrigin} from '../setup/e2e.setup';
 import {EmailUtils} from './email-utils';
@@ -14,7 +17,6 @@ export function uniqueEmail(): string {
 	return `user-${randomUUID()}@example.test`;
 }
 
-/** A random 12-character password, within the 8–255 character limit. */
 export function uniquePassword(): string {
 	return randomBytes(9).toString('base64url');
 }
@@ -28,6 +30,14 @@ export function createAccountCredentials(): SignUpDto {
 		email: uniqueEmail(),
 		password: uniquePassword(),
 	};
+}
+
+export async function clearSignUpCounts(): Promise<void> {
+	const app = getApp();
+	const redis = app.get(REDIS);
+	const keys = await redis.keys(`${SIGN_UP_IP_KEY_PREFIX}*`);
+	if (keys.length > 0) await redis.del(...keys);
+	await app.get(DataSource).query('DELETE FROM sign_up_days');
 }
 
 export function expectValidationMessage(response: Response, pattern: RegExp): void {
@@ -50,12 +60,6 @@ export async function createVerifiedAccount(
 	return {id: verified.body.id, credentials, agent};
 }
 
-/**
- * Starts a login that stops once its password has been checked, before its session is saved. `finish` lets it
- * complete and resolves to its status; `agent` carries its session cookie afterwards. The server listens until
- * `stopListening`, so requests made meanwhile share its listener. After the test, call `jest.restoreAllMocks` and
- * `stopListening`.
- */
 export async function startLoginPausedAfterPasswordCheck(
 	httpServer: Server,
 	credentials: Pick<SignUpDto, 'email' | 'password'>,
@@ -90,7 +94,7 @@ export async function startLoginPausedAfterPasswordCheck(
 
 export async function stopListening(httpServer: Server): Promise<void> {
 	if (!httpServer.listening) return;
-	// A test that failed before `finish` leaves its paused login's connection open, which would hold `close`.
+	// Node.js: `server.close` waits for open connections.
 	(httpServer as HttpServer).closeAllConnections();
 	await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
 }

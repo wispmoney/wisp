@@ -11,7 +11,7 @@ import {recordAuthPageEntrances} from '../../utils/layout';
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
-    // Every script must pass through page.route, not the offline shell.
+    // Playwright: page.route misses requests a service worker answers.
     test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
     test('the login page is titled Wisp, with its heading and form at full opacity from the first frame', async ({
@@ -83,7 +83,6 @@ test.describe('Login', () => {
       await loginTab.goto('/login');
       await expect(new LoginPage(loginTab).emailInput).toBeVisible();
       await loginTab.close();
-      // Any other page's code is left unanswered, so it never arrives.
       await page.route('**/*.js', async (route) => {
         if (loginScripts.has(route.request().url())) await route.continue();
       });
@@ -141,7 +140,7 @@ test.describe('Login', () => {
       await loginPage.login(VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
       await homePage.expectToBeOnPage();
 
-      // The redirect home can come before the page's load event, which would interrupt goto.
+      // Playwright: a redirect before the page's load event interrupts goto.
       await page.goto('/login', {waitUntil: 'commit'});
 
       await homePage.expectToBeOnPage();

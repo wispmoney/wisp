@@ -12,7 +12,6 @@ import {
   TEXT_STYLES,
 } from './expected';
 
-// Still frames: a spinning icon's box changes size as it turns.
 test.use({reducedMotion: 'reduce'});
 
 const WIDTHS = {phone: 390, wide: 1280} as const;
@@ -21,7 +20,6 @@ const THEMES = ['light', 'dark'] as const;
 type Width = keyof typeof WIDTHS;
 type Theme = (typeof THEMES)[number];
 
-/** Computed colours come as `rgb(…)`, `rgba(…)` or, for mixed colours, `color(srgb …)`. */
 function toHex(value: string) {
   if (value === 'rgba(0, 0, 0, 0)') return 'transparent';
   const srgb = value.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)\)$/);
@@ -237,7 +235,6 @@ type Hit = {
   missedAt: string[];
 };
 
-// A positioned ::before or ::after takes presses for its element, placed from its padding box.
 async function hitAreas(page: Page) {
   return page.locator('button, a').evaluateAll((controls) =>
     controls
@@ -384,7 +381,7 @@ for (const [input, device] of Object.entries(INPUTS)) {
       test.describe(`pressing by ${input}, ${theme} theme at ${width}px`, () => {
         test.use({viewport: {width, height: 900}, ...device});
 
-        // Headless Chromium never sets :active from synthetic touches.
+        // Chromium: headless, it never sets :active from synthetic touches.
         test('every control draws its press apart from rest and hover; a disabled or waiting one draws none', async ({
           page,
         }) => {

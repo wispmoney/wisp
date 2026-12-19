@@ -29,7 +29,6 @@ test.describe('imports in Settings and on Accounts', () => {
   test.beforeEach(async ({page, baseURL}) => {
     await page.clock.setFixedTime(TODAY);
     await routeMockedBankApp(page, baseURL);
-    // The account panel's own reads; each test answers the connections and imports.
     await mockAccountsApi(page, () => ({connections: []}));
   });
 
@@ -84,6 +83,7 @@ test.describe('imports in Settings and on Accounts', () => {
           outOfDate: false,
           day: 1,
           paused: false,
+          nextEmailDate: '2026-12-01',
         },
       ],
     });
@@ -103,7 +103,6 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(wentTo.nth(0).getByTestId('bank-logo')).toBeVisible();
     await expect(wentTo.nth(0)).toContainText('Current account · ••1234 · EUR · Mock ASPSP');
     await expect(wentTo.nth(1)).toContainText('Example Card · EUR');
-    // Its statement named no bank.
     await expect(wentTo.nth(1)).toContainText('New account · Unknown bank');
     await expect(wentTo.nth(1).getByTestId('bank-logo')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
@@ -329,7 +328,6 @@ test.describe('imports in Settings and on Accounts', () => {
     const balance = page.getByTestId('account-panel').getByTestId('account-balance');
     const source = page.getByTestId('account-panel').getByTestId('account-balance-source');
 
-    // A statement's balance can be corrected too: an entered one holds until a later statement states one.
     await openAccount(page, statement.id);
     await expect(balance).toContainText('€310.00');
     await expect(source).toHaveText('From your statement of 30 OctEdit');
@@ -413,7 +411,6 @@ test.describe('imports in Settings and on Accounts', () => {
     await mockFileImport(page);
     await page.goto('/accounts');
 
-    // Its statements named no bank, so it sits last, under Unknown bank.
     const bank = page.getByRole('region', {name: 'Unknown bank'});
     const row = bank.getByTestId(`account-row-${FILE_ACCOUNT_ID}`);
     await expect(row).toContainText('Example Card · EUR');
@@ -428,7 +425,6 @@ test.describe('imports in Settings and on Accounts', () => {
       panel.getByRole('region', {name: 'Imports'}).getByRole('button', {name: 'Import a file'}),
     ).toBeVisible();
     await expect(panelRow(panel, 'Access until')).toHaveCount(0);
-    // With nothing to list, Transactions offers no way to an empty list.
     const transactions = panel.getByRole('region', {name: 'Transactions'});
     await expect(transactions).toContainText('No transactions yet');
     await expect(transactions.getByRole('link', {name: 'All'})).toHaveCount(0);

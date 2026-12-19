@@ -10,7 +10,6 @@ async function expectSelected(page: AppearanceSettingsPage, selected: 'light' | 
     dark: page.darkThemeButton,
     system: page.systemThemeButton,
   };
-  // The chosen segment is filled; the others sit on the page.
   for (const [theme, option] of Object.entries(options)) {
     await expect(option).toHaveAttribute('aria-checked', String(theme === selected));
     const fill = expect.poll(() =>
@@ -65,7 +64,6 @@ test.describe('Theme Switcher', () => {
     await expect(appearanceSettingsPage.htmlElement).toHaveClass(/dark/);
     await expectSelected(appearanceSettingsPage, 'dark');
 
-    // A refused save raises a toast without changing the shared account.
     await page.route('**/accounts/me', (route) =>
       route.request().method() === 'PATCH'
         ? route.fulfill({status: 429, json: {retryAfterSeconds: 30}})
@@ -81,7 +79,6 @@ test.describe('Theme Switcher', () => {
   });
 
   test('should switch to system theme', async ({page, appearanceSettingsPage}) => {
-    // Start from dark with a light system preference, so following the system is observable.
     await page.emulateMedia({colorScheme: 'light'});
     await appearanceSettingsPage.darkThemeButton.click();
     await expect(appearanceSettingsPage.htmlElement).toHaveClass(/dark/);

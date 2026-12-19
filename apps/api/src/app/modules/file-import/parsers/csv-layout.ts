@@ -1,58 +1,28 @@
-/**
- * A bank's CSV export, or a table an owner's saved layout describes, as plain data, so that a layout can be stored
- * and checked like any other JSON value. Columns are 0-based positions in a row.
- */
 export type CsvLayout = CsvLayoutColumns & (CsvTextTable | CsvWorkbookTable);
 
 export type CsvTextTable = {
 	source?: 'text';
 	delimiter: CsvDelimiter;
 	quote: '"' | "'";
-	/**
-	 * `utf-8` refuses bytes that are not UTF-8. `windows-1252` and `windows-1250` read a file that is valid UTF-8 as
-	 * UTF-8 and any other file in that code page, since such text with letters outside ASCII is almost never valid
-	 * UTF-8. `utf-16le` reads a file that starts with its byte order mark, as Erste Bank's George writes.
-	 */
 	encoding: CsvTextEncoding;
 };
 
-/**
- * The first sheet of a workbook. Cells are read as text, except that a number in a date column is a day serial
- * (days since 1899-12-30, any time of day ignored) and a number in an amount or balance column is that amount.
- */
 export type CsvWorkbookTable = {source: 'xlsx'};
 
 type CsvLayoutColumns = {
-	/** Stable id, as stored on the import record: lower-case letters, digits and hyphens. */
 	id: string;
 	bank: string;
 	recognize: CsvHeaderRecognition | CsvHeaderlessRecognition;
-	/** Lines (non-blank records) above the header, or above the first row of a file without one; never compared. */
 	skipBefore?: number;
 	skipAfter?: number;
 	decimalMark: ',' | '.';
-	/**
-	 * Amounts may carry this thousands separator (or none), a currency symbol or code before or after the number, and
-	 * parentheses or a trailing minus for a negative amount. Without it, amounts are plain decimals.
-	 */
 	amountStyle?: {thousandsSeparator: CsvThousandsSeparator | null};
-	/** Any of these may be followed by a time of day, which is ignored. */
 	dateFormat: CsvDateFormat;
 	accountIban?: number;
-	/**
-	 * A blank `accountIban` cell names no account (a Wisp export's account without an IBAN): the row goes to the account
-	 * `accountNameColumn` names, or by bank without one.
-	 */
 	accountIbanMayBeBlank?: true;
 	accountNameColumn?: number;
-	/** Text cells may start with the apostrophe a Wisp export puts before formula text (`guardFormula`); it is taken off. */
 	formulaGuard?: true;
-	/** Which of the `skipBefore` lines (0-based) holds the account's IBAN. Without either, rows name no account. */
 	accountIbanLine?: number;
-	/**
-	 * A column naming the account without an IBAN (a sort code and account number): not read, but every row must
-	 * hold the same value there, so a file of several accounts is refused rather than read as one.
-	 */
 	oneAccountColumn?: number;
 	currency: {column: number} | {fixed: string};
 	bookingDate: number;
@@ -61,42 +31,19 @@ type CsvLayoutColumns = {
 	amount: CsvAmount;
 	balance?: {column: number; when: 'after' | 'before'};
 	counterpartyName?: number | CsvByDirection;
-	/** An old account number (digits only) is left out; any other value must be a valid IBAN. */
 	counterpartyIban?: number | CsvByDirection;
-	/**
-	 * A row whose cell in this column is one of the `PENDING_WORDS` (a status column, or a date column that says
-	 * `offen` until the payment is booked) is not booked yet: it is skipped and counted as skipped, never read.
-	 */
 	pendingColumn?: number;
-	/**
-	 * A card statement's settlement date written without a year (`10-03`), where `bookingDate` is the purchase date.
-	 * A row with a pending word there is skipped like a pending row; any other row must hold a day and month, since a
-	 * purchase without a settlement date may not be booked yet.
-	 */
 	yearlessSettlementDate?: number;
-	/**
-	 * A row whose cell in this column ends with this text (a description the bank ends with `transakcja nierozliczona`
-	 * until the payment settles) is not booked yet: skipped like a pending row.
-	 */
 	pendingSuffix?: {column: number; text: string};
 	description: number[];
-	/**
-	 * A line that fills only this column, one of `description`, is no row: it carries on the text of the row above it
-	 * (Société Générale writes a transfer's payer and reference so).
-	 */
 	continuationColumn?: number;
-	/**
-	 * A row's cells past the header carry on the text of its last column, one of `description` (livebank). Never in a
-	 * comma separated file, where an amount with an unquoted decimal comma makes a row wider too, nor beside money out
-	 * and money in columns, where a stray delimiter makes a row wider and moves an amount from one to the other.
-	 */
 	textSpills?: true;
 	bankTransactionCode?: number;
 };
 
 /**
- * A field a file writes in two columns, one per direction: a statement with payer and payee columns holds the account
- * holder on one side of every row and the other party on the other.
+ * CSV: a statement with payer and payee columns holds the account holder on one side of every row and the other
+ * party on the other.
  */
 export type CsvByDirection = {moneyIn: number; moneyOut: number};
 
@@ -113,13 +60,8 @@ export const PENDING_WORDS: ReadonlySet<string> = new Set([
 	'pendiente',
 ]);
 
-/**
- * What a bank writes at the end of a row's description while the payment is not booked yet, as written (mBank's card
- * payments not settled yet), compared case-folded: in any layout, such a row is skipped like a pending one.
- */
 export const PENDING_SUFFIXES: readonly string[] = ['transakcja nierozliczona'];
 
-/** What a bank writes as the whole text of an opening or closing balance line among a table's rows (BancoPosta). */
 const BALANCE_LINE_TEXTS = {
 	opening: ['saldo iniziale', 'saldo inicial', 'solde initial', 'opening balance', 'anfangssaldo', 'beginsaldo'],
 	closing: ['saldo finale', 'saldo final', 'solde final', 'closing balance', 'endsaldo', 'eindsaldo'],
@@ -161,15 +103,13 @@ export function decodeTable(bytes: Uint8Array, encoding: CsvTextEncoding): strin
 	}
 }
 
-/** Signs Western text writes (`¡`, `£`, `¥`, `¼`, `¾`, `¿`) that Windows-1250 reads as letters: no evidence of it. */
+/**
+ * Windows-1250: reads signs Western text writes (`¡`, `£`, `¥`, `¼`, `¾`, `¿`) as letters, so they are no evidence of
+ * it.
+ */
 const WESTERN_SIGNS = new Set([0xa1, 0xa3, 0xa5, 0xbc, 0xbe, 0xbf]);
 
-/**
- * The encoding a text file is written in: UTF-16LE after its byte order mark, else UTF-8 when the bytes are valid
- * UTF-8, else the code page whose reading gives letters where the other gives symbols. Polish, Czech and Hungarian
- * letters such as `ł`, `ą` and `Ż` are symbols in Windows-1252 (`³`, `¹`, `¯`). Windows-1250 needs two such letters,
- * and Windows-1252 wins a tie.
- */
+/** Windows-1252: Polish, Czech and Hungarian letters such as `ł`, `ą` and `Ż` are symbols in it (`³`, `¹`, `¯`). */
 export function detectEncoding(bytes: Uint8Array): CsvTextEncoding {
 	if (bytes[0] === UTF16LE_BOM[0] && bytes[1] === UTF16LE_BOM[1]) return 'utf-16le';
 	if (decodeTable(bytes, 'utf-8') !== null) return 'utf-8';
@@ -198,12 +138,6 @@ export type CsvHeaderRecognition = {
 	header: string[];
 };
 
-/**
- * A file without a header is claimed only when every row reads. With `accountBankCodes`, every row's account IBAN
- * must also be held at one of these banks (the four letters after the check digits), so another bank's export of
- * the same shape is not. Without them (an owner's saved layout, tried last and for that owner only), the layout
- * must check a third column besides the date and the amount: the account, a currency, a balance or a second date.
- */
 export type CsvHeaderlessRecognition = {columnCount: number; accountBankCodes?: string[]};
 
 export const CSV_DATE_FORMATS = [
@@ -218,25 +152,18 @@ export const CSV_DATE_FORMATS = [
 	'DD/MM/YY',
 	'MM/DD/YY',
 	'DD.MM.YY',
-	/** `05 Oct 2026`, an English month name. */
 	'DD MMM YYYY',
 	'DD MMM YY',
-	/** `2026.10.05`, or `2026.10.05.` as Hungarian banks write it. */
+	// apps/api/docs/file-import-formats.md, "Statement file formats": `YYYY.MM.DD` takes a trailing dot (`2026.10.05.`).
 	'YYYY.MM.DD',
 ] as const;
 export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number];
 
 export type CsvAmount =
 	| {kind: 'signed'; column: number}
-	/** One signed column as a card statement may write it: a purchase is positive, a refund or repayment negative. */
+	/** CSV: a card statement may write one signed column: a purchase positive, a refund or repayment negative. */
 	| {kind: 'positiveOut'; column: number}
 	| {kind: 'direction'; column: number; directionColumn: number; debit: string; credit: string}
-	/**
-	 * Money out and money in in two columns, exactly one of them filled in each row. Money in is read by its sign as
-	 * written (a negative one is money out). Money out is read for the whole file: when every value of its column is
-	 * zero or negative, the bank writes debits as negative numbers and each is money out by its size; otherwise a value
-	 * v is -v, so a negative one among positive ones is money in. A balance column must agree with the amounts read.
-	 */
 	| {kind: 'debitCredit'; debitColumn: number; creditColumn: number};
 
 export type CsvLayoutValidation = {ok: true; layout: CsvLayout} | {ok: false; error: string};
@@ -332,7 +259,6 @@ function layoutOf(value: unknown): CsvLayout {
 		return {moneyIn, moneyOut};
 	};
 	const skipBefore = count(layout.skipBefore, MAX_SKIP_BEFORE, 'skipBefore');
-	// A preamble is compared, skipped lines are not: a layout has one or the other.
 	if ('preamble' in recognize && skipBefore !== undefined) throw new LayoutProblem('skipBefore');
 	const skipAfter = count(layout.skipAfter, MAX_SKIP_AFTER, 'skipAfter');
 

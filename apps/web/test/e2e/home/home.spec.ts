@@ -20,7 +20,6 @@ import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.describe('Home without banks', () => {
-  // The empty Home and the first run from it: `first-run.spec.ts`.
   test('ignores connections that never finished authorizing', async ({
     page,
     homePage,
@@ -57,9 +56,7 @@ test.describe('Home', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Good afternoon, Alex');
 
-    // The bank last synced on 14 October; the savings file runs to 2 October, so the total is as old as that.
     await expect(homePage.paceFigure).toHaveText('€1,119');
-    // April to September, each added up to the 14th, average €1,094.05.
     await expect(homePage.paceNote).toHaveText('€25 more than usual by 14 Oct');
     await expect(homePage.balance).toContainText('Balance on 2 Oct');
     await expect(homePage.balanceFigure).toHaveText('€7,585');
@@ -79,7 +76,6 @@ test.describe('Home on reopen', () => {
     page,
     homePage,
   }) => {
-    // A running clock: saving for offline use waits a second between saves.
     await page.clock.install({time: new Date('2026-10-20T12:00:00.000Z')});
     await page.goto('/');
     await expect(homePage.paceFigure).toHaveText('€1,119');
@@ -97,7 +93,6 @@ test.describe('Home on reopen', () => {
 
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    // The saved account decides nothing until Wisp confirms it; every other read waits.
     await page.route(`${API_URL}/**`, async (route) => {
       const {pathname} = new URL(route.request().url());
       if (['fetch', 'xhr'].includes(route.request().resourceType()) && pathname !== '/accounts/me')
@@ -116,7 +111,6 @@ test.describe('Home on reopen', () => {
   });
 });
 
-/** Today in the synthetic history is 5 November, so the 14 days ahead end on 19 November. */
 function recurringLists(
   bills: Partial<RecurringSeries>[],
   income: Partial<RecurringSeries>[] = [],
@@ -162,7 +156,6 @@ test.describe('Home sections', () => {
   }) => {
     const history = homeHistory();
     const paceOf = history.paceOf;
-    // €8 over is under half a percent of a usual month.
     history.paceOf = (asOf) => ({...paceOf(asOf), spending: '1208.00'});
     await mockSyntheticHome(page, {history});
     await mockJson(page, '**/bank-transactions/stands-out?**', homeStandsOut());
@@ -172,7 +165,6 @@ test.describe('Home sections', () => {
     await expect(homePage.paceNote).toHaveText('About the same as usual by 5 Nov');
     await expect(homePage.balanceFigure).toHaveText('€24,300');
     await expect(homePage.balance).toHaveText(/^Balance€/);
-    // The late energy bill of €35 and the phone bill on the 14th; the rent on 1 December is not in it.
     await expect(homePage.balanceNote).toHaveText('€50 due by 19 Nov');
     await expect(homePage.section('Needs you').getByRole('listitem')).toHaveText([
       '3 uncategorized transactionsChoose their categoriesCategorize',
@@ -354,7 +346,6 @@ test.describe('Home sections', () => {
     await expect(reading).toHaveText('2 Nov€1,200 usualNo data for this day');
     await pointAt(6);
     await expect(reading).toHaveText('6 Nov€1,200 usualNo data for this day');
-    // Of the days to come, only the usual is known.
     await pointAt(10);
     await expect(reading).toHaveText('10 Nov€1,200 usual');
     await page.mouse.move(0, 0);
@@ -435,7 +426,6 @@ test.describe('Home sections', () => {
     await page.route('**/recurring-series?**', (route) => fulfillJson(route, lists));
     await page.goto('/');
 
-    // Two late payments of €40, three weekly ones of €10, the gym's €20.50 and the phone's €15.
     await expect(homePage.balanceNote).toHaveText('€146 due by 19 Nov');
     const coming = homePage.section('Coming up');
     await expect(coming.getByRole('listitem')).toHaveText([
@@ -476,7 +466,6 @@ test.describe('Home sections', () => {
           aspspName: 'Sample Bank',
           syncStatus: 'RATE_LIMITED',
         },
-        // Refused by the bank before the date its access was to end.
         {
           ...consentEndingIn('00000000-0000-4000-8000-0000000000d2', 3),
           syncStatus: 'EXPIRED',
@@ -540,13 +529,11 @@ test.describe('Home navigation badges', () => {
     await page.goto('/');
 
     const primary = page.getByRole('navigation', {name: 'Primary'}).first();
-    // Two the AI could not place and one failed; the five still categorizing are not counted.
     const transactions = primary.getByRole('link', {name: 'Transactions, 3 uncategorized'});
     await expect(transactions.getByText('3', {exact: true}).filter({visible: true})).toBeVisible();
     await expect(
       primary.getByRole('link', {name: 'Accounts, a bank needs attention'}),
     ).toBeVisible();
-    // A retained expired bank still counts towards the totals.
     await expect(homePage.balanceFigure).toHaveText('€48,600');
 
     await transactions.click();
@@ -744,7 +731,6 @@ test.describe('Home on a phone', () => {
     await page.goto('/');
     const reading = homePage.monthBand.getByTestId('pace-reading');
     const line = await boxOf(homePage.paceLine);
-    // The 15th, when the rest of a usual month's spending lands.
     await page.touchscreen.tap(line.x + (line.width * 14) / 29, line.y + 10);
     await expect(reading).toHaveText(/^15 Nov€[\d,]+ usual$/);
     await page.getByRole('heading', {level: 1}).tap();

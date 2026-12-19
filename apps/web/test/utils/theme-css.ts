@@ -67,7 +67,6 @@ const channelsOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i
 
 const MIX = /^color-mix\(in srgb, var\(--([\w-]+)\) ([\d.]+)%, var\(--color-([\w-]+)\)\)$/;
 
-/** `color-mix(in srgb, var(--a) n%, var(--color-b))` resolved as `#rrggbb`, with `var(--a)` given by `top`. */
 export function mixed(value: string, context: Context, top: (name: string) => string): string {
   const mix = value.match(MIX);
   if (!mix) throw new Error(`"${value}" is not a colour this test reads`);
@@ -89,7 +88,6 @@ export function designColour(name: string, context: Context): string {
   );
 }
 
-/** The declarations of `@utility name` in index.css. */
 export function utilityRule(name: string) {
   const body = css.match(new RegExp(`@utility ${name} \\{([^}]*)\\}`))?.[1];
   if (!body) throw new Error(`@utility ${name} not found`);
@@ -123,14 +121,11 @@ export function resolve(property: string, theme: Theme, seen: string[] = []): st
 
 export const utility = (name: string, theme: Theme) => resolve(`--color-${name}`, theme);
 
-/** A colour mixed with transparent (`color-mix(in srgb, var(--scale) N%, transparent)`): the scale it reads and how
- *  much of it shows. */
 export function translucent(value: string | undefined) {
   const match = value?.match(/^color-mix\(in srgb, var\((--[\w-]+)\) ([\d.]+)%, transparent\)$/);
   return match ? {scale: match[1], alpha: Number(match[2]) / 100} : undefined;
 }
 
-/** A utility's colour and opacity: opaque for a plain colour, the mix's share for a translucent one. */
 export function paint(name: string, theme: Theme): {color: string; alpha: number} {
   let property = `--color-${name}`;
   for (;;) {
@@ -143,7 +138,6 @@ export function paint(name: string, theme: Theme): {color: string; alpha: number
   }
 }
 
-/** A colour in OKLab, where the straight distance between two colours follows how different they look. */
 export function oklab(hex: string) {
   const [r, g, b] = [1, 3, 5]
     .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -177,6 +171,5 @@ export function fromOklab([lightness, a, b]: number[]) {
     .join('')}`;
 }
 
-/** `color-mix(in oklab, top weight, below)`. */
 export const mixOklab = (top: string, weight: number, below: string) =>
   fromOklab(oklab(top).map((v, i) => v * weight + oklab(below)[i] * (1 - weight)));

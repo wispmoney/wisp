@@ -30,7 +30,6 @@ export const useOperatorSettings = () =>
 export const useOperatorChanges = () =>
   useQuery<OperatorChanges, HttpError>(operatorQuery('/operator/changes'));
 
-/** Saves one or both settings; the banner query refetches so Help and Settings show the new text. */
 export function useUpdateOperatorSettings() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -44,7 +43,6 @@ export function useUpdateOperatorSettings() {
   });
 }
 
-/** Marks the account with an email as not counted, or counted again; the counts refetch. */
 export function useSetNotCounted() {
   const queryClient = useQueryClient();
   return useMutation({

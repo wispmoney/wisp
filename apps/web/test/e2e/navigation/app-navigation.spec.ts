@@ -31,7 +31,6 @@ test.describe('the Transactions count away from Home', () => {
         boxOf(label),
         boxOf(link),
       ]);
-      // Plain text, smaller than the label and with no fill, ending where the item's padding starts.
       const look = (locator: typeof count) =>
         locator.evaluate((element) => {
           const style = getComputedStyle(element);

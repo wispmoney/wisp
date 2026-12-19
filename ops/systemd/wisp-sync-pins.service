@@ -1,5 +1,3 @@
-# Installed by `sudo ops/install.sh production`. Runs as root before every production deploy.
-# It fails once per new change that needs a manual install, for the host's failure alert.
 [Unit]
 Description=Copy Wisp image-pin bumps from main into the installed Compose files
 OnFailure=wisp-failure-email@%n.service
@@ -10,13 +8,11 @@ After=network-online.target
 Type=oneshot
 ExecStart=/usr/local/lib/wisp-deploy/sync-pins.sh
 StateDirectory=wisp-sync-pins
-# Worst case is about 140s (main lookup, two downloads, two Docker Hub requests per changed pin).
 TimeoutStartSec=5min
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-# Root only for file ownership; no capabilities. Only the Compose directory is writable, not the secrets.
 ReadWritePaths=/etc/wisp/compose
 CapabilityBoundingSet=
 AmbientCapabilities=

@@ -4,10 +4,7 @@ import {Request} from 'express';
 
 import {ErrorTrackingService} from './error-tracking.service';
 
-/**
- * Reports every exception a request fails with as a 5xx to error tracking, then answers as Nest does. Nest runs one
- * filter per exception, so a filter that shapes some responses itself extends this one and calls `report`.
- */
+// NestJS: runs only one exception filter per exception.
 @Catch()
 export class ErrorReportingFilter implements ExceptionFilter {
 	constructor(
@@ -27,7 +24,6 @@ export class ErrorReportingFilter implements ExceptionFilter {
 	}
 }
 
-/** The status a request failed with: an HTTP exception's, a body parser error's, or 500 for anything else. */
 function statusOf(exception: unknown): number {
 	if (exception instanceof HttpException) return exception.getStatus();
 	if (exception instanceof Error && 'status' in exception && Number.isInteger(exception.status)) {

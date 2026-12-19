@@ -4,10 +4,6 @@ import type {BalanceTrendInterval, BankBalanceTrend} from '@wisp/contracts';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {api} from '@/utils/api';
 
-/**
- * Balances change only when a sync lands, and the connections poll already invalidates Home then, so
- * this heavier query refreshes far less often than the rest of Home.
- */
 const BALANCE_TREND_REFRESH_MS = 5 * 60_000;
 
 export const useGetBankBalanceTrend = (

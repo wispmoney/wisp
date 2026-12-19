@@ -37,13 +37,9 @@ const savedStatus = (page: Page) => page.locator('[role="status"]:visible', {has
 const unreachableHeading = (page: Page) => page.getByRole('heading', {name: "Can't reach Wisp"});
 const serverSessionStatus = async (page: Page) =>
   (await page.request.get(`${API_URL}/accounts/me`)).status();
-// Route components load as separate chunks; offline, only the service worker can serve them.
 const waitForOfflineShell = (page: Page) =>
   expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-/**
- * Runs the persister's throttled save (at most 1 s away), so a skipped or late write has had its
- * chance. Needs `clock.install()` before the page loads.
- */
+/** Playwright: `clock.runFor` needs `clock.install()` before the page loads. */
 const flushPersistence = (page: Page) => page.clock.runFor(1000);
 const logoutLocks = (page: Page) =>
   page.evaluate(async () => {
@@ -54,7 +50,6 @@ const logoutLocks = (page: Page) =>
 const nameSaveOutcome = (page: Page) =>
   page.getByText(/^(Name saved\.|Couldn't save your name\. Try again\.)$/);
 
-/** Brings the tab back into view, which refetches the page's data as switching apps does. */
 const refocus = (page: Page) =>
   page.evaluate(() => {
     for (const state of ['hidden', 'visible']) {
@@ -63,7 +58,6 @@ const refocus = (page: Page) =>
     }
   });
 
-/** Adds a second account to the first connection, so the bank account filter is shown. */
 function withSecondAccount(connections: BankConnection[]) {
   const [first] = connections;
   first.bankAccounts = [
@@ -93,7 +87,6 @@ async function saveTransactions(page: Page) {
     .toBe(true);
 }
 
-/** Opens Settings' Profile in the tab and checks it is signed in to the account. */
 async function expectSignedInAs(home: HomePage, account: {name: string}) {
   await home.openProfile();
   await expect(home.accountName).toHaveText(account.name);
@@ -114,7 +107,6 @@ test.describe('offline shell', () => {
     await context.route(`${API_URL}/accounts/me`, (route) =>
       fulfillJson(route, {message: 'Unauthorized'}, 401),
     );
-    // Installing caches index.html by name; holding that request keeps the shell installing.
     let releaseInstall!: () => void;
     const installHeld = new Promise<void>((resolve) => (releaseInstall = resolve));
     await context.route('**/index.html', async (route) => {
@@ -132,7 +124,6 @@ test.describe('offline shell', () => {
           ),
         )
         .toBe(true);
-      // The second tab's request starts before the shell is active; its page arrives after.
       const other = await context.newPage();
       let markPageRequested!: () => void;
       const pageRequested = new Promise<void>((resolve) => (markPageRequested = resolve));
@@ -199,7 +190,6 @@ test.describe('saved app', () => {
   });
 
   test('keeps loaded bank connections visible when a refresh fails', async ({page}) => {
-    // A queued sync makes the page poll; every poll after the first load fails.
     let requests = 0;
     await routeBankConnectionsApi(page, async (route) => {
       if (requests++ > 0) return route.abort('failed');
@@ -236,7 +226,6 @@ test.describe('saved app', () => {
       failedRequests.push(new URL(route.request().url()).pathname);
       return route.abort('failed');
     };
-    /** Fails every API request without a response. Added last, so it overrides the test's routes. */
     const loseConnection = async (page: Page) => {
       failedRequests = [];
       await page.route(apiRequests, failRequest);
@@ -284,7 +273,6 @@ test.describe('saved app', () => {
       page,
     }) => {
       await routeBankConnectionsApi(page, (route) => route.abort('failed'));
-      // Keep the reconnect probe failing too, so the app does not come back online mid-test.
       await page.route('**/health', (route) => route.abort('failed'));
       await page.goto('/transactions');
       await expect(page.getByText('Coffee shop')).toBeVisible();
@@ -370,7 +358,6 @@ test.describe('saved app', () => {
     });
     await page.goto('/settings/security');
     await expect(new SecuritySettingsPage(page).currentSessionCard).toBeVisible();
-    // Wait for a save made after the sessions loaded, so their absence is not just a stale snapshot.
     await expect
       .poll(async () => ((await readCache(page))?.timestamp ?? 0) > sessionsLoadedAt)
       .toBe(true);
@@ -446,7 +433,7 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   await page.goto('/');
   await expect(homePage.navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
-  // Browsers withhold Web Locks on plain HTTP origins other than localhost.
+  // Browsers: withhold Web Locks on plain HTTP origins other than localhost.
   await page.addInitScript(() => {
     delete (Navigator.prototype as {locks?: unknown}).locks;
   });
@@ -478,7 +465,6 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
   await expectSignedInAs(homePage, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
 
-  // Any activity in the signed-out tab, such as a failed sign-in, saves its own (empty) state.
   await otherLogin.emailInput.fill('nobody@example.com');
   await otherLogin.passwordInput.fill('not-the-password');
   await otherLogin.submitButton.click();
@@ -656,18 +642,15 @@ test('a save finishing after logout and a new login does not sign out the new ac
     if (route.request().method() !== 'PATCH') return route.fallback();
     saveHeld = true;
     await saveReleased;
-    // The previous account's session has ended by the time the save is answered.
     await fulfillJson(route, {message: 'Unauthorized'}, 401);
   });
   try {
     await name.fill('Late example');
     await page.getByTestId('save-name-button').click();
     await expect.poll(() => saveHeld).toBe(true);
-    // The dialog may close while the save is pending; its outcome arrives as a toast.
     await page.keyboard.press('Escape');
     await expect(overSettings(page)).toBeHidden();
     await homePage.logOut();
-    // Log in on the page that is open: reloading it would cancel the held save.
     await loginPage.emailInput.fill(next.email);
     await loginPage.passwordInput.fill(next.password);
     await loginPage.submitButton.click();
@@ -677,7 +660,6 @@ test('a save finishing after logout and a new login does not sign out the new ac
   } finally {
     releaseSave();
   }
-  // A 401 that signs out is handled, and the saved data removed, before the save reports failure.
   await expect(nameSaveOutcome(page)).toHaveText(/Couldn't save your name/);
   expect(await readCache(page)).not.toBe(null);
   await expect(page).not.toHaveURL(/\/login$/);
@@ -747,7 +729,6 @@ test('a logout in another tab leaves a signed-out tab where it is', async ({
   await new LoginPage(page).login(freshAccount.email, freshAccount.password);
   await expectSignedInAs(homePage, freshAccount);
   await expect.poll(() => readCache(page)).not.toBe(null);
-  // Registered after the app's own listener, so it fires once the app has handled the logout.
   await other.page.evaluate((key) => {
     window.addEventListener('storage', (event) => {
       if (event.key === key && event.newValue === null) document.body.dataset.cacheRemoved = '';
@@ -775,7 +756,6 @@ test('a session check answered after a logout in another tab does not sign that 
   let checks = 0;
   await other.route('**/accounts/me', async (route) => {
     if (route.request().method() !== 'GET' || checks++ > 0) return route.fallback();
-    // The check reaches Wisp while the session is valid; its reply arrives after the logout.
     const response = await route.fetch();
     heldCheck = route.request();
     await checkReleased;
@@ -790,7 +770,6 @@ test('a session check answered after a logout in another tab does not sign that 
     await expect.poll(() => readCache(page)).not.toBe(null);
     await homePage.logOut();
     await expect(page).toHaveURL(/\/login$/);
-    // The other tab asks again after the logout instead of waiting for the held check.
     await expect.poll(() => checks).toBe(2);
     await expect(other).toHaveURL(/\/login$/);
 
@@ -819,7 +798,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
     if (request.method() === 'PATCH' && request.url().endsWith('/accounts/me')) writes++;
   });
   await context.setOffline(true);
-  // Checked before the dialog opens: a modal hides the header status from assistive tech.
+  // Radix: a modal hides the rest of the page from assistive tech.
   await expect(savedStatus(page)).toBeVisible();
   await page.getByTestId('edit-name-button').click();
   const name = page.getByTestId('name-input');
@@ -849,7 +828,6 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await page.goto('/transactions');
   await expect(homePage.navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
-  // Offline before the replies are staged: one landing as the connection drops makes the page read everything again.
   await context.setOffline(true);
   await expect(savedStatus(page)).toBeVisible();
   let releaseAccount!: () => void;
@@ -863,8 +841,6 @@ test('a session check started before a real 401 cannot restore saved data', asyn
     await route.fulfill({response});
   });
   try {
-    // Reconnecting refetches the session and the page together; the page's 401 lands first, while
-    // the session check's successful reply is still held.
     await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
       await accountHeld;
       await fulfillJson(route, {message: 'Unauthorized'}, 401);
@@ -927,7 +903,6 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
     homePage,
   }) => {
     test.setTimeout(30000);
-    // Help has no data queries that could independently redirect on a 401.
     await page.goto('/help');
     await expect(homePage.navigation).toBeVisible();
     await waitForOfflineShell(page);

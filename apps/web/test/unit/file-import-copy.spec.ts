@@ -1,4 +1,3 @@
-// Pure modules' contracts: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import type {BankImportError} from '@wisp/contracts';
 
@@ -137,7 +136,6 @@ test('a choice of files too large for one drop is refused before uploading, as t
     code: 'drop_too_large',
     file: null,
   });
-  // The file over 10 MB is named by its position, like the API's refusal.
   expect(refuseBySize(sized(1).concat({size: 10 * MB + 1}))).toMatchObject({
     code: 'file_too_large',
     file: 2,
@@ -184,7 +182,6 @@ test('an account question asks, unless it has nothing to ask', () => {
 
 test('only typed refusals and a proxy size limit count as refusals', () => {
   expect(toBankImportError(422, refusal({code: 'too_many_rows'}))?.code).toBe('too_many_rows');
-  // The proxy's limit is on the whole upload, so its refusal reads like the API's for files too large together.
   expect(toBankImportError(413, {message: 'Request Entity Too Large'})?.code).toBe(
     'drop_too_large',
   );
@@ -196,7 +193,6 @@ test("a server error shows the import route is there only when the API's own err
   for (const [status, body, fromApi] of [
     [500, {statusCode: 500, message: 'Internal server error'}, true],
     [503, {statusCode: 503, message: '', code: 'import_busy'}, true],
-    // A proxy's page while the API is down, or a body that is not the API's error.
     [502, undefined, false],
     [502, {statusCode: 502}, false],
     [502, {statusCode: 500, message: 'Internal server error'}, false],
@@ -250,7 +246,6 @@ test('removing an import says what goes and names each account that goes with it
   ).toBe(
     'It added no transactions, so none are removed. Example Card, Example Savings and Example Loan are removed with it.',
   );
-  // An account's import reminder goes with it.
   const reminded = ({name}: {name: string | null}) => name !== 'Example Loan';
   expect(
     removeDescription(

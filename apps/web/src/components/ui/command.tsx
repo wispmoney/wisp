@@ -49,10 +49,6 @@ const CommandDialog = ({children, ...props}: DialogProps) => {
   );
 };
 
-/**
- * The search line of a menu, panel or pop-up: one borderless row over a hairline, where the caret alone marks focus.
- * `SearchInput`'s `panel` variant draws the same line.
- */
 const COMMAND_INPUT_ROW = 'flex shrink-0 items-center border-b px-3';
 const COMMAND_INPUT_ICON = 'mr-2 h-4 w-4 shrink-0 opacity-50';
 const COMMAND_INPUT_FIELD =
@@ -124,7 +120,6 @@ CommandSeparator.displayName = CommandPrimitive.Separator.displayName;
 const CommandItem = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item> & {
-    /** A ticked or chosen item sits on the selection wash, darker under the highlight. */
     checked?: boolean;
   }
 >(({className, checked, onClickCapture, onSelect, ...props}, ref) => {
@@ -133,7 +128,6 @@ const CommandItem = React.forwardRef<
     <CommandPrimitive.Item
       ref={ref}
       data-checked={checked || undefined}
-      // A mouse moves the highlight. On touch it shows only while the search has focus, where arrow keys move it.
       className={cn(
         'relative flex cursor-pointer touch-manipulation items-center gap-2 rounded-sm px-2 py-1.5 text-body select-none active:wash-selection data-checked:wash-selection data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-hover group-has-[[cmdk-input]:focus]/command:data-[selected=true]:text-accent-foreground group-data-arrowed/command:data-[selected=true]:outline-2 group-data-arrowed/command:data-[selected=true]:-outline-offset-2 group-data-arrowed/command:data-[selected=true]:outline-ring data-checked:group-has-[[cmdk-input]:focus]/command:data-[selected=true]:wash-selection-hover max-sm:min-h-11 pointer-coarse:min-h-11 pointer-fine:data-[selected=true]:wash-hover pointer-fine:data-[selected=true]:text-accent-foreground data-checked:pointer-fine:data-[selected=true]:wash-selection-hover [&_svg]:pointer-events-none [&_svg]:shrink-0 [&>svg]:size-4',
         className,

@@ -1,6 +1,8 @@
 import {INestApplication, ValidationPipe} from '@nestjs/common';
+import {DiscoveryModule, DiscoveryService} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import {Test} from '@nestjs/testing';
+import {Queue} from 'bullmq';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
@@ -10,6 +12,7 @@ import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
 
 import {ErrorTrackingReceiver, startErrorTrackingReceiver} from '../utils/error-tracking-receiver';
+import {waitFor} from '../utils/wait-utils';
 
 export const OPERATOR_ALERT_E2E_EMAIL = 'operator@example.test';
 export const EMAIL_FROM_E2E = {name: 'Wisp', address: 'no-reply@example.test'};
@@ -37,16 +40,13 @@ type AiAllowancesE2e = Record<'free' | 'subscriber', {max: number; dailyRefill: 
 type AiFreePoolE2e = {usd: number; historyStopUsd: number; newestRows: number};
 type BraveSearchesE2e = Record<'free' | 'subscriber', number>;
 
-/** The web app's error tracking address the API hands out when error tracking is on; nothing is sent to it. */
 export const WEB_ERROR_TRACKING_E2E_DSN = 'https://e2e0web0key@errors.example.test/2';
-/** The image revision error tracking tags events with. */
 export const IMAGE_REVISION_E2E = '0123456789abcdef0123456789abcdef01234567';
 
 export function enableAiCategorizationE2e(): void {
 	aiCategorizationEnabled = true;
 }
 
-/** Categorizes with a model that has a list price, so usage records carry a cost; others use `test-model`. */
 export function useAiCategorizationModelE2e(model: string): void {
 	aiCategorizationModel = model;
 }
@@ -63,54 +63,44 @@ export function enableFileImportE2e(): void {
 	fileImportEnabled = true;
 }
 
-/** File import with its column mapper; specs replace `LayoutMapper.mapLayout`, so no model is called. */
 export function enableFileImportMapperE2e(): void {
 	fileImportEnabled = true;
 	fileImportMapperEnabled = true;
 }
 
-/** New accounts get no bank sync and import files, as in production; test stacks otherwise give it to them. */
 export function startNewAccountsFileFirstE2e(): void {
 	bankSyncDefault = false;
 	fileImportEnabled = true;
 }
 
-/** Gives the app an operator address, so operator alerts reach Mailpit. */
 export function enableOperatorAlertsE2e(): void {
 	operatorAlertsEnabled = true;
 }
 
-/** Gives the app a configured sender and Reply-To address, as production has; without it the code default sender is used. */
 export function configureEmailSenderE2e(): void {
 	emailSenderConfigured = true;
 }
 
-/** Keeps production's per-address sign-up limits; other specs sign up many times from the one test address. */
 export function limitSignUpsPerIpE2e(): void {
 	productionSignUpLimits = true;
 }
 
-/** Gives the app throwaway VAPID keys; specs replace `WebPushSender.send`, so no push service is contacted. */
 export function enableWebPushE2e(): void {
 	webPushEnabled = true;
 }
 
-/** Sends the API's errors to a local receiver, read with `receivedErrors()`, and gives the web app an address. */
 export function enableErrorTrackingE2e(): void {
 	errorTrackingEnabled = true;
 }
 
-/** Small AI allowances, so a spec can import past them; others keep the production sizes. */
 export function limitAiAllowancesE2e(allowances: AiAllowancesE2e): void {
 	aiAllowances = allowances;
 }
 
-/** A small free pool, so a spec can use it up with seeded usage records; others keep the production sizes. */
 export function limitAiFreePoolE2e(pool: AiFreePoolE2e): void {
 	aiFreePool = pool;
 }
 
-/** Small monthly search budgets, so a spec can search past them; others keep the production budgets. */
 export function limitBraveSearchesE2e(budgets: BraveSearchesE2e): void {
 	braveSearches = budgets;
 }
@@ -186,14 +176,12 @@ beforeAll(async () => {
 		delete process.env.IMAGE_REVISION;
 	}
 
-	// Merchant logos and the column mapper call the same model API, so they need a key; their specs replace the call.
 	if (aiCategorizationEnabled || merchantLogosEnabled || fileImportMapperEnabled) {
 		process.env.AI_CATEGORIZATION_MODEL = aiCategorizationModel;
 		process.env.ANTHROPIC_API_KEY = 'test-only-placeholder';
 	} else {
 		delete process.env.ANTHROPIC_API_KEY;
 	}
-	// Specs that search replace `BraveWebSearchClient.prototype.search`, so no search API is called.
 	if (aiCategorizationWebSearchEnabled) process.env.BRAVE_SEARCH_API_KEY = 'test-only-placeholder';
 	else delete process.env.BRAVE_SEARCH_API_KEY;
 
@@ -201,7 +189,7 @@ beforeAll(async () => {
 		import('../../scripts/seed-data/seed-accounts'),
 		import('../../src/app.module'),
 	]);
-	const moduleFixture = await Test.createTestingModule({imports: [AppModule]}).compile();
+	const moduleFixture = await Test.createTestingModule({imports: [AppModule, DiscoveryModule]}).compile();
 	app = moduleFixture.createNestApplication({forceCloseConnections: true, bodyParser: false});
 	(app as NestExpressApplication).useBodyParser('json');
 	(app as NestExpressApplication).set('query parser', 'extended');
@@ -211,25 +199,49 @@ beforeAll(async () => {
 	app.useGlobalPipes(new ValidationPipe({whitelist: true, transform: true}));
 	await app.init();
 
+	await clearQueues();
 	await seedAccounts(app);
-	// Starting the app and syncing the schema on a cold CI runner can take longer than Jest's 5 s default.
+	// Jest: a hook times out after 5 s by default.
 }, 60_000);
+
+afterEach(clearQueues, 30_000);
 
 afterAll(async () => {
 	if (app) await app.close();
 	await errorTrackingReceiver?.close();
 });
 
+export async function clearQueues(): Promise<void> {
+	if (!app) return;
+	const queues = app
+		.get(DiscoveryService)
+		.getProviders()
+		.map(({instance}) => instance)
+		.filter((instance): instance is Queue => instance instanceof Queue);
+	const drainAndCount = async () => {
+		await Promise.all(queues.map((queue) => queue.drain(true)));
+		const counts = await Promise.all(queues.map((queue) => queue.getJobCountByTypes(...PENDING_JOB_STATES)));
+		return counts.reduce((sum, count) => sum + count, 0);
+	};
+	let emptyReads = 0;
+	await waitFor(
+		async () => (emptyReads = (await drainAndCount()) === 0 ? emptyReads + 1 : 0),
+		(reads) => reads >= EMPTY_READS_TO_SETTLE,
+		20_000,
+	);
+}
+
+const PENDING_JOB_STATES = ['active', 'waiting', 'prioritized', 'delayed'] as const;
+const EMPTY_READS_TO_SETTLE = 2;
+
 export function getApp() {
 	return app;
 }
 
-/** The web app's origin, which the API requires on every signed-in change. */
 export function webOrigin(): string {
 	return new URL(app.get(ConfigurationService).get('WEB_BASE_URL')).origin;
 }
 
-/** A signed-in agent that sends the web app's Origin, as the browser does; `.unset('Origin')` on a request drops it. */
 export async function loginAgent(httpServer: Server, email: string, password: string): Promise<TestAgent> {
 	const agent = request.agent(httpServer).set('Origin', webOrigin());
 	await agent.post('/auth/login').send({email, password}).expect(200);

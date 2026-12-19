@@ -3,14 +3,12 @@ import {MigrationInterface, QueryRunner, Table} from 'typeorm';
 const TAGS_TABLE = 'tags';
 const TRANSACTION_TAGS_TABLE = 'bank_transaction_tags';
 
-/** The owner's note on a transaction, the owner's tags, and the tags each transaction carries. */
 export class AddNotesAndTags20261203140000 implements MigrationInterface {
 	name = 'AddNotesAndTags20261203140000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('accounts')) || !(await queryRunner.hasTable('bank_transactions'))) return;
-		// No default, so existing rows are not rewritten and the history-change trigger notes nothing.
+		// PostgreSQL: adding a column without a default rewrites no rows.
 		await queryRunner.query(`ALTER TABLE "bank_transactions" ADD COLUMN IF NOT EXISTS "note" text`);
 		if (!(await queryRunner.hasTable(TAGS_TABLE))) {
 			await queryRunner.createTable(

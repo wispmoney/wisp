@@ -26,7 +26,6 @@ async function signInAs(page: Page, isEmailVerified: boolean) {
 async function expectFocusOutline(mark: Locator) {
   await expect(mark).toHaveCSS('outline-style', 'solid');
   await expect(mark).toHaveCSS('outline-width', '2px');
-  // Polled: the slot's colour transition eases the outline in.
   await expect
     .poll(() =>
       mark.evaluate((element) => {
@@ -58,7 +57,7 @@ for (const width of [1440, 390]) {
         await expectTheme(page, theme);
         const filter = await openTransactionFilter(page, 'Date');
         await filter.getByRole('radio', {name: 'Custom', exact: true}).click();
-        // Reached by keyboard, so the browser shows focus.
+        // Browsers: show focus on an element reached by keyboard.
         await filter.getByRole('combobox', {name: /^Year/}).focus();
         await page.keyboard.press('Shift+Tab');
         const month = filter.getByRole('combobox', {name: /^Month/});

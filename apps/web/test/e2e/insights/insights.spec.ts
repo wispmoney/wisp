@@ -14,7 +14,6 @@ const intervalResponse = (page: Page, path: string, interval = 'month') =>
   });
 
 test.describe('Insights over the seeded history', () => {
-  // The seeded clock's 1 October is a local date, so the calendar is pinned too.
   test.use({storageState: VERIFIED_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
 
   test.beforeEach(async ({page}) => {
@@ -52,7 +51,6 @@ test.describe('Insights over the seeded history', () => {
     );
     await page.reload();
     await expect(page.getByRole('radio', {name: 'Cash flow'})).toBeChecked();
-    // August's data stops on the 26th and no month before it is covered whole.
     const moneyFlow = page.getByRole('region', {name: 'Where your money went', exact: true});
     await expect(moneyFlow).toContainText('Your data covers only part of August 2026.');
   });
@@ -137,7 +135,7 @@ test.describe('Insights over the seeded history', () => {
       await page.reload();
       await expect(panel.getByRole('heading', {name})).toBeVisible();
       if (width === 390) {
-        // The drawer takes drags once it has been open half a second, timed by the clock this spec holds still.
+        // Vaul: a drawer takes drags once it has been open half a second.
         await page.clock.setFixedTime(new Date(SEEDED_TRANSACTION_YEAR_NOW.getTime() + 1000));
         await swipeDrawerDown(page, panel);
       } else await panel.getByRole('button', {name: 'Close merchant'}).click();

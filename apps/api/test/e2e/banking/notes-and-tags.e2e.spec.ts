@@ -1,11 +1,17 @@
 import {INestApplication} from '@nestjs/common';
-import type {BankTransaction, BankTransactionsResponse, TagSpending, TagWithCount} from '@wisp/contracts';
+import type {
+	BankTransaction,
+	BankTransactionCounts,
+	BankTransactionsResponse,
+	TagSpending,
+	TagWithCount,
+} from '@wisp/contracts';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 
 import {PERIOD_SPENDING_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
+import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
 
@@ -18,7 +24,6 @@ describe('Notes and tags', () => {
 		fixtures = new BankingFixtures(app);
 	});
 
-	/** An owner with a hotel, a train ticket, a museum ticket and a salary in August. */
 	async function seed() {
 		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const [hotel, train, museum, salary] = await fixtures.createTransactions(owner.bankAccount, [
@@ -79,7 +84,6 @@ describe('Notes and tags', () => {
 			.send({transactionIds: [hotel.id, train.id], tagId: holiday.id})
 			.expect(200);
 		expect(bulk.body).toEqual({updated: 2, undoId: expect.any(String)});
-		// A rerun tags nothing new.
 		expect(
 			(
 				await agent
@@ -145,6 +149,63 @@ describe('Notes and tags', () => {
 		]);
 		expect((await listed(agent, byHoliday)).total).toBe(0);
 		await agent.delete(`/tags/${holiday.id}`).expect(404);
+	});
+
+	it('counts each category’s and tag’s transactions over all dates on shown accounts, as the list’s filters find them', async () => {
+		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const {agent, bankAccount: shown} = owner;
+		const hidden = await fixtures.createBankAccount(owner.connection, {isHidden: true});
+		const [hotel, train, , salary] = await fixtures.createTransactions(shown, [
+			bookedRow('2026-08-10', '-240.00', {category: 'TRAVEL'}),
+			bookedRow('2026-08-11', '-60.50', {category: 'TRANSPORTATION'}),
+			bookedRow('2019-03-02', '-120.00', {category: 'TRAVEL'}),
+			bookedRow('2026-08-25', '2000.00', {category: 'INCOME'}),
+			bookedRow('2026-08-13', '-9.00', {category: 'NEEDS_REVIEW'}),
+			bookedRow('2026-08-14', '-7.00', {category: null, categoryStatus: 'FAILED'}),
+			bookedRow('2026-08-15', '-100.00', {
+				category: null,
+				categoryStatus: 'NOT_APPLICABLE',
+				...CURRENCY_EXCHANGE_EVENT,
+			}),
+		]);
+		const [hiddenHotel] = await fixtures.createTransactions(hidden, [
+			bookedRow('2026-08-10', '-80.00', {category: 'TRAVEL'}),
+			bookedRow('2026-08-16', '-5.00', {category: 'NEEDS_REVIEW'}),
+		]);
+		const holiday = (await agent.post('/tags').send({name: 'Holiday'}).expect(201)).body as TagWithCount;
+		const work = (await agent.post('/tags').send({name: 'Work'}).expect(201)).body as TagWithCount;
+		await agent.post('/tags').send({name: 'Unused'}).expect(201);
+		await agent
+			.patch('/bank-transactions/bulk-tag')
+			.send({transactionIds: [hotel.id, train.id, hiddenHotel.id], tagId: holiday.id})
+			.expect(200);
+		await agent
+			.put(`/bank-transactions/${salary.id}/tags`)
+			.send({tagIds: [work.id]})
+			.expect(200);
+
+		const counts = (await agent.get('/bank-transactions/counts').expect(200)).body as BankTransactionCounts;
+
+		expect(counts).toEqual({
+			categories: [
+				{category: 'INCOME', transactionCount: 1},
+				{category: 'TRANSPORTATION', transactionCount: 1},
+				{category: 'TRAVEL', transactionCount: 2},
+				{category: 'UNCATEGORIZED', transactionCount: 2},
+			],
+			tags: [
+				{tagId: holiday.id, transactionCount: 2},
+				{tagId: work.id, transactionCount: 1},
+			].sort((a, b) => (a.tagId < b.tagId ? -1 : 1)),
+		});
+		const onShown = {'filter[bankAccountIds][]': shown.id};
+		for (const {category, transactionCount} of counts.categories) {
+			expect((await listed(agent, {...onShown, 'filter[categories][]': category})).total).toBe(transactionCount);
+		}
+		for (const {tagId, transactionCount} of counts.tags) {
+			expect((await listed(agent, {...onShown, 'filter[tagIds][]': tagId})).total).toBe(transactionCount);
+		}
+		expect((await tags(agent)).find(({id}) => id === holiday.id)).toMatchObject({transactionCount: 3});
 	});
 
 	it.each([
@@ -273,7 +334,6 @@ describe('Notes and tags', () => {
 			start: '2026-10-01',
 			end: '2026-10-31',
 			through: asOf,
-			// The trip's 260.50 already holds the 60.50 that is also work.
 			tagged: '260.50',
 			tags: [
 				{
@@ -286,7 +346,6 @@ describe('Notes and tags', () => {
 					previous: '0.00',
 					lastYear: '0.00',
 				},
-				// Usual averages April to September through the 18th: August's 30 and September's 60.
 				{
 					id: work.id,
 					name: 'Work',
@@ -325,9 +384,9 @@ describe('Notes and tags', () => {
 	it.each([
 		['a period that has not begun', {interval: 'month', period: '2026-11-01'}, PERIOD_SPENDING_FUTURE_PERIOD],
 		[
-			'a week',
-			{interval: 'week', period: '2026-10-01'},
-			'interval must be one of the following values: month, year',
+			'an unknown interval',
+			{interval: 'fortnight', period: '2026-10-01'},
+			'interval must be one of the following values: week, month, quarter, year, custom',
 		],
 	])('refuses tag spending for %s', async (_, query, message) => {
 		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});

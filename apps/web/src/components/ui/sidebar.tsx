@@ -11,9 +11,7 @@ const SidebarMenuButton = React.forwardRef<
   React.ComponentProps<'button'> & {
     asChild?: boolean;
     isActive?: boolean;
-    /** On a muted panel beside white content, light lifts the active item onto the content's white. */
     lifted?: boolean;
-    /** Ends something, such as Log out. */
     destructive?: boolean;
   }
 >(

@@ -127,8 +127,6 @@ test.describe('saved Home', () => {
     test.setTimeout(30000);
     const state = await mockHome(page);
     await openSavedHome(page);
-    // Accounts shows the bank's logo; only the connected banks' logos are saved, not the provider's
-    // whole bank list.
     await page
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Accounts', exact: true})
@@ -159,7 +157,6 @@ test.describe('saved Home', () => {
     await expect(paceFigure(page)).toHaveText('€1,200');
     await expect(reviewBadge(page, 3)).toBeVisible();
 
-    // A saved month reopens; one that was never loaded must not show another month's figures.
     await page.goto('/trends?period=2026-09');
     await expect(purchases(page)).toContainText('Bought 2026-09-01');
     await page.getByRole('button', {name: 'Previous month'}).click();
@@ -176,7 +173,6 @@ test.describe('saved Home', () => {
     await expect(phoneHeader.getByRole('link', {name: 'Back to Trends'})).toBeVisible();
     const phoneOffline = phoneHeader.getByRole('status').filter({hasText: /^Offline/});
     await expect(phoneOffline).toBeVisible();
-    // The icon alone is 14px wide; the word makes it wider.
     const title = phoneHeader.getByRole('heading', {name: 'Housing and utilities'});
     const wide = await boxOf(title);
     const labelled = await boxOf(phoneOffline);
@@ -187,7 +183,6 @@ test.describe('saved Home', () => {
     const icon = await boxOf(phoneOffline);
     expect(icon.width).toBeLessThan(20);
     expect(narrow.x + narrow.width).toBeLessThanOrEqual(icon.x);
-    // Home's title row has room for the word after its buttons, without the time.
     await page.goto('/');
     const greeting = await boxOf(phoneHeader.getByRole('heading', {level: 1}));
     const word = await boxOf(phoneOffline);
@@ -232,7 +227,6 @@ test.describe('saved Home', () => {
         .filter((query) => query.queryKey[1] === 'one-off-purchases')
         .map((query) => String(query.queryKey[3]).slice(0, 7))
         .sort();
-    // On-screen September is exempt; both earlier months fit the shared budget.
     await expect.poll(savedMonths).toEqual(['2026-07', '2026-08', '2026-09']);
     await page
       .getByRole('link', {name: /^Transactions/})
@@ -244,7 +238,6 @@ test.describe('saved Home', () => {
     await page.getByRole('link', {name: 'Accounts', exact: true}).first().click();
     await expect(page.locator('[data-testid^="bank-group-"]').first()).toBeVisible();
     await page.clock.runFor(1100);
-    // Inactive transactions share one budget rather than each view getting its own.
     await expect.poll(savedMonths).toEqual(['2026-09']);
     const queries = (await readCache(page))!.clientState.queries;
     expect(queries.some((query) => query.queryKey[0] === 'currentAccount')).toBe(true);
@@ -266,7 +259,6 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   await mockHome(page);
   await openSavedHome(page);
   await expect(homePage.navigation).toBeVisible();
-  // How many rows each section held, which sizes the next visit's placeholders: numbers only.
   const rowCounts = (): Promise<unknown[]> =>
     page.evaluate(() =>
       Object.values(

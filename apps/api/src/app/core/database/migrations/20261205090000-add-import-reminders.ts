@@ -2,15 +2,10 @@ import {MigrationInterface, QueryRunner} from 'typeorm';
 
 const COLUMNS = ['importReminderDay', 'importRemindersUnanswered', 'importReminderSentAt', 'importReminderToken'];
 
-/**
- * An imported-files account's import reminder email, off for every existing account, and the Getting started step that
- * sets one, offered only to accounts made from now on: older accounts finished setup without it.
- */
 export class AddImportReminders20261205090000 implements MigrationInterface {
 	name = 'AddImportReminders20261205090000';
 
 	public async up(queryRunner: QueryRunner): Promise<void> {
-		// Fresh installations are bootstrapped from entities by the schema script.
 		if (!(await queryRunner.hasTable('bank_accounts'))) return;
 		await queryRunner.query(
 			`ALTER TABLE "bank_accounts"
@@ -20,7 +15,7 @@ export class AddImportReminders20261205090000 implements MigrationInterface {
 				ADD COLUMN IF NOT EXISTS "importReminderToken" varchar(64)`,
 		);
 		if (!(await queryRunner.hasColumn('accounts', 'importReminderStep'))) {
-			// A constant default fills existing rows without rewriting the table; new rows then take the entity's default.
+			// PostgreSQL: a constant default fills existing rows without rewriting the table.
 			await queryRunner.query(
 				`ALTER TABLE "accounts" ADD COLUMN "importReminderStep" boolean NOT NULL DEFAULT false`,
 			);

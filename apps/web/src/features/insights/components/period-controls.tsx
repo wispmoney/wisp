@@ -30,7 +30,6 @@ import {
 
 type PeriodProps = {
   period: SpendingPeriod;
-  /** Where the history starts, `YYYY-MM`; undefined until it is known. */
   firstMonth: string | undefined;
   today: string;
   onChange: (at: string) => void;
@@ -43,7 +42,6 @@ export function PeriodStepper({
   onChange,
   onAboutToChange,
 }: PeriodProps & {
-  /** Pointing at an arrow, or stepping once, says which period may come next. */
   onAboutToChange: (at: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -68,7 +66,6 @@ export function PeriodStepper({
     <Button variant='ghost' size='period'>
       <span aria-live='polite' className='truncate'>
         <span className='@max-[16rem]:hidden'>{period.label}</span>
-        {/* Beside the title a small phone leaves no room for a long month's name. */}
         <span className='@min-[16rem]:hidden'>
           {period.interval === 'month' ? formatMonth(period.at, 'MMM yyyy') : period.label}
         </span>
@@ -176,7 +173,6 @@ function PeriodChoices({period, firstMonth, today, onChange}: PeriodProps) {
         aria-label='Month or year'
         className='mt-1 grid grid-cols-3'
         value={period.at}
-        // Picking the shown one again keeps it.
         onValueChange={(at) => onChange(at || period.at)}
       >
         {MONTHS.map((month) => {
@@ -201,7 +197,6 @@ function PeriodChoices({period, firstMonth, today, onChange}: PeriodProps) {
   );
 }
 
-/** What a figure is compared with, as the word that ends its sentence; pressing it changes it. */
 export function ComparisonMenu({
   period,
   value,

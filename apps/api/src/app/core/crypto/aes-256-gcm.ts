@@ -5,7 +5,6 @@ const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 export const AES_256_KEY_LENGTH = 32;
 
-/** A stored value too short to hold any ciphertext after its IV and auth tag. */
 export class ShortCiphertextError extends Error {
 	constructor() {
 		super('short_ciphertext');
@@ -13,10 +12,6 @@ export class ShortCiphertextError extends Error {
 	}
 }
 
-/**
- * `value` encrypted under `key`, as base64url of IV (12 bytes), auth tag (16 bytes) and ciphertext. Stored secrets use
- * this format, so it must not change.
- */
 export function encryptAes256Gcm(key: Buffer, value: string): string {
 	const iv = randomBytes(IV_LENGTH);
 	const cipher = createCipheriv(ALGORITHM, key, iv);
@@ -24,7 +19,6 @@ export function encryptAes256Gcm(key: Buffer, value: string): string {
 	return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
 }
 
-/** Reads `encryptAes256Gcm` output; throws on a short payload, the wrong key or a changed value. */
 export function decryptAes256Gcm(key: Buffer, value: string): string {
 	const payload = Buffer.from(value, 'base64url');
 	if (payload.length <= IV_LENGTH + AUTH_TAG_LENGTH) throw new ShortCiphertextError();

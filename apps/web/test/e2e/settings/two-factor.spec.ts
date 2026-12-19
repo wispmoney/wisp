@@ -15,11 +15,9 @@ async function expectWrongPasswordOnce(form: Locator) {
   expect(await countAfterToasts(page, page.getByText(message, {exact: true}))).toBe(1);
 }
 
-/** Whether anything in the dialog sticks out past its sides, which the page's own width check misses. */
 const scrollsSideways = (dialog: Locator) =>
   dialog.evaluate((element) => element.scrollWidth > element.clientWidth);
 
-/** The rendered colours 8 px inside the middle of each edge: inside a 4-module quiet zone at this size. */
 async function edgeColours(qrCode: Locator) {
   const png = (await qrCode.screenshot()).toString('base64');
   return qrCode.page().evaluate(async (base64) => {
@@ -54,13 +52,11 @@ test.describe('Settings: two-factor authentication', () => {
     loginPage,
     browserName,
   }) => {
-    // The whole journey: password, setup, backup codes, log out, log in with a code, turn off with a backup code.
     test.setTimeout(30_000);
-    // Headless Chromium refuses clipboard writes without the permission; WebKit and Firefox allow them.
+    // Chromium: when headless, refuses clipboard writes without the permission; WebKit and Firefox allow them.
     if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-write']);
     await page.setViewportSize({width: 320, height: 800});
     await storeTheme(page, 'dark');
-    // Opened from a page, so browser Back has a step that would close Settings.
     await page.goto('/');
     await page
       .getByTestId('app-phone-header')
@@ -86,7 +82,6 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(turnOn).toHaveText('Turn on');
     await expectAccessible(page);
 
-    // Turning it on opens the setup inside Settings.
     await turnOn.click();
     const setup = settings.getByRole('region', {name: 'Two-factor setup'});
     await expect(setup.getByLabel('Current password', {exact: true})).toBeFocused();
@@ -101,7 +96,6 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByRole('alert')).toHaveText(setupFailure);
     expect(await countAfterToasts(page, page.getByText(setupFailure))).toBe(1);
     await page.unroute('**/auth/two-factor/setup');
-    // While the setup is asked for, it can't be left: a later retry's code would no longer match its secret.
     let releaseSetup!: () => void;
     const setupHeld = new Promise<void>((resolve) => (releaseSetup = resolve));
     await page.route('**/auth/two-factor/setup', async (route) => {
@@ -118,7 +112,6 @@ test.describe('Settings: two-factor authentication', () => {
       releaseSetup();
     }
     const qrCode = setup.getByRole('img', {name: 'QR code for your authenticator app'});
-    // A phone can't scan its own screen: it gets a link that opens the app and the key, and the QR code on request.
     await expect(setup.getByRole('link', {name: 'Open authenticator app'})).toHaveAttribute(
       'href',
       /^otpauth:\/\/totp\//,
@@ -126,7 +119,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(qrCode).toBeHidden();
     await setup.getByRole('button', {name: 'Show QR code', exact: true}).click();
     await expect(qrCode).toBeVisible();
-    // Authenticator apps find the code by its white quiet zone, which must hold in dark mode too.
+    // QR: authenticator apps find a code by its white quiet zone.
     expect(await edgeColours(qrCode)).toEqual(Array(4).fill('rgb(255, 255, 255)'));
     const key = setup.getByTestId('two-factor-secret');
     await expect(key).toHaveText(/^[A-Z2-7]{32}$/);
@@ -136,14 +129,12 @@ test.describe('Settings: two-factor authentication', () => {
     const secret = (await key.textContent())!;
     await setup.getByRole('button', {name: 'Hide QR code', exact: true}).click();
     await expect(qrCode).toBeHidden();
-    // A wide window shows the code without asking, beside the key.
     await page.setViewportSize({width: 1280, height: 800});
     await expect(qrCode).toBeVisible();
     await expect(key).toBeVisible();
     await page.setViewportSize({width: 320, height: 800});
     await setup.getByRole('button', {name: 'Copy key', exact: true}).click();
     await expect(setup.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
-    // Copying the key leaves the code untouched: no check runs until Turn on.
     await expect(
       setup.getByText('Enter the 6-digit code from your authenticator app.'),
     ).toHaveCount(0);
@@ -161,7 +152,6 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByRole('alert')).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
     await page.unroute('**/auth/two-factor/enable');
-    // While turning on runs, the setup can't be left: its backup codes would never show.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/auth/two-factor/enable', async (route) => {
@@ -218,20 +208,17 @@ test.describe('Settings: two-factor authentication', () => {
     await homePage.expectToBeOnPage();
 
     await securitySettingsPage.navigate();
-    // Turning it off asks for the password and a code in a confirmation over Settings.
     await turnOffButton.click();
     const turnOff = overSettings(page).and(
       page.getByRole('dialog', {name: 'Turn off two-factor authentication'}),
     );
     await turnOff.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
     const switchKind = turnOff.getByRole('button', {name: 'Use a backup code', exact: true});
-    // Wait for the sheet to finish opening before measuring.
     await switchKind.click({trial: true});
     const switchBefore = (await switchKind.boundingBox())!;
     await switchKind.click();
     const backupCode = turnOff.getByLabel('Backup code', {exact: true});
     await expect(backupCode).toBeFocused();
-    // The field keeps its height, so the switch stays under the finger.
     const switchAfter = (await turnOff
       .getByRole('button', {name: 'Use your authenticator app', exact: true})
       .boundingBox())!;

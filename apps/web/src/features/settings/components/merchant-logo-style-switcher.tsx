@@ -10,7 +10,6 @@ const OPTIONS: {value: MerchantLogoStyle; label: string}[] = [
   {value: 'brand', label: 'Brand colours'},
 ];
 
-/** Wisp's own logo as a merchant's in each style: a category's colours, or its own on its Midnight tile. */
 function SampleLogo({style}: {style: MerchantLogoStyle}) {
   const brand = style === 'brand';
   return (
@@ -39,7 +38,7 @@ export function MerchantLogoStyleSwitcher() {
         size='segment'
         aria-label='Merchant logos'
         value={style}
-        // Radix clears the value when the active item is clicked again; keep a style selected.
+        // Radix: a single ToggleGroup clears its value when the active item is clicked again.
         onValueChange={(value) => value && setStyle(value as MerchantLogoStyle)}
         className='w-fit flex-wrap justify-start'
       >

@@ -6,7 +6,6 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {type RowsShown, insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {SpendingList, SpendingListLoading} from './spending-rows';
 
-/** A full-width section of rows about the period, which loads, fails and retries on its own and is left out when empty. */
 export function PeriodList({
   title,
   remember,
@@ -15,11 +14,8 @@ export function PeriodList({
   failure,
 }: {
   title: string;
-  /** Where this device keeps the size of the list last shown. */
   remember: RowsShown;
-  /** The loaded rows' own size, where it is not that of the period's other rows. */
   rowClassName?: string;
-  /** Undefined while they load. */
   rows: ReactNode[] | undefined;
   failure: {error: unknown; retry: () => unknown} | undefined;
 }) {

@@ -10,7 +10,6 @@ import {cn} from '@/utils/cn';
 import {SETTINGS_GROUPS, type SettingsSection} from '../sections';
 import type {SettingsView} from '../utils/settings-address';
 
-/** Opens a section in place, keeping the page underneath: Back closes Settings rather than walking through sections. */
 function SectionLink({
   section,
   current,
@@ -97,16 +96,13 @@ export function SettingsSectionNav({current}: {current: SettingsView}) {
   );
 }
 
-/** Its content lines up with the page's own edge; only the pressed wash reaches past it. */
 const ROW = '-mx-2 flex min-h-13 items-center gap-3 rounded-md px-2 py-2';
 const LINK_ROW = cn(
   ROW,
   'press-feedback hover:wash-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
 );
-/** The section's icon, bare in a 20px column so the labels line up. */
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
-/** The section list Settings opens on, on phones; a section opens in its place. */
 export function SettingsSectionList() {
   const isOperator = useIsOperator();
   return (

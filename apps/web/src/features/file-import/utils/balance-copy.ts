@@ -15,10 +15,6 @@ type BalanceCopy = {title: string; description: string};
 
 export type BalanceAction = 'add' | 'edit' | null;
 
-/**
- * What an imported-files account's panel offers for its balance: Add balance without one, else Edit. An entered
- * balance holds until a statement dated after it states one, so a statement's balance can be corrected too.
- */
 export function balanceActionOf(account: Pick<BankAccount, 'currentBalanceAmount'>): BalanceAction {
   return account.currentBalanceAmount === null ? 'add' : 'edit';
 }
@@ -28,10 +24,6 @@ export const INVALID_BALANCE: BalanceCopy = {
   description: 'Use digits with at most two decimals, such as 1250.00 or -40.50.',
 };
 
-/**
- * A typed balance as the API takes it (`-1234.56`), or null when it is not one: an optional minus, digits, and at
- * most two decimals after a point or a comma. Spaces are ignored; thousands separators are not read.
- */
 export function parseBalanceAmount(text: string): string | null {
   const [, sign, whole, fraction] =
     /^([-−]?)(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(text.replace(/\s/g, '')) ?? [];
@@ -39,7 +31,6 @@ export function parseBalanceAmount(text: string): string | null {
   return `${sign ? '-' : ''}${whole}${fraction === undefined ? '' : `.${fraction}`}`;
 }
 
-/** What a refused or failed save means for the owner; the API's balance refusals are its typed codes. */
 export function describeBalanceFailure(error: unknown): BalanceCopy {
   if (error instanceof AccountGoneError || (error instanceof HttpError && error.status === 404))
     return {

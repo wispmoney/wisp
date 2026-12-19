@@ -4,7 +4,7 @@ export const SEND_EMAIL_JOB = 'send-email-job';
 export const BANK_TRANSACTION_CATEGORIZATION_QUEUE = 'bank-transaction-categorization';
 export const CATEGORIZE_BANK_TRANSACTIONS_JOB = 'categorize-bank-transactions';
 export const BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE = 50;
-// BullMQ runs a lower priority number first, and jobs without one (follow-ups, the sweep) before any prioritized job.
+// BullMQ: runs a lower priority number first, and jobs without one before any prioritized job.
 export const CATEGORIZE_NEWEST_ROWS_PRIORITY = 1;
 export const CATEGORIZE_HISTORY_PRIORITY = 2;
 export const APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB = 'apply-manual-category-to-merchant';
@@ -24,7 +24,6 @@ export const BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE = 'bank-transaction-amount
 export const BACKFILL_BANK_TRANSACTION_AMOUNTS_JOB = 'backfill-bank-transaction-amounts';
 export const BANK_TRANSACTION_AMOUNT_CONVERSION_JOB = 'convert-bank-transaction-amounts';
 export const BANK_TRANSACTION_AMOUNT_CONVERSION_SCHEDULER_ID = 'bank-transaction-amount-conversion-scheduler';
-/** The daily recompute of exchanges and own transfers; Redis holds the job and scheduler under these names. */
 export const RECOMPUTE_OWN_TRANSFERS_JOB = 'recompute-own-transfers';
 export const OWN_TRANSFER_RECOMPUTE_SCHEDULER_ID = 'own-transfer-recompute-scheduler';
 

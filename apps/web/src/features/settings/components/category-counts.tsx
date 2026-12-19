@@ -28,7 +28,6 @@ function useCategoryCounts() {
   return {counts: breakdown ? counts : null, isError: isError && !breakdown, error, refetch};
 }
 
-/** The counts, under a heading the caller pins with the AI switch (`headingId`). */
 export function CategoryCounts({headingId}: {headingId: string}) {
   const {counts, isError, error, refetch} = useCategoryCounts();
   const groups: {label: string | null; keys: string[]}[] = groupCategories(PICKABLE_CATEGORIES).map(
@@ -40,7 +39,7 @@ export function CategoryCounts({headingId}: {headingId: string}) {
   return (
     <section
       aria-labelledby={headingId}
-      // Nothing in the list takes focus, so the list does: a keyboard can then scroll it in every browser.
+      // Safari: scrolls a scroll container by keyboard only if it can take focus.
       tabIndex={0}
       className='-mt-2 min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >

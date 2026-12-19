@@ -7,16 +7,13 @@ type ChangeRowProps = {
   id?: string;
   label: string;
   children: ReactNode;
-  /** The button's text, by default "Change". */
   action?: string;
-  /** The button's accessible name, by default "Change" and the label. */
   actionLabel?: string;
   actionRef?: Ref<HTMLButtonElement>;
   onChange: (event: MouseEvent<HTMLButtonElement>) => void;
   'data-testid'?: string;
 };
 
-/** A setting's label and value, with the action that changes it at the end, opening its form inside Settings. */
 export function ChangeRow({
   id,
   label,

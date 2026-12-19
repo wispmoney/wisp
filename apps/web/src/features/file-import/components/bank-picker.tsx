@@ -16,18 +16,13 @@ import {
   pickerBanks,
 } from '../utils/picked-bank';
 
-/**
- * The logo of a listed bank, as Connect a bank shows it: the connectable bank of the same name and country. A bank
- * with none, and Another bank, get the plain bank glyph on the same plate; so does every bank while the list loads.
- */
 function PickerLogo({bank}: {bank: Bank | null}) {
   const {supportedBanks} = useGetSupportedBanks(true);
   const match = bank && supportedBanks ? catalogMatch(bank, supportedBanks) : undefined;
-  // No name, so a missing logo is the bank glyph rather than initials.
   return <BankWordmark bank={{name: '', logo: match?.logo, logoUrl: match?.logoUrl}} />;
 }
 
-/** Its search is never focused for the owner, so a phone keeps its keyboard closed until the field is tapped. */
+/** apps/web/docs/frontend-conventions.md, "Phone layouts": its host focuses itself on open, never this search field. */
 export function BankPicker({
   country,
   onChangeCountry,
@@ -41,7 +36,6 @@ export function BankPicker({
   const banks = pickerBanks(country, query);
   const label = countryName(country);
   return (
-    // On phones one height whatever the search finds, so nothing jumps under a thumb; on desktop the sheet's own.
     <div className='flex min-h-0 flex-col max-md:h-[min(68dvh,--spacing(128))] md:flex-1'>
       <CountryButton
         code={country}
@@ -60,7 +54,6 @@ export function BankPicker({
           <li key={bank.id}>
             <BankRow
               bank={bank}
-              // The chosen country goes without saying; another one, or several, is named.
               where={bank.country === country && !query.trim() ? null : bankWhere(bank)}
               onPick={onPick}
             />

@@ -24,7 +24,6 @@ export class McpController {
 			maxRequestBodySize: 100 * 1024,
 		});
 		const close = async () => {
-			// Both paths are idempotent. Cleanup failures must not escape or log request data.
 			await Promise.allSettled([server.close(), transport.close()]);
 		};
 		response.once('close', () => void close());

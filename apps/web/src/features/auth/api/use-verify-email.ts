@@ -29,7 +29,6 @@ export const useContinueVerified = () => {
   }, [navigate, queryClient, router]);
 };
 
-/** `quiet` is for a confirmation the user didn't click for: the form reports its failure instead of a toast. */
 type VerifyEmailVariables = EmailVerifyRequest & {quiet?: boolean};
 
 export const useVerifyEmail = () => {

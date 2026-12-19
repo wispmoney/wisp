@@ -6,7 +6,6 @@ import {ConfigurationService} from '@core/config/config.service';
 
 import {scrubErrorEvent} from './error-event-scrub';
 
-/** Sends the API's unexpected errors to the error tracker; without `BUGSINK_DSN` nothing starts and nothing is sent. */
 @Injectable()
 export class ErrorTrackingService implements OnModuleInit, OnApplicationShutdown {
 	private client: Sentry.NodeClient | undefined;
@@ -16,8 +15,8 @@ export class ErrorTrackingService implements OnModuleInit, OnApplicationShutdown
 	onModuleInit() {
 		const dsn = this.config.get('BUGSINK_DSN');
 		if (!dsn) return;
-		// Without the default integrations the SDK adds no request data, console or HTTP breadcrumbs, source lines or
-		// tracing; these only capture errors and their causes.
+		// Sentry: without the default integrations the SDK adds no request data, console or HTTP breadcrumbs, source lines
+		// or tracing; these only capture errors and their causes.
 		this.client = Sentry.initWithoutDefaultIntegrations({
 			dsn,
 			release: this.config.get('IMAGE_REVISION'),
@@ -52,7 +51,6 @@ export class ErrorTrackingService implements OnModuleInit, OnApplicationShutdown
 		await this.client?.close(2000);
 	}
 
-	/** An error a request failed with; the event names the route template, never the URL. */
 	reportRequestError(exception: unknown, request: Request) {
 		if (!this.client) return;
 		const route = (request.route as {path?: unknown} | undefined)?.path;

@@ -88,7 +88,6 @@ for (const width of [1440, 768, 390, 320]) {
             nextSyncAt: null,
             syncStatus: 'IDLE',
             baseCurrency: 'EUR',
-            // Two EUR accounts at the second bank: one of them needs its own name to be told apart.
             bankAccounts:
               name === 'Beta'
                 ? MOCK_CONNECTION.bankAccounts.map((account, accountIndex) => ({
@@ -153,7 +152,6 @@ for (const width of [1440, 768, 390, 320]) {
           boxOf(movement),
         ]);
         expect(toBox.y).toBeGreaterThan(fromBox.y + fromBox.height);
-        // The other side's whole row is the link, so its hover runs to both edges of the group.
         expect(Math.abs(toBox.x - section.x)).toBeLessThan(1);
         expect(Math.abs(toBox.width - section.width)).toBeLessThan(1);
         await expect(from.getByTestId('bank-logo').locator('img')).toHaveJSProperty(
@@ -179,7 +177,6 @@ for (const width of [1440, 768, 390, 320]) {
         await expect(to.getByTestId('movement-bank')).toHaveText(
           exchange ? 'To · USD' : 'To · Example Owner Savings · EUR',
         );
-        // Both sides read in one frame, so a rail still sliding in moves them together.
         for (const row of ['account', 'bank']) {
           const [top, bottom] = await movement.evaluate(
             (root, testId) =>
@@ -192,7 +189,6 @@ for (const width of [1440, 768, 390, 320]) {
           expect(Math.abs(top.x - bottom.x)).toBeLessThan(1);
           expect(top.height).toBeLessThan(24);
         }
-        // Amounts show only when the two sides differ in currency; the summary above already says a transfer's.
         if (exchange) await expect(from.getByTestId('movement-amount')).toHaveText('-€80.00');
         else await expect(movement.getByTestId('movement-amount')).toHaveCount(0);
         await expect(to).toHaveAccessibleName(
@@ -223,7 +219,6 @@ test.describe('the Own transfer switch', () => {
   test('is one line whoever decided, hides Leave out of totals on an own transfer unless it is left out, and saves a tap anywhere on its row', async ({
     page,
   }) => {
-    // One load of the details per decision.
     test.slow();
     await mockJson(
       page,
@@ -289,7 +284,6 @@ test.describe('the Own transfer switch', () => {
       else await expect(leftOut).toHaveText('Leave out of totals');
     }
 
-    // The last state: Wisp doesn't count it, and neither has the owner said so.
     const inspector = page.getByTestId('bank-transaction-inspector');
     const setting = inspector.getByTestId('own-transfer-setting');
     const toggle = setting.getByRole('switch', {name: 'Own transfer'});
@@ -307,7 +301,6 @@ test.describe('the Own transfer switch', () => {
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeVisible();
     await expect(inspector.getByTestId('left-out-setting')).toHaveText('Leave out of totals');
 
-    // An own transfer the owner left out of totals keeps the switch until it is turned off.
     transaction = {
       ...outgoing,
       ownTransfer: pairedWithIn,
@@ -400,7 +393,6 @@ for (const theme of ['light', 'dark'] as const) {
         return [...root.querySelectorAll('*')]
           .filter((node) => {
             const box = node.getBoundingClientRect();
-            // Past the sheet's edges, or text wider than a box that doesn't cut it short.
             return (
               box.width > 0 &&
               (box.left < left - 1 ||

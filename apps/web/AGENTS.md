@@ -24,8 +24,8 @@ Paths are relative to `apps/web` unless they start at the repository root.
 ## Code conventions not enforced by tooling
 
 - Tests that change account data use `freshAccount`, not a seeded account, unless the flow needs stored bank data the API cannot create; then it signs in as an owner seeded for it alone and puts back what it changes.
-- Filenames are kebab-case; hooks export `useX` from `use-x.ts`. DTO files in feature `types` directories define a Zod schema and infer the exported type from it.
+- DTO files in feature `types` directories define a Zod schema and infer the exported type from it.
 - API request and response types and the fixed value lists they use come from `@wisp/contracts` (root `packages/contracts`); pass them to `api.get<T>()` and check request bodies with `satisfies`. Labels and other UI copy for those values stay in the feature's `types` or `utils`.
-- JSON API hooks use the `api` wrapper in `src/utils/api.ts` with TanStack Query; it owns the shared auth/network toasts and redirects. Mutations never retry or queue for replay (`src/query-client.ts`).
-- `npm run format` covers `src/**/*.{js,jsx,ts,tsx}`; edit `src/index.css` by hand. `npx prettier --write src` touches CSS too, so run it on changed paths and check `git status` for collateral files. `prettier-plugin-tailwindcss` stays last in `plugins`.
+- JSON API hooks use the `api` wrapper in `src/utils/api.ts` with TanStack Query; it owns the shared auth/network toasts and redirects.
+- `npm run format` covers `src/**/*.{js,jsx,ts,tsx}`; edit `src/index.css` by hand. `npx prettier --write src` touches CSS too, so run it on changed paths and check `git status` for collateral files.
 - A new or changed data-driven card, row or list extends its layout spec's worst-case data (`docs/browser-and-e2e-testing.md`): long and unbreakable names, huge amounts, and labels that wrap at 150% text, at 320px and 1440px.

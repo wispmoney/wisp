@@ -37,7 +37,6 @@ export const useGetTags = () => {
   return {tags, isPending, isError, error, refetch};
 };
 
-/** Lists and their totals whose filters `filteredBy` matches. */
 function refreshFiltered(
   queryClient: QueryClient,
   filteredBy: (filters: BankTransactionFilterParams) => boolean,
@@ -62,13 +61,11 @@ const tagTotals = ({queryKey}: {queryKey: readonly unknown[]}) => queryKey[1] ==
 const searches = (filters: BankTransactionFilterParams) => !!filters.search?.trim();
 const filtersByTag = (filters: BankTransactionFilterParams) => !!filters.tagIds?.length;
 
-/** Puts the saved row in its details and every cached list that shows it. */
 function showSavedTransaction(queryClient: QueryClient, updated: BankTransaction) {
   queryClient.setQueryData(bankQueryKeys.transaction(updated.id), updated);
   replaceListedTransaction(queryClient, updated);
 }
 
-/** A tag change moves rows in or out of lists filtered by it, and their totals. */
 function refreshTagged(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({queryKey: tagQueryKeys.all}),
@@ -97,7 +94,6 @@ export const useUpdateNote = () => {
       } satisfies BankTransactionNoteUpdate),
     onSuccess: async (updated) => {
       showSavedTransaction(queryClient, updated);
-      // Search matches notes.
       await refreshFiltered(queryClient, searches);
     },
   });
@@ -117,7 +113,6 @@ export const useUpdateTransactionTags = () => {
       } satisfies BankTransactionTagsUpdate),
     onSuccess: async (updated) => {
       showSavedTransaction(queryClient, updated);
-      // Tag counts change too.
       await Promise.all([
         queryClient.invalidateQueries({queryKey: tagQueryKeys.all}),
         queryClient.invalidateQueries({queryKey: dashboardQueryKeys.root, predicate: tagTotals}),
@@ -142,7 +137,6 @@ export const useBulkTag = () => {
   return {bulkTag: mutateAsync, isPending};
 };
 
-/** What to tell the owner when creating or saving a tag failed, or null when the api wrapper already told them. */
 export function tagSaveFailure(error: unknown, otherFailure: string): string | null {
   if (error instanceof HttpError && error.status === 409)
     return 'You already have a tag with this name.';
@@ -165,10 +159,6 @@ const DELETE_TAG_KEY = ['tags', 'delete'];
 const changedTag = (variables: unknown) =>
   typeof variables === 'string' ? variables : (variables as {id?: Tag['id']} | undefined)?.id;
 
-/**
- * Whether a save, merge or deletion of this tag is still running, from any form: one closed while it ran included, so
- * the tag opened again waits for it.
- */
 export const useTagChanging = (id: Tag['id'], action?: 'update' | 'merge' | 'delete') =>
   useIsMutating({
     predicate: (mutation) => {
@@ -212,10 +202,6 @@ export const useDeleteTag = () => {
   return {deleteTag: mutateAsync};
 };
 
-/**
- * How many transactions carry both tags, undefined until known. A tag filter matches rows with any of its tags, so
- * this is the two tags' own counts less the rows with either.
- */
 export function useTransactionsWithBoth(tags: readonly [TagWithCount, TagWithCount] | null) {
   const query = useQuery({
     ...listTotalsQueryOptions({tagIds: tags ? tags.map(({id}) => id) : []}),

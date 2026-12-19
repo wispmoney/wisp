@@ -4,7 +4,6 @@ import {Alert, AlertTitle} from '@/components/ui/alert';
 
 import {useSupportBanner} from '../api/use-support-banner';
 
-/** The support banner the operator set, or nothing when none is set or it can't be read. */
 export function SupportBanner({className}: {className?: string}) {
   const text = useSupportBanner().data?.text;
   if (!text) return null;

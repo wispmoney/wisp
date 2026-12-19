@@ -23,7 +23,6 @@ import {settingsDialog} from '../../utils/settings';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-/** Every page the shell reaches answers from mocks, so nothing reaches a shared API. */
 async function mockPages(page: Page) {
   await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: 3}});
   await mockEmptyRecurringLists(page);
@@ -88,7 +87,6 @@ test('the top bar reaches every page under its own tab title, marking the open o
   page,
   context,
 }) => {
-  // Low enough that Home, two columns of rows, is longer than the window.
   await page.setViewportSize({width: 1440, height: 560});
   await mockPages(page);
   await page.goto('/');
@@ -141,8 +139,6 @@ test('the top bar reaches every page under its own tab title, marking the open o
   );
   const bar = columnScrollbar(page);
   await expect(bar).toBeVisible();
-  // Its thumb rests 6px wide in its own colour against the bar's edge; while the 10px bar is hovered or the thumb
-  // dragged, it widens inward to fill the bar and darkens to the colour of operable controls.
   const thumb = bar.locator('div');
   const thumbFit = async () => {
     const [strip, box] = await Promise.all([boxOf(bar), boxOf(thumb)]);
@@ -319,7 +315,6 @@ test("with a mouse, the page column's bar stays clear of the Transactions bars p
   const viewport = pageScroller(page);
   const totals = page.getByTestId('transactions-totals-footer');
   await expect(totals).toBeVisible();
-  // The track stops where the pinned totals start.
   await expect
     .poll(async () => {
       const [track, bar] = await Promise.all([boxOf(columnScrollbar(page)), boxOf(totals)]);
@@ -545,7 +540,6 @@ test.describe('on a touch phone', () => {
     await expect.poll(scrollTop).toBe(0);
     await expect(dock).toBeVisible();
 
-    // Offline, the full title row has room for the icon alone, after its buttons.
     await context.setOffline(true);
     const offline = header.getByRole('status').filter({hasText: /^Offline/});
     await expect(offline).toBeVisible();
@@ -559,7 +553,6 @@ test.describe('on a touch phone', () => {
     expect(layoutShifts(corner(titleAtTop), corner(await boxOf(title)))).toEqual([]);
     await context.setOffline(false);
 
-    // Held sideways there is no height to spare, so the totals scroll with the list.
     await page.setViewportSize({width: 667, height: 375});
     await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overDock: 0});
     await expect(totals).not.toBeInViewport();
@@ -776,16 +769,14 @@ test.describe('on an Android phone', () => {
     page,
     browserName,
   }) => {
-    // Android browsers are Chromium, the only engine here that can emulate a phone's screen orientation and insets.
+    // Playwright: only Chromium emulates a phone's screen orientation and insets.
     test.skip(browserName !== 'chromium', 'Android runs Chromium');
     await openDarkPhoneHome(page);
-    // Android leaves the strip under its gesture bar to the page only when it draws edge to edge; otherwise Android
+    // Android: leaves the strip under its gesture bar to the page only when it draws edge to edge; otherwise Android
     // paints that strip itself, light even in dark mode.
     const viewport = page.locator('meta[name="viewport"]');
     await expect(viewport).toHaveAttribute('content', EDGE_TO_EDGE);
 
-    // Held sideways, the page stays clear of the camera cutout on the screen's side, even in a split-screen pane that
-    // is taller than it is wide; upright again, it draws edge to edge.
     const cdp = await page.context().newCDPSession(page);
     const screenAt = (width: number, height: number, sideways: boolean) =>
       cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -809,7 +800,6 @@ test.describe('on an Android phone', () => {
     const inset = 34;
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom: inset}});
 
-    // The new inset takes a frame or two to settle.
     await expect.poll(() => dockPlace(page)).toMatchObject({below: 12 + inset, aboveDock: 12});
   });
 });
@@ -817,7 +807,7 @@ test.describe('on an Android phone', () => {
 test("the manifest names no theme colour, leaving an installed app's navigation bar to the phone's theme", async ({
   page,
 }) => {
-  // Android colours an installed app's navigation bar with the manifest's theme colour, which has no dark variant;
+  // Android: colours an installed app's navigation bar with the manifest's theme colour, which has no dark variant;
   // without one the bar follows the phone's own setting. The status bar takes the page's per-scheme theme-color tags.
   await mockPages(page);
   await page.goto('/');
@@ -858,7 +848,6 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
   expect((await statusBar(page)).status).not.toBe(signedIn.status);
 });
 
-/** The theme colour a browser picks (the first tag whose media matches) and the page's own colour, both as rgb(). */
 const statusBar = (page: Page) =>
   page.evaluate(() => {
     const tag = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find(
@@ -875,7 +864,7 @@ const statusBar = (page: Page) =>
 test.describe('on an iPhone', () => {
   test.use({userAgent: IPHONE});
 
-  // iPhones fill the strip under the home indicator with the page colour themselves; edge to edge would also put
+  // iOS: fills the strip under the home indicator with the page colour itself; edge to edge would also put
   // content under the camera cutout of a phone held sideways.
   test('the page stays inside the safe area, leaving the home-indicator strip and camera cutout to the phone', async ({
     page,

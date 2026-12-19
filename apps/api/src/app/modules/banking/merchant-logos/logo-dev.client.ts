@@ -7,22 +7,16 @@ import {SVG_RENDER_SIZE} from './merchant-svg';
 
 const API_URL = 'https://api.logo.dev/v2/brands/logo';
 const TIMEOUT_MS = 8000;
-/** The size the logo is downloaded at; the stored logo is smaller, so this is only an upper bound. */
 const DOWNLOAD_SIZE = '256';
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Free credits renew monthly; out of them, logo.dev is asked again a week later rather than daily. */
+// logo.dev: free credits renew monthly.
 const OUT_OF_CREDITS_RETRY_MS = 7 * DAY_MS;
 
-/**
- * What logo.dev knows about a domain. `size` is the shorter side of the original it holds, with a vector counted as
- * its render size: the download is always enlarged to the requested size, so only the original says how sharp it is.
- * `later` means it is still indexing the domain, out of the month's free credits or unreachable, and says when to ask
- * again; nothing was charged.
- */
+// logo.dev: always enlarges the download to the requested size, and charges nothing while it is still indexing a
+// domain or out of the month's free credits.
 export type LogoDevResult =
 	{status: 'found'; url: string; size: number} | {status: 'none'} | {status: 'later'; retryAfterMs: number};
 
-/** Asked with the merchant's domain only; its download URL is fetched through the merchant site fetcher like any icon. */
 @Injectable()
 export class LogoDevClient {
 	private readonly logger = new Logger(LogoDevClient.name);

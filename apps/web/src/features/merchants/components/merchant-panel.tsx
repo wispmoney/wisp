@@ -48,7 +48,6 @@ export function MerchantPanel({
   );
   if (isPending || (merchant && !accepted(merchant.baseCurrency)))
     return (
-      // Back and Close stay where the loaded merchant puts them, so the panel can be left before it loads.
       <div className='@container relative grid grid-cols-1 gap-5'>
         <MerchantPanelButtons onBack={onBack} backLabel={backLabel} onClose={onClose} />
         <div role='img' aria-label='Loading merchant' className='grid grid-cols-1 gap-5'>

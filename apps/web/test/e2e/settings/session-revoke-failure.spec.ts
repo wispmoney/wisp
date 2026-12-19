@@ -23,7 +23,6 @@ const session = (id: string, isCurrent: boolean) => ({
   isCurrent,
 });
 
-/** The other device's Log out, which opens its confirmation over Settings. */
 const logOutOther = (page: Page) =>
   page
     .getByTestId('session-card')
@@ -84,7 +83,6 @@ test('a device logout that fails after its confirmation closed toasts once', asy
   try {
     await page.keyboard.press('Escape');
   } finally {
-    // Answered at once, while the confirmation is still animating out.
     release();
   }
   await expect(confirmation).toBeHidden();

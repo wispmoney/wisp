@@ -34,9 +34,9 @@ export function normalizeBankTransactionText(value: string | null | undefined): 
 	return normalizedValue || null;
 }
 
-// Dutch bank SEPA text format: "SEPA ... Naam: <payee> Omschrijving: <note> Kenmerk: <reference>".
+// SEPA: Dutch banks write "SEPA ... Naam: <payee> Omschrijving: <note> Kenmerk: <reference>".
 const SEPA_FIELD_LABEL = '(?:omschrijving|kenmerk|machtiging|iban|bic):';
-// Only the first name field names the payee: a later "Naam:" belongs to the remittance text.
+// SEPA: only the first "Naam:" names the payee; a later one belongs to the remittance text.
 const SEPA_NAME_PATTERN = new RegExp(
 	`^sepa\\b.*?\\bnaam:(?:\\s*(?=${SEPA_FIELD_LABEL})|\\s*(.*?)(?=\\s+${SEPA_FIELD_LABEL}|$))`,
 	'i',
@@ -47,7 +47,6 @@ export function extractStructuredCounterpartyName(description: string): string |
 	return match?.[1]?.trim() || null;
 }
 
-// Payment processors collect for unrelated businesses.
 const PAYMENT_PROCESSOR_NAME_PATTERN =
 	/^(?:stichting\s+)?(?:paypal|mollie|adyen|stripe|klarna|tikkie|buckaroo|sumup|worldline|ccv|multisafepay|pay\.nl|riverty|afterpay|ginger payments)\b/i;
 
@@ -65,7 +64,7 @@ const DIRECT_DEBIT_BUSINESS_PATTERN = new RegExp(
 );
 const DIRECT_DEBIT_LEGAL_FORM_PATTERN = new RegExp(`\\s+${DIRECT_DEBIT_LEGAL_FORM}(?=[\\s,]|$)`, 'gi');
 
-/** A processor's structured SEPA direct-debit remittance can explicitly name the collecting business. */
+// SEPA: a processor's direct-debit remittance can name the business it collects for.
 export function extractProcessorCollectedBusinessName({
 	description,
 	counterpartyName,
@@ -79,24 +78,31 @@ export function extractProcessorCollectedBusinessName({
 	if (!structuredName || !isPaymentProcessorName(structuredName)) return null;
 	const counterparty = normalizeBankTransactionText(counterpartyName);
 	if (counterparty && !isPaymentProcessorName(counterparty)) return null;
-	const remittance = text.match(/\bomschrijving:\s*(.*?)(?=\s+(?:kenmerk|machtiging|iban|bic|naam):|$)/i)?.[1];
+	const remittance = readSepaRemittance(text);
 	if (!remittance || REMITTANCE_NARRATIVE_PREFIX_PATTERN.test(remittance)) return null;
 	if (remittance.split(':', 1)[0].match(DIRECT_DEBIT_LEGAL_FORM_PATTERN)?.length !== 1) return null;
 	const businessName = remittance.match(DIRECT_DEBIT_BUSINESS_PATTERN)?.[1] ?? null;
 	return businessName && !isPaymentProcessorName(businessName) ? businessName : null;
 }
 
+function readSepaRemittance(text: string): string | null {
+	const found = /\bomschrijving:/i.exec(text);
+	if (!found) return null;
+	const value = text.slice(found.index + found[0].length);
+	const end = value.search(/\s(?:kenmerk|machtiging|iban|bic|naam):/i);
+	return (end === -1 ? value : value.slice(0, end)).trim();
+}
+
 export const CARD_PREFIX_PATTERN = /^(?:bea|gea),\s*(?:(?:google|apple|garmin|fitbit)\s+pay\s+|betaalpas\s+)?/i;
-const CARD_DETAILS_PATTERN = /,\s*pas\s*\d+.*$|\s+nr:.*$|,\s*\d{2}[./]\d{2}[./]\d{2}\/.*$/i;
+const CARD_DETAILS_START_PATTERN = /,\s*pas\s*\d|\snr:|,\s*\d{2}[./]\d{2}[./]\d{2}\//i;
 const PAYMENT_PROCESSOR_PREFIX_PATTERN = /^(?:bck|ccv|sumup|sq|zettle|iz|msp)\s?\*\s*/i;
 
-/** An ABN AMRO card line: "BEA, Google Pay BCK*Example Rail 201,PAS123 NR:..., 01.02.26/10:00 CITY". */
+// ABN AMRO: a card line reads "BEA, Google Pay BCK*Example Rail 201,PAS123 NR:..., 01.02.26/10:00 CITY".
 export function extractCardMerchantName(description: string): string | null {
 	if (!CARD_PREFIX_PATTERN.test(description)) return null;
+	const line = description.replace(CARD_PREFIX_PATTERN, '');
+	const detailsStart = line.search(CARD_DETAILS_START_PATTERN);
 	return normalizeBankTransactionText(
-		description
-			.replace(CARD_PREFIX_PATTERN, '')
-			.replace(CARD_DETAILS_PATTERN, '')
-			.replace(PAYMENT_PROCESSOR_PREFIX_PATTERN, ''),
+		(detailsStart === -1 ? line : line.slice(0, detailsStart)).replace(PAYMENT_PROCESSOR_PREFIX_PATTERN, ''),
 	);
 }

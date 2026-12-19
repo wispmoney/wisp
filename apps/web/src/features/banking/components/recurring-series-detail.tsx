@@ -43,7 +43,6 @@ import {
 import {SeriesTile} from './recurring-series-tile';
 import {TransactionListRow} from './transaction-list-row';
 
-/** Payments in a varying amount's chart: the latest twelve, enough to see how much it moves. */
 const CHART_SIZE = 12;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
@@ -62,12 +61,10 @@ export function RecurringSeriesDetail({
   baseCurrency: string | null;
   asOf: string;
   onClose: () => void;
-  /** Opens one of the series' payments in place of these details. */
   onOpenPayment: (transactionId: string) => void;
 }) {
   const {update, isPending: busy, saving} = useUpdateRecurringSeries();
   const query = useGetRecurringPayments(series.key);
-  // The chart's twelve payments come from these pages, so a page holds more than the list first shows.
   const {loaded: transactions, listed, more} = useListedTransactions(query);
   const total = query.data?.pages[query.data.pages.length - 1].total ?? series.transactionCount;
   const income = series.direction === 'INCOME';
@@ -78,7 +75,6 @@ export function RecurringSeriesDetail({
   const yearly = series.monthlyEquivalent !== null ? Number(series.monthlyEquivalent) * 12 : null;
   const category = categoryLabel(series.category ?? '');
   const {continuation} = series;
-  // A switch shows the state being saved, and goes back if saving fails.
   const hidden = saving?.kind === 'hidden' ? saving.hidden : series.hidden;
   const linked = saving?.kind === 'linked' ? saving.linked : !!continuation?.linked;
   const points = variable && query.data ? chartPoints(series, transactions) : [];
@@ -86,7 +82,6 @@ export function RecurringSeriesDetail({
   const shown = inspected === null ? undefined : points[inspected];
   const figure = (amount: number) => signed(series, formatMoney(amount, series.currency));
   const headline = signed(series, formatAmount(series));
-  // The headline keeps one size while a bar takes it over.
   const widest = Math.max(headline.length, ...points.map(({amount}) => figure(amount).length));
 
   return (
@@ -181,7 +176,6 @@ export function RecurringSeriesDetail({
             </span>
           </PropertyRow>
         </PropertyList>
-        {/* Saving leaves the switches focusable, so focus stays on one when its change opens another series. */}
         <SwitchRow
           flush
           label={
@@ -241,8 +235,7 @@ export function RecurringSeriesDetail({
           <ul
             aria-label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}
             className='-mx-4 mt-1 divide-y divide-border/60'
-            // A payment opens inside the panel; a link opened in a new tab still goes to Transactions. Caught on the way
-            // down, so the link's own navigation sees the click already handled.
+            // TanStack Router: a Link skips its navigation for a click whose default is already prevented.
             onClickCapture={(event) => {
               if (
                 event.button !== 0 ||
@@ -280,7 +273,6 @@ export function RecurringSeriesDetail({
   );
 }
 
-/** A fixed price's runs, newest first, with what each changed by; nothing while the price never changed. */
 function PriceHistory({series}: {series: RecurringSeries}) {
   const runs = series.priceHistory;
   if (!runs || runs.length < 2) return null;
@@ -296,7 +288,6 @@ function PriceHistory({series}: {series: RecurringSeries}) {
       <h3 id='price-history-heading' className='text-card-title'>
         {series.direction === 'INCOME' ? 'Amount history' : 'Price history'}
       </h3>
-      {/* One grid for every run, so prices and changes line up in columns. */}
       <ol className='mt-1 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3'>
         {newest.map((run, index) => {
           const before = newest[index + 1];
@@ -306,7 +297,6 @@ function PriceHistory({series}: {series: RecurringSeries}) {
               key={run.from}
               className='col-span-3 grid min-h-11 grid-cols-subgrid items-center border-b border-border/60 py-1.5'
             >
-              {/* A large price leaves its dates less room; they wrap rather than lose the period. */}
               <span className='text-body-small text-muted-foreground'>
                 {period(run, index === 0)} · {run.count} {run.count === 1 ? 'payment' : 'payments'}
               </span>
@@ -333,25 +323,20 @@ function PriceHistory({series}: {series: RecurringSeries}) {
 
 type PaymentPoint = {date: string; month: string; amount: number; index: number};
 
-/** A varying amount's latest payments, oldest first, as the chart draws them. */
 function chartPoints(series: RecurringSeries, transactions: BankTransaction[]): PaymentPoint[] {
-  return (
-    transactions
-      .slice(0, CHART_SIZE)
-      .reverse()
-      .flatMap((tx) => {
-        const date = tx.bookingDate ?? tx.transactionDate;
-        return date
-          ? [{date, month: chartMonth(date, series), amount: Math.abs(Number(tx.amount))}]
-          : [];
-      })
-      // The list comes in payment-date order; the bars run by the booking date detection reads.
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .map((point, index) => ({...point, index}))
-  );
+  return transactions
+    .slice(0, CHART_SIZE)
+    .reverse()
+    .flatMap((tx) => {
+      const date = tx.bookingDate ?? tx.transactionDate;
+      return date
+        ? [{date, month: chartMonth(date, series), amount: Math.abs(Number(tx.amount))}]
+        : [];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((point, index) => ({...point, index}));
 }
 
-/** A varying amount's latest payments as bars on one scale; the list below holds the exact values. */
 function PaymentChart({
   series,
   points,
@@ -366,7 +351,6 @@ function PaymentChart({
   if (points.length < 2) return null;
   const first = points[0];
   const last = points[points.length - 1];
-  // Over more than a year a month name comes round again, so it carries its year.
   const monthFormat =
     differenceInCalendarMonths(
       parseCalendarDate(`${last.month}-01`),
@@ -374,8 +358,6 @@ function PaymentChart({
     ) >= 12
       ? 'MMM yy'
       : 'MMM';
-  // Each labelled bar names the month it pays, once: a second payment in a month leaves its bar unlabelled.
-  // The chart is panel-wide at most, so labels are spaced to fit there, counted back from the latest.
   const every = Math.ceil(points.length / (monthFormat === 'MMM' ? 6 : 4));
   const labelled = points.filter(({index}) => (points.length - 1 - index) % every === 0);
   const ticks = labelled

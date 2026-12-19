@@ -15,7 +15,6 @@ import {choosePeriod, pickComparison, shownPeriod} from '../../utils/insights';
 import {boxOf} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
-// Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
 const leftOver = (page: Page) => page.getByTestId('left-over-figure');
@@ -168,7 +167,6 @@ test('a new owner sees empty slots before the data starts, no usual and no balan
   await expect(chart(page).getByRole('link', {name: /^September 2026/})).toHaveAccessibleName(
     'September 2026, so far: +€1,000 left over, €3,000 in, €2,000 out',
   );
-  // Spending came before this month's income, and no month that ended was short: the outline has room under zero.
   const october = await boxOf(months(page).nth(10).getByTestId('left-over-bar'));
   const running = await boxOf(months(page).last().getByTestId('left-over-bar'));
   const label = await boxOf(months(page).last().getByText('Nov'));
@@ -279,7 +277,6 @@ test('one extreme month is cut at its end, so the other months stay readable', a
   const [tall, other] = [await boxOf(extreme), await boxOf(bar('August'))];
   expect(other.height).toBeGreaterThan(tall.height / 2);
   await expect(extreme).toHaveCSS('mask-image', /linear-gradient/);
-  // Usual, which July lifts past the scale, stands at its edge: only July reaches it.
   expect((await boxOf(chart(page).getByTestId('usual-line'))).y).toBeCloseTo(tall.y, 0);
   await expect(
     chart(page).getByRole('link', {
@@ -319,7 +316,6 @@ test('when the data stops, later months are empty, the last whole month is drawn
   await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
     'Your data ends on 20 September 2026.',
   );
-  // The change covers the year up to the balance's own day, not up to the month shown.
   await expect(balance(page)).toContainText('Balance on 20 Sep 2026');
   await expect(balance(page)).toContainText('since 31 Aug 2025');
   await expect(
@@ -567,7 +563,6 @@ test('past midnight into a new month, no figure of the month before stands under
     await route.fallback();
   });
   try {
-    // The open tab's day timer turns the page to 1 December.
     await page.clock.fastForward(60_000);
     await expect.poll(() => held.length).toBe(1);
     await expect(shownPeriod(page, 'December 2026')).toBeVisible();

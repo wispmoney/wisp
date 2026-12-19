@@ -12,10 +12,6 @@ type Gesture = {
   timer: ReturnType<typeof setTimeout>;
 };
 
-/**
- * Shows the readout of the chart inside `area` at `x`, through Recharts' normal mouse path. Only x picks the month,
- * so a finger on the axis labels inspects it too: the event lands at the chart's middle height.
- */
 function inspectChartAt(area: Element | null, x: number) {
   const chart = area?.querySelector('.recharts-wrapper');
   if (!chart) return;
@@ -35,7 +31,6 @@ function endChartInspection(area: Element | null) {
     ?.dispatchEvent(new window.MouseEvent('mouseout', {bubbles: true}));
 }
 
-/** How a chart's readout is shown at a horizontal position, and put away. */
 type Inspection = {
   show: (area: HTMLDivElement | null, x: number) => void;
   hide: (area: HTMLDivElement | null) => void;
@@ -43,7 +38,6 @@ type Inspection = {
 
 const RECHARTS: Inspection = {show: inspectChartAt, hide: endChartInspection};
 
-/** Touch inspects only while held; a tap remains the chart's normal click action. */
 export function useChartTouch(inspection = RECHARTS) {
   const latest = useRef(inspection);
   useLayoutEffect(() => {
@@ -56,9 +50,7 @@ export function useChartTouch(inspection = RECHARTS) {
   const [touch, setTouch] = useState(false);
   const [inspecting, setInspecting] = useState(false);
 
-  // Recharts handles mouse/touch-move, but not pointer events or stationary touch-down.
-  // Bridge inspection coordinates through its normal mouse event path, including a hold; a finger on the axis
-  // labels inspects the month above it.
+  // Recharts: handles mouse/touch-move, but not pointer events or stationary touch-down.
   const point = (x: number) => latest.current.show(ref.current, x);
   const leave = () => latest.current.hide(ref.current);
 
@@ -139,7 +131,6 @@ export function useChartTouch(inspection = RECHARTS) {
     const current = gesture.current;
     if (current?.id !== event.pointerId) return;
     if (current.inspecting || event.type !== 'pointerup') return finish();
-    // A tap's click follows and reads the bar under the finger; the pointer leaves after it.
     clearTimeout(current.timer);
     gesture.current = null;
     tapped.current = true;
@@ -157,7 +148,6 @@ export function useChartTouch(inspection = RECHARTS) {
       onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => {
         if (event.target === event.currentTarget) end(event);
       },
-      // The pointer bridge owns inspection, not Recharts' native touch-move path.
       onTouchMoveCapture: (event: TouchEvent<HTMLDivElement>) => event.stopPropagation(),
       onKeyDownCapture: () => setTouch(false),
       onContextMenu: (event: MouseEvent<HTMLDivElement>) => {
@@ -178,10 +168,6 @@ export function useChartTouch(inspection = RECHARTS) {
   };
 }
 
-/**
- * Lets a chart's pinned point go on Escape or a click outside `area`. On a click, not a press: the tap that pinned it is
- * a click too, and an action for the pin outside the chart must stay to be clicked.
- */
 export function usePinRelease(
   pinned: boolean,
   area: RefObject<HTMLElement | null>,

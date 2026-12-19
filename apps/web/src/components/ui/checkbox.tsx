@@ -12,10 +12,6 @@ function Tick({mixed}: {mixed: boolean}) {
   return <Icon className='size-3' strokeWidth={3} />;
 }
 
-/**
- * A round box for a choice among several: a tick when checked, a dash when `checked` is `'indeterminate'` (some of
- * its group). A list where one option can be chosen shows a bare tick instead, so the circle never reads as a radio.
- */
 const Checkbox = React.forwardRef<
   React.ElementRef<typeof CheckboxPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof CheckboxPrimitive.Root>
@@ -36,10 +32,6 @@ const Checkbox = React.forwardRef<
 ));
 Checkbox.displayName = CheckboxPrimitive.Root.displayName;
 
-/**
- * The checkbox's box drawn inside an option that is itself the control (a row of a searchable list), so it takes no
- * press or focus of its own. It is faint until its option is chosen.
- */
 function CheckboxMark({
   checked,
   className,

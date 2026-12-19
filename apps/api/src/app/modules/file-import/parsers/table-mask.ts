@@ -3,7 +3,6 @@ import {ISO_CURRENCY_CODES} from './currency-codes';
 
 export type FoundTableParts = {
 	header: readonly string[] | null;
-	/** Whether the header names a date over a date column, so it is a bank's header and not a holder's details. */
 	headerAsWritten: boolean;
 	linesAbove: readonly {line: number; cells: readonly string[]}[];
 	rows: readonly (readonly string[])[];
@@ -17,7 +16,6 @@ export type MaskedTable = {
 	rows: string[][];
 	linesBelow: string[][];
 	columnShapes: string[];
-	/** Per column, what the whole column shows that three sampled rows can hide; shapes only, no content. */
 	columns: ColumnHint[];
 };
 
@@ -34,20 +32,6 @@ const MAX_LINES_BELOW = 3;
 export const MAX_COLUMN_SHAPES = 6;
 const MIN_SAME_VALUE_ROWS = 3;
 
-/**
- * Everything the column mapper may learn about a file, decided in this one place.
- *
- * - Every letter becomes `a` or `A` (case kept) and every numeric character `9`; the combining marks after them are
- *   dropped; punctuation, spaces and length are kept, and each cell is cut at 60 characters.
- * - Sent as written: the header's cells without a numeral of any kind (cut at 80 characters, at most 200 of them),
- *   when the header names a date over a date column (`headerAsWritten`; else it is masked like the rows); a cell
- *   that is an ISO 4217 currency code; and a row cell that is one of the `PLAIN_WORDS` a direction or status column
- *   holds (`Af`/`Bij`, `Debit`/`Credit`, `Gebucht`/`Vorgemerkt`). Nothing else of a row is, however short or often
- *   repeated: in a short export, a name written twice looks like a direction column.
- * - Only the first, middle and last rows, the 10 lines just above the table and the 3 just below it.
- * - Per column, over the whole table: up to 6 distinct values masked without exceptions, most frequent first (the
- *   empty one kept when the column has empty cells), and whether every non-empty cell holds the same value.
- */
 export function maskTable(table: FoundTableParts): MaskedTable {
 	const {rows, columnCount} = table;
 	const cellOf = (row: readonly string[], column: number) => (row[column] ?? '').trim();
@@ -61,7 +45,6 @@ export function maskTable(table: FoundTableParts): MaskedTable {
 			table.header &&
 			table.header
 				.slice(0, MAX_HEADER_CELLS)
-				// A heading never needs a numeral; a cell with one (an account number in a title line) is masked.
 				.map((value) =>
 					/\p{N}/u.test(value) || !table.headerAsWritten
 						? maskText(value)
@@ -81,7 +64,6 @@ export function maskTable(table: FoundTableParts): MaskedTable {
 }
 
 function columnHint(values: readonly string[]): ColumnHint {
-	// A Map keeps insertion order, so equally frequent shapes stay in the order they first appear.
 	const counts = new Map<string, number>();
 	for (const value of values) {
 		const shape = maskText(value);
@@ -99,10 +81,6 @@ function maskCell(value: string): string {
 	return ISO_CURRENCY_CODES.has(value) ? value : maskText(value);
 }
 
-/**
- * Every numeric character becomes `9` (not only decimal digits: ², ½, Ⅻ) and every letter `a` or `A`; the combining
- * marks after a masked character are dropped, so an accent written as a mark masks like one written in its letter.
- */
 function maskText(text: string): string {
 	let masked = false;
 	return [...text]
@@ -117,11 +95,6 @@ function maskText(text: string): string {
 		.join('');
 }
 
-/**
- * The words a direction column (money out or in) or a status column (booked or pending) writes, compared
- * case-folded. They name no one, so a row cell holding one is sent as written: the mapper needs a direction
- * column's exact values, and a status column's to tell pending rows apart.
- */
 export const PLAIN_WORDS: ReadonlySet<string> = new Set([
 	...['+', '-', 'd', 'c', 'dr', 'cr', 'db', 'dbit', 'crdt', 'debit', 'credit', 'in', 'out'],
 	...['af', 'bij', 'debet', 'uit', 's', 'h', 'soll', 'haben', 'eingang', 'ausgang', 'débit', 'crédit'],

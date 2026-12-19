@@ -40,7 +40,6 @@ export function App() {
   useEffect(() => {
     if (isShowingSavedSession) markSavedSessionShown();
   }, [isShowingSavedSession]);
-  // A session the account check finds, such as one another tab signed in, ends like any other.
   useEffect(() => {
     if (isAuthenticated) markSignedIn();
   }, [isAuthenticated]);
@@ -93,7 +92,7 @@ export function App() {
 function LoadingScreen() {
   return (
     <div className='flex h-screen w-screen items-center justify-center bg-background'>
-      {/* Motion starts a fade at opacity 0.001, which browsers count as the first paint; CSS starts it at 0. */}
+      {/* Motion: starts a fade at opacity 0.001, which Chrome counts as the first paint. */}
       <div className='animate-loading-logo motion-reduce:[animation-duration:0s]'>
         <Logo split className='h-20 w-20 text-primary' />
       </div>

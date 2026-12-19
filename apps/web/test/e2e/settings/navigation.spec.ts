@@ -7,7 +7,7 @@ import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/a
 import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
 import {settingsDialog} from '../../utils/settings';
 
-// The service worker would serve route code from its cache, past the delay below.
+// Playwright: page.route misses requests a service worker answers.
 test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
 
 test.beforeEach(async ({page}) => {
@@ -97,7 +97,6 @@ async function expectGroups(nav: Locator) {
   expect(await effectiveOpacity(nav.getByText('Billing', {exact: true}))).toBeLessThan(1);
 }
 
-/** How far below the header a section's first line of text sits. */
 const firstLineTop = (dialog: Locator) =>
   dialog.locator('header').evaluate((header) => {
     const walker = document.createTreeWalker(header.parentElement!, NodeFilter.SHOW_TEXT);
@@ -139,7 +138,6 @@ test.describe('Settings navigation', () => {
 
     await gear.click();
     const dialog = settingsDialog(page);
-    // Over a page already shown, Settings zooms in.
     expect(await enterAnimation(dialog)).not.toBe('none');
     await animationsSettled(dialog);
     await expect(page).toHaveURL(/\/settings\/profile$/);
@@ -147,19 +145,16 @@ test.describe('Settings navigation', () => {
     await expect(dialog.getByRole('heading', {level: 2, name: 'Profile'})).toBeVisible();
     await expect(gear).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('app-nav').locator('a[aria-current="page"]')).toHaveCount(0);
-    // The page stays underneath, where it was left.
     await expect(page.locator('h1', {hasText: 'Help'})).toBeAttached();
     expect(await scrollTop()).toBe(600);
 
     const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
     await expect(nav.getByRole('link')).toHaveText(SECTIONS.map((section) => section.label));
     await expectGroups(nav);
-    // Log out sits at the foot of the section column.
     const logOutBox = await boxOf(nav.getByRole('button', {name: 'Log out'}));
     const dialogBox = await boxOf(dialog);
     expect(dialogBox.y + dialogBox.height - (logOutBox.y + logOutBox.height)).toBeLessThan(24);
 
-    // Every section's first line sits at one height, so switching sections moves nothing.
     const firstLines: number[] = [];
     for (const section of [...SECTIONS].reverse()) {
       await nav.getByRole('link', {name: section.label, exact: true}).click();
@@ -171,10 +166,8 @@ test.describe('Settings navigation', () => {
       expect(await currentLabels(nav)).toEqual([section.label]);
       firstLines.push(await firstLineTop(dialog));
     }
-    // Text of different sizes centres within half a pixel of each other.
     expect(Math.max(...firstLines) - Math.min(...firstLines)).toBeLessThan(1);
 
-    // Switching sections replaced the address each time, so one Back closes Settings.
     await page.goBack();
     await expectClosedOver(page, /\/help$/, helpHeading);
     expect(await scrollTop()).toBe(600);
@@ -196,14 +189,12 @@ test.describe('Settings navigation', () => {
     await expectClosedOver(page, /\/help$/, helpHeading);
     expect(await scrollTop()).toBe(600);
 
-    // A link to a section from a page of the app opens it over that page.
     await page.getByRole('link', {name: 'Open Security'}).first().click();
     await expect(page).toHaveURL(/\/settings\/security$/);
     await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
     await page.keyboard.press('Escape');
     await expectClosedOver(page, /\/help$/, helpHeading);
 
-    // Closing took Settings out of the history, so Back leaves Help.
     await page.goBack();
     await expect(page).toHaveURL(/\/privacy$/);
   });
@@ -226,7 +217,6 @@ test.describe('Settings navigation', () => {
     await page.goto('/settings/security');
     const dialog = settingsDialog(page);
     await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
-    // Loaded as the page, Settings is there at once.
     expect(await enterAnimation(dialog)).toBe('none');
     await expect(page.getByTestId('change-password-button')).toBeVisible();
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
@@ -262,7 +252,6 @@ test.describe('Settings navigation', () => {
     const dialog = settingsDialog(page);
     await animationsSettled(dialog);
     expect(await boxOf(dialog)).toEqual({x: 0, y: 0, width: 390, height: 844});
-    // Titled like any page, with the list's icons and group names level with that title.
     const title = dialog.getByRole('heading', {name: 'Settings', level: 1});
     await expect(title).toHaveCSS('font-size', '22px');
     const titleText = title.evaluate((element) => {
@@ -311,7 +300,7 @@ test.describe('Settings navigation', () => {
     const dialog = settingsDialog(page);
     await expect(page.getByTestId('edit-name-button')).toBeVisible();
     await animationsSettled(dialog);
-    // Settings hides the page from the accessibility tree, so the page's heading is found by tag.
+    // Radix: an open dialog hides the page from the accessibility tree.
     await expect(page.locator('main h1')).toHaveCount(0);
 
     await dialog.getByRole('button', {name: 'Close Settings'}).click();

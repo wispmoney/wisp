@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankTransactionRecurring} from '@wisp/contracts';
+import type {BankTransactionRecurring, RecurringExpectedPayments} from '@wisp/contracts';
 import {Job} from 'bullmq';
 import {randomUUID} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
@@ -9,6 +9,7 @@ import {ArrayContains, DataSource, In, type QueryDeepPartialEntity, Repository, 
 import {RECOMPUTE_OWN_TRANSFERS_JOB} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
+import {RECURRING_EXPECTED_RANGE} from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
@@ -45,7 +46,6 @@ import {MAILPIT_API_URL} from '../../utils/email-utils';
 const AS_OF = '2026-10-17';
 const MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
 
-// These fixtures are bills unless a test explicitly supplies ordinary retail or another payment purpose.
 const bookedRow: typeof fixtureBookedRow = (date, amount, overrides = {}) =>
 	fixtureBookedRow(date, amount, {category: 'SERVICES', ...overrides});
 
@@ -68,7 +68,6 @@ type SeriesBody = {
 	merchantLogoUrl: string | null;
 };
 
-/** A structured SEPA debit text naming `name` as the payee, the evidence that links a renamed payee. */
 function sepaNaming(name: string) {
 	return `SEPA Incasso Naam: ${name} IBAN: NL91ABNA0417164300`;
 }
@@ -135,15 +134,12 @@ describe('RecurringSeries', () => {
 
 		await fixtures.createTransactions(ownerBankAccount, [
 			...monthly('03', '-29.99', 'Example Gym', {category: 'HEALTH'}),
-			// Price step on the last payment.
 			...monthly('08', '-10.00', 'Example Streaming').slice(0, 5),
 			bookedRow('2026-10-08', '-11.50', {
 				counterpartyName: 'Example Streaming',
 				description: 'Example Streaming',
 			}),
-			// Late: the October payment was due on the 14th and has not arrived.
 			...monthly('14', '-45.00', 'Example Phone').slice(0, 5),
-			// Ended in June.
 			...monthly('02', '-15.00', 'Example Magazine').slice(0, 2),
 			bookedRow('2026-04-02', '-15.00', {counterpartyName: 'Example Magazine', description: 'Example Magazine'}),
 			...['2024-09-12', '2025-09-12', '2026-09-14'].map((date) =>
@@ -153,11 +149,9 @@ describe('RecurringSeries', () => {
 					category: 'INSURANCE',
 				}),
 			),
-			// Irregular purchases at one shop.
 			...['2026-06-02', '2026-06-20', '2026-07-30', '2026-08-04', '2026-09-27', '2026-10-01'].map((date) =>
 				bookedRow(date, '-15.00', {counterpartyName: 'Example Shop', description: 'Example Shop'}),
 			),
-			// Monthly own transfers, currency exchanges, refunds and pending rows are never recurring payments.
 			...monthly('10', '-200.00', 'Example Savings', {ownTransferEvidence: 'IBAN', category: 'TRANSFER_OUT'}),
 			...monthly('11', '-50.00', 'Example Exchange', {
 				category: null,
@@ -167,11 +161,8 @@ describe('RecurringSeries', () => {
 			...monthly('12', '5.00', 'Example Refunder', {category: 'REFUND'}),
 			...monthly('13', '-7.00', 'Example Pending', {transactionStatus: 'PDNG'}),
 			...monthly('25', '2500.00', 'Example Employer', {category: 'INCOME'}),
-			// A bank that marks settled payments COMPLETED, then switches format: the person's name moves from the
-			// description to the counterparty, with accents but the full name retained.
 			...MONTHS.slice(0, 4).map((month, index) =>
 				bookedRow(`${month}-27`, '-650.00', {
-					// A row without any status counts as settled too.
 					transactionStatus: index === 0 ? null : 'COMPLETED',
 					counterpartyName: null,
 					description: 'Transfer to ALEX-SAM EXAMPLE',
@@ -198,7 +189,6 @@ describe('RecurringSeries', () => {
 		const bank = await fixtures.createBankAccount(connection);
 		const newBank = await fixtures.createBankAccount(connection);
 		try {
-			// The bank first names the payee only in a transfer description, later as the counterparty.
 			const rows = await fixtures.createTransactions(
 				bank,
 				MONTHS.map((month, index) =>
@@ -211,7 +201,6 @@ describe('RecurringSeries', () => {
 					}),
 				),
 			);
-			// One plan moves to another bank account under the same name; a second plan stays on the first account.
 			const moved = await Promise.all(
 				MONTHS.map((month, index) =>
 					fixtures.createTransaction(
@@ -269,7 +258,6 @@ describe('RecurringSeries', () => {
 				),
 			);
 			expect(streamDrills).toEqual([parallel, moved].map((part) => part.map(({id}) => id).sort()));
-			// A transaction belongs to its exact stream, not every plan with the same payee name.
 			for (const part of [parallel, moved]) {
 				const entry = byName(series, 'Example Stream')[
 					streamDrills.findIndex((ids) => ids.includes(part[0].id))
@@ -318,7 +306,6 @@ describe('RecurringSeries', () => {
 				.get('/bank-transactions/totals')
 				.query({filter: {recurringSeriesKey: academy.key}})
 				.expect(404);
-			// Every detected series counts without the owner doing anything.
 			expect((await read()).monthlyTotal).toBe('122.00');
 			expect(await fixtures.transactions.find({where: {id: In(ids)}, order: {id: 'ASC'}})).toEqual(snapshot);
 			expect(byName((await list(ownerAgent)).series, 'Example Academy')).toEqual([]);
@@ -336,7 +323,6 @@ describe('RecurringSeries', () => {
 				MONTHS.map((month, index) =>
 					bookedRow(`${month}-03`, index < 3 ? '-40.00' : '-68.00', {
 						counterpartyName: index < 3 ? oldName : currentName,
-						// The bank's structured record already names the current entity on the older payments.
 						description: sepaNaming(currentName),
 						category: 'INSURANCE',
 					}),
@@ -419,7 +405,6 @@ describe('RecurringSeries', () => {
 					status: 'ACTIVE',
 				});
 				keys.push(baseline.key);
-				// Older payments from the same payee arrive later, under a historical name.
 				const previous = await fixtures.createTransactions(
 					oldBank,
 					Array.from({length: oldCount}, (_, index) =>
@@ -450,7 +435,6 @@ describe('RecurringSeries', () => {
 						}),
 					]);
 					keys.push(linked[0].key);
-					// The older history joins the series without adding to the total.
 					expect(result.monthlyTotal).toBe(before.monthlyTotal);
 					const drill = await ownerAgent
 						.get('/bank-transactions')
@@ -484,7 +468,6 @@ describe('RecurringSeries', () => {
 				expect(continued.series.filter(({key}) => key === linkedKey)).toEqual([
 					expect.objectContaining({
 						amountKind: 'VARIABLE',
-						// The median of the latest six payments; the month the 50.00 was paid in costs 50.00.
 						typicalAmount: usual,
 						monthlyEquivalent: '50.00',
 						transactionCount: ids.length,
@@ -517,7 +500,6 @@ describe('RecurringSeries', () => {
 					}),
 				).toEqual(snapshot);
 				const continuedSnapshot = await fixtures.transactions.find({where: {id: In(ids)}, order: {id: 'ASC'}});
-				// Totals are compared on one date: other series may end between dates.
 				asOf = continuedDue;
 				const shownTotal = (await read()).monthlyTotal;
 				asOf = due;
@@ -541,7 +523,6 @@ describe('RecurringSeries', () => {
 						hidden: true,
 					}),
 				]);
-				// Next month it would have cost its usual amount.
 				expect(parseCents(after.monthlyTotal) - parseCents(shownTotal)).toBe(-parseCents(usual));
 				const drill = await ownerAgent
 					.get('/bank-transactions')
@@ -605,7 +586,6 @@ describe('RecurringSeries', () => {
 			...monthly('09', '-16.00', 'Example Ordinary Shop', {category: 'SHOPPING'}),
 		]);
 		const before = await list(ownerAgent);
-		// A dense purchase history can contain an accidental quarterly subset even with one category throughout.
 		const venue = await fixtures.createTransactions(
 			ownerBankAccount,
 			[
@@ -786,7 +766,6 @@ describe('RecurringSeries', () => {
 			expect(merged).toEqual([
 				expect.objectContaining({transactionCount: 6, monthlyEquivalent: '48.00', hidden}),
 			]);
-			// The series already counted before; only hiding takes it out.
 			expect(parseCents(result.monthlyTotal) - parseCents(totalBefore)).toBe(hidden ? -4800n : 0n);
 			const drill = await ownerAgent
 				.get('/bank-transactions')
@@ -1108,7 +1087,6 @@ describe('RecurringSeries', () => {
 					category: 'HEALTH',
 					merchantLogoUrl: null,
 				}),
-				// The same shop in another currency is its own series, costed in the base currency.
 				expect.objectContaining({currency: 'GBP', typicalAmount: '29.99', monthlyEquivalent: '34.50'}),
 			]),
 		);
@@ -1162,20 +1140,16 @@ describe('RecurringSeries', () => {
 					amountRange: {low: '48.00', high: '160.00'},
 					recentPayments: rows.map(({bookingDate}, index) => ({date: bookingDate, amount: amounts[index]})),
 					priceHistory: null,
-					// This month's bill is in, so the month costs what was paid.
 					monthlyEquivalent: '160.00',
 					flags: ['HIGHER_THAN_USUAL'],
 				}),
 			]);
 			expect(paid.monthlyTotal).toBe('160.00');
-			// October's bill is paid; the next one is due in November.
 			expect(paid.thisMonth).toEqual({month: '2026-10', paid: '160.00', remaining: '0.00'});
-			// Next month the usual amount is expected again, and is still due until it arrives.
 			const next = await read('2026-11-02');
 			expect(next.series).toEqual([expect.objectContaining({monthlyEquivalent: '78.50'})]);
 			expect(next.monthlyTotal).toBe('78.50');
 			expect(next.thisMonth).toEqual({month: '2026-11', paid: '0.00', remaining: '78.50'});
-			// A late bill is still due in the month it was expected.
 			const late = await read('2026-11-08');
 			expect(late.series).toEqual([expect.objectContaining({flags: expect.arrayContaining(['LATE'])})]);
 			expect(late.thisMonth).toEqual({month: '2026-11', paid: '0.00', remaining: '78.50'});
@@ -1186,7 +1160,6 @@ describe('RecurringSeries', () => {
 				upcoming: [expect.objectContaining({typicalAmount: '78.50', amountKind: 'VARIABLE'})],
 				flagged: [expect.objectContaining({name: 'Example Energy', flags: ['HIGHER_THAN_USUAL']})],
 			});
-			// A hidden bill is not flagged.
 			await hide(fresh.agent, paid.series[0].key).expect(204);
 			expect(await summary()).toMatchObject({upcoming: [], flagged: []});
 		} finally {
@@ -1198,8 +1171,6 @@ describe('RecurringSeries', () => {
 		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const {connection, bankAccount: bank} = fresh;
 		try {
-			// 24 weekly payments, more than a page of the series' payments, at three prices. A one-off double charge and a
-			// few cents of exchange-rate drift stay inside their price's run.
 			const prices = [
 				...Array<string>(4).fill('4.99'),
 				'9.98',
@@ -1243,14 +1214,12 @@ describe('RecurringSeries', () => {
 		const {connection, bankAccount: bank} = fresh;
 		try {
 			await fixtures.createTransactions(bank, [
-				// October's payment is late; November's is due too.
 				...MONTHS.slice(0, 5).map((month) =>
 					bookedRow(`${month}-28`, '-30.00', {
 						counterpartyName: 'Example Water',
 						description: 'Example Water',
 					}),
 				),
-				// Paid on 1 November; its first payment has no base-currency amount yet.
 				...['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'].map((month, index) =>
 					bookedRow(`${month}-01`, '-20.00', {
 						counterpartyName: 'Example Club',
@@ -1258,14 +1227,12 @@ describe('RecurringSeries', () => {
 						...(index === 0 ? {amountInBaseCurrency: null} : {}),
 					}),
 				),
-				// Paid in October, coming up on 20 November.
 				...MONTHS.slice(1).map((month) =>
 					bookedRow(`${month}-20`, '-40.00', {
 						counterpartyName: 'Example Internet',
 						description: 'Example Internet',
 					}),
 				),
-				// Due on the 1st; November's rent was paid a few days early, on 29 October.
 				...[...MONTHS.slice(1).map((month) => `${month}-01`), '2026-10-29'].map((date) =>
 					bookedRow(date, '-50.00', {counterpartyName: 'Example Rentals', description: 'Example Rentals'}),
 				),
@@ -1284,8 +1251,6 @@ describe('RecurringSeries', () => {
 			expect(byName(expenses.series, 'Example Club')).toEqual([
 				expect.objectContaining({status: 'ACTIVE', monthlyEquivalent: null}),
 			]);
-			// The club's converted November payment counts as paid; its usual amount is unknown, so nothing is
-			// counted as still due for it. Both of the water bill's payments are still due, the late one first.
 			expect(byName(expenses.series, 'Example Water')[0].thisMonth).toEqual({
 				paid: [],
 				due: [
@@ -1301,7 +1266,6 @@ describe('RecurringSeries', () => {
 				paid: [],
 				due: [{date: '2026-11-20', amount: '40.00', late: false}],
 			});
-			// A payment a few days early counts in the month it was due, and not in the month it was made.
 			expect(byName(expenses.series, 'Example Rentals')[0].thisMonth).toEqual({
 				paid: [{date: '2026-10-29', amount: '50.00'}],
 				due: [],
@@ -1312,7 +1276,6 @@ describe('RecurringSeries', () => {
 			});
 			expect(expenses.thisMonth).toEqual({month: '2026-11', paid: '70.00', remaining: '100.00'});
 
-			// Next month expects each series again, the rent paid early for November included.
 			const nextMonth = (name: string) => byName(expenses.series, name)[0].nextMonth;
 			expect(nextMonth('Example Water')).toEqual({
 				paid: [],
@@ -1332,7 +1295,6 @@ describe('RecurringSeries', () => {
 			});
 			expect(expenses.nextMonth).toEqual({month: '2026-12', remaining: '120.00'});
 
-			// A hidden series is left out of the month, as it is of the totals.
 			await hide(fresh.agent, byName(expenses.series, 'Example Internet')[0].key).expect(204);
 			const afterHide = await read();
 			expect(byName(afterHide.series, 'Example Internet')).toEqual([
@@ -1344,7 +1306,6 @@ describe('RecurringSeries', () => {
 			await fixtures.connections.delete(connection.id);
 		}
 
-		// Across a year end: weekly, monthly and quarterly bills due in January, and none for a quarter due later.
 		const yearEnd = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		try {
 			const thursdays = Array.from({length: 12}, (_, week) => {
@@ -1403,6 +1364,117 @@ describe('RecurringSeries', () => {
 		} finally {
 			await fixtures.connections.delete(yearEnd.connection.id);
 		}
+	});
+
+	it('expects each counted series’ payments between two dates once, across three calendar months', async () => {
+		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const named = (name: string) => ({counterpartyName: name, description: name});
+		const months = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01'];
+		try {
+			await fixtures.createTransactions(fresh.bankAccount, [
+				...['2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31'].map((date) =>
+					bookedRow(date, '-40.00', named('Example Power')),
+				),
+				...Array.from({length: 10}, (_, week) =>
+					bookedRow(
+						new Date(Date.UTC(2026, 10, 26 + week * 7)).toISOString().slice(0, 10),
+						'-10.00',
+						named('Example Lessons'),
+					),
+				),
+				...[...months.map((month) => `${month}-01`), '2027-01-29'].map((date) =>
+					bookedRow(date, '-500.00', named('Example Rentals')),
+				),
+				...months.slice(0, 5).map((month) => bookedRow(`${month}-28`, '-30.00', named('Example Water'))),
+				...months.map((month) => bookedRow(`${month}-15`, '-20.00', named('Example Internet'))),
+				...months.slice(0, 4).map((month) => bookedRow(`${month}-10`, '-15.00', named('Example Magazine'))),
+				...months.map((month) =>
+					bookedRow(`${month}-25`, '2500.00', {...named('Example Employer'), category: 'INCOME'}),
+				),
+			]);
+			const expected = async (query: object) =>
+				(await fresh.agent.get('/recurring-series/expected').query(query).expect(200))
+					.body as RecurringExpectedPayments;
+			const range = {asOf: '2027-02-01', from: '2027-02-01', to: '2027-04-01'};
+			const {expenses} = await lists(fresh.agent, range.asOf);
+			await hide(fresh.agent, byName(expenses.series, 'Example Internet')[0].key).expect(204);
+
+			const answer = await expected(range);
+
+			const dates = answer.payments.map(({date}) => date);
+			expect(dates).toEqual([...dates].sort());
+			expect(answer.payments.map(({date, amount, series}) => [date, series.name, amount]).sort()).toEqual(
+				[
+					['2027-02-28', 'Example Power', '40.00'],
+					['2027-03-31', 'Example Power', '40.00'],
+					...['02-04', '02-11', '02-18', '02-25', '03-04', '03-11', '03-18', '03-25', '04-01'].map((day) => [
+						`2027-${day}`,
+						'Example Lessons',
+						'10.00',
+					]),
+					['2027-03-01', 'Example Rentals', '500.00'],
+					['2027-04-01', 'Example Rentals', '500.00'],
+					['2027-02-28', 'Example Water', '30.00'],
+					['2027-03-28', 'Example Water', '30.00'],
+					['2027-02-25', 'Example Employer', '2500.00'],
+					['2027-03-25', 'Example Employer', '2500.00'],
+				].sort(),
+			);
+			expect(answer).toMatchObject({
+				...{from: range.from, to: range.to},
+				expenseTotal: '1230.00',
+				incomeTotal: '5000.00',
+				baseCurrency: 'EUR',
+			});
+			expect(answer.payments.find(({series}) => series.name === 'Example Water')?.series).toMatchObject({
+				direction: 'EXPENSE',
+				nextExpectedDate: '2027-01-28',
+				flags: ['LATE'],
+			});
+			expect(answer.payments.find(({series}) => series.name === 'Example Employer')?.series).toMatchObject({
+				direction: 'INCOME',
+			});
+			const year = await expected({...range, to: '2028-02-01'});
+			expect(year.payments.map(({date, series}) => [date, series.name])).toContainEqual([
+				'2028-01-31',
+				'Example Power',
+			]);
+		} finally {
+			await fixtures.connections.delete(fresh.connection.id);
+		}
+	});
+
+	it('expects a payment due after asOf even when it is already booked', async () => {
+		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		try {
+			await fixtures.createTransactions(
+				fresh.bankAccount,
+				['2026-10-15', '2026-11-15', '2026-12-15', '2027-01-15'].map((date) =>
+					bookedRow(date, '-40.00', {counterpartyName: 'Example Power', description: 'Example Power'}),
+				),
+			);
+			const {body} = await fresh.agent
+				.get('/recurring-series/expected')
+				.query({asOf: '2027-01-10', from: '2027-01-10', to: '2027-02-20'})
+				.expect(200);
+			expect((body as RecurringExpectedPayments).payments.map(({date, series}) => [date, series.name])).toEqual([
+				['2027-01-15', 'Example Power'],
+				['2027-02-15', 'Example Power'],
+			]);
+		} finally {
+			await fixtures.connections.delete(fresh.connection.id);
+		}
+	});
+
+	it.each([
+		['an end before the start', {from: '2027-02-01', to: '2027-01-31'}],
+		['more than 366 days', {from: '2027-02-01', to: '2028-02-02'}],
+	])('refuses expected payments for a range with %s', async (_case, range) => {
+		const {body} = await ownerAgent
+			.get('/recurring-series/expected')
+			.query({asOf: '2027-02-01', ...range})
+			.expect(400);
+		expect(body.message).toBe(RECURRING_EXPECTED_RANGE);
 	});
 
 	it('finds rent across a settled status and a change in how the bank names the payee', async () => {
@@ -1599,7 +1671,6 @@ describe('RecurringSeries', () => {
 		expect(variable).toMatchObject({amountKind: 'VARIABLE', transactionCount: 3});
 		await hide(ownerAgent, variable.key).expect(204);
 
-		// The amount settles; the payments stay one stream on one rhythm, so the series stays hidden.
 		await fixtures.createTransaction(ownerBankAccount, bookedRow('2026-09-20', '-20.00', utility));
 		const [fixed] = byName((await list(ownerAgent)).series, 'Example Utility');
 		expect(fixed).toMatchObject({
@@ -1625,7 +1696,6 @@ describe('RecurringSeries', () => {
 		expect(variable).toMatchObject({amountKind: 'VARIABLE'});
 		await hide(ownerAgent, variable.key).expect(204);
 
-		// Two plans billed side by side split it into two fixed series.
 		await fixtures.createTransactions(
 			ownerBankAccount,
 			['2026-08-21', '2026-09-21', '2026-10-16'].flatMap((date) => [
@@ -1653,7 +1723,6 @@ describe('RecurringSeries', () => {
 			...['2026-04-22', '2026-05-22', '2026-06-22'].map((date) => bookedRow(date, '-20.00', internet)),
 		]);
 		const hides: Repository<RecurringSeriesHide> = app.get(getRepositoryToken(RecurringSeriesHide));
-		// Hides from when sequential prices were separate histories.
 		await hides.insert(
 			[0, 3].map((offset) => ({
 				accountId: owner.id,
@@ -1662,7 +1731,6 @@ describe('RecurringSeries', () => {
 			})),
 		);
 
-		// Rising amounts merge both into one variable series.
 		await fixtures.createTransactions(ownerBankAccount, [
 			bookedRow('2026-07-22', '-30.00', internet),
 			bookedRow('2026-08-22', '-40.00', internet),
@@ -1721,7 +1789,6 @@ describe('RecurringSeries', () => {
 		);
 		const [restarted] = byName((await list(ownerAgent)).series, 'Example Club Membership');
 		expect(restarted).toMatchObject({key: stopped.key, status: 'ACTIVE', hidden: false});
-		// The stored hide is untouched; hiding again covers the restart.
 		const hides: Repository<RecurringSeriesHide> = app.get(getRepositoryToken(RecurringSeriesHide));
 		const stored = await hides.findBy({accountId: owner.id, seriesKey: stopped.key});
 		expect(stored).toEqual([expect.objectContaining({transactionIds: expect.any(Array)})]);
@@ -1739,7 +1806,6 @@ describe('RecurringSeries', () => {
 		const [fixed] = byName((await list(ownerAgent)).series, 'Example Historical Supplier');
 		await hide(ownerAgent, fixed.key).expect(204);
 
-		// Older history changes the amount classification, but its late arrival predates the dismissed payments.
 		await fixtures.createTransactions(
 			ownerBankAccount,
 			['2026-05-05', '2026-06-05', '2026-07-11'].map((date) => bookedRow(date, '-10.00', supplier)),
@@ -1766,7 +1832,6 @@ describe('RecurringSeries', () => {
 		expect(byName(series, 'Example Pool')).toEqual([
 			expect.objectContaining({key: stopped.key, status: 'ACTIVE', hidden: false}),
 		]);
-		// The stopped series added nothing before; the restart adds its monthly cost.
 		expect(Number(monthlyTotal) - totalBeforeRestart).toBeCloseTo(21, 2);
 	});
 
@@ -1791,7 +1856,6 @@ describe('RecurringSeries', () => {
 				order: {id: 'ASC'},
 			});
 			const hides: Repository<RecurringSeriesHide> = app.get(getRepositoryToken(RecurringSeriesHide));
-			// Hides saved when the two prices were separate series.
 			await hides.insert(
 				(bothHidden ? [0, 3] : [0]).map((offset) => ({
 					accountId: owner.id,
@@ -1888,7 +1952,6 @@ describe('RecurringSeries', () => {
 		} | null;
 		type LinkSeries = SeriesBody & {continuation: Continuation; firstDate: string; lastDate: string};
 
-		/** A plan paid under a company name, then from another account under its branch name. */
 		async function renamedPlan(newerAmount = '-25.00') {
 			const fresh = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 			const freshOwner = (await app.get(AccountService).findByEmail(fresh.credentials.email))!;
@@ -1968,14 +2031,12 @@ describe('RecurringSeries', () => {
 				}
 				await link(joined.key, true).expect(404);
 
-				// Unlinking shows both histories apart; only the newer one still counts.
 				await link(joined.key, false).expect(204);
 				const unlinked = await read();
 				const [previous] = byName(unlinked.series, 'Example Motion Ltd');
 				const [current] = byName(unlinked.series, 'Example Motion Exampletown');
 				expect(unlinked.series).toHaveLength(2);
 				expect(previous).toMatchObject({status: 'ENDED', transactionCount: 3, continuation: null});
-				// The newer history keeps the pair, so it can be linked again after the undo toast is gone.
 				expect(current).toMatchObject({
 					status: 'ACTIVE',
 					transactionCount: 4,
@@ -2012,14 +2073,12 @@ describe('RecurringSeries', () => {
 				]);
 				await link(current.key, false).expect(404);
 
-				// Undo from the joined key the web still holds links them again.
 				await link(joined.key, true).expect(204);
 				expect((await read()).series).toEqual([
 					expect.objectContaining({key: joined.key, transactionCount: 7}),
 				]);
 				await link(joined.key, false).expect(204);
 
-				// Either history links them again; the web sends the newer one's key.
 				for (const key of [current.key, previous.key]) {
 					await link(key, true).expect(204);
 					expect((await read()).series).toEqual([
@@ -2147,7 +2206,6 @@ describe('RecurringSeries', () => {
 				});
 				for (const extra of extras) expect(await recurring(fresh.agent, extra.id, asOf)).toBeNull();
 				expect(await drill(joined.key)).toEqual([...billIds].sort());
-				// Changing only retained recipient evidence invalidates the stored result and blocks the join.
 				const inputVersion = (await snapshots.findOneByOrFail({accountId: freshOwner.id})).inputVersion;
 				await fixtures.transactions.update(
 					{id: In(older.map(({id}) => id))},
@@ -2206,7 +2264,6 @@ describe('RecurringSeries', () => {
 						newerTransactionIds: newer.map(({id}) => id),
 					}),
 				]);
-				// An answer is retained but cannot force a union after conflicting slot evidence arrives.
 				const conflict = await fixtures.createTransaction(
 					bank,
 					bookedRow(newer[0].bookingDate!, '-480.00', {
@@ -2318,7 +2375,6 @@ describe('RecurringSeries', () => {
 				const statuses = (await Promise.all([link(joined.key, false), link(joined.key, false)])).map(
 					({status}) => status,
 				);
-				// The later request either finds the pair already unlinked or loses the race to it.
 				expect(statuses.sort((a, b) => a - b)).toEqual([204, statuses.includes(409) ? 409 : 404]);
 				const unlinks: Repository<RecurringContinuationUnlink> = app.get(
 					getRepositoryToken(RecurringContinuationUnlink),
@@ -2333,8 +2389,6 @@ describe('RecurringSeries', () => {
 			const {connection, first, read, link} = await renamedPlan();
 			try {
 				const [joined] = byName((await read()).series, 'Example Motion Exampletown');
-				// Older payments from a reconnected bank appear under the shortest form of the name, which either later
-				// name could continue.
 				await fixtures.createTransactions(
 					first,
 					['2025-08-10', '2025-09-10', '2025-10-10'].map((date) =>
@@ -2407,7 +2461,6 @@ describe('RecurringSeries', () => {
 				this.getQuery().includes('bank_history_changes')
 			) {
 				armed = false;
-				// A separate connection commits a payment after the version's database read.
 				concurrentPayment = await fixtures.createTransaction(
 					bank,
 					bookedRow('2026-08-12', '-40.00', {
@@ -2492,7 +2545,6 @@ describe('RecurringSeries', () => {
 
 	it('keeps stored detections across restarts and detects again when the detection rules change', async () => {
 		const snapshots: Repository<RecurringSnapshot> = app.get(getRepositoryToken(RecurringSnapshot));
-		// A restarted app is a new service on the same database, with nothing kept in memory.
 		const restarted = new RecurringSeriesService(
 			app.get(getRepositoryToken(BankTransaction)),
 			app.get(getRepositoryToken(RecurringSeriesHide)),
@@ -2527,7 +2579,6 @@ describe('RecurringSeries', () => {
 			expect(await readRestarted()).toEqual(await lists(ownerAgent));
 			expect(detect).not.toHaveBeenCalled();
 
-			// A detection stored under other rules is not reused.
 			await snapshots.update({accountId: owner.id}, {rulesVersion: 'older-rules'});
 			expect(await list(ownerAgent)).toEqual(before);
 			expect(detect).toHaveBeenCalledTimes(1);
@@ -2562,7 +2613,6 @@ describe('RecurringSeries', () => {
 					const position = ++versionReads;
 					if (position === 3) allRead();
 					if (position <= 3) {
-						// All three database snapshots precede the write; followers resume after the leader responds.
 						await snapshotsStarted;
 						if (position > 1) await leaderFinished;
 					}
@@ -2575,7 +2625,6 @@ describe('RecurringSeries', () => {
 				await Promise.race(pending);
 				expect(detect).toHaveBeenCalledTimes(1);
 				if (inputs === 'changed') {
-					// A newer input version can finish while readers of the previous version are paused.
 					await fixtures.transactions.update(
 						{id: In(extra.map(({id}) => id))},
 						{displayDescription: 'Example Updated Bill'},
@@ -2619,7 +2668,6 @@ describe('RecurringSeries', () => {
 			expect(await list(ownerAgent, 'INCOME')).toEqual(expect.objectContaining({series: expect.any(Array)}));
 			expect(detect).not.toHaveBeenCalled();
 
-			// Hiding is the owner's answer, not a change in payments: no new detection.
 			const [gym] = byName(before.series, 'Example Gym');
 			dating.mockClear();
 			await hide(ownerAgent, gym.key).expect(204);
@@ -2640,7 +2688,6 @@ describe('RecurringSeries', () => {
 			expect(byName((await list(ownerAgent)).series, 'Example Cache Bill')).toHaveLength(1);
 			expect(detect).toHaveBeenCalled();
 
-			// So is a category change that skips the row's update timestamp.
 			detect.mockClear();
 			await fixtures.transactions
 				.createQueryBuilder()
@@ -2652,7 +2699,6 @@ describe('RecurringSeries', () => {
 			expect(detect).toHaveBeenCalled();
 			await fixtures.transactions.delete(extra.map(({id}) => id));
 
-			// Moving text between fields is a change too.
 			const annual = await fixtures.createTransactions(
 				ownerBankAccount,
 				['2025-09-21', '2026-09-21'].map((date) =>
@@ -2677,7 +2723,6 @@ describe('RecurringSeries', () => {
 			expect(byName((await list(ownerAgent)).series, 'Example Cache Annual')).toEqual([]);
 			await fixtures.transactions.delete(annual.map(({id}) => id));
 
-			// Every field detection reads starts a new detection when it changes, written any way; bookkeeping does not.
 			const probeConnection = await fixtures.createConnection(owner);
 			const probeAccount = await fixtures.createBankAccount(probeConnection);
 			const [probe, other] = await fixtures.createTransactions(
@@ -2709,7 +2754,6 @@ describe('RecurringSeries', () => {
 				await list(ownerAgent);
 				expect([input, detect.mock.calls.length]).toEqual([input, 1]);
 			}
-			// The sync's write path: an upsert that updates an existing row.
 			await list(ownerAgent);
 			detect.mockClear();
 			await fixtures.transactions
@@ -2731,7 +2775,6 @@ describe('RecurringSeries', () => {
 			});
 			await list(ownerAgent);
 			expect(detect).not.toHaveBeenCalled();
-			// Rows that leave with their bank connection change it too.
 			expect(byName((await list(ownerAgent)).series, 'Example Probe Bill')).toHaveLength(1);
 			await fixtures.connections.delete(probeConnection.id);
 			expect(byName((await list(ownerAgent)).series, 'Example Probe Bill')).toEqual([]);
@@ -2790,7 +2833,6 @@ describe('RecurringSeries', () => {
 					expect(detect).toHaveBeenCalledTimes(1);
 				}
 			}
-			// Each write leaves a change note; a read folds many into one note of the same weight.
 			const notes = async () =>
 				(
 					await dataSource.query(
@@ -2807,7 +2849,6 @@ describe('RecurringSeries', () => {
 			expect(await read()).toEqual(stored);
 			expect(detect).not.toHaveBeenCalled();
 
-			// The daily recompute folds the notes of owners who write but do not read, and the stored detection stays valid.
 			for (const amount of ['-25.02', '-25.03', '-25.00']) await fixtures.transactions.update(ids[1], {amount});
 			const beforeDaily = await read();
 			expect(await notes()).toBe(4);
@@ -2818,7 +2859,6 @@ describe('RecurringSeries', () => {
 			detect.mockClear();
 			expect(await read()).toEqual(beforeDaily);
 			expect(detect).not.toHaveBeenCalled();
-			// A write after the fold is a change.
 			await fixtures.transactions.update(ids[1], {amount: '-25.04'});
 			await read();
 			expect(detect).toHaveBeenCalledTimes(1);
@@ -2855,7 +2895,6 @@ describe('RecurringSeries', () => {
 			incomeUnconvertedCount: income.unconvertedCount,
 			baseCurrency: 'EUR',
 		});
-		// The three soonest of the counted bills and income; late ones are still due.
 		const due = [...expenses.series, ...income.series]
 			.filter(({hidden, status}) => !hidden && status === 'ACTIVE')
 			.sort((a, b) => a.nextExpectedDate.localeCompare(b.nextExpectedDate) || a.key.localeCompare(b.key))
@@ -2880,14 +2919,12 @@ describe('RecurringSeries', () => {
 				.map(({key}) => key),
 		);
 
-		// A hidden series leaves both the total and the upcoming payments.
 		await hide(ownerAgent, due[0].key).expect(204);
 		const hidden = await summary();
 		expect(hidden.upcoming.map(({key}) => key)).not.toContain(due[0].key);
 		expect(parseCents(hidden.expenseMonthlyTotal)).toBeLessThan(parseCents(result.expenseMonthlyTotal));
 		await hide(ownerAgent, due[0].key, false).expect(204);
 
-		// Income not converted yet is left out of the income total only, never counted against the bills.
 		const unconverted = await fixtures.createTransactions(
 			ownerBankAccount,
 			monthly('19', '900.00', 'Example Foreign Payroll', {currency: 'USD', amountInBaseCurrency: null}),

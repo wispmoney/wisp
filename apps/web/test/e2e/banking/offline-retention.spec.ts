@@ -5,7 +5,6 @@ import {API_URL, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 
 const CACHE_KEY = 'wisp-offline-cache';
-/** Pads each transactions page so that a few of them exceed the 2 MiB offline budget. */
 const PAGE_PADDING = 700_000;
 type SavedCache = {timestamp: number; clientState: {queries: {queryKey: unknown[]}[]}};
 
@@ -64,7 +63,6 @@ test.describe('offline retention', () => {
     await search(page, 'Provider', 'Provider purchase');
     await search(page, 'Extra', 'Extra transaction 1');
 
-    // Two inactive 700 kB pages fit the budget; the older ones are no longer saved.
     await expect.poll(() => savedSearches(page)).toEqual(['Extra', 'Provider', 'Salary']);
     expect(await hasSavedAccount(page)).toBe(true);
 
@@ -77,7 +75,6 @@ test.describe('offline retention', () => {
       const previousSave = await savedAt(page);
       await page.goto(`/transactions?search=${text}`);
       await expect(page.getByText(row, {exact: true}).first()).toBeVisible();
-      // The reopened app saves before the next reload.
       await expect.poll(() => savedAt(page)).not.toBe(previousSave);
     }
     expect(await savedSearches(page)).toEqual(['Extra', 'Provider', 'Salary']);
@@ -105,7 +102,6 @@ test.describe('offline retention', () => {
     context,
   }) => {
     test.setTimeout(30000);
-    // Storage that only fits two transaction pages.
     await page.addInitScript((key) => {
       const setItem = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!.value as (
         this: Storage,

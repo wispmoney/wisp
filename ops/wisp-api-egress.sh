@@ -1,14 +1,7 @@
 #!/usr/bin/env bash
-# Installed as /usr/local/sbin/wisp-api-egress by `sudo ops/install.sh production`; loaded by wisp-api-egress.service.
-#
-# The production API runs as uid 10001 on the root Docker daemon (ops/README.md, Container privileges).
-# 1. Host-side: if code ever escapes as uid 10001, it may use DNS and the internet, and nothing on
-#    loopback (other local services and databases), the LAN, link-local or the tailnet.
-#    Only a positive uid match enters the chain, so socketless kernel packets (IPv6 ND, MLD) are untouched.
-# 2. Container-side: Wisp's API, web and Caddy networks may reach the internet, not the LAN, link-local,
-#    the tailnet or this host. Traffic between containers on one network never leaves its bridge.
-#
-# Re-resolves the bridges each run: `systemctl reload wisp-api-egress` after a network is recreated.
+# nftables: a uid match never sees kernel packets without a socket (IPv6 ND, MLD).
+
+# Docker: traffic between containers on one network never leaves its bridge.
 set -Eeuo pipefail
 export LC_ALL=C
 TABLE=${TABLE:-wisp_api_egress}
@@ -23,7 +16,7 @@ for net in $NETWORKS; do
         missing+=("$net")
     fi
 done
-# An empty set would never match; a placeholder keeps the ruleset valid.
+# nftables: rejects an empty `elements = { }` list.
 ((${#bridges[@]})) || bridges=('"wisp-none"')
 set_list=$(IFS=,; echo "${bridges[*]}")
 

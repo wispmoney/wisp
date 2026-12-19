@@ -28,7 +28,6 @@ export function NameChangeForm() {
     mode: 'onSubmit',
     defaultValues: {name: currentName},
   });
-  // Opened while an earlier save ran, the form shows the saved name once it ends.
   const waiting = useRef(isPending);
   useEffect(() => {
     if (!waiting.current || isPending) return;
@@ -76,7 +75,6 @@ export function NameChangeForm() {
             </FormItem>
           )}
         />
-        {/* Leaving while a save runs is allowed: a toast reports its outcome. */}
         <SettingsFormActions>
           <Button type='submit' disabled={isPending} data-testid='save-name-button'>
             {isPending ? <PendingLabel>Saving…</PendingLabel> : 'Save'}

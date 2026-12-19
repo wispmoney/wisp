@@ -57,7 +57,7 @@ export function CategoryPage({
 }) {
   const title = <CategoryTitle category={category} search={search} />;
   return (
-    // One provider for the page, so moving between figures shows the next tip without a new delay.
+    // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
     <TooltipProvider delayDuration={300}>
       <AppBodyLayout>
         {isBankTransactionCategoryFilterValue(category) ? (
@@ -93,7 +93,6 @@ function CategoryTitle({
 }: {
   category: string;
   search: InsightsSubPageSearch;
-  /** Null while it loads. */
   span?: string | null;
 }) {
   return (
@@ -135,7 +134,6 @@ function CategoryReport({
     today,
     !!history && !!calendar,
   );
-  // Insights counts a month or year through its last covered day, so this page of it stops there too.
   const through = (calendar && counted.spending?.through) ?? lastDay;
   const waiting = !history || (!!calendar && !counted.spending);
   const read = useInsightsHistory(today, through < lastDay ? through : undefined);
@@ -299,7 +297,6 @@ function CategoryMerchants({
   );
   const accepted = useSettledCurrencyAccepted();
   const page = data?.pages[0];
-  // Another period's merchants, or ones in another currency, never stand under this period.
   const waiting =
     !range ||
     isPlaceholderData ||

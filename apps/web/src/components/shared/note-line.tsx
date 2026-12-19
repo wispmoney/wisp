@@ -3,7 +3,6 @@ import type {ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-/** What a row in a three-column grid says when its title is a sentence: the tile, two lines that wrap, and a mark. */
 export function NoteLine({
   tile,
   title,
@@ -16,9 +15,7 @@ export function NoteLine({
   title: string;
   detail: ReactNode;
   icon: LucideIcon;
-  /** The mark's text colour. */
   tone: string;
-  /** A long name may be cut at the end of a title; the figure another title ends in may not. */
   endsInName?: boolean;
 }) {
   return (

@@ -49,7 +49,6 @@ export type PeriodInput = BankTransactionCashFlowQuery;
 export type TransactionFilters = z.infer<typeof filtersSchema>;
 export type TransactionSort = z.infer<typeof sortSchema>;
 
-/** Operations return the public REST response shape, never persistence entities. */
 export interface ToolReader {
 	listAccounts(): Promise<BankConnection[]>;
 	listRecurring(input: RecurringSeriesQuery): Promise<RecurringSeriesLists>;
@@ -74,7 +73,6 @@ export interface ToolReader {
 }
 
 const logger = new Logger('McpTools');
-/** Merchants an assistant can read at once: each takes room in its context. */
 const MAX_RANKED_MERCHANTS = 200;
 
 const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) => {
@@ -83,13 +81,9 @@ const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) => 
 	return `A range covers at most ${limits.join(', ')} or ${last}, and to must be on or before asOf.`;
 };
 
-/** What spending and income count, as `SQL_COUNTED_IN_TOTALS` and `SQL_SPENDING` define them. */
 const SPENDING_RULES =
 	'Spending and income leave out own transfers, currency exchanges, and transactions left out of totals or on hidden accounts. Refunds reduce spending.';
 
-/**
- * The tools for one owner; an omitted `asOf` is today in `timeZone`, the owner's IANA time zone, at each call.
- */
 export function createToolServer(reader: ToolReader, timeZone: string, now: () => Date = () => new Date()): McpServer {
 	const server = new McpServer(
 		{name: 'wisp', version: '0.1.0'},
@@ -102,7 +96,6 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		try {
 			return {content: [{type: 'text', text: wrapBankData(JSON.stringify(await operation()))}]};
 		} catch (error) {
-			// Like REST's exception filter, log unexpected failures; name and stack frames only, never the message.
 			if (!(error instanceof ToolReadError))
 				logger.error(`MCP tool read failed unexpectedly: ${safeErrorStack(error)}`);
 			return {
@@ -152,12 +145,12 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		[
 			'cash_flow',
 			'cashFlow',
-			"Read spending, income and what was left over per week, month or year. covered is whole, part or none, after how much of each period the owner's data covers. With none, zeros do not mean nothing was spent.",
+			"Read spending, income and what was left over per week, month, quarter or year. covered is whole, part or none, after how much of each period the owner's data covers. With none, zeros do not mean nothing was spent.",
 		],
 		[
 			'balance_trend',
 			'balanceTrend',
-			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month or year. A period still running ends on to and is marked incomplete.",
+			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month, quarter or year. A period still running ends on to and is marked incomplete.",
 		],
 	] as const) {
 		server.registerTool(
@@ -165,7 +158,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 			{
 				description: `${summary} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
 				inputSchema: z.strictObject({
-					interval: z.enum(['week', 'month', 'year']),
+					interval: z.enum(CASH_FLOW_INTERVALS),
 					from: z.iso.date(),
 					to: z.iso.date(),
 					asOf: z.iso.date().optional(),
@@ -250,7 +243,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'spending_breakdown',
 		{
-			description: `With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per month or year, and each period's total equals cash_flow's. With by: allCategories, count every transaction by its category in either direction. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)} ${BANK_DATA_NOTICE}`,
+			description: `With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. With by: allCategories, count every transaction by its category in either direction. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				interval: z.enum(BREAKDOWN_INTERVALS),
 				by: z.enum(BREAKDOWN_DIMENSIONS),
@@ -285,7 +278,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'merchant_ranking',
 		{
-			description: `Read the top merchants by net spending in the week, month or year that contains period, counted up to through, which is the last day the owner's data covers or the period's end. Each is compared with its usual, which averages up to six complete weeks, six complete months or three complete years before it. Each is also compared with the period just before and, for a month, with the same month last year. Until the period has ended and its data is complete, the earlier ones count up to the same day. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${SPENDING_RULES} ${asOfDefault} ${BANK_DATA_NOTICE}`,
+			description: `Read the top merchants by net spending in the week, month, quarter or year that contains period, counted up to through, which is the last day the owner's data covers or the period's end. Each is compared with its usual, which averages up to six complete weeks, six complete months, four complete quarters or three complete years before it. Each is also compared with the period just before and, for a month or quarter, with the same one a year earlier. Until the period has ended and its data is complete, the earlier ones count as many days, or for a year up to the same date. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${SPENDING_RULES} ${asOfDefault} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				interval: z.enum(CASH_FLOW_INTERVALS),
 				period: z.iso.date(),
@@ -310,7 +303,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	server.registerTool(
 		'merchant_periods',
 		{
-			description: `Read how much the owner spent at and received from one merchant per week, month or year. The id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${SPENDING_RULES} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
+			description: `Read how much the owner spent at and received from one merchant per week, month, quarter or year. The id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${SPENDING_RULES} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
 			inputSchema: z.strictObject({
 				id: merchantId,
 				interval: z.enum(CASH_FLOW_INTERVALS),

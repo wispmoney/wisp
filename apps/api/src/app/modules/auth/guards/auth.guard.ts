@@ -55,11 +55,9 @@ export class AuthGuard implements CanActivate {
 			context.getClass(),
 		]);
 		if (isPublic) {
-			// Public changes (login, signup, verification, password reset) set or affect a session, so a page on
-			// another origin must not be able to submit them: that would sign the victim in to another account.
 			if (!SAFE_METHODS.has(request.method)) {
 				this.assertWebOrigin(request);
-				// HTML forms cannot send JSON, so only the app's own fetches reach these routes.
+				// apps/api/docs/auth-and-sessions.md, "Origin checks": public writes need a JSON body, which forms can't send.
 				if (!request.is('application/json')) throw new UnsupportedMediaTypeException();
 			}
 			return true;
@@ -79,8 +77,7 @@ export class AuthGuard implements CanActivate {
 			throw codedException(403, EMAIL_NOT_VERIFIED_CODE, EMAIL_NOT_VERIFIED);
 		}
 
-		// SameSite cookies still reach sibling hosts of the same site (other devices on one tailnet), so every
-		// session-authenticated change must also come from the web app's origin.
+		// apps/api/docs/auth-and-sessions.md, "Origin checks": session writes need the web origin.
 		if (!SAFE_METHODS.has(request.method)) this.assertWebOrigin(request);
 
 		return true;

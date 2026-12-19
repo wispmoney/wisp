@@ -30,7 +30,6 @@ export function codedErrorBody<Code extends string>(
 	return {statusCode: status, error: ERRORS[status], message, code};
 }
 
-/** The Nest exception for `status` with a coded body; clients branch on `code`. */
 export function codedException<Status extends CodedStatus, Code extends string>(
 	status: Status,
 	code: Code,

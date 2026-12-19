@@ -12,7 +12,6 @@ const SPANS = [
 
 export type PeriodOption = {value: string; label: string};
 
-/** The spans a category's page offers; a past month it was opened with stands first. */
 export function periodOptions(
   firstMonth: string,
   thisMonth: string,
@@ -26,10 +25,6 @@ export function periodOptions(
   return [...month, ...SPANS, ...years, {value: 'all', label: 'All'}];
 }
 
-/**
- * The months a period covers, `YYYY-MM` inclusive, cut to the history; a year without history is the default. The
- * running month reads as `month`, however the address names it.
- */
 export function periodMonths(asked: string | undefined, firstMonth: string, thisMonth: string) {
   const period = asked === thisMonth ? 'month' : asked;
   if (period && MONTH_PATTERN.test(period) && period < thisMonth)
@@ -54,7 +49,6 @@ export function periodMonths(asked: string | undefined, firstMonth: string, this
   };
 }
 
-/** The calendar month or year a period of {@link periodMonths} is, as Insights reads it; null for a span of months. */
 export function calendarPeriod(period: string, thisMonth: string) {
   const at = period === 'month' ? thisMonth : period;
   if (MONTH_PATTERN.test(at)) return {interval: 'month', start: `${at}-01`} as const;

@@ -9,7 +9,6 @@ import type {MoneyFlowNode} from '../utils/money-flow';
 import type {SpendingPeriod} from '../utils/spending-period';
 
 export type FlowLinks = {
-  /** The period drawn, which every link opens. */
   period: SpendingPeriod;
   compare: InsightsSearch['compare'];
 };

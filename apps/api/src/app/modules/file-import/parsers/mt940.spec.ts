@@ -13,7 +13,6 @@ const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name));
 const ABN_AMRO_FILE = fixture('MT940260305120000.STA');
 
-/** One statement of another bank: opening 100.00 on 2026-10-05, the given entries, closing at the running total. */
 const statement = (entries: string[], closing: string, header: string[] = []) =>
 	[
 		...header,
@@ -69,7 +68,6 @@ describe('parseMt940', () => {
 						currency: 'EUR',
 						balanceAfter: '87.50',
 						bankReference: 'BANKREF-1',
-						// Free text in no known layout names no payee.
 						counterpartyName: null,
 						counterpartyIban: null,
 						remittanceInformation: null,
@@ -87,7 +85,7 @@ describe('parseMt940', () => {
 		{
 			name: 'German ?nn subfields: name in ?32 and ?33, IBAN in ?31, purpose in ?20 to ?29 joined where a subfield is full',
 			information: [
-				// ?21, ?22 and ?32 are full (27 characters) and end mid-word; ?20 is not, so a space follows it.
+				// MT940: ?21, ?22 and ?32 are full (27 characters) and end mid-word; ?20 is not.
 				':86:166?00GUTSCHR. UEBERWEISUNG?10931?20EREF+E2E-EXAMPLE-1?21SVWZ+Invoice 4711 for the e',
 				'?22xample consulting work in O?23ctober?31DE75512108001245126199',
 				'?32Jörg Müller Example Consult?33ing GmbH?34000',
@@ -331,7 +329,6 @@ describe('parseMt940', () => {
 			[':61:2610051005D10,00NTRFNONREF//B1', ':86:166?00GUTSCHRIFT?20Fee 10 \x80?32Jörg Müller'],
 			'90,00',
 		);
-		// ŁÓDŹ ŚLĄSK ŻÓŁTA in Windows-1250 and in ISO-8859-2, for an account the IBAN places in Poland.
 		const polish = (name: number[]) =>
 			Buffer.concat([
 				Buffer.from(

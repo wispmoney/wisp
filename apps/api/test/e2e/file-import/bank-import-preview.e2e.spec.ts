@@ -15,30 +15,32 @@ import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
 import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {CamtEntry, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {
+	CamtEntry,
+	EXAMPLE_IBAN,
+	OTHER_EXAMPLE_IBAN,
+	camt053,
+	exampleAccountsStatement,
+	exampleNlIban,
+} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
 enableFileImportMapperE2e();
-// Replaced before the app starts, so no test reaches a model.
 const mapLayout = jest.spyOn(LayoutMapper.prototype, 'mapLayout');
 
 const ORIGIN = 'http://localhost:5173';
 const FIXTURES = join(__dirname, '../../fixtures/file-import');
-// Seven rows of one account (EXAMPLE_IBAN) from 2 to 4 March 2026, as a CAMT.053 archive.
 const ARCHIVE = readFileSync(join(FIXTURES, 'camt053-synthetic.zip'));
-// Eight payments of one account from 2 to 5 March 2026, in ABN AMRO's CAMT.053, MT940 and TXT exports.
 const CAMT_FILES = ['020326', '030326', '040326', '050326'].map((day) =>
 	readFileSync(join(FIXTURES, `0417164300_99999999_${day}000000.xml`)),
 );
 const MT940_FILE = readFileSync(join(FIXTURES, 'MT940260305120000.STA'));
 const TXT_FILE = readFileSync(join(FIXTURES, 'TXT260305120000.TAB'));
-// One Revolut export with EUR and RON rows: two accounts of a file that names none.
 const REVOLUT_CSV = readFileSync(join(FIXTURES, 'account-statement_2026-03-01_2026-03-05_en-gb_a0b1c2.csv'));
 
 describe('Bank import preview', () => {
-	// Each drop is parsed in a child process, as the import spec's drops are.
 	jest.setTimeout(60_000);
 	let app: INestApplication;
 	let fixtures: BankingFixtures;
@@ -88,6 +90,31 @@ describe('Bank import preview', () => {
 			misses: await misses.countBy({accountId: owner.id}),
 		};
 	}
+
+	it('refuses the preview of a drop that would make more than 100 imported accounts, writing nothing, and previews one into accounts Wisp already has', async () => {
+		const {owner, agent} = await createOwner();
+		const upTo = (count: number) => exampleAccountsStatement(Array.from({length: count}, (_, index) => index + 1));
+		await send(agent, '/bank-imports', [upTo(99)]).expect(201);
+		const oneMore = exampleAccountsStatement([1, 100]);
+		expect((await send(agent, '/bank-imports/preview', [oneMore]).expect(200)).body.accounts).toHaveLength(2);
+
+		await send(agent, '/bank-imports', [oneMore]).expect(201);
+		const before = await written(owner);
+		const refused = await send(agent, '/bank-imports/preview', [exampleAccountsStatement([1, 101])]).expect(409);
+		expect(refused.body).toMatchObject({
+			code: 'account_limit_reached',
+			message:
+				"Couldn't add more than 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+		});
+		expect(await written(owner)).toEqual(before);
+
+		const connection = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
+		await fixtures.createBankAccount(connection, {iban: exampleNlIban(102)});
+		expect((await send(agent, '/bank-imports/preview', [upTo(100)]).expect(200)).body).toMatchObject({
+			rowsAdded: 0,
+			rowsAlreadyPresent: 100,
+		});
+	});
 
 	it("lists the accounts a drop would create or write to, with their rows and days, writing nothing, and the archive's import goes to the account it listed", async () => {
 		const {owner, agent} = await createOwner();
@@ -200,7 +227,6 @@ describe('Bank import preview', () => {
 			expect.objectContaining({id: synced.id, bankName: 'Example Bank', imported: false, rowCount: 7}),
 		]);
 
-		// Another owner's drop of the same file finds none of the owner's accounts, and cannot name one.
 		const nothing = await written(other.owner);
 		const theirs = await send(other.agent, '/bank-imports/preview', [ARCHIVE]).expect(200);
 		expect((theirs.body as BankImportPreview).accounts).toEqual([
@@ -213,7 +239,6 @@ describe('Bank import preview', () => {
 		expect(await written(other.owner)).toEqual(nothing);
 	});
 
-	/** A synced account whose bank sync covers September to mid-November 2026, final from 9 September to 7 November. */
 	async function syncedHousehold() {
 		const {owner, agent} = await createOwner();
 		const connection = await fixtures.createConnection(owner, {
@@ -229,8 +254,6 @@ describe('Bank import preview', () => {
 			{amount: '-20.00', bookingDate: '2026-10-06'},
 			{amount: '-30.00', bookingDate: '2026-12-04', entryReference: 'BANK-2'},
 		]);
-		// One payment sync stored, one it never sent on a day it is final for, two after its coverage, and one after it
-		// whose only look-alike carries another reference.
 		const file = Buffer.from(
 			camt053([
 				{
@@ -250,7 +273,6 @@ describe('Bank import preview', () => {
 
 	it('says per account how many rows the import adds, finds in Wisp, asks about and leaves out as the bank never sent them, as its receipt counts them, writing nothing', async () => {
 		const {owner, agent, synced, file} = await syncedHousehold();
-		// A second statement repeating two payments after sync's coverage, one without its reference.
 		const repeat = Buffer.from(
 			camt053([
 				{
@@ -335,8 +357,6 @@ describe('Bank import preview', () => {
 		const {owner, agent} = await createOwner();
 		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
 		const synced = await fixtures.createBankAccount(connection, {iban: EXAMPLE_IBAN});
-		// Twenty payments in CAMT.053 and in MT940, each numbering them its own way, and one more MT940 payment of the
-		// first one's amount a day later: the import asks about every MT940 row, as both are the drop's own.
 		const payments = Array.from({length: 20}, (_, index) => ({
 			day: `2026-10-${String(index + 1).padStart(2, '0')}`,
 			amount: `-${index + 11}.00`,
@@ -362,8 +382,6 @@ describe('Bank import preview', () => {
 
 	it('counts the rows the import adds to an account two statements reach under their own matching', async () => {
 		const {owner, agent} = await createOwner();
-		// The MT940 statement names its account by BLZ and Kontonummer, which this synced account's IBAN holds; the
-		// owner sends it to the imported-files account the CAMT.053 statement's IBAN finds.
 		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
 		await fixtures.createBankAccount(connection, {iban: OTHER_EXAMPLE_IBAN});
 		const earlier = await send(agent, '/bank-imports', [
@@ -371,7 +389,6 @@ describe('Bank import preview', () => {
 		]).expect(201);
 		const [fileAccount] = (earlier.body as BankImportSummary).accounts;
 
-		// Five payments in both formats, numbered differently, and in each one more payment a day after one of them.
 		const payments = Array.from({length: 5}, (_, index) => ({
 			day: `2026-10-0${index + 5}`,
 			amount: `-${index + 21}.00`,
@@ -430,8 +447,6 @@ describe('Bank import preview', () => {
 			description: [3],
 			account: null,
 		};
-		// A card export naming the current account it is paid from, which the owner says is not the card's account,
-		// and another export of the same bank that names no account; they share the payment of 4 October.
 		const card = Buffer.from(
 			[
 				'Date,Amount,Currency,Description,Linked account',
@@ -462,8 +477,6 @@ describe('Bank import preview', () => {
 
 	it("counts the rows the import adds when an earlier format's reference recurs outside the later format's days", async () => {
 		const {agent} = await createOwner();
-		// The bank gives an August payment and an October one the same reference; the MT940 statement states the
-		// October one with it, and another payment of that amount two days later.
 		const camt = Buffer.from(
 			camt053([
 				{
@@ -485,8 +498,6 @@ describe('Bank import preview', () => {
 
 	it("counts the rows the import adds when a later format's look-alikes meet an earlier format's in stored order", async () => {
 		const {agent} = await createOwner();
-		// Two debits of one amount and day, one with the bank's reference; the MT940 statement states that day's two
-		// without references that conflict with the first, and one more the next day.
 		const camt = Buffer.from(
 			camt053([
 				{

@@ -6,7 +6,6 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {COUNTED_ACCOUNTS_SQL} from '@modules/account/account-counts';
 
-/** Live counted accounts and the tally deleted ones left, in one shape. */
 const COUNTED_SQL = `
 	SELECT c."source", c."signUpWeek", date_trunc('week', c."activatedOn")::date AS "activationWeek", c."returning"
 	FROM (${COUNTED_ACCOUNTS_SQL}) c
@@ -74,7 +73,6 @@ function sum(rows: SourceRow[], key: keyof Omit<SourceRow, 'source'>): number {
 	return rows.reduce((total, row) => total + row[key], 0);
 }
 
-/** Every week from the first one with a count to `thisWeek`, adding up rows that share a week. */
 function weekSeries(rows: OperatorWeekCounts[], thisWeek: string): OperatorWeekCounts[] {
 	if (rows.length === 0) return [];
 	const byWeek = new Map<string, OperatorWeekCounts>();
