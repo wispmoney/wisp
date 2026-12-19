@@ -228,8 +228,8 @@ function Privacy() {
           </li>
           <li>mailbox.org, Germany: the support mailbox, for emails you send to support.</li>
           <li>
-            Plausible, EU: visit counts on the website wispmoney.com, without cookies. The app
-            itself has no analytics.
+            Umami, with data stored in the EU: visit counts on the website wispmoney.com, without
+            cookies. The app itself has no analytics.
           </li>
         </ul>
         <p>
