@@ -1,13 +1,10 @@
 import {INestApplicationContext} from '@nestjs/common';
-import {getRepositoryToken} from '@nestjs/typeorm';
-import {Repository} from 'typeorm';
-
-import {Account} from '@modules/account/account.entity';
 
 import {BankingFixtures, bookedRow} from './banking-fixtures';
+import {confirmSeededEuroAccount} from './seed-accounts';
 import {LEFT_OUT_ACCOUNT_EMAIL} from './seed.constants';
 
-export const SEEDED_LEFT_OUT_IDS = {
+const SEEDED_LEFT_OUT_IDS = {
 	cafe: '00000000-0000-4000-8000-000000000501',
 	bookshop: '00000000-0000-4000-8000-000000000502',
 	market: '00000000-0000-4000-8000-000000000503',
@@ -15,9 +12,7 @@ export const SEEDED_LEFT_OUT_IDS = {
 } as const;
 
 export async function seedLeftOutData(app: INestApplicationContext) {
-	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
-	const account = await accounts.findOneByOrFail({email: LEFT_OUT_ACCOUNT_EMAIL});
-	await accounts.update(account.id, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
+	const account = await confirmSeededEuroAccount(app, LEFT_OUT_ACCOUNT_EMAIL);
 	const fixtures = new BankingFixtures(app);
 	const connection = await fixtures.createConnection(account, {
 		providerSessionId: 'seed-left-out-session',

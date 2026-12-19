@@ -12,6 +12,7 @@ import {
 	matchTransactions,
 	matchWithReferenceFallback,
 } from '@modules/banking/bank-transaction-matcher';
+import {addDays} from '@modules/banking/banking.utils';
 import {findFileAnchor} from '@modules/banking/file-account-balance';
 import {buildLayout} from '@modules/file-import/bank-import-layout.service';
 import {groupByAccount, statementNumbering} from '@modules/file-import/bank-import.service';
@@ -274,18 +275,16 @@ function compareRows(rows: FlatRow[], truth: Truth): string[] {
 
 function compareBalances(balances: Map<string, string | null>, closing: Record<string, string>) {
 	const wrong: string[] = [];
-	let checked = 0;
 	for (const [key, expected] of Object.entries(closing)) {
 		const [account, currency] = splitKey(key);
 		const found = [...balances].find(([accountKey]) => {
 			const [id, ccy] = splitKey(accountKey);
 			return ccy === currency && (account === TRUTH_NO_ACCOUNT || sameAccount(id, account));
 		});
-		checked += 1;
 		if (!found) wrong.push(`balance: no account for a stated closing balance`);
 		else if (found[1] === null || found[1] !== decimal(expected)) wrong.push('balance: differs from the file');
 	}
-	return {checked, wrong};
+	return {checked: Object.keys(closing).length, wrong};
 }
 
 const TRUTH_NO_ACCOUNT = 'None';
@@ -367,8 +366,8 @@ class AccountStore {
 	): MatchExistingRow[] {
 		const days = rows.flatMap((row) => matchDay(row) ?? []).sort();
 		if (days.length === 0) return [];
-		const from = shiftDay(days[0], -MATCH_WINDOW_DAYS);
-		const to = shiftDay(days.at(-1)!, MATCH_WINDOW_DAYS);
+		const from = addDays(days[0], -MATCH_WINDOW_DAYS);
+		const to = addDays(days.at(-1)!, MATCH_WINDOW_DAYS);
 		return stored
 			.filter(({bookingDate}) => bookingDate !== null && bookingDate >= from && bookingDate <= to)
 			.map(({numbering: rowNumbering, importId, ...row}) => ({
@@ -377,12 +376,6 @@ class AccountStore {
 				sameNumbering: numbering === null || rowNumbering === numbering,
 			}));
 	}
-}
-
-function shiftDay(day: string, days: number): string {
-	const date = new Date(`${day}T00:00:00Z`);
-	date.setUTCDate(date.getUTCDate() + days);
-	return date.toISOString().slice(0, 10);
 }
 
 export function corpusDir(): string | null {

@@ -2,10 +2,10 @@ import {INestApplicationContext} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {Repository} from 'typeorm';
 
-import {Account} from '@modules/account/account.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures, bookedRow} from './banking-fixtures';
+import {confirmSeededEuroAccount} from './seed-accounts';
 import {HOME_ACCOUNT_EMAIL} from './seed.constants';
 
 const USUAL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
@@ -21,15 +21,9 @@ const GROCERIES = [
 const payee = (name: string, category: string | null) => ({counterpartyName: name, description: name, category});
 
 export async function seedHomeData(app: INestApplicationContext) {
-	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
 	const imports = app.get<Repository<BankImport>>(getRepositoryToken(BankImport));
 	const fixtures = new BankingFixtures(app);
-	const account = await accounts.findOneByOrFail({email: HOME_ACCOUNT_EMAIL});
-	await accounts.update(account.id, {
-		baseCurrency: 'EUR',
-		baseCurrencyState: 'CONFIRMED',
-		timeZone: 'Europe/Amsterdam',
-	});
+	const account = await confirmSeededEuroAccount(app, HOME_ACCOUNT_EMAIL, {timeZone: 'Europe/Amsterdam'});
 
 	const synced = await fixtures.createConnection(account, {
 		aspspName: 'Example Bank',
