@@ -220,6 +220,7 @@ export type BankTransactionFilter = {
 	/** Older clients' name for `date`. */
 	bookingDate?: {from?: string; to?: string};
 	bankAccountIds?: string[];
+	/** Matches the description, counterparty, remittance information and note; text that reads as an amount (`12.50`, `-12,5`, `€12`) also matches the reporting-currency amount exactly, in or out. */
 	search?: string;
 	categories?: BankTransactionCategoryFilterValue[];
 	categorySources?: BankTransactionCategorizationSource[];

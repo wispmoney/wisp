@@ -50,7 +50,10 @@ function categoryOf(transaction: BankTransaction) {
   };
 }
 
-function CategoryMark({transaction, size}: {transaction: BankTransaction; size: 'row' | 'cell'}) {
+type MarkSize = 'row' | 'dated' | 'cell';
+const MARK_SIZE = {row: 'size-mark', dated: 'size-dated-mark'} as const;
+
+function CategoryMark({transaction, size}: {transaction: BankTransaction; size: MarkSize}) {
   const internal = transaction.cashFlowTreatment === 'INTERNAL';
   const category = internal ? null : toBankTransactionCategory(transaction.category);
   const meta = category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
@@ -59,18 +62,27 @@ function CategoryMark({transaction, size}: {transaction: BankTransaction; size: 
     <Mark
       icon={<Icon />}
       tone={meta ? (meta.color as `var(--color-${string})`) : undefined}
-      className={cn(size === 'cell' && 'size-cell-mark')}
+      size={size}
     />
   );
 }
 
-function Leading({transaction, picked}: {transaction: BankTransaction; picked?: boolean}) {
+function Leading({
+  transaction,
+  picked,
+  size,
+}: {
+  transaction: BankTransaction;
+  picked?: boolean;
+  size: 'row' | 'dated';
+}) {
   if (picked !== undefined)
     return (
       <span
         aria-hidden
         className={cn(
-          'grid size-mark shrink-0 place-items-center [&_svg]:size-glyph [&_svg]:icon-stroke',
+          MARK_SIZE[size],
+          'grid shrink-0 place-items-center [&_svg]:size-glyph [&_svg]:icon-stroke',
           picked ? 'text-action' : 'text-ink-quiet',
         )}
       >
@@ -78,8 +90,10 @@ function Leading({transaction, picked}: {transaction: BankTransaction; picked?: 
       </span>
     );
   if (transaction.merchantLogoUrl)
-    return <MerchantLogoTile transaction={transaction} className='size-mark border-0' />;
-  return <CategoryMark transaction={transaction} size='row' />;
+    return (
+      <MerchantLogoTile transaction={transaction} className={cn(MARK_SIZE[size], 'border-0')} />
+    );
+  return <CategoryMark transaction={transaction} size={size} />;
 }
 
 export function TransactionRow({
@@ -126,7 +140,9 @@ export function TransactionRow({
         aria-pressed={picked}
         onClick={click}
         lead={dated ? shortDate(transaction.date, dated.withYear) : undefined}
-        leading={<Leading transaction={transaction} picked={picked} />}
+        leading={
+          <Leading transaction={transaction} picked={picked} size={dated ? 'dated' : 'row'} />
+        }
         title={
           <>
             {title}

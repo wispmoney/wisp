@@ -434,6 +434,7 @@
   --spacing-dated-row: 58px;
   --spacing-column-head: 34px;
   --spacing-cell-mark: 23px;
+  --spacing-dated-mark: 32px;
   --spacing-amount: 98px;
   --spacing-amount-narrow: 88px;
   --spacing-columns: clamp(24px, 3vw, 54px);

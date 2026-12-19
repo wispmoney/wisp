@@ -232,7 +232,19 @@ export function applyBankTransactionFilters(
 					.orWhere(`transaction.counterpartyName ILIKE :search ESCAPE '\\'`, {search: pattern})
 					.orWhere(`transaction.remittanceInformation ILIKE :search ESCAPE '\\'`, {search: pattern})
 					.orWhere(`transaction.note ILIKE :search ESCAPE '\\'`, {search: pattern});
+				const amount = searchedAmount(search);
+				if (amount !== null) {
+					searchQuery.orWhere(`ABS(${SQL_BASE_AMOUNT}) = :searchAmount::numeric`, {searchAmount: amount});
+				}
 			}),
 		);
 	}
+}
+
+const SEARCHED_AMOUNT = /^[+\-\u2212]?\p{Sc}?\s*(\d{1,12})(?:[.,](\d{1,2}))?\s*\p{Sc}?$/u;
+
+function searchedAmount(search: string): string | null {
+	const match = SEARCHED_AMOUNT.exec(search.trim());
+	if (!match) return null;
+	return match[2] === undefined ? match[1] : `${match[1]}.${match[2]}`;
 }

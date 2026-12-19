@@ -412,7 +412,7 @@ describe('BankTransactionController', () => {
 		}
 	});
 
-	it('applies date, account, and search filters', async () => {
+	it('applies date, account, and search filters, where search matches text or an exact amount', async () => {
 		const filteredResponse = await verifiedAgent
 			.get('/bank-transactions')
 			.query({
@@ -425,6 +425,20 @@ describe('BankTransactionController', () => {
 
 		expect(filteredResponse.body.total).toBe(1);
 		expect(filteredResponse.body.transactions[0].description).toBe('Coffee shop');
+
+		for (const [search, description] of [
+			['4,50', 'Coffee shop'],
+			['-30', 'Groceries'],
+			['€100.00', 'Salary'],
+		]) {
+			const byAmount = await verifiedAgent
+				.get('/bank-transactions')
+				.query({'filter[search]': search, 'filter[bankAccountIds][]': fixtureBankAccount.id})
+				.expect(200);
+			expect(byAmount.body.transactions.map((row: {description: string}) => row.description)).toEqual([
+				description,
+			]);
+		}
 
 		const olderClientResponse = await verifiedAgent
 			.get('/bank-transactions')
