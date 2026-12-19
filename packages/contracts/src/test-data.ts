@@ -1,4 +1,5 @@
 import type {BankTransactionCategory} from './categories.js';
+import type {TagColor} from './tags.js';
 import type {BankTransactionCategorizationSource, BankTransactionCategorizationStatus} from './transactions.js';
 
 /**
@@ -29,6 +30,8 @@ export type TestBankTransactionInput = {
 	categoryWaitingUntil?: string;
 	note?: string;
 	leftOutOfTotals?: boolean;
+	/** Tags on the row, created for the caller by name; rows that name the same tag share it. */
+	tags?: Array<{name: string; color: TagColor}>;
 };
 
 /** One account of a {@link TestBankDataRequest}, in euros. `name` is the account holder's name as the bank reports it. */

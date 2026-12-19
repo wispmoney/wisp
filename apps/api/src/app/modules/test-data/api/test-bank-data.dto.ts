@@ -2,10 +2,14 @@ import {
 	BANK_TRANSACTION_CATEGORIES,
 	BANK_TRANSACTION_CATEGORIZATION_SOURCES,
 	BANK_TRANSACTION_CATEGORIZATION_STATUSES,
+	BANK_TRANSACTION_MAX_TAGS,
 	BANK_TRANSACTION_NOTE_MAX_LENGTH,
 	type BankTransactionCategorizationSource,
 	type BankTransactionCategorizationStatus,
 	type BankTransactionCategory,
+	TAG_COLORS,
+	TAG_NAME_MAX_LENGTH,
+	type TagColor,
 	type TestBankAccountInput,
 	type TestBankDataRequest,
 	type TestBankTransactionInput,
@@ -17,6 +21,7 @@ import {
 	IsArray,
 	IsBoolean,
 	IsEnum,
+	IsIn,
 	IsOptional,
 	IsString,
 	Matches,
@@ -28,6 +33,15 @@ import {
 const AMOUNT = /^-?\d{1,12}(\.\d{1,8})?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY = /^[A-Z]{3}$/;
+
+class TestTagDto {
+	@IsString()
+	@MaxLength(TAG_NAME_MAX_LENGTH)
+	name: string;
+
+	@IsIn(TAG_COLORS)
+	color: TagColor;
+}
 
 class TestBankTransactionDto implements TestBankTransactionInput {
 	@Matches(AMOUNT)
@@ -104,6 +118,13 @@ class TestBankTransactionDto implements TestBankTransactionInput {
 	@IsOptional()
 	@IsBoolean()
 	leftOutOfTotals?: boolean;
+
+	@IsOptional()
+	@IsArray()
+	@ArrayMaxSize(BANK_TRANSACTION_MAX_TAGS)
+	@ValidateNested({each: true})
+	@Type(() => TestTagDto)
+	tags?: TestTagDto[];
 }
 
 class TestBankAccountDto implements TestBankAccountInput {

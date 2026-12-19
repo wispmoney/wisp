@@ -85,7 +85,7 @@ describe('Test-mode bank data', () => {
 		});
 	});
 
-	it('stores the category state, dates, currencies, note and account details a test sets, and a pending row with no booking date', async () => {
+	it('stores the category state, dates, currencies, note, tags and account details a test sets, and a pending row with no booking date', async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const body: TestBankDataRequest = {
 			bankName: 'Example Bank',
@@ -104,6 +104,10 @@ describe('Test-mode bank data', () => {
 							categorySuggestions: ['GROCERIES', 'EATING_OUT'],
 							note: 'Example note',
 							leftOutOfTotals: true,
+							tags: [
+								{name: 'Example trip', color: 'teal'},
+								{name: 'Example home', color: 'pink'},
+							],
 						},
 						{
 							amount: '-10.00',
@@ -114,6 +118,7 @@ describe('Test-mode bank data', () => {
 							category: null,
 							categoryStatus: 'PENDING',
 							categoryWaitingUntil: '2027-01-15',
+							tags: [{name: 'Example trip', color: 'teal'}],
 						},
 						{amount: '-30.00', bookingDate: '2026-11-09', currency: 'CHF'},
 						{amount: '-5.00', bookingDate: null, transactionDate: '2026-11-10', pending: true},
@@ -150,6 +155,10 @@ describe('Test-mode bank data', () => {
 			categorySuggestions: ['GROCERIES', 'EATING_OUT'],
 			note: 'Example note',
 			leftOutOfTotals: true,
+			tags: [
+				expect.objectContaining({name: 'Example home', color: 'pink'}),
+				expect.objectContaining({name: 'Example trip', color: 'teal'}),
+			],
 		});
 		expect(byId.get(waiting)).toMatchObject({
 			currency: 'USD',
@@ -157,6 +166,7 @@ describe('Test-mode bank data', () => {
 			category: null,
 			categoryStatus: 'PENDING',
 			categoryWaitingUntil: '2027-01-15',
+			tags: [expect.objectContaining({name: 'Example trip', color: 'teal'})],
 		});
 		expect(byId.get(unconverted)).toMatchObject({currency: 'CHF', amountInBaseCurrency: null});
 		expect(byId.get(unbooked)).toMatchObject({
