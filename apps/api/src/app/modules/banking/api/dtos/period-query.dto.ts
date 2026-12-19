@@ -6,7 +6,7 @@ import {IsCalendarDate} from '@core/validation/is-calendar-date';
 
 import {CUSTOM_PERIOD_RANGE, PERIOD_IN_SCOPE} from '../constants/banking-messages.constants';
 
-export function scopeHasPeriod(query: object): boolean {
+function scopeHasPeriod(query: object): boolean {
 	const {scope} = query as {scope?: Partial<ReportScopeQuery>};
 	return typeof scope === 'object' && scope !== null && scope.interval !== undefined;
 }

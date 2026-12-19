@@ -46,12 +46,12 @@ import {DEFAULT_PAGE_INDEX, DEFAULT_PAGE_SIZE} from '@core/pagination/pagination
 import {transformStrictDecimalInteger} from '@core/pagination/pagination.transform';
 import {IsCalendarDate} from '@core/validation/is-calendar-date';
 
-import {SERIES_KEY_PATTERN} from '../pipes/series-key.pipe';
+import {SERIES_KEY_PATTERN} from '../constants/patterns.constants';
 
 export const DEFAULT_BANK_TRANSACTION_PAGE_INDEX = DEFAULT_PAGE_INDEX;
 export const DEFAULT_BANK_TRANSACTION_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
-export class BankTransactionPaginationQueryDto implements NonNullable<BankTransactionsQuery['pagination']> {
+class BankTransactionPaginationQueryDto implements NonNullable<BankTransactionsQuery['pagination']> {
 	@IsOptional()
 	@Transform(transformStrictDecimalInteger)
 	@IsInt()
@@ -67,8 +67,10 @@ export class BankTransactionPaginationQueryDto implements NonNullable<BankTransa
 }
 
 const DATE_SORT_FIELD_OLDER_CLIENTS_SEND = 'bookingDate';
+const AMOUNT_FILTER_PATTERN = new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN);
+const transformQueryTrue = ({value}: {value: unknown}) => (value === 'true' ? true : value);
 
-export class BankTransactionSortQueryDto implements NonNullable<BankTransactionsQuery['sort']> {
+class BankTransactionSortQueryDto implements NonNullable<BankTransactionsQuery['sort']> {
 	@Transform(({value}: {value: unknown}) => (value === DATE_SORT_FIELD_OLDER_CLIENTS_SEND ? 'date' : value))
 	@IsIn(BANK_TRANSACTION_SORT_FIELDS)
 	by: BankTransactionSortField;
@@ -99,13 +101,13 @@ class NotBelowMin implements ValidatorConstraintInterface {
 	}
 }
 
-export class BankTransactionAmountFilterDto implements NonNullable<BankTransactionFilter['amount']> {
+class BankTransactionAmountFilterDto implements NonNullable<BankTransactionFilter['amount']> {
 	@IsOptional()
-	@Matches(new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN))
+	@Matches(AMOUNT_FILTER_PATTERN)
 	min?: string;
 
 	@IsOptional()
-	@Matches(new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN))
+	@Matches(AMOUNT_FILTER_PATTERN)
 	@Validate(NotBelowMin)
 	max?: string;
 }
@@ -179,17 +181,17 @@ export class BankTransactionFilterQueryDto implements BankTransactionFilter {
 	incomeSource?: string;
 
 	@IsOptional()
-	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
+	@Transform(transformQueryTrue)
 	@IsIn([true])
 	uncategorized?: true;
 
 	@IsOptional()
-	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
+	@Transform(transformQueryTrue)
 	@IsIn([true])
 	needsAttention?: true;
 
 	@IsOptional()
-	@Transform(({value}: {value: unknown}) => (value === 'true' ? true : value))
+	@Transform(transformQueryTrue)
 	@IsIn([true])
 	waiting?: true;
 

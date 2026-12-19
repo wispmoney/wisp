@@ -1,17 +1,4 @@
-import {
-	Body,
-	Controller,
-	Get,
-	HttpCode,
-	Param,
-	ParseUUIDPipe,
-	Patch,
-	Post,
-	Put,
-	Query,
-	Res,
-	UseInterceptors,
-} from '@nestjs/common';
+import {Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UseInterceptors} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {
 	BankBalanceTrend,
@@ -90,6 +77,7 @@ import {
 	ScopableSummaryQueryDto,
 	ScopableTransactionsQueryDto,
 } from './dtos/report-scope-query.dto';
+import {UUID_PIPE} from './pipes/uuid.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
 @UseInterceptors(TotalsCurrencyInterceptor)
@@ -246,10 +234,7 @@ export class BankTransactionController {
 
 	@Get(':id')
 	@TokenReadable()
-	findOne(
-		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-	): Promise<BankTransaction> {
+	findOne(@CurrentAccount() account: Account, @Param('id', UUID_PIPE) id: string): Promise<BankTransaction> {
 		return this.bankTransactionService.findById(account.id, id);
 	}
 
@@ -258,7 +243,7 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	async getRecurring(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Param('id', UUID_PIPE) id: string,
 		@Query() query: RecurringSeriesQueryDto,
 		@Res() response: Response,
 	): Promise<BankTransactionRecurring | null> {
@@ -309,7 +294,7 @@ export class BankTransactionController {
 	@HttpCode(200)
 	undoCorrection(
 		@CurrentAccount() account: Account,
-		@Param('undoId', new ParseUUIDPipe({version: '4'})) undoId: string,
+		@Param('undoId', UUID_PIPE) undoId: string,
 	): Promise<BankTransactionUndoResult> {
 		return this.correctionUndoService.undo(account.id, undoId);
 	}
@@ -317,7 +302,7 @@ export class BankTransactionController {
 	@Patch(':id/note')
 	updateNote(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Param('id', UUID_PIPE) id: string,
 		@Body() dto: BankTransactionNoteUpdateDto,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateNote(account.id, id, dto.note);
@@ -326,7 +311,7 @@ export class BankTransactionController {
 	@Put(':id/tags')
 	updateTags(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Param('id', UUID_PIPE) id: string,
 		@Body() dto: BankTransactionTagsUpdateDto,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateTags(account.id, id, dto.tagIds);
@@ -335,7 +320,7 @@ export class BankTransactionController {
 	@Get(':id/category-impact')
 	getCategoryImpact(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Param('id', UUID_PIPE) id: string,
 		@Query() query: BankTransactionCategoryImpactQueryDto,
 	): Promise<BankTransactionCategoryImpact> {
 		return this.bankTransactionService.getCategoryImpact(account.id, id, query.category);
@@ -344,7 +329,7 @@ export class BankTransactionController {
 	@Patch(':id/category')
 	updateCategory(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Param('id', UUID_PIPE) id: string,
 		@Body() dto: BankTransactionCategoryUpdateDto,
 	): Promise<BankTransactionCategoryUpdateResult> {
 		return this.bankTransactionService.updateCategory(account.id, id, dto.category, dto.applyToTransactionIds);
@@ -353,7 +338,7 @@ export class BankTransactionController {
 	@Patch(':id/left-out-of-totals')
 	updateLeftOutOfTotals(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Param('id', UUID_PIPE) id: string,
 		@Body() dto: BankTransactionLeftOutOfTotalsUpdateDto,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateLeftOutOfTotals(account.id, id, dto.leftOutOfTotals);
@@ -362,7 +347,7 @@ export class BankTransactionController {
 	@Patch(':id/own-transfer')
 	updateOwnTransfer(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Param('id', UUID_PIPE) id: string,
 		@Body() dto: BankTransactionOwnTransferUpdateDto,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateOwnTransferOverride(account.id, id, dto.override);
