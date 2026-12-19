@@ -6,7 +6,6 @@ import {
 	HttpCode,
 	NotFoundException,
 	Param,
-	ParseUUIDPipe,
 	Patch,
 	Post,
 	Put,
@@ -59,6 +58,7 @@ import {BankConnectionTransactionsQueryDto} from './dtos/bank-connection-transac
 import {HomeReadQueryDto} from './dtos/home-read-query.dto';
 import {SetBankAccountBalanceDto} from './dtos/set-bank-account-balance.dto';
 import {BankAccountRemoveDto, UpdateBankAccountDto} from './dtos/update-bank-account.dto';
+import {UUID_PIPE} from './pipes/uuid.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
 @UseInterceptors(TotalsCurrencyInterceptor)
@@ -83,7 +83,7 @@ export class BankConnectionController {
 	@UseGuards(BankSyncGuard)
 	@HttpCode(201)
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
-	async startAuthorization(
+	startAuthorization(
 		@Body() dto: BankConnectionAuthorizeDto,
 		@CurrentAccount() account: Account,
 	): Promise<BankConnectionAuthorizationResponse> {
@@ -98,7 +98,7 @@ export class BankConnectionController {
 
 	@Get()
 	@TokenReadable()
-	async getConnections(@CurrentAccount() account: Account): Promise<BankConnection[]> {
+	getConnections(@CurrentAccount() account: Account): Promise<BankConnection[]> {
 		return this.bankConnectionQueryService.findAll(account);
 	}
 
@@ -122,10 +122,7 @@ export class BankConnectionController {
 
 	@Post('join/undo/:undoId')
 	@HttpCode(204)
-	async undoJoin(
-		@CurrentAccount() account: Account,
-		@Param('undoId', new ParseUUIDPipe({version: '4'})) undoId: string,
-	): Promise<void> {
+	async undoJoin(@CurrentAccount() account: Account, @Param('undoId', UUID_PIPE) undoId: string): Promise<void> {
 		await this.bankAccountJoinUndoService.undo(account.id, undoId);
 	}
 
@@ -133,7 +130,7 @@ export class BankConnectionController {
 	@UseGuards(BankSyncGuard)
 	@HttpCode(200)
 	async refreshConnection(
-		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,
+		@Param('connectionId', UUID_PIPE) connectionId: string,
 		@CurrentAccount() account: Account,
 		@Req() request: Request,
 		@Res({passthrough: true}) response: Response,
@@ -169,35 +166,31 @@ export class BankConnectionController {
 
 	@Put(':connectionId/accounts/:accountId/balance')
 	async setAccountBalance(
-		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,
-		@Param('accountId', new ParseUUIDPipe({version: '4'})) accountId: string,
+		@Param('connectionId', UUID_PIPE) connectionId: string,
+		@Param('accountId', UUID_PIPE) accountId: string,
 		@Body() dto: SetBankAccountBalanceDto,
 		@CurrentAccount() account: Account,
 	): Promise<BankAccount> {
 		await this.fileAccountBalanceService.setStatedBalance(account, connectionId, accountId, dto.amount);
-		const updated = await this.bankConnectionQueryService.findAccount(account, connectionId, accountId);
-		if (!updated) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
-		return updated;
+		return this.findAccount(account, connectionId, accountId);
 	}
 
 	@Patch(':connectionId/accounts/:accountId')
 	async updateAccount(
-		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,
-		@Param('accountId', new ParseUUIDPipe({version: '4'})) accountId: string,
+		@Param('connectionId', UUID_PIPE) connectionId: string,
+		@Param('accountId', UUID_PIPE) accountId: string,
 		@Body() dto: UpdateBankAccountDto,
 		@CurrentAccount() account: Account,
 	): Promise<BankAccount> {
 		await this.bankAccountSettingsService.update(account.id, connectionId, accountId, dto);
-		const updated = await this.bankConnectionQueryService.findAccount(account, connectionId, accountId);
-		if (!updated) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
-		return updated;
+		return this.findAccount(account, connectionId, accountId);
 	}
 
 	@Delete(':connectionId/accounts/:accountId')
 	@HttpCode(204)
 	async removeAccount(
-		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,
-		@Param('accountId', new ParseUUIDPipe({version: '4'})) accountId: string,
+		@Param('connectionId', UUID_PIPE) connectionId: string,
+		@Param('accountId', UUID_PIPE) accountId: string,
 		@Body() _dto: BankAccountRemoveDto,
 		@CurrentAccount() account: Account,
 	) {
@@ -207,7 +200,7 @@ export class BankConnectionController {
 	@Delete(':connectionId')
 	@HttpCode(204)
 	async removeConnection(
-		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,
+		@Param('connectionId', UUID_PIPE) connectionId: string,
 		@Body() dto: BankConnectionRemoveDto,
 		@CurrentAccount() account: Account,
 	) {
@@ -227,11 +220,17 @@ export class BankConnectionController {
 	}
 
 	@Get(':connectionId/transactions')
-	async getTransactions(
-		@Param('connectionId', new ParseUUIDPipe({version: '4'})) connectionId: string,
+	getTransactions(
+		@Param('connectionId', UUID_PIPE) connectionId: string,
 		@Query() query: BankConnectionTransactionsQueryDto,
 		@CurrentAccount() account: Account,
 	): Promise<BankConnectionTransactionsResponse> {
 		return this.bankTransactionService.findAllByConnectionId(account.id, connectionId, query.limit);
+	}
+
+	private async findAccount(account: Account, connectionId: string, accountId: string): Promise<BankAccount> {
+		const found = await this.bankConnectionQueryService.findAccount(account, connectionId, accountId);
+		if (!found) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+		return found;
 	}
 }

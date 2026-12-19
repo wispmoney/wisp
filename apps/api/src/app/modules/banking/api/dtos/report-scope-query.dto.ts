@@ -40,7 +40,7 @@ import {IsCustomPeriodEnd} from './period-query.dto';
 import {PeriodSpendingQueryDto} from './period-spending-query.dto';
 import {RecurringExpectedQueryDto, RecurringSeriesQueryDto} from './recurring-series.dto';
 
-export class ReportScopeQueryDto implements ReportScopeQuery {
+class ReportScopeQueryDto implements ReportScopeQuery {
 	@IsIn(REPORT_COUNT_THROUGH)
 	countThrough: ReportCountThrough;
 
