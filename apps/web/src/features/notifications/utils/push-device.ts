@@ -1,8 +1,9 @@
 import type {PushSubscriptionRegistration} from '@wisp/contracts';
 
 import {iosVersion, isStandalone} from '@/utils/installed-app';
+import {writeStorage} from '@/utils/storage';
 
-/** iPhone and iPad deliver web push only to apps added to the Home Screen on iOS 16.4 or later. */
+// iOS: delivers web push only to apps added to the Home Screen, from iOS 16.4.
 export type PushSupport =
   'supported' | 'ios-add-to-home-screen' | 'ios-update' | 'android-install' | 'unsupported';
 
@@ -19,13 +20,11 @@ export function getPushSupport(): PushSupport {
   return capable ? 'supported' : 'unsupported';
 }
 
-/** Only installed desktop Chrome and Edge and iPhone Home Screen apps have the Badging API. */
+// Badging API: only installed desktop Chrome and Edge apps and iOS Home Screen apps have it.
 export function setAppBadge(count: number) {
   if (!('setAppBadge' in navigator)) return;
   const request = count > 0 ? navigator.setAppBadge(count) : navigator.clearAppBadge();
-  void request.catch(() => {
-    /* The badge is a hint; a refused badge changes nothing else. */
-  });
+  void request.catch(() => undefined);
 }
 
 async function getRegistration() {
@@ -51,14 +50,14 @@ function toKey(base64url: string) {
   return Uint8Array.from(bytes, (char) => char.charCodeAt(0));
 }
 
-/** Call it from a click: browsers only ask for permission in response to one. */
+// Safari: asks for notification permission only in response to a click.
 export async function subscribeDevice(publicKey: string): Promise<PushSubscriptionRegistration> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new NotificationPermissionError(permission);
   return subscribeAllowedDevice(publicKey);
 }
 
-/** iPhone and iPad may refuse to subscribe outside a click. */
+// iOS: may refuse a push subscription outside a click.
 export async function subscribeAllowedDevice(
   publicKey: string,
   isStopped = () => false,
@@ -101,10 +100,5 @@ export function isDeviceTurnedOff() {
 }
 
 export function setDeviceTurnedOff(turnedOff: boolean) {
-  try {
-    if (turnedOff) localStorage.setItem(TURNED_OFF_KEY, 'true');
-    else localStorage.removeItem(TURNED_OFF_KEY);
-  } catch {
-    /* Without storage the choice is not remembered; the subscription itself still ends or starts. */
-  }
+  writeStorage('local', TURNED_OFF_KEY, turnedOff ? 'true' : null);
 }

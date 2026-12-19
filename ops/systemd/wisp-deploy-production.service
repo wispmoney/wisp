@@ -1,7 +1,7 @@
 [Unit]
 Description=Deploy the latest tested Wisp images to production
 OnFailure=wisp-failure-email@%n.service
-# Wants=, not Requires=: if wisp-sync-pins.service fails, the deploy still runs.
+# systemd: with Wants=, a failed wanted unit does not stop this one; Requires= would.
 Wants=network-online.target wisp-sync-pins.service
 After=docker.service network-online.target wisp-sync-pins.service
 Requires=docker.service

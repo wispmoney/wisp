@@ -45,7 +45,6 @@ export function SearchInput({
     inputRef.current?.focus();
   };
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
-    // Escape during IME composition cancels the composition, not the search.
     if (event.key !== 'Escape' || event.isComposing || event.target !== inputRef.current || !value)
       return;
     event.preventDefault();
@@ -53,8 +52,7 @@ export function SearchInput({
     clear();
   });
 
-  // Dialogs listen for Escape on the document in the capture phase and close before the field sees the key, so the
-  // field listens on the window, which the capture phase reaches first.
+  // Radix: a dialog listens for Escape on the document in the capture phase and closes before the field sees the key.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => onEscape(event);
     window.addEventListener('keydown', onKeyDown, {capture: true});

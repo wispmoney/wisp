@@ -846,7 +846,7 @@ function SeriesPanel({
   };
   useEffect(() => {
     if (paymentId || !returnTo.current) return;
-    // Safari resets a hidden scroll area to the top.
+    // Safari: resets the scroll of a hidden element.
     const area = viewport();
     if (area) area.scrollTop = returnTo.current.scrollTop;
     listRef.current
@@ -856,7 +856,7 @@ function SeriesPanel({
   }, [paymentId]);
   return (
     <>
-      {/* Radix wraps content in a display:table div that grows to its widest row. */}
+      {/* Radix: ScrollArea wraps its content in a display:table div that grows to its widest row. */}
       <ScrollArea
         type='auto'
         hidden={paymentId !== null}

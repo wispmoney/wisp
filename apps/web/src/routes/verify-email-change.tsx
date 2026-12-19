@@ -30,7 +30,7 @@ function VerifyEmailChangeIndex() {
   const hasStarted = useRef(false);
 
   useEffect(() => {
-    // Tokens are single-use, so a second (StrictMode) run would report a false failure.
+    // React: StrictMode runs effects twice in development.
     if (hasStarted.current || !token || !email) return;
     hasStarted.current = true;
 

@@ -114,7 +114,7 @@ function HomeScreenSteps({
               </li>
             ))}
           </ol>
-          {/* Before iOS 16.4 only Safari adds to the Home Screen; later, every browser's Share menu does. */}
+          {/* iOS: before 16.4 only Safari adds to the Home Screen; from 16.4 every browser's Share menu does. */}
           {(iosVersion() ?? Infinity) < 1604 && (
             <p className='text-body-small text-muted-foreground'>
               On this iOS version, only Safari can do this. If you use another browser, open this

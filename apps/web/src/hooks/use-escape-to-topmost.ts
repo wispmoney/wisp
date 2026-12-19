@@ -2,10 +2,7 @@ import {useCallback, useEffect, useRef} from 'react';
 
 const closeByContent = new WeakMap<Element, () => void>();
 
-/**
- * Radix hands its Escape listener to a dialog opened over another one a render later, so until then the dialog
- * beneath gets the key.
- */
+// Radix: hands its Escape listener to a dialog opened over another one a render later.
 export function useEscapeToTopmost(close: () => void) {
   const contentRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef(close);

@@ -13,10 +13,11 @@ import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {hasLeftPage} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
+import {writeStorage} from '@/utils/storage';
 
 const CACHE_KEY = 'wisp-offline-cache';
 export const OFFLINE_MAX_AGE = 24 * 60 * 60 * 1000;
-// docs/pwa.md, "Offline shell": saved data.
+// apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
 const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
   [CURRENT_ACCOUNT_KEY[0], 'kept'],
@@ -54,11 +55,7 @@ function clearOfflineCache() {
   if (hasLeftPage()) return;
   if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
   saveFailed = false;
-  try {
-    localStorage.removeItem(CACHE_KEY);
-  } catch {
-    /* Storage may be disabled. */
-  }
+  writeStorage('local', CACHE_KEY, null);
 }
 
 export function hasSavedAccount() {
@@ -143,7 +140,7 @@ export function createOfflinePersistence(
       else dropSavedData(queryClient);
     }
   }, 60_000);
-  // The persister always serializes a client and then stores that string.
+  // TanStack Query: the persister serializes the client, then stores that string.
   let serializedAccountId: string | undefined;
   const persister = createAsyncStoragePersister({
     key: CACHE_KEY,

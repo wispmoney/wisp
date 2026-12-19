@@ -1,6 +1,6 @@
 name: ECB currencies
 
-# Changes made with a workflow's own token start no other workflow, so it pushes as a GitHub App.
+# GitHub Actions: events made with a workflow's own GITHUB_TOKEN start no other workflow.
 on:
     schedule:
         - cron: '23 5 2 * *'

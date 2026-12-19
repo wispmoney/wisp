@@ -11,7 +11,6 @@ function readStyle(): MerchantLogoStyle {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  // Another tab's choice arrives as a storage event.
   window.addEventListener('storage', listener);
   return () => {
     listeners.delete(listener);

@@ -1,4 +1,4 @@
-/** A proxy in front of the API answers with a page instead (a 502 while the API restarts), which says nothing about the route. */
+// Nginx: answers with its own 502 page while the API restarts.
 export function isApiServerError(status: number, body: unknown): boolean {
   return (
     status >= 500 &&

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GHCR lists the platform image and attestation an image index references as untagged versions.
+# GHCR: lists the platform image and attestation an image index references as untagged versions.
 set -Eeuo pipefail
 shopt -s inherit_errexit
 
@@ -27,7 +27,7 @@ kept=$(jq -r --argjson open "$open_prs" --argjson main "$recent_main" --arg cuto
     .[] | select(.created_at >= $cutoff or any(.metadata.container.tags[]; . == "main" or . == "release" or IN($open[]) or IN($main[]))) | .name
 ' <<<"$versions")
 
-# Manifests referenced by kept image indexes must stay, or the kept tags stop pulling.
+# GHCR: an image index pulls only while every manifest it references exists.
 token=$(curl -fsS --config - "https://ghcr.io/token?scope=repository:$OWNER/$PACKAGE:pull" \
     <<<"user = \"x:$GH_TOKEN\"" | jq -r .token)
 accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json'
@@ -65,7 +65,6 @@ while read -r id name tagged; do
     else
         failed=$((failed + 1))
         echo "::warning::could not delete $PACKAGE version $id ($name)"
-        # The surviving index still needs its children to pull.
         if [[ $tagged == true ]]; then spared+="$(children "$name" | tr '\n' ' ') "; fi
     fi
     sleep 1

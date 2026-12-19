@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GitHub's own schedule may start a workflow late or not at all.
+# GitHub Actions: a scheduled workflow may start late or not at all.
 set -Eeuo pipefail
 
 TOKEN=${RELEASE_TRIGGER_TOKEN:-}

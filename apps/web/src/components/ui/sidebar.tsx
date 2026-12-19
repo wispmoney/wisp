@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/tooltip';
 import {cn} from '@/utils/cn';
 import {PAGE_END_INSET} from '@/utils/page-scroller';
+import {writeStorage} from '@/utils/storage';
 
 const SIDEBAR_STORAGE_KEY = 'wisp-sidebar-collapsed';
 const SIDEBAR_WIDTH = '13.5rem';
@@ -57,12 +58,7 @@ function readOpen() {
 }
 
 function saveOpen(open: boolean) {
-  try {
-    if (open) window.localStorage.removeItem(SIDEBAR_STORAGE_KEY);
-    else window.localStorage.setItem(SIDEBAR_STORAGE_KEY, 'true');
-  } catch {
-    /* The choice holds for this visit only. */
-  }
+  writeStorage('local', SIDEBAR_STORAGE_KEY, open ? null : 'true');
 }
 
 const SidebarProvider = React.forwardRef<HTMLDivElement, React.ComponentProps<'div'>>(
@@ -215,10 +211,9 @@ const SidebarAction = React.forwardRef<
 ));
 SidebarAction.displayName = 'SidebarAction';
 
-// `--color-background` is overridden rather than `--background`: custom properties resolve where they are declared
-// (`:root`), so only the Tailwind colour name reaches the utilities inside the card. Radix wraps the page in a
-// display:table div that grows to its widest line; `block` keeps it at the card's width. On phones overscroll
-// reaches the document, which a browser's pull-to-refresh needs.
+// Tailwind: a colour utility reads its `--color-*` theme variable, which resolves `--background` where `:root` declares
+// it.
+// Radix: ScrollArea wraps its content in a display:table div that grows to its widest line.
 const SidebarInset = React.forwardRef<
   HTMLElement,
   React.ComponentProps<'main'> & {top?: React.ReactNode; bottom?: React.ReactNode}

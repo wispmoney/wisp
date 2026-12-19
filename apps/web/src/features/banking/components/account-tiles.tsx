@@ -5,7 +5,7 @@ import {cn} from '@/utils/cn';
 export const ACCOUNT_TILE =
   'inline-flex size-9 shrink-0 items-center justify-center rounded-full border transaction-tile';
 
-/** The glyph of an account's type (ISO 20022 cash account type): savings, card, current, or any other. */
+// ISO 20022: cash account type codes, such as SVGS for savings, CARD for a card and CACC for a current account.
 export function AccountTypeIcon({type, className}: {type: string | null; className?: string}) {
   const props = {className: cn('size-4', className), strokeWidth: 1.8} as const;
   const normalized = type?.toUpperCase();

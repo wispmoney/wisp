@@ -181,7 +181,7 @@ export type ImportFailure =
   | {kind: 'question'; code: BankImportErrorCode; questions: BankImportAccountQuestion[]}
   | {kind: 'failed'; error: unknown; toasted: boolean};
 
-/** A proxy in front of the API refuses an upload over its size limit with a 413 that is not the API's. */
+// Nginx: refuses an upload over client_max_body_size with its own 413 page.
 export function toBankImportError(status: number, body: unknown): BankImportError | null {
   if (
     typeof body === 'object' &&
