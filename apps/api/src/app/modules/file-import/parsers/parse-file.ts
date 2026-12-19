@@ -1,15 +1,15 @@
 import {looksLikeAbnAmroTxt, parseAbnAmroTxt} from './abn-amro-txt';
 import {looksLikeCamt053, parseCamt053} from './camt053';
 import {CsvLayout} from './csv-layout';
-import {readCsvLayout} from './csv-layout-reader';
+import {TableSource, readCsvLayout} from './csv-layout-reader';
 import {CSV_LAYOUTS} from './csv-layouts';
 import {looksLikeMt940, parseMt940} from './mt940';
 import {looksLikeOfx, parseOfx} from './ofx';
 import {MAX_ROWS_PER_DROP} from './parse-limits';
 import {NormalizedStatement, ParseRefusal, ParseResult, StatementFormat} from './parse-result';
 import {looksLikeRevolutCsv, parseRevolutCsv, parseRevolutXlsx} from './revolut';
-import {sampleTable} from './table-sample';
-import {isXlsx} from './xlsx';
+import {holdsTable} from './table-sample';
+import {isXlsx, readFirstSheet} from './xlsx';
 import {isZip, readZipEntries} from './zip-reader';
 
 /** XLS: `.xls` workbooks are old binary Office files (OLE2 compound documents) with this signature. */
@@ -56,12 +56,13 @@ function collect(documents: readonly Uint8Array[], parse: (document: Uint8Array)
 }
 
 function parseWorkbook(bytes: Uint8Array, owned: readonly CsvLayout[]): Document {
+	const sheet = readFirstSheet(bytes);
 	try {
-		return {format: 'revolutXlsx', statements: parseRevolutXlsx(bytes)};
+		return {format: 'revolutXlsx', statements: parseRevolutXlsx(sheet)};
 	} catch (error) {
 		if (!(error instanceof ParseRefusal && error.code === 'unsupported_format')) throw error;
 	}
-	return readBuiltIn(bytes, owned, WORKBOOK_LAYOUTS);
+	return readBuiltIn(bytes, new TableSource(bytes, sheet), owned, WORKBOOK_LAYOUTS);
 }
 
 function parseDocument(bytes: Uint8Array, owned: readonly CsvLayout[]): Document {
@@ -73,32 +74,42 @@ function parseDocument(bytes: Uint8Array, owned: readonly CsvLayout[]): Document
 	if (looksLikeMt940(bytes)) return {format: 'mt940', statements: parseMt940(bytes)};
 	if (looksLikeAbnAmroTxt(bytes)) return {format: 'abnAmroTxt', statements: parseAbnAmroTxt(bytes)};
 	if (looksLikeOfx(bytes)) return {format: 'ofx', statements: parseOfx(bytes)};
-	return readBuiltIn(bytes, owned, CSV_LAYOUTS);
+	return readBuiltIn(bytes, new TableSource(bytes), owned, CSV_LAYOUTS);
 }
 
-function readBuiltIn(bytes: Uint8Array, owned: readonly CsvLayout[], layouts: readonly CsvLayout[]): Document {
+function readBuiltIn(
+	bytes: Uint8Array,
+	source: TableSource,
+	owned: readonly CsvLayout[],
+	layouts: readonly CsvLayout[],
+): Document {
 	let nearMiss: ParseRefusal | null = null;
 	try {
-		const csv = readCsvLayout(bytes, layouts);
+		const csv = readCsvLayout(source, layouts);
 		if (csv) return {format: 'csv', layout: csv.layout.id, statements: csv.statements};
 	} catch (error) {
 		if (!(error instanceof ParseRefusal && error.code === 'layout_not_recognized')) throw error;
 		nearMiss = error;
 	}
-	return readOwned(bytes, owned, nearMiss);
+	return readOwned(bytes, source, owned, nearMiss);
 }
 
-function readOwned(bytes: Uint8Array, owned: readonly CsvLayout[], nearMiss: ParseRefusal | null): Document {
+function readOwned(
+	bytes: Uint8Array,
+	source: TableSource,
+	owned: readonly CsvLayout[],
+	nearMiss: ParseRefusal | null,
+): Document {
 	let read: ReturnType<typeof readCsvLayout> = null;
 	try {
-		read = owned.length > 0 ? readCsvLayout(bytes, owned, {owned: true}) : null;
+		read = owned.length > 0 ? readCsvLayout(source, owned, {owned: true}) : null;
 	} catch (error) {
 		if (!(error instanceof ParseRefusal && error.code === 'layout_not_recognized')) throw error;
 		nearMiss ??= error;
 	}
 	if (read) return {format: 'csv', layout: read.layout.id, statements: read.statements};
 	if (nearMiss) throw nearMiss;
-	throw new ParseRefusal(sampleTable(bytes) ? 'layout_unknown' : 'unsupported_format');
+	throw new ParseRefusal(holdsTable(bytes, source.workbook()) ? 'layout_unknown' : 'unsupported_format');
 }
 
 export function isPdf(bytes: Uint8Array): boolean {

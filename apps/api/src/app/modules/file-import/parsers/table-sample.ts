@@ -35,7 +35,18 @@ const LETTER = /\p{L}/u;
 
 export function sampleTable(bytes: Uint8Array): TableSample | null {
 	const table = findTable(bytes);
-	if (!table) return null;
+	const measured = table && measureTable(table);
+	if (!measured) return null;
+	const {mask, ...sample} = measured;
+	return {...sample, masked: mask()};
+}
+
+export function holdsTable(bytes: Uint8Array, sheet: XlsxSheet | null): boolean {
+	const table = sheet ? workbookTable(sheet) : findTable(bytes);
+	return table !== null && measureTable(table) !== null;
+}
+
+function measureTable(table: FoundTable): (Omit<TableSample, 'masked'> & {mask: () => MaskedTable}) | null {
 	const {shape, records} = table;
 	const text = shape.source === 'text';
 	const columnCount = Math.max(...records.slice(table.start, table.end).map((row) => row.length));
@@ -88,15 +99,16 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 		continuationColumn,
 		textSpills: table.textSpills,
 		rowCount: rows.length,
-		masked: maskTable({
-			header,
-			headerAsWritten:
-				header !== null && tableLines.every((lines) => headerNamesDate(header, lines, columnCount, !text)),
-			linesAbove: records.slice(0, start).map((cells, line) => ({line, cells})),
-			rows,
-			linesBelow: records.slice(end),
-			columnCount,
-		}),
+		mask: () =>
+			maskTable({
+				header,
+				headerAsWritten:
+					header !== null && tableLines.every((lines) => headerNamesDate(header, lines, columnCount, !text)),
+				linesAbove: records.slice(0, start).map((cells, line) => ({line, cells})),
+				rows,
+				linesBelow: records.slice(end),
+				columnCount,
+			}),
 	};
 }
 
@@ -225,7 +237,14 @@ type FoundTable = {shape: TableShape; records: string[][]; start: number; end: n
 
 function findTable(bytes: Uint8Array): FoundTable | null {
 	if (!isZip(bytes)) return textTable(bytes);
-	return isXlsx(bytes) ? workbookTable(bytes) : null;
+	if (!isXlsx(bytes)) return null;
+	let sheet: XlsxSheet;
+	try {
+		sheet = readFirstSheet(bytes);
+	} catch {
+		return null;
+	}
+	return workbookTable(sheet);
 }
 
 function textTable(bytes: Uint8Array): FoundTable | null {
@@ -332,14 +351,8 @@ function longestRun(records: readonly string[][]): {start: number; end: number} 
 	return best;
 }
 
-function workbookTable(bytes: Uint8Array): FoundTable | null {
-	let sheet: XlsxSheet['rows'];
-	try {
-		sheet = readFirstSheet(bytes).rows;
-	} catch {
-		return null;
-	}
-	const records = sheet.map((row) => {
+function workbookTable({rows}: XlsxSheet): FoundTable | null {
+	const records = rows.map((row) => {
 		const cells = row.map((cell) => cell?.value ?? '');
 		while (cells.length > 0 && cells[cells.length - 1].trim() === '') cells.pop();
 		return cells;
