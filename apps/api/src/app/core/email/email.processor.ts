@@ -13,8 +13,7 @@ export class EmailProcessor extends WorkerHost {
 	}
 
 	async process(job: Job<EmailJobData>) {
-		const mailOptions = {...job.data};
-		delete mailOptions.accountId;
+		const {accountId, ...mailOptions} = job.data;
 		await this.mailerService.sendMail(mailOptions);
 	}
 }

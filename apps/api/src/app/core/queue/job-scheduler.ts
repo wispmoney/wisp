@@ -2,8 +2,9 @@ import {Logger} from '@nestjs/common';
 import {Queue} from 'bullmq';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 
-export type RepeatingJob = {
+type RepeatingJob = {
 	schedulerId: string;
 	jobName: string;
 } & ({everyMs: number} | {pattern: string});
@@ -37,8 +38,9 @@ export async function bootstrapJobScheduler(
 		);
 		return true;
 	} catch (error) {
-		const errorName = error instanceof Error && error.name.length > 0 ? error.name : 'UnknownError';
-		logger.warn(`Job scheduler ${schedulerId} could not be ${enabled ? 'installed' : 'removed'}: ${errorName}`);
+		logger.warn(
+			`Job scheduler ${schedulerId} could not be ${enabled ? 'installed' : 'removed'}: ${safeErrorName(error)}`,
+		);
 		return false;
 	}
 }

@@ -20,7 +20,7 @@ const ERRORS: Record<CodedStatus, string> = {
 	503: 'Service Unavailable',
 };
 
-export type CodedStatus = keyof typeof EXCEPTIONS;
+type CodedStatus = keyof typeof EXCEPTIONS;
 
 export function codedErrorBody<Code extends string>(
 	status: CodedStatus,
