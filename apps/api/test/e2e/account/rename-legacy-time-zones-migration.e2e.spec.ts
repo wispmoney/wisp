@@ -77,6 +77,8 @@ describe('RenameLegacyAccountTimeZones migration', () => {
 			await migration!.up(runner);
 			expect(await zones()).toEqual(migrated);
 			expect(await accountRowLocations()).toEqual(locationsAfterFirstRun);
+			expect(await fingerprintAccountsBesideZones()).toEqual(accountsBesideZones);
+			expect(await fingerprintOthers()).toEqual(others);
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
