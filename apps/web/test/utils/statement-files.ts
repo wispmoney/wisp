@@ -7,7 +7,13 @@ import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
 export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_IBAN = 'DE89370400440532013000';
 
-export type StatementEntry = {amount: string; day: string; info: string; reference?: string};
+export type StatementEntry = {
+  amount: string;
+  day: string;
+  info: string;
+  reference?: string;
+  counterparty?: string;
+};
 
 export type Statement = {
   iban?: string;
@@ -43,12 +49,15 @@ export function camt053(...statements: Statement[]) {
             (closing ? balance('CLBD', closing, currency, days[days.length - 1]) : '') +
             entries
               .map(
-                ({amount, day, info, reference}) =>
+                ({amount, day, info, reference, counterparty}) =>
                   `<Ntry><Amt Ccy="${currency}">${amount.replace('-', '')}</Amt>` +
                   `<CdtDbtInd>${amount.startsWith('-') ? 'DBIT' : 'CRDT'}</CdtDbtInd><Sts>BOOK</Sts>` +
                   `<BookgDt><Dt>${day}</Dt></BookgDt><ValDt><Dt>${day}</Dt></ValDt>` +
                   (reference ? `<AcctSvcrRef>${reference}</AcctSvcrRef>` : '') +
                   '<BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>POSD</SubFmlyCd></Fmly></Domn></BkTxCd>' +
+                  (counterparty
+                    ? `<NtryDtls><TxDtls><RltdPties><${amount.startsWith('-') ? 'Cdtr' : 'Dbtr'}><Nm>${counterparty}</Nm></${amount.startsWith('-') ? 'Cdtr' : 'Dbtr'}></RltdPties></TxDtls></NtryDtls>`
+                    : '') +
                   `<AddtlNtryInf>${info}</AddtlNtryInf></Ntry>`,
               )
               .join('') +

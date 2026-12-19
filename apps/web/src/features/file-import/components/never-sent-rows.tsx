@@ -51,6 +51,7 @@ export function NeverSentRows({
   if (count === 0 && !open) return null;
   return (
     <section
+      aria-label={NEVER_SENT_COPY[kind].list}
       className='grid grid-cols-1 overflow-hidden rounded-lg border'
       data-testid={
         kind === 'not_in_bank' ? 'bank-import-never-sent' : 'bank-import-removed-by-sync'
