@@ -1,6 +1,8 @@
 import {INestApplication, ValidationPipe} from '@nestjs/common';
+import {DiscoveryModule, DiscoveryService} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import {Test} from '@nestjs/testing';
+import {Queue} from 'bullmq';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
@@ -10,6 +12,7 @@ import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
 
 import {ErrorTrackingReceiver, startErrorTrackingReceiver} from '../utils/error-tracking-receiver';
+import {waitFor} from '../utils/wait-utils';
 
 export const OPERATOR_ALERT_E2E_EMAIL = 'operator@example.test';
 export const EMAIL_FROM_E2E = {name: 'Wisp', address: 'no-reply@example.test'};
@@ -186,7 +189,7 @@ beforeAll(async () => {
 		import('../../scripts/seed-data/seed-accounts'),
 		import('../../src/app.module'),
 	]);
-	const moduleFixture = await Test.createTestingModule({imports: [AppModule]}).compile();
+	const moduleFixture = await Test.createTestingModule({imports: [AppModule, DiscoveryModule]}).compile();
 	app = moduleFixture.createNestApplication({forceCloseConnections: true, bodyParser: false});
 	(app as NestExpressApplication).useBodyParser('json');
 	(app as NestExpressApplication).set('query parser', 'extended');
@@ -196,14 +199,34 @@ beforeAll(async () => {
 	app.useGlobalPipes(new ValidationPipe({whitelist: true, transform: true}));
 	await app.init();
 
+	await clearQueues();
 	await seedAccounts(app);
 	// Jest: a hook times out after 5 s by default.
 }, 60_000);
+
+afterEach(clearQueues, 30_000);
 
 afterAll(async () => {
 	if (app) await app.close();
 	await errorTrackingReceiver?.close();
 });
+
+async function clearQueues(): Promise<void> {
+	if (!app) return;
+	const queues = app
+		.get(DiscoveryService)
+		.getProviders()
+		.map(({instance}) => instance)
+		.filter((instance): instance is Queue => instance instanceof Queue);
+	const pendingJobs = async () => {
+		await Promise.all(queues.map((queue) => queue.drain(true)));
+		const counts = await Promise.all(queues.map((queue) => queue.getJobCountByTypes(...PENDING_JOB_STATES)));
+		return counts.reduce((sum, count) => sum + count, 0);
+	};
+	await waitFor(pendingJobs, (count) => count === 0, 20_000);
+}
+
+const PENDING_JOB_STATES = ['active', 'waiting', 'prioritized', 'delayed'] as const;
 
 export function getApp() {
 	return app;
