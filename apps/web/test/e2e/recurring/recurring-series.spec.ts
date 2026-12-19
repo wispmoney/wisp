@@ -1330,7 +1330,9 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await expect.poll(lastSeriesFilter).toBeNull();
 });
 
-test('lets a drill be cleared when its series is no longer found', async ({page}) => {
+test('keeps the search line and the drill chip when its series is no longer found, and lets it be cleared', async ({
+  page,
+}) => {
   await mockRecurring(page);
   await page.route('**/bank-transactions?**', (route) => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
@@ -1341,6 +1343,8 @@ test('lets a drill be cleared when its series is no longer found', async ({page}
   });
   await page.goto(`/transactions?recurringSeriesKey=${GYM_KEY}`);
   await expect(page.getByText("Couldn't load transactions")).toBeVisible();
+  await expect(page.getByTestId('bank-transactions-search')).toBeVisible();
+  await expect(filterChip(page, 'One recurring payment')).toBeVisible();
 
   await page.getByRole('button', {name: 'Clear filters'}).click();
   await expect(page).not.toHaveURL(/recurringSeriesKey/);

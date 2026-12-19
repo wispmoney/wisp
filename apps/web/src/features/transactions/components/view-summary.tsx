@@ -1,6 +1,6 @@
 import {Link} from '@tanstack/react-router';
 import type {BankTransactionTotals} from '@wisp/contracts';
-import {ArrowDownLeft, ArrowUpRight, Download, Scale} from 'lucide-react';
+import {ArrowDownUp, ChevronDown, Download} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {IconButton} from '@/components/core/icon-button';
@@ -49,7 +49,7 @@ export function MetaSummary({
     if (!currency) return null;
     if (only === 'SPENDING') return `Spent ${formatMoney(totals.spending, currency)}`;
     if (only === 'INCOME') return `Received ${formatMoney(totals.income, currency)}`;
-    return `Net ${signedAmount(Number(totals.net), currency)}`;
+    return `Left over ${signedAmount(Number(totals.net), currency)}`;
   };
   const money = figure();
   return (
@@ -65,11 +65,9 @@ export function MetaSummary({
   );
 }
 
-const FLOW_ICON = 'size-glyph shrink-0 icon-stroke text-ink-soft';
-
 const FLOWS = [
-  {cashFlow: 'SPENDING', label: 'Spending', icon: ArrowUpRight},
-  {cashFlow: 'INCOME', label: 'Income', icon: ArrowDownLeft},
+  {cashFlow: 'SPENDING', label: 'Spending'},
+  {cashFlow: 'INCOME', label: 'Income'},
 ] as const;
 
 export function ViewTotals({
@@ -105,12 +103,10 @@ export function ViewTotals({
         }
       />
       <ul className='flex flex-col'>
-        {FLOWS.map(({cashFlow, label, icon: Icon}) => (
+        {FLOWS.map(({cashFlow, label}) => (
           <li key={cashFlow}>
             <Row
-              selected={filters.cashFlows?.length === 1 && filters.cashFlows[0] === cashFlow}
               onClick={() => onFlow(cashFlow)}
-              leading={<Icon aria-hidden className={FLOW_ICON} />}
               title={label}
               value={totals ? money(cashFlow === 'SPENDING' ? totals.spending : totals.income) : ''}
               incoming={cashFlow === 'INCOME' && totals !== undefined && toCents(totals.income) > 0}
@@ -119,8 +115,7 @@ export function ViewTotals({
         ))}
         <li>
           <RowLine
-            leading={<Scale aria-hidden className={FLOW_ICON} />}
-            title='Net'
+            title='Left over'
             value={totals && currency ? signedAmount(Number(totals.net), currency) : ''}
           />
         </li>
@@ -142,9 +137,11 @@ export function ViewTotals({
         variant='text'
         className='mt-2 self-start'
         aria-haspopup='dialog'
+        icon={<ArrowDownUp />}
         onClick={(event) => onSort(event.currentTarget)}
       >
         {sortLabel}
+        <ChevronDown aria-hidden />
       </Button>
     </section>
   );

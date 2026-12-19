@@ -802,7 +802,7 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Line without an action'>
             <div data-sample='row-line'>
-              <RowLine leading={<Mark icon={<Scale />} />} title='Net' value='−€1,234.56' />
+              <RowLine leading={<Mark icon={<Scale />} />} title='Left over' value='−€1,234.56' />
             </div>
           </Specimen>
           <Specimen state='Page columns: side column from 1000 px'>

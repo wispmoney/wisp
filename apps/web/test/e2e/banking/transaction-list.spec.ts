@@ -368,9 +368,9 @@ const SEARCH_LINE = {
 };
 
 const ALL_TOTALS =
-  'In this view Spending €1,190.00 Income €25.00 Net -€1,165.00 120 transactions Newest first';
+  'In this view Spending €1,190.00 Income €25.00 Left over -€1,165.00 120 transactions Newest first';
 const SHOPPING_TOTALS =
-  'In this view Spending €400.00 Income €0.00 Net -€400.00 40 transactions Newest first';
+  'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions Newest first';
 
 test('groups rows by day under each day’s total and loads fifty more at a time', async ({page}) => {
   const unbooked = row(120, '2026-11-10', {
@@ -702,7 +702,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?categories=${encodeURIComponent('["SHOPPING"]')}`);
   const totals = summaryLine(page);
-  const allDates = 'In this view Spending €370.00 Income €0.00 Net -€370.00 40 transactions';
+  const allDates = 'In this view Spending €370.00 Income €0.00 Left over -€370.00 40 transactions';
   await expect
     .poll(() => textOf(totals))
     .toBe(`${allDates} · 3 transactions aren't included in EUR totals Newest first`);
@@ -733,7 +733,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => textOf(totals))
     .toBe(
-      "In this view Spending €10.00 Income €0.00 Net -€10.00 2 transactions · 1 transaction isn't included in EUR totals Newest first",
+      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't included in EUR totals Newest first",
     );
   expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
   expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
@@ -1581,7 +1581,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   const uncategorizedFilter = filterChip(page, 'Uncategorized');
   await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
-  await expect.poll(() => textOf(strip)).toBe('3 transactions · Net +€5.00');
+  await expect.poll(() => textOf(strip)).toBe('3 transactions · Left over +€5.00');
 
   await page.getByRole('button', {name: 'Categorize', exact: true}).click();
   const walk = page.getByTestId('categorize-one-by-one');
@@ -3587,7 +3587,12 @@ test.describe('on a phone', () => {
     const [search, filters] = await Promise.all(line.map(boxOf));
     for (const target of [dates, more, search, filters])
       expect(target.height, 'a touch target').toBeGreaterThanOrEqual(44);
-    expect(more.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+    expect(dates.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+    expect(more.x).toBeGreaterThanOrEqual(dates.x + dates.width);
+    for (const target of [dates, more])
+      expect(
+        Math.abs(target.y + target.height / 2 - titleBox.y - titleBox.height / 2),
+      ).toBeLessThan(titleBox.height / 2);
     expect(more.x + more.width).toBeLessThanOrEqual(390);
     expect(search.y).toBeGreaterThanOrEqual(
       Math.max(dates.y + dates.height, more.y + more.height) - 1,
