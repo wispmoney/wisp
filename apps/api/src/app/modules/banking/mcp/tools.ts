@@ -1,8 +1,10 @@
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
+import type {ToolCallback} from '@modelcontextprotocol/sdk/server/mcp.js';
 import type {CallToolResult} from '@modelcontextprotocol/sdk/types.js';
 import {Logger} from '@nestjs/common';
 import {
 	BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS,
+	BANK_TRANSACTION_PAGE_SIZE_OPTIONS,
 	BANK_TRANSACTION_UNCATEGORIZED_DEFINITION,
 	BREAKDOWN_DIMENSIONS,
 	BREAKDOWN_INTERVALS,
@@ -34,28 +36,26 @@ import {
 	type RecurringSeriesQuery,
 	type RecurringSummary,
 } from '@wisp/contracts';
-import validator from 'validator';
 import {z} from 'zod';
 
 import {dateInTimeZone} from '@core/time/app-time-zone';
 
+import {DEFAULT_BANK_TRANSACTION_PAGE_SIZE} from '../api/dtos/bank-transaction-query.dto';
 import {safeErrorStack} from '../bank-sync-failure';
 import {BANK_DATA_NOTICE, wrapBankData} from './bank-data';
 import {ToolReadError} from './errors';
-import {filtersSchema, sortSchema} from './inputs';
+import {filtersSchema, searchText, sortSchema} from './inputs';
 
-export type PeriodInput = BankTransactionCashFlowQuery;
-
-export type TransactionFilters = z.infer<typeof filtersSchema>;
-export type TransactionSort = z.infer<typeof sortSchema>;
+type TransactionFilters = z.infer<typeof filtersSchema>;
+type TransactionSort = z.infer<typeof sortSchema>;
 
 export interface ToolReader {
 	listAccounts(): Promise<BankConnection[]>;
 	listRecurring(input: RecurringSeriesQuery): Promise<RecurringSeriesLists>;
 	recurringSummary(input: RecurringSeriesQuery): Promise<RecurringSummary>;
 	monthSummary(input: BankTransactionSummaryQuery): Promise<BankTransactionSummary>;
-	cashFlow(input: PeriodInput): Promise<BankTransactionCashFlow>;
-	balanceTrend(input: PeriodInput): Promise<BankBalanceTrend>;
+	cashFlow(input: BankTransactionCashFlowQuery): Promise<BankTransactionCashFlow>;
+	balanceTrend(input: BankTransactionCashFlowQuery): Promise<BankBalanceTrend>;
 	searchTransactions(input: {
 		filters?: TransactionFilters;
 		sort?: TransactionSort;
@@ -69,7 +69,7 @@ export interface ToolReader {
 	listMerchants(input: MerchantGroupsQuery): Promise<MerchantGroupsResponse>;
 	merchantRanking(input: MerchantRankingQuery): Promise<MerchantRanking>;
 	getMerchant(id: string): Promise<MerchantGroup>;
-	merchantPeriods(id: string, input: PeriodInput): Promise<MerchantGroupPeriods>;
+	merchantPeriods(id: string, input: BankTransactionCashFlowQuery): Promise<MerchantGroupPeriods>;
 }
 
 const logger = new Logger('McpTools');
@@ -96,50 +96,47 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		try {
 			return {content: [{type: 'text', text: wrapBankData(JSON.stringify(await operation()))}]};
 		} catch (error) {
-			if (!(error instanceof ToolReadError))
-				logger.error(`MCP tool read failed unexpectedly: ${safeErrorStack(error)}`);
-			return {
-				isError: true,
-				content: [
-					{
-						type: 'text',
-						text: error instanceof ToolReadError ? error.message : new ToolReadError(500).message,
-					},
-				],
-			};
+			const readError = error instanceof ToolReadError ? error : new ToolReadError(500);
+			if (readError !== error) logger.error(`MCP tool read failed unexpectedly: ${safeErrorStack(error)}`);
+			return {isError: true, content: [{type: 'text', text: readError.message}]};
 		}
 	};
+	const dataTool = <Input extends z.ZodObject>(
+		name: string,
+		description: string,
+		inputSchema: Input,
+		run: (input: z.output<Input>) => Promise<unknown>,
+	) =>
+		server.registerTool(name, {description: `${description} ${BANK_DATA_NOTICE}`, inputSchema, annotations}, ((
+			input: z.output<Input>,
+		) => read(() => run(input))) as ToolCallback<Input>);
 	const today = () => dateInTimeZone(now(), timeZone);
 	const asOfDefault = `asOf defaults to today in the owner's time zone, ${timeZone}.`;
-	server.registerTool(
+	const asOfInput = z.iso.date().optional();
+	const periodInput = {
+		interval: z.enum(CASH_FLOW_INTERVALS),
+		from: z.iso.date(),
+		to: z.iso.date(),
+		asOf: asOfInput,
+	};
+	const merchantId = z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN));
+	dataTool(
 		'list_recurring',
-		{
-			description: `Read recurring bills and income, each list with its monthly total. unconvertedCount is the number of recurring payments left out of monthlyTotal because one of their payments isn't converted into the main currency yet. ${asOfDefault} ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
-			annotations,
-		},
-		async ({asOf}) => read(() => reader.listRecurring({asOf: asOf ?? today()})),
+		`Read recurring bills and income, each list with its monthly total. unconvertedCount is the number of recurring payments left out of monthlyTotal because one of their payments isn't converted into the main currency yet. ${asOfDefault}`,
+		z.strictObject({asOf: asOfInput}),
+		({asOf}) => reader.listRecurring({asOf: asOf ?? today()}),
 	);
-	server.registerTool(
+	dataTool(
 		'recurring_summary',
-		{
-			description: `Read the monthly totals of recurring bills and income. expenseUnconvertedCount and incomeUnconvertedCount are the number of recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or overdue payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault} ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({asOf: z.iso.date().optional()}),
-			annotations,
-		},
-		async ({asOf}) => read(() => reader.recurringSummary({asOf: asOf ?? today()})),
+		`Read the monthly totals of recurring bills and income. expenseUnconvertedCount and incomeUnconvertedCount are the number of recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or overdue payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault}`,
+		z.strictObject({asOf: asOfInput}),
+		({asOf}) => reader.recurringSummary({asOf: asOf ?? today()}),
 	);
-	server.registerTool(
+	dataTool(
 		'month_summary',
-		{
-			description: `Read one month's spending and income, counted up to through, which is the last day the owner's data covers or the month's end. It is compared with the owner's usual, which is the average of up to six complete months before it. Until the month has ended and its data is complete, those months count up to the same day. The usual is empty with fewer than two complete months. When through is null, no data has come in for the month, so its zeros do not mean nothing was spent. ${asOfDefault} ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({
-				month: z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/),
-				asOf: z.iso.date().optional(),
-			}),
-			annotations,
-		},
-		async ({month, asOf}) => read(() => reader.monthSummary({month, asOf: asOf ?? today()})),
+		`Read one month's spending and income, counted up to through, which is the last day the owner's data covers or the month's end. It is compared with the owner's usual, which is the average of up to six complete months before it. Until the month has ended and its data is complete, those months count up to the same day. The usual is empty with fewer than two complete months. When through is null, no data has come in for the month, so its zeros do not mean nothing was spent. ${asOfDefault}`,
+		z.strictObject({month: z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/), asOf: asOfInput}),
+		({month, asOf}) => reader.monthSummary({month, asOf: asOf ?? today()}),
 	);
 	for (const [name, operation, summary] of [
 		[
@@ -152,23 +149,13 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 			'balanceTrend',
 			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month, quarter or year. A period still running ends on to and is marked incomplete.",
 		],
-	] as const) {
-		server.registerTool(
+	] as const)
+		dataTool(
 			name,
-			{
-				description: `${summary} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
-				inputSchema: z.strictObject({
-					interval: z.enum(CASH_FLOW_INTERVALS),
-					from: z.iso.date(),
-					to: z.iso.date(),
-					asOf: z.iso.date().optional(),
-				}),
-				annotations,
-			},
-			async ({interval, from, to, asOf}) =>
-				read(() => reader[operation]({interval, from, to, asOf: asOf ?? today()})),
+			`${summary} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)}`,
+			z.strictObject(periodInput),
+			({interval, from, to, asOf}) => reader[operation]({interval, from, to, asOf: asOf ?? today()}),
 		);
-	}
 	server.registerTool(
 		'list_categories',
 		{
@@ -188,142 +175,87 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 			],
 		}),
 	);
-	server.registerTool(
+	dataTool(
 		'search_transactions',
-		{
-			description: `Search one page of transactions. page is zero-based. Use transaction_totals with the same filters for sums across all matches; never sum a page as a full total. ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({
-				filters: filtersSchema.optional(),
-				sort: sortSchema.optional(),
-				page: z.int().min(0).default(0),
-				pageSize: z
-					.union([
-						z.literal(5),
-						z.literal(10),
-						z.literal(20),
-						z.literal(30),
-						z.literal(40),
-						z.literal(50),
-						z.literal(100),
-					])
-					.default(10),
-			}),
-			annotations,
-		},
-		async ({filters, sort, page, pageSize}) =>
-			read(() => reader.searchTransactions({filters, sort, page, pageSize})),
+		'Search one page of transactions. page is zero-based. Use transaction_totals with the same filters for sums across all matches; never sum a page as a full total.',
+		z.strictObject({
+			filters: filtersSchema.optional(),
+			sort: sortSchema.optional(),
+			page: z.int().min(0).default(0),
+			pageSize: z
+				.union(BANK_TRANSACTION_PAGE_SIZE_OPTIONS.map((size) => z.literal(size)))
+				.default(DEFAULT_BANK_TRANSACTION_PAGE_SIZE),
+		}),
+		({filters, sort, page, pageSize}) => reader.searchTransactions({filters, sort, page, pageSize}),
 	);
-	server.registerTool(
+	dataTool(
 		'transaction_totals',
-		{
-			description: `Read exact spending, income and what was left over, as decimal strings, across all matching transactions, not a sum of one page. Totals are in the main currency. count is the number of matches. excluded.missingBaseAmount counts the matches that would count in these totals but have no amount in the main currency yet, so they are left out. ${SPENDING_RULES} ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({filters: filtersSchema.optional()}),
-			annotations,
-		},
-		async ({filters}) => read(() => reader.transactionTotals({filters})),
+		`Read exact spending, income and what was left over, as decimal strings, across all matching transactions, not a sum of one page. Totals are in the main currency. count is the number of matches. excluded.missingBaseAmount counts the matches that would count in these totals but have no amount in the main currency yet, so they are left out. ${SPENDING_RULES}`,
+		z.strictObject({filters: filtersSchema.optional()}),
+		({filters}) => reader.transactionTotals({filters}),
 	);
-	server.registerTool(
+	dataTool(
 		'get_transaction',
-		{
-			description: `Read one of the owner's transactions by its UUIDv4 id. ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({id: z.uuidv4()}),
-			annotations,
-		},
-		async ({id}) => read(() => reader.getTransaction(id)),
+		"Read one of the owner's transactions by its UUIDv4 id.",
+		z.strictObject({id: z.uuidv4()}),
+		({id}) => reader.getTransaction(id),
 	);
-	server.registerTool(
+	dataTool(
 		'review_counts',
-		{
-			description: `Read counts of uncategorized transactions and of those still waiting for a category. ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({}),
-			annotations,
-		},
-		async () => read(() => reader.reviewCounts()),
+		'Read counts of uncategorized transactions and of those still waiting for a category.',
+		z.strictObject({}),
+		() => reader.reviewCounts(),
 	);
-	server.registerTool(
+	dataTool(
 		'spending_breakdown',
-		{
-			description: `With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. With by: allCategories, count every transaction by its category in either direction. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)} ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({
-				interval: z.enum(BREAKDOWN_INTERVALS),
-				by: z.enum(BREAKDOWN_DIMENSIONS),
-				from: z.iso.date(),
-				to: z.iso.date(),
-				asOf: z.iso.date().optional(),
-			}),
-			annotations,
-		},
-		async ({interval, by, from, to, asOf}) =>
-			read(() => reader.spendingBreakdown({interval, by, from, to, asOf: asOf ?? today()})),
+		`With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. With by: allCategories, count every transaction by its category in either direction. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)}`,
+		z.strictObject({
+			interval: z.enum(BREAKDOWN_INTERVALS),
+			by: z.enum(BREAKDOWN_DIMENSIONS),
+			from: z.iso.date(),
+			to: z.iso.date(),
+			asOf: asOfInput,
+		}),
+		({interval, by, from, to, asOf}) => reader.spendingBreakdown({interval, by, from, to, asOf: asOf ?? today()}),
 	);
-	server.registerTool(
+	dataTool(
 		'list_merchants',
-		{
-			description: `List merchants with all-time spent, received and count, most spent first. A merchant is anyone the owner pays or is paid by, such as a brand or a person. The names it goes by on statements make one merchant. limit sets the page size, at most ${MERCHANT_LIST_MAX_LIMIT} and ${MERCHANT_LIST_DEFAULT_LIMIT} by default. offset is the number of merchants to skip, so the next page starts at offset plus limit. total is the number of merchants that match. Use it to find merchant ids by name. ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({
-				search: z
-					.string()
-					.refine(
-						(value) => validator.isLength(value, {max: MERCHANT_SEARCH_MAX_LENGTH}),
-						`Search must contain at most ${MERCHANT_SEARCH_MAX_LENGTH} characters.`,
-					)
-					.optional(),
-				offset: z.int().min(0).optional(),
-				limit: z.int().min(1).max(MERCHANT_LIST_MAX_LIMIT).optional(),
-			}),
-			annotations,
-		},
-		async ({search, offset, limit}) => read(() => reader.listMerchants({search, offset, limit})),
+		`List merchants with all-time spent, received and count, most spent first. A merchant is anyone the owner pays or is paid by, such as a brand or a person. The names it goes by on statements make one merchant. limit sets the page size, at most ${MERCHANT_LIST_MAX_LIMIT} and ${MERCHANT_LIST_DEFAULT_LIMIT} by default. offset is the number of merchants to skip, so the next page starts at offset plus limit. total is the number of merchants that match. Use it to find merchant ids by name.`,
+		z.strictObject({
+			search: searchText(MERCHANT_SEARCH_MAX_LENGTH).optional(),
+			offset: z.int().min(0).optional(),
+			limit: z.int().min(1).max(MERCHANT_LIST_MAX_LIMIT).optional(),
+		}),
+		({search, offset, limit}) => reader.listMerchants({search, offset, limit}),
 	);
-	server.registerTool(
+	dataTool(
 		'merchant_ranking',
-		{
-			description: `Read the top merchants by net spending in the week, month, quarter or year that contains period, counted up to through, which is the last day the owner's data covers or the period's end. Each is compared with its usual, which averages up to six complete weeks, six complete months, four complete quarters or three complete years before it. Each is also compared with the period just before and, for a month or quarter, with the same one a year earlier. Until the period has ended and its data is complete, the earlier ones count as many days, or for a year up to the same date. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${SPENDING_RULES} ${asOfDefault} ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({
-				interval: z.enum(CASH_FLOW_INTERVALS),
-				period: z.iso.date(),
-				asOf: z.iso.date().optional(),
-				limit: z.int().min(1).max(MAX_RANKED_MERCHANTS).optional(),
-			}),
-			annotations,
-		},
-		async ({interval, period, asOf, limit}) =>
-			read(() => reader.merchantRanking({interval, period, asOf: asOf ?? today(), limit})),
+		`Read the top merchants by net spending in the week, month, quarter or year that contains period, counted up to through, which is the last day the owner's data covers or the period's end. Each is compared with its usual, which averages up to six complete weeks, six complete months, four complete quarters or three complete years before it. Each is also compared with the period just before and, for a month or quarter, with the same one a year earlier. Until the period has ended and its data is complete, the earlier ones count as many days, or for a year up to the same date. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${SPENDING_RULES} ${asOfDefault}`,
+		z.strictObject({
+			interval: z.enum(CASH_FLOW_INTERVALS),
+			period: z.iso.date(),
+			asOf: asOfInput,
+			limit: z.int().min(1).max(MAX_RANKED_MERCHANTS).optional(),
+		}),
+		({interval, period, asOf, limit}) => reader.merchantRanking({interval, period, asOf: asOf ?? today(), limit}),
 	);
-	const merchantId = z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN));
-	server.registerTool(
+	dataTool(
 		'get_merchant',
-		{
-			description: `Read one merchant's all-time figures: what was paid and refunded, the average payment, and the first and last dates. variants lists the names the merchant goes by on statements. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({id: merchantId}),
-			annotations,
-		},
-		async ({id}) => read(() => reader.getMerchant(id)),
+		"Read one merchant's all-time figures: what was paid and refunded, the average payment, and the first and last dates. variants lists the names the merchant goes by on statements. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId.",
+		z.strictObject({id: merchantId}),
+		({id}) => reader.getMerchant(id),
 	);
-	server.registerTool(
+	dataTool(
 		'merchant_periods',
-		{
-			description: `Read how much the owner spent at and received from one merchant per week, month, quarter or year. The id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${SPENDING_RULES} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)} ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({
-				id: merchantId,
-				interval: z.enum(CASH_FLOW_INTERVALS),
-				from: z.iso.date(),
-				to: z.iso.date(),
-				asOf: z.iso.date().optional(),
-			}),
-			annotations,
-		},
-		async ({id, interval, from, to, asOf}) =>
-			read(() => reader.merchantPeriods(id, {interval, from, to, asOf: asOf ?? today()})),
+		`Read how much the owner spent at and received from one merchant per week, month, quarter or year. The id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${SPENDING_RULES} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)}`,
+		z.strictObject({id: merchantId, ...periodInput}),
+		({id, interval, from, to, asOf}) => reader.merchantPeriods(id, {interval, from, to, asOf: asOf ?? today()}),
 	);
-	server.registerTool(
+	dataTool(
 		'list_accounts',
-		{
-			description: `List bank connections, accounts, balances, the main currency and when each connection last synced. ${BANK_DATA_NOTICE}`,
-			inputSchema: z.strictObject({}),
-			annotations,
-		},
-		async () => read(() => reader.listAccounts()),
+		'List bank connections, accounts, balances, the main currency and when each connection last synced.',
+		z.strictObject({}),
+		() => reader.listAccounts(),
 	);
 	return server;
 }

@@ -80,7 +80,6 @@ const INVALID_INPUTS: ToolCase[] = [
 	['spending_breakdown', {interval: 'month', by: 'merchant', from: '2040-01-01', to: '2040-01-02'}, 'dimension'],
 	['spending_breakdown', {interval: 'month', from: '2040-01-01', to: '2040-01-02'}, 'required dimension'],
 	['spending_breakdown', {interval: 'year', by: 'source', from: '2040-02-30', to: '2040-03-01'}, 'calendar date'],
-	['list_merchants', {search: '€'.repeat(201)}, 'merchant search length'],
 	['list_merchants', {offset: -1}, 'nonnegative offset'],
 	['list_merchants', {limit: 0}, 'merchant limit minimum'],
 	['list_merchants', {limit: 101}, 'merchant limit maximum'],
@@ -102,7 +101,6 @@ const INVALID_INPUTS: ToolCase[] = [
 	['search_transactions', {pageSize: 101}, 'page maximum'],
 	['search_transactions', {pageSize: 25}, 'DTO page-size enum'],
 	['search_transactions', {pageSize: 0}, 'page minimum'],
-	['search_transactions', {filters: {search: '€'.repeat(1001)}}, 'search length'],
 	['search_transactions', {filters: {search: '😀'.repeat(1001)}}, 'search length in characters'],
 	['search_transactions', {filters: {search: 7}}, 'string search'],
 	['search_transactions', {filters: {date: {from: '2040-04-31'}}}, 'calendar date'],
@@ -288,6 +286,16 @@ describe('MCP tool registration', () => {
 
 	it.each(INVALID_INPUTS)('refuses %s input before reading: %j (%s)', async (name, args) => {
 		expect((await call(name, args)).isError).toBe(true);
+		expect(calls).toEqual([]);
+	});
+
+	it.each([
+		['list_merchants', {search: '€'.repeat(201)}, 200],
+		['search_transactions', {filters: {search: '€'.repeat(1001)}}, 1000],
+	])('refuses a %s search longer than its limit before reading, naming the limit: %j', async (name, args, max) => {
+		const result = await call(name, args);
+		expect(result.isError).toBe(true);
+		expect(JSON.stringify(result.content)).toContain(`Search must contain at most ${max} characters.`);
 		expect(calls).toEqual([]);
 	});
 

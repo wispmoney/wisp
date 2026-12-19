@@ -13,15 +13,13 @@ import {
 import validator from 'validator';
 import {z} from 'zod';
 
+export const searchText = (max: number) =>
+	z.string().refine((value) => validator.isLength(value, {max}), `Search must contain at most ${max} characters.`);
+
 export const filtersSchema = z.strictObject({
 	date: z.strictObject({from: z.iso.date().optional(), to: z.iso.date().optional()}).optional(),
 	bankAccountIds: z.array(z.uuidv4()).optional(),
-	search: z
-		.string()
-		.refine(
-			(value) => validator.isLength(value, {max: BANK_TRANSACTION_SEARCH_MAX_LENGTH}),
-			`Search must contain at most ${BANK_TRANSACTION_SEARCH_MAX_LENGTH} characters.`,
-		)
+	search: searchText(BANK_TRANSACTION_SEARCH_MAX_LENGTH)
 		.describe(`Search text of at most ${BANK_TRANSACTION_SEARCH_MAX_LENGTH} characters.`)
 		.optional(),
 	categories: z.array(z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES)).optional(),

@@ -240,7 +240,7 @@ describe('Export all data', () => {
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 		expect(await app.get(DataExportService).removeExpired()).toBe(1);
 	}, 60_000);
-	it('exports the rows a Transactions filter matches as the same CSV, oldest first', async () => {
+	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with no booking date for a pending row', async () => {
 		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		await importFile(
 			agent,
@@ -258,10 +258,12 @@ describe('Export all data', () => {
 			),
 		);
 
-		await app
-			.get(DataSource)
-			.getRepository(BankTransactionRow)
-			.update({bookingDate: '2026-10-08'}, {category: 'NEEDS_REVIEW'});
+		const rows = app.get(DataSource).getRepository(BankTransactionRow);
+		await rows.update({bookingDate: '2026-10-05'}, {bookingDate: null, valueDate: '2026-10-05'});
+		await rows.update(
+			{bookingDate: '2026-10-08'},
+			{category: 'NEEDS_REVIEW', transactionStatus: 'PDNG', bookingDate: null, valueDate: '2026-10-08'},
+		);
 
 		const response = await agent
 			.get('/bank-transactions/export?filter[search]=Bakery')
@@ -270,7 +272,7 @@ describe('Export all data', () => {
 		expect(response.headers['content-disposition']).toMatch(
 			/^attachment; filename="wisp-transactions-\d{4}-\d{2}-\d{2}\.csv"$/,
 		);
-		const [header, ...rows] = response.text.trim().split('\r\n');
+		const [header, ...lines] = response.text.trim().split('\r\n');
 		expect(header.split(',')).toEqual([
 			'Booking date',
 			'Value date',
@@ -287,9 +289,9 @@ describe('Export all data', () => {
 			'Note',
 			'Tags',
 		]);
-		expect(rows.map((row) => [row.split(',')[0], row.split(',')[6], row.split(',')[11]])).toEqual([
-			['2026-10-05', '-12.40', ''],
-			['2026-10-08', '-8.10', '"Uncategorized"'],
+		expect(lines.map((line) => [0, 6, 7, 11].map((column) => line.split(',')[column]))).toEqual([
+			['2026-10-05', '-12.40', 'booked', ''],
+			['', '-8.10', 'pending', '"Uncategorized"'],
 		]);
 	});
 });
