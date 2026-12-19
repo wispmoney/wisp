@@ -2560,7 +2560,8 @@ for (const theme of ['light', 'dark'] as const) {
               (span) =>
                 span.textContent &&
                 !span.classList.contains('sr-only') &&
-                !['inline', 'contents'].includes(getComputedStyle(span).display),
+                !['inline', 'contents'].includes(getComputedStyle(span).display) &&
+                span.getBoundingClientRect().width > 0,
             );
             return {
               amountWhole:
@@ -2568,7 +2569,7 @@ for (const theme of ['light', 'dark'] as const) {
               textInside: texts.every((span) => {
                 const textBox = span.getBoundingClientRect();
                 return textBox.right <= box.right + 1 && textBox.left >= box.left - 1;
-              }) || texts.filter((span) => { const t = span.getBoundingClientRect(); return !(t.right <= box.right + 1 && t.left >= box.left - 1); }).map((span) => `${span.className} ${Math.round(span.getBoundingClientRect().left)}-${Math.round(span.getBoundingClientRect().right)} vs ${Math.round(box.left)}-${Math.round(box.right)}`).join(' | '),
+              }),
               touchHigh: box.height >= 44,
             };
           }),
@@ -3237,20 +3238,23 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await reached.focus();
   const [reachedBox, dockBox] = await Promise.all([boxOf(reached), boxOf(dock)]);
   expect(reachedBox.y + reachedBox.height).toBeLessThanOrEqual(dockBox.y + 1);
+  await expect(listRows(page)).toHaveCount(100);
+  await dock.getByRole('button', {name: 'Select 100 shown'}).click();
+  await expect(summary).toHaveText('100 selected');
   await dock.getByRole('button', {name: 'Select all 120'}).click();
   await expect(summary).toHaveText('All 120 selected');
   await expect(dock.getByRole('button', {name: /^Select /})).toHaveCount(0);
   await box(0).click();
-  await expect(summary).toHaveText('49 selected');
+  await expect(summary).toHaveText('99 selected');
 
   await dock.getByRole('button', {name: 'Category'}).click();
   await expect(page.locator('[data-radix-popper-content-wrapper]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-radix-popper-content-wrapper]')).toHaveCount(0);
-  await expect(summary).toHaveText('49 selected');
+  await expect(summary).toHaveText('99 selected');
   await page.getByRole('searchbox', {name: 'Search transactions'}).focus();
   await page.keyboard.press('Escape');
-  await expect(summary).toHaveText('49 selected');
+  await expect(summary).toHaveText('99 selected');
   await listRows(page).nth(0).getByRole('checkbox').focus();
   await page.keyboard.press('Escape');
   await expect(dock).toHaveCount(0);

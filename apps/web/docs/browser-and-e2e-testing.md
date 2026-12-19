@@ -84,7 +84,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Phone screenshots are viewport shots: `fullPage` paints the dock mid-list.
 - Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
 - Theme: set it with `storeTheme` and assert the rendered theme with `expectTheme` (`test/utils/layout.ts`); ESLint rejects an emulated scheme or a hand-written `vite-ui-theme` write outside the theme's own specs.
-- A panel of the Transactions filter menu scrolls only inside its Radix scroll-area viewport (`[data-radix-scroll-area-viewport]`, `FilterPaneScroll` in `src/components/shared/filter-menu.tsx`); the options have no scroll box of their own. `openTransactionFilter` and `closeTransactionFilters` in `test/utils/transaction-filters.ts` work on either layout.
+- The Transactions filters are drafts until **Show N transactions** applies them; Escape leaves without applying. `openTransactionFilter` and `closeTransactionFilters` in `test/utils/transaction-filters.ts` open a filter and apply the drafts on either layout.
 
 ## Merchant logo rendering
 

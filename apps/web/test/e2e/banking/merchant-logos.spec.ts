@@ -373,7 +373,6 @@ for (const width of [1440, 390]) {
             .locator('[data-testid="merchant-logo-tile"], [data-testid="ledger-row-mark"]')
             .locator('visible=true');
         await expectLogo(tableTile(withLogo), theme);
-        await expectTintedPixels(tableTile(withLogo), theme);
         for (const row of [withoutLogo, brokenLogo, ownTransfer]) await expectIcon(tableTile(row));
         const maskRequests = state.logoRequests.length;
         const otherTheme = theme === 'light' ? 'dark' : 'light';

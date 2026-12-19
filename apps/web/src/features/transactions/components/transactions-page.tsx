@@ -291,7 +291,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       search: (prev) => ({
         ...prev,
         ...Object.fromEntries(keys.map((key) => [key, undefined])),
-        transactionId: undefined,
       }),
     });
   const removeChip = (key: Chip['key']) => clearKeys([key]);
@@ -312,12 +311,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         ...next,
         search: prev.search,
         sort: isDefaultSort(order) ? undefined : order,
-        transactionId: undefined,
       }),
     });
   };
   const showFlow = (cashFlow: 'SPENDING' | 'INCOME') =>
-    void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow], transactionId: undefined})});
+    void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow]})});
 
   const showWaiting = () =>
     void navigate({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
@@ -836,7 +834,7 @@ function LedgerSearch({search}: {search: string | undefined}) {
   useEffect(() => {
     const next = settled.trim() || undefined;
     if (settingsOpen || settled !== input || next === search) return;
-    void navigate({search: (prev) => ({...prev, search: next, transactionId: undefined})});
+    void navigate({search: (prev) => ({...prev, search: next})});
   }, [search, navigate, input, settled, settingsOpen]);
 
   return (

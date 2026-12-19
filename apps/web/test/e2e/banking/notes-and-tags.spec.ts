@@ -483,8 +483,9 @@ test.describe('notes and tags', () => {
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
         /with a note, tagged A rather long tag name for work/,
       );
-      const marks = page.getByTestId('ledger-row-marks').filter({visible: true});
-      await expect(marks).toHaveCount(1);
+      const meta = rowButton(page, 'Example Railways').getByTestId('ledger-row-meta');
+      await expect(meta).toContainText('A rather long tag name for work');
+      await expect(meta.getByTestId('ledger-row-note')).toBeVisible();
       await expectNoHorizontalOverflow(page);
     });
   }

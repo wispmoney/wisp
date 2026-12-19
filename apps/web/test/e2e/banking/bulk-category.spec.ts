@@ -168,7 +168,10 @@ test.describe('bulk category', () => {
     await expect(transactionsUncategorized(page, 4)).toBeVisible();
 
     await page.getByRole('button', {name: 'More', exact: true}).click();
-    await page.getByRole('menuitem', {name: 'Select'}).click();
+    await page
+      .getByRole('dialog', {name: 'Transactions'})
+      .getByRole('button', {name: 'Select', exact: true})
+      .click();
     const count = page.getByTestId('selection-summary').filter({visible: true});
     await expect(count).toHaveText('Select transactions');
     for (const id of CAFE_TO_CHECK) {
@@ -258,7 +261,10 @@ test.describe('bulk category', () => {
     await page.goto('/transactions');
     await expectTheme(page, 'light');
     await page.getByRole('button', {name: 'More', exact: true}).click();
-    await page.getByRole('menuitem', {name: 'Select'}).click();
+    await page
+      .getByRole('dialog', {name: 'Transactions'})
+      .getByRole('button', {name: 'Select', exact: true})
+      .click();
     await row(page, CAFE_TO_CHECK[0])
       .getByRole('button', {name: /^Example Cafe /})
       .click();

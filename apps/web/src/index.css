@@ -708,8 +708,9 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
   visibility: hidden;
 }
 
+/* Chromium: a date input keeps focus in its inner fields, so only :focus-within matches it. */
 @utility field-ring {
-  &:has(:focus-visible) {
+  &:has(:focus-visible, input[type='date']:focus-within) {
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }

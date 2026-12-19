@@ -148,7 +148,7 @@ async function swipeFilterUp(page: Page) {
   const box = await boxOf(layer);
   const touch = await page.context().newCDPSession(page);
   const x = box.x + box.width / 2;
-  const y = box.y + box.height - 40;
+  const y = box.y + box.height / 2 + 120;
   await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
   for (let step = 1; step <= 10; step++) {
     await touch.send('Input.dispatchTouchEvent', {
