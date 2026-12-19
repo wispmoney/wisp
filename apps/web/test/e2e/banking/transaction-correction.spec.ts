@@ -236,6 +236,8 @@ test('when the connection drops during a correction, Wisp checks whether it arri
   expect((await categories(page, first))[0]).toEqual(MANUAL_GROCERIES);
 });
 
+const AFTER_READ_RETRIES = {timeout: 15_000};
+
 test('a saved correction shows as saved even when refreshing the list fails, and the refresh can be tried again', async ({
   page,
   freshAccount: _account,
@@ -254,10 +256,9 @@ test('a saved correction shows as saved even when refreshing the list fails, and
   await details.getByRole('button', {name: 'Update 2 transactions'}).click();
   await expect(details.getByRole('button', {name: 'Undo'})).toBeVisible();
   await expect(details.getByRole('button', {name: /^Category/})).toContainText('Groceries');
-  // TanStack Query: a failing list read is tried three more times, about seven seconds, before it counts as failed.
   await expect(
     details.getByText("Saved. Couldn't refresh the rest of your transactions."),
-  ).toBeVisible({timeout: 15_000});
+  ).toBeVisible(AFTER_READ_RETRIES);
   await expect(page.getByTestId(`bank-transaction-row-${second.id}`)).not.toContainText(
     'Groceries',
   );
