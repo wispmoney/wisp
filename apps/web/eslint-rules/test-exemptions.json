@@ -55,10 +55,6 @@
     "wisp-playwright/test-id",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/banking/mobile-overlays.spec.ts": [
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/banking/notes-and-tags.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/banking/offline-retention.spec.ts": [
     "playwright/no-useless-not",

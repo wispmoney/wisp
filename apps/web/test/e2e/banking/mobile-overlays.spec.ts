@@ -1,21 +1,11 @@
-import {createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
+import type {BankConnectionAspsp} from '@wisp/contracts';
+
+import {addDataSheet, expect, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
 
-test.use({storageState: {cookies: [], origins: []}});
-
-test.beforeEach(async ({page}) => {
-  await mockApi(
-    page,
-    '**/accounts/me',
-    createAccount({
-      id: '00000000-0000-4000-8000-000000000001',
-      name: 'Alex Example',
-      email: 'user@example.com',
-    }),
-  );
-  await mockApi(page, '**/bank-connections/aspsps', [
+test.beforeEach(async ({page, freshAccount: _account}) => {
+  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
     {name: 'Example Bank', country: 'NL', logoUrl: null},
   ]);
 });
@@ -29,21 +19,21 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     await page.goto('/accounts');
-    await page.getByTestId('connect-bank-button').click();
-    const picker = page.getByTestId('add-data-sheet');
-    await expect(picker).toBeVisible();
+    const connect = page.getByRole('main').getByRole('button', {name: 'Connect a bank'});
+    await connect.click();
+    const picker = addDataSheet(page).root;
+    await expect(picker.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
     await animationsSettled(picker);
     await expectNoHorizontalOverflow(page);
     const bounds = await picker.boundingBox();
     expect(bounds!.y).toBeGreaterThanOrEqual(0);
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height);
     await picker.getByRole('button', {name: 'Example Bank', exact: true}).click();
-    const confirm = picker.getByTestId('bank-connection-confirm');
+    const confirm = picker.getByRole('button', {name: 'Continue to Example Bank'});
     await expect(confirm).toBeInViewport({ratio: 1});
     await expect(confirm).toBeEnabled();
-    await expect(confirm).toHaveText('Continue to Example Bank');
     await page.keyboard.press('Escape');
     await expect(picker).toBeHidden();
-    await expect(page.getByTestId('connect-bank-button')).toBeFocused();
+    await expect(connect).toBeFocused();
   });
 }
