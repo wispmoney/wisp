@@ -11,6 +11,7 @@ import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
+import {useHeldFailure} from '../api/use-held-failure';
 import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {useSpendingReading} from '../api/use-spending-reading';
@@ -62,6 +63,7 @@ export function HomeSections({
     now,
   });
 
+  const spendingFailure = useHeldFailure(reading, !reading.pace);
   const pace =
     known && reading.pace && accepted(reading.pace.baseCurrency) ? reading.pace : undefined;
   const standsOut =
@@ -157,7 +159,7 @@ export function HomeSections({
             search={search}
             pace={pace}
             shown={known ? reading.shown : undefined}
-            failure={failureOf(reading)}
+            failure={spendingFailure}
             names={names}
           />
         )}

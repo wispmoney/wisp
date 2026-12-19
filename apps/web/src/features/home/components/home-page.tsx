@@ -19,6 +19,7 @@ import {
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useNow} from '@/hooks/use-now';
 
+import {useHeldFailure} from '../api/use-held-failure';
 import {useLatestTransactions} from '../api/use-home-reads';
 import {awaitingFirstFetch, isOnFirstFetch, onFirstFetch, withData} from '../utils/first-fetch';
 import {latestRows} from '../utils/section-counts';
@@ -47,8 +48,12 @@ export function HomePage() {
 function HomeBody() {
   const search = route.useSearch();
   const reporting = useReportingCurrency();
-  const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
+  const {bankConnections, isError, error, fetchStatus, refetch} = useGetAllBankConnections();
   const connections = bankConnections?.filter(isConnectedBank);
+  const failure = useHeldFailure(
+    {isError, error, isFetching: fetchStatus === 'fetching', refetch},
+    !connections,
+  );
   if (connections && withData(connections).length === 0) return <NoDataHome />;
 
   const known = reportingCurrencyKnown(reporting);
@@ -56,7 +61,7 @@ function HomeBody() {
   const sections = (band?: ReactNode) => (
     <HomeSections
       connections={connections}
-      failure={isError && !connections ? {error, retry: () => refetch()} : undefined}
+      failure={failure}
       known={known}
       band={band}
       search={search}

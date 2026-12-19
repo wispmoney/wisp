@@ -45,6 +45,7 @@ export function useSpendingReading(asOf: string, {accounts, period}: HomeScope) 
     pace: query.isPlaceholderData ? undefined : query.data,
     shown: query.data,
     isError: query.isError,
+    isFetching: query.isFetching,
     error: query.error,
     refetch: query.refetch,
   };
