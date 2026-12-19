@@ -14,6 +14,7 @@ export const NEVER_SENT_COPY: Record<
     line: (count: number) => string;
     intro: string;
     loading: string;
+    list: string;
     add: string;
     adding: string;
     added: string;
@@ -25,6 +26,7 @@ export const NEVER_SENT_COPY: Record<
     intro:
       "Your bank's own records for these days don't include these rows, so Wisp didn't add them. Add any you know happened.",
     loading: 'Loading the rows not added',
+    list: 'Rows not added',
     add: 'Add',
     adding: 'Adding…',
     added: 'Added',
@@ -39,6 +41,7 @@ export const NEVER_SENT_COPY: Record<
     intro:
       "Your bank's own records for these days don't include these, so Wisp removed them. Add back any you know happened.",
     loading: 'Loading the removed transactions',
+    list: 'Removed transactions',
     add: 'Add back',
     adding: 'Adding back…',
     added: 'Added back',

@@ -150,7 +150,7 @@ function NeverSentList({
   return (
     <div className='grid grid-cols-1'>
       <p className='px-4 pt-3 pb-2 text-body-small text-muted-foreground'>{copy.intro}</p>
-      <ul className='grid grid-cols-1 divide-y border-t'>
+      <ul aria-label={copy.list} className='grid grid-cols-1 divide-y border-t'>
         {groups.slice(0, shown).map((group) => (
           <Group
             key={group.key}
@@ -192,7 +192,7 @@ function Group({
     adding.every((id) => group.rows.some((row) => row.id === id));
   const rows = all ? group.rows : group.rows.slice(0, GROUP_ROWS);
   return (
-    <li className='grid grid-cols-1' data-testid='bank-import-never-sent-group'>
+    <li className='grid grid-cols-1'>
       <div className='grid min-h-15 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2'>
         <span aria-hidden='true' className={IMPORT_TILE}>
           <FileX strokeWidth={2} />

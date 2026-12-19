@@ -19,33 +19,6 @@
     "playwright/no-conditional-in-test",
     "wisp-playwright/test-id"
   ],
-  "test/e2e/add-data/add-data.spec.ts": ["wisp-playwright/test-id"],
-  "test/e2e/add-data/bank-picker.spec.ts": [
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/add-data/connect.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/add-data/layout.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/banking/bank-connection-picker.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "playwright/prefer-to-have-count",
-    "playwright/prefer-web-first-assertions",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/banking/bank-refresh.spec.ts": [
     "max-lines",
     "playwright/prefer-to-have-count",
@@ -251,7 +224,6 @@
   "test/e2e/support/unsupported-browser.spec.ts": ["playwright/prefer-to-have-count"],
   "test/utils/api-mocks.ts": ["wisp-playwright/toast-helper"],
   "test/utils/bank-connections.ts": ["wisp-playwright/test-id"],
-  "test/utils/bank-picker.ts": ["wisp-playwright/test-id"],
   "test/utils/file-import.ts": ["wisp-playwright/test-id"],
   "test/utils/layout.ts": ["wisp-playwright/test-id"],
   "test/utils/recurring.ts": ["wisp-playwright/test-id"],

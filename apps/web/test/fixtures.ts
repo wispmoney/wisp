@@ -138,6 +138,7 @@ export const test = base.extend<Fixtures>({
 
 export {expect};
 export {accountDeletion} from './parts/account-deletion';
+export {accountsPage} from './parts/accounts-page';
 export {addDataSheet} from './parts/add-data-sheet';
 export {categorizeWalk} from './parts/categorize-walk';
 export {filterPanel} from './parts/filter-panel';
@@ -149,6 +150,7 @@ export {selectionDock} from './parts/selection-dock';
 export {settingsDialog} from './parts/settings-dialog';
 export {sidebar} from './parts/sidebar';
 export {signupForm} from './parts/signup-form';
+export {statementImport} from './parts/statement-import';
 export {transactionDetails} from './parts/transaction-details';
 export {transactionList} from './parts/transaction-list';
 export {rowParts, transactionRow} from './parts/transaction-row';

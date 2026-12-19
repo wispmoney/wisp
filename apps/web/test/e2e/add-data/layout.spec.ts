@@ -1,10 +1,8 @@
 import type {Locator, Page} from '@playwright/test';
-import {BANK_LIST} from '@wisp/contracts';
+import {BANK_LIST, type BankConnectionAspsp} from '@wisp/contracts';
 
-import {expect, test} from '../../fixtures';
-import {mockAccountsApi} from '../../utils/accounts';
+import {addDataSheet, expect, profileSettings, sidebar, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
-import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   animationsSettled,
   boxOf,
@@ -21,13 +19,13 @@ const LONG_BANK = {
 
 async function returnFromBank(page: Page, result: 'cancelled' | 'error') {
   await page.goto('/settings/profile');
-  await expect(page.getByTestId('edit-name-button')).toBeVisible();
+  await expect(profileSettings(page).changeName).toBeVisible();
   await page.evaluate(
     (bank) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(bank)),
     LONG_BANK,
   );
   await page.goto(`/accounts?result=${result}`);
-  const sheet = page.getByTestId('add-data-sheet');
+  const sheet = addDataSheet(page).root;
   await expect(sheet.getByRole('alert')).toBeVisible();
   await animationsSettled(sheet);
   return sheet;
@@ -72,18 +70,17 @@ async function expectInside(page: Page, sheet: Locator) {
 }
 
 test.describe('Add data sheet layout', () => {
-  test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block'});
 
-  test.beforeEach(async ({page, baseURL}) => {
-    await routeMockedBankApp(page, baseURL);
-    await mockAccountsApi(page, () => ({connections: [], imports: []}));
-    await mockApi(page, '**/bank-connections/aspsps', [{...LONG_BANK, logoUrl: null}]);
+  test.beforeEach(async ({page, freshAccount: _account}) => {
+    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [LONG_BANK]);
   });
 
-  for (const {width, height} of [
-    {width: 320, height: 568},
-    {width: 390, height: 844},
-    {width: 1440, height: 900},
+  for (const {width, height, edges} of [
+    {width: 320, height: 568, edges: {left: 0, right: 320, bottom: 568}},
+    {width: 390, height: 844, edges: {left: 0, right: 390, bottom: 844}},
+    {width: 1440, height: 900, edges: {right: 1440 - 8, top: 8, bottom: 900 - 8}},
   ])
     for (const theme of ['light', 'dark'] as const)
       test(`keeps every step inside the sheet with a long bank name at ${width}px in ${theme}`, async ({
@@ -94,21 +91,19 @@ test.describe('Add data sheet layout', () => {
 
         await page.goto('/accounts');
         await expectTheme(page, theme);
-        await page.getByRole('button', {name: 'Add data'}).click();
-        const sheet = page.getByTestId('add-data-sheet');
+        await sidebar(page).addData.click();
+        const sheet = addDataSheet(page).root;
         await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
         await animationsSettled(sheet);
         await expectInside(page, sheet);
         await expectOnCard(sheet);
         const box = await boxOf(sheet);
-        if (width < 768) {
-          expect(Math.round(box.width)).toBe(width);
-          expect(Math.round(box.y + box.height)).toBe(height);
-        } else {
-          expect(Math.round(box.x + box.width)).toBe(width - 8);
-          expect(Math.round(box.y)).toBe(8);
-          expect(Math.round(box.height)).toBe(height - 16);
-        }
+        expect({
+          left: Math.round(box.x),
+          right: Math.round(box.x + box.width),
+          top: Math.round(box.y),
+          bottom: Math.round(box.y + box.height),
+        }).toMatchObject(edges);
         await sheet.getByRole('button', {name: /^Import a statement file/}).click();
         await expect(
           sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
@@ -119,7 +114,7 @@ test.describe('Add data sheet layout', () => {
             right.name.length - left.name.length ||
             right.exportSteps.steps.join('').length - left.exportSteps.steps.join('').length,
         )[0];
-        await sheet.getByTestId('bank-import-country').click();
+        await sheet.getByRole('button', {name: /Change$/}).click();
         await expect(sheet.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
         await expectInside(page, sheet);
         await sheet.getByRole('button', {name: 'Back'}).click();
@@ -134,7 +129,9 @@ test.describe('Add data sheet layout', () => {
         await sheet.getByRole('button', {name: 'Back to Add data'}).click();
         await sheet.getByRole('button', {name: /^Connect a bank/}).click();
         await sheet.getByRole('button', {name: LONG_BANK.name, exact: true}).click();
-        await expect(sheet.getByTestId('bank-connection-confirm')).toBeVisible();
+        await expect(
+          sheet.getByRole('button', {name: `Continue to ${LONG_BANK.name}`}),
+        ).toBeVisible();
         await expectInside(page, sheet);
         await expectOnCard(sheet);
 
