@@ -80,6 +80,9 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(category).toHaveText('Category · 1 chosen');
       await expect(category).toBeFocused();
       await expect(from).toHaveValue('2026-06-01');
+      await layer(page).getByRole('button', {name: 'Reset'}).click();
+      await expect(from).toHaveValue('');
+      await expect(category).toHaveText('Category · Any');
 
       await page.goBack();
       await expect(layer(page)).toHaveCount(0);
@@ -97,6 +100,17 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
       await expect(opener).toBeFocused();
+    });
+
+    test('a layer open across a reload closes with one press', async ({page}) => {
+      await openCatalogue(page);
+      await page.locator('[data-sample="filters-open"]').click();
+      await expect(layer(page)).toBeVisible();
+      await page.reload();
+      await expect(page.locator('[data-sample="filters-open"]')).toBeVisible();
+      await page.locator('[data-sample="filters-open"]').click();
+      await layer(page).getByRole('button', {name: 'Close'}).click();
+      await expect(layer(page)).toHaveCount(0);
     });
 
     test('the actions menu chooses by keyboard and returns focus to its button', async ({page}) => {
@@ -163,6 +177,20 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(deleted).toBeVisible();
     });
 
+    test('a dialog taller than the window scrolls to its buttons by wheel', async ({page}) => {
+      await page.setViewportSize({width: viewport.width, height: 150});
+      await openCatalogue(page);
+      await page.locator('[data-sample="dialog-open"]').click();
+      const dialog = page.getByRole('alertdialog', {name: 'Delete this account?'});
+      const confirm = dialog.getByRole('button', {name: 'Delete account'});
+      await animationsSettled(dialog);
+      await expect(confirm).not.toBeInViewport({ratio: 1});
+      const box = await boxOf(dialog);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 400);
+      await expect(confirm).toBeInViewport({ratio: 1});
+    });
+
     test('a notice stands aside while a sheet or popover is open', async ({page}) => {
       await openCatalogue(page);
       await page.locator('[data-sample="notice-open"]').click();
@@ -177,9 +205,26 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
     });
 
     test('open layers fit at 150% text without scrolling sideways', async ({page}) => {
-      for (const width of [320, viewport.width]) {
+      for (const width of [320, name === 'wide' ? 1440 : viewport.width]) {
         await page.setViewportSize({width, height: viewport.height});
         await openCatalogue(page);
+        if (width >= 1000) {
+          await page.locator('[data-sample="panel-row-long"]').click();
+          await expect(layer(page)).toHaveAttribute('data-layer', 'panel');
+          await atLargeText(page, async () => {
+            const box = await boxOf(layer(page));
+            expect(box.x + box.width, 'the panel stays on screen').toBeLessThanOrEqual(width);
+            const sideways = await layer(page).evaluate((element) =>
+              [...element.querySelectorAll('*')].some(
+                (part) =>
+                  ['auto', 'scroll'].includes(getComputedStyle(part).overflowX) &&
+                  part.scrollWidth > part.clientWidth,
+              ),
+            );
+            expect(sideways, 'nothing in the panel scrolls sideways').toBe(false);
+          });
+          await page.keyboard.press('Escape');
+        }
         await page.locator('[data-sample="filters-open"]').click();
         await layer(page).locator('[data-sample="filters-category"]').click();
         await atLargeText(page, async () => {
@@ -236,7 +281,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       test.slow();
       for (const theme of ['light', 'dark'] as const) {
         await openCatalogue(page, theme);
-        for (const opener of ['filters-open', 'menu-open']) {
+        for (const opener of ['filters-open', 'menu-open', 'select']) {
           await page.locator(`[data-sample="${opener}"]`).click();
           await expect(layer(page)).toBeVisible();
           await expectAccessible(page);
@@ -246,10 +291,29 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
         await page.locator('[data-sample="dialog-open"]').click();
         await expectAccessible(page);
         await page.keyboard.press('Escape');
+        await expect(layer(page)).toHaveCount(0);
+        await page.locator('[data-sample="tooltip-open"]').hover();
+        await expect(page.locator('[data-layer="tooltip"]')).toBeVisible();
+        await page.locator('[data-sample="notice-open"]').click();
+        await expect(page.locator('[data-notice]')).toBeVisible();
+        await expectAccessible(page);
+        await page.mouse.move(0, 0);
       }
     });
   });
 }
+
+test("choosing from a searchable list keeps choices that the list doesn't show", async ({page}) => {
+  await openCatalogue(page);
+  const chosen = page.locator('[data-sample="search-list-chosen"]');
+  await expect(chosen).toContainText(/Groceries.*Travel|Travel.*Groceries/);
+  await page
+    .locator('[data-sample="search-list"]')
+    .getByRole('option', {name: 'Eating out'})
+    .click();
+  for (const name of ['Groceries', 'Travel', 'Eating out'])
+    await expect(chosen).toContainText(name);
+});
 
 test.describe('on a wide screen with a side panel', () => {
   test.use({viewport: WIDE});
@@ -270,6 +334,32 @@ test.describe('on a wide screen with a side panel', () => {
     await page.goBack();
     await expect(layer(page)).toHaveCount(0);
     await expect(page.locator('[data-sample="panel-row-transit"]')).toBeFocused();
+
+    await shop.click();
+    const note = layer(page).getByLabel('Note');
+    const field = await boxOf(note.locator('..'));
+    await page.mouse.click(field.x + 4, field.y + field.height / 2);
+    await expect(note, 'pressing the field padding types into it').toBeFocused();
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(layer(page)).toHaveCount(0);
+
+    await shop.click();
+    await page.locator('[data-sample="panel-row-cafe"]').focus();
+    await page.keyboard.press('Escape');
+    await expect(layer(page)).toHaveCount(0);
+  });
+
+  test('Back closes a select opened over the panel and leaves the panel open', async ({page}) => {
+    await openCatalogue(page);
+    await page.locator('[data-sample="panel-row-shop"]').click();
+    await expect(layer(page)).toHaveAttribute('data-layer', 'panel');
+    await page.locator('[data-sample="select"] button').click();
+    const menu = page.locator('[data-layer="menu"]');
+    await expect(menu).toBeVisible();
+    await page.goBack();
+    await expect(menu).toHaveCount(0);
+    await expect(page.locator('[data-layer="panel"]')).toBeVisible();
   });
 });
 
@@ -352,6 +442,19 @@ test.describe('on a touch phone', () => {
     });
 
     await swipeDrawerDown(page, layer(page));
+  });
+
+  test('a dialog taller than the window scrolls to its buttons by touch', async ({page}) => {
+    await page.setViewportSize({width: PHONE.width, height: 150});
+    await openCatalogue(page);
+    await page.locator('[data-sample="dialog-open"]').tap();
+    const dialog = page.getByRole('alertdialog', {name: 'Delete this account?'});
+    const confirm = dialog.getByRole('button', {name: 'Delete account'});
+    await animationsSettled(dialog);
+    await expect(confirm).not.toBeInViewport({ratio: 1});
+    const box = await boxOf(dialog);
+    await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + box.height / 2}, -60);
+    await expect(confirm).toBeInViewport({ratio: 1});
   });
 
   test('a draft stays as the screen widens from sheet to panel and back', async ({page}) => {

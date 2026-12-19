@@ -25,8 +25,10 @@ export function SearchList(props: SearchListProps) {
   const single = props.multiple || props.value === null ? [] : [props.value];
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
+  const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
   const change = (next: SearchItem | SearchItem[] | null) => {
-    if (props.multiple) props.onValueChange((next as SearchItem[]).map((item) => item.value));
+    if (props.multiple)
+      props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
   };
   return (
@@ -70,7 +72,10 @@ export function SearchList(props: SearchListProps) {
                   <Tick checked={checked} />
                 ) : (
                   checked && (
-                    <Check aria-hidden className='ml-auto size-check shrink-0 text-action' />
+                    <Check
+                      aria-hidden
+                      className='ml-auto size-check shrink-0 icon-stroke text-action'
+                    />
                   )
                 )}
               </Combobox.Item>

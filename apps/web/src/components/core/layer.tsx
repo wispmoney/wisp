@@ -1,15 +1,7 @@
 import {Drawer} from '@base-ui/react/drawer';
 import {Popover} from '@base-ui/react/popover';
 import {ArrowLeft, X} from 'lucide-react';
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import {type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {cn} from '@/utils/cn';
@@ -64,30 +56,40 @@ function Body({content, presentation}: {content: HTMLElement; presentation: Pres
   );
 }
 
-function Header({
+type HeaderProps = {
+  presentation: Presentation;
+  title: string;
+  titleRef?: RefObject<HTMLHeadingElement | null>;
+  titleId?: string;
+  decorative?: boolean;
+  onBack?: () => void;
+  onClose: () => void;
+};
+
+export function LayerHeader({
   presentation,
   title,
   titleRef,
+  titleId,
+  decorative = false,
   onBack,
   onClose,
-}: {
-  presentation: Presentation;
-  title: string;
-  titleRef: RefObject<HTMLHeadingElement | null>;
-  onBack?: () => void;
-  onClose: () => void;
-}) {
+}: HeaderProps) {
   const centred = presentation !== 'panel';
   const close = (
     <IconButton
       variant='soft'
       label='Close'
       icon={<X />}
+      tabIndex={decorative ? -1 : undefined}
       className={cn(centred && 'absolute right-0')}
     />
   );
   return (
-    <header className={cn('relative flex shrink-0 items-center', HEADER[presentation])}>
+    <header
+      aria-hidden={decorative || undefined}
+      className={cn('relative flex shrink-0 items-center', HEADER[presentation])}
+    >
       {onBack && (
         <IconButton
           variant='soft'
@@ -99,6 +101,7 @@ function Header({
       )}
       <h2
         ref={titleRef}
+        id={titleId}
         tabIndex={-1}
         className={cn(
           'min-w-0 truncate font-text text-ink outline-none',
@@ -107,7 +110,7 @@ function Header({
       >
         {title}
       </h2>
-      {presentation === 'popover' ? (
+      {presentation === 'popover' && !decorative ? (
         <Popover.Close render={close} />
       ) : (
         <IconButton {...close.props} onClick={onClose} />
@@ -150,7 +153,7 @@ export function Layer({open, title, onClose, onBack, opener, panel, footer, chil
   };
 
   const header = (
-    <Header
+    <LayerHeader
       presentation={presentation}
       title={title}
       titleRef={titleRef}
@@ -266,16 +269,25 @@ function Panel({
     onClosed();
     if (returnTo?.isConnected) returnTo.focus({preventScroll: true});
   }, [open, onClosed, returnTo]);
-  const escape = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'Escape' || !event.currentTarget.contains(event.target as Node)) return;
-    event.preventDefault();
-    onEscape();
-  };
+  const aside = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const escape = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as Element;
+      const layer = target.closest?.('[data-layer]');
+      if (event.key !== 'Escape' || event.defaultPrevented || (layer && layer !== aside.current))
+        return;
+      event.preventDefault();
+      onEscape();
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [open, onEscape]);
   return createPortal(
     <aside
+      ref={aside}
       aria-label={title}
       data-layer='panel'
-      onKeyDown={escape}
       className='flex max-h-full min-h-0 flex-col font-text text-ink'
     >
       {children}
@@ -284,7 +296,6 @@ function Panel({
   );
 }
 
-/** A new step takes focus to its title; going back returns it to the control that opened the step. */
 function useStepFocus(
   open: boolean,
   title: string,

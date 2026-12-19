@@ -5,7 +5,7 @@ type TabsProps = {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
-  items: {value: string; label: string}[];
+  items: ({value: string; label: string} & {[data: `data-${string}`]: string})[];
   children?: ReactNode;
 };
 
@@ -16,13 +16,14 @@ export function Tabs({label, value, onValueChange, items, children}: TabsProps) 
         aria-label={label}
         className='relative isolate grid auto-cols-fr grid-flow-col rounded-tabs bg-surface p-0.75 font-text'
       >
-        {items.map((item) => (
+        {items.map(({value: tab, label: name, ...data}) => (
           <BaseTabs.Tab
-            key={item.value}
-            value={item.value}
+            key={tab}
+            value={tab}
+            {...data}
             className='hit-area min-h-control press cursor-pointer rounded-tab px-2 text-center text-tab text-balance text-ink-quiet transition-[color,scale,opacity] duration-press hover:text-ink-soft data-active:text-ink'
           >
-            {item.label}
+            {name}
           </BaseTabs.Tab>
         ))}
         <BaseTabs.Indicator className='absolute top-0.75 bottom-0.75 left-0 -z-1 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-tab bg-paper shadow-tab transition-[translate,width] duration-change ease-settle' />

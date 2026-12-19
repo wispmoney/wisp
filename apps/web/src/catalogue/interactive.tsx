@@ -21,6 +21,7 @@ import {type MouseEvent, useEffect, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
 import {Choice} from '@/components/core/choice';
+import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {Dialog} from '@/components/core/dialog';
 import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
@@ -90,6 +91,8 @@ const SORTS = [
 function useHistorySteps(key: string) {
   const [depth, setDepth] = useState(0);
   useEffect(() => {
+    const state = history.state as Record<string, number> | null;
+    if (state?.[key]) history.replaceState({...state, [key]: 0}, '');
     const back = (event: PopStateEvent) =>
       setDepth((event.state as Record<string, number> | null)?.[key] ?? 0);
     window.addEventListener('popstate', back);
@@ -104,16 +107,9 @@ function useHistorySteps(key: string) {
 }
 
 function FiltersBody({step, onCategory}: {step: 1 | 2; onCategory: () => void}) {
-  const [period, setPeriod] = useState('all');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [dates, setDates] = useState<DateRangeValue>({preset: 'all', from: '', to: ''});
   const [note, setNote] = useState('');
   const [categories, setCategories] = useState<string[]>([]);
-  const choose = (option: (typeof PERIODS)[number]) => {
-    setPeriod(option.value);
-    setFrom(option.from);
-    setTo(option.to);
-  };
   return (
     <>
       {step === 2 && (
@@ -127,36 +123,7 @@ function FiltersBody({step, onCategory}: {step: 1 | 2; onCategory: () => void}) 
         />
       )}
       <div hidden={step === 2} className='flex flex-col gap-3'>
-        <div className='flex flex-col'>
-          {PERIODS.map((option) => (
-            <Choice
-              key={option.value}
-              checked={period === option.value}
-              onClick={() => choose(option)}
-            >
-              {option.label}
-            </Choice>
-          ))}
-        </div>
-        <div className='grid grid-cols-2 gap-2.25'>
-          <DateField
-            data-sample='filters-from'
-            label='From'
-            value={from}
-            onChange={(event) => {
-              setFrom(event.target.value);
-              setPeriod('');
-            }}
-          />
-          <DateField
-            label='To'
-            value={to}
-            onChange={(event) => {
-              setTo(event.target.value);
-              setPeriod('');
-            }}
-          />
-        </div>
+        <DateRange presets={PERIODS} value={dates} onChange={setDates} />
         <TextField
           data-sample='filters-note'
           label='Note contains'
@@ -174,6 +141,7 @@ function FiltersBody({step, onCategory}: {step: 1 | 2; onCategory: () => void}) 
 function FiltersDemo() {
   const {depth, push, pop} = useHistorySteps('filters');
   const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [resets, setResets] = useState(0);
   const open = (event: MouseEvent<HTMLButtonElement>) => {
     setOpener(event.currentTarget);
     push();
@@ -191,12 +159,14 @@ function FiltersDemo() {
         onBack={depth === 2 ? () => pop() : undefined}
         footer={
           <>
-            <Button variant='text'>Reset</Button>
+            <Button variant='text' onClick={() => setResets(resets + 1)}>
+              Reset
+            </Button>
             <Button onClick={() => pop(depth)}>Show 6 transactions</Button>
           </>
         }
       >
-        <FiltersBody step={depth === 2 ? 2 : 1} onCategory={push} />
+        <FiltersBody key={resets} step={depth === 2 ? 2 : 1} onCategory={push} />
       </Layer>
     </>
   );
@@ -304,10 +274,18 @@ function MenuDemo() {
 }
 
 function SelectDemo() {
+  const {depth, push, pop} = useHistorySteps('select');
   const [period, setPeriod] = useState('june');
   return (
     <div data-sample='select' className='w-fit'>
-      <Select label='Dates' value={period} onValueChange={setPeriod} options={PERIODS} />
+      <Select
+        label='Dates'
+        value={period}
+        onValueChange={setPeriod}
+        options={PERIODS}
+        open={depth > 0}
+        onOpenChange={(open) => (open ? push() : pop())}
+      />
     </div>
   );
 }
@@ -334,7 +312,7 @@ function DialogDemo() {
 }
 
 function ListDemos() {
-  const [many, setMany] = useState<string[]>(['Groceries']);
+  const [many, setMany] = useState<string[]>(['Groceries', 'Travel']);
   const [one, setOne] = useState<string | null>('Housing and utilities');
   return (
     <Specimens>
@@ -349,6 +327,9 @@ function ListDemos() {
             onValueChange={setMany}
           />
         </div>
+        <p data-sample='search-list-chosen' className='pt-2 text-detail text-ink-quiet'>
+          Chosen: {many.join(', ')}
+        </p>
       </Specimen>
       <Specimen state='One, searchable'>
         <div data-sample='search-one'>
@@ -472,6 +453,23 @@ function TabsDemo() {
           ]}
         />
       </Specimen>
+      <Specimen state='Hover, focus and pressed'>
+        <Tabs
+          label='Tab states'
+          value='month'
+          onValueChange={() => undefined}
+          items={[
+            {value: 'week', label: 'Hover', 'data-force': 'hover', 'data-sample': 'tab-hover'},
+            {value: 'month', label: 'Focus', 'data-force': 'focus', 'data-sample': 'tab-focus'},
+            {
+              value: 'year',
+              label: 'Pressed',
+              'data-force': 'hover press',
+              'data-sample': 'tab-press',
+            },
+          ]}
+        />
+      </Specimen>
     </Specimens>
   );
 }
@@ -518,6 +516,7 @@ function SwitchStates() {
       </Specimen>
       <Specimen state='Pressed'>
         <Switch
+          data-sample='switch-press'
           data-force='hover press'
           label='Include other visits'
           checked={false}
@@ -525,7 +524,13 @@ function SwitchStates() {
         />
       </Specimen>
       <Specimen state='Disabled'>
-        <Switch label='Include other visits' checked disabled onCheckedChange={() => undefined} />
+        <Switch
+          data-sample='switch-disabled'
+          label='Include other visits'
+          checked
+          disabled
+          onCheckedChange={() => undefined}
+        />
       </Specimen>
       <Specimen state='Long text'>
         <Switch
@@ -564,17 +569,32 @@ function CheckboxStates() {
         </Checkbox>
       </Specimen>
       <Specimen state='Pressed'>
-        <Checkbox data-force='hover press' checked={false} onCheckedChange={() => undefined}>
+        <Checkbox
+          data-sample='checkbox-press'
+          data-force='hover press'
+          checked={false}
+          onCheckedChange={() => undefined}
+        >
           Savings account
         </Checkbox>
       </Specimen>
       <Specimen state='Focus'>
-        <Checkbox data-force='focus' checked={false} onCheckedChange={() => undefined}>
+        <Checkbox
+          data-sample='checkbox-focus'
+          data-force='focus'
+          checked={false}
+          onCheckedChange={() => undefined}
+        >
           Savings account
         </Checkbox>
       </Specimen>
       <Specimen state='Disabled'>
-        <Checkbox checked disabled onCheckedChange={() => undefined}>
+        <Checkbox
+          data-sample='checkbox-disabled'
+          checked
+          disabled
+          onCheckedChange={() => undefined}
+        >
           Travel account
         </Checkbox>
       </Specimen>
@@ -618,9 +638,29 @@ function FieldStates() {
           <SearchField label='Search transactions' placeholder='Search transactions' />
         </div>
       </Specimen>
+      <Specimen state='Search, focus'>
+        <div data-sample='search-focus'>
+          <SearchField label='Search transactions' data-force='focus' />
+        </div>
+      </Specimen>
+      <Specimen state='Search, disabled'>
+        <div data-sample='search-disabled'>
+          <SearchField label='Search transactions' disabled />
+        </div>
+      </Specimen>
       <Specimen state='Date'>
         <div data-sample='date'>
           <DateField label='From' defaultValue='2026-06-01' />
+        </div>
+      </Specimen>
+      <Specimen state='Date, focus'>
+        <div data-sample='date-focus'>
+          <DateField label='From' data-force='focus' defaultValue='2026-06-01' />
+        </div>
+      </Specimen>
+      <Specimen state='Date, disabled'>
+        <div data-sample='date-disabled'>
+          <DateField label='From' disabled defaultValue='2026-06-01' />
         </div>
       </Specimen>
     </Specimens>
@@ -640,7 +680,7 @@ function NoticeDemo() {
       >
         Show a notice with Undo
       </Button>
-      <Button variant='soft' onClick={() => notice('Export ready')}>
+      <Button data-sample='notice-plain-open' variant='soft' onClick={() => notice('Export ready')}>
         Show a notice
       </Button>
     </div>

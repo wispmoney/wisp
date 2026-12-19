@@ -1,5 +1,5 @@
 import {Menu as BaseMenu} from '@base-ui/react/menu';
-import {Check, X} from 'lucide-react';
+import {Check} from 'lucide-react';
 import {
   type MouseEvent,
   type ReactElement,
@@ -13,8 +13,7 @@ import {
 
 import {cn} from '@/utils/cn';
 
-import {IconButton} from './icon-button';
-import {Layer} from './layer';
+import {Layer, LayerHeader} from './layer';
 import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
 import {useWide} from './use-wide';
 
@@ -58,6 +57,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
           'aria-haspopup': 'dialog',
           'aria-expanded': open,
           onClick: (event: MouseEvent<HTMLElement>) => {
+            trigger.props.onClick?.(event);
             setOpener(event.currentTarget);
             setOpen(true);
           },
@@ -80,22 +80,13 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
           className='z-40'
         >
           <BaseMenu.Popup aria-labelledby={titleId} data-layer='menu' className={POPOVER_FRAME}>
-            <header
-              aria-hidden
-              className='relative mb-1.5 flex min-h-popover-header shrink-0 items-center justify-center'
-            >
-              <h2 id={titleId} className='truncate px-12 text-sheet-title'>
-                {title}
-              </h2>
-              <IconButton
-                variant='soft'
-                label='Close'
-                icon={<X />}
-                onClick={() => setOpen(false)}
-                tabIndex={-1}
-                className='absolute right-0'
-              />
-            </header>
+            <LayerHeader
+              presentation='popover'
+              title={title}
+              titleId={titleId}
+              decorative
+              onClose={() => setOpen(false)}
+            />
             <div className='-mx-3 min-h-0 flex-1 overflow-auto overscroll-contain px-3 pb-2'>
               {children}
             </div>

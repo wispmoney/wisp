@@ -1,11 +1,23 @@
 import {Field} from '@base-ui/react/field';
 import {Search} from 'lucide-react';
-import {type ComponentProps, type ReactElement, type ReactNode, cloneElement} from 'react';
+import {
+  type ComponentProps,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  cloneElement,
+} from 'react';
 
 const FIELD_BOX =
   'field-ring flex min-h-field w-full items-center has-disabled:opacity-50 gap-2.5 rounded-field bg-surface px-3 font-text text-ink-quiet [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke';
 const FIELD_INPUT =
   'h-field min-w-0 flex-1 bg-transparent text-field text-ink outline-none placeholder:text-ink-quiet [&::-webkit-search-cancel-button]:appearance-auto';
+
+const focusInput = (event: MouseEvent<HTMLElement>) => {
+  if (event.target !== event.currentTarget) return;
+  event.preventDefault();
+  event.currentTarget.querySelector('input')?.focus();
+};
 
 type InputProps = Omit<ComponentProps<'input'>, 'className' | 'size'>;
 
@@ -20,7 +32,7 @@ export function TextField({label, hint, error, ...props}: TextFieldProps) {
   return (
     <Field.Root invalid={!!error} className='flex flex-col gap-1.5 font-text'>
       <Field.Label className='text-field-label text-ink-quiet'>{label}</Field.Label>
-      <span className={FIELD_BOX}>
+      <span className={FIELD_BOX} onMouseDown={focusInput}>
         <Field.Control className={FIELD_INPUT} {...props} />
       </span>
       {hint && !error && (

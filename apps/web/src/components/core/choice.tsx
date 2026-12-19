@@ -55,7 +55,9 @@ export function Choice({checked, mark, many = false, className, children, ...pro
       {many ? (
         <Tick checked={checked} />
       ) : (
-        checked && <Check aria-hidden className='ml-auto size-check shrink-0 text-action' />
+        checked && (
+          <Check aria-hidden className='ml-auto size-check shrink-0 icon-stroke text-action' />
+        )
       )}
     </button>
   );

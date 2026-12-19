@@ -8,13 +8,17 @@ type SelectProps = {
   value: string;
   onValueChange: (value: string) => void;
   options: {value: string; label: string}[];
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
-export function Select({label, value, onValueChange, options}: SelectProps) {
+export function Select({label, value, onValueChange, options, open, onOpenChange}: SelectProps) {
   const current = options.find((option) => option.value === value)?.label ?? '';
   return (
     <Menu
       title={label}
+      open={open}
+      onOpenChange={onOpenChange}
       trigger={
         <Button variant='soft' aria-label={`${label}, ${current}`} trailingIcon={<ChevronDown />}>
           {current}

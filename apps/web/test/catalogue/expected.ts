@@ -35,7 +35,6 @@ export type Painted = Partial<{
 export type Expectation = {
   sample: string;
   opener?: string;
-  /** Opens on hover instead of a press, as a tooltip does. */
   opensOnHover?: boolean;
   part?: string;
   both?: Measured;
@@ -549,6 +548,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-option]:is([aria-pressed="true"], [aria-checked="true"])',
       ...paint('color', ACTION),
     },
+    {
+      sample: SHEET,
+      opener: 'menu-open',
+      part: '[data-option]:is(:disabled, [data-disabled])',
+      both: {opacity: '0.5'},
+    },
   ],
   'Choice list': [
     {
@@ -627,6 +632,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       light: {backgroundColor: '#ffffff'},
       dark: {backgroundColor: '#ffffff'},
     },
+    {sample: 'switch-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {
+      sample: 'switch-focus',
+      part: '::before',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '11px'},
+    },
+    {sample: 'switch-disabled', both: {opacity: '0.5'}},
   ],
   Tabs: [
     {
@@ -644,6 +657,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {sample: 'tabs', part: '[role="tab"][aria-selected="false"]', ...paint('color', INK_QUIET)},
+    {
+      sample: 'tab-hover',
+      both: {scale: 'none'},
+      ...paint('color', COLOURS['ink-soft']),
+    },
+    {
+      sample: 'tab-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '13px'},
+      wide: {...FOCUS.wide, borderRadius: '9px'},
+    },
+    {sample: 'tab-press', ...PRESS},
   ],
   Notice: [
     {
@@ -651,6 +677,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'notice-open',
       both: {borderRadius: '22px', fontSize: 13.92, fontWeight: '520', paddingLeft: 16},
       wide: {borderRadius: '15px'},
+      ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
+    },
+    {
+      sample: '[data-notice]',
+      opener: 'notice-plain-open',
+      both: {borderRadius: '22px', fontSize: 13.92, paddingLeft: 16, height: 50},
+      wide: {borderRadius: '15px', height: 42},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
     },
   ],
@@ -736,6 +769,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'checkbox-off', part: '[data-tick]', ...paint('backgroundColor', TRANSPARENT)},
     {sample: 'checkbox-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'checkbox-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {
+      sample: 'checkbox-focus',
+      part: '::before',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '9px'},
+    },
+    {sample: 'checkbox-disabled', both: {opacity: '0.5'}},
   ],
   'Date field': [
     {sample: 'date', part: 'label', both: {fontSize: 12.64}, ...paint('color', INK_QUIET)},
@@ -753,6 +794,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {borderRadius: '12px'},
       ...paint('backgroundColor', SURFACE),
     },
+    {
+      sample: 'date-focus',
+      part: ':has(> input)',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '16px'},
+      wide: {...FOCUS.wide, borderRadius: '12px'},
+    },
+    {sample: 'date-disabled', part: ':has(> input)', both: {opacity: '0.5'}},
   ],
   'Standalone search field': [
     {
@@ -768,6 +817,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 14.4, paddingTop: 16},
       ...paint('color', INK_QUIET),
     },
+    {
+      sample: 'search-focus',
+      part: 'label',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '16px'},
+      wide: {...FOCUS.wide, borderRadius: '12px'},
+    },
+    {sample: 'search-disabled', part: 'label', both: {opacity: '0.5'}},
   ],
   Tooltip: [
     {
@@ -785,6 +842,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 48, fontWeight: '610'},
       wide: {height: 40},
       ...paints(paint('backgroundColor', COLOURS.negative), paint('color', PAPER)),
+    },
+    {sample: 'negative-hover', both: {filter: 'brightness(0.93)'}},
+    {
+      sample: 'negative-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
     },
   ],
 };
