@@ -24,7 +24,8 @@ import type {NormalizedRow} from './parsers/parse-result';
 
 @Injectable()
 export class ImportedRowRecordsService implements ImportedRowRecords {
-	// docs/file-import.md, "Imported rows and later syncs": when it registers.
+	// apps/api/docs/file-import.md, "Imported rows and later syncs": it registers as constructed, before the queue
+	// workers start.
 	constructor(registry: ImportedRowRecordsRegistry) {
 		registry.register(this);
 	}
@@ -200,7 +201,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		return statement ?? null;
 	}
 
-	// docs/file-import.md, "Final days and writing": an import's last day per account.
+	// apps/api/docs/file-import.md, "Final days and writing": an import covers each account through its day in
+	// `accountLastDays`.
 	async findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]> {
 		return manager.query(
 			`SELECT bank_account."id" AS "bankAccountId",

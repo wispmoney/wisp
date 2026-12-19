@@ -93,7 +93,8 @@ const BANK_IMPORT_ROW_ADDED = 'You already added one of these rows.';
 const FILE_IDENTIFICATION_PREFIX = 'file:';
 const PREVIEW_ROWS_PER_FILE = 2;
 const MAX_PREVIEW_ROWS = 10;
-// docs/file-import.md, "Which account": where these values come from.
+// apps/api/docs/file-import.md, "Which account": a guessed account must match at least half of its overlapping rows,
+// once 5 overlap.
 export const UNCONFIRMED_TARGET_MIN_OVERLAP_ROWS = 5;
 export const UNCONFIRMED_TARGET_MIN_MATCH_SHARE = {numerator: 1, denominator: 2} as const;
 
@@ -125,7 +126,8 @@ export type AccountRows = {
 	closingBalance: StatementBalance | null;
 };
 
-// docs/file-import.md, "Matching": why formats meet in this order.
+// apps/api/docs/file-import.md, "Matching": each format's rows meet the rows earlier formats added, so a payment
+// exported twice imports once.
 const FORMAT_MATCH_ORDER: readonly StatementFormat[] = [
 	'camt053',
 	'mt940',
@@ -1280,7 +1282,8 @@ export class BankImportService {
 			})),
 			order: {createdAt: 'ASC', id: 'ASC'},
 		});
-		// `createdAt` reads back to the millisecond, losing the microsecond stamps that order the rows one write stored.
+		// PostgreSQL: a timestamp keeps the microseconds that order the rows one write stored; read back as a Date it
+		// keeps milliseconds.
 		return existing
 			.map((row, rank) => ({...row, createdAt: new Date(rank)}))
 			.filter(window.contains)
@@ -1365,7 +1368,8 @@ export class BankImportService {
 		});
 	}
 
-	// docs/banking-invariants.md, "Connection removal and sync coordination": the lock order.
+	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": an import locks the connection
+	// before the import record.
 	private async lockConnectionThenImport(
 		{manager, fileConnection}: AccountHistoryWrite,
 		ownerId: Account['id'],
@@ -1442,7 +1446,8 @@ function recordSyncLease(owned: BankImport, recordedUnderFiles: boolean): BankCo
 	return recordedUnderFiles ? [] : [owned.bankConnectionId];
 }
 
-// docs/banking-invariants.md, "Connection removal and sync coordination": why a moved account refuses the write.
+// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a write whose accounts moved after
+// it read them is `account_busy`.
 async function refuseAccountsMovedSinceRead(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -1949,7 +1954,7 @@ type MatchWindow = {
 	contains: (row: Pick<BankTransaction, 'bookingDate' | 'valueDate' | 'transactionDate'>) => boolean;
 };
 
-/** The days PostgreSQL's `date` and a `YYYY-MM-DD` string both hold. */
+/** PostgreSQL: `date` holds every day a `YYYY-MM-DD` string can write, 0001-01-01 to 9999-12-31. */
 const FIRST_DAY = '0001-01-01';
 const LAST_DAY = '9999-12-31';
 
@@ -2059,9 +2064,8 @@ function holdersBank(holders: readonly BankAccount[]): string | null {
 }
 
 /**
- * The parts of an account id that is no IBAN, when it gives at least a bank code and an account number (OFX
- * `BANKID`, `BRANCHID` and `ACCTID`; an MT940 bank code and account number such as `BLZ/Kontonummer`), upper-cased;
- * null for any other statement.
+ * OFX: an account id without an IBAN gives `BANKID`, `BRANCHID` and `ACCTID`; MT940 a bank code and account number such
+ * as `BLZ/Kontonummer`.
  */
 function bankCodeAndAccount(rows: AccountRows): string[] | null {
 	if (rows.iban || rows.bank) return null;
@@ -2073,9 +2077,9 @@ function bankCodeAndAccount(rows: AccountRows): string[] | null {
 }
 
 /**
- * Whether an IBAN's national part starts with the bank code (after the letters some countries put first) and holds
- * the other parts after it in order, each with or without leading zeros. This is how IBANs embed the national bank
- * code and account number (DE `BLZ` and `Kontonummer`, FR bank, branch and account, UK bank and sort code).
+ * IBAN: the national part starts with the bank code (after the letters some countries put first) and holds the other
+ * parts after it in order, each with or without leading zeros (DE `BLZ` and `Kontonummer`, FR bank, branch and account,
+ * UK bank and sort code).
  */
 function ibanHolds(iban: string | null, parts: readonly string[]): boolean {
 	const normalized = normalizeStoredIban(iban);

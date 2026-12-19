@@ -12,7 +12,7 @@ import {sampleTable} from './table-sample';
 import {isXlsx} from './xlsx';
 import {isZip, readZipEntries} from './zip-reader';
 
-/** The signature of the old binary Office file (OLE2 compound document) that `.xls` workbooks are. */
+/** XLS: `.xls` workbooks are old binary Office files (OLE2 compound documents) with this signature. */
 const LEGACY_XLS_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 const PDF_SIGNATURE = Buffer.from('%PDF-');
 
