@@ -178,6 +178,11 @@ describe('validateCsvLayout', () => {
 		},
 		{name: 'a pending column outside the row', value: {...OWNED, pendingColumn: 6}, error: 'pendingColumn'},
 		{
+			name: 'a booked status column without words',
+			value: {...OWNED, bookedWords: {column: 0, words: []}},
+			error: 'bookedWords.words',
+		},
+		{
 			name: 'a settlement date outside the row',
 			value: {...OWNED, yearlessSettlementDate: 6},
 			error: 'yearlessSettlementDate',

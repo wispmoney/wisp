@@ -28,7 +28,7 @@ Rules any layout follows (`src/app/modules/file-import/parsers/csv-layout.ts`):
 - A transaction written over several lines (Société Générale) is one row: a line filling only the description column carries on the row above. The layout must come from a file with such a line between two rows: one below the last row could be a closing line.
 - Cells past the header join the last column, a description, when most rows have some, in varying numbers (livebank); never in comma separated files or beside two amount columns, where stray delimiters mislead. Saved layouts always join, refusing rows that may hide balances or amounts.
 - A saved layout omits opening and closing balance lines without value dates (BancoPosta) at the table's ends if account, signs and sums match the rows, otherwise refusing the file: payments can be so named.
-- Rows the bank marks as not booked yet, by a status column, a date cell (`PENDING_WORDS`) or a description ending (`PENDING_SUFFIXES`, as mBank ends a card payment's), are skipped and counted, never imported as booked.
+- Rows marked not booked yet, by a status column, a date cell (`PENDING_WORDS`), a description ending (`PENDING_SUFFIXES`, mBank) or a status outside the booked words (BNP Paribas Fortis), are skipped and counted, never imported.
 
 Not read: QIF, PDF, old binary `.xls` (ABN AMRO's Excel download; its CAMT.053 and TXT are read). The built-in CSV layouts rest on public descriptions and samples (`test/fixtures/file-import/SOURCES.md`); none has been checked against a current export.
 
