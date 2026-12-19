@@ -209,6 +209,26 @@ async function setTheme(page: Page, theme: Theme) {
   }, theme);
 }
 
+function watchLogoImages(page: Page) {
+  const logoRequests: string[] = [];
+  const loadedLogos: {path: string; status: number}[] = [];
+  const logoPath = (request: Request) => {
+    const {pathname} = new URL(request.url());
+    return request.resourceType() === 'image' && pathname.startsWith('/merchant-logos/')
+      ? pathname
+      : null;
+  };
+  page.on('request', (request) => {
+    const path = logoPath(request);
+    if (path) logoRequests.push(path);
+  });
+  page.on('response', (response) => {
+    const path = logoPath(response.request());
+    if (path) loadedLogos.push({path, status: response.status()});
+  });
+  return {logoRequests, loadedLogos};
+}
+
 const headerTile = (page: Page) =>
   transactionDetails(page).title.locator('xpath=preceding-sibling::*[1]');
 
@@ -218,7 +238,10 @@ for (const {width, listSize} of [
   {width: 1440, listSize: {row: 44, tile: 24}},
   {width: 390, listSize: {row: 60, tile: 36}},
 ]) {
-  for (const theme of ['light', 'dark'] as const) {
+  for (const [theme, otherTheme] of [
+    ['light', 'dark'],
+    ['dark', 'light'],
+  ] as const) {
     test.describe(`merchant logo tiles at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 1000}});
 
@@ -231,22 +254,7 @@ for (const {width, listSize} of [
         const BROKEN_LOGO = await logoUrl(page, 'Example Cafe');
         await storeTheme(page, theme);
         await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
-        const logoRequests: string[] = [];
-        const loadedLogos: {path: string; status: number}[] = [];
-        const logoPath = (request: Request) => {
-          const {pathname} = new URL(request.url());
-          return request.resourceType() === 'image' && pathname.startsWith('/merchant-logos/')
-            ? pathname
-            : null;
-        };
-        page.on('request', (request) => {
-          const path = logoPath(request);
-          if (path) logoRequests.push(path);
-        });
-        page.on('response', (response) => {
-          const path = logoPath(response.request());
-          if (path) loadedLogos.push({path, status: response.status()});
-        });
+        const {logoRequests, loadedLogos} = watchLogoImages(page);
 
         await page.goto('/insights/categories/GROCERIES?period=2026-09');
         await expectTheme(page, theme);
@@ -261,7 +269,6 @@ for (const {width, listSize} of [
         const listTile = (title: string) => transactionRow(page, title).tile;
         await expectGroceryTiles(listTile, theme, LOGO);
         const maskRequests = logoRequests.length;
-        const otherTheme = theme === 'light' ? 'dark' : 'light';
         await listTile('Example Market')
           .locator('img')
           .evaluate((el) => el.setAttribute('data-loaded-mask', 'same'));
@@ -294,7 +301,7 @@ for (const {width, listSize} of [
           .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
         expect([...new Set(rowHeights)]).toEqual([listSize.row]);
         await expectNoHorizontalOverflow(page);
-        expect(logoRequests.length).toBe(maskRequests);
+        expect(logoRequests).toHaveLength(maskRequests);
         await test.info().attach(`transactions-${width}-${theme}`, {
           body: await page.screenshot({fullPage: true}),
           contentType: 'image/png',
@@ -375,15 +382,21 @@ for (const {width, listSize} of [
         await expect(details.root).toBeHidden();
         await expect(page).toHaveURL(allUrl);
         await expect(transfer.open).toBeFocused();
-        for (const reload of [false, true]) {
+        const reopenTopUp = async () => {
           await page.goForward();
           await page.goForward();
           await expect(details.heading('Example Savings top-up')).toBeVisible();
-          if (reload) await page.reload();
+        };
+        const closeToList = async () => {
           await details.close.click();
           await expect(details.root).toBeHidden();
           await expect(page).toHaveURL(allUrl);
-        }
+        };
+        await reopenTopUp();
+        await closeToList();
+        await reopenTopUp();
+        await page.reload();
+        await closeToList();
         await page.goBack();
         await expect(page).not.toHaveURL(allUrl);
         await page.goForward();

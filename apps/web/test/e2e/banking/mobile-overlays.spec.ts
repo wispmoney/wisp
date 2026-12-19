@@ -6,7 +6,7 @@ import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout'
 
 test.beforeEach(async ({page, freshAccount: _account}) => {
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
-    {name: 'Example Bank', country: 'NL', logoUrl: null},
+    {name: 'Example Bank', country: 'NL'},
   ]);
 });
 
