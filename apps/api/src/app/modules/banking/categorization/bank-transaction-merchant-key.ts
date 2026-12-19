@@ -19,22 +19,23 @@ type MerchantKeyText = {
 
 type MerchantKeyTransaction = MerchantKeyText & {creditDebitIndicator: CreditDebitIndicator};
 
-const TRAILING_TERMINAL_NUMBER_PATTERN = /\s+\d{1,5}$/;
+const TRAILING_TERMINAL_NUMBER_PATTERN = /\s\d{1,5}$/;
 // Some terminals glue a store number to the name ("Example Burger00632"); four or five digits right after a letter
 // count as one, while shorter tails stay because they are often part of the name ("Example R10").
 const GLUED_TERMINAL_NUMBER_PATTERN = /(?<=\p{L})\d{4,5}$/u;
 // "Example Shop via Example Pay" or "Example Shop by Example Pay": banks cut the processor tail of a counterparty
 // name at varying lengths, so it is dropped to keep every row of one merchant on one key.
-const PROCESSOR_SUFFIX_PATTERN = /[\s,;]+(?:via|by)(?:\s.*)?$/i;
+const PROCESSOR_SUFFIX_PATTERN = /([^\s,;])[\s,;]+(?:via|by)(?:\s[\s\S]*)?$/i;
 const MULTI_WORD_PATTERN = /\S\s+\S/;
 const LEGAL_FORM_PATTERN =
-	/[\s,]+(?:b\.?\s?v\.?|n\.v\.|gmbh|ltd\.?|limited|s\.?\s?(?:a\.?\s?)?r\.?\s?l\.?|s\.?\s?c\.?\s?a\.?|inc\.?|llc|plc)$/i;
-const SHORT_LEGAL_FORM_PATTERN = /[\s,]+(?:NV|AB|AG|SA|SE|A\.B\.|A\.G\.|S\.A\.)$/;
+	/([^\s,])[\s,]+(?:b\.?\s?v\.?|n\.v\.|gmbh|ltd\.?|limited|s\.?\s?(?:a\.?\s?)?r\.?\s?l\.?|s\.?\s?c\.?\s?a\.?|inc\.?|llc|plc)$/i;
+const SHORT_LEGAL_FORM_PATTERN = /([^\s,])[\s,]+(?:NV|AB|AG|SA|SE|A\.B\.|A\.G\.|S\.A\.)$/;
 const ENTITY_WORDS = '\\(?(?:eu|europe|benelux|nederland|netherlands|payments)\\)?';
-const ENTITY_WORD_PATTERN = new RegExp(`[\\s,]+${ENTITY_WORDS}$`, 'i');
+const ENTITY_WORD_PATTERN = new RegExp(`^${ENTITY_WORDS}$`, 'i');
+const NAME_SEPARATOR = /[\s,]/;
 // Banks cut long names mid-word, which can leave one letter of a legal form after an entity word ("Europe S").
-const TRUNCATED_LEGAL_FORM_PATTERN = new RegExp(`[\\s,]+${ENTITY_WORDS}\\s+[bglns]\\.?$`, 'i');
-const TRAILING_SEPARATOR_PATTERN = /[\s,;]+$/;
+const TRUNCATED_LEGAL_FORM_PATTERN = new RegExp(`([^\\s,])[\\s,]+${ENTITY_WORDS}\\s+[bglns]\\.?$`, 'i');
+const TRAILING_SEPARATOR = /[\s,;]/;
 
 // docs/categorization.md, "Merchant identity": changing the stored key.
 export function getBankTransactionMerchantKey(transaction: MerchantKeyTransaction): string | null {
@@ -58,7 +59,7 @@ export function parseMerchantKey(key: string): {direction: BankTransactionDirect
 
 function extractTransferPayeeName(description: string | null, direction: string): string | null {
 	if (direction !== 'EXPENSE' && direction !== 'INCOME') return null;
-	const pattern = direction === 'EXPENSE' ? /^transfer to\s+(.+\s+.+)$/i : /^transfer from\s+(.+\s+.+)$/i;
+	const pattern = direction === 'EXPENSE' ? /^transfer to\s+(\S+\s+\S.*)$/i : /^transfer from\s+(\S+\s+\S.*)$/i;
 	return description ? (pattern.exec(description)?.[1] ?? null) : null;
 }
 
@@ -104,34 +105,50 @@ export function getLeadingMerchantKeys(merchantKey: string): string[] {
 }
 
 function stripProcessorTail(name: string): string {
-	const stripped = name.replace(PROCESSOR_SUFFIX_PATTERN, '');
+	const stripped = name.replace(PROCESSOR_SUFFIX_PATTERN, '$1');
 	return MULTI_WORD_PATTERN.test(stripped) ? stripped : name;
 }
 
 export function endsWithLegalForm(name: string): boolean {
-	return stripLegalEntity(name) !== name.replace(TRAILING_SEPARATOR_PATTERN, '');
+	return stripLegalEntity(name) !== trimTrailingSeparators(name);
+}
+
+function trimTrailingSeparators(name: string): string {
+	let end = name.length;
+	while (end > 0 && TRAILING_SEPARATOR.test(name[end - 1])) end--;
+	return name.slice(0, end);
 }
 
 function stripLegalEntity(name: string): string {
-	const trimmed = name.replace(TRAILING_SEPARATOR_PATTERN, '');
+	const trimmed = trimTrailingSeparators(name);
 	if (!trimmed) return name;
 	// Banks that write everything in capitals hide whether "SA" is a legal form or a surname ("MARIA SA"), so a
 	// two-letter form in an all-caps name counts only when at least two words remain.
 	const shortForm = (value: string) => {
-		const stripped = value.replace(SHORT_LEGAL_FORM_PATTERN, '');
+		const stripped = value.replace(SHORT_LEGAL_FORM_PATTERN, '$1');
 		return value !== value.toUpperCase() || MULTI_WORD_PATTERN.test(stripped) ? stripped : value;
 	};
-	let stripped = [
-		(value: string) => value.replace(LEGAL_FORM_PATTERN, ''),
+	const stripped = [
+		(value: string) => value.replace(LEGAL_FORM_PATTERN, '$1'),
 		shortForm,
-		(value: string) => value.replace(TRUNCATED_LEGAL_FORM_PATTERN, ''),
+		(value: string) => value.replace(TRUNCATED_LEGAL_FORM_PATTERN, '$1'),
 	].reduce((value, strip) => (value === trimmed ? strip(value) : value), trimmed);
 	if (stripped === trimmed || !stripped.trim()) return trimmed;
-	for (let next = stripped.replace(ENTITY_WORD_PATTERN, ''); next !== stripped && next.trim();) {
-		stripped = next;
-		next = stripped.replace(ENTITY_WORD_PATTERN, '');
+	return stripTrailingEntityWords(stripped);
+}
+
+function stripTrailingEntityWords(name: string): string {
+	let end = name.length;
+	for (;;) {
+		let wordStart = end;
+		while (wordStart > 0 && !NAME_SEPARATOR.test(name[wordStart - 1])) wordStart--;
+		let separatorStart = wordStart;
+		while (separatorStart > 0 && NAME_SEPARATOR.test(name[separatorStart - 1])) separatorStart--;
+		if (separatorStart === 0 || separatorStart === wordStart) break;
+		if (!ENTITY_WORD_PATTERN.test(name.slice(wordStart, end))) break;
+		end = separatorStart;
 	}
-	return stripped;
+	return name.slice(0, end);
 }
 
 // Card terminals append their number ("Example Rail 201"); drop it so every terminal of one merchant matches.
