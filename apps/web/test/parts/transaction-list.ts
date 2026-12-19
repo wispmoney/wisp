@@ -21,6 +21,9 @@ export function transactionList(page: Page) {
     waitingNote: main.getByRole('note'),
     categorize: page.getByRole('button', {name: 'Categorize', exact: true}),
     search: page.getByRole('searchbox', {name: 'Search transactions'}),
+    noMatches: main
+      .getByRole('heading', {name: 'No matching transactions', exact: true})
+      .locator('xpath=../../..'),
     chips: page.getByRole('list', {name: 'Filters in force'}).locator('li[title]'),
   };
 }
