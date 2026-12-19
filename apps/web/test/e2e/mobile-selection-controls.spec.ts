@@ -87,7 +87,7 @@ test('touch date selection offers finger-sized ranges and, under Custom, a full 
   page,
 }) => {
   await page.goto('/transactions');
-  const drawer = await openTransactionFilter(page, 'Date');
+  const drawer = await openTransactionFilter(page, 'Dates');
   const ranges = drawer.getByRole('radiogroup', {name: 'Date range'});
   await expect(ranges.getByRole('radio')).toHaveCount(9);
   for (const range of await ranges.getByRole('radio').all()) {
@@ -196,7 +196,7 @@ test('touch category filtering uses readable search text and finger-sized choice
   page,
 }) => {
   await page.goto('/transactions');
-  const drawer = await openTransactionFilter(page, 'Categories');
+  const drawer = await openTransactionFilter(page, 'Category');
   const search = drawer.getByPlaceholder('Search categories…');
   await swipeFilterUp(page);
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
@@ -347,7 +347,7 @@ test('reduced-motion touch selections commit quietly', async ({page}) => {
   await expirationOption(page, '1 year').tap();
   await expect(size).toHaveText('1 year');
   await page.goto('/transactions');
-  const drawer = await openTransactionFilter(page, 'Categories');
+  const drawer = await openTransactionFilter(page, 'Category');
   await swipeFilterUp(page);
   await drawer.getByPlaceholder('Search categories…').fill('Groc');
   await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
@@ -377,7 +377,7 @@ for (const support of ['unavailable', 'restricted']) {
     await settingsDialog(page).getByRole('button', {name: 'Cancel', exact: true}).tap();
     await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).tap();
     await page.getByRole('link', {name: 'Transactions'}).tap();
-    const drawer = await openTransactionFilter(page, 'Categories');
+    const drawer = await openTransactionFilter(page, 'Category');
     await swipeFilterUp(page);
     await drawer.getByPlaceholder('Search categories…').fill('Groc');
     await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
@@ -428,7 +428,7 @@ test.describe('precise-pointer controls', () => {
     await page.keyboard.press('Enter');
     await expect(size).toHaveText('1 year');
     await page.goto('/transactions');
-    await openTransactionFilter(page, 'Categories');
+    await openTransactionFilter(page, 'Category');
     const search = page.getByPlaceholder('Search categories…');
     await expect(search).toHaveCSS('font-size', '14px');
     await search.fill('Groc');

@@ -81,7 +81,7 @@ test.describe('own transfers', () => {
     await expect(movement).toContainText('Account not connected');
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
 
-    await openTransactionFilter(page, 'Cash flow');
+    await openTransactionFilter(page, 'Type');
     await page.getByRole('option', {name: 'Own transfer', exact: true}).click();
     await expect(page.getByTestId(/^bank-transaction-row-/)).toHaveCount(5);
     await expect(page).toHaveURL(/OWN_TRANSFER/);

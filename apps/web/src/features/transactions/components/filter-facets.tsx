@@ -1,4 +1,5 @@
 import {
+  BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES,
   BANK_TRANSACTION_CATEGORIZATION_SOURCES,
   BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
   BANK_TRANSACTION_UNCATEGORIZED,
@@ -20,6 +21,7 @@ import {
   BANK_TRANSACTION_CATEGORY_LABELS,
   BANK_TRANSACTION_UNCATEGORIZED_LABEL,
   isBankTransactionCategoryFilterValue,
+  isInternalMovementKind,
 } from '@/features/banking/types/bank-transaction';
 import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
 import {SORTS, SORT_IDS, sortIdOf} from '@/features/banking/utils/bank-transaction-sort';
@@ -33,7 +35,9 @@ import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
+import {cn} from '@/utils/cn';
 
+import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
 import type {AmountText, Filters, Sort} from '../utils/drafts';
 
 type PaneProps = {filters: Filters; onChange: (patch: Partial<Filters>) => void};
@@ -218,21 +222,25 @@ export function AccountPane({filters, onChange}: PaneProps) {
   );
 }
 
-const TYPES = ['SPENDING', 'INCOME', 'INTERNAL', 'LEFT_OUT'] as const;
-
 export function TypePane({filters, onChange}: PaneProps) {
+  const selected = filters.cashFlows ?? [];
   return (
     <div className='flex flex-col'>
-      {TYPES.map((value) => (
-        <Choice
-          key={value}
-          many
-          checked={filters.cashFlows?.includes(value) ?? false}
-          onClick={() => onChange({cashFlows: orNone(toggled(filters.cashFlows, value))})}
-        >
-          {CASH_FLOW_LABELS[value]}
-        </Choice>
-      ))}
+      {BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.map((value) => {
+        const state = cashFlowChecked(selected, value);
+        return (
+          <Choice
+            key={value}
+            many
+            checked={state === true}
+            aria-pressed={state}
+            className={cn(isInternalMovementKind(value) && 'pl-8')}
+            onClick={() => onChange({cashFlows: orNone(toggledCashFlows(selected, value))})}
+          >
+            {CASH_FLOW_LABELS[value]}
+          </Choice>
+        );
+      })}
     </div>
   );
 }

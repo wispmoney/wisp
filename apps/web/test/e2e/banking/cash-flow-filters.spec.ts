@@ -20,7 +20,7 @@ for (const [value, label] of [
 ]) {
   test(`cash flow ${label} is selectable and renders real filtered results`, async ({page}) => {
     await page.goto('/transactions');
-    await openTransactionFilter(page, 'Cash flow');
+    await openTransactionFilter(page, 'Type');
     const responsePromise = page.waitForResponse(
       (response) =>
         response.url().includes(`filter%5BcashFlows%5D%5B%5D=${value}`) &&
@@ -76,7 +76,7 @@ test('mobile pickers share combined drills, preserve category status and clear a
   await expect(
     page.getByRole('button', {name: 'Remove filter: Categorization failed'}),
   ).toBeVisible();
-  const drawer = await openTransactionFilter(page, 'Cash flow');
+  const drawer = await openTransactionFilter(page, 'Type');
   for (const label of ['Spending', 'Income']) {
     await expect(drawer.getByRole('option', {name: label, exact: true})).toHaveAttribute(
       'data-filter-selected',
@@ -132,7 +132,7 @@ test('filters set from a panel and from the search box narrow the real list, sho
   expect(first.ok()).toBe(true);
   expect(first.url()).not.toContain('filter');
   await expect(page).not.toHaveURL(/pageIndex|pageSize/);
-  await openTransactionFilter(page, 'Cash flow');
+  await openTransactionFilter(page, 'Type');
   const responsePromise = page.waitForResponse(
     (response) =>
       response.url().includes('filter%5BcashFlows%5D%5B%5D=SPENDING') &&
@@ -342,7 +342,7 @@ for (const mobile of [false, true]) {
     await page.getByRole('link', {name: 'Open in Transactions'}).click();
     await expect(page).toHaveURL(/transactions/);
     const dateParam = new URL(page.url()).searchParams.get('date');
-    await openTransactionFilter(page, 'Cash flow');
+    await openTransactionFilter(page, 'Type');
     const parent = page.getByRole('option', {name: 'Internal movements', exact: true});
     const exchange = page.getByRole('option', {name: 'Currency exchange', exact: true});
     const transfer = page.getByRole('option', {name: 'Own transfer', exact: true});
@@ -407,7 +407,7 @@ for (const mobile of [false, true]) {
           exact: true,
         }),
       ).toBeVisible();
-      await openTransactionFilter(page, 'Cash flow');
+      await openTransactionFilter(page, 'Type');
       const parent = page.getByRole('option', {name: 'Internal movements', exact: true});
       const both = values.includes('INTERNAL') || values.length === 2;
       await expect(parent).toHaveAttribute('data-filter-selected', both ? 'true' : 'mixed');

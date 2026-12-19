@@ -1,5 +1,5 @@
 import type {BankTransaction} from '@wisp/contracts';
-import {ArrowLeftRight, Circle, CircleCheck, CircleHelp} from 'lucide-react';
+import {ArrowLeftRight, Circle, CircleCheck, CircleHelp, StickyNote} from 'lucide-react';
 import {Fragment, type MouseEvent} from 'react';
 
 import {Mark} from '@/components/core/mark';
@@ -67,34 +67,18 @@ function CategoryMark({transaction, size}: {transaction: BankTransaction; size: 
   );
 }
 
-function Leading({
-  transaction,
-  picked,
-  size,
-}: {
-  transaction: BankTransaction;
-  picked?: boolean;
-  size: 'row' | 'dated';
-}) {
-  if (picked !== undefined)
-    return (
-      <span
-        aria-hidden
-        className={cn(
-          MARK_SIZE[size],
-          'grid shrink-0 place-items-center [&_svg]:size-glyph [&_svg]:icon-stroke',
-          picked ? 'text-action' : 'text-ink-quiet',
-        )}
-      >
-        {picked ? <CircleCheck /> : <Circle />}
-      </span>
-    );
+function Leading({transaction, size}: {transaction: BankTransaction; size: 'row' | 'dated'}) {
   if (transaction.merchantLogoUrl)
     return (
       <MerchantLogoTile transaction={transaction} className={cn(MARK_SIZE[size], 'border-0')} />
     );
   return <CategoryMark transaction={transaction} size={size} />;
 }
+
+const QUICK_PICK = cn(
+  'absolute top-1/2 left-0 grid -translate-y-1/2 cursor-pointer place-items-center rounded-full outline-none',
+  'focus-visible:outline-(length:--focus-width) focus-visible:outline-action [&_svg]:size-glyph [&_svg]:icon-stroke',
+);
 
 export function TransactionRow({
   transaction,
@@ -111,7 +95,9 @@ export function TransactionRow({
   const hiddenAccount = transaction.bankAccountHidden && !transaction.leftOutOfTotals;
   const amount = Number(transaction.amount);
   const incoming = amount > 0 && transaction.cashFlowTreatment !== 'INTERNAL';
-  const picked = picking?.active ? picking.isPicked(transaction.id) : undefined;
+  const isPicked = picking?.isPicked(transaction.id) ?? false;
+  const picked = picking?.active ? isPicked : undefined;
+  const date = dated ? shortDate(transaction.date, dated.withYear) : null;
   const longPress = useLongPress(() => picking?.toggle(transaction.id));
   const notes = [
     transaction.note ? 'with a note' : null,
@@ -121,7 +107,14 @@ export function TransactionRow({
   ].filter(Boolean);
 
   const shownCategory = leftOut ? leftOutLabel(hiddenAccount) : category.label;
-  const detail = [pending ? 'Pending' : null, shownCategory, account].filter(Boolean).join(' · ');
+  const detail = [
+    pending ? 'Pending' : null,
+    shownCategory,
+    account,
+    ...transaction.tags.map(({name}) => name),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const click = (event: MouseEvent<HTMLButtonElement>) => {
     if (longPress.endsLongPress()) return;
@@ -132,30 +125,55 @@ export function TransactionRow({
   return (
     <li
       data-testid={`bank-transaction-row-${transaction.id}`}
-      className='pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]'
+      className='group/item relative pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]'
       {...longPress.handlers}
     >
       <Row
         selected={open}
         aria-pressed={picked}
         onClick={click}
-        lead={dated ? shortDate(transaction.date, dated.withYear) : undefined}
+        lead={date === null ? undefined : <span aria-hidden>{date}</span>}
         leading={
-          <Leading transaction={transaction} picked={picked} size={dated ? 'dated' : 'row'} />
+          <span
+            className={cn(
+              'contents',
+              picking?.active
+                ? '*:invisible'
+                : 'group-has-[[role=checkbox]:focus-visible]/item:*:invisible pointer-fine:group-hover/item:*:invisible',
+            )}
+          >
+            <Leading transaction={transaction} size={dated ? 'dated' : 'row'} />
+          </span>
         }
         title={
           <>
             {title}
+            {date && <span className='sr-only'>, {date}</span>}
             {notes.length > 0 && <span className='sr-only'>, {notes.join(', ')}</span>}
           </>
         }
-        detail={detail}
+        detail={
+          <>
+            {transaction.note && (
+              <StickyNote
+                aria-hidden
+                data-testid='ledger-row-note'
+                className='mr-1 inline size-3 icon-stroke align-[-0.1em]'
+              />
+            )}
+            {detail}
+          </>
+        }
         cells={[
           <Fragment key='category'>
             <CategoryMark transaction={transaction} size='cell' />
-            <span>{shownCategory}</span>
+            <span data-testid='ledger-row-category'>{shownCategory}</span>
           </Fragment>,
-          <span key='account'>{account}</span>,
+          account ? (
+            <span key='account' data-testid='ledger-row-account'>
+              {account}
+            </span>
+          ) : null,
         ]}
         value={
           <span className={cn('flex flex-col items-end', leftOut && 'text-ink-quiet')}>
@@ -167,6 +185,28 @@ export function TransactionRow({
         incoming={incoming && !leftOut}
         data-transaction-row
       />
+      {picking && (
+        <button
+          type='button'
+          role='checkbox'
+          aria-checked={isPicked}
+          aria-label={`Select ${title}`}
+          onClick={(event) => {
+            if (longPress.endsLongPress()) return;
+            picking.toggle(transaction.id, {range: event.shiftKey});
+          }}
+          style={dated ? {left: 'calc(var(--lead-width) + var(--spacing-row-gap))'} : undefined}
+          className={cn(
+            QUICK_PICK,
+            MARK_SIZE[dated ? 'dated' : 'row'],
+            isPicked ? 'text-action' : 'text-ink-quiet',
+            !picking.active &&
+              'opacity-0 focus-visible:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/item:opacity-100',
+          )}
+        >
+          {isPicked ? <CircleCheck aria-hidden /> : <Circle aria-hidden />}
+        </button>
+      )}
     </li>
   );
 }

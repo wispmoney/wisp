@@ -5,7 +5,7 @@ import {GroupHeading} from '@/components/core/group-heading';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {resolveBankTransactionAccountLabel} from '@/features/banking/utils/formatters';
 
-import {dayTitle, signedAmount} from '../utils/lines';
+import {dayName, dayTitle, signedAmount} from '../utils/lines';
 import {type RowPicking, TransactionRow} from './transaction-row';
 
 type TransactionListProps = {
@@ -92,7 +92,7 @@ export function TransactionList({
         const title = dayTitle(day, now);
         const totals = dayTotals?.get(day);
         return (
-          <section key={day} aria-label={title}>
+          <section key={day} aria-label={dayName(day, now)}>
             <GroupHeading
               title={title}
               value={

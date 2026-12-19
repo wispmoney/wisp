@@ -506,7 +506,7 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   }
   await page.keyboard.press('Escape');
 
-  await openTransactionFilter(page, 'Newest first', 'Sort by');
+  await openTransactionFilter(page, 'Sort by');
   await page.getByRole('radio', {name: 'Largest in first'}).click();
   await closeTransactionFilters(page);
   await expect(ledger(page).getByRole('heading')).toHaveCount(0);
@@ -550,7 +550,7 @@ test.describe('west of UTC', () => {
       await held;
       await route.fallback();
     });
-    await openTransactionFilter(page, 'Categories');
+    await openTransactionFilter(page, 'Category');
     await page.getByRole('option', {name: 'Shopping', exact: true}).click();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('bank-transaction-filters')).toBeHidden();
@@ -580,7 +580,7 @@ test.describe('west of UTC', () => {
       await daysHeld;
       await route.fallback();
     });
-    await openTransactionFilter(page, 'Categories');
+    await openTransactionFilter(page, 'Category');
     await page.getByRole('option', {name: 'Groceries', exact: true}).click();
     await page.keyboard.press('Escape');
     try {
@@ -613,7 +613,7 @@ test.describe('west of UTC', () => {
       await route.fallback();
     });
     try {
-      const datePanel = await openTransactionFilter(page, 'Date');
+      const datePanel = await openTransactionFilter(page, 'Dates');
       await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
       await page.keyboard.press('Escape');
       await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
@@ -676,7 +676,7 @@ test.describe('west of UTC', () => {
       await route.fallback();
     });
     try {
-      await openTransactionFilter(page, 'Categories');
+      await openTransactionFilter(page, 'Category');
       await page.getByRole('option', {name: 'Education', exact: true}).click();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
@@ -716,7 +716,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
     await route.fallback();
   });
   try {
-    const datePanel = await openTransactionFilter(page, 'Date');
+    const datePanel = await openTransactionFilter(page, 'Dates');
     await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
     await page.keyboard.press('Escape');
     await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
@@ -873,7 +873,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await expect(uncategorizedChip(page)).toHaveText('1 uncategorized');
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 
-  const menu = await openTransactionFilter(page, 'Categories');
+  const menu = await openTransactionFilter(page, 'Category');
   await expect(menu.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
   await page.getByRole('option', {name: 'Shopping', exact: true}).click();
   await page.keyboard.press('Escape');
@@ -1302,7 +1302,7 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
     }));
   const viewport = pane.locator('[data-radix-scroll-area-viewport]');
 
-  await openTransactionFilter(page, 'Date');
+  await openTransactionFilter(page, 'Dates');
   const dateBox = await boxOf(pane);
   expect(dateBox.x + dateBox.width).toBeLessThan(listBox.x);
   expect(dateBox.y).toBe(listBox.y);
@@ -1312,7 +1312,7 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
     true,
   );
 
-  await openTransactionFilter(page, 'Categories');
+  await openTransactionFilter(page, 'Category');
   await expect(filters.first()).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   const fullHeight = (await boxOf(pane)).height;
@@ -1337,7 +1337,7 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   await expect(page).not.toHaveURL(/categories=/);
   await pane.getByRole('option', {name: 'Home improvement', exact: true}).click();
 
-  await openTransactionFilter(page, 'Bank accounts');
+  await openTransactionFilter(page, 'Account');
   await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
   const accounts = pane.getByRole('option');
   await expect(accounts).toHaveCount(3);
@@ -1397,7 +1397,7 @@ test('the menu’s layout holds as its panels open: one search line, title inset
   await expect(filterSearch).toBeFocused();
   expect(await searchLine(filterSearch)).toEqual(SEARCH_LINE);
 
-  await openTransactionFilter(page, 'Categories');
+  await openTransactionFilter(page, 'Category');
   expect(await searchLine(pane.getByPlaceholder('Search categories…'))).toEqual(SEARCH_LINE);
   const textLeft = (heading: Locator) =>
     heading.evaluate((element) => {
@@ -1427,7 +1427,7 @@ test('the menu’s layout holds as its panels open: one search line, title inset
       .evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
 
-  await openTransactionFilter(page, 'Date');
+  await openTransactionFilter(page, 'Dates');
   await pane.getByRole('radio', {name: 'Custom', exact: true}).click();
   await expect(pane.locator('select')).toHaveCount(0);
   await pane.getByRole('combobox', {name: 'Month', exact: true}).click();
@@ -1453,7 +1453,7 @@ test('with more than eight bank accounts, their panel narrows them from a search
   ]);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  const panel = await openTransactionFilter(page, 'Bank accounts');
+  const panel = await openTransactionFilter(page, 'Account');
   await expect(panel.getByRole('option')).toHaveCount(9);
   await panel.getByPlaceholder('Search bank accounts…').fill('account 7');
   await expect(panel.getByRole('option')).toHaveText(['Example account 7Mock ASPSP·EUR']);
@@ -1601,12 +1601,12 @@ test.describe('on a scaled display', () => {
         expect(box.top).toBe(menu.top);
         expect(box.bottom, `${filter}: no taller than the menu`).toBeLessThanOrEqual(menu.bottom);
       }
-      await openTransactionFilter(page, 'Categories');
+      await openTransactionFilter(page, 'Category');
       expect(
         await viewport.evaluate((element) => element.scrollHeight > element.clientHeight),
       ).toBe(true);
 
-      await openTransactionFilter(page, 'Date');
+      await openTransactionFilter(page, 'Dates');
       await pane.getByRole('radio', {name: 'Custom', exact: true}).click();
       const day = pane.getByRole('gridcell', {name: '5', exact: true}).first();
       await pane.getByRole('radiogroup').hover();
@@ -4140,12 +4140,12 @@ test('with every filter in force, the filter menu fits each filter on its row at
     }
     if (width < 768) {
       await expectOnCard(panel);
-      await openTransactionFilter(page, 'Newest first', 'Sort by');
+      await openTransactionFilter(page, 'Sort by');
       for (const option of await panel.getByRole('radio').all())
         expect((await boxOf(option)).height, `${width}px sort option`).toBeGreaterThanOrEqual(48);
     }
     if (width < 1024) {
-      await openTransactionFilter(page, 'Categories');
+      await openTransactionFilter(page, 'Category');
       const [sheet, options] = await Promise.all([
         panel.evaluate((element) => getComputedStyle(element).backgroundColor),
         panel

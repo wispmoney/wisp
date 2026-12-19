@@ -55,7 +55,7 @@ for (const width of [1440, 390]) {
         await storeTheme(page, theme);
         await page.goto('/transactions');
         await expectTheme(page, theme);
-        const filter = await openTransactionFilter(page, 'Date');
+        const filter = await openTransactionFilter(page, 'Dates');
         await filter.getByRole('radio', {name: 'Custom', exact: true}).click();
         // Browsers: show focus on an element reached by keyboard.
         await filter.getByRole('combobox', {name: /^Year/}).focus();

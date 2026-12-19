@@ -243,7 +243,7 @@ test.describe('saved app', () => {
         return withSecondAccount(connections);
       });
       await page.goto('/transactions');
-      const filters = await openTransactionFilter(page, 'Bank accounts');
+      const filters = await openTransactionFilter(page, 'Account');
       const chip = page.getByRole('button', {name: /^Remove filter: .*Daily spending/});
       await filters.getByRole('option', {name: /Daily spending/}).click();
       await expect(page).toHaveURL(/bankAccountIds/);
@@ -255,7 +255,7 @@ test.describe('saved app', () => {
       await loseConnection(page);
       await expect.poll(() => failedRequests).toContain('/bank-connections');
       await expect(savedStatus(page)).toBeVisible();
-      await openTransactionFilter(page, 'Bank accounts');
+      await openTransactionFilter(page, 'Account');
       await expect(chip).toBeVisible();
       await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
       await page.keyboard.press('Escape');
@@ -264,7 +264,7 @@ test.describe('saved app', () => {
       await restoreConnection(page);
       await expect(savedStatus(page)).not.toBeVisible({timeout: 15000});
       await expect.poll(() => connectionRequests).toBeGreaterThan(loadedRequests);
-      await openTransactionFilter(page, 'Bank accounts');
+      await openTransactionFilter(page, 'Account');
       await expect(chip).toBeVisible();
       await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
     });
@@ -277,7 +277,7 @@ test.describe('saved app', () => {
       await page.goto('/transactions');
       await expect(page.getByText('Coffee shop')).toBeVisible();
       await expect(savedStatus(page)).toBeVisible();
-      const filters = await openTransactionFilter(page, 'Bank accounts');
+      const filters = await openTransactionFilter(page, 'Account');
       const pane = filters.getByTestId('filter-pane-scroll-area');
       await expect(pane.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
@@ -299,7 +299,7 @@ test.describe('saved app', () => {
         });
       });
       await page.goto('/transactions');
-      const filters = await openTransactionFilter(page, 'Bank accounts');
+      const filters = await openTransactionFilter(page, 'Account');
       const pane = filters.getByTestId('filter-pane-scroll-area');
       await expect(pane.getByRole('option', {name: /Secondary spending/})).toBeVisible();
 

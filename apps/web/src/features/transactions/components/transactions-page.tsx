@@ -353,6 +353,9 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     return reviewCounts ? <span>All categorized</span> : null;
   };
 
+  const canWidenDates =
+    Boolean(filters.date?.from || filters.date?.to) &&
+    (Boolean(filters.search?.trim()) || countActiveFilters(filters) > 1);
   const emptyState = () => {
     if (onlyUncategorized)
       return (
@@ -372,9 +375,16 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             : 'Try a different period or remove a filter.'
         }
         action={
-          <Button variant='text' onClick={clearEverything}>
-            {filters.search?.trim() ? 'Clear search and filters' : 'Clear filters'}
-          </Button>
+          <span className='flex flex-wrap justify-center gap-x-6'>
+            <Button variant='text' onClick={clearEverything}>
+              {filters.search?.trim() ? 'Clear search and filters' : 'Clear filters'}
+            </Button>
+            {canWidenDates && (
+              <Button variant='text' onClick={() => void clearKeys(['date'])}>
+                {filters.search?.trim() ? 'Search all dates' : 'Show all dates'}
+              </Button>
+            )}
+          </span>
         }
       />
     );
@@ -815,6 +825,12 @@ function LedgerSearch({search}: {search: string | undefined}) {
         value={input}
         maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
         onChange={(event) => setInput(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !input) return;
+          event.preventDefault();
+          setInput('');
+          void navigate({search: (prev) => ({...prev, search: undefined})});
+        }}
         data-testid='bank-transactions-search'
       />
     </div>

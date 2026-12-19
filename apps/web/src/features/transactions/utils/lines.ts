@@ -10,6 +10,12 @@ export function dayTitle(day: string, today: Date) {
   return format(date, isSameYear(date, today) ? 'EEE d MMM' : 'EEE d MMM yyyy');
 }
 
+export function dayName(day: string, today: Date) {
+  if (!day) return 'No date';
+  const date = parseISO(day);
+  return format(date, isSameYear(date, today) ? 'EEEE d MMMM' : 'EEEE d MMMM yyyy');
+}
+
 export function shortDate(day: string | null, withYear: boolean) {
   if (!day) return '';
   return format(parseISO(day), withYear ? 'd MMM yyyy' : 'd MMM');
