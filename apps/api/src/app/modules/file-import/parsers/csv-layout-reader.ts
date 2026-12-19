@@ -82,12 +82,15 @@ const SWAPPED_DATE_FORMATS: Partial<Record<CsvDateFormat, CsvDateFormat>> = {
 	'MM/DD/YY': 'DD/MM/YY',
 };
 const EARLIEST_PLAUSIBLE_DATE = '1990-01-01';
+/** XLSX: a number cell holds a binary float written out in full, such as `195.49999999999997`. */
+const WORKBOOK_NUMBER_DECIMALS = 8;
 const STYLED_AMOUNT =
 	/^(?<open>\()?\s*(?<lead>[+-])?\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<sign>[+-])?\s*(?<number>\d[\d.,'\s]*?)\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<trail>-)?\s*(?<close>\))?$/u;
-/** A grouped IBAN (blocks of four) or a compact one, as statements print it above the table. */
+/** IBAN: statements print one above the table grouped in blocks of four, or compact. */
 const IBAN_IN_TEXT = /\b[A-Z]{2}\d{2}(?:(?: [A-Z0-9]{4}){2,7}(?: [A-Z0-9]{1,4})?|[A-Z0-9]{11,30})\b/g;
 
-/** A BIC (8 or 11 characters), a space and an IBAN written compact. */
+// apps/api/docs/file-import-formats.md, "Statement file formats": a counterparty cell holding a BIC, a space and an
+// IBAN is read as that IBAN.
 const BIC_AND_IBAN = /^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\s+([A-Z]{2}\d{2}[A-Z0-9]{11,30})$/;
 
 class RowProblem extends Error {}
@@ -173,7 +176,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 	const records = workbook ? source.workbookRows() : source.records(layout);
 	const first = records?.[skipBefore];
 	if (!records || !first) return null;
-	// A workbook does not store the empty cells at a row's end, so its first row may be narrower.
+	// XLSX: a workbook does not store the empty cells at a row's end, so its first row may be narrower.
 	const width = rowWidth(first, workbook);
 	if (workbook ? width > recognize.columnCount : width !== recognize.columnCount) return null;
 	if (skipped(records, skipBefore)) return options.owned ? {skipsRows: true} : null;
@@ -358,7 +361,7 @@ function carriesOn(line: readonly TableCell[], {continuationColumn}: CsvLayout):
 	return continuationColumn !== undefined && onlyFilledColumn(line.map(({text}) => text)) === continuationColumn;
 }
 
-/** BancoPosta leaves the value date of its balance lines empty. */
+/** BancoPosta: leaves the value date of its balance lines empty. */
 function namedBalance(cells: readonly TableCell[], layout: CsvLayout): BalanceLine | null {
 	const filled = (column: number | undefined) => column !== undefined && (cells[column]?.text ?? '').trim() !== '';
 	if (layout.valueDate !== layout.bookingDate && filled(layout.valueDate)) return null;
@@ -494,7 +497,7 @@ function accountKey({iban, otherId, currency}: ReadRow): string {
 	return JSON.stringify([iban, otherId, currency]);
 }
 
-/** The public BancoPosta sample has a stray `|` in the cells of its balance lines. */
+/** BancoPosta: the public sample has a stray `|` in the cells of its balance lines. */
 function unpiped(line: readonly TableCell[]): TableCell[] {
 	return line.map((cell) => ({...cell, text: cell.text.replaceAll('|', '')}));
 }
@@ -532,8 +535,8 @@ function writesDebitsNegative(records: readonly TableCell[][], layout: CsvLayout
 }
 
 /**
- * A workbook does not store the empty cells at a row's end. Sparda-Bank and mBank end text rows in more empty cells
- * than the header has.
+ * XLSX: a workbook does not store the empty cells at a row's end. Sparda-Bank and mBank end text rows in more empty
+ * cells than the header has.
  */
 function fitsRow(row: readonly TableCell[], layout: CsvLayout, width: RowWidth): boolean {
 	const columns = csvLayoutColumnCount(layout);
@@ -680,13 +683,12 @@ function readAmount(cells: readonly TableCell[], layout: CsvLayout, debitsNegati
 }
 
 function parseAmount(cell: TableCell, layout: CsvLayout, signed: boolean): Decimal {
-	// A leading apostrophe is how a spreadsheet marks a number kept as text (Crédit Agricole Italia).
+	// XLSX: a leading apostrophe marks a number kept as text (Crédit Agricole Italia).
 	const text = cell.text.trim().replace(/^'/, '');
 	if (cell.number) {
 		const number = Number(text);
 		if (!Number.isFinite(number) || Math.abs(number) >= 1e15 || (!signed && number < 0)) throw new RowProblem();
-		// Spreadsheet numbers are binary floats; eight decimals undo the rounding noise.
-		const amount = parseDecimal(number.toFixed(8).replace(/\.?0+$/, ''), '.');
+		const amount = parseDecimal(number.toFixed(WORKBOOK_NUMBER_DECIMALS).replace(/\.?0+$/, ''), '.');
 		if (!amount) throw new RowProblem();
 		return amount;
 	}
