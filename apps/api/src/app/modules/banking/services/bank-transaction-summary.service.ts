@@ -309,7 +309,7 @@ export class BankTransactionSummaryService {
 		const earlier = new Map<BankTransactionCategoryFilterValue, Map<string, bigint>>();
 		const comparedTotal = new Map<string, bigint>();
 		const whole = new Map<string, bigint>();
-		const comparedPeriods = bankAccountIds === undefined ? undefined : comparedStarts(periods);
+		const comparedPeriods = comparedStarts(periods);
 		let spending = 0n;
 		for (const row of rows) {
 			if (row.flow !== 'SPENDING' || row.amount === null) continue;
@@ -323,7 +323,7 @@ export class BankTransactionSummaryService {
 			}
 			const from = grid.startOf(date);
 			addTo(whole, from, cents);
-			if ((comparedPeriods && !comparedPeriods.has(from)) || !isCompared(compared, date)) continue;
+			if (!comparedPeriods.has(from) || !isCompared(compared, date)) continue;
 			addTo(comparedTotal, from, cents);
 			earlier.set(row.category, addTo(earlier.get(row.category) ?? new Map<string, bigint>(), from, cents));
 		}
