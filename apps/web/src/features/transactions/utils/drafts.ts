@@ -1,7 +1,9 @@
-import type {
-  BankTransactionFilterParams,
-  BankTransactionSortParams,
+import {
+  type BankTransactionFilterParams,
+  type BankTransactionSortParams,
+  isAmountBound,
 } from '@/features/banking/types/bank-transaction';
+import {toAmountBound} from '@/features/banking/utils/amount-filter';
 
 export type Sort = NonNullable<BankTransactionSortParams>;
 export type Filters = BankTransactionFilterParams;
@@ -14,12 +16,8 @@ export function datesError(filters: Filters) {
 
 export type AmountText = {exact: boolean; min: string; max: string};
 
-const AMOUNT = /^\d{1,12}([.,]\d{1,2})?$/;
-const readAmount = (text: string) => {
-  const typed = text.trim();
-  if (!typed) return undefined;
-  return AMOUNT.test(typed) ? Number(typed.replace(',', '.')) : null;
-};
+const canBecomeAmount = (text: string) =>
+  toAmountBound(text) !== null || isAmountBound(`0${text.trim().replace(',', '.')}0`);
 
 export const amountTextOf = (filters: Filters): AmountText => {
   const {min, max} = filters.amount ?? {};
@@ -30,11 +28,19 @@ export const amountTextOf = (filters: Filters): AmountText => {
   };
 };
 
-export function readAmountText(text: AmountText): {amount?: Filters['amount']; error?: string} {
-  const min = readAmount(text.min);
-  const max = text.exact ? min : readAmount(text.max);
-  if (min === null || max === null) return {error: 'Enter an amount, such as 25 or 25.50.'};
-  if (min !== undefined && max !== undefined && min > max)
-    return {error: 'The lowest amount is above the highest.'};
+export type AmountRead = {amount?: Filters['amount']; error?: string; shown?: string};
+
+export function readAmountText(text: AmountText): AmountRead {
+  const min = toAmountBound(text.min);
+  const max = text.exact ? min : toAmountBound(text.max);
+  if (min === null || max === null) {
+    const error = 'Enter an amount, such as 25 or 25.50.';
+    const halfTyped = canBecomeAmount(text.min) && (text.exact || canBecomeAmount(text.max));
+    return {error, shown: halfTyped ? undefined : error};
+  }
+  if (min !== undefined && max !== undefined && min > max) {
+    const error = 'The lowest amount is above the highest.';
+    return {error, shown: error};
+  }
   return {amount: min === undefined && max === undefined ? undefined : {min, max}};
 }

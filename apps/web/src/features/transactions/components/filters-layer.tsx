@@ -149,7 +149,7 @@ export function FiltersLayer({
       case 'categories':
         return <CategoryPane {...props} />;
       case 'amount':
-        return <AmountPane text={amountText} onTextChange={setAmountText} error={amount.error} />;
+        return <AmountPane text={amountText} onTextChange={setAmountText} error={amount.shown} />;
       case 'bankAccountIds':
         return <AccountPane {...props} />;
       case 'cashFlows':

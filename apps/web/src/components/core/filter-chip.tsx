@@ -5,6 +5,7 @@ import {cn} from '@/utils/cn';
 
 type FilterChipProps = Omit<ComponentProps<'span'>, 'children'> & {
   label: string;
+  spoken?: string;
   name: string;
   onEdit?: (event: MouseEvent<HTMLButtonElement>) => void;
   onRemove: () => void;
@@ -12,7 +13,15 @@ type FilterChipProps = Omit<ComponentProps<'span'>, 'children'> & {
 
 const PART = 'hit-area min-h-chip cursor-pointer rounded-chip outline-none';
 
-export function FilterChip({label, name, onEdit, onRemove, className, ...props}: FilterChipProps) {
+export function FilterChip({
+  label,
+  spoken = label,
+  name,
+  onEdit,
+  onRemove,
+  className,
+  ...props
+}: FilterChipProps) {
   return (
     <span
       data-filter-chip
@@ -26,7 +35,7 @@ export function FilterChip({label, name, onEdit, onRemove, className, ...props}:
         <button
           type='button'
           aria-haspopup='dialog'
-          aria-label={`Edit ${name}, ${label}`}
+          aria-label={`Edit ${name}, ${spoken}`}
           onClick={onEdit}
           className={cn(
             PART,
@@ -42,7 +51,7 @@ export function FilterChip({label, name, onEdit, onRemove, className, ...props}:
       )}
       <button
         type='button'
-        aria-label={`Remove ${name}, ${label}`}
+        aria-label={`Remove ${name}, ${spoken}`}
         onClick={onRemove}
         className={cn(
           PART,

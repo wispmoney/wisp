@@ -48,6 +48,7 @@ export function FilterChips({
             key={chip.key}
             data-testid={`filter-chip-${chip.key}`}
             label={chip.label}
+            spoken={chip.full}
             name={name}
             onEdit={facet ? (event) => onEdit(facet, event.currentTarget) : undefined}
             onRemove={() => void onRemove(chip.key).then(() => focusAfterRemoving(index))}

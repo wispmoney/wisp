@@ -9,12 +9,14 @@ import {format, parseISO} from 'date-fns';
 import {CircleHelp, Landmark, Tag} from 'lucide-react';
 import {useState} from 'react';
 
+import {Button} from '@/components/core/button';
 import {Choice} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {TextField} from '@/components/core/field';
 import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
 import {Tabs} from '@/components/core/tabs';
+import {describeFailure} from '@/components/shared/load-failure';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {
@@ -181,7 +183,7 @@ export function AmountPane({
           inputMode='decimal'
           placeholder='Any'
           value={text.min}
-          error={error}
+          aria-invalid={error ? true : undefined}
           onChange={(event) => onTextChange({...text, min: event.target.value})}
         />
         {!text.exact && (
@@ -190,10 +192,16 @@ export function AmountPane({
             inputMode='decimal'
             placeholder='Any'
             value={text.max}
+            aria-invalid={error ? true : undefined}
             onChange={(event) => onTextChange({...text, max: event.target.value})}
           />
         )}
       </div>
+      {error && (
+        <p role='alert' className='font-text text-detail text-negative'>
+          {error}
+        </p>
+      )}
       <p className='font-text text-detail text-ink-quiet'>
         In {currency}, for money in or out. Both limits are included.
       </p>
@@ -201,8 +209,55 @@ export function AmountPane({
   );
 }
 
+const SEARCHED_ACCOUNTS = 8;
+
+function PaneFailed({
+  title,
+  error,
+  onRetry,
+}: {
+  title: string;
+  error: unknown;
+  onRetry: () => Promise<unknown>;
+}) {
+  const failure = describeFailure(error);
+  return (
+    <div role='alert' className='flex flex-col items-start gap-1 py-3 font-text'>
+      <h3 className='text-choice text-ink'>{title}</h3>
+      <p className='text-detail text-ink-quiet'>
+        {failure.description}
+        {failure.code && ` ${failure.code}`}
+      </p>
+      <Button variant='text' onClick={() => void onRetry()}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 export function AccountPane({filters, onChange}: PaneProps) {
-  const {accounts, needsAccountName} = useActiveBankAccounts();
+  const {accounts, needsAccountName, isPending, isError, error, refetch} = useActiveBankAccounts();
+  if (isError)
+    return <PaneFailed title="Couldn't load bank accounts" error={error} onRetry={refetch} />;
+  if (isPending)
+    return <p className='py-3 font-text text-detail text-ink-quiet'>Loading accounts…</p>;
+  const label = (account: (typeof accounts)[number]) =>
+    needsAccountName(account.id) ? account.label : `${account.bankName} · ${account.name}`;
+  if (accounts.length > SEARCHED_ACCOUNTS)
+    return (
+      <SearchList
+        multiple
+        label='Find account'
+        items={accounts.map((account) => ({
+          value: account.id,
+          label: label(account),
+          mark: <Mark size='choice' icon={<Landmark />} />,
+        }))}
+        empty='No matching account'
+        value={filters.bankAccountIds ?? []}
+        onValueChange={(bankAccountIds) => onChange({bankAccountIds: orNone(bankAccountIds)})}
+      />
+    );
   return (
     <div className='flex flex-col'>
       {accounts.map((account) => (
@@ -215,7 +270,7 @@ export function AccountPane({filters, onChange}: PaneProps) {
             onChange({bankAccountIds: orNone(toggled(filters.bankAccountIds, account.id))})
           }
         >
-          {needsAccountName(account.id) ? account.label : `${account.bankName} · ${account.name}`}
+          {label(account)}
         </Choice>
       ))}
     </div>

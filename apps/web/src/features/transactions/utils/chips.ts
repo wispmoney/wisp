@@ -5,18 +5,18 @@ import type {
 
 const ORDER: BankTransactionFilterKey[] = [
   'merchantGroup',
+  'categories',
+  'amount',
   'bankAccountIds',
   'cashFlows',
-  'categories',
   'tagIds',
+  'categorySources',
   'uncategorized',
   'waiting',
-  'categorySources',
   'categoryStatuses',
   'baseAmount',
   'recurringSeriesKey',
   'incomeSource',
-  'amount',
 ];
 
 export const NAMES: Partial<Record<Chip['key'], string>> = {
@@ -28,12 +28,12 @@ export const NAMES: Partial<Record<Chip['key'], string>> = {
   incomeSource: 'income source',
 };
 
-export type Chip = {key: BankTransactionFilterKey | 'sort'; label: string};
+export type Chip = {key: BankTransactionFilterKey | 'sort'; label: string; full: string};
 
 export function chipsOf(labels: FilterLabel[], sortChip: string | null): Chip[] {
   const chips: Chip[] = ORDER.flatMap((key) => {
     const found = labels.find((label) => label.key === key);
-    return found ? [{key, label: found.label}] : [];
+    return found ? [{key, label: found.label, full: found.full}] : [];
   });
-  return sortChip ? [...chips, {key: 'sort', label: sortChip}] : chips;
+  return sortChip ? [...chips, {key: 'sort', label: sortChip, full: sortChip}] : chips;
 }
