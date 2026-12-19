@@ -66,7 +66,7 @@ describe('Notes and tags', () => {
 		expect((await listed(agent)).transactions.every(({note}) => note === null)).toBe(true);
 	});
 
-	it('creates a tag, tags rows in bulk and one by one, filters the list and its totals by it, renames it and deletes it', async () => {
+	it('creates a tag, tags rows in bulk and one by one, filters the list and its totals by it, lists tags by name ignoring case, renames it and deletes it', async () => {
 		const {agent, hotel, train, museum, salary} = await seed();
 
 		const holiday = (await agent.post('/tags').send({name: ' Holiday '}).expect(201)).body as TagWithCount;
@@ -134,8 +134,9 @@ describe('Notes and tags', () => {
 
 		const recoloured = await agent.patch(`/tags/${work.id}`).send({color: 'violet'}).expect(200);
 		expect(recoloured.body).toEqual({id: work.id, name: 'Work', color: 'violet'});
-		const gifts = (await agent.post('/tags').send({name: 'Gifts'}).expect(201)).body as TagWithCount;
+		const gifts = (await agent.post('/tags').send({name: 'gifts'}).expect(201)).body as TagWithCount;
 		expect(gifts.color).toBe('orange');
+		expect((await tags(agent)).map(({name}) => name)).toEqual(['gifts', 'Rome trip', 'Work']);
 		await agent.delete(`/tags/${gifts.id}`).expect(204);
 		const garden = await agent.post('/tags').send({name: 'Garden', color: 'pink'}).expect(201);
 		expect(garden.body).toEqual({id: expect.any(String), name: 'Garden', color: 'pink'});

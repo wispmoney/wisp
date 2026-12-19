@@ -31,26 +31,11 @@ type ExportedTransaction = {
 	tags: string[];
 };
 
-type ExportRaw = {
-	id: string;
-	bankAccountId: string;
-	bookingDate: string | null;
-	valueDate: string | null;
-	transactionDate: string | null;
-	date: string | null;
+type ExportRaw = Omit<ExportedTransaction, 'account' | 'pending' | 'description' | 'tags'> & {
 	accountName: string | null;
 	bankName: string;
-	accountIban: string | null;
-	currency: string;
-	amount: string;
 	transactionStatus: string | null;
-	counterpartyName: string | null;
-	counterpartyIban: string | null;
 	displayDescription: string;
-	category: string | null;
-	categorySource: string | null;
-	leftOutOfTotals: boolean;
-	note: string | null;
 	tags: string[] | null;
 };
 
@@ -123,7 +108,7 @@ const CATEGORY_LABELS = new Map<string, string>(
 export function toTransactionsCsv(transactions: readonly ExportedTransaction[]): string {
 	const lines = transactions.map((transaction) =>
 		[
-			transaction.pending ? (transaction.bookingDate ?? '') : (transaction.bookingDate ?? transaction.date ?? ''),
+			transaction.bookingDate ?? (transaction.pending ? '' : (transaction.date ?? '')),
 			transaction.valueDate ?? '',
 			transaction.transactionDate ?? '',
 			text(transaction.account),
