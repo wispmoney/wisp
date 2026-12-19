@@ -164,27 +164,22 @@ test('a category below its usual reads so, and a month with nothing unusual give
   await expect(home(page).section('Stands out this month')).toHaveCount(0);
 });
 
-test('a month without data yet says how far the data runs, dates the balance and gives the free rows to the latest transactions', async ({
+test('a month without data yet says how far the data runs, dates the balance and keeps a bill due after the data ends coming up, not late', async ({
   page,
   bankData,
 }) => {
-  const data = homeBankData({through: '2026-10-28'});
-  const [account] = data.accounts;
-  account.transactions = account.transactions!.map((row) =>
-    row.counterpartyName === 'Example Housing'
-      ? {...row, bookingDate: `${row.bookingDate!.slice(0, 8)}20`}
-      : row,
-  );
-  await bankData(data);
+  await bankData(homeBankData({through: '2026-10-28'}));
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');
 
   await expect(home(page).pace.getByText('Your data ends on 28 Oct', {exact: true})).toBeVisible();
   await expect(home(page).paceLine).toHaveCount(0);
   await expect(home(page).balance).toContainText('Balance on 28 Oct');
-  await expect(home(page).balance.getByText('Nothing due soon', {exact: true})).toBeVisible();
-  await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(12);
-  await expect(home(page).section('Coming up')).toHaveCount(0);
+  await expect(home(page).balance.getByText('€1,200 due by 19 Nov', {exact: true})).toBeVisible();
+  await expect(home(page).section('Coming up').getByRole('listitem')).toHaveText([
+    'Example HousingSun 1 Nov€1,200.00',
+  ]);
+  await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(8);
 });
 
 test('Needs you lists a bank that stopped, then one whose access ends soon, and Reconnect goes to the bank', async ({
