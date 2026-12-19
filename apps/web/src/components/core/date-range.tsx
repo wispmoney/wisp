@@ -2,7 +2,7 @@ import {Choice} from './choice';
 import {DateField} from './field';
 
 export type DatePreset = {value: string; label: string; from: string; to: string};
-export type DateRangeValue = {preset: string; from: string; to: string};
+export type DateRangeValue = {preset: string | null; from: string; to: string};
 
 type DateRangeProps = {
   presets: DatePreset[];
@@ -28,12 +28,12 @@ export function DateRange({presets, value, onChange}: DateRangeProps) {
         <DateField
           label='From'
           value={value.from}
-          onChange={(event) => onChange({...value, preset: '', from: event.target.value})}
+          onChange={(event) => onChange({...value, preset: null, from: event.target.value})}
         />
         <DateField
           label='To'
           value={value.to}
-          onChange={(event) => onChange({...value, preset: '', to: event.target.value})}
+          onChange={(event) => onChange({...value, preset: null, to: event.target.value})}
         />
       </div>
     </div>

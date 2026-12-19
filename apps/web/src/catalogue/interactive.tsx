@@ -94,7 +94,9 @@ function useHistorySteps(key: string) {
     const state = history.state as Record<string, number> | null;
     if (state?.[key]) history.replaceState({...state, [key]: 0}, '');
     const back = (event: PopStateEvent) =>
-      setDepth((event.state as Record<string, number> | null)?.[key] ?? 0);
+      setDepth((shown) =>
+        Math.min(shown, (event.state as Record<string, number> | null)?.[key] ?? 0),
+      );
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, [key]);
@@ -667,6 +669,33 @@ function FieldStates() {
   );
 }
 
+function DateRangeStates() {
+  const [chosen, setChosen] = useState<DateRangeValue>({
+    preset: 'june',
+    from: '2026-06-01',
+    to: '2026-06-30',
+  });
+  const [custom, setCustom] = useState<DateRangeValue>({
+    preset: null,
+    from: '2026-06-03',
+    to: '2026-06-12',
+  });
+  return (
+    <Specimens>
+      <Specimen state='A preset chosen'>
+        <div data-sample='date-range'>
+          <DateRange presets={PERIODS} value={chosen} onChange={setChosen} />
+        </div>
+      </Specimen>
+      <Specimen state='Own dates'>
+        <div data-sample='date-range-custom'>
+          <DateRange presets={PERIODS} value={custom} onChange={setCustom} />
+        </div>
+      </Specimen>
+    </Specimens>
+  );
+}
+
 function NoticeDemo() {
   const notice = useNotice();
   return (
@@ -737,6 +766,10 @@ export function Interactive() {
 
       <Chapter id='fields' title='Fields'>
         <FieldStates />
+      </Chapter>
+
+      <Chapter id='date-ranges' title='Date ranges'>
+        <DateRangeStates />
       </Chapter>
 
       <Chapter id='tooltips' title='Tooltips'>

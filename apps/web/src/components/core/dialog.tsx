@@ -34,15 +34,15 @@ export function Dialog({
         <AlertDialog.Popup
           data-layer='dialog'
           className={cn(
-            'fixed z-40 sheet-height flex flex-col bg-paper font-text text-ink shadow-float outline-none',
+            'fixed z-40 sheet-height grid grid-rows-[minmax(0,1fr)] bg-paper font-text text-ink shadow-float outline-none',
             'inset-x-0 bottom-0 rounded-t-sheet px-edge pt-6 pb-[max(env(safe-area-inset-bottom),--spacing(3))]',
             'wide:inset-x-auto wide:top-1/2 wide:bottom-auto wide:left-1/2 wide:w-dialog wide:-translate-1/2 wide:rounded-popover wide:border wide:border-rule wide:p-6 wide:shadow-lift',
             'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 data-starting-style:opacity-0',
           )}
         >
-          <ScrollArea className='-mx-edge min-h-0 flex-1 wide:-mx-6' viewportClassName='focus-ring'>
+          <ScrollArea className='-mx-edge min-h-0 wide:-mx-6' viewportClassName='focus-ring'>
             <div className='flex flex-col gap-2 px-edge pb-1 wide:px-6'>
-              <AlertDialog.Title className='font-display text-heading text-balance'>
+              <AlertDialog.Title className='font-text text-sheet-title text-balance'>
                 {title}
               </AlertDialog.Title>
               <AlertDialog.Description className='text-copy text-pretty text-ink-soft'>

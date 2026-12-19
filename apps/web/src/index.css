@@ -568,12 +568,7 @@
   }
 }
 
-body:has(
-    [data-layer='sheet'],
-    [data-layer='popover'],
-    [data-layer='menu'],
-    [data-layer='dialog']
-  )
+body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [data-layer='dialog'])
   [data-notices] {
   visibility: hidden;
 }
@@ -1472,6 +1467,8 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
     --color-positive: #77d9bd;
     --color-negative: #ffac75;
     --color-action-inverse: #98335a;
+    --color-shade: #07070955;
+    --color-thumb: #ffffff;
     --shadow-float: 0 15px 70px #0005;
   }
   @media (width >= 1000px) {

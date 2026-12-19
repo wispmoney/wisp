@@ -305,12 +305,12 @@ export function Catalogue() {
             </Button>
           </Specimen>
           <Specimen state='Pressed'>
-            <Button data-force='press' variant='negative'>
+            <Button data-sample='negative-press' data-force='press' variant='negative'>
               Delete account
             </Button>
           </Specimen>
           <Specimen state='Disabled'>
-            <Button disabled variant='negative'>
+            <Button data-sample='negative-disabled' disabled variant='negative'>
               Delete account
             </Button>
           </Specimen>

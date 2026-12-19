@@ -102,14 +102,20 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(opener).toBeFocused();
     });
 
-    test('a layer open across a reload closes with one press', async ({page}) => {
+    test('a layer open across a reload closes with one press and Back leaves it closed', async ({
+      page,
+    }) => {
       await openCatalogue(page);
       await page.locator('[data-sample="filters-open"]').click();
-      await expect(layer(page)).toBeVisible();
+      await layer(page).locator('[data-sample="filters-category"]').click();
+      await expect(title(page)).toHaveText('Category');
       await page.reload();
       await expect(page.locator('[data-sample="filters-open"]')).toBeVisible();
       await page.locator('[data-sample="filters-open"]').click();
       await layer(page).getByRole('button', {name: 'Close'}).click();
+      await expect(layer(page)).toHaveCount(0);
+      await page.goBack();
+      await expect(page.locator('[data-sample="filters-open"]')).toBeVisible();
       await expect(layer(page)).toHaveCount(0);
     });
 
@@ -294,6 +300,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
         await expect(layer(page)).toHaveCount(0);
         await page.locator('[data-sample="tooltip-open"]').hover();
         await expect(page.locator('[data-layer="tooltip"]')).toBeVisible();
+        await expectAccessible(page);
         await page.locator('[data-sample="notice-open"]').click();
         await expect(page.locator('[data-notice]')).toBeVisible();
         await expectAccessible(page);

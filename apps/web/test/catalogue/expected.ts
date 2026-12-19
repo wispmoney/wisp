@@ -8,6 +8,7 @@ export type Measured = Partial<{
   letterSpacing: number;
   borderRadius: string;
   columnGap: number;
+  rowGap: number;
   paddingTop: number;
   paddingLeft: number;
   paddingBottom: number;
@@ -718,8 +719,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: '[data-layer="dialog"]',
       opener: 'dialog-open',
       part: 'h2',
-      both: {fontFamily: NEWSREADER, fontSize: 22.8},
-      wide: {fontSize: 24.8},
+      both: {fontFamily: GEIST, fontSize: 17.44, fontWeight: '580'},
+      wide: {fontSize: 16.64},
       ...paint('color', INK),
     },
     {
@@ -826,6 +827,30 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'search-disabled', part: 'label', both: {opacity: '0.5'}},
   ],
+  'Date range': [
+    {sample: 'date-range', part: ':scope > div', both: {rowGap: 12}},
+    {
+      sample: 'date-range',
+      part: ':scope > div > div:last-child',
+      both: {columnGap: 9},
+    },
+    {
+      sample: 'date-range',
+      part: '[aria-pressed="true"] > span',
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'date-range',
+      part: ':scope > div > div:first-child > button',
+      both: {height: 51},
+      wide: {height: 44},
+    },
+    {
+      sample: 'date-range-custom',
+      part: ':scope > div > div:first-child > button:nth-child(2) > span',
+      ...paint('color', INK),
+    },
+  ],
   Tooltip: [
     {
       sample: '[data-layer="tooltip"]',
@@ -844,6 +869,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.negative), paint('color', PAPER)),
     },
     {sample: 'negative-hover', both: {filter: 'brightness(0.93)'}},
+    {sample: 'negative-press', ...PRESS, wide: {...PRESS.wide, opacity: '0.85'}},
+    {sample: 'negative-disabled', both: {opacity: '0.5'}},
     {
       sample: 'negative-focus',
       part: '::after',

@@ -28,6 +28,8 @@ type ChangeDetails = {reason: string; cancel: () => void};
 
 const STEP_OPENER = 'button, a, input, [role="option"]';
 
+const openPanels: HTMLElement[] = [];
+
 const HEADER: Record<Presentation, string> = {
   sheet: 'min-h-sheet-header justify-center mb-1.25',
   popover: 'min-h-popover-header justify-center mb-1.5',
@@ -270,19 +272,28 @@ function Panel({
     if (returnTo?.isConnected) returnTo.focus({preventScroll: true});
   }, [open, onClosed, returnTo]);
   const aside = useRef<HTMLElement>(null);
+  const escaped = useRef(onEscape);
   useEffect(() => {
-    if (!open) return;
+    escaped.current = onEscape;
+  });
+  useEffect(() => {
+    const self = aside.current;
+    if (!open || !self) return;
+    openPanels.push(self);
     const escape = (event: globalThis.KeyboardEvent) => {
-      const target = event.target as Element;
-      const layer = target.closest?.('[data-layer]');
-      if (event.key !== 'Escape' || event.defaultPrevented || (layer && layer !== aside.current))
-        return;
+      const layer = (event.target as Element).closest?.('[data-layer]');
+      const fromOtherLayer = layer && layer.getAttribute('data-layer') !== 'panel';
+      if (event.key !== 'Escape' || event.defaultPrevented || fromOtherLayer) return;
+      if (openPanels[openPanels.length - 1] !== self) return;
       event.preventDefault();
-      onEscape();
+      escaped.current();
     };
     document.addEventListener('keydown', escape);
-    return () => document.removeEventListener('keydown', escape);
-  }, [open, onEscape]);
+    return () => {
+      document.removeEventListener('keydown', escape);
+      openPanels.splice(openPanels.indexOf(self), 1);
+    };
+  }, [open]);
   return createPortal(
     <aside
       ref={aside}
