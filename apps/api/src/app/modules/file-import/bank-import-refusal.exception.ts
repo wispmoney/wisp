@@ -1,5 +1,6 @@
 import {HttpException, HttpStatus} from '@nestjs/common';
 import type {BankImportAccountQuestion, BankImportError, BankImportErrorCode} from '@wisp/contracts';
+import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} from '@wisp/contracts';
 
 const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string}> = {
 	unsupported_format: {
@@ -41,6 +42,10 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	layout_limit_reached: {
 		status: HttpStatus.CONFLICT,
 		message: 'You have 50 saved layouts. Remove one first.',
+	},
+	account_limit_reached: {
+		status: HttpStatus.CONFLICT,
+		message: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.`,
 	},
 	legacy_xls_not_supported: {
 		status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
