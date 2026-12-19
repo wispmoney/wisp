@@ -1366,9 +1366,10 @@ describe('RecurringSeries', () => {
 		}
 	});
 
-	it('keeps a payment due after the bank data ends waiting, calls it late once the data passes its due day, and ends it when the data is out of date', async () => {
+	it('keeps a payment due after its account’s data ends waiting while another account is up to date, calls it late once the data passes its due day, and ends it when the data is out of date', async () => {
 		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		try {
+			await fixtures.createBankAccount(fresh.connection, {transactionsFetchedThrough: '2026-11-19'});
 			await fixtures.createTransactions(
 				fresh.bankAccount,
 				MONTHS.map((month) =>

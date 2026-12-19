@@ -284,7 +284,7 @@ export class RecurringSeriesService {
 	}
 
 	private async lastCoveredThrough(owner: ReportingOwner, asOf: string): Promise<string> {
-		const {lastCoveredDay} = await this.reportScopeService.ownerWide(owner, asOf);
+		const lastCoveredDay = await this.reportScopeService.commonCoveredDay(owner, asOf);
 		const inDate = lastCoveredDay !== null && lastCoveredDay >= addDays(asOf, -MAX_DAYS_BEHIND);
 		return inDate && lastCoveredDay < asOf ? lastCoveredDay : asOf;
 	}

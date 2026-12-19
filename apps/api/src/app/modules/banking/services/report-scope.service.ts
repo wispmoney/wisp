@@ -83,6 +83,14 @@ export class ReportScopeService {
 		return ownerWideReport(await this.dataCoverageService.findCoveredDays(owner, asOf), asOf);
 	}
 
+	async commonCoveredDay(owner: CoverageOwner, asOf: string): Promise<string | null> {
+		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf);
+		return commonDayReport(
+			[...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges})),
+			asOf,
+		).lastCoveredDay;
+	}
+
 	async scoped(
 		owner: ReportOwner,
 		scope: ReportScopeQuery,
