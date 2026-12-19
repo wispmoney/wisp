@@ -80,6 +80,10 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(category).toHaveText('Category · 1 chosen');
       await expect(category).toBeFocused();
       await expect(from).toHaveValue('2026-06-01');
+      await page.goForward();
+      await expect(title(page)).toHaveText('Category');
+      await page.keyboard.press('Escape');
+      await expect(title(page)).toHaveText('Filters');
       await layer(page).getByRole('button', {name: 'Reset'}).click();
       await expect(from).toHaveValue('');
       await expect(category).toHaveText('Category · Any');

@@ -272,9 +272,9 @@ function Panel({
     if (returnTo?.isConnected) returnTo.focus({preventScroll: true});
   }, [open, onClosed, returnTo]);
   const aside = useRef<HTMLElement>(null);
-  const escaped = useRef(onEscape);
+  const latestOnEscape = useRef(onEscape);
   useEffect(() => {
-    escaped.current = onEscape;
+    latestOnEscape.current = onEscape;
   });
   useEffect(() => {
     const self = aside.current;
@@ -286,7 +286,7 @@ function Panel({
       if (event.key !== 'Escape' || event.defaultPrevented || fromOtherLayer) return;
       if (openPanels[openPanels.length - 1] !== self) return;
       event.preventDefault();
-      escaped.current();
+      latestOnEscape.current();
     };
     document.addEventListener('keydown', escape);
     return () => {

@@ -88,20 +88,23 @@ const SORTS = [
   {value: 'amount', label: 'Largest amount'},
 ];
 
+const PAGE_LOAD = crypto.randomUUID();
+
+type HistorySteps = Record<string, {depth: number; load: string} | undefined>;
+
 function useHistorySteps(key: string) {
   const [depth, setDepth] = useState(0);
   useEffect(() => {
-    const state = history.state as Record<string, number> | null;
-    if (state?.[key]) history.replaceState({...state, [key]: 0}, '');
-    const back = (event: PopStateEvent) =>
-      setDepth((shown) =>
-        Math.min(shown, (event.state as Record<string, number> | null)?.[key] ?? 0),
-      );
+    const back = (event: PopStateEvent) => {
+      const entry = (event.state as HistorySteps | null)?.[key];
+      setDepth(entry?.load === PAGE_LOAD ? entry.depth : 0);
+    };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, [key]);
   const push = () => {
-    history.pushState({...(history.state as object), [key]: depth + 1}, '');
+    const entry = {depth: depth + 1, load: PAGE_LOAD};
+    history.pushState({...(history.state as HistorySteps), [key]: entry}, '');
     setDepth(depth + 1);
   };
   const pop = (steps = 1) => history.go(-steps);
