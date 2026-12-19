@@ -602,7 +602,7 @@ for (const viewport of [
         : step.getByTestId('category-impact-body').locator('> [data-radix-scroll-area-viewport]');
       const body = await viewport.boundingBox();
       const x = body!.x + body!.width / 2;
-      // Touch gestures are sent with Chromium DevTools; WebKit scrolls with the wheel.
+      // Playwright: only Chromium's DevTools protocol can send touches.
       if (phone && browserName === 'chromium') {
         const cdp = await page.context().newCDPSession(page);
         await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: true});

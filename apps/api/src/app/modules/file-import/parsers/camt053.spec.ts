@@ -188,7 +188,7 @@ describe('parseCamt053', () => {
 							sequence: '61',
 							opening: '1000.00',
 							closing: '1137.50',
-							// Newest first, as ABN AMRO lists them.
+							// ABN AMRO: lists entries newest first.
 							entries: [
 								{amount: '150.00', indicator: 'CRDT', reference: 'B'},
 								{amount: '1.00', status: 'PDNG', reference: 'C'},
@@ -406,7 +406,7 @@ describe('parseCamt053', () => {
 				},
 			],
 		});
-		// An interim booked balance is no end-of-day balance: more may be booked that day.
+		// CAMT.053: an interim booked balance is no end-of-day balance: more may be booked that day.
 		const interim = parseFile(Buffer.from(report.replace('<Cd>CLBD</Cd>', '<Cd>ITBD</Cd>')));
 		expect(interim.statements[0].rows.map(({balanceAfter}) => balanceAfter)).toEqual([null]);
 	});

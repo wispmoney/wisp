@@ -113,10 +113,9 @@ test("a signed-in page load's speed samples go to the API under the route it ope
   await page.goto(ACCOUNT_PAGE);
   await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
   await started;
-  // Input ends the browser's largest-paint tracking, so the page settles first.
+  // Browsers: input ends largest-paint tracking.
   await page.waitForLoadState('networkidle');
-  // The library settles LCP on the first trusted key or click and each metric on its own schedule, so press and hide
-  // until both samples have gone out.
+  // web-vitals: settles LCP on the first trusted key or click and each metric on its own schedule.
   const metrics = () => reports.flatMap(({samples}) => samples.map(({metric}) => metric));
   await expect
     .poll(async () => {

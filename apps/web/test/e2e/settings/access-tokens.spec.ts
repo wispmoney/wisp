@@ -78,7 +78,7 @@ for (const width of [1440, 320]) {
   }) => {
     test.setTimeout(30_000);
     await page.setViewportSize({width, height: 900});
-    // Only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
+    // Playwright: only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
     const canReadClipboard = browserName === 'chromium';
     if (canReadClipboard)
       await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);

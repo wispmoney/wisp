@@ -27,7 +27,7 @@ type PushStub = {
   answer: NotificationPermission;
   permissionRequests: number;
   subscribed: boolean;
-  /** How many subscribe calls fail first, as iPhone and iPad may fail one that no click started. */
+  /** iOS: may fail a subscribe call that no click started. */
   subscribeRefusals: number;
   holdSubscribe: boolean;
   holdReady: boolean;
@@ -166,7 +166,7 @@ test.beforeEach(async ({page}) => {
   await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
 });
 
-/** Chrome's install event, as it fires shortly after the page loads. */
+/** Chrome: fires its install event shortly after the page loads. */
 const offerInstall = (page: Page) =>
   page.addInitScript(() => {
     const prompts: string[] = [];
@@ -199,7 +199,7 @@ test.describe('Notification settings', () => {
     await expect(deviceSwitch(page)).toBeChecked();
     const state = await pushState(page);
     expect(state.permissionRequests).toBe(1);
-    // The server key decodes to an uncompressed P-256 point.
+    // Web Push: the server key decodes to an uncompressed P-256 point.
     expect(state.subscribeKeyLength).toBe(65);
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
@@ -391,8 +391,7 @@ test.describe('Notification settings', () => {
     await page.goto('/settings/notifications');
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
     await expect(deviceSwitch(page)).toBeVisible();
-    // Playwright still answers mocked routes while the context is offline, so a reply already on its way would tell
-    // Wisp it is reachable again. A real lost connection fails every request.
+    // Playwright: still answers mocked routes while the context is offline.
     await page.route(`${API_URL}/**`, (route) =>
       route.request().url().endsWith('/notifications/subscriptions')
         ? route.fallback()
@@ -512,7 +511,7 @@ test.describe('Notification settings', () => {
         page.evaluate(() => (window as unknown as {installPrompts: string[]}).installPrompts),
       )
       .toEqual(['prompt']);
-    // Chrome's prompt opens once per event, so the row goes with it.
+    // Chrome: its prompt opens once per event.
     await expect(install).toHaveCount(0);
   });
 
@@ -581,7 +580,7 @@ test.describe('Notification settings', () => {
         await expect(settingsDialog(page).getByRole('radiogroup', {name: 'Theme'})).toBeVisible();
         await expect(settingsRow).toHaveCount(install ? 1 : 0);
         if (install) {
-          // Before iOS 16.4 only Safari adds to the Home Screen, so the steps say where to go.
+          // iOS: before 16.4 only Safari adds to the Home Screen.
           await settingsRow.click();
           await expect(
             page.getByRole('dialog', {name: 'Add Wisp to your Home Screen'}),

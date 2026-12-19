@@ -37,10 +37,9 @@ const savedStatus = (page: Page) => page.locator('[role="status"]:visible', {has
 const unreachableHeading = (page: Page) => page.getByRole('heading', {name: "Can't reach Wisp"});
 const serverSessionStatus = async (page: Page) =>
   (await page.request.get(`${API_URL}/accounts/me`)).status();
-// Route components load as separate chunks; offline, only the service worker can serve them.
 const waitForOfflineShell = (page: Page) =>
   expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-/** Needs `clock.install()` before the page loads. */
+/** Playwright: `clock.runFor` needs `clock.install()` before the page loads. */
 const flushPersistence = (page: Page) => page.clock.runFor(1000);
 const logoutLocks = (page: Page) =>
   page.evaluate(async () => {
@@ -434,7 +433,7 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   await page.goto('/');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
-  // Browsers withhold Web Locks on plain HTTP origins other than localhost.
+  // Browsers: withhold Web Locks on plain HTTP origins other than localhost.
   await page.addInitScript(() => {
     delete (Navigator.prototype as {locks?: unknown}).locks;
   });
@@ -799,7 +798,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
     if (request.method() === 'PATCH' && request.url().endsWith('/accounts/me')) writes++;
   });
   await context.setOffline(true);
-  // Checked before the dialog opens: a modal hides the header status from assistive tech.
+  // Radix: a modal hides the rest of the page from assistive tech.
   await expect(savedStatus(page)).toBeVisible();
   await page.getByTestId('edit-name-button').click();
   const name = page.getByTestId('name-input');

@@ -45,7 +45,7 @@ async function dropOnPage(page: Page, file: {name: string; content: string}) {
 }
 
 test.describe('Add data', () => {
-  // The offline shell's worker would serve the sheet's chunk past page.route, which holds it back.
+  // Playwright: page.route misses requests a service worker answers.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
   test('a statement dropped on Transactions imports in the Add data sheet and its account shows on Accounts', async ({

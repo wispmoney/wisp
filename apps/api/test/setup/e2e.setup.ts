@@ -197,7 +197,7 @@ beforeAll(async () => {
 	await app.init();
 
 	await seedAccounts(app);
-	// Starting the app and syncing the schema on a cold CI runner can take longer than Jest's 5 s default.
+	// Jest: a hook times out after 5 s by default.
 }, 60_000);
 
 afterAll(async () => {

@@ -193,7 +193,7 @@ test.describe('bulk category', () => {
     await animationsSettled(sheet);
     await expectOnCard(sheet);
 
-    // The touch swipe goes through Chromium's DevTools protocol.
+    // Playwright: only Chromium's DevTools protocol can send touches.
     if (browserName === 'chromium') {
       const choices = sheet.getByRole('list').first();
       const scrollListToBottom = () =>
@@ -212,7 +212,7 @@ test.describe('bulk category', () => {
       const listBottom = await scrollListToBottom();
       expect(listBottom).toBeGreaterThan(0);
       await animationsSettled(sheet);
-      // vaul lets every touch scroll for its first half second open, so only a later drag tests its choice.
+      // Vaul: lets every touch scroll for its first half second open.
       await page.waitForTimeout(500);
       const sheetBox = await boxOf(sheet);
       await dragFingerDown(

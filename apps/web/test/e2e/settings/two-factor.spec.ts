@@ -53,7 +53,7 @@ test.describe('Settings: two-factor authentication', () => {
     browserName,
   }) => {
     test.setTimeout(30_000);
-    // Headless Chromium refuses clipboard writes without the permission; WebKit and Firefox allow them.
+    // Chromium: when headless, refuses clipboard writes without the permission; WebKit and Firefox allow them.
     if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-write']);
     await page.setViewportSize({width: 320, height: 800});
     await storeTheme(page, 'dark');
@@ -119,7 +119,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(qrCode).toBeHidden();
     await setup.getByRole('button', {name: 'Show QR code', exact: true}).click();
     await expect(qrCode).toBeVisible();
-    // Authenticator apps find the code by its white quiet zone, which must hold in dark mode too.
+    // QR: authenticator apps find a code by its white quiet zone.
     expect(await edgeColours(qrCode)).toEqual(Array(4).fill('rgb(255, 255, 255)'));
     const key = setup.getByTestId('two-factor-secret');
     await expect(key).toHaveText(/^[A-Z2-7]{32}$/);

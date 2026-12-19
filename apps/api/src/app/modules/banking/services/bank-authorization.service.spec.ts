@@ -207,12 +207,14 @@ describe('BankAuthorizationService authorization state lifecycle', () => {
 			authorizationStateHash: hashState(callbackState),
 		};
 		const events: string[] = [];
+		const noImportedFilesConnection = null;
+		const noReusableConnection = null;
 		const transactionConnectionRepository = {
 			findOne: jest
 				.fn()
-				.mockResolvedValueOnce(null)
+				.mockResolvedValueOnce(noImportedFilesConnection)
 				.mockResolvedValueOnce(connection)
-				.mockResolvedValueOnce(null),
+				.mockResolvedValueOnce(noReusableConnection),
 			update: jest.fn().mockResolvedValue(undefined),
 			delete: jest.fn().mockResolvedValue(undefined),
 		};

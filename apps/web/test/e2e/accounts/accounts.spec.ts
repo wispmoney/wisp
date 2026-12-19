@@ -619,7 +619,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       authorizations.push(route.request().postDataJSON());
       await fulfillJson(route, {authorizationUrl: `${MOCK_PROVIDER_ORIGIN}/consent`}, 201);
     });
-    // The bank sends the owner straight back, as Enable Banking's callback does once it has the consent.
+    // Enable Banking: its callback sends the owner straight back once it has the consent.
     await page.route(`${MOCK_PROVIDER_ORIGIN}/consent`, async (route) => {
       reconnected = true;
       await fulfillRedirect(route, new URL('/accounts?result=connected', page.url()).toString());
