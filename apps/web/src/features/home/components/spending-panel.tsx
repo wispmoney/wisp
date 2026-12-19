@@ -11,15 +11,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import {
-  type MouseEvent,
-  type ReactNode,
-  type Ref,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import {type MouseEvent, type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
@@ -46,7 +38,7 @@ import {SpendingChart} from './spending-chart';
 
 type Names = (id: string) => string;
 
-type Opener = 'figure' | 'only' | 'chart' | 'daily';
+type Opener = 'figure' | 'only' | 'chart' | 'daily' | 'leave-out' | 'show-all';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -70,11 +62,18 @@ const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
 
 export function SpendingPanel({today, search, pace, shown, failure, names}: SpendingPanelProps) {
   const reading = pace && spendingDays(pace);
+  const section = useRef<HTMLElement>(null);
+  useFocusOpener(section);
+  const scopeTo = useScopeTo();
   return (
-    <section aria-label='Spending' data-testid='spending'>
-      {search.accounts && <ScopeBand accounts={search.accounts} names={names} />}
+    <section ref={section} aria-label='Spending' data-testid='spending'>
+      {search.accounts && (
+        <ScopeBand accounts={search.accounts} names={names} onShowAll={scopeTo} />
+      )}
       <TitleRow today={today} pace={pace} />
-      {shown && <Notes pace={shown} accounts={search.accounts} names={names} />}
+      {shown && (
+        <Notes pace={shown} accounts={search.accounts} names={names} onLeaveOut={scopeTo} />
+      )}
       {!pace && failure ? (
         <LoadFailed
           title="Couldn't load this month's spending"
@@ -94,14 +93,50 @@ export function SpendingPanel({today, search, pace, shown, failure, names}: Spen
   );
 }
 
-function ScopeBand({accounts, names}: {accounts: string[]; names: Names}) {
+type ScopeTo = (accounts: string[] | undefined, from: Opener, to: Opener) => void;
+
+function useScopeTo(): ScopeTo {
+  const navigate = useNavigate({from: '/'});
+  return (accounts, from, to) =>
+    void navigate({
+      search: (previous) => previous,
+      state: (previous) => ({...previous, homeOpener: from}),
+      replace: true,
+      resetScroll: false,
+    }).then(() =>
+      navigate({
+        search: (previous) => ({period: previous.period, accounts}),
+        state: {homeOpener: to},
+        resetScroll: false,
+      }),
+    );
+}
+
+function ScopeBand({
+  accounts,
+  names,
+  onShowAll,
+}: {
+  accounts: string[];
+  names: Names;
+  onShowAll: ScopeTo;
+}) {
   return (
     <p
       data-testid='scope-band'
       className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}
     >
       <span className='min-w-0'>{accounts.map(names).join(', ')}</span>{' '}
-      <TextLink to='/' search={(previous) => ({period: previous.period})}>
+      <TextLink
+        to='/'
+        search={(previous) => ({period: previous.period})}
+        data-home-focus='show-all'
+        onClick={(event) => {
+          if (newTab(event)) return;
+          event.preventDefault();
+          onShowAll(undefined, 'show-all', 'leave-out');
+        }}
+      >
         Show all accounts
       </TextLink>
     </p>
@@ -175,16 +210,6 @@ function Reading({
   const day: SpendingDay | undefined = days[at];
   const currency = pace?.baseCurrency ?? null;
   const links = pace && day && spendingLinks(pace, day.date);
-  const figureRef = useRef<HTMLAnchorElement>(null);
-  const onlyRef = useRef<HTMLAnchorElement>(null);
-  const chartRef = useRef<HTMLDivElement>(null);
-  const dailyRef = useRef<HTMLButtonElement>(null);
-  useFocusOpener(pace !== undefined, {
-    figure: figureRef,
-    only: onlyRef,
-    chart: chartRef,
-    daily: dailyRef,
-  });
 
   const open = (opener: Opener, date: string, to: TransactionsSearch, event?: MouseEvent) => {
     if (event && newTab(event)) return;
@@ -200,7 +225,6 @@ function Reading({
   return (
     <>
       <Figure
-        ref={figureRef}
         day={day}
         currency={currency}
         picked={picked !== null}
@@ -211,7 +235,6 @@ function Reading({
       <Delta pace={pace} reading={reading} day={day} currency={currency} names={names} />
       {pace && currency && days.length > 0 ? (
         <SpendingChart
-          ref={chartRef}
           days={days}
           at={at}
           currency={currency}
@@ -231,7 +254,7 @@ function Reading({
                 to='/transactions'
                 search={links.only}
                 onClick={(event) => open('only', day.date, links.only, event)}
-                ref={onlyRef}
+                data-home-focus='only'
                 data-testid='only-day-link'
               >
                 Only {dayLabel(day.date)}, {centsMoney(day.only, currency)}
@@ -242,7 +265,7 @@ function Reading({
             )}
             <Button
               variant='text'
-              ref={dailyRef}
+              data-home-focus='daily'
               onClick={(event) => {
                 setOpener(event.currentTarget);
                 setTableOpen(true);
@@ -286,18 +309,21 @@ function valueText(day: SpendingDay | undefined, currency: string) {
   return `${longDayLabel(day.date)}, ${centsMoney(day.through, currency)} spent${usual}`;
 }
 
-function useFocusOpener(loaded: boolean, refs: Record<Opener, RefObject<HTMLElement | null>>) {
-  const opener = useLocation({select: (location) => location.state.homeOpener});
-  const restored = useRef(false);
+function useFocusOpener(section: RefObject<HTMLElement | null>) {
+  const {key, opener} = useLocation({
+    select: (location) => ({key: location.state.__TSR_key, opener: location.state.homeOpener}),
+  });
+  const restored = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!loaded || !opener || restored.current) return;
-    restored.current = true;
-    refs[opener].current?.focus({preventScroll: true});
+    if (!opener || restored.current === key) return;
+    const target = section.current?.querySelector<HTMLElement>(`[data-home-focus='${opener}']`);
+    if (!target) return;
+    restored.current = key;
+    target.focus({preventScroll: true});
   });
 }
 
 function Figure({
-  ref,
   day,
   currency,
   picked,
@@ -305,7 +331,6 @@ function Figure({
   onOpen,
   onReset,
 }: {
-  ref: Ref<HTMLAnchorElement>;
   day: SpendingDay | undefined;
   currency: string | null;
   picked: boolean;
@@ -324,7 +349,7 @@ function Figure({
     >
       {href && day && currency ? (
         <Link
-          ref={ref}
+          data-home-focus='figure'
           to='/transactions'
           search={href}
           onClick={(event) => onOpen(href, event)}
@@ -434,12 +459,13 @@ function Notes({
   pace,
   accounts,
   names,
+  onLeaveOut,
 }: {
   pace: ScopedSpendingPace;
   accounts: string[] | undefined;
   names: Names;
+  onLeaveOut: ScopeTo;
 }) {
-  const navigate = useNavigate({from: '/'});
   const {heldBackBy, bankAccountIds} = pace.scope;
   const outOfDate = pace.scope.outOfDate.filter(
     ({bankAccountId}) => !accounts || accounts.includes(bankAccountId),
@@ -464,12 +490,8 @@ function Notes({
           </span>{' '}
           <Button
             variant='text'
-            onClick={() =>
-              void navigate({
-                search: (previous) => ({period: previous.period, accounts: rest}),
-                resetScroll: false,
-              })
-            }
+            data-home-focus='leave-out'
+            onClick={() => onLeaveOut(rest, 'leave-out', 'show-all')}
           >
             Leave out {behindNames}
           </Button>

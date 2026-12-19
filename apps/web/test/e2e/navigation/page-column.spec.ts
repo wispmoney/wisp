@@ -55,7 +55,7 @@ for (const width of [1440, 1280]) {
     await mockPages(page);
 
     await page.goto('/');
-    await expect(page.getByTestId('pace-figure')).toBeVisible();
+    await expect(page.getByTestId('spending-figure')).toBeVisible();
     expect(await scrolls(page)).toBe(true);
     const home = await column(page);
 
@@ -92,16 +92,19 @@ for (const width of [1440, 1280]) {
 }
 
 for (const width of [320, 390]) {
-  test(`starts every page title where Home's starts on a ${width}px phone`, async ({page}) => {
+  test(`starts every page title where Home's balance starts on a ${width}px phone`, async ({
+    page,
+  }) => {
     await page.setViewportSize({width, height: 844});
     await mockPages(page);
     await page.goto('/');
-    await expect(page.getByTestId('pace-figure')).toBeVisible();
+    await expect(page.getByTestId('spending-figure')).toBeVisible();
     const place = async () => {
       const {x, y} = await title(page);
       return {x, y};
     };
-    const home = await place();
+    const {x, y} = await boxOf(page.getByTestId('balance').filter({visible: true}));
+    const home = {x, y};
     expect(home.x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],

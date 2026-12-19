@@ -16,6 +16,9 @@ const FILLED = cn(
   'enabled:not-aria-disabled:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
 );
 
+const TEXT_LOOK =
+  '-mx-3 min-h-link gap-link-gap rounded-focus px-3 text-link text-action underline-offset-3 [&_svg]:size-4';
+
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
   negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-negative)]'),
@@ -24,10 +27,7 @@ const VARIANTS = {
     'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
     'disabled:opacity-50 [&_svg]:size-soft-glyph',
   ),
-  text: cn(
-    '-mx-3 min-h-link gap-link-gap rounded-focus px-3 text-link text-action',
-    'underline-offset-3 enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
-  ),
+  text: cn(TEXT_LOOK, 'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet'),
 } as const;
 
 const PRESSABLE = 'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke';
@@ -38,8 +38,8 @@ export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
       className={cn(
         'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
         PRESSABLE,
-        '-mx-3 min-h-link gap-link-gap rounded-focus px-3 text-link text-action',
-        'underline-offset-3 hover:underline [&_svg]:size-4',
+        TEXT_LOOK,
+        'hover:underline',
         className,
       )}
       {...props}

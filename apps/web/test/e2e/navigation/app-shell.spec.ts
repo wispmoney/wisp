@@ -402,7 +402,7 @@ for (const {width, side, below} of [
 test.describe('on a touch phone', () => {
   test.use({hasTouch: true, isMobile: true});
 
-  test("the dock reaches every page, marking the open one, with Settings, Add data and Accounts in Home's title row and Accounts also behind its balance", async ({
+  test("the dock reaches every page, marking the open one, with Settings and Add data in Home's header and Accounts behind its balance", async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
@@ -454,18 +454,11 @@ test.describe('on a touch phone', () => {
     }
 
     const header = page.getByTestId('app-phone-header');
-    for (const accounts of [
-      new HomePage(page).balance,
-      header.getByRole('link', {name: 'Accounts', exact: true}),
-    ]) {
-      await accounts.tap();
-      await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
-      await expect(dock.locator('[aria-current="page"]').filter({visible: true})).toHaveText(
-        'Home',
-      );
-      await page.goBack();
-      await expect(page).toHaveURL(HOME);
-    }
+    await new HomePage(page).balance.tap();
+    await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
+    await expect(dock.locator('[aria-current="page"]').filter({visible: true})).toHaveText('Home');
+    await page.goBack();
+    await expect(page).toHaveURL(HOME);
 
     await header.getByRole('button', {name: 'Add data'}).tap();
     const sheet = page.getByTestId('add-data-sheet');
@@ -589,7 +582,7 @@ for (const {width, text} of [
     await page.setViewportSize({width, height: 800});
     await mockPages(page);
     for (const [path, heading] of [
-      ['/', /^Good (morning|afternoon|evening), /],
+      ['/', 'Home'],
       ['/transactions', 'Transactions'],
       ['/trends', 'Trends'],
       ['/upcoming', 'Upcoming'],
@@ -636,7 +629,7 @@ test.describe('at 200% zoom', () => {
       await page.setViewportSize({width, height});
       await mockPages(page);
       for (const [path, heading] of [
-        ['/', /^Good (morning|afternoon|evening), /],
+        ['/', 'Home'],
         ['/transactions', 'Transactions'],
         ['/trends', 'Trends'],
         ['/upcoming', 'Upcoming'],
@@ -666,7 +659,6 @@ test.describe('the seeded owner', () => {
       const home = new HomePage(page);
       await expect(home.title).toBeVisible();
       const wide = width >= 1000;
-      const header = page.getByTestId(wide ? 'app-top-bar' : 'app-phone-header');
       type Detail = {opens: Locator; url: RegExp; shows: Locator; leave: () => Promise<void>};
       const ways: [string, Locator, RegExp, string, Detail?][] = [
         ['Transactions', navItem(page, 'Transactions'), /\/transactions/, 'Transactions'],
@@ -689,7 +681,7 @@ test.describe('the seeded owner', () => {
         ['Upcoming', navItem(page, 'Upcoming'), /\/upcoming/, 'Upcoming'],
         [
           'Accounts',
-          wide ? navItem(page, 'Accounts') : header.getByRole('link', {name: /^Accounts/}),
+          wide ? navItem(page, 'Accounts') : home.balance,
           /\/accounts/,
           'Accounts',
           {

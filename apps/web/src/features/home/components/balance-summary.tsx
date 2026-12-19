@@ -2,6 +2,7 @@ import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 
+import {AddDataButton} from '@/components/shell/app-nav';
 import {BankDot} from '@/components/shell/nav-item';
 import {useAccountsBadge} from '@/components/shell/use-nav-badges';
 import {shortDate} from '@/features/accounts/utils/account-freshness';
@@ -74,15 +75,18 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
 function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; now: number}) {
   return (
     <>
-      <Link to='/accounts' className='group hit-area block rounded-focus'>
-        <h2 className='flex min-h-control items-center gap-1 font-text text-context text-ink-soft group-hover:text-action'>
-          Total balance
-          <ChevronRight aria-hidden className='size-4 icon-stroke' />
-        </h2>
-        <p className='font-display text-side-total wrap-anywhere text-ink tabular-nums'>
-          {totalOf(balance, formatMoney)}
-        </p>
-      </Link>
+      <div className='flex items-start gap-3'>
+        <Link to='/accounts' className='group hit-area block min-w-0 flex-1 rounded-focus'>
+          <h2 className='flex min-h-control items-center gap-1 font-text text-context text-ink-soft group-hover:text-action'>
+            Total balance
+            <ChevronRight aria-hidden className='size-4 icon-stroke' />
+          </h2>
+          <p className='font-display text-side-total wrap-anywhere text-ink tabular-nums'>
+            {totalOf(balance, formatMoney)}
+          </p>
+        </Link>
+        <AddDataButton />
+      </div>
       {balance?.day && (
         <p className='mt-1 text-detail text-ink-quiet'>Updated {shortDate(balance.day, now)}</p>
       )}

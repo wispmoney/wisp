@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   CalendarDays,
   ChartNoAxesCombined,
   Check,
@@ -21,7 +22,7 @@ import {useLayoutEffect, useState} from 'react';
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
-import {Button} from '@/components/core/button';
+import {Button, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {EmptyState} from '@/components/core/empty-state';
 import {IconButton, IconLink} from '@/components/core/icon-button';
@@ -426,6 +427,31 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Long label'>
             <Button variant='soft'>1 December 2026 – 31 December 2026, every account</Button>
+          </Specimen>
+        </Specimens>
+
+        <h3 className='pt-8 pb-3 text-row'>Text link</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <TextLink data-sample='link-text' to='/'>
+              What changed?
+              <ArrowRight aria-hidden />
+            </TextLink>
+          </Specimen>
+          <Specimen state='Hover'>
+            <TextLink data-sample='link-text-hover' data-force='hover' to='/'>
+              What changed?
+            </TextLink>
+          </Specimen>
+          <Specimen state='Focus'>
+            <TextLink data-sample='link-text-focus' data-force='focus' to='/'>
+              What changed?
+            </TextLink>
+          </Specimen>
+          <Specimen state='Pressed'>
+            <TextLink data-force='press' to='/'>
+              What changed?
+            </TextLink>
           </Specimen>
         </Specimens>
 

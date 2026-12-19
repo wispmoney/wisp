@@ -21,6 +21,7 @@ const twMerge = extendTailwindMerge({
           'avatar',
           'count',
         ],
+        ...['context', 'portfolio', 'side-total', 'delta', 'axis', 'tick', 'pin', 'stat'],
       ],
     },
   },

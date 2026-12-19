@@ -300,6 +300,30 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 15, height: 15},
     },
   ],
+  'Text link': [
+    {
+      sample: 'link-text',
+      both: {
+        height: 44,
+        columnGap: 4,
+        paddingLeft: 12,
+        marginRight: -12,
+        fontSize: 14.8,
+        textDecorationLine: 'none',
+      },
+      wide: {height: 34, columnGap: 6, fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {sample: 'link-text', part: 'svg', both: {width: 16, height: 16}},
+    {sample: 'link-text-hover', both: {textDecorationLine: 'underline'}},
+    {
+      sample: 'link-text-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '8px'},
+      wide: {...FOCUS.wide, borderRadius: '6px'},
+    },
+  ],
   'Text button': [
     {
       sample: 'text',

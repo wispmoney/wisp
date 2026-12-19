@@ -609,7 +609,9 @@ test.describe('mocked Enable Banking bank connection', () => {
       try {
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
         await expect.poll(() => reviewCountReads).toBe(1);
-        await expect(page.getByTestId('balance')).not.toHaveAttribute('aria-busy');
+        await expect(page.getByTestId('balance').filter({visible: true})).not.toHaveAttribute(
+          'aria-busy',
+        );
         readsBeforeRun = listReads;
         releases.get(MOCK_CONNECTION.id)!();
         await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, second.id]);

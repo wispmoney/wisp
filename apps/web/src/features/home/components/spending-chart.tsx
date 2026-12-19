@@ -1,12 +1,4 @@
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type RefObject,
-  useId,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-} from 'react';
+import {type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef} from 'react';
 
 import {useWide} from '@/components/core/use-wide';
 import {cn} from '@/utils/cn';
@@ -21,7 +13,6 @@ const MOVE_PX = 8;
 type Gesture = {id: number; x: number; y: number; active: boolean; timer: number};
 
 type SpendingChartProps = {
-  ref?: RefObject<HTMLDivElement | null>;
   days: SpendingDay[];
   at: number;
   currency: string;
@@ -32,7 +23,6 @@ type SpendingChartProps = {
 };
 
 export function SpendingChart({
-  ref,
   days,
   at,
   currency,
@@ -44,7 +34,6 @@ export function SpendingChart({
   const wide = useWide();
   const ids = useId();
   const plot = useRef<HTMLDivElement>(null);
-  useImperativeHandle(ref, () => plot.current!, []);
   const gesture = useRef<Gesture | null>(null);
   const latest = useRef(onPick);
   useLayoutEffect(() => {
@@ -173,6 +162,7 @@ export function SpendingChart({
         aria-valuenow={at + 1}
         aria-valuetext={valueText}
         data-testid='spending-chart'
+        data-home-focus='chart'
         className='relative cursor-crosshair touch-pan-y touch-pinch-zoom rounded-focus select-none [-webkit-touch-callout:none] focus-visible:outline-(length:--focus-width) focus-visible:outline-offset-3 focus-visible:outline-action'
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

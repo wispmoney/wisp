@@ -88,6 +88,13 @@ test.describe('Home', () => {
         'Current account Show all accounts',
       );
       expect(await chartTop()).toBe(top);
+      await expect(homePage.spending.getByRole('link', {name: 'Show all accounts'})).toBeFocused();
+      await page.goBack();
+      await expect(
+        homePage.heldBack.getByRole('button', {name: 'Leave out Savings'}),
+      ).toBeFocused();
+      await page.goForward();
+      await expect(homePage.spending.getByRole('link', {name: 'Show all accounts'})).toBeFocused();
       await expect(homePage.spendingFigure).toHaveText('€1,109.09');
       await expect(homePage.chart).toHaveAttribute(
         'aria-valuetext',
