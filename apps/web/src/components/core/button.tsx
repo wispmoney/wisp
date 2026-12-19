@@ -8,6 +8,7 @@ const LABEL_ALIGN = {
   negative: 'justify-items-center',
   soft: 'justify-items-start',
   text: 'justify-items-start',
+  field: 'justify-items-center',
 } as const;
 
 const FILLED = cn(
@@ -22,6 +23,10 @@ const VARIANTS = {
     'min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
     'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
     'disabled:opacity-50 [&_svg]:size-soft-glyph',
+  ),
+  field: cn(
+    'min-h-field min-w-field justify-center gap-2.25 rounded-field bg-surface text-scope text-ink wide:px-4',
+    'data-active:bg-tint data-active:text-action enabled:hover:text-action disabled:opacity-50 [&_svg]:size-glyph',
   ),
   text: cn(
     '-mx-3 min-h-link gap-link-gap rounded-focus px-3 text-link text-action',

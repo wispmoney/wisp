@@ -1,0 +1,22 @@
+import {format, isSameYear, isToday, isYesterday, parseISO} from 'date-fns';
+
+import {amountRoundsToZero, getCurrencyFormatter} from '@/utils/format-currency';
+
+export function dayTitle(day: string, today: Date) {
+  if (!day) return 'No date';
+  const date = parseISO(day);
+  if (isToday(date)) return 'Today';
+  if (isYesterday(date)) return 'Yesterday';
+  return format(date, isSameYear(date, today) ? 'EEE d MMM' : 'EEE d MMM yyyy');
+}
+
+export function shortDate(day: string | null, withYear: boolean) {
+  if (!day) return '';
+  return format(parseISO(day), withYear ? 'd MMM yyyy' : 'd MMM');
+}
+
+export function signedAmount(amount: number, currency: string) {
+  const zero = amountRoundsToZero(amount, currency);
+  const text = getCurrencyFormatter(currency).format(zero ? 0 : amount);
+  return !zero && amount > 0 ? `+${text}` : text;
+}

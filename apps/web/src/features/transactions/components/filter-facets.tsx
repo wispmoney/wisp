@@ -1,0 +1,288 @@
+import {
+  BANK_TRANSACTION_CATEGORIZATION_SOURCES,
+  BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
+  BANK_TRANSACTION_UNCATEGORIZED,
+  MERCHANT_SEARCH_MAX_LENGTH,
+} from '@wisp/contracts';
+import {format, parseISO} from 'date-fns';
+import {CircleHelp, Landmark, Tag} from 'lucide-react';
+import {useState} from 'react';
+
+import {Choice} from '@/components/core/choice';
+import {DateRange, type DateRangeValue} from '@/components/core/date-range';
+import {TextField} from '@/components/core/field';
+import {Mark} from '@/components/core/mark';
+import {SearchList} from '@/components/core/search-list';
+import {Tabs} from '@/components/core/tabs';
+import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
+import {
+  BANK_TRANSACTION_CATEGORY_LABELS,
+  BANK_TRANSACTION_UNCATEGORIZED_LABEL,
+  isBankTransactionCategoryFilterValue,
+} from '@/features/banking/types/bank-transaction';
+import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
+import {SORTS, SORT_IDS, sortIdOf} from '@/features/banking/utils/bank-transaction-sort';
+import {
+  DATE_FILTER_PRESETS,
+  findDateFilterPreset,
+} from '@/features/banking/utils/date-filter-presets';
+import {CASH_FLOW_LABELS} from '@/features/banking/utils/drill-filters';
+import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
+import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
+import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
+import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useDebouncedValue} from '@/hooks/use-debounced-value';
+
+import type {AmountText, Filters, Sort} from '../utils/drafts';
+
+type PaneProps = {filters: Filters; onChange: (patch: Partial<Filters>) => void};
+
+const DAY = 'yyyy-MM-dd';
+const ALL_TIME = 'all';
+
+const toggled = <T,>(values: readonly T[] | undefined, value: T) =>
+  values?.includes(value) ? values.filter((item) => item !== value) : [...(values ?? []), value];
+const orNone = <T,>(values: T[]) => (values.length > 0 ? values : undefined);
+
+const dayOf = (date: Date | undefined) => (date ? format(date, DAY) : '');
+
+export function DatesPane({filters, onChange, today}: PaneProps & {today: string}) {
+  const now = parseISO(today);
+  const presets = [
+    {value: ALL_TIME, label: 'All time', from: '', to: ''},
+    ...DATE_FILTER_PRESETS.map((preset) => {
+      const range = preset.getRange(now);
+      return {
+        value: preset.label,
+        label: preset.label,
+        from: dayOf(range.from),
+        to: dayOf(range.to),
+      };
+    }),
+  ];
+  const range = filters.date;
+  const [value, setValue] = useState<DateRangeValue>(() => ({
+    preset: range?.from || range?.to ? (findDateFilterPreset(range, now)?.label ?? null) : ALL_TIME,
+    from: dayOf(range?.from),
+    to: dayOf(range?.to),
+  }));
+  const change = (next: DateRangeValue) => {
+    setValue(next);
+    const from = next.from ? parseISO(next.from) : undefined;
+    const to = next.to ? parseISO(next.to) : undefined;
+    onChange({date: from || to ? {from, to} : undefined});
+  };
+  return <DateRange presets={presets} value={value} onChange={change} />;
+}
+
+export function MerchantPane({filters, onChange}: PaneProps) {
+  const [query, setQuery] = useState('');
+  const search = useDebouncedValue(query);
+  const merchants = useMerchantOptions(search);
+  const chosen = useGetMerchant(filters.merchantGroup);
+  const listed = merchants.data ?? [];
+  const missing =
+    filters.merchantGroup !== undefined &&
+    chosen.merchant &&
+    !listed.some(({id}) => id === filters.merchantGroup)
+      ? [chosen.merchant]
+      : [];
+  const items = [...missing, ...listed].map(({id, name}) => ({value: id, label: name}));
+  const empty = () => {
+    if (merchants.isError) return "Couldn't load merchants. Try again in a moment.";
+    if (merchants.isPending) return 'Loading merchants…';
+    return query.trim() ? 'No matching merchant' : 'No merchants yet';
+  };
+  return (
+    <SearchList
+      label='Find merchant'
+      items={items}
+      empty={empty()}
+      value={filters.merchantGroup ?? null}
+      onValueChange={(merchantGroup) => onChange({merchantGroup})}
+      onQueryChange={(next) => setQuery(next.slice(0, MERCHANT_SEARCH_MAX_LENGTH))}
+    />
+  );
+}
+
+const categoryLabel = (value: string) =>
+  value === BANK_TRANSACTION_UNCATEGORIZED
+    ? BANK_TRANSACTION_UNCATEGORIZED_LABEL
+    : BANK_TRANSACTION_CATEGORY_LABELS[value as keyof typeof BANK_TRANSACTION_CATEGORY_LABELS];
+
+function CategoryChoiceMark({value}: {value: string}) {
+  const meta =
+    value === BANK_TRANSACTION_UNCATEGORIZED
+      ? null
+      : BANK_TRANSACTION_CATEGORY_META[value as keyof typeof BANK_TRANSACTION_CATEGORY_META];
+  const Icon = meta?.icon ?? CircleHelp;
+  return (
+    <Mark
+      size='choice'
+      icon={<Icon />}
+      tone={meta ? (meta.color as `var(--color-${string})`) : undefined}
+    />
+  );
+}
+
+export function CategoryPane({filters, onChange}: PaneProps) {
+  const items = [...BANK_TRANSACTION_CATEGORY_FILTER_VALUES]
+    .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b)))
+    .map((value) => ({
+      value,
+      label: categoryLabel(value),
+      mark: <CategoryChoiceMark value={value} />,
+    }));
+  return (
+    <SearchList
+      multiple
+      label='Find category'
+      items={items}
+      empty='No matching category'
+      value={filters.categories ?? []}
+      onValueChange={(values) =>
+        onChange({categories: orNone(values.filter(isBankTransactionCategoryFilterValue))})
+      }
+    />
+  );
+}
+
+export function AmountPane({
+  text,
+  onTextChange,
+  error,
+}: {
+  text: AmountText;
+  onTextChange: (text: AmountText) => void;
+  error?: string;
+}) {
+  const currency = useReportingCurrency().data?.currency ?? 'your main currency';
+  return (
+    <div className='flex flex-col gap-3'>
+      <Tabs
+        label='Amount'
+        value={text.exact ? 'exact' : 'range'}
+        onValueChange={(value) =>
+          onTextChange({...text, exact: value === 'exact', max: value === 'exact' ? text.min : ''})
+        }
+        items={[
+          {value: 'range', label: 'Range'},
+          {value: 'exact', label: 'Exact'},
+        ]}
+      />
+      <div className='grid grid-cols-2 gap-2.25'>
+        <TextField
+          label={text.exact ? 'Amount' : 'At least'}
+          inputMode='decimal'
+          placeholder='Any'
+          value={text.min}
+          error={error}
+          onChange={(event) => onTextChange({...text, min: event.target.value})}
+        />
+        {!text.exact && (
+          <TextField
+            label='At most'
+            inputMode='decimal'
+            placeholder='Any'
+            value={text.max}
+            onChange={(event) => onTextChange({...text, max: event.target.value})}
+          />
+        )}
+      </div>
+      <p className='font-text text-detail text-ink-quiet'>
+        In {currency}, for money in or out. Both limits are included.
+      </p>
+    </div>
+  );
+}
+
+export function AccountPane({filters, onChange}: PaneProps) {
+  const {accounts, needsAccountName} = useActiveBankAccounts();
+  return (
+    <div className='flex flex-col'>
+      {accounts.map((account) => (
+        <Choice
+          key={account.id}
+          many
+          checked={filters.bankAccountIds?.includes(account.id) ?? false}
+          mark={<Mark size='choice' icon={<Landmark />} />}
+          onClick={() =>
+            onChange({bankAccountIds: orNone(toggled(filters.bankAccountIds, account.id))})
+          }
+        >
+          {needsAccountName(account.id) ? account.label : `${account.bankName} · ${account.name}`}
+        </Choice>
+      ))}
+    </div>
+  );
+}
+
+const TYPES = ['SPENDING', 'INCOME', 'INTERNAL', 'LEFT_OUT'] as const;
+
+export function TypePane({filters, onChange}: PaneProps) {
+  return (
+    <div className='flex flex-col'>
+      {TYPES.map((value) => (
+        <Choice
+          key={value}
+          many
+          checked={filters.cashFlows?.includes(value) ?? false}
+          onClick={() => onChange({cashFlows: orNone(toggled(filters.cashFlows, value))})}
+        >
+          {CASH_FLOW_LABELS[value]}
+        </Choice>
+      ))}
+    </div>
+  );
+}
+
+export function TagsPane({filters, onChange}: PaneProps) {
+  const {tags} = useGetTags();
+  return (
+    <SearchList
+      multiple
+      label='Find tag'
+      items={(tags ?? []).map((tag) => ({
+        value: tag.id,
+        label: tag.name,
+        mark: <Mark size='choice' icon={<Tag />} />,
+      }))}
+      empty={tags?.length === 0 ? 'No tags yet' : 'No matching tag'}
+      value={filters.tagIds ?? []}
+      onValueChange={(tagIds) => onChange({tagIds: orNone(tagIds)})}
+    />
+  );
+}
+
+export function SourcePane({filters, onChange}: PaneProps) {
+  return (
+    <div className='flex flex-col'>
+      {BANK_TRANSACTION_CATEGORIZATION_SOURCES.map((source) => (
+        <Choice
+          key={source}
+          many
+          checked={filters.categorySources?.includes(source) ?? false}
+          onClick={() =>
+            onChange({categorySources: orNone(toggled(filters.categorySources, source))})
+          }
+        >
+          {formatBankTransactionCategorySource(source) ?? source}
+        </Choice>
+      ))}
+    </div>
+  );
+}
+
+export function SortPane({sort, onChange}: {sort: Sort; onChange: (sort: Sort) => void}) {
+  const current = sortIdOf(sort);
+  return (
+    <div className='flex flex-col'>
+      {SORT_IDS.map((id) => (
+        <Choice key={id} checked={id === current} onClick={() => onChange(SORTS[id].sort)}>
+          {SORTS[id].label}
+        </Choice>
+      ))}
+    </div>
+  );
+}

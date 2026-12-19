@@ -12,6 +12,7 @@ type Shared = {
   defaultQuery?: string;
   items: SearchItem[];
   empty: string;
+  onQueryChange?: (query: string) => void;
 };
 
 type SearchListProps = Shared &
@@ -21,7 +22,7 @@ type SearchListProps = Shared &
   );
 
 export function SearchList(props: SearchListProps) {
-  const {label, items, empty, defaultQuery, multiple = false} = props;
+  const {label, items, empty, defaultQuery, onQueryChange, multiple = false} = props;
   const single = props.multiple || props.value === null ? [] : [props.value];
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
@@ -35,6 +36,8 @@ export function SearchList(props: SearchListProps) {
     <Combobox.Root
       inline
       defaultInputValue={defaultQuery}
+      onInputValueChange={onQueryChange}
+      filter={onQueryChange ? null : undefined}
       open
       items={items}
       multiple={multiple}
