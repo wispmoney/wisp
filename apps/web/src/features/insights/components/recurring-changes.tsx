@@ -26,7 +26,7 @@ export function RecurringChanges({month, today}: {month: string; today: string})
       failure={isError ? {error, retry: refetch} : undefined}
       rows={changes?.map((change) => (
         <li key={`${change.kind}-${change.series.key}`}>
-          <Link to='/recurring' search={{series: change.series.key}} className={SPENDING_LINK}>
+          <Link to='/upcoming' search={{series: change.series.key}} className={SPENDING_LINK}>
             <NoteLine tile={<SeriesTile series={change.series} />} {...noteOf(change)} />
           </Link>
         </li>

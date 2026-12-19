@@ -7,5 +7,4 @@ const subscribe = (onChange: () => void) => {
   return () => PHONE_FRAME.removeEventListener('change', onChange);
 };
 
-/** Whether the page sits between the phone's title row and tab bar instead of beside the sidebar. */
 export const useHasPhoneFrame = () => useSyncExternalStore(subscribe, () => PHONE_FRAME.matches);

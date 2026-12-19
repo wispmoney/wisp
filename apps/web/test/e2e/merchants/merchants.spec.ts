@@ -435,7 +435,7 @@ test('a later page of a merchant’s transactions that fails keeps the listed on
       return params.has('filter[merchantGroup]') && index && index !== '0' ? index : null;
     },
   );
-  await page.goto(`/insights?merchant=${BRAND}`);
+  await page.goto(`/trends?merchant=${BRAND}`);
   const list = panel(page).getByRole('region', {name: 'Transactions'});
   await expect(list.getByRole('heading', {name: '25 transactions'})).toBeVisible();
   await expectFailedPageRetried(list, list.getByRole('listitem'), transactionsLater, {
@@ -460,7 +460,7 @@ test('merchant details lead with the total, then facts, folded statement names, 
   await page.setViewportSize({width: 375, height: 812});
   await mockSignedIn(page);
   const requests = await mockMerchants(page);
-  await page.goto(`/insights?merchant=${BRAND}`);
+  await page.goto(`/trends?merchant=${BRAND}`);
 
   const details = panel(page);
   const name = details.getByRole('heading', {name: 'Example Burger'});
@@ -923,15 +923,15 @@ test('a merchant that fails to load says so once and goes back to the transactio
 test.describe('on a touch phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
 
-  for (const entry of ['Insights', 'transaction details'] as const) {
+  for (const entry of ['Trends', 'transaction details'] as const) {
     test(`a finger scrolls a merchant opened from ${entry}`, async ({page, browserName}) => {
       test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
       await mockSignedIn(page);
       await mockMerchants(page);
       const sheet =
-        entry === 'Insights' ? panel(page) : page.getByTestId('bank-transaction-inspector');
-      if (entry === 'Insights') {
-        await page.goto(`/insights?merchant=${BRAND}`);
+        entry === 'Trends' ? panel(page) : page.getByTestId('bank-transaction-inspector');
+      if (entry === 'Trends') {
+        await page.goto(`/trends?merchant=${BRAND}`);
       } else {
         const transaction = burgerTransaction(4);
         await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
@@ -985,7 +985,7 @@ test('a payment opened from Recurring opens payments from its merchant in place'
     recurringLists([recurringSeries({key, name: 'Example Burger NL'})]),
   );
   const transaction = burgerTransaction(4);
-  const address = `/recurring?series=${key}&payment=${transaction.id}`;
+  const address = `/upcoming?series=${key}&payment=${transaction.id}`;
   await page.goto(address);
   await page.getByTestId('merchant-link').click();
   const merchant = page.getByRole('region', {name: 'Merchant', exact: true});
@@ -1008,21 +1008,19 @@ test('a payment opened from Recurring opens payments from its merchant in place'
     .nth(1)
     .click();
   await expect(merchant).toHaveCount(0);
-  await expect(page).toHaveURL(
-    new RegExp(`^[^?]*/recurring\\?series=${key}&payment=${refund.id}$`),
-  );
+  await expect(page).toHaveURL(new RegExp(`^[^?]*/upcoming\\?series=${key}&payment=${refund.id}$`));
   await expect(page.getByTestId('bank-transaction-detail-amount')).toContainText('10.00');
   await page.getByRole('button', {name: 'Back to recurring payment'}).click();
-  await expect(page).toHaveURL(new RegExp(`^[^?]*/recurring\\?series=${key}$`));
+  await expect(page).toHaveURL(new RegExp(`^[^?]*/upcoming\\?series=${key}$`));
 });
 
 test('a merchant without transactions shows not found', async ({page}) => {
   await mockSignedIn(page);
   await mockMerchants(page);
-  await page.goto(`/insights?merchant=${PERSON}`);
+  await page.goto(`/trends?merchant=${PERSON}`);
   await expect(panel(page).getByRole('heading', {name: 'Merchant not found'})).toBeVisible();
   await panel(page).getByRole('button', {name: 'Close', exact: true}).click();
-  await expect(page).toHaveURL('/insights');
+  await expect(page).toHaveURL('/trends');
   await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
 });
 
@@ -1038,7 +1036,7 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
     await held;
     await fulfillJson(route, {message: 'Internal server error'}, 500);
   });
-  await page.goto(`/insights?merchant=${BRAND}`);
+  await page.goto(`/trends?merchant=${BRAND}`);
   try {
     await expect(panel(page).getByRole('img', {name: 'Loading merchant'})).toBeVisible();
     await expect(panel(page).getByRole('button', {name: 'Close merchant'})).toBeVisible();
@@ -1052,13 +1050,13 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
   await expect(panel(page).getByRole('button', {name: 'Try again'})).toBeVisible();
   await expect(panel(page)).toHaveRole('dialog');
   await panel(page).getByRole('button', {name: 'Close', exact: true}).click();
-  await expect(page).toHaveURL('/insights');
+  await expect(page).toHaveURL('/trends');
 });
 
 test('an invalid merchant id in the link opens Insights without it', async ({page}) => {
   await mockSignedIn(page);
   await mockMerchants(page);
-  await page.goto('/insights?merchant=not-a-merchant');
+  await page.goto('/trends?merchant=not-a-merchant');
   await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
 });

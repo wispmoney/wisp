@@ -299,7 +299,7 @@ function MerchantRow({
 function SeriesRow({series}: {series: BankTransactionRecurring}) {
   return (
     <Link
-      to='/recurring'
+      to='/upcoming'
       search={{series: series.key}}
       data-testid='recurring-series'
       className={NAV_ROW}
@@ -397,7 +397,7 @@ function AllPaymentsRow({
   if ('seriesKey' in scope)
     return (
       <Link
-        to='/recurring'
+        to='/upcoming'
         search={{series: scope.seriesKey}}
         data-testid='history-all-payments'
         className={ALL_ROW}

@@ -264,7 +264,7 @@ test('Insights period and comparison choices are finger-sized and select quietly
 }) => {
   // Insights' reads are all answered here; CI's real API would sign the fake session out.
   await mockSyntheticHome(page);
-  await page.goto('/insights');
+  await page.goto('/trends');
   for (const name of ['Previous month', 'Next month']) {
     const step = await boxOf(page.getByRole('button', {name}));
     expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
@@ -312,7 +312,7 @@ test('on a short phone a swipe scrolls the period choices to the whole year', as
   );
   await page.setViewportSize({width: 320, height: 400});
   await mockSyntheticHome(page);
-  await page.goto('/insights');
+  await page.goto('/trends');
   await shownPeriod(page, 'Nov 2026').tap();
   const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
   const year = periods.getByRole('radio', {name: 'All of 2026'});

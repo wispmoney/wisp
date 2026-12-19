@@ -1,25 +1,12 @@
-import {
-  HeadContent,
-  Outlet,
-  type ParsedLocation,
-  createRootRouteWithContext,
-  redirect,
-} from '@tanstack/react-router';
+import {HeadContent, Outlet, createRootRouteWithContext} from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 import {Suspense} from 'react';
 
-import {
-  AppPhoneFooter,
-  AppPhoneHeader,
-  AppSidebar,
-  AppTabBar,
-} from '@/components/shared/layout/app-nav';
 import {ContentThemeColor} from '@/components/shared/layout/content-theme-color';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
-import {OfflineStatus} from '@/components/shared/offline-status';
-import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar';
+import {AppShell} from '@/components/shell/app-shell';
+import {TooltipProvider} from '@/components/ui/tooltip';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
-import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {
   SettingsDialog,
@@ -38,38 +25,9 @@ export const Route = createRootRouteWithContext<{
   head: appHead,
   validateSearch: validateSettingsSearch,
   beforeLoad: ({location}) => {
-    openRetiredDialogLinks(location);
     void preloadSettings(location);
   },
 });
-
-/**
- * Links that open a merchant (`?merchants=open`, `?merchant=`) or a recurring series (`?recurring=open`, `?series=`)
- * over any page land on Insights or Recurring, with that merchant or series open. A month opened over Home or
- * Insights (`?month=YYYY-MM`) lands on Insights for that month.
- */
-function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
-  const {recurring, series, merchants, merchant, month} = search as Record<string, unknown>;
-  const page = pathname.replace(/\/$/, '');
-  if (
-    (page === '' || page === '/insights') &&
-    typeof month === 'string' &&
-    MONTH_PATTERN.test(month)
-  )
-    throw redirect({to: '/insights', search: {period: month}, replace: true});
-  if (page !== '/recurring' && (recurring === 'open' || typeof series === 'string'))
-    throw redirect({
-      to: '/recurring',
-      search: typeof series === 'string' ? {series} : {},
-      replace: true,
-    });
-  if (page !== '/insights' && (merchants === 'open' || typeof merchant === 'string'))
-    throw redirect({
-      to: '/insights',
-      search: typeof merchant === 'string' ? {merchant} : {},
-      replace: true,
-    });
-}
 
 function Settings() {
   const view = useSettingsView();
@@ -98,29 +56,22 @@ function Root() {
   }
 
   return (
-    <SidebarProvider>
+    <TooltipProvider delayDuration={0}>
       <HeadContent />
       <ContentThemeColor />
       <AddDataProvider>
-        <AppSidebar />
         <PhoneFrameProvider>
-          <SidebarInset top={<AppPhoneHeader />} bottom={<AppPhoneFooter />}>
-            {/* Desktop has no header, so the offline label sits above the column's top-right corner. */}
-            <div className='absolute top-2 right-4 z-10 max-md:hidden'>
-              <OfflineStatus />
-            </div>
-            {/* Relative for the overlay that files dragged over any page show. */}
+          <AppShell>
             <div data-testid='page-content' className='relative min-w-0'>
               <AddDataDrop />
               <Outlet />
             </div>
-          </SidebarInset>
+          </AppShell>
         </PhoneFrameProvider>
-        <AppTabBar />
         <DeviceAlerts />
         <Settings />
         {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}
       </AddDataProvider>
-    </SidebarProvider>
+    </TooltipProvider>
   );
 }

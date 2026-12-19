@@ -1,6 +1,5 @@
 import {type Page, expect} from '@playwright/test';
 
-/** The navigation's Add data: the sidebar's on wide screens, the phone header's on narrow ones. */
 export const addDataButton = (page: Page) =>
   page.getByRole('button', {name: 'Add data'}).filter({visible: true}).first();
 

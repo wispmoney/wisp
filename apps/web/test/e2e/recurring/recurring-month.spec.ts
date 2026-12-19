@@ -40,7 +40,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
 
     await expect(page.getByRole('radio', {name: 'This month'})).toBeChecked();
     await expect(figureOf(page)).toHaveText(
@@ -80,7 +80,7 @@ for (const viewport of [
         [8, '0.4'],
         [12, '1'],
       ]);
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+    await page.getByRole('heading', {name: 'Upcoming', level: 1}).hover();
     await expect(readout).toHaveText('');
 
     await expect(
@@ -149,7 +149,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     const summary = await boxOf(figureOf(page));
     const listTop = async () =>
       (await boxOf(page.locator('main section[aria-label] h2').first())).y;
@@ -169,7 +169,7 @@ for (const viewport of [
     await expect(chart.getByTestId('chart-readout')).toHaveText('Insurance · €30.00 a month');
     await expect(chart.getByTestId('chart-readout').locator('svg')).toHaveCount(1);
     expect(await listTop()).toBe(monthTop);
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+    await page.getByRole('heading', {name: 'Upcoming', level: 1}).hover();
     await expect(chart.getByTestId('chart-readout')).toHaveText('');
     await expect(page.locator('main section[aria-label] h2')).toHaveText([
       'Coming up',
@@ -207,7 +207,7 @@ test.describe('on a touch screen', () => {
 
   test('a tap on a part of the bar names it until Escape or a tap elsewhere', async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     const chart = page.getByTestId('recurring-chart');
     const readout = chart.getByTestId('chart-readout');
     const segments = chart.getByTestId('recurring-bar-segment');
@@ -217,7 +217,7 @@ test.describe('on a touch screen', () => {
     await expect(readout).toHaveText('');
     await segments.nth(1).tap();
     await expect(readout).toHaveText('Late · €77.00');
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).tap();
+    await page.getByRole('heading', {name: 'Upcoming', level: 1}).tap();
     await expect(readout).toHaveText('');
   });
 });

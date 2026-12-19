@@ -1,6 +1,6 @@
 import {readRowCounts, rememberRowCounts} from '@/utils/remembered-counts';
 
-const PAGE = 'insights';
+const PAGE = 'trends';
 /** Rows, and heights in px, drawn on a device that has not shown any yet. */
 const FIRST = {
   categories: 8,

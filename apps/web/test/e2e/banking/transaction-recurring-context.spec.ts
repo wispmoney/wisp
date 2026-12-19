@@ -148,7 +148,7 @@ for (const width of [320, 390, 1440]) {
       const inspector = page.getByTestId('bank-transaction-inspector');
       const seriesRow = inspector.getByTestId('recurring-series');
       await expect(seriesRow).toHaveText('Recurring paymentMonthlyNext expected 29 Nov 2026');
-      await expect(seriesRow).toHaveAttribute('href', `/recurring?series=${series.key}`);
+      await expect(seriesRow).toHaveAttribute('href', `/upcoming?series=${series.key}`);
       const source = inspector.getByTestId('bank-transaction-category-status');
       await expect(source).toHaveText('Suggested by AI');
       const category = inspector.getByTestId('bank-transaction-category-control');
@@ -406,7 +406,7 @@ test.describe('a series payment among one-off payments to the same payee', () =>
     await expect(links.getByTestId('nav-row-icon')).toHaveCount(2);
     await expect(links.getByTestId('recurring-series')).toHaveAttribute(
       'href',
-      `/recurring?series=${series.key}`,
+      `/upcoming?series=${series.key}`,
     );
     await links.getByTestId('merchant-link').click();
     const merchant = inspector.getByRole('region', {name: 'Merchant', exact: true});
@@ -423,7 +423,7 @@ test.describe('a series payment among one-off payments to the same payee', () =>
     ]);
     const all = inspector.getByTestId('history-all-payments');
     await expect(all).toHaveText('All 5 payments');
-    await expect(all).toHaveAttribute('href', `/recurring?series=${series.key}`);
+    await expect(all).toHaveAttribute('href', `/upcoming?series=${series.key}`);
     await payments.filter({hasText: '29 Aug 2026'}).click();
     await expect(payments).toHaveText([
       '29 Sep 2026€1.50 less than before-€11.49',

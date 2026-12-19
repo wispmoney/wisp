@@ -117,7 +117,11 @@ export default [
     },
   },
   {
-    files: ['src/components/core/**/*.{ts,tsx}', 'src/catalogue/**/*.{ts,tsx}'],
+    files: [
+      'src/components/core/**/*.{ts,tsx}',
+      'src/components/shell/**/*.{ts,tsx}',
+      'src/catalogue/**/*.{ts,tsx}',
+    ],
     plugins: {design},
     rules: {'design/values': 'error'},
   },

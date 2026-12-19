@@ -8,8 +8,7 @@ import {useHasPhoneFrame} from '@/hooks/use-has-phone-frame';
 import {TopSlotContext} from './phone-frame-slots';
 
 type PhoneSubPageBarProps = {
-  /** The parent page, named for assistive technology ("Back to Insights"). */
-  back: {label: string; to: '/insights' | '/accounts'} & Pick<LinkProps, 'search'>;
+  back: {label: string; to: '/trends' | '/accounts'} & Pick<LinkProps, 'search'>;
   title?: string;
 };
 

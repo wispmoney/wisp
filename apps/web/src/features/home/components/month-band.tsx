@@ -97,7 +97,7 @@ function Spent({month, now, pace}: {month: string; now: number; pace: SpendingPa
     <>
       <BandFigure
         testId='pace'
-        to='/insights'
+        to='/trends'
         label={`Spent in ${formatMonth(month, 'MMMM')}`}
         figure={pace && wholeCents(toCents(pace.spending), pace.baseCurrency)}
         note={pace && spentNote(pace, now)}

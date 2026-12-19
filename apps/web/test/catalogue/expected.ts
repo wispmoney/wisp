@@ -362,6 +362,52 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'badge-neutral',
       ...paints(paint('backgroundColor', SURFACE), paint('color', COLOURS['ink-soft'])),
     },
+    {
+      sample: 'badge-count',
+      both: {height: 18, fontSize: 10.56, fontWeight: '640'},
+      ...paints(paint('backgroundColor', ACTION), paint('color', COLOURS['on-action'])),
+    },
+  ],
+  Navigation: [
+    {
+      sample: 'nav',
+      both: {height: 58, borderRadius: '48px', borderTopWidth: 1, paddingTop: 4},
+      wide: {height: 74, borderRadius: '0px', borderTopWidth: 0, paddingTop: 0, columnGap: 26.88},
+    },
+    {
+      sample: 'nav-current',
+      both: {height: 48, fontSize: 11.52, fontWeight: '640', borderRadius: '40px'},
+      wide: {height: 74, fontSize: 14.56, fontWeight: '530', columnGap: 8, borderRadius: '6px'},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'nav-current',
+      part: 'svg',
+      both: {width: 24, height: 24},
+      wide: {width: 17, height: 17},
+    },
+    {
+      sample: 'nav-current',
+      part: '::before',
+      lightWide: {backgroundColor: ACTION.lightWide},
+      darkWide: {backgroundColor: ACTION.darkWide},
+    },
+    {
+      sample: 'nav-item',
+      both: {fontSize: 11.52, fontWeight: '530', letterSpacing: -0.173},
+      wide: {fontSize: 14.56, letterSpacing: -0.408},
+      ...paints(
+        paint('backgroundColor', TRANSPARENT),
+        paint('color', {...INK_QUIET, lightWide: '#4c4248', darkWide: '#ded6db'}),
+      ),
+    },
+    {
+      sample: 'profile',
+      both: {width: 44, height: 44, fontSize: 15.04, fontWeight: '630', borderTopWidth: 3},
+      wide: {width: 34, height: 34, fontSize: 13.6, borderTopWidth: 0},
+      ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
+    },
+    {sample: 'wordmark', both: {height: 35}},
   ],
   Card: [
     {

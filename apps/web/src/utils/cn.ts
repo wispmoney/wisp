@@ -8,7 +8,7 @@ const twMerge = extendTailwindMerge({
       text: [
         ...['page-title', 'section-title', 'card-title', 'body', 'body-small', 'label', 'caption'],
         ...['total', 'title', 'heading', 'subheading', 'copy', 'row', 'detail', 'amount'],
-        ...['link', 'control', 'button', 'cents'],
+        ...['link', 'control', 'button', 'cents', 'tab', 'nav', 'avatar', 'count'],
       ],
     },
   },

@@ -231,7 +231,7 @@ test.describe('fully mocked', () => {
         baseCurrency: currency,
       }),
     );
-    await page.goto('/insights?period=2026-10');
+    await page.goto('/trends?period=2026-10');
 
     const setup = page.getByRole('region', {name: QUESTION});
     const month = page.getByTestId('spending-figure');
@@ -275,7 +275,7 @@ test.describe('fully mocked', () => {
       return route.fallback();
     });
     try {
-      await page.goto('/insights?period=2026-10');
+      await page.goto('/trends?period=2026-10');
       const main = page.getByRole('main');
       // Whether the history may be added up is still unknown: the headings stand and no amount shows.
       await expect.poll(() => asked).toBe(true);
@@ -524,7 +524,7 @@ test.describe('fully mocked', () => {
         baseCurrency: currency,
       }),
     );
-    await page.goto('/insights?tab=cash&period=2026-10');
+    await page.goto('/trends?tab=cash&period=2026-10');
     await expect(page.getByTestId('left-over-figure')).toContainText('$');
     const went = page.getByRole('region', {name: /^Where your money went/});
     await expect(went).toBeVisible();
@@ -647,16 +647,16 @@ test.describe('fully mocked', () => {
       await answered;
     };
 
-    await open('/insights/categories/GROCERIES', '/merchants?');
+    await open('/trends/categories/GROCERIES', '/merchants?');
     const top = page.getByRole('region', {name: 'Top merchants'});
     await expect(top.getByText('Loading merchants')).toBeVisible();
     await expect(top.getByRole('listitem')).toHaveCount(0);
 
-    await open('/recurring', '/recurring-series?');
+    await open('/upcoming', '/recurring-series?');
     await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
     await expect(page.getByTestId('recurring-figure')).toBeHidden();
 
-    await open('/insights?period=2026-10&by=merchant', '/merchants/ranking?');
+    await open('/trends?period=2026-10&by=merchant', '/merchants/ranking?');
     const ranked = page.getByRole('region', {name: 'By merchant'});
     await expect(ranked.getByText('Loading spending by merchant')).toBeVisible();
     await expect(ranked.getByRole('listitem')).toHaveCount(0);

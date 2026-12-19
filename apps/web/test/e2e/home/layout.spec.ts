@@ -41,11 +41,10 @@ import {
   atLargeText,
   boxOf,
   brokenAmounts,
-  contentCard,
   expectLoaded,
   expectNoHorizontalOverflow,
   expectOnCard,
-  expectPanelBesideCard,
+  expectPanelBesidePage,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
@@ -431,7 +430,7 @@ test('text actions and Load more buttons share one style on a category, a mercha
       return `${css.fontSize}/${css.lineHeight} ${css.fontWeight} ${css.color}`;
     });
   const styles = [];
-  await page.goto('/insights/categories/SHOPPING?period=2026-03');
+  await page.goto('/trends/categories/SHOPPING?period=2026-03');
   const transactions = page.getByRole('region', {name: 'Transactions'});
   styles.push(await style(transactions.getByRole('link', {name: 'Open in Transactions'})));
   const headings = [await heading(transactions.getByRole('heading', {name: 'Transactions'}))];
@@ -465,12 +464,12 @@ test('text actions and Load more buttons share one style on a category, a mercha
   await page.route('**/bank-transactions?**', (route) =>
     fulfillJson(route, {...monthTransactions('2026-10', 20), total: 45}),
   );
-  await page.goto(`/insights?merchant=${MARKET_ID}`);
+  await page.goto(`/trends?merchant=${MARKET_ID}`);
   const merchant = page.getByRole('complementary', {name: 'Merchant'});
   styles.push(await style(merchant.getByRole('link', {name: 'Open in Transactions'})));
   loadMores.push(await style(merchant.getByRole('button', {name: 'Load more'})));
   headings.push(await heading(merchant.getByRole('heading', {name: '45 transactions'})));
-  await page.goto(`/recurring?series=${RENT_KEY}`);
+  await page.goto(`/upcoming?series=${RENT_KEY}`);
   const recurring = page.getByRole('region', {name: 'Recurring payment details'});
   styles.push(
     await style(
@@ -544,9 +543,9 @@ for (const [name, data] of Object.entries(shellData)) {
         reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: data.uncategorized},
       });
       await mockJson(page, '**/accounts/me', data.account);
-      await page.goto('/insights');
+      await page.goto('/trends');
       await expectTheme(page, theme);
-      await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();
+      await expect(page.getByRole('heading', {name: 'Trends', level: 1})).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       if (process.env.HOME_POLISH_CAPTURE_DIR) {
         await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
@@ -559,39 +558,46 @@ for (const [name, data] of Object.entries(shellData)) {
       await expectNoHorizontalOverflow(page);
       const title = await boxOf(page.getByRole('heading', {level: 1}));
 
-      if (width >= 768) {
-        const sidebar = page.locator('[data-sidebar="sidebar"]');
-        const edge = await boxOf(sidebar.locator('xpath=..'));
-        expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
-        // The content card starts at the sidebar's edge; the title sits 24px inside its hairline.
-        const card = await boxOf(contentCard(page));
-        expect(card.x).toBe(edge.x + edge.width);
-        expect(title.x).toBe(card.x + 1 + 24);
-        expect.soft(await outside(sidebar, 'a, button, span')).toEqual([]);
-        await expect(sidebar.getByText(data.account.email)).toHaveCount(0);
-        const settings = await boxOf(sidebar.getByRole('link', {name: 'Settings'}));
-        expect(settings).toMatchObject({x: edge.x + 10, height: 32});
-        expect(settings.y + settings.height).toBe(900 - 12);
-        const transactions = sidebar.getByRole('link', {name: /^Transactions, /});
-        const badge = await boxOf(transactions.getByText(badgeText, {exact: true}));
-        const row = await boxOf(transactions);
-        expect.soft(badge.x + badge.width).toBeLessThanOrEqual(row.x + row.width);
+      const nav = page.getByTestId('app-nav');
+      if (width >= 1000) {
+        const top = page.getByTestId('app-top-bar');
+        expect(await boxOf(top)).toEqual({x: 0, y: 0, width, height: 75});
+        expect((await boxOf(page.getByTestId('wordmark'))).x).toBe(72);
+        expect(title.y).toBeGreaterThanOrEqual(62);
+        expect.soft(await outside(top, 'a, button, span')).toEqual([]);
+        const profile = await boxOf(top.getByRole('link', {name: 'Settings'}));
+        expect(profile).toMatchObject({width: 34, height: 34});
+        expect(profile.x + profile.width).toBe(width - 72);
+        const transactions = nav.getByRole('link', {name: /^Transactions, /});
+        const count = await boxOf(
+          transactions.getByText(badgeText, {exact: true}).filter({visible: true}),
+        );
+        const item = await boxOf(transactions);
+        expect.soft(count.x + count.width).toBeLessThanOrEqual(item.x + item.width);
         if (data.bankProblem)
-          await expect(sidebar.getByRole('link', {name: /^Accounts, /}).locator('i')).toBeVisible();
+          await expect(nav.getByRole('link', {name: /^Accounts, /}).locator('i')).toBeVisible();
       } else {
         const header = await boxOf(page.getByTestId('app-phone-header'));
-        const tabs = page.getByTestId('app-tab-bar');
-        const bar = await boxOf(tabs);
+        const dock = await boxOf(nav);
+        const side = width < 366 ? 11 : 16;
         expect({x: header.x, width: header.width}).toEqual({x: 0, width});
-        expect({x: bar.x, width: bar.width}).toEqual({x: 0, width});
+        expect({x: dock.x, width: dock.width, height: dock.height}).toEqual({
+          x: side,
+          width: width - 2 * side,
+          height: 58,
+        });
         expect(title.x).toBe(16);
         expect.soft(await smallTargets(page, '[data-testid="app-phone-header"]')).toEqual([]);
-        expect.soft(await smallTargets(page, '[data-testid="app-tab-bar"]')).toEqual([]);
-        for (const label of [/^Transactions, /, ...(data.bankProblem ? [/^Accounts, /] : [])]) {
-          const tab = tabs.getByRole('link', {name: label});
-          expect.soft(await outside(tab, 'span, i'), String(label)).toEqual([]);
-        }
-        expect.soft((await boxOf(tabs.getByText(badgeText, {exact: true}))).height).toBe(18);
+        expect.soft(await smallTargets(page, '[data-testid="app-nav"]')).toEqual([]);
+        const transactions = nav.getByRole('link', {name: /^Transactions, /});
+        expect.soft(await outside(transactions, 'span')).toEqual([]);
+        expect
+          .soft(
+            (await boxOf(transactions.getByText(badgeText, {exact: true}).filter({visible: true})))
+              .height,
+          )
+          .toBe(18);
+        await expect(nav.getByRole('link', {name: /^Accounts/})).toBeHidden();
       }
     });
   }
@@ -604,11 +610,11 @@ const panels = [
     rail: 'Transaction details',
     phone: 'bank-transaction-inspector',
   },
-  {path: `/recurring?series=${RENT_KEY}`, rail: 'Recurring payment', phone: null},
+  {path: `/upcoming?series=${RENT_KEY}`, rail: 'Recurring payment', phone: null},
 ];
 
 for (const width of [1440, 1024, 390, 320]) {
-  test(`an open details panel sits beside the content card, which keeps its scrollbar in reach, at ${width}px`, async ({
+  test(`an open details panel sits beside the page column, which keeps its scrollbar in reach, at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900});
@@ -619,7 +625,7 @@ for (const width of [1440, 1024, 390, 320]) {
     for (const {path, rail, phone} of panels) {
       await page.goto(path);
       if (width >= 1024) {
-        await expectPanelBesideCard(page, page.getByRole('complementary', {name: rail}), path);
+        await expectPanelBesidePage(page, page.getByRole('complementary', {name: rail}), path);
       } else if (phone) {
         await expect(page.getByTestId(phone)).toBeVisible();
       } else {
@@ -726,7 +732,7 @@ for (const {width, theme} of [
       })),
     } satisfies TagSpending);
     for (const by of ['merchant', 'tag'] as const) {
-      await page.goto(`/insights?period=2026-10&by=${by}`);
+      await page.goto(`/trends?period=2026-10&by=${by}`);
       await expectTheme(page, theme);
       const section = page.getByRole('region', {name: `By ${by}`});
       await expect(section.getByRole('listitem')).toHaveCount(10);
@@ -903,8 +909,8 @@ for (const [name, data] of Object.entries(insightsData)) {
       };
 
       for (const [view, address] of [
-        ['month', '/insights'],
-        ['year', '/insights?period=2026'],
+        ['month', '/trends'],
+        ['year', '/trends?period=2026'],
       ]) {
         await page.goto(address);
         const categories = page.getByRole('region', {name: 'By category'});
@@ -918,7 +924,7 @@ for (const [name, data] of Object.entries(insightsData)) {
         await fits();
         await capture(`insights-spending-${view}`);
         if (width < 640) {
-          const title = await boxOf(page.getByRole('heading', {name: 'Insights', exact: true}));
+          const title = await boxOf(page.getByRole('heading', {name: 'Trends', exact: true}));
           const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year)$/}));
           const tabs = page.getByLabel('Show', {exact: true}).getByRole('radio');
           const [spending, cash] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
@@ -960,7 +966,7 @@ for (const [name, data] of Object.entries(insightsData)) {
         ['month', ''],
         ['year', '&period=2025'],
       ]) {
-        await page.goto(`/insights?tab=cash${address}`);
+        await page.goto(`/trends?tab=cash${address}`);
         const flow = page.getByRole('region', {name: /^Where your money went/});
         const months = page.getByRole('region', {name: 'Left over each month'});
         await expect(flow.getByRole('list', {name: 'Went out'})).toBeVisible();
@@ -990,7 +996,7 @@ for (const [name, data] of Object.entries(insightsData)) {
         });
       }
 
-      await page.goto(`/insights?merchant=${MARKET_ID}`);
+      await page.goto(`/trends?merchant=${MARKET_ID}`);
       const details =
         width >= 1024
           ? page.getByRole('complementary', {name: 'Merchant'})
@@ -1007,7 +1013,7 @@ for (const [name, data] of Object.entries(insightsData)) {
 
       for (const period of ['12m', 'all']) {
         await page.goto(
-          `/insights/categories/HOUSING_AND_UTILITIES${period === 'all' ? '?period=all' : ''}`,
+          `/trends/categories/HOUSING_AND_UTILITIES${period === 'all' ? '?period=all' : ''}`,
         );
         const spending = page.getByRole('region', {name: 'Spending'});
         const merchants = page.getByRole('region', {name: 'Top merchants'});
@@ -1054,7 +1060,7 @@ for (const width of [1440, 320]) {
         spending: () => ({HOUSING_AND_UTILITIES: 9_876_543}),
       }),
     });
-    await page.goto('/insights');
+    await page.goto('/trends');
     const categories = page.getByRole('region', {name: 'By category'});
     await expect(categories.getByRole('listitem')).toHaveCount(1);
     await expect(categories.getByRole('listitem')).toContainText('100%');

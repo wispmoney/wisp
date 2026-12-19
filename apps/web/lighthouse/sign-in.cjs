@@ -10,9 +10,9 @@ const RECURRING = {email: 'recurring@test.com', password: 'recurring'};
 const PAGES = {
   '/': {account: HOME, text: 'Example Bookshop'},
   '/transactions': {account: HOME, text: 'Example Bookshop'},
-  '/insights': {account: HOME, text: 'Housing and utilities'},
+  '/trends': {account: HOME, text: 'Housing and utilities'},
   // Its series ended in October; ended series fold behind one "Show N ended" line.
-  '/recurring': {account: RECURRING, text: ' ended'},
+  '/upcoming': {account: RECURRING, text: ' ended'},
   '/accounts': {account: HOME, text: 'Example Bank'},
   // Lighthouse's phone screen shows the list of sections here, which reads no data.
   '/settings': {account: HOME, text: 'Profile'},

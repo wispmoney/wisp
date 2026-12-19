@@ -32,7 +32,6 @@ import {
   animationsSettled,
   atLargeText,
   boxOf,
-  contentCard,
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
@@ -3376,7 +3375,9 @@ for (const theme of ['light', 'dark'] as const) {
         // The dock is part of the page's content, like the totals it stands in for.
         const [barColor, pageColor] = await Promise.all([
           bar.evaluate((element) => getComputedStyle(element).backgroundColor),
-          contentCard(page).evaluate((element) => getComputedStyle(element).backgroundColor),
+          page
+            .locator('[data-app-shell]')
+            .evaluate((element) => getComputedStyle(element).backgroundColor),
         ]);
         expect(barColor, `dock colour in ${theme}`).toBe(pageColor);
         // Every control sits inside it; on a phone it spans the screen and the line over the list holds the count,
@@ -3654,7 +3655,6 @@ test('when the totals fail to load, the list shows without its totals footer', a
   await expect(listRows(page).first()).toBeVisible();
 });
 
-/** The content card's inside edges: where the list scrolls from `md` up. */
 const contentBox = (page: Page) =>
   pageScroller(page).evaluate((card) => {
     const top = card.getBoundingClientRect().top + card.clientTop;
@@ -4197,7 +4197,7 @@ test.describe('on a phone', () => {
   });
 });
 
-test('keeps the header to one line, pinned beside the sidebar, and the totals pinned under the list, with every filter in force and the rail at 1440, 1024, 390 and 320px', async ({
+test('keeps the header to one line, pinned under the top bar, and the totals pinned under the list, with every filter in force and the rail at 1440, 1024, 390 and 320px', async ({
   page,
 }) => {
   test.slow();
@@ -4241,11 +4241,14 @@ test('keeps the header to one line, pinned beside the sidebar, and the totals pi
       await openRail();
       expect(await toolbarLayout(), `${width}px toolbar beside the rail`).toEqual(allLayout);
     } else {
-      const [header, tabBar] = await Promise.all([
-        boxOf(page.getByTestId('app-phone-header')),
-        boxOf(page.getByTestId('app-tab-bar')),
-      ]);
-      await expectPinned(header.y + header.height, tabBar.y);
+      const header = await boxOf(page.getByTestId('app-phone-header'));
+      const dockBand = await page
+        .locator('main')
+        .evaluate(
+          (main) =>
+            main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom),
+        );
+      await expectPinned(header.y + header.height, dockBand);
       expect(await toolbarLayout(), `${width}px header`).toMatchObject({
         height: 48,
         rows: 1,

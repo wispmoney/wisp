@@ -69,20 +69,20 @@ test('an error goes to the tracker named by the server, with route templates and
   expect(first.event).toMatchObject({transaction: '/accounts'});
   await page
     .getByRole('navigation', {name: 'Primary'})
-    .getByRole('link', {name: 'Recurring'})
+    .getByRole('link', {name: 'Upcoming'})
     .click();
-  await expect(page).toHaveURL(/\/recurring/);
+  await expect(page).toHaveURL(/\/upcoming/);
 
-  const {envelope, event} = await throwUntilSent(`${MARKER} on Recurring`);
+  const {envelope, event} = await throwUntilSent(`${MARKER} on Upcoming`);
   expect(event).toMatchObject({
-    transaction: '/recurring',
+    transaction: '/upcoming',
     exception: {
-      values: [expect.objectContaining({type: 'Error', value: `${MARKER} on Recurring`})],
+      values: [expect.objectContaining({type: 'Error', value: `${MARKER} on Upcoming`})],
     },
     breadcrumbs: [
       expect.objectContaining({
         category: 'navigation',
-        data: {from: '/accounts', to: '/recurring'},
+        data: {from: '/accounts', to: '/upcoming'},
       }),
     ],
   });

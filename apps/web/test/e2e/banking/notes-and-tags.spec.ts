@@ -304,7 +304,7 @@ test.describe('notes and tags', () => {
     await edit.getByRole('button', {name: 'Cancel'}).click();
     await expect(edit).toBeHidden();
 
-    await page.goto('/insights?period=2026-10&by=tag');
+    await page.goto('/trends?period=2026-10&by=tag');
     const tagged = page.getByRole('region', {name: 'By tag'}).getByRole('listitem');
     await expect(tagged).toHaveCount(1);
     // The row rounds the €318.50 its transactions add up to.

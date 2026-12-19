@@ -41,7 +41,7 @@ export function NodeLink({
   if (category)
     return (
       <Link
-        to='/insights/categories/$category'
+        to='/trends/categories/$category'
         params={{category}}
         search={{
           period: period.interval === 'year' ? Number(period.at) : period.at,

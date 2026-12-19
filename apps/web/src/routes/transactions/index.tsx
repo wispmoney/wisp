@@ -722,14 +722,8 @@ function TransactionsPage() {
 const LIST_FOOTER =
   'z-20 in-data-page-scroller:-mx-(--page-inset) in-data-page-scroller:mt-4 in-data-page-scroller:-mb-6 md:sticky md:bottom-0 [@media(max-height:30rem)]:static md:[@media(max-height:30rem)]:mb-0!';
 
-/**
- * The list's column while it loads, as tall as the page's scroller leaves it, so the placeholder rows fill it and the
- * totals sit where LIST_FOOTER pins them under a long list. What it loses is AppBodyLayout's margins, plus from `md`
- * the content card's 8px margins and hairlines, and on phones the 3rem title row and the tab bar's 3.5rem row
- * with a hairline each, where the totals wait in the column until the rows arrive.
- */
 const LOADING_COLUMN =
-  'flex min-h-[calc(100svh-(--spacing(16))-1px-1px)] flex-col max-md:min-h-[calc(100svh-(--spacing(32))-1px-1px-env(safe-area-inset-bottom))]';
+  'flex min-h-[calc(100svh-(--spacing(12))-var(--spacing-chrome))] flex-col max-md:min-h-[calc(100svh-(--spacing(18))-1px-var(--spacing-chrome))]';
 
 function summaryLabel(allMatching: boolean, picked: number) {
   if (picked === 0) return 'Select transactions';

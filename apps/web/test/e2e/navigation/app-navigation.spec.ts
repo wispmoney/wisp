@@ -7,7 +7,7 @@ import {
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
-import {boxOf} from '../../utils/layout';
+import {boxOf, expectTheme, storeTheme} from '../../utils/layout';
 
 test.describe('the Transactions count away from Home', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -24,7 +24,7 @@ test.describe('the Transactions count away from Home', () => {
         .getByRole('navigation', {name: 'Primary'})
         .first()
         .getByRole('link', {name: `Transactions, ${uncategorized} uncategorized`});
-      const count = link.getByText(text, {exact: true});
+      const count = link.getByText(text, {exact: true}).filter({visible: true});
       const label = link.getByText('Transactions', {exact: true});
       const [countBox, labelBox, linkBox] = await Promise.all([
         boxOf(count),
@@ -95,39 +95,33 @@ test.describe('the Transactions count away from Home', () => {
 test.describe('the Wisp mark', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-  test('the sidebar shows the logo lockup in a 36px home link, and the symbol alone in the same place when collapsed, where it expands the sidebar', async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1440, height: 900});
-    await mockSyntheticHome(page);
-    await page.goto('/insights');
-    const sidebar = page.getByTestId('app-sidebar');
-    const link = sidebar.getByRole('link', {name: 'Wisp home'});
-    const [target, symbol, wordmark] = await Promise.all([
-      boxOf(link),
-      boxOf(link.locator('svg').first()),
-      boxOf(link.locator('svg').nth(1)),
-    ]);
-    expect(target.height).toBe(36);
-    expect(symbol).toMatchObject({width: 24, height: 24});
-    // The master lockup in its units: the symbol 918.74 wide, then a 290.66 gap and the 1915-wide wordmark, its
-    // box level with the symbol's.
-    const unit = symbol.width / 918.74;
-    expect(Math.abs(wordmark.x - (symbol.x + symbol.width) - 290.66 * unit)).toBeLessThanOrEqual(
-      0.5,
-    );
-    expect(Math.abs(wordmark.width - 1915 * unit)).toBeLessThanOrEqual(0.5);
-    expect({y: wordmark.y, height: wordmark.height}).toEqual({y: symbol.y, height: symbol.height});
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the top bar shows the ${theme} wordmark 35px high at the page edge, a link to Home, and no mark below 1000px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 1280, height: 900});
+      await storeTheme(page, theme);
+      await mockSyntheticHome(page);
+      await page.goto('/trends');
+      await expectTheme(page, theme);
+      const link = page.getByTestId('app-top-bar').getByRole('link', {name: 'Wisp home'});
+      const shown = link.locator('img').filter({visible: true});
+      await expect(shown).toHaveCount(1);
+      expect(await shown.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(
+        0,
+      );
+      const [mark, bar] = await Promise.all([boxOf(shown), boxOf(page.getByTestId('app-top-bar'))]);
+      expect({x: mark.x, height: mark.height}).toEqual({x: 64, height: 35});
+      expect(Math.abs(mark.y + mark.height / 2 - (bar.height - 1) / 2)).toBeLessThanOrEqual(0.5);
+      const other = await link.locator('img').filter({visible: false}).getAttribute('src');
+      expect(await shown.getAttribute('src')).not.toBe(other);
 
-    await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
-    const expand = sidebar.getByRole('button', {name: 'Expand sidebar'});
-    await expect.poll(async () => await boxOf(expand)).toMatchObject({width: 36, height: 36});
-    expect(await boxOf(expand.locator('svg').first())).toEqual(symbol);
-
-    await expand.click();
-    await link.click();
-    await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
-  });
+      await link.click();
+      await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
+      await page.setViewportSize({width: 999, height: 900});
+      await expect(link).toBeHidden();
+    });
+  }
 
   test('auth pages show the mark at 48px', async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});

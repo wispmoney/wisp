@@ -266,7 +266,7 @@ function Privacy() {
           </li>
           <li>
             Your browser remembers display choices for this device: the theme, the logo style, the
-            Home layout, the sidebar, alerts and whether you closed the install card.
+            Home layout, alerts and whether you closed the install card.
           </li>
           <li>The app&apos;s own files are saved so it opens fast. They hold no data of yours.</li>
         </ul>

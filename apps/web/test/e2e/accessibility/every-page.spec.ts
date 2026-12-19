@@ -46,19 +46,19 @@ const PAGES: PageScan[] = [
     ready: (page) => page.getByRole('button', {name: /^Coffee shop/}),
   },
   {
-    route: '/insights/',
+    route: '/trends/',
     visitor: 'seeded owner',
-    open: '/insights?period=2026-08',
+    open: '/trends?period=2026-08',
     ready: (page) => page.getByRole('region', {name: 'By category'}).getByRole('link').first(),
   },
   {
-    route: '/insights/categories/$category',
+    route: '/trends/categories/$category',
     visitor: 'seeded owner',
-    open: '/insights/categories/SHOPPING?period=all',
+    open: '/trends/categories/SHOPPING?period=all',
     ready: (page) => page.getByRole('link', {name: /^August 2026/}),
   },
   {
-    route: '/recurring/',
+    route: '/upcoming/',
     visitor: 'recurring owner',
     ready: (page) => page.getByRole('radiogroup', {name: 'Show'}),
   },
@@ -179,7 +179,6 @@ const NOT_SCANNED: Record<string, string> = {
     'the parent of every Settings address, which opens Settings over a page; scanned with each section',
   '/settings/account/': 'moves to Settings › Profile',
   '/bank-connections/': 'moves to Accounts',
-  '/insights/months/$month': 'moves to Insights',
   '/bank-transactions/': 'moves to Transactions',
   '/verify-email-change': "sends the link's code and moves to Settings › Profile",
 };

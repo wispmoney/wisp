@@ -1,17 +1,25 @@
 import {
+  CalendarDays,
+  ChartNoAxesCombined,
   Check,
   ChevronDown,
   ChevronRight,
+  House,
   Inbox,
+  ReceiptText,
   RotateCcw,
   Search,
   ShoppingBasket,
   SlidersHorizontal,
   TrainFront,
+  UserRound,
+  Wallet,
   X,
 } from 'lucide-react';
 import {type ReactNode, useLayoutEffect, useState} from 'react';
 
+import wordmarkDark from '@/assets/brand/wisp-dark.svg';
+import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
 import {Button} from '@/components/core/button';
 import {Card} from '@/components/core/card';
@@ -22,6 +30,9 @@ import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Total} from '@/components/core/total';
+import {NavItemContent} from '@/components/shell/nav-item';
+import {NAV, NAV_ITEM, PROFILE} from '@/components/shell/nav-look';
+import {cn} from '@/utils/cn';
 
 const LONG_NAME = 'Example Supermarket Amsterdam Centraal Station Kiosk 4471 Northern Entrance';
 const UNBROKEN = 'EXAMPLESHOPPAYMENTREFERENCE20261218000447120091';
@@ -185,6 +196,26 @@ function Colours() {
     </ul>
   );
 }
+
+const SAMPLE_NAV = [
+  {label: 'Home', icon: House, badge: null, force: undefined},
+  {
+    label: 'Transactions',
+    icon: ReceiptText,
+    badge: {count: 120, label: '120 uncategorized'},
+    force: 'hover',
+  },
+  {label: 'Trends', icon: ChartNoAxesCombined, badge: null, force: undefined},
+  {label: 'Upcoming', icon: CalendarDays, badge: null, force: 'focus'},
+  {
+    label: 'Accounts',
+    icon: Wallet,
+    badge: {count: null, label: 'a bank needs attention'},
+    force: undefined,
+  },
+];
+
+const SAMPLE_NAV_NAMES = ['nav-current', undefined, 'nav-item'];
 
 export function Catalogue() {
   const dark = document.documentElement.classList.contains('dark');
@@ -447,8 +478,58 @@ export function Catalogue() {
           <Specimen state='Count'>
             <Badge>3</Badge>
           </Specimen>
+          <Specimen state='Count on an icon'>
+            <Badge data-sample='badge-count' tone='solid' size='count'>
+              99+
+            </Badge>
+          </Specimen>
           <Specimen state='Long text'>
             <Badge tone='neutral'>{UNBROKEN}</Badge>
+          </Specimen>
+        </Specimens>
+      </Chapter>
+
+      <Chapter id='navigation' title='Navigation'>
+        <Specimens>
+          <Specimen state='Dock below 1000 px, top bar from 1000 px'>
+            <div className='max-wide:-mx-edge'>
+              <nav
+                aria-label='Sample navigation'
+                data-sample='nav'
+                className={cn(NAV, 'static! wide:h-mast')}
+              >
+                {SAMPLE_NAV.map(({label, icon, badge, force}, index) => (
+                  <a
+                    key={label}
+                    href='#navigation'
+                    data-sample={SAMPLE_NAV_NAMES[index]}
+                    data-force={force}
+                    aria-current={index === 0 ? 'page' : undefined}
+                    className={cn(NAV_ITEM, label === 'Accounts' && 'max-wide:hidden')}
+                  >
+                    <NavItemContent icon={icon} label={label} badge={badge} current={index === 0} />
+                  </a>
+                ))}
+              </nav>
+            </div>
+          </Specimen>
+          <Specimen state='Profile button, with an initial and without'>
+            <div className='flex gap-4'>
+              <a href='#navigation' data-sample='profile' aria-label='Settings' className={PROFILE}>
+                A
+              </a>
+              <a href='#navigation' data-force='focus' aria-label='Settings' className={PROFILE}>
+                <UserRound aria-hidden className='size-soft-glyph icon-stroke' />
+              </a>
+            </div>
+          </Specimen>
+          <Specimen state='Wordmark'>
+            <img
+              data-sample='wordmark'
+              src={dark ? wordmarkDark : wordmarkLight}
+              alt='Wisp'
+              className='h-wordmark w-auto'
+            />
           </Specimen>
         </Specimens>
       </Chapter>

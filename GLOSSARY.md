@@ -89,7 +89,7 @@ An owner's choice that one of their transactions counts in no total (spending, i
 _Avoid_: exclude, hide, ignore
 
 **Left over**:
-What came in during a period minus what went out, below zero when more went out. It counts what the spending and income totals count, so internal movements and what is left out of totals are not in it. Insights headlines it for periods that have ended: while one runs, income that comes late in it would make it look like a shortfall, so only the chart's reading names it, marked "so far". The usual left over is the average of the newest six complete months before, shown once three exist.
+What came in during a period minus what went out, below zero when more went out. It counts what the spending and income totals count, so internal movements and what is left out of totals are not in it. Trends headlines it for periods that have ended: while one runs, income that comes late in it would make it look like a shortfall, so only the chart's reading names it, marked "so far". The usual left over is the average of the newest six complete months before, shown once three exist.
 _Avoid_: kept, saved, net, surplus
 
 **Main currency**:
@@ -97,7 +97,7 @@ The one currency an owner's totals are shown in; amounts in other currencies are
 _Avoid_: reporting currency (in the UI), base currency, currency for totals
 
 **Merchant**:
-Anyone an owner pays or is paid by, income included. The names it goes by on statements make one merchant. Its panel shows what went to and came from it and lists every payment; Insights opens it, and so does the Merchant row in a transaction's details. Code and the API call it a merchant group.
+Anyone an owner pays or is paid by, income included. The names it goes by on statements make one merchant. Its panel shows what went to and came from it and lists every payment; Trends opens it, and so does the Merchant row in a transaction's details. Code and the API call it a merchant group.
 _Avoid_: payment history, payee, counterparty
 
 **Missing days**:
@@ -117,7 +117,7 @@ An owner's own free text on one of their transactions. It goes with the transact
 _Avoid_: comment, memo, description
 
 **One-off purchase**:
-A payment in the biggest 5% of the owner's own purchases over the 12 months up to the end of the period shown, that belongs to no recurring payment. Money sent to a person or another account is not a purchase. Insights lists one without a category too; Home's Stands out names it once it has one. An owner with fewer than 60 purchases in that time has no such bar: their biggest ones outside recurring payments count.
+A payment in the biggest 5% of the owner's own purchases over the 12 months up to the end of the period shown, that belongs to no recurring payment. Money sent to a person or another account is not a purchase. Trends lists one without a category too; Home's Stands out names it once it has one. An owner with fewer than 60 purchases in that time has no such bar: their biggest ones outside recurring payments count.
 _Avoid_: large purchase, big expense, outlier
 
 **Operator**:
@@ -145,11 +145,11 @@ Giving Wisp a bank's access again after it ends or before it runs out, so that t
 _Avoid_: re-authorize, renew consent
 
 **Recurring change**:
-A bill whose price went up or down in a month, or a new recurring payment first made in it, shown on Insights at that month's price. Wisp calls one new only when the account's data goes back far enough to show that no earlier payment is missing.
+A bill whose price went up or down in a month, or a new recurring payment first made in it, shown on Trends at that month's price. Wisp calls one new only when the account's data goes back far enough to show that no earlier payment is missing.
 _Avoid_: price alert, subscription change
 
 **Recurring payment**:
-A series of payments to or from one merchant that Wisp finds repeating on a rhythm, such as monthly or yearly, listed on Recurring with when the next one is due. The owner can hide one with "Hide from recurring bills and totals", which folds it away on Recurring and takes it out of Recurring's totals only; its transactions still count everywhere else. One that stopped is ended. Code and the API call it a recurring series.
+A series of payments to or from one merchant that Wisp finds repeating on a rhythm, such as monthly or yearly, listed on Upcoming with when the next one is due. The owner can hide one with "Hide from recurring bills and totals", which folds it away on Upcoming and takes it out of Upcoming's totals only; its transactions still count everywhere else. One that stopped is ended. Code and the API call it a recurring series.
 _Avoid_: subscription, standing order
 
 **Report scope**:
@@ -188,6 +188,10 @@ _Avoid_: linked account, connected account
 A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). A transaction can carry several; filtering by a tag lists its transactions with their total. Each tag has one of eight tag colours, kept apart from the category colours; a new tag takes the colour the owner's tags use least, the earlier one in the palette on a tie. Merging a tag into another gives its transactions the kept tag (once, if they had both), including imported rows sync removed when they are added back, and deletes it. Deleting a tag takes it off every transaction and leaves the transactions. Not the same as a source tag.
 _Avoid_: label, group, project
 
+**Trends**:
+The page that compares an owner's spending over a period with usual and shows what it went on, by category, merchant or tag. Its address is `/trends`.
+_Avoid_: Insights, analytics, reports
+
 **Undo**:
 Taking back an owner's newest correction, within an hour: a category with the transactions that followed it, or a tag or leaving out of totals put on several at once. Each transaction returns to its earlier state, including where its category came from. One the owner edited since in any way (even back to the same value), or one deleted, is left alone and counted as skipped; for a category, so is one whose category or own-transfer recognition changed since by other means. A change from the bank, such as a new description, doesn't stop it.
 _Avoid_: revert, rollback, restore
@@ -199,6 +203,10 @@ _Avoid_: two-step login, MFA, and 2FA outside its one mention in Help. "Two-fact
 **Uncategorized**:
 An owner's transactions that wait for them to pick a category: those the AI could not place, those whose categorization failed, and those imported while the owner had AI categorization off. The count beside the Transactions title lists them, and Categorize walks through them one at a time. A transaction stops being uncategorized when the owner picks its category; the categories the AI suggests for a row it could not place are options to pick from, never a guess to confirm. Waiting transactions and those still being categorized are not counted. A breakdown's Uncategorized line is wider: every transaction of its period without a usable category, waiting ones included.
 _Avoid_: to check, to review, needs review, needs attention, not categorized
+
+**Upcoming**:
+The page of expected bills and income: when each recurring payment is next due, and every recurring payment, hidden and ended ones included. Its address is `/upcoming`.
+_Avoid_: Recurring (as a page name), bills, scheduled
 
 **Usual pace**:
 How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from the 1st to the last. In a report with a report scope, only missing days inside one account's own data break a month after the first covered day, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, and a year with the newest three complete years before it, shown once two exist.

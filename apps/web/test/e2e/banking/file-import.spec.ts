@@ -14,6 +14,7 @@ import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
 import {openAccount, routeMockedBankApp} from '../../utils/bank-connections';
+import {addDataButton} from '../../utils/bank-picker';
 import {
   CHECKING,
   FILE_ACCOUNT_ID,
@@ -257,7 +258,7 @@ test.describe('statement file import on Accounts', () => {
     });
 
     await page.goto('/accounts');
-    const addData = page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'});
+    const addData = addDataButton(page);
     const dialog = await openImport(page);
     await expect(dialog.getByText('Drop statement files here')).toBeVisible();
     await expect(
@@ -2277,9 +2278,7 @@ test.describe('statement file import on Accounts', () => {
       await expect(dialog.getByRole('button', {name: 'Importing…'})).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      await expect(
-        page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}),
-      ).toBeFocused();
+      await expect(addDataButton(page)).toBeFocused();
     } finally {
       release();
     }

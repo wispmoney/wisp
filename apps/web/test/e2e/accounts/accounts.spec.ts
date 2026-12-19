@@ -479,14 +479,11 @@ test.describe('accounts', () => {
     await page.goto('/accounts');
 
     const group = page.getByRole('region', {name: 'ABN AMRO'});
-    const activeTab = page.getByTestId('app-tab-bar').getByRole('link', {name: 'Accounts'});
 
     await expect(group.getByRole('button', {name: /Daily spending/})).toBeVisible();
-    await expect(activeTab).toHaveAttribute('aria-current', 'page');
 
-    const [groupBox, activeTabBox] = await Promise.all([boxOf(group), boxOf(activeTab)]);
+    const groupBox = await boxOf(group);
     expect(groupBox.x + groupBox.width).toBeLessThanOrEqual(320);
-    expect(activeTabBox.height).toBeGreaterThanOrEqual(44);
     await expectNoHorizontalOverflow(page);
   });
 
@@ -2206,7 +2203,7 @@ test.describe('account loading errors', () => {
 test.describe('accounts without any', () => {
   test('shows the ways to add data without accounts', async ({page, freshAccount: _account}) => {
     await page.goto('/accounts');
-    await expect(page.getByTestId('app-sidebar')).toBeVisible();
+    await expect(page.getByTestId('app-nav')).toBeVisible();
 
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
     await expect(page.getByRole('button', {name: 'Connect a bank'}).first()).toBeVisible();

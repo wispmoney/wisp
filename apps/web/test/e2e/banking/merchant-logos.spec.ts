@@ -366,7 +366,7 @@ for (const width of [1440, 390]) {
         await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
         const state = await mockMerchantLogos(page);
 
-        await page.goto('/insights/categories/SHOPPING?period=2026-09');
+        await page.goto('/trends/categories/SHOPPING?period=2026-09');
         await expectTheme(page, theme);
         const categoryUrl = page.url();
         await page

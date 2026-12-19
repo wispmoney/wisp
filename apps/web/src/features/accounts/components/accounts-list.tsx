@@ -2,11 +2,11 @@ import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {CircleAlert, Clock, EyeOff, FileUp, Landmark, RefreshCw} from 'lucide-react';
 import {type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
 
-import {PhoneAddData} from '@/components/shared/layout/app-nav';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
+import {AddDataButton} from '@/components/shell/app-nav';
 import {Alert, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';
@@ -83,17 +83,18 @@ export function AccountsHeader({
           </span>
         </Button>
       )}
-      <PhoneAddData className='-mr-2 ml-auto' />
-      {/* Today's total, drawn as generated content so the page's text holds the figure once. */}
-      {total && (
-        <span
-          aria-hidden='true'
-          data-shown={showTotal || undefined}
-          data-total={money(total)}
-          data-testid='accounts-header-total'
-          className='pointer-events-none ml-auto shrink-0 numeric text-body text-muted-foreground opacity-0 transition-opacity duration-200 not-lg:hidden after:content-[attr(data-total)] data-shown:opacity-100 motion-reduce:transition-none [@media(max-height:30rem)]:hidden'
-        />
-      )}
+      <div className='ml-auto flex items-center gap-2'>
+        <AddDataButton />
+        {total && (
+          <span
+            aria-hidden='true'
+            data-shown={showTotal || undefined}
+            data-total={money(total)}
+            data-testid='accounts-header-total'
+            className='pointer-events-none shrink-0 numeric text-body text-muted-foreground opacity-0 transition-opacity duration-200 not-lg:hidden after:content-[attr(data-total)] data-shown:opacity-100 motion-reduce:transition-none [@media(max-height:30rem)]:hidden'
+          />
+        )}
+      </div>
     </PageHeader>
   );
 }

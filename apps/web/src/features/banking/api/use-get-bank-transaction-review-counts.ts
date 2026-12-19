@@ -14,9 +14,7 @@ const AWAY_REFRESH_INTERVAL_MS = 5 * 60_000;
 
 const isReviewPage = (pathname: string) =>
   pathname === '/' ||
-  ['/insights', '/transactions'].some(
-    (page) => pathname === page || pathname.startsWith(`${page}/`),
-  );
+  ['/trends', '/transactions'].some((page) => pathname === page || pathname.startsWith(`${page}/`));
 
 export const useGetBankTransactionReviewCounts = () => {
   const onReviewPage = useLocation({select: (location) => isReviewPage(location.pathname)});

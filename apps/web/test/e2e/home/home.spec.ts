@@ -205,27 +205,27 @@ test.describe('Home sections', () => {
     await expectAccessible(page);
 
     for (const [link, href] of [
-      [homePage.pace, '/insights'],
+      [homePage.pace, '/trends'],
       [homePage.balance, '/accounts'],
       [
         standsOut.getByRole('link', {name: /^Shopping is/}),
-        '/insights/categories/SHOPPING?period=month',
+        '/trends/categories/SHOPPING?period=month',
       ],
       [
         standsOut.getByRole('link', {name: /^Example Mobile went up/}),
-        `/recurring?series=${PHONE_KEY}`,
+        `/upcoming?series=${PHONE_KEY}`,
       ],
       [
         standsOut.getByRole('link', {name: /^New recurring payment/}),
-        `/recurring?series=${GYM_KEY}`,
+        `/upcoming?series=${GYM_KEY}`,
       ],
       [
         standsOut.getByRole('link', {name: /^One-off purchase/}),
         '/transactions?transactionId=00000000-0000-4000-8000-0000000009f1',
       ],
-      [coming.getByRole('link', {name: '1 late payment'}), '/recurring'],
-      [coming.getByRole('link', {name: /^Example Mobile/}), `/recurring?series=${PHONE_KEY}`],
-      [coming.getByRole('link', {name: 'All'}), '/recurring'],
+      [coming.getByRole('link', {name: '1 late payment'}), '/upcoming'],
+      [coming.getByRole('link', {name: /^Example Mobile/}), `/upcoming?series=${PHONE_KEY}`],
+      [coming.getByRole('link', {name: 'All'}), '/upcoming'],
       [
         latest.getByRole('link', {name: /^Example Shop 1 /}),
         '/transactions?transactionId=00000000-0000-4000-8000-000000000001',
@@ -542,7 +542,7 @@ test.describe('Home navigation badges', () => {
     const primary = page.getByRole('navigation', {name: 'Primary'}).first();
     // Two the AI could not place and one failed; the five still categorizing are not counted.
     const transactions = primary.getByRole('link', {name: 'Transactions, 3 uncategorized'});
-    await expect(transactions.getByText('3', {exact: true})).toBeVisible();
+    await expect(transactions.getByText('3', {exact: true}).filter({visible: true})).toBeVisible();
     await expect(
       primary.getByRole('link', {name: 'Accounts, a bank needs attention'}),
     ).toBeVisible();
@@ -694,15 +694,22 @@ test.describe('Home navigation badges', () => {
     await expect(primary.getByRole('link', {name: 'Accounts', exact: true})).toBeVisible();
   });
 
-  test('the phone tab bar carries the same badges', async ({page}) => {
+  test("on a phone, the dock counts what is uncategorized and Home's Accounts link flags a bank to reconnect", async ({
+    page,
+  }) => {
     await page.setViewportSize({width: 390, height: 844});
     await mockSyntheticHome(page, {
       connections: [{...HOME_CONNECTION, status: 'EXPIRED', syncStatus: 'EXPIRED'}],
     });
     await page.goto('/');
-    const tabs = page.getByRole('navigation', {name: 'Primary'}).last();
-    await expect(tabs.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
-    await expect(tabs.getByRole('link', {name: 'Accounts, a bank needs attention'})).toBeVisible();
+    const dock = page.getByRole('navigation', {name: 'Primary'});
+    await expect(dock.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
+    const accounts = page
+      .getByTestId('app-phone-header')
+      .getByRole('link', {name: 'Accounts, a bank needs attention'});
+    await expect(accounts.locator('i')).toBeVisible();
+    await accounts.click();
+    await expect(page).toHaveURL(/\/accounts/);
   });
 });
 

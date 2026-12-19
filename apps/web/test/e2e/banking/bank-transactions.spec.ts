@@ -70,7 +70,7 @@ test.describe('bank transactions', () => {
     // Settings opened before typing pauses adds one history step, so Back closes it; the search applies then.
     await page.clock.install({time: SEEDED_TRANSACTION_YEAR_NOW});
     await page.getByTestId('bank-transactions-search').fill('Coffee shop');
-    await page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'}).click();
+    await page.getByTestId('app-top-bar').getByRole('link', {name: 'Settings'}).click();
     await expect(settingsDialog(page)).toBeVisible();
     // Past the search's typing pause.
     await page.clock.runFor(1000);
@@ -1462,7 +1462,7 @@ test.describe('bank transactions without synced data', () => {
     });
     try {
       await page.goto('/transactions');
-      await expect(page.getByTestId('app-sidebar')).toBeVisible();
+      await expect(page.getByTestId('app-nav')).toBeVisible();
 
       await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
       await expect(page.getByText('Loading transactions')).toHaveCount(0);
@@ -1555,7 +1555,7 @@ test.describe('bank transaction inspector on a fresh account', () => {
     // The rows have a Category column where the list beside the rail is wide enough.
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
-    await expect(page.getByTestId('app-sidebar')).toBeVisible();
+    await expect(page.getByTestId('app-nav')).toBeVisible();
 
     const transactionRow = page
       .getByTestId(/^bank-transaction-row-/)

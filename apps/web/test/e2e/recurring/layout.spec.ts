@@ -110,7 +110,7 @@ async function readBar(page: Page) {
   expect
     .soft((await brokenAmounts(page)).filter((amount) => shown.includes(amount ?? '')))
     .toEqual([]);
-  await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+  await page.getByRole('heading', {name: 'Upcoming', level: 1}).hover();
 }
 
 for (const [name, lists] of [
@@ -129,7 +129,7 @@ for (const [name, lists] of [
       await storeTheme(page, theme);
       const data = lists();
       await mockRecurringPage(page, data);
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await expectTheme(page, theme);
       await expect(page.getByTestId('recurring-figure')).toBeVisible();
       await expectLoaded(page);
@@ -287,7 +287,7 @@ test.describe('on a touch screen', () => {
     await page.setViewportSize({width: 320, height: 900});
     await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
     await mockRecurringPage(page, worstCaseRecurring());
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     await page.getByRole('radio', {name: 'All', exact: true}).click();
     const chart = page.getByTestId('recurring-chart');
     const readout = chart.getByTestId('chart-readout');
@@ -378,7 +378,7 @@ for (const {width, text} of [
       });
     let before;
     try {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       if (text > 1) await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
       await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
       await expect(page.getByRole('radio', {name: 'All'})).toBeDisabled();
@@ -439,7 +439,7 @@ for (const width of [1440, 390]) {
       });
     let before;
     try {
-      await page.goto(`/recurring?series=${variable.key}`);
+      await page.goto(`/upcoming?series=${variable.key}`);
       await expect(details.getByRole('img', {name: 'Loading payments chart'})).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await animationsSettled(details);

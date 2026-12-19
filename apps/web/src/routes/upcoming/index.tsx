@@ -17,9 +17,9 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 
-export const Route = createFileRoute('/recurring/')({
-  head: pageHead('Recurring'),
-  component: Recurring,
+export const Route = createFileRoute('/upcoming/')({
+  head: pageHead('Upcoming'),
+  component: Upcoming,
   validateSearch: zodValidator(recurringSearchSchema),
   search: {middlewares: [stripSearchParams(['view'] as never)]},
   beforeLoad: ({context, location}) => {
@@ -27,9 +27,9 @@ export const Route = createFileRoute('/recurring/')({
   },
 });
 
-function Recurring() {
+function Upcoming() {
   const search = Route.useSearch();
-  const navigate = useNavigate({from: '/recurring/'});
+  const navigate = useNavigate({from: '/upcoming/'});
   const asOf = useLocalDate();
   // The page waits while the owner still has to choose a currency or its amounts are converted.
   const ready = moneyFiguresReady(useReportingCurrency());

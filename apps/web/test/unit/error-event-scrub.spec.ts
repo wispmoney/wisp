@@ -145,9 +145,9 @@ test('only navigation breadcrumbs are kept, as route templates', () => {
     scrubBreadcrumb({
       category: 'navigation',
       timestamp: 5,
-      data: {from: '/', to: '/insights/months/2026-11'},
+      data: {from: '/', to: '/trends/months/2026-11'},
     }),
-  ).toEqual({category: 'navigation', timestamp: 5, data: {from: '/', to: '/insights/months/$id'}});
+  ).toEqual({category: 'navigation', timestamp: 5, data: {from: '/', to: '/trends/months/$id'}});
   expect(
     scrubBreadcrumb({category: 'xhr', timestamp: 6, data: {url: '/api/accounts/me'}}),
   ).toBeNull();

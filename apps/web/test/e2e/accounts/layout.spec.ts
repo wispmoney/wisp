@@ -14,7 +14,7 @@ import {
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
-  expectPanelBesideCard,
+  expectPanelBesidePage,
   expectTheme,
   fieldTextStart,
   pageScroller,
@@ -365,7 +365,7 @@ test.describe('accounts layout', () => {
         await expect(transactions.getByRole('listitem').first()).toBeVisible();
         await animationsSettled(panel);
         if (width >= 1024)
-          await expectPanelBesideCard(
+          await expectPanelBesidePage(
             page,
             page.getByRole('complementary', {name: 'Account details'}),
             name,

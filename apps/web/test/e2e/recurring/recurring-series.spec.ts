@@ -374,9 +374,9 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
     const state = await mockRecurring(page);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
 
-    await expect(page.getByRole('heading', {name: 'Recurring', level: 1})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeVisible();
     await expect(figureOf(page)).toHaveText(
       'Left to pay in October€117.19Bills this month€38.99 paid of €156.18 · +€2,500.00 income to come',
     );
@@ -653,7 +653,7 @@ for (const viewport of [
       state.expenses = linked ? [sibling, joined] : [sibling, apart, previous];
       return route.fulfill({status: 204});
     });
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
 
     await expect(row(page, joinedKey)).toContainText('Example Motion Exampletown');
     await openSeries(page, joinedKey);
@@ -716,7 +716,7 @@ test('shows a series hidden at once, then shown again when hiding could not be s
     await held;
     return fulfillJson(route, {statusCode: 404, message: 'Recurring payment not found.'}, 404);
   });
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await openSeries(page, GYM_KEY);
   const hide = hideSwitch(page);
   await hide.click();
@@ -776,7 +776,7 @@ test('lists the quarterly and yearly bills due within a year under Coming up, so
       nextExpectedDate: '2026-11-01',
     }),
   ];
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await showView(page, 'All');
 
   const comingUp = section(page, 'Coming up').getByRole('listitem');
@@ -860,7 +860,7 @@ test('shows a payment with no converted amount at its own price and leaves it ou
       thisMonth: {paid: [], due: [{date: '2026-10-20', amount: '100.00', late: false}]},
     }),
   ];
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await expect(figureOf(page)).toHaveText(
     'Left to pay in October€0.00Bills this month€30.00 paid of €30.00 · +€100.00 income to come4 more are left out of the figures until their payments are converted.',
   );
@@ -921,7 +921,7 @@ test('a later page of a recurring payment’s payments that fails keeps the list
     const index = params.get('pagination[pageIndex]');
     return index === '0' ? null : index;
   });
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await openSeries(page, key);
   const listed = detail(page)
     .getByRole('list', {name: 'Payments to Example Insurance'})
@@ -1172,7 +1172,7 @@ test('drills recurring series through to exactly their payments', async ({page})
       total: payments.length,
     });
   });
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await expect(row(page, weeklyKey)).toContainText('Weekly');
   await expect(row(page, weeklyKey)).toContainText('€52.00 a month');
 
@@ -1236,7 +1236,7 @@ test('drills recurring series through to exactly their payments', async ({page})
       await page.getByRole('button', {name: 'Back to recurring payment'}).click();
       await expect(detail(page)).toBeVisible();
       // An address naming no payment opens the series.
-      await page.goto(`/recurring?series=${entry.key}&payment=totals`);
+      await page.goto(`/upcoming?series=${entry.key}&payment=totals`);
       await expect(detail(page)).toBeVisible();
       await expect(page).not.toHaveURL(/[?&]payment=/);
       const listedIds = () =>
@@ -1320,7 +1320,7 @@ for (const wakeAfterMidnight of [false, true]) {
         ]),
       );
     });
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     await expect(row(section(page, 'Late'), GYM_KEY)).toContainText(
       'Expected 13 Jun · 5 days late',
     );
@@ -1350,7 +1350,7 @@ test('opens a series as a removable filter on the transactions list', async ({pa
     listRequests.push(new URL(route.request().url()));
     return fulfillJson(route, {transactions: [], total: 0});
   });
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
 
   await openSeries(page, GYM_KEY);
   await detail(page)
@@ -1419,7 +1419,7 @@ for (const width of [1280, 390]) {
         },
       }),
     ];
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
 
     await expect(figureOf(page)).toContainText('€60.00Bills this month€650.00 paid of €710.00');
     // The bar's parts add up to the figures.
@@ -1455,7 +1455,7 @@ test('says so when nothing recurring is found and when loading fails', async ({p
       ? fulfillJson(route, {statusCode: 429, message: 'ThrottlerException: Too Many Requests'}, 429)
       : fulfillJson(route, listsOf([])),
   );
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await expect(page.getByText('No recurring payments found yet')).toBeVisible();
   await expect(
     page.getByText('A yearly payment of the same amount counts after two', {exact: false}),
@@ -1496,7 +1496,7 @@ for (const locale of ['en-GB', 'de-DE']) {
           transactionCount: 1234,
         }),
       ];
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await openSeries(page, GYM_KEY);
       await expect(properties(page).first()).toHaveText('ExpectedSun 28 Jun · 122 days late');
       await expectPropertiesOnOneLine(page);
@@ -1515,7 +1515,7 @@ test('hiding a series does not reload its payments', async ({page}) => {
       paymentReads.push(route.request().url());
     return fulfillJson(route, {transactions: [], total: 0});
   });
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await openSeries(page, GYM_KEY);
   await expect.poll(() => paymentReads.length).toBe(1);
   await hideSwitch(page).click();

@@ -88,7 +88,7 @@ export function MerchantSpending({
     ),
     change: spending ? rowChange(merchant, spending, comparison) : null,
     link: linkOptions({
-      to: '/insights',
+      to: '/trends',
       search: {...search, merchant: merchant.id},
       replace: true,
       resetScroll: false,

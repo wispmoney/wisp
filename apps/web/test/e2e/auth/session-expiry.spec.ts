@@ -135,7 +135,7 @@ test('redirects to login when the session expires before an account deletion is 
   // Finish the initial load before expiring the session so late responses cannot restore cookies.
   const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
   await accountSettingsPage.navigateToYourData();
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.navigation).toBeVisible();
   await (await connectionsResponse).finished();
 
   await accountSettingsPage.deleteAccountButton.click();
