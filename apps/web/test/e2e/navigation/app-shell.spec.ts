@@ -1,8 +1,8 @@
 import type {Locator, Page} from '@playwright/test';
+import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
-import {expect, settingsDialog, test} from '../../fixtures';
-import {mockApi, mockEmptyRecurringLists} from '../../utils/api-mocks';
+import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
+import {addDataSheet, expect, settingsDialog, test, transactionList} from '../../fixtures';
 import {
   animationsSettled,
   boxOf,
@@ -16,14 +16,20 @@ import {
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
-test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam'});
 
-async function mockPages(page: Page) {
-  await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: 3}});
-  await mockEmptyRecurringLists(page);
-  await mockApi(page, '**/bank-connections/aspsps', []);
-  await mockApi(page, '**/notifications', {publicKey: null, preferences: {bankConnections: true}});
+async function addHistory(page: Page, bankData: BankData) {
+  await page.clock.setFixedTime(HOME_NOW);
+  await bankData(homeBankData());
 }
+
+const sidebarBox = (page: Page) => page.locator('[data-sidebar="sidebar"]');
+const phoneTabs = (page: Page) =>
+  page
+    .getByRole('navigation', {name: 'Primary'})
+    .filter({hasNot: page.getByRole('link', {name: 'Recurring'})});
+
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 const desktopPages = [
@@ -54,14 +60,15 @@ const cardState = (page: Page) =>
 
 test('the desktop sidebar reaches every page under its own tab title beside the content card, collapses for good and opens Settings', async ({
   page,
+  bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 560});
-  await mockPages(page);
+  await addHistory(page, bankData);
   await page.goto('/');
 
-  const sidebar = page.getByTestId('app-sidebar');
+  const sidebar = sidebarBox(page);
   const nav = sidebar.getByRole('navigation', {name: 'Primary'});
-  await expect(page.getByTestId('app-tab-bar')).toBeHidden();
+  await expect(phoneTabs(page)).toBeHidden();
   const homeLink = sidebar.getByRole('link', {name: 'Wisp home'});
   const symbol = homeLink.locator('svg').first();
   const wordmark = homeLink.locator('svg').nth(1);
@@ -81,7 +88,7 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await expect(footer.getByRole('button')).toHaveCount(0);
   await expect(sidebar.getByText('owner@example.com')).toHaveCount(0);
 
-  const wide = (await boxOf(page.getByTestId('app-sidebar'))).width;
+  const wide = (await boxOf(sidebarBox(page))).width;
   const card = await cardState(page);
   expect(card).toMatchObject({
     box: {x: wide, y: 8, width: 1440 - wide - 8, height: 560 - 16},
@@ -173,15 +180,10 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await expect
     .poll(async () => (await boxOf(footer.getByRole('link', {name: 'Settings'}))).width)
     .toBe(36);
-  await expect
-    .poll(async () => (await boxOf(page.getByTestId('app-sidebar'))).width)
-    .toBeLessThan(wide / 3);
+  await expect.poll(async () => (await boxOf(sidebarBox(page))).width).toBeLessThan(wide / 3);
   await expect
     .poll(async () => {
-      const [narrow, {box}] = await Promise.all([
-        boxOf(page.getByTestId('app-sidebar')),
-        cardState(page),
-      ]);
+      const [narrow, {box}] = await Promise.all([boxOf(sidebarBox(page)), cardState(page)]);
       return {...box, x: box.x - narrow.width, width: box.width + narrow.width};
     })
     .toEqual({x: 0, y: 8, width: 1440 - 8, height: 560 - 16});
@@ -212,15 +214,16 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
 
 test('collapsed, the sidebar names its items beside them, over everything in the card, the Transactions totals included', async ({
   page,
+  bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
   await page.addInitScript(() => localStorage.setItem('wisp-sidebar-collapsed', 'true'));
-  await mockPages(page);
+  await addHistory(page, bankData);
   await page.goto('/transactions');
-  const sidebar = page.getByTestId('app-sidebar');
+  const sidebar = sidebarBox(page);
   const footer = sidebar.locator('[data-sidebar="footer"]');
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
-  const totals = page.getByTestId('transactions-totals-footer');
+  const totals = transactionList(page).totals;
   await expect(totals).toBeVisible();
   for (const [control, name] of [
     [footer.getByRole('link', {name: 'Settings'}), 'Settings'],
@@ -238,17 +241,18 @@ test('collapsed, the sidebar names its items beside them, over everything in the
 
 test("with a mouse, another page opens at its top and Back returns the content card to a scrolled list's place", async ({
   page,
+  bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
-  await mockPages(page);
+  await addHistory(page, bankData);
   await page.goto('/transactions');
   const viewport = page.locator('[data-page-scroller]');
-  const totals = page.getByTestId('transactions-totals-footer');
+  const totals = transactionList(page).totals;
   await expect(totals).toBeVisible();
   await viewport.hover();
   await page.mouse.wheel(0, 300);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
-  await page.getByTestId('app-sidebar').getByRole('link', {name: 'Accounts'}).click();
+  await sidebarBox(page).getByRole('link', {name: 'Accounts'}).click();
   await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
   expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
   await page.goBack();
@@ -258,12 +262,13 @@ test("with a mouse, another page opens at its top and Back returns the content c
 
 test("with a mouse, the content card's bar stays clear of the Transactions bars pinned over it", async ({
   page,
+  bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
-  await mockPages(page);
+  await addHistory(page, bankData);
   await page.goto('/transactions');
   const viewport = page.locator('[data-page-scroller]');
-  const totals = page.getByTestId('transactions-totals-footer');
+  const totals = transactionList(page).totals;
   await expect(totals).toBeVisible();
   await expect
     .poll(async () => {
@@ -287,7 +292,7 @@ test("with a mouse, the content card's bar stays clear of the Transactions bars 
   await page.setViewportSize({width: 1024, height: 600});
   await viewport.hover();
   await page.mouse.wheel(0, 120);
-  const toolbar = page.getByTestId('transactions-toolbar');
+  const toolbar = transactionList(page).header;
   await expect(toolbar).toHaveAttribute('data-stuck', 'true');
   const pinned = await boxOf(toolbar);
   expect(
@@ -376,10 +381,13 @@ const tabLook = (tab: Locator, label: string) =>
 test.describe('on a tablet', () => {
   test.use({viewport: {width: 1024, height: 560}, hasTouch: true, isMobile: true});
 
-  test("the content card scrolls natively, with the touch screen's own bar", async ({page}) => {
-    await mockPages(page);
+  test("the content card scrolls natively, with the touch screen's own bar", async ({
+    page,
+    bankData,
+  }) => {
+    await addHistory(page, bankData);
     await page.goto('/');
-    await expect(page.getByTestId('app-sidebar')).toBeVisible();
+    await expect(sidebarBox(page)).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const viewport = page.locator('[data-page-scroller]');
     expect(await viewport.evaluate((element) => getComputedStyle(element).scrollbarWidth)).toBe(
@@ -390,7 +398,7 @@ test.describe('on a tablet', () => {
     await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-    const sidebar = page.getByTestId('app-sidebar');
+    const sidebar = sidebarBox(page);
     const symbol = sidebar.getByRole('link', {name: 'Wisp home'}).locator('svg').first();
     const [symbolOpen, controlsOpen] = await Promise.all([boxOf(symbol), sidebarControls(sidebar)]);
     await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();
@@ -423,7 +431,7 @@ const phoneFrame = async (page: Page) => {
   const [header, scroller, tabBar] = await Promise.all([
     boxOf(page.getByTestId('app-phone-header')),
     boxOf(pageScroller(page)),
-    boxOf(page.getByTestId('app-tab-bar')),
+    boxOf(phoneTabs(page)),
   ]);
   return {
     top: header.y,
@@ -437,14 +445,15 @@ test.describe('on a touch phone', () => {
 
   test("the phone tabs reach every page, marking the open one, with Settings and Add data in Home's title row", async ({
     page,
+    bankData,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await mockPages(page);
+    await addHistory(page, bankData);
     await recordTabMotion(page);
     await page.goto('/');
 
-    const tabBar = page.getByTestId('app-tab-bar');
-    await expect(page.getByTestId('app-sidebar')).toBeHidden();
+    const tabBar = phoneTabs(page);
+    await expect(sidebarBox(page)).toBeHidden();
     const tabs = tabBar.getByRole('link');
     await expect(tabs).toHaveCount(4);
     for (const [index, name] of [
@@ -499,8 +508,8 @@ test.describe('on a touch phone', () => {
 
     const header = page.getByTestId('app-phone-header');
     await header.getByRole('button', {name: 'Add data'}).click();
-    const sheet = page.getByTestId('add-data-sheet');
-    await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
+    const sheet = addDataSheet(page).root;
+    await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
     await expect(page).toHaveURL(HOME);
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
@@ -512,18 +521,19 @@ test.describe('on a touch phone', () => {
 
   test("a phone page scrolls between its title row and the tab bar, opens at its top, and Back returns to a scrolled list's place", async ({
     page,
+    bankData,
     context,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await mockPages(page);
+    await addHistory(page, bankData);
     await page.goto('/transactions');
     const header = page.getByTestId('app-phone-header');
     const title = header.getByRole('heading', {name: 'Transactions', level: 1});
-    const totals = page.getByTestId('transactions-totals-footer');
-    const tabBar = page.getByTestId('app-tab-bar');
+    const totals = transactionList(page).totals;
+    const tabBar = phoneTabs(page);
     const scroller = pageScroller(page);
     const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
-    await expect(page.getByTestId('ledger-day-label').first()).toBeVisible();
+    await expect(transactionList(page).dayHeadings.first()).toBeVisible();
     await expect(totals).toBeVisible();
     const [titleAtTop, totalsAtTop] = [await boxOf(title), await boxOf(totals)];
     const hairline = () =>
@@ -549,9 +559,9 @@ test.describe('on a touch phone', () => {
     expect(await scrollTop()).toBe(0);
     expect(await phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
     await header.getByRole('button', {name: 'Add data'}).click();
-    await expect(page.getByTestId('add-data-sheet')).toBeVisible();
+    await expect(addDataSheet(page).root).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('add-data-sheet')).toBeHidden();
+    await expect(addDataSheet(page).root).toBeHidden();
     await page.goBack();
     await expect(totals).toBeVisible();
     await expect.poll(scrollTop).toBe(300);
@@ -580,10 +590,11 @@ test.describe('on a touch phone', () => {
 
   test('on a phone, Help shows its own header alone, and the offline label above it while Wisp is offline', async ({
     page,
+    bankData,
     context,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await mockPages(page);
+    await addHistory(page, bankData);
     await page.goto('/help');
     const header = page.getByTestId('app-phone-header');
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();
@@ -600,12 +611,13 @@ test.describe('on a touch screen that widens past the tab bar', () => {
 
   test('the tab bar shown again marks the open tab without an arrival, after one played or a move in the sidebar', async ({
     page,
+    bankData,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await mockPages(page);
+    await addHistory(page, bankData);
     await recordTabMotion(page);
     await page.goto('/');
-    const tabBar = page.getByTestId('app-tab-bar');
+    const tabBar = phoneTabs(page);
     await tabBar.getByRole('link', {name: 'Insights'}).click();
     await expect(page).toHaveURL(/\/insights(?:\?|$)/);
     await expect.poll(async () => (await tabMotion(page)).length).toBeGreaterThan(0);
@@ -615,8 +627,7 @@ test.describe('on a touch screen that widens past the tab bar', () => {
     });
     await page.setViewportSize({width: 1024, height: 844});
     await expect(tabBar).toBeHidden();
-    await page
-      .getByTestId('app-sidebar')
+    await sidebarBox(page)
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: /^Accounts/})
       .click();
@@ -634,13 +645,16 @@ test.describe('on a touch screen that widens past the tab bar', () => {
   });
 });
 
-test('with reduced motion, a phone tab marks the open page without moving', async ({page}) => {
+test('with reduced motion, a phone tab marks the open page without moving', async ({
+  page,
+  bankData,
+}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.emulateMedia({reducedMotion: 'reduce'});
-  await mockPages(page);
+  await addHistory(page, bankData);
   await recordTabMotion(page);
   await page.goto('/');
-  const insights = page.getByTestId('app-tab-bar').getByRole('link', {name: 'Insights'});
+  const insights = phoneTabs(page).getByRole('link', {name: 'Insights'});
   await insights.click();
   await expect(insights).toHaveAttribute('aria-current', 'page');
   expect(await tabLook(insights, 'Insights')).toMatchObject({weight: '600', pill: {centred: true}});
@@ -653,13 +667,13 @@ const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const EDGE_TO_EDGE = /(?:^|,)\s*viewport-fit=cover\s*(?:,|$)/;
 
-async function openDarkPhoneHome(page: Page) {
+async function openDarkPhoneHome(page: Page, bankData: BankData) {
   await page.setViewportSize({width: 390, height: 844});
   await storeTheme(page, 'dark');
-  await mockPages(page);
+  await addHistory(page, bankData);
   await page.goto('/');
   await expectTheme(page, 'dark');
-  await expect(page.getByTestId('app-tab-bar')).toBeVisible();
+  await expect(phoneTabs(page)).toBeVisible();
 }
 
 test.describe('on an Android phone', () => {
@@ -667,11 +681,12 @@ test.describe('on an Android phone', () => {
 
   test('upright, the tab bar runs under the gesture bar in the page colour, with the tabs above it', async ({
     page,
+    bankData,
     browserName,
   }) => {
     // Playwright: only Chromium emulates a phone's screen orientation and insets.
     test.skip(browserName !== 'chromium', 'Android runs Chromium');
-    await openDarkPhoneHome(page);
+    await openDarkPhoneHome(page, bankData);
     // Android: leaves the strip under its gesture bar to the page only when it draws edge to edge; otherwise Android
     // paints that strip itself, light even in dark mode.
     const viewport = page.locator('meta[name="viewport"]');
@@ -700,7 +715,7 @@ test.describe('on an Android phone', () => {
     const inset = 34;
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom: inset}});
 
-    const tabBar = page.getByTestId('app-tab-bar');
+    const tabBar = phoneTabs(page);
     const home = tabBar.getByRole('link', {name: 'Home'});
     await expect
       .poll(async () => {
@@ -727,10 +742,11 @@ test.describe('on an Android phone', () => {
 
 test("the manifest names no theme colour, leaving an installed app's navigation bar to the phone's theme", async ({
   page,
+  bankData,
 }) => {
   // Android: colours an installed app's navigation bar with the manifest's theme colour, which has no dark variant;
   // without one the bar follows the phone's own setting. The status bar takes the page's per-scheme theme-color tags.
-  await mockPages(page);
+  await addHistory(page, bankData);
   await page.goto('/');
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   const response = await page.request.get(new URL(href!, page.url()).href);
@@ -741,23 +757,24 @@ test("the manifest names no theme colour, leaving an installed app's navigation 
 
 test("a phone's status bar takes the colour of the page under it, signed in and signed out, in either scheme", async ({
   page,
+  bankData,
 }) => {
   await page.setViewportSize({width: 390, height: 844});
-  await mockPages(page);
+  await addHistory(page, bankData);
   await page.goto('/');
-  await expect(page.getByTestId('app-tab-bar')).toBeVisible();
+  await expect(phoneTabs(page)).toBeVisible();
   for (const colorScheme of ['light', 'dark'] as const) {
     // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});
     await page.reload();
-    await expect(page.getByTestId('app-tab-bar')).toBeVisible();
+    await expect(phoneTabs(page)).toBeVisible();
     const {status, shown} = await statusBar(page);
     expect(status, colorScheme).toBe(shown);
   }
   const signedIn = await statusBar(page);
-  await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
+  await page.context().clearCookies();
   await page.goto('/login');
-  await expect(page.getByTestId('app-tab-bar')).toHaveCount(0);
+  await expect(phoneTabs(page)).toHaveCount(0);
   for (const colorScheme of ['light', 'dark'] as const) {
     // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});
@@ -789,8 +806,9 @@ test.describe('on an iPhone', () => {
   // content under the camera cutout of a phone held sideways.
   test('the page stays inside the safe area, leaving the home-indicator strip and camera cutout to the phone', async ({
     page,
+    bankData,
   }) => {
-    await openDarkPhoneHome(page);
+    await openDarkPhoneHome(page, bankData);
     await expect(page.locator('meta[name="viewport"]')).not.toHaveAttribute(
       'content',
       EDGE_TO_EDGE,
@@ -800,22 +818,21 @@ test.describe('on an iPhone', () => {
 
 test('old Connections, Transactions, merchants and recurring links open the pages that hold them', async ({
   page,
+  bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
-  await mockPages(page);
+  await addHistory(page, bankData);
 
   await page.goto('/bank-connections?result=cancelled');
   await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
   await expect(
-    page
-      .getByTestId('add-data-sheet')
-      .getByRole('heading', {name: "You didn't finish at your bank"}),
+    addDataSheet(page).root.getByRole('heading', {name: "You didn't finish at your bank"}),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.goto('/bank-transactions?search=Example%20Market');
   await expect(page).toHaveURL(/\/transactions\?search=Example(?:\+|%20)Market$/);
-  await expect(page.getByTestId('bank-transactions-search')).toHaveValue('Example Market');
+  await expect(transactionList(page).search).toHaveValue('Example Market');
 
   await page.goto('/transactions?merchants=open');
   await expect(page).toHaveURL(/\/insights$/);
