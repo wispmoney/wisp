@@ -1,4 +1,6 @@
 import {Locator, Page, expect} from '@playwright/test';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
 
 export async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
@@ -422,3 +424,41 @@ export const SEARCH_LINE = {
   inset: '12px',
   spansPanel: true,
 };
+
+export const smallTargets = (scope: Locator) =>
+  scope.evaluate((root) =>
+    Array.from(root.querySelectorAll<HTMLElement>('a, button'))
+      .filter((element) => element.offsetParent !== null)
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        const after = getComputedStyle(element, '::after');
+        const around = after.content !== 'none' && after.position === 'absolute';
+        const size = (own: number, added: string) =>
+          Math.max(own, around ? parseFloat(added) || 0 : 0);
+        return size(box.height, after.height) < 43.5 || size(box.width, after.width) < 43.5;
+      })
+      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
+  );
+
+export const outside = (root: Locator, selector: string) =>
+  root.evaluate((element, inner) => {
+    const box = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll<HTMLElement>(inner))
+      .filter((child) => child.getClientRects().length > 0)
+      .filter((child) => {
+        const rect = child.getBoundingClientRect();
+        return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
+      })
+      .map((child) => child.getAttribute('aria-label') ?? child.textContent?.trim());
+  }, selector);
+
+export async function capturePolish(target: Page | Locator, file: string, fullPage = false) {
+  if (!process.env.HOME_POLISH_CAPTURE_DIR) return;
+  await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
+  const path = join(process.env.HOME_POLISH_CAPTURE_DIR, file);
+  await ('goto' in target ? target.screenshot({path, fullPage}) : target.screenshot({path}));
+}
+
+export async function expectPhoneTargets(page: Page, width: number) {
+  if (width < 640) expect.soft(await smallTargets(page.getByRole('main'))).toEqual([]);
+}
