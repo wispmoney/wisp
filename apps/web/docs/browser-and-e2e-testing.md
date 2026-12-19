@@ -36,7 +36,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 - The router changes the address first and keeps the previous page on screen while the next page's code loads. An early `page.goto` can abort the import in WebKit. Wisp suppresses chunk recovery for that departure. Wait for something only the new page renders before navigating away, as `home(page).arrived()` (`test/parts/home.ts`) does.
 - Each attempt's report is its own artifact, so a rerun keeps the failed try's error and page snapshot (`error-context`): `gh run download <run> -n playwright-report-attempt-<n>`, then open the report. A shard's blob report (`playwright-blob-<shard>`) holds it too for one day, until that shard reruns.
-- CPU throttling rarely reproduces a race between a user action and React's next render. Send the action from a `MutationObserver` in the same task the element appears in, then once with `setTimeout(…, 0)`: a race goes red on the first only. `test/e2e/banking/file-import.spec.ts` ("lists the supported files") presses Escape this way.
+- CPU throttling rarely reproduces a race between a user action and React's next render. Send the action from a `MutationObserver` in the same task the element appears in, then once with `setTimeout(…, 0)`: a race goes red on the first only. `test/e2e/file-import/refusals.spec.ts` ("lists the supported files") presses Escape this way.
 
 ## Contracts to assert exactly
 
