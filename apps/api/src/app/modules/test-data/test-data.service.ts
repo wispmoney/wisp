@@ -30,10 +30,16 @@ export class TestDataService {
 
 	async createBankData(ownerId: Account['id'], request: TestBankDataRequest): Promise<TestBankDataResponse> {
 		const fixtures = new BankingFixtures({get: (token) => this.moduleRef.get(token, {strict: false})});
+		const syncedAt = new Date();
 		const connection = await fixtures.createConnection(
 			{id: ownerId},
-			{lastSyncedAt: new Date(), ...(request.bankName === undefined ? {} : {aspspName: request.bankName})},
+			{
+				lastSyncedAt: syncedAt,
+				...(request.bankName === undefined ? {} : {aspspName: request.bankName}),
+				...(request.bankCountry === undefined ? {} : {aspspCountry: request.bankCountry}),
+			},
 		);
+		await fixtures.createSyncRun(connection, {startedAt: syncedAt, finishedAt: syncedAt});
 		const bankAccounts = [];
 		for (const input of request.accounts) {
 			const bankAccount = await fixtures.createBankAccount(connection, accountValues(input));

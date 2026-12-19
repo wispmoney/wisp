@@ -7,12 +7,15 @@ import type {
 	TestBankDataResponse,
 } from '@wisp/contracts';
 
-import {getApp} from '../../setup/e2e.setup';
+import {camt053} from '../../fixtures/statement-file.fixture';
+import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
 const HOLDER = 'Jane Example';
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
+
+enableFileImportE2e();
 
 describe('Test-mode bank data', () => {
 	let app: INestApplication;
@@ -216,5 +219,42 @@ describe('Test-mode bank data', () => {
 			total: 1,
 			transactions: [expect.objectContaining({id: sameShop, category: 'GROCERIES'})],
 		});
+	});
+
+	it("sets the bank's country, an account's currency and type, and the days bank sync covered, which file import treats as final", async () => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const data = (
+			await caller.agent
+				.post('/test-data/bank-connections')
+				.send({
+					bankCountry: 'DE',
+					accounts: [
+						{
+							iban: SAVINGS_IBAN,
+							currency: 'GBP',
+							cashAccountType: 'SVGS',
+							syncCoveredFrom: '2026-01-01',
+							syncCoveredThrough: '2026-06-30',
+						},
+					],
+				} satisfies TestBankDataRequest)
+				.expect(201)
+		).body as TestBankDataResponse;
+
+		const [connection] = (await caller.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		expect(connection).toMatchObject({
+			id: data.connectionId,
+			aspspCountry: 'DE',
+			lastSuccessfulSyncAt: expect.any(String),
+			bankAccounts: [expect.objectContaining({currency: 'GBP', cashAccountType: 'SVGS'})],
+		});
+		const statement = camt053([
+			{iban: SAVINGS_IBAN, currency: 'GBP', entries: [{amount: '5.00', bookingDate: '2026-03-02'}]},
+		]);
+		const imported = await caller.agent
+			.post('/bank-imports')
+			.attach('files', Buffer.from(statement), 'statement.xml')
+			.expect(201);
+		expect(imported.body).toMatchObject({rowsAdded: 0, rowsNotInBank: 1});
 	});
 });

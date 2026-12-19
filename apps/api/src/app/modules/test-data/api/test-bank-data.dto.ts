@@ -134,6 +134,22 @@ class TestBankAccountDto implements TestBankAccountInput {
 	name?: string;
 
 	@IsOptional()
+	@Matches(CURRENCY)
+	currency?: string;
+
+	@IsOptional()
+	@Matches(/^[A-Z]{4}$/)
+	cashAccountType?: string;
+
+	@IsOptional()
+	@Matches(DATE)
+	syncCoveredFrom?: string;
+
+	@IsOptional()
+	@Matches(DATE)
+	syncCoveredThrough?: string;
+
+	@IsOptional()
 	@IsString()
 	@MaxLength(255)
 	alias?: string;
@@ -159,6 +175,10 @@ export class TestBankDataDto implements TestBankDataRequest {
 	@IsString()
 	@MaxLength(255)
 	bankName?: string;
+
+	@IsOptional()
+	@Matches(/^[A-Z]{2}$/)
+	bankCountry?: string;
 
 	@IsArray()
 	@ArrayMinSize(1)

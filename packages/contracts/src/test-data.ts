@@ -34,9 +34,18 @@ export type TestBankTransactionInput = {
 	tags?: Array<{name: string; color: TagColor}>;
 };
 
-/** One account of a {@link TestBankDataRequest}, in euros. `name` is the account holder's name as the bank reports it. */
+/**
+ * One account of a {@link TestBankDataRequest}, in euros unless `currency` says otherwise. `name` is the account holder's
+ * name as the bank reports it.
+ */
 export type TestBankAccountInput = {
 	name?: string;
+	currency?: string;
+	/** The ISO 20022 account type the bank reports, such as `CACC` or `SVGS`. */
+	cashAccountType?: string;
+	/** `YYYY-MM-DD`: the days bank sync has fetched for the account, which make the days between final for file import. */
+	syncCoveredFrom?: string;
+	syncCoveredThrough?: string;
 	/** The owner's own name for the account. */
 	alias?: string;
 	iban?: string;
@@ -47,12 +56,14 @@ export type TestBankAccountInput = {
 
 /**
  * `POST /test-data/bank-connections` body, a route the API registers only when it runs in test mode. It creates one
- * authorized bank connection holding these accounts and transactions for the signed-in caller, then refreshes the
- * labels a bank sync would (own transfers, currency exchanges, the reporting currency).
+ * authorized bank connection that synced just now, holding these accounts and transactions for the signed-in caller,
+ * then refreshes the labels a bank sync would (own transfers, currency exchanges, the reporting currency).
  */
 export type TestBankDataRequest = {
 	/** The bank's name; a default bank's when left out. */
 	bankName?: string;
+	/** The bank's ISO 3166 country code; the default bank's when left out. */
+	bankCountry?: string;
 	accounts: TestBankAccountInput[];
 };
 
