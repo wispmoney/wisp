@@ -276,7 +276,7 @@ export function FilterMenu({
         </p>
       );
     return (
-      <ul className={cn(CHOICE_LIST, 'grid-cols-1 p-2')} data-testid={`${testId}-matches`}>
+      <ul className={cn(CHOICE_LIST, 'grid-cols-1 p-2')} aria-label='Matching filters'>
         {named.map(row)}
         {search.matches.map((match) => (
           <li key={match.id}>
