@@ -599,7 +599,7 @@ const panels = [
     path: `/transactions?transactionId=${FIRST_TRANSACTION.id}`,
     rail: 'Transaction details',
     floating: false,
-    phone: 'bank-transaction-inspector',
+    phone: 'transaction-details',
   },
   {path: `/upcoming?series=${RENT_KEY}`, rail: 'Recurring payment', floating: true, phone: null},
 ];

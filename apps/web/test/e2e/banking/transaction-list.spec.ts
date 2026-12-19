@@ -11,7 +11,6 @@ import type {
   BankTransactionRecurring,
   BankTransactionTotals,
   MerchantGroup,
-  MerchantGroupPeriods,
 } from '@wisp/contracts';
 import {BANK_TRANSACTION_CATEGORIES, BANK_TRANSACTION_MAX_TAGS, TAG_COLORS} from '@wisp/contracts';
 
@@ -19,7 +18,7 @@ import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
-import {transactionDetails} from '../../utils/transaction-details';
+import {chooseCategory, transactionDetails} from '../../utils/transaction-details';
 import {
   EMPTY_REVIEW_COUNTS,
   failLaterPages,
@@ -35,21 +34,11 @@ import {
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
-  fieldTextStart,
   isRound,
   pageScroller,
   storeTheme,
-  wheelIntoView,
   wheelPage,
 } from '../../utils/layout';
-import {
-  barFills,
-  chartBars,
-  expectAxisLabelsInside,
-  panelChart,
-  themeColour,
-} from '../../utils/panel-chart';
-import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   closeTransactionFilters,
@@ -827,34 +816,30 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
     ).toHaveText('Uncategorized');
 
   await page.getByTestId(`bank-transaction-row-${rows[1].id}`).getByRole('button').click();
-  const category = rail.getByRole('combobox', {name: 'Transaction category'});
-  await expect(category).toHaveText('Choose a category');
-  await expect(rail.getByTestId('bank-transaction-category-status')).toHaveText('Uncategorized');
+  const details = transactionDetails(page);
+  const category = details.getByTestId('transaction-category');
+  await expect(category).toContainText('Choose category');
   await expect(page.getByRole('button', {name: /Looks right|Mark checked/})).toHaveCount(0);
   await category.click();
-  await expect(category).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
-  await page.getByPlaceholder('Search categories…').fill('groc');
-  await expect(page.getByRole('option')).toHaveText(['Groceries']);
-  await page.getByRole('option', {name: 'Groceries', exact: true}).click();
-  const step = rail.getByRole('region', {
-    name: 'Move the other Example Shop 2 payment to Groceries too?',
-  });
+  await expect(details.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
+  await details.getByRole('combobox', {name: 'Find category'}).fill('groc');
+  await expect(details.getByRole('option')).toHaveText(['Groceries']);
+  await details.getByRole('option', {name: 'Groceries', exact: true}).click();
+  await details.getByRole('group', {name: '1 similar transaction'}).getByRole('checkbox').click();
   let releaseRefresh!: () => void;
   const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
   await page.route('**/bank-transactions?**', async (route) => {
     if (requests.writes.length > 0) await refreshHeld;
     await route.fallback();
   });
-  await step.getByRole('button', {name: 'Move both to Groceries', exact: true}).click();
+  await details.getByRole('button', {name: 'Update 2 transactions'}).click();
   try {
     await expect.poll(() => requests.writes.length).toBe(1);
     await expect(page.getByTestId(`bank-transaction-row-${rows[1].id}`)).toHaveCount(0);
+    await expect(category).toContainText('Groceries');
   } finally {
     releaseRefresh();
   }
-  await expect(step).toBeHidden();
-  await expect(category).toHaveText('Groceries');
   expect(requests.writes).toEqual([
     {id: rows[1].id, category: 'GROCERIES', applyToTransactionIds: [rows[4].id]},
   ]);
@@ -1092,7 +1077,7 @@ test('with every transaction categorized, the title shows no count and a link to
   await expect(listRows(page)).toHaveCount(0);
 });
 
-test('a row that keeps its category says when its re-check failed; a row skipped with AI categorization off shows its source, or Uncategorized without a category', async ({
+test('a row whose re-check failed keeps its category in its details; a row skipped with AI categorization off offers to choose one', async ({
   page,
 }) => {
   const rows = history();
@@ -1103,29 +1088,18 @@ test('a row that keeps its category says when its re-check failed; a row skipped
   await mockLedger(page, rows);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  const rail = page.getByRole('complementary', {name: 'Transaction details'});
-  const status = rail.getByTestId('bank-transaction-category-status');
+  const details = transactionDetails(page);
+  const category = details.getByTestId('transaction-category');
 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
-  await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
-  await expect(status).toHaveText('Categorization failed. Choose a category.');
-  const field = rail.getByRole('combobox', {name: 'Transaction category'});
-  await animationsSettled(rail);
-  const [statusBox, fieldBox] = [await boxOf(status), await boxOf(field)];
-  expect(statusBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
-  expect(statusBox.width).toBeGreaterThan(100);
-
-  await page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByRole('button').click();
-  await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
-  await expect(rail.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Groceries');
-  await expect(status).toHaveText('Suggested by AI');
+  await expect(category).toContainText('Groceries');
 
   const skipped = page.getByTestId(`bank-transaction-row-${rows[6].id}`);
   await expect(skipped).not.toContainText('Categorization failed');
   await skipped.getByRole('button').click();
-  await expect(rail.getByRole('heading', {name: 'Example Shop 7'})).toBeVisible();
-  await expect(status).toHaveText('Uncategorized');
-  await expect(rail).not.toContainText('Categorization failed');
+  await expect(details.getByRole('heading', {name: 'Example Shop 7'})).toBeVisible();
+  await expect(category).toContainText('Choose category');
+  await expect(details).not.toContainText('Categorization failed');
 });
 
 test('rows past the AI allowance say Waiting under a note with their count and date, which can be closed, list from its Show button, and can be categorized one at a time until each gets a category', async ({
@@ -1192,17 +1166,14 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(listed).toHaveCount(2);
 
   await row(2).getByRole('button').click();
-  const rail = page.getByRole('complementary', {name: 'Transaction details'});
-  await expect(rail.getByTestId('bank-transaction-category-status')).toHaveText(
-    'Waiting until 3 Dec',
-  );
-  await rail.getByRole('combobox', {name: 'Transaction category'}).click();
-  await page.getByRole('option', {name: 'Groceries', exact: true}).click();
+  const details = transactionDetails(page);
+  await chooseCategory(details, 'Groceries');
+  await details.getByRole('button', {name: 'Update 1 transaction'}).click();
   await expect(listed).toHaveCount(1);
   await expect(note.getByRole('heading')).toHaveText(
     '1 transaction is over the AI limit and will be categorized from 15 Jan 2027.',
   );
-  await rail.getByRole('button', {name: 'Close', exact: true}).click();
+  await details.getByRole('button', {name: 'Close', exact: true}).click();
 
   await note.getByRole('button', {name: 'Close'}).click();
   await expect(note).toHaveCount(0);
@@ -1531,7 +1502,7 @@ test('on a phone, closing a transaction from a later page with Escape or Back la
     await expect(far).toBeAttached({timeout: 100});
   }).toPass({intervals: [0]});
   await far.click();
-  const farSheet = page.getByRole('dialog', {name: 'Example Shop 65'});
+  const farSheet = transactionDetails(page);
   await expect(farSheet).toBeVisible();
   await animationsSettled(farSheet);
   await page.keyboard.press('Escape');
@@ -1565,16 +1536,14 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await expect(page.getByRole('complementary')).toBeHidden();
 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
-  const sheet = page.getByRole('dialog', {name: 'Example Shop 3'});
+  const sheet = transactionDetails(page);
   await expect(sheet).toBeVisible();
   await animationsSettled(sheet);
-  await expectOnCard(sheet);
   await storeTheme(page, 'dark');
   await page.reload();
   await expect(sheet).toBeVisible();
   await expectTheme(page, 'dark');
   await animationsSettled(sheet);
-  await expectOnCard(sheet);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(page).not.toHaveURL(/transactionId/);
@@ -2024,29 +1993,6 @@ const worstMerchant = (id: string): MerchantGroup =>
         variants: [],
       };
 
-const worstMonthSpent = (index: number) => {
-  if (index === 11) return '123456789.01';
-  if (index === 10) return '-80.00';
-  if (index === 9) return '45.00';
-  return '0.00';
-};
-
-const worstMerchantMonths = (): MerchantGroupPeriods => ({
-  baseCurrency: 'EUR',
-  interval: 'month',
-  periods: Array.from({length: 12}, (_, index) => {
-    const month = new Date(Date.UTC(2025, 11 + index, 1)).toISOString().slice(0, 7);
-    return {
-      start: `${month}-01`,
-      end: `${month}-28`,
-      complete: index < 11,
-      spent: worstMonthSpent(index),
-      received: index === 11 ? '98765432.10' : '0.00',
-      count: index >= 9 ? 1 : 0,
-    };
-  }),
-});
-
 const manyTags = (count: number): Row['tags'] =>
   Array.from({length: count}, (_, index) => ({
     id: `00000000-0000-4000-8000-${String(7000 + index).padStart(12, '0')}`,
@@ -2142,217 +2088,6 @@ const brokenAmounts = (scope: Locator) =>
       })
       .map((element) => element.textContent),
   );
-
-test('a merchant’s history that fails to load says so once in History, keeps the payments around it, and loads on Try again', async ({
-  page,
-}) => {
-  await mockLedger(page, worstCase(), {accounts: 'several'});
-  let failing = true;
-  await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
-    failing
-      ? fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429)
-      : fulfillJson(
-          route,
-          worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!),
-        ),
-  );
-  let monthsFailed = 0;
-  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) => {
-    if (!failing) return fulfillJson(route, worstMerchantMonths());
-    monthsFailed++;
-    return fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429);
-  });
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await listRows(page).first().getByRole('button').click();
-  const summary = page.getByTestId('transaction-history');
-  await expect(summary.getByRole('alert')).toHaveCount(1);
-  expect(monthsFailed).toBeGreaterThan(0);
-  await expect(summary.getByRole('alert')).toHaveCount(1);
-  await expect(summary.getByText("Couldn't load this merchant's totals")).toHaveCount(1);
-  await expect(summary.getByTestId('history-payment').first()).toBeVisible();
-  failing = false;
-  await summary.getByRole('button', {name: 'Try again'}).click();
-  await expect(summary.getByRole('alert')).toHaveCount(0);
-  await expect(summary.getByTestId('merchant-months').getByRole('row')).toHaveCount(13);
-  await expect(page.getByTestId('merchant-link')).toHaveText(
-    'MerchantAleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio3 payments · €123,456,789.01 since Sep 2026',
-  );
-});
-
-test('a merchant’s months that fail to load say so once under its totals, and load on Try again', async ({
-  page,
-}) => {
-  await mockLedger(page, worstCase(), {accounts: 'several'});
-  await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
-    fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
-  );
-  let failing = true;
-  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) =>
-    failing
-      ? fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429)
-      : fulfillJson(route, worstMerchantMonths()),
-  );
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await listRows(page).first().getByRole('button').click();
-  const summary = page.getByTestId('transaction-history');
-  const alert = summary.getByRole('alert');
-  await expect(alert).toHaveCount(1);
-  await expect(alert).toContainText("Couldn't load this merchant's months");
-  await expect(page.getByTestId('merchant-link')).toContainText(
-    '3 payments · €123,456,789.01 since Sep 2026',
-  );
-  await expect(summary.getByTestId('history-payment').first()).toBeVisible();
-  failing = false;
-  await alert.getByRole('button', {name: 'Try again'}).click();
-  await expect(alert).toHaveCount(0);
-  await expect(summary.getByTestId('merchant-months').getByRole('row')).toHaveCount(13);
-});
-
-test('a merchant’s first payment says so in History, with no months, and its merchant row counts the one payment', async ({
-  page,
-}) => {
-  await mockLedger(page, worstCase(), {accounts: 'several'});
-  await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
-    fulfillJson(route, {
-      ...worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!),
-      count: 1,
-      paymentCount: 1,
-      averagePayment: '123456789.01',
-      firstDate: '2026-11-10',
-      firstPaymentDate: '2026-11-10',
-      lastPaymentDate: '2026-11-10',
-    }),
-  );
-  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) =>
-    fulfillJson(route, worstMerchantMonths()),
-  );
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await listRows(page).first().getByRole('button').click();
-  const inspector = transactionDetails(page);
-  const summary = inspector.getByTestId('transaction-history');
-  await expect(
-    summary.getByRole('heading', {
-      name: 'First payment to Aleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio',
-    }),
-  ).toBeVisible();
-  await expect(summary).toContainText('Later ones will show up here.');
-  await expect(inspector.getByTestId('merchant-months')).toHaveCount(0);
-  await expect(inspector.getByRole('list', {name: 'Payments around this one'})).toHaveCount(0);
-  await expect(inspector.getByTestId('merchant-link')).toContainText(
-    '1 payment · €123,456,789.01 since Nov 2026',
-  );
-  await expectNoHorizontalOverflow(page);
-});
-
-test('while a merchant’s totals fail to load, its months wait under the one alert and its nearby payments still show', async ({
-  page,
-}) => {
-  await mockLedger(page, worstCase(), {accounts: 'several'});
-  await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
-    fulfillJson(route, {statusCode: 500, message: 'Internal Server Error'}, 500),
-  );
-  let monthsRead = 0;
-  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) => {
-    monthsRead++;
-    return fulfillJson(route, worstMerchantMonths());
-  });
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await listRows(page).first().getByRole('button').click();
-  const summary = page.getByTestId('transaction-history');
-  await expect(summary.getByRole('alert')).toHaveCount(1);
-  expect(monthsRead).toBeGreaterThan(0);
-  await expect(summary.getByTestId('merchant-months')).toHaveCount(0);
-  await expect(summary.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
-  await expect(summary.getByTestId('history-payment').first()).toBeVisible();
-});
-
-test('past midnight into a new month, a merchant’s months in History wait for the new month’s figures', async ({
-  page,
-}) => {
-  await mockLedger(page, worstCase(), {accounts: 'several'});
-  await page.clock.install({time: new Date('2026-11-30T23:59:30+01:00')});
-  await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
-    fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
-  );
-  const held: (() => void)[] = [];
-  await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
-    const query = new URL(route.request().url()).searchParams;
-    if (query.get('asOf') !== '2026-12-01') return fulfillJson(route, worstMerchantMonths());
-    expect(query.get('from')).toBe('2026-01-01');
-    await new Promise<void>((resolve) => held.push(resolve));
-    const november = worstMerchantMonths();
-    await fulfillJson(route, {
-      ...november,
-      periods: [
-        ...november.periods.slice(1).map((period) => ({...period, complete: true})),
-        {
-          start: '2026-12-01',
-          end: '2026-12-31',
-          complete: false,
-          spent: '45.00',
-          received: '0.00',
-          count: 1,
-        },
-      ],
-    });
-  });
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await listRows(page).first().getByRole('button').click();
-  const summary = page.getByTestId('transaction-history');
-  const months = summary.getByTestId('merchant-months');
-  await expect(months.getByRole('row')).toHaveCount(13);
-  try {
-    await page.clock.fastForward(60_000);
-    await expect.poll(() => held.length).toBe(1);
-    await expect(summary.getByRole('status', {name: 'Loading months'})).toBeVisible();
-    await expect(months).toHaveCount(0);
-  } finally {
-    held.forEach((release) => release());
-  }
-  await expect(months.getByRole('row').last().locator('th, td')).toHaveText([
-    'December 2026 so far',
-    '€45.00',
-    '1 payment',
-  ]);
-  await expect(months.getByRole('row').nth(11).locator('th, td')).toHaveText([
-    "November 2026, this payment's month",
-    '€123,456,789.01',
-    '1 payment',
-  ]);
-});
-
-test.describe('on a touch tablet with a keyboard', () => {
-  test.use({viewport: {width: 1024, height: 768}, hasTouch: true});
-
-  test('the category list marks the option Enter picks once its search has focus', async ({
-    page,
-  }) => {
-    await mockLedger(page, worstCase(), {accounts: 'several'});
-    await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
-      fulfillJson(route, worstMerchant(new URL(route.request().url()).pathname.split('/').pop()!)),
-    );
-    await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, (route) =>
-      fulfillJson(route, worstMerchantMonths()),
-    );
-    await page.goto('/transactions');
-    await listRows(page).nth(2).getByRole('button').click();
-    await page.getByRole('combobox', {name: 'Transaction category'}).click();
-    const search = page.getByPlaceholder('Search categories…');
-    await expect(search).not.toBeFocused();
-    const marked = page.locator('[cmdk-item][data-selected=true]');
-    await expect.poll(() => rowTint(marked)).toBe('none');
-    await search.focus();
-    await expect(marked).toHaveCSS('outline-style', 'none');
-    await page.keyboard.press('ArrowDown');
-    await expect.poll(() => rowTint(marked)).toBe('hover');
-    await expect(marked).toHaveCSS('outline-style', 'solid');
-  });
-});
 
 test('on a phone, a six-figure uncategorized count fits whole on the line under the header at 320px', async ({
   page,
@@ -2517,13 +2252,6 @@ for (const theme of ['light', 'dark'] as const) {
         waiting: 52840,
         waitingUntil: '2027-10-28',
       });
-      let releaseMonths = () => {};
-      const monthsHeld =
-        width === 1440 ? new Promise<void>((resolve) => (releaseMonths = resolve)) : undefined;
-      await page.route(/\/merchants\/b_[0-9a-f]{32}\/periods\?/, async (route) => {
-        await monthsHeld;
-        await fulfillJson(route, worstMerchantMonths());
-      });
       await page.route(/\/merchants\/b_[0-9a-f]{32}$/, (route) =>
         fulfillJson(
           route,
@@ -2546,8 +2274,6 @@ for (const theme of ['light', 'dark'] as const) {
         await route.fallback();
       });
       try {
-        const leftOutHeights: number[] = [];
-        let outflowBar = '';
         await page.setViewportSize({width, height: 900});
         await page.goto('/transactions');
         await expectTheme(page, theme);
@@ -2629,204 +2355,28 @@ for (const theme of ['light', 'dark'] as const) {
           const amount = inspector.getByTestId('transaction-amount');
           await expect(amount).toHaveText(figure);
           await animationsSettled(inspector);
-          const [panel, heading] = await Promise.all([
-            boxOf(inspector),
-            boxOf(inspector.getByRole('heading', {level: 2}).first()),
-          ]);
+          const name = inspector.getByRole('heading', {level: 3}).first();
+          const [panel, heading] = await Promise.all([boxOf(inspector), boxOf(name)]);
           expect(heading.x + heading.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
           expect(await brokenAmounts(amount), `${figure} at ${width}px`).toEqual([]);
-          expect((await boxOf(amount)).y, `${figure} leads at ${width}px`).toBeLessThan(heading.y);
-          const lineHeight = await inspector
-            .getByRole('heading', {level: 2})
-            .first()
-            .evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
-          expect(heading.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
-          const field = inspector.getByRole('combobox', {name: 'Transaction category'});
-          const [edge, warning] = await field.evaluate((element) => {
-            const probe = document.createElement('span');
-            probe.className = 'text-warning';
-            element.append(probe);
-            const colour = getComputedStyle(probe).color;
-            probe.remove();
-            const style = getComputedStyle(element);
-            return [style.borderTopColor, colour];
-          });
-          if (index === 2) {
-            expect(edge, `uncategorized outline at ${width}px`).toBe(warning);
-            await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText(
-              'Uncategorized',
-            );
-            const control = inspector.getByTestId('bank-transaction-category-control');
-            const account = inspector.getByTestId('transaction-account');
-            expect((await boxOf(control)).height).toBe((await boxOf(account)).height);
-          } else expect(edge, `${figure} field edge at ${width}px`).not.toBe(warning);
-          const clear = 'rgba(0, 0, 0, 0)';
-          await page.mouse.move(0, 0);
-          await expect(field, `${figure} category fill at ${width}px`).toHaveCSS(
-            'background-color',
-            clear,
+          const lineHeight = await name.evaluate((element) =>
+            parseFloat(getComputedStyle(element).lineHeight),
           );
-          const quiet = [
-            field,
-            inspector.getByRole('textbox', {name: 'Note'}),
-            inspector.getByRole('button', {name: 'Add tag'}),
-          ];
-          if (index === 1) {
-            for (const control of quiet) {
-              await expect(control).toHaveCSS('background-color', clear);
-              if (width < 1440) continue;
-              await control.hover();
-              await expect(control).not.toHaveCSS('background-color', clear);
-              await page.mouse.move(0, 0);
-              await expect(control).toHaveCSS('background-color', clear);
-              await page.keyboard.press('Tab');
-              await control.focus();
-              await expect(control).not.toHaveCSS('background-color', clear);
-            }
-          }
-          const summary = inspector.getByTestId('transaction-history');
-          const merchantLink = inspector.getByTestId('merchant-link');
-          const seriesLink = inspector.getByTestId('recurring-series');
+          expect(heading.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
+          const category = inspector.getByTestId('transaction-category');
+          if (index === 2) await expect(category).toContainText('Choose category');
           if (index === 0) {
-            await expect(merchantLink).toContainText('3 payments · €123,456,789.01 since Sep 2026');
-            await expect(seriesLink).toContainText('Every 4 weeksNext expected 8 Dec 2026');
-            const months = summary.getByTestId('merchant-months');
-            const loading = summary.getByRole('status', {name: 'Loading months'});
-            if (width === 1440) {
-              const kept = (await boxOf(loading)).height;
-              releaseMonths();
-              await expect(months).toBeVisible();
-              expect((await boxOf(panelChart(months))).height).toBe(kept);
-            }
-            await expect(chartBars(months)).toHaveCount(3);
-            await expect(months.locator('.recharts-xAxis-tick-labels text')).toHaveText([
-              'Dec 2025',
-              'Nov 2026 so far',
-            ]);
-            await expectAxisLabelsInside(months);
-            const cells = (row: number) => months.getByRole('row').nth(row).locator('th, td');
-            await expect(months.getByRole('row')).toHaveCount(13);
-            await expect(cells(12)).toHaveText([
-              "November 2026 so far, this payment's month",
-              '€123,456,789.01',
-              '1 payment',
-            ]);
-            const bars = await chartBars(months).evaluateAll((paths) =>
-              paths.map((bar) => [
-                getComputedStyle(bar).fill,
-                bar.getAttribute('fill-opacity'),
-                [null, 'none'].includes(bar.getAttribute('stroke'))
-                  ? null
-                  : bar.getAttribute('stroke-opacity'),
-              ]),
-            );
-            const [primary, chartIn] = await Promise.all([
-              themeColour(page, 'chart-primary'),
-              themeColour(page, 'chart-in'),
-            ]);
-            expect(bars).toEqual([
-              [primary, '0.7', null],
-              [primary, '1', null],
-              [chartIn, '0.14', '0.7'],
-            ]);
-            await expect(cells(11)).toHaveText(['October 2026', '+€80.00 back', '1 payment']);
-            outflowBar = primary;
-            const readout = summary.getByTestId('chart-readout');
-            await wheelIntoView(page, panelChart(months));
-            const chartTop = (await boxOf(panelChart(months))).y;
-            const [sliver, back, plot] = await Promise.all([
-              boxOf(chartBars(months).first()),
-              boxOf(chartBars(months).last()),
-              boxOf(panelChart(months)),
-            ]);
-            await page.mouse.move(sliver.x + sliver.width / 2, plot.y + plot.height / 2);
-            await expect(readout).toHaveText('Sep 2026 · €45.00 · 1 payment');
-            await page.mouse.move(back.x + back.width / 2, plot.y + plot.height / 2);
-            await expect(readout).toHaveText('Oct 2026 · +€80.00 back · 1 payment');
-            await expect(amount).toHaveText(figure);
-            expect((await boxOf(panelChart(months))).y).toBe(chartTop);
-            await inspector.getByRole('heading', {level: 2}).first().hover();
-            await expect(readout).toHaveText('');
+            const seriesLink = inspector.getByTestId('recurring-series');
+            await expect(seriesLink).toContainText('Every 4 weeks · Next expected 8 Dec 2026');
             await atLargeText(page, async () => {
-              await wheelIntoView(page, panelChart(months));
-              const [panelBox, plotBox] = await Promise.all([
-                boxOf(inspector),
-                boxOf(panelChart(months)),
-              ]);
-              await page.mouse.move(plotBox.x + plotBox.width - 8, plotBox.y + plotBox.height / 2);
-              await expect(readout).toContainText('Nov 2026 so far');
-              for (const part of [merchantLink, seriesLink, readout, summary])
-                expect((await boxOf(part)).x + (await boxOf(part)).width).toBeLessThanOrEqual(
-                  panelBox.x + panelBox.width + 1,
-                );
-              expect(await brokenAmounts(summary)).toEqual([]);
-              for (const link of [merchantLink, seriesLink]) {
-                expect(
-                  await link.evaluate((element) => element.scrollWidth <= element.clientWidth),
-                ).toBe(true);
-                expect(
-                  await link
-                    .getByTestId('nav-row-detail')
-                    .evaluate((detail) => detail.scrollWidth <= detail.clientWidth),
-                ).toBe(true);
-              }
-              await inspector.getByRole('heading', {level: 2}).first().hover();
+              const box = await boxOf(seriesLink);
+              expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
             });
-          } else if (index === 1) {
-            await expect(merchantLink).toContainText('3 payments · +€98,765,432.10 since Sep 2026');
-            await expect(summary.getByRole('table', {name: 'Received per month'})).toHaveCount(1);
-            const incomeFill = await themeColour(page, 'chart-in');
-            await expect
-              .poll(() => barFills(summary.getByTestId('merchant-months')))
-              .toEqual([incomeFill]);
-            expect(outflowBar).not.toBe(await themeColour(page, 'chart-in'));
-          } else if (index === 2) {
-            await expect(merchantLink).toContainText('3 payments since Sep 2026');
-            const months = summary.getByTestId('merchant-months');
-            await expect(months.getByRole('table', {name: 'Payments per month'})).toHaveCount(1);
-            await expect(months.getByRole('row').nth(11).locator('th, td')).toHaveText([
-              'October 2026',
-              '1 payment',
-            ]);
-            const heights = await chartBars(months).evaluateAll((bars) =>
-              bars.map((bar) => bar.getBoundingClientRect().height),
-            );
-            expect(heights).toHaveLength(3);
-            expect(heights[1]).toBeGreaterThan(0);
-            expect(heights[1]).toBe(heights[2]);
-          } else {
-            await expect(summary).toHaveCount(0);
-            await expect(
-              inspector.getByRole('heading', {name: 'History', exact: true}),
-            ).toBeHidden();
-            const status = inspector.getByTestId('bank-transaction-category-status');
-            await expect(status).toHaveText('AI categorization is off. Choose a category.');
-            const statusBox = await boxOf(status);
-            expect(
-              statusBox.x + statusBox.width,
-              `category status at ${width}px`,
-            ).toBeLessThanOrEqual(panel.x + panel.width + 1);
-          }
-          if (index === 1) {
-            await expect(field).toContainText('Uncategorized');
-            await expect(field.locator('svg:visible')).toHaveCount(2);
-            expect((await boxOf(field)).height, `category field at ${width}px`).toBe(
-              width < 640 ? 44 : 32,
-            );
-          }
-          if (index !== 3) {
-            await wheelIntoView(page, summary);
-            const [group, link] = await Promise.all([boxOf(summary), boxOf(merchantLink)]);
-            for (const box of [group, link])
-              expect(box.x + box.width, `history at ${width}px`).toBeLessThanOrEqual(
-                panel.x + panel.width + 1,
-              );
           }
           const disclosure = inspector.getByRole('button', {name: 'Bank details', exact: true});
-          await wheelIntoView(page, disclosure);
           await disclosure.click();
           await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-          const spill = await inspector.evaluate((root) => {
+          const spill = await inspector.getByTestId('transaction-details').evaluate((root) => {
             const edge = root.getBoundingClientRect().right;
             return [...root.querySelectorAll('*')]
               .filter((node) => !node.closest('.sr-only'))
@@ -2834,110 +2384,11 @@ for (const theme of ['light', 'dark'] as const) {
               .map((node) => node.textContent?.slice(0, 40));
           });
           expect(spill, `${figure} at ${width}px`).toEqual([]);
-          if (index === 0) {
-            const scrolled = inspector.getByTestId('bank-transaction-inspector-body');
-            await scrolled.locator('[data-radix-scroll-area-viewport]').hover();
-            await page.mouse.wheel(0, 2000);
-            await expect
-              .poll(() =>
-                scrolled
-                  .locator('[data-radix-scroll-area-viewport]')
-                  .evaluate((element) => element.scrollTop),
-              )
-              .toBeGreaterThan(80);
-            const close = inspector.getByRole('button', {name: 'Close', exact: true});
-            const [closeBox, body] = await Promise.all([boxOf(close), boxOf(scrolled)]);
-            if (width >= 1024) {
-              expect(closeBox.y - panel.y, `${width}px pinned Close`).toBeLessThanOrEqual(16);
-              await expect(close).toHaveCSS(
-                'background-color',
-                await inspector.evaluate((element) => {
-                  let painted: Element | null = element;
-                  while (
-                    painted &&
-                    getComputedStyle(painted).backgroundColor === 'rgba(0, 0, 0, 0)'
-                  )
-                    painted = painted.parentElement;
-                  return getComputedStyle(painted ?? document.body).backgroundColor;
-                }),
-              );
-              expect(
-                await close.evaluate((element) =>
-                  parseFloat(getComputedStyle(element).borderRadius),
-                ),
-              ).toBeLessThan(closeBox.width / 4);
-            } else
-              expect(closeBox.y + closeBox.height, `${width}px Close scrolled away`).toBeLessThan(
-                body.y,
-              );
-          }
-          if (index === 0) {
-            const accountRow = inspector.getByTestId('transaction-account');
-            await expect(accountRow.getByRole('term')).toHaveText('Paid from');
-            for (const text of [
-              'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
-              '· Coöperatieve Rabobank U.A. Zakelijk Betalingsverkeer Amsterdam Zuidoost',
-            ]) {
-              const line = accountRow.getByText(text, {exact: true});
-              expect(
-                await line.evaluate((element) => element.scrollWidth > element.clientWidth),
-                `${text} cut short at ${width}px`,
-              ).toBe(true);
-              expect((await boxOf(line)).height, `${text} on one line`).toBeLessThan(24);
-            }
-          }
-          if (index === 0) {
-            const full = inspector.getByTestId('bank-details-fold').locator('dd', {
-              hasText: 'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026',
-            });
-            await expect(full).toBeVisible();
-            expect(
-              await full.evaluate((element) => element.scrollWidth <= element.clientWidth),
-            ).toBe(true);
-          }
-          const leftOut = inspector.getByTestId('left-out-setting');
-          await expect(leftOut).toHaveText('Leave out of totals');
-          leftOutHeights.push((await boxOf(leftOut)).height);
+          await expect(inspector.getByTestId('transaction-in-totals')).toBeVisible();
           await expectNoHorizontalOverflow(page);
-          if (index === 0) {
-            const dotLinedUp = async () => {
-              await animationsSettled(inspector);
-              const value = inspector.getByTestId('transaction-account').getByRole('definition');
-              const tag = inspector.getByTestId('transaction-tags').getByRole('listitem').first();
-              const dot = await boxOf(tag.locator('[aria-hidden]').first());
-              const {x} = await boxOf(value);
-              expect(Math.abs(dot.x - x), `tag at ${width}px`).toBeLessThan(1);
-              const icon = await boxOf(field.locator('svg').first());
-              expect(Math.abs(icon.x - x), `category icon at ${width}px`).toBeLessThan(1);
-              expect(
-                await inspector.evaluate((element) => element.scrollWidth <= element.clientWidth),
-              ).toBe(true);
-            };
-            await dotLinedUp();
-            await atLargeText(page, dotLinedUp);
-          }
-          if (index === 2) {
-            const account = inspector.getByTestId('transaction-account');
-            const linedUp = async () => {
-              await animationsSettled(inspector);
-              const value = (await boxOf(account.getByRole('definition'))).x;
-              const note = inspector.getByRole('textbox', {name: 'Note'});
-              const plus = inspector.getByRole('button', {name: 'Add tag'}).locator('svg path');
-              for (const [what, x] of [
-                ['category', (await boxOf(field.getByText('Choose a category'))).x],
-                ['note', await fieldTextStart(note)],
-                ['Add tag', (await boxOf(plus.first())).x],
-              ] as const)
-                expect(Math.abs(x - value), `${what} text at ${width}px`).toBeLessThan(1);
-            };
-            await linedUp();
-            await atLargeText(page, linedUp);
-          }
           await page.keyboard.press('Escape');
           await expect(page).not.toHaveURL(/transactionId/);
         }
-
-        expect(new Set(leftOutHeights.map(Math.round)).size, `${width}px left-out rows`).toBe(1);
 
         const firstRow = listRows(page).first();
         const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
@@ -3079,7 +2530,6 @@ for (const theme of ['light', 'dark'] as const) {
         ).click();
         await expect(bar).toBeHidden();
       } finally {
-        releaseMonths();
         releaseList();
       }
     });

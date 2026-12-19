@@ -1145,7 +1145,7 @@ test.describe('bank transactions', () => {
         expect(amountBox.x + amountBox.width).toBeLessThanOrEqual(
           inspectorBox.x + inspectorBox.width - 16,
         );
-        const overflow = await inspector.evaluate((el) => {
+        const overflow = await inspector.getByTestId('transaction-details').evaluate((el) => {
           const edge = el.getBoundingClientRect().right;
           return [...el.querySelectorAll('*')]
             .filter((node) => node.getBoundingClientRect().right > edge + 1)

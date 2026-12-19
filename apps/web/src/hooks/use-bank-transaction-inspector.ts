@@ -71,8 +71,10 @@ export function useBankTransactionInspector() {
 
   const openTransaction = (selectedTransactionId: string, trigger: HTMLElement | null) => {
     const opened = `bank-transaction-row-${selectedTransactionId}`;
-    transactionTriggerRef.current = trigger ?? rowButton(opened);
-    listedRef.current = {opened, order: listedIds()};
+    if (trigger || !isOpen) {
+      transactionTriggerRef.current = trigger ?? rowButton(opened);
+      listedRef.current = {opened, order: listedIds()};
+    }
     if (trigger) keepInPlace(trigger);
     const {state} = router.history.location;
     const opener = isOpen ? state.transactionOpenedAt : state.__TSR_index + 1;

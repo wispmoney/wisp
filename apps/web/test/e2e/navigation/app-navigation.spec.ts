@@ -8,6 +8,7 @@ import {
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {boxOf, expectTheme, storeTheme} from '../../utils/layout';
+import {chooseCategory, transactionDetails} from '../../utils/transaction-details';
 
 test.describe('the Transactions count away from Home', () => {
   test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
@@ -83,10 +84,10 @@ test.describe('the Transactions count away from Home', () => {
     await expect.poll(() => reads).toBe(2);
 
     await page.goto(`/transactions?transactionId=${transaction.id}`);
-    await page.getByRole('combobox', {name: 'Transaction category'}).click();
-    await page.getByRole('option', {name: 'Travel', exact: true}).click();
-    await expect(page.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Travel');
-    await page.keyboard.press('Escape');
+    const details = transactionDetails(page);
+    await chooseCategory(details, 'Travel');
+    await details.getByRole('button', {name: 'Update 1 transaction'}).click();
+    await expect(details.getByTestId('transaction-category')).toContainText('Travel');
     await expect(nav.getByRole('link', {name: 'Transactions, 2 uncategorized'})).toBeVisible();
   });
 });

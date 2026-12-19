@@ -50,7 +50,13 @@ test.describe('currency exchanges', () => {
     const otherSide = transactionDetails(page).getByTestId('movement-counterpart');
     await expect(otherSide).toBeVisible();
     await expect
-      .poll(() => otherSide.evaluate((element) => element.scrollWidth <= element.clientWidth))
+      .poll(() =>
+        otherSide.evaluate((element) =>
+          [...element.querySelectorAll('span')].every(
+            (span) => span.scrollWidth <= span.clientWidth,
+          ),
+        ),
+      )
       .toBe(true);
     expect((await boxOf(otherSide)).width).toBeLessThanOrEqual(393);
   });

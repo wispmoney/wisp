@@ -1,26 +1,25 @@
-import type {BankTransaction} from '@wisp/contracts';
 import {Link} from '@tanstack/react-router';
+import type {BankTransaction} from '@wisp/contracts';
 import {ChevronRight, FileQuestion} from 'lucide-react';
 import {type ReactNode, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
-import {HttpError} from '@/utils/api';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
+import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
+import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
   formatBankTransactionType,
   formatOwnTransferEvidence,
-  resolveBankAccountLabel,
   resolveBankTransactionAccountLabel,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
-import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
-import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {inTotalsLabel, isMovement, undoMessage} from '../../utils/details';
@@ -69,6 +68,17 @@ export function IdentityMark({transaction}: {transaction: BankTransaction}) {
   return <CategoryMark transaction={transaction} size='row' className={size} />;
 }
 
+const FIGURE_SIZE = {
+  short: 'text-figure wide:text-figure-wide',
+  long: 'text-figure-wide',
+  longest: 'text-target',
+} as const;
+
+function figureLength(amount: string): keyof typeof FIGURE_SIZE {
+  if (amount.length > 15) return 'longest';
+  return amount.length > 11 ? 'long' : 'short';
+}
+
 function categoryValue(transaction: BankTransaction) {
   const {label, kind} = categoryOf(transaction);
   return kind === 'uncategorized' ? 'Choose category' : label;
@@ -91,6 +101,7 @@ export function DetailsStep({
   const exchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const title = resolveBankTransactionDisplayTitle(transaction);
   const account = resolveBankTransactionAccountLabel(transaction);
+  const amount = signedAmount(Number(transaction.amount), transaction.currency);
   const notice = undoMessage(correction.undo);
   return (
     <>
@@ -107,18 +118,19 @@ export function DetailsStep({
       )}
       <div className='flex flex-col items-center pt-2 text-center'>
         <IdentityMark transaction={transaction} />
-        <h3 className='mt-3 font-display text-identity wrap-anywhere text-ink'>{title}</h3>
+        <h3 className='mt-3 line-clamp-2 font-display text-identity wrap-anywhere text-ink'>{title}</h3>
         <p className='mt-1 text-detail text-ink-quiet'>
           {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
         </p>
         <p
           data-testid='transaction-amount'
           className={cn(
-            'my-5 font-display text-figure tabular-nums wide:text-figure-wide',
+            'my-5 font-display whitespace-nowrap tabular-nums',
+            FIGURE_SIZE[figureLength(amount)],
             Number(transaction.amount) > 0 && !movement ? 'text-positive' : 'text-ink',
           )}
         >
-          {signedAmount(Number(transaction.amount), transaction.currency)}
+          {amount}
         </p>
       </div>
       <div className='flex flex-col border-t border-rule py-2.5'>
@@ -212,17 +224,16 @@ function OtherSide({
         }
       />
     );
-  const account = resolveBankAccountLabel({
-    alias: counterpart.bankAccountAlias,
-    name: counterpart.bankAccountName,
-  });
   return (
     <Field
       label='Other side'
       testId='movement-counterpart'
       value={
         <span className='truncate'>
-          {[account || counterpart.bankName, signedAmount(Number(counterpart.amount), counterpart.currency)].join(' · ')}
+          {[
+            counterpart.bankName,
+            signedAmount(Number(counterpart.amount), counterpart.currency),
+          ].join(' · ')}
         </span>
       }
       onClick={() => onOpen(counterpart.id)}

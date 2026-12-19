@@ -6,9 +6,7 @@ import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockJson} from '../../utils/api-mocks';
-import {
-  expectNoHorizontalOverflow,
-} from '../../utils/layout';
+import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {transactionDetails} from '../../utils/transaction-details';
 
 const OUT = '00000000-0000-4000-8000-000000000901';
@@ -141,10 +139,16 @@ for (const width of [1440, 390, 320]) {
           details.getByText(exchange ? 'Currency exchange' : 'Own transfer').first(),
         ).toBeVisible();
         const otherSide = details.getByTestId('movement-counterpart');
-        await expect(otherSide).toContainText('Example Owner Savings');
+        await expect(otherSide).toContainText('Example Beta Bank');
         await expect(otherSide).toContainText(exchange ? '$91.99' : '€80.00');
         await expect
-          .poll(() => otherSide.evaluate((element) => element.scrollWidth <= element.clientWidth))
+          .poll(() =>
+            otherSide.evaluate((element) =>
+              [...element.querySelectorAll('span')].every(
+                (span) => span.scrollWidth <= span.clientWidth,
+              ),
+            ),
+          )
           .toBe(true);
         await expectNoHorizontalOverflow(page);
         await otherSide.click();

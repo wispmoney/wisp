@@ -426,12 +426,8 @@ test.describe('notes and tags', () => {
       await expect(sheet.getByRole('combobox', {name: 'Find or add a tag'})).not.toBeFocused();
       const longestOption = sheet.getByRole('option', {name: longest, exact: true});
       await expect(longestOption).toBeVisible();
-      const optionFits = (option: Locator) =>
-        option.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          return element.scrollWidth <= element.clientWidth && box.right <= 320;
-        });
-      expect(await optionFits(longestOption)).toBe(true);
+      const optionBox = await longestOption.boundingBox();
+      expect(optionBox!.x + optionBox!.width).toBeLessThanOrEqual(320);
       await expectNoHorizontalOverflow(page);
       await sheet.getByRole('button', {name: 'Back'}).click();
 

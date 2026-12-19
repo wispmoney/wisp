@@ -121,7 +121,7 @@ function PhaseNote({phase}: {phase: CorrectionPhase}) {
     saving: null,
     checking: 'Lost the connection. Checking whether the change was saved…',
     failed: "Couldn't save the change. Nothing was changed.",
-    unreachable: "Can't reach Wisp, so it isn't known whether the change was saved.",
+    unreachable: "Can't reach Wisp to check whether the change was saved.",
   }[phase];
   return (
     <p role='status' className='text-detail text-negative empty:hidden'>
