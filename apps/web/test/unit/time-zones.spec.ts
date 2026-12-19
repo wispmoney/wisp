@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test} from 'vitest';
 
 import {matchesTimeZone, timeZoneOptions} from '../../src/features/settings/utils/time-zones';
 
