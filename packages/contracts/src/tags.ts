@@ -1,9 +1,9 @@
-import type {BreakdownInterval, ComparedSpending, ReportScope} from './dashboard.js';
+import type {ComparedSpending, PeriodInterval, ReportScope} from './dashboard.js';
 
 /** Longest tag name, in characters. */
 export const TAG_NAME_MAX_LENGTH = 40;
 
-/** The tag colours, in the order new tags take them. Keys, not colour values, so the web app can tune the shades. */
+/** The tag colours, in the order new tags take them. Keys, not colour values. */
 export const TAG_COLORS = ['blue', 'orange', 'teal', 'pink', 'green', 'violet', 'amber', 'sky'] as const;
 export type TagColor = (typeof TAG_COLORS)[number];
 
@@ -53,13 +53,13 @@ export type TagSpendingItem = Tag & {
 } & ComparedSpending;
 
 /**
- * `GET /tags/spending` (`PeriodSpendingQuery`): a month's or year's spending by tag, against the same earlier
+ * `GET /tags/spending` (`PeriodSpendingQuery`): a period's spending by tag, against the same earlier
  * periods as `GET /bank-transactions/period-spending`. A transaction with two tags counts toward each, so the tags
  * don't add up to the period's total.
  */
 export type TagSpending = {
 	baseCurrency: string | null;
-	interval: BreakdownInterval;
+	interval: PeriodInterval;
 	start: string;
 	end: string;
 	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */

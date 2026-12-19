@@ -17,9 +17,6 @@
   }
 }
 
-/* Row states are washes of the text colour drawn over the element's own fill, so one strength reads
-   on a card, the page, a dialog or a filled control. An image layer, because it sits on top of
-   background-color instead of replacing it. test/unit/theme-contrast.spec.ts reads these strengths. */
 @utility wash-hover {
   --wash: color-mix(in srgb, var(--color-foreground) var(--wash-hover-strength), transparent);
   background-image: linear-gradient(var(--wash), var(--wash));
@@ -37,22 +34,16 @@
   background-image: linear-gradient(var(--wash), var(--wash));
 }
 
-/* The neutral leading tile: the category tiles' recipe in grey, on an element that sets its own 1px border.
-   test/unit/theme-contrast.spec.ts reads the strengths. */
 @utility transaction-tile {
   border-color: color-mix(in oklab, var(--color-transaction-tile-foreground) 30%, transparent);
   background-color: color-mix(in oklab, var(--color-transaction-tile-foreground) 10%, transparent);
   color: var(--color-transaction-tile-foreground);
 }
 
-/* A tag's pill: the tag's colour, which the pill sets as --tag, washed into the card. Opaque, so its text reads the
-   same on a hovered or picked row and in a tooltip. test/unit/theme-contrast.spec.ts reads the strengths. */
 @utility tag-wash {
   background-color: color-mix(in oklab, var(--tag) var(--tag-wash-strength), var(--color-card));
 }
 
-/* Money and other figures: the product face with tabular (fixed-width) digits, so amounts line up
-   in columns and look the same on every device. Identifiers (IP addresses, codes) stay font-mono. */
 @utility numeric {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
@@ -62,7 +53,7 @@
   --font-sans: Inter Variable, Inter, ui-sans-serif, system-ui, sans-serif;
 
   --text-page-title: 1.375rem;
-  /* 26px, the nearest whole pixel to 1.2, as a length: a unitless ratio rounds below 26px in WebKit. */
+  /* WebKit: rounds a unitless line-height down to a whole pixel. */
   --text-page-title--line-height: 1.625rem;
   --text-page-title--letter-spacing: -0.02em;
   --text-page-title--font-weight: 700;
@@ -75,7 +66,6 @@
   --text-body: 0.875rem;
   --text-body--line-height: 1.5;
   --text-body-small: 0.8125rem;
-  /* 20px, the nearest whole pixel to 1.5, so second lines and rows stay on whole pixels. */
   --text-body-small--line-height: 1.25rem;
   --text-label: 0.75rem;
   --text-label--line-height: 1.333;
@@ -83,8 +73,6 @@
   --text-caption: 0.6875rem;
   --text-caption--line-height: 1;
 
-  /* Colour utilities: only the shadcn names and our additions in the same style (DESIGN.md, Colour).
-     Tailwind's own palette is cleared, so no class reaches a scale step or a stock colour. */
   --color-*: initial;
 
   --color-background: var(--background);
@@ -233,6 +221,7 @@
 
 @theme static {
   --breakpoint-wide: 1000px;
+  --breakpoint-roomy: 1211px;
 
   --font-text: 'Geist Variable', Arial, sans-serif;
   --font-display: 'Newsreader Variable', Georgia, serif;
@@ -261,6 +250,9 @@
   --color-handle: color-mix(in srgb, var(--color-ink-quiet) 32%, transparent);
   --color-inverse-hover: color-mix(in srgb, var(--color-paper) 12%, var(--color-ink));
   --color-thumb: #ffffff;
+  --color-glass: #fffdfdeb;
+  --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  --color-tab-current: color-mix(in srgb, var(--color-action) 12%, transparent);
 
   --text-total: clamp(2.5rem, 14.4vw, 3.8rem);
   --text-total--line-height: 1.04;
@@ -328,10 +320,10 @@
   --text-group--line-height: 1.4;
   --text-group--letter-spacing: -0.012em;
   --text-group--font-weight: 480;
-  --text-tab: 0.87rem;
-  --text-tab--line-height: 1.5;
-  --text-tab--letter-spacing: -0.02em;
-  --text-tab--font-weight: 550;
+  --text-segment: 0.87rem;
+  --text-segment--line-height: 1.5;
+  --text-segment--letter-spacing: -0.02em;
+  --text-segment--font-weight: 550;
   --text-notice: 0.87rem;
   --text-notice--line-height: 1.25;
   --text-notice--letter-spacing: -0.02em;
@@ -344,6 +336,24 @@
   --text-field-label--line-height: 1.5;
   --text-field-label--letter-spacing: -0.026em;
   --text-field-label--font-weight: 400;
+
+  --text-tab: 0.72rem;
+  --text-tab--line-height: 1.15;
+  --text-tab--letter-spacing: -0.015em;
+  --text-tab--font-weight: 530;
+  --text-nav: 0.91rem;
+  --text-nav--line-height: 1.5;
+  --text-nav--letter-spacing: -0.028em;
+  --text-nav--font-weight: 530;
+  --text-avatar: 0.94rem;
+  --text-avatar--line-height: 1.5;
+  --text-avatar--letter-spacing: -0.027em;
+  --text-avatar--font-weight: 630;
+  --text-count: 0.66rem;
+  --text-count--line-height: 1;
+  --text-count--font-weight: 640;
+
+  --font-weight-current: 640;
 
   --spacing-edge: clamp(16px, 5.13vw, 26px);
   --spacing-control: 44px;
@@ -389,12 +399,39 @@
   --spacing-thumb: 20px;
   --spacing-notice-glyph: 17px;
   --spacing-notice-lift: 87px;
+  --spacing-avatar: 44px;
+  --spacing-tab: 48px;
+  --spacing-tab-glyph: 24px;
+  --spacing-tab-extra: clamp(0px, 42px - 9vw, 6px);
+  --spacing-dock-inset: 4px;
+  --spacing-dock-gap: 12px;
+  --spacing-dock-side: 16px;
+  --spacing-dock-max: 440px;
+  --spacing-dock-band: calc(
+    2 * var(--spacing-dock-gap) + var(--spacing-tab) + 2 * var(--spacing-dock-inset) + 2 *
+      var(--spacing-hairline) + env(safe-area-inset-bottom)
+  );
+  --spacing-mast: 74px;
+  --spacing-mast-gap: 14px;
+  --spacing-wordmark: 35px;
+  --spacing-nav-start: clamp(14px, 3vw, 55px);
+  --spacing-nav-gap: clamp(16px, 2.1vw, 38px);
+  --spacing-nav-glyph: 17px;
+  --spacing-chrome: var(--spacing-dock-band);
+  --spacing-toast-bottom: var(--spacing-dock-band);
 
   --radius-input: 14px;
   --radius-action: 999px;
   --radius-round: 999px;
   --radius-row: 11px;
   --radius-focus: 8px;
+  --radius-dock: 48px;
+  --radius-tab: 40px;
+
+  --shadow-float: 0 12px 58px #0f234323;
+  --shadow-dock: 0 4px 22px #19001121, inset 0 1px 1px #fff3;
+  --blur-dock: 20px;
+  --saturate-dock: 135%;
   --radius-sheet: 28px;
   --radius-popover: 20px;
   --radius-field: 16px;
@@ -402,10 +439,9 @@
   --radius-choice: 9px;
   --radius-check: 6px;
   --radius-tabs: 16px;
-  --radius-tab: 13px;
+  --radius-segment: 13px;
   --radius-notice: 22px;
 
-  --shadow-float: 0 12px 58px #0f234323;
   --shadow-lift: 0 12px 54px #200f1a22, 0 2px 6px #200f1a0e;
   --shadow-tab: 0 1px 5px #2107121a;
   --shadow-notice: 0 4px 22px #0002;
@@ -420,6 +456,7 @@
   --animate-breathe: breathe 1.6s ease-in-out infinite;
 
   --icon-stroke: 1.85;
+  --icon-stroke-current: 2;
   --focus-width: 2.5px;
   --press-scale: 0.97;
   --press-opacity: 1;
@@ -502,6 +539,56 @@
   stroke-width: var(--icon-stroke);
 }
 
+@utility icon-stroke-current {
+  stroke-width: var(--icon-stroke-current);
+}
+
+@utility dock {
+  @media (width < 1000px) {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(var(--spacing-dock-gap) + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns:
+      calc(25% - var(--spacing-tab-extra)) calc(25% + 2 * var(--spacing-tab-extra))
+      calc(25% - var(--spacing-tab-extra)) 25%;
+    width: min(100% - 2 * var(--spacing-dock-side), var(--spacing-dock-max));
+    margin-inline: auto;
+    padding: var(--spacing-dock-inset);
+    border: var(--spacing-hairline) solid var(--color-glass-rule);
+    border-radius: var(--radius-dock);
+    background-color: var(--color-glass);
+    box-shadow: var(--shadow-dock);
+    backdrop-filter: blur(var(--blur-dock)) saturate(var(--saturate-dock));
+    isolation: isolate;
+  }
+  @media (width < 1000px) and ((prefers-reduced-transparency: reduce) or (prefers-contrast: more)) {
+    background-color: var(--color-paper);
+    backdrop-filter: none;
+  }
+  @media (width < 1000px) and (pointer: coarse) {
+    body:has(
+        :is(
+          input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset'],
+            [type='file'],
+            [type='color']
+          ),
+          textarea,
+          [contenteditable='true']
+        ):focus
+      )
+      & {
+      visibility: hidden;
+    }
+  }
+}
+
 @utility row-surface {
   position: relative;
   isolation: isolate;
@@ -580,7 +667,7 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
   }
 }
 
-/* Tailwind v4 borders default to currentcolor; every border here takes the hairline role instead. */
+/* Tailwind: v4 borders default to currentcolor. */
 @layer base {
   *,
   ::after,
@@ -591,21 +678,12 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
   }
 }
 
-/*
-  Colour, in three layers (DESIGN.md, Colour):
-  Scales: raw 12-step colours for both themes. Only the role layer reads them.
-  Roles, named by job: light values on :root, dark values under .dark.
-  shadcn names and our additions, which point at roles. Only these become Tailwind utilities.
-*/
+/* apps/web/DESIGN.md, "Colour": colour comes in three layers. */
 @layer base {
-  /* Scale step jobs follow Radix: 1–2 backgrounds, 3–5 component fills (rest, hover, pressed),
-     6–8 borders and focus, 9–10 solid fills, 11–12 text. Grey is an untinted neutral; it and Midnight
-     come from Radix's custom-scale method anchored on the agreed Wisp values; green, amber, red and blue
-     are Radix's published scales, with light step 11 of green, amber and blue darkened slightly so
-     status text clears 4.5:1 on the page, and green and amber on every row state. */
+  /* Radix: colour scale steps 1–2 are backgrounds, 3–5 component fills (rest, hover, pressed),
+     6–8 borders and focus, 9–10 solid fills, 11–12 text. */
   :root {
     --grey-1: #ffffff;
-    /* Light-only steps between Radix's, for its layers and the scrollbar thumb. */
     --grey-1a: #f8f8f9;
     --grey-2: #f5f5f6;
     --grey-2a: #f0f0f2;
@@ -623,7 +701,7 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --grey-12: #18181b;
 
     --black: #000000;
-    --grey-dark-0: #08080a; /* one step below 1: the dark theme's modal backdrop */
+    --grey-dark-0: #08080a;
     --grey-dark-1: #111113;
     --grey-dark-2: #151517;
     --grey-dark-3: #1a1a1d;
@@ -632,7 +710,7 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --grey-dark-6: #3a3a40;
     --grey-dark-7: #46464d;
     --grey-dark-8: #5e5e66;
-    --grey-dark-8-5: #65656d; /* between 8 and 9: the lightest grey at 3:1 on every dark surface */
+    --grey-dark-8-5: #65656d;
     --grey-dark-9: #77777f;
     --grey-dark-10: #7c7c85;
     --grey-dark-11: #a9a9b1;
@@ -771,9 +849,6 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --blue-dark-11: #70b8ff;
     --blue-dark-12: #c2e6ff;
 
-    /* Category colours: one fixed colour per category and theme, each icon at least 3:1 on its 10% tile on any
-       row state, which is as light as light's can go. Lightness varies only a little, so no colour looks heavier, yet enough to keep the quieter
-       ones apart; the categories often shown together differ in hue. Dark keeps each light hue. */
     --hue-housing: #a26e09;
     --hue-home-improvement: #557c9e;
     --hue-groceries: #038956;
@@ -820,8 +895,6 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --hue-dark-transfer-in: #aca7c6;
     --hue-dark-transfer-out: #bbaea5;
 
-    /* Tag colours: lighter and softer than the category colours in light and a step darker in dark, so a tag dot
-       never matches a category tile. Hues 45° apart at one lightness and chroma in OKLCH. */
     --hue-tag-blue: #7895e3;
     --hue-tag-orange: #d67e5a;
     --hue-tag-teal: #1db098;
@@ -855,13 +928,12 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --bgColor-default: var(--grey-2b);
     --bgColor-content: var(--grey-1a);
     --bgColor-surface: var(--grey-1);
-    /* Translucent, so a soft fill darkens whatever it sits on. */
     --bgColor-sunk: color-mix(in srgb, var(--grey-12) 3.5%, transparent);
     --bgColor-neutral-muted: var(--grey-2a);
     --bgColor-accent-emphasis: var(--midnight-9);
     --bgColor-accent-muted: var(--midnight-4);
     --bgColor-accent-muted-hover: var(--midnight-5);
-    /* Radix's step 9 is too light for white text at body size, so light emphasis fills use step 11. */
+    /* Radix: step 9 of the green and amber scales is too light for white text at body size. */
     --bgColor-success-muted: var(--green-3);
     --bgColor-success-emphasis: var(--green-11);
     --bgColor-warning-muted: var(--amber-3);
@@ -871,16 +943,13 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --bgColor-info-muted: var(--blue-3);
     --bgColor-info-emphasis: var(--blue-11);
     --bgColor-backdrop: var(--grey-dark-1);
-    /* Original-colour bank artwork sits on one light plate in either theme. */
     --bgColor-plate: var(--grey-1);
     --fgColor-onPlate: var(--grey-12);
     --borderColor-plate: var(--grey-6);
 
     --borderColor-default: var(--grey-5);
     --borderColor-muted: var(--grey-4);
-    /* Control boundaries (inputs, checkboxes, outlines) and chart outlines: 3:1 on every background. */
     --borderColor-emphasis: var(--grey-10);
-    /* A scrollbar thumb at rest: 3:1 on every background, darkening to the control colour while in use. */
     --borderColor-thumb: var(--grey-9a);
     --borderColor-accent: var(--midnight-9);
     --focus-outlineColor: var(--midnight-9);
@@ -888,7 +957,6 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --data-series-primary: var(--grey-10a);
     --data-series-secondary: var(--grey-7);
     --data-in: var(--green-chart);
-    /* OKLCH lightness of a brand's hue in a chart: the middle of the category colours'. */
     --data-brand-lightness: 0.56;
 
     --categoryColor-housing: var(--hue-housing);
@@ -926,8 +994,6 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --wash-hover-strength: 3%;
     --wash-selection-strength: 5%;
     --wash-selection-hover-strength: 7%;
-    /* Marks drawn on a tag colour, such as the chosen swatch's check: dark in both themes, as every tag colour is
-       mid-light. */
     --tagColor-onTag: var(--grey-12);
   }
 
@@ -960,9 +1026,7 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --bgColor-danger-emphasis: var(--red-dark-11);
     --bgColor-info-muted: var(--blue-dark-3);
     --bgColor-info-emphasis: var(--blue-dark-11);
-    /* The dark page is already near black, so its backdrop is one step deeper. */
     --bgColor-backdrop: var(--grey-dark-0);
-    /* A light plate, quieter than white against the dark page. */
     --bgColor-plate: var(--grey-3);
     --fgColor-onPlate: var(--grey-12);
     --borderColor-plate: var(--grey-6);
@@ -1010,7 +1074,6 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --tagColor-violet: var(--hue-dark-tag-violet);
     --tagColor-amber: var(--hue-dark-tag-amber);
     --tagColor-sky: var(--hue-dark-tag-sky);
-    /* The same share looks fainter on the dark card. */
     --tagColor-wash-strength: 24%;
     --wash-hover-strength: 4%;
     --wash-selection-strength: 7%;
@@ -1066,7 +1129,6 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --sidebar-border: var(--borderColor-default);
     --sidebar-ring: var(--focus-outlineColor);
 
-    /* Data is drawn in a neutral ink, with a quiet second series outlined at 3:1. */
     --chart-primary: var(--data-series-primary);
     --chart-secondary: var(--data-series-secondary);
     --chart-secondary-edge: var(--borderColor-emphasis);
@@ -1114,15 +1176,12 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     --radius: 0.375rem;
   }
 
-  /* Appearance's option swatches: each theme's own surface colour, and the Midnight of Wisp's app-icon tile.
-     They stay the same in either theme. */
   :root {
     --swatch-light: var(--grey-1);
     --swatch-dark: var(--grey-dark-3);
     --swatch-midnight: var(--midnight-9);
   }
 
-  /* System follows the device: half of each theme's swatch, split corner to corner. */
   .swatch-system {
     background: linear-gradient(
       135deg,
@@ -1132,7 +1191,7 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
   }
 }
 
-/* Shared overlay motion stays off the layout path. Vaul owns gesture transforms. */
+/* Vaul: sets the drawer's transform itself during a drag. */
 .overlay-motion {
   animation-duration: 180ms;
   animation-timing-function: var(--ease-out);
@@ -1161,7 +1220,7 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Specificity overrides Vaul's injected CSS; !important also covers drag-release inline styles. */
+  /* Vaul: injects CSS for drawers and sets inline styles on drag release. */
   .overlay-motion,
   [data-vaul-drawer].overlay-motion,
   [data-vaul-overlay].overlay-motion {
@@ -1174,9 +1233,10 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
   }
 }
 
-/* Tab icon parts are addressed in the order lucide 1.77 draws their paths, so an icon update that reorders them breaks
-   this motion: house = door, walls; receipt-text = bottom line, top line, middle line, paper; chart-column = axis,
-   right bar, tallest bar, left bar; landmark = column, roof, column, column, base, column. */
+/* Lucide: 1.77 draws these icons' paths in this order: house = door, walls; receipt-text = bottom line, top line,
+   middle line, paper; chart-column = axis, right bar, tallest bar, left bar; landmark = column, roof, column,
+   column, base, column.
+   apps/web/docs/frontend-conventions.md, "Interaction feedback and motion": the tab-icon motion picks paths by position. */
 [data-tab-icon] path {
   transform-box: fill-box;
 }
@@ -1208,7 +1268,6 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
     animation: tab-receipt-feed 240ms var(--ease-out);
   }
   [data-arrived] [data-tab-icon='transactions'] path:nth-child(-n + 3) {
-    /* Longer than each line, so one dash draws it whole. */
     stroke-dasharray: 10;
     animation: tab-line-print 160ms var(--ease-out) backwards;
   }
@@ -1309,39 +1368,32 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
   html {
     @apply bg-background;
   }
-  @media (width < --theme(--breakpoint-md)) {
-    html:has([data-sidebar='inset']) {
-      --color-background: var(--color-content);
-    }
+  html:has([data-app-shell]),
+  [data-app-shell] {
+    --color-background: var(--color-paper);
   }
-  /* Native scrollbars that remain look like ScrollArea's: a thin thumb in the control colour. The colour inherits, so
-     every native scroller matches. Standard properties only: ::-webkit-scrollbar would make macOS Safari's overlay bar
-     permanent. */
+  /* Safari: on macOS, ::-webkit-scrollbar makes the overlay scrollbar permanent. */
   @media (width >= --theme(--breakpoint-md)) {
     html {
       scrollbar-color: var(--color-scrollbar-thumb) transparent;
     }
   }
-  /* A pinned page header covers the top 3rem of what scrolls into view under it. */
   @media (width >= --theme(--breakpoint-lg)) and (height > 30rem) {
     [data-page-scroller]:has([data-pinned-header]) {
       scroll-padding-top: 3rem;
     }
   }
-  /* Home's title with the month's figures and line pinned under it. */
   @media (width >= --theme(--breakpoint-lg)) and (height >= 40rem) {
     [data-page-scroller]:has([data-pinned-band]) {
       scroll-padding-top: 13rem;
     }
   }
-  /* A list's 2rem day labels pin at the top, and Accounts' 2.75rem bank headings. */
   [data-page-scroller]:has([data-pinned-list]) {
     scroll-padding-top: 2rem;
   }
   [data-page-scroller]:has([data-pinned-list='bank']) {
     scroll-padding-top: 2.75rem;
   }
-  /* From lg they pin under the 3rem title row. */
   @media (width >= --theme(--breakpoint-lg)) {
     [data-page-scroller]:has([data-pinned-list]) {
       scroll-padding-top: 5rem;
@@ -1358,8 +1410,7 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
   }
 }
 
-/* A side sheet runs along the right edge, so toasts move to the left edge while one is open, clear of its footer.
-   Unlayered, like Sonner's injected position, which this outranks by specificity. */
+/* Sonner: injects its position styles unlayered. */
 body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-position='right'] {
   right: auto;
   left: var(--offset-left);
@@ -1369,6 +1420,9 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
   @media (width < 366px) {
     :root {
       --text-total: 2.55rem;
+      --text-tab: 0.679rem;
+      --spacing-dock-side: 11px;
+      --spacing-dock-gap: 8px;
     }
   }
   @media (width < 370px) {
@@ -1433,12 +1487,19 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --radius-field: 12px;
       --radius-option: 7px;
       --radius-tabs: 9px;
-      --radius-tab: 9px;
+      --radius-segment: 9px;
       --radius-notice: 15px;
       --radius-input: 8px;
       --radius-action: 8px;
       --radius-round: 8px;
       --radius-focus: 6px;
+
+      --text-avatar: 0.85rem;
+      --text-avatar--letter-spacing: -0.019em;
+      --spacing-avatar: 34px;
+      --spacing-chrome: calc(var(--spacing-mast) + var(--spacing-hairline));
+      --spacing-toast-bottom: 24px;
+      --icon-stroke-current: 2.2;
 
       --focus-width: 2px;
       --press-scale: 1;
@@ -1456,6 +1517,12 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
   @media (width >= 1000px) and (width < 1211px) {
     :root {
       --spacing-edge: 27px;
+      --spacing-mast-gap: 8px;
+    }
+  }
+  @media (height <= 800px) {
+    :root {
+      --spacing-mast: 61px;
     }
   }
   .dark {
@@ -1476,6 +1543,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
     --color-action-inverse: #98335a;
     --color-shade: #07070955;
     --color-thumb: #ffffff;
+    --color-glass: #252224e8;
     --shadow-float: 0 15px 70px #0005;
   }
   @media (width >= 1000px) {

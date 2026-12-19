@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# docker compose for this checkout's web E2E stack. Compose is the only reader of .env.development.local, so
-# this script and playwright.config.ts see the project and ports exactly as Compose resolves them. Compose also
-# takes a project name from COMPOSE_PROJECT_NAME (shell or env file) and settings from an implicit .env; either
-# could aim `down -v` at another checkout's stack, so the shell variable is dropped, an implicit .env is never
-# read, and a project other than the file's WISP_E2E_PROJECT is refused.
+# Compose: takes a project name from COMPOSE_PROJECT_NAME (shell or env file) and settings from an implicit .env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 file=.env.development.local

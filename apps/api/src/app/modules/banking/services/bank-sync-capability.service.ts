@@ -9,7 +9,6 @@ import {BankingAuthorizationStateService} from './banking-authorization-state.se
 import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES, BANK_SYNC_STATUSES} from './banking-sync.constants';
 import {PendingProviderDeleteService} from './pending-provider-delete.service';
 
-/** Grants or takes away an account's bank-sync capability (`Account.bankSyncEnabled`). */
 @Injectable()
 export class BankSyncCapabilityService {
 	private readonly logger = new Logger(BankSyncCapabilityService.name);
@@ -21,13 +20,8 @@ export class BankSyncCapabilityService {
 		private readonly aiLimits: AiLimitsService,
 	) {}
 
-	/**
-	 * Off closes every bank consent the account holds and ends its connections' sync, keeping every connection,
-	 * account, transaction and run: the bank accounts stay as the owner left them, without live sync.
-	 */
 	async setBankSync(accountId: Account['id'], enabled: boolean): Promise<void> {
 		const pendingIdByReference = await this.dataSource.transaction(async (manager) => {
-			// The lock order of banking-invariants.md: the owner's account row before its connections.
 			const account = await manager
 				.getRepository(Account)
 				.findOne({where: {id: accountId}, lock: {mode: 'pessimistic_write'}});
@@ -47,7 +41,6 @@ export class BankSyncCapabilityService {
 				},
 				lock: {mode: 'pessimistic_write'},
 			});
-			// A sync still running loses its fenced write on the changed sync status and rolls back.
 			await connections.update(
 				{
 					accountId,
@@ -65,7 +58,6 @@ export class BankSyncCapabilityService {
 				{accountId, provider: BANK_CONNECTION_PROVIDERS.ENABLE_BANKING, providerSessionId: Not(IsNull())},
 				{providerSessionId: null},
 			);
-			// Kept before the provider is asked, so a session is never dropped unrecorded; confirmed ones go below.
 			return this.pendingProviderDeletes.record(
 				manager,
 				BANK_CONNECTION_PROVIDERS.ENABLE_BANKING,
@@ -75,7 +67,6 @@ export class BankSyncCapabilityService {
 		});
 		if (enabled) return;
 
-		// Provider calls stay outside the transaction; revocation is best-effort and logs its own failures.
 		await this.pendingProviderDeletes.closeRecorded(pendingIdByReference);
 		try {
 			await this.authorizationStateService.removeForAccount(accountId);

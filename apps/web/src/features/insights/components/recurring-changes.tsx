@@ -16,7 +16,6 @@ import {formatDay} from '../utils/spending-period';
 import {SPENDING_LINK} from '../utils/spending-row-classes';
 import {PeriodList} from './period-list';
 
-/** The bills whose price changed in the month, and the ones first paid in it. */
 export function RecurringChanges({month, today}: {month: string; today: string}) {
   const {changes, isError, error, refetch} = useRecurringChanges(month, today);
   return (
@@ -26,7 +25,7 @@ export function RecurringChanges({month, today}: {month: string; today: string})
       failure={isError ? {error, retry: refetch} : undefined}
       rows={changes?.map((change) => (
         <li key={`${change.kind}-${change.series.key}`}>
-          <Link to='/recurring' search={{series: change.series.key}} className={SPENDING_LINK}>
+          <Link to='/upcoming' search={{series: change.series.key}} className={SPENDING_LINK}>
             <NoteLine tile={<SeriesTile series={change.series} />} {...noteOf(change)} />
           </Link>
         </li>
@@ -35,7 +34,6 @@ export function RecurringChanges({month, today}: {month: string; today: string})
   );
 }
 
-/** At the month's own price, which a later change leaves as it was. */
 function noteOf(change: RecurringChange) {
   const {series, amount} = change;
   if (change.kind === 'NEW_SERIES')

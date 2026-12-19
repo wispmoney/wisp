@@ -1,4 +1,4 @@
-// Intl names a country only by its alpha-2 code. ROM is Romania's alpha-3 code before 2002, which banks still print.
+// Intl: names a country only by its alpha-2 code. Banks still print ROM, Romania's alpha-3 code before 2002.
 const ALPHA_3_TO_ALPHA_2 = new Map(
 	(
 		'ABWAW AFGAF AGOAO AIAAI ALAAX ALBAL ANDAD AREAE ARGAR ARMAM ASMAS ATAAQ ATFTF ATGAG AUSAU AUTAT AZEAZ BDIBI ' +

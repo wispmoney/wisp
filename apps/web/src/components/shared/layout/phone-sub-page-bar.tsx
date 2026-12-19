@@ -8,8 +8,7 @@ import {useHasPhoneFrame} from '@/hooks/use-has-phone-frame';
 import {TopSlotContext} from './phone-frame-slots';
 
 type PhoneSubPageBarProps = {
-  /** The parent page, named for assistive technology ("Back to Insights"). */
-  back: {label: string; to: '/insights' | '/accounts'} & Pick<LinkProps, 'search'>;
+  back: {label: string; to: '/trends' | '/accounts'} & Pick<LinkProps, 'search'>;
   title?: string;
 };
 
@@ -21,7 +20,6 @@ export function PhoneSubPageBar({back, title}: PhoneSubPageBarProps) {
   const framed = useHasPhoneFrame();
   if (!slot || !framed) return null;
   return createPortal(
-    // Equal side columns keep the title centred on the screen; when it is too long they shrink to what they hold.
     <div
       data-sub-page-bar=''
       className='grid min-w-0 flex-1 grid-cols-[1fr_minmax(0,max-content)_1fr] items-center'
@@ -29,7 +27,6 @@ export function PhoneSubPageBar({back, title}: PhoneSubPageBarProps) {
       <Link
         to={back.to}
         search={back.search}
-        // The page it leads back to is not the one open, even though it contains it.
         activeOptions={{exact: true}}
         aria-label={`Back to ${back.label}`}
         data-testid='sub-page-back'

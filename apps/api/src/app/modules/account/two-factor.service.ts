@@ -25,7 +25,6 @@ import {SecurityEmailService} from './security-email.service';
 const ISSUER = 'Wisp';
 const SETUP_EXPIRATION_SECONDS = 15 * 60;
 const BACKUP_CODE_COUNT = 10;
-/** Lower-case letters and digits without the look-alikes 0, 1, l and o. */
 const BACKUP_CODE_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 const BACKUP_CODE_LENGTH = 10;
 const APP_CODE = /^\d{6}$/;
@@ -33,10 +32,6 @@ const APP_CODE = /^\d{6}$/;
 const twoFactorError = (code: TwoFactorErrorCode, message: string, status: 400 | 401) =>
 	codedException(status, code, message);
 
-/**
- * Authenticator-app (TOTP) two-factor authentication, its backup codes, and the re-ask before risky actions. The secret is stored
- * encrypted with `TWO_FACTOR_ENCRYPTION_KEY_B64`, so a database copy alone can't make codes.
- */
 @Injectable()
 export class TwoFactorService {
 	private readonly logger = new Logger(TwoFactorService.name);
@@ -58,7 +53,6 @@ export class TwoFactorService {
 		return Boolean(account.twoFactorSecret);
 	}
 
-	/** A new secret for the app, after the password. It replaces any earlier setup that wasn't finished. */
 	async startSetup(account: Account, password: string): Promise<TwoFactorSetup> {
 		if (this.isEnabled(account)) throw new ConflictException(TWO_FACTOR_ALREADY_ON);
 		await this.confirmIdentity(account, password, undefined);
@@ -104,16 +98,11 @@ export class TwoFactorService {
 		if (result.affected === 1) await this.securityEmailService.twoFactorTurnedOff(account);
 	}
 
-	/**
-	 * The re-ask before a risky action: the password, then the second step when it's on. A wrong password is
-	 * `INVALID_PASSWORD`; a missing or wrong code a coded 401.
-	 */
 	async confirmIdentity(account: Account, password: string, code: string | undefined): Promise<void> {
 		await this.accountService.verifyPassword(account.password, password);
 		await this.checkCode(account, code);
 	}
 
-	/** Passes when two-factor authentication is off, or `code` is an unused app code or backup code, which it uses up. */
 	async checkCode(account: Account, code: string | undefined): Promise<void> {
 		if (!this.isEnabled(account)) return;
 		const submitted = code?.trim() ?? '';
@@ -129,7 +118,6 @@ export class TwoFactorService {
 		try {
 			secret = this.decrypt(account.twoFactorSecret!);
 		} catch {
-			// A database restored on a server with another key (staging's copy of production): backup codes still work.
 			this.logger.error(
 				`Account ${account.id}: its two-factor secret doesn't decrypt with this key; app codes are refused.`,
 			);
@@ -137,7 +125,7 @@ export class TwoFactorService {
 		}
 		const step = this.matchingStep(secret, account.email, code);
 		if (step === null) return false;
-		// The step only moves forward, so two requests racing with one code can't both pass.
+		// apps/api/docs/auth-and-sessions.md, "Two-factor authentication and the re-ask": a code works once.
 		const result = await this.accountRepository
 			.createQueryBuilder()
 			.update(Account)
@@ -161,7 +149,6 @@ export class TwoFactorService {
 		return result.affected === 1;
 	}
 
-	/** The time step `code` belongs to, allowing one step of clock drift either way, or null. */
 	private matchingStep(secret: string, email: string, code: string): number | null {
 		const totp = this.totp(secret, email);
 		const delta = totp.validate({token: code, window: 1});
@@ -189,7 +176,6 @@ function newBackupCode(): string {
 	return `${characters.slice(0, 5)}-${characters.slice(5)}`;
 }
 
-/** Backup codes match without case, spaces or the dash, as people copy them from a note. */
 function normalizeBackupCode(code: string): string {
 	return code.toLowerCase().replace(/[\s-]/g, '');
 }

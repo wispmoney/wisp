@@ -13,19 +13,15 @@ import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {hasLeftPage} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
+import {writeStorage} from '@/utils/storage';
 
 const CACHE_KEY = 'wisp-offline-cache';
 export const OFFLINE_MAX_AGE = 24 * 60 * 60 * 1000;
-/** Room, in JSON characters, for loaded data that is neither kept nor on screen. */
+// apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
-/**
- * Data saved for offline use, by query key root. `kept` data is always saved. `recent` data shares
- * one budget, newest first, unless it is on screen. Data not listed here is never saved.
- */
 const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
   [CURRENT_ACCOUNT_KEY[0], 'kept'],
   [bankQueryKeys.connections[0], 'kept'],
-  // Home shows saved figures only once it knows whether they may be added up.
   [bankQueryKeys.reportingCurrency[0], 'kept'],
   [bankQueryKeys.connectedBankLogos[0], 'kept'],
   ['bank-logo', 'recent'],
@@ -59,11 +55,7 @@ function clearOfflineCache() {
   if (hasLeftPage()) return;
   if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
   saveFailed = false;
-  try {
-    localStorage.removeItem(CACHE_KEY);
-  } catch {
-    /* Storage may be disabled. */
-  }
+  writeStorage('local', CACHE_KEY, null);
 }
 
 export function hasSavedAccount() {
@@ -92,8 +84,6 @@ export function createOfflinePersistence(
 
   let hasShownRecent = false;
   const withinBudget = (queries: SavedQuery[]) => {
-    // While the app starts, the view shown before a reload is not on screen yet, so the saved data
-    // is kept as it was until a view is.
     hasShownRecent ||= queries.some(
       (query) => savedQueryRoots.get(query.queryKey[0]) === 'recent' && isShown(query),
     );
@@ -104,15 +94,12 @@ export function createOfflinePersistence(
     let room = RECENT_DATA_BUDGET;
     const dropped = new Set<SavedQuery>();
     for (const query of recent) {
-      // Once the budget is used up, everything older is dropped too, even if it is small.
       if (room >= 0) room -= savedSize(query);
       if (room < 0) dropped.add(query);
     }
     return queries.filter((query) => !dropped.has(query));
   };
 
-  // The browser refused the save, for example because storage is full: drop the oldest data that
-  // does not have to be kept. If only kept data is left, the previous save stays and the user is told.
   const retry: PersistRetryer = ({persistedClient}) => {
     const queries = withinBudget(persistedClient.clientState.queries);
     const oldest = queries
@@ -138,17 +125,13 @@ export function createOfflinePersistence(
   };
 
   window.addEventListener('storage', (event) => {
-    // Another tab logged out or lost its session.
     if (event.key !== CACHE_KEY || event.newValue !== null) return;
     if (queryClient.getQueryData(CURRENT_ACCOUNT_KEY)) signOut();
-    // A signed-out tab stays where it is, but a session check started before the logout must not
-    // sign it in: ask again.
     else if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
         .cancelQueries({queryKey: CURRENT_ACCOUNT_KEY})
         .then(() => queryClient.refetchQueries({queryKey: CURRENT_ACCOUNT_KEY}));
   });
-  // An open tab must not keep showing saved data past the limit, even with no new requests.
   window.setInterval(() => {
     const account = queryClient.getQueryState(CURRENT_ACCOUNT_KEY);
     if (account?.data && Date.now() - account.dataUpdatedAt >= OFFLINE_MAX_AGE) {
@@ -157,8 +140,7 @@ export function createOfflinePersistence(
       else dropSavedData(queryClient);
     }
   }, 60_000);
-  // The persister always serializes a client and then stores that string, so the account it holds
-  // is remembered here instead of parsing the whole saved cache back in setItem.
+  // TanStack Query: the persister serializes the client, then stores that string.
   let serializedAccountId: string | undefined;
   const persister = createAsyncStoragePersister({
     key: CACHE_KEY,
@@ -185,8 +167,6 @@ export function createOfflinePersistence(
       },
       removeItem: clearOfflineCache,
       setItem: (key, value) => {
-        // A throttled save from the previous login must not resurrect private data after logout.
-        // Skip it without removing storage: another tab may still be signed in and own that data.
         const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
         if (hasLeftPage() || !account || account.id !== serializedAccountId) return;
         localStorage.setItem(key, value);
@@ -195,7 +175,6 @@ export function createOfflinePersistence(
       },
     },
     serialize: (client) => {
-      // Keep the last successful data, not the subsequent reconnect error.
       const queries = withinBudget(
         client.clientState.queries.map((query) => ({
           ...query,
@@ -209,14 +188,11 @@ export function createOfflinePersistence(
   return {
     persister,
     maxAge: OFFLINE_MAX_AGE,
-    // Raised whenever saved responses lack a field the app reads without a fallback, so data an older build saved is
-    // dropped instead of shown.
     buster: 'wisp-offline-v9',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
       shouldDehydrateQuery: (query) =>
         savedQueryRoots.has(query.queryKey[0]) &&
-        // Read ahead of being opened, so not yet one of the views the owner would look for offline.
         !(query.meta?.background && savedQueryRoots.get(query.queryKey[0]) === 'recent') &&
         query.state.data != null &&
         Date.now() - query.state.dataUpdatedAt < OFFLINE_MAX_AGE,

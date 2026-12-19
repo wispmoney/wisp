@@ -6,10 +6,6 @@ import {droppedFiles, folderNotRead} from '../utils/dropped-files';
 import {IMPORT_TILE} from '../utils/import-tile';
 import {dragHasFiles, useCanDropFiles} from './drop-files';
 
-/**
- * Files dragged anywhere over the page: while `enabled` (a fine pointer, the import dialog closed) an overlay
- * covers the page column and a drop imports them. A drop that misses never opens the file in the tab instead.
- */
 export function PageFileDrop({
   enabled,
   onFiles,
@@ -27,7 +23,6 @@ export function PageFileDrop({
   }, [onFiles]);
 
   useEffect(() => {
-    // Set when this effect ends (the page goes away or drops stop being taken): a folder still being read is dropped.
     let stale = false;
     let latestDrop = 0;
     const reset = () => {
@@ -45,7 +40,6 @@ export function PageFileDrop({
       if (depth.current === 0) setDragging(false);
     };
     const onOver = (event: DragEvent) => {
-      // A drop area that already took the drag (the import dialog's) keeps its answer.
       if (!dragHasFiles(event) || event.defaultPrevented) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = active ? 'copy' : 'none';
@@ -57,7 +51,6 @@ export function PageFileDrop({
       reset();
       if (taken) return;
       if (!active) return;
-      // The newest drop wins: an earlier folder still being read is dropped.
       const drop = ++latestDrop;
       droppedFiles(event.dataTransfer).then(
         (files) => {

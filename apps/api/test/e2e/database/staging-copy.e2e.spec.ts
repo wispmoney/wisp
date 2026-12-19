@@ -8,9 +8,7 @@ import {installSchemaExtras} from '@core/database/synchronized-schema-extras';
 import {getApp} from '../../setup/e2e.setup';
 
 const COPY_DATABASE = 'wisp_staging_copy';
-// The filter the production server's staging-copy job runs on a restored backup.
 const FILTER_SQL = readFileSync(join(__dirname, '../../../wisp-staging-copy.sql'), 'utf8');
-// Reference data no account owns; the copy keeps it whole.
 const GLOBAL_TABLES = [
 	'bank_transaction_fx_rates',
 	'migrations',
@@ -19,13 +17,9 @@ const GLOBAL_TABLES = [
 	'typeorm_metadata',
 ];
 const LOGOS = 'merchant_logos';
-// Deleted accounts' anonymous counts, which no account owns; the copy keeps none.
 const TALLIES = 'account_tallies';
-// Real-user speed samples, which link to no account; the copy keeps none.
 const WEB_VITALS = 'web_vital_samples';
-// Monthly merchant-search counts across all accounts; the copy keeps none.
 const SEARCH_MONTHS = 'brave_search_months';
-// Provider references still to delete, which staging must never send; the copy keeps none.
 const PENDING_DELETES = 'pending_provider_deletes';
 
 type Snapshot = Map<string, string[]>;
@@ -148,7 +142,6 @@ async function runFilter(dataSource: DataSource, ownerId: string): Promise<void>
 	}
 }
 
-/** Every table's primary keys, sorted, so rows compare across the filter even when other columns change. */
 async function snapshot(dataSource: DataSource): Promise<Snapshot> {
 	const tables = (await dataSource.query(
 		`SELECT "tablename" FROM pg_tables WHERE "schemaname" = 'public' ORDER BY "tablename"`,
@@ -176,7 +169,6 @@ async function snapshot(dataSource: DataSource): Promise<Snapshot> {
 	return rows;
 }
 
-/** One account with a row in every table an account owns; `label` keeps its unique values apart. */
 async function seedAccount(dataSource: DataSource, label: string): Promise<string> {
 	const one = async (sql: string, params: unknown[]): Promise<string> =>
 		((await dataSource.query(sql, params)) as Array<{id: string}>)[0].id;
@@ -293,6 +285,14 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		undoId,
 		transactionId,
 	]);
+	const joinUndoId = await one(
+		`INSERT INTO "bank_account_join_undos" ("accountId", "importedBankAccountId", "syncedBankAccountId") VALUES ($1, $2, $3) RETURNING "id"`,
+		[accountId, importedBankAccountId, bankAccountId],
+	);
+	await dataSource.query(
+		`INSERT INTO "bank_account_join_undo_rows" ("undoId", "transactionId", "before", "tagIds") VALUES ($1, $2, '{}', '{}')`,
+		[joinUndoId, transactionId],
+	);
 	await dataSource.query(
 		`INSERT INTO "data_exports" ("accountId", "status", "content", "expiresAt") VALUES ($1, 'ready', '\\x00', now())`,
 		[accountId],

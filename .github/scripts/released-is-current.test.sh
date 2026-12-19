@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Offline tests for released-is-current.sh: each case runs a copy of the script in a temporary git
-# repository with a stub `released-revision.sh` beside it. Nothing reaches a registry.
-#
-#   .github/scripts/released-is-current.test.sh
 set -Eeuo pipefail
 
 SCRIPTS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
@@ -13,7 +9,6 @@ failures=0
 SB=''
 declare -A C=()
 
-# Usage: commit <name> <file>: a commit on the current branch that changes that file.
 commit() {
     mkdir -p "$SB/repo/$(dirname -- "$2")"
     echo "$1" >>"$SB/repo/$2"
@@ -22,8 +17,6 @@ commit() {
     C[$1]=$(git -C "$SB/repo" rev-parse HEAD)
 }
 
-# History on main: a1 (API) - w1 (web) - a2 (API) - w2 (web), and s1 (API) on a branch off a1 that
-# never merged.
 new_sandbox() {
     SB=$(mktemp -d "$ROOT/case.XXXXXX")
     mkdir -p "$SB/repo/.github/scripts" "$SB/fake"
@@ -38,7 +31,6 @@ new_sandbox() {
     commit a2 apps/api/src/main.ts
     commit w2 apps/web/src/main.ts
     cp -- "$SCRIPTS_DIR/released-is-current.sh" "$SB/repo/.github/scripts/released-is-current.sh"
-    # The registry: $FAKE/<app>_<tag> holds the commit the tag's image was built from.
     cat >"$SB/repo/.github/scripts/released-revision.sh" <<'EOF'
 #!/usr/bin/env bash
 file=$FAKE/${1#*/}_$2
@@ -48,11 +40,8 @@ EOF
     chmod +x "$SB/repo/.github/scripts/"*
 }
 
-# Usage: tag <app> <tag> <commit name>: the tag's image was built from that commit.
 tag() { echo "${C[$3]}" >"$SB/fake/$1_$2"; }
 
-# Runs released-is-current.sh for example/api:main against <commit name> and the API's paths;
-# sets $status, output in $SB/out.
 check() {
     status=0
     (cd "$SB/repo" && env -i PATH="/usr/local/bin:/usr/bin:/bin" FAKE="$SB/fake" \

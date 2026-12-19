@@ -1,14 +1,3 @@
--- Cuts a restored production database down to one account: the owner-only copy staging restores.
---
---   SELECT set_config('staging_copy.owner_account_id', '<account uuid>', false);  -- then run this file
---
--- Every table needs a rule, and a table without one fails the run before anything changes:
---   owned   a row belongs to one account; `keep` is true for the owner's rows
---   shared  no account owns the row; `keep` is true for rows the owner's rows use
---   global  reference data no account owns, kept whole
--- After deleting every row whose `keep` is not true, the run checks that exactly the owner's account remains and that
--- no owned or shared row fails its rule. Any failure raises, and the whole run rolls back. In `keep`, `t` is the row
--- and `$1` the owner's account id. Rules run in order, so a rule may rely on tables cut before it.
 DO $staging_copy$
 DECLARE
     owner_id uuid := nullif(current_setting('staging_copy.owner_account_id', true), '')::uuid;
@@ -39,9 +28,8 @@ BEGIN
         ('bank_import_layout_misses', 'owned', 't."accountId" = $1'),
         ('bank_requests', 'owned', 't."accountId" = $1'),
         ('data_exports', 'owned', 't."accountId" = $1'),
-        -- Usage a deleted account left has no account, so the copy keeps none of it.
         ('ai_usage_records', 'owned', 't."accountId" = $1'),
-        -- The owner's own control changes; a not-counted change for another account keeps no link to it.
+        -- docs/staging-feed.md, "The filter": operator changes keep no other account's link.
         ('operator_changes', 'owned', 't."operatorId" = $1 AND (t."accountId" IS NULL OR t."accountId" = $1)'),
         ('merchants', 'owned', 't."accountId" = $1'),
         ('bank_connections', 'owned', 't."accountId" = $1'),
@@ -74,16 +62,15 @@ BEGIN
                 AND EXISTS (SELECT 1 FROM bank_transactions x JOIN bank_accounts a ON a."id" = x."bankAccountId"
                     JOIN bank_connections c ON c."id" = a."bankConnectionId"
                     WHERE x."id" = t."transactionId" AND c."accountId" = $1)'),
-        -- Written by triggers on bank_transactions, so it is cut after them.
+        ('bank_account_join_undos', 'owned', 't."accountId" = $1'),
+        ('bank_account_join_undo_rows', 'owned',
+            'EXISTS (SELECT 1 FROM bank_account_join_undos u WHERE u."id" = t."undoId" AND u."accountId" = $1)'),
+        -- docs/staging-feed.md, "The filter": rules run in list order, and four shared tables keep no rows.
         ('bank_history_changes', 'owned', 't."accountId" = $1'),
         ('merchant_logos', 'shared', 'EXISTS (SELECT 1 FROM merchants m WHERE m."logoId" = t."id")'),
-        -- Deleted accounts' anonymous counts: none belong to the owner, so none are kept.
         ('account_tallies', 'shared', 'false'),
-        -- Real-user speed samples link to no account, so none can be told to be the owner's; none are kept.
         ('web_vital_samples', 'shared', 'false'),
-        -- Monthly merchant-search counts across all accounts; staging counts its own, so none are kept.
         ('brave_search_months', 'shared', 'false'),
-        -- Production's provider references still to delete; staging must never send them, so none are kept.
         ('pending_provider_deletes', 'shared', 'false'),
         ('bank_transaction_fx_rates', 'global', NULL),
         ('operator_settings', 'global', NULL),
@@ -109,7 +96,6 @@ BEGIN
         RAISE EXCEPTION 'owner account % not found', owner_id;
     END IF;
 
-    -- A rule may name a table the restored schema does not have yet (the backup can predate the running API's migrations).
     FOR rule IN
         SELECT r.* FROM staging_copy_rules r
         WHERE r.kind <> 'global' AND to_regclass(format('public.%I', r.table_name)) IS NOT NULL

@@ -35,7 +35,6 @@ function dayRange(from: string | null, through: string | null) {
   return from === through ? shortDate(through) : `${shortDate(from)} to ${shortDate(through)}`;
 }
 
-/** "You may already import 2 of these accounts" under a bank's heading, until the owner answers. */
 export function JoinReviewLine({count, onReview}: {count: number; onReview: () => void}) {
   return (
     <BankLine
@@ -50,10 +49,6 @@ export function JoinReviewLine({count, onReview}: {count: number; onReview: () =
   );
 }
 
-/**
- * Asks once which imported accounts to join into the bank's synced ones, one choice per imported account: a pair with
- * the same IBAN comes chosen, others not. Not now answers nothing; Join joins the chosen pairs and keeps the rest apart.
- */
 export function JoinDialog({
   open,
   onOpenChange,
@@ -69,7 +64,6 @@ export function JoinDialog({
 }) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      {/* Only the list scrolls: the question stays above it and the answer below, however many pairs there are. */}
       <ResponsiveDialogContent
         dismiss='cancel'
         ownScroll
@@ -95,7 +89,7 @@ const ROW = 'flex min-h-11 cursor-pointer gap-3 px-3 py-3 hover:wash-hover';
 
 function PairsScroll({children}: {children: ReactNode}) {
   const isMobile = useIsMobile();
-  // vaul tells a scroll from a swipe to close only on a native scroller.
+  // Vaul: tells a scroll from a swipe to close only on a native scroller.
   if (isMobile)
     return (
       <div
@@ -135,7 +129,6 @@ function JoinStep({
     else all.push({importedAccountId: candidate.importedAccountId, candidates: [candidate]});
     return all;
   }, []);
-  // The synced account each imported account joins; none keeps it apart. The API joins an imported account once.
   const [chosen, setChosen] = useState<Record<string, string | null>>(() =>
     Object.fromEntries(
       entries.map(({importedAccountId, candidates}) => [
@@ -325,10 +318,6 @@ function JoinStep({
   );
 }
 
-/**
- * A bank often names every account for its holder, so the synced side goes by its type and last digits, as
- * "Current account ••4300"; by its name only when the bank gives no type.
- */
 function syncedName(account: BankAccount) {
   const type = formatAccountType(account.cashAccountType);
   if (!type) return accountName(account);
@@ -348,7 +337,6 @@ function AccountSide({tile, name, detail}: {tile: ReactNode; name: string; detai
   );
 }
 
-/** Centred under the 36px tile above it. */
 function JoinArrow() {
   return <ArrowDown aria-hidden='true' className='ml-2.5 size-4 text-muted-foreground' />;
 }

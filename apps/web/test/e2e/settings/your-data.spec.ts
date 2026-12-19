@@ -13,7 +13,6 @@ const PAYMENTS = [
   {name: 'Example Bakery', amount: '8.10', day: '2026-10-08'},
 ];
 
-/** A one-statement camt.053 file with the payments above. */
 function statement() {
   const entries = PAYMENTS.map(
     ({name, amount, day}, index) =>
@@ -107,7 +106,7 @@ test.describe('Your data', () => {
     await page.getByRole('button', {name: 'Download'}).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^wisp-data-\d{4}-\d{2}-\d{2}\.zip$/);
-    // A zip archive starts with a local file header.
+    // ZIP: an archive starts with a local file header.
     expect((await readFile(await file.path())).subarray(0, 4).toString('hex')).toBe('504b0304');
   });
 
@@ -134,7 +133,6 @@ test.describe('Your data', () => {
     await expect(filterChip(page, 'Waiting')).toBeVisible();
     await page.goBack();
 
-    // The whole row is the switch's label, away from its link.
     await row.getByText('Categorize with AI', {exact: true}).click();
     await expect(aiSwitch).not.toBeChecked();
     await expect(aiSwitch).toHaveAccessibleDescription(

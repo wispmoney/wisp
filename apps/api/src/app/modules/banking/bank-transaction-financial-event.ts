@@ -33,7 +33,7 @@ export type CurrencyExchangeMarkerInput = {
 	description: string | null | undefined;
 	bankTransactionCode: string | null | undefined;
 	bankTransactionSubCode: string | null | undefined;
-	/** The bank's own label for its transaction code, which some banks send instead of a code. */
+	// Enable Banking: some banks send their transaction code's label here instead of a code.
 	bankTransactionDescription: string | null | undefined;
 };
 
@@ -46,7 +46,7 @@ export type CurrencyExchangeMarker = {
 const EXCHANGE_TO_PHRASE = /^Exchanged? to ([A-Z]{3})$/i;
 const EXCHANGE_WORD = /^exchange$/i;
 
-/** ISO 20022 domain and family of a foreign exchange spot: two currencies exchanged for cash delivery. */
+// ISO 20022: domain and family of a foreign exchange spot, two currencies exchanged for cash delivery.
 const FOREIGN_EXCHANGE_DOMAIN = 'FORX';
 const FOREIGN_EXCHANGE_SPOT_FAMILY = 'SPOT';
 
@@ -55,7 +55,7 @@ export function parseCurrencyExchangeTarget(description: string | null | undefin
 	return normalized ? (EXCHANGE_TO_PHRASE.exec(normalized)?.[1].toUpperCase() ?? null) : null;
 }
 
-/** Enable Banking sends the ISO 20022 family as the code, without its domain. */
+// Enable Banking: sends the ISO 20022 family as the code, without its domain.
 export function detectCurrencyExchangeMarker(input: CurrencyExchangeMarkerInput): CurrencyExchangeMarker | null {
 	const accountCurrency = normalizeCurrency(input.accountCurrency);
 	const currency = normalizeCurrency(input.transactionCurrency);

@@ -8,7 +8,7 @@ import {countAfterToasts} from '../../utils/toasts';
 test.describe('Account Settings: Password change', () => {
   test.beforeEach(async ({freshAccount: _account, securitySettingsPage, homePage}) => {
     await securitySettingsPage.navigate();
-    await expect(homePage.sidebar).toBeVisible();
+    await expect(homePage.navigation).toBeVisible();
   });
 
   test('should change password successfully', async ({
@@ -19,7 +19,6 @@ test.describe('Account Settings: Password change', () => {
   }) => {
     const newPassword = 'newSecurePassword123';
     const {page, changePasswordButton} = securitySettingsPage;
-    // A new account's password was set at sign-up, today.
     const lastChanged = `PasswordLast changed ${format(new Date(), 'd MMM yyyy')}Change`;
     const passwordRow = settingsDialog(page).locator('#setting-password');
     await expect(passwordRow).toHaveText(lastChanged);
@@ -35,7 +34,6 @@ test.describe('Account Settings: Password change', () => {
     await settings.getByRole('button', {name: 'Back to Security'}).click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();
-    // A change keeps running when its form is closed, and the form opened again waits for it.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/auth/change-password', async (route) => {

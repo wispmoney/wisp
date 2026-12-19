@@ -4,7 +4,6 @@ import {API_URL, expect, test} from '../../fixtures';
 import {SETTLED_REPORTING_CURRENCY, fulfillJson, mockJson} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 
-// Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({
   storageState: {cookies: [], origins: []},
   serviceWorkers: 'block',
@@ -15,7 +14,7 @@ test('Insights asks for a statement file before there is any data, at 320px', as
   await page.setViewportSize({width: 320, height: 700});
   await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
   await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
-  await page.goto('/insights');
+  await page.goto('/trends');
 
   await expect(
     page.getByRole('heading', {name: 'See where your money goes, from one bank statement'}),
@@ -48,7 +47,7 @@ test('a bank’s first fetch shows a message over still rows until its transacti
     await page.route(`**/bank-transactions/${path}?**`, (route) =>
       fetched ? route.fallback() : fulfillJson(route, {...answer, baseCurrency: null, periods: []}),
     );
-  await page.goto('/insights');
+  await page.goto('/trends');
   await expect(page.getByRole('region', {name: 'Your data is on its way'})).toContainText(
     'Example Bank is sending your transactions.',
   );
@@ -87,9 +86,8 @@ for (const {state, settings, says} of [
       return fulfillJson(route, {...SETTLED_REPORTING_CURRENCY, ...settings});
     });
     try {
-      // A total that names no currency waits for the settings, under headings that stand already.
       const answered = page.waitForResponse('**/bank-transactions/period-spending?**');
-      await page.goto('/insights');
+      await page.goto('/trends');
       await (await answered).finished();
       await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
       await expect(page.getByRole('main')).not.toContainText('1,200');

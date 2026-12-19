@@ -23,7 +23,6 @@ const STATEMENT = [
   '</Stmt></BkToCstmrStmt></Document>',
 ].join('');
 
-/** Opens `path` and waits for the import list, which says file import is on and so turns the page drop on. */
 async function openWithImportOn(page: Page, path: string) {
   const importList = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/bank-imports' && response.ok(),
@@ -46,17 +45,16 @@ async function dropOnPage(page: Page, file: {name: string; content: string}) {
 }
 
 test.describe('Add data', () => {
-  // The offline shell's worker would serve the sheet's chunk past page.route, which holds it back.
+  // Playwright: page.route misses requests a service worker answers.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-  test('a statement dropped on Transactions imports in the Add data sheet and its account shows on Accounts', async ({
+  test('a statement dropped on Accounts imports in the Add data sheet and its account shows there', async ({
     page,
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    await openWithImportOn(page, '/transactions');
-    await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
-    // The sheet loads on first use. Held back, the drop lands before it has arrived and waits for it.
+    await openWithImportOn(page, '/accounts');
+    await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     let sheetAsked = false;
@@ -71,7 +69,6 @@ test.describe('Add data', () => {
       await dropOnPage(page, {name: 'example-statement.xml', content: STATEMENT});
       await expect.poll(() => sheetAsked).toBe(true);
       await expect(sheet).toHaveCount(0);
-      // Asking for Add data while the drop waits keeps the dropped file.
       await page.getByRole('button', {name: 'Add data'}).click();
     } finally {
       release();
@@ -82,14 +79,12 @@ test.describe('Add data', () => {
     expect(box.x).toBeGreaterThan(720);
     expect(Math.round(box.y)).toBe(8);
     expect(Math.round(box.height)).toBe(900 - 16);
-    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(page).toHaveURL(/\/accounts$/);
     await sheet.getByRole('button', {name: 'Done'}).click();
     await expect(sheet).toBeHidden();
 
-    await page.getByRole('link', {name: 'Accounts'}).click();
     const row = page.getByTestId(/^account-row-/);
     await expect(row).toHaveCount(1);
-    // The statement runs to March, over 35 days ago, so its bank asks for a newer file.
     const stale = page.getByTestId('bank-problem');
     await expect(stale).toContainText('Imported · up to 10 Mar');
     await expect(stale.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
@@ -102,7 +97,7 @@ test.describe('Add data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    await openWithImportOn(page, '/insights');
+    await openWithImportOn(page, '/trends');
     await dropOnPage(page, {name: 'holiday-photo.heic', content: 'not a statement'});
 
     const sheet = page.getByTestId('add-data-sheet');

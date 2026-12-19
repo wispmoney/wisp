@@ -25,7 +25,7 @@ test('a real category total in a month reconciles with its transaction drill', a
     await page.request.get(`${API_URL}/bank-transactions/review-counts`)
   ).json()) as BankTransactionReviewCounts;
 
-  await page.goto('/insights?period=2026-08');
+  await page.goto('/trends?period=2026-08');
   const row = page
     .getByRole('region', {name: 'By category'})
     .getByRole('listitem')
@@ -43,7 +43,6 @@ test('a real category total in a month reconciles with its transaction drill', a
   await expect(page).toHaveURL(/\/transactions/);
   const search = new URL(page.url()).searchParams;
   expect(JSON.parse(search.get('categories')!)).toEqual(['UNCATEGORIZED']);
-  // The link applies exactly the filters behind the total, so its list holds exactly the counted rows.
   expect(JSON.parse(search.get('cashFlows')!)).toEqual(['SPENDING']);
   expect(search.get('baseAmount')).toBe(counts.missingBaseAmount > 0 ? 'PRESENT' : null);
   const params = new URLSearchParams({
@@ -83,14 +82,13 @@ test('a real income source reconciles with its drill from its month', async ({pa
   const part = breakdown.periods[0]?.parts[0];
   if (!part) throw new Error('Missing seeded income');
 
-  // The money flow is drawn for whole months only, and the seeded data stops on 26 August.
   await page.route('**/bank-transactions/cash-flow?**', async (route) => {
     const answer = await route.fetch();
     const flow = (await answer.json()) as BankTransactionCashFlow;
     const periods = flow.periods.map((period) => ({...period, covered: 'whole' as const}));
     await route.fulfill({response: answer, json: {...flow, periods}});
   });
-  await page.goto('/insights?tab=cash&period=2026-08');
+  await page.goto('/trends?tab=cash&period=2026-08');
   const source = page
     .getByRole('region', {name: /^Where your money went/})
     .getByRole('link', {name: new RegExp(part.label)});

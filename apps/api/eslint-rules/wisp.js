@@ -1,6 +1,6 @@
 const path = require('node:path');
 
-// Each restriction is its own rule: ESLint lets a later config block replace a rule's options, never merge them.
+// ESLint: a later config block replaces a rule's options, never merges them.
 
 const API_DIR = path.join(__dirname, '..');
 const MODULES_DIR = path.join(API_DIR, 'src', 'app', 'modules');
@@ -19,7 +19,7 @@ function restrictedSyntax(description, selectors) {
 	};
 }
 
-// ESLint hides reports a disable comment covers, so a blanket `/* eslint-disable */` hides its own missing reason.
+// ESLint: a disable comment hides the reports it covers, so a blanket `/* eslint-disable */` hides its own missing reason.
 const disableReason = {
 	meta: {
 		type: 'problem',
@@ -98,7 +98,7 @@ const forwardRef = {
 		schema: [],
 		messages: {
 			forwardRef:
-				"Nest's `forwardRef` hides a circular dependency; move the shared part into its own provider or module.",
+				"Nest's `forwardRef` hides a circular dependency; move the shared dependency into a leaf module (as `BankingAuthorizationStateModule` does) and delegate to the owning service instead of copying its logic.",
 		},
 	},
 	create(context) {

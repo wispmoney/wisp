@@ -8,7 +8,6 @@ import {invalidateAfterImportChange, storeImportSummary} from './use-bank-import
 
 export type ImportFilesRequest = {
   files: readonly File[];
-  /** Answers to the API's account questions, by `<bank>:<currency>`: an account id or `new`. */
   accountChoices?: Record<string, string>;
   bankId?: PickedBankId;
 };
@@ -21,7 +20,6 @@ export function dropForm({files, accountChoices, bankId}: ImportFilesRequest) {
   return form;
 }
 
-/** Sends one drop. It is all or nothing: a refusal writes nothing. */
 export function useImportFiles() {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation({

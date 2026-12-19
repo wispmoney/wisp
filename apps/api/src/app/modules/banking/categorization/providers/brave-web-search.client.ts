@@ -13,7 +13,7 @@ import {
 
 const API_URL = 'https://api.search.brave.com/res/v1/web/search';
 const TIMEOUT_MS = 10_000;
-// The countries Brave accepts for `country`; it refuses any other code, so those search all countries.
+// Brave Search: accepts only these codes for `country` and refuses any other.
 const BRAVE_COUNTRIES = new Set(
 	'AR AU AT BE BR CA CL DK FI FR DE GR HK IN ID IT JP KR MY MX NL NZ NO CN PL PT PH RU SA ZA ES SE CH TW TR GB US'.split(
 		' ',

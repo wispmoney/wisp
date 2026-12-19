@@ -4,7 +4,6 @@ import sharp from 'sharp';
 import {resizeMask} from './mask-resample';
 import {createMerchantLogoMask, sourceForegroundMatte} from './merchant-logo-mask';
 
-/** Synthetic RGB artwork; no downloaded assets or merchant metadata. */
 function artwork(name: string): Buffer {
 	const data = Buffer.alloc(128 * 128 * 3, 255);
 	for (let y = 0; y < 128; y++)
@@ -100,7 +99,6 @@ function artwork(name: string): Buffer {
 	return data;
 }
 
-// Decoded RGBA digests from the approved mathematical reference on these synthetic inputs (mask-v1).
 const EXPECTED_V1: Record<string, string> = {
 	closedbadge: '1b8e59c474f7b1a17e2843be69bc03dcc7de8411b13c16314a544b46872d0d4f',
 	shading: '971a0d3dcc5d0cedd9c4c3cf25d689c184393ea87a37c115933197b3b34517f2',
@@ -117,8 +115,6 @@ const EXPECTED_V1: Record<string, string> = {
 	ringdot: '3c9e0d4a93969185f01c4d4c7a2b5111215cbd33cc135fe63ca2be658273db9b',
 	glyphbadge: '782dfc94c241ee06017b1754b5943458246c448f1d025fc6368fec4a4107d831',
 };
-// mask-v2 keeps every mask-v1 output except rings around a plain window, where the ring is the mark.
-// `badge` and `closedbadge` are such rings (a green annulus around a white centre on white corners).
 const EXPECTED_V2: Record<string, string> = {
 	...EXPECTED_V1,
 	badge: 'b0105b7683a310f5d71bd1804b1358dcc3eaa709b0065a4c1157e41a98c502a7',
@@ -126,8 +122,6 @@ const EXPECTED_V2: Record<string, string> = {
 	ringwindow: '8afa433f5d3684e578edc2c7b2041a9a3af9cb69c6ecb416bba5e27b4eb263cb',
 	ringdot: 'e52e8a84e72ec7791cfa7e36d19357455c657f0b0613734c731b1e3843cdfb8e',
 };
-// mask-v3 keeps every mask-v2 output; its edge-to-edge marks on white corners (`edgewheel`, `edgearc`,
-// `edgewheelmixed`, `edgespokes`) are the ink.
 const EXPECTED_V3: Record<string, string> = {
 	...EXPECTED_V2,
 	edgewheel: '653492cb5c822c74a85895d64bd8803b78443fdd528f284cf9740588ab935e30',

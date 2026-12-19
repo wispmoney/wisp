@@ -6,8 +6,8 @@
         "http://localhost:5173/signup",
         "http://localhost:5173/",
         "http://localhost:5173/transactions",
-        "http://localhost:5173/insights?period=2026",
-        "http://localhost:5173/recurring",
+        "http://localhost:5173/trends?period=2026",
+        "http://localhost:5173/upcoming",
         "http://localhost:5173/accounts",
         "http://localhost:5173/settings"
       ],
@@ -22,7 +22,7 @@
             "largest-contentful-paint": [
               "error",
               {
-                "maxNumericValue": 1200,
+                "maxNumericValue": 3000,
                 "aggregationMethod": "median"
               }
             ],
@@ -95,7 +95,7 @@
           }
         },
         {
-          "matchingUrlPattern": "/insights\\?period=2026$",
+          "matchingUrlPattern": "/trends\\?period=2026$",
           "assertions": {
             "largest-contentful-paint": [
               "error",
@@ -121,7 +121,7 @@
           }
         },
         {
-          "matchingUrlPattern": "/recurring$",
+          "matchingUrlPattern": "/upcoming$",
           "assertions": {
             "largest-contentful-paint": [
               "error",

@@ -10,7 +10,6 @@ import {
 } from '@/features/support/constants';
 import {pageHead} from '@/utils/page-title';
 
-/** The privacy notice, open logged in or out. */
 export const Route = createFileRoute('/privacy')({
   component: Privacy,
   head: pageHead('Privacy notice'),
@@ -229,8 +228,8 @@ function Privacy() {
           </li>
           <li>mailbox.org, Germany: the support mailbox, for emails you send to support.</li>
           <li>
-            Plausible, EU: visit counts on the website wispmoney.com, without cookies. The app
-            itself has no analytics.
+            Umami, with data stored in the EU: visit counts on the website wispmoney.com, without
+            cookies. The app itself has no analytics.
           </li>
         </ul>
         <p>
@@ -266,7 +265,7 @@ function Privacy() {
           </li>
           <li>
             Your browser remembers display choices for this device: the theme, the logo style, the
-            Home layout, the sidebar, alerts and whether you closed the install card.
+            Home layout, alerts and whether you closed the install card.
           </li>
           <li>The app&apos;s own files are saved so it opens fast. They hold no data of yours.</li>
         </ul>

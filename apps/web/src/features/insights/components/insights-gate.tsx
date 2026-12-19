@@ -42,10 +42,8 @@ const FILLS_IN: readonly FillsIn[] = [
   },
 ];
 
-/** An Insights page once there are figures to show; until then its title and what they wait for. */
 export function InsightsGate({title, children}: {title: ReactNode; children: ReactNode}) {
   const reporting = useReportingCurrency();
-  // When it fails the sections still load on their own.
   const {bankConnections} = useGetAllBankConnections();
   const instead = (message: ReactNode) => (
     <>
@@ -71,7 +69,7 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
         connections={connections}
         waiting={instead(
           <>
-            <DataOnItsWay page='Insights' connections={connections.filter(isOnFirstFetch)} />
+            <DataOnItsWay page='Trends' connections={connections.filter(isOnFirstFetch)} />
             <SectionSkeleton title='By category' count={insightsRows().categories} still />
           </>,
         )}
@@ -92,7 +90,6 @@ function FirstFetch({
   children: ReactNode;
 }) {
   const {history, isError} = useHistoryMonths(useLocalDate());
-  // Without the history to say whether any transaction exists, some other data is taken as in.
   const hasTransactions = isError || (history ? history.months.length > 0 : undefined);
   return awaitingFirstFetch(connections, hasTransactions) ? waiting : children;
 }

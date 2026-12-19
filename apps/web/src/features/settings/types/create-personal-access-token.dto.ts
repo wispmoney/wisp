@@ -19,5 +19,4 @@ export const createPersonalAccessTokenDtoSchema = z.object({
 
 export type CreatePersonalAccessTokenDto = z.infer<typeof createPersonalAccessTokenDtoSchema>;
 
-/** Days a new token lives; null keeps it until revoked. */
 export type TokenLifetime = CreatePersonalAccessTokenDto['expiresInDays'];

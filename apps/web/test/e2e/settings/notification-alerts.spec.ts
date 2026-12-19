@@ -1,8 +1,8 @@
 import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
 
-// Push delivery is driven through Chromium DevTools, and the headless shell denies notifications:
-// full Chromium in headless mode shows them. The WebKit project skips this file.
+// Chromium: push delivery is driven through its DevTools, and the headless shell denies notifications; full
+// Chromium in headless mode shows them.
 test.use({channel: 'chromium', storageState: {cookies: [], origins: []}});
 
 test.beforeEach(async ({page}) => {
@@ -17,7 +17,6 @@ test.beforeEach(async ({page}) => {
   );
 });
 
-/** The parts of a service worker's global scope these specs use; the test build has no worker types. */
 type WorkerScope = {
   registration: {
     getNotifications(filter?: {tag: string}): Promise<unknown[]>;
@@ -58,8 +57,8 @@ test.describe('Alerts from the service worker', () => {
     });
 
     const cdp = await context.newCDPSession(page);
-    // The running worker that controls this page: the browser also lists other contexts' workers, and
-    // attaching DevTools can restart it, which would drop a push sent in between.
+    // Chromium: lists other contexts' workers too, and attaching DevTools can restart one, which drops a push sent
+    // in between.
     const {targetInfo} = await cdp.send('Target.getTargetInfo');
     const registered = new Promise<string>((resolve) =>
       cdp.on('ServiceWorker.workerVersionUpdated', ({versions}) => {
@@ -84,8 +83,7 @@ test.describe('Alerts from the service worker', () => {
       }),
     });
 
-    // Reading notifications while the worker is still showing this one can lose it in headless
-    // Chromium, so wait until showing it has finished.
+    // Chromium: when headless, reading notifications while the worker is still showing one can lose it.
     await expect
       .poll(() => worker.evaluate(() => (self as unknown as {shownTags: string[]}).shownTags))
       .toEqual(['bank-connections']);

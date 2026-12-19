@@ -64,7 +64,6 @@ test('delivers the created secret only to the dialog, keeping query and mutation
 
 test.use({storageState: {cookies: [], origins: []}});
 
-// Dates show their year only when it isn't this one, so "today" is fixed.
 const TODAY = '2026-06-15T12:00:00.000Z';
 
 test.beforeEach(async ({page}) => {
@@ -77,10 +76,9 @@ for (const width of [1440, 320]) {
     page,
     browserName,
   }) => {
-    // The whole create, copy, revoke journey, including the 2 s copy confirmation.
     test.setTimeout(30_000);
     await page.setViewportSize({width, height: 900});
-    // Only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
+    // Playwright: only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
     const canReadClipboard = browserName === 'chromium';
     if (canReadClipboard)
       await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -126,7 +124,6 @@ for (const width of [1440, 320]) {
     await expect(connect).toContainText(
       'Choose your AI tool. Any tool that accepts an access token works.',
     );
-    // Each logo's hidden title is part of the text, so match on how each label ends.
     await expect(tools.getByRole('radio')).toHaveText([
       /Claude app$/,
       /Claude Code$/,
@@ -164,7 +161,6 @@ for (const width of [1440, 320]) {
     await expect(firstDialog).toBeHidden();
     await expect(firstForClaude).toBeFocused();
     await tools.getByRole('radio', {name: 'Claude Code'}).click();
-    // The token lives only in the shell profile; the command stores a reference to it, never the token itself.
     await expect(steps).toHaveText([
       /Create an access token/,
       /Keep your token where Claude Code can read it/,
@@ -247,7 +243,6 @@ for (const width of [1440, 320]) {
     const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
     await expect(expiration).toHaveText('90 days');
     await expiration.click();
-    // A dropdown on desktop, a sheet on phones.
     const phone = width < 768;
     const list = phone ? page.getByRole('dialog', {name: 'Expiration'}) : page.getByRole('listbox');
     const lifetimes = list.getByRole(phone ? 'radio' : 'option');
@@ -286,7 +281,6 @@ for (const width of [1440, 320]) {
     if (canReadClipboard) {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(secret);
     }
-    // The confirmation is brief, so the action is ready again for another copy.
     await expect(dialog.getByRole('button', {name: 'Copy token', exact: true})).toBeVisible({
       timeout: 4000,
     });
@@ -506,7 +500,6 @@ test('a failed creation preserves the name for retry and clears the error when d
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByLabel('Current password', {exact: true}).fill('example-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  // The shared rate-limit toast reports this failure; the dialog adds nothing.
   await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
   await expect(dialog.getByRole('button', {name: 'Create token', exact: true})).toBeEnabled();
   expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(0);
@@ -587,7 +580,6 @@ test('retries a failed list load and retains a token until revocation succeeds',
   await expect(rows.nth(0).getByTestId('access-token-usage')).toHaveText('Last used 3 Jan');
   await expect(rows.nth(0).getByTestId('access-token-expiry')).toHaveText('Expired');
   await expect(rows.nth(1).getByTestId('access-token-usage')).toHaveText('Last used today');
-  // A phone shows when a token was last used, or its expiry once that is at most two weeks away.
   for (const [index, shown] of [
     [0, 'Expired'],
     [1, 'Last used today'],
@@ -640,7 +632,6 @@ test('retries a failed list load and retains a token until revocation succeeds',
   await row.getByRole('button', {name: /^Revoke /}).focus();
   await page.keyboard.press('Enter');
   await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
-  // The shared rate-limit toast reports this failure; the dialog adds nothing.
   await expect(page.locator('[data-sonner-toast]')).toHaveText(/^Too many requests/);
   expect(await countAfterToasts(page, page.getByText(/^Too many requests/))).toBe(1);
   await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeEnabled();

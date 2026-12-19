@@ -3,7 +3,6 @@ import type {CreatedPersonalAccessToken} from '@wisp/contracts';
 import {API_URL, expect, test} from '../../fixtures';
 import {overSettings, settingsDialog} from '../../utils/settings';
 
-// This journey uses the paired API implementation, not browser-intercepted token responses.
 test.use({storageState: {cookies: [], origins: []}});
 
 test('a signed-in account creates a one-time token and revokes its read-only access', async ({
@@ -11,12 +10,12 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   freshAccount,
   browserName,
 }) => {
-  // Only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
+  // Playwright: only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
   const canReadClipboard = browserName === 'chromium';
   if (canReadClipboard)
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/settings/integrations');
-  await expect(page.getByTestId('app-sidebar')).toBeVisible();
+  await expect(page.getByTestId('app-nav')).toBeVisible();
   const settings = settingsDialog(page);
   await expect(settings.getByText('No access tokens yet.')).toBeVisible();
   await settings.getByRole('button', {name: 'New token', exact: true}).click();

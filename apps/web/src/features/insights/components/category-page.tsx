@@ -57,7 +57,7 @@ export function CategoryPage({
 }) {
   const title = <CategoryTitle category={category} search={search} />;
   return (
-    // One provider for the page, so moving between figures shows the next tip without a new delay.
+    // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
     <TooltipProvider delayDuration={300}>
       <AppBodyLayout>
         {isBankTransactionCategoryFilterValue(category) ? (
@@ -71,11 +71,11 @@ export function CategoryPage({
             <StateMessage
               icon={FileQuestion}
               title='No category at this address'
-              description='Check the address, or choose a category in Insights.'
+              description='Check the address, or choose a category in Trends.'
             >
               <Button variant='outline' asChild>
-                <Link to='/insights' search={insightsSearch(search)}>
-                  Open Insights
+                <Link to='/trends' search={insightsSearch(search)}>
+                  Open Trends
                 </Link>
               </Button>
             </StateMessage>
@@ -93,7 +93,6 @@ function CategoryTitle({
 }: {
   category: string;
   search: InsightsSubPageSearch;
-  /** Null while it loads. */
   span?: string | null;
 }) {
   return (
@@ -135,7 +134,6 @@ function CategoryReport({
     today,
     !!history && !!calendar,
   );
-  // Insights counts a month or year through its last covered day, so this page of it stops there too.
   const through = (calendar && counted.spending?.through) ?? lastDay;
   const waiting = !history || (!!calendar && !counted.spending);
   const read = useInsightsHistory(today, through < lastDay ? through : undefined);
@@ -150,10 +148,10 @@ function CategoryReport({
   const figures = categories
     ? categoryBars(categories, category, from, to, {
         monthHref: (month) =>
-          router.buildLocation({to: '/insights', search: monthSearch(month)}).href,
+          router.buildLocation({to: '/trends', search: monthSearch(month)}).href,
         yearHref: (year) =>
           router.buildLocation({
-            to: '/insights/categories/$category',
+            to: '/trends/categories/$category',
             params: {category},
             search: {...kept, ...periodSearch(year)},
           }).href,
@@ -162,16 +160,16 @@ function CategoryReport({
   const open = (bar: CategoryBar) =>
     void navigate(
       bar.unit === 'month'
-        ? {to: '/insights', search: monthSearch(bar.key)}
+        ? {to: '/trends', search: monthSearch(bar.key)}
         : {
-            to: '/insights/categories/$category',
+            to: '/trends/categories/$category',
             params: {category},
             search: {...kept, ...periodSearch(bar.key)},
           },
     );
   const setPeriod = (next: string) =>
     void navigate({
-      to: '/insights/categories/$category',
+      to: '/trends/categories/$category',
       params: {category},
       search: {...periodSearch(next), compare: search.compare, tab: search.tab},
     });
@@ -260,7 +258,7 @@ function CategoryReport({
             range={range}
             onSelect={(merchant) =>
               void navigate({
-                to: '/insights',
+                to: '/trends',
                 search: {...insightsSearch({...kept, tab: undefined}), merchant},
               })
             }
@@ -299,7 +297,6 @@ function CategoryMerchants({
   );
   const accepted = useSettledCurrencyAccepted();
   const page = data?.pages[0];
-  // Another period's merchants, or ones in another currency, never stand under this period.
   const waiting =
     !range ||
     isPlaceholderData ||

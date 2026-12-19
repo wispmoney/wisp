@@ -1,19 +1,23 @@
 import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
 
-export const CASH_FLOW_INTERVALS = ['week', 'month', 'year'] as const;
+/**
+ * Weeks start on Monday. Without a report scope a month is a calendar month; with one it starts on the owner's
+ * `monthStartDay`. Quarters and years are made of those months, a year starting with January's.
+ */
+export const CASH_FLOW_INTERVALS = ['week', 'month', 'quarter', 'year'] as const;
 export type CashFlowInterval = (typeof CASH_FLOW_INTERVALS)[number];
 /** The balance trend also reads day ends, over a short range. */
 export const BALANCE_TREND_INTERVALS = ['day', ...CASH_FLOW_INTERVALS] as const;
 export type BalanceTrendInterval = (typeof BALANCE_TREND_INTERVALS)[number];
 /** The most periods one cash-flow, balance-trend, breakdown or merchant-periods request may cover. */
-export const MAX_RANGE_PERIODS = {day: 92, week: 104, month: 240, year: 20} as const satisfies Record<
+export const MAX_RANGE_PERIODS = {day: 92, week: 104, month: 240, quarter: 80, year: 20} as const satisfies Record<
 	BalanceTrendInterval,
 	number
 >;
 
 /** `GET /bank-transactions/summary` query. */
 export type BankTransactionSummaryQuery = {
-	/** `YYYY-MM`. */
+	/** `YYYY-MM`. With a report scope, the owner's month that starts in it; its days are counted from its first. */
 	month: string;
 	/** The client's local date; no day after it is counted. */
 	asOf: string;
@@ -22,7 +26,7 @@ export type BankTransactionSummaryQuery = {
 /** `GET /bank-transactions/cash-flow` query. */
 export type BankTransactionCashFlowQuery = {
 	interval: CashFlowInterval;
-	/** Any day in the first period; the period starts on its Monday, 1st or 1 January. */
+	/** Any day in the first period; the period starts on the first day of its week, month, quarter or year. */
 	from: string;
 	/** The last day to count, on or before `asOf`. */
 	to: string;
@@ -81,7 +85,7 @@ export const PERIOD_COVERAGES = ['whole', 'part', 'none'] as const;
 export type PeriodCoverage = (typeof PERIOD_COVERAGES)[number];
 
 export type BankTransactionCashFlowPeriod = {
-	/** First day of the period: a Monday, the 1st, or 1 January. */
+	/** First day of the period: the first day of its week, month, quarter or year. */
 	start: string;
 	/** Last day counted: the period's last day, or `to` when the period is still running. */
 	end: string;
@@ -103,7 +107,7 @@ export type BankTransactionCashFlow = {
 };
 
 export type BankBalanceTrendPeriod = {
-	/** First day of the period: the day itself, a Monday, the 1st, or 1 January. */
+	/** First day of the period: the day itself, or the first day of its week, month, quarter or year. */
 	start: string;
 	/** The day the balances are for: the period's last day, or `to` while it is still running. */
 	end: string;
@@ -134,8 +138,11 @@ export type BankBalanceTrend = {
 	periods: BankBalanceTrendPeriod[];
 };
 
-export const BREAKDOWN_INTERVALS = ['month', 'year'] as const;
-export type BreakdownInterval = (typeof BREAKDOWN_INTERVALS)[number];
+export const BREAKDOWN_INTERVALS = CASH_FLOW_INTERVALS;
+export type BreakdownInterval = CashFlowInterval;
+/** The periods a compared report reads: a week, month, quarter or year, or a custom range of days. */
+export const PERIOD_INTERVALS = [...CASH_FLOW_INTERVALS, 'custom'] as const;
+export type PeriodInterval = (typeof PERIOD_INTERVALS)[number];
 /**
  * `category`: spending (net of refunds) by category; `source`: income by merchant, or by name without one; `allCategories`: every transaction
  * by its category in either direction, as the list's category filter matches them.
@@ -147,7 +154,7 @@ export type BreakdownDimension = (typeof BREAKDOWN_DIMENSIONS)[number];
 export type BankTransactionBreakdownQuery = {
 	interval: BreakdownInterval;
 	by: BreakdownDimension;
-	/** Any day in the first period; the period starts on its 1st or 1 January. */
+	/** Any day in the first period; the period starts on the first day of its week, month, quarter or year. */
 	from: string;
 	/** The last day to count, on or before `asOf`. */
 	to: string;
@@ -168,7 +175,7 @@ export type BankTransactionBreakdownPart = {
 	count: number;
 	/** Sources only: the merchant's logo, null without a merchant or a trusted one. */
 	merchantLogoUrl?: string | null;
-	/** Sources only: the latest income's category, the icon shown without a logo. */
+	/** Sources only: the latest income's category. */
 	category?: BankTransactionCategory | null;
 	/**
 	 * Sources only: the merchant group the list's `merchantGroup` filter takes. A group is one source, whatever names it
@@ -178,7 +185,7 @@ export type BankTransactionBreakdownPart = {
 };
 
 export type BankTransactionBreakdownPeriod = {
-	/** First day of the period: the 1st or 1 January. */
+	/** First day of the period: the first day of its week, month, quarter or year. */
 	start: string;
 	/** Last day counted: the period's last day, or `to` when the period is still running. */
 	end: string;
@@ -199,15 +206,20 @@ export type BankTransactionBreakdown = {
 	periods: BankTransactionBreakdownPeriod[];
 };
 
-/** What a period's spending can be compared with: the usual period, the one before it, or a month's year before. */
+/**
+ * What a period's spending can be compared with: the usual period, the one before it, or a month's or quarter's year
+ * before. A custom range is compared only with the one before, a range as long ending the day before it.
+ */
 export const SPENDING_COMPARISONS = ['usual', 'previous', 'lastYear'] as const;
 export type SpendingComparison = (typeof SPENDING_COMPARISONS)[number];
 
 /** `GET /bank-transactions/period-spending` query. */
 export type PeriodSpendingQuery = {
-	interval: BreakdownInterval;
-	/** Any day in the period. */
+	interval: PeriodInterval;
+	/** Any day in the period; the first day of a custom range. */
 	period: string;
+	/** The last day of a custom range, on or after `period`; only with `custom`. */
+	to?: string;
 	/** The client's local date, on or after the period's first day. */
 	asOf: string;
 };
@@ -227,13 +239,13 @@ export type PeriodSpendingCategory = {
 } & ComparedSpending;
 
 /**
- * `GET /bank-transactions/period-spending`: a month's or year's spending by category, against earlier periods. Only
- * complete periods are compared with: ones the owner's data covers from the first day to the last.
+ * `GET /bank-transactions/period-spending`: a period's spending by category, against earlier periods. Only complete
+ * periods are compared with: ones the owner's data covers from the first day to the last.
  */
 export type PeriodSpending = {
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
 	baseCurrency: string | null;
-	interval: BreakdownInterval;
+	interval: PeriodInterval;
 	start: string;
 	end: string;
 	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
@@ -244,7 +256,8 @@ export type PeriodSpending = {
 	lastCoveredDay: string | null;
 	/**
 	 * The first days of the periods each comparison averages, oldest first, and their whole spending. Usual is null under
-	 * `MIN_USUAL_PERIODS` complete periods, `lastYear` for a year, and all of them without a counted day.
+	 * `MIN_USUAL_PERIODS` complete periods and for a custom range, `lastYear` for a week, a year and a custom range, and
+	 * all of them without a counted day.
 	 */
 	comparisons: Record<SpendingComparison, {periods: string[]; wholePeriod: string} | null>;
 	total: ComparedSpending;
@@ -271,6 +284,17 @@ export type BankTransactionReviewCounts = {
 	waitingUntil: string | null;
 	/** `YYYY-MM-DD`: the day the last waiting rows are categorized; null when none wait. */
 	waitingLast: string | null;
+};
+
+/**
+ * `GET /bank-transactions/counts`: how many of the owner's transactions on shown accounts each category and each tag
+ * has, over all dates. A category counts the rows the list's category filter finds for it, `UNCATEGORIZED` included;
+ * a row with no category of either kind, such as a currency exchange, counts in none. A category or tag without any is
+ * left out. Both are in key order.
+ */
+export type BankTransactionCounts = {
+	categories: Array<{category: BankTransactionCategoryFilterValue; transactionCount: number}>;
+	tags: Array<{tagId: string; transactionCount: number}>;
 };
 
 /** `GET /bank-transactions/totals`: totals over all filtered rows, as decimal base-currency strings. */
@@ -309,7 +333,7 @@ export const USUAL_PACE_MONTHS = 6;
 /** The usual pace is left out while fewer complete months than this exist. */
 export const MIN_USUAL_PACE_MONTHS = 2;
 /** How many complete periods before it a period's usual spending averages, at most. */
-export const USUAL_PERIODS = {week: 6, month: USUAL_PACE_MONTHS, year: 3} as const satisfies Record<
+export const USUAL_PERIODS = {week: 6, month: USUAL_PACE_MONTHS, quarter: 4, year: 3} as const satisfies Record<
 	CashFlowInterval,
 	number
 >;
@@ -341,7 +365,7 @@ export type UsualPace = {
 export type SpendingPace = {
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
 	baseCurrency: string | null;
-	/** `YYYY-MM` of `asOf`. */
+	/** `YYYY-MM` of `asOf`; with a report scope, of the first day of the owner's month `asOf` is in. */
 	month: string;
 	daysInMonth: number;
 	/**
@@ -404,6 +428,18 @@ export type ReportCountThrough = (typeof REPORT_COUNT_THROUGH)[number];
 /** An account whose last covered day is further than this behind the request's date is out of date. */
 export const MAX_DAYS_BEHIND = 35;
 
+/** A report's period: a week, month, quarter or year, or a custom range of days. */
+export type ReportPeriodQuery = {
+	interval: PeriodInterval;
+	/** Any day in the period; the first day of a custom range. */
+	period: string;
+	/** The last day of a custom range, on or after `period`; only with `custom`. */
+	to?: string;
+};
+
+/** The most days a custom range in a report scope covers, about ten years: the summary answers one entry a day. */
+export const REPORT_CUSTOM_PERIOD_MAX_DAYS = 3660;
+
 /** What a report covers, sent as `scope[...]` query parameters. Without it a report answers for every account. */
 export type ReportScopeQuery = {
 	countThrough: ReportCountThrough;
@@ -413,8 +449,19 @@ export type ReportScopeQuery = {
 	 * and one that is not the owner's answers 404.
 	 */
 	bankAccountIds?: string[];
-};
+} & Partial<ReportPeriodQuery>;
+/**
+ * A report query that takes a scope. When the scope carries a period (`scope[interval]` and `scope[period]`), every
+ * read counts that period and its own period fields are refused (400), so a total, its chart, breakdown and
+ * transactions can't be asked for different days: the summary's `month`, the compared reads' `interval`, `period`
+ * and `to`, and the charts' `from` and `to`, whose periods (`interval`) then split it, the first and last cut to its
+ * days; a period's `covered` still describes its whole calendar period. Recurring payments keep calendar months and
+ * ignore it.
+ */
 export type Scopable<Query> = Query & {scope?: ReportScopeQuery};
+/** `Scopable<Query>` whose `Keys` are left out when the scope carries the period. */
+export type PeriodScopable<Query, Keys extends keyof Query> = Omit<Query, Keys> &
+	Partial<Pick<Query, Keys>> & {scope?: ReportScopeQuery};
 
 /** What a scoped report counted: the transactions of `bankAccountIds` dated `from` through `through`, whether or not a day among them is covered. */
 export type ReportScope = {
@@ -446,20 +493,64 @@ export type ReportScope = {
 
 export type Unknown<Totals> = {[Key in keyof Totals]: Totals[Key] | null};
 
-/** `GET /bank-transactions/summary` with a scope: `through` and every total are null when the month is unknown. */
-export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals'> & {
-	totals: Unknown<BankTransactionSummary['totals']>;
-	scope: ReportScope;
+/**
+ * The period a scoped summary, spending pace or stands out answers for: the owner's month, or the scope's period. Then
+ * `month` is the calendar month its first day is in, `daysInMonth` its number of days, and day numbers count from its
+ * first day.
+ */
+export type ScopedPeriod = {interval: PeriodInterval; start: string; end: string};
+
+/**
+ * An earlier period a scoped period is compared with, its spending added up day by day. Each day of this period is
+ * matched with as many days into it (in a year, the same date); a shorter one holds its last total.
+ */
+export type ComparedPace = {
+	start: string;
+	end: string;
+	/** Every day of this period. */
+	daily: Array<{day: number; cumulative: string}>;
+	/** Its spending through the same day as this period's last counted day. */
+	byThrough: string;
+	/** Its spending over the whole period. */
+	total: string;
 };
 
 /**
- * `GET /bank-transactions/spending-pace` with a scope: `lastCoveredDay` is the last day its accounts all cover, and the
+ * The single earlier periods a scoped period is compared with besides its usual, each null unless complete and known:
+ * the one before (for a custom range, the range as long just before it), and for a month or quarter the same one a year
+ * earlier.
+ */
+export type PeriodComparisons = {previous: ComparedPace | null; lastYear: ComparedPace | null};
+
+/**
+ * `GET /bank-transactions/summary` with a scope: `through` and every total are null when the period is unknown. Its
+ * baseline is the newest complete periods of its kind before it (`USUAL_PERIODS`), and for a custom range the range as
+ * long just before it, when complete. Spending pace and stands out compare with the same periods.
+ */
+export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals' | 'baseline'> &
+	ScopedPeriod & {
+		totals: Unknown<BankTransactionSummary['totals']>;
+		/** `months` lists the usual months of a month only; `periods` the first days of the usual periods of any kind. */
+		baseline: BankTransactionSummary['baseline'] & {periods: string[]};
+		/** Both null when the period is unknown. */
+		comparisons: PeriodComparisons;
+		scope: ReportScope;
+	};
+
+/**
+ * `GET /bank-transactions/spending-pace` with a scope, for the owner's month `asOf` is in or the scope's period:
+ * `lastCoveredDay` is the last day its accounts all cover, and the
  * totals are null when that day is before this month.
  */
-export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income'> &
-	Unknown<Pick<SpendingPace, 'spending' | 'income'>> & {
-		/** Rows this month through the last covered day left out of the totals. */
+export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income' | 'usual'> &
+	Unknown<Pick<SpendingPace, 'spending' | 'income'>> &
+	ScopedPeriod & {
+		/** Rows this period through the last covered day left out of the totals. */
 		excluded: {missingBaseAmount: number};
+		/** As in the scoped summary's `baseline`: `months` for a month only, `periods` for any kind. */
+		usual: (UsualPace & {periods: string[]}) | null;
+		/** Both null when the period is unknown. */
+		comparisons: PeriodComparisons;
 		scope: ReportScope;
 	};
 

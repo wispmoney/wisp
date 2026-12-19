@@ -17,11 +17,6 @@ type MerchantLogoTileProps = {
 const TILE_SHAPE = 'h-9 w-9 shrink-0 rounded-full border';
 const PLATE_TILE = 'border-border bg-bank-logo-plate bg-clip-padding';
 
-/**
- * A tile without a logo is one recipe: its colour as the icon, at 30% as the border and at 10% as the fill. The
- * colour is the category's; own transfers and currency exchanges (internal movements) and uncategorised rows,
- * including merchant groups, use the neutral tile's grey. A logo takes the same tile and colour.
- */
 export function MerchantLogoTile({
   transaction,
   className,
@@ -33,7 +28,6 @@ export function MerchantLogoTile({
   const src = transaction.merchantLogoUrl
     ? `${import.meta.env.VITE_API_URL}${transaction.merchantLogoUrl}${brand ? '' : '/mask-v3'}`
     : null;
-  // A logo that fails to load falls back to the category icon until the URL changes.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const category = toBankTransactionCategory(transaction.category);
   const activity = transaction.cashFlowTreatment === 'INTERNAL';
@@ -63,7 +57,7 @@ export function MerchantLogoTile({
         className,
       )}
     >
-      {/* Keep ordinary authenticated image loading; cross-origin CSS masks omit API cookies. */}
+      {/* https://www.w3.org/TR/css-masking-1/#the-mask-image: a cross-origin mask image is fetched without cookies. */}
       {!brand && (
         <svg aria-hidden='true' className='absolute h-0 w-0 overflow-hidden'>
           <defs>

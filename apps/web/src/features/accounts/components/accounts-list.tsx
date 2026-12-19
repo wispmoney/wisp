@@ -2,11 +2,11 @@ import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {CircleAlert, Clock, EyeOff, FileUp, Landmark, RefreshCw} from 'lucide-react';
 import {type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
 
-import {PhoneAddData} from '@/components/shared/layout/app-nav';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {PINNED_LABEL, PINNED_LIST} from '@/components/shared/layout/pinned-list';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {TextAction} from '@/components/shared/text-action';
+import {AddDataButton} from '@/components/shell/app-nav';
 import {Alert, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';
@@ -54,9 +54,7 @@ export function AccountsHeader({
   showTotal,
 }: {
   attention: number;
-  /** Today's total across all accounts, when it adds up. */
   total: Money | null;
-  /** The total's own figure has scrolled under the row. */
   showTotal: boolean;
 }) {
   return (
@@ -83,17 +81,18 @@ export function AccountsHeader({
           </span>
         </Button>
       )}
-      <PhoneAddData className='-mr-2 ml-auto' />
-      {/* Today's total, drawn as generated content so the page's text holds the figure once. */}
-      {total && (
-        <span
-          aria-hidden='true'
-          data-shown={showTotal || undefined}
-          data-total={money(total)}
-          data-testid='accounts-header-total'
-          className='pointer-events-none ml-auto shrink-0 numeric text-body text-muted-foreground opacity-0 transition-opacity duration-200 not-lg:hidden after:content-[attr(data-total)] data-shown:opacity-100 motion-reduce:transition-none [@media(max-height:30rem)]:hidden'
-        />
-      )}
+      <div className='ml-auto flex items-center gap-2'>
+        <AddDataButton />
+        {total && (
+          <span
+            aria-hidden='true'
+            data-shown={showTotal || undefined}
+            data-total={money(total)}
+            data-testid='accounts-header-total'
+            className='pointer-events-none shrink-0 numeric text-body text-muted-foreground opacity-0 transition-opacity duration-200 not-lg:hidden after:content-[attr(data-total)] data-shown:opacity-100 motion-reduce:transition-none [@media(max-height:30rem)]:hidden'
+          />
+        )}
+      </div>
     </PageHeader>
   );
 }
@@ -122,13 +121,11 @@ export function AccountsList({
   isError: boolean;
   error: unknown;
   onRetry: () => unknown;
-  /** Each account's last covered day; undefined while Data coverage is not known. */
   coveredThrough: (accountId: string) => string | null | undefined;
   bankSync: boolean;
   now: number;
   openId: string | undefined;
   onOpen: (accountId: string) => void;
-  /** Statement files can be imported: a stale imported bank offers a newer file. */
   onImport?: (event: MouseEvent<HTMLElement>) => void;
   candidates: BankAccountJoinCandidate[];
   onReview: (connectionId: string) => void;
@@ -146,8 +143,6 @@ export function AccountsList({
     ),
   );
 
-  // The total stays the same component from loading to loaded, so a point pinned on its line or focus on its range
-  // picker outlasts the list's arrival.
   if (isPending)
     return (
       <div className='@container grid grid-cols-1'>
@@ -161,7 +156,6 @@ export function AccountsList({
   const {groups, total, hidden} = groupAccounts(connections, now, bankSync, {showHidden});
   if (groups.length === 0 && hidden.length === 0) return empty;
   const synced = connections.filter((connection) => !isFileConnection(connection));
-  // Bank sync given back after it was taken away: every bank's access ended with it.
   const allEnded =
     bankSync &&
     synced.length > 0 &&
@@ -291,7 +285,6 @@ function BankSection({
   };
 
   return (
-    // The scroll padding keeps room for the heading; taking its height back lands the heading at its pinned place.
     <section
       aria-labelledby={headingId}
       id={id}
@@ -374,7 +367,6 @@ function AccountRow({
   onOpen,
 }: {
   entry: AccountEntry;
-  /** An imported account's own source line, where the bank's heading does not say it. */
   label: AccountFreshness | null;
   open: boolean;
   onOpen: (accountId: string) => void;
@@ -491,7 +483,6 @@ function AccountsSkeleton() {
   );
 }
 
-/** No accounts yet: Import a file without bank sync; Connect a bank, and Import a file where it is on, with it. */
 export function AccountsEmpty({
   bankSync,
   importOn,

@@ -14,6 +14,7 @@ import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
 import {openAccount, routeMockedBankApp} from '../../utils/bank-connections';
+import {addDataButton} from '../../utils/bank-picker';
 import {
   CHECKING,
   FILE_ACCOUNT_ID,
@@ -129,7 +130,6 @@ test.describe('statement file import on Accounts', () => {
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
-      // An imported account last covered 40 days ago, whose bank line would offer a newer file if import were on.
       await mockAccountsApi(page, () => ({
         connections: [MOCK_CONNECTION, IMPORTED_FILES],
         coveredThrough: {[FILE_ACCOUNT_ID]: '2026-10-03'},
@@ -147,7 +147,6 @@ test.describe('statement file import on Accounts', () => {
         await page.goto('/accounts');
         const bank = page.getByRole('region', {name: 'Mock ASPSP'});
         await expect(bank).toBeVisible();
-        // The total above the bank loads on its own; measure once its placeholders are gone.
         await expect(page.getByTestId('accounts-total').locator('.animate-pulse')).toHaveCount(0);
         const stale = page.getByTestId('bank-problem');
         await expect(stale).toBeVisible();
@@ -161,7 +160,6 @@ test.describe('statement file import on Accounts', () => {
         release();
         const answer = await importOff;
         expect(answer.status()).toBe(404);
-        // Import off draws nothing to wait for: let the body arrive and the app render the frames after it.
         await answer.finished();
         await page.evaluate(
           () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
@@ -174,7 +172,6 @@ test.describe('statement file import on Accounts', () => {
       }
       await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
       expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
-      // A 404 is the answer, so it is not asked again.
       expect(probes).toBe(1);
     });
 
@@ -217,8 +214,6 @@ test.describe('statement file import on Accounts', () => {
 
     await page.goto('/settings/data');
     const answered = await waitOutRetries();
-    // Nothing on screen marks a failure that leaves import unknown, so, as in the import-off test, the page gets a
-    // moment after the last answer to show anything: a status-only check shows the group within that moment.
     await page.clock.resume();
     await page.waitForTimeout(300);
 
@@ -233,7 +228,6 @@ test.describe('statement file import on Accounts', () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     const summary = importSummary();
-    // The account a rename saves, which the connection list then lists.
     let checking = CHECKING;
     await mockBankConnections(page, () => [{...MOCK_CONNECTION, bankAccounts: [checking]}]);
     const renames: unknown[] = [];
@@ -257,13 +251,12 @@ test.describe('statement file import on Accounts', () => {
     });
 
     await page.goto('/accounts');
-    const addData = page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'});
+    const addData = addDataButton(page);
     const dialog = await openImport(page);
     await expect(dialog.getByText('Drop statement files here')).toBeVisible();
     await expect(
       dialog.getByText('Statement files from your bank, several at once or in a zip.'),
     ).toBeVisible();
-    // Before the first import, the dialog says what goes to the AI and where to turn it off.
     const aiNotice = dialog.getByTestId('first-import-ai-notice');
     await expect(aiNotice).toContainText('What Wisp sends to the AI');
     await expect(aiNotice).toContainText(
@@ -331,7 +324,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(wentTo.getByTestId('bank-logo')).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Review 3 possible duplicates'})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Remove import'})).toBeVisible();
-    // A synced account keeps the balance its bank reports: nothing to ask.
     await expect(dialog.getByTestId('bank-import-balances')).toHaveCount(0);
     await expect(dialog.getByText(/^Balance of/)).toHaveCount(0);
 
@@ -602,10 +594,8 @@ test.describe('statement file import on Accounts', () => {
         ),
       ],
       neverSentRows: rows,
-      // The group's second request reaches the mock after the add in the other list.
       failAdds: {2: 409},
     });
-    // The group's second request waits, then is refused.
     const last = pocket[BANK_IMPORT_MAX_ROWS_PER_ADD].id;
     await page.route(`${API_URL}/bank-imports/*/never-sent-rows/add`, async (route) => {
       const request = route.request().postDataJSON() as AddBankImportNeverSentRowsRequest;
@@ -624,8 +614,6 @@ test.describe('statement file import on Accounts', () => {
     const group = groups.first();
 
     await group.getByRole('button', {name: 'Add 501 from Example Pocket'}).click();
-    // The rows of the first request show as added while the group waits for the rest, and the other list adds a
-    // row back meanwhile.
     const removedList = summaryBody.getByTestId('bank-import-removed-by-sync');
     try {
       await expect(group.getByRole('listitem').first().getByRole('status')).toHaveText('Added');
@@ -634,7 +622,6 @@ test.describe('statement file import on Accounts', () => {
       await removedList.getByRole('button', {name: /^Add back .* on 2 Jun$/}).click();
       await expect(removedList.getByRole('status')).toHaveText('Added back');
     } finally {
-      // Another tab adds the row of the group's second request and the fee first.
       api.added.add(last);
       api.added.add(fee.id);
       release();
@@ -642,7 +629,6 @@ test.describe('statement file import on Accounts', () => {
     const toasts = page.locator('[data-sonner-toast]');
     await expect(toasts).toContainText("Couldn't add the transaction");
     expect(await countAfterToasts(page, toasts)).toBe(1);
-    // The list is read again: rows it no longer lists show as added, whoever added them, in either list.
     await expect.poll(() => api.neverSentReads).toBe(2);
     await expect(removedList.getByRole('status')).toHaveText('Added back');
     await expect(groups).toHaveCount(2);
@@ -945,7 +931,6 @@ test.describe('statement file import on Accounts', () => {
     await page.goto('/accounts');
     const dialog = await openImport(page);
 
-    // An Escape pressed as the list opens, before the dialogs settle, closes only the list.
     const supportedFiles = dialog.getByRole('button', {name: 'Supported files'});
     await page.evaluate(() => {
       const observer = new MutationObserver(() => {
@@ -1039,7 +1024,7 @@ test.describe('statement file import on Accounts', () => {
 
       const working = dialog.getByRole('status').filter({hasText: 'Working out the columns…'});
       await expect(working).toBeVisible();
-      // The spinner sits on the text's line. It rotates, which grows its box around a fixed centre, so compare centres.
+      // Browsers: a rotating element's box grows around its fixed centre.
       const [line, spinner] = [await boxOf(working), await boxOf(working.locator('svg'))];
       expect(line.height).toBeLessThan(28);
       expect(
@@ -1092,7 +1077,6 @@ test.describe('statement file import on Accounts', () => {
     ]);
   });
 
-  // The API previews the first 5 rows and the last 2, so 6 or 7 rows hide none.
   for (const [rowCount, lastShown, separator] of [
     [6, 1, null],
     [7, 2, null],
@@ -1191,7 +1175,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(bankName).toHaveValue('');
     await expect(bankName).toHaveAttribute('maxlength', '60');
     await expect(confirm).toBeDisabled();
-    // A name the API refuses says why under the field, and the preview stays.
     await bankName.fill('Revolut');
     await confirm.click();
     await expect(preview.getByText(RESERVED_BANK_NAME)).toBeVisible();
@@ -1201,7 +1184,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(preview.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
     await expect(preview.getByLabel('Currency')).toHaveText('EUR');
     await preview.getByLabel('Currency').click();
-    // Old statements can be in a currency the ECB no longer publishes; its amounts convert up to its last rate.
+    // ECB: no longer publishes some currencies old statements are in, such as HRK.
     await expect(page.getByRole('option', {name: 'HRK'})).toBeVisible();
     await page.getByRole('option', {name: 'GBP'}).click();
     await expect(preview.getByTestId('bank-import-layout-totals')).toContainText('£2,545.00');
@@ -1466,7 +1449,6 @@ test.describe('statement file import on Accounts', () => {
     const api = await mockFileImport(page, {uploads: [created(importSummary({filesCount: 1}))]});
     await page.goto('/accounts');
     const dialog = await openImport(page);
-    // Three files under 10 MB each, 27 MB together.
     await dialog.getByTestId('bank-import-file-input').setInputFiles(
       ['a', 'b', 'c'].map((name) => ({
         ...statement(`statement-${name}.xml`),
@@ -1544,7 +1526,6 @@ test.describe('statement file import on Accounts', () => {
                   imported: true,
                 },
               ],
-              // The imported-files account of this bank and currency exists: it is offered as itself.
               newAccount: false,
               layoutPreview: null,
             },
@@ -1663,10 +1644,8 @@ test.describe('statement file import on Accounts', () => {
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 844});
       await animationsSettled(dialog);
-      // Resizing across the phone width remounts the dialog as a drawer, which then animates in.
       await expect
         .poll(async () => {
-          // Null while the drawer remounts the row, so the poll waits instead of failing.
           const [box, tile] = await Promise.all([
             rows.last().boundingBox(),
             rows.last().locator('[aria-hidden="true"]').first().boundingBox(),
@@ -1783,7 +1762,6 @@ test.describe('statement file import on Accounts', () => {
       doubtfulRow('00000000-0000-4000-8000-000000000602', 'Example Refund', '12.00', [
         candidate('00000000-0000-4000-8000-000000000703', 'Example Refund', '12.00'),
       ]),
-      // Already in Wisp from the file; a later bank sync brought a look-alike.
       doubtfulRow(
         '00000000-0000-4000-8000-000000000603',
         'Example Bakery',
@@ -1806,7 +1784,6 @@ test.describe('statement file import on Accounts', () => {
     const [first, second, third] = [blocks.nth(0), blocks.nth(1), blocks.nth(2)];
     await animationsSettled(dialog);
     await expectOnCard(dialog);
-    // Rows in Wisp twice count twice until answered, so the list says so instead of saying nothing is lost.
     await expect(
       dialog.getByText(
         'Some are in Wisp twice, from the file and from your bank. Until you answer, both count in your totals.',
@@ -1917,7 +1894,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(blocks).toHaveCount(4);
     await animationsSettled(dialog);
     await expectOnCard(dialog);
-    // Rows held on an imported-files account have no bank sync that could have stored them already.
     await expect(dialog.getByText(SYNCED_LINE)).toHaveCount(0);
     await expect(refund).toContainText('Nothing already in Wisp matches it now');
     await expect(refund.getByRole('radio')).toHaveCount(1);
@@ -1962,7 +1938,6 @@ test.describe('statement file import on Accounts', () => {
   test('shows a long list of rows to check 50 at a time, and choices on every shown row are saved', async ({
     page,
   }) => {
-    // A phone, where the Save bar takes most room from the list.
     await page.setViewportSize({width: 390, height: 844});
     const summary = importSummary({rowsDoubtful: 120});
     const rows = Array.from({length: 120}, (_, index) =>
@@ -1988,7 +1963,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       dialog.getByRole('heading', {name: 'Review 120 possible duplicates'}),
     ).toBeVisible();
-    // Held rows on a synced account are almost always stored by sync already.
     await expect(dialog.getByText(SYNCED_LINE)).toBeVisible();
     const blocks = dialog.getByTestId('bank-import-doubtful-row');
     await expect(blocks).toHaveCount(50);
@@ -2052,7 +2026,6 @@ test.describe('statement file import on Accounts', () => {
       balanceSource: null,
     };
     let connections: BankConnection[] = [MOCK_CONNECTION];
-    // The account page's own reads; the connections and imports answer below.
     await mockAccountsApi(page, () => ({connections: []}));
     await mockBankConnections(page, () => connections);
     const summary = importSummary({
@@ -2074,7 +2047,6 @@ test.describe('statement file import on Accounts', () => {
     const api = await mockFileImport(page, {
       uploads: [
         async (route, api) => {
-          // The import creates the account, so the connection list holds it only from now on.
           connections = [{...IMPORTED_FILES, bankAccounts: [newAccount]}, MOCK_CONNECTION];
           await created(summary)(route, api);
         },
@@ -2197,7 +2169,6 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       page.getByText('Connect a bank to keep its accounts up to date, or import statement files.'),
     ).toBeVisible();
-    // The empty page is the only place on Accounts with both ways in.
     const main = page.getByTestId('accounts-page');
     await expect(main.getByRole('button', {name: 'Connect a bank'})).toHaveCount(1);
     await expect(main.getByRole('button', {name: 'Import a file'})).toHaveCount(1);
@@ -2226,8 +2197,8 @@ test.describe('statement file import on Accounts', () => {
     const dialog = await openImport(page);
     const area = dialog.getByTestId('bank-import-drop-area');
 
-    // The browser lets a drop through only when the drag's last answer allows it. A drag event made in a test
-    // ignores what handlers set, so record the answers.
+    // Browsers: let a drop through only when the drag's last answer allows it. A drag event made in a test ignores
+    // what handlers set.
     const answers = await area.evaluate((target) => {
       const data = new DataTransfer();
       data.items.add(new File(['synthetic'], 'dropped-statement.xml'));
@@ -2277,9 +2248,7 @@ test.describe('statement file import on Accounts', () => {
       await expect(dialog.getByRole('button', {name: 'Importing…'})).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      await expect(
-        page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}),
-      ).toBeFocused();
+      await expect(addDataButton(page)).toBeFocused();
     } finally {
       release();
     }
@@ -2346,7 +2315,6 @@ test.describe('statement file import on Accounts', () => {
     const api = await mockFileImport(page, {
       uploads: [
         refused({code: 'import_busy', statusCode: 503}),
-        // The proxy in front of the API answers the read with its own page, not a typed refusal.
         Object.assign(
           (route: Route) =>
             route.fulfill({status: 413, contentType: 'text/html', body: '<html>413</html>'}),
@@ -2392,7 +2360,6 @@ test.describe('statement file import on Accounts', () => {
     );
     const api = await mockFileImport(page, {
       uploads: [
-        // The read goes through; the import after it fails on the server once the sheet has closed.
         Object.assign(
           async (route: Route) => {
             await held;
@@ -2421,7 +2388,6 @@ test.describe('statement file import on Accounts', () => {
       release();
     }
 
-    // The sheet is closed, so the failure arrives as a toast.
     const failed = page.getByText("Couldn't import these files");
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, failed)).toBe(1);
@@ -2439,8 +2405,6 @@ test.describe('statement file import on Accounts', () => {
 
     await alert.getByRole('button', {name: 'Try again'}).click();
     await expect(dialog.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
-    // The import is in, so the failure's toast leaves at once and cannot offer the drop again. The short wait keeps
-    // the toast's own timeout out of it.
     await expect(
       page.locator('[data-sonner-toast][data-removed="false"]', {
         hasText: "Couldn't import these files",
@@ -2492,7 +2456,6 @@ test.describe('statement file import on Accounts', () => {
       .setInputFiles([statement('statement-a.xml'), statement('statement-b.xml')]);
     await importFound(dialog);
 
-    // The api wrapper says the change was not confirmed; the dialog adds no second message.
     await expect(page.getByText(/your change wasn't confirmed/)).toBeVisible();
     expect(await countAfterToasts(page, page.getByText(/your change wasn't confirmed/))).toBe(1);
     await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
@@ -2546,10 +2509,8 @@ test.describe('statement file import on Accounts', () => {
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 844});
       await animationsSettled(dialog);
-      // Resizing across the phone width remounts the dialog as a drawer, which then animates in.
       await expect
         .poll(async () => {
-          // Null while the drawer remounts the row, so the poll waits instead of failing.
           const [box, tile] = await Promise.all([
             previewRow.boundingBox(),
             previewRow.locator('[aria-hidden="true"]').first().boundingBox(),
@@ -2572,7 +2533,6 @@ test.describe('statement file import on Accounts', () => {
     const remove = supported.getByRole('button', {name: `Remove ${proposal.bankName}`});
     for (const width of [390, 320]) {
       await page.setViewportSize({width, height: 700});
-      // Measured once its opening has settled, not mid-scale.
       await animationsSettled(supported);
       await expectNoHorizontalOverflow(page);
       const [sheet, name, button] = await Promise.all([
@@ -2723,7 +2683,6 @@ test.describe('statement file import on Accounts', () => {
       const addOnlyRow = groups.nth(1).getByRole('button', {name: /^Add /});
       for (const button of [addGroup, addRow, addOnlyRow])
         expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
-      // A group's Add is an outlined button; each row's Add is a borderless text action, alike in every group.
       const look = (button: Locator) =>
         button.evaluate((element) => {
           const style = getComputedStyle(element);
@@ -2742,11 +2701,9 @@ test.describe('statement file import on Accounts', () => {
       expect(rowLook.border).toBe('0px');
       expect(rowLook.background).toBe('rgba(0, 0, 0, 0)');
       expect(onlyRowLook).toEqual(rowLook);
-      // Names the owner adds from wrap in full, so rows that differ only at the end tell apart.
       await expectWrappedInFull(groups.first().getByText(LONG_ACCOUNT, {exact: true}));
       await expectWrappedInFull(groups.first().getByText(`${LONG_ACCOUNT} 0`, {exact: true}));
       await expectWrappedInFull(dialog.getByText(`${LONG_ACCOUNT} 5`, {exact: true}));
-      // A row's name keeps a readable column beside the amount and its Add.
       expect(
         (await boxOf(groups.first().getByText(`${LONG_ACCOUNT} 0`, {exact: true}))).width,
       ).toBeGreaterThan(120);
@@ -2763,7 +2720,6 @@ test.describe('statement file import on Accounts', () => {
       await expect(dialog.getByTestId('bank-import-doubtful-row')).toHaveCount(40);
       const block = dialog.getByTestId('bank-import-doubtful-row').first();
       await expectWrappedInFull(block.getByText(`${LONG_ACCOUNT} payment 0`, {exact: true}));
-      // A long match keeps to two lines; its day and amount tell it apart.
       const match = block.getByText(LONG_ACCOUNT, {exact: true});
       expect(
         await match.evaluate(
@@ -2832,7 +2788,6 @@ function candidate(id: string, description: string, amount: string, date = '2026
   };
 }
 
-/** A token's computed background, read from a probe so the check holds in either theme. */
 async function bgOf(page: Page, className: string) {
   return page.evaluate((name) => {
     const probe = document.createElement('span');

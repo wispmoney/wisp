@@ -7,18 +7,12 @@ import {HttpError, api} from '@/utils/api';
 
 import {normalizeEmail, rememberSignUpPassword} from '../utils/sign-up-password';
 
-/**
- * Where the visitor came from: the `ref` of the address they arrived at and the host of the site that linked here.
- * The referring page itself stays in the browser.
- */
 function sourceTag(): Pick<SignUpRequest, 'ref' | 'referrer'> {
   const ref = new URLSearchParams(window.location.search).get('ref') ?? undefined;
   let referrer: string | undefined;
-  try {
+  if (document.referrer) {
     const from = new URL(document.referrer);
     if (from.origin !== window.location.origin) referrer = from.hostname;
-  } catch {
-    // No referrer, or one the browser trimmed to nothing.
   }
   return {ref, referrer};
 }
@@ -28,7 +22,6 @@ export const useSignUp = () => {
 
   const {mutateAsync: signUp, isPending} = useMutation<MessageResponse, HttpError, SignUpRequest>({
     mutationFn: async (signUpDto: SignUpRequest) => {
-      // The account starts in this browser's time zone; the API stores its default when there is none.
       const body = {
         ...signUpDto,
         timeZone: browserTimeZone(),

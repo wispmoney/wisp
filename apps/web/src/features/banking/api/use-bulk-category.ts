@@ -10,10 +10,6 @@ import {HttpError, api} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 
-/**
- * Which other rows from the selected rows' payees "Change all" would change. A mutation, as the single-row preview
- * is: read fresh for every pick, never retried or kept.
- */
 export const usePreviewBulkCategory = () => {
   const {mutate, isPending} = useMutation<
     BankTransactionBulkCategoryPreview,
@@ -38,7 +34,6 @@ export const useUpdateBulkCategory = () => {
   >({
     mutationFn: (body) =>
       api.patch<BankTransactionBulkCategoryResult>('/bank-transactions/bulk-category', body),
-    // The server decides which rows changed, so every list, count and total is read again.
     onSuccess: () => invalidateBankDerivedData(queryClient),
   });
   return {updateBulkCategory: mutateAsync, isPending};

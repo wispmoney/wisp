@@ -4,10 +4,6 @@ import type {Account} from '@modules/account/account.entity';
 
 import type {BankAccount} from '../bank-account.entity';
 
-/**
- * Hides keep following their payments when rows of the account are removed: each removed row's id is replaced by the
- * row standing in for it, or dropped when none does. Runs in the caller's transaction, locking the hides it changes.
- */
 export async function replaceHiddenSeriesPayments(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -33,4 +29,43 @@ export async function replaceHiddenSeriesPayments(
 			[hide.id, transactionIds, ownerId],
 		);
 	}
+}
+
+export async function copySeriesHides(manager: EntityManager, ownerId: Account['id']): Promise<unknown[]> {
+	const [{hides}] = await manager.query<Array<{hides: unknown[]}>>(
+		`SELECT COALESCE(jsonb_agg(to_jsonb(hide) ORDER BY hide."id"), '[]'::jsonb) AS "hides"
+		FROM "recurring_series_hides" hide WHERE hide."accountId" = $1`,
+		[ownerId],
+	);
+	return hides;
+}
+
+export async function changedSeriesHides(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	copy: readonly unknown[],
+): Promise<unknown[]> {
+	const [{hides}] = await manager.query<Array<{hides: unknown[]}>>(
+		`SELECT COALESCE(jsonb_agg(earlier), '[]'::jsonb) AS "hides" FROM jsonb_array_elements($1::jsonb) earlier
+		WHERE NOT EXISTS (
+			SELECT 1 FROM "recurring_series_hides" hide
+			WHERE hide."id" = (earlier->>'id')::uuid AND hide."accountId" = $2 AND to_jsonb(hide) = earlier
+		)`,
+		[JSON.stringify(copy), ownerId],
+	);
+	return hides;
+}
+
+export async function restoreSeriesHides(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	copy: readonly unknown[],
+): Promise<void> {
+	await manager.query(
+		`UPDATE "recurring_series_hides" hide
+		SET "transactionIds" = earlier."transactionIds", "updatedAt" = earlier."updatedAt"
+		FROM jsonb_populate_recordset(NULL::"recurring_series_hides", $1::jsonb) earlier
+		WHERE hide."id" = earlier."id" AND hide."accountId" = $2`,
+		[JSON.stringify(copy), ownerId],
+	);
 }

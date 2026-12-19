@@ -15,10 +15,6 @@ const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
 	JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
 	WHERE connection."accountId" = $1`;
 
-/**
- * Manual categories and currency exchanges are never touched. The caller enqueues the returned ids after its
- * transaction commits.
- */
 export async function applyOwnTransferCategories(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
@@ -26,8 +22,7 @@ export async function applyOwnTransferCategories(
 ): Promise<string[]> {
 	if (transactionIds?.length === 0) return [];
 	const ids = transactionIds ?? null;
-	// A single-table UPDATE keeps every condition on the target row, so Postgres re-checks all of them when a
-	// concurrent write (for example a manual category) commits first.
+	// apps/api/docs/derived-data-writes.md, "Writes": every guard sits on the target row, which PostgreSQL re-checks after a concurrent write.
 	await executor.query(
 		`UPDATE "bank_transactions"
 		SET ${ruleCategorySql({category: TRANSFER_CATEGORY_SQL, provider: '$2', ruleVersion: '$3'})}
@@ -60,7 +55,6 @@ export async function applyOwnTransferCategories(
 	return rows.map(({id}) => id);
 }
 
-/** The caller enqueues the returned rows after its transaction commits. */
 export async function recomputeOwnTransfersAndCategories(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,

@@ -77,10 +77,6 @@ export type ImportedTransactionsTarget = {
 	statementNumbering: string | null;
 };
 
-/**
- * An owner's choices on a row that move with it: a manual category, an own-transfer choice, leaving it out of totals, a
- * note and tags (the last three absent on choices recorded before they existed).
- */
 export type OwnerEdits = {
 	category: string | null;
 	ownTransferOverride: OwnTransferOverride | null;
@@ -97,14 +93,12 @@ function candidateIdsOf(outcome: MatchOutcome): string[] {
 	return [];
 }
 
-/** Whether a row carries any choice of its owner's that moves with it. */
 function hasOwnerEdits(edits: OwnerEdits): boolean {
 	return Boolean(
 		edits.category || edits.ownTransferOverride || edits.leftOutOfTotals || edits.note || edits.tagIds?.length,
 	);
 }
 
-/** The owner's tags on each of these rows. */
 export async function findTagIds(
 	manager: EntityManager,
 	transactionIds: readonly string[],
@@ -126,7 +120,6 @@ export type SweepImportedRowsResult = {
 };
 
 const PENDING_ROW_SQL = `UPPER(BTRIM("transactionStatus")) = 'PDNG'`;
-/** A pending row's earliest date: a fetch window starting on or before it covers the row whichever date the bank filters on. */
 const PENDING_ROW_START_SQL = 'LEAST("transactionDate", "bookingDate", "valueDate")';
 
 const OWNED_BANK_ACCOUNT_SQL = ownedBankAccountSql(':ownerId');
@@ -135,9 +128,7 @@ export type PersistTransactionsResult = {
 	transactionsAdded: number;
 	insertedTransactionIds: string[];
 	persistedTransactionIds: string[];
-	/** Imported rows this write took over, including any the upsert skipped. */
 	takenOverImportedIds: string[];
-	/** The stored rows the write matched, as they were before it. */
 	previousRows: readonly ConversionInputs[];
 };
 
@@ -152,12 +143,7 @@ export type BankTransactionInput = {
 	transactionDate?: string;
 	bookingDate?: string;
 	valueDate?: string;
-	/**
-	 * The source sent no booking date; `bookingDate` is the transaction date (bank sync), or the value date, else the
-	 * transaction date (statement files).
-	 */
 	bookingDateFilled?: boolean;
-	/** The source sent no value date; `valueDate` is the transaction date. Statement files never set it. */
 	valueDateFilled?: boolean;
 	description?: string;
 	counterpartyName?: string;
@@ -180,16 +166,9 @@ export type BankTransactionInput = {
 
 type BankTransactionValues = ReturnType<BankTransactionPersistenceService['toBankTransactionValues']>;
 
-/**
- * Banks and statement files give a row no time of day, and every row one database transaction inserts shares its
- * `now()`. Each row is stamped a microsecond before the row listed above it, counting on across the writes of one
- * transaction, so the transaction list's `createdAt` tie-break shows a day's rows in the order the bank or file
- * lists them, newest first. Updates never set it, so a row keeps the time a write first stored it. Every caller writes
- * inside a transaction; without one, each chunk of a large import would start from its own `now()`.
- */
 const stampedRowsByTransaction = new WeakMap<QueryRunner, number>();
 
-function listedOrderCreatedAt(repository: Repository<BankTransaction>, count: number) {
+function listedOrderCreatedAt(repository: Pick<Repository<BankTransaction>, 'manager'>, count: number) {
 	const runner = repository.manager.queryRunner;
 	const first = runner ? (stampedRowsByTransaction.get(runner) ?? 0) : 0;
 	if (runner) stampedRowsByTransaction.set(runner, first + count);
@@ -202,12 +181,6 @@ export class BankTransactionPersistenceService {
 
 	constructor(private readonly importedRowRecords: ImportedRowRecordsRegistry) {}
 
-	/**
-	 * The stored keys among the occurrences new rows of these groups could take. Each group is checked from its first
-	 * occurrence until it has as many free occurrences as it has new rows, so allocating from the result never
-	 * overwrites a stored row, including one that kept its key after moving to another group. The first query covers
-	 * `newRows + storedRows` occurrences, which is enough unless rows moved between groups.
-	 */
 	private async findOccupiedTransactionIdentityKeys(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],
@@ -248,10 +221,6 @@ export class BankTransactionPersistenceService {
 		return occupied;
 	}
 
-	/**
-	 * `syncCoverage` is the account's coverage once this fetch is recorded: sync never asks about an imported row on a
-	 * day inside it, since the day becomes final and the row is then taken over or removed.
-	 */
 	async persistTransactions(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],
@@ -282,8 +251,6 @@ export class BankTransactionPersistenceService {
 				importId: true,
 				financialEventType: true,
 			},
-			// Include every same-reference candidate, not just pending rows: repeated references
-			// and already-booked copies must make a cross-group transition ambiguous.
 			where: entryReferences.length
 				? [
 						{bankAccountId: bankAccount.id, stableIdentityGroupKey: In(stableIdentityGroupKeys)},
@@ -291,8 +258,6 @@ export class BankTransactionPersistenceService {
 					]
 				: {bankAccountId: bankAccount.id, stableIdentityGroupKey: In(stableIdentityGroupKeys)},
 		});
-		// Rows the assignment cannot match need free occurrences of their group; a stored row can hold one of them
-		// after it moved to another group, so look at the keys themselves, not just the rows of the group.
 		const countByGroup = (rows: ReadonlyArray<{stableIdentityGroupKey: string}>) =>
 			rows.reduce(
 				(counts, {stableIdentityGroupKey}) =>
@@ -316,8 +281,6 @@ export class BankTransactionPersistenceService {
 			existingTransactions,
 			occupiedIdentityKeys,
 		);
-		// A pending row never takes over an imported row, even one equal to it in every identity field: it gets a
-		// key of its own, and the imported row stays reserved (and is asked about when the row books).
 		const importedByKey = new Map(
 			existingTransactions.flatMap((row) => (row.importId ? [[row.stableIdentityKey, row] as const] : [])),
 		);
@@ -336,15 +299,11 @@ export class BankTransactionPersistenceService {
 			);
 		}
 		const stableIdentityKeys = transactionValues.map(({stableIdentityKey}) => stableIdentityKey);
-		// Rows the write takes over from a file import: imported rows it updates by identity, and imported twins the
-		// ladder finds for rows it would otherwise insert. Accounts without imported rows skip this entirely.
 		const importedRows: Array<{importId: string}> = await repository.query(
 			`SELECT DISTINCT "importId" FROM "bank_transactions" WHERE "bankAccountId" = $1 AND "importId" IS NOT NULL`,
 			[bankAccount.id],
 		);
 		const hasImportedRows = importedRows.length > 0;
-		// Their import records before any of their rows, as the sweep takes them: an import can be filed under another
-		// bank, whose removal deletes the record and then clears the rows' import.
 		await this.importedRowRecords.records.lockImports(
 			repository.manager,
 			ownerId,
@@ -359,7 +318,6 @@ export class BankTransactionPersistenceService {
 					syncCoverage,
 				)
 			: {takenOverIds: [], questions: new Map<string, ImportQuestion>()};
-		// The exchange recompute after the sync decides which marked rows are exchanges.
 		const exchangeMarkerKeys = transactionValues.flatMap((value) =>
 			detectCurrencyExchangeMarker({
 				accountCurrency: bankAccount.currency,
@@ -385,8 +343,6 @@ export class BankTransactionPersistenceService {
 			.into(BankTransaction)
 			.values(transactionValues.map((value, position) => ({...value, createdAt: createdAt[position]})))
 			.orUpdate(overwriteColumns, conflictColumns, {
-				// A row the categorization worker holds keeps its values until the worker finishes, except one that
-				// now carries a currency exchange marker, so the exchange recompute can take it out of categorization.
 				overwriteCondition: {
 					where: exchangeMarkerKeys.length
 						? '("bank_transactions"."categoryStatus" IS DISTINCT FROM :processingStatus OR EXCLUDED."stableIdentityKey" IN (:...exchangeMarkerKeys))'
@@ -394,19 +350,16 @@ export class BankTransactionPersistenceService {
 					parameters: {processingStatus: 'PROCESSING', exchangeMarkerKeys},
 				},
 			})
-			// xmax is 0 only on a freshly inserted row version, so it tells inserts apart from updates.
+			// PostgreSQL: `xmax` is 0 only on a freshly inserted row version.
 			.returning('"id", ("xmax" = 0) AS "inserted"')
-			// Rows skipped by the condition are missing from RETURNING, so merging it back by position would hand
-			// the wrong ids to the values; keep them unmodified.
+			// TypeORM: rows the overwrite condition skips are missing from RETURNING, which `updateEntity` merges back by position.
 			.updateEntity(false)
 			.execute();
 		const insertedTransactionIds = this.getInsertedTransactionIds(upsertResult.raw);
 		const transactionsAdded = insertedTransactionIds.length;
-		// A row the upsert skipped (held by the categorization worker) keeps its import until a later sync writes it.
 		const writtenIds = new Set((upsertResult.raw as Array<{id: string}>).map(({id}) => id));
 		const adoptedIds = takenOverIds.filter((id) => writtenIds.has(id));
 		for (const ids of chunkArray(adoptedIds, BATCH_WRITE_CHUNK_SIZE)) {
-			// The row now belongs to the bank's history, so removing its import leaves it.
 			await repository.update({id: In(ids)}, {importId: null, statementNumbering: null});
 		}
 		if (hasImportedRows)
@@ -415,15 +368,11 @@ export class BankTransactionPersistenceService {
 		const transactionByStableIdentityKey = new Map(
 			transactionValues.map((value) => [value.stableIdentityKey, value]),
 		);
-		// A row whose classification-relevant fields changed goes back to the model, keeping its category until the new
-		// one lands. Both sides are hashed here with the current rules, so a hash stored under older rules (which, for
-		// example, still covered the dates) never counts as a change.
 		const recheckIds: string[] = [];
 		for (const existingTransaction of existingTransactions) {
 			const currentValue = transactionByStableIdentityKey.get(existingTransaction.stableIdentityKey);
 			if (
 				!currentValue ||
-				// A row without a stored hash has never been categorized for this input.
 				(existingTransaction.categoryInputHash !== null &&
 					createBankTransactionCategorizationInputHash(
 						toBankTransactionCategorizationInput({...existingTransaction, aspspName}),
@@ -435,8 +384,6 @@ export class BankTransactionPersistenceService {
 		}
 
 		for (const ids of chunkArray(recheckIds, BATCH_WRITE_CHUNK_SIZE)) {
-			// Eligibility is decided here, at write time, so a label the row gained or lost since the read above counts.
-			// The guards are evaluated per row, so one statement matches per-row updates exactly.
 			await repository
 				.createQueryBuilder()
 				.update(BankTransaction)
@@ -465,10 +412,6 @@ export class BankTransactionPersistenceService {
 		};
 	}
 
-	/**
-	 * Plain inserts, never matched to a stored row: the caller has already left out the duplicates, so a key collision
-	 * fails the import instead of overwriting a stored row.
-	 */
 	async insertImportedTransactions(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],
@@ -515,11 +458,6 @@ export class BankTransactionPersistenceService {
 		return {insertedTransactionIds};
 	}
 
-	/**
-	 * The adopted row joins `existingTransactions`, so the usual re-categorization and base-amount rules see it. Pending
-	 * rows adopt nothing. An imported row a doubtful incoming row may be, or one that looks like a booked row continuing a
-	 * stored pending row, gets a question instead.
-	 */
 	private async adoptImportedTwins(
 		repository: Repository<BankTransaction>,
 		bankAccount: BankAccount,
@@ -586,7 +524,6 @@ export class BankTransactionPersistenceService {
 			source: transaction.importId,
 		});
 		const ask = (transaction: BankTransaction, candidate: {key?: string; id?: string}) => {
-			// Inside coverage the row waits for its day to become final instead.
 			const day = matchDay(transaction);
 			if (syncCoverage && day && day >= syncCoverage.from && day <= syncCoverage.through) return;
 			const question = questions.get(transaction.id) ?? {
@@ -624,7 +561,6 @@ export class BankTransactionPersistenceService {
 				if (!takenOverIds.has(id)) ask(candidatesById.get(id)!, {key: toAdopt[index].stableIdentityKey});
 			}
 		}
-		// A booked row continuing a pending one is already stored, so an imported look-alike is only ever asked about.
 		const left = candidates.filter(({id}) => !takenOverIds.has(id));
 		if (continued.length > 0 && left.length > 0) {
 			const {outcomes: continuedOutcomes} = matchWithReferenceFallback(
@@ -670,15 +606,6 @@ export class BankTransactionPersistenceService {
 		if (asked > 0) this.logger.log(`Sync asked about ${asked} imported transaction(s) it could not match alone.`);
 	}
 
-	/**
-	 * Bank sync is final for `finalDays`: it sent every payment of those days, and will never read them again. An
-	 * imported row there that sync did not take over is one the bank never sent, so it is removed, with a snapshot on
-	 * its import (`removed_by_sync`) the owner can add back. Its manual category and own-transfer choice move to the
-	 * closest synced look-alike (`pickCarryTargets`) where that row has none, and its recurring hides follow it there.
-	 * Rows the owner kept stay: any row a resolution `new` points at (`resolvedTransactionId`), whether added from a
-	 * never-sent list, inserted by answering a doubtful row, or kept by answering a sync's question that it is a payment
-	 * of its own. So do the rows this write took over (`takenOverIds`), even one the upsert skipped. Open questions about removed rows go with them; answered ones keep their answer.
-	 */
 	async sweepImportedRows(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],
@@ -699,9 +626,6 @@ export class BankTransactionPersistenceService {
 			[bankAccount.id, finalDays.from, finalDays.through, takenOverIds, ownerId],
 		);
 		if (onFinalDays.length === 0) return {removedCount: 0, recomputeIds: []};
-		// Their import records first, so a removal of the bank they are filed under, which deletes the records and then
-		// clears the rows' import, waits for the sweep or makes it wait. A row whose record went meanwhile stays. An
-		// owner's answer holds its import record too, so the rows kept are read once these are locked.
 		const importIds = await records.lockImports(repository.manager, ownerId, [
 			...new Set(onFinalDays.map(({importId}) => importId)),
 		]);
@@ -712,9 +636,8 @@ export class BankTransactionPersistenceService {
 		);
 		const removedIds = onFinalDays.filter(({id, importId}) => importIds.has(importId) && !kept.has(id));
 		if (removedIds.length === 0) return {removedCount: 0, recomputeIds: []};
-		// Locked, so an edit saved meanwhile either lands before the snapshot or finds the row gone.
 		const removed = await repository.find({
-			// The owner's accounts by subquery: a relation filter's outer join cannot be locked.
+			// TypeORM: a relation filter joins outer, and PostgreSQL cannot lock an outer join's nullable side.
 			where: {
 				id: In(removedIds.map(({id}) => id)),
 				importId: In([...importIds]),
@@ -771,8 +694,6 @@ export class BankTransactionPersistenceService {
 			};
 			return hasOwnerEdits(edits) ? edits : null;
 		};
-		// Rows with edits choose first, so a row without any never takes the look-alike one with edits needs. The
-		// others still get one of the rest, which their recurring hides follow.
 		const withEdits = removed.filter((row) => editsOf(row));
 		const targets = pickCarryTargets(withEdits.map(toCarryRow), pool.map(toCarryRow));
 		const chosen = new Set([...targets.values()].filter((id): id is string => id !== null));
@@ -791,7 +712,6 @@ export class BankTransactionPersistenceService {
 			if (applied.ownTransferOverride) recomputeIds.push(target);
 		}
 
-		// A hidden series keeps following the payment: the look-alike stands in for the removed row, or it drops out.
 		await replaceHiddenSeriesPayments(
 			repository.manager,
 			ownerId,
@@ -811,7 +731,7 @@ export class BankTransactionPersistenceService {
 				`DELETE FROM "bank_transactions" WHERE "id" = ANY($1::uuid[]) RETURNING "ownTransferCounterpartId"`,
 				[chunk],
 			);
-			// TypeORM returns [rows, affected] for a DELETE on PostgreSQL.
+			// TypeORM: returns [rows, affected] for a DELETE on PostgreSQL.
 			const rows = (Array.isArray(result) && Array.isArray(result[0]) ? result[0] : []) as Array<{
 				ownTransferCounterpartId: string | null;
 			}>;
@@ -823,14 +743,6 @@ export class BankTransactionPersistenceService {
 		return {removedCount: removed.length, recomputeIds: [...new Set([...formerCounterpartIds, ...recomputeIds])]};
 	}
 
-	/**
-	 * Moves an imported-files account's rows into a synced account that holds the same real account (a join). The
-	 * synced account's booked rows run the takeover's ladder against them, roles as a sync's: a pair keeps the bank's
-	 * row, which receives the imported row's edits where it has none of its own (`applyOwnerEdits`), and its recurring
-	 * hides, and the imported row goes. The rest move over with identity keys of the synced account. Outside
-	 * `syncCoverage` an imported look-alike the ladder cannot pair is asked about, as a sync asks; inside it the caller's
-	 * sweep settles it. The caller locks both accounts and their import records first.
-	 */
 	async joinImportedRows(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],
@@ -840,7 +752,7 @@ export class BankTransactionPersistenceService {
 		syncCoverage: SyncCoverage | null,
 	): Promise<{replacedCount: number; movedCount: number}> {
 		const rows = await repository.find({
-			// The owner's accounts by subquery: a relation filter's outer join cannot be locked.
+			// TypeORM: a relation filter joins outer, and PostgreSQL cannot lock an outer join's nullable side.
 			where: {
 				bankAccountId: Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {
 					bankAccountId: imported.id,
@@ -960,7 +872,6 @@ export class BankTransactionPersistenceService {
 			return outcome.candidateIds.flatMap((id) => {
 				const row = moving.find((candidate) => candidate.id === id);
 				const day = row && matchDay(row);
-				// Inside coverage the row waits for its day to become final instead.
 				if (!row?.importId || (syncCoverage && day && day >= syncCoverage.from && day <= syncCoverage.through))
 					return [];
 				return [{imported: {...row, bankAccountId: synced.id}, candidateIds: [bankRows[index].id]}];
@@ -972,7 +883,6 @@ export class BankTransactionPersistenceService {
 		return {replacedCount: replaced.size, movedCount: moved.length};
 	}
 
-	/** Each edit lands only where the row has none of its own at the moment of the write, so a choice saved meanwhile is kept. */
 	async applyOwnerEdits(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],
@@ -1035,7 +945,6 @@ export class BankTransactionPersistenceService {
 			applied.note = (result.affected ?? 0) > 0;
 		}
 		if (edits.tagIds?.length) {
-			// Only tags the owner still has: one deleted since the choice was recorded is gone.
 			const added = await repository.manager.query<unknown[]>(
 				`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 				SELECT transaction."id", tag."id"
@@ -1053,7 +962,6 @@ export class BankTransactionPersistenceService {
 		return applied;
 	}
 
-	/** The earliest date of each account's pending rows, so the account's next fetch still covers all of them. */
 	async findPendingTransactionStarts(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],
@@ -1072,12 +980,6 @@ export class BankTransactionPersistenceService {
 		return new Map(rows.flatMap(({bankAccountId, start}) => (start ? [[bankAccountId, start] as const] : [])));
 	}
 
-	/**
-	 * Pending rows are temporary. After a complete fetch from `coveredFrom` (null: the account's whole history), a
-	 * pending row of that window the fetch did not return was released or booked as another row, so it is deleted.
-	 * Rows without any date count as covered. Returns the own-transfer counterparts the deleted rows were paired with,
-	 * whose own-transfer state the recompute after the sync must decide again.
-	 */
 	async removeUnreturnedPendingTransactions(
 		repository: Repository<BankTransaction>,
 		ownerId: Account['id'],
@@ -1096,7 +998,7 @@ export class BankTransactionPersistenceService {
 			RETURNING t."ownTransferCounterpartId"`,
 			[bankAccountId, returnedTransactionIds, coveredFrom, ownerId],
 		);
-		// TypeORM returns [rows, affected] for a DELETE on PostgreSQL.
+		// TypeORM: returns [rows, affected] for a DELETE on PostgreSQL.
 		const rows = (Array.isArray(result) && Array.isArray(result[0]) ? result[0] : (result ?? [])) as Array<{
 			ownTransferCounterpartId: string | null;
 		}>;
@@ -1278,7 +1180,6 @@ function toMatchRow(row: {
 	};
 }
 
-/** An imported row the owner is asked about, and the synced rows (by identity key, or id once stored) it may be. */
 type ImportQuestion = {imported: BankTransaction; candidateKeys: string[]; candidateIds: string[]};
 
 function isPendingStatus(status: string | null | undefined): boolean {

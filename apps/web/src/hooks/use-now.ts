@@ -1,6 +1,5 @@
 import {useEffect, useState} from 'react';
 
-/** The current time, moving on each minute, so "2 min ago" lines on an open page don't go stale. */
 export function useNow() {
   const [now, setNow] = useState(Date.now);
 

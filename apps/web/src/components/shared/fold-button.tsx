@@ -1,7 +1,6 @@
 import {ChevronRight} from 'lucide-react';
 import type {ReactNode} from 'react';
 
-/** A quiet line under a panel's properties that opens more of them in place, under a hairline like theirs. */
 export function FoldButton({
   expanded,
   controls,

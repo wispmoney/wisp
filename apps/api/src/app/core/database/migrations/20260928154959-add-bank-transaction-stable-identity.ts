@@ -12,7 +12,6 @@ const IDENTITY_GROUP_COLUMN_NAME = 'stableIdentityGroupKey';
 const IDENTITY_INDEX_NAME = 'idx_bank_transactions_account_stable_identity';
 const IDENTITY_GROUP_INDEX_NAME = 'idx_bank_transactions_account_identity_group';
 const UPDATE_BATCH_SIZE = 500;
-/** The 64-character SHA-256 dedupe keys of the sync that ran before stable identities. */
 const LEGACY_DEDUPE_KEY_PATTERN = '^[a-f0-9]{64}$';
 
 export class AddBankTransactionStableIdentity20260928154959 implements MigrationInterface {
@@ -110,8 +109,7 @@ export class AddBankTransactionStableIdentity20260928154959 implements Migration
 		if (!(await queryRunner.hasTable(TABLE_NAME))) return;
 
 		const table = await queryRunner.getTable(TABLE_NAME);
-		// Legacy sync used 64-character SHA-256 keys. New or changed rows use UUID markers when rollback would no longer dedupe them.
-		// Compare the marker, not reconstructed row fields: PostgreSQL NUMERIC scale loses the provider's original amount text.
+		// PostgreSQL: NUMERIC scale loses the provider's original amount text.
 		const incompatibleDedupeKeyResult = (await queryRunner.query(
 			`SELECT EXISTS (
 				SELECT 1 FROM "${TABLE_NAME}"

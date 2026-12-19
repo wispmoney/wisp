@@ -3,7 +3,6 @@ import type {ReactElement} from 'react';
 
 import {SCREEN_EDGE_GAP, TOOLTIP_GAP} from './popup';
 
-/** Phones can't hover, so it never holds anything else. */
 export function Tooltip({label, children}: {label: string; children: ReactElement}) {
   return (
     <BaseTooltip.Root>

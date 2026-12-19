@@ -3,7 +3,6 @@ import {MigrationInterface, QueryRunner, TableIndex} from 'typeorm';
 const TRANSACTIONS_TABLE = 'bank_transactions';
 const AMOUNT_INDEX = 'idx_bank_transactions_account_amount';
 
-/** Lets an own-transfer recompute read only the rows of the amounts that changed. */
 export class AddBankTransactionAmountIndex20261113140000 implements MigrationInterface {
 	name = 'AddBankTransactionAmountIndex20261113140000';
 

@@ -96,11 +96,11 @@ import {formatCurrency} from '@/utils/format-currency';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {PAGE_END_INSET, pageScroller} from '@/utils/page-scroller';
 import {pageHead} from '@/utils/page-title';
+import {pickedRowsTotal} from '@/utils/picked-rows-total';
 import {savedDataStatus} from '@/utils/query-status';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    /** The entry Categorize opened in from the list, which its Close steps back past. */
     oneByOneOpened?: boolean;
   }
 }
@@ -109,8 +109,6 @@ export const Route = createFileRoute('/transactions/')({
   head: pageHead('Transactions'),
   component: TransactionsPage,
   validateSearch: zodValidator(bankTransactionSearchParamsSchema),
-  // The list loads more in place, so page keys from older links are dropped; so is the older name the schema reads as
-  // `uncategorized`, or it would turn that filter back on after every change.
   search: {
     middlewares: [stripSearchParams(['pageIndex', 'pageSize', 'needsAttention'] as never)],
   },
@@ -148,7 +146,6 @@ function TransactionsPage() {
   const uncategorized = reviewCounts?.uncategorized ?? 0;
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
 
-  // Picked rows hold while the list shows the same filters and order; another view starts over.
   const selection = useRowSelection(
     transactions.map(({id}) => id),
     JSON.stringify({filters, sort}),
@@ -164,12 +161,9 @@ function TransactionsPage() {
     setSelectMode(false);
     setBulkDraft(null);
   };
-  // Escape reaches the selection last: a menu, pop-up or sheet that closes on it has already taken it, and the
-  // details beside the list close first.
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || !picking) return;
     if (hasRail && transactionId) return;
-    // In a text field Escape belongs to the field.
     if (
       event.target instanceof Element &&
       event.target.closest('input, textarea, [contenteditable]')
@@ -182,26 +176,13 @@ function TransactionsPage() {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
-  // What the picked rows add up to, skipping rows no total counts: left out, in a hidden account, or an own transfer
-  // or currency exchange. Rows in one currency add up in it; rows in several add up in the reporting currency when
-  // each has an amount in it. Rows not loaded have no amount here, so every matching row shows none.
   const selectedTotal = () => {
     if (selection.allMatching || picked === 0) return null;
-    const rows = transactions.filter(
-      (row) =>
-        selection.isSelected(row.id) &&
-        !row.leftOutOfTotals &&
-        !row.bankAccountHidden &&
-        row.cashFlowTreatment !== 'INTERNAL',
+    const sum = pickedRowsTotal(
+      transactions.filter((row) => selection.isSelected(row.id)),
+      totals?.baseCurrency,
     );
-    if (rows.length === 0) return null;
-    const [currency, ...otherCurrencies] = new Set(rows.map((row) => row.currency));
-    if (otherCurrencies.length === 0) {
-      return formatCurrency(sumAmounts(rows.map((row) => row.amount)), currency);
-    }
-    const baseAmounts = rows.map((row) => row.amountInBaseCurrency);
-    if (!totals?.baseCurrency || baseAmounts.some((amount) => amount === null)) return null;
-    return formatCurrency(sumAmounts(baseAmounts as string[]), totals.baseCurrency);
+    return sum && formatCurrency(sum.amount, sum.currency);
   };
   const selectMore = () => {
     if (selection.allMatching) return null;
@@ -221,7 +202,6 @@ function TransactionsPage() {
     detail: tooMany ? `Up to ${BANK_TRANSACTION_BULK_MAX_IDS} at once` : selectedTotal(),
     selectMore: selectMore(),
   };
-  // Every matching row goes as the list's filters, which the server matches again when it writes.
   const bulkSelection = (): BankTransactionBulkSelection =>
     selection.allMatching
       ? {filter: toBankTransactionFilter(filters)}
@@ -241,9 +221,6 @@ function TransactionsPage() {
     );
   };
   const {updateBulkLeftOutOfTotals, isPending: isSavingLeftOut} = useUpdateBulkLeftOutOfTotals();
-  // Every picked row is left out already, so the bar offers Count in totals. With every matching row
-  // picked, the loaded rows stand for the rest: the write sets the same value on every matching row,
-  // so the label always says what the write does.
   const leftOutIds = new Set(transactions.filter((row) => row.leftOutOfTotals).map(({id}) => id));
   const allLeftOut = selection.allMatching
     ? transactions.length > 0 && transactions.every((row) => row.leftOutOfTotals)
@@ -251,7 +228,6 @@ function TransactionsPage() {
   const applyLeftOut = async (leftOutOfTotals: boolean) => {
     try {
       await updateBulkLeftOutOfTotals({...bulkSelection(), leftOutOfTotals});
-      // Rows past the loaded ones change too, so the outcome is said once.
       toast.success(
         leftOutOfTotals ? `${picked} left out of totals` : `${picked} counted in totals again`,
       );
@@ -279,7 +255,6 @@ function TransactionsPage() {
       if (failure) toast.error(failure);
     }
   };
-  // The step stands for the rows it was asked for: picking or dropping a row, or another view, ends it.
   const isDraftSelection = ({selection: {transactionIds}}: BulkCategoryDraft) =>
     transactionIds
       ? !selection.allMatching &&
@@ -299,19 +274,15 @@ function TransactionsPage() {
 
   const clearSearchKeys = useClearBankTransactionSearch();
   const clearAll = () => clearSearchKeys(...BANK_TRANSACTION_FILTER_KEYS);
-  // A row is uncategorized or waiting, never both, so showing one list leaves the other.
   const showWaiting = () =>
     void navigate({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
   const showUncategorized = () =>
     void navigate({search: (prev) => ({...prev, waiting: undefined, uncategorized: true})});
 
-  // Offline, a list never loaded reads as unavailable; a later page that fails keeps the rows (see LoadMore).
   const status = savedDataStatus(pages);
   const isPending = status.isPending;
   const isError = status.isError && pages.data === undefined;
-  // Every transaction sits in a bank account, so without one the unfiltered list is empty before it answers.
   const knownEmpty = useHasNoBankAccounts() && isPending && !isFiltered;
-  // Rows kept from the previous filters say nothing about whether the account has any.
   const isEmpty =
     knownEmpty ||
     (!isPending && !isError && !pages.isPlaceholderData && total === 0 && !isFiltered);
@@ -327,7 +298,6 @@ function TransactionsPage() {
   };
   const listSettledEmpty = !isPending && !pages.isPlaceholderData && transactions.length === 0;
   const showTotals = !filters.uncategorized && !listSettledEmpty && !totalsFailed;
-  // Only Uncategorized narrows the list: none left is done, not a filter that matches nothing.
   const onlyUncategorized = Boolean(filters.uncategorized) && countOtherFilters(filters) === 0;
 
   const emptyState = () => {
@@ -355,7 +325,6 @@ function TransactionsPage() {
         empty={<div className='mt-2'>{emptyState()}</div>}
         onTransactionSelect={openTransaction}
       />
-      {/* Rows kept from the previous filters can't be continued. */}
       {!pages.isPlaceholderData && <LoadMore query={pages} />}
     </>
   );
@@ -376,7 +345,6 @@ function TransactionsPage() {
       Categorize
     </Button>
   );
-  // A phone under 360px has no room beside the title and its three buttons, so there the count leads the line under it.
   const uncategorizedChip = (placement: 'header' | 'below') =>
     uncategorized > 0 &&
     !filters.uncategorized && (
@@ -399,14 +367,12 @@ function TransactionsPage() {
     );
   const [searchOpen, setSearchOpen] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
-  // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
-  // the field's × gets its click. A press that began in the toolbar is theirs to act on, not a reason to close the
-  // search.
+  // Safari: keeps focus where it was when a button is tapped, so a field blurs to nothing just before the button's
+  // click.
   const pressedInToolbar = useRef(false);
   useEffect(() => {
     if (searchOpen) toolbar.current?.querySelector('input')?.focus();
   }, [searchOpen]);
-  // Close search starts the box over, so text typed inside its pause is dropped with the search in force.
   const [searchRun, setSearchRun] = useState(0);
   const closeSearch = () => {
     setSearchOpen(false);
@@ -414,14 +380,11 @@ function TransactionsPage() {
     clearSearchKeys('search');
   };
   const selectionLine = !hasRail && picking;
-  // The toolbar gives way to the selection line without a blur, so the search box it held open closes here.
   if (selectionLine && searchOpen) setSearchOpen(false);
 
   const ledger = (
     <div
       data-pinned-list
-      // How far down the day labels pin: at the top on phones, whose frame holds the title row or the selection line;
-      // wider, under the 3rem selection line, or the title row where it pins.
       className={cn(
         '[--pinned-top:0px]',
         (hasRail || selectionLine) && 'md:[--pinned-top:3rem]',
@@ -430,7 +393,6 @@ function TransactionsPage() {
     >
       {selectionLine ? (
         <PhoneFrameTop>
-          {/* The frame draws the hairline under what is stuck there. */}
           <div data-stuck='' data-offline-icon='' className='contents'>
             <SelectionLine
               summary={selectionSummary}
@@ -440,7 +402,6 @@ function TransactionsPage() {
           </div>
         </PhoneFrameTop>
       ) : (
-        // One line, 48px tall whatever it holds, since the day labels pin that far down.
         <PageHeader
           pinned
           ref={toolbar}
@@ -453,9 +414,8 @@ function TransactionsPage() {
           onClick={() => {
             pressedInToolbar.current = false;
           }}
-          // Typing in the wide toolbar's own field, the search stays open when a turned phone narrows it.
           onFocus={(event) => {
-            // React also bubbles focus here from the filter menu's own search box, outside this row.
+            // React: bubbles focus events through a portal to the portal's parents.
             const ownField = event.currentTarget.contains(event.target);
             if (ownField && event.target instanceof HTMLInputElement) setSearchOpen(true);
           }}
@@ -469,17 +429,17 @@ function TransactionsPage() {
           data-offline-icon=''
           className='@container'
         >
-          <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
+          <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-2xl:sr-only')}>
             Transactions
           </h1>
-          <div className={cn('flex flex-1', searchOpen && '@max-xl:hidden')}>
+          <div className={cn('flex flex-1', searchOpen && '@max-2xl:hidden')}>
             {uncategorizedChip('header')}
           </div>
           {searchOpen && (
             <Button
               variant='ghost'
               size='back'
-              className='-ml-3 shrink-0 @xl:hidden'
+              className='-ml-3 shrink-0 @2xl:hidden'
               aria-label='Close search'
               onClick={closeSearch}
             >
@@ -489,13 +449,13 @@ function TransactionsPage() {
           <LedgerSearch
             key={searchRun}
             search={filters.search}
-            wrapperClassName={cn('@xl:w-64', searchOpen ? '@max-xl:flex-1' : '@max-xl:hidden')}
+            wrapperClassName={cn('@2xl:w-64', searchOpen ? '@max-2xl:flex-1' : '@max-2xl:hidden')}
           />
-          <div className={cn('-mr-2 flex shrink-0 items-center', searchOpen && '@max-xl:hidden')}>
+          <div className={cn('-mr-2 flex shrink-0 items-center', searchOpen && '@max-2xl:hidden')}>
             <Button
               variant={filters.search ? 'secondary' : 'ghost'}
               size='icon'
-              className='shrink-0 @xl:hidden'
+              className='shrink-0 @2xl:hidden'
               aria-label={filters.search ? `Search: ${filters.search}` : 'Search'}
               onClick={() => setSearchOpen(true)}
             >
@@ -531,7 +491,6 @@ function TransactionsPage() {
         <div
           className={cn(
             'grid gap-2 transition-opacity duration-200',
-            // Rows for the previous filters stay put but fade, after a beat so quick answers don't flicker.
             pages.isPlaceholderData && 'opacity-50 delay-150',
           )}
           aria-busy={pages.isPlaceholderData || undefined}
@@ -645,12 +604,10 @@ function TransactionsPage() {
 
   return (
     <TooltipProvider delayDuration={300}>
-      {/* The first load shows skeleton rows; a refetch after a filter change uses the page's bar, never one on a card. */}
       <LoadingBar isPending={pages.isPlaceholderData} />
       <AppBodyLayout>
         <div className='min-w-0'>{pageBody()}</div>
       </AppBodyLayout>
-      {/* Beside the list, which narrows for it; a link to one row opens it whatever the list holds. */}
       {panelOpen && transactionId && (
         <DetailsRail label='Transaction details' onClose={() => closeTransaction(false)}>
           <div
@@ -701,7 +658,6 @@ function TransactionsPage() {
       {searchParams.oneByOne && (
         <CategorizeOneByOne
           list={categorizeList}
-          // Close steps back to the list it opened from; opened from a link, it replaces its own entry.
           onClose={() =>
             router.history.location.state.oneByOneOpened
               ? router.history.back()
@@ -713,32 +669,16 @@ function TransactionsPage() {
   );
 }
 
-/**
- * Where the list's footer sits, the totals or the dock for picked rows: in the flow after the rows, so scrolled to the
- * end the last one sits above it. Pinned, its negative margin reaches over AppBodyLayout's bottom margin, so it stays
- * on the window's edge there too. On phones the frame holds it (PhoneFrameBottom), and in short windows it scrolls with
- * the rows.
- */
 const LIST_FOOTER =
   'z-20 in-data-page-scroller:-mx-(--page-inset) in-data-page-scroller:mt-4 in-data-page-scroller:-mb-6 md:sticky md:bottom-0 [@media(max-height:30rem)]:static md:[@media(max-height:30rem)]:mb-0!';
 
-/**
- * The list's column while it loads, as tall as the page's scroller leaves it, so the placeholder rows fill it and the
- * totals sit where LIST_FOOTER pins them under a long list. What it loses is AppBodyLayout's margins, plus from `md`
- * the content card's 8px margins and hairlines, and on phones the 3rem title row and the tab bar's 3.5rem row
- * with a hairline each, where the totals wait in the column until the rows arrive.
- */
 const LOADING_COLUMN =
-  'flex min-h-[calc(100svh-(--spacing(16))-1px-1px)] flex-col max-md:min-h-[calc(100svh-(--spacing(32))-1px-1px-env(safe-area-inset-bottom))]';
+  'flex min-h-[calc(100svh-(--spacing(12))-var(--spacing-chrome))] flex-col max-md:min-h-[calc(100svh-(--spacing(18))-1px-var(--spacing-chrome))]';
 
 function summaryLabel(allMatching: boolean, picked: number) {
   if (picked === 0) return 'Select transactions';
   return allMatching ? `All ${picked} selected` : `${picked} selected`;
 }
-
-/** Adds amounts in cents, so a long selection adds up to the cent. */
-const sumAmounts = (amounts: string[]) =>
-  amounts.reduce((cents, amount) => cents + Math.round(Number(amount) * 100), 0) / 100;
 
 function TitledNotice({children}: {children: React.ReactNode}) {
   return (
@@ -759,16 +699,11 @@ function countOtherFilters(filters: ReturnType<typeof useBankTransactionLedger>[
   );
 }
 
-/**
- * Keeps what the keyboard focuses clear of the list's footer, the totals or the dock, which covers the last rows where
- * it pins over them.
- */
 const footerClearance = (footer: HTMLElement | null) => {
   const scroller = pageScroller();
   const root = scroller?.parentElement;
   if (!footer || !scroller || !root) return;
   const update = () => {
-    // On phones the frame holds the footer, and on short windows it scrolls with the list: either way it covers nothing.
     const pins = getComputedStyle(footer).position === 'sticky';
     const covered = pins ? `${footer.offsetHeight}px` : '';
     scroller.style.scrollPaddingBottom = covered;
@@ -785,7 +720,6 @@ const footerClearance = (footer: HTMLElement | null) => {
   };
 };
 
-/** The search box. It holds what is typed, so a keystroke re-renders only the box, and applies it after a pause. */
 function LedgerSearch({
   search,
   wrapperClassName = 'flex-1 md:w-64',
@@ -795,18 +729,15 @@ function LedgerSearch({
 }) {
   const navigate = useNavigate({from: '/transactions/'});
   const [input, setInput] = useState(search || '');
-  // A search changed elsewhere (applied, cleared, back navigation) replaces what is typed.
   const [shownSearch, setShownSearch] = useState(search);
   if (search !== shownSearch) {
     setShownSearch(search);
     setInput(search || '');
   }
   const settled = useDebouncedValue(input);
-  // Settings opened over this page keeps its own address; what was typed applies once it closes.
   const settingsOpen = useSettingsView() !== undefined;
   useEffect(() => {
     const next = settled.trim() || undefined;
-    // What is typed applies once it has stood still; a search changed elsewhere has already replaced it.
     if (settingsOpen || settled !== input || next === search) return;
     void navigate({search: (prev) => ({...prev, search: next})});
   }, [search, navigate, input, settled, settingsOpen]);
@@ -815,7 +746,6 @@ function LedgerSearch({
     <SearchInput
       value={input}
       onValueChange={setInput}
-      // Clearing applies at once instead of after the typing pause.
       onClear={() => void navigate({search: (prev) => ({...prev, search: undefined})})}
       maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
       placeholder='Search…'

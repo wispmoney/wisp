@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Offline tests for deploy.sh: each case runs a copy of the script in a temporary sandbox with
-# stub `docker`, `curl`, `sleep` and `systemctl` first on PATH and a synthetic target file.
-# Nothing reaches a Docker daemon, a registry or the installed deploy tooling.
-#
-#   ops/test-deploy.sh
 set -Eeuo pipefail
 
 OPS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
@@ -21,9 +16,7 @@ redis_pin() { echo "redis:7.4.12@$(digest "redis-$1")"; }
 
 RELEASE_TAG=$(sed -n 's/^DEFAULT_TAG=//p' "$OPS_DIR/targets/production.env")
 
-# Usage: publish <api|web> <build> [tag]: points the component's tag (default: the production tag) at that build.
 publish() { digest "$1-$2" >"$SB/fake/tags/$1_${3:-$RELEASE_TAG}"; }
-# Usage: pin <service> <pin>: rewrites the service's image line in the installed Compose file.
 pin() { sed -i -E "/^  $1:\$/,/image:/ s|image: .*|image: $2|" "$SB/etc/production.compose.yml"; }
 container() { cat "$SB/fake/containers/wisp-test-$1-1"; }
 
@@ -32,7 +25,6 @@ new_sandbox() {
     mkdir -p "$SB/bin" "$SB/ops/targets" "$SB/etc" "$SB/state" "$SB/fake/tags" "$SB/fake/containers"
     cp -- "$OPS_DIR/deploy.sh" "$SB/ops/deploy.sh"
     cat >"$SB/ops/targets/production.env" <<EOF
-# Synthetic target: every path is inside the test sandbox.
 COMPOSE_PROJECT=wisp-test
 COMPOSE_FILE=$SB/etc/production.compose.yml
 ENV_FILE=$SB/etc/production.env
@@ -75,7 +67,6 @@ EOF
 }
 
 write_stubs() {
-    # Docker: containers, tags and failures live in $FAKE; every effect is appended to events.log.
     cat >"$SB/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -134,11 +125,11 @@ case $1 in
             esac
             shift
         done
-        # Like Compose, every command fails while a required ${VAR:?} has no value in the env files.
+        # Compose: every command fails while a required ${VAR:?} has no value in the env files.
         for var in $(sed -nE 's/.*\$\{([A-Z_]+):\?.*/\1/p' "$file"); do
             grep -qs "^$var=." "${envs[@]}" || { echo "required variable $var is missing a value" >&2; exit 1; }
         done
-        # No service named: every service in the Compose file, in file order.
+        # Compose: a command naming no service covers every service in the file.
         ((${#services[@]})) || mapfile -t services < <(sed -nE 's/^  ([a-z]+):$/\1/p' "$file")
         pinned() { sed -nE "/^  $1:\$/,/image:/ s/^ +image: (.*)\$/\1/p" "$file"; }
         image_for() {
@@ -179,7 +170,6 @@ esac
 EOF
     cat >"$SB/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-# The probe fails while web runs an image listed in $FAKE/unreachable.
 echo "health ${*: -1}" >>"$FAKE/../events.log"
 ! grep -qxF "$(cat "$FAKE/containers/wisp-test-web-1")" "$FAKE/unreachable" || exit 22
 EOF
@@ -201,7 +191,6 @@ EOF
     chmod +x "$SB/bin/"*
 }
 
-# Runs deploy.sh production in the sandbox; sets $status, output in $SB/out, events since this run in $SB/run.log.
 deploy() {
     local start
     start=$(wc -l <"$SB/events.log")
@@ -217,7 +206,6 @@ fail() {
     sed 's/^/  | /' "$SB/out" >&2 2>/dev/null || true
     echo "  --- events ---" >&2
     sed 's/^/  | /' "$SB/run.log" >&2 2>/dev/null || true
-    # Each case runs in its own subshell, so this ends only the failing case.
     exit 1
 }
 expect_status() { [[ $status == "$1" ]] || fail "exit status $status, expected $1"; }
@@ -381,7 +369,6 @@ test_first_deploy_on_a_new_host_starts_the_whole_stack() {
 
 test_failed_first_deploy_is_tried_again_from_scratch() {
     new_host
-    # Staging keeps its settings in the same file as the deployed images.
     echo 'OTHER_SETTING=kept' >"$SB/state/deployed.env"
     web_ref 1 >"$SB/fake/unhealthy"
     deploy

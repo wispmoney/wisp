@@ -18,13 +18,10 @@ export const BANK_CONNECTION_STATUSES = [
 ] as const;
 export type BankConnectionStatus = (typeof BANK_CONNECTION_STATUSES)[number];
 
-/** How long before consent ends the owner is told to re-authorize: an email, and a dot on Accounts. */
+/** How long before consent ends the owner is told to re-authorize. */
 export const CONSENT_ENDING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
 
-/**
- * How long a bank may go without a fully successful sync before the owner is told: an email and push, and a
- * warning on Accounts. Shorter failures retry on their own and stay quiet.
- */
+/** How long a bank may go without a fully successful sync before the owner is told. */
 export const SYNC_BROKEN_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export const BANK_SYNC_STATUSES = [
@@ -41,15 +38,13 @@ export type BankSyncStatus = (typeof BANK_SYNC_STATUSES)[number];
 
 /**
  * The `code` of a refused bank-connection request: imported files cannot be refreshed or re-authorized
- * (`file_connection_not_syncable`), and only an imported-files account takes a balance from its owner
- * (`balance_from_bank`).
+ * (`file_connection_not_syncable`), only an imported-files account takes a balance from its owner
+ * (`balance_from_bank`), and an account without `Account.bankSyncEnabled` imports files only (`bank_sync_not_enabled`).
  */
-/** `bank_sync_not_enabled`: the account has no bank-sync capability (`Account.bankSyncEnabled`), so it imports files only. */
 export type BankConnectionErrorCode = 'file_connection_not_syncable' | 'balance_from_bank' | 'bank_sync_not_enabled';
 
-/** Lazy metadata keeps catalogue reads independent of downloading every bank's artwork. */
 export type BankLogoReference = {metadataUrl: string};
-/** `GET /bank-connections/aspsps/logos/:country/:name`. Image URLs include source hash and converter version. */
+/** `GET /bank-connections/aspsps/logos/:country/:name`. */
 export type BankLogo = {url: string};
 
 /** `GET /bank-connections/aspsps`: a bank that can be connected. */
@@ -116,8 +111,8 @@ export type BankAccount = {
 	/** Null when `currentBalanceAmount` is. */
 	balanceSource: BankAccountBalanceSource | null;
 	/**
-	 * For `file` and `stated`: the day the balance was stated, by the statement or by the owner (`YYYY-MM-DD`); the
-	 * newer of the two wins. Null otherwise.
+	 * For `file` and `stated`: the day the balance was stated, by the statement or by the owner (`YYYY-MM-DD`). Null
+	 * otherwise.
 	 */
 	balanceSourceDate: string | null;
 	isActive: boolean;
@@ -130,7 +125,26 @@ export type BankAccount = {
 	bankName: string | null;
 	/** The bank's latest reported balances; always empty for an imported-files account. */
 	latestBalances: BankAccountBalance[];
+	/** The join into this account that can still be undone; null when there is none. */
+	joinUndo?: BankAccountJoinUndo | null;
 };
+
+/**
+ * A join the owner can take back with `POST /bank-connections/join/undo/:undoId` until `undoableUntil`, answered with 204:
+ * the imported account comes back with its settings, imports and transactions, the joined account gets back exactly its
+ * own transactions as they were before the join, and the pair is kept apart. All or nothing: refused with
+ * {@link BankAccountJoinUndoError} when anything changed the joined account's transactions since. Undoing again answers
+ * 204 and changes nothing.
+ */
+export type BankAccountJoinUndo = {undoId: string; importedAccountId: string; undoableUntil: string};
+
+/**
+ * Why a join can't be undone (410): its hour has passed (`undo_expired`), or a sync, an edit or an import changed the
+ * joined account's transactions since, or anything changed its imports (`undo_changed`). Nothing was changed.
+ */
+export const BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES = ['undo_expired', 'undo_changed'] as const;
+export type BankAccountJoinUndoErrorCode = (typeof BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES)[number];
+export type BankAccountJoinUndoError = {statusCode: number; message: string; code: BankAccountJoinUndoErrorCode};
 
 /**
  * `PUT /bank-connections/:connectionId/accounts/:accountId/balance`: the balance of an imported-files account today,
@@ -177,7 +191,8 @@ export type BankAccountJoinPair = {importedAccountId: string; syncedAccountId: s
 /**
  * `POST /bank-connections/join`: joins each pair in `join` (the imported account's rows move into the synced account, the
  * bank's rows win on days both have, the owner's category, note and tags carry over, and the imported account goes) and
- * records each pair in `keepApart` so it is not offered again. Answered with 204. Joining cannot be undone.
+ * records each pair in `keepApart` so it is not offered again. Answered with 204. Each joined account then carries a
+ * `joinUndo` for one hour.
  *
  * An imported account can be in `join` once (400 for twice, or for a pair in both lists) and in any number of
  * `keepApart` pairs. A `keepApart` pair of an account that `join` joins is accepted and not recorded: the account is

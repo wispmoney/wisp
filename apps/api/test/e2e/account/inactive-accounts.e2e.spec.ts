@@ -24,7 +24,6 @@ enableFileImportE2e();
 const WARNING_SUBJECT = 'Your Wisp account will be deleted on ';
 const longDate = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
 
-/** The first day of the month `months` after the month `day` is in. */
 function firstOfMonthAfter(day: string, months: number): string {
 	const [year, month] = day.split('-').map(Number);
 	return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 10);
@@ -36,7 +35,6 @@ function addDays(day: string, days: number): string {
 	return value.toISOString().slice(0, 10);
 }
 
-/** Noon in Amsterdam on `day`. */
 const at = (day: string) => new Date(`${day}T11:00:00Z`);
 
 describe('Inactive accounts', () => {
@@ -48,7 +46,6 @@ describe('Inactive accounts', () => {
 	let inactiveAccounts: InactiveAccountService;
 	let now: jest.SpiedFunction<Clock['now']>;
 	let deleteSession: jest.SpiedFunction<EnableBankingClient['deleteSession']>;
-	/** The last day an account was used: the first of a month after account creation, so every month adds cleanly. */
 	let lastUsedOn: string;
 
 	beforeAll(() => {
@@ -72,7 +69,6 @@ describe('Inactive accounts', () => {
 
 	const monthsAfterUse = (months: number) => firstOfMonthAfter(lastUsedOn, months);
 
-	/** A confirmed account last visited on `lastUsedOn`. */
 	async function unusedAccount(changes: Partial<Account> = {}) {
 		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {
 			ref: `inactive-${randomUUID().slice(0, 8)}`,
@@ -81,7 +77,6 @@ describe('Inactive accounts', () => {
 		return owner;
 	}
 
-	/** Runs the daily job on `day`, twice, and answers the deletion warnings the address holds afterwards. */
 	async function runOn(day: string, email: string) {
 		now.mockReturnValue(at(day));
 		await inactiveAccounts.run();
@@ -117,7 +112,7 @@ describe('Inactive accounts', () => {
 		expect(await runOn(addDays(deleteOn, -16), email)).toHaveLength(1);
 		const warnings = await runOn(addDays(deleteOn, -15), email);
 		expect(warnings.map(({Subject}) => Subject)).toEqual([first.Subject, first.Subject]);
-		// Mailpit lists the newest first.
+		// Mailpit: lists the newest first.
 		const secondMessage = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, first.Subject);
 		expect(secondMessage?.ID).not.toBe(firstMessage?.ID);
 		expect(secondMessage?.Text).toContain(`${webOrigin()}/login`);
@@ -131,7 +126,6 @@ describe('Inactive accounts', () => {
 		expect(await accounts.existsBy({id: owner.id})).toBe(false);
 		await owner.agent.get('/accounts/me').expect(401);
 		expect(deleteSession).toHaveBeenCalledWith('inactive-account-session', expect.anything());
-		// Run twice on the day, the deletion leaves one tally.
 		expect(await tallies(source)).toEqual([{activationWeek: expect.any(String)}]);
 	}, 60_000);
 
@@ -169,7 +163,6 @@ describe('Inactive accounts', () => {
 			await owner.agent.post('/bank-imports').attach('files', Buffer.from(statement), 'statement.xml').expect(201)
 		).body;
 		await imports.update({id}, {createdAt: at(monthsAfterUse(2))});
-		// The import request was a visit too.
 		await accounts.update({id: owner.id}, {lastVisitOn: lastUsedOn});
 
 		expect(await runOn(monthsAfterUse(23), email)).toHaveLength(0);

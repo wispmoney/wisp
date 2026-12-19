@@ -18,7 +18,6 @@ import {SpendingTab} from './spending-tab';
 
 type PageProps = {
   search: InsightsSearch;
-  /** Adds to the history, so Back returns to the tab, period and comparison before. */
   onChange: (next: Partial<InsightsSearch>) => void;
   onMerchantClose: () => void;
 };
@@ -26,13 +25,13 @@ type PageProps = {
 export function InsightsPage({search, onChange, onMerchantClose}: PageProps) {
   return (
     <>
-      {/* One provider for the page, so moving between figures shows the next tip without a new delay. */}
+      {/* Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next. */}
       <TooltipProvider delayDuration={300}>
         <AppBodyLayout>
           <InsightsGate
             title={
               <PageHeader>
-                <h1 className='text-page-title'>Insights</h1>
+                <h1 className='text-page-title'>Trends</h1>
               </PageHeader>
             }
           >
@@ -58,7 +57,7 @@ function InsightsReport({search, onChange}: Pick<PageProps, 'search' | 'onChange
   return (
     <>
       <PageHeader pinned wrap>
-        <h1 className='min-w-0 truncate text-page-title'>Insights</h1>
+        <h1 className='min-w-0 truncate text-page-title'>Trends</h1>
         <div className='@container max-sm:-mr-3 max-sm:min-w-0 max-sm:grow max-sm:basis-44 sm:ml-2 sm:w-72'>
           <PeriodStepper
             period={period}

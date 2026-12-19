@@ -9,7 +9,6 @@ import type {MoneyFlowNode} from '../utils/money-flow';
 import type {SpendingPeriod} from '../utils/spending-period';
 
 export type FlowLinks = {
-  /** The period drawn, which every link opens. */
   period: SpendingPeriod;
   compare: InsightsSearch['compare'];
 };
@@ -41,7 +40,7 @@ export function NodeLink({
   if (category)
     return (
       <Link
-        to='/insights/categories/$category'
+        to='/trends/categories/$category'
         params={{category}}
         search={{
           period: period.interval === 'year' ? Number(period.at) : period.at,

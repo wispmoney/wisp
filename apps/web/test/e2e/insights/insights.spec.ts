@@ -14,7 +14,6 @@ const intervalResponse = (page: Page, path: string, interval = 'month') =>
   });
 
 test.describe('Insights over the seeded history', () => {
-  // The seeded clock's 1 October is a local date, so the calendar is pinned too.
   test.use({storageState: VERIFIED_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
 
   test.beforeEach(async ({page}) => {
@@ -25,10 +24,10 @@ test.describe('Insights over the seeded history', () => {
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 1000});
-    await page.goto('/insights?period=2026-08');
+    await page.goto('/trends?period=2026-08');
     const cashFlow = intervalResponse(page, '/bank-transactions/cash-flow');
     await page.getByRole('radio', {name: 'Cash flow'}).click();
-    await expect(page).toHaveURL('/insights?period=2026-08&tab=cash');
+    await expect(page).toHaveURL('/trends?period=2026-08&tab=cash');
     const flow = (await (await cashFlow).json()) as BankTransactionCashFlow;
     const whole = (amount: number) =>
       new Intl.NumberFormat('en-US', {
@@ -52,7 +51,6 @@ test.describe('Insights over the seeded history', () => {
     );
     await page.reload();
     await expect(page.getByRole('radio', {name: 'Cash flow'})).toBeChecked();
-    // August's data stops on the 26th and no month before it is covered whole.
     const moneyFlow = page.getByRole('region', {name: 'Where your money went', exact: true});
     await expect(moneyFlow).toContainText('Your data covers only part of August 2026.');
   });
@@ -62,7 +60,7 @@ test.describe('Insights over the seeded history', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 1000});
     const spendingRead = intervalResponse(page, '/bank-transactions/period-spending', 'year');
-    await page.goto('/insights?period=2026');
+    await page.goto('/trends?period=2026');
     const answer = await spendingRead;
     const spending = (await answer.json()) as PeriodSpending;
     const asOf = new URL(answer.url()).searchParams.get('asOf');
@@ -87,7 +85,7 @@ test.describe('Insights over the seeded history', () => {
     await expect(categories.getByRole('listitem')).toHaveCount(spending.categories.length);
     const [top] = spending.categories;
     await categories.getByRole('listitem').first().getByRole('link').click();
-    await expect(page).toHaveURL(`/insights/categories/${top.category}?period=2026`);
+    await expect(page).toHaveURL(`/trends/categories/${top.category}?period=2026`);
     await expect(page.getByTestId('category-figure').first()).toHaveText(
       `Spent${whole(Math.round(Number(top.spending) * 100))}`,
     );
@@ -103,16 +101,16 @@ test.describe('Insights over the seeded history', () => {
     await expect(perMonth.getByRole('link', {name: /^September 2026:/})).toBeVisible();
     const caption = await boxOf(perMonth.getByText('Sep', {exact: true}));
     await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
-    await expect(page).toHaveURL('/insights?period=2026-09');
+    await expect(page).toHaveURL('/trends?period=2026-09');
     await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
     await page.getByRole('button', {name: 'Previous month'}).click();
-    await expect(page).toHaveURL('/insights?period=2026-08');
+    await expect(page).toHaveURL('/trends?period=2026-08');
     await expect(shownPeriod(page, 'August 2026')).toBeVisible();
     await page.goBack();
     await page.goBack();
     await page.goBack();
-    await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
-    await expect(page).toHaveURL('/insights?period=2026');
+    await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
+    await expect(page).toHaveURL('/trends?period=2026');
     await expect(shownPeriod(page, '2026')).toBeVisible();
   });
 
@@ -125,7 +123,7 @@ test.describe('Insights over the seeded history', () => {
       page,
     }) => {
       await page.setViewportSize({width, height: 844});
-      await page.goto('/insights/categories/UNCATEGORIZED?period=2026');
+      await page.goto('/trends/categories/UNCATEGORIZED?period=2026');
       const name = 'Long Merchant Name';
       await page
         .getByRole('region', {name: 'Top merchants'})
@@ -133,15 +131,15 @@ test.describe('Insights over the seeded history', () => {
         .click();
       const panel = page.getByRole(details, {name: 'Merchant'});
       await expect(panel.getByRole('heading', {name})).toBeVisible();
-      await expect(page).toHaveURL(/\/insights\?period=2026&merchant=k_[0-9a-f]+$/);
+      await expect(page).toHaveURL(/\/trends\?period=2026&merchant=k_[0-9a-f]+$/);
       await page.reload();
       await expect(panel.getByRole('heading', {name})).toBeVisible();
       if (width === 390) {
-        // The drawer takes drags once it has been open half a second, timed by the clock this spec holds still.
+        // Vaul: a drawer takes drags once it has been open half a second.
         await page.clock.setFixedTime(new Date(SEEDED_TRANSACTION_YEAR_NOW.getTime() + 1000));
         await swipeDrawerDown(page, panel);
       } else await panel.getByRole('button', {name: 'Close merchant'}).click();
       await expect(panel).toHaveCount(0);
-      await expect(page).toHaveURL('/insights?period=2026');
+      await expect(page).toHaveURL('/trends?period=2026');
     });
 });

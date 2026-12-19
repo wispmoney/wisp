@@ -67,12 +67,10 @@ test.describe('bank transactions', () => {
     await page.getByRole('button', {name: 'Clear filters'}).click();
     await expect(page.getByText('Coffee shop')).toBeVisible();
 
-    // Settings opened before typing pauses adds one history step, so Back closes it; the search applies then.
     await page.clock.install({time: SEEDED_TRANSACTION_YEAR_NOW});
     await page.getByTestId('bank-transactions-search').fill('Coffee shop');
-    await page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'}).click();
+    await page.getByTestId('app-top-bar').getByRole('link', {name: 'Settings'}).click();
     await expect(settingsDialog(page)).toBeVisible();
-    // Past the search's typing pause.
     await page.clock.runFor(1000);
     await expect(page).toHaveURL(/\/settings\/profile$/);
     await page.goBack();
@@ -436,7 +434,7 @@ test.describe('bank transactions', () => {
   });
 
   test('reopens a transaction inspector from the list and its shareable URL', async ({page}) => {
-    // Opens and closes the inspector four times, each waiting out its animation: WebKit takes about 10 s.
+    // WebKit: runs these animations slowly enough to pass the default timeout.
     test.slow();
     await page.setViewportSize({width: 1100, height: 500});
     await page.goto('/transactions');
@@ -467,8 +465,6 @@ test.describe('bank transactions', () => {
     const sharedUrl = page.url();
     expect(new URL(sharedUrl).searchParams.get('transactionId')).toBe(DETAIL_TRANSACTION_ID);
 
-    // Wait until the opened transaction is saved for offline use, then change it on the server: after
-    // a reload the inspector shows the transaction as Wisp has it now, not the saved copy.
     await expect
       .poll(() =>
         page.evaluate(
@@ -499,7 +495,6 @@ test.describe('bank transactions', () => {
       element.scrollTo(0, element.scrollHeight - element.clientHeight - 250),
     );
     await animationsSettled(lastRow);
-    // The opened row is off screen, so the first row in view holds still.
     const firstInView = page.getByTestId(
       await page.evaluate(() =>
         [...document.querySelectorAll('main [data-testid^="bank-transaction-row-"]')]
@@ -555,7 +550,6 @@ test.describe('bank transactions', () => {
       const detailColumns = await bankDetailsFields.evaluate(
         (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
       );
-      // The rail and a phone's sheet are narrow, so the bank details stack in one column.
       expect(detailColumns).toBe(1);
       await expectNoHorizontalOverflow(page);
 
@@ -577,7 +571,7 @@ test.describe('bank transactions', () => {
       await expect
         .poll(() => inspectorViewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(0);
-      // Read once the wheel's scroll has carried the content: a first nonzero scrollTop can come before it moves on.
+      // Browsers: a first nonzero scrollTop can come before a wheel's scroll carries the content.
       await expect.poll(async () => (await boxOf(amount)).y).toBeLessThan(amountBeforeScroll.y);
       if (viewport.width >= 1024)
         expect((await boxOf(close)).y).toBeCloseTo(closeBeforeScroll.y, 0);
@@ -642,7 +636,6 @@ test.describe('bank transactions', () => {
       );
       const after = await parts();
       expect(after).toHaveLength(before.length);
-      // A note field is a fraction of a pixel taller than a one-line value.
       after.forEach((part, index) => {
         expect(Math.abs(part.y - before[index].y)).toBeLessThanOrEqual(1);
         expect(Math.abs(part.height - before[index].height)).toBeLessThanOrEqual(1);
@@ -749,7 +742,6 @@ test.describe('bank transactions', () => {
     await expect(ranges.getByRole('radio', {checked: true})).toHaveCount(0);
     await expect(calendar).toHaveCount(0);
 
-    // A ready-made range applies at once and needs no calendar.
     await range('Last year').click();
     const lastYear = new Date().getFullYear() - 1;
     await expect(page).toHaveURL(/[?&]date=/);
@@ -757,7 +749,6 @@ test.describe('bank transactions', () => {
     await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Last year']);
     await expect(calendar).toHaveCount(0);
 
-    // Custom opens the calendar on the range in force, which stays until a day is picked.
     await range('Custom').click();
     await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
     await expect(calendar).toBeVisible();
@@ -787,12 +778,10 @@ test.describe('bank transactions', () => {
       }),
     ).toBeVisible();
 
-    // Opened again on days no ready-made range covers, the panel has Custom chosen and its calendar showing.
     await page.keyboard.press('Escape');
     await openTransactionFilter(page, 'Date');
     await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
     await expect(calendar).toBeVisible();
-    // Days picked there keep the calendar open, whatever range they make.
     await page.getByRole('gridcell', {name: '10', exact: true}).click();
     await expect(page).not.toHaveURL(/date=/);
     await expect(calendar).toBeVisible();
@@ -921,7 +910,6 @@ test.describe('bank transactions', () => {
     await expect(page.getByText('Coffee shop', {exact: true})).not.toBeVisible();
 
     await page.keyboard.press('Escape');
-    // One filter in force has no Clear: its chip's × removes it.
     await expect(page.getByRole('button', {name: 'Clear', exact: true})).toHaveCount(0);
     await filterChip(page, 'From your history').click();
     await expect(page).not.toHaveURL(/categorySources=/);
@@ -953,7 +941,6 @@ test.describe('bank transactions', () => {
       'Category source',
       'Newest first',
     ]);
-    // The sheet's one button says how many transactions it will show.
     const show = sheet.getByRole('button', {name: /^Show \d+ transactions?$/});
     const shown = async () => Number(/\d+/.exec((await show.textContent())!)![0]);
     await expect(show).toBeVisible();
@@ -1047,7 +1034,6 @@ test.describe('bank transactions', () => {
       page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
     ).toBeVisible();
     await expect(page.getByTestId('bank-transactions-summary-strip')).toBeVisible();
-    // One header line: the title, then the search, Filter and sort, and More as touch-sized buttons.
     const [titleBox, ...buttonBoxes] = await Promise.all(
       [
         page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
@@ -1164,7 +1150,6 @@ test.describe('bank transactions', () => {
         'data-testid',
         `bank-transaction-row-${payload.transactions[0].id}`,
       );
-      // The menu's row names the order in force.
       await expect(
         menu.getByRole('listitem').getByRole('button', {name: new RegExp(`^${next}`)}),
       ).toBeVisible();
@@ -1197,7 +1182,6 @@ test.describe('bank transactions', () => {
     expect(new URL(page.url()).searchParams.has('sort')).toBe(false);
     await expect(dayHeadings.first()).toHaveText('Monday 24 August');
 
-    // A link ordered by a field the page no longer offers opens in the default order.
     await page.goto(
       `/transactions?sort=${encodeURIComponent(JSON.stringify({by: 'category', order: 'ASC'}))}`,
     );
@@ -1272,7 +1256,7 @@ test.describe('bank transactions', () => {
   test('keeps worst-case transaction values readable and pending rows marked at every width', async ({
     page,
   }) => {
-    // Four viewports of inspector checks run close to the default limit in WebKit.
+    // WebKit: runs these animations slowly enough to come close to the default timeout.
     test.setTimeout(20_000);
     const sepaReference =
       '/TRTP/SEPA-TRANSFER/IBAN/NL91ABNA0417164300/BIC/ABNANL2A/NAME/EXAMPLE-SHOP-BV/REMI/INV-2026-000123456789';
@@ -1371,8 +1355,6 @@ test.describe('bank transactions', () => {
       ).toHaveText('1,284 transactions');
       await expect(rows.nth(0)).toContainText('-€12,345,678.90');
       await expect(rows.nth(1)).toContainText('-CHF 12,345,678.90');
-      // Each row fills its day list edge to edge (inside any border), so hover and clicks do too. On a phone the list
-      // itself runs to the screen's edges.
       expect(
         await rows.evaluateAll((elements) =>
           elements.flatMap((row) => {
@@ -1453,7 +1435,6 @@ test.describe('bank transactions without synced data', () => {
     page,
     freshAccount: _account,
   }) => {
-    // With no bank account there is nothing to list, so the page does not wait for the list to say so.
     let releaseList!: () => void;
     const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
     await page.route('**/bank-transactions?**', async (route) => {
@@ -1462,15 +1443,13 @@ test.describe('bank transactions without synced data', () => {
     });
     try {
       await page.goto('/transactions');
-      await expect(page.getByTestId('app-sidebar')).toBeVisible();
+      await expect(page.getByTestId('app-nav')).toBeVisible();
 
       await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
       await expect(page.getByText('Loading transactions')).toHaveCount(0);
-      // A search could match nothing for other reasons, so a searched list waits for its answer.
       const connections = page.waitForResponse(/\/bank-connections$/);
       await page.goto('/transactions?search=bakery');
       await (await connections).finished();
-      // The page has drawn what the connections told it once two frames have passed.
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
       );
@@ -1503,7 +1482,6 @@ test.describe('bank transactions of an account without bank sync', () => {
       page.getByText('Import a statement file from your bank and its transactions appear here.'),
     ).toBeVisible();
     await expect(page.getByText(/sync|Connect/)).toHaveCount(0);
-    // The bar over the page is its 48px title row and a hairline, as on every main page.
     expect((await boxOf(page.getByTestId('app-phone-header'))).height).toBe(49);
     await expectNoHorizontalOverflow(page);
     await page.getByRole('main').getByRole('button', {name: 'Import a file'}).click();
@@ -1552,10 +1530,9 @@ test.describe('bank transaction inspector on a fresh account', () => {
       return fulfillJson(route, saved);
     });
 
-    // The rows have a Category column where the list beside the rail is wide enough.
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
-    await expect(page.getByTestId('app-sidebar')).toBeVisible();
+    await expect(page.getByTestId('app-nav')).toBeVisible();
 
     const transactionRow = page
       .getByTestId(/^bank-transaction-row-/)

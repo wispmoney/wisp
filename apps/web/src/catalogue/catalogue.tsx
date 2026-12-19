@@ -1,27 +1,38 @@
 import {
+  CalendarDays,
+  ChartNoAxesCombined,
   Check,
   ChevronDown,
   ChevronRight,
+  House,
   Inbox,
+  ReceiptText,
   RotateCcw,
   Search,
   ShoppingBasket,
   SlidersHorizontal,
   TrainFront,
+  UserRound,
+  Wallet,
   X,
 } from 'lucide-react';
 import {useLayoutEffect, useState} from 'react';
 
+import wordmarkDark from '@/assets/brand/wisp-dark.svg';
+import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
 import {Button} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {EmptyState} from '@/components/core/empty-state';
-import {IconButton} from '@/components/core/icon-button';
+import {IconButton, IconLink} from '@/components/core/icon-button';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Total} from '@/components/core/total';
+import {BankDot, NavItemContent} from '@/components/shell/nav-item';
+import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
+import {cn} from '@/utils/cn';
 
 import {Interactive} from './interactive';
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -161,6 +172,26 @@ function Colours() {
     </ul>
   );
 }
+
+const SAMPLE_NAV = [
+  {label: 'Home', icon: House, badge: null, force: undefined, sample: 'nav-current'},
+  {
+    label: 'Transactions',
+    icon: ReceiptText,
+    badge: {count: 120, label: '120 uncategorized'},
+    force: 'hover',
+    sample: 'nav-hover',
+  },
+  {label: 'Trends', icon: ChartNoAxesCombined, badge: null, force: undefined, sample: 'nav-item'},
+  {label: 'Upcoming', icon: CalendarDays, badge: null, force: 'focus', sample: 'nav-focus'},
+  {
+    label: 'Accounts',
+    icon: Wallet,
+    badge: {count: null, label: 'a bank needs attention'},
+    force: undefined,
+    sample: undefined,
+  },
+];
 
 export function Catalogue() {
   const dark = document.documentElement.classList.contains('dark');
@@ -436,6 +467,29 @@ export function Catalogue() {
           <Specimen state='Disabled'>
             <IconButton disabled label='Close' icon={<X />} />
           </Specimen>
+          <Specimen state='Link, hover, focus and pressed'>
+            <div className='flex gap-2'>
+              {(['hover', 'focus', 'press'] as const).map((force) => (
+                <IconLink
+                  key={force}
+                  data-sample={`icon-link-${force}`}
+                  data-force={force}
+                  to='/'
+                  label='Accounts'
+                  icon={<Wallet aria-hidden />}
+                />
+              ))}
+            </div>
+          </Specimen>
+          <Specimen state='Link, with a mark'>
+            <IconLink
+              data-sample='icon-link'
+              to='/'
+              label='Accounts, a bank needs attention'
+              icon={<Wallet aria-hidden />}
+              mark={<BankDot data-sample='icon-link-mark' className='absolute top-1.5 right-1.5' />}
+            />
+          </Specimen>
         </Specimens>
       </Chapter>
 
@@ -452,8 +506,90 @@ export function Catalogue() {
           <Specimen state='Count'>
             <Badge>3</Badge>
           </Specimen>
+          <Specimen state='Count on an icon'>
+            <Badge data-sample='badge-count' tone='solid' size='count'>
+              99+
+            </Badge>
+          </Specimen>
           <Specimen state='Long text'>
             <Badge tone='neutral'>{UNBROKEN}</Badge>
+          </Specimen>
+        </Specimens>
+      </Chapter>
+
+      <Chapter id='navigation' title='Navigation'>
+        <Specimens>
+          <Specimen state='Dock below 1000 px, top bar from 1000 px'>
+            <div className='max-wide:-mx-edge'>
+              <nav
+                aria-label='Sample navigation'
+                data-sample='nav'
+                className={cn(NAV, 'static! wide:h-mast')}
+              >
+                {SAMPLE_NAV.map(({label, icon, badge, force, sample}, index) => (
+                  <a
+                    key={label}
+                    href='#navigation'
+                    data-sample={sample}
+                    data-force={force}
+                    aria-current={index === 0 ? 'page' : undefined}
+                    className={cn(NAV_ITEM, label === 'Accounts' && 'max-wide:hidden')}
+                  >
+                    <NavItemContent icon={icon} label={label} badge={badge} current={index === 0} />
+                  </a>
+                ))}
+              </nav>
+            </div>
+          </Specimen>
+          <Specimen state='Pressed item'>
+            <div className={cn(NAV, 'static! wide:h-mast')}>
+              <a href='#navigation' data-sample='nav-press' data-force='press' className={NAV_ITEM}>
+                <NavItemContent icon={House} label='Home' badge={null} current={false} />
+              </a>
+            </div>
+          </Specimen>
+          <Specimen state='Profile button, with an initial and without'>
+            <div className='flex gap-4'>
+              <a href='#navigation' data-sample='profile' aria-label='Settings' className={PROFILE}>
+                A
+              </a>
+              <a
+                href='#navigation'
+                data-sample='profile-focus'
+                data-force='focus'
+                aria-label='Settings'
+                className={PROFILE}
+              >
+                <UserRound aria-hidden className='size-soft-glyph icon-stroke' />
+              </a>
+              <a
+                href='#navigation'
+                data-sample='profile-press'
+                data-force='press'
+                aria-label='Settings'
+                className={PROFILE}
+              >
+                A
+              </a>
+              <a
+                href='#navigation'
+                data-sample='profile-current'
+                aria-current='page'
+                aria-label='Settings'
+                className={PROFILE}
+              >
+                A
+                <span aria-hidden className={PROFILE_MARK} />
+              </a>
+            </div>
+          </Specimen>
+          <Specimen state='Wordmark'>
+            <img
+              data-sample='wordmark'
+              src={dark ? wordmarkDark : wordmarkLight}
+              alt='Wisp'
+              className='h-wordmark w-auto'
+            />
           </Specimen>
         </Specimens>
       </Chapter>

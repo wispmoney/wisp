@@ -5,20 +5,19 @@ import {useTheme} from '@/hooks/use-theme';
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
-// Sized like a small Button, with its 44px target on phones and coarse pointers.
 const TOAST_BUTTON =
   'h-8! rounded-md! px-3! text-body-small! max-sm:min-h-11 pointer-coarse:min-h-11';
 
 const Toaster = ({...props}: ToasterProps) => {
-  // The in-app choice; 'system' lets Sonner follow the device, as the app does.
+  // Sonner: follows the device's colour scheme for the theme 'system'.
   const {theme} = useTheme();
 
   return (
     <Sonner
       theme={theme}
-      // A modal dialog makes the rest of the page inert; a toast's Undo must still work over it.
+      // Radix: a modal dialog sets `pointer-events: none` on the body, which the toaster inherits.
       className='toaster group pointer-events-auto'
-      // Sonner's own variables; inline so they outrank its injected [data-sonner-toaster] defaults.
+      // Sonner: injects defaults for these variables on [data-sonner-toaster], which only inline values outrank.
       style={
         {
           '--border-radius': 'var(--radius-lg)',
@@ -27,12 +26,11 @@ const Toaster = ({...props}: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          // Utilities are layered in Tailwind v4, so sonner's injected (unlayered) defaults win unless
-          // these are !important; type-specific classes add data-[type] so they outrank the base toast.
+          // Tailwind: v4 puts utilities in a cascade layer, which Sonner's unlayered injected styles outrank unless
+          // they are !important.
           toast:
             'group toast group-[.toaster]:bg-popover! group-[.toaster]:text-popover-foreground! group-[.toaster]:border-border! group-[.toaster]:shadow-lg! text-body!',
           description: 'group-[.toast]:text-muted-foreground!',
-          // An outlined action in the toast's own colour fits every tint; a primary fill clashes on green.
           actionButton: `${TOAST_BUTTON} group-[.toast]:bg-transparent! group-[.toast]:text-current! group-[.toast]:border! group-[.toast]:border-current/40! hover:group-[.toast]:bg-current/10!`,
           cancelButton: `${TOAST_BUTTON} group-[.toast]:bg-muted! group-[.toast]:text-foreground!`,
           icon: 'group-data-[type=error]:text-destructive group-data-[type=success]:text-success group-data-[type=warning]:text-warning group-data-[type=info]:text-info',

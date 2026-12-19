@@ -27,7 +27,6 @@ type TextFieldProps = InputProps & {
   error?: ReactNode;
 };
 
-/** A field on a phone is at least 16 px, because iOS zooms into smaller ones. */
 export function TextField({label, hint, error, ...props}: TextFieldProps) {
   return (
     <Field.Root invalid={!!error} className='flex flex-col gap-1.5 font-text'>

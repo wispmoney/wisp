@@ -1,10 +1,7 @@
-/**
- * Pure money and period math for the summaries. Money is integer cents (`bigint`) throughout; amounts enter as
- * Postgres decimal strings with at most two decimals and leave through {@link formatCents}. No floats.
- */
 import {type BalanceTrendInterval, MAX_RANGE_PERIODS} from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
+import {CALENDAR_MONTHS, type Calendar, calendarGrid} from './calendar';
 
 export function previousMonths(month: string, count: number): string[] {
 	const [year, monthNumber] = month.split('-').map(Number);
@@ -20,7 +17,6 @@ export function daysInMonth(month: string): number {
 
 const DECIMAL_PATTERN = /^(-)?(\d+)(?:\.(\d{1,2}))?$/;
 
-/** Parses a decimal string with at most two decimals, as returned by `ROUND(..., 2)::text`. */
 export function parseCents(value: string): bigint {
 	const match = DECIMAL_PATTERN.exec(value);
 	if (!match) throw new Error(`Not a two-decimal amount: ${value}`);
@@ -35,7 +31,6 @@ export function formatCents(value: bigint): string {
 	return `${value < 0n ? '-' : ''}${absolute / 100n}.${fraction}`;
 }
 
-/** Mean in whole cents, rounded half away from zero like Postgres `ROUND`. */
 export function averageCents(values: readonly bigint[]): bigint {
 	return divideRounded(
 		values.reduce((sum, value) => sum + value, 0n),
@@ -43,14 +38,13 @@ export function averageCents(values: readonly bigint[]): bigint {
 	);
 }
 
-/** Rounds integer division half away from zero, like Postgres ROUND. */
+// PostgreSQL: `ROUND` on numeric rounds half away from zero.
 export function divideRounded(value: bigint, divisor: bigint): bigint {
 	const absolute = value < 0n ? -value : value;
 	const rounded = (absolute * 2n + divisor) / (divisor * 2n);
 	return value < 0n ? -rounded : rounded;
 }
 
-/** Median in whole cents, with an even-sized middle rounded half away from zero. */
 export function medianCents(values: readonly bigint[]): bigint {
 	const sorted = [...values].sort((a, b) => {
 		if (a === b) return 0;
@@ -60,10 +54,19 @@ export function medianCents(values: readonly bigint[]): bigint {
 	return sorted.length % 2 ? sorted[middle] : divideRounded(sorted[middle - 1] + sorted[middle], 2n);
 }
 
-/** Period starts from `from` through `to`, or null when the range is backwards, ends after `asOf` or is too long. */
-export function periodStarts(interval: BalanceTrendInterval, from: string, to: string, asOf: string): string[] | null {
+export function periodStarts(
+	interval: BalanceTrendInterval,
+	from: string,
+	to: string,
+	asOf: string,
+	calendar: Calendar = CALENDAR_MONTHS,
+): string[] | null {
 	const starts: string[] = [];
-	for (let start = periodStart(from, interval); start <= to; start = nextPeriodStart(start, interval)) {
+	for (
+		let start = periodStart(from, interval, calendar);
+		start <= to;
+		start = nextPeriodStart(start, interval, calendar)
+	) {
 		starts.push(start);
 		if (starts.length > MAX_RANGE_PERIODS[interval]) break;
 	}
@@ -72,20 +75,17 @@ export function periodStarts(interval: BalanceTrendInterval, from: string, to: s
 
 export type PeriodWindow = {start: string; end: string; complete: boolean};
 
-/**
- * The periods from `starts` that end on or after the first booking; none without one. A period that ends on or after
- * `asOf` is still running, and one cut by `to` or by where history starts is partial.
- */
 export function periodWindows(
 	interval: BalanceTrendInterval,
 	starts: readonly string[],
 	to: string,
 	asOf: string,
 	firstBookingDate: string | null,
+	calendar: Calendar = CALENDAR_MONTHS,
 ): PeriodWindow[] {
 	if (!firstBookingDate) return [];
 	return starts.flatMap((start) => {
-		const periodEnd = addDays(nextPeriodStart(start, interval), -1);
+		const periodEnd = addDays(nextPeriodStart(start, interval, calendar), -1);
 		if (periodEnd < firstBookingDate) return [];
 		return [
 			{
@@ -97,24 +97,25 @@ export function periodWindows(
 	});
 }
 
-/** Calendar dates as `YYYY-MM-DD`, computed in UTC so no local offset shifts a day. */
-function toDate(value: string): Date {
-	return new Date(`${value}T00:00:00Z`);
+export function windowsFrom<Window extends {start: string}>(
+	windows: readonly Window[],
+	first: string,
+): Array<Window & {from: string}> {
+	return windows.map((window) => ({...window, from: window.start < first ? first : window.start}));
 }
 
-/** The day itself, or the Monday, 1st or 1 January on or before `value`, like Postgres `date_trunc`. */
-export function periodStart(value: string, interval: BalanceTrendInterval): string {
-	if (interval === 'day') return value;
-	if (interval === 'year') return `${value.slice(0, 4)}-01-01`;
-	if (interval === 'month') return `${value.slice(0, 7)}-01`;
-	return addDays(value, -((toDate(value).getUTCDay() + 6) % 7));
+export function periodStart(
+	value: string,
+	interval: BalanceTrendInterval,
+	calendar: Calendar = CALENDAR_MONTHS,
+): string {
+	return interval === 'day' ? value : calendarGrid(interval, calendar).startOf(value);
 }
 
-export function nextPeriodStart(start: string, interval: BalanceTrendInterval): string {
-	if (interval === 'day') return addDays(start, 1);
-	if (interval === 'week') return addDays(start, 7);
-	const date = toDate(start);
-	if (interval === 'year') date.setUTCFullYear(date.getUTCFullYear() + 1);
-	else date.setUTCMonth(date.getUTCMonth() + 1);
-	return date.toISOString().slice(0, 10);
+export function nextPeriodStart(
+	start: string,
+	interval: BalanceTrendInterval,
+	calendar: Calendar = CALENDAR_MONTHS,
+): string {
+	return interval === 'day' ? addDays(start, 1) : calendarGrid(interval, calendar).next(start);
 }

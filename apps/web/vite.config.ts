@@ -23,8 +23,7 @@ function pwaManifestPlugin(basePath: string): Plugin {
         scope: basePath,
         display: 'standalone',
         background_color: '#F1F1F3',
-        // No theme_color: Android colours an installed app's navigation bar with it, and it has no dark variant, so
-        // without it the bar follows the phone's light or dark setting. The page's theme-color tags set the status bar.
+        // apps/web/docs/pwa.md, "Where the manifest comes from": no theme_color, so Android's navigation bar follows the phone's light or dark setting.
         icons: PWA_ICONS.map(({file, sizes, purpose}) => ({
           src: icon(file),
           sizes,
@@ -49,14 +48,14 @@ export default defineConfig(({mode}) => {
   return {
     base: basePath,
     plugins: [
-      // Must run before the React transform so it can split each route into its own chunk.
+      // TanStack Router: its plugin must run before the React plugin to split each route into its own chunk.
       tanstackRouter({target: 'react', autoCodeSplitting: true}),
       react(),
       pwaManifestPlugin(basePath),
       offlineShellPlugin(basePath),
       fontLicencesPlugin(),
     ],
-    // Hidden: the production image uploads the maps to the error tracker and serves none of them.
+    // apps/web/docs/env-boundaries.md, "Production image": source maps stay out of the served files.
     build: {target: browserTargets(), sourcemap: 'hidden'},
     resolve: {
       alias: {

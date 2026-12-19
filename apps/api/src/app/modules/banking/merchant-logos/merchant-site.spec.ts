@@ -17,7 +17,6 @@ function png(width: number, height = width): Promise<Buffer> {
 		.toBuffer();
 }
 
-/** An ICO container holding the given PNG images, as browsers and sites serve them. */
 function ico(images: {size: number; bytes: Buffer}[]): Buffer {
 	const header = Buffer.alloc(6 + images.length * 16);
 	header.writeUInt16LE(0, 0);
@@ -35,7 +34,6 @@ function ico(images: {size: number; bytes: Buffer}[]): Buffer {
 	return Buffer.concat([header, ...images.map(({bytes}) => bytes)]);
 }
 
-/** An 8-bit paletted ICO bitmap: the left half palette colour 1, the right half colour 2, no transparent pixels. */
 function palettedBitmap(size: number, colours: [number, number, number][]): Buffer {
 	const stride = Math.ceil((size * 8) / 32) * 4;
 	const maskStride = Math.ceil(size / 32) * 4;
@@ -52,7 +50,6 @@ function palettedBitmap(size: number, colours: [number, number, number][]): Buff
 	return data;
 }
 
-/** A 24-bit ICO bitmap filled with one colour, its top-left pixel marked transparent by the mask. */
 function bitmap(size: number, [red, green, blue]: [number, number, number]): Buffer {
 	const stride = Math.ceil((size * 24) / 32) * 4;
 	const maskStride = Math.ceil(size / 32) * 4;
@@ -64,7 +61,7 @@ function bitmap(size: number, [red, green, blue]: [number, number, number]): Buf
 	data.writeUInt16LE(24, 14);
 	for (let row = 0; row < size; row++)
 		for (let x = 0; x < size; x++) data.set([blue, green, red], 40 + row * stride + x * 3);
-	// Rows are stored bottom-up, so the image's top row is the last mask row.
+	// BMP: stores rows bottom-up, so the image's top row is the last mask row.
 	data[40 + stride * size + (size - 1) * maskStride] = 0x80;
 	return data;
 }
@@ -113,17 +110,14 @@ describe('parseHomepage', () => {
 			'shop.example.test',
 		);
 		expect(manifestIcons).toEqual([{url: 'https://cdn.example.test/android-512.png', size: 512}]);
-		// A manifest named after the software the site runs on, or not named at all, isn't the brand's app.
 		const generic = (manifest: object) =>
 			parseManifestIcons(JSON.stringify(manifest), 'https://shop.example.test/m.json', 'shop.example.test');
 		expect(generic({name: 'Webshop', icons: [{src: 'icon.png', sizes: '512x512'}]})).toEqual([]);
 		expect(generic({icons: [{src: 'icon.png', sizes: '512x512'}]})).toEqual([]);
 		expect(generic({short_name: 'Shop', icons: [{src: 'icon.png', sizes: '512x512'}]})).toHaveLength(1);
-		// A very long name is read in time proportional to its length.
 		const started = Date.now();
 		expect(generic({name: 'x '.repeat(32_000), icons: [{src: 'icon.png', sizes: '512x512'}]})).toEqual([]);
 		expect(Date.now() - started).toBeLessThan(500);
-		// The page's own icons first, then the manifest's, then the conventional paths.
 		expect(iconCandidates(homepage, 'https://shop.example.test/', manifestIcons)).toEqual([
 			'https://cdn.example.test/icon.svg',
 			'https://cdn.example.test/assets/icon-192.png',
@@ -136,7 +130,6 @@ describe('parseHomepage', () => {
 			'https://shop.example.test/apple-touch-icon-precomposed.png',
 			'https://shop.example.test/favicon.ico',
 		]);
-		// A homepage that refused us still leaves the conventional paths to try.
 		expect(iconCandidates(null, 'https://shop.example.test/')).toEqual([
 			'https://shop.example.test/favicon.svg',
 			'https://shop.example.test/apple-touch-icon.png',
@@ -231,12 +224,11 @@ describe('encodeMerchantLogo (real sharp)', () => {
 		expect(size).toBe(512);
 		const {data, info} = await sharp(output).raw().toBuffer({resolveWithObject: true});
 		expect(info).toMatchObject({width: 128, height: 128});
-		// Resampling may shift a colour by a few levels.
+		// sharp: resampling may shift a colour by a few levels.
 		const near = (x: number, colour: number[]) =>
 			data
 				.subarray((64 * 128 + x) * 3, (64 * 128 + x) * 3 + 3)
 				.every((value, i) => Math.abs(value - colour[i]) <= 4);
-		// Crisp at the edge of the red half, and nothing drawn where the references point.
 		expect(near(62, [200, 40, 40])).toBe(true);
 		expect(near(66, [255, 255, 255])).toBe(true);
 	});
@@ -370,13 +362,11 @@ describe('chooseMerchantLogos', () => {
 			merchant('blocked guess', 'Guessed Shop', {homepageLoaded: false, siteNames: []}, false),
 			merchant('pending', 'Pending Shop', {status: 'PENDING', version: null}),
 			merchant('person', null, null),
-			// A sub-brand on its parent's site: the site names the domain's first label, spelled out or by initials.
 			merchant('egroup', 'EG to go', {siteNames: ['Egroup: groceries']}, true),
 			{...merchant('eg', 'EG Express', {siteNames: ['Example Group: groceries']}, true), domain: 'eg.test'},
 			{...merchant('xyz', 'Xyz Bikes', {siteNames: ['Xavier Yellow Zebra']}, true), domain: 'xyz.gov.test'},
 			{...merchant('eg guess', 'EG Market', {siteNames: ['Example Group']}, false), domain: 'eg.test'},
 			{...merchant('suffix', 'Sure Shop', {siteNames: ['Casino Online']}, true), domain: 'unrelated.co.test'},
-			// A product on its company's site, which a merchant of the company's own brand confirmed.
 			{...merchant('maker', 'Maker', {homepageLoaded: false, siteNames: []}, true), domain: 'maker.test'},
 			{
 				...merchant(

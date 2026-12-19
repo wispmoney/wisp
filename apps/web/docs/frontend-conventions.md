@@ -4,14 +4,14 @@ How frontend code is written: rules the code follows but does not state. What sc
 
 ## Components
 
-- Wisp owns every component and there is one per job. A screen that needs something new extends the component or adds a variant in its file, never a one-off override at the place of use. A change to a component applies to every screen that uses it.
-- Base UI supplies behaviour only: focus, dismissal, keyboard and positioning. Only `src/components/core` imports it; lint refuses it anywhere else.
+- Wisp owns every component and there is one per job. A screen that needs something new extends the component or adds a variant in its file, never a one-off override at the place of use.
+- Base UI supplies behaviour only: focus, dismissal, keyboard and positioning. Lint keeps it inside `src/components/core`.
 - Every colour, size, space, corner, shadow and duration is a named value from `src/index.css`.
 - A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. Standalone text buttons pad 12 px each side inside an equal negative margin, so the label stays put.
 - A component arrives with all its states on the catalogue page and its expected measurements, in the same change.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - Until a named value is in the code, the first change that needs it adds it.
-- `cn` (`src/utils/cn.ts`) must list every named type style, or it drops it as a colour clash.
+- `cn` (`src/utils/cn.ts`) must list every named type style, or merging drops it.
 - Parts in `src/components/ui` built on Radix, vaul, cmdk or sonner serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps are under "Older parts" below.
 
 ## Feedback: one message per event
@@ -47,7 +47,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Scrolling and secondary disclosures
 
-- Use the shared `ScrollArea` for scrollable content, the content card included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a full-screen phone sheet (Categorize), and a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
+- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a full-screen phone sheet (Categorize), and a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling reach the final action.
 - A long list asks for its next rows before the end comes into view, and shows a failed later page with a way to try again at its end. A failed first page shows the list's own error state. Lists not rebuilt yet end in `LoadMore` (`src/components/shared/load-more.tsx`).
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field by itself on a touch screen. Weeks start on Monday.
@@ -57,7 +57,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 ## Interaction feedback and motion
 
 - Vibration follows `DESIGN.md` (Motion, vibration and sound). A device that can't or won't vibrate never blocks the action.
-- Navigation, lists and financial values get no decorative entry motion, except a phone tab's arrival icon motion (under 0.3s; none with reduced motion).
+- Navigation, lists and financial values get no decorative entry motion.
 
 ## Charts
 
@@ -86,13 +86,17 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - An opened item (a transaction, a merchant) lives in the search: a push from another page, `replace` when switching items.
 - Input limits that reach the URL use one exported constant for the schema and the input's `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
+- Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once; any other answer is dropped and `App` checks again, as with a saved account.
 
 ## Query caches
 
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll. Ingestion finishing does not mean categorization, conversion or matching has.
+- Home's figures poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal the browser can watch.
+- A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): an old figure kept while new ones load would be added to new ones under the new currency's name. A money response naming another currency, or none, reads the settings again; one that lands during that read is checked once the read is in, since the read may have begun before the change. A read can cache the new currency before a choice's answer arrives, so the chooser checks both the noted and the cached currency.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep it and `setQueriesData` before caching another shape under an existing root.
 - A mutation that changes a server-filtered field can patch cached lists for an immediate result, then invalidates the derived data, since the server decides membership and totals (`src/features/banking/api/use-update-bank-transaction-category.ts`).
+- `useCurrentAccount` reads only query fields that change with the account. TanStack Query re-renders a component only for the result fields it reads, so a field that changes when a refetch merely starts (`isFetching`) would push the stale account into the router context while a caller navigates.
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData`, as the Transactions page does (`src/routes/transactions/index.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is an entry in `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); a param outside misses the request, Clear filters and chips. The menu counts only `TRANSACTION_FILTERS`.
 
@@ -106,6 +110,7 @@ For screens that still use them.
 - Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
 - Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. Inside a grid track with the default `min-width: auto`, wide content then widens the whole sheet; give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`) where the content should keep the scroller's width, and measure the ancestors, not only the scrolled element. A table that scrolls sideways keeps the table box.
 - Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
+- A sheet or dialog that opens on a search field focuses itself, not the field (`focusSheetNotSearch` in `src/components/shared/filter-menu.tsx`), so a phone keeps its keyboard closed until the field is tapped. The bank picker in file import relies on its host doing this.
 - `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.
 - Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space.
 - Recharts draws the charts that aren't rebuilt yet: use `ChartContainer` and `ChartTooltip` for the pointer behavior, `ChartSlider` for one-control charts, and explicit `ticks` from `axisTicks` (`src/features/dashboard/utils/chart-axis.ts`; balance lines `fittedTicks`), never `tickCount`. A `Bar` without a `fill` on it or its `Cell` renders black.

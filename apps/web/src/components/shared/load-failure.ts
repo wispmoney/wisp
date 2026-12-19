@@ -15,7 +15,6 @@ export function FailedAt() {
 
 const failureKeys = new WeakMap<object, number>();
 let lastFailureKey = 0;
-/** One key per error object, so each new failure gets its own time. */
 export function failureKey(error: unknown) {
   if (typeof error !== 'object' || error === null) return String(error);
   let key = failureKeys.get(error);
@@ -26,13 +25,11 @@ export function failureKey(error: unknown) {
   return key;
 }
 
-/** What a load state says about a rate limit, with the server's wait when it sent one; undefined for other failures. */
 export function rateLimitDescription(error: unknown) {
   if (!(error instanceof HttpError) || error.status !== 429) return undefined;
   return `Too many requests for now. ${error.retryAfterSeconds === undefined ? 'Try again in a moment.' : formatRetryAfter(error.retryAfterSeconds)}`;
 }
 
-/** Of several failed reads one state reports, the one to describe: a rate limit, which carries a wait, comes first. */
 export const shownFailure = (errors: unknown[]) =>
   errors.find((error) => rateLimitDescription(error) !== undefined) ?? errors[0];
 
@@ -44,7 +41,6 @@ export function describeFailure(error: unknown) {
       description: 'This loads once the device is back online.',
       code: null,
     } as const;
-  // A request without a reply, or one paused until the server answers again.
   if (error instanceof NetworkError || error == null)
     return {
       offline: false,

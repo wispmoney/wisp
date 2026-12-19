@@ -42,3 +42,7 @@ Production data comes back from Helsinki ([`backups.md`](backups.md), Rebuilding
 
 - Generated once, never shown: `DB_PASSWORD` (PostgreSQL keeps the first one) and `SESSION_SECRET`, so every device logs in again; a new VAPID key pair for push, made with the API image.
 - Typed by the owner: `ENABLE_BANKING_APPLICATION_ID`, `BANKING_SESSION_ENCRYPTION_KEY_B64` and `TWO_FACTOR_ENCRYPTION_KEY_B64`, all production's (stored bank sessions and two-factor authentication secrets are encrypted with those keys); Scaleway's SMTP user (the project ID) and password (an API secret key), `EMAIL_FROM` at `wispmoney.com`, `OPERATOR_ALERT_EMAIL`; the feature flags and the API keys they need.
+
+## Changing the wizard
+
+Everything in `ops/wizard.sh` above the `docs/new-host.md, "Changing the wizard"` comment is the wizard library the `/wizard` skill generates: don't hand-edit it. Keep every stage inside `run_wizard` and the last line (`run_wizard "$@"; exit`) as they are: Bash then parses the whole wizard before the first prompt, so pulling a new version during a run can't break it.

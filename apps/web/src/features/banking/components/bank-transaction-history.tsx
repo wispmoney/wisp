@@ -38,13 +38,8 @@ import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionDate} from '../utils/formatters';
 import {MerchantLogoTile} from './merchant-logo-tile';
 
-/** Fewer months than this with a payment in the window draw no bars: one or two bars say nothing the payments don't. */
 const MIN_MONTHS_FOR_BARS = 3;
 
-/**
- * The currency a merchant's figures are shown in, or null while any of its rows has no amount in it: payments still
- * converting, or with no rate yet, are in no total, and a month holding one would read as less than was paid.
- */
 function useFiguresCurrency(merchant: MerchantGroup | undefined) {
   const accepted = useFiguresCurrencyAccepted();
   return (baseCurrency: string | null) =>
@@ -67,7 +62,6 @@ export function BankTransactionHistory({
   const recurring = useGetBankTransactionRecurring(transaction.id, asOf);
   const {merchantGroupId} = transaction;
 
-  // A series payment stands among its series, so each row can be said against the one before it.
   const nearbyScope = (): NearbyScope | null => {
     if (recurring.isPending) return null;
     if (recurring.data) return {seriesKey: recurring.data.key};
@@ -155,7 +149,6 @@ function MerchantHistory({
 }: {
   transaction: BankTransaction;
   merchantGroupId: string;
-  /** Null while it is still unknown whether the payment belongs to a series. */
   scope: NearbyScope | null;
   onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
 }) {
@@ -172,7 +165,6 @@ function MerchantHistory({
             className='px-4'
             title="Couldn't load this merchant's totals"
             error={error}
-            // The months wait on this one alert, so trying again fetches them too.
             onRetry={() =>
               Promise.all([
                 refetch(),
@@ -221,7 +213,6 @@ function MerchantHistory({
 
 const NAV_ROW = `grid min-h-15 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left ${ROW_LINK}`;
 
-/** A row that opens another panel: that panel's icon and kind, as its header shows them, then what it holds. */
 function NavRowContent({
   icon: Icon,
   kind,
@@ -269,8 +260,6 @@ function MerchantRow({
     if (!merchant) return <TextBone className='w-[12em]' />;
     const currency = figuresCurrency(merchant.baseCurrency);
     const incoming = receivesOnly(merchant);
-    // `paymentCount` counts only the payments in `paid`. Without that amount, or for a payer told by what came in, the
-    // count is every row, left-out ones included.
     const count = currency && !incoming ? merchant.paymentCount : merchant.count;
     const amount =
       currency &&
@@ -299,7 +288,7 @@ function MerchantRow({
 function SeriesRow({series}: {series: BankTransactionRecurring}) {
   return (
     <Link
-      to='/recurring'
+      to='/upcoming'
       search={{series: series.key}}
       data-testid='recurring-series'
       className={NAV_ROW}
@@ -378,7 +367,6 @@ function NearbyPayments({
 
 const ALL_ROW = `flex min-h-11 w-full items-center gap-1 border-t px-4 py-1.5 text-left text-body-small text-muted-foreground hover:text-foreground ${ROW_LINK}`;
 
-/** Opens the panel that lists every payment History stands among: the series', else the merchant's. */
 function AllPaymentsRow({
   scope,
   total,
@@ -397,7 +385,7 @@ function AllPaymentsRow({
   if ('seriesKey' in scope)
     return (
       <Link
-        to='/recurring'
+        to='/upcoming'
         search={{series: scope.seriesKey}}
         data-testid='history-all-payments'
         className={ALL_ROW}
@@ -427,9 +415,7 @@ function PaymentRows({
 }: {
   transaction: BankTransaction;
   payments: Payment[];
-  /** The payment under the last row, which that row is said against. */
   below: Payment | null;
-  /** Says each payment against the one before it: only payments of one series are alike enough. */
   compare: boolean;
 }) {
   return (
@@ -523,8 +509,6 @@ function MonthChart({
         onRetry={() => refetch()}
       />
     );
-  // Until this window's own months arrive, and the merchant's totals that say whether they are paid or received, their
-  // room is kept, so nothing under them moves, and an earlier window's months never show under This month.
   if (!periods || !merchant || isPlaceholderData || periods.interval !== 'month')
     return (
       <div className='px-4 pb-2'>
@@ -539,8 +523,6 @@ function MonthChart({
   if (shown.filter((period) => period.count > 0).length < MIN_MONTHS_FOR_BARS) return null;
   const incoming = receivesOnly(merchant);
   const currency = figuresCurrency(periods.baseCurrency);
-  // Net and signed: a month refunded more than was paid there is money back, drawn as the other direction's bar.
-  // Without a currency the bars count payments, as the list does.
   const netOf = (period: MerchantGroupPeriod) =>
     currency ? Number(incoming ? period.received : period.spent) : period.count;
   const amountText = (period: MerchantGroupPeriod) => {

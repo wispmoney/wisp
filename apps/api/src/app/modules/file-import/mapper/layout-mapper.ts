@@ -14,7 +14,6 @@ import {
 	layoutAnswerSchema,
 } from './layout-mapper.contract';
 
-/** One call may take this long; it is never retried. */
 export const LAYOUT_MAPPER_TIMEOUT_MS = 30_000;
 const MAX_TOKENS = 4096;
 
@@ -44,7 +43,6 @@ export class LayoutMapper {
 		this.client = client;
 	}
 
-	/** One call for `accountId`'s file; a billed reply is recorded under that account, even one that fails here. */
 	async mapLayout(input: LayoutMapperInput, accountId: string): Promise<LayoutAnswer> {
 		if (!this.apiKey) throw new LayoutMapperError('unavailable');
 		const client =
@@ -53,7 +51,7 @@ export class LayoutMapper {
 				apiKey: this.apiKey,
 				maxRetries: 0,
 				timeout: LAYOUT_MAPPER_TIMEOUT_MS,
-				// Otherwise `ANTHROPIC_LOG=debug` prints raw upstream bodies.
+				// Anthropic: `ANTHROPIC_LOG=debug` would print raw upstream bodies.
 				logLevel: 'off',
 			}));
 		const request: MessageCreateParamsNonStreaming = {

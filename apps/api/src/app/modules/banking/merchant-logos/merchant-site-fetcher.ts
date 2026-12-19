@@ -21,12 +21,10 @@ export type MerchantSiteResponse = {bytes: Buffer; url: string};
 export type MerchantSiteFetchOptions = {
 	accept: string;
 	maxBytes: number;
-	/** Keep the first `maxBytes` of a longer body instead of failing; enough for a page's `<head>`. */
 	truncate?: boolean;
 	signal?: AbortSignal;
 };
 
-/** Only DNS and the HTTPS transport are replaceable, so tests never weaken URL or address validation. */
 export type MerchantSiteNetwork = {
 	lookup(hostname: string): Promise<LookupAddress[]>;
 	request: typeof request;
@@ -36,7 +34,6 @@ const MAX_REDIRECTS = 3;
 const TIMEOUT_MS = 8000;
 const USER_AGENT = 'Mozilla/5.0 (compatible; WispMerchantLogo/1.0)';
 
-/** An https URL on port 443 with a DNS hostname: no credentials, IP literals or other schemes. */
 export function toPublicHttpsUrl(input: string, base?: string): URL {
 	let url: URL;
 	try {
@@ -57,10 +54,6 @@ export function toPublicHttpsUrl(input: string, base?: string): URL {
 	return url;
 }
 
-/**
- * Every hop is resolved to public unicast addresses and connected to the checked address. Sends no cookies or bank
- * data.
- */
 export class MerchantSiteFetcher {
 	private readonly network: MerchantSiteNetwork;
 
@@ -74,13 +67,12 @@ export class MerchantSiteFetcher {
 		const abort = () => controller.abort();
 		const timer = setTimeout(abort, TIMEOUT_MS);
 		options.signal?.addEventListener('abort', abort, {once: true});
-		// Settles at the deadline even when a lookup or stream never does: a destroyed response can fail to close.
+		// Node.js: a destroyed response can fail to close.
 		const deadline = new Promise<never>((_, reject) =>
 			controller.signal.addEventListener('abort', () => reject(new MerchantSiteError('limit')), {once: true}),
 		);
 		try {
 			for (let redirects = 0; ; redirects++) {
-				// A hop that loses the race runs on against the aborted signal, which stops any request it still makes.
 				const result = await Promise.race([this.hop(url, options, controller.signal), deadline]);
 				if (!('redirect' in result)) return result;
 				if (redirects >= MAX_REDIRECTS) throw new MerchantSiteError('limit');
@@ -118,7 +110,6 @@ export class MerchantSiteFetcher {
 					maxHeaderSize: 16 * 1024,
 					signal,
 					headers: {Accept: options.accept, 'Accept-Encoding': 'gzip, deflate, br', 'User-Agent': USER_AGENT},
-					// The connection uses the address checked above, never a second DNS answer.
 					lookup: (_host, _options, callback) => callback(null, pinned.address, pinned.family),
 				},
 				resolve,
@@ -141,7 +132,6 @@ export class MerchantSiteFetcher {
 	}
 }
 
-/** A redirect to plain HTTP is followed over HTTPS on the default port; nothing is ever fetched without TLS. */
 function upgradeToHttps(location: string, base: string): string {
 	let url: URL;
 	try {
@@ -161,7 +151,6 @@ function isPublicAddress({address, family}: LookupAddress): boolean {
 	return parsed.range() === 'unicast' && (parsed.kind() === 'ipv4' ? family === 4 : family === 6);
 }
 
-/** Decompresses as it reads and counts the decoded bytes, so a small compressed body cannot expand unbounded. */
 async function readBody(response: IncomingMessage, {maxBytes, truncate}: MerchantSiteFetchOptions): Promise<Buffer> {
 	const encoding = String(response.headers['content-encoding'] ?? 'identity').toLowerCase();
 	const decoders: Record<string, (() => Transform) | undefined> = {
@@ -179,7 +168,6 @@ async function readBody(response: IncomingMessage, {maxBytes, truncate}: Merchan
 	let size = 0;
 	let full = false;
 	let markFull = () => {};
-	// A truncated read has its bytes once the limit is reached; it does not wait for the streams to tear down.
 	const filled = new Promise<void>((resolve) => (markFull = resolve));
 	const sink = new Writable({
 		write(chunk: Buffer, _encoding, callback) {

@@ -10,20 +10,14 @@ export function connectionName(connection: BankConnection) {
   return isFileConnection(connection) ? 'Imported files' : connection.aspspName;
 }
 
-/** The bank an account is held at, as Accounts groups it: its connection's for a synced one. */
 export function accountBankName(account: BankAccount, connection: BankConnection) {
   return isFileConnection(connection) ? account.bankName : connection.aspspName;
 }
 
-/** Type and number, or the currency when the account names neither. */
 export function accountDetail(account: BankAccount) {
   return accountSubline(account) || account.currency;
 }
 
-/**
- * A headline balance's classes: one line, a size smaller once it runs past 12 characters, so a figure such as
- * "-€1,234,567,890.12" stays whole on a 320px phone instead of breaking after its sign.
- */
 export function headlineFigure(text: string) {
   return cn(
     'numeric font-semibold tracking-tight whitespace-nowrap',
@@ -31,7 +25,6 @@ export function headlineFigure(text: string) {
   );
 }
 
-/** The banks the owner already has: their synced banks and the banks of their imported accounts, by name. */
 export function ownerBanks(connections: BankConnection[]) {
   const names = new Map<string, string>();
   for (const connection of connections) {

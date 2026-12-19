@@ -24,6 +24,7 @@ import type {
 	BankTransactionCashFlow,
 	BankTransactionCategoryImpact,
 	BankTransactionCategoryUpdateResult,
+	BankTransactionCounts,
 	BankTransactionDayTotals,
 	BankTransactionRecurring,
 	BankTransactionReviewCounts,
@@ -111,12 +112,11 @@ export class BankTransactionController {
 		@CurrentAccount() account: Account,
 		@Query() {scope, asOf, ...query}: ScopableTransactionsQueryDto,
 	): Promise<BankTransactionsResponse | ScopedBankTransactionsResponse> {
-		// Validation requires `asOf` beside a scope.
-		if (scope && asOf) return this.bankTransactionService.findScoped(account.id, query, scope, asOf);
+		if (scope && asOf) return this.bankTransactionService.findScoped(account, query, scope, asOf);
 		return this.bankTransactionService.findAll(account.id, query);
 	}
 
-	// Declared before `:id` so these paths are not parsed as transaction ids.
+	// NestJS: routes match in declaration order.
 	@Get('totals')
 	@TokenReadable()
 	@Throttle(BROWSING_THROTTLE)
@@ -127,7 +127,6 @@ export class BankTransactionController {
 		return this.bankTransactionSummaryService.getTotals(account, query);
 	}
 
-	/** The Transactions list's filter as Wisp's own CSV, downloaded as a file. */
 	@Get('export')
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
 	async exportCsv(
@@ -239,6 +238,12 @@ export class BankTransactionController {
 		return this.bankTransactionSummaryService.getReviewCounts(account.id);
 	}
 
+	@Get('counts')
+	@TokenReadable()
+	getCounts(@CurrentAccount() account: Account): Promise<BankTransactionCounts> {
+		return this.bankTransactionSummaryService.getCounts(account.id);
+	}
+
 	@Get(':id')
 	@TokenReadable()
 	findOne(
@@ -258,7 +263,7 @@ export class BankTransactionController {
 		@Res() response: Response,
 	): Promise<BankTransactionRecurring | null> {
 		const recurring = await this.bankTransactionService.getRecurring(account.id, id, query.asOf);
-		// Nest's default null response is empty; this read's wire contract is JSON null.
+		// NestJS: a null return sends an empty body.
 		response.json(recurring);
 		return recurring;
 	}

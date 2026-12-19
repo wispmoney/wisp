@@ -1,6 +1,5 @@
 import Logo from '@/assets/logo';
 
-/** Shown instead of the app where the browser withholds APIs it needs, such as on plain HTTP. */
 export function SecureConnectionRequired() {
   return (
     <div className='flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center'>

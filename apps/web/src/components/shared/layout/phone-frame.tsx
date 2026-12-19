@@ -8,6 +8,7 @@ import {
 } from 'react';
 import {createPortal} from 'react-dom';
 
+import {OfflineStatus} from '@/components/shared/offline-status';
 import {useHasPhoneFrame} from '@/hooks/use-has-phone-frame';
 
 import {
@@ -38,10 +39,6 @@ const subscribeToShort = (onChange: () => void) => {
   return () => SHORT.removeEventListener('change', onChange);
 };
 
-/**
- * Renders `children` in place, or in the frame's `slot` while `framed`. They live in one element that moves between the
- * two, so a phone turned mid-task keeps an open sheet, typed text and focus.
- */
 function Held({framed, slot, children}: {framed: boolean; slot: Slot; children: ReactNode}) {
   const place = useRef<HTMLDivElement>(null);
   const [host] = useState(() => {
@@ -65,12 +62,10 @@ function Held({framed, slot, children}: {framed: boolean; slot: Slot; children: 
   );
 }
 
-/** On phones, holds a page's title row above what scrolls; wider, leaves it where it is. */
 export function PhoneFrameTop({children}: {children: ReactNode}) {
   const framed = useHasPhoneFrame();
   return (
     <>
-      {/* Tells AppBodyLayout the title row has its own space above. */}
       {framed && <div data-framed-title='' hidden />}
       <Held framed={framed} slot={useContext(TopSlotContext)}>
         {children}
@@ -79,10 +74,6 @@ export function PhoneFrameTop({children}: {children: ReactNode}) {
   );
 }
 
-/**
- * On phones, holds a list's footer between what scrolls and the tab bar; wider, leaves it where it is. A phone held
- * sideways has no height to spare, so there too it scrolls with the list. `inFlow` leaves it with the list at any size.
- */
 export function PhoneFrameBottom({
   inFlow = false,
   children,
@@ -96,5 +87,28 @@ export function PhoneFrameBottom({
     <Held framed={framed} slot={useContext(BottomSlotContext)}>
       {children}
     </Held>
+  );
+}
+
+export function AppPhoneHeader() {
+  return (
+    <header
+      data-testid='app-phone-header'
+      className='group/header z-10 flex min-h-12 shrink-0 items-center border-b border-transparent bg-background transition-colors duration-200 [--page-inset:--spacing(4)] has-data-stuck:border-border has-data-sub-page-bar:border-border has-data-sub-page-bar:px-1 has-[[data-frame-slot]:empty]:not-has-[[role=status]]:hidden motion-reduce:transition-none md:hidden'
+    >
+      <div ref={useContext(SetTopSlotContext)} data-frame-slot='' className='contents' />
+      <div className='ml-auto flex h-12 items-center self-start not-has-[[role=status]]:hidden group-not-has-data-sub-page-bar/header:pr-4 group-has-data-sub-page-bar/header:h-11 group-has-data-sub-page-bar/header:self-center'>
+        <OfflineStatus />
+      </div>
+    </header>
+  );
+}
+
+export function AppPhoneFooter() {
+  return (
+    <div
+      ref={useContext(SetBottomSlotContext)}
+      className='shrink-0 [--page-inset:--spacing(4)] md:hidden'
+    />
   );
 }

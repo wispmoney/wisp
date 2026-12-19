@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import type {PeriodSpending} from '@wisp/contracts';
 
@@ -34,7 +33,6 @@ const row = {
 };
 
 test('a change is measured against the usual period and the row’s own usual, whatever it is compared with', () => {
-  // €10 is the limit at €2,000 a month; an unusual previous month of €200,000 would make it €1,000.
   const spending = spendingOf('2000.00', '200000.00');
   expect(rowChange(row, spending, 'previous')).toEqual({cents: -86_000, isNew: false});
   expect(rowChange({...row, previous: '121.00'}, spending, 'previous')).toBeNull();
@@ -65,7 +63,6 @@ test('nothing is new in the period the data starts in, nor where the owner’s c
     comparisons: {...alone.comparisons, previous: null},
   };
   expect(rowChange(isNew, started, 'usual')).toBeNull();
-  // Earlier months the data covers, without a transaction in them: the one before, or older ones.
   const covered = spendingOf('0.00', '0.00').comparisons;
   for (const comparisons of [
     {...covered, usual: null},

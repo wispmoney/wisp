@@ -42,7 +42,6 @@ for (const viewport of [
     await expect(confirm).toBeInViewport({ratio: 1});
     await expect(confirm).toBeEnabled();
     await expect(confirm).toHaveText('Continue to Example Bank');
-    // Cancelling the local picker must not begin provider authorization.
     await page.keyboard.press('Escape');
     await expect(picker).toBeHidden();
     await expect(page.getByTestId('connect-bank-button')).toBeFocused();

@@ -2,7 +2,6 @@ import {useEffect, useState} from 'react';
 
 import {localDate} from '@/features/dashboard/utils/month';
 
-/** Tracks the local calendar day, including tabs that wake after midnight. */
 export function useLocalDate() {
   const [date, setDate] = useState(() => localDate());
 

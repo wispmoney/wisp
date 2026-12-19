@@ -15,14 +15,6 @@ type CounterpartyRow = {
 	holderName: string | null;
 };
 
-/**
- * Brings stored counterparty text in line with the provider client, which takes the name only from the party the
- * direction names and no longer copies it into the description. The provider payload is not stored, so a name that
- * came from the wrong party is recognized by what it was: the account's own holder name on a row that is not an own
- * transfer (for which the holder is the real other party), or any name on a row without a known direction. A
- * description that is a copy of the name (no remittance or bank code text to come from) is cleared as well. The
- * display description and merchant key are derived again; categories, own-transfer and owner data stay as they are.
- */
 export class ClearAccountHolderCounterpartyNames20261113130000 implements MigrationInterface {
 	name = 'ClearAccountHolderCounterpartyNames20261113130000';
 
@@ -61,7 +53,5 @@ export class ClearAccountHolderCounterpartyNames20261113130000 implements Migrat
 		}
 	}
 
-	public async down(): Promise<void> {
-		// The cleared values were the account holder's name or a copy of the counterparty; nothing to restore.
-	}
+	public async down(): Promise<void> {}
 }

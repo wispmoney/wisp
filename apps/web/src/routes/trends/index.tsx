@@ -6,16 +6,16 @@ import {insightsSearchSchema} from '@/features/insights/types/insights-search';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 
-export const Route = createFileRoute('/insights/')({
-  head: pageHead('Insights'),
-  component: Insights,
+export const Route = createFileRoute('/trends/')({
+  head: pageHead('Trends'),
+  component: Trends,
   validateSearch: zodValidator(insightsSearchSchema),
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
   },
 });
 
-function Insights() {
+function Trends() {
   const search = Route.useSearch();
   const navigate = useNavigate({from: Route.fullPath});
   return (

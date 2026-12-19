@@ -34,10 +34,10 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Space and shape
 
 - Space separates before lines do, and lines before boxes. A box means one thing you can act on. Boxes never sit inside boxes.
-- Corners are rounder on phones, where things are pressed by a thumb, and tighter on desktop.
-- Shadow belongs to what truly floats: the dock, sheets, menus, notices.
+- Corners are rounder on phones and tighter on desktop.
+- Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Layout changes once, at 1000 px. On a touch screen every control takes presses across 44 px or more, drawn at its usual size; its focus ring traces that area. Option rows and fields, which sit edge to edge, are instead drawn at least 44 px tall wherever the main pointer is touch.
+- Layout changes once, at 1000 px. On a touch screen every control takes presses across 44 px or more, and its focus ring traces that area. Option rows and fields grow to 44 px; other controls keep their drawn size.
 
 ## Finding your way
 
@@ -59,7 +59,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 - A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
-- Hover is one neutral tint for rows, options and list items. An open row keeps its tint; a chosen option shows a check in the action colour, without a tint. Keyboard focus is an outline that looks the same everywhere and doesn't depend on hover.
+- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Keyboard focus is one outline everywhere, apart from hover.
 - Pressing, hovering, focusing or loading never moves or resizes anything.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are in plain ink.
 
@@ -105,7 +105,7 @@ Few. A sentence stays only if it helps someone choose, understand a consequence 
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes and custom focus rings in components, and keeps the older colours, type styles and corners out of rebuilt components. An exception is a disable comment with its reason.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes and custom focus rings in components, and keeps the older colours, type styles and corners out of rebuilt components. An exception is a disable comment with its reason. Which lengths are one-offs is in `isOneOff`; em and ch pass on size utilities, where they size a column to its text (`max-w-[60ch]`).
 - Browser tests check sizes, spacing, type and colours, sideways overflow, contrast and accessibility.
 - A deliberate change updates the value, the component, the catalogue and the expected measurement together.
 - The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Its measurements run in the `catalogue` Playwright project, `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

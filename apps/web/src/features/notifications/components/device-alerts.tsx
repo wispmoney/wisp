@@ -7,13 +7,6 @@ import {registerExistingSubscription} from '../api/use-notifications';
 import {useRestoreDeviceSubscription} from '../api/use-restore-device-subscription';
 import {setAppBadge} from '../utils/push-device';
 
-/**
- * While Wisp is open and signed in, its app icon counts the transactions that need review, the Transactions tab's
- * count; signing out clears it, also when a review count read during sign-out arrives late. A
- * browser already subscribed to alerts is registered with this session once Wisp has confirmed the session, so
- * opening a saved Wisp offline tries no write. A browser that lost its subscription while notifications stay
- * allowed is subscribed again once Wisp has confirmed the session and answered with the alert settings.
- */
 export function DeviceAlerts() {
   const uncategorized = useGetBankTransactionReviewCounts().reviewCounts?.uncategorized;
   const {currentAccount, isConfirmed} = useCurrentAccount({skipFetch: true});
@@ -22,14 +15,11 @@ export function DeviceAlerts() {
   useEffect(() => {
     if (uncategorized !== undefined) setAppBadge(uncategorized);
   }, [uncategorized]);
-  // Mounted only in the signed-in layout.
   useEffect(() => () => setAppBadge(0), []);
 
   useEffect(() => {
     if (!confirmedAccountId) return;
-    void registerExistingSubscription().catch(() => {
-      /* Alerts resume the next time Wisp opens. */
-    });
+    void registerExistingSubscription().catch(() => undefined);
   }, [confirmedAccountId]);
   useRestoreDeviceSubscription(!!confirmedAccountId);
 

@@ -25,7 +25,6 @@ export function CategorySpending({
 }: {
   spending: PeriodSpending | undefined;
   comparison: SpendingComparison;
-  /** The shown period and comparison, which a category's page opens with. */
   search: InsightsSubPageSearch;
 }) {
   const [remembered] = useState(() => insightsRows().categories);
@@ -53,13 +52,12 @@ export function CategorySpending({
       ),
       change: rowChange(item, spending, comparison),
       link: linkOptions({
-        to: '/insights/categories/$category',
+        to: '/trends/categories/$category',
         params: {category: item.category},
         search,
       }),
     };
   });
-  // Listed nowhere, but a category that fell to nothing can be the biggest change.
   const unspent = spending.unspentCategories.map((item) => ({
     label: categoryLabel(item.category),
     change: rowChange({...item, isNew: false}, spending, comparison),

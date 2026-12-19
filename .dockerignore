@@ -1,4 +1,3 @@
-# Both images build from the repository root (see docs/ci-and-images.md); only these paths reach a build.
 *
 !apps/api/
 !apps/web/

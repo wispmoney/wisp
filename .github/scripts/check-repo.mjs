@@ -23,11 +23,19 @@ const INSTALLED_DEPENDENCIES = [
   'bundledDependencies',
   'bundleDependencies',
 ];
+const WEB_PATH = /^apps\/web\/(?:src|test)\//;
+const KEBAB_WORD = '[a-z0-9]+(?:-[a-z0-9]+)*';
+const KEBAB = new RegExp(`^${KEBAB_WORD}$`);
+const KEBAB_FILE = new RegExp(`^${KEBAB_WORD}(?:\\.${KEBAB_WORD})*$`);
+// TanStack Router: names route parameters `$name` and the root route `__root`.
+const ROUTE_FILE = /^(?:\$[a-zA-Z0-9]+|__root)\.tsx$/;
+const WEB_PRETTIER = 'apps/web/.prettierrc';
+const TAILWIND_PLUGIN = 'prettier-plugin-tailwindcss';
 const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 const USES = /^\s*(-\s+)?["']?uses["']?\s*:\s*(\S+)/;
 const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/;
 
-// Jest's ignore patterns are regexes over the absolute path.
+// Jest: ignore patterns are regexes over the absolute path.
 function jestMatcher({file, key}, read) {
   const parsed = JSON.parse(read(file));
   const config = key ? parsed[key] : parsed;
@@ -66,6 +74,27 @@ export function checkRepo({tracked, read}) {
     });
   }
 
+  for (const file of tracked.filter((file) => WEB_PATH.test(file))) {
+    const segments = file.replace(WEB_PATH, '').split('/');
+    const name = segments.pop();
+    const route = file.startsWith('apps/web/src/routes/') && ROUTE_FILE.test(name);
+    if (!segments.every((segment) => KEBAB.test(segment)) || !(KEBAB_FILE.test(name) || route)) {
+      problems.push({
+        file,
+        line: 0,
+        message: 'web file and folder names are kebab-case: a hook `useX` lives in `use-x.ts`',
+      });
+    }
+  }
+
+  if (JSON.parse(read(WEB_PRETTIER)).plugins?.at(-1) !== TAILWIND_PLUGIN) {
+    problems.push({
+      file: WEB_PRETTIER,
+      line: 0,
+      message: `\`${TAILWIND_PLUGIN}\` is the last Prettier plugin, as its README requires when other plugins are loaded`,
+    });
+  }
+
   for (const workflow of tracked.filter((file) => WORKFLOW.test(file))) {
     read(workflow)
       .split('\n')
@@ -100,7 +129,9 @@ function main() {
     console.error(`check-repo: ${problems.length} problem(s)`);
     process.exitCode = 1;
   } else {
-    console.log('check-repo: specs run, contracts has no dependencies, actions are pinned');
+    console.log(
+      'check-repo: specs run, contracts has no dependencies, web names are kebab-case, the Tailwind plugin is last, actions are pinned',
+    );
   }
 }
 

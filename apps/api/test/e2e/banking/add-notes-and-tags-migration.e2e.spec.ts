@@ -76,7 +76,6 @@ describe('AddNotesAndTags migration', () => {
 			await runner.query(`DELETE FROM "tags" WHERE "id" = $1`, [tag.id]);
 			expect(await tagged()).toEqual([]);
 
-			// A second run changes nothing.
 			await migration!.up(runner);
 			expect(await runner.hasColumn('bank_transactions', 'note')).toBe(true);
 		} finally {

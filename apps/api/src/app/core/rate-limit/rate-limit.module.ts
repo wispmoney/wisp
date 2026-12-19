@@ -8,15 +8,9 @@ import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {RedisModule} from '@core/redis/redis.module';
 
-/** Name of the throttler used in the test environment; route-level `@Throttle` metadata does not apply to named throttlers. */
+// NestJS: route-level `@Throttle` metadata does not apply to named throttlers.
 export const TEST_THROTTLER_NAME = 'test';
 
-/**
- * The test environment registers its limits under a named throttler so that route-level `@Throttle`
- * metadata (tuned for production) is ignored and test suites stay deterministic; the limits still
- * come from `THROTTLE_TTL`/`THROTTLE_LIMIT`, and the in-memory default storage keeps tests
- * independent of Redis.
- */
 export function throttlerOptions(
 	config: Pick<ConfigurationService, 'get'>,
 	redisClient: Redis,

@@ -3,12 +3,10 @@ import type {BankTransactionBreakdownPeriod} from '@wisp/contracts';
 import {toCents} from '@/features/dashboard/utils/money';
 import {formatMonth} from '@/features/dashboard/utils/month';
 
-/** Monthly bars up to this many months; a longer period is drawn by year, as on Insights. */
 const MONTH_BARS = 24;
 
 export type CategoryBar = {
   unit: 'month' | 'year';
-  /** `YYYY-MM`, or `YYYY`. */
   key: string;
   tick: string;
   name: string;
@@ -17,10 +15,6 @@ export type CategoryBar = {
   href: string;
 };
 
-/**
- * One category's spending over the months `from` through `to` (`YYYY-MM`): its total, its bars and an average month,
- * the mean of the period's complete months. The average is left out while fewer than two months are complete.
- */
 export function categoryBars(
   periods: BankTransactionBreakdownPeriod[],
   category: string,

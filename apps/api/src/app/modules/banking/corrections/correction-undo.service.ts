@@ -24,17 +24,19 @@ import {restoredCategorySql} from '../categorization/category-fields';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {AccountHistoryWriterService} from '../services/account-history-writer.service';
 import {BANK_CONNECTION_PROVIDERS} from '../services/banking-sync.constants';
-import {UNDO_WINDOW_MS, findCorrection, lockOwnedTransactions, lockOwnerCorrections} from './correction-records';
+import {
+	REFERENCE_KEPT_MS,
+	UNDO_WINDOW_MS,
+	findCorrection,
+	lockOwnedTransactions,
+	lockOwnerCorrections,
+} from './correction-records';
 import {CorrectionUndoRefusedException} from './correction-undo-refused.exception';
 import {CorrectionUndoRow} from './correction-undo-row.entity';
 import {CorrectionUndo} from './correction-undo.entity';
 
-/** How long a reference that can't be used any more is still answered with the reason. */
-const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
-
 type Restored = {count: number; waitingIds: string[]};
 
-/** Rows a retry recorded while the undo waited are at banks it holds no sync lease for. */
 class LeasesMissing extends Error {
 	constructor(readonly connectionIds: string[]) {
 		super('Undo needs more sync leases');
@@ -66,12 +68,7 @@ export class CorrectionUndoService implements OnModuleInit {
 		);
 	}
 
-	/**
-	 * Puts every row that is still as the correction left it back to what it was, and leaves the others alone. Undoing
-	 * again answers as the first time and writes nothing.
-	 */
 	async undo(ownerId: Account['id'], undoId: CorrectionUndo['id']): Promise<BankTransactionUndoResult> {
-		// Before any lock, so another owner's reference is answered 404 and nothing else.
 		const answered = this.answered(await this.findOwned(this.dataSource.manager, ownerId, undoId));
 		if (answered) return answered;
 		let syncedConnectionIds = await this.findSyncedConnectionIds(this.dataSource.manager, ownerId, undoId);
@@ -87,7 +84,6 @@ export class CorrectionUndoService implements OnModuleInit {
 			}
 		}
 		const {result, waitingIds} = undone;
-		// The write is committed: a failed enqueue leaves the rows waiting for the scheduler's sweep.
 		try {
 			await this.scheduler.enqueueForTransactions(waitingIds, undoId);
 		} catch (error) {
@@ -117,8 +113,6 @@ export class CorrectionUndoService implements OnModuleInit {
 			ownerId,
 			recorded.map(({transactionId}) => transactionId),
 		);
-		// Read from the locked rows: a retry may have recorded rows, or a join moved one to another bank, since the
-		// leases were taken, and neither can change them now.
 		const missing = [
 			...new Set(
 				rows
@@ -164,7 +158,6 @@ export class CorrectionUndoService implements OnModuleInit {
 		return undo;
 	}
 
-	/** The answer of a correction undone before, or null when it can be undone now; otherwise refuses it. */
 	private answered({changed, restored, replacedAt, createdAt}: CorrectionUndo): BankTransactionUndoResult | null {
 		if (restored !== null) return toResult(changed, restored);
 		if (replacedAt) throw new CorrectionUndoRefusedException('undo_replaced');
@@ -254,10 +247,6 @@ async function restoreCategories(
 	};
 }
 
-/**
- * Whether nothing but the correction decided the row's category. The model's answer to a row the correction sent back to
- * it is part of the correction; a transfer or exchange recognized since is not.
- */
 function isAsLeft(row: BankTransaction, {role, category, before}: CorrectionUndoRow): boolean {
 	if (
 		row.ownTransferEvidence !== before!.ownTransferEvidence ||

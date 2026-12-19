@@ -33,13 +33,11 @@ const MCP_TOKEN_ROUTES: GuardedRoute[] = [
 	['head', '/mcp'],
 ];
 
-// Routes that accept unverified accounts (@SkipEmailVerification) only require a session.
 const SESSION_ROUTES: GuardedRoute[] = [
 	['post', '/auth/logout'],
 	['get', '/accounts/me'],
 ];
 
-// Read routes a verified session or a personal access token may use.
 const TOKEN_READABLE_PATHS = [
 	'/bank-connections',
 	'/bank-connections/coverage?asOf=2026-10-18',
@@ -55,9 +53,11 @@ const TOKEN_READABLE_PATHS = [
 	'/bank-transactions/breakdown?interval=year&by=category&from=2026-01-01&to=2026-10-18&asOf=2026-10-18',
 	'/bank-transactions/period-spending?interval=month&period=2026-10-01&asOf=2026-10-18',
 	'/bank-transactions/review-counts',
+	'/bank-transactions/counts',
 	'/recurring-series?asOf=2026-10-18',
 	'/recurring-series/summary?asOf=2026-10-18',
 	'/recurring-series/changes?month=2026-10&asOf=2026-10-18',
+	'/recurring-series/expected?asOf=2026-10-18&from=2026-10-18&to=2026-11-17',
 	'/merchants',
 	'/merchants/ranking?interval=month&period=2026-10-01&asOf=2026-10-18',
 	'/tags',
@@ -67,12 +67,12 @@ const TOKEN_READABLE_PATHS = [
 	`/merchants/${MERCHANT_GROUP_ID}`,
 	`/merchants/${MERCHANT_GROUP_ID}/periods?interval=month&from=2026-01-01&to=2026-10-18&asOf=2026-10-18`,
 ];
-// Token-readable paths naming a resource that does not exist.
 const MISSING_RESOURCE_PATHS = new Set(TOKEN_READABLE_PATHS.slice(-4));
 
-// Routes that require a session for an account with a verified email; personal tokens are refused.
 const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['post', '/auth/change-email/request'],
+	['get', '/auth/change-email'],
+	['delete', '/auth/change-email'],
 	['post', '/auth/change-email/verify'],
 	['post', '/auth/change-password'],
 	['post', '/auth/two-factor/setup'],
@@ -129,6 +129,7 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['delete', `/bank-connections/${RESOURCE_ID}/accounts/${RESOURCE_ID}`],
 	['get', '/bank-connections/join-candidates'],
 	['post', '/bank-connections/join'],
+	['post', `/bank-connections/join/undo/${RESOURCE_ID}`],
 	['post', '/bank-imports'],
 	['post', '/bank-imports/preview'],
 	['get', '/bank-imports'],
@@ -179,13 +180,10 @@ const TOKEN_DENIED_ROUTES: GuardedRoute[] = [
 	['post', '/auth/reset-password/verify'],
 ];
 
-// Session-authenticated changes, which must carry the web app's Origin.
 const SESSION_CHANGE_ROUTES = [...SESSION_ROUTES, ...VERIFIED_SESSION_ONLY_ROUTES].filter(
 	([method]) => method !== 'get' && method !== 'head',
 );
 
-// Public changes, which must carry the web app's Origin and a JSON body. A cross-site page could otherwise
-// sign the victim in to an account it controls. Each body passes the guard and reaches the handler.
 const PUBLIC_CHANGE_ROUTES: [path: string, body: object, status: number][] = [
 	['/auth/login', {email: VERIFIED_ACCOUNT_EMAIL, password: VERIFIED_ACCOUNT_PASSWORD}, 200],
 	['/auth/signup', {}, 400],
@@ -196,7 +194,7 @@ const PUBLIC_CHANGE_ROUTES: [path: string, body: object, status: number][] = [
 	['/import-reminders/unsubscribe', {}, 400],
 ];
 
-// HEAD requests cannot carry a body, and their responses omit it.
+// HTTP: a HEAD request carries no body, and its response omits it.
 function send(test: request.Test, method: Method) {
 	return method === 'head' ? test : test.send({});
 }
@@ -292,7 +290,7 @@ describe('AuthGuard - protected routes', () => {
 	it.each(SESSION_CHANGE_ROUTES)(
 		'%s %s refuses a signed-in change from another origin, an opaque origin or none',
 		async (method, path) => {
-			// A sibling host on the same site still receives the SameSite=Strict session cookie.
+			// Browsers: send a SameSite=Strict session cookie to a sibling host on the same site too.
 			for (const origin of ['https://other-device.example.ts.net', 'null', undefined]) {
 				const change = ownerAgent[method](path);
 				if (origin === undefined) change.unset('Origin');
@@ -314,7 +312,7 @@ describe('AuthGuard - protected routes', () => {
 				expect(response.body.message).toBe('Forbidden');
 				expect(response.headers['set-cookie']).toBeUndefined();
 			}
-			// What an HTML form can send: url-encoded fields, or JSON-looking text/plain.
+			// HTML: a form can send url-encoded fields, or JSON-looking text/plain.
 			for (const [type, payload] of [
 				['application/x-www-form-urlencoded', new URLSearchParams(body as Record<string, string>).toString()],
 				['text/plain', JSON.stringify(body)],

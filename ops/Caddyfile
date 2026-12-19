@@ -1,6 +1,4 @@
-# Installed to /etc/wisp/compose/caddy/Caddyfile by `sudo ops/install.sh production`; see "Public entry" in ops/README.md.
 {
-	# The firewall opens TCP 80 and 443 only, so HTTP/3 (UDP) is not offered.
 	servers {
 		protocols h1 h2
 	}
@@ -12,14 +10,12 @@
 
 app.wispmoney.com {
 	import hsts
-	# Sign-up stays closed until the free launch opens it; logins and existing accounts are unaffected.
 	@signup path /api/auth/signup /api/auth/signup/*
 	respond @signup "Sign-up is not open yet." 403
-	# Sends the client address as the only X-Forwarded-For entry, which web's Nginx trusts from Caddy's address.
+	# Caddy: sends the client address as the only X-Forwarded-For entry.
 	reverse_proxy web:8080
 }
 
-# The bare domain and www forward to the app until the public site takes it.
 wispmoney.com, www.wispmoney.com {
 	import hsts
 	redir https://app.wispmoney.com{uri}

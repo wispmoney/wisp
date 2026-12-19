@@ -5,11 +5,7 @@ import {GroupHeading} from '@/components/shared/property-list';
 
 import {PinnedSlotContext} from './pinned-slot-context';
 
-/**
- * Holds part of a section still over (or under) its list while the list scrolls. It sits outside the scroll area: on
- * a fractional display scale, a browser rounds `sticky` rows to a different pixel as the content scrolls, so they
- * shake. Parts of one place stack in the order they first render, so one that can come later shares a parent.
- */
+// Chrome: on a fractional display scale, rounds a `sticky` row to a different pixel as content scrolls.
 export function PinnedSettings({
   place = 'top',
   children,
@@ -21,7 +17,6 @@ export function PinnedSettings({
   return slot && createPortal(children, slot);
 }
 
-/** A section's last group, whose heading stays put while its rows scroll under it. */
 export function ScrollingGroup({
   title,
   description,

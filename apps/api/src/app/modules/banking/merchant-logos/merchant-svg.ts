@@ -1,16 +1,12 @@
 import {spawn} from 'node:child_process';
 
-/** SVG icons are rendered to a square of this many pixels before they are encoded like any raster icon. */
 export const SVG_RENDER_SIZE = 512;
 const MAX_SVG_BYTES = 256 * 1024;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 const RENDER_TIMEOUT_MS = 5000;
 
-/**
- * Runs in its own process with an empty environment, with only sharp's SVG buffer loader enabled. librsvg loads no
- * external references (images, stylesheets, entities) from a buffer, and a render that runs long is killed: sharp's
- * own timeout cannot stop librsvg mid-render.
- */
+// librsvg: loads no external references (images, stylesheets, entities) from a buffer, and sharp's own timeout
+// cannot stop it mid-render.
 const RENDERER = `
 const sharp = require(process.argv[1]);
 const size = Number(process.argv[2]);
@@ -33,7 +29,6 @@ process.stdin.on('data', (chunk) => chunks.push(chunk)).on('end', async () => {
 });
 `;
 
-/** Scans forward only, so its time is linear in the head whatever the bytes are. */
 export function isSvg(bytes: Buffer): boolean {
 	const head = bytes
 		.subarray(0, 4096)
@@ -57,7 +52,6 @@ export function isSvg(bytes: Buffer): boolean {
 
 	skipWhitespace();
 	if (head.startsWith('<?xml', at)) {
-		// Like `<?xml[^>]*?>`: the declaration ends at its first `>`, which must follow a `?`.
 		const end = head.indexOf('>', at + 5);
 		if (end < 0 || end - 1 < at + 5 || head[end - 1] !== '?') return false;
 		at = end + 1;
@@ -99,7 +93,7 @@ export function rasterizeSvg(svg: Buffer): Promise<Buffer> {
 			if (code === 0 && size <= MAX_OUTPUT_BYTES) resolve(Buffer.concat(chunks));
 			else reject(new Error('SVG render failed.'));
 		});
-		// The child may exit before reading everything; that is reported by its exit code.
+		// Node.js: stdin errors when the child exits before reading everything; its exit code reports that.
 		child.stdin.once('error', () => {});
 		child.stdin.end(svg);
 	});

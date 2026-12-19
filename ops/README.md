@@ -8,11 +8,11 @@ CI builds an image of each app a commit changes and publishes `ghcr.io/wispmoney
 
 The production host uses wisp names: Compose project `wisp-production`, database and database user `wisp`, units `wisp-*`, deploy tooling in `/usr/local/lib/wisp-deploy`, state in `/var/lib/wisp-deploy`, Compose files and secrets in `/etc/wisp`. Never run `sudo ops/install.sh production` on a host whose stack runs under another Compose project: the next deploy would start an empty stack beside the existing volumes.
 
-`wisp-deploy-production.timer` (`ops/systemd/`) deploys `:release` within minutes of it moving. Before any API image change it takes a validated database backup into `/var/lib/wisp-deploy/pre-deploy-backups` (`ops/targets/production.env`); a failed backup cancels the deploy. Images that fail to deploy are skipped until `:release` moves.
+`wisp-deploy-production.timer` (`ops/systemd/`) deploys `:release` within minutes of it moving. Before any API image change it takes a validated database backup into `/var/lib/wisp-deploy/pre-deploy-backups` (`ops/targets/production.env`); a failed backup cancels the deploy. Images that fail to deploy are skipped until `:release` moves. Each unit's `TimeoutStartSec` covers its script's worst case: a deploy's pulls, backup and a failed rollout with its rollback (about 13 minutes of health waits, four times `WAIT_TIMEOUT` in `deploy.sh`), and about 140 seconds for `sync-pins.sh`.
 
 `wisp-release-trigger.timer` starts the `Release` workflow on `main` nightly, as GitHub's own schedule is best-effort; the next deploy picks up the new `:release`, and releasing by hand is in `docs/ci-and-images.md` (Release). Its token, `RELEASE_TRIGGER_TOKEN` in `/etc/wisp/release-trigger.env`, can only start this repository's workflows; a refused request (an expired token) fails the unit and sends the failure email.
 
-PostgreSQL, Redis, Caddy, Mailpit and Tailscale (staging) are pinned by `tag@digest` in the Compose files, and Dependabot proposes weekly bumps (no PostgreSQL or Redis majors). Before every deploy run, `wisp-sync-pins.service` (root, `sync-pins.sh`) copies a merged bump from `main` into the installed Compose file when every changed line is a forward move of a pin within its major version and variant, to the digest Docker Hub serves; anything else needs `sudo ops/install.sh production`. The deploy run then recreates the services whose pin changed, taking the same backup first when PostgreSQL changes. No automatic rollback; after a failed pin update, deploys stop until a pin changes or the state directory's `failed-pins-*` file is removed.
+PostgreSQL, Redis, Caddy, Mailpit and Tailscale (staging) are pinned by `tag@digest` in the Compose files, and Dependabot proposes weekly bumps (no PostgreSQL or Redis majors). Before every deploy run, `wisp-sync-pins.service` (root, `sync-pins.sh`) copies a merged bump from `main` into the installed Compose file when every changed line is a forward move of a pin within its major version and variant, to the digest Docker Hub serves; anything else needs `sudo ops/install.sh production`. Its `PIN` pattern decides what this root-run script copies, so its character ranges stay ASCII. The deploy run then recreates the services whose pin changed, taking the same backup first when PostgreSQL changes. No automatic rollback; after a failed pin update, deploys stop until a pin changes or the state directory's `failed-pins-*` file is removed.
 
 ```bash
 journalctl -u wisp-deploy-production.service -n 50    # what happened
@@ -66,7 +66,7 @@ Restic reads `RESTIC_REPOSITORY` (such as `sftp:u000000.your-storagebox.de:wisp`
 
 ### Restore drill
 
-`wisp-restore-drill.timer` runs `restore-drill.sh`, which restores the newest snapshot and compares it with live (checks in the script, tolerances in the unit). A table a migration added since the snapshot fails it until the next backup; rerun with `sudo systemctl start wisp-restore-drill.service`.
+`wisp-restore-drill.timer` runs `restore-drill.sh`, which restores the newest snapshot and compares it with live (checks in the script, tolerances in the unit). A table a migration added since the snapshot fails it until the next backup; rerun with `sudo systemctl start wisp-restore-drill.service`. It runs on the 2nd at 09:15, clear of the 6-hourly backups, since a backup's prune holds restic's exclusive repository lock and a restore cannot start while it does.
 
 ### Failure emails
 

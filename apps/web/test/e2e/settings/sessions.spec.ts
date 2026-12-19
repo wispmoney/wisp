@@ -21,7 +21,7 @@ test.describe('Account Settings: Sessions', () => {
     await expect(homePage2.accountEmail).toHaveText(freshAccount.email);
 
     await securitySettingsPage.navigate();
-    await expect(homePage.sidebar).toBeVisible();
+    await expect(homePage.navigation).toBeVisible();
     await expect(securitySettingsPage.sessionCards).toHaveCount(2);
   });
 
@@ -64,7 +64,6 @@ test.describe('Account Settings: Sessions', () => {
     );
     await expect(securitySettingsPage.sessionCards.first()).toContainText('This device');
 
-    // The confirmation opens over Settings; Escape closes only the confirmation.
     const confirmation = overSettings(page1);
     await securitySettingsPage.revokeAllButton.click();
     await expect(confirmation.getByText('Log out every device except this one?')).toBeVisible();
@@ -106,10 +105,6 @@ test.describe('Account Settings: Sessions', () => {
   });
 });
 
-/**
- * Screens still open while the tab leaves for /login are refused by Wisp; a chosen logout is no expired session.
- * Start watching before logging out: the returned check waits until Wisp requests have been quiet for 500ms.
- */
 function watchSessionWarning(page: Page) {
   let inFlight = 0;
   let lastActivity = Date.now();
@@ -123,7 +118,6 @@ function watchSessionWarning(page: Page) {
   page.on('requestfailed', track(-1));
   return async () => {
     await expect.poll(() => inFlight === 0 && Date.now() - lastActivity >= 500).toBe(true);
-    // Read once: a retrying assertion would wait for the toast to time out on its own.
     expect(await page.getByText('Your session has expired').count()).toBe(0);
   };
 }

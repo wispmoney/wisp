@@ -47,7 +47,6 @@ const isInView = (element: Element) => {
   return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
 };
 
-// Every response is synthetic: these checks never read or mutate a shared API stack.
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
 const BRAND = `b_${'1'.repeat(32)}`;
@@ -187,7 +186,6 @@ const burger: MerchantGroup = {
   ],
 };
 
-/** The same merchant at its worst: an unbreakable name, refunds, money received and statement names that don't break. */
 const worstBurger: MerchantGroup = {
   ...burger,
   name: UNBROKEN_NAME,
@@ -304,7 +302,6 @@ async function mockSignedIn(page: Page) {
   );
   await mockBankRefresh(page);
   await mockJson(page, '**/bank-connections/aspsps', []);
-  // Insights, where merchants open, reads the history beside them.
   await mockHistoryEndpoints(page);
   await mockBankConnections(page, [
     {
@@ -326,7 +323,6 @@ async function mockSignedIn(page: Page) {
   ]);
 }
 
-/** The worst merchant's weeks: amounts in the hundreds of thousands, with money received in most. */
 const worstWeeks: MerchantGroupPeriods = {
   baseCurrency: 'EUR',
   interval: 'week',
@@ -337,7 +333,6 @@ const worstWeeks: MerchantGroupPeriods = {
       start: start.toISOString().slice(0, 10),
       end: index === 11 ? '2026-10-14' : end.toISOString().slice(0, 10),
       complete: index < 11,
-      // One week only took money in.
       spent: index === 4 ? '0.00' : (123456.78 + index * 11111.11).toFixed(2),
       received: index % 3 ? (98765.43 - index * 1234.5).toFixed(2) : '0.00',
       count: 100 + index,
@@ -366,7 +361,6 @@ async function mockMerchants(page: Page) {
       (item) => !search || item.name.toLowerCase().includes(search),
     );
     const offset = Number(params.get('offset'));
-    // Two per page here, so Load more is exercised without fifty fixtures.
     return fulfillJson(route, {
       baseCurrency: 'EUR',
       merchants: matches.slice(offset, offset + 2),
@@ -435,7 +429,7 @@ test('a later page of a merchant’s transactions that fails keeps the listed on
       return params.has('filter[merchantGroup]') && index && index !== '0' ? index : null;
     },
   );
-  await page.goto(`/insights?merchant=${BRAND}`);
+  await page.goto(`/trends?merchant=${BRAND}`);
   const list = panel(page).getByRole('region', {name: 'Transactions'});
   await expect(list.getByRole('heading', {name: '25 transactions'})).toBeVisible();
   await expectFailedPageRetried(list, list.getByRole('listitem'), transactionsLater, {
@@ -460,7 +454,7 @@ test('merchant details lead with the total, then facts, folded statement names, 
   await page.setViewportSize({width: 375, height: 812});
   await mockSignedIn(page);
   const requests = await mockMerchants(page);
-  await page.goto(`/insights?merchant=${BRAND}`);
+  await page.goto(`/trends?merchant=${BRAND}`);
 
   const details = panel(page);
   const name = details.getByRole('heading', {name: 'Example Burger'});
@@ -605,7 +599,6 @@ for (const scenario of [
       const index = Number(params.get('pagination[pageIndex]'));
       if (index === 1) await secondAnswered;
       const size = Number(params.get('pagination[pageSize]'));
-      // A transaction synced after the first read moves every later page down by one.
       const start = Math.max(0, index * size - 1);
       return fulfillJson(route, {transactions: listed.slice(start, start + size), total: 25});
     });
@@ -631,7 +624,6 @@ for (const scenario of [
       /^28 Sep 2026/,
     ]);
     await expect(around.locator('[aria-current="true"]')).toContainText('14 Oct 2026');
-    // Each panel's kind line, Back and Close share one centre line, in the same place from panel to panel.
     const centreIn = (locator: Locator) =>
       locator.evaluate((element) => {
         const box = element.getBoundingClientRect();
@@ -650,13 +642,11 @@ for (const scenario of [
     };
     const transactionLine = await cornerLine(inspector, false);
     await expect(inspector.getByTestId('history-all-payments')).toHaveText('All 25 payments');
-    // Two payments have no converted amount, so no total is shown; payments in two months only draw no bars.
     await expect(inspector.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
     await expect(inspector.getByTestId('merchant-months')).toHaveCount(0);
     const listView = new URL(page.url()).search;
     expect(listView).toContain('search=Burger');
     expect(listView).toContain('amount');
-    // Enlarge text without also doubling rem-based padding and icon dimensions.
     const enlarge = (root: Locator) =>
       root.evaluate((element: Element, scale: number) => {
         const text = [...element.querySelectorAll<HTMLElement>('h2, p, span, a')].map((el) => ({
@@ -684,7 +674,6 @@ for (const scenario of [
       Math.max(dateBox.y + dateBox.height, typeBox.y + typeBox.height),
     );
     if (scenario.width < 768) expect(historyBox.height).toBeGreaterThanOrEqual(44);
-    // Reached the way a person does: the wheel over the details, a notch at a time.
     const body = inspector
       .getByTestId('bank-transaction-inspector-body')
       .locator('[data-radix-scroll-area-viewport]');
@@ -709,7 +698,6 @@ for (const scenario of [
       expect(amountBox.height).toBeLessThan(font.line * 1.5);
     } else expect(font.size).toBeGreaterThanOrEqual(font.root * 1.875);
     await expectNoHorizontalOverflow(page);
-    // The transaction's details draw this merchant's months from the same request, and expect too few for bars.
     await page.route(`${API_URL}/merchants/${BRAND}/periods?**`, (route) =>
       new URL(route.request().url()).searchParams.get('interval') === 'week'
         ? fulfillJson(route, worstWeeks)
@@ -728,7 +716,6 @@ for (const scenario of [
     expect(Math.abs((await cornerLine(merchant, true)) - transactionLine)).toBeLessThanOrEqual(0.5);
     expect(new URL(page.url()).search).toBe(listView);
     await expect(amount).toBeHidden();
-    // The pointer rests where the button was, which may now be over the chart.
     await merchant.getByRole('heading', {name: UNBROKEN_NAME}).hover();
     await expect(merchant.getByTestId('merchant-total')).toHaveText('€1,234,567.89');
     const overTime = merchant.getByRole('region', {name: 'Spending over time'});
@@ -806,10 +793,8 @@ for (const scenario of [
     if (scenario.scale > 1) await enlarge(merchant);
     await expectNoHorizontalOverflow(page);
     await animationsSettled(inspector);
-    // Nothing reaches past the panel: the name wraps to two lines at most and a statement name is cut short.
     const spill = await merchant.evaluate((root) => {
       const {left, right} = root.getBoundingClientRect();
-      // The chart's drawing and the table that says it in words lay themselves out.
       return [...root.querySelectorAll('*')]
         .filter((node) => !node.closest('svg, .sr-only'))
         .filter((node) => {
@@ -923,15 +908,15 @@ test('a merchant that fails to load says so once and goes back to the transactio
 test.describe('on a touch phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
 
-  for (const entry of ['Insights', 'transaction details'] as const) {
+  for (const entry of ['Trends', 'transaction details'] as const) {
     test(`a finger scrolls a merchant opened from ${entry}`, async ({page, browserName}) => {
       test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
       await mockSignedIn(page);
       await mockMerchants(page);
       const sheet =
-        entry === 'Insights' ? panel(page) : page.getByTestId('bank-transaction-inspector');
-      if (entry === 'Insights') {
-        await page.goto(`/insights?merchant=${BRAND}`);
+        entry === 'Trends' ? panel(page) : page.getByTestId('bank-transaction-inspector');
+      if (entry === 'Trends') {
+        await page.goto(`/trends?merchant=${BRAND}`);
       } else {
         const transaction = burgerTransaction(4);
         await mockJson(page, `${API_URL}/bank-transactions/${transaction.id}`, transaction);
@@ -985,7 +970,7 @@ test('a payment opened from Recurring opens payments from its merchant in place'
     recurringLists([recurringSeries({key, name: 'Example Burger NL'})]),
   );
   const transaction = burgerTransaction(4);
-  const address = `/recurring?series=${key}&payment=${transaction.id}`;
+  const address = `/upcoming?series=${key}&payment=${transaction.id}`;
   await page.goto(address);
   await page.getByTestId('merchant-link').click();
   const merchant = page.getByRole('region', {name: 'Merchant', exact: true});
@@ -998,7 +983,6 @@ test('a payment opened from Recurring opens payments from its merchant in place'
   const url = new URL(page.url());
   expect(url.pathname + url.search).toBe(address);
 
-  // Another payment opens in the same place, with Back to the series.
   const refund = burgerTransaction(2, {amount: '10.00', category: 'REFUND'});
   await mockJson(page, `${API_URL}/bank-transactions/${refund.id}`, refund);
   await page.getByTestId('merchant-link').click();
@@ -1008,21 +992,19 @@ test('a payment opened from Recurring opens payments from its merchant in place'
     .nth(1)
     .click();
   await expect(merchant).toHaveCount(0);
-  await expect(page).toHaveURL(
-    new RegExp(`^[^?]*/recurring\\?series=${key}&payment=${refund.id}$`),
-  );
+  await expect(page).toHaveURL(new RegExp(`^[^?]*/upcoming\\?series=${key}&payment=${refund.id}$`));
   await expect(page.getByTestId('bank-transaction-detail-amount')).toContainText('10.00');
   await page.getByRole('button', {name: 'Back to recurring payment'}).click();
-  await expect(page).toHaveURL(new RegExp(`^[^?]*/recurring\\?series=${key}$`));
+  await expect(page).toHaveURL(new RegExp(`^[^?]*/upcoming\\?series=${key}$`));
 });
 
 test('a merchant without transactions shows not found', async ({page}) => {
   await mockSignedIn(page);
   await mockMerchants(page);
-  await page.goto(`/insights?merchant=${PERSON}`);
+  await page.goto(`/trends?merchant=${PERSON}`);
   await expect(panel(page).getByRole('heading', {name: 'Merchant not found'})).toBeVisible();
   await panel(page).getByRole('button', {name: 'Close', exact: true}).click();
-  await expect(page).toHaveURL('/insights');
+  await expect(page).toHaveURL('/trends');
   await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
 });
 
@@ -1038,7 +1020,7 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
     await held;
     await fulfillJson(route, {message: 'Internal server error'}, 500);
   });
-  await page.goto(`/insights?merchant=${BRAND}`);
+  await page.goto(`/trends?merchant=${BRAND}`);
   try {
     await expect(panel(page).getByRole('img', {name: 'Loading merchant'})).toBeVisible();
     await expect(panel(page).getByRole('button', {name: 'Close merchant'})).toBeVisible();
@@ -1052,13 +1034,13 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
   await expect(panel(page).getByRole('button', {name: 'Try again'})).toBeVisible();
   await expect(panel(page)).toHaveRole('dialog');
   await panel(page).getByRole('button', {name: 'Close', exact: true}).click();
-  await expect(page).toHaveURL('/insights');
+  await expect(page).toHaveURL('/trends');
 });
 
 test('an invalid merchant id in the link opens Insights without it', async ({page}) => {
   await mockSignedIn(page);
   await mockMerchants(page);
-  await page.goto('/insights?merchant=not-a-merchant');
+  await page.goto('/trends?merchant=not-a-merchant');
   await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
 });
@@ -1066,7 +1048,6 @@ test('an invalid merchant id in the link opens Insights without it', async ({pag
 test.describe('with seeded transactions', () => {
   test.use({storageState: BULK_CATEGORY_USER_AUTH_FILE});
 
-  // Synthetic rows seeded by the API's bulk-category seed (scripts/seed-data/seed-bulk-category-data.ts).
   const OUTFITTER_REFUND_ID = '00000000-0000-4000-8000-000000000309';
 
   test('a refund’s details open its merchant, whose total is what was paid less the refund', async ({

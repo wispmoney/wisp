@@ -1,10 +1,5 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-/**
- * Records the bank that holds each account, and fills it for accounts of bank connections from the connection's
- * institution name, as authorization writes it (`nameBankIdentity`, copied here so this migration keeps its output).
- * Imported-files accounts start without one.
- */
 export class AddBankAccountBankIdentity20261121090000 implements MigrationInterface {
 	name = 'AddBankAccountBankIdentity20261121090000';
 

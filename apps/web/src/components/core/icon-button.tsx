@@ -1,6 +1,13 @@
+import {Link, type LinkComponentProps} from '@tanstack/react-router';
 import type {ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
+
+const ICON_BUTTON = cn(
+  'inline-grid shrink-0 cursor-pointer place-items-center rounded-round text-ink disabled:cursor-default',
+  'transition-[background-color,color,scale,opacity] duration-press',
+  'hit-area press disabled:opacity-50 [&_svg]:icon-stroke',
+);
 
 const VARIANTS = {
   bare: 'size-control hover-fill [&_svg]:size-glyph',
@@ -27,16 +34,25 @@ export function IconButton({
     <button
       type={type}
       aria-label={label}
-      className={cn(
-        'inline-grid shrink-0 cursor-pointer place-items-center rounded-round text-ink disabled:cursor-default',
-        'transition-[background-color,color,scale,opacity] duration-press',
-        'hit-area press disabled:opacity-50 [&_svg]:icon-stroke',
-        VARIANTS[variant],
-        className,
-      )}
+      className={cn(ICON_BUTTON, VARIANTS[variant], className)}
       {...props}
     >
       {icon}
     </button>
+  );
+}
+
+type IconLinkProps = Omit<LinkComponentProps<'a'>, 'children' | 'aria-label'> & {
+  label: string;
+  icon: ReactNode;
+  mark?: ReactNode;
+};
+
+export function IconLink({label, icon, mark, className, ...props}: IconLinkProps) {
+  return (
+    <Link aria-label={label} className={cn(ICON_BUTTON, VARIANTS.bare, className)} {...props}>
+      {icon}
+      {mark}
+    </Link>
   );
 }

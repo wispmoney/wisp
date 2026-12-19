@@ -78,7 +78,6 @@ async function openExpirationSelect(page: Page) {
   return select;
 }
 
-/** The field's options: a sheet of radios on a phone, a dropdown's options on a wider screen. */
 const expirationOption = (page: Page, name: string) =>
   page.viewportSize()!.width < 768
     ? page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio', {name, exact: true})
@@ -143,7 +142,7 @@ for (const width of [320, 820]) {
   test(`touch selection presents finger-sized options at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 850});
     const trigger = await openExpirationSelect(page);
-    // Measure once the dialog has opened: mid-animation, its boxes carry rounding from the moving transform.
+    // Browsers: mid-animation, a dialog's boxes carry rounding from its moving transform.
     await animationsSettled(page.getByRole('dialog'));
     if (width < 640) expect((await boxOf(trigger)).height).toBeGreaterThanOrEqual(44);
     await trigger.tap();
@@ -249,7 +248,7 @@ test('touch verification-code entry uses readable digits across the phone field'
   await input.fill('123456');
   const digit = page.getByText('1', {exact: true});
   await expect(digit).toHaveCSS('font-size', '16px');
-  // The slots settle after the code fills them; WebKit can measure mid-transition.
+  // WebKit: can measure a box mid-transition.
   await expect.poll(async () => (await boxOf(digit)).height).toBeGreaterThanOrEqual(44);
   expect(
     await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
@@ -262,9 +261,8 @@ test('touch verification-code entry uses readable digits across the phone field'
 test('Insights period and comparison choices are finger-sized and select quietly', async ({
   page,
 }) => {
-  // Insights' reads are all answered here; CI's real API would sign the fake session out.
   await mockSyntheticHome(page);
-  await page.goto('/insights');
+  await page.goto('/trends');
   for (const name of ['Previous month', 'Next month']) {
     const step = await boxOf(page.getByRole('button', {name}));
     expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
@@ -312,7 +310,7 @@ test('on a short phone a swipe scrolls the period choices to the whole year', as
   );
   await page.setViewportSize({width: 320, height: 400});
   await mockSyntheticHome(page);
-  await page.goto('/insights');
+  await page.goto('/trends');
   await shownPeriod(page, 'Nov 2026').tap();
   const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
   const year = periods.getByRole('radio', {name: 'All of 2026'});

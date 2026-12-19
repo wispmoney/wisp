@@ -8,7 +8,6 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingFixtures, bookedRow} from './banking-fixtures';
 import {BULK_CATEGORY_ACCOUNT_EMAIL} from './seed.constants';
 
-/** Fixed ids, so the web spec can put its rows back before each run. */
 export const SEEDED_BULK_CATEGORY_IDS = {
 	cafeToCheckNewest: '00000000-0000-4000-8000-000000000301',
 	cafeToCheckMiddle: '00000000-0000-4000-8000-000000000302',
@@ -21,24 +20,16 @@ export const SEEDED_BULK_CATEGORY_IDS = {
 	outfitterRefund: '00000000-0000-4000-8000-000000000309',
 } as const;
 
-/** More Example Bookshop rows than the Transactions list loads at once, all older than the rows above. */
 export const SEEDED_BULK_CATEGORY_BOOKSHOP_COUNT = 55;
 
 const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Cafe'};
 const EXAMPLE_OUTFITTER = {description: 'Example Outfitter', counterpartyName: 'Example Outfitter'};
 const TO_CHECK = {category: 'NEEDS_REVIEW'};
 
-/** A row the model has categorized, with the input hash sync stores. */
 function row(id: string, bookingDate: string, amount: string, overrides: DeepPartial<BankTransaction>) {
 	return bookedRow(bookingDate, amount, {id, categoryInputHash: `seed-bulk-${id}`, ...overrides});
 }
 
-/**
- * Seeds an owner for the bulk category flow: three Example Cafe rows to check on the newest days, two more Example
- * Cafe rows in Shopping, one Example Bakery row to check, one Example Market row in Groceries, and older Example
- * Bookshop rows in Shopping, more than the list's first page holds. Older than all of them, an Example Outfitter payment
- * and the refund of part of it, for a merchant's details. Totals are in EUR.
- */
 export async function seedBulkCategoryData(app: INestApplicationContext) {
 	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
 	const account = await accounts.findOneByOrFail({email: BULK_CATEGORY_ACCOUNT_EMAIL});

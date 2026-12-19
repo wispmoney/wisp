@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 
 import {
@@ -47,7 +46,6 @@ const TEXT = 4.5;
 const GRAPHIC = 3;
 const PAGES = ['background', 'content', 'card', 'popover'];
 const STATUSES = ['destructive', 'success', 'warning', 'info'];
-/** A leading tile is its colour at 10% (`bg-category-x/10`, `transaction-tile`) on a card or the page. */
 const TILE_ALPHA = 0.1;
 const percent = (value: string | undefined) => Number(value?.replace('%', '')) / 100;
 const STATES = ['hover', 'selection', 'selection-hover'];
@@ -57,11 +55,9 @@ const rowStates = (theme: Theme): Ground[] =>
   washStrengths(theme).flatMap((alpha) =>
     PAGES.map((page) => ({color: 'foreground', alpha, over: page})),
   );
-/** The soft fill (`sunk`) is translucent, so it is measured over each surface it sits on. */
 const SUNK: Ground[] = PAGES.map((page) => ({color: 'sunk', alpha: 1, over: page}));
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 const TAGS = [...css.matchAll(/^\s*--color-tag-([\w-]+):/gm)].map((match) => match[1]);
-/** A tag's pill washes its colour into the card at a strength each theme sets (`tag-wash`). */
 const tagWash = (theme: Theme) => percent(lookup('--tagColor-wash-strength', theme));
 
 test('row states wash the text colour at each theme’s strengths', () => {
@@ -258,7 +254,6 @@ for (const theme of ['light', 'dark'] as const) {
   test(`in the ${theme} theme a slice of any brand's hue or category stands out from the page and the ring's track, and so do a tag's arc and the grey slices, "Other" the quieter one`, () => {
     const lightness = Number(lookup('--data-brand-lightness', theme));
     const page = utility('content', theme);
-    // A slice is drawn over the ring's track and edged by the page.
     const track = groundColour({color: 'sunk', alpha: 1, over: 'content'}, theme);
     const standsOut = (color: string) => Math.min(contrast(color, page), contrast(color, track));
     const faint = Array.from({length: 360}, (_, hue) => {
@@ -335,10 +330,8 @@ test('the soft fill darkens whatever it sits on, in both themes', () => {
 test('Tailwind colours reach the scales only through the role layer', () => {
   const reference = (value: string | undefined) => value?.match(/^var\((--[\w-]+)\)$/)?.[1];
   const isRaw = (value: string | undefined) => value !== undefined && /^#[0-9a-f]{6}$/i.test(value);
-  /** Roles are named by job, Primer-style: `--fgColor-muted`, `--bgColor-sunk`, `--focus-outlineColor`. */
   const isRole = (property: string) =>
     /^--(fgColor|bgColor|borderColor|focus|data|categoryColor|tagColor)-/.test(property);
-  /** Scales hold the raw values, the same in both themes. */
   const isScale = (property: string) => !isRole(property) && isRaw(blocks.root.get(property));
 
   expect(blocks.theme.get('--color-*'), 'Tailwind’s default palette is cleared').toBe('initial');

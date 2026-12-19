@@ -78,15 +78,15 @@ export default [
       tsconfigRootDir: __dirname,
     },
     rules: {
-      // Async JSX handlers are fine: React ignores the returned promise.
+      // React: ignores the promise an event handler returns.
       '@typescript-eslint/no-misused-promises': ['error', {checksVoidReturn: {attributes: false}}],
       '@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_'}],
-      // TanStack Router redirects and not-found responses are thrown objects (`throw redirect()`).
+      // TanStack Router: redirects and not-found responses are thrown objects (`throw redirect()`).
       '@typescript-eslint/only-throw-error': 'off',
       'no-nested-ternary': 'error',
-      // Only reports what the React Compiler would skip memoizing (react-hook-form's `watch`); the compiler isn't used.
+      // React Compiler: this rule reports only libraries the compiler would skip memoizing, such as react-hook-form's `watch`.
       'react-hooks/incompatible-library': 'off',
-      // TypeScript checks props; the rule misreads typed forwarded props (`components/ui/calendar.tsx`).
+      // eslint-plugin-react: `prop-types` misreads typed forwarded props.
       'react/prop-types': 'off',
     },
   }),
@@ -98,7 +98,7 @@ export default [
     },
   },
   {
-    // Component source reaches colours and sizes through the theme (DESIGN.md, Enforcement); tests are out of scope.
+    // apps/web/DESIGN.md, "Enforcement": component source reaches colours and sizes through the theme; tests are out of scope.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
     plugins: {design},
@@ -113,11 +113,21 @@ export default [
           message:
             'Drawers never scale the background: it moves the fixed tab bar and blackens the body during close.',
         },
+        {
+          selector:
+            "CallExpression[callee.name='useMutation'] > ObjectExpression > Property[key.name=/^(retry|networkMode)$/]",
+          message:
+            'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
+        },
       ],
     },
   },
   {
-    files: ['src/components/core/**/*.{ts,tsx}', 'src/catalogue/**/*.{ts,tsx}'],
+    files: [
+      'src/components/core/**/*.{ts,tsx}',
+      'src/components/shell/**/*.{ts,tsx}',
+      'src/catalogue/**/*.{ts,tsx}',
+    ],
     plugins: {design},
     rules: {'design/values': 'error'},
   },
@@ -153,7 +163,7 @@ export default [
     },
   },
   {
-    // Tests quote the text they look for, old wording included.
+    // docs/wording.md, "Checking": tests are left out, since they quote the text they look for.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
     plugins: {copy},
@@ -200,7 +210,6 @@ export default [
     },
   },
   {
-    // Old browsers run this script to learn they are too old, so it must parse as ES5 (public/browser-check.js).
     files: ['public/browser-check.js'],
     languageOptions: {
       parser: espree,
@@ -214,7 +223,7 @@ export default [
   {
     files: ['src/routes/**/*.{ts,tsx}'],
     rules: {
-      // Route files export `Route` next to their components; TanStack Router splits them.
+      // TanStack Router: splits a route file's `Route` export from its components.
       'react-refresh/only-export-components': 'off',
     },
   },

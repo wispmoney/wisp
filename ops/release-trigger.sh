@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# Start the Release workflow on main, which moves `:release` to the newest green `:main`
-# (docs/ci-and-images.md, Release). Run nightly by wisp-release-trigger.timer, because GitHub's own
-# schedule may start late or not at all.
-#
-#   RELEASE_TRIGGER_TOKEN=<token> release-trigger.sh
-#
-# The token is a fine-grained GitHub token for this repository with Actions write only. It goes to
-# curl on stdin, never on the command line. Exits 1 when GitHub does not accept the run, for the
-# failure email.
+# GitHub Actions: a scheduled workflow may start late or not at all.
 set -Eeuo pipefail
 
 TOKEN=${RELEASE_TRIGGER_TOKEN:-}

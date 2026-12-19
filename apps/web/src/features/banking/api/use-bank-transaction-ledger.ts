@@ -29,7 +29,7 @@ export const listTotalsQueryOptions = (filters: BankTransactionFilterParams) =>
   });
 
 export function useBankTransactionLedger(searchParams: BankTransactionSearchParams) {
-  // Query keys compare by value, so a fresh object each render selects the same cached pages.
+  // TanStack Query: compares query keys by value.
   const filters = Object.fromEntries(
     BANK_TRANSACTION_FILTER_KEYS.map((key) => [key, searchParams[key]]),
   ) as BankTransactionFilterParams;
@@ -51,7 +51,6 @@ export function useBankTransactionLedger(searchParams: BankTransactionSearchPara
     [pages.data],
   );
 
-  // The loaded rows run from one day to another; the day totals cover exactly those days, so each Load more asks once.
   const dates = transactions.flatMap(({date}) => (date ? [date] : [])).sort();
   const span =
     sort.by === 'date' && dates.length > 0 ? {from: dates[0], to: dates[dates.length - 1]} : null;
@@ -64,7 +63,6 @@ export function useBankTransactionLedger(searchParams: BankTransactionSearchPara
           date: {from: parseISO(span!.from), to: parseISO(span!.to)},
         })}`,
       ),
-    // Load more keeps the loaded days' totals while the wider span loads; other filters' totals never stand in.
     placeholderData: (previous, previousQuery) =>
       previousQuery && hashKey([previousQuery.queryKey[2]]) === hashKey([filters])
         ? previous

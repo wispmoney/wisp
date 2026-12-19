@@ -1,8 +1,7 @@
-# Installed by `sudo ops/install.sh production`, which fills in @USER@.
 [Unit]
 Description=Deploy the latest tested Wisp images to production
 OnFailure=wisp-failure-email@%n.service
-# Image-pin bumps from main land first; if that step fails, the deploy still runs.
+# systemd: with Wants=, a failed wanted unit does not stop this one; Requires= would.
 Wants=network-online.target wisp-sync-pins.service
 After=docker.service network-online.target wisp-sync-pins.service
 Requires=docker.service
@@ -12,7 +11,6 @@ Type=oneshot
 User=@USER@
 SupplementaryGroups=docker
 ExecStart=/usr/local/lib/wisp-deploy/deploy.sh production
-# Worst case: pulls, pre-deploy backup, then a failed rollout and its rollback (~13 min of health waits).
 TimeoutStartSec=30min
 NoNewPrivileges=true
 PrivateTmp=true

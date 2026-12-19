@@ -13,10 +13,6 @@ import {countAfterToasts} from '../../utils/toasts';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-/**
- * Late categorization or conversion changes Home's figures without any sync status change: once `enriched`,
- * November's rent is €400 higher and nothing is left to review.
- */
 async function mockDerivedData(page: Page) {
   const state = {enriched: false, reads: {pace: 0, recurring: 0, review: 0}};
   const before = homeHistory();
@@ -89,12 +85,11 @@ test('a month is read once, ahead of being opened, and opens again from cache wi
       reads.push((searchParams.get('period') ?? searchParams.get('month')!).slice(0, 7));
   });
   const readsOf = (month: string) => reads.filter((read) => read === month).length;
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   const figure = page.getByTestId('spending-figure');
   await expect(figure).toContainText('€2,000');
   await expect.poll(() => reads).toEqual(['2026-09', '2026-09', '2026-09']);
 
-  // Pointing at the arrow reads the month it opens, and stepping to it the one after.
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.hover();
   await expect.poll(() => readsOf('2026-08')).toBe(3);
@@ -121,7 +116,7 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
     refused++;
     return route.fulfill({status: 429, json: {retryAfterSeconds: 60}});
   });
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   await expect(page.getByTestId('spending-figure')).toContainText('€2,000');
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.hover();
@@ -150,7 +145,6 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
-  // Past every retry delay (1, 2 and 4 seconds) but well before the next 30-second refresh.
   await page.clock.runFor(10_000);
   expect(reads).toBe(1);
 });

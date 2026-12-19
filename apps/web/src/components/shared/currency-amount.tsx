@@ -8,7 +8,7 @@ type CurrencyAmountProps = {
 
 export function CurrencyAmount({amount, currency}: CurrencyAmountProps) {
   const formatter = getCurrencyFormatter(currency);
-  // Amounts that round to zero would otherwise render as "-€0.00".
+  // Intl.NumberFormat: formats a negative amount that rounds to zero with its sign, as "-€0.00".
   const roundsToZero = amountRoundsToZero(amount, currency);
   const formattedAmount = formatter.format(roundsToZero ? 0 : amount);
   const income = !roundsToZero && amount > 0;

@@ -1,15 +1,8 @@
 #!/usr/bin/env bash
-# Install the deploy script and a target's host files from this checkout.
-#
-#   ops/install.sh staging           # as the staging user
-#   sudo ops/install.sh production   # as root, from a checkout of main
-#
-# --check after the target compares the installed files with this checkout and lists the differences.
-# It writes nothing and exits 1 when anything differs.
 set -Eeuo pipefail
 
 REPO=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-# Read-only as root: no optional index writes, so no root-owned files appear in the checkout.
+# Git: without `--no-optional-locks`, read commands refresh the index file, which a root run then owns.
 git() { command git --no-optional-locks -c safe.directory="$REPO" -C "$REPO" "$@"; }
 VERSION=$(git rev-parse HEAD)
 
@@ -48,7 +41,7 @@ copy() {
     fi
 }
 
-# Units carry @USER@ and @HOME@; rendered to a temp file because uutils `install` cannot read /dev/stdin.
+# uutils: `install` cannot read /dev/stdin.
 copy_rendered() {
     local mode=$1 src=$2 dest=$3 user=$4 home=$5 rendered
     rendered="$tmp/$(basename "$src")"
@@ -56,7 +49,6 @@ copy_rendered() {
     copy "$mode" "$rendered" "$dest"
 }
 
-# A link that should point at target; in check mode, report one that doesn't.
 link() {
     local target=$1 name=$2
     if ! $CHECK; then
@@ -74,7 +66,6 @@ install_script() {
     copy 644 "$REPO/ops/targets/production.env" "$dir/targets/production.env"
     copy 644 "$REPO/ops/targets/staging.env" "$dir/targets/staging.env"
     if $CHECK; then
-        # Informational: main moves on without ops changes, so an older version is not drift.
         echo "installed version $(cat "$dir/VERSION" 2>/dev/null || echo none), checkout $VERSION"
     else
         echo "$VERSION" >"$dir/VERSION"
@@ -96,7 +87,6 @@ case ${1:-} in
         [[ $EUID == 0 && -n ${SUDO_USER:-} && $SUDO_USER != root ]] || { echo 'run the production install with sudo as the deployment user' >&2; exit 1; }
         home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
         [[ $home =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo "unsupported home directory: $home" >&2; exit 1; }
-        # Production runs exactly what is on main; fetch first as the normal user. A check compares any clean commit.
         [[ -z $(git status --porcelain) ]] || { echo 'checkout has uncommitted changes' >&2; exit 1; }
         $CHECK || [[ $VERSION == "$(git rev-parse origin/main)" ]] || { echo 'checkout is not origin/main; run git fetch and check out origin/main' >&2; exit 1; }
         install_script /usr/local/lib/wisp-deploy
@@ -123,7 +113,6 @@ case ${1:-} in
             if $journald_changed; then systemctl restart systemd-journald; fi
             echo 'if the egress script or unit changed: sudo systemctl reload wisp-api-egress'
         fi
-        # Nothing else starts the nightly release, so a host without this timer stops releasing.
         if ! systemctl is-enabled --quiet wisp-release-trigger.timer || [[ ! -s /etc/wisp/release-trigger.env ]]; then
             echo 'nightly releases are off: put the token in /etc/wisp/release-trigger.env (ops/README.md, Production), then sudo systemctl enable --now wisp-release-trigger.timer'
             drift=1

@@ -11,7 +11,6 @@ export function useCopy(value: string) {
       await navigator.clipboard.writeText(value);
       setCopied(true);
       setFailed(false);
-      // Confirm briefly, then return to the action so it never looks stuck.
       clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {

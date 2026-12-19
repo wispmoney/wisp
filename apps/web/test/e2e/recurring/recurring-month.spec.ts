@@ -6,8 +6,6 @@ import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
 import {settingsDialog} from '../../utils/settings';
 
-// The owner seeded with this month's payments (apps/api/scripts/seed-data/seed-recurring-data.ts); only this flow reads
-// it, and it puts back what it hides.
 test.use({storageState: RECURRING_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
 
 const AS_OF = '2026-10-15';
@@ -16,7 +14,6 @@ const GYM = {name: 'Example Gym'};
 const INTERNET = {name: 'Example Internet'};
 
 test.beforeEach(async ({page}) => {
-  // A retry starts from the seed: a series an earlier attempt hid is counted again.
   const lists = (await (
     await page.request.get(`${API_URL}/recurring-series?asOf=${AS_OF}`)
   ).json()) as RecurringSeriesLists;
@@ -40,7 +37,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
 
     await expect(page.getByRole('radio', {name: 'This month'})).toBeChecked();
     await expect(figureOf(page)).toHaveText(
@@ -56,7 +53,6 @@ for (const viewport of [
       parts.map((part) => part.getBoundingClientRect().width),
     );
     expect(widths).toHaveLength(3);
-    // Each part's length follows its amount.
     expect(widths[1] / widths[0]).toBeCloseTo(77 / 29.99, 1);
     expect(widths[2] / widths[0]).toBeCloseTo(40 / 29.99, 1);
     const listTop = await boxOf(page.locator('main section[aria-label] h2').first());
@@ -80,7 +76,7 @@ for (const viewport of [
         [8, '0.4'],
         [12, '1'],
       ]);
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+    await page.getByRole('heading', {name: 'Upcoming', level: 1}).hover();
     await expect(readout).toHaveText('');
 
     await expect(
@@ -128,8 +124,6 @@ for (const viewport of [
     await expect(figureOf(page)).toContainText('Left to pay in October€40.00');
     await expect(section(page, 'Late')).toBeHidden();
     await expect(page.getByRole('button', {name: 'Show 1 hidden'})).toBeVisible();
-    // A toast's action answers what happened on the page, so Settings opened over it stays open.
-    // Phones open Settings from Home alone.
     if (wide) {
       await page.getByRole('link', {name: 'Settings', exact: true}).click();
       await expect(settingsDialog(page)).toBeVisible();
@@ -149,7 +143,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     const summary = await boxOf(figureOf(page));
     const listTop = async () =>
       (await boxOf(page.locator('main section[aria-label] h2').first())).y;
@@ -169,7 +163,7 @@ for (const viewport of [
     await expect(chart.getByTestId('chart-readout')).toHaveText('Insurance · €30.00 a month');
     await expect(chart.getByTestId('chart-readout').locator('svg')).toHaveCount(1);
     expect(await listTop()).toBe(monthTop);
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+    await page.getByRole('heading', {name: 'Upcoming', level: 1}).hover();
     await expect(chart.getByTestId('chart-readout')).toHaveText('');
     await expect(page.locator('main section[aria-label] h2')).toHaveText([
       'Coming up',
@@ -207,7 +201,7 @@ test.describe('on a touch screen', () => {
 
   test('a tap on a part of the bar names it until Escape or a tap elsewhere', async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     const chart = page.getByTestId('recurring-chart');
     const readout = chart.getByTestId('chart-readout');
     const segments = chart.getByTestId('recurring-bar-segment');
@@ -217,7 +211,7 @@ test.describe('on a touch screen', () => {
     await expect(readout).toHaveText('');
     await segments.nth(1).tap();
     await expect(readout).toHaveText('Late · €77.00');
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).tap();
+    await page.getByRole('heading', {name: 'Upcoming', level: 1}).tap();
     await expect(readout).toHaveText('');
   });
 });

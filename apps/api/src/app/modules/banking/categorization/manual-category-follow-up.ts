@@ -95,7 +95,7 @@ export function whereBulkCategoryFollowUpCandidates<T extends UnjoinedBankTransa
 		followUpCategory: category,
 	});
 	whereFollowUpWritable(query, accountId);
-	// An array parameter, so a filter's thousands of selected rows stay one bind value.
+	// PostgreSQL: at most 65,535 bind parameters per query.
 	query.andWhere('NOT (id = ANY(:selectedIds))', {selectedIds});
 	if (transactionIds) {
 		query.andWhere(transactionIds.length > 0 ? 'id IN (:...followUpTransactionIds)' : 'FALSE', {

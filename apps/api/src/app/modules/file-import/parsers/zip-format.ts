@@ -1,4 +1,4 @@
-/** Zip record signatures, flags and compression methods, as PKWARE's APPNOTE defines them. */
+/** ZIP: record signatures, flags and compression methods, as PKWARE's APPNOTE defines them. */
 export const LOCAL_FILE_HEADER = 0x04034b50;
 export const CENTRAL_DIRECTORY_HEADER = 0x02014b50;
 export const END_OF_CENTRAL_DIRECTORY = 0x06054b50;

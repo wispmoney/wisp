@@ -4,6 +4,7 @@ import {toast} from 'sonner';
 
 import {formatRetryAfter, parseRetryAfter} from './retry-after';
 import {saveFile} from './save-file';
+import {writeStorage} from './storage';
 
 export class HttpError extends Error {
   constructor(
@@ -17,7 +18,6 @@ export class HttpError extends Error {
 
   toasted = false;
 
-  /** The error reply's JSON body, when it had one: routes with typed refusals carry more than a message. */
   body: unknown = undefined;
 }
 
@@ -27,27 +27,21 @@ export class NetworkError extends HttpError {
   }
 }
 
-/** The session is gone (401); handled app-wide by sending the user to /login. */
 export class SessionExpiredError extends HttpError {}
 
-/** The tab signed out or in while the request was open; its reply belongs to another session. */
 export class SessionChangedError extends Error {}
 
-/** The API refused the request until the email is verified; handled app-wide via /verify-email. */
 export class EmailNotVerifiedError extends HttpError {}
 
 export const isAuthError = (error: unknown) =>
   error instanceof SessionExpiredError || error instanceof EmailNotVerifiedError;
 
-/** The typed reason the API gave for refusing, when it is one of `codes`. */
 export function errorCode<C extends string>(error: unknown, codes: readonly C[]): C | undefined {
   return error instanceof HttpError ? codes.find((code) => code === error.code) : undefined;
 }
 
-/** Whether the api wrapper already toasted this failure, so the call site must not add its own. */
 export const wasToasted = (error: unknown) => error instanceof HttpError && error.toasted;
 
-/** Tells the owner about a rate limit, with the server's wait, and marks the error as told. */
 export function reportRateLimit<E extends HttpError>(error: E): E {
   toast.error('Too many requests', {
     description: formatRetryAfter(error.retryAfterSeconds),
@@ -70,10 +64,8 @@ let sessionEpoch = 0;
 let sessionController = new AbortController();
 let signedOut = false;
 
-/** Whether this tab has signed out and not signed in since, so a 401 is expected rather than news. */
 export const isSignedOut = () => signedOut;
 
-/** Records a session this tab found by itself, such as one another tab signed in, so its end is news again. */
 export const markSignedIn = () => {
   signedOut = false;
 };
@@ -86,11 +78,6 @@ let unpersistedLogout = false;
 
 let pageLeft = false;
 
-/**
- * The browser froze this page in its back-forward cache. If it is restored, it reloads, and until then the session's
- * cookie may belong to another account, so it sends nothing, drops replies to what it sent, and leaves the data all
- * tabs share alone.
- */
 export function leavePage() {
   pageLeft = true;
   changeSession();
@@ -98,10 +85,6 @@ export function leavePage() {
 
 export const hasLeftPage = () => pageLeft;
 
-/**
- * A logout this browser refused to save lives only in this page. The page signed out when it began, so a restored
- * page holding one is kept instead of reloaded, and finishes the logout before any other request.
- */
 export function keepRestoredPageForLogout() {
   if (!unpersistedLogout) return false;
   pageLeft = false;
@@ -116,13 +99,11 @@ function hasPendingLogout() {
   }
 }
 
-/** Only logout is completed after reconnection. User changes are never queued or replayed. */
 export async function completePendingLogout() {
   if (pageLeft || !hasPendingLogout()) return;
   if (logoutRequest) return logoutRequest;
   logoutRequest = (async () => {
     await navigator.locks.request('wisp-logout', async () => {
-      // Another tab may have completed the logout while this tab waited for the lock.
       if (pageLeft || !hasPendingLogout()) return;
       if (!onlineManager.isOnline()) throw new NetworkError();
       const response = await fetch(`${API_BASE_URL}/auth/logout`, {
@@ -136,11 +117,7 @@ export async function completePendingLogout() {
       if (!response.ok && response.status !== 401) {
         throw new HttpError(response.status, 'Wisp could not confirm the logout.');
       }
-      try {
-        localStorage.removeItem(PENDING_LOGOUT_KEY);
-      } catch {
-        /* Storage may be disabled; the marker was then never stored. */
-      }
+      writeStorage('local', PENDING_LOGOUT_KEY, null);
       unpersistedLogout = false;
     });
   })();
@@ -153,7 +130,6 @@ export async function completePendingLogout() {
 
 export function beginLogout() {
   changeSession();
-  // Keep this signal cancelled until signOut/signIn establishes the next session.
   sessionController.abort();
   try {
     localStorage.setItem(PENDING_LOGOUT_KEY, 'true');
@@ -165,11 +141,6 @@ export function beginLogout() {
   }
 }
 
-/**
- * Starts a new session in this tab. Responses to requests started before this call are discarded,
- * so a late reply can neither restore a signed-out account nor sign out the next one.
- * `signedIn` records whether the new session has an account; logout intent leaves it as it was.
- */
 export function changeSession(signedIn?: boolean) {
   if (signedIn !== undefined) signedOut = !signedIn;
   sessionEpoch++;
@@ -183,16 +154,7 @@ function assertSameSession(epoch: number) {
 
 type RequestOptions = RequestInit & {
   parseJson?: boolean;
-  /**
-   * A 401 is an answer the caller handles, such as a wrong password, rather than an ended session.
-   * It is then thrown as a plain HttpError, without the session-expired toast and sign-out.
-   * A code limits this to a 401 with that code or a two-factor code; any other 401 is an ended session.
-   */
   expectUnauthorized?: boolean | string;
-  /**
-   * A write the user did not start: offline, a lost connection, an ended session or a rate limit throws without a
-   * toast.
-   */
   quiet?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
@@ -209,7 +171,8 @@ async function request<T = unknown>(
   if (pageLeft) throw new SessionChangedError('Page left');
   init?.signal?.throwIfAborted();
   const url = API_BASE_URL + resource;
-  // A multipart body sets its own content type with the boundary.
+  // https://fetch.spec.whatwg.org/#concept-bodyinit-extract: a FormData body sets its own multipart content
+  // type with the boundary.
   const headers =
     init?.body instanceof FormData
       ? {...init.headers}
@@ -228,7 +191,6 @@ async function request<T = unknown>(
     ...init,
     signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(15000) : undefined),
   }).catch((error: unknown) => {
-    // A foreground lifecycle cancellation is not a lost connection or an unconfirmed write.
     if (init?.signal?.aborted && error instanceof DOMException && error.name === 'AbortError')
       throw error;
     onlineManager.setOnline(false);
@@ -238,14 +200,12 @@ async function request<T = unknown>(
     );
     throw toasted(new NetworkError());
   });
-  // Any reply, including an error status, proves Wisp is reachable. The API itself answers 502/503
-  // when the bank provider fails, so only a failed request means the connection is down.
   init?.signal?.throwIfAborted();
   onlineManager.setOnline(true);
   assertSameSession(epoch);
 
   if (!response.ok) {
-    // A proxy in front of the API can answer with a page rather than JSON (an upload over its size limit).
+    // Nginx: can answer with its own page rather than JSON, as for an upload over its size limit.
     const body: unknown = await response.json().catch(() => null);
     assertSameSession(epoch);
     init?.signal?.throwIfAborted();
@@ -255,7 +215,6 @@ async function request<T = unknown>(
 
     if (response.status === 401 && init?.expectUnauthorized !== true) {
       const expectedCode = init?.expectUnauthorized;
-      // A route that asks for the password again also asks for the two-factor code when it's on.
       if (expectedCode && (code === expectedCode || isTwoFactorErrorCode(code)))
         throw new HttpError(
           response.status,
@@ -265,7 +224,6 @@ async function request<T = unknown>(
           undefined,
           code,
         );
-      // Views still on screen while a signed-out tab leaves for /login are refused too; that is no news.
       if (init?.quiet || signedOut)
         throw new SessionExpiredError(response.status, response.statusText);
       toast.error('Your session has expired', {
@@ -298,7 +256,6 @@ async function request<T = unknown>(
         undefined,
         code,
       );
-      // A busy refusal is a 503 with a typed body the caller can tell apart from an outage.
       unavailable.body = body ?? undefined;
       throw unavailable;
     }
@@ -363,10 +320,6 @@ function _delete<T = unknown>(resource: string, body?: unknown, init?: WriteOpti
   return request<T>(resource, {...init, method: 'DELETE', body: json(body)});
 }
 
-/**
- * Downloads a file the API sends, saved under the name its reply gives (else `fallbackName`). Waits up to a minute,
- * since a file is built for the request.
- */
 async function download(resource: string, fallbackName: string): Promise<void> {
   const response = await request(resource, {
     method: 'GET',

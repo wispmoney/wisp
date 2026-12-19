@@ -1,4 +1,3 @@
-// A pure module's contract: no page, so this uses Playwright's own `test` rather than the app fixtures.
 import {expect, test} from '@playwright/test';
 import type {BankImportPreviewAccount} from '@wisp/contracts';
 
@@ -24,15 +23,20 @@ const found = (fields: Partial<BankImportPreviewAccount>): BankImportPreviewAcco
   ...fields,
 });
 
-const summaryAccount = (id: string, created: boolean, name = 'Example Bank EUR') => ({
+const summaryAccount = (
+  id: string,
+  created: boolean,
+  name = 'Example Bank EUR',
+  currency = 'EUR',
+) => ({
   id,
   name,
-  currency: 'EUR',
+  currency,
   created,
   removedWithImport: false,
 });
 
-test('each previewed account maps to the account its import wrote to, same-named new ones in order', () => {
+test('each previewed account maps to the account its import wrote to, new ones by name and currency in order', () => {
   const accounts = [
     found({id: 'kept-account'}),
     found({}),
@@ -47,23 +51,40 @@ test('each previewed account maps to the account its import wrote to, same-named
     ],
   };
 
-  // The USD account was not in the import, so it has nothing to rename.
   expect(importedAccountIds(accounts, summary)).toEqual([
     'kept-account',
     'first-new',
     'second-new',
     null,
   ]);
-  // Imported again after a reply that was lost, the account the first try created is found, not created.
+  expect(
+    importedAccountIds(
+      [
+        found({name: 'Example Bank Savings'}),
+        found({name: 'Example Bank', currency: 'USD'}),
+        found({name: 'Example Bank'}),
+      ],
+      {
+        accounts: [
+          summaryAccount('eur-new', true, 'Example Bank'),
+          summaryAccount('usd-new', true, 'Example Bank', 'USD'),
+          summaryAccount('savings-new', true, 'Example Bank Savings'),
+        ],
+      },
+    ),
+  ).toEqual(['savings-new', 'usd-new', 'eur-new']);
+  expect(
+    importedAccountIds([found({})], {
+      accounts: [summaryAccount('existing-same-named', false), summaryAccount('first-new', true)],
+    }),
+  ).toEqual(['first-new']);
   expect(importedAccountIds([found({})], {accounts: [summaryAccount('first-new', false)]})).toEqual(
     ['first-new'],
   );
-  // Even when the summary lists them the other way round, a found account is never a new one's.
   expect(
     importedAccountIds([found({}), found({id: 'kept-account'})], {
       accounts: [summaryAccount('kept-account', false), summaryAccount('first-new', false)],
     }),
   ).toEqual(['first-new', 'kept-account']);
-  // A found account the import did not write to has nothing to rename either.
   expect(importedAccountIds([found({id: 'other-account'})], summary)).toEqual([null]);
 });

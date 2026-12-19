@@ -21,15 +21,10 @@ import type {InsightsSearch} from '../types/insights-search';
 import {type CashFlowMonth, type LeftOverScale, leftOverScale} from '../utils/cash-flow-months';
 
 export const PLOT = 'h-44';
-/** The narrowest month that is a link of its own, in px; narrower, the months only read out. */
 const TARGET = 44;
 
 const isEnded = ({state}: CashFlowMonth) => state === 'whole' || state === 'part';
 
-/**
- * One bar per month around zero. Pointing at a month, focusing it or tapping it reads it out; where the months are wide
- * enough each is a link to its own period, and on a phone the chart is one control the arrow keys move along.
- */
 export function LeftOverBars({
   months,
   usual,
@@ -38,7 +33,6 @@ export function LeftOverBars({
   searchOf,
 }: {
   months: CashFlowMonth[];
-  /** Cents in a usual month; no line without it. */
   usual: number | null;
   currency: string | null;
   isChosen: (month: string) => boolean;
@@ -116,7 +110,6 @@ export function LeftOverBars({
                   onActive={(next) =>
                     setActive((current) => {
                       if (next) return month.month;
-                      // Leaving one month keeps another's reading, shown by focus.
                       return current === month.month ? null : current;
                     })
                   }
@@ -168,7 +161,6 @@ export function LeftOverBars({
           aria-hidden='true'
           data-testid='left-over-reading'
           className='pointer-events-none absolute -top-2 z-10 max-w-full'
-          // Shifted by its share of its own width, so it stays inside the chart at both ends.
           style={{
             left: `${(index / (months.length - 1)) * 100}%`,
             transform: `translate(-${(index / (months.length - 1)) * 100}%, -100%)`,
@@ -215,7 +207,6 @@ function readingOf(month: CashFlowMonth, currency: string | null) {
   return `${formatMonth(month.month)}${note ? `, ${note}` : ''}: ${amounts.join(', ')}`;
 }
 
-/** How far down the plot an amount sits. */
 const positionOf = (cents: number, {top, bottom}: LeftOverScale) =>
   `${((top - cents) / (top - bottom)) * 100}%`;
 
@@ -250,7 +241,6 @@ function Bar({
   const from = up ? {bottom: `${100 - zero}%`} : {top: `${zero}%`};
   const shape = 'absolute inset-x-0 mx-auto w-3/5 max-w-8';
   const outline = 'border border-dashed border-muted-foreground';
-  // Before payday what is left over so far says little of how the month ends, so its outline stands for no amount.
   if (state === 'running')
     return (
       <span
@@ -292,11 +282,11 @@ function MonthLink({
   active: boolean;
   onActive: (active: boolean) => void;
 }) {
-  // A tap also focuses the link before its click, so what was shown has to be read as the finger lands.
+  // Chrome: a tap focuses a link before its click.
   const tap = useRef<{shown: boolean} | null>(null);
   return (
     <Link
-      to='/insights'
+      to='/trends'
       search={search}
       resetScroll={false}
       aria-label={label}

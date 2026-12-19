@@ -29,7 +29,6 @@ const MARKS: Record<StandsOutItem['kind'], {icon: LucideIcon; tone: string}> = {
   ONE_OFF: {icon: Receipt, tone: 'text-muted-foreground'},
 };
 
-/** What is unusual for the owner this month, in the API's order. */
 export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: number}) {
   const {items, baseCurrency} = standsOut;
   const list = useRef<HTMLUListElement>(null);
@@ -102,7 +101,7 @@ function Tile({item}: {item: StandsOutItem}) {
 function ItemLink({item, children}: {item: StandsOutItem; children: ReactNode}) {
   if ('series' in item)
     return (
-      <Link to='/recurring' search={{series: item.series.key}} className={SECTION_ROW_LINK}>
+      <Link to='/upcoming' search={{series: item.series.key}} className={SECTION_ROW_LINK}>
         {children}
       </Link>
     );
@@ -118,7 +117,7 @@ function ItemLink({item, children}: {item: StandsOutItem; children: ReactNode}) 
     );
   return (
     <Link
-      to='/insights/categories/$category'
+      to='/trends/categories/$category'
       params={{category: item.category}}
       search={{period: 'month'}}
       className={SECTION_ROW_LINK}

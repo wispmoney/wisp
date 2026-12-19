@@ -19,7 +19,6 @@ import {accountBalancePoints} from '../utils/account-balance-points';
 import {shortDate} from '../utils/account-freshness';
 import {BALANCE_RANGES, type BalanceRange} from '../utils/balance-range';
 
-/** An account's line runs in its own currency. */
 export type ChartAccount = {id: string; currency: string};
 
 const RANGE_LABELS: Record<BalanceRange, {label: string; name: string}> = {
@@ -28,7 +27,6 @@ const RANGE_LABELS: Record<BalanceRange, {label: string; name: string}> = {
   all: {label: 'All', name: 'All time'},
 };
 
-/** The balance line's span and points: 3 months of day ends, 12 month ends, or every month end the API keeps. */
 function trendWindow(range: BalanceRange, today: string) {
   const date = parseISO(today);
   if (range === '3m')
@@ -37,10 +35,6 @@ function trendWindow(range: BalanceRange, today: string) {
   return {interval: 'month' as const, from: format(addMonths(date, 1 - months), 'yyyy-MM-01')};
 }
 
-/**
- * The total's points a change can run over: an account whose history starts inside the range may have held money
- * before, so only totals missing as many such balances as the latest compare with it.
- */
 function comparablePoints(trend: BankBalanceTrend) {
   const known = trend.periods.filter(({total}) => total !== null);
   const latest = known[known.length - 1];
@@ -50,10 +44,6 @@ function comparablePoints(trend: BankBalanceTrend) {
   });
 }
 
-/**
- * The range's balances from the first known one: of every shown account in the reporting currency, or of one account in
- * its own currency.
- */
 function useBalanceLine(range: BalanceRange, account?: ChartAccount, waiting = false) {
   const today = useLocalDate();
   const {interval, from} = trendWindow(range, today);
@@ -62,7 +52,6 @@ function useBalanceLine(range: BalanceRange, account?: ChartAccount, waiting = f
   const balanceTrend = trend.balanceTrend;
   const line = () => {
     if (!balanceTrend || balanceTrend.interval !== interval) return null;
-    // An account's own balances need no exchange rate; the total waits for the reporting currency.
     if (account) return accountBalancePoints(balanceTrend, account.id);
     return accepted(balanceTrend.baseCurrency) ? dayBalancePoints(balanceTrend) : null;
   };
@@ -78,7 +67,6 @@ function useBalanceLine(range: BalanceRange, account?: ChartAccount, waiting = f
   };
 }
 
-/** A day point opens its day's transactions; a month point its month's, up to today. */
 function useDrill(today: string, accountId?: string) {
   const navigate = useNavigate();
   return (point: BalancePoint, unit: 'day' | 'month') => {
@@ -109,10 +97,6 @@ function change(points: BalancePoint[], currency: string | null, today: string) 
 const exactFigure = (cents: number | null, currency: string | null) =>
   cents !== null && currency ? formatCurrency(cents / 100, currency) : wholeCents(cents, currency);
 
-/**
- * A balance line with its range picker, whose pointed-at or pinned point takes over the headline figure and the line
- * under it. An imported account's line runs as known up to `coveredThrough`, its last covered day.
- */
 export function useBalanceView({
   range,
   onRange,
@@ -124,10 +108,6 @@ export function useBalanceView({
   onRange: (range: BalanceRange) => void;
   account?: ChartAccount;
   coveredThrough?: string | null;
-  /**
-   * Holds the balance request back: the accounts list refreshes balances once a sync it reports has finished, and a
-   * line read before the list could end on a balance from before that sync.
-   */
   waiting?: boolean;
 }) {
   const {points, compared, source, unit, currency, isError, today} = useBalanceLine(
@@ -139,7 +119,6 @@ export function useBalanceView({
   const [scrubbed, setScrubbed] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
   const [pinnedOn, setPinnedOn] = useState(source);
-  // A pin belongs to the balances it was made on; another range or changed balances drop it.
   if (pinnedOn !== source) {
     setPinnedOn(source);
     setPinned(null);
@@ -182,7 +161,6 @@ export function useBalanceView({
   const line = (() => {
     if (points === null)
       return isError ? null : <BalanceChartSkeleton className={cn('mt-4', HEIGHT)} />;
-    // A line needs two points; the running period is one of them.
     if (points.filter((point) => point.balance !== null).length < 2) return null;
     return (
       <div className='mt-4 flex'>
@@ -225,7 +203,6 @@ export function useBalanceView({
 
   return {
     shownFigure: shown ? exactFigure(shown.balance, currency) : null,
-    /** Every figure the headline can show, so its size is chosen once for all of them. */
     figures: (points ?? []).map((point) => exactFigure(point.balance, currency)),
     note,
     noteLoading: points === null && !isError,

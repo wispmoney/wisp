@@ -229,7 +229,6 @@ describe('Personal access tokens', () => {
 		expect(Object.keys(created).sort()).toEqual(
 			['id', 'name', 'prefix', 'scopes', 'createdAt', 'lastUsedAt', 'expiresAt', 'token'].sort(),
 		);
-		// Without an explicit lifetime a token lasts 90 days.
 		const lifetime = new Date(created.expiresAt).getTime() - new Date(created.createdAt).getTime();
 		expect(Math.abs(lifetime - 90 * 86_400_000)).toBeLessThan(60_000);
 		const otherAgent = await loginAgent(

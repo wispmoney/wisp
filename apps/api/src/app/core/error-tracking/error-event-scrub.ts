@@ -1,11 +1,6 @@
 import type {ErrorEvent, Exception, StackFrame} from '@sentry/node';
 
-/**
- * What an error event may keep: the error's type and message, where in the code it happened, the route template, the
- * release and the runtime. Everything else is dropped, whatever an SDK or integration added: the request with its URL,
- * query, headers, cookies and body, the user and their address, the host name, tags, extra data, breadcrumbs, local
- * variables and source lines. Events outlive the request in Bugsink, and its tags outlive the events.
- */
+// Bugsink: keeps events after the request, and their tags after the events.
 export function scrubErrorEvent(event: ErrorEvent): ErrorEvent {
 	return {
 		type: event.type,

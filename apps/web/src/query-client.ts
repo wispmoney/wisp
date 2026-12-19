@@ -28,10 +28,6 @@ import {OFFLINE_MAX_AGE, dropSavedData, isAccountQuery} from '@/utils/offline-st
 
 import {router} from './router';
 
-/**
- * Replies to requests started before the switch are discarded, so they cannot restore the previous
- * account or sign out the next one.
- */
 function changeAccount(account: Account | null) {
   changeSession(!!account);
   void queryClient.cancelQueries();
@@ -51,13 +47,9 @@ export function signOut() {
   void router.navigate({to: '/login'});
 }
 
-/**
- * Router redirects only take effect when thrown from route `beforeLoad`/loaders, so auth failures
- * surfaced by queries and mutations are turned into navigation here instead.
- */
+// TanStack Router: a thrown redirect takes effect only from a route's beforeLoad or loader.
 const handleAuthError = (error: Error) => {
   if (error instanceof SessionExpiredError) {
-    // A signed-out tab is already on its way to /login; signing out again would refetch the views it leaves.
     if (!isSignedOut()) signOut();
   } else if (error instanceof EmailNotVerifiedError) {
     queryClient.setQueryData<Account | null>(
@@ -69,20 +61,11 @@ const handleAuthError = (error: Error) => {
   }
 };
 
-/**
- * Retrying cannot fix an auth error, nor a reply that belongs to a previous session. A rate limit
- * lasts longer than the retry delays, so retrying it only extends the limit.
- */
 const isFinalError = (error: Error) =>
   isAuthError(error) ||
   error instanceof SessionChangedError ||
   (error instanceof HttpError && error.status === 429);
 
-/**
- * A 401 from the signed-in check is how signed-out pages learn there is no session, so it must not
- * redirect. If this tab was showing a saved account, that account and its saved data are dropped,
- * and a tab that showed it signs out.
- */
 const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (
     error instanceof HttpError &&
@@ -90,8 +73,6 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
     isAccountQuery(query) &&
     query.state.data
   ) {
-    // A saved account this page load never confirmed is not on screen yet, unless it was shown while
-    // Wisp was unreachable; if not, the route decides.
     if (query.state.dataUpdatedAt < PAGE_LOADED_AT && !wasSavedSessionShown())
       dropSavedData(queryClient);
     else signOut();
@@ -100,12 +81,8 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
   handleAuthError(error);
 };
 
-/**
- * A page reports its own failed reads, so the api wrapper toasts a rate limit only for writes. A read an action
- * waits on (`fetchQuery`, and so `ensureQueryData`) has no screen to show its failure, so it is toasted here like a
- * write. A read nobody waits on, such as a prefetch or a check whose failure a screen shows later, passes
- * `meta: {background: true}`.
- */
+// apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the
+// toast.
 class WispQueryClient extends QueryClient {
   override async fetchQuery<
     TQueryFnData,
@@ -135,12 +112,10 @@ export const queryClient = new WispQueryClient({
   queryCache: new QueryCache({onError: handleQueryError}),
   mutationCache: new MutationCache({onError: handleAuthError}),
   defaultOptions: {
-    // Retrying an auth error would also delay the redirect until retries run out.
     queries: {
       gcTime: OFFLINE_MAX_AGE,
       retry: (failureCount, error) => !isFinalError(error) && failureCount < 3,
     },
-    // Never queue a financial or account change for automatic replay after reconnect.
     mutations: {networkMode: 'always', retry: false},
   },
 });

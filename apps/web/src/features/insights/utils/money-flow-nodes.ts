@@ -13,6 +13,5 @@ export function nodeColor({kind, category}: MoneyFlowNode) {
     : OTHER_SLICE_COLOR;
 }
 
-/** A source opens its transactions and a category its page; what stands for several or for the balance opens nothing. */
 export const opens = ({source, category}: MoneyFlowNode) =>
   source !== undefined || category !== undefined;

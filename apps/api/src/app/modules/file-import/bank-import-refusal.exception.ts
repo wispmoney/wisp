@@ -1,5 +1,6 @@
 import {HttpException, HttpStatus} from '@nestjs/common';
 import type {BankImportAccountQuestion, BankImportError, BankImportErrorCode} from '@wisp/contracts';
+import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} from '@wisp/contracts';
 
 const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string}> = {
 	unsupported_format: {
@@ -28,7 +29,8 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 		status: HttpStatus.SERVICE_UNAVAILABLE,
 		message: "Wisp can't work out file columns right now. This file isn't supported yet.",
 	},
-	// A typed refusal, not a 429: the web answers every 429 as the API's general rate limit.
+	// apps/api/docs/file-import.md, "Refusals": `mapper_limit_reached` answers 422, since the web reads every 429 as
+	// the general rate limit.
 	mapper_limit_reached: {
 		status: HttpStatus.UNPROCESSABLE_ENTITY,
 		message: 'Wisp has worked out the columns of 5 files in the last 24 hours. Try again later.',
@@ -40,6 +42,10 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	layout_limit_reached: {
 		status: HttpStatus.CONFLICT,
 		message: 'You have 50 saved layouts. Remove one first.',
+	},
+	account_limit_reached: {
+		status: HttpStatus.CONFLICT,
+		message: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.`,
 	},
 	legacy_xls_not_supported: {
 		status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
@@ -96,7 +102,6 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	},
 };
 
-/** Nothing was written. `file` names the refused file by its 1-based position, not its name. */
 export class BankImportRefusalException extends HttpException {
 	constructor(
 		readonly code: BankImportErrorCode,

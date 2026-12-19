@@ -1,7 +1,7 @@
 import {type ClassValue, clsx} from 'clsx';
 import {extendTailwindMerge} from 'tailwind-merge';
 
-// The named type styles from src/index.css are font sizes, not text colours.
+// tailwind-merge: reads an unknown `text-*` class as a colour unless told it is a font size.
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
@@ -9,7 +9,18 @@ const twMerge = extendTailwindMerge({
         ...['page-title', 'section-title', 'card-title', 'body', 'body-small', 'label', 'caption'],
         ...['total', 'title', 'heading', 'subheading', 'copy', 'row', 'detail', 'amount'],
         ...['link', 'control', 'button', 'cents', 'sheet-title', 'panel-title', 'option'],
-        ...['choice', 'group', 'tab', 'notice', 'field', 'field-label'],
+        ...[
+          'choice',
+          'group',
+          'tab',
+          'notice',
+          'field',
+          'field-label',
+          'segment',
+          'nav',
+          'avatar',
+          'count',
+        ],
       ],
     },
   },

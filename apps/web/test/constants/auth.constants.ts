@@ -1,4 +1,3 @@
-// Beside the config, wherever Playwright is started from; apps/web/.gitignore keeps them out of Git.
 const AUTH_DIR = `${import.meta.dirname}/../../playwright/.auth`;
 
 export const VERIFIED_USER_AUTH_FILE = `${AUTH_DIR}/verified-user.json`;

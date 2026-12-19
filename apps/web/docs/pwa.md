@@ -6,7 +6,7 @@ The build emits `manifest.webmanifest` from `pwaManifestPlugin` in `vite.config.
 
 The icons are the logo masters' web set, copied unchanged (DESIGN.md, Logo and icons). `icon-192.png` is also the push notification icon.
 
-The manifest has no `theme_color`. Chrome on Android colours an installed app's navigation bar (the strip under the gesture bar) with it, and a manifest colour has no dark variant, so the bar would stay light in dark mode; without one it follows the phone's light or dark setting. The status bar takes the page's `theme-color` tags in `index.html`, one per colour scheme; on a phone the signed-in app puts its content colour ahead of them (`src/components/shared/layout/content-theme-color.tsx`), since its page takes that colour there. Chrome keeps an installed app's manifest colours until it updates the app, which can take days. Reinstalling picks up a change only once the new offline shell serves the manifest: the old worker keeps serving its cached copy until every Wisp page it controls has closed.
+The manifest has no `theme_color`. Chrome on Android colours an installed app's navigation bar (the strip under the gesture bar) with it, and a manifest colour has no dark variant, so the bar would stay light in dark mode; without one it follows the phone's light or dark setting. The status bar takes the page's `theme-color` tags in `index.html`, one per colour scheme; on a phone the signed-in app puts its paper colour ahead of them (`src/components/shared/layout/content-theme-color.tsx`), since its page takes that colour there. Chrome keeps an installed app's manifest colours until it updates the app, which can take days. Reinstalling picks up a change only once the new offline shell serves the manifest: the old worker keeps serving its cached copy until every Wisp page it controls has closed.
 
 `index.html` links icons and the manifest with `%BASE_URL%`, so they follow `base`. `id` is set explicitly: without it the browser derives the app identity from `start_url`, and two apps on one origin would share an identity.
 
@@ -18,9 +18,11 @@ Routes set their tab title with `pageHead` (`src/utils/page-title.ts`); one with
 
 ## Offline shell
 
-`config/offline-shell.ts` emits `sw.js` at build time only; what it caches, how the cache is named and why the bank picker's country flags stay out are in that file. A new file in `public/` fails the build until it is cached (`config/app-icons.ts`, or `PAGE_SCRIPTS` in `config/offline-shell.ts`) or listed in that file's `NOT_OFFLINE`.
+`config/offline-shell.ts` emits `sw.js` at build time only; what it caches and how the cache is named are in that file. A new file in `public/` fails the build until it is cached (`config/app-icons.ts`, or `PAGE_SCRIPTS` in `config/offline-shell.ts`) or listed in that file's `NOT_OFFLINE`. The bank picker's country flags stay out: the browser fetches only the flags shown, and connecting a bank needs the network.
 
 `src/utils/register-offline-shell.ts` registers it only when `import.meta.env.PROD`, in a secure context. On activation the worker claims every open page. A page whose request started before activation but which opened after that claim is missed by it, so once a worker is active, a page it does not control sends it `claim` and the worker claims it. A build with `NODE_ENV=test` does not register it (see `docs/env-boundaries.md`), and the offline specs wait for `navigator.serviceWorker.controller`.
+
+`src/utils/offline-storage.ts` saves query data for offline use. Home shows saved figures only once it knows the reporting currency, so that root is `kept`. A save throttled from before a logout is skipped without clearing storage, since another tab may still be signed in. Raise `buster` whenever saved responses lack a field the app reads without a fallback, so an older build's data is dropped.
 
 ## Installing
 

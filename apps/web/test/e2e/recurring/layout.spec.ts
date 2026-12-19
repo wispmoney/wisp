@@ -47,10 +47,8 @@ const offRows = (page: Page) =>
       .filter((row) => {
         const tile = row.querySelector<HTMLElement>('[data-testid="merchant-logo-tile"]');
         const box = tile?.getBoundingClientRect();
-        // Two-line rows on narrow lists, one-line rows with columns on wide ones.
         const fits = (height: number, size: number) =>
           row.offsetHeight === height && box?.width === size && box.height === size;
-        // A wide row's detail column fits its one line whole.
         const detail = row.querySelector<HTMLElement>('[data-column="detail"]');
         const cut = detail?.offsetParent != null && detail.scrollWidth > detail.clientWidth + 1;
         return cut || (!fits(60, 36) && !fits(44, 24));
@@ -58,7 +56,6 @@ const offRows = (page: Page) =>
       .map((row) => row.getAttribute('aria-label') ?? row.textContent),
   );
 
-/** Properties whose label or amount is cut off or spills out of its row; words after an amount may give way. */
 const cutProperties = (page: Page) =>
   page
     .getByRole('region', {name: 'Recurring payment details'})
@@ -73,7 +70,6 @@ const cutProperties = (page: Page) =>
         .map((row) => row.textContent),
     );
 
-/** Parts of the bar that leave it or are too narrow to see. */
 const brokenBar = (page: Page) =>
   page.getByTestId('recurring-bar-segment').evaluateAll((parts) =>
     parts
@@ -85,7 +81,6 @@ const brokenBar = (page: Page) =>
       .map((part) => part.dataset.segment),
   );
 
-/** Hovers the bar's first part: the title line names it, and nothing moves or spills. */
 async function readBar(page: Page) {
   const chart = page.getByTestId('recurring-chart');
   const part = chart.getByTestId('recurring-bar-segment').first();
@@ -110,7 +105,7 @@ async function readBar(page: Page) {
   expect
     .soft((await brokenAmounts(page)).filter((amount) => shown.includes(amount ?? '')))
     .toEqual([]);
-  await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+  await page.getByRole('heading', {name: 'Upcoming', level: 1}).hover();
 }
 
 for (const [name, lists] of [
@@ -120,7 +115,6 @@ for (const [name, lists] of [
 ] as const) {
   for (const {width, theme} of layouts) {
     test(`Recurring fits ${name} data at ${width}px in ${theme}`, async ({page, browserName}) => {
-      // The worst case also opens a long series and loads its later payments, past 10 s in WebKit.
       test.slow(name === 'worst-case');
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
@@ -129,7 +123,7 @@ for (const [name, lists] of [
       await storeTheme(page, theme);
       const data = lists();
       await mockRecurringPage(page, data);
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await expectTheme(page, theme);
       await expect(page.getByTestId('recurring-figure')).toBeVisible();
       await expectLoaded(page);
@@ -162,7 +156,6 @@ for (const [name, lists] of [
         await readBar(page);
       });
 
-      // Switching views moves neither the summary nor the list under it.
       await atLargeText(page, async () => {
         const summary = page.getByTestId('recurring-figure');
         await animationsSettled(summary);
@@ -182,14 +175,11 @@ for (const [name, lists] of [
         expect.soft(await brokenBar(page)).toEqual([]);
         await readBar(page);
       });
-      // At 1024px with details open, larger text closes the rail as the default font setting does; html's font size
-      // alone would leave it open beside a list too narrow for any page.
       const withDetailsAtLargeText = async (check: () => Promise<void>) => {
         if (width !== 1024) return atLargeText(page, check);
         if (browserName === 'chromium') return atLargeDefaultFont(page, check);
       };
 
-      // A series opened far down the list leaves the list where it was.
       const lastRow = page.locator('main [data-testid^="recurring-series-"]').last();
       const lastKey = (await lastRow.getAttribute('data-testid'))!.replace('recurring-series-', '');
       const opened = [...data.expenses.series, ...data.income.series].find(
@@ -198,7 +188,6 @@ for (const [name, lists] of [
       await page.setViewportSize({width, height: 500});
       const scroller = pageScroller(page);
       await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-      // A short list may fit the window; a long one has scrolled.
       if (name !== 'empty-month')
         expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
       await lastRow.getByRole('button').click();
@@ -215,9 +204,6 @@ for (const [name, lists] of [
       ]);
       expect.soft(closeBox.x + closeBox.width).toBeLessThanOrEqual(frameBox.x + frameBox.width);
       await withDetailsAtLargeText(() => expectNoHorizontalOverflow(page));
-      // Closing leaves a list that fits the window at the top, with nothing to hold.
-      // On a phone the drawer covers the list, so only the list beside details can be scrolled first. The row holds to
-      // within a pixel (src/utils/page-scroller.ts), hence half a pixel here rather than layoutShifts.
       if (name !== 'empty-month') {
         if (width >= 1024) await wheelPage(lastRow, -50);
         const closeTop = (await boxOf(lastRow)).y;
@@ -287,7 +273,7 @@ test.describe('on a touch screen', () => {
     await page.setViewportSize({width: 320, height: 900});
     await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
     await mockRecurringPage(page, worstCaseRecurring());
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     await page.getByRole('radio', {name: 'All', exact: true}).click();
     const chart = page.getByTestId('recurring-chart');
     const readout = chart.getByTestId('chart-readout');
@@ -316,7 +302,6 @@ test.describe('on a touch screen', () => {
       await page.context().setOffline(false);
       await expect(readout).not.toContainText('€107,576.64');
       await expect(readout.locator('svg')).toHaveCount(1);
-      // Only the title line's text grows, with its line height as larger text sets it, so the line keeps its width.
       await page.addStyleTag({
         content: '[data-testid="chart-readout"] { font-size: 2.5em; line-height: 1.5; }',
       });
@@ -345,7 +330,6 @@ for (const {width, text} of [
 
     const parts = () =>
       page.locator('main').evaluate((main) => {
-        // Measured from under the header: its late count, which can wrap it, is known only once the list loads.
         const top = main
           .querySelector('[data-testid="page-title-row"]')!
           .getBoundingClientRect().bottom;
@@ -368,7 +352,6 @@ for (const {width, text} of [
               ? scope.querySelector('[data-placeholder="heading"]')
               : scope.querySelector('section[aria-label] > div'),
           ),
-          // The row inside its item: an item's divider shows only when another row follows it.
           row: box(
             scope.querySelector(
               loading ? '[data-placeholder="row"] > *' : 'li[data-testid^="recurring-series-"] > *',
@@ -378,7 +361,7 @@ for (const {width, text} of [
       });
     let before;
     try {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       if (text > 1) await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
       await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
       await expect(page.getByRole('radio', {name: 'All'})).toBeDisabled();
@@ -439,7 +422,7 @@ for (const width of [1440, 390]) {
       });
     let before;
     try {
-      await page.goto(`/recurring?series=${variable.key}`);
+      await page.goto(`/upcoming?series=${variable.key}`);
       await expect(details.getByRole('img', {name: 'Loading payments chart'})).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await animationsSettled(details);

@@ -17,20 +17,14 @@ import {dueUntil} from '../utils/due-soon';
 import {BandFigure} from './band-figure';
 import {PaceLine, PaceLineLoading} from './pace-line';
 
-/**
- * From `lg` the band stays under the pinned title while the page scrolls, with the title's hairline below it. A window
- * under 40rem tall pins the title alone, to leave room for the rows.
- */
 const PINNED_BAND =
   '-mx-(--page-inset) -mt-4 -mb-4 border-b border-transparent bg-background px-(--page-inset) pt-4 pb-4 transition-colors duration-200 motion-reduce:transition-none lg:[@media(min-height:40rem)]:sticky lg:[@media(min-height:40rem)]:top-12 lg:[@media(min-height:40rem)]:z-10 lg:[@media(min-height:40rem)]:[:has([data-stuck])~*_&]:border-border';
 
-/** Leaves the hairline to the band where both are pinned. */
 export const ABOVE_PINNED_BAND =
   'lg:[@media(min-height:40rem)]:[:has(+*_[data-pinned-band])>*>&]:border-transparent!';
 
 export type Failure = {error: unknown; retry: () => unknown};
 
-/** The month's headline: spent against usual, the line of its days, and the balance with what is due soon. */
 export function MonthBand({
   today,
   now,
@@ -45,11 +39,9 @@ export function MonthBand({
   now: number;
   pace: SpendingPace | undefined;
   paceFailure: Failure | undefined;
-  /** Whether to keep room for the line while the month loads. */
   hasLine: boolean;
   connections: BankConnection[] | undefined;
   connectionsFailure: Failure | undefined;
-  /** Late bills and those due soon, in the main currency, in cents; null when they could not be read. */
   due: {cents: number; currency: string | null; otherCurrencies: boolean} | null | undefined;
 }) {
   return (
@@ -97,7 +89,7 @@ function Spent({month, now, pace}: {month: string; now: number; pace: SpendingPa
     <>
       <BandFigure
         testId='pace'
-        to='/insights'
+        to='/trends'
         label={`Spent in ${formatMonth(month, 'MMMM')}`}
         figure={pace && wholeCents(toCents(pace.spending), pace.baseCurrency)}
         note={pace && spentNote(pace, now)}

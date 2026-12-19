@@ -51,13 +51,15 @@ open the sheet at the import's first step. No copy calls import a fallback or as
 - **Account question.** Native radio rows, so arrow keys move between them.
 - **Possible duplicates** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
   preselected, and a saved answer is final. When every row is on a synced account, a line says
-  the bank has usually sent them already, so any can be skipped.
+  the bank has usually sent them already, so any can be skipped. Answers save one at a time, so the
+  last summary the API returns is the newest.
 - **Imports list.** In Settings › Your data (every import), and in an account's panel for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Its confirmation names the imported accounts going with it.
 - **Column preview.** The bank a layout is saved under is a `ResponsiveSelect` of the owner's own banks, then
   **Other** with a "Bank name" input. A failed load of that list is a section `LoadErrorState` and
   no toast (`quiet`), and Looks right stays disabled until it loads. With no guess from Wisp nothing is picked.
+  **Not right** ignores a failed discard, since the proposal expires an hour after it is made.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its
   statements named none; the panel's Bank picker changes it) and runs to its own last covered day.
   After 35 days a bank of only imported accounts shows a warning and asks for a newer file; beside sync

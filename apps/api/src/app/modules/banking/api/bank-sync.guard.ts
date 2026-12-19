@@ -5,7 +5,6 @@ import {Account} from '@modules/account/account.entity';
 
 import {BankSyncNotEnabledException} from '../errors/bank-sync-not-enabled.exception';
 
-/** Connecting a bank, the bank list and refresh need the bank-sync capability. Runs after `AuthGuard`. */
 @Injectable()
 export class BankSyncGuard implements CanActivate {
 	canActivate(context: ExecutionContext): boolean {

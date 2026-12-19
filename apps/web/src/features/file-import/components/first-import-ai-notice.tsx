@@ -7,7 +7,6 @@ import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 
-/** Before an owner's first import, what the AI is sent and where AI categorization is turned off. */
 export function FirstImportAiNotice() {
   const {data} = useQuery(bankImportsQueryOptions);
   const {currentAccount} = useCurrentAccount({skipFetch: true});

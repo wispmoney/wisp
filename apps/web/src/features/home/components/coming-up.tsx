@@ -36,12 +36,12 @@ export function ComingUp({
   return (
     <PageSection
       title='Coming up'
-      aside={<SectionLink to='/recurring'>{more > 0 ? `${more} more` : 'All'}</SectionLink>}
+      aside={<SectionLink to='/upcoming'>{more > 0 ? `${more} more` : 'All'}</SectionLink>}
     >
       <SectionRows>
         {late > 0 && (
           <li className='-mx-3'>
-            <Link to='/recurring' className={SECTION_ROW_LINK}>
+            <Link to='/upcoming' className={SECTION_ROW_LINK}>
               <span
                 aria-hidden='true'
                 className='grid size-9 place-items-center rounded-full bg-warning-muted text-warning'
@@ -57,7 +57,7 @@ export function ComingUp({
         )}
         {shown.map(({id, series, date}) => (
           <li key={id} className='-mx-3'>
-            <Link to='/recurring' search={{series: series.key}} className={SECTION_ROW_LINK}>
+            <Link to='/upcoming' search={{series: series.key}} className={SECTION_ROW_LINK}>
               <SeriesTile series={series} />
               <span className='col-span-2 flex min-w-0 flex-wrap items-center gap-x-3'>
                 <span className='min-w-0 flex-[1_1_6rem]'>

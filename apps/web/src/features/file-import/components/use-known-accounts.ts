@@ -13,10 +13,6 @@ export type KnownAccount = {
   connection: Pick<BankConnection, 'aspspName' | 'aspspCountry'>;
 };
 
-/**
- * The owner's accounts by id, as Accounts names them, read from the loaded connection list. An
- * import's summary names an account only by its provider name, which is often just the holder's name.
- */
 export function useKnownAccounts() {
   const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
   return useMemo(() => {

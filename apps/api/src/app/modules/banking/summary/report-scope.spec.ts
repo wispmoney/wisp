@@ -1,6 +1,7 @@
 import type {DateRange} from '@wisp/contracts';
 
-import {commonDayReport, usualMonths} from './report-scope';
+import {calendarGrid} from './calendar';
+import {commonDayReport, usualPeriodStarts} from './report-scope';
 
 const AS_OF = '2026-10-18';
 const OCTOBER = {start: '2026-10-01', end: '2026-10-31'};
@@ -241,12 +242,18 @@ describe('earlier months usual averages', () => {
 		],
 	])('%s', async (_name, accounts, stored, expectedLookup, months) => {
 		const asked: Array<readonly string[]> = [];
-		const findStored = async (askedMonths: readonly string[]) => {
-			asked.push(askedMonths);
-			return new Set(stored);
+		const findStored = async (periods: readonly DateRange[]) => {
+			asked.push(periods.map(({from}) => from.slice(0, 7)));
+			return new Set(stored.map((month) => `${month}-01`));
 		};
 
-		expect(await usualMonths(commonDayReport(accounts, AS_OF), '2026-10', findStored)).toEqual(months);
+		const starts = await usualPeriodStarts(
+			commonDayReport(accounts, AS_OF),
+			calendarGrid('month'),
+			'2026-10-01',
+			findStored,
+		);
+		expect(starts.map((start) => start.slice(0, 7))).toEqual(months);
 		expect(asked).toEqual(expectedLookup.length > 0 ? [expectedLookup] : []);
 	});
 });

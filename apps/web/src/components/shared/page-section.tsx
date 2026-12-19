@@ -7,7 +7,6 @@ import {cn} from '@/utils/cn';
 
 import {SECTION_HEADING} from './section-heading';
 
-/** A titled part of a page that sits on the page itself, without a card. */
 export function PageSection({
   title,
   aside,
@@ -15,9 +14,7 @@ export function PageSection({
   children,
 }: {
   title: string;
-  /** A count, a `SectionLink` or a toggle at the heading's end. */
   aside?: ReactNode;
-  /** Puts an aside too wide for the heading's line under the title. */
   wrap?: boolean;
   children: ReactNode;
 }) {
@@ -34,7 +31,6 @@ export function PageSection({
   );
 }
 
-/** A heading's way to the full list. */
 export function SectionLink({children, ...link}: Pick<LinkProps, 'to'> & {children: ReactNode}) {
   return (
     <Button asChild variant='quiet' size='heading'>
@@ -43,7 +39,6 @@ export function SectionLink({children, ...link}: Pick<LinkProps, 'to'> & {childr
   );
 }
 
-/** Rows that flow into two columns where there is room, so a section never has more than half a row empty. */
 export function SectionRows({
   children,
   ref,
@@ -60,7 +55,6 @@ export function SectionRows({
   );
 }
 
-/** The rows of a section still loading, in the loaded rows' size. */
 export function SectionSkeleton({
   title,
   count,
@@ -71,11 +65,8 @@ export function SectionSkeleton({
 }: {
   title: string;
   count: number;
-  /** The loaded rows' height when they can wrap, in px. */
   height?: number;
-  /** Faded and motionless, for a wait of minutes. */
   still?: boolean;
-  /** The loaded rows end in a mark, not an amount. */
   marks?: boolean;
   aside?: ReactNode;
 }) {

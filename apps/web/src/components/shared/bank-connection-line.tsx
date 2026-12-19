@@ -1,6 +1,5 @@
 import {cn} from '@/utils/cn';
 
-/** Enable Banking Oy's entry in the EBA payments register: an account information service provider only. */
 const REGISTER_ENTRY =
   'https://euclid.eba.europa.eu/register/pir/view/PSD_AISP/FI_FIN_FSA!29884997';
 

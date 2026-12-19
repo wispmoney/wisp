@@ -22,13 +22,9 @@ type ToolChoice = {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
 };
 
-/** Claude keeps a token until its connector is added again, so a year spares most reconnecting. */
+// Claude: keeps a connector's token until the connector is added again.
 const CLAUDE_APP_LIFETIME: TokenLifetime = 365;
 
-/**
- * The Claude app first, for most owners; then the most used developer tools that take a Wisp token, the agent apps
- * before the editor tools, each by its maker's monochrome mark (Simple Icons, CC0); Other takes a plain glyph.
- */
 const TOOLS: ToolChoice[] = [
   {value: 'claude-app', label: 'Claude app', icon: Claude},
   {value: 'claude-code', label: 'Claude Code', icon: Claude},
@@ -39,15 +35,10 @@ const TOOLS: ToolChoice[] = [
 ];
 
 const SAVE_TOKEN = 'export WISP_TOKEN="<your token>"';
-// Asks for the token, so it stays out of the command history, and keeps it in the account's own environment, which
-// apps started afterwards read and no synced folder holds.
+// Windows: a user environment variable reaches apps started afterwards, and no synced folder holds it.
 const SAVE_TOKEN_WINDOWS =
   "[Environment]::SetEnvironmentVariable('WISP_TOKEN', (Read-Host 'Wisp token'), 'User')";
 
-/**
- * The one place the token lives: a line in the private shell profile, read by Claude Code, Codex and Cursor alike, so no
- * command argument or tool configuration holds it.
- */
 const saveTokenStep = (tool: string) => ({
   title: `Keep your token where ${tool} can read it`,
   body: (
@@ -65,14 +56,13 @@ const saveTokenStep = (tool: string) => ({
   ),
 });
 
-/** Cursor's entry for Wisp: the token comes from WISP_TOKEN, so no file holds it. */
 const cursorServer = (url: string) => ({url, headers: {Authorization: 'Bearer ${env:WISP_TOKEN}'}});
 
-/** Opens Cursor with Wisp ready to add (cursor.com/docs/mcp/install-links). */
+// Cursor: an install link opens Cursor with the server ready to add (cursor.com/docs/mcp/install-links).
 const cursorInstallLink = (url: string) =>
   `cursor://anysphere.cursor-deeplink/mcp/install?name=wisp&config=${encodeURIComponent(btoa(JSON.stringify(cursorServer(url))))}`;
 
-/** VS Code asks for the token once, hidden, and keeps it in its secret storage. */
+// VS Code: asks for an input once, hidden, and keeps it in its secret storage.
 const VS_CODE_TOKEN_INPUT = {
   type: 'promptString',
   id: 'wisp-token',
@@ -86,11 +76,9 @@ const vsCodeServer = (url: string) => ({
   headers: {Authorization: 'Bearer ${input:wisp-token}'},
 });
 
-/** Opens VS Code with Wisp ready to add, token prompt included (VS Code's mcp/install link). */
 const vsCodeInstallLink = (url: string) =>
   `vscode:mcp/install?${encodeURIComponent(JSON.stringify({name: 'wisp', ...vsCodeServer(url), inputs: [VS_CODE_TOKEN_INPUT]}))}`;
 
-/** A step's action, as every Settings action is: blue text, lined up with the step's title. */
 const STEP_ACTION = '-ml-2';
 
 function InstallLink({href, label}: {href: string; label: string}) {
@@ -141,7 +129,7 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
               </p>
               <CodeBlock
                 label='Command'
-                // One line, so it runs as it is in PowerShell too; the quotes keep the variable for Claude Code to read.
+                // Claude Code: expands `${VAR}` in a header itself when it connects.
                 code={`claude mcp add --transport http --scope user wisp ${url} --header 'Authorization: Bearer \${WISP_TOKEN}'`}
               />
             </>
@@ -258,7 +246,6 @@ export function McpConnectionSettings() {
   ];
 
   return (
-    // Closed until asked for: the steps are needed once per tool, the tokens above every visit.
     <section aria-labelledby={headingId} className='mt-8' data-testid='mcp-connection'>
       <GroupHeading
         id={headingId}

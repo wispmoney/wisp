@@ -11,7 +11,6 @@ import {
 } from '@/features/support/constants';
 import {pageHead} from '@/utils/page-title';
 
-/** The terms of use, open logged in or out. */
 export const Route = createFileRoute('/terms')({
   component: Terms,
   head: pageHead('Terms'),

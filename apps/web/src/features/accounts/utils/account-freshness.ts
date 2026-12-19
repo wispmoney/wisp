@@ -13,7 +13,6 @@ import {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-/** An imported account whose last covered day is further back than this is due for a newer statement file. */
 export const STALE_FILE_DAYS = 35;
 
 export type AccountFreshness = {
@@ -21,15 +20,9 @@ export type AccountFreshness = {
   label: string;
   detail?: string;
   action: 'import' | 'reconnect' | null;
-  /** Still working, with time to act, as opposed to already stopped. */
   soon?: true;
 };
 
-/**
- * The freshness of one account of `connection`. An imported account runs up to its own last covered day (Data
- * coverage), `coveredThrough`: undefined while that is not known, null when nothing covers the account yet. A synced
- * account runs up to its connection's last successful sync.
- */
 export function accountFreshness({
   connection,
   coveredThrough,
@@ -40,12 +33,7 @@ export function accountFreshness({
   connection: BankConnection;
   coveredThrough?: string | null;
   now: number;
-  /** Without bank sync, a bank account keeps only how far its data runs. */
   bankSync: boolean;
-  /**
-   * The imported account sits under a bank that also syncs. Such an account is often an old or closed one, or one about
-   * to be joined, so its age is no reason to ask for a newer file.
-   */
   besideSync?: boolean;
 }): AccountFreshness {
   if (isFileConnection(connection)) {
@@ -73,7 +61,6 @@ export function accountFreshness({
   return {tone: ago > DAY ? 'warning' : 'ok', label: `Synced ${timeAgo(ago)}`, action: null};
 }
 
-/** The number of banks whose sync needs the owner: what the Accounts header counts. */
 export function attentionCount(connections: BankConnection[], now: number, bankSync: boolean) {
   return connections.filter((connection) => connectionProblem(connection, now, bankSync)).length;
 }
@@ -155,13 +142,11 @@ export function daysUntil(value: string, now: number) {
   return `in ${days} days`;
 }
 
-/** "30 Nov", with the year when it is another than `now`'s. A plain date reads as that local day. */
 export function shortDate(value: string, now: number | Date = Date.now()) {
   const date = value.length === 10 ? parseISO(value) : new Date(value);
   return format(date, isSameYear(date, now) ? 'd MMM' : 'd MMM yyyy');
 }
 
-/** The account's last covered day for `accountFreshness`: undefined while coverage loads, null when none is covered. */
 export function coveredThroughOf(coverage: DataCoverage | undefined, accountId: string) {
   if (!coverage) return undefined;
   return (

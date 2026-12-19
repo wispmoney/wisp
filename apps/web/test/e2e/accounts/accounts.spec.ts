@@ -52,7 +52,6 @@ const MOCK_PROVIDER_ORIGIN = 'https://enablebanking.test';
 const PROVIDER_LOGO_URL = 'https://enablebanking.com/brands/NL/ABN-AMRO/';
 const MONOCHROME_LOGO_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect x="8" y="8" width="144" height="24" fill="#000"/></svg>';
-// A 1x1 PNG served in place of the provider logo, so the test does not depend on the live CDN.
 const PROVIDER_LOGO_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -118,7 +117,6 @@ test.describe('accounts', () => {
     await page.goto('/accounts?result=connected');
 
     await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
-    // The toast times out, so check it on landing rather than after the later steps.
     await expect(page.getByText('Bank connection added')).toBeVisible();
     await expect(page).toHaveURL(new RegExp('/accounts$'));
     await expect(page.getByTestId('accounts-total')).toContainText('€123.45');
@@ -128,7 +126,6 @@ test.describe('accounts', () => {
     await expect(row).toContainText('Daily spending');
     await expect(row).toContainText('Current account');
     await expect(row).toContainText('€123.45');
-    // The seeded bank last synced on 26 Aug, more than a day before the fixed clock.
     const freshness = bank.getByTestId('account-freshness');
     await expect(freshness).toHaveText('Synced 35 days ago');
     await expect(freshness).toHaveAttribute('data-tone', 'warning');
@@ -174,7 +171,7 @@ test.describe('accounts', () => {
     await expect(transactions.getByRole('listitem').first()).toBeVisible();
 
     const scroller = pageScroller(page);
-    await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height + 1);
+    await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height - 1);
     const closedAt = await scroller.evaluate((element) => element.scrollTop);
     expect(closedAt).toBeGreaterThan(0);
     await expect(row).not.toBeInViewport();
@@ -230,7 +227,6 @@ test.describe('accounts', () => {
         {
           ...MOCK_CONNECTION,
           syncStatus,
-          // A partial run moves the last sync on without making the bank up to date.
           lastSyncedAt: new Date(Date.now() - 60_000).toISOString(),
           lastSuccessfulSyncAt: '2020-01-01T12:00:00.000Z',
           createdAt: '2026-01-01T00:00:00.000Z',
@@ -418,7 +414,6 @@ test.describe('accounts', () => {
   });
 
   test('returns to the installed app after bank authorization', async ({page, context}) => {
-    // Before opening the page: the list loads the supported banks for its logos, and the picker reuses that answer.
     await mockJson(page, '**/bank-connections/aspsps', [
       {
         name: 'Mock ASPSP',
@@ -457,7 +452,6 @@ test.describe('accounts', () => {
 
     await expect(heading).toBeVisible();
     await expect(row).toBeVisible();
-    // Adding data lives in the navigation's Add data; the page's header has no add buttons.
     await expect(
       page.getByTestId('accounts-page').getByRole('button', {name: 'Connect a bank'}),
     ).toHaveCount(0);
@@ -467,7 +461,6 @@ test.describe('accounts', () => {
       boxOf(row),
     ]);
     expect(headingBox.height).toBe(26);
-    // The rows run to the page's edges, their content inset to its margin.
     expect(groupBox.x).toBe(0);
     expect(groupBox.x + groupBox.width).toBe(393);
     expect(rowBox.height).toBeGreaterThanOrEqual(60);
@@ -479,14 +472,11 @@ test.describe('accounts', () => {
     await page.goto('/accounts');
 
     const group = page.getByRole('region', {name: 'ABN AMRO'});
-    const activeTab = page.getByTestId('app-tab-bar').getByRole('link', {name: 'Accounts'});
 
     await expect(group.getByRole('button', {name: /Daily spending/})).toBeVisible();
-    await expect(activeTab).toHaveAttribute('aria-current', 'page');
 
-    const [groupBox, activeTabBox] = await Promise.all([boxOf(group), boxOf(activeTab)]);
+    const groupBox = await boxOf(group);
     expect(groupBox.x + groupBox.width).toBeLessThanOrEqual(320);
-    expect(activeTabBox.height).toBeGreaterThanOrEqual(44);
     await expectNoHorizontalOverflow(page);
   });
 
@@ -553,13 +543,11 @@ test.describe('mocked Enable Banking bank connection', () => {
     const total = page.getByTestId('accounts-total').locator('.numeric').first();
     const rows = page.getByTestId(/^account-row-/);
 
-    // Balances in one currency add up in that currency, before the owner has a base currency.
     await page.goto('/accounts');
     await expect(total).toHaveText('€1,335.00');
     connection = currencies('EUR', ['USD', 'USD']);
     await page.reload();
     await expect(total).toHaveText('$1,335.00');
-    // Mixed currencies add up only in the base currency.
     connection = currencies(null, ['EUR', 'USD']);
     await page.reload();
     await expect(rows).toHaveCount(2);
@@ -567,7 +555,6 @@ test.describe('mocked Enable Banking bank connection', () => {
 
     connection = balances('0.00');
     await page.reload();
-    // The total, the bank's subtotal and both rows.
     await expect(page.getByText('€0.00', {exact: true})).toHaveCount(4);
     connection.bankAccounts[0].currentBalanceAmount = '-25.00';
     connection.bankAccounts[1].currentBalanceAmount = '25.00';
@@ -593,7 +580,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       await expect(usdRow.getByText(/≈/)).toHaveCount(0);
       await expect(total).toHaveText('€1,335.00');
     }
-    // Zero balances need no exchange rate and do not change the total's currency.
     connection.bankAccounts[2].currentBalanceInBaseCurrency = null;
     await page.reload();
     await expect(total).toHaveText('€1,335.00');
@@ -630,7 +616,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       authorizations.push(route.request().postDataJSON());
       await fulfillJson(route, {authorizationUrl: `${MOCK_PROVIDER_ORIGIN}/consent`}, 201);
     });
-    // The bank sends the owner straight back, as Enable Banking's callback does once it has the consent.
+    // Enable Banking: its callback sends the owner straight back once it has the consent.
     await page.route(`${MOCK_PROVIDER_ORIGIN}/consent`, async (route) => {
       reconnected = true;
       await fulfillRedirect(route, new URL('/accounts?result=connected', page.url()).toString());
@@ -686,7 +672,6 @@ test.describe('mocked Enable Banking bank connection', () => {
 
     await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
     expect(removal).toEqual({keepAccounts: true});
-    // The kept account stays open, now imported, under the bank its statements will be checked against.
     await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${CHECKING.id}$`));
     await expect(panelRow(panel, 'Status')).toContainText('Imported');
     await expect(panel.getByRole('button', {name: 'Remove account'})).toBeVisible();
@@ -806,7 +791,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(field).toHaveValue('Mock ASPSP savings account');
     const pencil = panelRow(panel, 'Name').locator('.lucide-pencil');
     await expect(pencil).toBeVisible();
-    // Escape takes back an edit without saving, and leaves the panel open.
     await field.fill('Something else');
     await expect(pencil).toBeHidden();
     await field.press('Escape');
@@ -817,7 +801,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     await field.press('Enter');
     await expect(page.getByText("Couldn't rename the account. Try again.")).toBeVisible();
     await expect(field).toHaveValue('  Holiday savings ');
-    // The save state sits inside the field, so the row around it doesn't move.
     const nameRow = panelRow(panel, 'Name');
     await animationsSettled(panel);
     const before = await nameRow.boundingBox();
@@ -880,7 +863,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     ]);
     await mockAccountsApi(page, () => ({
       connections: connections(),
-      // One import only it holds, and one shared with the bank's account, which stays.
       imports: [
         bankImport(fileAccount.id),
         bankImport(fileAccount.id, {
@@ -1050,7 +1032,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(rows).toHaveCount(13);
     expect(latest().interval).toBe('month');
     await expect(note).toHaveText(`+€110 since ${label(latest().periods[0].end)}`);
-    // A steady balance far from zero: the scale fits the line instead of starting at zero.
     await expect(chart.getByText('€12,000', {exact: true})).toBeVisible();
     await expect(chart.getByText('€0', {exact: true})).toHaveCount(0);
 
@@ -1117,7 +1098,6 @@ test.describe('mocked Enable Banking bank connection', () => {
             ],
           };
         });
-      // A second account, which already held €10,000, has history from September on; €200 comes in during December.
       let year = points(months, (end) => {
         if (end < '2026-09-01') return ['5000.00', 1];
         return [end < '2026-12-01' ? '15000.00' : '15200.00', 0];
@@ -1156,7 +1136,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       await expect(note).toHaveText('−€50 since 12 Dec');
       await expect(rows).toHaveCount(5);
 
-      // Only the newest point holds both accounts, so nothing compares with it.
       await range.getByRole('radio', {name: 'All time'}).click();
       await expect(rows).toHaveCount(13);
       await expect(note).toHaveCount(0);
@@ -1167,7 +1146,6 @@ test.describe('mocked Enable Banking bank connection', () => {
         '+€200 since 31 Jan',
       );
 
-      // An account that starts from zero leaves no balance unknown, so what it holds is a gain.
       year = points(months, (end) => [end < '2026-09-01' ? '5000.00' : '15000.00', 0]);
       await page.goto('/accounts');
       await expect(note).toHaveText('+€10,000 since 31 Jan');
@@ -1212,7 +1190,6 @@ test.describe('mocked Enable Banking bank connection', () => {
           } satisfies BankBalanceTrend);
         },
       );
-      // A fixed clock keeps the request's window and the day checked below on one date across midnight.
       await page.clock.setFixedTime(new Date());
       await page.goto(`/accounts?accountId=${pounds.id}`);
       const panel = page.getByTestId('account-panel');
@@ -1263,7 +1240,6 @@ test.describe('mocked Enable Banking bank connection', () => {
         connections: [{...MOCK_CONNECTION, syncStatus: 'RUNNING'}],
       }));
       await storeTheme(page, 'light');
-      // An old account link opens the account in its sheet.
       await page.goto(`/accounts/${CHECKING.id}`);
       await expectTheme(page, 'light');
       await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${CHECKING.id}$`));
@@ -1312,7 +1288,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       const panel = page.getByTestId('account-panel');
       const chart = panel.locator('[data-slot="chart"]');
 
-      // One curve, solid up to the covered day and faint and dashed after it.
       const curves = chart.locator('path.recharts-area-curve:not([stroke="none"])');
       await expect(curves).toHaveCount(2);
       const lines = await curves.evaluateAll((paths) =>
@@ -1327,7 +1302,6 @@ test.describe('mocked Enable Banking bank connection', () => {
         {dashed: true, opacity: '0.4'},
       ]);
       expect(lines[0].d).toBe(lines[1].d);
-      // The cut sits at the covered day, as far between the two month ends around it as its days into that month.
       const ends = (lines[0].d ?? '').match(/-?[\d.]+/g)!.map(Number);
       const step = (ends[ends.length - 2] - ends[0]) / 11;
       const dayOf = (date: string) => new Date(`${date}T00:00:00Z`).getTime();
@@ -1344,7 +1318,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       const rows = panel.getByRole('table').getByRole('row');
       await expect(rows.nth(1)).not.toContainText('no data');
       await expect(rows.last()).toContainText(`, no data after ${coveredLabel}`);
-      // Below zero, the scale runs through zero.
       await expect(chart.getByText('€0', {exact: true})).toBeVisible();
 
       const url = page.url();
@@ -1357,7 +1330,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       await expect(note).toContainText(`No data after ${coveredLabel}`);
       await expect(panel.getByTestId('balance-readout')).toHaveCount(0);
       await expect(page).toHaveURL(url);
-      // A tap anywhere else lets go of the point.
       await panel.getByRole('heading', {name: 'Example Pocket'}).tap();
       await expect(headline).toHaveText(today!);
       await expect(note).toContainText('since');
@@ -1425,7 +1397,6 @@ test.describe('mocked Enable Banking bank connection', () => {
         },
       ]);
 
-      // The account page's own reads; the connections answer below.
       await mockAccountsApi(page, () => ({connections: []}));
       await routeBankConnectionsApi(page, async (route) => {
         if (route.request().method() !== 'GET') {
@@ -1579,7 +1550,6 @@ test.describe('mocked Enable Banking bank connection', () => {
           path: testInfo.outputPath(`refresh-pending-${width}-${theme}.png`),
           fullPage: true,
         });
-        // The opening refresh holds removal back until it settles.
         await expect(dialog.getByRole('status')).toHaveText(SYNC_IN_PROGRESS_REMOVAL);
         await expect(confirm).toBeDisabled();
         expect(refreshRequests).toBe(1);
@@ -1650,11 +1620,9 @@ test.describe('mocked Enable Banking bank connection', () => {
     );
     await page.goto('/accounts');
 
-    // A bank's imported accounts sit under it, after its synced ones; a spelling of its name still meets it.
     const mock = page.getByRole('region', {name: 'Mock ASPSP'});
     await expect(mock.getByTestId('account-freshness')).toHaveText('Synced 2h ago');
     await expect(mock.getByTestId(/^account-row-/)).toHaveCount(3);
-    // Beside a bank that syncs, an old imported account, often a closed one, keeps its date muted and asks for nothing.
     const oldImport = mock
       .getByTestId(/^account-row-/)
       .last()
@@ -1664,7 +1632,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(oldImport).toHaveAttribute('data-tone', 'quiet');
     await expect(mock.getByTestId('bank-problem')).toHaveCount(0);
     const example = page.getByRole('region', {name: 'ING'});
-    // A bank only imported shows the logo of the connectable bank of its name.
     await expect(example.getByTestId('account-bank-logo').locator('img:visible')).toHaveAttribute(
       'src',
       ingLogo,
@@ -1677,7 +1644,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(page.locator('[data-testid^="bank-group-"]').last()).toHaveAccessibleName(
       'Unknown bank',
     );
-    // An import that is due counts as nothing the bank needs.
     await expect(page.getByTestId('accounts-attention-count')).toHaveCount(0);
 
     await staleLine.getByRole('button', {name: 'Import a newer file'}).click();
@@ -1708,7 +1674,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     ).toBeVisible();
     await page.getByRole('combobox', {name: 'Search banks'}).fill('Example Savings Bank');
     await choices.getByRole('option', {name: 'Use "Example Savings Bank"'}).click();
-    // A typed bank with no logo shows its initials, as on its heading.
     await expect(picker).toHaveText('ESExample Savings Bank');
     await expect(picker.getByTestId('bank-logo')).toHaveCSS('border-radius', corners);
     await expect(
@@ -1722,7 +1687,6 @@ test.describe('mocked Enable Banking bank connection', () => {
     await choices.getByRole('option', {name: 'ING', exact: true}).click();
     await expect(example.getByTestId(`account-row-${unknown.id}`)).toBeVisible();
     expect(updates).toEqual([{bankName: 'Example Savings Bank'}, {bankName: 'ING'}]);
-    // Accounts that end on different days: the one due asks for a newer file, and its row keeps its date.
     await expect(staleLine).toContainText('40 days ago');
     await expect(staleLine.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
     await expect(
@@ -1745,7 +1709,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       status: 'EXPIRED' as const,
       bankAccounts: [{...CHECKING, id: '00000000-0000-4000-8000-000000000198'}],
     };
-    // Every account of this one is hidden: the bank still shows, to be reconnected.
     const allHidden = {
       ...MOCK_CONNECTION,
       id: '00000000-0000-4000-8000-000000000099',
@@ -1760,7 +1723,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       'Reconnect your banks to sync them again.',
     );
     const count = page.getByTestId('accounts-attention-count');
-    // Phones keep only the number beside the title.
     await expect(count).toHaveAccessibleName('3 banks need attention');
     await expect(count).toHaveText('3 banks need attention');
     expect((await boxOf(count)).width).toBeLessThan(80);
@@ -1787,7 +1749,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
-      // The bank names both accounts for their holder, as many do.
       const bank = {
         ...MOCK_CONNECTION,
         bankAccounts: MOCK_CONNECTION.bankAccounts.map((account) => ({
@@ -1838,7 +1799,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       const candidates = [
         candidate(card.id, checking.id, 'iban', 212, '2025-01-03', '2025-10-31'),
         candidate(wallet.id, savings.id, 'bank', 1, '2025-06-01', '2025-06-01'),
-        // One imported account may be either of two: one choice between them.
         candidate(pot.id, savings.id, 'bank', 38, '2025-01-02', '2025-10-31'),
         candidate(pot.id, checking.id, 'bank', 38, '2025-01-02', '2025-10-31'),
       ];
@@ -1864,7 +1824,6 @@ test.describe('mocked Enable Banking bank connection', () => {
         'Joining turns the two into one account. Your imported transactions stay, and new ones come from Mock ASPSP. ' +
           "For days that are in both, Wisp keeps Mock ASPSP's transactions, with your categories, notes and tags.",
       );
-      // The question confirms the connection, so no toast covers it.
       expect(await countAfterToasts(page, page.getByText('Bank connection added'))).toBe(0);
       const entries = dialog.getByTestId('join-pairs').locator(':scope > li');
       await expect(entries).toHaveCount(3);
@@ -1893,7 +1852,6 @@ test.describe('mocked Enable Banking bank connection', () => {
       await expect(dialog).toBeHidden();
       expect(answers).toEqual([]);
 
-      // Another bank approved later, with nothing to join, is confirmed by the toast.
       approvedLater = true;
       await page.goto('/accounts?result=connected');
       await expect(page.getByText('Bank connection added')).toBeVisible();
@@ -1902,7 +1860,6 @@ test.describe('mocked Enable Banking bank connection', () => {
 
       const review = page.getByTestId('join-review-line');
       await expect(review).toHaveText('You may already import 3 of these accountsReview');
-      // While a join is open, the imported account's date is no warning.
       await expect(
         accountRow(page, card.id).getByTestId('row-freshness').filter({visible: true}),
       ).toHaveAttribute('data-tone', 'quiet');
@@ -2071,7 +2028,6 @@ test.describe('mocked Enable Banking bank connection', () => {
           boxOf(placeholder.locator('li').first()),
           boxOf(page.locator('[data-page-scroller]')),
         ]);
-        // The bank's rows run past the content to the card's edges, by the page's inset on each side.
         const inset = first.x - shown.x;
         expect({x: second.x, width: second.width}).toEqual({
           x: shown.x,
@@ -2195,7 +2151,6 @@ test.describe('account loading errors', () => {
 
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
-    // Focus makes Wisp check its connection now instead of on its next timer.
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
     await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
@@ -2206,7 +2161,7 @@ test.describe('account loading errors', () => {
 test.describe('accounts without any', () => {
   test('shows the ways to add data without accounts', async ({page, freshAccount: _account}) => {
     await page.goto('/accounts');
-    await expect(page.getByTestId('app-sidebar')).toBeVisible();
+    await expect(page.getByTestId('app-nav')).toBeVisible();
 
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
     await expect(page.getByRole('button', {name: 'Connect a bank'}).first()).toBeVisible();
@@ -2231,7 +2186,6 @@ test.describe('an account without bank sync', () => {
     const bankRequests = trackBankRequests(page);
     await page.setViewportSize({width: 320, height: 700});
     await mockAccountsApi(page, () => ({connections: [], imports: []}));
-    // The import list is held, so Add data opens before the app knows file import is on.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(`${API_URL}/bank-imports`, async (route) => {
@@ -2249,7 +2203,6 @@ test.describe('an account without bank sync', () => {
       await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
 
-      // Add data goes straight to the import, with no way to a bank.
       await page.getByRole('button', {name: 'Add data'}).first().click();
       await expect(
         page
@@ -2265,7 +2218,6 @@ test.describe('an account without bank sync', () => {
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
 
-    // The bank's answer to a connection started before bank sync was taken away opens nothing.
     await page.goto('/accounts?result=error');
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
@@ -2278,7 +2230,6 @@ test.describe('an account without bank sync', () => {
   }) => {
     const bankRequests = trackBankRequests(page);
     await page.setViewportSize({width: 320, height: 700});
-    // Taking bank sync away ends the bank's access, which the API stores as expired.
     const leftover: BankConnection = {
       ...MOCK_CONNECTION,
       status: 'EXPIRED',
@@ -2317,8 +2268,6 @@ test.describe('an account without bank sync', () => {
   });
 });
 
-/** Requests only an account with bank sync makes: the bank list, connecting and refreshing. */
-/** The pairs list sits as far from the dialog's left edge as from its right, scrollbar or not. */
 async function expectListCentred(dialog: Locator) {
   const outer = await dialog.boundingBox();
   const list = await dialog.getByTestId('join-pairs').boundingBox();

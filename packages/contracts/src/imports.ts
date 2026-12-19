@@ -73,6 +73,8 @@ export const BANK_IMPORT_ERROR_CODES = [
 	'layout_proposal_expired',
 	/** The owner has 50 saved layouts: remove one first. */
 	'layout_limit_reached',
+	/** The drop would give the owner more than `BANK_IMPORT_MAX_IMPORTED_ACCOUNTS` imported accounts. */
+	'account_limit_reached',
 ] as const;
 export type BankImportErrorCode = (typeof BANK_IMPORT_ERROR_CODES)[number];
 
@@ -360,15 +362,13 @@ export type BankImportNeverSentRow = {
 	row: BankImportFileRow;
 };
 
-/**
- * What one drop may hold, so the web refuses a choice before uploading it, and the archive limit its copy names. The
- * API keeps its own copy in its parse limits, which its parse child loads alone; a unit test there compares the two.
- */
+/** What one drop may hold. */
 export const BANK_IMPORT_DROP_LIMITS = {
 	MAX_FILE_BYTES: 10 * 1024 * 1024,
 	MAX_FILES_PER_DROP: 20,
 	MAX_DROP_BYTES: 25 * 1024 * 1024,
 	MAX_ARCHIVE_ENTRIES: 500,
+	MAX_ROWS_PER_DROP: 20_000,
 };
 
 /** At most this many rows per `AddBankImportNeverSentRowsRequest`. */
@@ -473,6 +473,9 @@ export type BankImportLayoutPreview = {
 	/** The IBANs the rows name; empty when the file names no account. */
 	accounts: string[];
 };
+
+/** Imported accounts an owner may hold; a drop that would make more is `account_limit_reached`. */
+export const BANK_IMPORT_MAX_IMPORTED_ACCOUNTS = 100;
 
 /** Layout proposals (model calls) an owner may start in 24 hours, whatever their outcome; more are `mapper_limit_reached`. */
 export const BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY = 5;

@@ -42,7 +42,6 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   let connectionReads = 0;
   const reads = {pace: 0, review: 0};
   const before = homeHistory();
-  // The sync brings in €400 more of November's spending.
   const after = homeHistory({
     spending: (month) =>
       month === '2026-11'
@@ -79,8 +78,6 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   ).toBeVisible();
   expect(reads).toEqual({pace: 1, review: 1});
 
-  // Let timers continue while responses and derived-data invalidation finish. A request count
-  // alone does not mean the query has settled and re-armed its polling timer.
   test.setTimeout(40_000);
   await page.clock.resume();
   current = {...current, syncStatus: 'RUNNING'};
@@ -95,8 +92,6 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   await expect(page).toHaveURL('/');
 });
 
-// The backend has no public sync fixture endpoint. Load the real hook with only HTTP replaced;
-// real TanStack Query caches/observers exercise inactive roots without changing the shared stack.
 function syncHarness() {
   let response: BankConnection[] = [];
   let failure = false;

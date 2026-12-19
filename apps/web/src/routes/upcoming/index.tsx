@@ -17,9 +17,9 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 
-export const Route = createFileRoute('/recurring/')({
-  head: pageHead('Recurring'),
-  component: Recurring,
+export const Route = createFileRoute('/upcoming/')({
+  head: pageHead('Upcoming'),
+  component: Upcoming,
   validateSearch: zodValidator(recurringSearchSchema),
   search: {middlewares: [stripSearchParams(['view'] as never)]},
   beforeLoad: ({context, location}) => {
@@ -27,14 +27,11 @@ export const Route = createFileRoute('/recurring/')({
   },
 });
 
-function Recurring() {
+function Upcoming() {
   const search = Route.useSearch();
-  const navigate = useNavigate({from: '/recurring/'});
+  const navigate = useNavigate({from: '/upcoming/'});
   const asOf = useLocalDate();
-  // The page waits while the owner still has to choose a currency or its amounts are converted.
   const ready = moneyFiguresReady(useReportingCurrency());
-  // Replace rather than push, so Back leaves the page instead of stepping through series;
-  // the list keeps its scroll position while a series opens beside it.
   const change = useCallback(
     (next: Partial<RecurringSearch>) =>
       void navigate({replace: true, resetScroll: false, search: (prev) => ({...prev, ...next})}),

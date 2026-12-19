@@ -25,22 +25,13 @@ import {Scrub} from './chart-scrub';
 import {Bone} from './loading';
 import {X_TICK, Y_GAP, Y_PLACEHOLDER, Y_TICK, useLabelWidth} from './use-label-width';
 
-/** The plot's insets, which the loading placeholder keeps too. */
 const TOP = 10;
 const RIGHT = 12;
 const X_HEIGHT = 30;
-/** From each end of the plot to the first and last point: room for the end dot, and to hover the end points. */
 const X_PAD = 6;
-/** Up to this many day points each may carry a date label; more are labelled by month. */
 const DAYS_LABELLED = 45;
-/** Up to this many month points each may carry a month label; more are labelled by year. */
 const MONTHS_LABELLED = 24;
-/** With a mouse, a point shows a pointer, since a click opens its month. */
 const POINTER = '[@media(hover:hover)_and_(pointer:fine)]:cursor-pointer';
-/**
- * The line's box. Beside the details it fills their height (12rem to 40rem), so neither column leaves a gap below
- * it; stacked, it keeps a fixed height.
- */
 const BALANCE_BOX =
   'relative flex min-h-72 flex-1 flex-col sm:min-h-80 @[60rem]:max-h-160 @[60rem]:min-h-48';
 
@@ -74,24 +65,15 @@ export function BalanceChart({
   unit: 'month' | 'day';
   currency: string | null;
   onPick: (month: string, point: BalancePoint) => void;
-  /**
-   * The last day the line's data covers, and that day as the caller names it. Past it the line only carries the last
-   * known balance forward, so it is drawn faint and its points say so.
-   */
   knownThrough?: {day: string; label: string};
-  /** Hands the point under the pointer or finger to the caller to show (a headline), null once it leaves. */
   onScrub: (index: number | null) => void;
-  /** The point a tap pinned, which the caller shows with its action. */
   pinned: number | null;
   onPin: (index: number | null) => void;
-  /** What the line is the balance of, as its description names it. */
   subject?: string;
-  /** Overrides the box's height. */
   className?: string;
 }) {
   const plotRef = useRef<HTMLDivElement>(null);
   const pointer = useRef('mouse');
-  // A running period's balance can still move, so the stretch into it is drawn dashed.
   const lastKnown = points.map((point) => point.balance !== null).lastIndexOf(true);
   const running =
     lastKnown > 0 && !points[lastKnown].complete && points[lastKnown - 1].balance !== null
@@ -99,7 +81,6 @@ export function BalanceChart({
       : -1;
   const unknownFrom = knownThrough ? points.findIndex((point) => point.end > knownThrough.day) : -1;
   const isUnknown = (index: number) => unknownFrom >= 0 && index >= unknownFrom;
-  // Where the line stops being settled, in points from the first: at the last covered day, else the running period.
   const split =
     unknownFrom >= 0 ? coveredPosition(points, unknownFrom, knownThrough!.day) : running - 1;
   let after: 'unknown' | 'running' | null = null;
@@ -114,7 +95,6 @@ export function BalanceChart({
   const known = points.flatMap((point) => (point.balance === null ? [] : [point.balance]));
   const ticks = fittedTicks(Math.min(...known), Math.max(...known));
   const compact = axisFormatter(currency);
-  // A ruler fitted close around a high balance steps less than compact amounts show (€12K twice): then in full.
   const short = ticks.map((value) => compact.format(value));
   const axis =
     new Set(short).size === short.length
@@ -125,7 +105,6 @@ export function BalanceChart({
   const n = data.length;
   const plotWidth = useWidth(plotRef) - yWidth - RIGHT - 2 * X_PAD;
   const xOf = (position: number) => yWidth + X_PAD + (position * plotWidth) / Math.max(1, n - 1);
-  // One curve through every point, cut where it stops being settled: solid before, dashed after.
   const splitX = after ? xOf(split) : 0;
   const clips = {
     '--settled-clip': `url(#${clipId}-settled)`,
@@ -146,7 +125,6 @@ export function BalanceChart({
   const xAnchors = new Map(xPlaced.map(({index, anchor}) => [index, anchor]));
   const first = known[0];
   const last = known[known.length - 1];
-  // A balance with no known neighbour has no stretch of line, so it is drawn as a dot.
   const isolated = (index: number) =>
     points[index]?.balance != null &&
     points[index - 1]?.balance == null &&
@@ -171,7 +149,6 @@ export function BalanceChart({
       style={clips}
       onPointerDownCapture={(event) => {
         pointer.current = event.pointerType;
-        // A tap elsewhere on the chart shows that point instead; a hold or a drag inspects without one.
         onPin(null);
       }}
       onKeyDownCapture={(event) => {
@@ -206,20 +183,17 @@ export function BalanceChart({
         <ComposedChart
           data={data}
           margin={{left: 0, right: RIGHT, top: TOP, bottom: 0}}
-          // Recharts sets its own cursor; the container's applies instead.
+          // Recharts: sets its own cursor on the chart surface.
           style={{cursor: 'inherit'}}
           onClick={(_state, event) => {
-            // From where the click landed, not the tooltip: a tap or click without a hover first has no active point.
             const plot = plotRef.current?.getBoundingClientRect();
             const {clientX} = event as unknown as MouseEvent;
             if (!plot || typeof clientX !== 'number') return;
-            // Over the axis labels or the right margin, outside the plot, a click opens nothing.
             const x = clientX - plot.left - yWidth;
             const width = plot.width - yWidth - RIGHT;
             if (x < 0 || x > width) return;
             const index = nearestIndex(x, width, n);
             if (!data[index]) return;
-            // A finger can't hover, so a tap shows the point's readout, and its action opens the month.
             if (pointer.current === 'mouse') onPick(data[index].point.month, data[index].point);
             else onPin(index);
           }}
@@ -231,7 +205,7 @@ export function BalanceChart({
             domain={n > 1 ? [0, n - 1] : [-1, 1]}
             padding={{left: X_PAD, right: X_PAD}}
             ticks={xPlaced.map(({index}) => index)}
-            // Only the ticks chosen above, all of them: Recharts' own thinning drops them unevenly.
+            // Recharts: thins ticks unevenly unless `interval` is 0.
             interval={0}
             tickLine={false}
             axisLine={false}
@@ -301,7 +275,6 @@ export function BalanceChart({
             ))}
           <ChartTooltip
             cursor={<PointBand count={n} />}
-            // A point without a balance is handed over too.
             filterNull={false}
             content={({active, payload}) => {
               const row = payload?.[0]?.payload as (typeof data)[number] | undefined;
@@ -323,7 +296,6 @@ export function BalanceChart({
           }}
         />
       )}
-      {/* The exact values the line draws, for a screen reader. A div clips it: a table won't shrink. */}
       <div className='sr-only'>
         <table>
           <caption>{label}</caption>
@@ -357,10 +329,6 @@ export function BalanceChart({
   );
 }
 
-/**
- * Where `day` falls on the line, in points from the first: between the point before `index` and the one at it, as far
- * as its days into that stretch.
- */
 function coveredPosition(points: BalancePoint[], index: number, day: string) {
   if (index === 0) return 0;
   const from = parseCalendarDate(points[index - 1].end);
@@ -369,10 +337,6 @@ function coveredPosition(points: BalancePoint[], index: number, day: string) {
   return index - 1 + Math.min(1, Math.max(0, days > 0 ? into / days : 0));
 }
 
-/**
- * The points that may carry an x label, with their labels. Over more than about six weeks of days, the 1st of each
- * month; over more than two years of months, each January as its year; otherwise every point.
- */
 function xCandidates(unit: 'month' | 'day', points: BalancePoint[]) {
   const all = points.map((point, index) => ({point, index}));
   if (unit === 'day') {
@@ -401,10 +365,6 @@ const exact = (cents: number | null, currency: string | null) =>
 const signedExact = (cents: number, currency: string | null) =>
   `${signOf(cents)}${formatMoney(Math.abs(cents) / 100, currency)}`;
 
-/**
- * The point nearest to `x` px into a plot `width` px wide holding `count` points, which sit {@link X_PAD} in from
- * either end; each point owns the stretch closer to it than to its neighbours, out to the plot's edges.
- */
 function nearestIndex(x: number, width: number, count: number) {
   if (count <= 1) return 0;
   const step = (width - 2 * X_PAD) / (count - 1);

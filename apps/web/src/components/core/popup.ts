@@ -1,6 +1,5 @@
 import {cn} from '@/utils/cn';
 
-/** Base UI places popups in pixels, so these stand beside the CSS values. */
 export const POPUP_GAP = 10;
 export const TOOLTIP_GAP = 8;
 export const SCREEN_EDGE_GAP = 14;

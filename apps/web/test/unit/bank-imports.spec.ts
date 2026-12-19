@@ -1,4 +1,3 @@
-// Whether file import is on, from the import list's answer: no page, so this uses Playwright's own `test`.
 import {expect, test} from '@playwright/test';
 import type {FetchQueryOptions} from '@tanstack/react-query';
 
@@ -32,7 +31,7 @@ test('a 404 from the import list turns import off after one request; an unreacha
     },
   });
   const {bankImportsQueryOptions} = load(IMPORTS) as {bankImportsQueryOptions: FetchQueryOptions};
-  // A server render of a failed query without data reports it as about to fetch again; read the stored answer instead.
+  // TanStack Query: a server render of a failed query without data reports it as about to fetch again.
   client.setQueryDefaults(bankImportsQueryOptions.queryKey, {retryOnMount: false});
   const ask = () =>
     client.fetchQuery({...bankImportsQueryOptions, retryDelay: 0}).catch(() => undefined);

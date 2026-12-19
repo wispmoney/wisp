@@ -12,7 +12,6 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F1F1F3" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111113" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- The Latin face every figure uses, fetched with the page so text never swaps fonts once shown. -->
     <link
       rel="preload"
       href="./node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
@@ -25,7 +24,7 @@
       name="description"
       content="A read-only view of your bank accounts: balances, transactions and where your money goes."
     />
-    <!-- Link previews; crawlers need an absolute image address, so it names the app's own origin. -->
+    <!-- Open Graph: `og:image` takes an absolute URL. -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Wisp" />
     <meta
@@ -37,8 +36,8 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Wisp" />
     <meta name="twitter:card" content="summary_large_image" />
-    <!-- Deferred and module scripts run in document order once the page is parsed, so this check runs before the
-         app's entry, which the build adds after it, without holding up the page. -->
+    <!-- https://html.spec.whatwg.org/multipage/scripting.html#attr-script-defer: deferred and module scripts run in
+         document order once the page is parsed. -->
     <script defer src="%BASE_URL%browser-check.js"></script>
   </head>
   <body>

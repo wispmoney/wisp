@@ -9,7 +9,6 @@ import {parseFile} from './parse-file';
 import {ParseRefusal} from './parse-result';
 
 const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
-// Read as Latin-1 so that every byte, including the Windows-1252 export's, survives a round trip.
 const fixture = (name: string) => readFileSync(join(FIXTURES, name)).toString('latin1');
 const file = (text: string) => Buffer.from(text, 'latin1');
 const summary = (text: string) =>
@@ -38,7 +37,6 @@ function ownedRefusal(text: string, layouts: CsvLayout[]): {code: string; layout
 	}
 }
 
-// A valid IBAN at a bank outside ASN Bank's family, whose exports share its shape.
 const OTHER_BANK_IBAN = 'NL91ABNA0417164300';
 
 describe('bank CSV layouts', () => {
@@ -268,13 +266,11 @@ describe('bank CSV layouts', () => {
 		lines[2] = lines[2].replace('00012345678', '00087654321');
 
 		expect(refusal(lines.join('\n'))).toEqual({code: 'several_accounts', layout: null});
-		// A row that leaves the column empty names no other account.
 		lines[2] = lines[2].replace('00087654321', '');
 		expect(summary(lines.join('\n'))).toHaveLength(1);
 	});
 
 	it('leaves a file without a header whose one-account column differs from row to row to the other readers', () => {
-		// The shape of easybank-at-creditcard, with a reference per row where that layout names the card account.
 		const text = fixture('easybank-at-creditcard-synthetic.csv');
 		let row = 0;
 		const references = text.replace(/^99900012345;/gm, () => `REF${++row};`);
@@ -398,7 +394,6 @@ const WORKBOOK: CsvLayout = {
 const WORKBOOK_ROWS: Array<Array<string | number | null>> = [
 	['Example statement'],
 	['Date', 'Details', 'Amount'],
-	// A day serial and a date written as text, a number and an amount written as text.
 	[46083, 'Example Shop', -12.5],
 	['04/03/2026', 'Example Employer', '2500.00'],
 ];
@@ -455,7 +450,7 @@ describe("an owner's saved layouts", () => {
 				['2026-03-04', '2500.00', null],
 			],
 		};
-		// The 1904 date system counts from 1,462 days later, so the same day has a serial 1,462 lower.
+		// Excel: the 1904 date system counts from 1,462 days later, so the same day has a serial 1,462 lower.
 		const rows1904 = WORKBOOK_ROWS.map((cells) => cells.map((cell) => (cell === 46083 ? 46083 - 1462 : cell)));
 
 		expect(ROWS_OF(HEADERLESS, fixture('headerless-synthetic.csv'))?.[0].rows).toHaveLength(4);
@@ -464,7 +459,7 @@ describe("an owner's saved layouts", () => {
 	});
 
 	it('skip the rows a status column marks as not booked yet, and count them', () => {
-		// Barclaycard's workbook: a payment not booked yet says vorgemerkt and has no second date.
+		// Barclaycard: in its workbook, a payment not booked yet says vorgemerkt and has no second date.
 		const workbook = readFileSync(join(FIXTURES, 'barclaycard-pending-synthetic.xlsx'));
 		const layout: CsvLayout = {
 			id: 'learned-card',
@@ -534,7 +529,6 @@ describe("an owner's saved layouts", () => {
 		const text = fixture('comdirect-pending-synthetic.csv');
 
 		expect(ROWS_OF(layout, text)?.[0].rows.map(([, amount]) => amount)).toEqual(['-62.10', '2100.00']);
-		// The same row read as booked is refused, and a pending row of another width is too.
 		const booked = {...layout};
 		delete booked.pendingColumn;
 		expect(ownedRefusal(text, [booked])).toEqual({code: 'layout_not_recognized', layout: 'learned-pending'});
@@ -542,7 +536,6 @@ describe("an owner's saved layouts", () => {
 			code: 'layout_not_recognized',
 			layout: 'learned-pending',
 		});
-		// Its header ends in an empty column, so a row one cell longer is a row shifted by a cell, never read.
 		expect(
 			ownedRefusal(text.replace('Example bill";"-62,10";', 'Example bill";"1,00";"-62,10";'), [layout]),
 		).toEqual({
@@ -835,7 +828,7 @@ describe("an owner's saved layouts", () => {
 	});
 
 	it('read an empty value date as none, and refuse an empty booking date', () => {
-		// N26 leaves the value date of a card payment empty.
+		// N26: leaves the value date of a card payment empty.
 		const layout: CsvLayout = {
 			id: 'learned-value-dates',
 			bank: 'Example Bank',
@@ -937,7 +930,6 @@ describe("an owner's saved layouts", () => {
 		const text = fixture(FIXTURE_FILES.get(layout)!);
 		expect(text).toContain(from);
 
-		// A header that matches makes the file a near miss of the layout; without one, nothing claims it.
 		expect(refusal(text.replace(from, to), [layout])).toEqual(
 			'header' in layout.recognize
 				? {code: 'layout_not_recognized', layout: layout.id}
@@ -975,7 +967,6 @@ describe("an owner's saved layouts", () => {
 			['2026-03-02', '-5.00', '85.00'],
 			['2026-03-03', '2.00', '87.00'],
 		]);
-		// Balances that follow the entries as unsigned amounts on their column's side do not agree.
 		expect(refusal(file(['90,00', '95,00', '93,00']), [layout])).toEqual({
 			code: 'layout_not_recognized',
 			layout: 'learned-reversals',
@@ -1015,7 +1006,6 @@ describe("an owner's saved layouts", () => {
 				'2.00',
 				'5.00',
 			]);
-			// The whole column decides, so a negative entry before the first positive one is money in too.
 			expect(amounts(file(['01.03.2026;-2,00;', '02.03.2026;10,00;']))).toEqual(['2.00', '-10.00']);
 		});
 
@@ -1041,7 +1031,6 @@ describe("an owner's saved layouts", () => {
 
 			expect(amounts(allNegative(['90,00', '95,00', '92,50']), true)).toEqual(['-10.00', '5.00', '-2.50']);
 			expect(amounts(reversal(['90,00', '92,00', '97,00']), true)).toEqual(['-10.00', '2.00', '5.00']);
-			// Balances that follow the other reading of each file.
 			const nearMiss = {code: 'layout_not_recognized', layout: 'learned-sides'};
 			expect(refusal(allNegative(['110,00', '115,00', '117,50']), [layout(true)])).toEqual(nearMiss);
 			expect(refusal(reversal(['90,00', '88,00', '93,00']), [layout(true)])).toEqual(nearMiss);
@@ -1084,7 +1073,6 @@ describe("an owner's saved layouts", () => {
 		const rows = fixture('headerless-synthetic.csv');
 		expect(ROWS_OF(layout, `${rows}Example total;-12.50\n`)?.[0].rows).toHaveLength(4);
 
-		// A layout learned from a file whose last line was cut, read on a whole one.
 		expect(refusal(rows, [layout])).toEqual({code: 'layout_not_mappable', layout: null});
 		expect(parseFile(file(rows), [layout, HEADERLESS]).layouts).toEqual(['learned-headerless']);
 	});
@@ -1095,7 +1083,6 @@ describe("an owner's saved layouts", () => {
 		expect(ROWS_OF(layout, `Example statement\nExample Bank;Example Person\n${rows}`)?.[0].rows).toHaveLength(4);
 
 		expect(refusal(rows, [layout])).toEqual({code: 'layout_not_mappable', layout: null});
-		// Another saved layout that reads the whole file still does; one whose rows do not read is no reason to skip any.
 		expect(parseFile(file(rows), [layout, HEADERLESS]).layouts).toEqual(['learned-headerless']);
 		const header: CsvLayout = {
 			...HEADERLESS,
