@@ -1,14 +1,5 @@
 {
-  "test/auth.setup.ts": [
-    "playwright/expect-expect",
-    "playwright/no-conditional-in-test"
-  ],
-  "test/e2e/accessibility/every-page.spec.ts": [
-    "playwright/no-conditional-in-test",
-    "playwright/no-networkidle",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
+  "test/auth.setup.ts": ["playwright/expect-expect", "playwright/no-conditional-in-test"],
   "test/e2e/accounts/accounts.spec.ts": [
     "max-lines",
     "playwright/no-conditional-in-test",
@@ -16,18 +7,13 @@
     "wisp-playwright/toast-helper",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/accounts/imports.spec.ts": [
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
+  "test/e2e/accounts/imports.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
   "test/e2e/accounts/layout.spec.ts": [
     "playwright/no-conditional-expect",
     "playwright/no-conditional-in-test",
     "wisp-playwright/test-id"
   ],
-  "test/e2e/banking/own-transfers.spec.ts": [
-    "wisp-playwright/test-id"
-  ],
+  "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/merchants/merchants.spec.ts": [
     "max-lines",
     "playwright/no-conditional-expect",
@@ -35,30 +21,11 @@
     "wisp-playwright/test-id",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/operator/stats.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/utils/api-mocks.ts": [
-    "wisp-playwright/toast-helper"
-  ],
-  "test/utils/bank-connections.ts": [
-    "wisp-playwright/test-id"
-  ],
-  "test/utils/bank-picker.ts": [
-    "wisp-playwright/test-id"
-  ],
-  "test/utils/file-import.ts": [
-    "wisp-playwright/test-id"
-  ],
-  "test/utils/layout.ts": [
-    "wisp-playwright/test-id"
-  ],
-  "test/utils/settings.ts": [
-    "wisp-playwright/test-id"
-  ],
-  "test/utils/transaction-category.ts": [
-    "wisp-playwright/test-id"
-  ]
+  "test/utils/api-mocks.ts": ["wisp-playwright/toast-helper"],
+  "test/utils/bank-connections.ts": ["wisp-playwright/test-id"],
+  "test/utils/bank-picker.ts": ["wisp-playwright/test-id"],
+  "test/utils/file-import.ts": ["wisp-playwright/test-id"],
+  "test/utils/layout.ts": ["wisp-playwright/test-id"],
+  "test/utils/settings.ts": ["wisp-playwright/test-id"],
+  "test/utils/transaction-category.ts": ["wisp-playwright/test-id"]
 }
