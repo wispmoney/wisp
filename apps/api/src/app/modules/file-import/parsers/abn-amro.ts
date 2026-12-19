@@ -1,8 +1,9 @@
 import {ibanRemainder, isValidIban, normalizeIban} from '../../banking/own-transfer/iban';
 import {DescriptionFields, splitOnKeys} from './description-fields';
+import {ParseRefusal} from './parse-result';
 
 /** ABN AMRO: writes this BIC as the header of each MT940 statement. */
-export const ABN_AMRO_BIC = 'ABNANL2A';
+const ABN_AMRO_BIC = 'ABNANL2A';
 const ABN_AMRO_BANK_CODE = 'ABNA';
 const MT940_LINE_WIDTH = 65;
 
@@ -62,7 +63,37 @@ export function isAbnAmroBic(bic: string | null): boolean {
 	return bic?.startsWith(ABN_AMRO_BANK_CODE) ?? false;
 }
 
-export function abnAmroMt940Description(lines: readonly string[]): string | null {
+export function isAbnAmroMt940(header: readonly string[]): boolean {
+	return header.includes(ABN_AMRO_BIC);
+}
+
+/** ABN AMRO: writes its bare account number in an MT940 statement's `:25:`. */
+export function abnAmroMt940Iban(account: string): string | null {
+	if (!/^\d+$/.test(account)) return null;
+	const iban = abnAmroIban(account);
+	if (!iban) throw new ParseRefusal('parse_failed');
+	return iban;
+}
+
+export type AbnAmroMt940Entry = {
+	bookingDate: string;
+	description: string | null;
+	fields: DescriptionFields | null;
+	detailsIban: null;
+};
+
+export function abnAmroMt940Entry(information: readonly string[][], statementDate: string): AbnAmroMt940Entry {
+	const description = mt940Description(information.flat());
+	return {
+		// ABN AMRO: books an MT940 entry on the statement's day; its entry date repeats the value date.
+		bookingDate: statementDate,
+		description,
+		fields: description ? abnAmroDescriptionFields(description) : null,
+		detailsIban: null,
+	};
+}
+
+function mt940Description(lines: readonly string[]): string | null {
 	return (
 		lines
 			.map((line, index) => (index < lines.length - 1 ? line.padEnd(MT940_LINE_WIDTH) : line))
