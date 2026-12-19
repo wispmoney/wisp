@@ -63,15 +63,18 @@ for (const width of [1440, 390]) {
         await expect(from).toBeFocused();
         const field = from.locator('xpath=ancestor::*[@data-field][1]');
         await expect(field).toHaveCSS('outline-style', 'solid');
-        await expect(field).toHaveCSS('outline-width', '2px');
         expect(
           await field.evaluate((element) => {
             const probe = document.createElement('span');
-            probe.style.color = 'var(--color-action)';
+            probe.style.outline = 'var(--focus-width) solid var(--color-action)';
             document.body.append(probe);
-            const action = getComputedStyle(probe).color;
+            const {outlineWidth, outlineColor} = getComputedStyle(probe);
             probe.remove();
-            return getComputedStyle(element).outlineColor === action;
+            const drawn = getComputedStyle(element);
+            return (
+              [drawn.outlineWidth, drawn.outlineColor].join() ===
+              [outlineWidth, outlineColor].join()
+            );
           }),
         ).toBe(true);
       });

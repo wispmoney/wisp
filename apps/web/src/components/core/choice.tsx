@@ -1,5 +1,5 @@
 import {Check, ChevronRight} from 'lucide-react';
-import type {ComponentProps, ReactNode} from 'react';
+import {type ComponentProps, type ReactNode, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
@@ -54,17 +54,26 @@ export function Choice({
   className,
   children,
   onClick,
+  onPointerDown,
+  onKeyDown,
   ...props
 }: ChoiceProps) {
+  const pointerType = useRef('');
   return (
     <button
       type='button'
       aria-pressed={checked}
       className={cn(CHOICE, className)}
+      onPointerDown={(event) => {
+        pointerType.current = event.pointerType;
+        onPointerDown?.(event);
+      }}
+      onKeyDown={(event) => {
+        pointerType.current = '';
+        onKeyDown?.(event);
+      }}
       onClick={(event) => {
-        selectionHaptic(
-          event.nativeEvent instanceof PointerEvent ? event.nativeEvent.pointerType : '',
-        );
+        selectionHaptic(pointerType.current);
         onClick?.(event);
       }}
       {...props}

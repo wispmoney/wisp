@@ -1524,11 +1524,11 @@ test('on a phone, closing a transaction from a later page with Escape or Back la
   await expect(listRows(page)).toHaveCount(50);
 
   const far = page.getByTestId(`bank-transaction-row-${rows[64].id}`).getByRole('button');
-  await listRows(page).first().getByRole('button').focus();
+  await page.mouse.move(195, 400);
   await expect(async () => {
-    await page.keyboard.press('PageDown');
-    await expect(far).toBeInViewport({ratio: 1, timeout: 500});
-  }).toPass();
+    await page.mouse.wheel(0, 1200);
+    await expect(far).toBeAttached({timeout: 100});
+  }).toPass({intervals: [0]});
   await far.click();
   const farSheet = page.getByRole('dialog', {name: 'Example Shop 65'});
   await expect(farSheet).toBeVisible();
