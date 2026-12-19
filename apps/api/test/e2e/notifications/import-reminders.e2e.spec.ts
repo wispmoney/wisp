@@ -123,8 +123,13 @@ describe('Import reminders', () => {
 		expect(await nextEmailDate()).toBe('2027-02-05');
 		expect(await runAt(new Date('2027-02-05T06:00:00Z'), email)).toHaveLength(0);
 		expect(await nextEmailDate()).toBe('2027-02-05');
+		const india = await ownerWithTwoAccounts('Asia/Kolkata');
+		await india.agent.put(`/import-reminders/${india.first}`).send({day: 5}).expect(200);
 		const [first] = await runAt(at('2027-02-05'), email);
 		expect(first).toBeDefined();
+		expect(
+			await EmailUtils.findEmailByRecipient(india.credentials.email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT),
+		).toBeDefined();
 		const message = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
 		expect(message?.HTML).toBe('');
 		expect(message?.Text).toContain('the newest statement for Bank account ••4300.');

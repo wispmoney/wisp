@@ -159,6 +159,8 @@ describe('AuthController - Signup', () => {
 			['an empty time zone', '', 'Europe/Amsterdam'],
 			['a time zone in other casing', 'europe/helsinki', 'Europe/Helsinki'],
 			['UTC', 'UTC', 'UTC'],
+			["India's time zone", 'Asia/Kolkata', 'Asia/Kolkata'],
+			["the old name of Nepal's time zone", 'Asia/Katmandu', 'Asia/Kathmandu'],
 		])('should store a supported time zone, or the default, for %s', async (_case, timeZone, expected) => {
 			const credentials = createAccountCredentials();
 			await signUp({...credentials, timeZone}).expect(202);
