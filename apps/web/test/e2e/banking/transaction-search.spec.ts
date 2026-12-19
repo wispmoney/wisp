@@ -1,47 +1,43 @@
-import {createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
-import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
+import type {BankTransactionsResponse} from '@wisp/contracts';
+
+import {shopRow} from '../../data/test-bank-data.data';
+import {expect, test, transactionList} from '../../fixtures';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
 
-test.use({storageState: {cookies: [], origins: []}});
+const searchParam = (page: {url: () => string}) => new URL(page.url()).searchParams;
 
-test('searches with a long description and restores it from the URL', async ({page}) => {
+test('searches with a long description and restores it from the URL', async ({
+  page,
+  freshAccount: _account,
+}) => {
   const description = '€'.repeat(1000);
-  const searches: Array<string | null> = [];
-  await mockJson(
-    page,
-    '**/accounts/me',
-    createAccount({
-      id: '00000000-0000-4000-8000-000000000200',
-      name: 'Alex Example',
-      email: 'user@example.com',
-    }),
-  );
-  await mockBankConnections(page, []);
-  await page.route('**/bank-transactions?**', (route) => {
-    if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
-    searches.push(new URL(route.request().url()).searchParams.get('filter[search]'));
-    return fulfillJson(route, {transactions: [], total: 0});
-  });
+  const searches = recordQueries(page, /\/bank-transactions$/);
+  const {search} = transactionList(page);
   await page.goto('/transactions?search=initial&pageIndex=2');
-  const search = page.getByRole('searchbox', {name: 'Search transactions'});
   await search.fill(description);
-  await expect.poll(() => searches[searches.length - 1]).toBe(description);
+  await expect.poll(() => searches.last()?.get('filter[search]')).toBe(description);
   await expect(page.getByText(`Nothing matches "${description.slice(0, 40)}…".`)).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  expect(new URL(page.url()).searchParams.get('search')).toBe(description);
-  expect(new URL(page.url()).searchParams.has('pageIndex')).toBe(false);
+  expect(searchParam(page).get('search')).toBe(description);
+  expect(searchParam(page).has('pageIndex')).toBe(false);
 
   await page.reload();
   await expect(search).toHaveValue(description);
   await search.fill(`${description}y`);
   await expect(search).toHaveValue(description);
-  await expect(
-    page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
-  ).toBeVisible();
+  await expect(transactionList(page).title).toBeVisible();
+  const unfiltered = page.waitForResponse(
+    (response) =>
+      /\/bank-transactions\?/.test(response.url()) &&
+      !new URL(response.url()).searchParams.has('filter[search]'),
+  );
   await page.getByRole('button', {name: 'Clear filters'}).first().click();
-  await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
-  expect(new URL(page.url()).searchParams.has('search')).toBe(false);
+  expect(((await (await unfiltered).json()) as BankTransactionsResponse).total).toBe(0);
+  await expect(
+    page.getByRole('main').getByRole('heading', {name: 'No transactions yet'}),
+  ).toBeVisible();
+  expect(searchParam(page).has('search')).toBe(false);
 
   await page.goto('/transactions?uncategorized=true&search=bakery');
   const clear = page.getByRole('button', {name: 'Clear search'});
@@ -49,29 +45,26 @@ test('searches with a long description and restores it from the URL', async ({pa
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   await expect(clear).toBeHidden();
-  await expect.poll(() => new URL(page.url()).searchParams.has('search')).toBe(false);
+  await expect.poll(() => searchParam(page).has('search')).toBe(false);
   await search.fill('bakery');
-  await expect.poll(() => new URL(page.url()).searchParams.get('search')).toBe('bakery');
+  await expect.poll(() => searchParam(page).get('search')).toBe('bakery');
   await search.press('Escape');
   await expect(search).toHaveValue('');
-  await expect.poll(() => new URL(page.url()).searchParams.has('search')).toBe(false);
+  await expect.poll(() => searchParam(page).has('search')).toBe(false);
 });
 
-test('a search within dates that matches nothing widens to all dates', async ({page}) => {
-  await mockJson(
-    page,
-    '**/accounts/me',
-    createAccount({
-      id: '00000000-0000-4000-8000-000000000202',
-      name: 'Alex Example',
-      email: 'user@example.com',
-    }),
-  );
-  await page.route('**/bank-transactions?**', (route) =>
-    ['fetch', 'xhr'].includes(route.request().resourceType())
-      ? fulfillJson(route, {transactions: [], total: 0})
-      : route.continue(),
-  );
+test('a search within dates that matches nothing widens to all dates', async ({page, bankData}) => {
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          shopRow(0, '2026-10-12', {description: 'Example Shop'}),
+          shopRow(1, '2026-09-03', {description: 'Example Bookshop'}),
+        ],
+      },
+    ],
+  });
+  const list = transactionList(page);
   const october = encodeURIComponent(JSON.stringify({from: '2026-10-01', to: '2026-10-31'}));
   await page.goto(`/transactions?search=bakery&date=${october}`);
 
@@ -80,17 +73,10 @@ test('a search within dates that matches nothing widens to all dates', async ({p
   await page.getByRole('button', {name: 'Search all dates'}).click();
 
   await expect(page).not.toHaveURL(/[?&]date=/);
-  expect(new URL(page.url()).searchParams.get('search')).toBe('bakery');
+  expect(searchParam(page).get('search')).toBe('bakery');
   await expect(page.getByText('Nothing matches "bakery".')).toBeVisible();
   await expect(page.getByRole('button', {name: 'Search all dates'})).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Clear filters'})).toBeVisible();
-  const [titleRow, card] = await Promise.all([
-    boxOf(page.getByTestId('transactions-toolbar')),
-    boxOf(
-      page
-        .locator('main .bg-sunk')
-        .filter({has: page.getByRole('heading', {name: 'No matching transactions'})}),
-    ),
-  ]);
+  const [titleRow, card] = await Promise.all([boxOf(list.header), boxOf(list.noMatches)]);
   expect(card.y - (titleRow.y + titleRow.height)).toBeCloseTo(16, 1);
 });

@@ -74,7 +74,6 @@ export function SpendingDonut({
       )}
       <div
         aria-hidden='true'
-        data-testid='donut-centre'
         className='pointer-events-none absolute inset-0 grid grid-cols-1 place-content-center px-[18%] text-center'
       >
         {shown ? (

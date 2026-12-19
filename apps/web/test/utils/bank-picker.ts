@@ -1,26 +1,14 @@
-import {type Page, expect} from '@playwright/test';
+import type {Page} from '@playwright/test';
 
-export const addDataButton = (page: Page) =>
-  page.getByRole('button', {name: 'Add data'}).filter({visible: true}).first();
-
-export async function openConnect(page: Page) {
-  await addDataButton(page).click();
-  const picker = page.getByTestId('add-data-sheet');
-  const option = picker.getByRole('button', {name: /^Connect a bank/});
-  const bankList = picker.getByRole('heading', {name: 'Connect a bank'});
-  await expect(option.or(bankList)).toBeVisible();
-  if (await option.isVisible()) await option.click();
-  await expect(bankList).toBeVisible();
-  return picker;
-}
+import {addDataSheet} from '../parts/add-data-sheet';
 
 export async function connectThroughPicker(page: Page, bank: {name: string; countryLabel: string}) {
-  const picker = await openConnect(page);
+  const picker = await addDataSheet(page).openConnect();
   await picker.getByTestId('bank-connection-country').click();
   await picker
     .getByRole('button', {name: new RegExp(`^${bank.countryLabel} \\d+ banks?$`)})
     .click();
   await picker.getByRole('button', {name: bank.name, exact: true}).click();
-  await expect(picker.getByRole('heading', {name: `Connect ${bank.name}`})).toBeVisible();
+  await picker.getByRole('heading', {name: `Connect ${bank.name}`}).waitFor();
   await picker.getByTestId('bank-connection-confirm').click();
 }

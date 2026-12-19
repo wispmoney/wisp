@@ -31,7 +31,6 @@ export function BankTransactionCashFlowFilter({filters}: {filters: BankTransacti
               key={eventType}
               value={CASH_FLOW_LABELS[eventType]}
               aria-describedby={`${selectionDescriptionId}-${eventType}`}
-              data-filter-selected={selection}
               onSelect={() => void handleSelect(eventType)}
               checked={isSelected}
               className={cn(isInternalMovementKind(eventType) && 'pl-8')}

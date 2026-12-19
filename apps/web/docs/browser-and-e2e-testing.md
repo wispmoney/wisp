@@ -1,10 +1,10 @@
 # Browser and E2E testing
 
-Recipes and traps for the Playwright suite under `test/`. Environment setup is in `docs/env-boundaries.md`; the shared helpers and the rules for reusing fixtures are in `docs/e2e-helpers.md`.
+Recipes and traps for the web tests. Rendering tests are Playwright specs in `test/e2e`; pure-module specs in `test/unit` run in Vitest (`npm run test:unit`), with no browser or stack. Environment setup: `docs/env-boundaries.md`. Shared helpers and fixture reuse: `docs/e2e-helpers.md`.
 
 ## Which specs need the stack
 
-There are two kinds of spec:
+Playwright specs come in two kinds:
 
 - **Seeded specs** log in as seeded users through the `setup` project (`test/auth.setup.ts`) or create accounts through the real API (`freshAccount`). They need the E2E stack.
 - **Fully mocked specs** answer every API call with `page.route` and declare `test.use({storageState: {cookies: [], origins: []}})`. List them with `git grep -l "storageState: {cookies: \[\], origins: \[\]}" test`. They run without Docker:
@@ -15,7 +15,7 @@ npm run test:e2e:specs -- <spec> --project=chromium --no-deps
 
 `test:e2e:specs` runs against the stack already up; it neither resets nor seeds it.
 
-Without `--no-deps` the `setup` project needs the seeded API. A seeded spec run with `--no-deps` fails at once with ENOENT on `playwright/.auth/*.json`.
+A seeded spec needs the `setup` project and the seeded API: with `--no-deps` it fails at once with ENOENT on `playwright/.auth/*.json`.
 
 A mocked spec is a UI integration test, not full-stack coverage: report it separately from seeded runs, and prove backend behaviour in the seeded suite or in `apps/api`.
 
@@ -32,11 +32,11 @@ A mocked spec is a UI integration test, not full-stack coverage: report it separ
 
 ## Flaky tests
 
-CI retries a failed test twice, so a test that fails and then passes leaves the run green. The `Web E2E tests` job lists every such test, with its first error, in its run summary and log. A flake is fixed at its cause, in the test or in the product, found from the first attempt's error; the trace (`on-first-retry`) records the retry, not the failure. Each attempt's merged report is its own artifact (`playwright-report-attempt-<n>`), so a rerun keeps the failed try's error and its page snapshot (`error-context`). Raising a timeout, adding retries or sleeps, skipping or loosening a tolerance without a measured reason is not a fix.
+CI retries a failed test twice, so a test that fails and then passes leaves the run green. The `Web E2E tests` job lists every such test, with its first error, in its run summary and log. A flake is fixed at its cause, in the test or in the product, found from the first attempt's error; the trace (`on-first-retry`) records the retry, not the failure. Raising a timeout, adding retries or sleeps, skipping or loosening a tolerance without a measured reason is not a fix.
 
-- The router changes the address first and keeps the previous page on screen while the next page's code loads. An early `page.goto` can abort the import in WebKit. Wisp suppresses chunk recovery for that departure. Wait for something only the new page renders before navigating away, as `HomePage.expectToBeOnPage` and `LoginPage.expectToBeOnPage` do.
-- To read a failed try's page snapshot: `gh run download <run> -n playwright-report-attempt-<n>`, then open the report. A shard's blob report (`playwright-blob-<shard>`) holds it too for one day, until that shard reruns.
-- CPU throttling rarely reproduces a race between a user action and React's next render. Send the action from a `MutationObserver` in the same task the element appears in, then once with `setTimeout(…, 0)`: a race goes red on the first only. `test/e2e/banking/file-import.spec.ts` ("lists the supported files") presses Escape this way.
+- The router changes the address first and keeps the previous page on screen while the next page's code loads. An early `page.goto` can abort the import in WebKit. Wisp suppresses chunk recovery for that departure. Wait for something only the new page renders before navigating away, as `home(page).arrived()` (`test/parts/home.ts`) does.
+- Each attempt's report is its own artifact, so a rerun keeps the failed try's error and page snapshot (`error-context`): `gh run download <run> -n playwright-report-attempt-<n>`, then open the report. A shard's blob report (`playwright-blob-<shard>`) holds it too for one day, until that shard reruns.
+- CPU throttling rarely reproduces a race between a user action and React's next render. Send the action from a `MutationObserver` in the same task the element appears in, then once with `setTimeout(…, 0)`: a race goes red on the first only. `test/e2e/file-import/refusals.spec.ts` ("lists the supported files") presses Escape this way.
 
 ## Contracts to assert exactly
 
@@ -46,7 +46,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 ## Fixtures and RED runs
 
-- Playwright doesn't typecheck: a fixture field the client type lacks (`satisfies <Type>`) fails only `tsc -b`. Add the type field first.
+- Neither runner typechecks: a fixture field the client type lacks (`satisfies <Type>`) fails only `tsc -b`. Add the type field first.
 - `test/` is compiled with `tsconfig.app.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
 - Prove RED in a separate worktree checked out at origin/main, with only the new or changed spec copied in; a spec that passes there is not testing the change. Order assertions so the one specific to the change fails first.
 - A RED run of a seeded spec leaves state behind (extra sessions, changed data). Reset the stack before the GREEN run.
@@ -65,6 +65,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Test reconnect session rejection on `/help`, which has no data queries: other pages' requests (Home's, behind Settings) redirect on their own 401 and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
 - In polling tests, a request count does not prove the response or derived queries have settled. Keep the installed clock running with `page.clock.resume()` while awaiting polls, and assert the refreshed UI too.
 - Offline specs need the service worker, which only a production build registers (see `docs/env-boundaries.md`).
+- Chromium too sends a worker-controlled page's requests past `page.route`: specs mocking after load block service workers.
 
 ## Dates
 
@@ -83,7 +84,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Phone screenshots are viewport shots: `fullPage` paints the tab bar mid-list.
 - Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
 - Theme: set it with `storeTheme` and assert the rendered theme with `expectTheme` (`test/utils/layout.ts`); ESLint rejects an emulated scheme or a hand-written `vite-ui-theme` write outside the theme's own specs.
-- A panel of the Transactions filter menu scrolls only inside its Radix scroll-area viewport (`[data-radix-scroll-area-viewport]`, `FilterPaneScroll` in `src/components/shared/filter-menu.tsx`); the options have no scroll box of their own. `openTransactionFilter` and `closeTransactionFilters` in `test/utils/transaction-filters.ts` work on either layout.
+- A panel of the Transactions filter menu scrolls only inside its Radix scroll-area viewport (`[data-radix-scroll-area-viewport]`, `FilterPaneScroll` in `src/components/shared/filter-menu.tsx`); the options have no scroll box of their own. `filterPanel` (`test/parts/filter-panel.ts`) works on either layout.
 
 ## Merchant logo rendering
 
@@ -105,7 +106,7 @@ Run `test/e2e/navigation/back-forward-cache.spec.ts` with `--project=chrome --pr
 
 Every iPhone browser is WebKit, so `playwright.config.ts` runs the specs a second time in the `webkit` project, except those its `testIgnore` lists. It uses the desktop default viewport, so a spec reaches iPhone layouts by setting a phone width itself. Run one spec with `--project=webkit`.
 
-- WebKit sends requests from a controlling service worker past `page.route`, so mocks stop applying once the worker takes over and requests leak to the real API. The project blocks service workers and ignores the saved-app specs that need one (`testIgnore` in `playwright.config.ts`); a new spec that needs the worker goes on that list.
+- The project blocks service workers, which WebKit lets send requests past `page.route` to the real API, and ignores the saved-app specs that need one (`testIgnore` in `playwright.config.ts`); a new spec that needs the worker goes on that list.
 - CDP touch gestures and hover-tooltip checks skip outside Chromium. Real iPhone touch, native drag-and-drop and the Android on-screen keyboard are not covered; check them by hand on a device.
 - With Playwright's clock installed (`mockSyntheticHome` does), WebKit can report a stale mid-transition position for hundreds of milliseconds after a CSS transition ends, so an element that stands still may not have arrived. Read positions after `animationsSettled`, which polls because awaiting `animation.finished` fails in WebKit when an animation is cancelled.
 - WebKit cannot fulfill a mocked 3xx; use `fulfillRedirect` (`test/utils/api-mocks.ts`). Only Chromium lets a test read the clipboard back.

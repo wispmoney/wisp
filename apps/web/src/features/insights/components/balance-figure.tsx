@@ -37,7 +37,7 @@ export function BalanceFigure({month, today}: {month: string; today: string}) {
       aria-busy={!balance || undefined}
       className='flex min-w-0 items-end gap-4'
     >
-      <div data-testid='balance-figure' className='min-w-0'>
+      <div className='min-w-0'>
         <p className='text-body-small text-muted-foreground'>
           {day && day < today ? `Balance on ${formatDay(day, DAY)}` : 'Balance'}
         </p>

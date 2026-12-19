@@ -1,8 +1,9 @@
 import type {Page} from '@playwright/test';
+import type {BankConnectionAspsp} from '@wisp/contracts';
 
-import {mockSyntheticHome} from '../../data/home-history.data';
+import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {mockJson} from '../../utils/api-mocks';
+import {mockApi} from '../../utils/api-mocks';
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -14,10 +15,15 @@ const needRows = (page: Page) =>
     .getByRole('main')
     .getByRole('region', {name: 'Needs you', exact: true})
     .getByRole('listitem');
+const tabBar = (page: Page) => page.getByRole('navigation', {name: 'Primary'}).last();
+
+test.beforeEach(async ({page, bankData}) => {
+  await bankData(homeBankData());
+  await page.clock.setFixedTime(HOME_NOW);
+});
 
 test.describe('Installing Wisp on an iPhone', () => {
   test.use({
-    storageState: {cookies: [], origins: []},
     timezoneId: 'Europe/Amsterdam',
     userAgent: IPHONE_SAFARI,
     viewport: {width: 390, height: 844},
@@ -26,7 +32,6 @@ test.describe('Installing Wisp on an iPhone', () => {
   test("Home offers it once, last under Needs you, with the browser's steps, Close hides it for good, and Appearance still offers it", async ({
     page,
   }) => {
-    await mockSyntheticHome(page);
     await page.goto('/');
 
     const rows = needRows(page);
@@ -59,15 +64,14 @@ test.describe('Installing Wisp on an iPhone', () => {
   test('Closing it in another tab of the browser hides it here too, also while this tab was on another page', async ({
     page,
   }) => {
-    await mockSyntheticHome(page);
     await page.goto('/');
     await expect(needRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
 
-    await mockJson(page, '**/bank-connections/aspsps', []);
-    await page.getByTestId('app-tab-bar').getByRole('link', {name: 'Accounts'}).click();
+    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', []);
+    await tabBar(page).getByRole('link', {name: 'Accounts'}).click();
     await expect(page).toHaveURL(/\/accounts$/);
     await page.evaluate(() => localStorage.setItem('wisp-install-card-dismissed', '1'));
-    await page.getByTestId('app-tab-bar').getByRole('link', {name: 'Home'}).click();
+    await tabBar(page).getByRole('link', {name: 'Home'}).click();
     await expect(needRows(page).first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem('wisp-install-card-dismissed'));
@@ -89,7 +93,6 @@ test.describe('Installing Wisp on an iPhone', () => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'standalone', {value: true});
     });
-    await mockSyntheticHome(page);
     await page.goto('/');
     await expect(needRows(page).first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
@@ -102,7 +105,6 @@ test.describe('Installing Wisp on an iPhone', () => {
 
 test.describe('Installing Wisp on Android', () => {
   test.use({
-    storageState: {cookies: [], origins: []},
     timezoneId: 'Europe/Amsterdam',
     userAgent: ANDROID_CHROME,
     viewport: {width: 390, height: 844},
@@ -124,7 +126,6 @@ test.describe('Installing Wisp on Android', () => {
         window.dispatchEvent(event);
       });
     });
-    await mockSyntheticHome(page);
     await page.goto('/');
 
     const card = needRows(page).nth(1);

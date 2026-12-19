@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test} from 'vitest';
 
 import {pickedRowsTotal} from '../../src/utils/picked-rows-total';
 

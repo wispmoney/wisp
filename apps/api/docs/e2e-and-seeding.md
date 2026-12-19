@@ -17,21 +17,21 @@
 
 ## Disposable stacks
 
-`npm run test:e2e*` runs Jest through `scripts/e2e-stack.mjs`, which starts `docker-compose.test.yml` as a project named after the checkout's path (printed as `E2E stack: ...`) on free host ports, passes those ports to Jest over the env files, and removes the stack when Jest exits, fails or is interrupted. Runs in different worktrees therefore do not interfere; two runs in the same checkout still share one project. It first stops on packages that differ from `package-lock.json` (run `npm ci` in `apps/api`).
+`npm run test:e2e*` runs Jest through `scripts/e2e-stack.mjs`, which starts `docker-compose.test.yml` as a project named after the checkout's path (printed as `E2E stack: ...`) on free host ports, passes those ports to Jest over the env files, and removes the stack when Jest exits, fails or is interrupted. Worktrees therefore run in parallel; two runs in one checkout share a project. It first stops on packages that differ from `package-lock.json` (run `npm ci` in `apps/api`).
 
 - Run single files through the stack: `npm run test:e2e -- --runTestsByPath <file>`. A bare `npx jest` on an E2E spec has no stack to reach.
-- `docker-compose.dev.yml` uses fixed container names. Web E2E (`apps/web/docker-compose.e2e.yml`, project `wisp-web`) uses fixed container names and host ports, so only one web E2E stack runs per host.
+- `docker-compose.dev.yml` uses fixed container names. Web E2E (`apps/web/docker-compose.e2e.yml`) takes its project and host ports from `WISP_E2E_*` variables (`apps/web/docs/env-boundaries.md`).
 - For any other parallel stack (a host-run API for browser tests), use a unique project name and host ports through a temporary override file kept outside the repo (`ports: !override`). Override `REDIS_URL` as well as `REDIS_PORT`: the app and BullMQ read only `REDIS_URL` (`src/app/core/redis/redis.module.ts`, `src/app/core/queue/queue.module.ts`). The Mailpit helper derives its URL from `EMAIL_UI_PORT` (`test/utils/email-utils.ts`).
 - Host-run processes reach Compose services through `127.0.0.1` and the published ports; service names resolve only inside the Compose network. Set host-facing values after sourcing every env file, since a `.local` file can replace them.
 - Repeated auth setup can exhaust the login rate limit or leave sessions behind; reset only the disposable Redis (`FLUSHDB` on that container) or wait for the TTL.
-- A "started" log line proves only that bootstrap happened once. Before reporting a background API live, check the PID, the listener and `GET /health`.
+- Before reporting a background API live, check the PID, the listener and `GET /health`, not a "started" log line.
 - Before tearing anything down, check `docker compose ls --all`; never run `down` on a project you did not start.
 
 ## Seeded data
 
 - API E2E setup boots the application and runs `seedAccounts` for each spec file. It empties every queue before seeding and after each test, so leftover jobs never reach later mocks. It does not load the full banking dataset: create the rows a spec depends on with `BankingFixtures`.
 - `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. Tests that change account data use the account dedicated to that flow, not the shared `VERIFIED` one; scenarios that need their own banking totals use an isolated user.
-- `npm run db:seed` and API-backed web E2E run the full seed (`scripts/seed.ts`). `apps/web/test/auth.setup.ts` in the web app only logs those accounts in and saves their sessions; it does not seed.
+- `npm run db:seed` and API-backed web E2E run the full seed (`scripts/seed.ts`). It lifts the daily sign-up limit.
 - `seedBankingData` is a full synthetic dataset with fixed row IDs, not a per-user fixture factory: do not make feature assertions depend on its exact contents.
 - Data a test counts as a whole goes under its own user (as in `scripts/seed-data/seed-recurring-data.ts`), so default pagination fixtures keep their counts.
 
@@ -49,6 +49,7 @@
 
 Web E2E (`apps/web`) runs an API image and seeds it inside the container. In CI that image is built from the same commit whenever the change touches `apps/api`, so a seed or route change here reaches web E2E in the same PR.
 
+- Web tests get bank data from `POST /test-data/bank-connections` (`src/app/modules/test-data/`) through the `bankData` fixture (`apps/web/test/fixtures.ts`). Registered only under `NODE_ENV=test` (`registersTestData`), it writes rows through `BankingFixtures`, processed like a sync.
 - If only the changed feature fails in web E2E while auth and unrelated pages pass, check the image first: inspect `dist` in the pulled image for the route, field or seed marker. A missing route is version skew; never weaken web assertions to match an older API.
 - The runtime image ships no env files (`scripts/runtime-image-smoke.js`). Consumers that run it with `NODE_ENV=test` pass their own synthetic config; before dropping a file or default from the image, grep `apps/web/docker-compose.e2e.yml` and `.github/workflows/ci.yml` for what they rely on.
 

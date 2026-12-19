@@ -1,5 +1,6 @@
 import {FlatCompat} from '@eslint/eslintrc';
 import js from '@eslint/js';
+import playwrightRecommended from 'eslint-plugin-playwright';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import * as espree from 'espree';
 import path from 'node:path';
@@ -7,7 +8,8 @@ import {fileURLToPath} from 'node:url';
 
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
-import playwright from './eslint-rules/playwright.js';
+import playwright, {SPEC_LINES} from './eslint-rules/playwright.js';
+import exemptions from './eslint-rules/test-exemptions.json' with {type: 'json'};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
@@ -40,11 +42,35 @@ const REAL_SCROLL = {
 const TEST_RULES = [NO_STILL_TEST_NAME, REAL_SCROLL];
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
-const THEME_MECHANISM_FILES = [
-  'test/utils/layout.ts',
-  'test/pages/appearance-settings.page.ts',
-  'test/e2e/settings/theme.spec.ts',
-];
+const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
+
+const TEST_ID_REASONS = {
+  'a chart mark, which has no role or name': [
+    'balance-line',
+    'left-over-bar',
+    'money-flow-band',
+    'pace-run',
+    'recurring-bar-segment',
+    'usual-line',
+  ],
+  'a hidden file input, which has no role': ['bank-import-file-input'],
+  'a decorative part a layout check measures': [
+    'bank-import-account-tile',
+    'bank-logo',
+    'bank-step-skeleton',
+    'bank-wordmark',
+    'category-icon',
+    'merchant-logo-tile',
+  ],
+  'a scroll container a layout check scrolls, which has no role': [
+    'category-impact-body',
+    'category-impact-step',
+  ],
+};
+const EXEMPTIONS = Object.entries(exemptions).map(([file, rules]) => ({
+  files: [file],
+  rules: Object.fromEntries(rules.map((rule) => [rule, 'off'])),
+}));
 
 export default [
   ...compat.config({
@@ -160,6 +186,31 @@ export default [
     },
   },
   {
+    ...playwrightRecommended.configs['flat/recommended'],
+    files: ['test/**/*.ts'],
+    ignores: ['test/unit/**'],
+  },
+  {
+    files: ['test/**/*.ts'],
+    ignores: ['test/unit/**'],
+    plugins: {'wisp-playwright': playwright},
+    rules: {
+      'playwright/expect-expect': ['warn', {assertFunctionPatterns: ['^expect[A-Z]']}],
+      'playwright/no-skipped-test': ['warn', {allowConditional: true}],
+      'wisp-playwright/test-id': ['error', {reasons: TEST_ID_REASONS}],
+      'wisp-playwright/toast-helper': 'error',
+      'wisp-playwright/typed-mock': 'error',
+    },
+  },
+  {
+    files: ['test/utils/toasts.ts'],
+    rules: {'wisp-playwright/toast-helper': 'off'},
+  },
+  {
+    files: ['test/**/*.spec.ts'],
+    rules: {'max-lines': ['error', SPEC_LINES]},
+  },
+  {
     files: THEME_MECHANISM_FILES,
     rules: {'no-restricted-syntax': ['error', ...TEST_RULES]},
   },
@@ -200,4 +251,5 @@ export default [
       'react-refresh/only-export-components': 'off',
     },
   },
+  ...EXEMPTIONS,
 ];

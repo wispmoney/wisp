@@ -1,10 +1,10 @@
-import {test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
 import {RuleTester} from 'eslint';
+import {describe, test} from 'vitest';
 
 import copy from '../../eslint-rules/copy.js';
 
-RuleTester.describe = (name: string, body: () => void) => test.describe(name, body);
+RuleTester.describe = (name: string, body: () => void) => describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
 RuleTester.itOnly = (name: string, body: () => void) => test.only(name, body);
 

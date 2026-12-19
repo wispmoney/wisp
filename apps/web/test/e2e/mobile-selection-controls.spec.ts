@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {createAccount} from '../data/account.data';
 import {mockSyntheticHome} from '../data/home-history.data';
-import {expect, test} from '../fixtures';
+import {expect, filterPanel, settingsDialog, test} from '../fixtures';
 import {shownPeriod} from '../utils/insights';
 import {
   animationsSettled,
@@ -10,8 +10,6 @@ import {
   dragFingerDown,
   expectNoHorizontalOverflow,
 } from '../utils/layout';
-import {settingsDialog} from '../utils/settings';
-import {openTransactionFilter} from '../utils/transaction-filters';
 
 test.use({
   viewport: {width: 320, height: 850},
@@ -73,7 +71,7 @@ async function openExpirationSelect(page: Page) {
   await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).click();
-  const select = settingsDialog(page).getByRole('combobox', {name: 'Expiration'});
+  const select = settingsDialog(page).root.getByRole('combobox', {name: 'Expiration'});
   await expect(select).toHaveText('90 days');
   return select;
 }
@@ -87,7 +85,7 @@ test('touch date selection offers finger-sized ranges and, under Custom, a full 
   page,
 }) => {
   await page.goto('/transactions');
-  const drawer = await openTransactionFilter(page, 'Date');
+  const drawer = await filterPanel(page).open('Date');
   const ranges = drawer.getByRole('radiogroup', {name: 'Date range'});
   await expect(ranges.getByRole('radio')).toHaveCount(9);
   for (const range of await ranges.getByRole('radio').all()) {
@@ -196,7 +194,7 @@ test('touch category filtering uses readable search text and finger-sized choice
   page,
 }) => {
   await page.goto('/transactions');
-  const drawer = await openTransactionFilter(page, 'Categories');
+  const drawer = await filterPanel(page).open('Categories');
   const search = drawer.getByPlaceholder('Search categories…');
   await swipeFilterUp(page);
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
@@ -347,7 +345,7 @@ test('reduced-motion touch selections commit quietly', async ({page}) => {
   await expirationOption(page, '1 year').tap();
   await expect(size).toHaveText('1 year');
   await page.goto('/transactions');
-  const drawer = await openTransactionFilter(page, 'Categories');
+  const drawer = await filterPanel(page).open('Categories');
   await swipeFilterUp(page);
   await drawer.getByPlaceholder('Search categories…').fill('Groc');
   await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
@@ -374,10 +372,10 @@ for (const support of ['unavailable', 'restricted']) {
     await size.tap();
     await expirationOption(page, '1 year').tap();
     await expect(size).toHaveText('1 year');
-    await settingsDialog(page).getByRole('button', {name: 'Cancel', exact: true}).tap();
-    await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).tap();
+    await settingsDialog(page).root.getByRole('button', {name: 'Cancel', exact: true}).tap();
+    await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).tap();
     await page.getByRole('link', {name: 'Transactions'}).tap();
-    const drawer = await openTransactionFilter(page, 'Categories');
+    const drawer = await filterPanel(page).open('Categories');
     await swipeFilterUp(page);
     await drawer.getByPlaceholder('Search categories…').fill('Groc');
     await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
@@ -428,7 +426,7 @@ test.describe('precise-pointer controls', () => {
     await page.keyboard.press('Enter');
     await expect(size).toHaveText('1 year');
     await page.goto('/transactions');
-    await openTransactionFilter(page, 'Categories');
+    await filterPanel(page).open('Categories');
     const search = page.getByPlaceholder('Search categories…');
     await expect(search).toHaveCSS('font-size', '14px');
     await search.fill('Groc');
@@ -458,7 +456,7 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   });
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).tap();
-  const dialog = settingsDialog(page);
+  const dialog = settingsDialog(page).root;
   await dialog.getByRole('textbox', {name: 'Name', exact: true}).fill('Example client');
   await dialog.getByLabel('Current password', {exact: true}).fill('example-password');
   const expiration = dialog.getByRole('combobox', {name: 'Expiration'});

@@ -29,6 +29,7 @@
     "preview": "vite preview --port 5173",
     "postinstall": "patch-package",
     "db:seed:e2e": "scripts/e2e-compose.sh exec -T api node ./dist/scripts/seed.js",
+    "test:unit": "vitest run",
     "test:e2e:specs": "playwright test --workers=1 --retries=0",
     "test:e2e:local": "npm run docker:test:down && npm run docker:test:up && npm run db:seed:e2e && npx playwright test",
     "docker:test:up": "scripts/e2e-compose.sh up -d --wait",
@@ -101,6 +102,7 @@
     "browserslist": "^4.29.6",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-playwright": "^2.12.3",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
@@ -113,6 +115,7 @@
     "sentry": "4.8.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

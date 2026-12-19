@@ -1,4 +1,6 @@
 import {Locator, Page, expect} from '@playwright/test';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
 
 export async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
@@ -136,6 +138,12 @@ export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }
 
+export const contentBox = (page: Page) =>
+  pageScroller(page).evaluate((card) => {
+    const top = card.getBoundingClientRect().top + card.clientTop;
+    return {top, bottom: top + card.clientHeight};
+  });
+
 /** WebKit: eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
 export async function wheelPage(over: Locator, by: number) {
   const page = over.page();
@@ -229,33 +237,45 @@ export async function storeTheme(page: Page, theme: 'light' | 'dark') {
 export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
   expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));
 
-export const brokenAmounts = (page: Page) =>
-  page.evaluate(() =>
-    Array.from(document.querySelectorAll<HTMLElement>('main .numeric, [role="dialog"] .numeric'))
-      .filter((element) => element.offsetParent !== null && element.children.length === 0)
-      .filter((element) => !element.closest('svg'))
-      // Browsers: a field's value scrolls inside it rather than wrapping.
-      .filter((element) => !(element instanceof HTMLInputElement))
-      .filter((element) => {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        // Browsers: text on more than one line has client rects at more than one height.
-        const lines = new Set(
-          Array.from(range.getClientRects()).map((rect) => Math.round(rect.bottom)),
-        );
-        if (lines.size > 1) return true;
-        const text = range.getBoundingClientRect();
-        for (let box: HTMLElement | null = element; box; box = box.parentElement) {
-          const overflow = getComputedStyle(box).overflowX;
-          if (overflow === 'auto' || overflow === 'scroll') return false;
-          const rect = box.getBoundingClientRect();
-          if (text.left < rect.left - 1 || text.right > rect.right + 1) return true;
-          if (overflow !== 'visible') return false;
-        }
-        return false;
-      })
-      .map((element) => element.textContent),
+export const brokenAmounts = (scope: Page | Locator) =>
+  ('mainFrame' in scope ? scope.locator('body') : scope).evaluate(
+    (root, wholePage) =>
+      Array.from(
+        root.querySelectorAll<HTMLElement>(
+          wholePage ? 'main .numeric, [role="dialog"] .numeric' : '.numeric',
+        ),
+      )
+        .filter((element) => element.offsetParent !== null && element.children.length === 0)
+        .filter((element) => !element.closest('svg'))
+        // Browsers: a field's value scrolls inside it rather than wrapping.
+        .filter((element) => !(element instanceof HTMLInputElement))
+        .filter((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          // Browsers: text on more than one line has client rects at more than one height.
+          const lines = new Set(
+            Array.from(range.getClientRects()).map((rect) => Math.round(rect.bottom)),
+          );
+          if (lines.size > 1) return true;
+          const text = range.getBoundingClientRect();
+          const outside = wholePage ? null : root.parentElement;
+          for (let box: HTMLElement | null = element; box !== outside; box = box.parentElement) {
+            if (!box) return false;
+            const {overflowX: overflow, display} = getComputedStyle(box);
+            if (display === 'contents') continue;
+            if (overflow === 'auto' || overflow === 'scroll') return false;
+            const rect = box.getBoundingClientRect();
+            if (text.left < rect.left - 1 || text.right > rect.right + 1) return true;
+            if (overflow !== 'visible') return false;
+          }
+          return false;
+        })
+        .map((element) => element.textContent),
+    'mainFrame' in scope,
   );
+
+export const visibleText = (locator: Locator) =>
+  locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
 export function effectiveOpacity(locator: Locator) {
   return locator.evaluate((element) => {
@@ -377,4 +397,68 @@ export function fieldTextStart(field: Locator) {
       element.getBoundingClientRect().x + parseFloat(borderLeftWidth) + parseFloat(paddingLeft)
     );
   });
+}
+
+export const searchLine = (input: Locator) =>
+  input.evaluate((element) => {
+    const field = getComputedStyle(element);
+    const row = getComputedStyle(element.parentElement!);
+    return {
+      height: field.height,
+      fill: field.backgroundColor,
+      border: field.borderTopWidth,
+      outline: field.outlineStyle,
+      hairline: row.borderBottomWidth,
+      inset: row.paddingLeft,
+      spansPanel:
+        element.parentElement!.getBoundingClientRect().width ===
+        element.parentElement!.parentElement!.clientWidth,
+    };
+  });
+export const SEARCH_LINE = {
+  height: '44px',
+  fill: 'rgba(0, 0, 0, 0)',
+  border: '0px',
+  outline: 'none',
+  hairline: '1px',
+  inset: '12px',
+  spansPanel: true,
+};
+
+export const smallTargets = (scope: Locator) =>
+  scope.evaluate((root) =>
+    Array.from(root.querySelectorAll<HTMLElement>('a, button'))
+      .filter((element) => element.offsetParent !== null)
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        const after = getComputedStyle(element, '::after');
+        const around = after.content !== 'none' && after.position === 'absolute';
+        const size = (own: number, added: string) =>
+          Math.max(own, around ? parseFloat(added) || 0 : 0);
+        return size(box.height, after.height) < 43.5 || size(box.width, after.width) < 43.5;
+      })
+      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
+  );
+
+export const outside = (root: Locator, selector: string) =>
+  root.evaluate((element, inner) => {
+    const box = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll<HTMLElement>(inner))
+      .filter((child) => child.getClientRects().length > 0)
+      .filter((child) => {
+        const rect = child.getBoundingClientRect();
+        return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
+      })
+      .map((child) => child.getAttribute('aria-label') ?? child.textContent?.trim());
+  }, selector);
+
+export async function capturePolish(target: Page | Locator, file: string, fullPage = false) {
+  if (!process.env.HOME_POLISH_CAPTURE_DIR) return;
+  await mkdir(process.env.HOME_POLISH_CAPTURE_DIR, {recursive: true});
+  const path = join(process.env.HOME_POLISH_CAPTURE_DIR, file);
+  await ('goto' in target ? target.screenshot({path, fullPage}) : target.screenshot({path}));
+}
+
+export async function expectPhoneTargets(page: Page, width: number) {
+  if (width < 640) expect.soft(await smallTargets(page.getByRole('main'))).toEqual([]);
 }

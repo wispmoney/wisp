@@ -1,9 +1,9 @@
 import type {BankConnection} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, expect, settingsDialog, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
-import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {accountRow, openAccount, panelRow, routeMockedBankApp} from '../../utils/bank-connections';
 import {
   CHECKING,
@@ -17,7 +17,7 @@ import {
   mockSetBalance,
 } from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {overSettings} from '../../utils/settings';
 
 test.describe('imports in Settings and on Accounts', () => {
   test.use({
@@ -75,7 +75,7 @@ test.describe('imports in Settings and on Accounts', () => {
       removeFails = false;
       return fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500);
     });
-    await mockJson(page, `${API_URL}/import-reminders`, {
+    await mockApi(page, `${API_URL}/import-reminders`, {
       reminders: [
         {
           bankAccountId: FILE_ACCOUNT_ID,
@@ -233,7 +233,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(imports).toContainText(
       'No imports yet. Import a statement file from your bank to add its transactions.',
     );
-    await settingsDialog(page).getByRole('button', {name: 'Import a file'}).click();
+    await settingsDialog(page).root.getByRole('button', {name: 'Import a file'}).click();
     await expect(overSettings(page)).toBeVisible();
   });
 

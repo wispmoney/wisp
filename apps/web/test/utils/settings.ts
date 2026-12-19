@@ -1,7 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
 
-export const settingsDialog = (page: Page) => page.getByRole('dialog', {name: 'Settings'});
-
 export const overSettings = (page: Page) =>
   page.getByRole('dialog').and(page.locator(':not([data-testid="settings-dialog"])'));
 

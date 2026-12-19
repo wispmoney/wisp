@@ -2,6 +2,7 @@ import {Locator, Page, Route, expect} from '@playwright/test';
 import {
   type BankBalanceTrend,
   type BankConnection,
+  type BankSyncRun,
   type BankTransactionBreakdown,
   type BankTransactionCashFlow,
   type BankTransactionDayTotals,
@@ -27,11 +28,11 @@ export function fulfillJson(route: Route, body: unknown, status = 200) {
   return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
 }
 
-export function mockApi(page: Page, url: string, body: unknown, status = 200) {
+export function mockApi<Body>(page: Page, url: string, body: NoInfer<Body>, status = 200) {
   return page.route(url, (route) =>
     ['fetch', 'xhr'].includes(route.request().resourceType())
       ? fulfillJson(route, body, status)
-      : route.continue(),
+      : route.fallback(),
   );
 }
 
@@ -87,18 +88,14 @@ export async function expectFailedPageRetried(
   expect(new Set(later.pages).size).toBe(1);
 }
 
-export function mockJson(page: Page, url: string, body: unknown, status = 200) {
-  return page.route(url, (route) => fulfillJson(route, body, status));
-}
-
 export const FILE_IMPORT_OFF = {statusCode: 404, message: 'Not Found'};
 
 export function mockFileImportOff(page: Page, apiUrl: string) {
-  return mockJson(page, `${apiUrl}/bank-imports`, FILE_IMPORT_OFF, 404);
+  return mockApi<typeof FILE_IMPORT_OFF>(page, `${apiUrl}/bank-imports`, FILE_IMPORT_OFF, 404);
 }
 
 export function mockBankRefresh(page: Page) {
-  return mockJson(page, '**/bank-connections/*/refresh', successfulBankRefresh);
+  return mockApi<BankSyncRun>(page, '**/bank-connections/*/refresh', successfulBankRefresh);
 }
 
 export function routeBankConnectionsApi(page: Page, handler: (route: Route) => Promise<void>) {
@@ -155,8 +152,8 @@ export const SETTLED_REPORTING_CURRENCY: ReportingCurrency = {
 };
 
 export async function mockEmptyHome(page: Page) {
-  await mockJson(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
-  await mockJson(page, '**/bank-transactions/*/recurring?**', null);
+  await mockApi<ReportingCurrency>(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
+  await mockApi<null>(page, '**/bank-transactions/*/recurring?**', null);
   const interval = (route: Route) =>
     new URL(route.request().url()).searchParams.get(
       'interval',
@@ -184,7 +181,11 @@ export async function mockEmptyHome(page: Page) {
       periods: [],
     } satisfies BankTransactionBreakdown);
   });
-  await mockJson(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
+  await mockApi<BankTransactionReviewCounts>(
+    page,
+    '**/bank-transactions/review-counts',
+    EMPTY_REVIEW_COUNTS,
+  );
   await page.route('**/tags/spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const start = params.get('period') ?? '';
@@ -198,18 +199,18 @@ export async function mockEmptyHome(page: Page) {
       tags: [],
     } satisfies TagSpending);
   });
-  await mockJson(page, '**/bank-transactions/totals?**', {
+  await mockApi<BankTransactionTotals>(page, '**/bank-transactions/totals?**', {
     baseCurrency: null,
     spending: '0.00',
     income: '0.00',
     net: '0.00',
     count: 0,
     excluded: {missingBaseAmount: 0},
-  } satisfies BankTransactionTotals);
-  await mockJson(page, '**/bank-transactions/day-totals?**', {
+  });
+  await mockApi<BankTransactionDayTotals>(page, '**/bank-transactions/day-totals?**', {
     baseCurrency: null,
     days: [],
-  } satisfies BankTransactionDayTotals);
+  });
   await page.route('**/bank-transactions/period-spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const start = params.get('period') ?? '';
@@ -294,10 +295,10 @@ export function mockEmptyRecurringLists(page: Page) {
     nextMonth: {month: '', remaining: '0.00'},
     baseCurrency: null,
   };
-  return mockJson(page, '**/recurring-series?**', {
+  return mockApi<RecurringSeriesLists>(page, '**/recurring-series?**', {
     expenses: empty,
     income: empty,
-  } satisfies RecurringSeriesLists);
+  });
 }
 
 export function mockMerchantRanking(page: Page) {

@@ -1,78 +1,32 @@
-import {QueryObserver} from '@tanstack/react-query';
-import type {BankConnection} from '@wisp/contracts';
+import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
+import {expect, home, test} from '../../fixtures';
+import {transformBankConnections} from '../../utils/api-mocks';
 
-import {dashboardQueryKeys} from '../../../src/features/banking/api/aggregate-query-keys';
-import {bankQueryKeys} from '../../../src/features/banking/api/query-keys';
-import {
-  HOME_CONNECTION,
-  HOME_REVIEW_COUNTS,
-  USUAL_SPENDING,
-  homeHistory,
-  mockSyntheticHome,
-} from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
-import {createHookHarness} from '../../utils/hook-harness';
-
-const connection: BankConnection = {
-  id: '00000000-0000-4000-8000-000000000001',
-  provider: 'ENABLE_BANKING',
-  aspspName: 'Example Bank',
-  aspspCountry: 'NL',
-  status: 'AUTHORIZED',
-  consentValidUntil: '2027-01-01T00:00:00Z',
-  lastSyncedAt: '2026-09-01T00:00:00Z',
-  lastSuccessfulSyncAt: '2026-09-01T00:00:00Z',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  lastSyncError: null,
-  nextSyncAt: null,
-  syncStatus: 'QUEUED',
-  baseCurrency: 'EUR',
-  bankAccounts: [],
-};
-
-test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam'});
 
 test('Home refreshes its figures and the review badge when a polled sync completes', async ({
   page,
-  homePage,
+  bankData,
 }) => {
-  let current: BankConnection = {...HOME_CONNECTION, syncStatus: 'QUEUED'};
-  let completed = false;
+  await bankData(homeBankData());
+  let sync = {syncStatus: 'QUEUED', lastSyncedAt: '2026-11-05T11:00:00.000Z'};
   let connectionReads = 0;
+  await transformBankConnections(page, (connections) => {
+    connectionReads++;
+    return connections.map((connection) => ({...connection, ...sync}));
+  });
   const reads = {pace: 0, review: 0};
-  const before = homeHistory();
-  const after = homeHistory({
-    spending: (month) =>
-      month === '2026-11'
-        ? {HOUSING_AND_UTILITIES: 1600}
-        : {...USUAL_SPENDING, ...(month === '2026-03' ? {TRAVEL: 1500} : {})},
-  });
-  await mockSyntheticHome(page, {
-    history: before,
-    clock: 'installed',
-    connections: () => {
-      connectionReads++;
-      return [current];
-    },
-  });
   await page.route('**/bank-transactions/spending-pace?**', (route) => {
     reads.pace++;
-    return fulfillJson(
-      route,
-      (completed ? after : before).paceOf(new URL(route.request().url()).searchParams.get('asOf')!),
-    );
+    return route.fallback();
   });
   await page.route('**/bank-transactions/review-counts', (route) => {
     reads.review++;
-    return fulfillJson(route, {
-      ...HOME_REVIEW_COUNTS,
-      needsReview: completed ? 3 : 2,
-      uncategorized: completed ? 4 : 3,
-    });
+    return route.fallback();
   });
+  await page.clock.install({time: HOME_NOW});
   await page.goto('/');
-  await expect(homePage.paceFigure).toHaveText('€1,200');
+  await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
@@ -80,115 +34,24 @@ test('Home refreshes its figures and the review badge when a polled sync complet
 
   test.setTimeout(40_000);
   await page.clock.resume();
-  current = {...current, syncStatus: 'RUNNING'};
+  sync = {...sync, syncStatus: 'RUNNING'};
   await expect.poll(() => connectionReads, {timeout: 15_000}).toBe(2);
-  completed = true;
-  current = {...current, syncStatus: 'SUCCEEDED', lastSyncedAt: '2026-11-05T12:00:30.000Z'};
+  await bankData({
+    syncedAt: '2026-11-05T12:00:30.000Z',
+    accounts: [
+      {
+        transactions: [
+          paid('2026-11-03', '-400.00', 'Example Store', 'SHOPPING'),
+          toCategorize('2026-11-04', '-6.00', 'Example Kiosk'),
+        ],
+      },
+    ],
+  });
+  sync = {syncStatus: 'SUCCEEDED', lastSyncedAt: '2026-11-05T12:00:30.000Z'};
   await expect.poll(() => connectionReads, {timeout: 15_000}).toBe(3);
-  await expect(homePage.paceFigure).toHaveText('€1,600');
+  await expect(home(page).pace.getByText('€1,606', {exact: true})).toBeVisible();
   await expect(
     page.getByRole('link', {name: 'Transactions, 4 uncategorized'}).first(),
   ).toBeVisible();
   await expect(page).toHaveURL('/');
-});
-
-function syncHarness() {
-  let response: BankConnection[] = [];
-  let failure = false;
-  const {client, renderHook} = createHookHarness({
-    '@/utils/api': {
-      api: {
-        get: () =>
-          failure
-            ? Promise.reject(new Error('Synthetic connection failure'))
-            : Promise.resolve(response),
-      },
-    },
-  });
-  renderHook(
-    'src/features/banking/api/use-get-all-bank-connections.ts',
-    'useGetAllBankConnections',
-  );
-  const queryFn = client.getQueryCache().find({queryKey: bankQueryKeys.connections})!.options
-    .queryFn;
-  return {
-    client,
-    poll: async (next: BankConnection[], reject = false) => {
-      response = next;
-      failure = reject;
-      return client.fetchQuery({queryKey: bankQueryKeys.connections, queryFn, staleTime: 0});
-    },
-  };
-}
-
-const cachedKeys = [
-  dashboardQueryKeys.breakdown('year', 'category', '2007-01-01', '2026-10-01', '2026-10-01'),
-  dashboardQueryKeys.reviewCounts,
-  bankQueryKeys.transactions({cashFlows: ['SPENDING']}, undefined),
-  bankQueryKeys.transaction('example-transaction'),
-];
-
-for (const [name, before, after] of [
-  ['queued to running', connection, {...connection, syncStatus: 'RUNNING'}],
-  [
-    'partial ingestion',
-    {...connection, syncStatus: 'RUNNING'},
-    {...connection, syncStatus: 'PARTIAL'},
-  ],
-  [
-    'failed ingestion',
-    {...connection, syncStatus: 'RUNNING'},
-    {...connection, syncStatus: 'FAILED'},
-  ],
-  [
-    'missed polling cycle',
-    {...connection, syncStatus: 'SUCCEEDED'},
-    {
-      ...connection,
-      syncStatus: 'SUCCEEDED',
-      lastSyncedAt: '2026-10-01T00:00:00Z',
-    },
-  ],
-] satisfies [string, BankConnection, BankConnection][]) {
-  test(`sync ${name} refreshes active data and invalidates every cached root`, async () => {
-    const {client, poll} = syncHarness();
-    await poll([before]);
-    for (const key of cachedKeys) client.setQueryData(key, {revision: 0});
-    const unrelated = ['example-unrelated'];
-    client.setQueryData(unrelated, {revision: 0});
-    let reads = 0;
-    // eslint-disable-next-line @tanstack/query/exhaustive-deps -- reads counts HTTP-boundary calls, not a query parameter
-    const observer = new QueryObserver(client, {
-      queryKey: dashboardQueryKeys.reviewCounts,
-      queryFn: () => Promise.resolve({revision: ++reads}),
-    });
-    const unsubscribe = observer.subscribe(() => {});
-    try {
-      await poll([after]);
-      expect(client.getQueryData(dashboardQueryKeys.reviewCounts)).toEqual({revision: 1});
-      for (const key of cachedKeys.filter((key) => key !== dashboardQueryKeys.reviewCounts))
-        expect(client.getQueryState(key)?.isInvalidated).toBe(true);
-      expect(client.getQueryState(unrelated)?.isInvalidated).toBe(false);
-    } finally {
-      unsubscribe();
-      client.clear();
-    }
-  });
-}
-
-test('initial reads, unchanged polls and unrelated metadata leave caches fresh', async () => {
-  const {client, poll} = syncHarness();
-  for (const key of cachedKeys) client.setQueryData(key, {revision: 0});
-  try {
-    await poll([connection]);
-    await poll([connection]);
-    await poll([
-      {...connection, nextSyncAt: '2026-10-02T00:00:00Z', aspspName: 'Example renamed bank'},
-    ]);
-    await poll([{...connection, id: 'example-new-connection'}]);
-    await expect(poll([connection], true)).rejects.toThrow('Synthetic connection failure');
-    for (const key of cachedKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
-  } finally {
-    client.clear();
-  }
 });

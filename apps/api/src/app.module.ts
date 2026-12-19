@@ -21,6 +21,7 @@ import {FileImportModule} from '@modules/file-import/file-import.module';
 import {ImportRemindersModule} from '@modules/import-reminders/import-reminders.module';
 import {NotificationsModule} from '@modules/notifications/notifications.module';
 import {OperatorModule} from '@modules/operator/operator.module';
+import {testDataModuleWhenTesting} from '@modules/test-data/test-data-switch';
 import {WebVitalsModule} from '@modules/web-vitals/web-vitals.module';
 
 @Module({
@@ -44,6 +45,7 @@ import {WebVitalsModule} from '@modules/web-vitals/web-vitals.module';
 		NotificationsModule,
 		OperatorModule,
 		WebVitalsModule,
+		testDataModuleWhenTesting(),
 	],
 	providers: [
 		{provide: APP_FILTER, useClass: McpExceptionFilter},

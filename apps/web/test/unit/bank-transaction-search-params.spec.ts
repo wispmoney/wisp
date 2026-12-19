@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import {defaultParseSearch, defaultStringifySearch} from '@tanstack/react-router';
+import {expect, test} from 'vitest';
 
 import {appendBankTransactionFilterParams} from '../../src/features/banking/api/bank-transaction-filter-params';
 import {bankTransactionSearchParamsSchema} from '../../src/features/banking/types/bank-transaction';

@@ -6,7 +6,7 @@ import {
   monthTransactions,
 } from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
 test.describe('the Transactions count away from Home', () => {
@@ -18,7 +18,7 @@ test.describe('the Transactions count away from Home', () => {
   ]) {
     test(`shows ${text} uncategorized as a quiet count at the item's end`, async ({page}) => {
       await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized}});
-      await mockJson(page, '**/bank-connections/aspsps', []);
+      await mockApi(page, '**/bank-connections/aspsps', []);
       await page.goto('/accounts');
       const link = page
         .getByRole('navigation', {name: 'Primary'})
@@ -71,7 +71,7 @@ test.describe('the Transactions count away from Home', () => {
       return fulfillJson(route, saved);
     });
 
-    await mockJson(page, '**/bank-connections/aspsps', []);
+    await mockApi(page, '**/bank-connections/aspsps', []);
 
     await page.goto('/accounts');
     const nav = page.getByRole('navigation', {name: 'Primary'}).first();

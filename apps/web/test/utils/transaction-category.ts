@@ -8,8 +8,25 @@ export async function pickTransactionCategory(page: Page, name: string) {
     await page.getByRole('option', {name, exact: true}).click();
     return;
   }
-  const sheet = page.getByTestId('category-sheet');
-  await expect(sheet.getByRole('heading', {name: 'Transaction category'})).toBeVisible();
+  const sheet = page.getByRole('dialog', {name: 'Transaction category'});
+  await expect(sheet).toBeVisible();
   await sheet.getByRole('button', {name, exact: true}).click();
   await expect(sheet).toBeHidden();
+}
+
+type CategoryWrite = {id: string; category: string; applyToTransactionIds?: string[]};
+
+export function recordSavedCategoryWrites(page: Page) {
+  const writes: CategoryWrite[] = [];
+  page.on('response', (response) => {
+    const match = new URL(response.url()).pathname.match(
+      /\/bank-transactions\/([\da-f-]{36})\/category$/,
+    );
+    if (response.request().method() === 'PATCH' && match && response.ok())
+      writes.push({
+        id: match[1],
+        ...(response.request().postDataJSON() as Omit<CategoryWrite, 'id'>),
+      });
+  });
+  return writes;
 }

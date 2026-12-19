@@ -3,13 +3,12 @@ import type {Account, BankConnection} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, mockDefaultApi, test} from '../../fixtures';
-import {HomePage} from '../../pages/home.page';
+import {API_URL, expect, mockDefaultApi, sidebar, test} from '../../fixtures';
 import {
   fulfillJson,
+  mockApi,
   mockBankConnections,
   mockBankRefresh,
-  mockJson,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
@@ -126,7 +125,7 @@ test('Back to Wisp as another account never shows the data saved for the account
     session.account?.id === secondAccount.id ? [secondConnection] : [firstConnection],
   );
   await mockBankRefresh(page);
-  await mockJson(page, '**/bank-connections/aspsps', []);
+  await mockApi(page, '**/bank-connections/aspsps', []);
   await routeBankConnectionsApi(page, async (route) => {
     if (session.account?.id === secondAccount.id) await secondHeld;
     await route.fallback();
@@ -161,7 +160,8 @@ test('Back to Wisp as another account never shows the data saved for the account
   await expect(page.getByText(firstBankAccount)).toHaveCount(0);
   expect(afterLeaving[0]).toBe('document /accounts');
   await expectRestoredHiddenByChrome(page);
-  await new HomePage(page).openProfile();
+  await sidebar(page).settings.click();
+  await expect(page).toHaveURL(/\/settings\/profile$/);
   await expect(page.getByTestId('current-account-name')).toContainText(secondAccount.name);
   await expect(page.getByTestId('current-account-email')).toHaveText(secondAccount.email);
 });

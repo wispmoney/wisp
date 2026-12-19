@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import type {BankImportPreviewAccount} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {importedAccountIds} from '../../src/features/file-import/utils/found-accounts';
 

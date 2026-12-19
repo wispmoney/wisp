@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test} from 'vitest';
 
 import {AMOUNT_FILTER_PRESETS, toAmountBound} from '../../src/features/banking/utils/amount-filter';
 

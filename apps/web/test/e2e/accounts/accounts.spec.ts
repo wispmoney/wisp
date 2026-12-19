@@ -19,9 +19,9 @@ import {balanceTrend, mockAccountsApi} from '../../utils/accounts';
 import {
   fulfillJson,
   fulfillRedirect,
+  mockApi,
   mockBankConnections,
   mockBankRefresh,
-  mockJson,
   routeBankConnectionsApi,
   transformBankConnections,
 } from '../../utils/api-mocks';
@@ -89,10 +89,10 @@ test.describe('accounts', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SEEDED_TRANSACTION_YEAR_NOW);
-    await mockJson(page, '**/bank-connections/aspsps', [
+    await mockApi(page, '**/bank-connections/aspsps', [
       {name: 'ABN AMRO', country: 'NL', logoUrl: PROVIDER_LOGO_URL},
     ]);
-    await mockJson(page, '**/bank-connections/aspsps/logos/NL/QUJOIEFNUk8', {
+    await mockApi(page, '**/bank-connections/aspsps/logos/NL/QUJOIEFNUk8', {
       url: PROVIDER_LOGO_URL,
     });
     await page.route(`${PROVIDER_LOGO_URL}*`, (route) =>
@@ -414,7 +414,7 @@ test.describe('accounts', () => {
   });
 
   test('returns to the installed app after bank authorization', async ({page, context}) => {
-    await mockJson(page, '**/bank-connections/aspsps', [
+    await mockApi(page, '**/bank-connections/aspsps', [
       {
         name: 'Mock ASPSP',
         country: 'NL',
@@ -424,7 +424,7 @@ test.describe('accounts', () => {
     await page.goto('/accounts');
     const authorizationUrl = 'https://bank.example.test/mock-bank-authorization';
     const callbackUrl = new URL('./accounts?result=connected', page.url()).toString();
-    await mockJson(page, '**/bank-connections/authorize', {authorizationUrl}, 201);
+    await mockApi(page, '**/bank-connections/authorize', {authorizationUrl}, 201);
     await context.route('**/mock-bank-authorization', async (route) => {
       await fulfillRedirect(route, callbackUrl);
     });
@@ -1359,7 +1359,7 @@ test.describe('mocked Enable Banking bank connection', () => {
       await page.emulateMedia({reducedMotion: 'reduce'});
       await storeTheme(page, theme);
       const logo = {metadataUrl: '/bank-connections/aspsps/logos/NL/mock'};
-      await mockJson(page, '**/bank-connections/aspsps/logos/NL/mock', {
+      await mockApi(page, '**/bank-connections/aspsps/logos/NL/mock', {
         url: '/example-neutral.svg',
       });
       await page.route('**/example-neutral.svg', (route) =>
@@ -1392,7 +1392,7 @@ test.describe('mocked Enable Banking bank connection', () => {
         await fulfillJson(route, REFRESH_RESULT);
       });
 
-      await mockJson(page, '**/bank-connections/aspsps', [
+      await mockApi(page, '**/bank-connections/aspsps', [
         {
           ...TARGET_ASPSP,
           logo,
@@ -2176,7 +2176,7 @@ test.describe('an account without bank sync', () => {
 
   test.beforeEach(async ({page, baseURL}) => {
     await routeMockedBankApp(page, baseURL);
-    await mockJson(
+    await mockApi(
       page,
       `${API_URL}/accounts/me`,
       createAccount({name: 'Example User', bankSyncEnabled: false}),

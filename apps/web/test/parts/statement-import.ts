@@ -1,0 +1,55 @@
+import type {Locator, Page} from '@playwright/test';
+
+import {addDataSheet} from './add-data-sheet';
+import {sidebar} from './sidebar';
+
+type DroppedFile = {name: string; content: string};
+
+export function statementImport(page: Page) {
+  const sheet = addDataSheet(page).root;
+  const importButton = sheet.getByRole('button', {name: /^Import [\d,]+ transactions?$/});
+  return {
+    sheet,
+    fileInput: sheet.getByTestId('bank-import-file-input'),
+    chosenFiles: sheet.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
+    checkHeading: sheet.getByRole('heading', {name: 'Check before you import'}),
+    importButton,
+    importing: sheet.getByRole('button', {name: 'Importing…'}),
+    done: sheet.getByRole('button', {name: 'Done'}),
+    alert: sheet.getByRole('alert'),
+    fact: (label: string) => sheet.getByRole('term').filter({hasText: label}).locator('..'),
+    foundAccounts: sheet
+      .getByRole('listitem')
+      .filter({has: page.getByRole('textbox', {name: /^Name of account/})}),
+    wentTo: sheet.getByRole('list', {name: 'Went to'}).getByRole('listitem'),
+    neverSentGroups: (list: 'Rows not added' | 'Removed transactions') =>
+      sheet
+        .getByRole('list', {name: list})
+        .getByRole('listitem')
+        .filter({has: page.getByRole('list')}),
+    async open() {
+      await sidebar(page).addData.click();
+      await sheet.getByRole('button', {name: /^Import a statement file/}).click();
+      await sheet.getByRole('button', {name: /^Another bank/}).click();
+      await sheet.getByRole('heading', {name: 'Import a file'}).waitFor();
+    },
+    async reopen() {
+      await sidebar(page).addData.click();
+      await sheet.waitFor();
+    },
+    async confirm() {
+      await importButton.click();
+    },
+    async drop(target: Locator, files: DroppedFile[]) {
+      const transfer = await page.evaluateHandle((dropped) => {
+        const data = new DataTransfer();
+        for (const {name, content} of dropped) data.items.add(new File([content], name));
+        return data;
+      }, files);
+      await target.dispatchEvent('dragenter', {dataTransfer: transfer});
+      await page.getByText('Drop to import').waitFor();
+      await target.dispatchEvent('dragover', {dataTransfer: transfer});
+      await target.dispatchEvent('drop', {dataTransfer: transfer});
+    },
+  };
+}

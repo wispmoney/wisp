@@ -1,10 +1,11 @@
-import {test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
 import {RuleTester} from 'eslint';
+import {builtinRules} from 'eslint/use-at-your-own-risk';
+import {describe, test} from 'vitest';
 
-import playwright from '../../eslint-rules/playwright.js';
+import playwright, {SPEC_LINES} from '../../eslint-rules/playwright.js';
 
-RuleTester.describe = (name: string, body: () => void) => test.describe(name, body);
+RuleTester.describe = (name: string, body: () => void) => describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
 RuleTester.itOnly = (name: string, body: () => void) => test.only(name, body);
 
@@ -185,9 +186,149 @@ ruleTester.run('count-after-toasts', playwright.rules['count-after-toasts'], {
       errors: countErrors,
     },
     {
+      name: 'a retrying count of the toast helper',
+      code: inTest(`await expect(toasts(page).filter({hasText: 'Example error'})).toHaveCount(0);`),
+      errors: countErrors,
+    },
+    {
       name: 'a retrying count of elements that are also toasts',
       code: inTest(`await expect(page.getByText('Example').and(${toasts})).toHaveCount(0);`),
       errors: countErrors,
+    },
+  ],
+});
+
+const reasons = {
+  'chart marks have no role or name': ['pace-run'],
+  'a hidden input has no role': ['bank-import-file-input'],
+};
+const testIdErrors = [{messageId: 'reason'}];
+
+ruleTester.run('test-id', playwright.rules['test-id'], {
+  valid: [
+    {
+      name: 'found by role and name',
+      code: inTest(`await page.getByRole('button', {name: 'Save'}).click();`),
+      options: [{reasons}],
+    },
+    {
+      name: 'a test id listed under a reason',
+      code: inTest(`await expect(page.getByTestId('pace-run')).toHaveCount(3);`),
+      options: [{reasons}],
+    },
+    {
+      name: 'a test id listed under another reason',
+      code: inTest(`await page.getByTestId('bank-import-file-input').setInputFiles([]);`),
+      options: [{reasons}],
+    },
+  ],
+  invalid: [
+    {
+      name: 'a test id listed under no reason',
+      code: inTest(`await page.getByTestId('app-sidebar').click();`),
+      options: [{reasons}],
+      errors: testIdErrors,
+    },
+    {
+      name: 'a test id built from a template',
+      code: inTest('await page.getByTestId(`bank-transaction-row-${id}`).click();'),
+      options: [{reasons}],
+      errors: testIdErrors,
+    },
+    {
+      name: 'test ids matched by a pattern',
+      code: inTest('await expect(page.getByTestId(/^pace-/)).toHaveCount(3);'),
+      options: [{reasons}],
+      errors: testIdErrors,
+    },
+    {
+      name: 'a test id held in a variable',
+      code: inTest(`const id = 'pace-run'; await page.getByTestId(id).click();`),
+      options: [{reasons}],
+      errors: testIdErrors,
+    },
+    {
+      name: 'a raw test-id selector, even for a listed id',
+      code: inTest(`await page.locator('[data-testid="pace-run"]').click();`),
+      options: [{reasons}],
+      errors: testIdErrors,
+    },
+    {
+      name: 'a raw test-id selector in a template',
+      code: inTest('await page.locator(`main [data-testid^="${prefix}"]`).click();'),
+      options: [{reasons}],
+      errors: testIdErrors,
+    },
+    {
+      name: 'a test id read as an attribute',
+      code: inTest(`const id = await row.getAttribute('data-testid');`),
+      options: [{reasons}],
+      errors: testIdErrors,
+    },
+  ],
+});
+
+const toastErrors = [{messageId: 'helper'}];
+
+ruleTester.run('toast-helper', playwright.rules['toast-helper'], {
+  valid: [
+    {name: 'the toast helper', code: inTest(`await expect(toasts(page)).toBeHidden();`)},
+    {
+      name: 'a toast selector the helper does not cover',
+      code: inTest(
+        `await expect(page.locator('[data-sonner-toast][data-removed="false"]')).toBeVisible();`,
+      ),
+    },
+  ],
+  invalid: [
+    {
+      name: 'the raw toast selector',
+      code: inTest(`await expect(page.locator('[data-sonner-toast]')).toBeHidden();`),
+      errors: toastErrors,
+    },
+    {
+      name: 'the raw toast selector in a template',
+      code: inTest('const shown = scope.page().locator(`[data-sonner-toast]`);'),
+      errors: toastErrors,
+    },
+  ],
+});
+
+const lines = (count: number) =>
+  Array.from({length: count}, (_, line) => `const a${line} = ${line};`).join('\n');
+
+ruleTester.run('spec size', builtinRules.get('max-lines')!, {
+  valid: [{name: 'a spec at the cap', code: lines(800), options: [SPEC_LINES]}],
+  invalid: [
+    {
+      name: 'a spec one line over the cap',
+      code: lines(801),
+      options: [SPEC_LINES],
+      errors: [{messageId: 'exceed'}],
+    },
+    {
+      name: 'blank and comment lines count',
+      code: `${lines(799)}\n\n// Example comment`,
+      options: [SPEC_LINES],
+      errors: [{messageId: 'exceed'}],
+    },
+  ],
+});
+
+const typedErrors = [{messageId: 'type'}];
+
+ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
+  valid: [
+    {
+      name: 'a mock that names its response type',
+      code: inTest(`await mockApi<Account>(page, '**/accounts/me', account);`),
+    },
+  ],
+  invalid: [
+    {
+      name: 'a mock without a response type',
+      code: inTest(`await mockApi(page, '**/accounts/me', account);`),
+      errors: typedErrors,
     },
   ],
 });

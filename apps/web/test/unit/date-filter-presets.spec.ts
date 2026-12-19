@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import {format} from 'date-fns';
+import {expect, test} from 'vitest';
 
 import {
   DATE_FILTER_PRESETS,

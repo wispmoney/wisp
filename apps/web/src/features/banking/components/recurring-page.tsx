@@ -205,11 +205,9 @@ export function RecurringPage({
 
   const close = () => {
     keepRowInView(
-      'main [data-testid^="recurring-series-"]',
+      'main [data-series-key]',
       selected &&
-        document.querySelector<HTMLElement>(
-          `main [data-testid="recurring-series-${CSS.escape(selected.key)}"]`,
-        ),
+        document.querySelector<HTMLElement>(`main [data-series-key="${CSS.escape(selected.key)}"]`),
     );
     onChange({series: undefined, payment: undefined});
   };
@@ -608,7 +606,7 @@ function Summary({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} data-testid='recurring-figure'>
+    <section aria-labelledby={id}>
       <p id={id} className='truncate text-body-small text-muted-foreground'>
         {label}
       </p>
@@ -758,7 +756,7 @@ type RowProps = {
 function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = false}: RowProps) {
   const selected = ctx.selectedKey === series.key;
   return (
-    <li data-testid={`recurring-series-${series.key}`}>
+    <li data-series-key={series.key}>
       <button
         type='button'
         onClick={(event) => ctx.onOpen(series.key, event.currentTarget)}

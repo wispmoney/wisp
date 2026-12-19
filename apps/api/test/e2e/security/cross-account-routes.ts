@@ -493,6 +493,15 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 202,
 	},
 
+	{
+		route: 'post /test-data/bank-connections',
+		request: () => ({
+			path: '/test-data/bank-connections',
+			body: {accounts: [{transactions: [{amount: '-5.00', bookingDate: '2026-10-08'}]}]},
+		}),
+		status: 201,
+	},
+
 	{route: 'get /tags', request: () => ({path: '/tags'}), status: 200},
 	{route: 'post /tags', request: () => ({path: '/tags', body: {name: 'Example second tag'}}), status: 201},
 	{route: 'patch /tags/:id', request: (a) => ({path: `/tags/${a.tagId}`, body: {name: 'Example tag'}}), status: 404},

@@ -1,46 +1,56 @@
-import type {Page} from '@playwright/test';
-import type {BankConnection} from '@wisp/contracts';
+import type {Locator, Page} from '@playwright/test';
+import type {BankConnectionAspsp, TestBankDataRequest} from '@wisp/contracts';
 
-import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, test} from '../../fixtures';
-import {mockAccountsApi} from '../../utils/accounts';
-import {fulfillJson, fulfillRedirect, mockJson} from '../../utils/api-mocks';
-import {routeMockedBankApp} from '../../utils/bank-connections';
+import {API_URL, accountsPage, addDataSheet, expect, sidebar, test} from '../../fixtures';
+import {fulfillJson, fulfillRedirect, mockApi} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const BANK = {name: 'Example Bank', country: 'NL', logoUrl: null};
+const BANK = {name: 'Example Bank', country: 'NL'};
 const AUTHORIZATION_URL = 'https://bank.example.test/authorize';
 
-async function mockConnect(page: Page, baseURL: string | undefined, result: () => string) {
-  await routeMockedBankApp(page, baseURL);
-  let connections: BankConnection[] = [];
-  await mockAccountsApi(page, () => ({connections, imports: []}));
-  await mockJson(page, '**/bank-connections/aspsps', [BANK]);
+async function mockConnect(
+  page: Page,
+  baseURL: string | undefined,
+  result: () => string,
+  bankData: (data: TestBankDataRequest) => Promise<unknown>,
+) {
+  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [BANK]);
   const authorizations: unknown[] = [];
   await page.route(`${API_URL}/bank-connections/authorize`, (route) => {
     authorizations.push(route.request().postDataJSON());
     return fulfillJson(route, {authorizationUrl: AUTHORIZATION_URL}, 201);
   });
-  await page.route(AUTHORIZATION_URL, (route) => {
+  await page.route(AUTHORIZATION_URL, async (route) => {
     const answer = result();
     if (answer === 'connected')
-      connections = [
-        {
-          ...MOCK_CONNECTION,
-          aspspName: BANK.name,
-          lastSyncedAt: new Date().toISOString(),
-          lastSuccessfulSyncAt: new Date().toISOString(),
-        },
-      ];
+      await bankData({bankName: BANK.name, accounts: [{name: 'Example Holder'}]});
     return fulfillRedirect(route, new URL(`/accounts?result=${answer}`, baseURL).toString());
   });
   return authorizations;
 }
 
+const confirmStep = (page: Page) =>
+  addDataSheet(page)
+    .root.locator('[data-radix-scroll-area-viewport]')
+    .filter({has: page.getByRole('button', {name: 'Continue to Example Bank'})});
+
+const overflows = (viewport: Locator) =>
+  viewport.evaluate((element) => element.scrollHeight > element.clientHeight);
+
+const scrolledToEnd = (viewport: Locator) =>
+  viewport.evaluate(
+    (element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1,
+  );
+
+async function shownIn(viewport: Locator, action: Locator) {
+  const [shown, box] = await Promise.all([boxOf(viewport), boxOf(action)]);
+  return box.y >= shown.y && box.y + box.height <= shown.y + shown.height;
+}
+
 async function connectFromAddData(page: Page) {
-  await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
-  const sheet = page.getByTestId('add-data-sheet');
+  await sidebar(page).addData.click();
+  const sheet = addDataSheet(page).root;
   await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
   await sheet.getByRole('button', {name: /^Connect a bank/}).click();
   await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
@@ -51,47 +61,48 @@ async function connectFromAddData(page: Page) {
 }
 
 test.describe('Connect a bank from Add data', () => {
-  test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block'});
 
   test('hands off to the bank from any page, and its accounts show on Accounts synced just now', async ({
     page,
     baseURL,
+    bankData,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    const authorizations = await mockConnect(page, baseURL, () => 'connected');
+    const authorizations = await mockConnect(page, baseURL, () => 'connected', bankData);
     await page.goto('/help');
 
     await connectFromAddData(page);
     await expect(page).toHaveURL(/\/accounts$/);
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
     await expect(page.getByText('Bank connection added')).toBeVisible();
-    await expect(page.getByTestId('add-data-sheet')).toHaveCount(0);
-    const bank = page.getByRole('region', {name: 'Example Bank'});
-    await expect(
-      bank.getByTestId(`account-row-${MOCK_CONNECTION.bankAccounts[0].id}`),
-    ).toBeVisible();
-    await expect(bank.getByTestId('account-freshness')).toHaveText('Synced just now');
+    await expect(addDataSheet(page).root).toHaveCount(0);
+    const bank = accountsPage(page).bank('Example Bank');
+    await expect(bank.getByRole('button', {name: /^Example Holder/})).toBeVisible();
+    await expect(bank.getByText('Synced just now')).toBeVisible();
   });
 
   test('back from the bank unfinished or without accounts, the sheet says nothing was connected and tries the same bank again, through a failed start', async ({
     page,
     baseURL,
+    bankData,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     const answers = ['cancelled', 'error', 'no_accounts', 'connected'];
-    const authorizations = await mockConnect(page, baseURL, () => answers.shift()!);
+    const authorizations = await mockConnect(page, baseURL, () => answers.shift()!, bankData);
     await page.goto('/help');
 
     await connectFromAddData(page);
     await expect(page).toHaveURL(/\/accounts$/);
-    const sheet = page.getByTestId('add-data-sheet');
+    const sheet = addDataSheet(page).root;
     await expect(
       sheet.getByRole('heading', {name: "You didn't finish at Example Bank"}),
     ).toBeVisible();
     await expect(sheet.getByRole('alert')).toHaveText(
       "Nothing was connectedYou left Example Bank's site before approving access.",
     );
-    await expect(page.getByTestId(/^account-row-/)).toHaveCount(0);
+    await expect(accountsPage(page).accounts).toHaveCount(0);
 
     let failStart = true;
     await page.route(`${API_URL}/bank-connections/authorize`, (route) => {
@@ -106,7 +117,7 @@ test.describe('Connect a bank from Add data', () => {
       "Nothing was connectedYou left Example Bank's site before approving access.",
     ]);
     expect(await countAfterToasts(page, page.getByText(startFailed))).toBe(1);
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
     await sheet.getByRole('button', {name: 'Try again'}).click();
     await expect(sheet.getByRole('heading', {name: "Example Bank didn't connect"})).toBeVisible();
@@ -123,7 +134,7 @@ test.describe('Connect a bank from Add data', () => {
     expect(
       await countAfterToasts(page, page.getByText('choose at least one account to share')),
     ).toBe(1);
-    await expect(page.getByTestId(/^account-row-/)).toHaveCount(0);
+    await expect(accountsPage(page).accounts).toHaveCount(0);
     await sheet.getByRole('button', {name: 'Choose another bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect a bank'})).toBeVisible();
     await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
@@ -136,10 +147,10 @@ test.describe('Connect a bank from Add data', () => {
   test('a hand-off that fails to start says so on the bank step while the sheet is open, also after a failed bank list refresh, or as a toast once it has closed', async ({
     page,
     baseURL,
-    browserName,
+    bankData,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    await mockConnect(page, baseURL, () => 'connected');
+    await mockConnect(page, baseURL, () => 'connected', bankData);
     let hold: Promise<void> | null = null;
     let release!: () => void;
     await page.route(`${API_URL}/bank-connections/authorize`, async (route) => {
@@ -153,8 +164,8 @@ test.describe('Connect a bank from Add data', () => {
     await page.clock.install();
     await page.goto('/help');
 
-    await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
-    const sheet = page.getByTestId('add-data-sheet');
+    await sidebar(page).addData.click();
+    const sheet = addDataSheet(page).root;
     await sheet.getByRole('button', {name: /^Connect a bank/}).click();
     await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
@@ -173,51 +184,16 @@ test.describe('Connect a bank from Add data', () => {
     await expect(sheet.getByRole('alert')).toHaveText(failure);
     await expect(continueButton).toBeEnabled();
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
 
     await page.setViewportSize({width: 1440, height: 320});
-    const step = sheet.getByTestId('bank-connection-confirm-scroll-area');
-    const viewport = step.locator('[data-radix-scroll-area-viewport]');
-    await expect
-      .poll(() => viewport.evaluate((element) => element.scrollHeight > element.clientHeight))
-      .toBe(true);
-    await step.hover();
+    const viewport = confirmStep(page);
+    await expect.poll(() => overflows(viewport)).toBe(true);
+    await viewport.hover();
     await page.mouse.wheel(0, 1000);
-    const atEnd = () =>
-      viewport.evaluate(
-        (element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1,
-      );
-    await expect.poll(atEnd).toBe(true);
-    const inView = async () => {
-      const [shown, action] = await Promise.all([boxOf(viewport), boxOf(continueButton)]);
-      return action.y >= shown.y && action.y + action.height <= shown.y + shown.height;
-    };
-    expect(await inView()).toBe(true);
-    // Playwright: only Chromium's DevTools protocol can send touches.
-    if (browserName === 'chromium') {
-      await viewport.evaluate((element) => element.scrollTo({top: 0}));
-      const touch = await page.context().newCDPSession(page);
-      await touch.send('Emulation.setTouchEmulationEnabled', {enabled: true});
-      const shown = await boxOf(viewport);
-      const x = shown.x + shown.width / 2;
-      const [from, to] = [shown.y + shown.height - 20, shown.y + 20];
-      await touch.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: [{x, y: from}],
-      });
-      for (let move = 1; move <= 10; move++) {
-        await touch.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{x, y: from + ((to - from) * move) / 10}],
-        });
-        await page.evaluate(() => new Promise(requestAnimationFrame));
-      }
-      await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-      await touch.send('Emulation.setTouchEmulationEnabled', {enabled: false});
-      await expect.poll(atEnd).toBe(true);
-      expect(await inView()).toBe(true);
-    }
+    await expect.poll(() => scrolledToEnd(viewport)).toBe(true);
+    expect(await shownIn(viewport, continueButton)).toBe(true);
     await page.setViewportSize({width: 1440, height: 900});
 
     hold = new Promise<void>((resolve) => (release = resolve));
@@ -229,10 +205,46 @@ test.describe('Connect a bank from Add data', () => {
     } finally {
       release();
     }
-    const failedToast = page
-      .locator('[data-sonner-toast]')
-      .filter({hasText: "Couldn't add the bank connection"});
+    const failedToast = toasts(page).filter({hasText: "Couldn't add the bank connection"});
     await expect(failedToast).toHaveText("Couldn't add the bank connectionTry again in a moment.");
     expect(await countAfterToasts(page, failedToast)).toBe(1);
+  });
+
+  test('on a short touch screen, a finger scrolls the bank step to Continue', async ({
+    page,
+    baseURL,
+    browserName,
+    bankData,
+  }) => {
+    test.skip(browserName !== 'chromium', "Touches are sent with Chromium's DevTools protocol.");
+    await mockConnect(page, baseURL, () => 'connected', bankData);
+    await page.setViewportSize({width: 1440, height: 320});
+    await page.goto('/help');
+    await sidebar(page).addData.click();
+    const sheet = addDataSheet(page).root;
+    await sheet.getByRole('button', {name: /^Connect a bank/}).click();
+    await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
+    const viewport = confirmStep(page);
+    await expect.poll(() => overflows(viewport)).toBe(true);
+
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Emulation.setTouchEmulationEnabled', {enabled: true});
+    const shown = await boxOf(viewport);
+    const x = shown.x + shown.width / 2;
+    const [from, to] = [shown.y + shown.height - 20, shown.y + 20];
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: from}]});
+    for (let move = 1; move <= 10; move++) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{x, y: from + ((to - from) * move) / 10}],
+      });
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+
+    await expect.poll(() => scrolledToEnd(viewport)).toBe(true);
+    expect(
+      await shownIn(viewport, sheet.getByRole('button', {name: 'Continue to Example Bank'})),
+    ).toBe(true);
   });
 });
