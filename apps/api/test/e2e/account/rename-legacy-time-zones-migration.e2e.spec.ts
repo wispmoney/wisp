@@ -3,19 +3,24 @@ import {DataSource} from 'typeorm';
 import {getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'RenameLegacyAccountTimeZones20261219150000';
 
+const CASES = [
+	{saved: 'Asia/Calcutta', renamed: 'Asia/Kolkata'},
+	{saved: 'Asia/Katmandu', renamed: 'Asia/Kathmandu'},
+	{saved: 'Europe/Lisbon', renamed: 'Europe/Lisbon'},
+];
+
 describe('RenameLegacyAccountTimeZones migration', () => {
-	it("gives accounts saved under a time zone's old name its current name, which Postgres recognises, and leaves other zones as they are", async () => {
+	it("gives accounts saved under a time zone's old name its current name, which Postgres recognises, changes nothing else, and runs again without a write", async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const owners = await Promise.all(
-			['Asia/Kolkata', 'Asia/Kathmandu', 'Europe/Lisbon'].map((timeZone) =>
-				createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL, {timeZone}),
-			),
-		);
-		const ids = owners.map(({id}) => id);
+		const ids: string[] = [];
+		for (const {renamed} of CASES) {
+			ids.push((await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL, {timeZone: renamed})).id);
+		}
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
 		const runner = ds.createQueryRunner();
@@ -24,36 +29,36 @@ describe('RenameLegacyAccountTimeZones migration', () => {
 			await runner.query(
 				`UPDATE "accounts" a SET "timeZone" = saved."timeZone"
 				FROM unnest($1::uuid[], $2::text[]) AS saved("id", "timeZone") WHERE a."id" = saved."id"`,
-				[ids, ['Asia/Calcutta', 'Asia/Katmandu', 'Europe/Lisbon']],
+				[ids, CASES.map(({saved}) => saved)],
 			);
 			const zones = async () =>
-				(
-					(await runner.query(
-						`SELECT a."timeZone", a."timeZone" IN (SELECT name FROM pg_timezone_names) AS "known"
-						FROM "accounts" a JOIN unnest($1::uuid[]) WITH ORDINALITY AS o("id", "n") ON o."id" = a."id"
-						ORDER BY o."n"`,
-						[ids],
-					)) as {timeZone: string; known: boolean}[]
-				).map(({timeZone, known}) => [timeZone, known]);
-			expect(await zones()).toEqual([
+				(await runner.query(
+					`SELECT a."timeZone", a."timeZone" IN (SELECT name FROM pg_timezone_names) AS "known",
+					a.xmin::text AS "version"
+					FROM "accounts" a JOIN unnest($1::uuid[]) WITH ORDINALITY AS o("id", "n") ON o."id" = a."id"
+					ORDER BY o."n"`,
+					[ids],
+				)) as {timeZone: string; known: boolean; version: string}[];
+			expect((await zones()).map(({timeZone, known}) => [timeZone, known])).toEqual([
 				['Asia/Calcutta', false],
 				['Asia/Katmandu', false],
 				['Europe/Lisbon', true],
 			]);
+			const fingerprintOthers = await fingerprinterOverPreMigrationColumns(runner, ['accounts'], ['timeZone']);
+			const others = await fingerprintOthers();
 
 			await migration!.up(runner);
-			const renamed = [
-				['Asia/Kolkata', true],
-				['Asia/Kathmandu', true],
-				['Europe/Lisbon', true],
-			];
-			expect(await zones()).toEqual(renamed);
+			const migrated = await zones();
+			expect(migrated.map(({timeZone, known}) => [timeZone, known])).toEqual(
+				CASES.map(({renamed}) => [renamed, true]),
+			);
+			expect(await fingerprintOthers()).toEqual(others);
 
 			await migration!.up(runner);
-			expect(await zones()).toEqual(renamed);
+			expect(await zones()).toEqual(migrated);
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
 		}
-	});
+	}, 30_000);
 });
