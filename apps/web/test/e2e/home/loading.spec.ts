@@ -313,17 +313,21 @@ test('when Spending fails and another month is chosen, Spending loads that month
   await expect(spending).toContainText('€2,000.00');
 });
 
-test('when Show all accounts leads to a Spending failure, focus moves to its Try again, and Back returns it to Show all accounts', async ({
+test('when Show all accounts leads to a Spending failure, focus moves to its Try again, Back returns it to Show all accounts, and a slow read leaves focus where the owner moved it', async ({
   page,
   homePage,
 }) => {
   await mockLoadingHome(page);
-  await page.route('**/bank-transactions/spending-pace?**', (route) =>
-    route.request().resourceType() === 'document' ||
-    new URL(route.request().url()).searchParams.has('scope[bankAccountIds][]')
-      ? route.fallback()
-      : fulfillJson(route, {message: 'Too Many Requests'}, 429),
-  );
+  let answer = Promise.resolve();
+  await page.route('**/bank-transactions/spending-pace?**', async (route) => {
+    if (
+      route.request().resourceType() === 'document' ||
+      new URL(route.request().url()).searchParams.has('scope[bankAccountIds][]')
+    )
+      return route.fallback();
+    await answer;
+    return fulfillJson(route, {message: 'Too Many Requests'}, 429);
+  });
   await page.goto(`/?accounts=${encodeURIComponent(JSON.stringify([HOME_ACCOUNT_ID]))}`);
 
   const spending = homePage.spending;
@@ -337,6 +341,18 @@ test('when Show all accounts leads to a Spending failure, focus moves to its Try
   await expect(showAll).toBeFocused();
   await page.goForward();
   await expect(spending.getByRole('button', {name: 'Try again'})).toBeFocused();
+
+  let release = () => {};
+  answer = new Promise((resolve) => (release = resolve));
+  await page.reload();
+  const addData = page.getByRole('button', {name: 'Add data'}).filter({visible: true});
+  try {
+    await addData.focus();
+  } finally {
+    release();
+  }
+  await expect(spending).toContainText("Couldn't load this month's spending");
+  await expect(addData).toBeFocused();
 });
 
 for (const {device, viewport} of [

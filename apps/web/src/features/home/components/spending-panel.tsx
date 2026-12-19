@@ -322,6 +322,11 @@ function useFocusOpener(section: RefObject<HTMLElement | null>, search: HomeSear
   const shows = scopeOf(search);
   const restored = useRef<string | undefined>(undefined);
   useEffect(() => {
+    const movedOn = () => (restored.current = key);
+    document.addEventListener('focusin', movedOn);
+    return () => document.removeEventListener('focusin', movedOn);
+  }, [key]);
+  useEffect(() => {
     if (!opener || restored.current === key || entry !== shows) return;
     const target =
       section.current?.querySelector<HTMLElement>(`[data-home-focus='${opener}']`) ??
