@@ -116,16 +116,6 @@
     "wisp-playwright/toast-helper",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/banking/transaction-list.spec.ts": [
-    "max-lines",
-    "playwright/consistent-spacing-between-blocks",
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "playwright/no-wait-for-timeout",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/banking/transaction-movement-context.spec.ts": [
     "playwright/consistent-spacing-between-blocks",
     "playwright/no-conditional-expect",
@@ -136,10 +126,6 @@
   "test/e2e/banking/transaction-recurring-context.spec.ts": [
     "playwright/no-conditional-expect",
     "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/banking/transaction-search.spec.ts": [
     "wisp-playwright/test-id",
     "wisp-playwright/typed-mock"
   ],

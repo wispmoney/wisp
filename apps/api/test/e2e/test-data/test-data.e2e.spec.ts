@@ -1,6 +1,7 @@
 import {INestApplication} from '@nestjs/common';
 import type {
 	BankConnection,
+	BankTransactionCategoryImpact,
 	BankTransactionsResponse,
 	TestBankDataRequest,
 	TestBankDataResponse,
@@ -81,6 +82,139 @@ describe('Test-mode bank data', () => {
 		expect((await bystander.agent.get('/bank-transactions').expect(200)).body).toMatchObject({
 			transactions: [],
 			total: 0,
+		});
+	});
+
+	it('stores the category state, dates, currencies, note, tags and account details a test sets, and a pending row with no booking date', async () => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const body: TestBankDataRequest = {
+			bankName: 'Example Bank',
+			accounts: [
+				{
+					alias: 'Household',
+					transactions: [
+						{
+							amount: '-10.00',
+							bookingDate: '2026-11-10',
+							transactionDate: '2026-11-08',
+							description: 'Example Shop',
+							category: 'NEEDS_REVIEW',
+							categoryStatus: 'COMPLETED',
+							categorySource: 'AI',
+							categorySuggestions: ['GROCERIES', 'EATING_OUT'],
+							note: 'Example note',
+							leftOutOfTotals: true,
+							tags: [
+								{name: 'Example trip', color: 'teal'},
+								{name: 'Example home', color: 'pink'},
+							],
+						},
+						{
+							amount: '-10.00',
+							bookingDate: '2026-11-09',
+							currency: 'USD',
+							instructedAmount: '9.00',
+							instructedCurrency: 'EUR',
+							category: null,
+							categoryStatus: 'PENDING',
+							categoryWaitingUntil: '2027-01-15',
+							tags: [{name: 'Example trip', color: 'teal'}],
+						},
+						{amount: '-30.00', bookingDate: '2026-11-09', currency: 'CHF'},
+						{amount: '-5.00', bookingDate: null, transactionDate: '2026-11-10', pending: true},
+					],
+				},
+				{isActive: false},
+			],
+		};
+
+		const data = (await caller.agent.post('/test-data/bank-connections').send(body).expect(201))
+			.body as TestBankDataResponse;
+
+		const [connection] = (await caller.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		expect(connection).toMatchObject({
+			aspspName: 'Example Bank',
+			bankAccounts: [
+				expect.objectContaining({alias: 'Household', isActive: true}),
+				expect.objectContaining({alias: null, isActive: false}),
+			],
+		});
+		const [[reviewed, waiting, unconverted, unbooked]] = data.bankAccounts.map(
+			({transactionIds}) => transactionIds,
+		);
+		const rows = ((await caller.agent.get('/bank-transactions').expect(200)).body as BankTransactionsResponse)
+			.transactions;
+		const byId = new Map(rows.map((row) => [row.id, row]));
+		expect(byId.get(reviewed)).toMatchObject({
+			date: '2026-11-08',
+			transactionDate: '2026-11-08',
+			bookingDate: '2026-11-10',
+			category: 'NEEDS_REVIEW',
+			categoryStatus: 'COMPLETED',
+			categorySource: 'AI',
+			categorySuggestions: ['GROCERIES', 'EATING_OUT'],
+			note: 'Example note',
+			leftOutOfTotals: true,
+			tags: [
+				expect.objectContaining({name: 'Example home', color: 'pink'}),
+				expect.objectContaining({name: 'Example trip', color: 'teal'}),
+			],
+		});
+		expect(byId.get(waiting)).toMatchObject({
+			currency: 'USD',
+			amountInBaseCurrency: '-9.00',
+			category: null,
+			categoryStatus: 'PENDING',
+			categoryWaitingUntil: '2027-01-15',
+			tags: [expect.objectContaining({name: 'Example trip', color: 'teal'})],
+		});
+		expect(byId.get(unconverted)).toMatchObject({currency: 'CHF', amountInBaseCurrency: null});
+		expect(byId.get(unbooked)).toMatchObject({
+			date: '2026-11-10',
+			bookingDate: null,
+			transactionStatus: 'PDNG',
+		});
+	});
+
+	it('stores rows the way a bank sync does, so correcting one offers its category for the same merchant’s other rows', async () => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const shop = {
+			amount: '-10.00',
+			description: 'Example Shop',
+			category: 'GROCERIES',
+			categoryStatus: 'COMPLETED',
+			categorySource: 'AI',
+		} as const;
+		const data = (
+			await caller.agent
+				.post('/test-data/bank-connections')
+				.send({
+					accounts: [
+						{
+							transactions: [
+								{...shop, bookingDate: '2026-11-10'},
+								{...shop, bookingDate: '2026-11-09'},
+								{...shop, bookingDate: '2026-11-08', description: 'Example Cafe'},
+							],
+						},
+					],
+				} satisfies TestBankDataRequest)
+				.expect(201)
+		).body as TestBankDataResponse;
+		const [[corrected, sameShop]] = data.bankAccounts.map(({transactionIds}) => transactionIds);
+
+		const impact = (
+			await caller.agent
+				.get(`/bank-transactions/${corrected}/category-impact`)
+				.query({category: 'SHOPPING'})
+				.expect(200)
+		).body as BankTransactionCategoryImpact;
+
+		expect(impact).toMatchObject({
+			action: 'APPLY',
+			category: 'SHOPPING',
+			total: 1,
+			transactions: [expect.objectContaining({id: sameShop, category: 'GROCERIES'})],
 		});
 	});
 });

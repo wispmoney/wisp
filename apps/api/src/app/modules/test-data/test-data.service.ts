@@ -1,13 +1,22 @@
 import {Injectable} from '@nestjs/common';
 import {ModuleRef} from '@nestjs/core';
-import type {TestBankAccountInput, TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
+import type {
+	TestBankAccountInput,
+	TestBankDataRequest,
+	TestBankDataResponse,
+	TestBankTransactionInput,
+} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {createBankTransactionCategorizationInputHash} from '@modules/banking/categorization/bank-transaction-categorization-input';
 import {convertOwnerAmounts} from '@modules/banking/converted-amounts';
 import {lockReportingCurrencyForAmountWrites} from '@modules/banking/reporting-currency';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
+import {BankTransactionTag} from '@modules/banking/tags/bank-transaction-tag.entity';
+import {Tag} from '@modules/banking/tags/tag.entity';
 
 import {BankingFixtures} from '../../../../scripts/seed-data/banking-fixtures';
 
@@ -21,21 +30,48 @@ export class TestDataService {
 
 	async createBankData(ownerId: Account['id'], request: TestBankDataRequest): Promise<TestBankDataResponse> {
 		const fixtures = new BankingFixtures({get: (token) => this.moduleRef.get(token, {strict: false})});
-		const connection = await fixtures.createConnection({id: ownerId}, {lastSyncedAt: new Date()});
+		const connection = await fixtures.createConnection(
+			{id: ownerId},
+			{lastSyncedAt: new Date(), ...(request.bankName === undefined ? {} : {aspspName: request.bankName})},
+		);
 		const bankAccounts = [];
 		for (const input of request.accounts) {
 			const bankAccount = await fixtures.createBankAccount(connection, accountValues(input));
 			const transactions = await fixtures.createTransactions(
 				bankAccount,
-				(input.transactions ?? []).map(({amount, bookingDate, pending, ...text}) => ({
+				(input.transactions ?? []).map(({amount, bookingDate, pending, tags: _tags, ...stored}) => ({
 					amount,
 					bookingDate,
 					valueDate: bookingDate,
 					creditDebitIndicator: amount.startsWith('-') ? ('DBIT' as const) : ('CRDT' as const),
 					transactionStatus: pending ? 'PDNG' : 'BOOK',
 					transactionType: BANK_TRANSACTION_TYPES.OTHER,
-					...text,
+					...stored,
 				})),
+			);
+			await this.dataSource
+				.createQueryBuilder()
+				.update(BankTransaction)
+				.set({categoryInputHash: () => 'CAST(:hashes AS jsonb) ->> CAST("id" AS text)'})
+				.whereInIds(transactions.map(({id}) => id))
+				.setParameter(
+					'hashes',
+					JSON.stringify(
+						Object.fromEntries(
+							transactions.map((transaction) => [
+								transaction.id,
+								createBankTransactionCategorizationInputHash({
+									...transaction,
+									bankAccount: {...bankAccount, bankConnection: connection},
+								}),
+							]),
+						),
+					),
+				)
+				.execute();
+			await this.tagTransactions(
+				ownerId,
+				transactions.map(({id}, index) => ({id, tags: input.transactions![index].tags ?? []})),
 			);
 			bankAccounts.push({id: bankAccount.id, transactionIds: transactions.map(({id}) => id)});
 		}
@@ -44,6 +80,21 @@ export class TestDataService {
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'sync-write', writtenIds, formerCounterpartIds: []});
 		await this.convertAmounts(ownerId);
 		return {connectionId: connection.id, bankAccounts};
+	}
+
+	private async tagTransactions(
+		ownerId: Account['id'],
+		rows: Array<{id: string; tags: NonNullable<TestBankTransactionInput['tags']>}>,
+	): Promise<void> {
+		const tags = this.dataSource.getRepository(Tag);
+		for (const {id, tags: wanted} of rows) {
+			for (const {name, color} of wanted) {
+				const tag =
+					(await tags.findOneBy({accountId: ownerId, name})) ??
+					(await tags.save({accountId: ownerId, name, color}));
+				await this.dataSource.getRepository(BankTransactionTag).insert({transactionId: id, tagId: tag.id});
+			}
+		}
 	}
 
 	private async convertAmounts(ownerId: Account['id']): Promise<void> {
@@ -59,6 +110,6 @@ export class TestDataService {
 	}
 }
 
-function accountValues({name, iban}: TestBankAccountInput) {
-	return {...(name === undefined ? {} : {name}), ...(iban === undefined ? {} : {iban})};
+function accountValues({transactions: _transactions, ...values}: TestBankAccountInput) {
+	return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
 }

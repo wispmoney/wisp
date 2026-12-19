@@ -367,7 +367,7 @@ function TransactionsPage() {
     );
   const [searchOpen, setSearchOpen] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
-  // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
+  // Safari: keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
   // the field's × gets its click.
   const pressedInToolbar = useRef(false);
   useEffect(() => {
@@ -415,7 +415,7 @@ function TransactionsPage() {
             pressedInToolbar.current = false;
           }}
           onFocus={(event) => {
-            // React also bubbles focus here from the filter menu's own search box, outside this row.
+            // React: also bubbles focus here from the filter menu's own search box, outside this row.
             const ownField = event.currentTarget.contains(event.target);
             if (ownField && event.target instanceof HTMLInputElement) setSearchOpen(true);
           }}
@@ -496,7 +496,7 @@ function TransactionsPage() {
           aria-busy={pages.isPlaceholderData || undefined}
         >
           {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-            <Alert data-testid='waiting-note' className='mt-2'>
+            <Alert role='note' data-testid='waiting-note' className='mt-2'>
               <Clock aria-hidden='true' />
               <AlertTitle>
                 {formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.
@@ -562,6 +562,8 @@ function TransactionsPage() {
           showTotals && (
             <div
               ref={footerClearance}
+              role='group'
+              aria-label='Totals'
               className={cn(
                 LIST_FOOTER,
                 '@container flex min-h-11 items-center border-t bg-background px-(--page-inset) py-2.5',
