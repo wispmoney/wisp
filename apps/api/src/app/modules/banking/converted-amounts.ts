@@ -49,7 +49,7 @@ export async function copySameCurrencyAmounts(
 		INNER JOIN "accounts" account ON account."id" = connection."accountId"
 		WHERE bank_account."id" = $1 AND account."id" = $2
 			AND t."bankAccountId" = bank_account."id"
-			AND t."baseAmountMethod" IS NULL
+			AND ${PENDING_SQL}
 			AND ${inReportingCurrencySql('t', 'account."baseCurrency"')}${transactionIds ? ' AND t."id" = ANY($3::uuid[])' : ''}`,
 		transactionIds ? [bankAccountId, ownerId, transactionIds] : [bankAccountId, ownerId],
 	);

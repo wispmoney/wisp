@@ -113,6 +113,7 @@ describe('bank transaction financial events', () => {
 		],
 		['a credit leg outside the target currency', {...baseInput, creditDebitIndicator: 'CRDT'}],
 		['an account and transaction currency mismatch', {...baseInput, accountCurrency: 'GBP'}],
+		['a missing account currency', {...baseInput, accountCurrency: null}],
 		['a same-currency exchange', {...baseInput, description: 'Exchanged to EUR'}],
 		['a spot code on a leg in another currency than its account', {...spotInput, accountCurrency: 'USD'}],
 		['a spot family under another domain', {...spotInput, bankTransactionCode: 'PMET-SPOT'}],
