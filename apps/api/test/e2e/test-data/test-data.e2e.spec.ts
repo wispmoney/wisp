@@ -320,6 +320,41 @@ describe('Test-mode bank data', () => {
 			expect.objectContaining({source: 'sync', ranges: [{from: '2026-10-20', to: '2026-10-31'}]}),
 		]);
 	});
+	it("sets when the bank last synced, the connection's state and consent, and the balance and visibility of an account", async () => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const data = (
+			await caller.agent
+				.post('/test-data/bank-connections')
+				.send({
+					syncedAt: '2026-10-14T09:00:00.000Z',
+					status: 'EXPIRED',
+					syncStatus: 'RATE_LIMITED',
+					consentValidUntil: '2026-10-20T00:00:00.000Z',
+					accounts: [{balance: '2184.60'}, {balance: '-15.00', hidden: true}],
+				} satisfies TestBankDataRequest)
+				.expect(201)
+		).body as TestBankDataResponse;
+
+		const [connection] = (await caller.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		expect(connection).toMatchObject({
+			id: data.connectionId,
+			status: 'EXPIRED',
+			syncStatus: 'RATE_LIMITED',
+			consentValidUntil: '2026-10-20T00:00:00.000Z',
+			lastSyncedAt: '2026-10-14T09:00:00.000Z',
+			lastSuccessfulSyncAt: '2026-10-14T09:00:00.000Z',
+		});
+		expect(connection.bankAccounts).toEqual([
+			expect.objectContaining({
+				currentBalanceAmount: '2184.60000000',
+				currentBalanceInBaseCurrency: '2184.60',
+				balanceUpdatedAt: '2026-10-14T09:00:00.000Z',
+				isHidden: false,
+			}),
+			expect.objectContaining({currentBalanceAmount: '-15.00000000', isHidden: true}),
+		]);
+	});
+
 	it("names a row's merchant and stores its brand's logo, which the caller's rows of that brand show until a later image replaces it", async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const logo = async (background: string) =>

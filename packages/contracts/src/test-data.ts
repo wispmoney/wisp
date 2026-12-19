@@ -1,4 +1,5 @@
 import type {BankTransactionCategory} from './categories.js';
+import type {BankConnectionStatus, BankSyncStatus} from './connections.js';
 import type {TagColor} from './tags.js';
 import type {
 	BankTransactionCategorizationSource,
@@ -86,19 +87,31 @@ export type TestBankAccountInput = {
 	maskedIdentifier?: string;
 	/** False for an account the bank no longer reports. */
 	isActive?: boolean;
+	/** The current balance the bank reports, as of the connection's last sync. */
+	balance?: string;
+	/** An account the owner hid. */
+	hidden?: boolean;
 	transactions?: TestBankTransactionInput[];
 };
 
 /**
  * `POST /test-data/bank-connections` body, a route the API registers only when it runs in test mode. It creates one
- * authorized bank connection that synced just now, holding these accounts and transactions for the signed-in caller,
- * then refreshes the labels a bank sync would (own transfers, currency exchanges, the reporting currency).
+ * bank connection, authorized and synced just now unless the request says otherwise, holding these accounts and
+ * transactions for the signed-in caller, then refreshes the labels a bank sync would (own transfers, currency
+ * exchanges, the reporting currency).
  */
 export type TestBankDataRequest = {
 	/** The bank's name; a default bank's when left out. */
 	bankName?: string;
 	/** The bank's ISO 3166 country code; the default bank's when left out. */
 	bankCountry?: string;
+	/** ISO date-time of the connection's last successful sync. */
+	syncedAt?: string;
+	status?: BankConnectionStatus;
+	/** The outcome of the connection's latest sync, such as `RATE_LIMITED`. */
+	syncStatus?: BankSyncStatus;
+	/** ISO date-time the bank's consent ends. */
+	consentValidUntil?: string;
 	accounts: TestBankAccountInput[];
 };
 

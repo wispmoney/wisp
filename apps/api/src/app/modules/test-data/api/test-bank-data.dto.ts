@@ -1,10 +1,14 @@
 import {
+	BANK_CONNECTION_STATUSES,
+	BANK_SYNC_STATUSES,
 	BANK_TRANSACTION_CATEGORIES,
 	BANK_TRANSACTION_CATEGORIZATION_SOURCES,
 	BANK_TRANSACTION_CATEGORIZATION_STATUSES,
 	BANK_TRANSACTION_MAX_TAGS,
 	BANK_TRANSACTION_NOTE_MAX_LENGTH,
 	BANK_TRANSACTION_TYPES,
+	type BankConnectionStatus,
+	type BankSyncStatus,
 	type BankTransactionCategorizationSource,
 	type BankTransactionCategorizationStatus,
 	type BankTransactionCategory,
@@ -24,6 +28,7 @@ import {
 	IsArray,
 	IsBase64,
 	IsBoolean,
+	IsDateString,
 	IsEnum,
 	IsIn,
 	IsOptional,
@@ -243,6 +248,14 @@ class TestBankAccountDto implements TestBankAccountInput {
 	isActive?: boolean;
 
 	@IsOptional()
+	@Matches(AMOUNT)
+	balance?: string;
+
+	@IsOptional()
+	@IsBoolean()
+	hidden?: boolean;
+
+	@IsOptional()
 	@IsArray()
 	@ValidateNested({each: true})
 	@Type(() => TestBankTransactionDto)
@@ -258,6 +271,22 @@ export class TestBankDataDto implements TestBankDataRequest {
 	@IsOptional()
 	@Matches(/^[A-Z]{2}$/)
 	bankCountry?: string;
+
+	@IsOptional()
+	@IsDateString({strict: true})
+	syncedAt?: string;
+
+	@IsOptional()
+	@IsIn(BANK_CONNECTION_STATUSES)
+	status?: BankConnectionStatus;
+
+	@IsOptional()
+	@IsIn(BANK_SYNC_STATUSES)
+	syncStatus?: BankSyncStatus;
+
+	@IsOptional()
+	@IsDateString({strict: true})
+	consentValidUntil?: string;
 
 	@IsArray()
 	@ArrayMinSize(1)

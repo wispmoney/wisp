@@ -35,19 +35,24 @@ export class TestDataService {
 
 	async createBankData(ownerId: Account['id'], request: TestBankDataRequest): Promise<TestBankDataResponse> {
 		const fixtures = new BankingFixtures({get: (token) => this.moduleRef.get(token, {strict: false})});
-		const syncedAt = new Date();
+		const syncedAt = request.syncedAt === undefined ? new Date() : new Date(request.syncedAt);
 		const connection = await fixtures.createConnection(
 			{id: ownerId},
 			{
 				lastSyncedAt: syncedAt,
 				...(request.bankName === undefined ? {} : {aspspName: request.bankName}),
 				...(request.bankCountry === undefined ? {} : {aspspCountry: request.bankCountry}),
+				...(request.status === undefined ? {} : {status: request.status}),
+				...(request.syncStatus === undefined ? {} : {syncStatus: request.syncStatus}),
+				...(request.consentValidUntil === undefined
+					? {}
+					: {consentValidUntil: new Date(request.consentValidUntil)}),
 			},
 		);
 		await fixtures.createSyncRun(connection, {startedAt: syncedAt, finishedAt: syncedAt});
 		const bankAccounts = [];
 		for (const input of request.accounts) {
-			const bankAccount = await fixtures.createBankAccount(connection, accountValues(input));
+			const bankAccount = await fixtures.createBankAccount(connection, accountValues(input, syncedAt));
 			const transactions = await fixtures.createTransactions(
 				bankAccount,
 				(input.transactions ?? []).map(
@@ -173,6 +178,15 @@ export class TestDataService {
 	}
 }
 
-function accountValues({transactions: _transactions, ...values}: TestBankAccountInput) {
-	return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
+function accountValues(
+	{transactions: _transactions, balance, hidden, ...values}: TestBankAccountInput,
+	syncedAt: Date,
+) {
+	return {
+		...Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)),
+		...(balance === undefined
+			? {}
+			: {currentBalanceAmount: balance, currentBalanceType: 'AVAILABLE', balanceUpdatedAt: syncedAt}),
+		...(hidden === undefined ? {} : {isHidden: hidden}),
+	};
 }
