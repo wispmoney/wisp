@@ -66,7 +66,7 @@ export function useBankTransactionInspector() {
       const row = rowButton(testId);
       if (row) return row;
     }
-    return null;
+    return document.querySelector<HTMLElement>('main [data-details-fallback]');
   };
 
   const openTransaction = (selectedTransactionId: string, trigger: HTMLElement | null) => {

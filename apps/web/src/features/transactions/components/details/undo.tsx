@@ -6,13 +6,7 @@ import {canUndo} from '../../utils/details';
 export function UndoButton({undo, onUndo}: {undo: UndoState; onUndo: () => void}) {
   if (!canUndo(undo)) return null;
   return (
-    <Button
-      variant='text'
-      className='mx-0 min-h-control px-2 wide:min-h-layer-button wide:text-control'
-      busy={undo.kind === 'undoing'}
-      busyLabel='Undoing…'
-      onClick={onUndo}
-    >
+    <Button variant='header' busy={undo.kind === 'undoing'} onClick={onUndo}>
       Undo
     </Button>
   );

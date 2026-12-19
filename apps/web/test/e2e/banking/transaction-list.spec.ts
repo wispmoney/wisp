@@ -18,7 +18,6 @@ import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
-import {chooseCategory, transactionDetails} from '../../utils/transaction-details';
 import {
   EMPTY_REVIEW_COUNTS,
   failLaterPages,
@@ -40,6 +39,7 @@ import {
   wheelPage,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
+import {chooseCategory, transactionDetails} from '../../utils/transaction-details';
 import {
   closeTransactionFilters,
   filterChip,
@@ -2376,6 +2376,7 @@ for (const theme of ['light', 'dark'] as const) {
           const disclosure = inspector.getByRole('button', {name: 'Bank details', exact: true});
           await disclosure.click();
           await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+          await animationsSettled(inspector);
           const spill = await inspector.getByTestId('transaction-details').evaluate((root) => {
             const edge = root.getBoundingClientRect().right;
             return [...root.querySelectorAll('*')]

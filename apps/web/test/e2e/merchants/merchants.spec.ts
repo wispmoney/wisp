@@ -27,13 +27,7 @@ import {
   expectNoHorizontalOverflow,
   isInScroller,
 } from '../../utils/layout';
-import {
-  barFills,
-  chartBars,
-  inspectBar,
-  panelChart,
-  themeColour,
-} from '../../utils/panel-chart';
+import {barFills, chartBars, inspectBar, panelChart, themeColour} from '../../utils/panel-chart';
 import {countAfterToasts} from '../../utils/toasts';
 import {transactionDetails} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';

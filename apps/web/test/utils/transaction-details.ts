@@ -19,7 +19,7 @@ export function recordWrites(page: Page) {
 }
 
 export async function chooseCategory(details: Locator, name: string) {
-  await details.getByRole('button', {name: /^Category/}).click();
+  await details.getByTestId('transaction-category').click();
   await expect(details.getByRole('heading', {name: 'Category'})).toBeVisible();
   await details.getByRole('option', {name, exact: true}).click();
   await expect(details.getByRole('heading', {name: 'Review changes'})).toBeVisible();

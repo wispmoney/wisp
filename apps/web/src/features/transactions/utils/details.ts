@@ -17,10 +17,24 @@ export function inTotalsLabel(transaction: BankTransaction) {
 export const canUndo = (undo: UndoState) =>
   undo.kind === 'ready' || undo.kind === 'undoing' || undo.kind === 'failed';
 
+const updated = (changed: number) =>
+  `${changed} ${changed === 1 ? 'transaction' : 'transactions'} updated`;
+
+export function correctionAnnouncement(undo: UndoState) {
+  if (undo.kind === 'ready') return updated(undo.changed);
+  if (undo.kind === 'done' && undo.skipped === 0) return 'Change undone';
+  return null;
+}
+
+export function correctionFlash(undo: UndoState) {
+  if (undo.kind === 'ready') return undo.changed === 1 ? 'Updated' : `${undo.changed} updated`;
+  if (undo.kind === 'done' && undo.skipped === 0) return 'Restored';
+  return null;
+}
+
 export function undoMessage(undo: UndoState) {
   if (undo.kind === 'failed') return "Couldn't undo the change. Try again.";
   if (undo.kind === 'gone') return "This change can't be undone any more.";
-  if (undo.kind !== 'done') return null;
-  if (undo.skipped === 0) return 'Change undone';
+  if (undo.kind !== 'done' || undo.skipped === 0) return null;
   return `Change undone. ${undo.skipped} ${undo.skipped === 1 ? 'transaction was' : 'transactions were'} left alone because ${undo.skipped === 1 ? 'it' : 'they'} changed since.`;
 }

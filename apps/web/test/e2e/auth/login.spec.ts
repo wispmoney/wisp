@@ -5,10 +5,10 @@ import {
   VERIFIED_ACCOUNT_PASSWORD,
 } from '../../constants/seed.constants';
 import {createVerifiedAccount, expect, test} from '../../fixtures';
-import {transactionDetails} from '../../utils/transaction-details';
 import {LoginPage} from '../../pages/login.page';
 import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {recordAuthPageEntrances} from '../../utils/layout';
+import {transactionDetails} from '../../utils/transaction-details';
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {

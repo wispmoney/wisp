@@ -62,7 +62,13 @@ export function CategoryMark({
   );
 }
 
-export function Leading({transaction, size}: {transaction: BankTransaction; size: 'row' | 'dated'}) {
+export function Leading({
+  transaction,
+  size,
+}: {
+  transaction: BankTransaction;
+  size: 'row' | 'dated';
+}) {
   if (transaction.merchantLogoUrl)
     return (
       <MerchantLogoTile transaction={transaction} className={cn(MARK_SIZE[size], 'border-0')} />

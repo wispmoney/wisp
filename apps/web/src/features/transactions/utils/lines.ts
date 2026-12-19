@@ -1,6 +1,5 @@
-import {format, isSameYear, isToday, isYesterday, parseISO} from 'date-fns';
-
 import type {BankTransaction} from '@wisp/contracts';
+import {format, isSameYear, isToday, isYesterday, parseISO} from 'date-fns';
 
 import {
   formatBankTransactionActivity,

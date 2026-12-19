@@ -5,12 +5,12 @@ import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {describeFailure} from '@/components/shared/load-failure';
 import {LoadErrorState} from '@/components/shared/state-message';
-import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
-import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merchant-transactions';
 import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
+import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
+import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merchant-transactions';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate, signedAmount} from '../../utils/lines';

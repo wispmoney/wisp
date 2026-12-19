@@ -1,7 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {OWN_TRANSFER_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 import {transactionDetails} from '../../utils/transaction-details';
 import {closeTransactionFilters, openTransactionFilter} from '../../utils/transaction-filters';
@@ -95,39 +95,47 @@ test.describe('own transfers', () => {
       .getByTestId(`bank-transaction-row-${COINCIDENCE_OUTGOING_ID}`)
       .getByTestId('ledger-row-category');
 
-    await page.goto(`/transactions?transactionId=${COINCIDENCE_OUTGOING_ID}`);
-    await expect(details.getByTestId('transaction-category')).toBeVisible();
-    await expect(rowCategory).not.toContainText('Own transfer');
-    await setOwnTransfer(page, COINCIDENCE_OUTGOING_ID, true);
-    await expect(
-      page.getByText('Marked as own transfer. It no longer counts toward income or spending.'),
-    ).toBeVisible();
-    await expect(await openBankDetails(page)).toContainText('Marked by you');
-    await expect(details.getByTestId('transaction-category')).toHaveCount(0);
-    await expect(details.getByTestId('transaction-in-totals')).toContainText('Own transfer');
-    await expect(rowCategory).toHaveText('Own transfer');
+    try {
+      await page.goto(`/transactions?transactionId=${COINCIDENCE_OUTGOING_ID}`);
+      await expect(details.getByTestId('transaction-category')).toBeVisible();
+      await expect(rowCategory).not.toContainText('Own transfer');
+      await setOwnTransfer(page, COINCIDENCE_OUTGOING_ID, true);
+      await expect(
+        page.getByText('Marked as own transfer. It no longer counts toward income or spending.'),
+      ).toBeVisible();
+      await expect(await openBankDetails(page)).toContainText('Marked by you');
+      await expect(details.getByTestId('transaction-category')).toHaveCount(0);
+      await expect(details.getByTestId('transaction-in-totals')).toContainText('Own transfer');
+      await expect(rowCategory).toHaveText('Own transfer');
 
-    await setOwnTransfer(page, COINCIDENCE_OUTGOING_ID, false);
-    await expect(
-      page.getByText('Unmarked. It counts toward income or spending again.'),
-    ).toBeVisible();
-    await expect(details.getByTestId('transaction-category')).toBeVisible();
-    await expect(rowCategory).not.toContainText('Own transfer');
+      await setOwnTransfer(page, COINCIDENCE_OUTGOING_ID, false);
+      await expect(
+        page.getByText('Unmarked. It counts toward income or spending again.'),
+      ).toBeVisible();
+      await expect(details.getByTestId('transaction-category')).toBeVisible();
+      await expect(rowCategory).not.toContainText('Own transfer');
 
-    await setOwnTransfer(page, IBAN_PAIR_OUTGOING_ID, false);
-    await expect(
-      page.getByText(
-        'Unmarked. The other side is still an own transfer. Unmark it too if neither is.',
-      ),
-    ).toBeVisible();
-    await page.goto(`/transactions?transactionId=${IBAN_PAIR_INCOMING_ID}`);
-    await expect(await openBankDetails(page)).toContainText('Matched by account holder name');
-    await expect(details.getByText('Account not connected')).toBeVisible();
+      await setOwnTransfer(page, IBAN_PAIR_OUTGOING_ID, false);
+      await expect(
+        page.getByText(
+          'Unmarked. The other side is still an own transfer. Unmark it too if neither is.',
+        ),
+      ).toBeVisible();
+      await page.goto(`/transactions?transactionId=${IBAN_PAIR_INCOMING_ID}`);
+      await expect(await openBankDetails(page)).toContainText('Matched by account holder name');
+      await expect(details.getByText('Account not connected')).toBeVisible();
 
-    await setOwnTransfer(page, IBAN_PAIR_OUTGOING_ID, true);
-    await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
-    await page.goto(`/transactions?transactionId=${IBAN_PAIR_INCOMING_ID}`);
-    await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
+      await setOwnTransfer(page, IBAN_PAIR_OUTGOING_ID, true);
+      await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
+      await page.goto(`/transactions?transactionId=${IBAN_PAIR_INCOMING_ID}`);
+      await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
+    } finally {
+      for (const id of [COINCIDENCE_OUTGOING_ID, IBAN_PAIR_OUTGOING_ID])
+        await page.request.patch(`${API_URL}/bank-transactions/${id}/own-transfer`, {
+          data: {override: null},
+          headers: APP_ORIGIN_HEADERS,
+        });
+    }
   });
 
   test('shows own transfers on mobile', async ({page}) => {

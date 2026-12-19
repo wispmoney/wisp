@@ -13,7 +13,6 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {mockHistoryEndpoints} from '../../data/home-history.data';
 import {recurringLists, recurringSeries} from '../../data/recurring.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {transactionDetails} from '../../utils/transaction-details';
 import {
   EMPTY_REVIEW_COUNTS,
   SETTLED_REPORTING_CURRENCY,
@@ -33,6 +32,7 @@ import {
   layoutShifts,
   storeTheme,
 } from '../../utils/layout';
+import {transactionDetails} from '../../utils/transaction-details';
 
 const CONNECTION_ID = '00000000-0000-4000-8000-000000000720';
 const LOGO = `/merchant-logos/00000000-0000-4000-8000-000000000730/${'a'.repeat(64)}`;

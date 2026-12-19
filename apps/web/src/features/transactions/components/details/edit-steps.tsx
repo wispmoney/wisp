@@ -18,12 +18,12 @@ import {TagDot} from '@/features/banking/components/tag-pill';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {wasToasted} from '@/utils/api';
 
-import type {Draft} from './transaction-details';
+import type {Draft, DraftChange} from './transaction-details';
 
 type StepProps = {
   transaction: BankTransaction;
   draft: Draft;
-  onChange: (draft: Partial<Draft>) => void;
+  onChange: (draft: DraftChange) => void;
 };
 
 const QUESTION = 'font-display text-target text-ink';
@@ -42,7 +42,7 @@ export function NoteStep({transaction, draft, onChange}: StepProps) {
         value={draft.note ?? transaction.note ?? ''}
         placeholder='What was this for?'
         onChange={(event) => onChange({note: event.target.value})}
-        className='field-ring min-h-28 w-full resize-none rounded-field bg-surface px-3 py-2.5 text-field text-ink outline-none placeholder:text-ink-quiet'
+        className='min-h-28 w-full resize-none rounded-field bg-surface px-3 py-2.5 text-field text-ink field-ring outline-none placeholder:text-ink-quiet'
       />
     </label>
   );
@@ -112,7 +112,9 @@ export function TagsStep({transaction, draft, onChange}: StepProps) {
     setFailure(null);
     try {
       const tag = await createTag({name});
-      onChange({tags: [...chosen, tag.id]});
+      onChange((current) => ({
+        tags: [...(current.tags ?? transaction.tags.map(({id}) => id)), tag.id],
+      }));
     } catch (caught) {
       setFailure(tagSaveFailure(caught, "Couldn't create the tag. Try again."));
     }

@@ -8,17 +8,24 @@ import {recurringQueryKeys} from './recurring-query-keys';
 
 export function invalidateBankDerivedData(
   queryClient: QueryClient,
-  {exceptTransactionId}: {exceptTransactionId?: string} = {},
+  {
+    exceptTransactionId,
+    throwOnError = false,
+  }: {exceptTransactionId?: string; throwOnError?: boolean} = {},
 ) {
+  const options = {throwOnError};
   return Promise.all([
-    queryClient.invalidateQueries({queryKey: dashboardQueryKeys.root}),
-    queryClient.invalidateQueries({queryKey: bankQueryKeys.transactionsRoot}),
-    queryClient.invalidateQueries({
-      queryKey: bankQueryKeys.transactionRoot,
-      predicate: ({queryKey}) => queryKey[1] !== exceptTransactionId,
-    }),
-    queryClient.invalidateQueries({queryKey: recurringQueryKeys.root}),
-    queryClient.invalidateQueries({queryKey: merchantQueryKeys.root}),
-    queryClient.invalidateQueries({queryKey: bankQueryKeys.reportingCurrency}),
+    queryClient.invalidateQueries({queryKey: dashboardQueryKeys.root}, options),
+    queryClient.invalidateQueries({queryKey: bankQueryKeys.transactionsRoot}, options),
+    queryClient.invalidateQueries(
+      {
+        queryKey: bankQueryKeys.transactionRoot,
+        predicate: ({queryKey}) => queryKey[1] !== exceptTransactionId,
+      },
+      options,
+    ),
+    queryClient.invalidateQueries({queryKey: recurringQueryKeys.root}, options),
+    queryClient.invalidateQueries({queryKey: merchantQueryKeys.root}, options),
+    queryClient.invalidateQueries({queryKey: bankQueryKeys.reportingCurrency}, options),
   ]);
 }

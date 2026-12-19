@@ -433,7 +433,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
 
   const header = (
     <header className='flex flex-wrap items-center justify-between gap-x-3 pt-6 wide:pt-8'>
-      <h1 className='pt-display-top font-display text-title text-ink'>Transactions</h1>
+      <h1
+        tabIndex={-1}
+        data-details-fallback
+        className='pt-display-top font-display text-title text-ink outline-none'
+      >
+        Transactions
+      </h1>
       <div className='ml-auto flex items-center gap-1'>
         <button
           type='button'

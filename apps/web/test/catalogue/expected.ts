@@ -741,7 +741,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'filters-open',
-      part: 'header button:last-child',
+      part: 'header > button:last-child',
       both: {width: 36, height: 36},
       wide: {borderRadius: '8px'},
       ...paint('backgroundColor', SURFACE),
@@ -922,7 +922,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'panel-row-shop',
-      part: 'header button:last-child',
+      part: 'header > button:last-child',
       both: {width: 36, height: 36},
       wide: {borderRadius: '8px'},
       ...paint('backgroundColor', SURFACE),

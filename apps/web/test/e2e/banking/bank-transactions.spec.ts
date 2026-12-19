@@ -1,4 +1,3 @@
-
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {
   AFTER_SEEDED_TRANSACTION_YEAR_NOW,
@@ -6,7 +5,6 @@ import {
 } from '../../constants/seed.constants';
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {transactionDetails} from '../../utils/transaction-details';
 import {
   fulfillJson,
   mockBankRefresh,
@@ -23,6 +21,7 @@ import {
 } from '../../utils/layout';
 import {settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
+import {transactionDetails} from '../../utils/transaction-details';
 import {
   closeTransactionFilters,
   filterChip,
@@ -1138,10 +1137,7 @@ test.describe('bank transactions', () => {
         const amount = inspector.getByTestId('transaction-amount');
         await expect(amount).toBeVisible();
         await animationsSettled(inspector);
-        const [inspectorBox, amountBox] = await Promise.all([
-          boxOf(inspector),
-          boxOf(amount),
-        ]);
+        const [inspectorBox, amountBox] = await Promise.all([boxOf(inspector), boxOf(amount)]);
         expect(amountBox.x + amountBox.width).toBeLessThanOrEqual(
           inspectorBox.x + inspectorBox.width - 16,
         );

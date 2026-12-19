@@ -1,21 +1,20 @@
-import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   BANK_TRANSACTION_UNDO_ERROR_CODES,
   type BankTransaction,
   type BankTransactionCategory,
   type BankTransactionCategoryImpact,
-  type BankTransactionUndoReference,
+  type BankTransactionCategoryUpdate,
+  type BankTransactionCategoryUpdateResult,
   type BankTransactionUndoResult,
 } from '@wisp/contracts';
 import {useState} from 'react';
 
-import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
-import {NetworkError, api, errorCode} from '@/utils/api';
+import {HttpError, NetworkError, api, errorCode} from '@/utils/api';
 
-import {dashboardQueryKeys} from './aggregate-query-keys';
+import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {replaceListedTransaction} from './listed-transactions';
 import {bankQueryKeys} from './query-keys';
-import {recurringQueryKeys} from './recurring-query-keys';
 import {matchesBankTransactionFilters} from './use-update-bank-transaction-category';
 
 export const categoryImpactQueryOptions = (
@@ -44,34 +43,13 @@ export type CorrectionPhase = 'idle' | 'saving' | 'checking' | 'failed' | 'unrea
 export type RefreshState = 'idle' | 'refreshing' | 'failed';
 export type UndoState =
   | {kind: 'none'}
-  | {kind: 'ready'; undoId: string}
+  | {kind: 'ready'; undoId: string; changed: number}
   | {kind: 'undoing'; undoId: string}
   | {kind: 'failed'; undoId: string}
   | {kind: 'done'; skipped: number}
   | {kind: 'gone'};
 
-type Correction = {
-  category: BankTransactionCategory;
-  applyToTransactionIds: BankTransaction['id'][];
-};
-
-function refreshEverything(queryClient: QueryClient, exceptTransactionId: string) {
-  const fresh = {throwOnError: true};
-  return Promise.all([
-    queryClient.invalidateQueries({queryKey: dashboardQueryKeys.root}, fresh),
-    queryClient.invalidateQueries({queryKey: bankQueryKeys.transactionsRoot}, fresh),
-    queryClient.invalidateQueries(
-      {
-        queryKey: bankQueryKeys.transactionRoot,
-        predicate: ({queryKey}) => queryKey[1] !== exceptTransactionId,
-      },
-      fresh,
-    ),
-    queryClient.invalidateQueries({queryKey: recurringQueryKeys.root}, fresh),
-    queryClient.invalidateQueries({queryKey: merchantQueryKeys.root}, fresh),
-    queryClient.invalidateQueries({queryKey: bankQueryKeys.reportingCurrency}, fresh),
-  ]);
-}
+type Correction = Required<BankTransactionCategoryUpdate>;
 
 const arrived = (stored: BankTransaction, category: BankTransactionCategory) =>
   stored.category === category && stored.categorySource === 'MANUAL';
@@ -89,30 +67,33 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     );
   };
 
-  const refreshAfter = async () => {
+  const refreshAfter = async (includingOpen = false) => {
     setRefresh('refreshing');
     try {
-      await refreshEverything(queryClient, transactionId);
+      await invalidateBankDerivedData(queryClient, {
+        exceptTransactionId: includingOpen ? undefined : transactionId,
+        throwOnError: true,
+      });
       setRefresh('idle');
     } catch {
       setRefresh('failed');
     }
   };
 
-  const accept = (updated: BankTransaction & BankTransactionUndoReference) => {
+  const accept = (updated: BankTransactionCategoryUpdateResult, changed: number) => {
     const {undoId, ...transaction} = updated;
     show(transaction);
-    setUndo(undoId ? {kind: 'ready', undoId} : {kind: 'none'});
+    setUndo(undoId ? {kind: 'ready', undoId, changed} : {kind: 'none'});
     setPhase('idle');
     void refreshAfter();
     return true;
   };
 
-  const check = async (category: BankTransactionCategory) => {
+  const check = async ({category, applyToTransactionIds}: Correction) => {
     setPhase('checking');
     try {
       const stored = await api.get<BankTransaction>(`/bank-transactions/${transactionId}`);
-      if (arrived(stored, category)) return accept(stored);
+      if (arrived(stored, category)) return accept(stored, 1 + applyToTransactionIds.length);
       setPhase('failed');
     } catch {
       setPhase('unreachable');
@@ -124,15 +105,17 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     setPhase('saving');
     setRefresh('idle');
     try {
+      const body: BankTransactionCategoryUpdate = {category, applyToTransactionIds};
       return accept(
-        await api.patch<BankTransaction & BankTransactionUndoReference>(
+        await api.patch<BankTransactionCategoryUpdateResult>(
           `/bank-transactions/${transactionId}/category`,
-          {category, applyToTransactionIds},
+          body,
           {quiet: true},
         ),
+        1 + applyToTransactionIds.length,
       );
     } catch (error) {
-      if (error instanceof NetworkError) return check(category);
+      if (error instanceof NetworkError) return check({category, applyToTransactionIds});
       setPhase('failed');
       return false;
     }
@@ -150,18 +133,17 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
       );
       setUndo({kind: 'done', skipped: result.skipped});
     } catch (error) {
-      setUndo(
-        errorCode(error, BANK_TRANSACTION_UNDO_ERROR_CODES)
-          ? {kind: 'gone'}
-          : {kind: 'failed', undoId},
-      );
+      const gone =
+        errorCode(error, BANK_TRANSACTION_UNDO_ERROR_CODES) ||
+        (error instanceof HttpError && error.status === 404);
+      setUndo(gone ? {kind: 'gone'} : {kind: 'failed', undoId});
       return;
     }
     try {
       const stored = await api.get<BankTransaction>(`/bank-transactions/${transactionId}`);
       show(stored);
     } catch {
-      setRefresh('failed');
+      void refreshAfter(true);
       return;
     }
     void refreshAfter();
@@ -180,7 +162,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     save,
     check,
     takeBack,
-    retryRefresh: refreshAfter,
+    retryRefresh: () => refreshAfter(true),
     settle: () => setPhase('idle'),
     reset,
   };

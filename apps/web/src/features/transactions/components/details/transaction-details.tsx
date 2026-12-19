@@ -2,27 +2,24 @@ import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {Layer} from '@/components/core/layer';
-import {useCategoryCorrection, useCategoryImpact} from '@/features/banking/api/use-category-correction';
+import {
+  useCategoryCorrection,
+  useCategoryImpact,
+} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransaction} from '@/features/banking/api/use-get-bank-transaction';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
+import {canUndo} from '../../utils/details';
+import {CategoryStep} from './category-step';
 import {DetailsStep, DetailsUnavailable} from './details-step';
 import {NoteStep, SaveNote, SaveTags, TagsStep, TotalsStep, TransferStep} from './edit-steps';
-import {CategoryStep} from './category-step';
 import {HistoryStep} from './history-step';
 import {ReviewStep, UpdateButton} from './review-step';
-import {canUndo} from '../../utils/details';
 import {UndoButton} from './undo';
+import {useMonthSpending} from './use-month-spending';
 
 export type Step =
-  | 'details'
-  | 'category'
-  | 'review'
-  | 'note'
-  | 'tags'
-  | 'totals'
-  | 'transfer'
-  | 'history';
+  'details' | 'category' | 'review' | 'note' | 'tags' | 'totals' | 'transfer' | 'history';
 
 const TITLES: Record<Step, string> = {
   details: 'Transaction',
@@ -41,6 +38,8 @@ export type Draft = {
   note: string | null;
   tags: string[] | null;
 };
+
+export type DraftChange = Partial<Draft> | ((current: Draft) => Partial<Draft>);
 
 const EMPTY_DRAFT: Draft = {category: null, ticked: [], note: null, tags: null};
 
@@ -84,11 +83,15 @@ function DetailsSession({
     if (open) {
       setStep('details');
       setDraft(EMPTY_DRAFT);
+      correction.reset();
     }
   }
   const {transaction, isError, error, refetch} = useGetBankTransaction(transactionId);
   const impact = useCategoryImpact(transactionId, step === 'review' ? draft.category : null);
-  const change = (next: Partial<Draft>) => setDraft((current) => ({...current, ...next}));
+  const spending = useMonthSpending(transaction, step === 'review');
+  const saving = correction.phase === 'saving' || correction.phase === 'checking';
+  const change = (next: DraftChange) =>
+    setDraft((current) => ({...current, ...(typeof next === 'function' ? next(current) : next)}));
   const back = (to: Step) => {
     correction.settle();
     setStep(to);
@@ -109,11 +112,15 @@ function DetailsSession({
 
   const check = async (current: BankTransaction) => {
     if (!draft.category) return;
-    const saved = await correction.check(draft.category);
+    const saved = await correction.check({
+      category: draft.category,
+      applyToTransactionIds: draft.ticked,
+    });
     if (saved && current.id === transactionId) goTo('details');
   };
 
   const backTo = () => {
+    if (saving) return;
     if (step === 'review') return back('category');
     change(step === 'category' ? {category: null, ticked: []} : {});
     goTo('details');
@@ -122,7 +129,7 @@ function DetailsSession({
 
   const footer = (() => {
     if (!transaction) return undefined;
-    if (step === 'review' && impact.data)
+    if (step === 'review' && impact.data && !spending.isPending)
       return (
         <UpdateButton
           count={1 + draft.ticked.length}
@@ -167,6 +174,7 @@ function DetailsSession({
             transaction={transaction}
             category={draft.category!}
             impact={impact}
+            spending={spending}
             ticked={draft.ticked}
             phase={correction.phase}
             onTick={(ticked) => change({ticked})}

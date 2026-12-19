@@ -425,12 +425,12 @@
   --text-identity--letter-spacing: -0.04em;
   --text-identity--font-weight: 485;
   --text-figure: 2.55rem;
-  --text-figure--line-height: 1.1;
-  --text-figure--letter-spacing: -0.05em;
+  --text-figure--line-height: 1;
+  --text-figure--letter-spacing: -0.042em;
   --text-figure--font-weight: 485;
   --text-figure-wide: 2.08rem;
-  --text-figure-wide--line-height: 1.1;
-  --text-figure-wide--letter-spacing: -0.05em;
+  --text-figure-wide--line-height: 1;
+  --text-figure-wide--letter-spacing: -0.042em;
   --text-figure-wide--font-weight: 485;
   --text-property: 0.92rem;
   --text-property--line-height: 1.35;
@@ -440,6 +440,27 @@
   --text-property-value--line-height: 1.35;
   --text-property-value--letter-spacing: -0.02em;
   --text-property-value--font-weight: 535;
+  --text-identity-meta: 0.84rem;
+  --text-identity-meta--line-height: 1.35;
+  --text-identity-meta--letter-spacing: -0.01em;
+  --text-identity-meta--font-weight: 450;
+  --text-nav-title: 0.94rem;
+  --text-nav-title--line-height: 1.3;
+  --text-nav-title--letter-spacing: -0.02em;
+  --text-nav-title--font-weight: 535;
+  --text-fold: 0.88rem;
+  --text-fold--line-height: 1.35;
+  --text-fold--letter-spacing: -0.015em;
+  --text-fold--font-weight: 490;
+  --text-effect-heading: 0.8rem;
+  --text-effect-heading--line-height: 1.35;
+  --text-effect-heading--font-weight: 400;
+  --text-effect-before: 0.834rem;
+  --text-effect-before--line-height: 1.3;
+  --text-effect-before--font-weight: 450;
+  --text-effect-after: 0.834rem;
+  --text-effect-after--line-height: 1.3;
+  --text-effect-after--font-weight: 620;
   --text-target: 1.52rem;
   --text-target--line-height: 1.15;
   --text-target--letter-spacing: -0.04em;
@@ -498,6 +519,8 @@
   --spacing-property: 46px;
   --spacing-property-wide: 39px;
   --spacing-impact-track: 5px;
+  --spacing-effect-mark: 28px;
+  --spacing-fold: 50px;
   --spacing-dated-mark: 32px;
   --spacing-amount: 98px;
   --spacing-amount-narrow: 88px;
@@ -1577,6 +1600,9 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
   }
   @media (width >= 1000px) {
     :root {
+      --text-property: 0.89rem;
+      --text-property-value: 0.89rem;
+      --text-identity-meta: 0.79rem;
       --color-ink: #221c1f;
       --color-ink-soft: #4c4248;
       --color-ink-quiet: #70646a;

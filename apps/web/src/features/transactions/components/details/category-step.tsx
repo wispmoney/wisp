@@ -15,7 +15,7 @@ export function CategoryChoiceMark({
   className,
 }: {
   category: BankTransactionCategory | null;
-  size?: 'choice' | 'row';
+  size?: 'choice' | 'row' | 'effect';
   className?: string;
 }) {
   const meta = category ? BANK_TRANSACTION_CATEGORY_META[category] : null;

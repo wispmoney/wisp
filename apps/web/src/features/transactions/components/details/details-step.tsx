@@ -1,7 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import type {BankTransaction} from '@wisp/contracts';
 import {ChevronRight, FileQuestion} from 'lucide-react';
-import {type ReactNode, useId, useState} from 'react';
+import {type ReactNode, useEffect, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
@@ -22,7 +22,13 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
-import {inTotalsLabel, isMovement, undoMessage} from '../../utils/details';
+import {
+  correctionAnnouncement,
+  correctionFlash,
+  inTotalsLabel,
+  isMovement,
+  undoMessage,
+} from '../../utils/details';
 import {categoryOf, signedAmount} from '../../utils/lines';
 import {CategoryMark} from '../transaction-row';
 import type {Step} from './transaction-details';
@@ -79,6 +85,23 @@ function figureLength(amount: string): keyof typeof FIGURE_SIZE {
   return amount.length > 11 ? 'long' : 'short';
 }
 
+const FLASH_MS = 2400;
+
+function useFlash(text: string | null) {
+  const [shown, setShown] = useState<string | null>(null);
+  const [seen, setSeen] = useState<string | null>(null);
+  if (text !== seen) {
+    setSeen(text);
+    setShown(text);
+  }
+  useEffect(() => {
+    if (!shown) return;
+    const timer = window.setTimeout(() => setShown(null), FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [shown]);
+  return shown;
+}
+
 function categoryValue(transaction: BankTransaction) {
   const {label, kind} = categoryOf(transaction);
   return kind === 'uncategorized' ? 'Choose category' : label;
@@ -103,11 +126,14 @@ export function DetailsStep({
   const account = resolveBankTransactionAccountLabel(transaction);
   const amount = signedAmount(Number(transaction.amount), transaction.currency);
   const notice = undoMessage(correction.undo);
+  const announced = correctionAnnouncement(correction.undo);
+  const flash = useFlash(correctionFlash(correction.undo));
   return (
     <>
-      <p role='status' className='text-detail text-ink-soft empty:hidden'>
-        {notice}
+      <p role='status' className='sr-only'>
+        {announced}
       </p>
+      {notice && <p className='text-detail text-ink-soft'>{notice}</p>}
       {correction.refresh === 'failed' && (
         <p className='flex flex-wrap items-center gap-x-3 text-detail text-ink-soft'>
           {"Saved. Couldn't refresh the rest of your transactions."}
@@ -118,8 +144,10 @@ export function DetailsStep({
       )}
       <div className='flex flex-col items-center pt-2 text-center'>
         <IdentityMark transaction={transaction} />
-        <h3 className='mt-3 line-clamp-2 font-display text-identity wrap-anywhere text-ink'>{title}</h3>
-        <p className='mt-1 text-detail text-ink-quiet'>
+        <h3 className='mt-3 line-clamp-2 font-display text-identity wrap-anywhere text-ink'>
+          {title}
+        </h3>
+        <p className='mt-0.5 text-identity-meta text-ink-quiet'>
           {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
         </p>
         <p
@@ -141,7 +169,7 @@ export function DetailsStep({
           </>
         ) : (
           <Field
-            label='Category'
+            label={flash ?? 'Category'}
             testId='transaction-category'
             value={
               <>
@@ -183,12 +211,15 @@ export function DetailsStep({
         aria-expanded={bankDetails}
         aria-controls={bankDetailsId}
         onClick={() => setBankDetails(!bankDetails)}
-        className='row-surface flex w-full items-center gap-1 border-t border-rule py-3.5 text-left font-text text-detail text-ink-quiet'
+        className='row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule text-left font-text text-fold text-ink-soft'
       >
         Bank details
         <ChevronRight
           aria-hidden
-          className={cn('size-4 icon-stroke transition-transform', bankDetails && 'rotate-90')}
+          className={cn(
+            'size-4 icon-stroke text-ink-quiet transition-transform motion-reduce:transition-none',
+            bankDetails && 'rotate-90',
+          )}
         />
       </button>
       {bankDetails && (
@@ -253,7 +284,7 @@ function RecurringRow({transaction}: {transaction: BankTransaction}) {
       className={NAV_ROW}
     >
       <span className='min-w-0 flex-1'>
-        <span className='block text-row text-ink'>Recurring payment</span>
+        <span className='block text-nav-title text-ink'>Recurring payment</span>
         <span className='mt-0.5 block text-detail text-ink-quiet'>
           {RECURRING_CADENCE_LABELS[series.cadence]} ·{' '}
           {series.status === 'ENDED'
@@ -277,7 +308,7 @@ function MerchantHistoryRow({
   return (
     <button type='button' onClick={onOpen} className={NAV_ROW}>
       <span className='min-w-0 flex-1'>
-        <span className='block text-row text-ink'>Merchant history</span>
+        <span className='block text-nav-title text-ink'>Merchant history</span>
         <span className='mt-0.5 block text-detail text-ink-quiet'>
           {merchant
             ? `${merchant.count} ${merchant.count === 1 ? 'transaction' : 'transactions'} · All accounts`

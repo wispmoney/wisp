@@ -17,6 +17,7 @@ export const useGetBankTransactionBreakdown = (
   from: string,
   to: string,
   asOf: string,
+  enabled = true,
 ) => {
   const {data, isPending, isError, error, refetch} = useQuery<BankTransactionBreakdown>({
     queryKey: dashboardQueryKeys.breakdown(interval, by, from, to, asOf),
@@ -33,6 +34,7 @@ export const useGetBankTransactionBreakdown = (
     refetchInterval: HOME_REFRESH_INTERVAL_MS,
     staleTime: HOME_REFRESH_INTERVAL_MS,
     refetchOnReconnect: 'always',
+    enabled,
   });
 
   return {breakdown: data, isPending, isError, error, refetch};

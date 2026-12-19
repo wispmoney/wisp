@@ -4,7 +4,7 @@ import type {
   BankTransactionCategory,
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
-import {endOfMonth, format, parseISO, startOfMonth} from 'date-fns';
+import {format} from 'date-fns';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
@@ -18,14 +18,14 @@ import {
   resolveBankTransactionDisplayTitle,
   toBankTransactionCategory,
 } from '@/features/banking/utils/formatters';
-import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
-import {useLocalDate} from '@/hooks/use-local-date';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate, signedAmount} from '../../utils/lines';
 import {CategoryChoiceMark} from './category-step';
+import type {useMonthSpending} from './use-month-spending';
 
 type Impact = UseQueryResult<BankTransactionCategoryImpact, Error>;
+type Spending = ReturnType<typeof useMonthSpending>;
 
 const UNCATEGORIZED = 'UNCATEGORIZED';
 
@@ -33,6 +33,7 @@ export function ReviewStep({
   transaction,
   category,
   impact,
+  spending,
   ticked,
   phase,
   onTick,
@@ -40,6 +41,7 @@ export function ReviewStep({
   transaction: BankTransaction;
   category: BankTransactionCategory;
   impact: Impact;
+  spending: Spending;
   ticked: string[];
   phase: CorrectionPhase;
   onTick: (ticked: string[]) => void;
@@ -66,7 +68,8 @@ export function ReviewStep({
       <EffectPreview
         transaction={transaction}
         category={category}
-        others={rows.filter(({id}) => ticked.includes(id))}
+        spending={spending}
+        others={impact.data?.action === 'APPLY' ? rows.filter(({id}) => ticked.includes(id)) : []}
       />
       {impact.isPending && <RowBones count={2} />}
       {impact.isError && (
@@ -172,25 +175,23 @@ const counted = (transaction: BankTransaction) =>
 function EffectPreview({
   transaction,
   category,
+  spending,
   others,
 }: {
   transaction: BankTransaction;
   category: BankTransactionCategory;
+  spending: Spending;
   others: BankTransactionCategoryImpact['transactions'];
 }) {
-  const today = useLocalDate();
-  const day = transaction.date ?? today;
-  const month = parseISO(day);
-  const from = format(startOfMonth(month), 'yyyy-MM-dd');
-  const end = format(endOfMonth(month), 'yyyy-MM-dd');
-  const {breakdown} = useGetBankTransactionBreakdown(
-    'month',
-    'category',
-    from,
-    end < today ? end : today,
-    today,
-  );
-  if (!counted(transaction) || !breakdown?.baseCurrency) return null;
+  const {breakdown, isPending, isError, month, from, end} = spending;
+  if (!counted(transaction)) return null;
+  if (isPending) return <RowBones count={2} />;
+  if (isError || !breakdown?.baseCurrency)
+    return (
+      <p className='border-t border-rule pt-4 text-detail text-ink-quiet'>
+        {"Couldn't load this month's spending, so its effect isn't shown."}
+      </p>
+    );
   const currency = breakdown.baseCurrency;
   const moved: Moved[] = [
     {
@@ -222,36 +223,45 @@ function EffectPreview({
     after.set(row.from, (after.get(row.from) ?? 0) - row.amount);
     after.set(category, (after.get(category) ?? 0) + row.amount);
   }
-  const keys = [category, ...new Set(moved.map((row) => row.from))];
+  const keys = [...new Set(moved.map((row) => row.from)), category];
   const largest = Math.max(...keys.flatMap((key) => [before.get(key) ?? 0, after.get(key) ?? 0]));
   return (
-    <section aria-labelledby='effect-heading' className='flex flex-col gap-3'>
-      <h3 id='effect-heading' className='text-group text-ink-quiet'>
-        {format(month, 'MMMM yyyy')} · Spending
+    <section
+      aria-labelledby='effect-heading'
+      className='flex flex-col gap-2.5 border-t border-rule pt-4'
+    >
+      <h3 id='effect-heading' className='text-effect-heading text-ink-quiet'>
+        {format(month, 'MMMM yyyy')} · All visible accounts
       </h3>
       {keys.map((key) => {
         const was = before.get(key) ?? 0;
         const will = after.get(key) ?? 0;
-        const meta = key === UNCATEGORIZED ? null : BANK_TRANSACTION_CATEGORY_META[key as BankTransactionCategory];
+        const meta =
+          key === UNCATEGORIZED
+            ? null
+            : BANK_TRANSACTION_CATEGORY_META[key as BankTransactionCategory];
         return (
           <div key={key} data-testid={`effect-${key}`} className='flex items-center gap-3'>
             <CategoryChoiceMark
               category={key === UNCATEGORIZED ? null : (key as BankTransactionCategory)}
+              size='effect'
             />
             <span className='flex min-w-0 flex-1 flex-col gap-1.5'>
               <span className='flex items-baseline justify-between gap-3 text-choice'>
                 <span className='truncate'>
-                  {key === UNCATEGORIZED
-                    ? 'Uncategorized'
-                    : formatBankTransactionCategory(key)}
+                  {key === UNCATEGORIZED ? 'Uncategorized' : formatBankTransactionCategory(key)}
                 </span>
                 <span className='shrink-0 tabular-nums'>
-                  <span className='text-detail text-ink-quiet'>{formatCurrency(was, currency)}</span>
+                  <span className='text-effect-before text-ink-quiet'>
+                    {formatCurrency(was, currency)}
+                  </span>
                   <span aria-hidden className='text-ink-quiet'>
                     {' → '}
                   </span>
                   <span className='sr-only'> becomes </span>
-                  <span className='font-semibold'>{formatCurrency(will, currency)}</span>
+                  <span className='text-effect-after text-ink'>
+                    {formatCurrency(will, currency)}
+                  </span>
                 </span>
               </span>
               <span aria-hidden className='h-impact-track overflow-hidden rounded-full bg-surface'>

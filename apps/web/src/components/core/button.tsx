@@ -9,6 +9,7 @@ const LABEL_ALIGN = {
   negative: 'justify-items-center',
   soft: 'justify-items-start',
   text: 'justify-items-start',
+  header: 'justify-items-center',
   field: 'justify-items-center',
 } as const;
 
@@ -33,6 +34,10 @@ const VARIANTS = {
     'data-active:bg-tint data-active:text-action enabled:hover:text-action disabled:opacity-50 [&_svg]:size-glyph',
   ),
   text: cn(TEXT_LOOK, 'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet'),
+  header: cn(
+    'min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
+    'wide:min-h-layer-button wide:text-control enabled:not-aria-disabled:hover:underline',
+  ),
 } as const;
 
 const PRESSABLE = 'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke';

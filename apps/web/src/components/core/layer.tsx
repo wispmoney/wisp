@@ -121,7 +121,7 @@ export function LayerHeader({
         {title}
       </h2>
       {action && !(centred && onBack) && (
-        <span className={cn('flex shrink-0', centred ? 'absolute left-0 ml-1.5' : 'mr-1')}>
+        <span className={cn('flex shrink-0', centred ? 'absolute left-0' : '-mr-0.5')}>
           {action}
         </span>
       )}
