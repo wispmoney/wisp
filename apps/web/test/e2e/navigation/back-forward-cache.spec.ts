@@ -1,55 +1,30 @@
 import type {BrowserContext, Page} from '@playwright/test';
-import type {Account, BankConnection} from '@wisp/contracts';
 
-import {createAccount} from '../../data/account.data';
-import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, mockDefaultApi, sidebar, test} from '../../fixtures';
 import {
-  fulfillJson,
-  mockApi,
-  mockBankConnections,
-  mockBankRefresh,
-  routeBankConnectionsApi,
-} from '../../utils/api-mocks';
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  type TestAccount,
+  createVerifiedAccount,
+  expect,
+  logIn,
+  profileSettings,
+  settingsDialog,
+  sidebar,
+  test,
+} from '../../fixtures';
+import {fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
 
 const profilePath = '/settings/profile';
 const elsewhere = 'https://elsewhere.example/';
 const RESTORES_KEY = 'e2e:back-forward-restores';
 
-const firstAccount = createAccount();
-const secondAccount = createAccount({
-  id: '00000000-0000-4000-8000-000000000002',
-  name: 'Second Owner',
-  email: 'second@example.com',
-});
 const firstBankAccount = 'First owner account';
 const secondBankAccount = 'Second owner account';
-const firstConnection: BankConnection = {
-  ...MOCK_CONNECTION,
-  bankAccounts: [{...MOCK_CONNECTION.bankAccounts[0], details: firstBankAccount}],
-};
-const secondConnection: BankConnection = {
-  ...MOCK_CONNECTION,
-  id: '00000000-0000-4000-8000-000000000196',
-  bankAccounts: [
-    {
-      ...MOCK_CONNECTION.bankAccounts[0],
-      id: '00000000-0000-4000-8000-000000000197',
-      details: secondBankAccount,
-    },
-  ],
-};
 
-async function mockSession(context: BrowserContext) {
-  const session: {account: Account | null} = {account: firstAccount};
-  await context.route(
-    (url) => url.origin === API_URL && url.pathname === '/accounts/me',
-    (route) =>
-      session.account
-        ? fulfillJson(route, session.account)
-        : fulfillJson(route, {message: 'Unauthorized'}, 401),
-  );
+const isApi = (path: string) => (url: URL) => url.origin === API_URL && url.pathname === path;
+
+async function recordRestores(context: BrowserContext) {
   await context.addInitScript((key) => {
     window.addEventListener('load', () => {
       window.addEventListener('pageshow', (event) => {
@@ -60,7 +35,25 @@ async function mockSession(context: BrowserContext) {
       });
     });
   }, RESTORES_KEY);
-  return session;
+}
+
+async function signInAsAnother(page: Page) {
+  const account = await createVerifiedAccount(page.request);
+  await logIn(page.request, account);
+  const name = 'Second Owner';
+  const named = await page.request.patch(`${API_URL}/accounts/me`, {
+    data: {name},
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(named.status()).toBe(200);
+  return {...account, name};
+}
+
+async function endSession(page: Page) {
+  const loggedOut = await page.request.post(`${API_URL}/auth/logout`, {
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(loggedOut.ok()).toBe(true);
 }
 
 /** Playwright: only its branded Chrome restores a page from the back-forward cache. */
@@ -71,9 +64,9 @@ async function expectRestoredHiddenByChrome(page: Page) {
   );
 }
 
-async function openProfile(page: Page, account: Account) {
+async function openProfile(page: Page, account: TestAccount) {
   await page.goto(profilePath);
-  await expect(page.getByTestId('current-account-name')).toContainText(account.name);
+  await expect(profileSettings(page).name).toContainText(account.name);
 }
 
 async function leaveWisp(page: Page) {
@@ -84,50 +77,45 @@ async function leaveWisp(page: Page) {
   await expect(page.getByRole('heading', {name: 'Another site'})).toBeVisible();
 }
 
-test.use({
-  storageState: {cookies: [], origins: []},
-  serviceWorkers: 'block',
-});
+test.use({serviceWorkers: 'block'});
 
 test('Back to Wisp loads it again as the account signed in now, leaving its other tabs alone', async ({
   context,
   page,
+  freshAccount: firstAccount,
 }) => {
-  const session = await mockSession(context);
+  await recordRestores(context);
   const documents = documentRequests(page);
   await openProfile(page, firstAccount);
   await leaveWisp(page);
 
-  session.account = secondAccount;
+  const secondAccount = await signInAsAnother(page);
   const otherTab = await context.newPage();
-  await mockDefaultApi(otherTab);
   await openProfile(otherTab, secondAccount);
 
   await page.goBack({waitUntil: 'commit'});
-  await expect(page.getByTestId('current-account-name')).toContainText(secondAccount.name);
+  await expect(profileSettings(page).name).toContainText(secondAccount.name);
   await expect(page.getByText(firstAccount.name)).toHaveCount(0);
   expect(documents).toEqual([profilePath, '/', profilePath]);
   await expectRestoredHiddenByChrome(page);
 
   await otherTab.bringToFront();
   await expect(otherTab).toHaveURL(profilePath);
-  await expect(otherTab.getByTestId('current-account-name')).toContainText(secondAccount.name);
+  await expect(profileSettings(otherTab).name).toContainText(secondAccount.name);
 });
 
 test('Back to Wisp as another account never shows the data saved for the account it left', async ({
   context,
   page,
+  bankData,
 }) => {
-  const session = await mockSession(context);
+  await recordRestores(context);
+  await bankData({accounts: [{alias: firstBankAccount}]});
+  let holdingSecond = false;
   let releaseSecond!: () => void;
   const secondHeld = new Promise<void>((resolve) => (releaseSecond = resolve));
-  await mockBankConnections(page, () =>
-    session.account?.id === secondAccount.id ? [secondConnection] : [firstConnection],
-  );
-  await mockBankRefresh(page);
-  await mockApi(page, '**/bank-connections/aspsps', []);
   await routeBankConnectionsApi(page, async (route) => {
-    if (session.account?.id === secondAccount.id) await secondHeld;
+    if (holdingSecond) await secondHeld;
     await route.fallback();
   });
 
@@ -144,7 +132,9 @@ test('Back to Wisp as another account never shows the data saved for the account
     else if (request.isNavigationRequest()) afterLeaving.push(`document ${url.pathname}`);
   });
 
-  session.account = secondAccount;
+  const secondAccount = await signInAsAnother(page);
+  await bankData({accounts: [{alias: secondBankAccount}]});
+  holdingSecond = true;
   const askingForSecond = page.waitForRequest(
     (request) => request.resourceType() === 'fetch' && request.url().endsWith('/bank-connections'),
   );
@@ -162,26 +152,33 @@ test('Back to Wisp as another account never shows the data saved for the account
   await expectRestoredHiddenByChrome(page);
   await sidebar(page).settings.click();
   await expect(page).toHaveURL(/\/settings\/profile$/);
-  await expect(page.getByTestId('current-account-name')).toContainText(secondAccount.name);
-  await expect(page.getByTestId('current-account-email')).toHaveText(secondAccount.email);
+  await expect(profileSettings(page).name).toContainText(secondAccount.name);
+  await expect(profileSettings(page).email).toContainText(secondAccount.email);
 });
 
-test('Back to Wisp after its session ended opens login', async ({context, page}) => {
-  const session = await mockSession(context);
+test('Back to Wisp after its session ended opens login', async ({
+  context,
+  page,
+  freshAccount: firstAccount,
+}) => {
+  await recordRestores(context);
   await openProfile(page, firstAccount);
   await leaveWisp(page);
 
-  session.account = null;
+  await endSession(page);
   await page.goBack({waitUntil: 'commit'});
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByText(firstAccount.name)).toHaveCount(0);
   await expectRestoredHiddenByChrome(page);
 });
 
-test('a page kept for Back leaves the saved data other tabs use alone', async ({context, page}) => {
-  await mockSession(context);
+test('a page kept for Back leaves the saved data other tabs use alone', async ({
+  context,
+  page,
+  freshAccount: firstAccount,
+}) => {
+  await recordRestores(context);
   const otherTab = await context.newPage();
-  await mockDefaultApi(otherTab);
   await openProfile(otherTab, firstAccount);
   await openProfile(page, firstAccount);
   const documents = documentRequests(page);
@@ -194,10 +191,10 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
   });
 
   await expect.poll(() => documents).toEqual([profilePath]);
-  await expect(page.getByTestId('current-account-name')).toContainText(firstAccount.name);
+  await expect(profileSettings(page).name).toContainText(firstAccount.name);
   await otherTab.bringToFront();
   await expect(otherTab).toHaveURL(profilePath);
-  await expect(otherTab.getByTestId('current-account-name')).toContainText(firstAccount.name);
+  await expect(profileSettings(otherTab).name).toContainText(firstAccount.name);
   expect(await otherTab.evaluate(() => localStorage.getItem('wisp-offline-cache'))).not.toBeNull();
 });
 
@@ -208,18 +205,18 @@ for (const {failure, retryWithin} of [
   test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}`, async ({
     context,
     page,
+    freshAccount: firstAccount,
   }) => {
     test.skip(
       test.info().project.name !== 'chrome',
       'Only a page the browser restores still holds a logout kept in memory.',
     );
     test.setTimeout(30_000);
-    const session = await mockSession(context);
+    await recordRestores(context);
     let reachable = false;
     let logouts = 0;
-    const isApi = (path: string) => (url: URL) => url.origin === API_URL && url.pathname === path;
     await context.route(isApi('/health'), (route) =>
-      reachable ? fulfillJson(route, {}) : route.abort('failed'),
+      reachable ? route.fallback() : route.abort('failed'),
     );
     await context.route(isApi('/auth/logout'), (route) => {
       if (!reachable)
@@ -227,8 +224,7 @@ for (const {failure, retryWithin} of [
           ? route.abort('failed')
           : fulfillJson(route, {message: 'Unavailable'}, 503);
       logouts++;
-      session.account = null;
-      return fulfillJson(route, {});
+      return route.fallback();
     });
     await openProfile(page, firstAccount);
     await page.evaluate(() => {
@@ -242,7 +238,7 @@ for (const {failure, retryWithin} of [
         original.call(this, key, value);
       };
     });
-    await page.getByTestId('log-out-button').click();
+    await settingsDialog(page).logOutButton.click();
     await expect(page).toHaveURL(/\/login$/);
     await leaveWisp(page);
 
