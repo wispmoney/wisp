@@ -282,14 +282,7 @@ export class BankTransactionSummaryService {
 			readRows(),
 			this.findSpendingHistory(owner.id, start, bankAccountIds),
 		]);
-		const spending = this.buildPeriodSpending(
-			owner,
-			compared,
-			rows,
-			report.lastCoveredDay,
-			history,
-			bankAccountIds,
-		);
+		const spending = this.buildPeriodSpending(owner, compared, rows, report.lastCoveredDay, history);
 		const missingBaseAmount = rows
 			.filter((row) => row.date >= start)
 			.reduce((count, row) => count + row.missingSpendingBaseAmount, 0);
@@ -307,7 +300,6 @@ export class BankTransactionSummaryService {
 		rows: readonly DayRow[],
 		lastCoveredDay: string | null,
 		{firstDate, spentBefore}: SpendingHistory,
-		bankAccountIds?: Report['bankAccountIds'],
 	): PeriodSpending {
 		const {interval, grid, start, end, through, periods} = compared;
 
