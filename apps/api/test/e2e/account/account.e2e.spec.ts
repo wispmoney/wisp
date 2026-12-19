@@ -1,7 +1,9 @@
 import {INestApplication} from '@nestjs/common';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
+import {DataSource} from 'typeorm';
 
+import {supportedTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {AccountUpdateDto} from '@modules/account/api/account-update.dto';
 
@@ -107,6 +109,20 @@ describe('Account controller - /me', () => {
 			await owner.agent.patch('/accounts/me').send({timeZone: 'europe/lisbon'}).expect(200);
 			const {body: read} = await owner.agent.get('/accounts/me').expect(200);
 			expect(read).toMatchObject({name: 'Example Name', timeZone: 'Europe/Lisbon'});
+
+			const {body: india} = await owner.agent.patch('/accounts/me').send({timeZone: 'Asia/Calcutta'}).expect(200);
+			expect(india).toMatchObject({timeZone: 'Asia/Kolkata'});
+		});
+
+		it('normalizes every time zone Node.js knows to a name Postgres recognises', async () => {
+			const normalized = [...Intl.supportedValuesOf('timeZone'), 'UTC'].map((timeZone) =>
+				supportedTimeZone(timeZone),
+			);
+
+			const unknownToPostgres = await app
+				.get(DataSource)
+				.query('SELECT unnest($1::text[]) AS name EXCEPT SELECT name FROM pg_timezone_names', [normalized]);
+			expect(unknownToPostgres).toEqual([]);
 		});
 
 		it.each([
