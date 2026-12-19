@@ -4,8 +4,8 @@ import {IsInt, IsOptional, Max, Min} from 'class-validator';
 
 import {transformStrictDecimalInteger} from '@core/pagination/pagination.transform';
 
-export const DEFAULT_BANK_CONNECTION_TRANSACTION_LIMIT = 25;
-export const MAX_BANK_CONNECTION_TRANSACTION_LIMIT = 100;
+const DEFAULT_BANK_CONNECTION_TRANSACTION_LIMIT = 25;
+const MAX_BANK_CONNECTION_TRANSACTION_LIMIT = 100;
 
 export class BankConnectionTransactionsQueryDto implements BankConnectionTransactionsQuery {
 	@IsOptional()
