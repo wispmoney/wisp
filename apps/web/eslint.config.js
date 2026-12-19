@@ -53,7 +53,12 @@ const TEST_ID_REASONS = {
     'usual-line',
   ],
   'a hidden file input, which has no role': ['bank-import-file-input'],
-  'a decorative part a layout check measures': ['bank-logo', 'bank-step-skeleton', 'bank-wordmark'],
+  'a decorative part a layout check measures': [
+    'bank-import-account-tile',
+    'bank-logo',
+    'bank-step-skeleton',
+    'bank-wordmark',
+  ],
 };
 const EXEMPTIONS = Object.entries(exemptions).map(([file, rules]) => ({
   files: [file],
