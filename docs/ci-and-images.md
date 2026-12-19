@@ -4,7 +4,7 @@ Workflow: `.github/workflows/ci.yml` (`CI/CD`). One workflow runs for every PR a
 
 ## Which jobs run
 
-The `Changes` job sets one flag per area (`api`, `web`, `e2e`, `ops`, `corpus`) from the paths in its `paths` step; `packages/contracts` counts for both apps. A PR compares its merge commit with the base branch. A push to `main` compares each app with the commit its current `:main` image was built from (read from GHCR by `.github/scripts/released-revision.sh`), so a change whose release was skipped (a newer commit had already released that app) is released by the next push; `ops` and `Secret scan` start from the last `main` commit whose `CI/CD` run passed (`.github/scripts/last-passed-main.sh`). So pushes to `main` share one concurrency group: one runs, and a newer push replaces the one waiting.
+The `Changes` job sets one flag per area (`api`, `web`, `e2e`, `ops`, `corpus`) from the paths in its `paths` step; `packages/contracts` counts for both apps. A PR compares its merge commit with the base branch. A push to `main` compares each app with the commit its current `:main` image was built from (read from GHCR by `.github/scripts/released-revision.sh`), so a change whose release was skipped (a newer commit had already released that app) is released by the next push; `ops` and `Secret scan` start from the last `main` commit whose `CI/CD` run passed (`.github/scripts/last-passed-main.sh`); without one, both cover everything, and a failed lookup fails the scan. So pushes to `main` share one concurrency group (a re-run gets its own): one runs, and a newer push replaces the one waiting.
 
 The staging copy filter `apps/api/wisp-staging-copy.sql` is part of the API: its E2E test runs in `API E2E tests`, and the API image ships it for the production server's nightly copy (`docs/staging-feed.md`).
 
@@ -30,7 +30,7 @@ Before a push, `.github/scripts/check-changed.sh` runs both apps' lint and forma
 
 ## Release
 
-Production deploys `:release` (`ops/README.md`). `.github/workflows/release.yml` (`Release`) moves each app's `:release` to the image its `:main` points at, API before web. The production server starts it every night (`ops/README.md`, Production), and it runs at once when started by hand: Actions → Release → Run workflow on `main`, or `gh workflow run release.yml --ref main`. It uses `.github/scripts/move-tag.sh`, the same forward-only rule as `:main`: `:release` is kept when it is already newer, a `:release` off `main`'s history fails the run, and a `:main` built from a commit not on `main` is never released. Because `:main` only moves after `CI` passed, `:release` only ever points at green commits.
+Production deploys `:release` (`ops/README.md`). `.github/workflows/release.yml` (`Release`) moves each app's `:release` to the image its `:main` points at, API before web. The production server starts it every night (`ops/README.md`, Production), and it runs at once when started by hand: Actions → Release → Run workflow on `main`, or `gh workflow run release.yml --ref main`. It uses `.github/scripts/move-tag.sh`, the same forward-only rule as `:main`: `:release` is kept when it is already newer, a `:release` off `main`'s history fails the run, and a `:main` built from a commit not on `main` is never released.
 
 ## Rules
 
