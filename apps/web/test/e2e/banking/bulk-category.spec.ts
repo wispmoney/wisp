@@ -179,7 +179,6 @@ test('selects every row the filters match, past the loaded ones, and changes the
 test('on a phone, Select picks rows by a tap and the category comes from a drawer', async ({
   page,
   bankData,
-  browserName,
 }) => {
   await page.setViewportSize({width: 390, height: 844});
   await storeTheme(page, 'dark');
@@ -211,36 +210,6 @@ test('on a phone, Select picks rows by a tap and the category comes from a drawe
   await animationsSettled(sheet);
   await expectOnCard(sheet);
 
-  // Playwright: only Chromium's DevTools protocol can send touches.
-  if (browserName === 'chromium') {
-    const choices = sheet.getByRole('list').first();
-    const scrollListToBottom = () =>
-      choices.evaluate((list) => {
-        let scroller = list.parentElement!;
-        while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
-        scroller.scrollTop = scroller.scrollHeight;
-        return scroller.scrollTop;
-      });
-    const listScrollTop = () =>
-      choices.evaluate((list) => {
-        let scroller = list.parentElement!;
-        while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
-        return scroller.scrollTop;
-      });
-    const listBottom = await scrollListToBottom();
-    expect(listBottom).toBeGreaterThan(0);
-    await animationsSettled(sheet);
-    // Vaul: lets every touch scroll for its first half second open.
-    await page.clock.setFixedTime(new Date(Date.now() + 1000));
-    const sheetBox = await boxOf(sheet);
-    await dragFingerDown(
-      page,
-      {x: sheetBox.x + sheetBox.width / 2, y: sheetBox.y + sheetBox.height / 2},
-      200,
-    );
-    await expect.poll(listScrollTop).toBeLessThan(listBottom);
-    await expect(sheet).toBeVisible();
-  }
   await sheet.getByRole('button', {name: 'Eating out'}).click();
 
   const step = page.getByRole('dialog').getByRole('region', {name: 'Change 3 to Eating out?'});
@@ -254,6 +223,49 @@ test('on a phone, Select picks rows by a tap and the category comes from a drawe
   await expect(cafeToCheck[1].root).toContainText('Eating out');
   await expect(dock.root).toHaveCount(0);
   await expect(transactionList(page).title).toBeVisible();
+});
+
+test('on a phone, a drag on the scrolled category drawer scrolls its list and keeps it open', async ({
+  page,
+  bankData,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
+  await page.setViewportSize({width: 390, height: 844});
+  const {cafeToCheck} = await openList(page, bankData);
+  await page.getByRole('button', {name: 'More', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Select'}).click();
+  await cafeToCheck[0].open.click();
+  await selectionDock(page).category.click();
+  const sheet = categorySheet(page);
+  await animationsSettled(sheet);
+  const choices = sheet.getByRole('list').first();
+  const scrollListToBottom = () =>
+    choices.evaluate((list) => {
+      let scroller = list.parentElement!;
+      while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
+      scroller.scrollTop = scroller.scrollHeight;
+      return scroller.scrollTop;
+    });
+  const listScrollTop = () =>
+    choices.evaluate((list) => {
+      let scroller = list.parentElement!;
+      while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
+      return scroller.scrollTop;
+    });
+  const listBottom = await scrollListToBottom();
+  expect(listBottom).toBeGreaterThan(0);
+  await animationsSettled(sheet);
+  // Vaul: lets every touch scroll for its first half second open.
+  await page.clock.setFixedTime(new Date(Date.now() + 1000));
+  const sheetBox = await boxOf(sheet);
+  await dragFingerDown(
+    page,
+    {x: sheetBox.x + sheetBox.width / 2, y: sheetBox.y + sheetBox.height / 2},
+    200,
+  );
+  await expect.poll(listScrollTop).toBeLessThan(listBottom);
+  await expect(sheet).toBeVisible();
 });
 
 test('on a phone, a bulk change that fails after its drawer was swiped away toasts once', async ({
