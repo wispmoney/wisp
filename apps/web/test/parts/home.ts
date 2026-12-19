@@ -18,10 +18,8 @@ export function home(page: Page) {
     emptyStateTitle: main.getByRole('heading', {
       name: 'See where your money goes, from one bank statement',
     }),
-    /**
-     * The previous page stays on screen while Home's code loads, and leaving before it has loaded makes WebKit abort the
-     * import. The router then reloads Home, which cancels the next `page.goto`.
-     */
+    // WebKit: aborts Home's code import when the page is left before it loads, and the router's reload of Home then
+    // cancels the next `page.goto`.
     async arrived() {
       await page.waitForURL('/');
       await title.waitFor({state: 'attached'});
