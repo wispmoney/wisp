@@ -1,6 +1,10 @@
 import type {BankTransactionCategory} from './categories.js';
 import type {TagColor} from './tags.js';
-import type {BankTransactionCategorizationSource, BankTransactionCategorizationStatus} from './transactions.js';
+import type {
+	BankTransactionCategorizationSource,
+	BankTransactionCategorizationStatus,
+	BankTransactionType,
+} from './transactions.js';
 
 /**
  * One transaction of a {@link TestBankAccountInput}. The amount is signed: negative is money out. Category fields left
@@ -29,6 +33,17 @@ export type TestBankTransactionInput = {
 	counterpartyIban?: string;
 	/** The bank's reference for the booking, which statement file import matches on. */
 	entryReference?: string;
+	/** `OTHER` when left out. */
+	transactionType?: BankTransactionType;
+	merchantCategoryCode?: string;
+	/** The bank's own classification of the payment, such as `Card payment`. */
+	bankTransactionDescription?: string;
+	/** The account balance the bank reports after the payment. */
+	balanceAfterAmount?: string;
+	balanceAfterCurrency?: string;
+	/** The payment reference the payer gave, under its scheme such as `RF`. */
+	referenceNumber?: string;
+	referenceNumberScheme?: string;
 	category?: BankTransactionCategory | null;
 	categoryStatus?: BankTransactionCategorizationStatus;
 	categorySource?: BankTransactionCategorizationSource | null;

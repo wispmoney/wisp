@@ -4,9 +4,11 @@ import {
 	BANK_TRANSACTION_CATEGORIZATION_STATUSES,
 	BANK_TRANSACTION_MAX_TAGS,
 	BANK_TRANSACTION_NOTE_MAX_LENGTH,
+	BANK_TRANSACTION_TYPES,
 	type BankTransactionCategorizationSource,
 	type BankTransactionCategorizationStatus,
 	type BankTransactionCategory,
+	type BankTransactionType,
 	TAG_COLORS,
 	TAG_NAME_MAX_LENGTH,
 	type TagColor,
@@ -119,6 +121,37 @@ class TestBankTransactionDto implements TestBankTransactionInput {
 	@IsString()
 	@MaxLength(255)
 	entryReference?: string;
+
+	@IsOptional()
+	@IsIn(BANK_TRANSACTION_TYPES)
+	transactionType?: BankTransactionType;
+
+	@IsOptional()
+	@Matches(/^\d{4}$/)
+	merchantCategoryCode?: string;
+
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	bankTransactionDescription?: string;
+
+	@IsOptional()
+	@Matches(AMOUNT)
+	balanceAfterAmount?: string;
+
+	@IsOptional()
+	@Matches(CURRENCY)
+	balanceAfterCurrency?: string;
+
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	referenceNumber?: string;
+
+	@IsOptional()
+	@IsString()
+	@MaxLength(32)
+	referenceNumberScheme?: string;
 
 	@ValidateIf((_, value) => value !== undefined && value !== null)
 	@IsEnum(BANK_TRANSACTION_CATEGORIES)

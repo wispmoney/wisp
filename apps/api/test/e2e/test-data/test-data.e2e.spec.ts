@@ -93,7 +93,7 @@ describe('Test-mode bank data', () => {
 		});
 	});
 
-	it('stores the category state, dates, currencies, exchange rate, note, tags and account details a test sets, and a pending row with no booking date', async () => {
+	it("stores the category state, dates, currencies, exchange rate, the bank's payment details, note, tags and account details a test sets, and a pending row with no booking date", async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const body: TestBankDataRequest = {
 			bankName: 'Example Bank',
@@ -127,6 +127,13 @@ describe('Test-mode bank data', () => {
 							exchangeRate: '0.900000000000000000',
 							exchangeRateUnitCurrency: 'USD',
 							exchangeRateType: 'SPOT',
+							transactionType: 'CARD_PAYMENT',
+							merchantCategoryCode: '5814',
+							bankTransactionDescription: 'Card payment',
+							balanceAfterAmount: '100.50',
+							balanceAfterCurrency: 'USD',
+							referenceNumber: 'example-reference',
+							referenceNumberScheme: 'RF',
 							category: null,
 							categoryStatus: 'PENDING',
 							categoryWaitingUntil: '2027-01-15',
@@ -178,6 +185,13 @@ describe('Test-mode bank data', () => {
 			exchangeRate: '0.900000000000000000',
 			exchangeRateUnitCurrency: 'USD',
 			exchangeRateType: 'SPOT',
+			transactionType: 'CARD_PAYMENT',
+			merchantCategoryCode: '5814',
+			providerTransactionDescription: 'Card payment',
+			balanceAfterAmount: '100.50000000',
+			balanceAfterCurrency: 'USD',
+			referenceNumber: 'example-reference',
+			referenceNumberScheme: 'RF',
 			category: null,
 			categoryStatus: 'PENDING',
 			categoryWaitingUntil: '2027-01-15',
