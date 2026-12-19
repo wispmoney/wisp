@@ -34,17 +34,27 @@ describe('RenameLegacyAccountTimeZones migration', () => {
 			const zones = async () =>
 				(await runner.query(
 					`SELECT a."timeZone", a."timeZone" IN (SELECT name FROM pg_timezone_names) AS "known",
-					a.ctid::text AS "version"
+					a.ctid::text AS "rowLocation"
 					FROM "accounts" a JOIN unnest($1::uuid[]) WITH ORDINALITY AS o("id", "n") ON o."id" = a."id"
 					ORDER BY o."n"`,
 					[ids],
-				)) as {timeZone: string; known: boolean; version: string}[];
+				)) as {timeZone: string; known: boolean; rowLocation: string}[];
 			expect((await zones()).map(({timeZone, known}) => [timeZone, known])).toEqual([
 				['Asia/Calcutta', false],
 				['Asia/Katmandu', false],
 				['Europe/Lisbon', true],
 			]);
-			const fingerprintOthers = await fingerprinterOverPreMigrationColumns(runner, ['accounts'], ['timeZone']);
+			const fingerprintAccountsBesideZones = await fingerprinterOverPreMigrationColumns(
+				runner,
+				['accounts'],
+				['timeZone'],
+			);
+			const fingerprintOthers = await fingerprinterOverPreMigrationColumns(
+				runner,
+				['bank_connections', 'bank_accounts', 'bank_transactions', 'bank_imports'],
+				[],
+			);
+			const accountsBesideZones = await fingerprintAccountsBesideZones();
 			const others = await fingerprintOthers();
 
 			await migration!.up(runner);
@@ -52,6 +62,7 @@ describe('RenameLegacyAccountTimeZones migration', () => {
 			expect(migrated.map(({timeZone, known}) => [timeZone, known])).toEqual(
 				CASES.map(({renamed}) => [renamed, true]),
 			);
+			expect(await fingerprintAccountsBesideZones()).toEqual(accountsBesideZones);
 			expect(await fingerprintOthers()).toEqual(others);
 
 			await migration!.up(runner);

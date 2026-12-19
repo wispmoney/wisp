@@ -110,8 +110,11 @@ describe('Account controller - /me', () => {
 			const {body: read} = await owner.agent.get('/accounts/me').expect(200);
 			expect(read).toMatchObject({name: 'Example Name', timeZone: 'Europe/Lisbon'});
 
-			const {body: india} = await owner.agent.patch('/accounts/me').send({timeZone: 'Asia/Calcutta'}).expect(200);
-			expect(india).toMatchObject({timeZone: 'Asia/Kolkata'});
+			const {body: savedAsOldName} = await owner.agent
+				.patch('/accounts/me')
+				.send({timeZone: 'Asia/Calcutta'})
+				.expect(200);
+			expect(savedAsOldName).toMatchObject({timeZone: 'Asia/Kolkata'});
 		});
 
 		it('normalizes every time zone Node.js knows to a name Postgres recognises', async () => {
