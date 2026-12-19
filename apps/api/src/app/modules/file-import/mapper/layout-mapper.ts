@@ -51,7 +51,7 @@ export class LayoutMapper {
 				apiKey: this.apiKey,
 				maxRetries: 0,
 				timeout: LAYOUT_MAPPER_TIMEOUT_MS,
-				// Otherwise `ANTHROPIC_LOG=debug` prints raw upstream bodies.
+				// Anthropic: `ANTHROPIC_LOG=debug` would print raw upstream bodies.
 				logLevel: 'off',
 			}));
 		const request: MessageCreateParamsNonStreaming = {
