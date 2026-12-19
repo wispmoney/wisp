@@ -13,7 +13,7 @@ import {
   unreachableHeading,
   waitForOfflineShell,
 } from '../../utils/saved-data';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const COFFEE: TestBankDataRequest = {
   accounts: [
@@ -235,16 +235,16 @@ test.describe('saved app', () => {
     }) => {
       await bankData(COFFEE);
       await routeBankConnectionsApi(page, (route) => route.abort('failed'));
-      await page.route('**/health', (route) => route.abort('failed'));
       await page.goto('/transactions');
       await expect(page.getByText('Coffee shop')).toBeVisible();
+      await loseConnection(page);
       await expect(offlineStatus(page)).toBeVisible();
       const filters = await filterPanel(page).open('Bank accounts');
       await expect(filters.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
       );
       await expect(filters.getByRole('option')).toHaveCount(0);
-      expect(await countAfterToasts(page, page.getByText("Couldn't load bank accounts"))).toBe(1);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 
     test('says the bank accounts could not load when Wisp answers with an error', async ({
