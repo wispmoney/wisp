@@ -136,3 +136,100 @@ export const waitingToCategorize = (): TestBankDataRequest[] =>
       },
     ],
   }));
+
+export const USUAL_SPENDING: Partial<Record<BankTransactionCategory, number>> = {
+  HOUSING_AND_UTILITIES: 1200,
+  GROCERIES: 500,
+  SHOPPING: 200,
+  TRANSPORTATION: 60,
+  ENTERTAINMENT: 30,
+  HEALTH: 10,
+};
+
+const PAYEES: Partial<Record<BankTransactionCategory, [string, number]>> = {
+  HOUSING_AND_UTILITIES: ['Example Landlord', 1],
+  GROCERIES: ['Example Market', 9],
+  TRANSPORTATION: ['Example Transit', 6],
+  SHOPPING: ['Example Store', 12],
+  TRAVEL: ['Example Airline', 12],
+  ENTERTAINMENT: ['Example Cinema', 20],
+  HEALTH: ['Example Pharmacy', 23],
+};
+const INCOME_DAYS: Record<string, number> = {'Example Bonus': 20};
+
+export type CashFlowOptions = {
+  firstMonth?: string;
+  through?: string;
+  spending?: (month: string) => Partial<Record<BankTransactionCategory, number>>;
+  income?: (month: string) => Record<string, number>;
+};
+
+const cashFlowSpending = (month: string): Partial<Record<BankTransactionCategory, number>> => {
+  if (month === '2026-11') return {HOUSING_AND_UTILITIES: 1200};
+  return month === '2026-03' ? {...USUAL_SPENDING, TRAVEL: 1500} : {...USUAL_SPENDING};
+};
+const cashFlowIncome = (month: string): Record<string, number> => {
+  if (month === '2026-11') return {};
+  return month === '2025-06'
+    ? {'Example Employer': 3000, 'Example Bonus': 4000}
+    : {'Example Employer': 3000};
+};
+
+const money = (euros: number) => euros.toFixed(2);
+
+export function cashFlowRows({
+  firstMonth = '2024-12',
+  through = '2026-11-05',
+  spending = cashFlowSpending,
+  income = cashFlowIncome,
+}: CashFlowOptions = {}): TestBankTransactionInput[] {
+  return monthsBetween(firstMonth, through.slice(0, 7))
+    .flatMap((month) => [
+      ...Object.entries(spending(month)).map(([category, amount]) => {
+        const [payee, day] = PAYEES[category as BankTransactionCategory] ?? [
+          `Example ${category.toLowerCase().replace(/_/g, ' ')}`,
+          14,
+        ];
+        return paid(
+          `${month}-${String(day).padStart(2, '0')}`,
+          money(-amount),
+          payee,
+          category as BankTransactionCategory,
+        );
+      }),
+      ...Object.entries(income(month)).map(([payer, amount]) =>
+        paid(
+          `${month}-${String(INCOME_DAYS[payer] ?? 25).padStart(2, '0')}`,
+          money(amount),
+          payer,
+          'INCOME',
+        ),
+      ),
+    ])
+    .filter(({bookingDate}) => bookingDate! <= through);
+}
+
+export function startingOn(day: string, rows: TestBankTransactionInput[]) {
+  return rows
+    .filter(({bookingDate}) => bookingDate!.slice(0, 7) >= day.slice(0, 7))
+    .map((row) => (row.bookingDate! < day ? {...row, bookingDate: day} : row));
+}
+
+export function cashFlowBankData(
+  options: CashFlowOptions & {balance?: string; startsOn?: string} = {},
+): TestBankDataRequest {
+  const through = options.through ?? '2026-11-05';
+  const rows = cashFlowRows(options);
+  return {
+    bankName: 'Example Bank',
+    syncedAt: `${through}T11:00:00.000Z`,
+    accounts: [
+      {
+        name: 'Example Account Holder',
+        balance: options.balance ?? '24300.00',
+        transactionsFetchedThrough: through,
+        transactions: options.startsOn ? startingOn(options.startsOn, rows) : rows,
+      },
+    ],
+  };
+}

@@ -48,6 +48,7 @@ const TEST_ID_REASONS = {
   'a chart mark, which has no role or name': [
     'balance-line',
     'left-over-bar',
+    'money-flow-band',
     'pace-run',
     'recurring-bar-segment',
     'usual-line',
