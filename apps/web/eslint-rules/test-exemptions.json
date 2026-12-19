@@ -48,15 +48,6 @@
     "wisp-playwright/typed-mock"
   ],
   "test/e2e/banking/currency-exchanges.spec.ts": ["wisp-playwright/test-id"],
-  "test/e2e/banking/file-import.spec.ts": [
-    "max-lines",
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "playwright/no-wait-for-timeout",
-    "playwright/prefer-to-have-count",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper"
-  ],
   "test/e2e/banking/left-out-of-totals.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/banking/merchant-logos.spec.ts": [
     "playwright/no-conditional-expect",

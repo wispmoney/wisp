@@ -6,7 +6,7 @@ import {
 } from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, accountsPage, expect, sidebar, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
@@ -33,7 +33,7 @@ import {
   expectNoHorizontalOverflow,
   wheelIntoView,
 } from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 function layoutProposal(fields: Partial<BankImportLayoutProposal> = {}): BankImportLayoutProposal {
   const row = (date: string, amount: string, counterparty: string, description: string) => ({
@@ -118,7 +118,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(
       page.getByText('Connect a bank to keep its accounts up to date, or import statement files.'),
     ).toBeVisible();
-    const main = page.getByTestId('accounts-page');
+    const main = page.getByRole('main');
     await expect(main.getByRole('button', {name: 'Connect a bank'})).toHaveCount(1);
     await expect(main.getByRole('button', {name: 'Import a file'})).toHaveCount(1);
 
@@ -127,12 +127,12 @@ test.describe('statement file import on Accounts', () => {
       data.items.add(new File(['synthetic'], 'dropped-statement.xml'));
       return data;
     });
-    const column = page.getByTestId('accounts-page');
+    const column = page.getByRole('main');
     await column.dispatchEvent('dragenter', {dataTransfer: transfer});
-    await expect(page.getByTestId('bank-import-page-drop')).toContainText('Drop to import');
+    await expect(page.getByText('Drop to import')).toBeVisible();
     await column.dispatchEvent('dragover', {dataTransfer: transfer});
     await column.dispatchEvent('drop', {dataTransfer: transfer});
-    await expect(page.getByTestId('bank-import-page-drop')).toHaveCount(0);
+    await expect(page.getByText('Drop to import')).toHaveCount(0);
     await importFound(page.getByRole('dialog'));
     await expect(
       page.getByRole('dialog').getByRole('heading', {name: 'Imported 1 file'}),
@@ -144,7 +144,7 @@ test.describe('statement file import on Accounts', () => {
     const api = await mockFileImport(page, {uploads: [created(importSummary({filesCount: 1}))]});
     await page.goto('/accounts');
     const dialog = await openImport(page);
-    const area = dialog.getByTestId('bank-import-drop-area');
+    const area = dialog.getByRole('group', {name: 'Drop statement files here'});
 
     // Browsers: let a drop through only when the drag's last answer allows it. A drag event made in a test ignores
     // what handlers set.
@@ -197,13 +197,11 @@ test.describe('statement file import on Accounts', () => {
       await expect(dialog.getByRole('button', {name: 'Importing…'})).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      await expect(
-        page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}),
-      ).toBeFocused();
+      await expect(sidebar(page).addData).toBeFocused();
     } finally {
       release();
     }
-    const toast = page.locator('[data-sonner-toast]').filter({hasText: 'Imported 3 files'});
+    const toast = toasts(page).filter({hasText: 'Imported 3 files'});
     await expect(toast).toBeVisible();
     await toast.getByRole('button', {name: 'View'}).click();
     await expect(
@@ -240,11 +238,11 @@ test.describe('statement file import on Accounts', () => {
         data.items.add(new File(['synthetic'], 'another-statement.xml'));
         return data;
       });
-      const column = page.getByTestId('accounts-page');
+      const column = page.getByRole('main');
       await column.dispatchEvent('dragenter', {dataTransfer: transfer});
       await column.dispatchEvent('dragover', {dataTransfer: transfer});
       await column.dispatchEvent('drop', {dataTransfer: transfer});
-      await expect(page.getByTestId('bank-import-page-drop')).toHaveCount(0);
+      await expect(page.getByText('Drop to import')).toHaveCount(0);
       expect(api.previews).toHaveLength(1);
       expect(api.uploads).toHaveLength(1);
 
@@ -326,9 +324,7 @@ test.describe('statement file import on Accounts', () => {
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('statement-a.xml'), statement('statement-b.xml')]);
-    const name = dialog
-      .getByTestId('bank-import-found-account')
-      .getByRole('textbox', {name: 'Name of account 1'});
+    const name = dialog.getByRole('textbox', {name: 'Name of account 1'});
     await name.fill('Example everyday account');
     try {
       await importFound(dialog);
@@ -349,7 +345,9 @@ test.describe('statement file import on Accounts', () => {
     await expect(alert).toContainText(/500 · \d{2}:\d{2}/);
     await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');
-    const found = dialog.getByTestId('bank-import-found-account');
+    const found = dialog
+      .getByRole('listitem')
+      .filter({has: page.getByRole('textbox', {name: /^Name of account/})});
     expect((await boxOf(alert)).y).toBeGreaterThanOrEqual(
       (await boxOf(found)).y + (await boxOf(found)).height,
     );
@@ -383,10 +381,7 @@ test.describe('statement file import on Accounts', () => {
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('statement-a.xml')]);
-    await dialog
-      .getByTestId('bank-import-found-account')
-      .getByRole('textbox', {name: 'Name of account 1'})
-      .fill('Example everyday account');
+    await dialog.getByRole('textbox', {name: 'Name of account 1'}).fill('Example everyday account');
     await importFound(dialog);
 
     await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
@@ -454,9 +449,13 @@ test.describe('statement file import on Accounts', () => {
     const dialog = await openImport(page);
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(`${long}.csv`)]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
-    await expect(dialog.getByTestId('bank-import-date-check')).toBeVisible();
+    await expect(dialog.getByRole('note', {name: 'Date check'})).toBeVisible();
 
-    const previewRow = dialog.getByTestId('bank-import-layout-row').last();
+    const previewRow = dialog
+      .getByRole('group', {name: 'Preview'})
+      .getByRole('listitem')
+      .filter({hasNotText: / more$/})
+      .last();
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height: 844});
       await animationsSettled(dialog);
@@ -479,7 +478,7 @@ test.describe('statement file import on Accounts', () => {
     }
     await dialog.getByRole('button', {name: 'Not right'}).click();
     await dialog.getByRole('button', {name: 'Supported files'}).click();
-    const supported = page.getByTestId('supported-files');
+    const supported = page.getByRole('dialog', {name: 'Supported files'});
     await expect(supported.getByRole('list', {name: 'Your layouts'})).toBeVisible();
     const remove = supported.getByRole('button', {name: `Remove ${proposal.bankName}`});
     for (const width of [390, 320]) {
@@ -581,7 +580,7 @@ test.describe('statement file import on Accounts', () => {
         ],
       });
       await page.goto('/accounts');
-      await expect(page.getByTestId(/^account-row-/)).toHaveCount(2);
+      await expect(accountsPage(page).accounts).toHaveCount(2);
 
       for (const width of [390, 320]) {
         await page.setViewportSize({width, height: 700});
@@ -589,7 +588,7 @@ test.describe('statement file import on Accounts', () => {
       }
 
       const dialog = await openImport(page);
-      await expect(dialog.getByTestId('bank-import-drop-area')).toHaveCount(0);
+      await expect(dialog.getByRole('group', {name: 'Drop statement files here'})).toHaveCount(0);
       const choose = dialog.getByRole('button', {name: 'Choose the file'});
       expect((await boxOf(choose)).width).toBeGreaterThan(250);
       await dialog
@@ -626,7 +625,10 @@ test.describe('statement file import on Accounts', () => {
       );
       await expectNothingWiderThan(dialog);
       await dialog.getByRole('button', {name: '1,234 rows not added'}).click();
-      const groups = dialog.getByTestId('bank-import-never-sent-group');
+      const groups = dialog
+        .getByRole('list', {name: 'Rows not added'})
+        .getByRole('listitem')
+        .filter({has: page.getByRole('list')});
       await expect(groups).toHaveCount(50);
       await expect(groups.first()).toContainText('5 rows');
       const addGroup = groups.first().getByRole('button', {name: `Add 5 from ${LONG_ACCOUNT}`});
@@ -668,8 +670,13 @@ test.describe('statement file import on Accounts', () => {
       await expect(
         dialog.getByRole('heading', {name: 'Review 40 possible duplicates'}),
       ).toBeVisible();
-      await expect(dialog.getByTestId('bank-import-doubtful-row')).toHaveCount(40);
-      const block = dialog.getByTestId('bank-import-doubtful-row').first();
+      await expect(
+        dialog.getByRole('list', {name: 'Possible duplicates'}).locator(':scope > li'),
+      ).toHaveCount(40);
+      const block = dialog
+        .getByRole('list', {name: 'Possible duplicates'})
+        .locator(':scope > li')
+        .first();
       await expectWrappedInFull(block.getByText(`${LONG_ACCOUNT} payment 0`, {exact: true}));
       const match = block.getByText(LONG_ACCOUNT, {exact: true});
       expect(
