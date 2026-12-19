@@ -259,22 +259,8 @@
     "wisp-playwright/toast-helper",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/settings/access-tokens.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "playwright/prefer-hooks-on-top",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper"
-  ],
   "test/e2e/settings/account-delete.spec.ts": ["playwright/no-useless-not"],
   "test/e2e/settings/categories.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
-  "test/e2e/settings/dialog-focus.spec.ts": [
-    "playwright/consistent-spacing-between-blocks",
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper"
-  ],
   "test/e2e/settings/email-change.spec.ts": ["wisp-playwright/toast-helper"],
   "test/e2e/settings/layout.spec.ts": [
     "playwright/no-conditional-expect",
@@ -291,17 +277,11 @@
     "wisp-playwright/test-id",
     "wisp-playwright/toast-helper"
   ],
-  "test/e2e/settings/navigation.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/settings/password-change.spec.ts": ["wisp-playwright/toast-helper"],
-  "test/e2e/settings/session-revoke-failure.spec.ts": [
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper"
-  ],
   "test/e2e/settings/sessions.spec.ts": [
     "playwright/no-useless-not",
     "playwright/prefer-to-have-count"
   ],
-  "test/e2e/settings/settings-on-phone.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/settings/theme.spec.ts": ["playwright/valid-expect"],
   "test/e2e/settings/time-zone.spec.ts": ["wisp-playwright/toast-helper"],
   "test/e2e/settings/two-factor.spec.ts": [
