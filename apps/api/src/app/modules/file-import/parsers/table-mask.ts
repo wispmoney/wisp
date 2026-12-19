@@ -95,7 +95,7 @@ function maskText(text: string): string {
 		.join('');
 }
 
-export const PLAIN_WORDS: ReadonlySet<string> = new Set([
+const PLAIN_WORDS: ReadonlySet<string> = new Set([
 	...['+', '-', 'd', 'c', 'dr', 'cr', 'db', 'dbit', 'crdt', 'debit', 'credit', 'in', 'out'],
 	...['af', 'bij', 'debet', 'uit', 's', 'h', 'soll', 'haben', 'eingang', 'ausgang', 'débit', 'crédit'],
 	...['dare', 'avere', 'addebito', 'accredito', 'cargo', 'abono', 'wn', 'ma', 'uznanie', 'obciążenie'],

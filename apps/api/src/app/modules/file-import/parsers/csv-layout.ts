@@ -1,3 +1,5 @@
+import {CURRENCY_CODE} from './currency-codes';
+
 export type CsvLayout = CsvLayoutColumns & (CsvTextTable | CsvWorkbookTable);
 
 export type CsvTextTable = {
@@ -170,7 +172,6 @@ export type CsvLayoutValidation = {ok: true; layout: CsvLayout} | {ok: false; er
 
 const LAYOUT_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_LAYOUT_ID_LENGTH = 64;
-const CURRENCY = /^[A-Z]{3}$/;
 const BANK_CODE = /^[A-Z0-9]{4}$/;
 export const MAX_LAYOUT_COLUMNS = 200;
 const MAX_TEXT = 200;
@@ -271,7 +272,7 @@ function layoutOf(value: unknown): CsvLayout {
 			'fixed' in currencyValue &&
 			!('column' in currencyValue) &&
 			typeof currencyValue.fixed === 'string' &&
-			CURRENCY.test(currencyValue.fixed)
+			CURRENCY_CODE.test(currencyValue.fixed)
 		) {
 			return {fixed: currencyValue.fixed};
 		}

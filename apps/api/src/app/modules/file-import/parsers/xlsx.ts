@@ -36,7 +36,7 @@ export function readFirstSheet(bytes: Uint8Array): XlsxSheet {
 	const relationships = parts.get(WORKBOOK_RELATIONSHIPS);
 	if (!workbook || !relationships) throw new ParseRefusal('parse_failed');
 	const sheet = descendants(workbook, 'sheet')[0];
-	const sheetId = sheet && attributeIn(sheet, RELATIONSHIPS_NAMESPACE, 'id');
+	const sheetId = sheet && sheet.getAttributeNS(RELATIONSHIPS_NAMESPACE, 'id');
 	const targets = descendants(relationships, 'Relationship');
 	const sheetPath = partPath(targets.find((target) => target.getAttribute('Id') === sheetId));
 	const stringsTarget = targets.find((target) => target.getAttribute('Type') === SHARED_STRINGS_TYPE);
@@ -133,14 +133,6 @@ function readPart(content: Buffer): Element {
 	const root = parseXml(xml);
 	if (!root) throw new ParseRefusal('parse_failed');
 	return root;
-}
-
-function attributeIn(element: Element, namespace: string, name: string): string | null {
-	for (let index = 0; index < element.attributes.length; index++) {
-		const attribute = element.attributes.item(index)!;
-		if (attribute.namespaceURI === namespace && attribute.localName === name) return attribute.value;
-	}
-	return null;
 }
 
 function descendants(root: Element, name: string): Element[] {
