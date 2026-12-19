@@ -24,7 +24,6 @@ export class BankingConsentRevocationService {
 		]);
 	}
 
-	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": revocation is best-effort; the caller records unconfirmed sessions as pending provider deletes.
 	async revokeSessions(connections: readonly Pick<BankConnection, 'providerSessionId'>[]): Promise<string[]> {
 		const encryptedSessionIds = connections.flatMap(({providerSessionId}) =>
 			providerSessionId ? [providerSessionId] : [],

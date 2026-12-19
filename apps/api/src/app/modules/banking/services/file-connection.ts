@@ -45,7 +45,6 @@ export async function lockExistingFileConnection(
 	return findLockedFileConnection(manager, ownerId);
 }
 
-// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": lock the owner account row, then the imported-files connection.
 async function lockOwnerForFileConnection(manager: EntityManager, ownerId: Account['id']): Promise<boolean> {
 	const owners: unknown[] = await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR KEY SHARE', [
 		ownerId,

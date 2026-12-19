@@ -128,7 +128,6 @@ export class BankConnectionQueryService {
 		return connection?.bankAccounts.find(({id}) => id === bankAccountId) ?? null;
 	}
 
-	// apps/api/docs/banking-invariants.md, "Alerts": a successful sync is a SUCCEEDED run; `lastSyncedAt` also advances for PARTIAL runs.
 	private async findLastSuccessfulSyncAt(
 		accountId: Account['id'],
 		connectionIds: string[],

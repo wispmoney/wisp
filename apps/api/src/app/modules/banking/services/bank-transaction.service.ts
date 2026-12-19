@@ -59,7 +59,7 @@ import {
 import {findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 import {findOwnedConnection} from './find-owned-connection';
 import {OwnTransferService} from './own-transfer.service';
-import {type ReportOwner, ReportScopeService} from './report-scope.service';
+import {type ReportOwner, ReportScopeService, reportPeriod, scopePeriod} from './report-scope.service';
 
 const SORT_COLUMNS: Record<BankTransactionSortField, string> = {
 	date: 'transaction.date',
@@ -93,17 +93,20 @@ export class BankTransactionService {
 		const {id: accountId} = owner;
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const date = filterDates(filter);
-		const period = {start: date?.from ?? null, end: date?.to ?? asOf};
-		const {through} = report.count(period);
+		const period = scopePeriod(scope)
+			? reportPeriod(scope, report.calendar, asOf, asOf)
+			: {start: date?.from ?? null, end: date?.to ?? asOf};
+		const listed = {start: later(date?.from, period.start), end: earlier(date?.to, period.end)};
+		const {through} = report.count(listed);
 		return {
 			...(through
 				? await this.findAll(
 						accountId,
-						{...query, filter: {...filter, date: {from: date?.from, to: through}}},
+						{...query, filter: {...filter, date: {from: listed.start ?? undefined, to: through}}},
 						report.bankAccountIds,
 					)
 				: {transactions: [], total: 0}),
-			scope: report.describe(period),
+			scope: report.describe(listed),
 		};
 	}
 
@@ -251,7 +254,6 @@ export class BankTransactionService {
 		return this.findById(accountId, id);
 	}
 
-	// apps/api/docs/derived-data-writes.md, "User choices": recurring detection reads the flag through the owner's history version.
 	async updateLeftOutOfTotals(
 		accountId: Account['id'],
 		id: BankTransaction['id'],
@@ -266,7 +268,6 @@ export class BankTransactionService {
 		return this.findById(accountId, id);
 	}
 
-	// apps/api/docs/derived-data-writes.md, "User choices": another owner's row or an empty filter is refused (404) unwritten; a filter is matched again inside the write.
 	async updateBulkLeftOutOfTotals(
 		accountId: Account['id'],
 		selection: BulkSelection,
@@ -319,7 +320,6 @@ export class BankTransactionService {
 		return this.findById(accountId, id);
 	}
 
-	// apps/api/docs/derived-data-writes.md, "User choices": another owner's row or an empty filter is refused (404) unwritten; a filter is matched again inside the write.
 	async tagBulk(
 		accountId: Account['id'],
 		selection: BulkSelection,
@@ -339,7 +339,6 @@ export class BankTransactionService {
 		write: (manager: EntityManager, transactionIds: readonly string[]) => Promise<string[]>,
 	): Promise<{updated: number; undoId?: string}> {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		// apps/api/docs/banking-invariants.md, "Ownership": the user-scoped precheck runs before any shared lock.
 		await findSelectedTransactions(this.bankTransactionRepository.manager, accountId, resolved);
 		return this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
@@ -369,21 +368,18 @@ export class BankTransactionService {
 	}
 
 	private createOwnerScopedQuery(accountId: Account['id']) {
-		return (
-			this.bankTransactionRepository
-				.createQueryBuilder('transaction')
-				.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
-				.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
-				.innerJoin('connection.account', 'account')
-				// apps/api/docs/banking-invariants.md, "Ownership": own-transfer and exchange legs are always the same user's.
-				.leftJoinAndSelect('transaction.ownTransferCounterpart', 'counterpart')
-				.leftJoinAndSelect('counterpart.bankAccount', 'counterpartBankAccount')
-				.leftJoinAndSelect('counterpartBankAccount.bankConnection', 'counterpartConnection')
-				.leftJoinAndSelect('transaction.currencyExchangeCounterpart', 'exchangeCounterpart')
-				.leftJoinAndSelect('exchangeCounterpart.bankAccount', 'exchangeCounterpartBankAccount')
-				.leftJoinAndSelect('exchangeCounterpartBankAccount.bankConnection', 'exchangeCounterpartConnection')
-				.where('account.id = :accountId', {accountId})
-		);
+		return this.bankTransactionRepository
+			.createQueryBuilder('transaction')
+			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
+			.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
+			.innerJoin('connection.account', 'account')
+			.leftJoinAndSelect('transaction.ownTransferCounterpart', 'counterpart')
+			.leftJoinAndSelect('counterpart.bankAccount', 'counterpartBankAccount')
+			.leftJoinAndSelect('counterpartBankAccount.bankConnection', 'counterpartConnection')
+			.leftJoinAndSelect('transaction.currencyExchangeCounterpart', 'exchangeCounterpart')
+			.leftJoinAndSelect('exchangeCounterpart.bankAccount', 'exchangeCounterpartBankAccount')
+			.leftJoinAndSelect('exchangeCounterpartBankAccount.bankConnection', 'exchangeCounterpartConnection')
+			.where('account.id = :accountId', {accountId});
 	}
 
 	private async toResponses(
@@ -548,4 +544,12 @@ function toCategorizationFields(
 		categoryStatus: (transaction.categoryStatus ?? 'PENDING') as BankTransactionCategorizationStatus,
 		categorySource: (transaction.categorySource as BankTransactionCategorizationSource | null) ?? null,
 	};
+}
+
+function later(day: string | undefined, other: string | null): string | null {
+	return day !== undefined && (other === null || day > other) ? day : other;
+}
+
+function earlier(day: string | undefined, other: string): string {
+	return day !== undefined && day < other ? day : other;
 }

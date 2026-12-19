@@ -32,7 +32,6 @@ export class BankTransactionAmountConversionProcessor extends WorkerHost {
 		if (!isAmountConversionEnabled(this.configurationService)) return;
 		if (job.name === RECOMPUTE_OWN_TRANSFERS_JOB) {
 			await this.derivedDataRefreshService.recomputeAllLabels();
-			// apps/api/docs/derived-data-writes.md, "Refresh after a write": change notes are folded after the daily recompute.
 			await this.recurringSeriesService.foldAllChangeNotes();
 			return;
 		}

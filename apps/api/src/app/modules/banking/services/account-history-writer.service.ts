@@ -76,7 +76,6 @@ export type AddedFileRows<T> = {
 	change: Extract<DerivedDataChange, {kind: 'file-write'}>;
 };
 
-// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": sync leases in id order, then the reporting-currency lock, then the owner account row and imported-files connection, then what the work locks.
 @Injectable()
 export class AccountHistoryWriterService {
 	private readonly logger = new Logger(AccountHistoryWriterService.name);

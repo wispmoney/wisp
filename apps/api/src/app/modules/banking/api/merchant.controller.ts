@@ -5,6 +5,7 @@ import type {
 	MerchantGroupPeriods,
 	MerchantGroupsResponse,
 	MerchantRanking,
+	ScopedMerchantGroupPeriods,
 	ScopedMerchantRanking,
 } from '@wisp/contracts';
 
@@ -14,9 +15,8 @@ import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {MerchantSpendingService} from '../services/merchant-spending.service';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
-import {BankTransactionCashFlowQueryDto} from './dtos/bank-transaction-cash-flow-query.dto';
 import {MerchantGroupsQueryDto} from './dtos/merchant-query.dto';
-import {ScopableMerchantRankingQueryDto} from './dtos/report-scope-query.dto';
+import {ScopableMerchantPeriodsQueryDto, ScopableMerchantRankingQueryDto} from './dtos/report-scope-query.dto';
 import {MerchantGroupIdPipe} from './pipes/merchant-group-id.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -56,8 +56,8 @@ export class MerchantController {
 	getPeriods(
 		@CurrentAccount() account: Account,
 		@Param('id', MerchantGroupIdPipe) id: string,
-		@Query() query: BankTransactionCashFlowQueryDto,
-	): Promise<MerchantGroupPeriods> {
+		@Query() query: ScopableMerchantPeriodsQueryDto,
+	): Promise<MerchantGroupPeriods | ScopedMerchantGroupPeriods> {
 		return this.merchantSpendingService.getPeriods(account, id, query);
 	}
 }

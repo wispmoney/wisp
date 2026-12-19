@@ -97,6 +97,13 @@ export function periodWindows(
 	});
 }
 
+export function windowsFrom<Window extends {start: string}>(
+	windows: readonly Window[],
+	first: string,
+): Array<Window & {from: string}> {
+	return windows.map((window) => ({...window, from: window.start < first ? first : window.start}));
+}
+
 export function periodStart(
 	value: string,
 	interval: BalanceTrendInterval,

@@ -240,7 +240,6 @@ export class EnableBankingClient {
 		let response: Response;
 		const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 		const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
-		// apps/api/docs/banking-invariants.md, "Background and foreground sync": failing to sign the JWT is Wisp's own application refused, not an unreachable provider.
 		const jwt = this.createJwt();
 
 		try {
@@ -484,7 +483,6 @@ export class EnableBankingClient {
 		const balanceAfter = this.parseAmountAndCurrency(record?.balance_after_transaction);
 		const exchangeRate = this.asRecord(record?.exchange_rate);
 		const instructedAmount = this.parseAmountAndCurrency(exchangeRate?.instructed_amount);
-		// apps/api/docs/banking-invariants.md, "Provider field normalization": `description` is bank text and never falls back to the counterparty name.
 		const description =
 			this.asOptionalString(record?.note) ??
 			remittanceInformation ??

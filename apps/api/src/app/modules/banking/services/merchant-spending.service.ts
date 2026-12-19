@@ -4,6 +4,7 @@ import {
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionCategory,
 	type BankTransactionCategoryFilterValue,
+	type DateRange,
 	MERCHANT_LIST_DEFAULT_LIMIT,
 	MERCHANT_RANKING_DEFAULT_LIMIT,
 	type MerchantGroup,
@@ -18,7 +19,8 @@ import {
 	type MerchantRanking,
 	type MerchantRankingItem,
 	type MerchantRankingQuery,
-	type Scopable,
+	type PeriodScopable,
+	type ScopedMerchantGroupPeriods,
 	type ScopedMerchantRanking,
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
@@ -30,16 +32,24 @@ import {
 } from '../api/constants/banking-messages.constants';
 import {CARD_PREFIX_PATTERN, normalizeBankTransactionText} from '../bank-transaction-display';
 import {BankTransaction} from '../bank-transaction.entity';
+import {addDays} from '../banking.utils';
 import {getBankTransactionMerchantKey, getMerchantKeyName} from '../categorization/bank-transaction-merchant-key';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
-import {divideRounded, formatCents, periodStarts, periodWindows} from '../summary/bank-transaction-summary';
+import {
+	divideRounded,
+	formatCents,
+	periodStarts,
+	periodWindows,
+	windowsFrom,
+} from '../summary/bank-transaction-summary';
 import {CALENDAR_MONTHS, periodGrid} from '../summary/calendar';
-import {type Report, compareReportPeriod} from '../summary/report-scope';
+import {type Report, compareReportPeriod, countWindow} from '../summary/report-scope';
 import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {
 	SQL_BASE_AMOUNT,
+	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORY_KEY,
 	SQL_INCOME,
 	SQL_INTERNAL,
@@ -54,10 +64,15 @@ import {
 	sqlMerchantGroupName,
 } from './bank-transaction-filters';
 import {DataCoverageService} from './data-coverage.service';
-import {type ReportOwner, ReportScopeService, reportCalendar} from './report-scope.service';
+import {
+	type PeriodKeys,
+	type ReportOwner,
+	ReportScopeService,
+	askedPeriod,
+	chartRange,
+	reportCalendar,
+} from './report-scope.service';
 
-// apps/api/docs/banking-invariants.md, "Totals and financial events": each amount is rounded to minor units before summing, and money never becomes a JavaScript number.
-const CENTS = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
 const DEBIT = `"transaction"."creditDebitIndicator" = 'DBIT'`;
 const CREDIT = `"transaction"."creditDebitIndicator" = 'CRDT'`;
 
@@ -81,7 +96,6 @@ type SpendingRow = {key: string; date: string; category: BankTransactionCategory
 
 type Group = Omit<MerchantGroup, 'baseCurrency'> & {spentCents: bigint; logoColor: string | null};
 
-// apps/api/docs/banking-invariants.md, "Totals and financial events": merchant totals reconcile with the list filtered by `merchantGroup`.
 @Injectable()
 export class MerchantSpendingService {
 	constructor(
@@ -130,42 +144,106 @@ export class MerchantSpendingService {
 	}
 
 	async getPeriods(
-		owner: ReportingOwner,
+		owner: ReportingOwner & ReportOwner,
 		groupId: string,
-		{interval, from, to, asOf}: MerchantGroupPeriodsQuery,
-	): Promise<MerchantGroupPeriods> {
+		query: MerchantGroupPeriodsQuery & {scope?: undefined},
+	): Promise<MerchantGroupPeriods>;
+	async getPeriods(
+		owner: ReportingOwner & ReportOwner,
+		groupId: string,
+		query: PeriodScopable<MerchantGroupPeriodsQuery, 'from' | 'to'>,
+	): Promise<MerchantGroupPeriods | ScopedMerchantGroupPeriods>;
+	async getPeriods(
+		owner: ReportingOwner & ReportOwner,
+		groupId: string,
+		{scope, ...query}: PeriodScopable<MerchantGroupPeriodsQuery, 'from' | 'to'>,
+	): Promise<MerchantGroupPeriods | ScopedMerchantGroupPeriods> {
 		const {id: accountId} = owner;
+		const {interval, asOf} = query;
 		const baseCurrency = totalsCurrency(owner);
-		const starts = periodStarts(interval, from, to, asOf);
+		const calendar = reportCalendar(owner, scope);
+		const {from, to, first} = chartRange(query, scope, calendar);
+		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw new BadRequestException(MERCHANT_PERIODS_RANGE);
-		const [exists, firstTransactionDate] = await Promise.all([
-			this.groupExists(accountId, groupId),
-			findFirstTransactionDate(this.bankTransactionRepository, accountId),
-		]);
-		if (!exists) throw new NotFoundException(MERCHANT_NOT_FOUND);
+		const findTotals = async (
+			days: DateRange,
+			report?: Pick<Report, 'bankAccountIds' | 'calendar'>,
+			repository = this.bankTransactionRepository,
+		) => {
+			const totalsQuery = createOwnerScopedQuery(repository, accountId, report?.bankAccountIds);
+			applyBankTransactionFilters(totalsQuery, {date: days, merchantGroup: groupId});
+			const rows = await selectPeriodStart(totalsQuery, interval, report?.calendar ?? CALENDAR_MONTHS)
+				.addSelect(`COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
+				.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
+				.addSelect('COUNT(*)::int', 'count')
+				.groupBy('1')
+				.getRawMany<{start: string; spent: string; received: string; count: number}>();
+			return new Map(rows.map((row) => [row.start, row]));
+		};
+		const amounts = (row: {spent: string; received: string} | undefined) => ({
+			spent: formatCents(BigInt(row?.spent ?? '0')),
+			received: formatCents(BigInt(row?.received ?? '0')),
+		});
 
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
-		applyBankTransactionFilters(query, {date: {from: starts[0], to}, merchantGroup: groupId});
-		const rows = await selectPeriodStart(query, interval, CALENDAR_MONTHS)
-			.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spent')
-			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
-			.addSelect('COUNT(*)::int', 'count')
-			.groupBy('1')
-			.getRawMany<{start: string; spent: string; received: string; count: number}>();
-		const totals = new Map(rows.map((row) => [row.start, row]));
+		if (!scope) {
+			const [exists, firstTransactionDate] = await Promise.all([
+				this.groupExists(accountId, groupId),
+				findFirstTransactionDate(this.bankTransactionRepository, accountId),
+			]);
+			if (!exists) throw new NotFoundException(MERCHANT_NOT_FOUND);
+			const totals = await findTotals({from: starts[0], to});
+			const periods = periodWindows(interval, starts, to, asOf, firstTransactionDate).map(
+				(window): MerchantGroupPeriod => {
+					const row = totals.get(window.start);
+					return {...window, ...amounts(row), count: row?.count ?? 0};
+				},
+			);
+			return {baseCurrency, interval, periods};
+		}
 
-		const periods = periodWindows(interval, starts, to, asOf, firstTransactionDate).map(
-			(window): MerchantGroupPeriod => {
-				const row = totals.get(window.start);
-				return {
-					...window,
-					spent: formatCents(BigInt(row?.spent ?? '0')),
-					received: formatCents(BigInt(row?.received ?? '0')),
-					count: row?.count ?? 0,
-				};
+		const firstDay = first ?? starts[0];
+		const {report, description, windows, totals, stored} = await this.bankTransactionRepository.manager.transaction(
+			'REPEATABLE READ',
+			async (manager) => {
+				const repository = manager.getRepository(BankTransaction);
+				if (!(await this.groupExists(accountId, groupId, repository))) {
+					throw new NotFoundException(MERCHANT_NOT_FOUND);
+				}
+				const report = await this.reportScopeService.scoped(owner, scope, asOf, manager);
+				const description = report.describe({start: firstDay, end: to});
+				const windows = windowsFrom(periodWindows(interval, starts, to, asOf, starts[0], calendar), firstDay);
+				const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
+				const totals = await findTotals(days, report, repository);
+				const stored = await this.reportScopeService.findStoredPeriods(
+					accountId,
+					report,
+					windows.map((window) => ({from: window.from, to: window.end})),
+					manager,
+				);
+				return {report, description, windows, totals, stored};
 			},
 		);
-		return {baseCurrency, interval, periods};
+		return {
+			baseCurrency,
+			interval,
+			periods: windows.map(({from: windowFrom, ...window}) => {
+				const row = totals.get(window.start);
+				const {known, ...counted} = countWindow(
+					report,
+					{...window, from: windowFrom},
+					{interval, asOf},
+					stored.has(windowFrom),
+				);
+				return {
+					...window,
+					...counted,
+					start: windowFrom,
+					...(known ? amounts(row) : {spent: null, received: null}),
+					count: known ? (row?.count ?? 0) : 0,
+				};
+			}),
+			scope: description,
+		};
 	}
 
 	async getRanking(
@@ -174,12 +252,13 @@ export class MerchantSpendingService {
 	): Promise<MerchantRanking>;
 	async getRanking(
 		owner: ReportingOwner & ReportOwner,
-		query: Scopable<MerchantRankingQuery>,
+		query: PeriodScopable<MerchantRankingQuery, PeriodKeys>,
 	): Promise<MerchantRanking | ScopedMerchantRanking>;
 	async getRanking(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...query}: Scopable<MerchantRankingQuery>,
+		{scope, ...own}: PeriodScopable<MerchantRankingQuery, PeriodKeys>,
 	): Promise<MerchantRanking | ScopedMerchantRanking> {
+		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		if (grid.startOf(period) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
@@ -288,7 +367,7 @@ export class MerchantSpendingService {
 			.select(SQL_MERCHANT_GROUP, 'key')
 			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
 			.addSelect(SQL_CATEGORY_KEY, 'category')
-			.addSelect(`SUM(-${CENTS})::text`, 'spent')
+			.addSelect(`SUM(-${SQL_BASE_AMOUNT_CENTS})::text`, 'spent')
 			.andWhere('"transaction"."merchantKey" IS NOT NULL')
 			.groupBy('1')
 			.addGroupBy('2')
@@ -325,9 +404,15 @@ export class MerchantSpendingService {
 				`(array_agg("transaction"."displayDescription" ORDER BY "transaction"."date" DESC NULLS FIRST, "transaction"."createdAt" DESC))[1]`,
 				'name',
 			)
-			.addSelect(`COALESCE(SUM(-${CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 0)::text`, 'paid')
-			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${CREDIT}), 0)::text`, 'refunded')
-			.addSelect(`COALESCE(SUM(${CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
+			.addSelect(
+				`COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 0)::text`,
+				'paid',
+			)
+			.addSelect(
+				`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING} AND ${CREDIT}), 0)::text`,
+				'refunded',
+			)
+			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
 			.addSelect('COUNT(*)::int', 'count')
 			.addSelect(
 				`COUNT(*) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT} AND ${SQL_BASE_AMOUNT} IS NOT NULL)::int`,
@@ -397,7 +482,6 @@ export class MerchantSpendingService {
 			accountId,
 			groups.map((group) => ({
 				id: group.id,
-				// apps/api/docs/merchant-logos.md, "Data model": merchants are keyed without direction, so any of the group's keys finds its logo.
 				merchantKey: `EXPENSE:${group.variants[0].key}`,
 				ownTransferEvidence: null,
 				financialEventType: null,
@@ -440,8 +524,12 @@ export class MerchantSpendingService {
 		return new Map(rows.map((row) => [row.groupId, row.count]));
 	}
 
-	private async groupExists(accountId: string, groupId: string): Promise<boolean> {
-		const row = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+	private async groupExists(
+		accountId: string,
+		groupId: string,
+		repository = this.bankTransactionRepository,
+	): Promise<boolean> {
+		const row = await createOwnerScopedQuery(repository, accountId)
 			.select('1', 'found')
 			.andWhere(`${SQL_MERCHANT_GROUP} = :groupId`, {groupId})
 			.limit(1)
@@ -519,7 +607,6 @@ const JS_WHITESPACE = '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u
 
 type PayeeRow = {key: string; payee: string | null; displayName: string | null; count: number};
 
-// apps/api/docs/banking-invariants.md, "Totals and financial events": a description can carry the payer's own note, so it never names a group over a payee.
 function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	const byKey = new Map<string, Map<string, number>>();
 	for (const row of rows) {
@@ -532,7 +619,6 @@ function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	return byKey;
 }
 
-// apps/api/docs/banking-invariants.md, "Totals and financial events": a counterparty names a group only when it makes the group's key.
 function getPayeeName(row: PayeeRow): string | null {
 	const counterparty = normalizeBankTransactionText(row.payee);
 	const key =

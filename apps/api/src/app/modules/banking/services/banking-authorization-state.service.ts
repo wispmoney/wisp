@@ -129,7 +129,6 @@ export class BankingAuthorizationStateService {
 	}
 
 	async delete(state: string): Promise<void> {
-		// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": deleting a state keeps its consumed marker, so a racing callback is not mistaken for expiry.
 		await this.runRedisOperation(() => this.redis.del(this.getKey(state)));
 	}
 
@@ -144,7 +143,6 @@ export class BankingAuthorizationStateService {
 		return this.removeIndexedStates(indexKeys);
 	}
 
-	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": deleting a state keeps its consumed marker, so a racing callback is not mistaken for expiry.
 	private async removeIndexedStates(indexKeys: string[]): Promise<number> {
 		const members = await this.runRedisOperation(() =>
 			Promise.all(indexKeys.map((indexKey) => this.redis.smembers(indexKey))),

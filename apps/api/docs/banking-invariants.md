@@ -38,6 +38,7 @@ Provider callbacks, background sync, deletion and Redis authorization state over
 
 - Sync and connection removal share one per-connection Redis lease (`banking:sync:<connection-id>`, `src/app/modules/banking/services/banking-connection-lock.service.ts`). Removal fails with 409 while sync holds it.
 - Account deletion takes no lease. A sync write that locked its connection first commits before the deletion removes it, and reports ownership lost if its run went before it reported; a later one finds its connection gone.
+- Bulk corrections (`correctSelection`) take no sync lease: they write only owner edits, which a sync carries onto a row only where it has none, adding tags beside its own.
 - Connection removal and account deletion first delete each connection's provider session (`DELETE /sessions/{id}`, which closes the bank consent where the bank supports it), then the rows. Removal does it under the lease, after the same refusals the transaction checks, so a refused removal revokes nothing. Revocation (`src/app/modules/banking/services/banking-consent-revocation.service.ts`) is best-effort, logging failures by code and status. An unconfirmed session becomes a pending provider delete (`src/app/modules/banking/services/pending-provider-delete.service.ts`) in the transaction that drops it, as no row names it later. Switching bank sync off and a refused callback record first, then drop confirmed ones; so does account deletion for a session saved meanwhile. Rows outlive their account.
 - A sweep every minute retries due rows through the provider's adapter, counting each try before calling. The first retry also waits out the first try's time limit. After the last try a row stays, given up; an operator alert (one a day at most, without the reference) says where. The alert precedes the mark, and a row whose last try lost its outcome is given up too.
 - Sync re-reads the owned connection **after** acquiring the lease, or it continues with a stale entity. Every success, failure and status write is fenced by the run identity (`syncStatus = RUNNING` + `syncStartedAt`); a zero-row fenced update means ownership was lost: roll back.
@@ -154,6 +155,15 @@ Defined in `src/app/modules/banking/services/bank-transaction-filters.ts`; read 
 - A usual month that loses its only transaction between reading the months and reading their rows is not averaged, since it would count as zero.
 - Stands out judges a recurring series on the owner's whole history, as the scoped Recurring list shows it.
 - The balance trend rebuilds each account's balance at a period's end from its reported balance minus the rows booked after that day that the balance holds: rows booked by the day it was reported, and booked rows made by that day however late the bank books them (a weekend card payment booked on Monday is in Sunday's balance). From the reported day on, the balance is the reported one. The reported and added days are the owner's, in their time zone; an imported balance keeps the day it stores. An account counts from its first booked transaction, or from when it was added if earlier, and before that its balance is null; before its first day the same subtraction gives what it held when its history starts. Foreign balances use the newest ECB rate on or before the period's end, and a total is null when an account with history by then cannot be converted, so a missing rate never reads as a drop. A hidden account keeps its balance history for its own page but counts in no total; a period by which only hidden accounts have history has a null total.
+
+## Stands out
+
+Limits are in `src/app/modules/banking/summary/stands-out.ts`.
+
+- Every spending limit is a share of the owner's own spending, never an amount of money, so it holds for any income and currency.
+- A category is compared with the same days of the owner's complete earlier periods of the same kind, and needs several of them (`MIN_COMPARED_PERIODS`): a custom range, compared with one range, names no category. Recurring payments are left out, so a bill paid a few days early or late makes no line.
+- A claim must hold with uncategorized spending counted in, or a period the AI hasn't reached would look low.
+- A "below" claim waits until most of the period has passed, since a usual purchase may still come, and stops at the last day every account the category is usually paid from covers.
 
 ## Alerts
 

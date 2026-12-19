@@ -121,7 +121,6 @@ export class BankingSyncQueueService implements OnModuleInit {
 		if (running && (await this.connectionLockService.isHeld(connection.id))) return false;
 		if (await this.hasLiveJob(connection.id)) return false;
 
-		// apps/api/docs/banking-invariants.md, "Background and foreground sync": QUEUED is written before the job is added; a failed add leaves the row due for the next dispatch.
 		const updateResult = await this.bankConnectionRepository.update(
 			running
 				? {
@@ -161,7 +160,6 @@ export class BankingSyncQueueService implements OnModuleInit {
 		await this.addSyncJob(connectionId, initial);
 	}
 
-	// BullMQ: ignores a job added under the id of a retained finished or failed job.
 	private async hasLiveJob(connectionId: string): Promise<boolean> {
 		const existingJob = await this.queue.getJob(this.getJobId(connectionId));
 		if (!existingJob) return false;

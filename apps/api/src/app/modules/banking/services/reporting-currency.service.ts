@@ -30,7 +30,6 @@ const SUGGESTION_SQL = `
 	ORDER BY "count" DESC, "transaction"."currency"
 	LIMIT 2`;
 
-// apps/api/docs/reporting-currency.md, "Choosing the currency": a chosen currency never changes by itself; an unchosen one follows the accounts.
 @Injectable()
 export class ReportingCurrencyService {
 	private readonly logger = new Logger(ReportingCurrencyService.name);
@@ -113,7 +112,6 @@ export class ReportingCurrencyService {
 				} else if (currencies.length > 1 && historySettled && state !== 'SETUP_PENDING') {
 					await manager.getRepository(Account).update({id: ownerId}, {baseCurrencyState: 'SETUP_PENDING'});
 				} else if (currencies.length === 0 && state === 'SETUP_PENDING') {
-					// apps/api/docs/reporting-currency.md, "Choosing the currency": with no active account left, a pending question is dropped.
 					await manager
 						.getRepository(Account)
 						.update({id: ownerId}, {baseCurrencyState: account.baseCurrency === null ? null : 'AUTOMATIC'});
@@ -178,7 +176,6 @@ async function changeBaseCurrency(
 	);
 	const toConvert = await convertAgainForChange(manager, ownerId, currency);
 	if (!toConvert) {
-		// apps/api/docs/reporting-currency.md, "Changing the currency": this also finishes an earlier change still waiting for its pass.
 		await manager.query(`UPDATE "accounts" SET "baseAmountsRevision" = "baseCurrencyRevision" WHERE "id" = $1`, [
 			ownerId,
 		]);

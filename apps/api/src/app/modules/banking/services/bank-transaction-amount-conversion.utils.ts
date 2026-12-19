@@ -3,7 +3,7 @@ import {addDays, normalizeBankCode} from '../banking.utils';
 // ECB: at most 5 days pass between publications (Easter, or Christmas next to a weekend).
 export const MAX_ECB_PUBLICATION_GAP_DAYS = 5;
 
-export const FX_RATE_MAX_AGE_DAYS = MAX_ECB_PUBLICATION_GAP_DAYS + 2;
+export const FX_RATE_MAX_AGE_DAYS = 7;
 
 // ECB: rates are quoted per euro, so EUR's own rate is 1.
 export function ecbRateSql(currency: string, rate: string): string {

@@ -85,7 +85,6 @@ export class BankTransactionAmountConversionService {
 		return {scanned, converted};
 	}
 
-	// apps/api/docs/reporting-currency.md, "Converting amounts": rates stay current for every account and reporting currency, for balances.
 	private async refreshAccountCurrencyRates(latestExpectedDate: string): Promise<void> {
 		const rows = await this.bankAccountRepository.query<Array<{currency: string}>>(
 			`SELECT "currency" FROM "bank_accounts" WHERE "isActive" = TRUE
@@ -144,7 +143,6 @@ export class BankTransactionAmountConversionService {
 
 		const fromDate = foreign.reduce((min, row) => (row.fromDate < min ? row.fromDate : min), foreign[0].fromDate);
 		const toDate = foreign.reduce((max, row) => (row.toDate > max ? row.toDate : max), foreign[0].toDate);
-		// apps/api/docs/reporting-currency.md, "Converting amounts": fetch before the first row for weekends and past the last to see holidays.
 		const fetchUntil = addDays(toDate, FX_RATE_MAX_AGE_DAYS);
 		await this.fxRateService.ensureRates(
 			[...foreign.map(({currency}) => currency), baseCurrency],

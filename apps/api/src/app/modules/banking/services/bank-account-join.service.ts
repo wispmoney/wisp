@@ -26,7 +26,6 @@ import {DerivedDataRefreshService} from './derived-data-refresh.service';
 
 type JoinablePair = Omit<BankAccountJoinCandidate, 'importedTransactionCount' | 'importedFrom' | 'importedThrough'>;
 
-// apps/api/docs/banking-invariants.md, "Joining accounts": hidden accounts are offered too: hiding takes an account out of totals, not out of the owner's history.
 @Injectable()
 export class BankAccountJoinService {
 	private readonly logger = new Logger(BankAccountJoinService.name);
@@ -64,7 +63,6 @@ export class BankAccountJoinService {
 		});
 	}
 
-	// apps/api/docs/banking-invariants.md, "Joining accounts": refuse before writing; each pair joins in its own transaction; kept-apart pairs are stored once every join has.
 	async join(ownerId: Account['id'], {join, keepApart}: BankAccountJoinRequest): Promise<void> {
 		const pairs = [...join, ...keepApart];
 		const joinedIds = new Set(join.map(({importedAccountId}) => importedAccountId));
@@ -91,7 +89,6 @@ export class BankAccountJoinService {
 					ownerId,
 					{syncedConnectionIds: [syncedConnectionId], fileConnection: 'existing'},
 					async (write) => {
-						// apps/api/docs/banking-invariants.md, "Joining accounts": each pair is checked again under its locks, as an import, removal or authorization may have changed either account.
 						if (!findPair(await findJoinablePairs(write.manager, ownerId), pair)) {
 							throw new ConflictException(BANKING_ACCOUNT_JOIN_UNAVAILABLE);
 						}
@@ -129,7 +126,6 @@ export class BankAccountJoinService {
 					.execute();
 			}
 		} catch (error) {
-			// apps/api/docs/banking-invariants.md, "Joining accounts": a refused join keeps the earlier joins and still runs the derived-data refresh for them.
 			if (joined > 0) {
 				await this.derivedDataRefresh
 					.refresh(ownerId, {kind: 'removal'})
@@ -154,7 +150,6 @@ function findPair<Pair extends BankAccountJoinPair>(
 	);
 }
 
-// apps/api/docs/banking-invariants.md, "Joining accounts": a candidate shares the IBAN, or, for an imported account without one, the bank and cash account type.
 async function findJoinablePairs(manager: EntityManager, ownerId: Account['id']): Promise<JoinablePair[]> {
 	const accounts = await manager.getRepository(BankAccount).find({
 		where: {bankConnection: {accountId: ownerId}},

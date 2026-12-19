@@ -476,7 +476,6 @@ describe('EnableBankingClient', () => {
 		['grave accent', 'D\u00e9p\u00f4t Goods'],
 		['middle dot', 'G\u00b7Roast Coffee'],
 	])('decodes valid UTF-8 bodies regardless of a legacy declared charset (%s)', async (_case, merchant) => {
-		// Some feeds declare iso-8859-1 while emitting UTF-8 bytes; the bytes are authoritative.
 		fetchMock.mockResolvedValueOnce(
 			new Response(
 				JSON.stringify({
@@ -722,7 +721,6 @@ describe('EnableBankingClient', () => {
 			strategy: 'longest',
 		});
 
-		// Rows without a usable amount, currency or direction are counted, not returned.
 		expect(unparseableCount).toBe(4);
 		expect(transactions).toEqual([
 			expect.objectContaining({
@@ -739,7 +737,6 @@ describe('EnableBankingClient', () => {
 				remittanceInformation: 'Groceries',
 				transactionDate: '2026-08-24',
 				bookingDate: '2026-08-26',
-				// The bank sent no value date, so the client fills in the transaction date and says so.
 				valueDate: '2026-08-24',
 				valueDateFilled: true,
 				bankTransactionCode: 'PMNT',
@@ -768,7 +765,6 @@ describe('EnableBankingClient', () => {
 			}),
 		]);
 		expect(transactions[0]).not.toHaveProperty('bookingDateFilled');
-		// Without a transaction date there is nothing to fill in.
 		expect(transactions[1]).toMatchObject({bookingDate: undefined});
 		expect(transactions[1]).not.toHaveProperty('valueDateFilled');
 		expect(JSON.stringify(transactions)).not.toContain('Private Street');
@@ -888,8 +884,6 @@ describe('EnableBankingClient', () => {
 
 		const {transactions} = await client.getAccountTransactions('account-id', {strategy: 'default'});
 
-		// The other party may be the account holder, so neither its name nor its address stands in. Without a note or
-		// remittance, the description is the bank transaction code's text.
 		expect(transactions.map(({description}) => description)).toEqual([undefined, 'Example incoming transfer']);
 		for (const transaction of transactions) {
 			expect(transaction.counterpartyName).toBeUndefined();

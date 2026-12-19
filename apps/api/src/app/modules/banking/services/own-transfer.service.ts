@@ -20,13 +20,11 @@ export class OwnTransferService {
 		private readonly categorizationService: CategorizationScheduler,
 	) {}
 
-	// apps/api/docs/banking-invariants.md, "Totals and financial events": an override is stored only against recognition, and both legs change in one transaction.
 	async updateOverride(
 		ownerId: Account['id'],
 		transactionId: string,
 		override: OwnTransferOverride | null,
 	): Promise<boolean> {
-		// apps/api/docs/banking-invariants.md, "Ownership": the user-scoped precheck runs before any shared lock.
 		if (!(await findOwnedRow(this.dataSource.manager, ownerId, transactionId))) return false;
 		const requeuedIds = await this.dataSource.transaction(async (manager) => {
 			await lockOwnerCorrections(manager, ownerId);
@@ -46,14 +44,12 @@ export class OwnTransferService {
 			);
 			if (updated.length === 0) return [];
 			const recomputed = await recomputeOwnTransfersAndCategories(manager, ownerId);
-			// apps/api/docs/corrections-and-undo.md, "Edits after a correction": every row the recompute changed is the owner's edit too.
 			await leaveEditedRowsOutOfUndo(manager, ownerId, [
 				...new Set([transactionId, ...recomputed.result.changedIds]),
 			]);
 			return recomputed.requeuedIds;
 		});
 		if (requeuedIds === null) return false;
-		// apps/api/docs/derived-data-writes.md, "Writes": rows that stop being own transfers are enqueued after the commit.
 		if (requeuedIds.length === 0) return true;
 		try {
 			await this.categorizationService.enqueueForTransactions(requeuedIds);

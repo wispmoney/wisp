@@ -20,12 +20,10 @@ import {
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
-// Enable Banking: `CLBD` is the closing booked balance type.
 export const FILE_ACCOUNT_BALANCE_TYPE = 'CLBD';
 
 export type FileAccountBalance = Pick<BankAccount, 'currentBalanceAmount' | 'currentBalanceType' | 'balanceUpdatedAt'>;
 
-// apps/api/docs/file-import.md, "Balances": an imported-files account's balance is an anchor plus the rows booked after the anchor's day.
 @Injectable()
 export class FileAccountBalanceService {
 	constructor(
@@ -46,7 +44,6 @@ export class FileAccountBalanceService {
 		if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 		if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) throw new BalanceFromBankException();
 		await this.dataSource.transaction(async (manager) => {
-			// apps/api/docs/banking-invariants.md, "Writing bank rows": the balance is recomputed under the imported-files connection's lock, which imports and import removals take.
 			const connection = await manager.getRepository(BankConnection).findOne({
 				where: {id: connectionId, accountId: owner.id, provider: BANK_CONNECTION_PROVIDERS.FILE},
 				lock: {mode: 'pessimistic_write'},
@@ -84,7 +81,6 @@ export class FileAccountBalanceService {
 		return fields;
 	}
 
-	// apps/api/docs/banking-invariants.md, "Writing bank rows": removing a connection removes its imports, so the accounts anchored on their closing balances are recomputed after.
 	async findAnchoredByConnection(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -99,7 +95,6 @@ export class FileAccountBalanceService {
 		bankAccountIds: readonly BankAccount['id'][],
 	): Promise<void> {
 		if (bankAccountIds.length === 0) return;
-		// apps/api/docs/banking-invariants.md, "Writing bank rows": the balance is recomputed under the imported-files connection's lock, which imports and import removals take.
 		const connection = await manager.getRepository(BankConnection).findOne({
 			where: {accountId: ownerId, provider: BANK_CONNECTION_PROVIDERS.FILE},
 			lock: {mode: 'pessimistic_write'},

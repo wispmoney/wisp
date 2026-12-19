@@ -72,7 +72,6 @@ export class BankConnectionRemovalService {
 
 		try {
 			connectionLock.assertHealthy();
-			// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": removal closes the bank consent under the lease, after the refusals, before deleting the row.
 			const connectionToRevoke = await findOwnedConnection(
 				this.bankConnectionRepository,
 				accountId,
@@ -88,7 +87,6 @@ export class BankConnectionRemovalService {
 				const bankAccountRepository = manager.getRepository(BankAccount);
 				const candidateConnection = await findOwnedConnection(connectionRepository, accountId, connectionId);
 
-				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": lock the owner's account row, the imported-files connection, pending rows, then the connection.
 				await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
 				const movesAccounts =
 					keepsAccounts(candidateConnection, removal) &&
@@ -137,7 +135,6 @@ export class BankConnectionRemovalService {
 					isDestructive && keepsAccounts(connection, removal)
 						? await this.moveAccountsToFileConnection(manager, accountId, connection, fileConnection)
 						: [];
-				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": switching bank sync off records its sessions itself; only one the row still names is recorded here.
 				const stillNamed = unconfirmed.filter((reference) => reference === connection.providerSessionId);
 				await connectionRepository.remove(connection);
 				await this.pendingProviderDeletes.record(
@@ -167,7 +164,6 @@ export class BankConnectionRemovalService {
 		await this.derivedDataRefresh.refresh(accountId, {kind: 'removal'});
 	}
 
-	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a kept account keeps its hash, takes its IBAN's imported-files identity if free, and records its bank.
 	private async moveAccountsToFileConnection(
 		manager: EntityManager,
 		ownerId: Account['id'],

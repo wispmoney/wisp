@@ -31,7 +31,7 @@ export async function findSelectedTransactions(
 	selection: ResolvedBulkSelection,
 ): Promise<BankTransaction[]> {
 	if ('transactionIds' in selection) return findOwnedTransactions(manager, accountId, selection.transactionIds);
-	if (selection.recurringIds?.length === 0) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+	if (namesSeriesWithoutPayments(selection)) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
 	const query = ownedTransactionsQuery(manager, accountId);
 	applyBankTransactionFilters(query, selection.filter, selection.recurringIds);
 	const transactions = await query.getMany();
@@ -39,16 +39,17 @@ export async function findSelectedTransactions(
 	return transactions;
 }
 
+function namesSeriesWithoutPayments({recurringIds}: {recurringIds: readonly string[] | undefined}): boolean {
+	return recurringIds !== undefined && recurringIds.length === 0;
+}
+
 function ownedTransactionsQuery(manager: EntityManager, accountId: Account['id']) {
-	return (
-		manager
-			.getRepository(BankTransaction)
-			.createQueryBuilder('transaction')
-			// apps/api/docs/categorization.md, "Pipeline order": every row's input carries its bank connection's name.
-			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
-			.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
-			.where('connection.accountId = :accountId', {accountId})
-	);
+	return manager
+		.getRepository(BankTransaction)
+		.createQueryBuilder('transaction')
+		.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
+		.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
+		.where('connection.accountId = :accountId', {accountId});
 }
 
 async function findOwnedTransactions(

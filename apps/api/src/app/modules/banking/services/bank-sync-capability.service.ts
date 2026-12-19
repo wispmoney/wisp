@@ -20,10 +20,8 @@ export class BankSyncCapabilityService {
 		private readonly aiLimits: AiLimitsService,
 	) {}
 
-	// apps/api/docs/banking-invariants.md, "Bank-sync capability": off ends sync and closes every consent, keeping every connection, account, transaction and run.
 	async setBankSync(accountId: Account['id'], enabled: boolean): Promise<void> {
 		const pendingIdByReference = await this.dataSource.transaction(async (manager) => {
-			// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": lock the owner's account row before its connections.
 			const account = await manager
 				.getRepository(Account)
 				.findOne({where: {id: accountId}, lock: {mode: 'pessimistic_write'}});
@@ -43,7 +41,6 @@ export class BankSyncCapabilityService {
 				},
 				lock: {mode: 'pessimistic_write'},
 			});
-			// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a running sync's write is fenced by its sync status, so it rolls back.
 			await connections.update(
 				{
 					accountId,
@@ -61,7 +58,6 @@ export class BankSyncCapabilityService {
 				{accountId, provider: BANK_CONNECTION_PROVIDERS.ENABLE_BANKING, providerSessionId: Not(IsNull())},
 				{providerSessionId: null},
 			);
-			// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": switching bank sync off records its sessions first, then drops the confirmed ones.
 			return this.pendingProviderDeletes.record(
 				manager,
 				BANK_CONNECTION_PROVIDERS.ENABLE_BANKING,

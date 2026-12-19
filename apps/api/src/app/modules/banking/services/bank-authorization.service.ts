@@ -215,7 +215,6 @@ export class BankAuthorizationService {
 		let session: EnableBankingSession | undefined;
 		try {
 			session = await this.enableBankingClient.createSession(query.code);
-			// apps/api/docs/banking-invariants.md, "Re-authorization merges into the existing connection": a session without accounts is refused; the connection being re-authorized keeps its own.
 			if (!session.accounts.some((account) => account.uid)) {
 				await this.refuseSession(session.sessionId, pendingConnectionCriteria);
 				return 'no_accounts';
@@ -230,7 +229,6 @@ export class BankAuthorizationService {
 			return 'connected';
 		} catch (error) {
 			this.logger.warn(`Enable Banking authorization failed: ${safeErrorCode(error)}`);
-			// apps/api/docs/banking-invariants.md, "Bank-sync capability": a callback after bank sync was switched off connects nothing and closes the new consent.
 			if (session && error instanceof BankSyncNotEnabledException) {
 				await this.refuseSession(session.sessionId, pendingConnectionCriteria);
 			} else {
@@ -305,7 +303,6 @@ export class BankAuthorizationService {
 					throw new BankingAuthorizationStateError('state_superseded');
 				}
 
-				// apps/api/docs/banking-invariants.md, "Re-authorization merges into the existing connection": re-authorizing a bank refreshes its existing connection, never a parallel one.
 				const reusableConnection = await connectionRepository.findOne({
 					where: this.getReusableConnectionWhere(
 						accountId,
@@ -371,7 +368,6 @@ export class BankAuthorizationService {
 		}
 	}
 
-	// apps/api/docs/banking-invariants.md, "Provider account identity (Enable Banking)": match an account by `providerAccountId`, then `identificationHash`.
 	private async upsertSessionAccounts(
 		manager: EntityManager,
 		ownerId: BankConnection['accountId'],
@@ -401,7 +397,6 @@ export class BankAuthorizationService {
 			}
 
 			if (!bankAccount) {
-				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a kept account is taken back by hash, else IBAN and currency, never one made from files.
 				const kept =
 					fileConnection &&
 					((await bankAccountRepository.findOne({
@@ -438,22 +433,10 @@ export class BankAuthorizationService {
 			}
 
 			await bankAccountRepository.save(bankAccount);
-			if (takenBack) {
-				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a taken-back balance time moves from midnight UTC to the start of that day in the owner's zone.
-				await manager.query(
-					`UPDATE "bank_accounts" a
-					SET "balanceUpdatedAt" = ((a."balanceUpdatedAt" AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE o."timeZone")
-					FROM "bank_connections" c
-					JOIN "accounts" o ON o."id" = c."accountId"
-					WHERE a."id" = $1 AND c."id" = a."bankConnectionId" AND c."accountId" = $2
-						AND a."balanceUpdatedAt" IS NOT NULL`,
-					[bankAccount.id, ownerId],
-				);
-			}
+			if (takenBack) await moveImportedBalanceDayToOwnersStartOfDay(manager, ownerId, bankAccount.id);
 		}
 	}
 
-	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a refused session is recorded as a pending provider delete before it is closed.
 	private async refuseSession(
 		sessionId: string,
 		criteria: Parameters<BankAuthorizationService['updatePendingAuthorization']>[0],
@@ -565,4 +548,20 @@ export class BankAuthorizationService {
 
 		return new InternalServerErrorException(BANKING_AUTHORIZATION_START_FAILED);
 	}
+}
+
+async function moveImportedBalanceDayToOwnersStartOfDay(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	bankAccountId: BankAccount['id'],
+): Promise<void> {
+	await manager.query(
+		`UPDATE "bank_accounts" a
+		SET "balanceUpdatedAt" = ((a."balanceUpdatedAt" AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE o."timeZone")
+		FROM "bank_connections" c
+		JOIN "accounts" o ON o."id" = c."accountId"
+		WHERE a."id" = $1 AND c."id" = a."bankConnectionId" AND c."accountId" = $2
+			AND a."balanceUpdatedAt" IS NOT NULL`,
+		[bankAccountId, ownerId],
+	);
 }

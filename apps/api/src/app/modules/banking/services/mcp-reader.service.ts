@@ -43,7 +43,6 @@ export class McpReaderService {
 			this.validation.transform(value, {type: 'query', metatype});
 		const read = async <T>(operation: () => Promise<T>): Promise<T> => {
 			try {
-				// apps/api/docs/mcp.md, "Wisp MCP": tools read through the same public response boundaries as REST.
 				return (await settleTotalsCurrency(
 					this.dataSource.manager,
 					account,
@@ -51,7 +50,6 @@ export class McpReaderService {
 				)) as T;
 			} catch (error) {
 				if (error instanceof HttpException) throw new ToolReadError(error.getStatus());
-				// apps/api/docs/mcp.md, "Hosted endpoint": raw exception messages never reach MCP errors or logs.
 				this.logger.error(`MCP read failed unexpectedly: ${safeErrorStack(error)}`);
 				throw new ToolReadError(500);
 			}

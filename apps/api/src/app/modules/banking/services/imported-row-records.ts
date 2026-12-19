@@ -12,17 +12,14 @@ export type ImportedRowQuestion = {imported: BankTransaction; candidateIds: stri
 
 export type RemovedImportedRow = {row: BankTransaction; ownerEdits: OwnerEdits | null};
 
-// apps/api/docs/banking-invariants.md, "Imported-row records": a statement closing balance is the signed amount at the end of its day.
 export type StatementClosingBalance = {date: string; amount: string};
 
-// apps/api/docs/banking-invariants.md, "Imported-row records": gaps run from the earlier statement's closing day to the later one's opening day.
 export type AccountImportCoverage = {
 	bankAccountId: BankAccount['id'];
 	through: string | null;
 	gaps: Array<{from: string; to: string}>;
 };
 
-// apps/api/docs/banking-invariants.md, "Imported-row records": file import implements and registers it; every call runs in the caller's transaction.
 export interface ImportedRowRecords {
 	findKeptByOwner(
 		manager: EntityManager,
@@ -41,7 +38,6 @@ export interface ImportedRowRecords {
 		bankAccountId: BankAccount['id'],
 		questions: readonly ImportedRowQuestion[],
 	): Promise<number>;
-	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": import records are locked before their rows, in id order.
 	lockImports(manager: EntityManager, ownerId: Account['id'], importIds: readonly string[]): Promise<Set<string>>;
 	recordRemovedBySync(
 		manager: EntityManager,
@@ -60,7 +56,6 @@ export interface ImportedRowRecords {
 		ownerId: Account['id'],
 		connectionId: BankConnection['id'],
 	): Promise<BankAccount['id'][]>;
-	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": an import record is locked after the write's other locks.
 	refuseUnownedImport(manager: EntityManager, ownerId: Account['id'], importId: string): Promise<void>;
 	forgetAccount(manager: EntityManager, ownerId: Account['id'], bankAccountId: BankAccount['id']): Promise<void>;
 	moveToConnection(
@@ -74,7 +69,6 @@ export interface ImportedRowRecords {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<string[]>;
-	// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": an import record that still holds another imported account's rows stays under the imported-files connection.
 	moveAccount(
 		manager: EntityManager,
 		ownerId: Account['id'],

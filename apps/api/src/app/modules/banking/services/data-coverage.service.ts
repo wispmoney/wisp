@@ -1,6 +1,6 @@
 import {Injectable} from '@nestjs/common';
 import {DATA_COVERAGE_DAYS, type DataCoverage, type DataCoverageSource, type DateRange} from '@wisp/contracts';
-import {DataSource} from 'typeorm';
+import {DataSource, EntityManager} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
@@ -15,7 +15,6 @@ export type CoveredDays = {days: DateRange[]; accounts: ReadonlyMap<string, Date
 
 type AccountCoverage = {bankAccountId: string; source: DataCoverageSource; ranges: DateRange[]};
 
-// apps/api/docs/banking-invariants.md, "Data coverage": a hidden account covers nothing; only gaps something recorded are left out.
 @Injectable()
 export class DataCoverageService {
 	constructor(
@@ -25,14 +24,16 @@ export class DataCoverageService {
 
 	async getCoverage(owner: CoverageOwner, asOf: string): Promise<DataCoverage> {
 		const from = addDays(asOf, 1 - DATA_COVERAGE_DAYS);
-		const accounts = (await this.findAccountCoverage(owner, asOf)).map(({bankAccountId, source, ranges}) => ({
-			bankAccountId,
-			source,
-			coveredThrough: ranges.at(-1)?.to ?? null,
-			ranges: ranges.flatMap((range) =>
-				range.to < from ? [] : [{from: range.from < from ? from : range.from, to: range.to}],
-			),
-		}));
+		const accounts = (await this.findAccountCoverage(owner, asOf, this.dataSource.manager)).map(
+			({bankAccountId, source, ranges}) => ({
+				bankAccountId,
+				source,
+				coveredThrough: ranges.at(-1)?.to ?? null,
+				ranges: ranges.flatMap((range) =>
+					range.to < from ? [] : [{from: range.from < from ? from : range.from, to: range.to}],
+				),
+			}),
+		);
 		return {from, to: asOf, lastCoveredDay: newest(accounts.map((account) => account.coveredThrough)), accounts};
 	}
 
@@ -40,8 +41,12 @@ export class DataCoverageService {
 		return (await this.findCovered(owner, asOf)).days;
 	}
 
-	async findCovered(owner: CoverageOwner, asOf: string): Promise<CoveredDays> {
-		const accounts = await this.findAccountCoverage(owner, asOf);
+	async findCovered(
+		owner: CoverageOwner,
+		asOf: string,
+		manager: EntityManager = this.dataSource.manager,
+	): Promise<CoveredDays> {
+		const accounts = await this.findAccountCoverage(owner, asOf, manager);
 		return {
 			days: mergeRanges(
 				accounts.flatMap(({ranges}) => ranges),
@@ -51,8 +56,11 @@ export class DataCoverageService {
 		};
 	}
 
-	private async findAccountCoverage(owner: CoverageOwner, asOf: string): Promise<AccountCoverage[]> {
-		const manager = this.dataSource.manager;
+	private async findAccountCoverage(
+		owner: CoverageOwner,
+		asOf: string,
+		manager: EntityManager,
+	): Promise<AccountCoverage[]> {
 		const [accounts, imports] = await Promise.all([
 			manager.query<
 				Array<{
@@ -97,7 +105,6 @@ export class DataCoverageService {
 						}
 					: null;
 			const synced = (day: string) => !!sync && sync.from <= day && day <= sync.to;
-			// apps/api/docs/banking-invariants.md, "Data coverage": a statement gap's ends are the statements' own days; an end cut at sync coverage is missing itself.
 			const gaps = (imported?.gaps ?? []).map((gap) => ({
 				from: synced(addDays(gap.from, -1)) ? gap.from : addDays(gap.from, 1),
 				to: synced(addDays(gap.to, 1)) ? gap.to : addDays(gap.to, -1),

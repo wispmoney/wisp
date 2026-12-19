@@ -25,9 +25,9 @@ export type DerivedDataChange =
 
 type RefreshPlan = {
 	reconcile: {historySettled: boolean} | null;
-	ownTransferIds: readonly string[] | 'all' | 'all-if-reclassified';
+	ownTransferIds: readonly string[] | null | 'if-reclassified';
 	writtenIds: readonly string[];
-	logoTransactionIds: readonly string[] | 'all';
+	logoTransactionIds: readonly string[] | null;
 };
 
 // apps/api/docs/derived-data-writes.md, "Refresh after a write": a write whose changed rows are unknown refreshes the whole history.
@@ -77,7 +77,7 @@ function ownTransferScope(
 	ownTransferIds: RefreshPlan['ownTransferIds'],
 	reclassifiedIds: readonly string[] | null,
 ): OwnTransferRecomputeScope | undefined | 'skip' {
-	if (ownTransferIds === 'all') return undefined;
+	if (ownTransferIds === null) return undefined;
 	if (reclassifiedIds === null) return undefined;
 	if (ownTransferIds === 'all-if-reclassified') return reclassifiedIds.length > 0 ? undefined : 'skip';
 	return {transactionIds: [...new Set([...ownTransferIds, ...reclassifiedIds])]};
@@ -115,7 +115,6 @@ export class DerivedDataRefreshService {
 		}
 	}
 
-	// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": exchanges, then own transfers, then the categorization enqueues.
 	private async recomputeLabels(
 		ownerId: Account['id'],
 		{ownTransferIds, writtenIds}: Pick<RefreshPlan, 'ownTransferIds' | 'writtenIds'>,

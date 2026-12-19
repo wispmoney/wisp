@@ -217,7 +217,6 @@ export class BankingSyncService {
 			try {
 				lockLease.assertHealthy();
 				const startedAt = new Date();
-				// apps/api/docs/banking-invariants.md, "Background and foreground sync": the claim takes over a crashed process's RUNNING row; the new `syncStartedAt` fences out its writes.
 				const claimResult = await this.bankConnectionRepository.update(
 					{
 						id: connection.id,
@@ -236,7 +235,6 @@ export class BankingSyncService {
 					order: {createdAt: 'ASC', id: 'ASC'},
 				});
 				const requestedTo = dateInAppTimeZone(new Date());
-				// apps/api/docs/banking-invariants.md, "Background and foreground sync": a foreground refresh is always full; an automatic run repeats only the calls the last run failed.
 				const retryCalls = psu ? null : connection.syncRetryCalls;
 				const pendingStarts = await this.bankTransactionPersistenceService.findPendingTransactionStarts(
 					this.dataSource.getRepository(BankTransaction),
@@ -306,7 +304,6 @@ export class BankingSyncService {
 				this.logFailures(run.id, connection.id, outcome.run.status, outcome.run.failures);
 				await this.derivedDataRefresh.refresh(accountId, persistenceResult.change);
 
-				// apps/api/docs/banking-invariants.md, "Background and foreground sync": once the sync transaction commits, a lease loss or disconnect does not fail the run.
 				const completedRun = await this.bankSyncRunRepository.findOneBy({id: run.id});
 				if (!completedRun) throw new BankingSyncOwnershipLostError();
 
@@ -422,7 +419,6 @@ export class BankingSyncService {
 		return providerSessionId;
 	}
 
-	// apps/api/docs/banking-invariants.md, "Background and foreground sync": fetch windows are per account, from the last complete fetch minus the overlap or the oldest pending row.
 	private getTransactionFetchOptions(
 		bankAccount: BankAccount,
 		today: string,
@@ -613,7 +609,6 @@ export class BankingSyncService {
 				syncStatus: BANK_SYNC_STATUSES.RUNNING,
 				syncStartedAt,
 			};
-			// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a sync's write locks its connection before its accounts, as account deletion does.
 			const ownedConnection = await connectionRepository.findOne({
 				where: ownershipCriteria,
 				lock: {mode: 'pessimistic_write'},

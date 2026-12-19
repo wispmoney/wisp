@@ -40,7 +40,6 @@ export const BANK_CONNECTION_PROVIDERS = {
 export const FILE_CONNECTION_ASPSP = {name: 'Imported files', country: 'ZZ'} as const;
 
 export const BANKING_DEFAULT_RETRY_AFTER_SECONDS = 6 * 60 * 60;
-// apps/api/docs/banking-invariants.md, "Background and foreground sync": the Retry-After cooldown is clamped, so no value retries in a tight loop.
 export const BANKING_MIN_RETRY_AFTER_SECONDS = 15 * 60;
 export const BANKING_MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
 export const BANKING_TRANSIENT_RETRY_BASE_MS = 15 * 60 * 1000;
