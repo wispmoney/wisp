@@ -34,16 +34,16 @@ fail() {
     echo "FAIL: $*" >&2
     failures=$((failures + 1))
 }
-expect() {
+range_for() {
     local got
     got=$(cd "$REPO" && LAST_PASSED=$1 scripts/secret-scan-range.sh example/repo) || fail "$3: exited non-zero"
     [[ $got == "$2" ]] || fail "$3: got '$got', expected '$2'"
 }
 
-expect "$passed" "$passed..HEAD" "the last passing main commit starts the range, so a replaced run's commits are scanned"
-expect '' HEAD "no passing main commit scans the whole history"
-expect 0123456789abcdef0123456789abcdef01234567 HEAD "a commit missing from this history scans the whole history"
-expect "$side" HEAD "a commit off main's history scans the whole history"
+range_for "$passed" "$passed..HEAD" "the last passing main commit starts the range, so a replaced run's commits are scanned"
+range_for '' HEAD "no passing main commit scans the whole history"
+range_for 0123456789abcdef0123456789abcdef01234567 HEAD "a commit missing from this history scans the whole history"
+range_for "$side" HEAD "a commit off main's history scans the whole history"
 if (cd "$REPO" && LOOKUP_FAILS=1 scripts/secret-scan-range.sh example/repo >/dev/null 2>&1); then
     fail "a failed lookup exits zero, so the scan would run on a guessed range"
 fi
