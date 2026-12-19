@@ -28,12 +28,6 @@
     "wisp-playwright/test-id",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/banking/bulk-category.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "playwright/no-wait-for-timeout",
-    "wisp-playwright/test-id"
-  ],
   "test/e2e/banking/cash-flow-filters.spec.ts": [
     "playwright/no-conditional-expect",
     "playwright/no-conditional-in-test",
