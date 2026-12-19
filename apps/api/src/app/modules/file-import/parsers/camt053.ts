@@ -1,6 +1,7 @@
 import {type Element} from '@xmldom/xmldom';
 
 import {normalizeIban} from '../../banking/own-transfer/iban';
+import {isAbnAmroBic} from './abn-amro';
 import {CURRENCY_CODE} from './currency-codes';
 import {checkedDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
@@ -208,7 +209,7 @@ type EntryOrder = 'newest_first';
  */
 function entryOrder(bic: string | null): EntryOrder | null {
 	// ABN AMRO: lists CAMT.053 entries newest first.
-	if (bic?.startsWith('ABNA')) return 'newest_first';
+	if (isAbnAmroBic(bic)) return 'newest_first';
 	return null;
 }
 
