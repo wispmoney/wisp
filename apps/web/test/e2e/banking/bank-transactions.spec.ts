@@ -1012,7 +1012,15 @@ test.describe('bank transactions', () => {
       };
       const responsePromise = page.waitForResponse((response) => matches(response.url()));
       const side = page.getByRole('complementary', {name: 'In this view'});
-      await side.getByRole('button', {name: current, exact: true}).click();
+      const sortButton = side.getByRole('button', {name: current, exact: true});
+      const [label, chevron] = await Promise.all([
+        boxOf(sortButton.getByText(current)),
+        boxOf(sortButton.locator('svg').last()),
+      ]);
+      expect(chevron.x, 'the chevron follows the label on its line').toBeGreaterThanOrEqual(
+        label.x + label.width,
+      );
+      await sortButton.click();
       const layer = filtersLayer(page);
       await expect(layer.getByRole('button', {name: current, pressed: true})).toBeVisible();
       await layer.getByRole('button', {name: next, exact: true}).click();

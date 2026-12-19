@@ -138,10 +138,10 @@ export function ViewTotals({
         className='mt-2 self-start'
         aria-haspopup='dialog'
         icon={<ArrowDownUp />}
+        trailingIcon={<ChevronDown aria-hidden />}
         onClick={(event) => onSort(event.currentTarget)}
       >
         {sortLabel}
-        <ChevronDown aria-hidden />
       </Button>
     </section>
   );
