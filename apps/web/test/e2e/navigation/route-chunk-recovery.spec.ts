@@ -8,7 +8,7 @@ import {countAfterToasts} from '../../utils/toasts';
 
 const privacyPath = '/privacy';
 const termsPath = '/terms';
-const recurringPath = '/recurring';
+const recurringPath = '/upcoming';
 const destination = '/example-destination';
 const privacyChunk = '**/assets/privacy-*.js';
 const loginChunk = '**/assets/login-*.js';

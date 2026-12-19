@@ -105,7 +105,7 @@ async function mockHome(page: Page, padding = 0) {
 }
 
 async function openSavedHome(page: Page) {
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   await expect(purchases(page)).toContainText('Bought 2026-09-01');
   await page
     .getByRole('navigation', {name: 'Primary'})
@@ -160,20 +160,20 @@ test.describe('saved Home', () => {
     await expect(reviewBadge(page, 3)).toBeVisible();
 
     // A saved month reopens; one that was never loaded must not show another month's figures.
-    await page.goto('/insights?period=2026-09');
+    await page.goto('/trends?period=2026-09');
     await expect(purchases(page)).toContainText('Bought 2026-09-01');
     await page.getByRole('button', {name: 'Previous month'}).click();
-    await expect(page).toHaveURL('/insights?period=2026-08');
+    await expect(page).toHaveURL('/trends?period=2026-08');
     await expect(spent(page)).toHaveText('Spent');
     await expect(page.getByText('Bought 2026-09-01')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
     await expect(spent(page)).toContainText('Spent€2,000');
     await expect(purchases(page)).toContainText('Bought 2026-09-01');
-    await page.goto('/insights/categories/HOUSING_AND_UTILITIES');
+    await page.goto('/trends/categories/HOUSING_AND_UTILITIES');
     const viewport = page.viewportSize()!;
     await page.setViewportSize({width: 390, height: 844});
     const phoneHeader = page.getByTestId('app-phone-header');
-    await expect(phoneHeader.getByRole('link', {name: 'Back to Insights'})).toBeVisible();
+    await expect(phoneHeader.getByRole('link', {name: 'Back to Trends'})).toBeVisible();
     const phoneOffline = phoneHeader.getByRole('status').filter({hasText: /^Offline/});
     await expect(phoneOffline).toBeVisible();
     // The icon alone is 14px wide; the word makes it wider.
@@ -219,11 +219,11 @@ test.describe('saved Home', () => {
   test('shares the recent-data budget with transaction views on every page', async ({page}) => {
     test.setTimeout(30000);
     await mockHome(page, 700_000);
-    await page.goto('/insights?period=2026-07');
+    await page.goto('/trends?period=2026-07');
     await expect(purchases(page)).toContainText('Bought 2026-07-01');
     for (const month of ['2026-08', '2026-09']) {
       await page.getByRole('button', {name: 'Next month'}).click();
-      await expect(page).toHaveURL(`/insights?period=${month}`);
+      await expect(page).toHaveURL(`/trends?period=${month}`);
       await expect(purchases(page)).toContainText(`Bought ${month}-01`);
       await page.clock.runFor(1100);
     }
@@ -265,7 +265,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
 }) => {
   await mockHome(page);
   await openSavedHome(page);
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.navigation).toBeVisible();
   // How many rows each section held, which sizes the next visit's placeholders: numbers only.
   const rowCounts = (): Promise<unknown[]> =>
     page.evaluate(() =>
@@ -288,7 +288,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   expect(await readCache(page)).toBe(null);
   expect(await rowCounts()).toEqual([]);
   await context.setOffline(true);
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
   await expect(spent(page)).toHaveCount(0);
 });

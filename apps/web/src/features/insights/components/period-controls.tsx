@@ -101,7 +101,7 @@ export function PeriodStepper({
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
           <PickerSheetContent
             title='Choose a month or year'
-            description='The month or year Insights shows'
+            description='The month or year Trends shows'
             onOpenAutoFocus={focusChosen}
           >
             <div className='min-h-0 overflow-y-auto overscroll-contain p-4'>{choices}</div>

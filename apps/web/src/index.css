@@ -233,6 +233,7 @@
 
 @theme static {
   --breakpoint-wide: 1000px;
+  --breakpoint-roomy: 1211px;
 
   --font-text: 'Geist Variable', Arial, sans-serif;
   --font-display: 'Newsreader Variable', Georgia, serif;
@@ -256,6 +257,9 @@
   --color-grid: #e7dde1;
   --color-positive: #026956;
   --color-negative: #98411d;
+  --color-glass: #fffdfdeb;
+  --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  --color-tab-current: color-mix(in srgb, var(--color-action) 12%, transparent);
 
   --text-total: clamp(2.5rem, 14.4vw, 3.8rem);
   --text-total--line-height: 1.04;
@@ -303,6 +307,23 @@
   --text-button--line-height: 1.5;
   --text-button--letter-spacing: -0.026em;
   --text-button--font-weight: 610;
+  --text-tab: 0.72rem;
+  --text-tab--line-height: 1.15;
+  --text-tab--letter-spacing: -0.015em;
+  --text-tab--font-weight: 530;
+  --text-nav: 0.91rem;
+  --text-nav--line-height: 1.5;
+  --text-nav--letter-spacing: -0.028em;
+  --text-nav--font-weight: 530;
+  --text-avatar: 0.94rem;
+  --text-avatar--line-height: 1.5;
+  --text-avatar--letter-spacing: -0.027em;
+  --text-avatar--font-weight: 630;
+  --text-count: 0.66rem;
+  --text-count--line-height: 1;
+  --text-count--font-weight: 640;
+
+  --font-weight-current: 640;
 
   --spacing-edge: clamp(16px, 5.13vw, 26px);
   --spacing-control: 44px;
@@ -322,14 +343,39 @@
   --spacing-hairline: 1px;
   --spacing-bone-strip: 42px;
   --spacing-bone-mark: 38px;
+  --spacing-avatar: 44px;
+  --spacing-tab: 48px;
+  --spacing-tab-glyph: 24px;
+  --spacing-tab-extra: clamp(0px, 42px - 9vw, 6px);
+  --spacing-dock-inset: 4px;
+  --spacing-dock-gap: 12px;
+  --spacing-dock-side: 16px;
+  --spacing-dock-max: 440px;
+  --spacing-dock-band: calc(
+    2 * var(--spacing-dock-gap) + var(--spacing-tab) + 2 * var(--spacing-dock-inset) + 2 *
+      var(--spacing-hairline) + env(safe-area-inset-bottom)
+  );
+  --spacing-mast: 74px;
+  --spacing-mast-gap: 14px;
+  --spacing-wordmark: 35px;
+  --spacing-nav-start: clamp(14px, 3vw, 55px);
+  --spacing-nav-gap: clamp(16px, 2.1vw, 38px);
+  --spacing-nav-glyph: 17px;
+  --spacing-chrome: var(--spacing-dock-band);
+  --spacing-toast-bottom: var(--spacing-dock-band);
 
   --radius-input: 14px;
   --radius-action: 999px;
   --radius-round: 999px;
   --radius-row: 11px;
   --radius-focus: 8px;
+  --radius-dock: 48px;
+  --radius-tab: 40px;
 
   --shadow-float: 0 12px 58px #0f234323;
+  --shadow-dock: 0 4px 22px #19001121, inset 0 1px 1px #fff3;
+  --blur-dock: 20px;
+  --saturate-dock: 135%;
 
   --transition-duration-press: 120ms;
   --transition-duration-change: 210ms;
@@ -338,6 +384,7 @@
   --animate-breathe: breathe 1.6s ease-in-out infinite;
 
   --icon-stroke: 1.85;
+  --icon-stroke-current: 2;
   --focus-width: 2.5px;
   --press-scale: 0.97;
   --press-opacity: 1;
@@ -417,6 +464,56 @@
 
 @utility icon-stroke {
   stroke-width: var(--icon-stroke);
+}
+
+@utility icon-stroke-current {
+  stroke-width: var(--icon-stroke-current);
+}
+
+@utility dock {
+  @media (width < 1000px) {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(var(--spacing-dock-gap) + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns:
+      calc(25% - var(--spacing-tab-extra)) calc(25% + 2 * var(--spacing-tab-extra))
+      calc(25% - var(--spacing-tab-extra)) 25%;
+    width: min(100% - 2 * var(--spacing-dock-side), var(--spacing-dock-max));
+    margin-inline: auto;
+    padding: var(--spacing-dock-inset);
+    border: var(--spacing-hairline) solid var(--color-glass-rule);
+    border-radius: var(--radius-dock);
+    background-color: var(--color-glass);
+    box-shadow: var(--shadow-dock);
+    backdrop-filter: blur(var(--blur-dock)) saturate(var(--saturate-dock));
+    isolation: isolate;
+  }
+  @media (width < 1000px) and ((prefers-reduced-transparency: reduce) or (prefers-contrast: more)) {
+    background-color: var(--color-paper);
+    backdrop-filter: none;
+  }
+  @media (width < 1000px) and (pointer: coarse) {
+    body:has(
+        :is(
+            input:not(
+                [type='checkbox'],
+                [type='radio'],
+                [type='range'],
+                [type='button'],
+                [type='submit'],
+                [type='reset'],
+                [type='file'],
+                [type='color']
+              ),
+            textarea,
+            [contenteditable='true']
+          ):focus
+      )
+      & {
+      visibility: hidden;
+    }
+  }
 }
 
 @utility row-surface {
@@ -1051,134 +1148,6 @@
   }
 }
 
-/* Tab icon parts are addressed in the order lucide 1.77 draws their paths, so an icon update that reorders them breaks
-   this motion: house = door, walls; receipt-text = bottom line, top line, middle line, paper; chart-column = axis,
-   right bar, tallest bar, left bar; landmark = column, roof, column, column, base, column. */
-[data-tab-icon] path {
-  transform-box: fill-box;
-}
-
-@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
-  [data-tab-icon] {
-    transition: transform 160ms var(--ease-out);
-  }
-  [data-tab]:active [data-tab-icon] {
-    transform: scale(0.92);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-arrived] [data-tab-pill] {
-    animation: tab-pill-grow 200ms var(--ease-out);
-  }
-
-  [data-arrived] [data-tab-icon='home'] {
-    transform-origin: 50% 100%;
-    animation: tab-house-land 260ms var(--ease-out);
-  }
-  [data-arrived] [data-tab-icon='home'] path:nth-child(1) {
-    transform-origin: 0% 50%;
-    animation: tab-door-close 200ms 60ms var(--ease-out) backwards;
-  }
-
-  [data-arrived] [data-tab-icon='transactions'] path:nth-child(4) {
-    animation: tab-receipt-feed 240ms var(--ease-out);
-  }
-  [data-arrived] [data-tab-icon='transactions'] path:nth-child(-n + 3) {
-    /* Longer than each line, so one dash draws it whole. */
-    stroke-dasharray: 10;
-    animation: tab-line-print 160ms var(--ease-out) backwards;
-  }
-  [data-arrived] [data-tab-icon='transactions'] path:nth-child(2) {
-    animation-delay: 40ms;
-  }
-  [data-arrived] [data-tab-icon='transactions'] path:nth-child(3) {
-    animation-delay: 70ms;
-  }
-  [data-arrived] [data-tab-icon='transactions'] path:nth-child(1) {
-    animation-delay: 100ms;
-  }
-
-  [data-arrived] [data-tab-icon='insights'] path:not(:first-child) {
-    transform-origin: 50% 100%;
-    animation: tab-bar-grow 220ms var(--ease-out) backwards;
-  }
-  [data-arrived] [data-tab-icon='insights'] path:nth-child(3) {
-    animation-delay: 35ms;
-  }
-  [data-arrived] [data-tab-icon='insights'] path:nth-child(2) {
-    animation-delay: 70ms;
-  }
-
-  [data-arrived]
-    [data-tab-icon='accounts']
-    path:is(:nth-child(1), :nth-child(3), :nth-child(4), :nth-child(6)) {
-    transform-origin: 50% 100%;
-    animation: tab-column-rise 200ms var(--ease-out) backwards;
-  }
-  [data-arrived] [data-tab-icon='accounts'] path:nth-child(1) {
-    animation-delay: 30ms;
-  }
-  [data-arrived] [data-tab-icon='accounts'] path:nth-child(3) {
-    animation-delay: 60ms;
-  }
-  [data-arrived] [data-tab-icon='accounts'] path:nth-child(4) {
-    animation-delay: 90ms;
-  }
-  [data-arrived] [data-tab-icon='accounts'] path:nth-child(2) {
-    animation: tab-roof-drop 180ms 100ms var(--ease-out) backwards;
-  }
-}
-
-@keyframes tab-pill-grow {
-  from {
-    transform: scaleX(0.7);
-    opacity: 0;
-  }
-}
-@keyframes tab-house-land {
-  0% {
-    transform: translateY(-1px) scale(1, 1);
-  }
-  45% {
-    transform: translateY(0) scale(1.02, 0.97);
-  }
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
-}
-@keyframes tab-door-close {
-  from {
-    transform: scaleX(0.5);
-  }
-}
-@keyframes tab-receipt-feed {
-  from {
-    transform: translateY(1.5px);
-  }
-}
-@keyframes tab-line-print {
-  from {
-    stroke-dashoffset: 10;
-  }
-}
-@keyframes tab-bar-grow {
-  from {
-    transform: scaleY(0.5);
-  }
-}
-@keyframes tab-column-rise {
-  from {
-    transform: scaleY(0.55);
-  }
-}
-@keyframes tab-roof-drop {
-  from {
-    transform: translateY(-2px);
-    opacity: 0.3;
-  }
-}
-
 @layer base {
   * {
     @apply border-border;
@@ -1186,10 +1155,9 @@
   html {
     @apply bg-background;
   }
-  @media (width < --theme(--breakpoint-md)) {
-    html:has([data-sidebar='inset']) {
-      --color-background: var(--color-content);
-    }
+  html:has([data-app-shell]),
+  [data-app-shell] {
+    --color-background: var(--color-paper);
   }
   /* Native scrollbars that remain look like ScrollArea's: a thin thumb in the control colour. The colour inherits, so
      every native scroller matches. Standard properties only: ::-webkit-scrollbar would make macOS Safari's overlay bar
@@ -1246,6 +1214,9 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
   @media (width < 366px) {
     :root {
       --text-total: 2.55rem;
+      --text-tab: 0.679rem;
+      --spacing-dock-side: 11px;
+      --spacing-dock-gap: 8px;
     }
   }
   @media (width < 370px) {
@@ -1299,6 +1270,13 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --radius-round: 8px;
       --radius-focus: 6px;
 
+      --text-avatar: 0.85rem;
+      --text-avatar--letter-spacing: -0.019em;
+      --spacing-avatar: 34px;
+      --spacing-chrome: calc(var(--spacing-mast) + var(--spacing-hairline));
+      --spacing-toast-bottom: 24px;
+      --icon-stroke-current: 2.2;
+
       --focus-width: 2px;
       --press-scale: 1;
       --press-opacity: 0.8;
@@ -1307,6 +1285,12 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
   @media (width >= 1000px) and (width < 1211px) {
     :root {
       --spacing-edge: 27px;
+      --spacing-mast-gap: 8px;
+    }
+  }
+  @media (height <= 800px) {
+    :root {
+      --spacing-mast: 61px;
     }
   }
   .dark {
@@ -1324,6 +1308,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
     --color-grid: #383136;
     --color-positive: #77d9bd;
     --color-negative: #ffac75;
+    --color-glass: #252224e8;
     --shadow-float: 0 15px 70px #0005;
   }
   @media (width >= 1000px) {

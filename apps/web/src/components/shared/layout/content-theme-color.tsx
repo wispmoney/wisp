@@ -12,7 +12,7 @@ export function ContentThemeColor() {
     tag.name = 'theme-color';
     tag.media = '(width < 48rem)';
     const follow = () => {
-      tag.content = getComputedStyle(root).getPropertyValue('--color-content').trim();
+      tag.content = getComputedStyle(root).getPropertyValue('--color-paper').trim();
     };
     follow();
     document.head.insertBefore(tag, document.head.querySelector('meta[name="theme-color"]'));

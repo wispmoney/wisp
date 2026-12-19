@@ -189,7 +189,7 @@ test('logging out all other devices that fails after Back closed Settings toasts
     await route.fallback();
   });
   await page.goto('/accounts');
-  await page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'}).click();
+  await page.getByTestId('app-top-bar').getByRole('link', {name: 'Settings'}).click();
   const settings = settingsDialog(page);
   await settings.getByRole('link', {name: /^Security/}).click();
   await page.getByTestId('revoke-all-sessions-button').click();

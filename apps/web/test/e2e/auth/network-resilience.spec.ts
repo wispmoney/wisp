@@ -421,14 +421,14 @@ test('logging out while Wisp is unreachable clears saved data', async ({
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await waitForOfflineShell(page);
   await context.setOffline(true);
   await expect(savedStatus(page)).toBeVisible();
   await homePage.logOut();
   await expect.poll(() => readCache(page)).toBe(null);
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(homePage.navigation).toBeHidden();
   await expect(page.getByText("Couldn't confirm the logout")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(errors).toEqual([]);
@@ -444,7 +444,7 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   // Browsers withhold Web Locks on plain HTTP origins other than localhost.
   await page.addInitScript(() => {
@@ -456,7 +456,7 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   });
   await page.reload();
   await expect(page.getByRole('heading', {name: 'Wisp needs a secure connection'})).toBeVisible();
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(homePage.navigation).toBeHidden();
   await expect(page.getByText(freshAccount.name)).not.toBeVisible();
   expect(apiRequests).toEqual([]);
   expect(errors).toEqual([]);
@@ -496,7 +496,7 @@ test('a logout that could not reach Wisp is completed once it is reachable again
 }) => {
   test.setTimeout(30000);
   await page.goto('/transactions');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await waitForOfflineShell(page);
   await context.setOffline(true);
@@ -510,11 +510,11 @@ test('a logout that could not reach Wisp is completed once it is reachable again
       timeout: 20_000,
     })
     .toBe(401);
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(homePage.navigation).toBeHidden();
   expect(await readCache(page)).toBe(null);
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(homePage.navigation).toBeHidden();
 });
 
 test('logout clears private data even when its pending marker cannot be stored', async ({
@@ -524,7 +524,7 @@ test('logout clears private data even when its pending marker cannot be stored',
   homePage,
 }) => {
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   await page.evaluate(() => {
     const original = Object.getOwnPropertyDescriptor(Storage.prototype, 'setItem')!.value as (
@@ -542,7 +542,7 @@ test('logout clears private data even when its pending marker cannot be stored',
   await expect(savedStatus(page)).toBeVisible();
   await homePage.logOut();
   await expect.poll(() => readCache(page)).toBe(null);
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(homePage.navigation).toBeHidden();
   await context.setOffline(false);
   await expect
     .poll(() => serverSessionStatus(page), {
@@ -591,8 +591,8 @@ test('two reconnecting tabs finish a pending logout only once', async ({
   for (const tab of [page, other])
     expect(await tab.evaluate(() => localStorage.getItem('wisp-pending-logout'))).toBe(null);
   expect(await serverSessionStatus(page)).toBe(401);
-  await expect(homePage.sidebar).toBeHidden();
-  await expect(otherHome.sidebar).toBeHidden();
+  await expect(homePage.navigation).toBeHidden();
+  await expect(otherHome.navigation).toBeHidden();
 });
 
 test('an account save finishing after logout in another tab does not restore saved data', async ({
@@ -700,7 +700,7 @@ test('logout clears saved data in other open tabs too', async ({
   await expectSignedInAs(otherHome, freshAccount);
   await homePage.logOut();
   await expect(page).toHaveURL(/\/login$/);
-  await expect(otherHome.sidebar).toBeHidden();
+  await expect(otherHome.navigation).toBeHidden();
   await expect.poll(() => readCache(other)).toBe(null);
   await expect(other).toHaveURL(/\/login$/);
 });
@@ -786,7 +786,7 @@ test('a session check answered after a logout in another tab does not sign that 
     await expect.poll(() => !!heldCheck).toBe(true);
 
     await page.goto('/');
-    await expect(homePage.sidebar).toBeVisible();
+    await expect(homePage.navigation).toBeVisible();
     await expect.poll(() => readCache(page)).not.toBe(null);
     await homePage.logOut();
     await expect(page).toHaveURL(/\/login$/);
@@ -802,7 +802,7 @@ test('a session check answered after a logout in another tab does not sign that 
   }
   await flushPersistence(other);
   await expect(other).toHaveURL(/\/login$/);
-  await expect(otherHome.sidebar).toBeHidden();
+  await expect(otherHome.navigation).toBeHidden();
   expect(await readCache(other)).toBe(null);
 });
 
@@ -847,7 +847,7 @@ test('a session check started before a real 401 cannot restore saved data', asyn
 }) => {
   await context.clock.install();
   await page.goto('/transactions');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   // Offline before the replies are staged: one landing as the connection drops makes the page read everything again.
   await context.setOffline(true);
@@ -891,7 +891,7 @@ test('confirms a saved session before routing on an online reload', async ({
   homePage,
 }) => {
   await page.goto('/settings/appearance');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   expect((await logOutOnServer(page)).status()).toBe(200);
 
@@ -910,7 +910,7 @@ test('confirms a saved session before routing on an online reload', async ({
     await expect(
       settingsDialog(page).getByRole('radiogroup', {name: 'Theme', exact: true}),
     ).toHaveCount(0);
-    await expect(homePage.sidebar).toBeHidden();
+    await expect(homePage.navigation).toBeHidden();
   } finally {
     releaseCheck();
   }
@@ -929,7 +929,7 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
     test.setTimeout(30000);
     // Help has no data queries that could independently redirect on a 401.
     await page.goto('/help');
-    await expect(homePage.sidebar).toBeVisible();
+    await expect(homePage.navigation).toBeVisible();
     await waitForOfflineShell(page);
     await expect.poll(() => readCache(page)).not.toBe(null);
 
@@ -954,7 +954,7 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
     await rejectedCheck;
     await expect(page).toHaveURL(/\/login$/);
     await expect(new LoginPage(page).submitButton).toBeVisible();
-    await expect(homePage.sidebar).toBeHidden();
+    await expect(homePage.navigation).toBeHidden();
     await expect.poll(() => readCache(page)).toBe(null);
   });
 }
@@ -966,7 +966,7 @@ test('a session revoked on the server clears saved data and is not reopened offl
   homePage,
 }) => {
   await page.goto('/');
-  await expect(homePage.sidebar).toBeVisible();
+  await expect(homePage.navigation).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
   const revoked = await logOutOnServer(page);
   expect(revoked.status()).toBe(200);
@@ -977,5 +977,5 @@ test('a session revoked on the server clears saved data and is not reopened offl
   await context.setOffline(true);
   await page.reload();
   await expect(unreachableHeading(page)).toBeVisible();
-  await expect(homePage.sidebar).toBeHidden();
+  await expect(homePage.navigation).toBeHidden();
 });

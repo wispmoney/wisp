@@ -17,6 +17,7 @@ import type {
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
 import {fulfillJson} from './api-mocks';
+import {addDataButton} from './bank-picker';
 import {boxOf} from './layout';
 
 export const TODAY = new Date('2026-11-12T10:00:00+01:00');
@@ -410,17 +411,13 @@ export async function pickAnotherBank(sheet: Locator) {
 }
 
 export async function openImportFromAddData(page: Page) {
-  await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
+  await addDataButton(page).click();
   const sheet = page.getByTestId('add-data-sheet');
   await sheet.getByRole('button', {name: /^Import a statement file/}).click();
   await pickAnotherBank(sheet);
   return sheet;
 }
 
-const addDataButton = (page: Page) =>
-  page.getByRole('button', {name: 'Add data'}).filter({visible: true}).first();
-
-/** Opens the statement import from Add data, the way in every page shares, at any width. */
 export async function openImport(page: Page) {
   await addDataButton(page).click();
   const sheet = page.getByTestId('add-data-sheet');

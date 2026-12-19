@@ -46,7 +46,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Scrolling and secondary disclosures
 
-- Use the shared `ScrollArea` for scrollable content, the content card included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a full-screen phone sheet (Categorize), and a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
+- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a full-screen phone sheet (Categorize), and a list in a vaul drawer, which tells scroll from swipe only natively. Don't add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify real wheel and touch scrolling reach the final action.
 - A long list asks for its next rows before the end comes into view, and shows a failed later page with a way to try again at its end. A failed first page shows the list's own error state. Lists not rebuilt yet end in `LoadMore` (`src/components/shared/load-more.tsx`).
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field by itself on a touch screen. Weeks start on Monday.
@@ -56,7 +56,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 ## Interaction feedback and motion
 
 - Vibration follows `DESIGN.md` (Motion, vibration and sound). A device that can't or won't vibrate never blocks the action.
-- Navigation, lists and financial values get no decorative entry motion, except a phone tab's arrival icon motion (under 0.3s; none with reduced motion).
+- Navigation, lists and financial values get no decorative entry motion.
 
 ## Charts
 

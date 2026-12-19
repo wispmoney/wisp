@@ -25,7 +25,7 @@ test('a real category total in a month reconciles with its transaction drill', a
     await page.request.get(`${API_URL}/bank-transactions/review-counts`)
   ).json()) as BankTransactionReviewCounts;
 
-  await page.goto('/insights?period=2026-08');
+  await page.goto('/trends?period=2026-08');
   const row = page
     .getByRole('region', {name: 'By category'})
     .getByRole('listitem')
@@ -90,7 +90,7 @@ test('a real income source reconciles with its drill from its month', async ({pa
     const periods = flow.periods.map((period) => ({...period, covered: 'whole' as const}));
     await route.fulfill({response: answer, json: {...flow, periods}});
   });
-  await page.goto('/insights?tab=cash&period=2026-08');
+  await page.goto('/trends?tab=cash&period=2026-08');
   const source = page
     .getByRole('region', {name: /^Where your money went/})
     .getByRole('link', {name: new RegExp(part.label)});

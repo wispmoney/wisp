@@ -21,7 +21,7 @@ test.describe('Account Settings: Sessions', () => {
     await expect(homePage2.accountEmail).toHaveText(freshAccount.email);
 
     await securitySettingsPage.navigate();
-    await expect(homePage.sidebar).toBeVisible();
+    await expect(homePage.navigation).toBeVisible();
     await expect(securitySettingsPage.sessionCards).toHaveCount(2);
   });
 

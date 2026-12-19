@@ -12,7 +12,6 @@ export function periodSearch(period: string): Pick<InsightsSubPageSearch, 'perio
   return {period: /^\d+$/.test(period) ? Number(period) : period};
 }
 
-/** Insights over a sub-page's period. Insights has only months and years, so any other span opens its running month. */
 export function insightsSearch({period, compare, tab}: InsightsSubPageSearch): InsightsSearch {
   const known = typeof period === 'number' || (period !== undefined && MONTH_PATTERN.test(period));
   return {...(tab && {tab}), ...(known && {period}), ...(compare && {compare})};

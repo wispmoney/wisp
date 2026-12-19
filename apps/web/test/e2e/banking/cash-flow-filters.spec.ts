@@ -346,7 +346,7 @@ for (const mobile of [false, true]) {
     page,
   }) => {
     await page.setViewportSize({width: mobile ? 390 : 1440, height: 900});
-    await page.goto('/insights?period=2026-08');
+    await page.goto('/trends?period=2026-08');
     await page
       .getByRole('region', {name: 'By category'})
       .getByRole('listitem')

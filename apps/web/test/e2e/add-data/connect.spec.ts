@@ -6,6 +6,7 @@ import {API_URL, expect, test} from '../../fixtures';
 import {mockAccountsApi} from '../../utils/accounts';
 import {fulfillJson, fulfillRedirect, mockJson} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
+import {addDataButton} from '../../utils/bank-picker';
 import {boxOf} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -39,7 +40,7 @@ async function mockConnect(page: Page, baseURL: string | undefined, result: () =
 }
 
 async function connectFromAddData(page: Page) {
-  await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
+  await addDataButton(page).click();
   const sheet = page.getByTestId('add-data-sheet');
   await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
   await sheet.getByRole('button', {name: /^Connect a bank/}).click();
@@ -59,7 +60,7 @@ test.describe('Connect a bank from Add data', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     const authorizations = await mockConnect(page, baseURL, () => 'connected');
-    await page.goto('/help');
+    await page.goto('/accounts');
 
     await connectFromAddData(page);
     await expect(page).toHaveURL(/\/accounts$/);
@@ -80,7 +81,7 @@ test.describe('Connect a bank from Add data', () => {
     await page.setViewportSize({width: 1440, height: 900});
     const answers = ['cancelled', 'error', 'no_accounts', 'connected'];
     const authorizations = await mockConnect(page, baseURL, () => answers.shift()!);
-    await page.goto('/help');
+    await page.goto('/accounts');
 
     await connectFromAddData(page);
     await expect(page).toHaveURL(/\/accounts$/);
@@ -151,9 +152,9 @@ test.describe('Connect a bank from Add data', () => {
       listFails ? fulfillJson(route, {message: 'Unavailable'}, 500) : route.fallback(),
     );
     await page.clock.install();
-    await page.goto('/help');
+    await page.goto('/accounts');
 
-    await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
+    await addDataButton(page).click();
     const sheet = page.getByTestId('add-data-sheet');
     await sheet.getByRole('button', {name: /^Connect a bank/}).click();
     await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();

@@ -412,8 +412,6 @@ function LedgerRow({
         ROW,
         'group/row items-stretch hover:wash-hover pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',
         (picked || selected) && 'wash-selection hover:wash-selection-hover',
-        // The selection's dock covers the foot of the list, and on phones sits above the tab bar: what the keyboard
-        // focuses in a row stops above both.
         picking && '[&_button]:scroll-mb-28',
       )}
     >

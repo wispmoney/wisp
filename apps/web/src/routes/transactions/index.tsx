@@ -469,17 +469,17 @@ function TransactionsPage() {
           data-offline-icon=''
           className='@container'
         >
-          <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-xl:sr-only')}>
+          <h1 className={cn('min-w-0 truncate text-page-title', searchOpen && '@max-2xl:sr-only')}>
             Transactions
           </h1>
-          <div className={cn('flex flex-1', searchOpen && '@max-xl:hidden')}>
+          <div className={cn('flex flex-1', searchOpen && '@max-2xl:hidden')}>
             {uncategorizedChip('header')}
           </div>
           {searchOpen && (
             <Button
               variant='ghost'
               size='back'
-              className='-ml-3 shrink-0 @xl:hidden'
+              className='-ml-3 shrink-0 @2xl:hidden'
               aria-label='Close search'
               onClick={closeSearch}
             >
@@ -489,13 +489,13 @@ function TransactionsPage() {
           <LedgerSearch
             key={searchRun}
             search={filters.search}
-            wrapperClassName={cn('@xl:w-64', searchOpen ? '@max-xl:flex-1' : '@max-xl:hidden')}
+            wrapperClassName={cn('@2xl:w-64', searchOpen ? '@max-2xl:flex-1' : '@max-2xl:hidden')}
           />
-          <div className={cn('-mr-2 flex shrink-0 items-center', searchOpen && '@max-xl:hidden')}>
+          <div className={cn('-mr-2 flex shrink-0 items-center', searchOpen && '@max-2xl:hidden')}>
             <Button
               variant={filters.search ? 'secondary' : 'ghost'}
               size='icon'
-              className='shrink-0 @xl:hidden'
+              className='shrink-0 @2xl:hidden'
               aria-label={filters.search ? `Search: ${filters.search}` : 'Search'}
               onClick={() => setSearchOpen(true)}
             >
@@ -722,14 +722,8 @@ function TransactionsPage() {
 const LIST_FOOTER =
   'z-20 in-data-page-scroller:-mx-(--page-inset) in-data-page-scroller:mt-4 in-data-page-scroller:-mb-6 md:sticky md:bottom-0 [@media(max-height:30rem)]:static md:[@media(max-height:30rem)]:mb-0!';
 
-/**
- * The list's column while it loads, as tall as the page's scroller leaves it, so the placeholder rows fill it and the
- * totals sit where LIST_FOOTER pins them under a long list. What it loses is AppBodyLayout's margins, plus from `md`
- * the content card's 8px margins and hairlines, and on phones the 3rem title row and the tab bar's 3.5rem row
- * with a hairline each, where the totals wait in the column until the rows arrive.
- */
 const LOADING_COLUMN =
-  'flex min-h-[calc(100svh-(--spacing(16))-1px-1px)] flex-col max-md:min-h-[calc(100svh-(--spacing(32))-1px-1px-env(safe-area-inset-bottom))]';
+  'flex min-h-[calc(100svh-(--spacing(12))-var(--spacing-chrome))] flex-col max-md:min-h-[calc(100svh-(--spacing(18))-1px-var(--spacing-chrome))]';
 
 function summaryLabel(allMatching: boolean, picked: number) {
   if (picked === 0) return 'Select transactions';

@@ -30,6 +30,7 @@ const TERMS = [
   {avoid: /\bpick\b/i, use: 'choose'},
   {avoid: /\bnot categori[sz]ed\b/i, use: 'uncategorized'},
   {avoid: /\bneeds? a look\b/i, use: 'possible duplicates'},
+  {avoid: /\binsights\b/i, use: 'Trends'},
 ];
 
 // JSX attributes whose value is an id, a key or a class, never text a person reads.

@@ -32,7 +32,6 @@ import {
   animationsSettled,
   atLargeText,
   boxOf,
-  contentCard,
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
@@ -796,7 +795,6 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   const rail = page.getByRole('complementary', {name: 'Transaction details'});
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
   await expect(opened).toHaveAttribute('aria-current', 'true');
-  // Once the rail has slid in and the list has narrowed, they sit side by side, the rail a card 8px inside the window.
   await expect
     .poll(async () => {
       const [list, railBox, pageRight] = await Promise.all([
@@ -810,7 +808,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
         edges: [railBox.y, railBox.height, pageRight - railBox.x - railBox.width],
       };
     })
-    .toEqual({beside: true, narrowed: true, edges: [8, 900 - 16, 8]});
+    .toEqual({beside: true, narrowed: true, edges: [75 + 8, 900 - 75 - 16, 8]});
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
   await page.reload();
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
@@ -3376,7 +3374,9 @@ for (const theme of ['light', 'dark'] as const) {
         // The dock is part of the page's content, like the totals it stands in for.
         const [barColor, pageColor] = await Promise.all([
           bar.evaluate((element) => getComputedStyle(element).backgroundColor),
-          contentCard(page).evaluate((element) => getComputedStyle(element).backgroundColor),
+          page
+            .locator('[data-app-shell]')
+            .evaluate((element) => getComputedStyle(element).backgroundColor),
         ]);
         expect(barColor, `dock colour in ${theme}`).toBe(pageColor);
         // Every control sits inside it; on a phone it spans the screen and the line over the list holds the count,
@@ -3654,7 +3654,6 @@ test('when the totals fail to load, the list shows without its totals footer', a
   await expect(listRows(page).first()).toBeVisible();
 });
 
-/** The content card's inside edges: where the list scrolls from `md` up. */
 const contentBox = (page: Page) =>
   pageScroller(page).evaluate((card) => {
     const top = card.getBoundingClientRect().top + card.clientTop;
@@ -3683,7 +3682,8 @@ test('with a larger default font, the phone header stays in reach over the scrol
     (scroller, by) => scroller.scrollBy(0, by),
     (await boxOf(october)).y + 200,
   );
-  expect(Math.round((await boxOf(october)).y)).toBe(Math.round((await boxOf(header)).height));
+  const headerBox = await boxOf(header);
+  expect(Math.round((await boxOf(october)).y)).toBe(Math.round(headerBox.y + headerBox.height));
   const more = await boxOf(header.getByRole('button', {name: 'More', exact: true}));
   await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
   await expect(page.getByRole('menuitem', {name: 'Select'})).toBeVisible();
@@ -4197,7 +4197,7 @@ test.describe('on a phone', () => {
   });
 });
 
-test('keeps the header to one line, pinned beside the sidebar, and the totals pinned under the list, with every filter in force and the rail at 1440, 1024, 390 and 320px', async ({
+test('keeps the header to one line, pinned under the top bar, and the totals pinned under the list, with every filter in force and the rail at 1440, 1024, 390 and 320px', async ({
   page,
 }) => {
   test.slow();
@@ -4241,11 +4241,14 @@ test('keeps the header to one line, pinned beside the sidebar, and the totals pi
       await openRail();
       expect(await toolbarLayout(), `${width}px toolbar beside the rail`).toEqual(allLayout);
     } else {
-      const [header, tabBar] = await Promise.all([
-        boxOf(page.getByTestId('app-phone-header')),
-        boxOf(page.getByTestId('app-tab-bar')),
-      ]);
-      await expectPinned(header.y + header.height, tabBar.y);
+      const header = await boxOf(page.getByTestId('app-phone-header'));
+      const dockBand = await page
+        .locator('main')
+        .evaluate(
+          (main) =>
+            main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom),
+        );
+      await expectPinned(header.y + header.height, dockBand);
       expect(await toolbarLayout(), `${width}px header`).toMatchObject({
         height: 48,
         rows: 1,

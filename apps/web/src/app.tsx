@@ -14,14 +14,13 @@ import {
   useCurrentAccount,
   wasSavedSessionShown,
 } from '@/hooks/use-current-account';
-import {useIsMobile} from '@/hooks/use-is-mobile';
 import {ThemeProvider} from '@/providers/theme.provider';
 import {markSignedIn} from '@/utils/api';
 
 import Logo from './assets/logo';
 import {router} from './router';
 
-const TAB_BAR_TOAST_OFFSET = 'calc(4.5rem + env(safe-area-inset-bottom))';
+const SHELL_TOAST_OFFSET = 'var(--spacing-toast-bottom)';
 
 export function App() {
   const isOnline = useConnection();
@@ -45,8 +44,7 @@ export function App() {
   useEffect(() => {
     if (isAuthenticated) markSignedIn();
   }, [isAuthenticated]);
-  // Below md, signed-in pages keep the tab bar at the bottom; toasts stay above it.
-  const hasTabBar = useIsMobile() && isAuthenticated && !!isEmailVerified;
+  const inShell = isAuthenticated && !!isEmailVerified;
 
   const screen = () => {
     if (isUnavailable || (!isOnline && !isAuthenticated))
@@ -85,8 +83,8 @@ export function App() {
     <ThemeProvider storageKey='vite-ui-theme'>
       {screen()}
       <Toaster
-        offset={hasTabBar ? {bottom: TAB_BAR_TOAST_OFFSET} : undefined}
-        mobileOffset={hasTabBar ? {bottom: TAB_BAR_TOAST_OFFSET} : undefined}
+        offset={inShell ? {bottom: SHELL_TOAST_OFFSET} : undefined}
+        mobileOffset={inShell ? {bottom: SHELL_TOAST_OFFSET} : undefined}
       />
     </ThemeProvider>
   );

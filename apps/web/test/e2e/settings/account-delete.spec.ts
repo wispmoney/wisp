@@ -47,7 +47,7 @@ test.describe('Account Settings: Delete account', () => {
 
     await expect(page.getByText('Account deleted.')).toBeVisible();
     await loginPage.expectToBeOnPage();
-    await expect(homePage.sidebar).toBeHidden();
+    await expect(homePage.navigation).toBeHidden();
 
     await loginPage.navigate();
     await loginPage.login(email, password);

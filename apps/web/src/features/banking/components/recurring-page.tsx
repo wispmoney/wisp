@@ -100,7 +100,7 @@ export function RecurringHeader({
 }) {
   return (
     <PageHeader pinned wrap>
-      <h1 className='min-w-0 truncate text-page-title'>Recurring</h1>
+      <h1 className='min-w-0 truncate text-page-title'>Upcoming</h1>
       {late > 0 && (
         <Button variant='quiet' className='shrink-0' onClick={onLate}>
           <CircleAlert aria-hidden='true' className='text-warning' />
@@ -884,10 +884,9 @@ function SeriesPanel({
         hidden={paymentId !== null}
         className='min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]>div]:!block'
       >
-        {/* On phones a toast sits above where the tab bar is; the last actions scroll clear of it. */}
         <div
           ref={listRef}
-          className='px-4 pt-6 pb-6 max-md:pb-[calc(--spacing(36)+env(safe-area-inset-bottom))]'
+          className='px-4 pt-6 pb-6 max-md:pb-[calc(--spacing(18)+var(--spacing-toast-bottom))]'
         >
           <RecurringSeriesDetail
             series={series}

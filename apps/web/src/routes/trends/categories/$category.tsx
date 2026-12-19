@@ -6,8 +6,8 @@ import {insightsSubPageSearchSchema} from '@/features/insights/types/insights-se
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 
-export const Route = createFileRoute('/insights/categories/$category')({
-  head: pageHead('Insights'),
+export const Route = createFileRoute('/trends/categories/$category')({
+  head: pageHead('Trends'),
   component: Category,
   validateSearch: zodValidator(insightsSubPageSearchSchema),
   beforeLoad: ({context, location}) => {

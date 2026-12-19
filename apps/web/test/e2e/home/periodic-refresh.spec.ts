@@ -89,7 +89,7 @@ test('a month is read once, ahead of being opened, and opens again from cache wi
       reads.push((searchParams.get('period') ?? searchParams.get('month')!).slice(0, 7));
   });
   const readsOf = (month: string) => reads.filter((read) => read === month).length;
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   const figure = page.getByTestId('spending-figure');
   await expect(figure).toContainText('€2,000');
   await expect.poll(() => reads).toEqual(['2026-09', '2026-09', '2026-09']);
@@ -121,7 +121,7 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
     refused++;
     return route.fulfill({status: 429, json: {retryAfterSeconds: 60}});
   });
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   await expect(page.getByTestId('spending-figure')).toContainText('€2,000');
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.hover();

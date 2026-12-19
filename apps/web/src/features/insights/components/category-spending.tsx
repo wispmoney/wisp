@@ -53,7 +53,7 @@ export function CategorySpending({
       ),
       change: rowChange(item, spending, comparison),
       link: linkOptions({
-        to: '/insights/categories/$category',
+        to: '/trends/categories/$category',
         params: {category: item.category},
         search,
       }),

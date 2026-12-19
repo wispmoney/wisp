@@ -652,7 +652,7 @@ for (const viewport of [
         expect(await scrollers()).toEqual([native, native]);
         await page.setViewportSize({width: 667, height: 300});
       } else {
-        await page.setViewportSize({width: 1440, height: 320});
+        await page.setViewportSize({width: 1440, height: 320 + 75});
         const whole = step
           .getByTestId('category-impact-step')
           .locator('> [data-radix-scroll-area-viewport]');

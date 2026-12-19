@@ -125,7 +125,6 @@ export async function expectWholeRowTarget(row: Locator) {
   await expect(row.getByRole('button')).toHaveCount(0);
 }
 
-/** Nothing scrolls sideways: neither the window nor the content card. */
 export async function expectNoHorizontalOverflow(page: Page) {
   await expect
     .poll(() =>
@@ -164,20 +163,15 @@ export async function wheelPage(over: Locator, by: number) {
   });
 }
 
-/** The content card the pages sit in from `md` up: its box, hairline and colour. */
-export const contentCard = (page: Page) => page.locator('[data-sidebar="inset"]');
+export const pageColumn = (page: Page) => page.locator('main');
 
-/**
- * An open details panel from `lg` up is a card of its own, 8px from the window's edges and from the content card, which
- * narrows for it, so the card's right edge stays the card's: with a mouse, on a page that scrolls, the card's own
- * scrollbar is what shows and takes the pointer there.
- */
-export async function expectPanelBesideCard(page: Page, panel: Locator, what: string) {
+export async function expectPanelBesidePage(page: Page, panel: Locator, what: string) {
   const {width, height} = page.viewportSize()!;
   await expect(panel).toBeVisible();
   await animationsSettled(panel);
-  const cardEdge = () =>
-    contentCard(page).evaluate((element) => {
+  const top = await boxOf(page.getByTestId('app-top-bar'));
+  const columnEdge = () =>
+    pageColumn(page).evaluate((element) => {
       const box = element.getBoundingClientRect();
       const viewport = element.querySelector<HTMLElement>('[data-page-scroller]')!;
       const bar = element.querySelector(':scope > div > [data-orientation="vertical"]');
@@ -186,19 +180,20 @@ export async function expectPanelBesideCard(page: Page, panel: Locator, what: st
         matchMedia('(pointer: fine)').matches && viewport.scrollHeight > viewport.clientHeight
           ? bar
           : element;
-      return {right: box.right, inCard: !!edge && !!own?.contains(edge)};
+      return {right: box.right, inColumn: !!edge && !!own?.contains(edge)};
     });
   const panelBox = await boxOf(panel);
+  const below = top.y + top.height + 8;
   expect(
     {y: panelBox.y, height: panelBox.height, right: panelBox.x + panelBox.width},
     what,
-  ).toEqual({y: 8, height: height - 16, right: width - 8});
+  ).toEqual({y: below, height: height - below - 8, right: width - 8});
   await expect
     .poll(async () => {
-      const [box, edge] = await Promise.all([boxOf(panel), cardEdge()]);
-      return {gap: box.x - edge.right, edgeInCard: edge.inCard};
+      const [box, edge] = await Promise.all([boxOf(panel), columnEdge()]);
+      return {gap: box.x - edge.right, edgeInColumn: edge.inColumn};
     }, what)
-    .toEqual({gap: 8, edgeInCard: true});
+    .toEqual({gap: 8, edgeInColumn: true});
 }
 
 /**

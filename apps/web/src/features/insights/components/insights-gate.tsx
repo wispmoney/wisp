@@ -71,7 +71,7 @@ export function InsightsGate({title, children}: {title: ReactNode; children: Rea
         connections={connections}
         waiting={instead(
           <>
-            <DataOnItsWay page='Insights' connections={connections.filter(isOnFirstFetch)} />
+            <DataOnItsWay page='Trends' connections={connections.filter(isOnFirstFetch)} />
             <SectionSkeleton title='By category' count={insightsRows().categories} still />
           </>,
         )}

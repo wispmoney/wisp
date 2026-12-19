@@ -296,7 +296,7 @@ function MonthLink({
   const tap = useRef<{shown: boolean} | null>(null);
   return (
     <Link
-      to='/insights'
+      to='/trends'
       search={search}
       resetScroll={false}
       aria-label={label}

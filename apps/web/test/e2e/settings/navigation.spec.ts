@@ -1,6 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
+import {demoRecurring, mockRecurringPage} from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
@@ -134,7 +135,7 @@ test.describe('Settings navigation', () => {
     const scroller = pageScroller(page);
     await scroller.evaluate((element) => (element.scrollTop = 600));
     const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
-    const gear = page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'});
+    const gear = page.getByTestId('app-top-bar').getByTestId('profile-button');
 
     await gear.click();
     const dialog = settingsDialog(page);
@@ -144,9 +145,8 @@ test.describe('Settings navigation', () => {
     await expect(page).toHaveURL(/\/settings\/profile$/);
     await expect(dialog.getByRole('heading', {level: 1})).toHaveText('Settings');
     await expect(dialog.getByRole('heading', {level: 2, name: 'Profile'})).toBeVisible();
-    await expect(page.getByTestId('app-sidebar').locator('a[aria-current="page"]')).toHaveText(
-      'Settings',
-    );
+    await expect(gear).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('app-nav').locator('a[aria-current="page"]')).toHaveCount(0);
     // The page stays underneath, where it was left.
     await expect(page.locator('h1', {hasText: 'Help'})).toBeAttached();
     expect(await scrollTop()).toBe(600);
@@ -215,7 +215,7 @@ test.describe('Settings navigation', () => {
     await mockBankRefresh(page);
     await mockBankConnections(page, []);
     await page.setViewportSize({width: 1440, height: 900});
-    const home = page.getByTestId('app-sidebar').getByRole('link', {name: 'Home', exact: true});
+    const home = page.getByTestId('app-nav').getByRole('link', {name: 'Home', exact: true});
 
     await page.goto('/settings');
     await expect(page).toHaveURL(/\/settings\/profile$/);
@@ -248,7 +248,7 @@ test.describe('Settings navigation', () => {
     await expectClosedOver(page, HOME, home);
   });
 
-  test('on a phone, Settings covers the screen over the page its gear is on and drills into each section', async ({
+  test('on a phone, Settings covers the screen over Home, where its profile button is, and drills into each section', async ({
     page,
     homePage,
   }) => {
@@ -257,8 +257,7 @@ test.describe('Settings navigation', () => {
     await mockBankConnections(page, []);
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/');
-    const header = page.getByTestId('app-phone-header');
-    await header.getByRole('link', {name: 'Settings', exact: true}).click();
+    await homePage.settingsLink.click();
     await expect(page).toHaveURL(/\/settings$/);
     const dialog = settingsDialog(page);
     await animationsSettled(dialog);
@@ -321,18 +320,19 @@ test.describe('Settings navigation', () => {
     await expect(homePage.title).toBeVisible();
   });
 
-  test('moves the phone tab bar marker as soon as another page opens', async ({page}) => {
+  test('moves the dock marker as soon as another page opens', async ({page}) => {
     await mockEmptyHome(page);
     await mockBankRefresh(page);
     await mockBankConnections(page, []);
+    await mockRecurringPage(page, demoRecurring());
     await page.setViewportSize({width: 320, height: 700});
-    await page.goto('/accounts');
-    const tabBar = page.getByTestId('app-tab-bar');
-    await expect.poll(() => currentLabels(tabBar)).toEqual(['Accounts']);
+    await page.goto('/upcoming');
+    const dock = page.getByTestId('app-nav');
+    await expect.poll(() => currentLabels(dock)).toEqual(['Upcoming']);
 
     await delayRouteCode(page);
-    await tabBar.getByRole('link', {name: 'Home'}).click();
+    await dock.getByRole('link', {name: 'Home'}).click();
     await expect(page).toHaveURL(HOME);
-    expect(await currentLabels(tabBar)).toEqual(['Home']);
+    expect(await currentLabels(dock)).toEqual(['Home']);
   });
 });

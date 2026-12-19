@@ -71,11 +71,11 @@ export function CategoryPage({
             <StateMessage
               icon={FileQuestion}
               title='No category at this address'
-              description='Check the address, or choose a category in Insights.'
+              description='Check the address, or choose a category in Trends.'
             >
               <Button variant='outline' asChild>
-                <Link to='/insights' search={insightsSearch(search)}>
-                  Open Insights
+                <Link to='/trends' search={insightsSearch(search)}>
+                  Open Trends
                 </Link>
               </Button>
             </StateMessage>
@@ -150,10 +150,10 @@ function CategoryReport({
   const figures = categories
     ? categoryBars(categories, category, from, to, {
         monthHref: (month) =>
-          router.buildLocation({to: '/insights', search: monthSearch(month)}).href,
+          router.buildLocation({to: '/trends', search: monthSearch(month)}).href,
         yearHref: (year) =>
           router.buildLocation({
-            to: '/insights/categories/$category',
+            to: '/trends/categories/$category',
             params: {category},
             search: {...kept, ...periodSearch(year)},
           }).href,
@@ -162,16 +162,16 @@ function CategoryReport({
   const open = (bar: CategoryBar) =>
     void navigate(
       bar.unit === 'month'
-        ? {to: '/insights', search: monthSearch(bar.key)}
+        ? {to: '/trends', search: monthSearch(bar.key)}
         : {
-            to: '/insights/categories/$category',
+            to: '/trends/categories/$category',
             params: {category},
             search: {...kept, ...periodSearch(bar.key)},
           },
     );
   const setPeriod = (next: string) =>
     void navigate({
-      to: '/insights/categories/$category',
+      to: '/trends/categories/$category',
       params: {category},
       search: {...periodSearch(next), compare: search.compare, tab: search.tab},
     });
@@ -260,7 +260,7 @@ function CategoryReport({
             range={range}
             onSelect={(merchant) =>
               void navigate({
-                to: '/insights',
+                to: '/trends',
                 search: {...insightsSearch({...kept, tab: undefined}), merchant},
               })
             }

@@ -3,6 +3,7 @@ import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {API_URL, expect, test} from '../../fixtures';
+import {HomePage} from '../../pages/home.page';
 import {mockBankConnections, mockEmptyHome} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
@@ -75,21 +76,21 @@ for (const drawer of drawers) {
       : `${testId} (${drawer.current ? 'this device' : 'other'})`;
   for (const dismissal of ['Escape', cancel] as const) {
     const theme = dismissal === 'Escape' ? 'light' : 'dark';
-    test(`${name} drawer sits on the card colour in ${theme}, closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
+    test(`${name} drawer sits on the card colour in ${theme}, closes on ${dismissal}, keeping the dock and page in place, and refocuses its trigger`, async ({
       page,
     }) => {
       await storeTheme(page, theme);
       await page.goto(path);
       await expectTheme(page, theme);
-      const tabBar = page.getByTestId('app-tab-bar');
+      const dock = page.getByTestId('app-nav');
       const readPlacement = () =>
-        tabBar.evaluate((nav) => ({
+        dock.evaluate((nav) => ({
           bottom: Math.round(nav.getBoundingClientRect().bottom),
           viewport: window.innerHeight,
           background: getComputedStyle(document.body).backgroundColor,
         }));
       const before = await readPlacement();
-      expect(before.bottom).toBe(before.viewport);
+      expect(before.viewport - before.bottom).toBe(12);
 
       const trigger = triggerOf(page, drawer);
       await trigger.click();
@@ -176,9 +177,7 @@ for (const width of [390, 1440]) {
     await mockEmptyHome(page);
     await mockBankConnections(page, []);
     await page.goto('/');
-    const gear = (
-      width < 768 ? page.getByTestId('app-phone-header') : page.getByTestId('app-sidebar')
-    ).getByRole('link', {name: 'Settings', exact: true});
+    const gear = new HomePage(page).settingsLink;
     await gear.focus();
     await page.keyboard.press('Enter');
     const settings = settingsDialog(page);

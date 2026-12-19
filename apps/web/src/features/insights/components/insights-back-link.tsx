@@ -6,7 +6,7 @@ import {insightsSearch} from '../utils/insights-links';
 export function InsightsBackLink({search, title}: {search: InsightsSubPageSearch; title?: string}) {
   return (
     <SubPageBackLink
-      back={{to: '/insights', search: insightsSearch(search), label: 'Insights'}}
+      back={{to: '/trends', search: insightsSearch(search), label: 'Trends'}}
       title={title}
     />
   );
