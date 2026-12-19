@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test';
+import {defaultParseSearch, defaultStringifySearch} from '@tanstack/react-router';
 
 import {appendBankTransactionFilterParams} from '../../src/features/banking/api/bank-transaction-filter-params';
 import {bankTransactionSearchParamsSchema} from '../../src/features/banking/types/bank-transaction';
@@ -39,4 +40,44 @@ test("an older link's name for the uncategorized rows opens the same list", () =
       appendBankTransactionFilterParams(new URLSearchParams(), filters).toString(),
     ),
   ).toBe('filter[uncategorized]=true&filter[search]=bakery');
+});
+
+const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
+const TAG_ID = '00000000-0000-4000-8000-000000000002';
+const openAddress = (address: string) =>
+  bankTransactionSearchParamsSchema.parse(defaultParseSearch(address));
+
+test('a typed address with a plain value in any list filter opens the list filtered to that one value', () => {
+  for (const [address, filters] of [
+    [`?bankAccountIds=${ACCOUNT_ID}`, {bankAccountIds: [ACCOUNT_ID]}],
+    ['?categories=GROCERIES', {categories: ['GROCERIES']}],
+    ['?categorySources=MANUAL', {categorySources: ['MANUAL']}],
+    ['?cashFlows=SPENDING', {cashFlows: ['SPENDING']}],
+    ['?categoryStatuses=FAILED', {categoryStatuses: ['FAILED']}],
+    [`?tagIds=${TAG_ID}`, {tagIds: [TAG_ID]}],
+  ] as const) {
+    expect(openAddress(address), address).toEqual(filters);
+  }
+});
+
+test('a typed address keeps the list values the list knows and drops the rest', () => {
+  expect(
+    openAddress(
+      `?cashFlows=${encodeURIComponent('["SPENDING","NOPE"]')}&bankAccountIds=abc&tagIds=${encodeURIComponent('[7]')}`,
+    ),
+  ).toEqual({cashFlows: ['SPENDING'], bankAccountIds: [], tagIds: []});
+  expect(openAddress(`?cashFlows=${encodeURIComponent('["NOPE"]')}`)).toEqual({cashFlows: []});
+});
+
+test('a link the app writes opens the same filters, with every internal movement as one', () => {
+  const written = defaultStringifySearch({
+    bankAccountIds: [ACCOUNT_ID],
+    cashFlows: ['SPENDING', 'CURRENCY_EXCHANGE', 'OWN_TRANSFER'],
+    categoryStatuses: ['CATEGORIZING'],
+  });
+  expect(openAddress(written)).toEqual({
+    bankAccountIds: [ACCOUNT_ID],
+    cashFlows: ['SPENDING', 'INTERNAL'],
+    categoryStatuses: ['CATEGORIZING'],
+  });
 });
