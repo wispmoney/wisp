@@ -27,6 +27,7 @@ export type LayerProps = {
 type ChangeDetails = {reason: string; cancel: () => void};
 
 const STEP_OPENER = 'button, a, input, [role="option"]';
+const STEP_PRESS_MS = 1000;
 
 const openPanels: HTMLElement[] = [];
 
@@ -313,10 +314,12 @@ function useStepFocus(
   titleRef: RefObject<HTMLHeadingElement | null>,
   body: HTMLElement,
 ) {
-  const pressed = useRef<HTMLElement | null>(null);
+  const pressed = useRef<{control: HTMLElement | null; at: number}>({control: null, at: 0});
+  const openedFrom = useRef(new Map<string, HTMLElement | null>());
   useEffect(() => {
     const remember = (event: Event) => {
-      pressed.current = (event.target as Element).closest<HTMLElement>(STEP_OPENER);
+      const control = (event.target as Element).closest<HTMLElement>(STEP_OPENER);
+      pressed.current = {control, at: event.timeStamp};
     };
     body.addEventListener('click', remember);
     return () => body.removeEventListener('click', remember);
@@ -326,6 +329,7 @@ function useStepFocus(
   useEffect(() => {
     if (!open) {
       steps.current = [];
+      openedFrom.current.clear();
       shown.current = title;
       return;
     }
@@ -335,7 +339,13 @@ function useStepFocus(
     if (earlier >= 0) {
       target = steps.current[earlier].opener;
       steps.current.length = earlier;
-    } else steps.current.push({title: shown.current, opener: pressed.current});
+    } else {
+      const {control, at} = pressed.current;
+      const opener =
+        performance.now() - at < STEP_PRESS_MS ? control : (openedFrom.current.get(title) ?? null);
+      openedFrom.current.set(title, opener);
+      steps.current.push({title: shown.current, opener});
+    }
     shown.current = title;
     (target?.isConnected ? target : titleRef.current)?.focus({preventScroll: true});
   }, [open, title, titleRef]);

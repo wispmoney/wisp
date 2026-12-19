@@ -88,7 +88,7 @@ const SORTS = [
   {value: 'amount', label: 'Largest amount'},
 ];
 
-const PAGE_LOAD = crypto.randomUUID();
+const PAGE_LOAD = String(performance.timeOrigin);
 
 type HistorySteps = Record<string, {depth: number; load: string} | undefined>;
 
