@@ -298,7 +298,7 @@ export class RecurringSeriesService {
 		const baseCurrency = totalsCurrency(owner);
 		const {through, ...state} = await this.readCounted(owner, asOf, counted);
 		const [paid, logos] = await Promise.all([
-			this.paidByMonth(accountId, state.detected, asOf, through),
+			this.paidByMonth(accountId, state.detected, asOf, counted ? through : asOf),
 			this.latestPaymentLogos(accountId, state.detected),
 		]);
 		const extras = {paid, logos, through};
