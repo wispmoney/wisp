@@ -137,6 +137,12 @@ export function pageScroller(page: Page) {
 }
 
 /** WebKit: eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
+export const contentBox = (page: Page) =>
+  pageScroller(page).evaluate((card) => {
+    const top = card.getBoundingClientRect().top + card.clientTop;
+    return {top, bottom: top + card.clientHeight};
+  });
+
 export async function wheelPage(over: Locator, by: number) {
   const page = over.page();
   const box = await boxOf(over);

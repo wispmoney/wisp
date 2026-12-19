@@ -19,6 +19,7 @@ import {
   atLargeDefaultFont,
   boxOf,
   brokenAmounts,
+  contentBox,
   expectNoHorizontalOverflow,
   expectOnCard,
   expectTheme,
@@ -181,12 +182,6 @@ async function everyFilterInForce(page: Page, bankData: BankData, {uncategorized
     expectPinned,
   };
 }
-
-const contentBox = (page: Page) =>
-  pageScroller(page).evaluate((card) => {
-    const top = card.getBoundingClientRect().top + card.clientTop;
-    return {top, bottom: top + card.clientHeight};
-  });
 
 const phoneHeader = (page: Page) =>
   transactionList(page).header.locator('xpath=ancestor::header[1]');
