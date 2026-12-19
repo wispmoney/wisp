@@ -1,9 +1,12 @@
-import type {BankImportError} from '@wisp/contracts';
 
 import {API_URL, expect, statementImport, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
-import {UNKNOWN_TABLE, camt053, statementFile} from '../../utils/statement-files';
+import {
+  UNKNOWN_TABLE,
+  camt053,
+  rabobankExport,
+  statementFile,
+} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 
 const APRIL = statementFile(
@@ -101,19 +104,6 @@ test.describe('files an import refuses', () => {
     page,
     freshAccount: _account,
   }) => {
-    await page.route(`${API_URL}/bank-imports/preview`, (route) =>
-      fulfillJson(
-        route,
-        {
-          statusCode: 422,
-          message: 'Refused.',
-          code: 'layout_not_recognized',
-          file: 1,
-          layout: 'rabobank-nl',
-        } satisfies BankImportError,
-        422,
-      ),
-    );
     await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();
@@ -147,7 +137,9 @@ test.describe('files an import refuses', () => {
     await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
     await expect(supportedFiles).toBeFocused();
 
-    await files.fileInput.setInputFiles([statementFile('transactions.csv', UNKNOWN_TABLE)]);
+    await files.fileInput.setInputFiles([
+      statementFile('transactions.csv', rabobankExport('2026-02-31')),
+    ]);
 
     await expect(
       files.alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
