@@ -116,6 +116,7 @@ describe('parseRevolutXlsx', () => {
 				.replace('<c r="F4" s="1"><v>-4.5</v></c>', '<c r="F4" s="1"><v>-4.5E0</v></c>')
 				.replace('<c r="F5" s="1"><v>-50</v></c>', '<c r="F5" s="1"><v>-.5E2</v></c>')
 				.replace('<c r="I9" s="1" t="s"><v>26</v></c>', '$&<c r="J9" t="inlineStr"><is><t></t></is></c>')
+				.replace('<c r="F12" s="1"><v>99.5</v></c>', '<c r="F12" s="1"><v>0.123456785</v></c>')
 				.replace('<c r="J12" s="1"><v>99.5</v></c>', '<c r="J12" s="1"><v>1.0000000001E8</v></c>')
 				.replace('<c r="F13" s="1"><v>-15.25</v></c>', '<c r="F13" s="1"><v>-0.01</v></c>')
 				.replace('<c r="J13" s="1"><v>84.25</v></c>', '<c r="J13" s="1"><v>100000000</v></c>'),
@@ -126,7 +127,7 @@ describe('parseRevolutXlsx', () => {
 		expect(euro.rows[1]).toMatchObject({amount: '-4.50', balanceAfter: '195.50'});
 		expect(euro.rows.at(-1)).toMatchObject({amount: '25.00', balanceAfter: '138.01'});
 		expect(leu.rows.map(({amount, balanceAfter}) => [amount, balanceAfter])).toEqual([
-			['99.50', '100000000.01'],
+			['0.12345679', '100000000.01'],
 			['-0.01', '100000000.00'],
 		]);
 	});

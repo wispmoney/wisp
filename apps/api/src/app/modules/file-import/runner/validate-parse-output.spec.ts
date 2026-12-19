@@ -169,6 +169,7 @@ describe('validateParseOutput', () => {
 		{name: 'a sign against the direction', value: output([row({amount: '12.50'})])},
 		{name: 'a date that does not exist', value: output([row({bookingDate: '2026-02-30'})])},
 		{name: 'a currency that is not a code', value: output([row({currency: 'eur'})])},
+		{name: 'a currency code with a fourth letter', value: output([row({currency: 'EURO'})])},
 		{name: 'an account IBAN that fails its checksum', value: output([], {accountIban: 'NL91ABNA0417164301'})},
 		{
 			name: 'an account id longer than any format writes',

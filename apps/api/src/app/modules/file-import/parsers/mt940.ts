@@ -1,9 +1,10 @@
 import {normalizeIban} from '../../banking/own-transfer/iban';
-import {ABN_AMRO_BIC, abnAmroDescriptionFields, abnAmroIban} from './abn-amro';
+import {abnAmroMt940Entry, abnAmroMt940Iban, isAbnAmroMt940} from './abn-amro';
 import {isCalendarDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {InformationFields, informationFields} from './mt940-information';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, institutionBic} from './parse-result';
+import {latin1HeadWithoutBom} from './sniff';
 
 const TAG = /^:(\d{2}[A-Z]?):(.*)$/;
 const BALANCE = /^([CD])(\d{6})([A-Z]{3})(\d{1,15},\d*)$/;
@@ -12,9 +13,7 @@ const BALANCE = /^([CD])(\d{6})([A-Z]{3})(\d{1,15},\d*)$/;
  * code, amount, type and code (some banks put a space before the type, or pad a two-letter code with one), references.
  */
 const ENTRY = /^(\d{6})(\d{4}| {4})?(RC|RD|C|D)([A-Z])?(\d{1,15},\d*) ?([A-Z])([A-Z0-9]{3}|[A-Z0-9]{2} )(.*)$/;
-const SNIFF_BYTES = 4096;
 const SNIFF_LINES = 5;
-const ABN_AMRO_LINE_WIDTH = 65;
 const NO_REFERENCE = 'NONREF';
 const MAX_ENTRY_DATE_DISTANCE_DAYS = 180;
 const DAY_MS = 86_400_000;
@@ -33,9 +32,7 @@ const MESSAGE_END = /^-(\}|$)/;
 const CENTRAL_EUROPEAN_COUNTRIES = new Set(['PL', 'CZ', 'SK', 'HU', 'SI', 'HR', 'RO']);
 
 export function looksLikeMt940(bytes: Uint8Array): boolean {
-	const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, SNIFF_BYTES))
-		.toString('latin1')
-		.replace(/^\u00ef\u00bb\u00bf/, '');
+	const head = latin1HeadWithoutBom(bytes);
 	return head
 		.split(/\r?\n/)
 		.filter((line) => line.trim())
@@ -114,7 +111,7 @@ function splitStatements(text: string): RawStatement[] {
 type Entry = {line: string; details: string | null; information: string[][]};
 
 function parseStatement(statement: RawStatement): NormalizedStatement {
-	const abnAmro = statement.header.includes(ABN_AMRO_BIC);
+	const abnAmro = isAbnAmroMt940(statement.header);
 	let account: string | null = null;
 	let sequence: string | null = null;
 	let opening: Balance | null = null;
@@ -173,17 +170,11 @@ function headerBic(header: readonly string[]): string | null {
 	return typeLine > 0 ? institutionBic(header[typeLine - 1]) : null;
 }
 
-/**
- * MT940: ABN AMRO writes its bare account number; others an IBAN (some after a slash), optionally followed by the
- * currency, or an own id.
- */
+/** MT940: banks write an IBAN (some after a slash), optionally followed by the currency, or an own id. */
 function accountOf(written: string, abnAmro: boolean): {iban: string | null; otherId: string | null} {
 	const account = written.replace(/^\/(?=[A-Z]{2}\d{2})/, '');
-	if (abnAmro && /^\d+$/.test(account)) {
-		const iban = abnAmroIban(account);
-		if (!iban) throw new ParseRefusal('parse_failed');
-		return {iban, otherId: null};
-	}
+	const abnAmroAccountIban = abnAmro ? abnAmroMt940Iban(account) : null;
+	if (abnAmroAccountIban) return {iban: abnAmroAccountIban, otherId: null};
 	const iban = normalizeIban(account) ?? (/[A-Z]{3}$/i.test(account) ? normalizeIban(account.slice(0, -3)) : null);
 	return iban ? {iban, otherId: null} : {iban: null, otherId: account};
 }
@@ -221,26 +212,12 @@ function parseEntry(
 	const bankReference = separator >= 0 ? references.slice(separator + 2).trim() : '';
 	const customerReference = ownReference && ownReference.toUpperCase() !== NO_REFERENCE ? ownReference : null;
 
-	let description: string | null;
-	let fields: InformationFields | null = null;
-	if (abnAmro) {
-		const lines = entry.information.flat();
-		description =
-			lines
-				.map((line, index) => (index < lines.length - 1 ? line.padEnd(ABN_AMRO_LINE_WIDTH) : line))
-				.join('')
-				.trimEnd() || null;
-		fields = description ? {...abnAmroDescriptionFields(description), description} : null;
-	} else {
-		fields = joinFields(entry.information.map((lines) => informationFields(lines, credit)));
-		description = fields?.description ?? null;
-	}
-	// MT940: the supplementary details of the entry line hold the counterparty's account at some banks.
-	const detailsIban = abnAmro ? null : normalizeIban(entry.details);
+	const {bookingDate, description, fields, detailsIban} = abnAmro
+		? abnAmroMt940Entry(entry.information, statementDate)
+		: entryInformation(entry, credit, entryDay, valueDate);
 
 	const row: NormalizedRow = {
-		// ABN AMRO: books an MT940 entry on the statement's day; its entry date repeats the value date.
-		bookingDate: abnAmro ? statementDate : entryBookingDate(entryDay, valueDate),
+		bookingDate,
 		valueDate,
 		transactionDate: null,
 		amount: formatUnits(units, amountScale(decimal)),
@@ -257,6 +234,22 @@ function parseEntry(
 		referenceNumber: fields?.referenceNumber ?? customerReference,
 	};
 	return {row, decimal};
+}
+
+function entryInformation(
+	entry: Entry,
+	credit: boolean,
+	entryDay: string | undefined,
+	valueDate: string,
+): {bookingDate: string; description: string | null; fields: InformationFields | null; detailsIban: string | null} {
+	const fields = joinFields(entry.information.map((lines) => informationFields(lines, credit)));
+	return {
+		bookingDate: entryBookingDate(entryDay, valueDate),
+		description: fields?.description ?? null,
+		fields,
+		// MT940: the supplementary details of the entry line hold the counterparty's account at some banks.
+		detailsIban: normalizeIban(entry.details),
+	};
 }
 
 function joinFields(fields: InformationFields[]): InformationFields | null {

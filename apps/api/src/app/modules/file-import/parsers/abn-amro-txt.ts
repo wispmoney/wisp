@@ -1,10 +1,10 @@
 import {abnAmroDescriptionFields, abnAmroIban} from './abn-amro';
+import {CURRENCY_CODE} from './currency-codes';
 import {checkedDate} from './dates';
 import {amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
 
 const COLUMNS = 8;
-const CURRENCY = /^[A-Z]{3}$/;
 const AMOUNT = /^[+-]?\d{1,15},\d{2}$/;
 
 /** ABN AMRO: every TXT line is 8 tab-separated columns: an account number, then a currency and a `YYYYMMDD` date. */
@@ -31,7 +31,7 @@ export function parseAbnAmroTxt(bytes: Uint8Array): NormalizedStatement[] {
 		const [balanceBefore, balanceAfter, change] = [before, after, amount].map((value) =>
 			AMOUNT.test(value) ? parseDecimal(value, ',') : null,
 		);
-		if (!iban || !CURRENCY.test(currency) || !balanceBefore || !balanceAfter || !change) {
+		if (!iban || !CURRENCY_CODE.test(currency) || !balanceBefore || !balanceAfter || !change) {
 			throw new ParseRefusal('parse_failed');
 		}
 		if (balanceBefore.units + change.units !== balanceAfter.units) throw new ParseRefusal('parse_failed');
