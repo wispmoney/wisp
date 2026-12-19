@@ -1555,7 +1555,24 @@ describe('Bank imports', () => {
 		const frConnection = await fixtures.createConnection(owner, {aspspName: 'Example Bank FR'});
 		const frAccount = await fixtures.createBankAccount(frConnection, {iban: 'FR1420041010050500013M02606'});
 		const deConnection = await fixtures.createConnection(owner, {aspspName: 'Example Bank DE'});
-		const deAccount = await fixtures.createBankAccount(deConnection, {iban: OTHER_EXAMPLE_IBAN});
+		const deAccount = await fixtures.createBankAccount(deConnection, {
+			id: 'a0000000-0000-4000-8000-00000000000a',
+			iban: OTHER_EXAMPLE_IBAN,
+			name: 'Example DE spending',
+		});
+		const beAccount = await fixtures.createBankAccount(
+			await fixtures.createConnection(owner, {aspspName: 'Example Bank BE'}),
+			{id: 'a0000000-0000-4000-8000-00000000000b', name: 'Zulu', alias: 'Example BE bills'},
+		);
+		const frSavings = await fixtures.createBankAccount(frConnection, {
+			id: 'a0000000-0000-4000-8000-00000000000c',
+			name: 'Zeta savings',
+		});
+		const namelessSavings = await fixtures.createBankAccount(deConnection, {
+			id: 'a0000000-0000-4000-8000-000000000009',
+			name: null,
+			cashAccountType: 'SVGS',
+		});
 		const october = Array.from({length: 25}, (_, day) => ({
 			day: `2026-10-${String(day + 1).padStart(2, '0')}`,
 			amount: `-${day + 1}.00`,
@@ -1603,7 +1620,9 @@ describe('Bank imports', () => {
 				{
 					bank: 'Example Bank FR',
 					currency: 'EUR',
-					candidates: [{bankAccountId: frAccount.id}, {bankAccountId: deAccount.id}],
+					candidates: [frAccount, frSavings, beAccount, deAccount, namelessSavings].map(({id}) => ({
+						bankAccountId: id,
+					})),
 					newAccount: true,
 				},
 			],
@@ -2493,12 +2512,11 @@ describe('Bank imports', () => {
 	it('asks once for every statement whose account needs a choice, and imports each as answered', async () => {
 		const {owner, agent} = await createOwner();
 		const connection = await fixtures.createConnection(owner, {aspspName: 'Revolut'});
-		const euroAccounts = (
-			await fixtures.createBankAccounts(connection, [
-				{name: 'Example EUR one', currency: 'EUR'},
-				{name: 'Example EUR two', currency: 'EUR'},
-			])
-		).sort((left, right) => (left.id < right.id ? -1 : 1));
+		const [two, one] = await fixtures.createBankAccounts(connection, [
+			{id: 'a0000000-0000-4000-8000-00000000000d', name: 'Example EUR two', currency: 'EUR'},
+			{id: 'a0000000-0000-4000-8000-00000000000e', name: 'Example EUR one', currency: 'EUR'},
+		]);
+		const euroAccounts = [one, two];
 		const pound = await fixtures.createBankAccount(connection, {name: 'Example GBP', currency: 'GBP'});
 		await fixtures.createTransactions(
 			pound,

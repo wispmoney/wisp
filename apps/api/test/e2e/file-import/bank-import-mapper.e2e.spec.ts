@@ -1115,10 +1115,16 @@ describe('Bank import column mapper', () => {
 		const {owner, agent} = await createOwner();
 		await saveLayout(agent, HEADERLESS_CSV, ANSWER.headerless, {bankName: 'Example Bank'});
 		const exampleBank = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
-		const atExampleBank = [
-			await fixtures.createBankAccount(exampleBank, {isActive: false}),
-			await fixtures.createBankAccount(exampleBank, {isActive: false}),
-		];
+		const joint = await fixtures.createBankAccount(exampleBank, {
+			id: 'b0000000-0000-4000-8000-000000000001',
+			name: 'Example joint',
+			isActive: false,
+		});
+		const everyday = await fixtures.createBankAccount(exampleBank, {
+			id: 'b0000000-0000-4000-8000-000000000002',
+			name: 'Example everyday',
+			isActive: false,
+		});
 		const atAnotherBank = await fixtures.createBankAccount(
 			await fixtures.createConnection(owner, {aspspName: 'Another Bank'}),
 		);
@@ -1130,6 +1136,7 @@ describe('Bank import column mapper', () => {
 		const bankless = await fixtures.createBankAccount(files, {
 			providerAccountId: 'file:EXAMPLE-ID:EUR',
 			identificationHash: 'file:example-id',
+			name: 'Example imported',
 			bankIdentity: null,
 		});
 
@@ -1177,10 +1184,10 @@ describe('Bank import column mapper', () => {
 			],
 		});
 		expect(
-			(asked.body.accountQuestions[0].candidates as {bankAccountId: string}[])
-				.map(({bankAccountId}) => bankAccountId)
-				.sort(),
-		).toEqual([...atExampleBank, atAnotherBank, bankless].map(({id}) => id).sort());
+			(asked.body.accountQuestions[0].candidates as {bankAccountId: string}[]).map(
+				({bankAccountId}) => bankAccountId,
+			),
+		).toEqual([everyday, joint, bankless, atAnotherBank].map(({id}) => id));
 		expect(await transactions.count({where: {bankAccount: {bankConnection: {account: {id: owner.id}}}}})).toBe(0);
 
 		await both()
