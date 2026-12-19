@@ -1,6 +1,5 @@
+import {CURRENT_TIME_ZONE_NAMES} from '@wisp/contracts';
 import {MigrationInterface, QueryRunner} from 'typeorm';
-
-import {CURRENT_TIME_ZONE_NAMES} from '@core/time/app-time-zone';
 
 export class RenameLegacyAccountTimeZones20261219150000 implements MigrationInterface {
 	name = 'RenameLegacyAccountTimeZones20261219150000';
