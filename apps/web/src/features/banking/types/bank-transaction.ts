@@ -100,6 +100,19 @@ const amountBound = z
   .transform((value) => Math.round(value * 100) / 100)
   .refine((value) => isAmountBound(String(value)));
 
+const lenientListParam = <T extends z.ZodTypeAny>(item: T) => {
+  const value = item.optional().catch(undefined);
+  return z
+    .custom<z.input<T>[]>()
+    .pipe(
+      z
+        .union([z.array(value), value.transform((single) => [single])])
+        .transform((values) =>
+          values.filter((accepted): accepted is z.output<T> => accepted !== undefined),
+        ),
+    );
+};
+
 export const bankTransactionSearchParamsSchema = z
   .object({
     date: z
@@ -108,14 +121,10 @@ export const bankTransactionSearchParamsSchema = z
         to: z.preprocess(toDate, z.date()).optional(),
       })
       .optional(),
-    bankAccountIds: z.array(z.string().uuid()).optional(),
-    categories: z
-      .array(z.string())
-      .transform((values) => values.filter(isBankTransactionCategoryFilterValue))
-      .optional(),
-    categorySources: z.array(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),
-    cashFlows: z
-      .array(z.enum(BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES))
+    bankAccountIds: lenientListParam(z.string().uuid()).optional(),
+    categories: lenientListParam(z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES)).optional(),
+    categorySources: lenientListParam(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),
+    cashFlows: lenientListParam(z.enum(BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES))
       .transform((values) => {
         const allInternal =
           values.includes('INTERNAL') ||
@@ -133,14 +142,16 @@ export const bankTransactionSearchParamsSchema = z
       .refine(({min, max}) => min === undefined || max === undefined || min <= max)
       .optional()
       .catch(undefined),
-    categoryStatuses: z.array(z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES)).optional(),
+    categoryStatuses: lenientListParam(
+      z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES),
+    ).optional(),
     search: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
     recurringSeriesKey: recurringSeriesKeySchema.optional(),
     merchantGroup: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional(),
     incomeSource: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
     uncategorized: z.literal(true).optional(),
     waiting: z.literal(true).optional(),
-    tagIds: z.array(z.string().uuid()).optional(),
+    tagIds: lenientListParam(z.string().uuid()).optional(),
     transactionId: z.string().optional(),
     oneByOne: z.literal(true).optional(),
     sort: z
