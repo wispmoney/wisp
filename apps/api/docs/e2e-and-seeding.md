@@ -29,7 +29,7 @@
 
 ## Seeded data
 
-- API E2E setup boots the application and runs `seedAccounts` for each spec file. It does not load the full banking dataset: create the rows a spec depends on with `BankingFixtures`.
+- API E2E setup boots the application and runs `seedAccounts` for each spec file. It empties every queue before seeding and after each test, so leftover jobs never reach later mocks. It does not load the full banking dataset: create the rows a spec depends on with `BankingFixtures`.
 - `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. Tests that change account data use the account dedicated to that flow, not the shared `VERIFIED` one; scenarios that need their own banking totals use an isolated user.
 - `npm run db:seed` and API-backed web E2E run the full seed (`scripts/seed.ts`). It lifts the daily sign-up limit for per-test accounts.
 - `seedBankingData` is a full synthetic dataset with fixed row IDs, not a per-user fixture factory: do not make feature assertions depend on its exact contents.
@@ -40,9 +40,9 @@
 - Helpers live in `test/setup/e2e.setup.ts` (the app, `loginAgent`, feature opt-ins called at module scope) and `test/utils/`. `lockWaits` (`test/utils/wait-utils.ts`) lets a race test wait until a request reaches a lock; Mailpit reads wait for the email queue to drain, so an absent email is really absent.
 - Use `BankingFixtures` (`scripts/seed-data/banking-fixtures.ts`, valid defaults; pass only the fields a test depends on) for persisted connections, accounts and transactions. Use `test/fixtures/bank-transaction.fixture.ts` for an in-memory entity in unit tests; it does not set up database relationships or replace persisted fixtures.
 - Use `createBankingOwner` (`test/utils/banking-utils.ts`) for an isolated user with real signup, verification and login, plus one connection and an empty bank account. Pass the base currency explicitly and keep scenario rows local.
-- Share setup mechanics and required record fields, not the inputs and assertions that explain a scenario: keep dates, amounts, category states and ownership explicit.
-- Keep a helper in its spec when only that spec uses it. Move it into `test/utils` or `test/fixtures` when several specs need it; do not build generic repository or provider mocks around unrelated tests.
-- Split a spec along feature boundaries only when the resulting setup is clearer. Each API E2E file boots its own application and schema, so splitting is not a test-speed optimization.
+- Share repeated setup mechanics and required record fields, not the inputs and assertions that explain a scenario. Keep dates, amounts, category states and ownership explicit when the behavior depends on them.
+- Keep a helper in its spec until several specs need the same contract, then move it into `test/utils` or `test/fixtures`; build no generic repository or provider mocks.
+- Split a spec only when the setup gets clearer: each file boots its own application and schema, so splitting doesn't speed tests.
 - A test of what a categorization sweep sends runs in its own spec file, so no other test's waiting rows are in the database.
 
 ## Web E2E against this API
