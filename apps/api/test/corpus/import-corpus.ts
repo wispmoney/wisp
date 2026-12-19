@@ -3,15 +3,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-import {
-	MATCH_WINDOW_DAYS,
-	MatchExistingRow,
-	MatchOutcome,
-	REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES,
-	matchDay,
-	matchTransactions,
-	matchWithReferenceFallback,
-} from '@modules/banking/bank-transaction-matcher';
+import {MATCH_WINDOW_DAYS, MatchExistingRow, matchDay, matchFor} from '@modules/banking/bank-transaction-matcher';
 import {findFileAnchor} from '@modules/banking/file-account-balance';
 import {buildLayout} from '@modules/file-import/bank-import-layout.service';
 import {groupByAccount, statementNumbering} from '@modules/file-import/bank-import.service';
@@ -314,12 +306,11 @@ class AccountStore {
 				const numbering = statementNumbering(format, layout);
 				const candidates = this.candidates(stored.rows, rows, fileIbanConfirmed ? numbering : null);
 				const incoming = rows.map(toMatchRow);
-				const outcomes: MatchOutcome[] = fileIbanConfirmed
-					? matchWithReferenceFallback(incoming, candidates, {
-							pairLookAlikeGroups: true,
-							minProbedRows: REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES,
-						}).outcomes
-					: matchTransactions(incoming, candidates);
+				const {outcomes} = matchFor(
+					fileIbanConfirmed ? 'statementBetweenNumberings' : 'plainStatement',
+					incoming,
+					candidates,
+				);
 				const fresh = new Set(rows.filter((_, i) => outcomes[i].kind === 'new'));
 				added += outcomes.filter(({kind}) => kind !== 'matched').length;
 				for (const row of newestFirst.filter((candidate) => fresh.has(candidate))) {

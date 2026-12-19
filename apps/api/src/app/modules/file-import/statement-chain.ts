@@ -1,4 +1,4 @@
-import {matchDay, matchTransactions} from '@modules/banking/bank-transaction-matcher';
+import {matchDay, matchText, matchTransactions} from '@modules/banking/bank-transaction-matcher';
 import {addDays} from '@modules/banking/banking.utils';
 
 import {amountScale, formatUnits, parseDecimal} from './parsers/decimal';
@@ -170,10 +170,6 @@ export function toMatchRow(row: NormalizedRow) {
 		balanceAfter: row.balanceAfter,
 		reference: row.bankReference,
 	};
-}
-
-export function matchText(counterpartyName: string | null, description: string | null): string | null {
-	return [counterpartyName, description].filter(Boolean).join(' ') || null;
 }
 
 function lastDay(rows: readonly NormalizedRow[]): string | null {
