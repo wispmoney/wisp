@@ -19,13 +19,6 @@
     "playwright/no-conditional-in-test",
     "wisp-playwright/test-id"
   ],
-  "test/e2e/banking/bank-refresh.spec.ts": [
-    "max-lines",
-    "playwright/prefer-to-have-count",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/banking/bank-transactions.spec.ts": [
     "max-lines",
     "playwright/no-conditional-expect",

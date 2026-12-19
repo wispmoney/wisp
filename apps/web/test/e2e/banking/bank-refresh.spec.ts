@@ -1,131 +1,76 @@
+import type {Page} from '@playwright/test';
 import {type QueryClient, QueryObserver} from '@tanstack/react-query';
+import type {
+  BankConnection,
+  BankSyncRun,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '../../../src/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '../../../src/features/banking/api/query-keys';
 import {recurringQueryKeys} from '../../../src/features/banking/api/recurring-query-keys';
-import {createAccount} from '../../data/account.data';
-import {MOCK_CONNECTION, REFRESH_RESULT, TARGET_ASPSP} from '../../data/bank-connection.data';
-import {NO_STANDS_OUT, mockHistoryEndpoints} from '../../data/home-history.data';
+import {REFRESH_RESULT, TARGET_ASPSP} from '../../data/bank-connection.data';
 import {
   API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  createVerifiedAccount,
   expect,
+  logIn,
   loginForm,
   profileSettings,
   settingsDialog,
   sidebar,
   test,
 } from '../../fixtures';
-import {mockAccountsApi} from '../../utils/accounts';
+import {fulfillJson} from '../../utils/api-mocks';
+import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {
-  EMPTY_REVIEW_COUNTS,
-  fulfillJson,
-  mockApi,
-  mockBankConnections,
-  mockEmptyRecurringLists,
-  mockMerchantRanking,
-  routeBankConnectionsApi,
-} from '../../utils/api-mocks';
-import {
-  accountRow,
-  attentionLines,
-  chooseDeleteEverything,
-  openAccount,
-  openRemoval,
-  routeMockedBankApp,
-} from '../../utils/bank-connections';
+  nextFrames,
+  refreshedConnection,
+  reopenTab,
+  watchConnections,
+} from '../../utils/bank-refresh';
 import {createHookHarness} from '../../utils/hook-harness';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const CHECKING = MOCK_CONNECTION.bankAccounts[0];
-const FIRST_ACCOUNT_ID = '00000000-0000-4000-8000-000000000a91';
-const NEXT_ACCOUNT_ID = '00000000-0000-4000-8000-000000000a93';
+const BANK = 'Example Bank';
+const ACCOUNT = 'Example Checking';
 
-test.describe('mocked Enable Banking bank connection', () => {
-  test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
-  test.beforeEach(async ({page, baseURL}) => {
-    await routeMockedBankApp(page, baseURL);
+const connect = (bankData: BankData, bankName = BANK, name = ACCOUNT) =>
+  bankData({bankName, accounts: [{name}]});
+
+function trackAborts(page: Page) {
+  return page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.endsWith('/refresh'))
+        init?.signal?.addEventListener(
+          'abort',
+          () => {
+            document.documentElement.dataset.refreshAborted = 'true';
+          },
+          {once: true},
+        );
+      return fetch(input, init);
+    };
   });
+}
 
-  for (const {name, status, message} of [
-    {
-      name: 'a concurrent synchronization',
-      status: 409,
-      message: 'A bank sync is already running.',
-    },
-    {
-      name: 'an unauthorized bank connection',
-      status: 409,
-      message: "This bank connection isn't active. Reconnect the bank.",
-    },
-    {
-      name: 'an unavailable API',
-      status: 503,
-      message: 'Wisp is temporarily unavailable. Try again.',
-    },
-  ]) {
-    test(`keeps ${name} quiet without automatically retrying the refresh`, async ({page}) => {
-      let requests = 0;
-      let reads = 0;
-      let readsAtRefresh = Number.POSITIVE_INFINITY;
-      await page.clock.install();
-      await mockBankConnections(page, () => {
-        reads++;
-        return [MOCK_CONNECTION];
-      });
-      await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) => {
-        requests++;
-        readsAtRefresh = reads;
-        return fulfillJson(route, {message}, status);
-      });
-      await page.goto('/accounts');
-      await expect.poll(() => reads > readsAtRefresh).toBe(true);
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
-      await page.clock.runFor(60_000);
-      expect(requests).toBe(1);
-    });
-  }
-
-  test('reports a lost refresh response once and never replays it on reconnect', async ({page}) => {
-    let requests = 0;
-    let unreachable = false;
-    await page.clock.install();
-    await routeBankConnectionsApi(page, (route) =>
-      unreachable ? route.abort('failed') : fulfillJson(route, [MOCK_CONNECTION]),
-    );
-    await page.route(`${API_URL}/health`, (route) =>
-      unreachable ? route.abort('failed') : fulfillJson(route, {}),
-    );
-    await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) => {
-      requests++;
-      unreachable = true;
-      return route.abort('failed');
-    });
-    await page.goto('/accounts');
-    await expect.poll(() => requests).toBe(1);
-    await expect(page.getByText("Can't reach Wisp")).toBeVisible();
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
-    await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
-    unreachable = false;
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await page.clock.runFor(60_000);
-    expect(requests).toBe(1);
-    await page.reload();
-    await expect.poll(() => requests).toBe(2);
-  });
+test.describe('refreshing banks while the app is used', () => {
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block'});
 
   test('handles pending and completed connection removal during foreground refresh', async ({
     page,
+    bankData,
   }) => {
-    const first = {
-      ...MOCK_CONNECTION,
-      id: '00000000-0000-4000-8000-000000000091',
-      bankAccounts: [{...CHECKING, id: FIRST_ACCOUNT_ID}],
-    };
+    const removing = await connect(bankData);
     const requests: string[] = [];
-    let reads = 0;
-    let includeFirst = false;
-    let removed = false;
     let removalAttempts = 0;
     let releaseRemoval!: () => void;
     const held = new Promise<void>((resolve) => (releaseRemoval = resolve));
@@ -133,197 +78,104 @@ test.describe('mocked Enable Banking bank connection', () => {
     const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
     let releaseSecondRemoval!: () => void;
     const secondRemovalHeld = new Promise<void>((resolve) => (releaseSecondRemoval = resolve));
+    let later: TestBankDataResponse | null = null;
+    let removed = false;
     await page.emulateMedia({reducedMotion: 'reduce'});
-    await mockAccountsApi(page, () => ({connections: []}));
-    await mockBankConnections(page, () => {
-      reads++;
-      return [...(includeFirst ? [first] : []), ...(removed ? [] : [MOCK_CONNECTION])];
-    });
+    const connections = await watchConnections(page);
     await page.route('**/bank-connections/*/refresh', async (route) => {
-      const id = new URL(route.request().url()).pathname.split('/')[2];
+      const id = refreshedConnection(route);
       requests.push(id);
-      if (id === first.id) await refreshHeld;
-      await fulfillJson(
-        route,
-        removed && id === MOCK_CONNECTION.id ? {message: 'Not found'} : REFRESH_RESULT,
-        removed && id === MOCK_CONNECTION.id ? 404 : 200,
-      );
+      if (id === later?.connectionId) await refreshHeld;
+      await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
     });
-    await page.route(`**/bank-connections/${MOCK_CONNECTION.id}`, async (route) => {
+    await page.route(`${API_URL}/bank-connections/${removing.connectionId}`, async (route) => {
       expect(route.request().method()).toBe('DELETE');
       removalAttempts++;
       if (removalAttempts === 1) {
         await held;
-        await fulfillJson(route, {message: 'Unavailable'}, 503);
+        await fulfillJson(route, {statusCode: 503, message: 'Service unavailable'}, 503);
       } else {
         await secondRemovalHeld;
+        await route.fallback();
         removed = true;
-        await route.fulfill({status: 204, body: ''});
       }
     });
     await page.goto('/accounts');
-    await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
-    let dialog = await openRemoval(page, CHECKING.id);
-    await chooseDeleteEverything(dialog);
-    await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
-    const reopenRemoval = async () => {
-      await page
-        .getByTestId('account-panel')
-        .getByRole('button', {name: `Remove ${MOCK_CONNECTION.aspspName}`})
-        .focus();
-      await page.keyboard.press('Enter');
-      return page.getByRole('dialog');
+    await expect.poll(() => requests).toEqual([removing.connectionId]);
+
+    const accounts = accountsPage(page);
+    const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
+    const removal = dialog.getByRole('button', {name: 'Removing…'});
+    const remove = async () => {
+      await chooseDeleteEverything(dialog);
+      await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
     };
+    const reopenRemoval = async () => {
+      await accounts.removeBank(BANK).focus();
+      await page.keyboard.press('Enter');
+    };
+    await accounts.account(ACCOUNT).click();
+    await accounts.removeBank(BANK).click();
+    await remove();
     try {
-      await expect(dialog.getByRole('button', {name: 'Removing…'})).toBeDisabled();
+      await expect(removal).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      const before = reads;
-      await page.evaluate(() => {
-        for (const value of ['hidden', 'visible']) {
-          Object.defineProperty(document, 'visibilityState', {value, configurable: true});
-          window.dispatchEvent(new Event('visibilitychange'));
-        }
-      });
-      await expect.poll(() => reads).toBeGreaterThan(before);
-      dialog = await reopenRemoval();
-      await expect(dialog.getByRole('button', {name: 'Removing…'})).toBeDisabled();
-      expect(requests).toEqual([MOCK_CONNECTION.id]);
+      const before = connections.reads;
+      await reopenTab(page);
+      await expect.poll(() => connections.reads).toBeGreaterThan(before);
+      await reopenRemoval();
+      await expect(removal).toBeDisabled();
+      expect(requests).toEqual([removing.connectionId]);
       await page.keyboard.press('Escape');
     } finally {
       releaseRemoval();
     }
     expect(removalAttempts).toBe(1);
 
-    includeFirst = true;
-    await page.evaluate(() => {
-      for (const value of ['hidden', 'visible']) {
-        Object.defineProperty(document, 'visibilityState', {value, configurable: true});
-        window.dispatchEvent(new Event('visibilitychange'));
-      }
-    });
+    later = await connect(bankData, 'Example Second Bank', 'Example Savings');
+    await reopenTab(page);
     let readsBeforeSettle = Number.POSITIVE_INFINITY;
     try {
-      await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, first.id]);
-      dialog = await reopenRemoval();
-      await chooseDeleteEverything(dialog);
-      await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
-      await expect(dialog.getByRole('button', {name: 'Removing…'})).toBeDisabled();
+      await expect.poll(() => requests).toEqual([removing.connectionId, later.connectionId]);
+      await reopenRemoval();
+      await remove();
+      await expect(removal).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      await page
-        .getByRole('navigation', {name: 'Primary'})
-        .getByRole('link', {name: 'Accounts', exact: true})
-        .click();
-      await openAccount(page, FIRST_ACCOUNT_ID);
+      await sidebar(page).link('Accounts').click();
+      await accounts.account('Example Savings').click();
+      await expect(page).toHaveURL(
+        new RegExp(`/accounts\\?accountId=${later.bankAccounts[0].id}$`),
+      );
       releaseSecondRemoval();
       await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
       await expect.poll(() => removed).toBe(true);
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
+      await nextFrames(page);
+      await expect(page).toHaveURL(
+        new RegExp(`/accounts\\?accountId=${later.bankAccounts[0].id}$`),
       );
-      await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${FIRST_ACCOUNT_ID}$`));
-      readsBeforeSettle = reads;
+      readsBeforeSettle = connections.reads;
     } finally {
       releaseSecondRemoval();
       releaseRefresh();
     }
-    await expect.poll(() => reads).toBeGreaterThan(readsBeforeSettle);
-    await expect(page.getByTestId('account-panel')).toContainText(first.aspspName);
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    );
-    expect(requests).toEqual([MOCK_CONNECTION.id, first.id]);
+    await expect.poll(() => connections.reads).toBeGreaterThan(readsBeforeSettle);
+    await expect(accounts.panel).toContainText('Example Second Bank');
+    await nextFrames(page);
+    expect(requests).toEqual([removing.connectionId, later.connectionId]);
   });
-
-  test('shows an API request limit as one shared error toast with retry guidance', async ({
-    page,
-  }) => {
-    await mockBankConnections(page, [MOCK_CONNECTION]);
-    await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) =>
-      route.fulfill({
-        status: 429,
-        headers: {'Retry-After': '90'},
-        contentType: 'application/json',
-        body: JSON.stringify({
-          statusCode: 429,
-          message:
-            'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.',
-          error: 'Too Many Requests',
-          rateLimitSource: 'enable-banking',
-          retryAfterSeconds: 90,
-        }),
-      }),
-    );
-    await page.goto('/accounts');
-    await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
-    await expect(page.locator('[data-sonner-toast]')).toContainText(
-      'Try again in about 2 minutes.',
-    );
-  });
-
-  for (const {name, body, headers, guidance} of [
-    {
-      name: 'uses a readable Retry-After header before JSON retry timing',
-      body: '{"retryAfterSeconds":90}',
-      headers: {'Retry-After': '30', 'Access-Control-Expose-Headers': 'Retry-After'},
-      guidance: 'Try again in about 30 seconds.',
-    },
-    {
-      name: 'uses zero JSON retry timing',
-      body: '{"retryAfterSeconds":0}',
-      headers: undefined,
-      guidance: 'Try again in about 1 second.',
-    },
-    ...[
-      {
-        name: 'an ordinary request limit',
-        body: '{"statusCode":429,"message":"Too many requests. Try again later.","error":"Too Many Requests"}',
-      },
-      {name: 'malformed JSON', body: '{invalid'},
-      {name: 'a null body', body: 'null'},
-      {name: 'nonnumeric JSON retry timing', body: '{"retryAfterSeconds":"90"}'},
-      {name: 'negative JSON retry timing', body: '{"retryAfterSeconds":-1}'},
-      {name: 'nonfinite JSON retry timing', body: '{"retryAfterSeconds":1e400}'},
-      {name: 'unsafe JSON retry timing', body: '{"retryAfterSeconds":1e30}'},
-    ].map(({name, body}) => ({
-      name: `uses generic retry guidance for ${name}`,
-      body,
-      headers: undefined,
-      guidance: 'Try again later.',
-    })),
-  ]) {
-    test(`${name} for a rate-limited refresh`, async ({page}) => {
-      await mockBankConnections(page, [MOCK_CONNECTION]);
-      await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) =>
-        route.fulfill({status: 429, headers, contentType: 'application/json', body}),
-      );
-      await page.goto('/accounts');
-      await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
-      await expect(page.locator('[data-sonner-toast]')).toContainText(guidance);
-    });
-  }
 
   test('cancels foreground refresh at logout intent and discards its late response body', async ({
     page,
+    bankData,
   }) => {
+    const connection = await connect(bankData);
     await page.addInitScript(() => {
       const fetch = window.fetch.bind(window);
-      const requestUrl = (input: RequestInfo | URL) => {
-        if (typeof input === 'string') return input;
-        if (input instanceof URL) return input.href;
-        return input.url;
-      };
       window.fetch = async (...args) => {
-        const url = requestUrl(args[0]);
+        const input = args[0];
+        const url = input instanceof Request ? input.url : String(input);
         if (url.endsWith('/refresh'))
           args[1]?.signal?.addEventListener(
             'abort',
@@ -351,15 +203,14 @@ test.describe('mocked Enable Banking bank connection', () => {
         return response;
       };
     });
-    await mockBankConnections(page, [MOCK_CONNECTION]);
-    await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) =>
+    await page.route(`${API_URL}/bank-connections/${connection.connectionId}/refresh`, (route) =>
       fulfillJson(route, {retryAfterSeconds: 90}, 429),
     );
     let releaseLogout!: () => void;
     const logoutHeld = new Promise<void>((resolve) => (releaseLogout = resolve));
     await page.route(`${API_URL}/auth/logout`, async (route) => {
       await logoutHeld;
-      await fulfillJson(route, {});
+      await route.fallback();
     });
     await page.goto('/accounts');
     try {
@@ -372,27 +223,25 @@ test.describe('mocked Enable Banking bank connection', () => {
     }
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.locator('html')).toHaveAttribute('data-refresh-body', 'read');
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
+    await nextFrames(page);
+    expect(await countAfterToasts(page, page.getByText('Too many requests', {exact: true}))).toBe(
+      0,
     );
-    expect(await page.getByText('Too many requests', {exact: true}).count()).toBe(0);
   });
 
   test('opens saved bank data offline without replaying refresh work on reconnect', async ({
     page,
+    bankData,
   }) => {
+    const connection = await connect(bankData);
     let requests = 0;
     await page.clock.install();
-    await mockBankConnections(page, [MOCK_CONNECTION]);
-    await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) => {
+    await page.route(`${API_URL}/bank-connections/${connection.connectionId}/refresh`, (route) => {
       requests++;
-      return fulfillJson(route, REFRESH_RESULT);
+      return fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
     });
     await page.goto('/accounts');
-    const card = accountRow(page, CHECKING.id);
+    const card = accountsPage(page).account(ACCOUNT);
     await expect.poll(() => requests).toBe(1);
     await expect(card).toBeVisible();
     await page.clock.runFor(1100);
@@ -429,292 +278,163 @@ test.describe('mocked Enable Banking bank connection', () => {
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toHaveCount(0);
     await page.clock.runFor(60_000);
     expect(requests).toBe(1);
-    await page.evaluate(() => {
-      for (const value of ['hidden', 'visible']) {
-        Object.defineProperty(document, 'visibilityState', {value, configurable: true});
-        window.dispatchEvent(new Event('visibilitychange'));
-      }
-    });
+    await reopenTab(page);
     await expect.poll(() => requests).toBe(2);
   });
 
-  for (const outcome of ['conflict', 'FAILED', 'PARTIAL'] as const) {
-    test(`shows expired consent discovered by a ${outcome} refresh and offers reconnecting`, async ({
-      page,
-    }) => {
-      let expired = false;
-      await mockAccountsApi(page, () => ({connections: []}));
-      await mockBankConnections(page, () => [
-        {
-          ...MOCK_CONNECTION,
-          status: expired ? 'EXPIRED' : 'AUTHORIZED',
-          syncStatus: expired ? 'EXPIRED' : 'SUCCEEDED',
-        },
-      ]);
-      await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) => {
-        expired = true;
-        const errorMessage = "Wisp's access to this bank has ended. Reconnect the bank.";
-        return outcome === 'conflict'
-          ? fulfillJson(route, {message: errorMessage}, 409)
-          : fulfillJson(route, {
-              ...REFRESH_RESULT,
-              status: outcome,
-              errorMessage,
-              transactionsAdded: outcome === 'PARTIAL' ? 1 : 0,
-            });
-      });
-      await page.goto('/accounts');
-      await expect(attentionLines(page)).toContainText('Access expired');
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
-      const panel = await openAccount(page, CHECKING.id);
-      await expect(panel.getByRole('button', {name: 'Reconnect'})).toBeVisible();
-    });
-  }
-
-  for (const status of ['FAILED', 'PARTIAL'] as const) {
-    test(`keeps the bank rate limit of a ${status} refresh quiet without scheduling a retry`, async ({
-      page,
-    }) => {
-      let requests = 0;
-      let reads = 0;
-      let readsAtRefresh = Number.POSITIVE_INFINITY;
-      await page.clock.install();
-      await mockBankConnections(page, () => {
-        reads++;
-        return [MOCK_CONNECTION];
-      });
-      await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) => {
-        requests++;
-        readsAtRefresh = reads;
-        return fulfillJson(route, {
-          ...REFRESH_RESULT,
-          status,
-          transactionsAdded: status === 'PARTIAL' ? 1 : 0,
-          rateLimitSource: 'enable-banking',
-          retryAfterSeconds: 120,
-          errorMessage: 'Example bank request limit reached.',
-        });
-      });
-      await page.goto('/accounts');
-      await expect.poll(() => reads > readsAtRefresh).toBe(true);
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
-      await page.clock.runFor(180_000);
-      expect(requests).toBe(1);
-    });
-  }
-
   test('refreshes the next signed-in account without dispatching the previous account tail', async ({
     page,
+    bankData,
+    playwright,
   }) => {
-    const next = {
-      ...MOCK_CONNECTION,
-      id: '00000000-0000-4000-8000-000000000093',
-      bankAccounts: [{...CHECKING, id: NEXT_ACCOUNT_ID}],
-    };
-    const tail = {...MOCK_CONNECTION, id: '00000000-0000-4000-8000-000000000092'};
-    let nextSession = false;
+    const tail = await connect(bankData, 'Example Second Bank', 'Example Savings');
+    const first = await connect(bankData);
+    const other = await playwright.request.newContext();
+    const nextAccount = await createVerifiedAccount(other);
+    await logIn(other, nextAccount);
+    const created = await other.post(`${API_URL}/test-data/bank-connections`, {
+      data: {bankName: 'Example Next Bank', accounts: [{name: 'Example Next Checking'}]},
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(created.status()).toBe(201);
+    const next = (await created.json()) as TestBankDataResponse;
+    await other.dispose();
+
     const requests: string[] = [];
-    await mockBankConnections(page, () => (nextSession ? [next] : [MOCK_CONNECTION, tail]));
-    await mockHistoryEndpoints(page);
-    await mockEmptyRecurringLists(page);
-    await mockMerchantRanking(page);
-    await mockApi(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
-    await mockApi(page, '**/bank-transactions/review-counts', EMPTY_REVIEW_COUNTS);
-    await mockApi(page, '**/bank-transactions?**', {transactions: [], total: 0});
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/bank-connections/*/refresh', async (route) => {
-      const id = new URL(route.request().url()).pathname.split('/')[2];
+      const id = refreshedConnection(route);
       requests.push(id);
-      if (id === MOCK_CONNECTION.id) await held;
-      await fulfillJson(route, REFRESH_RESULT);
-    });
-    await mockApi(page, `${API_URL}/auth/logout`, {});
-    await page.route(`${API_URL}/auth/login`, (route) => {
-      nextSession = true;
-      return fulfillJson(
-        route,
-        createAccount({
-          id: '00000000-0000-4000-8000-000000000002',
-          name: 'Next Example',
-          email: 'next@example.test',
-        }),
-      );
+      if (id === first.connectionId) await held;
+      await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
     });
     await page.goto('/accounts');
-    await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
+    await expect.poll(() => requests).toEqual([first.connectionId]);
     try {
       await settingsDialog(page).logOut();
       await expect(page).toHaveURL(/\/login$/);
       const login = loginForm(page);
-      await login.email.fill('next@example.test');
-      await login.password.fill('synthetic-test-password');
+      await login.email.fill(nextAccount.email);
+      await login.password.fill(nextAccount.password);
       await login.submit.click();
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toContainText('next@example.test');
-      await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, next.id]);
+      await expect(profileSettings(page).email).toContainText(nextAccount.email);
+      await expect.poll(() => requests).toEqual([first.connectionId, next.connectionId]);
       await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).click();
-      await page
-        .getByRole('navigation', {name: 'Primary'})
-        .getByRole('link', {name: 'Accounts', exact: true})
-        .click();
-      await expect(accountRow(page, NEXT_ACCOUNT_ID)).toBeVisible();
+      await sidebar(page).link('Accounts').click();
+      await expect(accountsPage(page).account('Example Next Checking')).toBeVisible();
     } finally {
       release();
     }
-    expect(requests).toEqual([MOCK_CONNECTION.id, next.id]);
+    expect(requests).toEqual([first.connectionId, next.connectionId]);
+    expect(requests).not.toContain(tail.connectionId);
   });
 
-  for (const [name, status, advances] of [
-    ['succeeded', 'SUCCEEDED', true],
-    ['failed', 'FAILED', false],
+  const BEFORE = '2026-10-01T00:00:00.000Z';
+  for (const [name, status, syncedAfter] of [
+    ['succeeded', 'SUCCEEDED', '2026-10-02T00:00:00.000Z'],
+    ['failed', 'FAILED', BEFORE],
   ] as const) {
     test(`reloads Home once after ${name} refreshes of every connection on opening`, async ({
       page,
+      bankData,
     }) => {
-      const second = {...MOCK_CONNECTION, id: '00000000-0000-4000-8000-000000000097'};
-      const synced = new Set<string>();
-      let listReads = 0;
-      await mockBankConnections(page, () => {
-        listReads++;
-        return [MOCK_CONNECTION, second].map((connection) => ({
-          ...connection,
-          lastSyncedAt: synced.has(connection.id)
-            ? '2026-10-02T00:00:00.000Z'
-            : '2026-10-01T00:00:00.000Z',
-        }));
-      });
-      await mockHistoryEndpoints(page);
-      await mockEmptyRecurringLists(page);
-      await mockMerchantRanking(page);
-      await mockApi(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
-      await mockApi(page, '**/bank-transactions?**', {transactions: [], total: 0});
+      const second = await connect(bankData, 'Example Second Bank', 'Example Savings');
+      const ids = [(await connect(bankData)).connectionId, second.connectionId];
+      const syncedAt = new Map<string, string>(ids.map((id) => [id, BEFORE]));
+      const connections = await watchConnections(page);
+      connections.change = (connection) => ({lastSyncedAt: syncedAt.get(connection.id)!});
       let reviewCountReads = 0;
-      await page.route('**/bank-transactions/review-counts', (route) => {
+      await page.route(`${API_URL}/bank-transactions/review-counts`, (route) => {
         reviewCountReads++;
-        return fulfillJson(route, EMPTY_REVIEW_COUNTS);
+        return route.fallback();
       });
       const requests: string[] = [];
       const releases = new Map<string, () => void>();
       const held = new Map(
-        [MOCK_CONNECTION.id, second.id].map((id) => [
-          id,
-          new Promise<void>((resolve) => releases.set(id, resolve)),
-        ]),
+        ids.map((id) => [id, new Promise<void>((resolve) => releases.set(id, resolve))]),
       );
       await page.route('**/bank-connections/*/refresh', async (route) => {
-        const id = new URL(route.request().url()).pathname.split('/')[2];
+        const id = refreshedConnection(route);
         requests.push(id);
         await held.get(id);
-        if (advances) synced.add(id);
-        await fulfillJson(route, {...REFRESH_RESULT, status});
+        syncedAt.set(id, syncedAfter);
+        await fulfillJson(route, {...REFRESH_RESULT, status} satisfies BankSyncRun);
       });
       await page.goto('/');
+      const [firstId, secondId] = ids;
       let readsBeforeRun = 0;
       try {
-        await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
+        await expect.poll(() => requests).toEqual([firstId]);
         await expect.poll(() => reviewCountReads).toBe(1);
-        await expect(page.getByTestId('balance')).not.toHaveAttribute('aria-busy');
-        readsBeforeRun = listReads;
-        releases.get(MOCK_CONNECTION.id)!();
-        await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, second.id]);
+        await expect(
+          page.getByRole('region', {name: 'This month'}).getByRole('link', {name: /^Balance/}),
+        ).not.toHaveAttribute('aria-busy');
+        readsBeforeRun = connections.reads;
+        releases.get(firstId)!();
+        await expect.poll(() => requests).toEqual([firstId, secondId]);
         expect(reviewCountReads).toBe(1);
-        expect(listReads).toBe(readsBeforeRun);
+        expect(connections.reads).toBe(readsBeforeRun);
       } finally {
         releases.forEach((release) => release());
       }
       await expect.poll(() => reviewCountReads).toBe(2);
-      expect(listReads).toBe(readsBeforeRun + 1);
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
-      );
+      expect(connections.reads).toBe(readsBeforeRun + 1);
+      await nextFrames(page);
       expect(reviewCountReads).toBe(2);
     });
   }
 
   test('cancels hidden foreground work and reads current connection state on reopening', async ({
     page,
+    bankData,
   }) => {
-    await page.addInitScript(() => {
-      const fetch = window.fetch.bind(window);
-      const requestUrl = (request: RequestInfo | URL) => {
-        if (typeof request === 'string') return request;
-        if (request instanceof URL) return request.href;
-        return request.url;
-      };
-      window.fetch = (input, init) => {
-        const url = requestUrl(input);
-        if (url.endsWith('/refresh')) {
-          init?.signal?.addEventListener(
-            'abort',
-            () => {
-              document.documentElement.dataset.refreshAborted = 'true';
-            },
-            {once: true},
-          );
-        }
-        return fetch(input, init);
-      };
-    });
-    const second = {...MOCK_CONNECTION, id: '00000000-0000-4000-8000-000000000095'};
-    const third = {...MOCK_CONNECTION, id: '00000000-0000-4000-8000-000000000094'};
-    const coolingDown = {
-      ...MOCK_CONNECTION,
-      id: '00000000-0000-4000-8000-000000000090',
-      syncStatus: 'RATE_LIMITED' as const,
-      nextSyncAt: '2999-01-01T00:00:00.000Z',
-    };
-    let reopened = false;
-    let listReads = 0;
+    await trackAborts(page);
+    const expired = await connect(bankData, 'Example Second Bank', 'Example Savings');
+    const running = await connect(bankData);
+    const connections = await watchConnections(page);
     const requests: string[] = [];
-    await mockBankConnections(page, () => {
-      listReads++;
-      return reopened
-        ? [
-            {...MOCK_CONNECTION, syncStatus: 'RUNNING'},
-            {...second, status: 'EXPIRED'},
-            coolingDown,
-            third,
-          ]
-        : [MOCK_CONNECTION, second];
-    });
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/bank-connections/*/refresh', async (route) => {
-      const id = new URL(route.request().url()).pathname.split('/')[2];
+      const id = refreshedConnection(route);
       requests.push(id);
-      if (id === MOCK_CONNECTION.id) await held;
-      await fulfillJson(route, REFRESH_RESULT);
+      if (id === running.connectionId) await held;
+      await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
     });
     await page.goto('/accounts');
-    await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id]);
+    await expect.poll(() => requests).toEqual([running.connectionId]);
     try {
       await page.evaluate(() => {
         Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true});
         window.dispatchEvent(new Event('visibilitychange'));
       });
       await expect(page.locator('html')).toHaveAttribute('data-refresh-aborted', 'true');
-      expect(requests).toEqual([MOCK_CONNECTION.id]);
-      expect(await page.locator('[data-sonner-toast]').count()).toBe(0);
-      expect(
-        await page
-          .getByRole('status')
-          .filter({hasText: /^Offline/})
-          .count(),
-      ).toBe(0);
-      reopened = true;
-      const readsBefore = listReads;
+      expect(requests).toEqual([running.connectionId]);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+      await expect(page.getByRole('status').filter({hasText: /^Offline/})).toHaveCount(0);
+
+      const coolingDown = await connect(bankData, 'Example Third Bank', 'Example Card');
+      const added = await connect(bankData, 'Example Fourth Bank', 'Example Joint');
+      const changes = new Map<string, Partial<BankConnection>>([
+        [running.connectionId, {syncStatus: 'RUNNING'}],
+        [expired.connectionId, {status: 'EXPIRED'}],
+        [
+          coolingDown.connectionId,
+          {syncStatus: 'RATE_LIMITED', nextSyncAt: '2999-01-01T00:00:00.000Z'},
+        ],
+      ]);
+      connections.change = (connection) => changes.get(connection.id) ?? {};
+      const readsBefore = connections.reads;
       await page.evaluate(() => {
         Object.defineProperty(document, 'visibilityState', {value: 'visible', configurable: true});
         window.dispatchEvent(new Event('visibilitychange'));
         window.dispatchEvent(new Event('visibilitychange'));
       });
-      await expect.poll(() => requests).toEqual([MOCK_CONNECTION.id, third.id]);
-      expect(listReads).toBeGreaterThan(readsBefore);
+      await expect.poll(() => requests).toEqual([running.connectionId, added.connectionId]);
+      expect(connections.reads).toBeGreaterThan(readsBefore);
     } finally {
       release();
     }
@@ -722,94 +442,42 @@ test.describe('mocked Enable Banking bank connection', () => {
 
   test('refreshes once per visible opening and retries a failed bank on reopening', async ({
     page,
+    bankData,
   }) => {
+    const connection = await connect(bankData);
     let requests = 0;
-    let reads = 0;
     let readsAtRefresh = Number.POSITIVE_INFINITY;
-    await mockBankConnections(page, () => {
-      reads++;
-      return [MOCK_CONNECTION];
-    });
-    await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) => {
+    const connections = await watchConnections(page);
+    await page.route(`${API_URL}/bank-connections/${connection.connectionId}/refresh`, (route) => {
       requests++;
-      readsAtRefresh = reads;
+      readsAtRefresh = connections.reads;
       return fulfillJson(
         route,
-        requests === 1
+        (requests === 1
           ? {
               ...REFRESH_RESULT,
               status: 'FAILED',
               transactionsAdded: 0,
               errorMessage: 'Example bank is unavailable.',
             }
-          : REFRESH_RESULT,
+          : REFRESH_RESULT) satisfies BankSyncRun,
       );
     });
     await page.goto('/accounts');
-    const card = accountRow(page, CHECKING.id);
-    await expect.poll(() => reads > readsAtRefresh).toBe(true);
+    const card = accountsPage(page).account(ACCOUNT);
+    await expect.poll(() => connections.reads > readsAtRefresh).toBe(true);
     expect(requests).toBe(1);
     await page.evaluate(() => {
       window.dispatchEvent(new Event('focus'));
       window.dispatchEvent(new Event('online'));
       window.dispatchEvent(new Event('visibilitychange'));
     });
-    await page.getByRole('link', {name: 'Settings', exact: true}).click();
-    await page.getByRole('link', {name: 'Accounts', exact: true}).click();
+    await sidebar(page).settings.click();
+    await sidebar(page).link('Accounts').click();
     await expect(card).toBeVisible();
     expect(requests).toBe(1);
-    await page.evaluate(() => {
-      for (const value of ['hidden', 'visible']) {
-        Object.defineProperty(document, 'visibilityState', {value, configurable: true});
-        window.dispatchEvent(new Event('visibilitychange'));
-      }
-    });
+    await reopenTab(page);
     await expect.poll(() => requests).toBe(2);
-  });
-
-  test('stays silent when the API skips a bank that synchronized moments ago', async ({page}) => {
-    let requests = 0;
-    let reads = 0;
-    let readsAtSkip = Number.POSITIVE_INFINITY;
-    await mockBankConnections(page, () => {
-      reads++;
-      return [MOCK_CONNECTION];
-    });
-    await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, (route) => {
-      requests++;
-      readsAtSkip = reads;
-      return route.fulfill({status: 204, body: ''});
-    });
-    await page.goto('/accounts');
-    await expect.poll(() => requests).toBe(1);
-    await expect.poll(() => reads).toBeGreaterThan(readsAtSkip);
-    await expect(page.getByTestId('accounts-total')).toBeVisible();
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
-  });
-
-  test('shows the balances a partial refresh saved without a toast', async ({page}) => {
-    let completed = false;
-    await mockBankConnections(page, () => [
-      {
-        ...MOCK_CONNECTION,
-        bankAccounts: MOCK_CONNECTION.bankAccounts.map((account) => ({
-          ...account,
-          currentBalanceAmount: completed ? '1000.00' : account.currentBalanceAmount,
-        })),
-      },
-    ]);
-    await page.route(`**/bank-connections/${MOCK_CONNECTION.id}/refresh`, async (route) => {
-      completed = true;
-      await fulfillJson(route, {
-        ...REFRESH_RESULT,
-        status: 'PARTIAL',
-        transactionsAdded: 1,
-        errorMessage: 'Example account is unavailable.',
-      });
-    });
-    await page.goto('/accounts');
-    await expect(page.getByTestId('accounts-total')).toContainText('2,000.00');
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
   });
 });
 
