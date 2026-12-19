@@ -3,6 +3,7 @@ import type {
 	BankConnection,
 	BankTransactionCategoryImpact,
 	BankTransactionsResponse,
+	DataCoverage,
 	TestBankDataRequest,
 	TestBankDataResponse,
 } from '@wisp/contracts';
@@ -88,7 +89,7 @@ describe('Test-mode bank data', () => {
 		});
 	});
 
-	it('stores the category state, dates, currencies, note, tags and account details a test sets, and a pending row with no booking date', async () => {
+	it('stores the category state, dates, currencies, exchange rate, note, tags and account details a test sets, and a pending row with no booking date', async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const body: TestBankDataRequest = {
 			bankName: 'Example Bank',
@@ -119,6 +120,9 @@ describe('Test-mode bank data', () => {
 							currency: 'USD',
 							instructedAmount: '9.00',
 							instructedCurrency: 'EUR',
+							exchangeRate: '0.900000000000000000',
+							exchangeRateUnitCurrency: 'USD',
+							exchangeRateType: 'SPOT',
 							category: null,
 							categoryStatus: 'PENDING',
 							categoryWaitingUntil: '2027-01-15',
@@ -167,6 +171,9 @@ describe('Test-mode bank data', () => {
 		expect(byId.get(waiting)).toMatchObject({
 			currency: 'USD',
 			amountInBaseCurrency: '-9.00',
+			exchangeRate: '0.900000000000000000',
+			exchangeRateUnitCurrency: 'USD',
+			exchangeRateType: 'SPOT',
 			category: null,
 			categoryStatus: 'PENDING',
 			categoryWaitingUntil: '2027-01-15',
@@ -272,5 +279,27 @@ describe('Test-mode bank data', () => {
 			.attach('files', Buffer.from(statement), 'statement.xml')
 			.expect(201);
 		expect(imported.body).toMatchObject({rowsAdded: 0, rowsNotInBank: 1, rowsDoubtful: 1});
+	});
+
+	it('sets the last day bank sync fetched, so the days from the first row through it count as covered', async () => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		await caller.agent
+			.post('/test-data/bank-connections')
+			.send({
+				accounts: [
+					{
+						transactionsFetchedThrough: '2026-10-31',
+						transactions: [{amount: '-12.00', bookingDate: '2026-10-20'}],
+					},
+				],
+			} satisfies TestBankDataRequest)
+			.expect(201);
+
+		const coverage = (await caller.agent.get('/bank-connections/coverage?asOf=2026-11-01').expect(200))
+			.body as DataCoverage;
+		expect(coverage.lastCoveredDay).toBe('2026-10-31');
+		expect(coverage.accounts).toEqual([
+			expect.objectContaining({source: 'sync', ranges: [{from: '2026-10-20', to: '2026-10-31'}]}),
+		]);
 	});
 });

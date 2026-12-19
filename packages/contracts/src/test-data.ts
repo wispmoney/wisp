@@ -19,6 +19,11 @@ export type TestBankTransactionInput = {
 	/** The amount the payer instructed, in `instructedCurrency`, as banks report for a payment in another currency. */
 	instructedAmount?: string;
 	instructedCurrency?: string;
+	/** The bank's exchange rate for a payment in another currency, as units of `exchangeRateUnitCurrency`. */
+	exchangeRate?: string;
+	exchangeRateUnitCurrency?: string;
+	/** The kind of rate the bank reports, such as `SPOT`. */
+	exchangeRateType?: string;
 	description?: string;
 	counterpartyName?: string;
 	counterpartyIban?: string;
@@ -48,6 +53,8 @@ export type TestBankAccountInput = {
 	/** `YYYY-MM-DD`: the days bank sync has fetched for the account, which make the days between final for file import. */
 	syncCoveredFrom?: string;
 	syncCoveredThrough?: string;
+	/** `YYYY-MM-DD`: the last day bank sync has fetched transactions for; the days from the first row through it are covered. */
+	transactionsFetchedThrough?: string;
 	/** The owner's own name for the account. */
 	alias?: string;
 	iban?: string;

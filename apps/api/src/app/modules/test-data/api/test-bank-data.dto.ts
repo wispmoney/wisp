@@ -33,6 +33,7 @@ import {
 const AMOUNT = /^-?\d{1,12}(\.\d{1,8})?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY = /^[A-Z]{3}$/;
+const RATE = /^\d{1,12}(\.\d{1,18})?$/;
 
 class TestTagDto {
 	@IsString()
@@ -72,6 +73,19 @@ class TestBankTransactionDto implements TestBankTransactionInput {
 	@IsOptional()
 	@Matches(CURRENCY)
 	instructedCurrency?: string;
+
+	@IsOptional()
+	@Matches(RATE)
+	exchangeRate?: string;
+
+	@IsOptional()
+	@Matches(CURRENCY)
+	exchangeRateUnitCurrency?: string;
+
+	@IsOptional()
+	@IsString()
+	@MaxLength(16)
+	exchangeRateType?: string;
 
 	@IsOptional()
 	@IsString()
@@ -153,6 +167,10 @@ class TestBankAccountDto implements TestBankAccountInput {
 	@IsOptional()
 	@Matches(DATE)
 	syncCoveredThrough?: string;
+
+	@IsOptional()
+	@Matches(DATE)
+	transactionsFetchedThrough?: string;
 
 	@IsOptional()
 	@IsString()
