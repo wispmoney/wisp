@@ -306,7 +306,7 @@ async function expectToastStyle(page: Page, action: string, width: number) {
       size: getComputedStyle(element).fontSize,
       radius: getComputedStyle(element).borderRadius,
       buttonSize: getComputedStyle(button).fontSize,
-      // The toast moves in under a transform, which a bounding box would include.
+      // Sonner: moves a toast in under a transform, which a bounding box would include.
       buttonHeight: button.offsetHeight,
     };
   });
@@ -334,7 +334,7 @@ async function expectPropertiesOnOneLine(page: Page) {
           range.selectNodeContents(node);
           for (const rect of range.getClientRects()) tops.push(rect.top);
         }
-        // Text in another font on the same line can sit a pixel or two lower; a new line is a line height down.
+        // Browsers: text in another font on the same line can sit a pixel or two lower; a new line is a line height down.
         const lineTops = tops
           .sort((a, b) => a - b)
           .filter((top, index, all) => index === 0 || top - all[index - 1] > 4);

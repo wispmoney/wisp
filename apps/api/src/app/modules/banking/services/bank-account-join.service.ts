@@ -19,6 +19,7 @@ import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {nameBankIdentity} from '../bank-identity';
 import {safeErrorName} from '../banking.utils';
+import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
 import {normalizeIban} from '../own-transfer/iban';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {BANK_CONNECTION_PROVIDERS, DESTRUCTIVE_CONNECTION_STATUSES} from './banking-sync.constants';
@@ -34,6 +35,7 @@ export class BankAccountJoinService {
 		private readonly dataSource: DataSource,
 		private readonly historyWriter: AccountHistoryWriterService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
+		private readonly joinUndos: BankAccountJoinUndoService,
 	) {}
 
 	async findCandidates(ownerId: Account['id']): Promise<BankAccountJoinCandidate[]> {
@@ -100,11 +102,13 @@ export class BankAccountJoinService {
 							where: {id: pair.syncedAccountId, bankConnection: {accountId: ownerId}},
 							relations: {bankConnection: true},
 						});
-						await this.historyWriter.joinAccounts(write, {
-							imported,
-							synced,
-							connection: synced.bankConnection,
-						});
+						await this.joinUndos.recordJoin(write, {imported, synced}, () =>
+							this.historyWriter.joinAccounts(write, {
+								imported,
+								synced,
+								connection: synced.bankConnection,
+							}),
+						);
 					},
 				);
 				joined += 1;

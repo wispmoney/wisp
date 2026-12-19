@@ -213,6 +213,10 @@ describe('BankingSyncService synchronization lock', () => {
 	let transactionRepository: TransactionRepository & {findOne: jest.Mock};
 	let bankAccountRepository: {find: jest.Mock; update: jest.Mock};
 	let configurationService: {get: jest.Mock};
+	const loseLockAtNextRenewal = async () => {
+		renewalShouldFail = true;
+		await jest.advanceTimersByTimeAsync((15 * 60 * 1000) / 3 + 1);
+	};
 
 	beforeEach(() => {
 		jest.useFakeTimers();
@@ -454,10 +458,7 @@ describe('BankingSyncService synchronization lock', () => {
 	it('returns a committed run when lock renewal fails after the commit', async () => {
 		transactionGate.resolve(NO_TRANSACTIONS);
 		const derivedDataRefresh = {
-			refresh: jest.fn(async () => {
-				renewalShouldFail = true;
-				await jest.advanceTimersByTimeAsync((15 * 60 * 1000) / 3 + 1);
-			}),
+			refresh: jest.fn(loseLockAtNextRenewal),
 		};
 		service = createBankingSyncService({
 			bankConnectionRepository,
@@ -499,8 +500,7 @@ describe('BankingSyncService synchronization lock', () => {
 			bankSyncRunRepository,
 			dataSource: {
 				transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) => {
-					renewalShouldFail = true;
-					await jest.advanceTimersByTimeAsync((15 * 60 * 1000) / 3 + 1);
+					await loseLockAtNextRenewal();
 					await callback({
 						getRepository: jest.fn().mockReturnValue(transactionRepository),
 						query: transactionQuery(),
@@ -525,8 +525,7 @@ describe('BankingSyncService synchronization lock', () => {
 		await jest.advanceTimersByTimeAsync(0);
 
 		const requestSignal = enableBankingClient.getAccountTransactions.mock.calls[0][2] as AbortSignal;
-		renewalShouldFail = true;
-		await jest.advanceTimersByTimeAsync((15 * 60 * 1000) / 3 + 1);
+		await loseLockAtNextRenewal();
 
 		expect(requestSignal.aborted).toBe(true);
 		lockOwner = {token: 'new-owner', expiresAt: Date.now() + 15 * 60 * 1000};

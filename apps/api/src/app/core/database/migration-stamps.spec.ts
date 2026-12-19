@@ -3,12 +3,12 @@ import {join} from 'node:path';
 
 type MigrationFile = {fileName: string; source: string};
 
-// Both ran in production under these names; renaming either would make TypeORM run it again.
+// TypeORM: records a migration by its name and runs a renamed one again.
 const SHARED_STAMPS_THAT_RAN = [
 	['20261014220000-categorize-own-transfers.ts', '20261014220000-refresh-bank-transaction-merchant-keys.ts'],
 ];
 
-// TypeORM orders migrations by the stamp at the end of each class's `name` and records them by that name.
+// TypeORM: orders migrations by the stamp at the end of each class's `name` and records them by that name.
 function migrationStampProblems(files: readonly MigrationFile[]): string[] {
 	const problems: string[] = [];
 	const filesByStamp = new Map<string, string[]>();

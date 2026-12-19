@@ -2,6 +2,7 @@ import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import type {
 	BankAccountJoinCandidate,
+	BankConnection as BankConnectionResponse,
 	BankImportList,
 	BankImportNeverSentRow,
 	BankImportSummary,
@@ -9,10 +10,15 @@ import type {
 	TagWithCount,
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
-import {In, Repository} from 'typeorm';
+import {DataSource, In, Repository} from 'typeorm';
 
+import {Clock} from '@core/time/clock';
+import {AccountDeletionService} from '@modules/account/account-deletion.service';
 import {Account} from '@modules/account/account.entity';
 import {BankAccountKeptApart} from '@modules/banking/bank-account-kept-apart.entity';
+import {BankConnection} from '@modules/banking/bank-connection.entity';
+import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
+import {BankAccountJoinUndoService} from '@modules/banking/join-undo/bank-account-join-undo.service';
 import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
@@ -28,6 +34,19 @@ enableFileImportE2e();
 const ORIGIN = 'http://localhost:5173';
 const CANDIDATES = '/bank-connections/join-candidates';
 const JOIN = '/bank-connections/join';
+const undoPath = (undoId: string) => `/bank-connections/join/undo/${undoId}`;
+const JOINED_ROWS: Record<string, string> = {
+	bank_connections: 't."accountId" = $1',
+	bank_accounts: 't."bankConnectionId" IN (SELECT id FROM bank_connections WHERE "accountId" = $1)',
+	bank_transactions: `t."bankAccountId" IN (SELECT a.id FROM bank_accounts a
+		JOIN bank_connections c ON c.id = a."bankConnectionId" WHERE c."accountId" = $1)`,
+	bank_transaction_tags: 't."tagId" IN (SELECT id FROM tags WHERE "accountId" = $1)',
+	bank_imports: 't."accountId" = $1',
+	bank_import_doubtful_rows: 't."importId" IN (SELECT id FROM bank_imports WHERE "accountId" = $1)',
+	bank_account_kept_apart: 't."accountId" = $1',
+	recurring_series_hides: 't."accountId" = $1',
+	correction_undo_rows: 't."undoId" IN (SELECT id FROM correction_undos WHERE "accountId" = $1)',
+};
 const REVOLUT_HEADER = 'Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance';
 
 describe('Joining imported accounts into synced ones', () => {
@@ -473,5 +492,333 @@ describe('Joining imported accounts into synced ones', () => {
 		expect(await candidatesOf(agent)).toEqual([
 			expect.objectContaining({importedAccountId: importedId, syncedAccountId: synced.id, match: 'bank'}),
 		]);
+	});
+
+	async function stateOf(ownerId: Account['id']): Promise<Record<string, Array<Record<string, unknown>>>> {
+		const state: Record<string, Array<Record<string, unknown>>> = {};
+		for (const [table, owned] of Object.entries(JOINED_ROWS)) {
+			const rows = await app
+				.get(DataSource)
+				.query<Array<{row: Record<string, unknown>}>>(
+					`SELECT to_jsonb(t) AS row FROM "${table}" t WHERE ${owned} ORDER BY to_jsonb(t)::text`,
+					[ownerId],
+				);
+			state[table] = rows.map(({row}) => row);
+		}
+		return state;
+	}
+
+	async function accountOf(agent: TestAgent, bankAccountId: string) {
+		const connections = (await agent.get('/bank-connections').expect(200)).body as BankConnectionResponse[];
+		return connections.flatMap(({bankAccounts}) => bankAccounts).find(({id}) => id === bankAccountId)!;
+	}
+
+	async function syncBank(
+		owner: Account,
+		bank: BankConnection,
+		bankAccountId: string,
+		transactions: EnableBankingTransaction[],
+	) {
+		const writer = app.get(AccountHistoryWriterService);
+		const bankAccount = await fixtures.bankAccounts.findOneByOrFail({id: bankAccountId});
+		await writer.write(owner.id, {syncedConnectionIds: [bank.id]}, (write) =>
+			writer.recordBankFetch(write, {
+				bankAccount,
+				connection: bank,
+				transactions,
+				fetchOptions: {strategy: 'default', dateFrom: '2026-04-20'},
+				succeeded: true,
+				complete: false,
+				fetchedThrough: '2026-05-01',
+			}),
+		);
+	}
+
+	async function joinedOwner() {
+		const {owner, agent} = await createOwner();
+		const statement = (
+			await drop(
+				agent,
+				Buffer.from(
+					camt053([
+						{
+							iban: EXAMPLE_IBAN,
+							sequence: '1',
+							entries: [
+								debit('10.00', '2026-02-10', 'Example Bakery', 'R-A'),
+								debit('20.00', '2026-03-15', 'Example Market', 'R-B'),
+								debit('30.00', '2026-03-20', 'Example Cafe', 'R-C'),
+							],
+						},
+						{
+							iban: OTHER_EXAMPLE_IBAN,
+							sequence: '1',
+							entries: [debit('15.00', '2026-03-12', 'Example Books', 'R-D')],
+						},
+					]),
+				),
+			)
+		).body as BankImportSummary;
+		const importedId = (await fixtures.bankAccounts.findBy({id: In(statement.accounts.map(({id}) => id))})).find(
+			({iban}) => iban === EXAMPLE_IBAN,
+		)!.id;
+		const bakery = await fixtures.transactions.findOneByOrFail({
+			bankAccountId: importedId,
+			bookingDate: '2026-02-10',
+		});
+		const market = await fixtures.transactions.findOneByOrFail({
+			bankAccountId: importedId,
+			bookingDate: '2026-03-15',
+		});
+		await agent.patch(`/bank-transactions/${market.id}/category`).send({category: 'GROCERIES'}).expect(200);
+		await agent.patch(`/bank-transactions/${market.id}/note`).send({note: 'Weekly shop'}).expect(200);
+		const tag = (await agent.post('/tags').send({name: 'Household'}).expect(201)).body as TagWithCount;
+		for (const {id} of [bakery, market])
+			await agent
+				.put(`/bank-transactions/${id}/tags`)
+				.send({tagIds: [tag.id]})
+				.expect(200);
+		await app
+			.get(DataSource)
+			.query(
+				`INSERT INTO "recurring_series_hides" ("accountId", "seriesKey", "transactionIds") VALUES ($1, 'example-series', $2)`,
+				[owner.id, [bakery.id, market.id]],
+			);
+		const files = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
+		await agent
+			.patch(`/bank-connections/${files.id}/accounts/${importedId}`)
+			.send({alias: 'Example joint account'})
+			.expect(200);
+
+		const bank = await fixtures.createConnection(owner, {nextSyncAt: new Date('2030-01-01T00:00:00.000Z')});
+		const synced = await fixtures.createBankAccount(bank, {
+			iban: EXAMPLE_IBAN,
+			syncCoveredFrom: '2026-03-01',
+			syncCoveredThrough: '2026-04-30',
+			transactionsFetchedThrough: '2026-04-30',
+		});
+		const [, rent] = await fixtures.createTransactions(synced, [
+			bookedRow('2026-03-15', '-20.00', {description: 'Example Market', counterpartyName: 'Example Market'}),
+			bookedRow('2026-03-25', '-40.00', {description: 'Example Rent', counterpartyName: 'Example Rent'}),
+		]);
+		const beforeJoin = await stateOf(owner.id);
+		await agent
+			.post(JOIN)
+			.set('Origin', ORIGIN)
+			.send({join: [{importedAccountId: importedId, syncedAccountId: synced.id}], keepApart: []})
+			.expect(204);
+		const {joinUndo} = await accountOf(agent, synced.id);
+		return {owner, agent, importedId, bakery, rent, tag, bank, synced, beforeJoin, joinUndo: joinUndo!};
+	}
+
+	async function keptOf(undoId: string) {
+		const [found] = await app.get(DataSource).query<Array<{rows: number; before: unknown}>>(
+			`SELECT undo."before", (
+				SELECT COUNT(*)::int FROM "bank_account_join_undo_rows" kept WHERE kept."undoId" = undo."id"
+			) AS "rows" FROM "bank_account_join_undos" undo WHERE undo."id" = $1`,
+			[undoId],
+		);
+		return found;
+	}
+
+	it('undoes a join within the hour, after a sync that changed nothing: the imported account, its import and every transaction with the owner’s edits come back as they were, the bank’s account keeps only its own, the pair is not offered again, and undoing again changes nothing', async () => {
+		const {owner, agent, importedId, bank, synced, beforeJoin, joinUndo} = await joinedOwner();
+		expect(joinUndo).toEqual({
+			undoId: expect.any(String),
+			importedAccountId: importedId,
+			undoableUntil: expect.any(String),
+		});
+		expect(Date.parse(joinUndo.undoableUntil) - Date.now()).toBeGreaterThan(59 * 60_000);
+		expect(Date.parse(joinUndo.undoableUntil) - Date.now()).toBeLessThanOrEqual(60 * 60_000);
+		expect(await fixtures.bankAccounts.findOneBy({id: importedId})).toBeNull();
+		await syncBank(owner, bank, synced.id, []);
+
+		await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(204);
+
+		const undone = await stateOf(owner.id);
+		const withoutSync = (rows: Array<Record<string, unknown>>) =>
+			rows.map(({updatedAt, transactionsFetchedThrough, ...row}) =>
+				row.id === synced.id ? row : {...row, updatedAt, transactionsFetchedThrough},
+			);
+		expect({
+			...undone,
+			bank_accounts: withoutSync(undone.bank_accounts),
+			bank_account_kept_apart: [],
+		}).toEqual({...beforeJoin, bank_accounts: withoutSync(beforeJoin.bank_accounts)});
+		expect(undone.bank_account_kept_apart).toEqual([
+			expect.objectContaining({importedBankAccountId: importedId, syncedBankAccountId: synced.id}),
+		]);
+		expect(await candidatesOf(agent)).toEqual([]);
+		expect((await accountOf(agent, synced.id)).joinUndo).toBeNull();
+		expect(await accountOf(agent, importedId)).toMatchObject({alias: 'Example joint account', joinUndo: null});
+
+		await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(204);
+		expect(await stateOf(owner.id)).toEqual(undone);
+	});
+
+	const newPayment: EnableBankingTransaction = {
+		entryReference: 'R-NEW',
+		amount: '12.00',
+		currency: 'EUR',
+		creditDebitIndicator: 'DBIT',
+		status: 'BOOK',
+		bookingDate: '2026-04-28',
+		valueDate: '2026-04-28',
+		description: 'Example Shop',
+	};
+	it.each<[string, (joined: Awaited<ReturnType<typeof joinedOwner>>) => Promise<unknown>]>([
+		['a sync that adds a transaction', ({owner, bank, synced}) => syncBank(owner, bank, synced.id, [newPayment])],
+		[
+			'a note on a transaction the join moved',
+			({agent, bakery}) =>
+				agent.patch(`/bank-transactions/${bakery.id}/note`).send({note: 'Example note'}).expect(200),
+		],
+		[
+			'a category on one of the bank’s transactions',
+			({agent, rent}) =>
+				agent
+					.patch(`/bank-transactions/${rent.id}/category`)
+					.send({category: 'HOUSING_AND_UTILITIES'})
+					.expect(200),
+		],
+		[
+			'taking the tag off a transaction the join moved',
+			({agent, bakery}) => agent.put(`/bank-transactions/${bakery.id}/tags`).send({tagIds: []}).expect(200),
+		],
+		[
+			'leaving one of the bank’s transactions out of totals',
+			({agent, rent}) =>
+				agent
+					.patch('/bank-transactions/bulk-left-out-of-totals')
+					.send({transactionIds: [rent.id], leftOutOfTotals: true})
+					.expect(200),
+		],
+		[
+			'an import of the account’s statement',
+			({agent}) =>
+				drop(
+					agent,
+					Buffer.from(
+						camt053([
+							{
+								iban: EXAMPLE_IBAN,
+								sequence: '2',
+								entries: [debit('25.00', '2026-01-05', 'Example Garage', 'R-E')],
+							},
+						]),
+					),
+				),
+		],
+	])('refuses to undo a join after %s, and changes nothing', async (_change, change) => {
+		const joined = await joinedOwner();
+		await change(joined);
+		const changed = await stateOf(joined.owner.id);
+
+		const refused = await joined.agent.post(undoPath(joined.joinUndo.undoId)).set('Origin', ORIGIN).expect(410);
+
+		expect(refused.body).toEqual({
+			statusCode: 410,
+			code: 'undo_changed',
+			message: "This account or its imports changed since the join, so it can't be undone.",
+		});
+		expect(await stateOf(joined.owner.id)).toEqual(changed);
+	});
+
+	it('undoes joins of accounts from one statement newest first, refusing the older one while the newer stands', async () => {
+		const {owner, agent} = await createOwner();
+		const statements = (
+			await drop(
+				agent,
+				Buffer.from(
+					camt053([
+						{
+							iban: EXAMPLE_IBAN,
+							sequence: '1',
+							entries: [debit('10.00', '2026-02-10', 'Example Bakery', 'R-A')],
+						},
+						{
+							iban: OTHER_EXAMPLE_IBAN,
+							sequence: '1',
+							entries: [debit('20.00', '2026-02-11', 'Example Market', 'R-B')],
+						},
+					]),
+				),
+			)
+		).body as BankImportSummary;
+		const byIban = await fixtures.bankAccounts.findBy({id: In(statements.accounts.map(({id}) => id))});
+		const exampleId = byIban.find(({iban}) => iban === EXAMPLE_IBAN)!.id;
+		const otherId = byIban.find(({iban}) => iban === OTHER_EXAMPLE_IBAN)!.id;
+		const bank = await fixtures.createConnection(owner);
+		const [exampleSynced, otherSynced] = await fixtures.createBankAccounts(bank, [
+			{iban: EXAMPLE_IBAN},
+			{iban: OTHER_EXAMPLE_IBAN},
+		]);
+		const beforeJoin = await stateOf(owner.id);
+		await agent
+			.post(JOIN)
+			.set('Origin', ORIGIN)
+			.send({
+				join: [
+					{importedAccountId: exampleId, syncedAccountId: exampleSynced.id},
+					{importedAccountId: otherId, syncedAccountId: otherSynced.id},
+				],
+				keepApart: [],
+			})
+			.expect(204);
+		const older = (await accountOf(agent, exampleSynced.id)).joinUndo!;
+		const newer = (await accountOf(agent, otherSynced.id)).joinUndo!;
+		const joined = await stateOf(owner.id);
+
+		const refused = await agent.post(undoPath(older.undoId)).set('Origin', ORIGIN).expect(410);
+		expect(refused.body).toMatchObject({code: 'undo_changed'});
+		expect(await stateOf(owner.id)).toEqual(joined);
+		await agent.post(undoPath(newer.undoId)).set('Origin', ORIGIN).expect(204);
+		await agent.post(undoPath(older.undoId)).set('Origin', ORIGIN).expect(204);
+
+		const undone = await stateOf(owner.id);
+		expect({...undone, bank_account_kept_apart: []}).toEqual(beforeJoin);
+		expect(undone.bank_account_kept_apart).toHaveLength(2);
+	});
+
+	it('answers another owner’s join undo with 404, says after the hour that it is too late, forgets the copy, and deletes it with the Wisp account', async () => {
+		const {owner, agent, synced, joinUndo} = await joinedOwner();
+		const other = await createOwner();
+		await other.agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(404);
+		const unchanged = await stateOf(owner.id);
+		expect(await keptOf(joinUndo.undoId)).toMatchObject({rows: expect.any(Number), before: expect.any(Object)});
+		expect((await keptOf(joinUndo.undoId)).rows).toBeGreaterThan(0);
+
+		const minutesLater = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+		const now = jest.spyOn(app.get(Clock), 'now');
+		try {
+			now.mockReturnValue(minutesLater(61));
+			const late = await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(410);
+			expect(late.body).toEqual({
+				statusCode: 410,
+				code: 'undo_expired',
+				message: 'A join can be undone for one hour. That hour has passed.',
+			});
+			expect(await stateOf(owner.id)).toEqual(unchanged);
+			expect((await accountOf(agent, synced.id)).joinUndo).toBeNull();
+
+			await app.get(BankAccountJoinUndoService).deleteOld();
+			expect(await keptOf(joinUndo.undoId)).toEqual({rows: 0, before: null});
+			await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(410);
+			now.mockReturnValue(minutesLater(26 * 60));
+			await app.get(BankAccountJoinUndoService).deleteOld();
+			await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(404);
+		} finally {
+			now.mockRestore();
+		}
+
+		const leaving = await joinedOwner();
+		expect((await keptOf(leaving.joinUndo.undoId)).rows).toBeGreaterThan(0);
+		await app.get(AccountDeletionService).remove(leaving.owner, {farewell: false});
+		expect(await keptOf(leaving.joinUndo.undoId)).toBeUndefined();
+		expect(
+			await app
+				.get(DataSource)
+				.query(`SELECT 1 FROM "bank_account_join_undo_rows" WHERE "undoId" = $1`, [leaving.joinUndo.undoId]),
+		).toEqual([]);
 	});
 });

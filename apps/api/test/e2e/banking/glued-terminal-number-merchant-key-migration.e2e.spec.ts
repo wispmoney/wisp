@@ -38,7 +38,7 @@ describe('RefreshBankTransactionMerchantKeysForGluedTerminalNumbers migration', 
 			}
 		};
 		await run();
-		// xmin changes on every write to a row.
+		// PostgreSQL: xmin changes on every write to a row.
 		const rowVersions = () =>
 			transactions.query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<unknown[]>;
 		const versionsAfterFirstRun = await rowVersions();

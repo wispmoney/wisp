@@ -60,7 +60,7 @@ describe('buildLayout', () => {
 	const lines = (...rows: string[]) => [...rows, ''].join('\n');
 
 	it('leaves out an account column that holds no IBAN, so the file names no account and goes by bank and currency', () => {
-		// Lloyds writes the sort code and the account number in two columns.
+		// Lloyds: writes the sort code and the account number in two columns.
 		const file = fixture('lloyds-sort-code-synthetic.csv');
 		const answer: Partial<LayoutAnswer> = {
 			amount: {kind: 'debitCredit', moneyOutColumn: 5, moneyInColumn: 6},
@@ -101,7 +101,7 @@ describe('buildLayout', () => {
 	});
 
 	it('leaves out an account column of no IBAN in a file too short to show one value on every row', () => {
-		// Raiffeisenbank (CZ): an account number with a bank code, in a one-row export.
+		// Raiffeisenbank: its Czech export writes an account number with a bank code.
 		const proposed = propose(fixture('raiffeisen-cz-one-row-synthetic.csv'), {
 			dateFormat: 'DD.MM.YYYY',
 			bookingDate: 1,
@@ -119,7 +119,7 @@ describe('buildLayout', () => {
 	});
 
 	it('skips the rows a bank ends the description of with its words for not booked yet, whatever file the layout came from', () => {
-		// mBank (PL) ends the description of a card payment not settled yet with "transakcja nierozliczona".
+		// mBank: its Polish export ends the description of a card payment not settled yet with "transakcja nierozliczona".
 		const file = fixture('mbank-pl-synthetic.csv').toString('utf8').replace(/ PLN;/g, ' EUR;');
 		const settled = file
 			.split('\n')
@@ -144,7 +144,7 @@ describe('buildLayout', () => {
 	});
 
 	it('leaves out a balance column that holds one value on every row: the current balance, not one per row', () => {
-		// Boursorama repeats the account's balance at the time of the export on every row.
+		// Boursorama: repeats the account's balance at the time of the export on every row.
 		const proposed = propose(fixture('boursorama-current-balance-synthetic.csv'), {
 			dateFormat: 'YYYY-MM-DD',
 			valueDate: 1,
@@ -235,7 +235,7 @@ describe('buildLayout', () => {
 	});
 
 	it("dates a card statement's rows by settlement, and keeps the purchase date as the transaction date", () => {
-		// KBC's card export: datum verrichting is the purchase, Datum verrekening the settlement.
+		// KBC: in its card export, datum verrichting is the purchase and Datum verrekening the settlement.
 		const proposed = propose(fixture('kbc-creditcard-synthetic.csv'), {
 			bookingDate: 4,
 			transactionDate: 3,
@@ -258,7 +258,7 @@ describe('buildLayout', () => {
 	});
 
 	it('skips the rows the answer names as not booked yet', () => {
-		// comdirect dates a card payment not booked yet offen, with -- as its value date.
+		// comdirect: dates a card payment not booked yet offen, with -- as its value date.
 		const proposed = propose(fixture('comdirect-pending-synthetic.csv'), {
 			dateFormat: 'DD.MM.YYYY',
 			valueDate: 1,
@@ -529,7 +529,7 @@ describe('buildLayout', () => {
 	});
 
 	it('reads a transaction written over several lines as one row, its text joined', () => {
-		// Société Générale writes the rest of a payment's text on lines that fill the text column only, the last row's too.
+		// Société Générale: writes the rest of a payment's text on lines that fill the text column only, the last row's too.
 		const file = fixture('continuation-lines-synthetic.csv');
 		const proposed = propose(file, {
 			valueDate: 5,
@@ -1128,7 +1128,7 @@ describe('buildLayout', () => {
 				description: [2],
 			}).rows?.map(({bookingDate}) => bookingDate),
 		).toEqual(['2026-10-02', '2026-10-05', '2026-10-09']);
-		// Barclaycard's headerless export holds nothing besides a date and an amount.
+		// Barclaycard: its headerless export holds nothing besides a date and an amount.
 		const file = fixture('barclaycard-uk-short-year-synthetic.csv');
 		const built = buildLayout(
 			layoutAnswerSchema.parse({...ANSWER, dateFormat: 'DD MMM YY', amount: {kind: 'signed', column: 6}}),

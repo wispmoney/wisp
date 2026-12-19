@@ -450,7 +450,7 @@ describe("an owner's saved layouts", () => {
 				['2026-03-04', '2500.00', null],
 			],
 		};
-		// The 1904 date system counts from 1,462 days later, so the same day has a serial 1,462 lower.
+		// Excel: the 1904 date system counts from 1,462 days later, so the same day has a serial 1,462 lower.
 		const rows1904 = WORKBOOK_ROWS.map((cells) => cells.map((cell) => (cell === 46083 ? 46083 - 1462 : cell)));
 
 		expect(ROWS_OF(HEADERLESS, fixture('headerless-synthetic.csv'))?.[0].rows).toHaveLength(4);
@@ -459,7 +459,7 @@ describe("an owner's saved layouts", () => {
 	});
 
 	it('skip the rows a status column marks as not booked yet, and count them', () => {
-		// Barclaycard's workbook: a payment not booked yet says vorgemerkt and has no second date.
+		// Barclaycard: in its workbook, a payment not booked yet says vorgemerkt and has no second date.
 		const workbook = readFileSync(join(FIXTURES, 'barclaycard-pending-synthetic.xlsx'));
 		const layout: CsvLayout = {
 			id: 'learned-card',
@@ -828,7 +828,7 @@ describe("an owner's saved layouts", () => {
 	});
 
 	it('read an empty value date as none, and refuse an empty booking date', () => {
-		// N26 leaves the value date of a card payment empty.
+		// N26: leaves the value date of a card payment empty.
 		const layout: CsvLayout = {
 			id: 'learned-value-dates',
 			bank: 'Example Bank',

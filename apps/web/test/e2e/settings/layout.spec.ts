@@ -125,7 +125,7 @@ function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
   };
 }
 
-// A link inside a sentence is exempt from target sizes (WCAG 2.5.8, inline).
+// https://www.w3.org/TR/WCAG22/#target-size-minimum: a link inside a sentence is exempt from target sizes.
 const smallTargets = (root: Locator) =>
   root.evaluate((element) =>
     Array.from(element.querySelectorAll<HTMLElement>('a, button:not([role="switch"])'))
@@ -166,7 +166,7 @@ async function capture(page: Page, view: string) {
   await mkdir(process.env.SETTINGS_CAPTURE_DIR, {recursive: true});
   await page.screenshot({
     path: join(process.env.SETTINGS_CAPTURE_DIR, `${view}.png`),
-    // A full-page capture would paint the phone tab bar mid-page.
+    // Playwright: a full-page capture paints a phone's fixed tab bar mid-page.
     fullPage: page.viewportSize()!.width >= 768,
   });
 }

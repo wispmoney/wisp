@@ -56,8 +56,7 @@ export class HomePage {
   }
 
   /**
-   * The previous page stays on screen while Home's code loads, and leaving before it has loaded makes WebKit abort the
-   * import. The router then reloads Home, which cancels the next `page.goto`.
+   * WebKit: aborts a lazy import when the page is left before it has loaded.
    */
   async expectToBeOnPage() {
     const url = '/';
