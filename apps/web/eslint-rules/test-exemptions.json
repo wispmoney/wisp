@@ -75,13 +75,6 @@
     "wisp-playwright/test-id"
   ],
   "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
-  "test/e2e/banking/reporting-currency.spec.ts": [
-    "max-lines",
-    "playwright/no-wait-for-timeout",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/banking/transaction-movement-context.spec.ts": [
     "playwright/consistent-spacing-between-blocks",
     "playwright/no-conditional-expect",
