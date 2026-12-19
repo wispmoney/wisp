@@ -185,6 +185,8 @@ describe('getBankTransactionMerchantKey', () => {
 		['Example Shop, Ltd.', 'EXPENSE:example shop'],
 		['Example Shop AB', 'EXPENSE:example shop'],
 		['Example Shop S.A.', 'EXPENSE:example shop'],
+		['Example Shop S A', 'EXPENSE:example shop'],
+		['Example Shop N. V.', 'EXPENSE:example shop'],
 		['Example Shop B.V.,', 'EXPENSE:example shop'],
 		['Example Shop,', 'EXPENSE:example shop'],
 		['EXAMPLE SHOP SA', 'EXPENSE:example shop'],
@@ -205,6 +207,7 @@ describe('getBankTransactionMerchantKey', () => {
 		['Maria Ab', 'EXPENSE:maria ab'],
 		['Joana Sa', 'EXPENSE:joana sa'],
 		['JOANA SA', 'EXPENSE:joana sa'],
+		['MARIA S A', 'EXPENSE:maria s a'],
 		['Example Shop Europe A', 'EXPENSE:example shop europe a'],
 		['Example Ab Testing', 'EXPENSE:example ab testing'],
 		['Example Bevel', 'EXPENSE:example bevel'],
@@ -214,14 +217,17 @@ describe('getBankTransactionMerchantKey', () => {
 		);
 	});
 
-	it('does not strip legal forms from a plain description', () => {
-		expect(
-			getBankTransactionMerchantKey({
-				description: 'Invoice 2026 AB',
-				counterpartyName: null,
-				creditDebitIndicator: 'DBIT',
-			}),
-		).toBe('EXPENSE:invoice 2026 ab');
+	it.each([
+		['Example Shop B.V.', 'EXPENSE:example shop'],
+		['Transfer to Example Shop B.V.', 'EXPENSE:example shop'],
+		['EXAMPLE SHOP S A', 'EXPENSE:example shop'],
+		['Example Shop LTD.', 'EXPENSE:example shop'],
+		['MARIA S A', 'EXPENSE:maria s a'],
+		['Account fee December,', 'EXPENSE:account fee december,'],
+	])('keys the description %s, given without a counterparty name, as %s', (description, expected) => {
+		expect(getBankTransactionMerchantKey({description, counterpartyName: null, creditDebitIndicator: 'DBIT'})).toBe(
+			expected,
+		);
 	});
 
 	it('keys a structured SEPA name without its legal form', () => {
