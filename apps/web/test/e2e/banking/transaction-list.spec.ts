@@ -1250,7 +1250,6 @@ test('rows past the AI allowance say Waiting under a note with their count and d
 });
 
 test.describe('on a scaled display', () => {
-  // Browsers: at a fractional display scale, a pop-up that is placed again lands a fraction of a pixel off.
   test.use({deviceScaleFactor: 1.25});
 
   for (const width of [1440, 1000]) {
