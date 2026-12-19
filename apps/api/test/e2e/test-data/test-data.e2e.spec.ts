@@ -1,4 +1,5 @@
 import {INestApplication} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
 import type {
 	BankConnection,
 	BankTransactionCategoryImpact,
@@ -7,9 +8,10 @@ import type {
 	TestBankDataRequest,
 	TestBankDataResponse,
 } from '@wisp/contracts';
+import sharp from 'sharp';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
-import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
+import {enableFileImportE2e, enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
@@ -17,12 +19,14 @@ const HOLDER = 'Jane Example';
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 
 enableFileImportE2e();
+enableMerchantLogosE2e();
 
 describe('Test-mode bank data', () => {
 	let app: INestApplication;
 
 	beforeAll(() => {
 		app = getApp();
+		app.get(ConfigService).set('MERCHANT_LOGOS_CACHED_ONLY', true);
 	});
 
 	it('creates a connection, its accounts and their transactions for the caller only, with bank-sync labels', async () => {
@@ -301,5 +305,56 @@ describe('Test-mode bank data', () => {
 		expect(coverage.accounts).toEqual([
 			expect.objectContaining({source: 'sync', ranges: [{from: '2026-10-20', to: '2026-10-31'}]}),
 		]);
+	});
+	it("names a row's merchant and stores its brand's logo, which the caller's rows of that brand show until a later image replaces it", async () => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const logo = async (background: string) =>
+			(
+				await sharp({create: {width: 128, height: 128, channels: 4, background}})
+					.png()
+					.toBuffer()
+			).toString('base64');
+		const send = async (image: string) =>
+			(
+				await caller.agent
+					.post('/test-data/bank-connections')
+					.send({
+						accounts: [
+							{
+								transactions: [
+									{
+										amount: '-24.50',
+										bookingDate: '2026-09-11',
+										description: 'Example Market',
+										merchant: {brand: 'Example Market', logo: image},
+									},
+									{amount: '-3.00', bookingDate: '2026-09-12', description: 'Example Bakery'},
+								],
+							},
+						],
+					} satisfies TestBankDataRequest)
+					.expect(201)
+			).body as TestBankDataResponse;
+		const logoUrls = async () =>
+			(
+				(await caller.agent.get('/bank-transactions').expect(200)).body as BankTransactionsResponse
+			).transactions.map(
+				({displayDescription, merchantLogoUrl}) => [displayDescription, merchantLogoUrl] as const,
+			);
+
+		const first = await logo('#cc3322');
+		await send(first);
+		const shown = new Map(await logoUrls());
+		expect(shown.get('Example Bakery')).toBeNull();
+		const market = shown.get('Example Market')!;
+		expect(market).toMatch(/^\/merchant-logos\//);
+		const served = await caller.agent.get(market).buffer(true).expect(200);
+		expect((served.body as Buffer).toString('base64')).toBe(first);
+
+		await send(await logo('#2233cc'));
+		const urls = (await logoUrls()).filter(([name]) => name === 'Example Market').map(([, url]) => url);
+		expect(urls).toHaveLength(2);
+		expect(new Set(urls).size).toBe(1);
+		expect(urls[0]).not.toBe(market);
 	});
 });

@@ -39,6 +39,15 @@ export type TestBankTransactionInput = {
 	leftOutOfTotals?: boolean;
 	/** Tags on the row, created for the caller by name; rows that name the same tag share it. */
 	tags?: Array<{name: string; color: TagColor}>;
+	/** The payee as merchant identification would name it. */
+	merchant?: TestMerchantInput;
+};
+
+/** A payee identified as a business. Rows naming the same brand share its logo. */
+export type TestMerchantInput = {
+	brand: string;
+	/** Base64 image bytes of the brand's logo, replacing any image an earlier call stored for the brand. */
+	logo?: string;
 };
 
 /**

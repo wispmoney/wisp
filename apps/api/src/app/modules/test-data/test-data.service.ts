@@ -5,14 +5,19 @@ import type {
 	TestBankDataRequest,
 	TestBankDataResponse,
 	TestBankTransactionInput,
+	TestMerchantInput,
 } from '@wisp/contracts';
+import {createHash} from 'node:crypto';
 import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {createBankTransactionCategorizationInputHash} from '@modules/banking/categorization/bank-transaction-categorization-input';
+import {getMerchantKeyName} from '@modules/banking/categorization/bank-transaction-merchant-key';
 import {convertOwnerAmounts} from '@modules/banking/converted-amounts';
+import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
+import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {lockReportingCurrencyForAmountWrites} from '@modules/banking/reporting-currency';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
 import {BankTransactionTag} from '@modules/banking/tags/bank-transaction-tag.entity';
@@ -45,15 +50,17 @@ export class TestDataService {
 			const bankAccount = await fixtures.createBankAccount(connection, accountValues(input));
 			const transactions = await fixtures.createTransactions(
 				bankAccount,
-				(input.transactions ?? []).map(({amount, bookingDate, pending, tags: _tags, ...stored}) => ({
-					amount,
-					bookingDate,
-					valueDate: bookingDate,
-					creditDebitIndicator: amount.startsWith('-') ? ('DBIT' as const) : ('CRDT' as const),
-					transactionStatus: pending ? 'PDNG' : 'BOOK',
-					transactionType: BANK_TRANSACTION_TYPES.OTHER,
-					...stored,
-				})),
+				(input.transactions ?? []).map(
+					({amount, bookingDate, pending, tags: _tags, merchant: _merchant, ...stored}) => ({
+						amount,
+						bookingDate,
+						valueDate: bookingDate,
+						creditDebitIndicator: amount.startsWith('-') ? ('DBIT' as const) : ('CRDT' as const),
+						transactionStatus: pending ? 'PDNG' : 'BOOK',
+						transactionType: BANK_TRANSACTION_TYPES.OTHER,
+						...stored,
+					}),
+				),
 			);
 			await this.dataSource
 				.createQueryBuilder()
@@ -79,6 +86,13 @@ export class TestDataService {
 				ownerId,
 				transactions.map(({id}, index) => ({id, tags: input.transactions![index].tags ?? []})),
 			);
+			await this.identifyMerchants(
+				ownerId,
+				transactions.map(({merchantKey}, index) => ({
+					merchantKey,
+					merchant: input.transactions![index].merchant,
+				})),
+			);
 			bankAccounts.push({id: bankAccount.id, transactionIds: transactions.map(({id}) => id)});
 		}
 
@@ -100,6 +114,49 @@ export class TestDataService {
 					(await tags.save({accountId: ownerId, name, color}));
 				await this.dataSource.getRepository(BankTransactionTag).insert({transactionId: id, tagId: tag.id});
 			}
+		}
+	}
+
+	private async identifyMerchants(
+		ownerId: Account['id'],
+		rows: Array<{merchantKey: string | null; merchant?: TestMerchantInput}>,
+	): Promise<void> {
+		const logos = this.dataSource.getRepository(MerchantLogo);
+		const merchants = this.dataSource.getRepository(Merchant);
+		for (const {merchantKey, merchant} of rows) {
+			const key = getMerchantKeyName(merchantKey);
+			if (!merchant || !key) continue;
+			const domain = `${merchant.brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.example.test`;
+			if (merchant.logo) {
+				const image = Buffer.from(merchant.logo, 'base64');
+				await logos.upsert(
+					{
+						domain,
+						status: 'READY',
+						image,
+						version: createHash('sha256').update(image).digest('hex'),
+						siteNames: [merchant.brand],
+						homepageLoaded: true,
+						sourceSize: 128,
+						retryAfter: new Date(0),
+					},
+					['domain'],
+				);
+			}
+			const logo = await logos.findOneBy({domain});
+			await merchants.upsert(
+				{
+					accountId: ownerId,
+					key,
+					status: 'IDENTIFIED',
+					kind: 'BUSINESS',
+					brand: merchant.brand,
+					domain,
+					domainConfident: true,
+					logoId: logo?.id ?? null,
+				},
+				['accountId', 'key'],
+			);
 		}
 	}
 

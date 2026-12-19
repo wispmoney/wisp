@@ -13,12 +13,14 @@ import {
 	type TestBankAccountInput,
 	type TestBankDataRequest,
 	type TestBankTransactionInput,
+	type TestMerchantInput,
 } from '@wisp/contracts';
 import {Type} from 'class-transformer';
 import {
 	ArrayMaxSize,
 	ArrayMinSize,
 	IsArray,
+	IsBase64,
 	IsBoolean,
 	IsEnum,
 	IsIn,
@@ -42,6 +44,17 @@ class TestTagDto {
 
 	@IsIn(TAG_COLORS)
 	color: TagColor;
+}
+
+class TestMerchantDto implements TestMerchantInput {
+	@IsString()
+	@MaxLength(120)
+	brand: string;
+
+	@IsOptional()
+	@IsBase64()
+	@MaxLength(1_000_000)
+	logo?: string;
 }
 
 class TestBankTransactionDto implements TestBankTransactionInput {
@@ -144,6 +157,11 @@ class TestBankTransactionDto implements TestBankTransactionInput {
 	@ValidateNested({each: true})
 	@Type(() => TestTagDto)
 	tags?: TestTagDto[];
+
+	@IsOptional()
+	@ValidateNested()
+	@Type(() => TestMerchantDto)
+	merchant?: TestMerchantDto;
 }
 
 class TestBankAccountDto implements TestBankAccountInput {
