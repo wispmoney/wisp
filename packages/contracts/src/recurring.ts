@@ -18,7 +18,10 @@ export type RecurringSeriesDirection = (typeof RECURRING_SERIES_DIRECTIONS)[numb
 
 /** `GET /recurring-series` and `GET /recurring-series/summary` query. */
 export type RecurringSeriesQuery = {
-	/** The client's local date (`YYYY-MM-DD`); late and ended are judged against it. */
+	/**
+	 * The client's local date (`YYYY-MM-DD`). Late and ended are judged against it, or against the last day the bank data
+	 * covers when that is earlier but no more than `MAX_DAYS_BEHIND` days before it.
+	 */
 	asOf: string;
 };
 
@@ -126,7 +129,8 @@ export type RecurringPaidPayment = {date: string; amount: string | null};
 
 /**
  * A payment still expected this month: its expected date and the usual amount in the base currency (null when not
- * known yet). `late` once the date has passed; a late payment from last month stays due this month.
+ * known yet). `late` once the bank data covers a day after the date, so a payment the data hasn't reached yet waits; a
+ * late payment from last month stays due this month.
  */
 export type RecurringDuePayment = {date: string; amount: string | null; late: boolean};
 
