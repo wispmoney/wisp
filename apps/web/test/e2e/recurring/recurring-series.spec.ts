@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {
   type BankTransaction,
   type RecurringSeries,
@@ -26,8 +26,14 @@ import {
   themeColour,
   valueTicks,
 } from '../../utils/panel-chart';
-import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
+import {closeDetails, detail, section, showView} from '../../utils/recurring';
 import {countAfterToasts} from '../../utils/toasts';
+
+const row = (scope: Page | Locator, series: string | {name: string}) =>
+  typeof series === 'string'
+    ? scope.getByTestId(`recurring-series-${series}`)
+    : scope.getByTestId(/^recurring-series-/).filter({hasText: series.name});
+const figureOf = (page: Page) => page.getByTestId('recurring-figure');
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 

@@ -65,11 +65,6 @@ function usualMonth(month: string, index: number): TestBankTransactionInput[] {
   ];
 }
 
-/**
- * Two years of an owner's everyday payments at one bank, synced on 5 November 2026 unless `through` names an earlier
- * last synced day: rent, groceries, shopping, transport, entertainment and health each month, a salary, a bonus in June
- * 2025 and a flight in March 2026, then only the rent in November. Three October payments wait for a category.
- */
 export function homeBankData({
   november = [paid('2026-11-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES')],
   through = '2026-11-05',
@@ -101,7 +96,6 @@ const RECENT_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2
 const MOBILE_LOGO =
   'iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAAyElEQVR42u3RQQ0AAAjEsDODMuRjAhnwaDIFa6pHh8UCAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAAwAUAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIwIcWcBbFZSync0QAAAAASUVORK5CYII=';
 
-/** Home's history plus a bill that went up, a new weekly bill and a one-off purchase in November. */
 export const standingOutHome = () => {
   const data = homeBankData({
     november: [
@@ -126,7 +120,6 @@ export const standingOutHome = () => {
   return data;
 };
 
-/** 1,240 rows past the AI allowance, waiting to be categorized from 3 Dec, in banks of a size one request takes. */
 export const waitingToCategorize = (): TestBankDataRequest[] =>
   Array.from({length: 4}, (_, part) => ({
     syncedAt: '2026-11-05T11:00:00.000Z',
