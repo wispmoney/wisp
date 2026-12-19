@@ -143,7 +143,7 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   const colorOf = (locator: Locator) =>
     locator.evaluate((element) => getComputedStyle(element).color);
   const income = await colorOf(list.totals.getByText('+€25.00', {exact: true}));
-  const sundayIn = list.day('Sunday 8 November').getByText('+€25.00', {exact: true});
+  const sundayIn = list.dayTotals.nth(2).getByText('+€25.00', {exact: true});
   expect(await colorOf(sundayIn)).toBe(income);
   expect(await colorOf(list.dayTotals.first())).not.toBe(income);
 
