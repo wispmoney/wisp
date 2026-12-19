@@ -1,3 +1,4 @@
+import {BANK_TRANSACTION_MAX_TAGS, TAG_COLORS} from '@wisp/contracts';
 import type {
   TestBankAccountInput,
   TestBankDataRequest,
@@ -33,6 +34,11 @@ const studioPayment = (bookingDate: string): TestBankTransactionInput => ({
   ...done('HOME_IMPROVEMENT'),
 });
 
+const WORST_TAGS = Array.from({length: BANK_TRANSACTION_MAX_TAGS}, (_, index) => ({
+  name: `Verbouwing-en-onderhoud-woonkamer-26-${String(index).padStart(2, '0')}`,
+  color: TAG_COLORS[index % TAG_COLORS.length],
+}));
+
 export const worstRows = {
   studio: {
     ...studioPayment('2026-11-10'),
@@ -42,6 +48,7 @@ export const worstRows = {
     categoryStatus: 'PENDING',
     categoryWaitingUntil: '2027-10-28',
     note: WORST_NOTE,
+    tags: WORST_TAGS,
   },
   payroll: {
     amount: '98765432.10',
@@ -70,6 +77,7 @@ export const worstRows = {
     category: 'HOUSING_AND_UTILITIES',
     categoryStatus: 'SKIPPED',
     categorySource: null,
+    tags: WORST_TAGS.slice(0, 3),
   },
 } satisfies Record<string, TestBankTransactionInput>;
 
@@ -115,3 +123,12 @@ export function worstCaseBank({
   ];
   return {bankName: WORST_BANK, accounts};
 }
+
+export const worstCaseWithHistory = () =>
+  worstCaseBank({
+    current: [worstRows.studio, worstRows.unconverted, ...studioHistory, ...unconvertedHistory],
+    savings: [worstRows.payroll, ...payrollHistory],
+  });
+
+export const WORST_DAYS = `/transactions?date=${encodeURIComponent(JSON.stringify({from: '2026-11-09'}))}`;
+export const BANK_NAME_LINE = `· ${WORST_BANK}`;

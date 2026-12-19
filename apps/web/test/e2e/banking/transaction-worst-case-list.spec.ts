@@ -1,13 +1,8 @@
 import type {Locator, Page} from '@playwright/test';
-import {
-  BANK_TRANSACTION_MAX_TAGS,
-  type BankTransactionReviewCounts,
-  type BankTransactionsResponse,
-  TAG_COLORS,
-  type Tag,
-  type TestBankDataRequest,
-  type TestBankDataResponse,
-  type UpdateBankAccountRequest,
+import type {
+  BankTransactionsResponse,
+  TestBankDataRequest,
+  TestBankDataResponse,
 } from '@wisp/contracts';
 
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
@@ -44,69 +39,20 @@ import {
   visibleText,
 } from '../../utils/layout';
 import {holdRequests} from '../../utils/requests';
+import {overWaitingLimit, seedWorstCase} from '../../utils/worst-case';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
-
-const headers = APP_ORIGIN_HEADERS;
-
-async function seedWorstCase(
-  page: Page,
-  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
-  request: TestBankDataRequest = worstCaseBank(),
-) {
-  const {connectionId, bankAccounts} = await bankData(request);
-  const [current, , closed] = bankAccounts;
-  if (closed) {
-    const hide = await page.request.patch(
-      `${API_URL}/bank-connections/${connectionId}/accounts/${closed.id}`,
-      {headers, data: {isHidden: true} satisfies UpdateBankAccountRequest},
-    );
-    expect(hide.status()).toBe(200);
-  }
-  const tagIds: string[] = [];
-  for (let index = 0; index < BANK_TRANSACTION_MAX_TAGS; index++) {
-    const created = await page.request.post(`${API_URL}/tags`, {
-      headers,
-      data: {
-        name: `Verbouwing-en-onderhoud-woonkamer-26-${String(index).padStart(2, '0')}`,
-        color: TAG_COLORS[index % TAG_COLORS.length],
-      },
-    });
-    tagIds.push(((await created.json()) as Tag).id);
-  }
-  for (const [id, count] of [
-    [current.transactionIds[0], BANK_TRANSACTION_MAX_TAGS],
-    [closed?.transactionIds[0], 3],
-  ] as const) {
-    if (!id) continue;
-    const tagged = await page.request.put(`${API_URL}/bank-transactions/${id}/tags`, {
-      headers,
-      data: {tagIds: tagIds.slice(0, count)},
-    });
-    expect(tagged.status()).toBe(200);
-  }
-}
 
 async function signInAsNewUser(page: Page) {
   const account = await createVerifiedAccount(page.request);
   const login = await page.request.post(`${API_URL}/auth/login`, {
-    headers,
+    headers: APP_ORIGIN_HEADERS,
     data: {email: account.email, password: account.password},
   });
   expect(login.status()).toBe(200);
-  await page.request.patch(`${API_URL}/accounts/me`, {headers, data: {name: 'Example Person'}});
-}
-
-async function overWaitingLimit(page: Page) {
-  await page.route('**/bank-transactions/review-counts', async (route) => {
-    const counts = (await (await route.fetch()).json()) as BankTransactionReviewCounts;
-    await route.fulfill({
-      json: {
-        ...counts,
-        waiting: 52840,
-        waitingUntil: '2027-10-28',
-      } satisfies BankTransactionReviewCounts,
-    });
+  await page.request.patch(`${API_URL}/accounts/me`, {
+    headers: APP_ORIGIN_HEADERS,
+    data: {name: 'Example Person'},
   });
 }
 

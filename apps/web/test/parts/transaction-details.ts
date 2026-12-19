@@ -9,7 +9,9 @@ export function transactionDetails(page: Page) {
         .filter({has: page.getByText('Payment summary and editable transaction details')}),
     );
   const category = root.getByRole('combobox', {name: 'Transaction category'});
-  const categoryControl = root.getByRole('definition').filter({has: category});
+  const categoryControl = root
+    .getByRole('definition')
+    .filter({has: page.getByRole('combobox', {name: 'Transaction category'})});
   const history = root.getByRole('region', {name: 'History', exact: true});
   return {
     root,
@@ -35,6 +37,9 @@ export function transactionDetails(page: Page) {
     otherSide: root.getByRole('link', {name: /^Open the other side: /}),
     history,
     months: history.getByRole('table'),
+    readout: history
+      .getByRole('heading', {name: 'History', exact: true})
+      .locator('xpath=following-sibling::div[1]/p'),
     paymentsAround: history.getByRole('list', {name: 'Payments around this one'}),
   };
 }

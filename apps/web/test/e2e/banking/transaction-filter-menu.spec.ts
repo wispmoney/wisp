@@ -4,10 +4,12 @@ import type {MerchantGroupsResponse, TestBankTransactionInput} from '@wisp/contr
 import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
 import {API_URL, expect, filterPanel, test} from '../../fixtures';
 import {
+  SEARCH_LINE,
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
   isRound,
+  searchLine,
   wheelIntoView,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
@@ -17,32 +19,6 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 
 const chipsOf = (page: Page) =>
   page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
-
-const searchLine = (input: Locator) =>
-  input.evaluate((element) => {
-    const field = getComputedStyle(element);
-    const row = getComputedStyle(element.parentElement!);
-    return {
-      height: field.height,
-      fill: field.backgroundColor,
-      border: field.borderTopWidth,
-      outline: field.outlineStyle,
-      hairline: row.borderBottomWidth,
-      inset: row.paddingLeft,
-      spansPanel:
-        element.parentElement!.getBoundingClientRect().width ===
-        element.parentElement!.parentElement!.clientWidth,
-    };
-  });
-const SEARCH_LINE = {
-  height: '44px',
-  fill: 'rgba(0, 0, 0, 0)',
-  border: '0px',
-  outline: 'none',
-  hairline: '1px',
-  inset: '12px',
-  spansPanel: true,
-};
 
 const scrollers = (pane: Locator) =>
   pane.evaluate((root) => ({

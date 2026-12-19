@@ -248,7 +248,9 @@ export const brokenAmounts = (scope: Page | Locator) =>
           );
           if (lines.size > 1) return true;
           const text = range.getBoundingClientRect();
-          for (let box: HTMLElement | null = element; box; box = box.parentElement) {
+          const outside = wholePage ? null : root.parentElement;
+          for (let box: HTMLElement | null = element; box !== outside; box = box.parentElement) {
+            if (!box) return false;
             const {overflowX: overflow, display} = getComputedStyle(box);
             if (display === 'contents') continue;
             if (overflow === 'auto' || overflow === 'scroll') return false;
@@ -386,3 +388,29 @@ export function fieldTextStart(field: Locator) {
     );
   });
 }
+
+export const searchLine = (input: Locator) =>
+  input.evaluate((element) => {
+    const field = getComputedStyle(element);
+    const row = getComputedStyle(element.parentElement!);
+    return {
+      height: field.height,
+      fill: field.backgroundColor,
+      border: field.borderTopWidth,
+      outline: field.outlineStyle,
+      hairline: row.borderBottomWidth,
+      inset: row.paddingLeft,
+      spansPanel:
+        element.parentElement!.getBoundingClientRect().width ===
+        element.parentElement!.parentElement!.clientWidth,
+    };
+  });
+export const SEARCH_LINE = {
+  height: '44px',
+  fill: 'rgba(0, 0, 0, 0)',
+  border: '0px',
+  outline: 'none',
+  hairline: '1px',
+  inset: '12px',
+  spansPanel: true,
+};
