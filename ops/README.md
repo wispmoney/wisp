@@ -66,7 +66,7 @@ Restic reads `RESTIC_REPOSITORY` (such as `sftp:u000000.your-storagebox.de:wisp`
 
 ### Restore drill
 
-`wisp-restore-drill.timer` runs `restore-drill.sh`, which restores the newest snapshot and compares it with live (checks in the script, tolerances in the unit). A table a migration added since the snapshot fails it until the next backup; rerun with `sudo systemctl start wisp-restore-drill.service`.
+`wisp-restore-drill.timer` runs `restore-drill.sh`, which restores the newest snapshot and compares it with live (checks in the script, tolerances in the unit). A table a migration added since the snapshot fails it until the next backup; rerun with `sudo systemctl start wisp-restore-drill.service`. It runs on the 2nd at 09:15, clear of the 6-hourly backups, since a backup's prune holds restic's exclusive repository lock and a restore cannot start while it does.
 
 ### Failure emails
 

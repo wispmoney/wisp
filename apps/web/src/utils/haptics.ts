@@ -10,6 +10,6 @@ export function selectionHaptic(pointerType: string): void {
   try {
     navigator.vibrate(8);
   } catch {
-    // Unsupported or restricted feedback must not interrupt the selection.
+    return;
   }
 }

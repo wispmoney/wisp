@@ -8,7 +8,7 @@ import {TEXT_LINK} from '@/features/support/constants';
 import {HttpError} from '@/utils/api';
 import {pageHead} from '@/utils/page-title';
 
-/** The code after `#` stays in the browser, out of server logs. */
+// https://www.rfc-editor.org/rfc/rfc3986#section-3.5: a browser never sends the fragment after `#` to the server.
 export const Route = createFileRoute('/reminder-off')({
   component: ReminderOff,
   head: pageHead('Import reminder'),
@@ -21,7 +21,7 @@ function ReminderOff() {
   const started = useRef(false);
 
   useEffect(() => {
-    // A second (StrictMode) run would send the code twice.
+    // React: StrictMode runs effects twice in development.
     if (started.current || !token) return;
     started.current = true;
     mutate(token);

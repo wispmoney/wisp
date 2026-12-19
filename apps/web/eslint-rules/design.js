@@ -1,4 +1,4 @@
-// design/exceptions is its own rule because a disable comment hides what the rule it names reports on its lines.
+// ESLint: a disable comment hides every report of the rule it names on its lines.
 import {readFileSync} from 'node:fs';
 
 const HEX = /(?<=^|[\s[(,:_])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?=$|[\s\]),;/_])/gi;
@@ -56,12 +56,12 @@ const CHECKED_UTILITIES = new Set([...TYPE, ...SPACING, ...GAPS, ...SIZE, ...COL
 
 const SIZE_UTILITIES = new Set(SIZE);
 const SYSTEM_PARTS = /var\(--[\w-]+\)|--spacing\([\d.]+\)|env\([\w-]+\)|(?<![\d.])1px(?![a-z])/g;
-// Tailwind separates values inside a class with `_` (`rounded-[8px_8px_0_0]`).
+// Tailwind: an arbitrary value separates its parts with `_` (`rounded-[8px_8px_0_0]`).
 const ABSOLUTE = /\d(?:px|rem|pt|pc|cm|mm|in|q)(?![a-z])/i;
 const TEXT_RELATIVE = /\d(?:em|ch|ex|lh|rlh)(?![a-z])/i;
 const BARE_NUMBER = /^-?(?:\d*\.)?\d+$/;
 
-// DESIGN.md, "Enforcement": which lengths are one-offs.
+// apps/web/DESIGN.md, "Enforcement": em and ch pass on size utilities, where they size a column to its text.
 function isOneOff(utility, value) {
   const own = value.replace(SYSTEM_PARTS, '');
   if (ABSOLUTE.test(own)) return true;
@@ -111,7 +111,7 @@ function rawColours(text) {
 }
 
 function keyOf(node) {
-  // A template literal's text sits below the literal, and a JSX value below its braces (`href={`#${id}`}`).
+  // ESTree: a `TemplateElement` sits below its `TemplateLiteral`, and a JSX attribute value below its `JSXExpressionContainer`.
   let value = node.type === 'TemplateElement' ? node.parent : node;
   if (value.parent?.type === 'JSXExpressionContainer') value = value.parent;
   const parent = value.parent;
@@ -170,7 +170,7 @@ const TEXT_NOT_COLOUR = new Set([
 ]);
 
 function isTextColour(utility) {
-  // `text-sm/6` sets a line height with the size; `text-primary/90` an opacity with the colour.
+  // Tailwind: `text-sm/6` sets a line height with the size, and `text-primary/90` an opacity with the colour.
   const match = utility.match(/^text-([^/]+)/);
   return !!match && !match[1].startsWith('[') && !TEXT_NOT_COLOUR.has(match[1]);
 }

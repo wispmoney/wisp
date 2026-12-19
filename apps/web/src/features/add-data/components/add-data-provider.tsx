@@ -33,12 +33,12 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const sheetRef = useRef<SheetHandle | null>(null);
   const pending = useRef<AddDataAsk | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
-  // A second report of the same return (React's development double run) keeps the bank the first one read.
+  // React: StrictMode runs effects twice in development.
   const returnedBank = useRef<ConnectingBank | null>(null);
   const firstRunRef = useRef(false);
 
   const ask = useCallback((next: AddDataAsk, event?: Opener) => {
-    // From the click, not the focused element: Safari on iPhone does not focus a tapped button.
+    // Safari: on iOS, tapping a button does not focus it.
     openerRef.current = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     if (sheetRef.current) return sheetRef.current.answer(next);
     if (pending.current?.kind !== 'drop') pending.current = next;

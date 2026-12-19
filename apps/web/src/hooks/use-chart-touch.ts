@@ -50,7 +50,7 @@ export function useChartTouch(inspection = RECHARTS) {
   const [touch, setTouch] = useState(false);
   const [inspecting, setInspecting] = useState(false);
 
-  // Recharts handles mouse/touch-move, but not pointer events or stationary touch-down.
+  // Recharts: handles mouse/touch-move, but not pointer events or stationary touch-down.
   const point = (x: number) => latest.current.show(ref.current, x);
   const leave = () => latest.current.hide(ref.current);
 
@@ -131,7 +131,6 @@ export function useChartTouch(inspection = RECHARTS) {
     const current = gesture.current;
     if (current?.id !== event.pointerId) return;
     if (current.inspecting || event.type !== 'pointerup') return finish();
-    // A tap's click follows and reads the bar under the finger; the pointer leaves after it.
     clearTimeout(current.timer);
     gesture.current = null;
     tapped.current = true;

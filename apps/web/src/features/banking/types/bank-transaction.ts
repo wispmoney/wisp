@@ -76,7 +76,7 @@ export const isInternalMovementKind = (
   value: string,
 ): value is BankTransactionInternalMovementKind =>
   (BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value);
-// `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight, the day before west of UTC.
+// https://tc39.es/ecma262/#sec-date-time-string-format: `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight.
 const toDate = (value: unknown) => {
   if (typeof value !== 'string') return value;
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return parseCalendarDate(value);

@@ -57,7 +57,7 @@ export function CategoryPage({
 }) {
   const title = <CategoryTitle category={category} search={search} />;
   return (
-    // One provider for the page, so moving between figures shows the next tip without a new delay.
+    // Radix: tooltips under one TooltipProvider skip the delay when moving from one to the next.
     <TooltipProvider delayDuration={300}>
       <AppBodyLayout>
         {isBankTransactionCategoryFilterValue(category) ? (

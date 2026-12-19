@@ -90,7 +90,8 @@ export function CategoryBars({
                   />
                 </span>
               );
-              // The tick stays outside the link, as visible text inside a link must be part of its name (WCAG 2.5.3).
+              // https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html: a control's name holds its visible
+              // text.
               return (
                 <li key={bar.key} className='relative flex min-w-0 flex-1 flex-col items-stretch'>
                   {linked ? (

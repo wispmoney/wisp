@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# A uid match never sees kernel packets without a socket (IPv6 ND, MLD).
-# Traffic between containers on one Docker network never leaves its bridge.
+# nftables: a uid match never sees kernel packets without a socket (IPv6 ND, MLD).
+
+# Docker: traffic between containers on one network never leaves its bridge.
 set -Eeuo pipefail
 export LC_ALL=C
 TABLE=${TABLE:-wisp_api_egress}
@@ -15,7 +16,7 @@ for net in $NETWORKS; do
         missing+=("$net")
     fi
 done
-# An empty set would never match; a placeholder keeps the ruleset valid.
+# nftables: rejects an empty `elements = { }` list.
 ((${#bridges[@]})) || bridges=('"wisp-none"')
 set_list=$(IFS=,; echo "${bridges[*]}")
 

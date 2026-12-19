@@ -57,7 +57,6 @@ export function TagPicker({
     <CommandList
       className={cn(
         'max-h-none',
-        // A plain scroller in a sheet: the drawer tells a scroll from a drag down by it.
         sheet ? 'min-h-0 flex-1 overscroll-contain p-1' : 'overflow-visible',
       )}
     >

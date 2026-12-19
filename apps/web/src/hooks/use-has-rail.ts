@@ -1,6 +1,6 @@
 import {useSyncExternalStore} from 'react';
 
-/** Tailwind's `lg`. */
+// Tailwind: the `lg` breakpoint is 64rem.
 const RAIL_BREAKPOINT = '64rem';
 
 let railQuery: MediaQueryList | undefined;

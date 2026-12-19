@@ -1,11 +1,6 @@
-// Runs before the app in every browser, so it is a classic script in ES5 (eslint.config.js parses it as such): a
-// browser below the supported minimum must still be able to read it.
 (function () {
   var css = window.CSS;
-  // Each feature is one the app's styling (Tailwind CSS 4) relies on, and together they mark the minimum in
-  // package.json's browserslist. color-mix(), which Tailwind's colours and opacity steps use, arrived in Chrome and
-  // Edge 111 and Samsung Internet 22. CSS.registerProperty, which shipped with the @property rules Tailwind's
-  // shadows, rings and gradients need, arrived in Firefox 128 and Safari 16.4.
+  // Tailwind: v4's colours and opacity steps use color-mix(), and its shadows, rings and gradients use @property rules.
   if (
     css &&
     typeof css.supports === 'function' &&
@@ -15,7 +10,6 @@
     return;
   }
 
-  // The app's styles would half-apply to the message.
   var styles = document.querySelectorAll('link[rel="stylesheet"], style');
   for (var i = 0; i < styles.length; i++) styles[i].parentNode.removeChild(styles[i]);
 
@@ -38,7 +32,6 @@
     message.appendChild(line);
   }
 
-  // The app starts only when it finds #root (src/main.tsx), so replacing it keeps the app from running.
   var root = document.getElementById('root');
   root.parentNode.replaceChild(message, root);
 })();

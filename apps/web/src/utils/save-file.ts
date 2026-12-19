@@ -4,6 +4,6 @@ export function saveFile(blob: Blob, name: string) {
   link.href = url;
   link.download = name;
   link.click();
-  // The browser reads the file after the click returns.
+  // Firefox: reads a download's blob URL after the click returns.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

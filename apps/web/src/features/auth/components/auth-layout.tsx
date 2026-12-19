@@ -14,8 +14,7 @@ type AuthLayoutProps = {
   officialLink?: boolean;
 };
 
-// Chrome counts the heading or card text as the page's largest paint only once it is painted visibly, so fading them in
-// on page load can push that paint behind the page's other requests.
+// Chrome: counts text as the largest contentful paint only once it is painted visibly.
 let authPageShown = false;
 
 function useFadeInOnMount() {

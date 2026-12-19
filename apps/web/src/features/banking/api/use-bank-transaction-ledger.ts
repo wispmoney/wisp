@@ -29,7 +29,7 @@ export const listTotalsQueryOptions = (filters: BankTransactionFilterParams) =>
   });
 
 export function useBankTransactionLedger(searchParams: BankTransactionSearchParams) {
-  // Query keys compare by value, so a fresh object each render selects the same cached pages.
+  // TanStack Query: compares query keys by value.
   const filters = Object.fromEntries(
     BANK_TRANSACTION_FILTER_KEYS.map((key) => [key, searchParams[key]]),
   ) as BankTransactionFilterParams;

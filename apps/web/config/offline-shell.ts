@@ -5,10 +5,6 @@ import type {Plugin, Rolldown} from 'vite';
 
 import {PAGE_ICONS, PWA_ICONS} from './app-icons';
 
-/**
- * Files in `public/` that only email clients, link previews and security researchers fetch, so the offline shell leaves
- * them out.
- */
 const NOT_OFFLINE = [
   '.well-known/security.txt',
   'bimi-logo.svg',
@@ -28,20 +24,14 @@ export function unlistedPublicFiles(publicDir: string, cached: readonly string[]
     .sort();
 }
 
-/**
- * The service worker matches a request by its URL path, which the browser percent-encodes; the server decodes a `%`
- * escape, so a name holding one is served as another file.
- */
+// Nginx: looks a file up by the decoded request path, so `a%20b.png` is served from `a b.png`.
 export function namesNeedingEncoding(names: readonly string[]) {
   return names.filter(
     (name) => name.includes('%') || new URL(name, 'https://example.com/').pathname !== `/${name}`,
   );
 }
 
-/**
- * The bank picker's country flags (flag-icons) stay out of the cache: the browser downloads only the ones the picker
- * shows, and connecting a bank needs the network anyway.
- */
+// apps/web/docs/pwa.md, "Offline shell": the bank picker's country flags stay out of the cache.
 function isCountryFlag(output: Rolldown.OutputBundle[string]) {
   return (
     output.type === 'asset' &&

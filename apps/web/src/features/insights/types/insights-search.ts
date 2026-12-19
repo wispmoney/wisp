@@ -5,7 +5,7 @@ import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
 
 import {CATEGORY_PERIOD_PATTERN} from '../utils/insights-period';
 
-/** The address reads a year as a number and keeps it one, so it says `?period=2025` rather than a quoted string. */
+// TanStack Router: parses a search value that looks like a number as one.
 const year = z.number().int().min(1900).max(2099);
 const compare = z.enum(['previous', 'lastYear']).optional().catch(undefined);
 
