@@ -1,141 +1,133 @@
-import type {Locator, Page} from '@playwright/test';
-
 import {
-  BULK_CATEGORY_USER_AUTH_FILE,
-  LEFT_OUT_USER_AUTH_FILE,
-} from '../../constants/auth.constants';
-import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {boxOf} from '../../utils/layout';
+  expect,
+  selectionDock,
+  test,
+  transactionDetails,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
+import {boxOf, visibleText} from '../../utils/layout';
 
-const CAFE = '00000000-0000-4000-8000-000000000501';
-const BOOKSHOP = '00000000-0000-4000-8000-000000000502';
-const MARKET = '00000000-0000-4000-8000-000000000503';
+const payee = (name: string) => ({description: name, counterpartyName: name});
 
-async function restoreSeed(page: Page) {
-  const response = await page.request.patch(
-    `${API_URL}/bank-transactions/bulk-left-out-of-totals`,
-    {
-      data: {transactionIds: [CAFE, BOOKSHOP, MARKET], leftOutOfTotals: false},
-      headers: APP_ORIGIN_HEADERS,
-    },
-  );
-  expect(response.status()).toBe(200);
-}
-
-const textOf = (locator: Locator) =>
-  locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
-const row = (page: Page, id: string) => page.getByTestId(`bank-transaction-row-${id}`);
-const marker = (page: Page, id: string) =>
-  row(page, id).getByTestId('ledger-row-left-out').filter({visible: true});
-
-test.describe('leave out of totals', () => {
-  test.use({storageState: LEFT_OUT_USER_AUTH_FILE});
-
-  test.beforeEach(async ({page}) => restoreSeed(page));
-
-  test('leaves a row out from its details and two from the bulk bar, marks them, drops the totals, and counts them again', async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/transactions');
-    const totals = page.getByTestId('bank-transactions-summary-strip');
-    await expect.poll(() => textOf(totals)).toContain('Spent €39.90');
-    await expect.poll(() => textOf(totals)).toContain('Income +€1,500.00');
-    await expect(page.getByTestId('ledger-row-left-out')).toHaveCount(0);
-
-    await row(page, CAFE)
-      .getByRole('button', {name: /^Example Cafe /})
-      .click();
-    const details = page.getByTestId('bank-transaction-inspector');
-    const leaveOut = details.getByRole('switch', {name: 'Leave out of totals'});
-    const setting = details.getByTestId('left-out-setting');
-    await expect(leaveOut).not.toBeChecked();
-    await expect(setting).toHaveText('Leave out of totals');
-    const heightBefore = (await boxOf(setting)).height;
-    await leaveOut.click();
-    await expect(leaveOut).toBeChecked();
-    await expect(setting).toHaveText('Leave out of totals');
-    expect((await boxOf(setting)).height).toBe(heightBefore);
-    await expect(marker(page, CAFE)).toHaveText('Left out');
-    await expect(row(page, CAFE).getByTestId('ledger-row-amount')).toHaveCSS(
-      'text-decoration-line',
-      'line-through',
-    );
-    await details.getByRole('button', {name: 'Close transaction details'}).click();
-    await expect.poll(() => textOf(totals)).toContain('Spent €35.40');
-
-    await row(page, BOOKSHOP).getByRole('checkbox', {name: 'Select Example Bookshop'}).click();
-    await row(page, MARKET).getByRole('checkbox', {name: 'Select Example Market'}).click();
-    const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
-    await expect(bar).toContainText('2 selected');
-    await bar.getByRole('button', {name: 'Leave out'}).click();
-    await expect(page.getByText('2 left out of totals')).toBeVisible();
-    await expect(bar).toBeHidden();
-    await expect(marker(page, BOOKSHOP)).toBeVisible();
-    await expect(marker(page, MARKET)).toBeVisible();
-    await expect.poll(() => textOf(totals)).toContain('Spent €0.00');
-    await expect.poll(() => textOf(totals)).toContain('Income +€1,500.00');
-
-    for (const [id, name] of [
-      [CAFE, 'Example Cafe'],
-      [BOOKSHOP, 'Example Bookshop'],
-      [MARKET, 'Example Market'],
-    ]) {
-      await row(page, id)
-        .getByRole('checkbox', {name: `Select ${name}`})
-        .click();
-    }
-    await bar.getByRole('button', {name: 'Count in totals'}).click();
-    await expect(page.getByText('3 counted in totals again')).toBeVisible();
-    await expect(page.getByTestId('ledger-row-left-out')).toHaveCount(0);
-    await expect.poll(() => textOf(totals)).toContain('Spent €39.90');
+test('leaves a row out from its details and two from the bulk bar, marks them, drops the totals, and counts them again', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          {
+            amount: '-4.50',
+            bookingDate: '2026-09-20',
+            ...payee('Example Cafe'),
+            category: 'EATING_OUT',
+          },
+          {amount: '-12.00', bookingDate: '2026-09-18', ...payee('Example Bookshop')},
+          {
+            amount: '-23.40',
+            bookingDate: '2026-09-15',
+            ...payee('Example Market'),
+            category: 'GROCERIES',
+          },
+          {
+            amount: '1500.00',
+            bookingDate: '2026-09-01',
+            ...payee('Example Employer'),
+            category: 'INCOME',
+          },
+        ],
+      },
+    ],
   });
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const list = transactionList(page);
+  const cafe = transactionRow(page, 'Example Cafe');
+  const bookshop = transactionRow(page, 'Example Bookshop');
+  const market = transactionRow(page, 'Example Market');
+  await expect.poll(() => visibleText(list.totals)).toContain('Spent €39.90');
+  await expect.poll(() => visibleText(list.totals)).toContain('Income +€1,500.00');
+  await expect(list.rows.filter({has: page.getByText('Left out', {exact: true})})).toHaveCount(0);
+
+  await cafe.open.click();
+  const details = transactionDetails(page);
+  const setting = details.leaveOut.locator('xpath=..');
+  await expect(details.leaveOut).not.toBeChecked();
+  await expect(setting).toHaveText('Leave out of totals');
+  const heightBefore = (await boxOf(setting)).height;
+  await details.leaveOut.click();
+  await expect(details.leaveOut).toBeChecked();
+  await expect(setting).toHaveText('Leave out of totals');
+  expect((await boxOf(setting)).height).toBe(heightBefore);
+  await expect(cafe.leftOut).toHaveText('Left out');
+  await expect(cafe.amount.locator('xpath=..')).toHaveCSS('text-decoration-line', 'line-through');
+  await details.close.click();
+  await expect.poll(() => visibleText(list.totals)).toContain('Spent €35.40');
+
+  await bookshop.select.click();
+  await market.select.click();
+  const dock = selectionDock(page);
+  await expect(dock.summary).toContainText('2 selected');
+  await dock.root.getByRole('button', {name: 'Leave out'}).click();
+  await expect(page.getByText('2 left out of totals')).toBeVisible();
+  await expect(dock.root).toBeHidden();
+  await expect(bookshop.leftOut).toBeVisible();
+  await expect(market.leftOut).toBeVisible();
+  await expect.poll(() => visibleText(list.totals)).toContain('Spent €0.00');
+  await expect.poll(() => visibleText(list.totals)).toContain('Income +€1,500.00');
+
+  for (const row of [cafe, bookshop, market]) await row.select.click();
+  await dock.root.getByRole('button', {name: 'Count in totals'}).click();
+  await expect(page.getByText('3 counted in totals again')).toBeVisible();
+  for (const row of [cafe, bookshop, market]) await expect(row.leftOut).toHaveCount(0);
+  await expect.poll(() => visibleText(list.totals)).toContain('Spent €39.90');
 });
 
 const BOOKSHOP_COUNT = 55;
 
-test.describe('leave out every matching row', () => {
-  test.use({storageState: BULK_CATEGORY_USER_AUTH_FILE});
-
-  test.beforeEach(async ({page}) => {
-    const response = await page.request.patch(
-      `${API_URL}/bank-transactions/bulk-left-out-of-totals`,
+test('leaves every matching row out from the bulk bar, then offers to count them all again', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
       {
-        data: {filter: {search: 'Example Bookshop'}, leftOutOfTotals: false},
-        headers: APP_ORIGIN_HEADERS,
+        transactions: [
+          {amount: '-4.50', bookingDate: '2026-09-20', ...payee('Example Cafe')},
+          ...Array.from({length: BOOKSHOP_COUNT}, (_, index) => ({
+            amount: '-12.00',
+            bookingDate: new Date(Date.UTC(2026, 7, 31 - index)).toISOString().slice(0, 10),
+            ...payee('Example Bookshop'),
+            category: 'SHOPPING' as const,
+          })),
+        ],
       },
-    );
-    expect(response.status()).toBe(200);
+    ],
   });
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions?search=Example%20Bookshop');
+  const list = transactionList(page);
+  const leftOut = list.rows.filter({has: page.getByText('Left out', {exact: true})});
+  await expect(list.rows).toHaveCount(50);
+  await expect(leftOut).toHaveCount(0);
+  const dock = selectionDock(page);
+  const selectAll = async () => {
+    await list.rows.first().getByRole('checkbox').click();
+    await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
+    await dock.root.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT}`}).click();
+    await expect(dock.summary).toHaveText(`All ${BOOKSHOP_COUNT} selected`);
+  };
 
-  test('leaves every matching row out from the bulk bar, then offers to count them all again', async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/transactions?search=Example%20Bookshop');
-    const markers = page.getByTestId('ledger-row-left-out').filter({visible: true});
-    const first = page.getByTestId(/^bank-transaction-row-/).first();
-    await expect(first).toBeVisible();
-    await expect(markers).toHaveCount(0);
-    const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
-    const selectAll = async () => {
-      await first.getByRole('checkbox').click();
-      await bar.getByRole('button', {name: 'Select 50 shown'}).click();
-      await bar.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT}`}).click();
-      await expect(bar.getByTestId('selection-summary')).toHaveText(
-        `All ${BOOKSHOP_COUNT} selected`,
-      );
-    };
+  await selectAll();
+  await dock.root.getByRole('button', {name: 'Leave out'}).click();
+  await expect(page.getByText(`${BOOKSHOP_COUNT} left out of totals`)).toBeVisible();
+  await expect(dock.root).toBeHidden();
+  await expect(leftOut).toHaveCount(50);
 
-    await selectAll();
-    await bar.getByRole('button', {name: 'Leave out'}).click();
-    await expect(page.getByText(`${BOOKSHOP_COUNT} left out of totals`)).toBeVisible();
-    await expect(bar).toBeHidden();
-    await expect(markers).toHaveCount(50);
-
-    await selectAll();
-    await bar.getByRole('button', {name: 'Count in totals'}).click();
-    await expect(page.getByText(`${BOOKSHOP_COUNT} counted in totals again`)).toBeVisible();
-    await expect(markers).toHaveCount(0);
-  });
+  await selectAll();
+  await dock.root.getByRole('button', {name: 'Count in totals'}).click();
+  await expect(page.getByText(`${BOOKSHOP_COUNT} counted in totals again`)).toBeVisible();
+  await expect(leftOut).toHaveCount(0);
 });
