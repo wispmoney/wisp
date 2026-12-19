@@ -45,7 +45,7 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	},
 	account_limit_reached: {
 		status: HttpStatus.CONFLICT,
-		message: `Couldn't import these files. They would take you past ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.`,
+		message: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.`,
 	},
 	legacy_xls_not_supported: {
 		status: HttpStatus.UNSUPPORTED_MEDIA_TYPE,

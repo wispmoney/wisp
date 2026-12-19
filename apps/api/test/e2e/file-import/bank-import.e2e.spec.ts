@@ -63,6 +63,7 @@ import {
 	OTHER_EXAMPLE_IBAN,
 	camt053,
 	createZip,
+	exampleAccountsStatement,
 	exampleNlIban,
 } from '../../fixtures/statement-file.fixture';
 import {
@@ -1510,25 +1511,16 @@ describe('Bank imports', () => {
 
 	it('imports up to 100 imported accounts, refuses a drop that would make more with nothing written, and takes one again once removing an account makes room', async () => {
 		const {owner, agent} = await createOwner();
-		const accountsFile = (numbers: number[]) =>
-			Buffer.from(
-				camt053(
-					numbers.map((number) => ({
-						iban: exampleNlIban(number),
-						entries: [debit('1.00', '2026-10-01', 'Example Shop')],
-					})),
-				),
-			);
-		const upTo = (count: number) => accountsFile(Array.from({length: count}, (_, index) => index + 1));
+		const upTo = (count: number) => exampleAccountsStatement(Array.from({length: count}, (_, index) => index + 1));
 		await drop(agent, [upTo(99)]).expect(201);
 		const connection = (await fileConnection(owner))!;
 		const held = () => bankAccounts.countBy({bankConnection: {id: connection.id}});
 
-		expect((await drop(agent, [accountsFile([1, 100, 101])]).expect(409)).body).toEqual({
+		expect((await drop(agent, [exampleAccountsStatement([1, 100, 101])]).expect(409)).body).toEqual({
 			statusCode: 409,
 			code: 'account_limit_reached',
 			message:
-				"Couldn't import these files. They would take you past 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+				"Couldn't add more than 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
 			file: null,
 		});
 		expect(await held()).toBe(99);
@@ -1536,7 +1528,7 @@ describe('Bank imports', () => {
 
 		await drop(agent, [upTo(100)]).expect(201);
 		expect(await held()).toBe(100);
-		const oneMore = accountsFile([1, 101]);
+		const oneMore = exampleAccountsStatement([1, 101]);
 		await drop(agent, [oneMore]).expect(409);
 
 		const pastLimit = await fixtures.createBankAccount(connection, {iban: exampleNlIban(102)});

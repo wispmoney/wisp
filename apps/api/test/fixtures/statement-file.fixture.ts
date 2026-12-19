@@ -11,6 +11,17 @@ export function exampleNlIban(number: number): string {
 	return `NL${String(check).padStart(2, '0')}${bban}`;
 }
 
+export function exampleAccountsStatement(numbers: number[]): Buffer {
+	return Buffer.from(
+		camt053(
+			numbers.map((number) => ({
+				iban: exampleNlIban(number),
+				entries: [{amount: '1.00', indicator: 'DBIT', bookingDate: '2026-10-01', info: 'Example Shop'}],
+			})),
+		),
+	);
+}
+
 export type CamtEntry = {
 	amount: string;
 	indicator?: 'CRDT' | 'DBIT';

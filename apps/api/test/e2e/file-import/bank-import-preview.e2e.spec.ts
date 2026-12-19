@@ -20,6 +20,7 @@ import {
 	EXAMPLE_IBAN,
 	OTHER_EXAMPLE_IBAN,
 	camt053,
+	exampleAccountsStatement,
 	exampleNlIban,
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e, getApp} from '../../setup/e2e.setup';
@@ -92,27 +93,18 @@ describe('Bank import preview', () => {
 
 	it('refuses the preview of a drop that would make more than 100 imported accounts, writing nothing, and previews one into accounts Wisp already has', async () => {
 		const {owner, agent} = await createOwner();
-		const accountsFile = (numbers: number[]) =>
-			Buffer.from(
-				camt053(
-					numbers.map((number) => ({
-						iban: exampleNlIban(number),
-						entries: [{amount: '1.00', indicator: 'DBIT', bookingDate: '2026-10-01', info: 'Example Shop'}],
-					})),
-				),
-			);
-		const upTo = (count: number) => accountsFile(Array.from({length: count}, (_, index) => index + 1));
+		const upTo = (count: number) => exampleAccountsStatement(Array.from({length: count}, (_, index) => index + 1));
 		await send(agent, '/bank-imports', [upTo(99)]).expect(201);
-		const oneMore = accountsFile([1, 100]);
+		const oneMore = exampleAccountsStatement([1, 100]);
 		expect((await send(agent, '/bank-imports/preview', [oneMore]).expect(200)).body.accounts).toHaveLength(2);
 
 		await send(agent, '/bank-imports', [oneMore]).expect(201);
 		const before = await written(owner);
-		const refused = await send(agent, '/bank-imports/preview', [accountsFile([1, 101])]).expect(409);
+		const refused = await send(agent, '/bank-imports/preview', [exampleAccountsStatement([1, 101])]).expect(409);
 		expect(refused.body).toMatchObject({
 			code: 'account_limit_reached',
 			message:
-				"Couldn't import these files. They would take you past 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+				"Couldn't add more than 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
 		});
 		expect(await written(owner)).toEqual(before);
 

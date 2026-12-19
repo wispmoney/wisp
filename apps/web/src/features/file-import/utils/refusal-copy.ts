@@ -52,8 +52,9 @@ const REFUSAL_COPY: Record<
     description: 'Remove one under Supported files before saving another.',
   },
   account_limit_reached: {
-    title: "Couldn't import these files",
-    description: `They would take you past ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts, the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again.`,
+    title: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts`,
+    description:
+      "That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again.",
   },
   legacy_xls_not_supported: {
     title: "Old Excel files aren't supported",
