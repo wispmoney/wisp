@@ -11,8 +11,7 @@ export function useHeldFailure(read: Read, missing: boolean, scope = ''): Failur
     setHeld({error: read.error, scope});
   if (!read.isError && held && (held.scope !== scope || !(read.isFetching && missing)))
     setHeld(null);
-  const kept = held?.scope === scope ? held : null;
-  const error = read.isError ? read.error : kept?.error;
-  const failed = read.isError || kept !== null;
+  const error = read.isError ? read.error : held?.error;
+  const failed = read.isError || held !== null;
   return missing && failed ? {error, retry: read.refetch} : undefined;
 }
