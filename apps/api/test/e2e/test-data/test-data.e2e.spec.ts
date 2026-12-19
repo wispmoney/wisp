@@ -95,6 +95,7 @@ describe('Test-mode bank data', () => {
 			accounts: [
 				{
 					alias: 'Household',
+					maskedIdentifier: 'NL** **** **** 4300',
 					transactions: [
 						{
 							amount: '-10.00',
@@ -138,7 +139,7 @@ describe('Test-mode bank data', () => {
 		expect(connection).toMatchObject({
 			aspspName: 'Example Bank',
 			bankAccounts: [
-				expect.objectContaining({alias: 'Household', isActive: true}),
+				expect.objectContaining({alias: 'Household', maskedIdentifier: 'NL** **** **** 4300', isActive: true}),
 				expect.objectContaining({alias: null, isActive: false}),
 			],
 		});

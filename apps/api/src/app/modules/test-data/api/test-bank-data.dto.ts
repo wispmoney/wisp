@@ -165,6 +165,11 @@ class TestBankAccountDto implements TestBankAccountInput {
 	iban?: string;
 
 	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	maskedIdentifier?: string;
+
+	@IsOptional()
 	@IsBoolean()
 	isActive?: boolean;
 
