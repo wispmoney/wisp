@@ -16,7 +16,7 @@ import {BankImportRefusalException} from '../bank-import-refusal.exception';
 import {MAX_DROP_BYTES, MAX_FILES_PER_DROP, MAX_FILE_BYTES, MULTIPART_ALLOWANCE_BYTES} from '../parsers/parse-limits';
 import {BankImportUploadQueue, ReleaseUploadSlot, UploadWaitEnded} from './bank-import-upload-queue';
 
-export const BANK_IMPORT_FILES_FIELD = 'files';
+const BANK_IMPORT_FILES_FIELD = 'files';
 export const BANK_IMPORT_ACCOUNT_FIELD = 'bankAccountId';
 export const BANK_IMPORT_ACCOUNT_CHOICES_FIELD = 'accountChoices';
 export const BANK_IMPORT_BANK_FIELD = 'bankId';

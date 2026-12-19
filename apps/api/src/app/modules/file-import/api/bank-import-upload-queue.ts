@@ -15,12 +15,10 @@ export class UploadWaitEnded extends Error {
 	}
 }
 
-type Waiter = {grant: () => void};
-
 @Injectable()
 export class BankImportUploadQueue {
 	private active = 0;
-	private readonly waiting: Waiter[] = [];
+	private readonly waiting: (() => void)[] = [];
 
 	acquire(signal: AbortSignal): Promise<ReleaseUploadSlot> {
 		if (signal.aborted) return Promise.reject(new UploadWaitEnded('aborted'));
@@ -29,14 +27,12 @@ export class BankImportUploadQueue {
 			return Promise.resolve(this.release());
 		}
 		return new Promise((resolve, reject) => {
-			const waiter: Waiter = {
-				grant: () => {
-					stopWaiting();
-					resolve(this.release());
-				},
+			const grant = () => {
+				stopWaiting();
+				resolve(this.release());
 			};
 			const leave = (reason: UploadWaitEnded['reason']) => {
-				const index = this.waiting.indexOf(waiter);
+				const index = this.waiting.indexOf(grant);
 				if (index === -1) return;
 				this.waiting.splice(index, 1);
 				stopWaiting();
@@ -49,7 +45,7 @@ export class BankImportUploadQueue {
 				signal.removeEventListener('abort', onAbort);
 			};
 			signal.addEventListener('abort', onAbort, {once: true});
-			this.waiting.push(waiter);
+			this.waiting.push(grant);
 		});
 	}
 
@@ -59,7 +55,7 @@ export class BankImportUploadQueue {
 			if (released) return;
 			released = true;
 			const next = this.waiting.shift();
-			if (next) next.grant();
+			if (next) next();
 			else this.active--;
 		};
 	}

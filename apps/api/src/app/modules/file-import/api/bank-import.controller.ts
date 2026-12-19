@@ -54,7 +54,7 @@ const NO_FILES = 'Choose at least one file to import.';
 const INVALID_ACCOUNT_ID = 'bankAccountId must be a UUID.';
 const ACCOUNT_FIELDS_COMBINED = 'Send bankAccountId or accountChoices, not both.';
 const ONE_FILE = 'Send exactly one file.';
-export const INVALID_BANK_ID = 'bankId must name a bank of the list, or other.';
+const INVALID_BANK_ID = 'bankId must name a bank of the list, or other.';
 const UUID_PIPE = new ParseUUIDPipe({version: '4'});
 
 @Controller('bank-imports')
@@ -144,11 +144,13 @@ export class BankImportController {
 		@Body() fields: Record<string, unknown> | undefined,
 		@CurrentAccount() account: Account,
 	): Promise<BankImportCorrectedLayoutProposal> {
-		const {[BANK_IMPORT_MAPPING_FIELD]: mapping, ...rest} = fields ?? {};
-		if (!Array.isArray(files) || files.length !== 1 || Object.keys(rest).length > 0) {
-			throw new BadRequestException(ONE_FILE);
-		}
-		return this.layoutService.correct(account.id, proposalId, files[0].buffer, parseLayoutCorrection(mapping));
+		if (!Array.isArray(files) || files.length !== 1) throw new BadRequestException(ONE_FILE);
+		return this.layoutService.correct(
+			account.id,
+			proposalId,
+			files[0].buffer,
+			parseLayoutCorrection(fields?.[BANK_IMPORT_MAPPING_FIELD]),
+		);
 	}
 
 	@Post('layout-proposals/:proposalId/reject')

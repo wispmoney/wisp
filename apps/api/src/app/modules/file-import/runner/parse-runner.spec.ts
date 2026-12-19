@@ -5,15 +5,15 @@ import {createDeflateRaw} from 'node:zlib';
 import {camt053, createWorkbook, createZip} from '../../../../../test/fixtures/statement-file.fixture';
 import {CsvLayout} from '../parsers/csv-layout';
 import {MAX_ARCHIVE_UNPACKED_BYTES, MAX_FILE_BYTES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
-import {PARSE_MEMORY_LIMIT_MB, parseChildArgs, runParseChild} from './parse-runner';
+import {PARSE_MEMORY_LIMIT_MB, parseChildArgs, parseInChild} from './parse-runner';
 
 jest.setTimeout(30_000);
 
 const script = (source: string) => ['-e', source];
 
-describe('runParseChild', () => {
+describe('parseInChild', () => {
 	it('parses a statement in a child process and returns validated rows', async () => {
-		const outcome = await runParseChild(Buffer.from(camt53WithEntry()));
+		const outcome = await parseInChild(Buffer.from(camt53WithEntry()));
 
 		expect(outcome).toEqual({
 			ok: true,
@@ -52,7 +52,7 @@ describe('runParseChild', () => {
 	])('refuses $name with $code', async ({file, code}) => {
 		const before = process.memoryUsage().rss;
 
-		const outcome = await runParseChild(await file());
+		const outcome = await parseInChild(await file());
 
 		expect(outcome).toEqual({ok: false, code});
 		expect(process.memoryUsage().rss - before).toBeLessThan(MAX_ARCHIVE_UNPACKED_BYTES);
@@ -74,7 +74,7 @@ describe('runParseChild', () => {
 				]),
 		},
 	])('offers the column mapper for $name that no layout reads', async ({file}) => {
-		const outcome = await runParseChild(file());
+		const outcome = await parseInChild(file());
 
 		expect(outcome).toEqual({ok: false, code: 'layout_unknown'});
 	});
@@ -95,7 +95,7 @@ describe('runParseChild', () => {
 			description: [1],
 		};
 
-		const outcome = await runParseChild(largestCsv(), {}, [layout]);
+		const outcome = await parseInChild(largestCsv(), {}, [layout]);
 
 		expect(outcome).toMatchObject({ok: true, result: {layouts: ['learned-large']}});
 		const rows = outcome.ok ? outcome.result.statements.flatMap((statement) => statement.rows) : [];
@@ -106,7 +106,7 @@ describe('runParseChild', () => {
 	it('kills a parse that never returns and reports a timeout', async () => {
 		const startedAt = Date.now();
 
-		const outcome = await runParseChild(Buffer.from('x'), {
+		const outcome = await parseInChild(Buffer.from('x'), {
 			args: script('setInterval(() => {}, 1000)'),
 			timeoutMs: 500,
 		});
@@ -137,7 +137,7 @@ describe('runParseChild', () => {
 			),
 		},
 	])('refuses a child that $name', async ({args}) => {
-		const outcome = await runParseChild(Buffer.from('x'), {args, maxOutputBytes: 1024, timeoutMs: 20_000});
+		const outcome = await parseInChild(Buffer.from('x'), {args, maxOutputBytes: 1024, timeoutMs: 20_000});
 
 		expect(outcome).toEqual({ok: false, code: 'parse_failed'});
 	});
@@ -145,7 +145,7 @@ describe('runParseChild', () => {
 	it('runs with an empty environment', async () => {
 		process.env.EXAMPLE_PARENT_SECRET = 'example-only';
 		try {
-			const outcome = await runParseChild(Buffer.from('x'), {
+			const outcome = await parseInChild(Buffer.from('x'), {
 				args: script(
 					"process.stdout.write(JSON.stringify({ok: false, code: Object.keys(process.env).length === 0 ? 'unsupported_format' : 'parse_failed'}))",
 				),
