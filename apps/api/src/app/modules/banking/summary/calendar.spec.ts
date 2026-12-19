@@ -1,5 +1,15 @@
 import {addDays} from '../banking.utils';
-import {type Calendar, calendarGrid, comparedDay, customGrid, dayOfMonth, monthOf} from './calendar';
+import {
+	type Calendar,
+	addMonths,
+	calendarGrid,
+	comparedDay,
+	customGrid,
+	dayOfMonth,
+	daysInCalendarMonth,
+	lastDayOfCalendarMonth,
+	monthOf,
+} from './calendar';
 
 const startingOn = (monthStartDay: number): Calendar => ({monthStartDay});
 
@@ -70,6 +80,25 @@ describe('calendar', () => {
 		expect(calendarGrid('quarter', calendar).startOf('2026-12-31')).toBe('2026-10-01');
 		expect(calendarGrid('quarter', calendar).next('2026-10-01')).toBe('2027-01-01');
 		expect(calendarGrid('year', calendar).startOf('2026-06-15')).toBe('2026-01-01');
+	});
+
+	it.each([
+		['2026-01', -1, '2025-12'],
+		['2026-03', -1, '2026-02'],
+		['2026-12', 1, '2027-01'],
+		['2026-10', -3, '2026-07'],
+	])('moves %s by %i months to %s', (month, count, expected) => {
+		expect(addMonths(month, count)).toBe(expected);
+	});
+
+	it.each([
+		['2026-02', 28, '2026-02-28'],
+		['2028-02', 29, '2028-02-29'],
+		['2026-09', 30, '2026-09-30'],
+		['2026-10', 31, '2026-10-31'],
+	])('counts %s as %i days, ending on %s', (month, days, lastDay) => {
+		expect(daysInCalendarMonth(month)).toBe(days);
+		expect(lastDayOfCalendarMonth(month)).toBe(lastDay);
 	});
 
 	it('names a month by the calendar month it starts in and counts its days from its first', () => {

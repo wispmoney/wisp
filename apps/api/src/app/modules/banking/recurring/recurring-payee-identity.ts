@@ -36,7 +36,6 @@ type PayeeNode = {
 
 export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): RecurringCandidate[] {
 	const nodes = new Map<string, PayeeNode>();
-	const people = new Set<string>();
 	for (const row of rows) {
 		const key = nodeKey(row);
 		const direction = parseMerchantKey(row.merchantKey).direction;
@@ -60,8 +59,7 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 		node.accounts.add(row.bankAccountId);
 		if (row.merchantKind === 'PERSON') node.identifiedPerson = true;
 		if (isTransferDescriptionMerchantKey(row)) node.transferPerson = true;
-		if (isPerson(node)) people.add(key);
-		for (const name of declaredNames(row)) {
+		for (const name of declaredNames(row, direction)) {
 			const normalized = normalizedPayeeName(name, direction);
 			if (normalized) node.names.add(normalized);
 		}
@@ -112,10 +110,11 @@ export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): Re
 		components.set(root, members);
 	}
 	const identities = new Map<string, string>();
+	const people = new Set<string>();
 	for (const members of components.values()) {
 		const identity = componentIdentity(members);
 		if (identity) for (const node of members) identities.set(node.key, identity);
-		if (members.some(({key}) => people.has(key))) for (const {key} of members) people.add(key);
+		if (members.some(isPerson)) for (const {key} of members) people.add(key);
 	}
 	return rows.map(
 		({
@@ -164,14 +163,17 @@ function nodeKey({merchantKey, currency}: Pick<RecurringCandidate, 'merchantKey'
 	return `${merchantKey}\u0000${currency}`;
 }
 
-function declaredNames({description, counterpartyName, transactionType, merchantKey}: RecurringEvidence): string[] {
+function declaredNames(
+	{description, counterpartyName, transactionType}: RecurringEvidence,
+	direction: BankTransactionDirection,
+): string[] {
 	const text = description?.trim() ?? '';
 	const printedCardMerchant = extractCardMerchantName(text);
 	if (printedCardMerchant) return [printedCardMerchant];
 	const names = [counterpartyName, extractStructuredCounterpartyName(text)].filter((name) => name !== null);
 	if (names.length === 0 && transactionType === BANK_TRANSACTION_TYPES.TRANSFER) {
 		const pattern =
-			parseMerchantKey(merchantKey).direction === BANK_TRANSACTION_DIRECTIONS.EXPENSE
+			direction === BANK_TRANSACTION_DIRECTIONS.EXPENSE
 				? /^(?:transfer to|to)\s+(.+)$/i
 				: /^(?:transfer from|from)\s+(.+)$/i;
 		const match = pattern.exec(text);

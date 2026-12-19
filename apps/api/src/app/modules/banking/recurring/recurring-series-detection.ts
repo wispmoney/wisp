@@ -134,6 +134,10 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 	},
 ];
 
+function cadenceRule(cadence: RecurringCadence): CadenceRule {
+	return CADENCE_RULES.find((rule) => rule.cadence === cadence)!;
+}
+
 function variableAllowed(rule: CadenceRule, rows: readonly RecurringCandidate[], person: boolean): boolean {
 	if (person || rows.some(isPersonTransferCategory)) return false;
 	return (
@@ -178,7 +182,7 @@ export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRe
 }
 
 export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' | 'firstDate'>): string {
-	const {nominalDays, toleranceDays} = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
+	const {nominalDays, toleranceDays} = cadenceRule(entry.cadence);
 	return addDays(entry.firstDate, -(nominalDays + toleranceDays));
 }
 
@@ -192,7 +196,7 @@ export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string
 }
 
 function datesFromNext(entry: UndatedRecurringSeries, anchorDay: number, from: string, until: string): string[] {
-	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
+	const rule = cadenceRule(entry.cadence);
 	const dates: string[] = [];
 	const [year, month] = entry.nextExpectedDate.split('-').map(Number);
 	const [fromYear, fromMonth] = from.split('-').map(Number);
@@ -217,7 +221,7 @@ export function paymentMonth(
 ): string {
 	const {anchorDay} = entry;
 	if (anchorDay === null) return date.slice(0, 7);
-	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
+	const rule = cadenceRule(entry.cadence);
 	const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 	const slotMonths = monthIndex(entry.nextExpectedDate) % rule.months;
 	const paid = monthIndex(date);
@@ -255,7 +259,7 @@ export function detectUndatedRecurringSeries(candidates: readonly RecurringCandi
 	const series = [...partitions.values()].flatMap((rows) =>
 		detectAccountPartition(rows, personKeys.has(rows[0].merchantKey), namingPeriod),
 	);
-	return reconcileAccountSeries(series, candidates, namingPeriod);
+	return reconcileAccountSeries(series, byId, namingPeriod);
 }
 
 function grouped(candidate: RecurringCandidate, payeeKey: string): RecurringCandidate {
@@ -363,10 +367,9 @@ function recognizePartition(rows: RecurringCandidate[], person: boolean): Recogn
 
 function reconcileAccountSeries(
 	series: readonly UndatedRecurringSeries[],
-	candidates: readonly RecurringCandidate[],
+	byId: ReadonlyMap<string, RecurringCandidate>,
 	namingPeriod: NamingPeriodLookup,
 ): UndatedRecurringSeries[] {
-	const byId = new Map(candidates.map((row) => [row.id, row]));
 	const sourceStreamById = new Map<string, ReadonlySet<string>>();
 	for (const entry of series) {
 		const ids = new Set(entry.transactionIds);
@@ -453,27 +456,25 @@ function withCurrentSourceStream(
 	const latest = sources[sources.length - 1];
 	if (!latest.recurringPayeeKey) return entry;
 	const rows = sources.map((row) => grouped(row, entry.merchantKey));
-	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
+	const rule = cadenceRule(entry.cadence);
 	const calendarRows = (prefix: readonly RecurringCandidate[]) =>
-		currentSourceRows(prefix, byId, sourceStreamById, rule, namingPeriod);
+		currentSourceRows(prefix, sourceStreamById, rule, namingPeriod);
 	const currentRows = calendarRows(rows);
 	if (currentRows === rows) return entry;
-	const [current] = detectPartition([...currentRows], false);
+	const [current] = recognizePartition([...currentRows], false);
 	return buildSeries(rows, rule, current.amountKind, {calendarRows, priceRows: currentRows});
 }
 
 function currentSourceRows(
 	rows: readonly RecurringCandidate[],
-	byId: ReadonlyMap<string, RecurringCandidate>,
 	sourceStreamById: ReadonlyMap<string, ReadonlySet<string>>,
 	rule: CadenceRule,
 	namingPeriod: NamingPeriodLookup,
 ): readonly RecurringCandidate[] {
-	const latest = byId.get(rows[rows.length - 1].id)!;
 	const recognized = (prefix: RecurringCandidate[]) => completePartition(prefix, false)?.cadence === rule.cadence;
 	const currentRows = namingPeriod(rows, false, rule.cadence);
 	if (currentRows) return currentRows.length === rows.length ? rows : currentRows;
-	const sourceIds = sourceStreamById.get(latest.id)!;
+	const sourceIds = sourceStreamById.get(rows[rows.length - 1].id)!;
 	const sourceRows = rows.filter(({id}) => sourceIds.has(id));
 	return sourceRows.length !== rows.length && recognized(sourceRows) ? sourceRows : rows;
 }
@@ -575,7 +576,7 @@ function isCoincidentalYearlyChain(rows: readonly RecurringCandidate[], chain: r
 	const inChain = new Set(chain.map(({id}) => id));
 	const others = rows.filter(({id}) => !inChain.has(id));
 	const between = others.filter(({date}) => date >= first && date <= last);
-	const [minGap, maxGap] = CADENCE_RULES.find(({cadence}) => cadence === 'YEARLY')!.medianGap;
+	const [minGap, maxGap] = cadenceRule('YEARLY').medianGap;
 	const ownYearlyPair = (row: RecurringCandidate) =>
 		others.some((other) => {
 			const gap = Math.abs(toDayNumber(other.date) - toDayNumber(row.date));
@@ -993,7 +994,7 @@ export function seriesFrom(
 	rows: readonly RecurringCandidate[],
 ): UndatedRecurringSeries | null {
 	if (rows.length === 0) return null;
-	const rule = CADENCE_RULES.find(({cadence}) => cadence === entry.cadence)!;
+	const rule = cadenceRule(entry.cadence);
 	const role = (ids: readonly string[] | undefined) => {
 		const kept = new Set(ids);
 		const cut = ids ? rows.filter(({id}) => kept.has(id)) : [];
@@ -1022,15 +1023,11 @@ export function seriesFrom(
 }
 
 export function monthlyContinuationPart(rows: readonly RecurringCandidate[]): UndatedRecurringSeries {
-	return buildSeries(
-		[...rows].sort(byDateThenId),
-		CADENCE_RULES.find(({cadence}) => cadence === 'MONTHLY')!,
-		'FIXED',
-	);
+	return buildSeries([...rows].sort(byDateThenId), cadenceRule('MONTHLY'), 'FIXED');
 }
 
 export function hasSettledMonthlyPrice(rows: readonly RecurringCandidate[], amountCents: bigint): boolean {
-	const {minCount} = CADENCE_RULES.find(({cadence}) => cadence === 'MONTHLY')!;
+	const {minCount} = cadenceRule('MONTHLY');
 	return rows.length >= minCount && rows.slice(-minCount).every((row) => row.amountCents === amountCents);
 }
 
@@ -1038,7 +1035,7 @@ export function occupiesMonthlySlots(
 	older: readonly RecurringCandidate[],
 	newer: readonly RecurringCandidate[],
 ): boolean {
-	const rule = CADENCE_RULES.find(({cadence}) => cadence === 'MONTHLY')!;
+	const rule = cadenceRule('MONTHLY');
 	const prefix = [...older].sort(byDateThenId);
 	for (const row of [...newer].sort(byDateThenId)) {
 		let matches = false;
@@ -1193,7 +1190,7 @@ function shownPayment(rows: readonly RecurringCandidate[]): RecurringCandidate {
 	return shown;
 }
 
-export type Threshold = {percent: bigint; cents: bigint};
+type Threshold = {percent: bigint; cents: bigint};
 
 function exceeds(amount: bigint, price: bigint, {percent, cents}: Threshold): boolean {
 	const distance = abs(amount - price);

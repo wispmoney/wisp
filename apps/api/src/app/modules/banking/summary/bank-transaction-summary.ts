@@ -3,18 +3,6 @@ import {type BalanceTrendInterval, MAX_RANGE_PERIODS} from '@wisp/contracts';
 import {addDays} from '../banking.utils';
 import {CALENDAR_MONTHS, type Calendar, calendarGrid} from './calendar';
 
-export function previousMonths(month: string, count: number): string[] {
-	const [year, monthNumber] = month.split('-').map(Number);
-	return Array.from({length: count}, (_, index) =>
-		new Date(Date.UTC(year, monthNumber - 1 - (count - index), 1)).toISOString().slice(0, 7),
-	);
-}
-
-export function daysInMonth(month: string): number {
-	const [year, monthNumber] = month.split('-').map(Number);
-	return new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-}
-
 const DECIMAL_PATTERN = /^(-)?(\d+)(?:\.(\d{1,2}))?$/;
 
 export function parseCents(value: string): bigint {
