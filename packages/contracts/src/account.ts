@@ -31,6 +31,31 @@ export type Account = {
 	updatedAt: string;
 };
 
+/**
+ * IANA's old names that Node.js and Chromium still resolve some time zones to, each with its current name. The API stores
+ * the current name, since the tzdata in the Postgres image lacks the old ones; Settings finds a zone by either.
+ */
+export const CURRENT_TIME_ZONE_NAMES: ReadonlyMap<string, string> = new Map([
+	['Africa/Asmera', 'Africa/Asmara'],
+	['America/Buenos_Aires', 'America/Argentina/Buenos_Aires'],
+	['America/Catamarca', 'America/Argentina/Catamarca'],
+	['America/Cordoba', 'America/Argentina/Cordoba'],
+	['America/Godthab', 'America/Nuuk'],
+	['America/Indianapolis', 'America/Indiana/Indianapolis'],
+	['America/Jujuy', 'America/Argentina/Jujuy'],
+	['America/Louisville', 'America/Kentucky/Louisville'],
+	['America/Mendoza', 'America/Argentina/Mendoza'],
+	['Asia/Calcutta', 'Asia/Kolkata'],
+	['Asia/Katmandu', 'Asia/Kathmandu'],
+	['Asia/Rangoon', 'Asia/Yangon'],
+	['Asia/Saigon', 'Asia/Ho_Chi_Minh'],
+	['Atlantic/Faeroe', 'Atlantic/Faroe'],
+	['Europe/Kiev', 'Europe/Kyiv'],
+	['Pacific/Enderbury', 'Pacific/Kanton'],
+	['Pacific/Ponape', 'Pacific/Pohnpei'],
+	['Pacific/Truk', 'Pacific/Chuuk'],
+]);
+
 export const ACCOUNT_NAME_MAX_LENGTH = 100;
 
 /** `PATCH /accounts/me`: the fields to change. */

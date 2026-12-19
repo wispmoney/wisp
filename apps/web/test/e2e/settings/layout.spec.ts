@@ -59,6 +59,7 @@ const data = {
     account: createAccount({
       name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
       email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
+      timeZone: 'America/Argentina/Buenos_Aires',
     }),
     years: Array.from({length: 20}, (_, year): Counts => ({
       GROCERIES: 6420 + year,
