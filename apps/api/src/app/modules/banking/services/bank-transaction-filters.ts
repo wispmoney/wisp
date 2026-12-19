@@ -41,7 +41,7 @@ export function selectPeriodStart<T extends ObjectLiteral>(
 }
 
 const INDICATOR_SQL = '"transaction"."creditDebitIndicator"';
-// Null-safe on purpose: these predicates are negated, and `NOT (NULL OR FALSE)` would drop ordinary rows.
+// PostgreSQL: `NOT (NULL OR FALSE)` is NULL, and a NULL condition drops the row.
 export const SQL_INTERNAL = `("transaction"."financialEventType" IS NOT DISTINCT FROM '${BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE}' OR "transaction"."ownTransferEvidence" IS NOT NULL)`;
 export const SQL_LEFT_OUT = `("transaction"."leftOutOfTotals")`;
 export const SQL_HIDDEN_ACCOUNT = `("bankAccount"."isHidden")`;

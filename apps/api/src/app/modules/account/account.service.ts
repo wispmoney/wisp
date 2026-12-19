@@ -10,7 +10,7 @@ import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constan
 
 import {Account} from './account.entity';
 
-/** PostgreSQL's `unique_violation`: another request stored the same unique value first. */
+// PostgreSQL: `23505` is `unique_violation`, another request stored the same unique value first.
 export function isUniqueViolation(error: unknown): boolean {
 	return error instanceof QueryFailedError && (error.driverError as {code?: string}).code === '23505';
 }

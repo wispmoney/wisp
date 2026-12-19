@@ -66,7 +66,7 @@ export class AuthService {
 			await this.signUpLimitsService.ensureNotPaused();
 		}
 
-		// docs/sign-up.md, "Sign-up": the code goes first, and the ended sessions are deleted after the reply.
+		// apps/api/docs/sign-up.md, "Sign-up": the code goes first, and the ended sessions are deleted after the reply.
 		if (!existing.isEmailVerified) await this.emailVerifierService.discardSignUpCode(existing.id);
 		if (await this.accountService.replaceUnconfirmedPassword(existing.id, hash)) {
 			await this.sessionService.endAllSessions(existing.id, null);
@@ -99,7 +99,7 @@ export class AuthService {
 		const found = email === undefined ? null : await this.accountService.findByEmail(email);
 		const generation = await this.sessionService.readGeneration(found?.id);
 		const account = await check();
-		// docs/auth-and-sessions.md, "Bearer tokens and sessions": an address that moved between the reads.
+		// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": a check whose address moved to another account between its reads is refused.
 		if (account.id !== found?.id) throw refusal;
 		return {account, generation};
 	}
@@ -110,7 +110,7 @@ export class AuthService {
 		} catch {
 			this.logger.warn('Failed to remove push subscriptions during logout.');
 		}
-		// Passport removes the user, then regenerates the session, which deletes the old one from the store.
+		// Passport: removes the user, then regenerates the session, which deletes the old one from the store.
 		await new Promise<void>((resolve, reject) => {
 			request.logOut({keepSessionInfo: false}, (error?: Error) => (error ? reject(error) : resolve()));
 		});

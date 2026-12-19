@@ -90,7 +90,7 @@ export const configSchema = z
 		BANKING_SYNC_RUNNING_TIMEOUT: durationSchema.default('30m'),
 		BANK_CONNECTION_ALERTS_ENABLED: strictBooleanEnvSchema.default(true),
 
-		// Empty counts as unset, so a Compose file can pass them through when they are not configured.
+		// Compose: passes an unconfigured variable through as an empty string.
 		WEB_PUSH_VAPID_PUBLIC_KEY: emptyAsUnset(z.string().min(1).optional()),
 		WEB_PUSH_VAPID_PRIVATE_KEY: emptyAsUnset(z.string().min(1).optional()),
 		WEB_PUSH_VAPID_SUBJECT: emptyAsUnset(

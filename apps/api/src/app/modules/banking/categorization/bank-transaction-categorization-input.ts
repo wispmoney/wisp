@@ -41,20 +41,18 @@ const UNLABELED_ALPHANUMERIC_IDENTIFIER_PATTERN =
 	/\b(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d[A-Z0-9_-]*\d[A-Z0-9_-]*\d)[A-Z0-9_-]+\b/gi;
 const OPAQUE_IDENTIFIER_PATTERN =
 	/\b(?=[A-Z0-9_-]{12,}\b)(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d[A-Z0-9_-]*\d[A-Z0-9_-]*\d)[A-Z0-9_-]+\b/gi;
-// Banks sometimes glue a merchant word to a reference ("ExampleREF0012345"); keep that word, redact the rest.
+// apps/api/docs/categorization.md, "Input privacy": a capitalized word glued to a long identifier is kept, the rest redacted.
 const GLUED_LEADING_WORD_PATTERN = /^([A-Z][a-z]{3,})(?=[A-Z0-9_-]+$)/;
 const LONG_DIGIT_PATTERN = /\b\d{4,}\b/g;
-// A whole merchant name that is one long upper-case code with a digit, like an 18-character transit card tap ID.
 const BARE_IDENTIFIER_PATTERN = /^(?=\S*\d)(?=\S*[A-Z])[A-Z0-9]{16,}$/;
 const LONG_NUMERIC_IDENTIFIER_PATTERN = /\b\d{6,}\b/g;
 const REDACTED_IDENTIFIER_LABEL_PATTERN =
 	/\b(?:iban|bic|swift|account|acct|rekening|reference|ref|order|invoice|mandate|identifier|id|pas|nr|card|phone|telephone|mobile|tel|fax)\b(?:\s+(?:no\.?|number|num|nr\.?))?\s*[:#=_-]?\s*\[REDACTED\]/gi;
 const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
-// After the place of a payment abroad, Dutch banks print "Land: GBR", then the amount, exchange rate and fees.
+// apps/api/docs/categorization.md, "Input privacy": a card payment abroad reads place, `Land: <alpha-3>`, amount, rate and fees.
 const COUNTRY_LABEL_PATTERN = /(?:^|[,\s])Land\s*:\s*/i;
 const COUNTRY_TAIL_PATTERN =
 	/(?:^|[,\s])Land\s*:\s*[A-Z]{3}(?:\s*$|\s+(?:[A-Z]{3}\s?)?[-+−]?[.,]?(?:\d[\d.,]*(?![\d.,\p{L}])|\[REDACTED\]).*$)/iu;
-// "1 EUR=1.0948 USD" and the fees after it.
 const EXCHANGE_RATE_TAIL_PATTERN = /\b\d+\s?[A-Z]{3}\s?=.*$/;
 const GROUPED_DIGITS = String.raw`\d+(?:[ '’]\d{3}(?!\d))*`;
 const DECIMAL_NUMBER_PATTERN = new RegExp(

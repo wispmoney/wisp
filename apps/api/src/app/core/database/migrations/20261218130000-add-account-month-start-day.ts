@@ -2,7 +2,7 @@ import {MigrationInterface, QueryRunner} from 'typeorm';
 
 const CONSTRAINT_NAME = 'chk_accounts_month_start_day';
 
-/** A constant default adds the column without rewriting rows. */
+// PostgreSQL: a constant default adds the column without rewriting rows.
 export class AddAccountMonthStartDay20261218130000 implements MigrationInterface {
 	name = 'AddAccountMonthStartDay20261218130000';
 

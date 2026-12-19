@@ -24,7 +24,7 @@ export class PushSubscription {
 	@JoinColumn({name: 'accountId', foreignKeyConstraintName: 'fk_push_subscriptions_account'})
 	account: Account;
 
-	/** The push service URL; a browser has one per subscription, so a new owner takes it over. */
+	// Web Push: an endpoint belongs to one browser subscription.
 	@Index('idx_push_subscriptions_endpoint', {unique: true})
 	@Column({type: 'varchar', length: 2048})
 	endpoint: string;

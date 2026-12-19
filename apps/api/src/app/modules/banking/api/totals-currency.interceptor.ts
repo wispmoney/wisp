@@ -7,7 +7,7 @@ import {Account} from '@modules/account/account.entity';
 
 import {settleTotalsCurrency} from '../reporting-currency';
 
-// docs/reporting-currency.md, "Reporting currency": a currency change during a request.
+// apps/api/docs/reporting-currency.md, "Changing the currency": a response whose currency changed during the request carries `baseCurrency: null`.
 @Injectable()
 export class TotalsCurrencyInterceptor implements NestInterceptor {
 	constructor(private readonly dataSource: DataSource) {}

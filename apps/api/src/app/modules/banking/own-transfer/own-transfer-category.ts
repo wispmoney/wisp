@@ -22,8 +22,7 @@ export async function applyOwnTransferCategories(
 ): Promise<string[]> {
 	if (transactionIds?.length === 0) return [];
 	const ids = transactionIds ?? null;
-	// A single-table UPDATE keeps every condition on the target row, so Postgres re-checks all of them when a
-	// concurrent write commits first.
+	// apps/api/docs/derived-data-writes.md, "Writes": every guard sits on the target row, which PostgreSQL re-checks after a concurrent write.
 	await executor.query(
 		`UPDATE "bank_transactions"
 		SET ${ruleCategorySql({category: TRANSFER_CATEGORY_SQL, provider: '$2', ruleVersion: '$3'})}

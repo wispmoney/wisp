@@ -6,7 +6,7 @@ import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from '@core/queue/queue.cons
 import {BANK_TRANSACTION_DIRECTIONS, CREDIT_DEBIT_INDICATORS} from '../bank-transaction-direction';
 import {BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH} from './bank-transaction-categorization.constants';
 
-// Lengths count UTF-16 code units, as zod and JavaScript do.
+// Zod: lengths count UTF-16 code units, as JavaScript does.
 const MAX_FIELD_LENGTH = 8192;
 export const MAX_MANUAL_CATEGORY_EXAMPLES = 5;
 export const MAX_HISTORY_NOTE_LENGTH = 200;

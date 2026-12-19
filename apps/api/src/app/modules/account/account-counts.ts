@@ -7,8 +7,8 @@ const RETURNING_VISIT_WITHIN_DAYS = 30;
 
 const importDay = (alias: string) => `(${alias}."createdAt" AT TIME ZONE '${APP_TIME_ZONE}')::date`;
 
-// Account `createdAt` is a `timestamp` written by `now()` in the session's zone, so the cast to `timestamptz` reads it
-// back in that zone.
+// PostgreSQL: `now()` writes a `timestamp` column in the session's zone, so the cast to `timestamptz`
+// reads it back in that zone.
 export const COUNTED_ACCOUNTS_SQL = `
 	SELECT
 		a."id",
