@@ -105,7 +105,12 @@ function StatementGaps({
   if (gaps.length === 0) return null;
   const named = summary.accounts.length > 1;
   return (
-    <Alert variant='warning' data-testid='bank-import-statement-gaps'>
+    <Alert
+      variant='warning'
+      role='note'
+      aria-label={STATEMENT_GAPS_COPY.title}
+      data-testid='bank-import-statement-gaps'
+    >
       <FileWarning aria-hidden='true' />
       <AlertTitle>{STATEMENT_GAPS_COPY.title}</AlertTitle>
       <AlertDescription>
