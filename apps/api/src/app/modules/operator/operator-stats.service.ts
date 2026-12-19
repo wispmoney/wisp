@@ -5,6 +5,7 @@ import {DataSource} from 'typeorm';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {COUNTED_ACCOUNTS_SQL} from '@modules/account/account-counts';
+import {calendarGrid} from '@modules/banking/summary/calendar';
 
 const COUNTED_SQL = `
 	SELECT c."source", c."signUpWeek", date_trunc('week', c."activatedOn")::date AS "activationWeek", c."returning"
@@ -16,7 +17,7 @@ const COUNTED_SQL = `
 type SourceRow = Omit<OperatorSourceCounts, 'weeks'>;
 type WeekRow = OperatorWeekCounts & {source: string};
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const WEEKS = calendarGrid('week');
 
 @Injectable()
 export class OperatorStatsService {
@@ -51,7 +52,7 @@ export class OperatorStatsService {
 			[asOf],
 		);
 
-		const thisWeek = mondayOf(asOf);
+		const thisWeek = WEEKS.startOf(asOf);
 		const sources = sourceRows.map((row) => ({
 			...row,
 			weeks: weekSeries(
@@ -85,18 +86,8 @@ function weekSeries(rows: OperatorWeekCounts[], thisWeek: string): OperatorWeekC
 	const weeks = [...byWeek.keys()].sort();
 	const last = weeks[weeks.length - 1] > thisWeek ? weeks[weeks.length - 1] : thisWeek;
 	const series: OperatorWeekCounts[] = [];
-	for (let week = weeks[0]; week <= last; week = addWeek(week)) {
+	for (let week = weeks[0]; week <= last; week = WEEKS.next(week)) {
 		series.push(byWeek.get(week) ?? {week, signUps: 0, activated: 0});
 	}
 	return series;
-}
-
-function mondayOf(day: string): string {
-	const date = new Date(`${day}T00:00:00.000Z`);
-	date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-	return date.toISOString().slice(0, 10);
-}
-
-function addWeek(week: string): string {
-	return new Date(Date.parse(`${week}T00:00:00.000Z`) + WEEK_MS).toISOString().slice(0, 10);
 }

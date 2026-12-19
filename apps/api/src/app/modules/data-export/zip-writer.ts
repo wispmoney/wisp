@@ -25,32 +25,26 @@ export async function writeZip(entries: readonly ZipEntry[]): Promise<Buffer> {
 		const checksum = crc32(content);
 		const [time, date] = dosDateTime(modifiedAt);
 
+		const sharedFields = Buffer.alloc(24);
+		sharedFields.writeUInt16LE(VERSION, 0);
+		sharedFields.writeUInt16LE(UTF8_NAME_FLAG, 2);
+		sharedFields.writeUInt16LE(DEFLATED, 4);
+		sharedFields.writeUInt16LE(time, 6);
+		sharedFields.writeUInt16LE(date, 8);
+		sharedFields.writeUInt32LE(checksum, 10);
+		sharedFields.writeUInt32LE(compressed.length, 14);
+		sharedFields.writeUInt32LE(content.length, 18);
+		sharedFields.writeUInt16LE(nameBytes.length, 22);
+
 		const local = Buffer.alloc(30);
 		local.writeUInt32LE(LOCAL_FILE_HEADER, 0);
-		local.writeUInt16LE(VERSION, 4);
-		local.writeUInt16LE(UTF8_NAME_FLAG, 6);
-		local.writeUInt16LE(DEFLATED, 8);
-		local.writeUInt16LE(time, 10);
-		local.writeUInt16LE(date, 12);
-		local.writeUInt32LE(checksum, 14);
-		local.writeUInt32LE(compressed.length, 18);
-		local.writeUInt32LE(content.length, 22);
-		local.writeUInt16LE(nameBytes.length, 26);
-		local.writeUInt16LE(0, 28);
+		sharedFields.copy(local, 4);
 		locals.push(local, nameBytes, compressed);
 
 		const central = Buffer.alloc(46);
 		central.writeUInt32LE(CENTRAL_DIRECTORY_HEADER, 0);
 		central.writeUInt16LE(VERSION, 4);
-		central.writeUInt16LE(VERSION, 6);
-		central.writeUInt16LE(UTF8_NAME_FLAG, 8);
-		central.writeUInt16LE(DEFLATED, 10);
-		central.writeUInt16LE(time, 12);
-		central.writeUInt16LE(date, 14);
-		central.writeUInt32LE(checksum, 16);
-		central.writeUInt32LE(compressed.length, 20);
-		central.writeUInt32LE(content.length, 24);
-		central.writeUInt16LE(nameBytes.length, 28);
+		sharedFields.copy(central, 6);
 		central.writeUInt32LE(offset, 42);
 		centrals.push(central, nameBytes);
 

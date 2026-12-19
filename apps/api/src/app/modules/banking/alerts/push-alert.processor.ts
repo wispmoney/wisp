@@ -4,11 +4,11 @@ import {Job} from 'bullmq';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {DELIVER_PUSH_ALERT_JOB, PUSH_NOTIFICATION_QUEUE} from '@core/queue/queue.constants';
-import {type PushAlertJob, PushNotificationService} from '@modules/notifications/push-notification.service';
+import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
 import {BankTransactionSummaryService} from '../services/bank-transaction-summary.service';
 import {BankConnectionAlertService} from './bank-connection-alert.service';
-import type {BankConnectionAlert} from './bank-connection-alerts';
+import type {BankConnectionAlert, PushAlertJob} from './bank-connection-alerts';
 
 const TITLE = 'Wisp';
 // apps/api/docs/banking-invariants.md, "Alerts": push text names no bank, account or amount.
@@ -43,13 +43,15 @@ export class PushAlertProcessor extends WorkerHost {
 			now,
 		);
 		if (!stillDue) return 0;
-		const {uncategorized} = await this.summaryService.getReviewCounts(accountId);
-		return this.pushNotificationService.deliver(accountId, {
-			title: TITLE,
-			body: BODIES[alert.alert],
-			url: createWebUrl('/accounts', this.configurationService.get('WEB_BASE_URL')),
-			tag: 'bank-connections',
-			badge: uncategorized,
-		});
+		return this.pushNotificationService.deliver(
+			accountId,
+			{
+				title: TITLE,
+				body: BODIES[alert.alert],
+				url: createWebUrl('/accounts', this.configurationService.get('WEB_BASE_URL')),
+				tag: 'bank-connections',
+			},
+			async () => (await this.summaryService.getReviewCounts(accountId)).uncategorized,
+		);
 	}
 }
