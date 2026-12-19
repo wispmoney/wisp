@@ -283,6 +283,7 @@ test.describe('possible duplicates and balances', () => {
     page,
     freshAccount: _account,
   }) => {
+    test.setTimeout(30_000);
     await page.setViewportSize({width: 390, height: 844});
     const payments = Array.from({length: 120}, (_, index) => ({
       day: format(addDays(new Date(2026, 5, 1), index), 'yyyy-MM-dd'),

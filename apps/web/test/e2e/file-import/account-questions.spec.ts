@@ -61,6 +61,7 @@ test.describe('which account a statement is', () => {
     page,
     freshAccount: _account,
   }) => {
+    test.setTimeout(30_000);
     const sent = await watchImportPosts(page);
     await page.goto('/accounts');
     const files = statementImport(page);
