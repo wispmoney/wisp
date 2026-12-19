@@ -211,22 +211,28 @@ afterAll(async () => {
 	await errorTrackingReceiver?.close();
 });
 
-async function clearQueues(): Promise<void> {
+export async function clearQueues(): Promise<void> {
 	if (!app) return;
 	const queues = app
 		.get(DiscoveryService)
 		.getProviders()
 		.map(({instance}) => instance)
 		.filter((instance): instance is Queue => instance instanceof Queue);
-	const pendingJobs = async () => {
+	const drainAndCount = async () => {
 		await Promise.all(queues.map((queue) => queue.drain(true)));
 		const counts = await Promise.all(queues.map((queue) => queue.getJobCountByTypes(...PENDING_JOB_STATES)));
 		return counts.reduce((sum, count) => sum + count, 0);
 	};
-	await waitFor(pendingJobs, (count) => count === 0, 20_000);
+	let emptyReads = 0;
+	await waitFor(
+		async () => (emptyReads = (await drainAndCount()) === 0 ? emptyReads + 1 : 0),
+		(reads) => reads >= EMPTY_READS_TO_SETTLE,
+		20_000,
+	);
 }
 
 const PENDING_JOB_STATES = ['active', 'waiting', 'prioritized', 'delayed'] as const;
+const EMPTY_READS_TO_SETTLE = 2;
 
 export function getApp() {
 	return app;

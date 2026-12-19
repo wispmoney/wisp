@@ -1,24 +1,29 @@
 import {getQueueToken} from '@nestjs/bullmq';
 import {Queue} from 'bullmq';
 
-import {BANK_TRANSACTION_CATEGORIZATION_QUEUE, CATEGORIZE_BANK_TRANSACTIONS_JOB} from '@core/queue/queue.constants';
+import {
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+	CATEGORIZE_BANK_TRANSACTIONS_JOB,
+	MERCHANT_LOGO_QUEUE,
+} from '@core/queue/queue.constants';
 
-import {getApp} from '../../setup/e2e.setup';
+import {clearQueues, getApp} from '../../setup/e2e.setup';
 
-describe('Queues between tests', () => {
-	const queue = () => getApp().get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+describe('Clearing queues between tests', () => {
+	it('removes jobs scheduled for later from every queue', async () => {
+		const queues = [BANK_TRANSACTION_CATEGORIZATION_QUEUE, MERCHANT_LOGO_QUEUE].map((name) =>
+			getApp().get<Queue>(getQueueToken(name)),
+		);
+		await Promise.all(queues.map((queue) => queue.add(CATEGORIZE_BANK_TRANSACTIONS_JOB, {}, {delay: 60_000})));
+		expect(await Promise.all(queues.map((queue) => queue.getDelayedCount()))).toEqual([1, 1]);
 
-	it('a test can leave a job waiting for a retry', async () => {
-		await queue().add(CATEGORIZE_BANK_TRANSACTIONS_JOB, {}, {delay: 60_000});
-		expect(await queue().getDelayedCount()).toBe(1);
-	});
+		await clearQueues();
 
-	it('the next test starts with no job left from the one before', async () => {
-		expect(await queue().getJobCounts('waiting', 'prioritized', 'delayed', 'active')).toEqual({
-			waiting: 0,
-			prioritized: 0,
-			delayed: 0,
-			active: 0,
-		});
+		expect(
+			await Promise.all(queues.map((queue) => queue.getJobCounts('waiting', 'prioritized', 'delayed', 'active'))),
+		).toEqual([
+			{waiting: 0, prioritized: 0, delayed: 0, active: 0},
+			{waiting: 0, prioritized: 0, delayed: 0, active: 0},
+		]);
 	});
 });
