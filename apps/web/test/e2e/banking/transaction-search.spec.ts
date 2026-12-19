@@ -1,3 +1,5 @@
+import type {BankTransactionsResponse} from '@wisp/contracts';
+
 import {shopRow} from '../../data/test-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -25,8 +27,16 @@ test('searches with a long description and restores it from the URL', async ({
   await search.fill(`${description}y`);
   await expect(search).toHaveValue(description);
   await expect(transactionList(page).title).toBeVisible();
+  const unfiltered = page.waitForResponse(
+    (response) =>
+      /\/bank-transactions\?/.test(response.url()) &&
+      !new URL(response.url()).searchParams.has('filter[search]'),
+  );
   await page.getByRole('button', {name: 'Clear filters'}).first().click();
-  await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
+  expect(((await (await unfiltered).json()) as BankTransactionsResponse).total).toBe(0);
+  await expect(
+    page.getByRole('main').getByRole('heading', {name: 'No transactions yet'}),
+  ).toBeVisible();
   expect(searchParam(page).has('search')).toBe(false);
 
   await page.goto('/transactions?uncategorized=true&search=bakery');
