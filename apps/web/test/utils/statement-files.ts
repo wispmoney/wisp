@@ -81,7 +81,8 @@ export async function importStatements(
   files: ReturnType<typeof statementFile>[],
 ) {
   const form = new FormData();
-  for (const {name, buffer} of files) form.append('files', new File([buffer], name));
+  for (const {name, buffer} of files)
+    form.append('files', new File([new Uint8Array(buffer)], name));
   const response = await request.post(`${API_URL}/bank-imports`, {
     multipart: form,
     headers: APP_ORIGIN_HEADERS,
