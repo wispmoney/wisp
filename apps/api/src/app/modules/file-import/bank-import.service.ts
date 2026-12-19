@@ -205,6 +205,7 @@ export class BankImportService {
 				}));
 				refuseBankConflicts(
 					accountStatements.map(({account, connection, rows}) => ({
+						accountId: account.id,
 						bankIdentity: account.bankIdentity,
 						fromFiles: connection.provider === BANK_CONNECTION_PROVIDERS.FILE,
 						rows,
@@ -377,6 +378,7 @@ export class BankImportService {
 		});
 		refuseBankConflicts(
 			found.map(({account, rows}) => ({
+				accountId: account?.id ?? null,
 				bankIdentity: account?.bankIdentity ?? null,
 				fromFiles: !account || account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE,
 				rows: account ? placedEvidence(rows, account, headerlessLayouts) : rows,
@@ -1658,7 +1660,12 @@ function toSummary(
 type AccountStatements = ImportedAccount & {rows: AccountRows};
 
 function refuseBankConflicts(
-	statementsByAccount: ReadonlyArray<{bankIdentity: BankIdentity | null; fromFiles: boolean; rows: AccountRows}>,
+	statementsByAccount: ReadonlyArray<{
+		accountId: BankAccount['id'] | null;
+		bankIdentity: BankIdentity | null;
+		fromFiles: boolean;
+		rows: AccountRows;
+	}>,
 ): void {
 	const local = statementsByAccount.filter(({rows}) => !rows.iban && !rows.bank);
 	for (const {bankIdentity, fromFiles, rows} of local) {
@@ -1666,9 +1673,14 @@ function refuseBankConflicts(
 		const conflict = rows.bankEvidence.find(({identity}) => differentBanks(bankIdentity, identity));
 		if (conflict) throw new BankImportRefusalException('account_bank_conflict', conflict.file);
 	}
-	for (const {rows} of local) {
-		const conflict = rows.bankEvidence.find(({identity}, index) =>
-			rows.bankEvidence.slice(0, index).some((known) => differentBanks(known.identity, identity)),
+	const evidenceByAccount = new Map<BankAccount['id'] | number, AccountRows['bankEvidence']>();
+	for (const [index, {accountId, rows}] of local.entries()) {
+		const key = accountId ?? index;
+		evidenceByAccount.set(key, [...(evidenceByAccount.get(key) ?? []), ...rows.bankEvidence]);
+	}
+	for (const evidence of evidenceByAccount.values()) {
+		const conflict = evidence.find(({identity}, index) =>
+			evidence.slice(0, index).some((known) => differentBanks(known.identity, identity)),
 		);
 		if (conflict) throw new BankImportRefusalException('account_bank_conflict', conflict.file);
 	}

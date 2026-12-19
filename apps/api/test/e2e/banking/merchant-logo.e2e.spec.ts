@@ -526,6 +526,19 @@ describe('Merchant logos', () => {
 		logoDevNow.set('shop.example.test', {
 			status: 'found',
 			url: `${LOGO_DEV_ASSET}shop-new?format=png&size=256`,
+			size: 256,
+		});
+		await app.get(MerchantLogoService).fetchLogo(logo.id);
+		expect(await logos.findOneByOrFail({id: logo.id})).toMatchObject({
+			status: 'READY',
+			version: logo.version,
+			sourceUrl: `${LOGO_DEV_ASSET}shop`,
+			attempts: 2,
+		});
+		await due();
+		logoDevNow.set('shop.example.test', {
+			status: 'found',
+			url: `${LOGO_DEV_ASSET}shop-new?format=png&size=256`,
 			size: 512,
 		});
 		await app.get(MerchantLogoService).fetchLogo(logo.id);

@@ -3,6 +3,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransactionCategory,
 	type BankTransactionRecurring,
+	MAX_DAYS_BEHIND,
 	RECURRING_EXPECTED_MAX_DAYS,
 	type RecurringContinuation,
 	type RecurringExpectedPayment,
@@ -238,7 +239,7 @@ export class RecurringSeriesService {
 		{asOf, from, to}: RecurringExpectedQuery,
 		counted: CountedThrough,
 	): Promise<RecurringExpectedPayments> {
-		const {detected, hidesBySeries, through} = await this.readCounted(owner.id, asOf, counted);
+		const {detected, hidesBySeries, through} = await this.readCounted(owner, asOf, counted);
 		const series = detected
 			.filter((entry) => !isHidden(entry, hidesBySeries))
 			.map((entry) => atDate(entry, through))
@@ -272,14 +273,20 @@ export class RecurringSeriesService {
 		};
 	}
 
-	private async readCounted(accountId: Account['id'], asOf: string, counted?: CountedThrough) {
-		const read = await this.readState(accountId);
-		if (!counted) return {...read, through: asOf};
+	private async readCounted(owner: ReportingOwner, asOf: string, counted?: CountedThrough) {
+		const read = await this.readState(owner.id);
+		if (!counted) return {...read, through: await this.lastCoveredThrough(owner, asOf)};
 		const [chosen, rows] = await Promise.all([
-			this.paidLatestFrom(accountId, read.detected, counted.bankAccountIds),
-			this.countedRows(accountId, read.detected, counted.through),
+			this.paidLatestFrom(owner.id, read.detected, counted.bankAccountIds),
+			this.countedRows(owner.id, read.detected, counted.through),
 		]);
 		return {...read, detected: countWithin(chosen, rows), through: counted.through};
+	}
+
+	private async lastCoveredThrough(owner: ReportingOwner, asOf: string): Promise<string> {
+		const lastCoveredDay = await this.reportScopeService.commonCoveredDay(owner, asOf);
+		const inDate = lastCoveredDay !== null && lastCoveredDay >= addDays(asOf, -MAX_DAYS_BEHIND);
+		return inDate && lastCoveredDay < asOf ? lastCoveredDay : asOf;
 	}
 
 	private async readLists(
@@ -289,9 +296,9 @@ export class RecurringSeriesService {
 	): Promise<RecurringSeriesLists> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
-		const {through, ...state} = await this.readCounted(accountId, asOf, counted);
+		const {through, ...state} = await this.readCounted(owner, asOf, counted);
 		const [paid, logos] = await Promise.all([
-			this.paidByMonth(accountId, state.detected, asOf, through),
+			this.paidByMonth(accountId, state.detected, asOf, counted ? through : asOf),
 			this.latestPaymentLogos(accountId, state.detected),
 		]);
 		const extras = {paid, logos, through};

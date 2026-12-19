@@ -2087,6 +2087,40 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: account.id})).toBe(1);
 	});
 
+	it('refuses a drop whose statements for different account numbers give the account chosen for them two banks', async () => {
+		const {owner, agent} = await createOwner();
+		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank DE'});
+		await fixtures.createBankAccount(connection, {iban: 'DE89370400440532013000'});
+		const first = await drop(agent, [
+			localAccountStatement(null, [debit('9.00', '2026-09-20', 'Example Shop')]),
+		]).expect(201);
+		const [account] = (first.body as BankImportSummary).accounts;
+		const bankCodeStatement = Buffer.from(
+			camt053([
+				{
+					otherId: '37040044/0532013000',
+					servicerBic: 'EXMPNL2A',
+					entries: [debit('6.00', '2026-10-21', 'Example Shop')],
+				},
+			]),
+		);
+		const files = [
+			localAccountStatement('EXMPDEFF', [debit('5.00', '2026-10-20', 'Example Shop')]),
+			bankCodeStatement,
+		];
+		const choices = JSON.stringify({'Example Bank DE:EUR': account.id});
+
+		const preview = agent.post('/bank-imports/preview').set('Origin', ORIGIN).field('accountChoices', choices);
+		for (const [index, file] of files.entries()) preview.attach('files', file, `upload-${index}.bin`);
+		expect((await preview.expect(422)).body).toMatchObject({code: 'account_bank_conflict', file: 2});
+		const refused = await drop(agent, files).field('accountChoices', choices).expect(422);
+
+		expect(refused.body).toMatchObject({code: 'account_bank_conflict', file: 2});
+		expect(await bankAccounts.findOneByOrFail({id: account.id})).toMatchObject({bankIdentity: null});
+		expect(await transactions.countBy({bankAccountId: account.id})).toBe(1);
+		expect(await imports.countBy({accountId: owner.id})).toBe(1);
+	});
+
 	it("imports a statement once, into one account, whether or not each copy states its bank's BIC or its branch", async () => {
 		const {agent} = await createOwner();
 		const copy = (servicerBic: string | null) =>
