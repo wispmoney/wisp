@@ -34,7 +34,7 @@ describe('RenameLegacyAccountTimeZones migration', () => {
 			const zones = async () =>
 				(await runner.query(
 					`SELECT a."timeZone", a."timeZone" IN (SELECT name FROM pg_timezone_names) AS "known",
-					a.xmin::text AS "version"
+					a.ctid::text AS "version"
 					FROM "accounts" a JOIN unnest($1::uuid[]) WITH ORDINALITY AS o("id", "n") ON o."id" = a."id"
 					ORDER BY o."n"`,
 					[ids],
