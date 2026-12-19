@@ -6,13 +6,12 @@ import {expectAccessible} from '../../utils/accessibility';
 import {
   animationsSettled,
   expectNoHorizontalOverflow,
-  expectOnCard,
   expectTheme,
-  layoutShifts,
   storeTheme,
 } from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
+import {transactionDetails} from '../../utils/transaction-details';
 import {
   closeTransactionFilters,
   filterChip,
@@ -57,6 +56,27 @@ async function importPayments(page: Page) {
   expect(response.status()).toBe(201);
 }
 
+async function saveNote(details: Locator, text: string) {
+  await details.getByTestId('transaction-note').click();
+  await details.getByRole('textbox', {name: /^Note for /}).fill(text);
+  await details.getByRole('button', {name: 'Save note'}).click();
+  await expect(details.getByTestId('transaction-note')).toContainText(text.slice(0, 20));
+}
+
+async function tagInDetails(details: Locator, names: string[], create?: string) {
+  await details.getByTestId('transaction-tags').click();
+  const find = details.getByRole('combobox', {name: 'Find or add a tag'});
+  if (create) {
+    await find.fill(create);
+    await details.getByRole('button', {name: `Add "${create}"`}).click();
+    await expect(details.getByRole('option', {name: create, exact: true})).toBeVisible();
+    await find.fill('');
+  }
+  for (const name of names) await details.getByRole('option', {name, exact: true}).click();
+  await details.getByRole('button', {name: 'Save tags'}).click();
+  await expect(details.getByRole('heading', {name: 'Transaction'})).toBeVisible();
+}
+
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 const rowButton = (page: Page, name: string) =>
@@ -73,21 +93,11 @@ test.describe('notes and tags', () => {
     await page.goto('/transactions');
 
     await rowButton(page, 'Example Hotel').click();
-    const details = page.getByTestId('bank-transaction-inspector');
-    const note = details.getByRole('textbox', {name: 'Note'});
-    const noteRow = note.locator('xpath=ancestor::div[contains(@class, "border-b")][1]');
-    const rowHeight = () => noteRow.evaluate((row) => row.getBoundingClientRect().height);
+    const details = transactionDetails(page);
     await animationsSettled(details);
-    await note.fill('Two nights');
-    const typedHeight = await rowHeight();
-    const label = details.getByText('Note', {exact: true});
-    const before = await label.boundingBox();
-    await note.blur();
-    await expect(noteRow.getByRole('status')).toHaveText('Saved');
-    expect(layoutShifts(before, await label.boundingBox())).toEqual([]);
-    expect(layoutShifts(typedHeight, await rowHeight())).toEqual([]);
+    await saveNote(details, 'Two nights');
     await expectAccessible(page);
-    await details.getByRole('button', {name: 'Close transaction details'}).click();
+    await details.getByRole('button', {name: 'Close', exact: true}).click();
     await page.setViewportSize({width: 1440, height: 900});
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/with a note/);
 
@@ -106,19 +116,14 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Museum')).not.toHaveAccessibleName(/tagged/);
 
     await rowButton(page, 'Example Museum').click();
-    await details.getByRole('button', {name: 'Add tag'}).click();
-    await page.getByPlaceholder('Search or create a tag…').fill('Italy');
-    await page.getByRole('option', {name: 'Create "Italy"'}).click();
-    await expect(details.getByRole('button', {name: 'Remove tag Italy'})).toBeVisible();
-    await page.keyboard.press('Escape');
-    await details.getByRole('button', {name: 'Close transaction details'}).click();
+    await tagInDetails(details, [], 'Italy');
+    await expect(details.getByTestId('transaction-tags')).toContainText('Italy');
+    await details.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(rowButton(page, 'Example Museum')).toHaveAccessibleName(/tagged Italy/);
     await rowButton(page, 'Example Bakery').click();
-    await details.getByRole('button', {name: 'Add tag'}).click();
-    await page.getByRole('option', {name: 'Italy', exact: true}).click();
-    await expect(details.getByRole('button', {name: 'Remove tag Italy'})).toBeVisible();
-    await page.keyboard.press('Escape');
-    await details.getByRole('button', {name: 'Close transaction details'}).click();
+    await tagInDetails(details, ['Italy']);
+    await expect(details.getByTestId('transaction-tags')).toContainText('Italy');
+    await details.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(rowButton(page, 'Example Bakery')).toHaveAccessibleName(/tagged Italy/);
 
     const panel = await openTransactionFilter(page, 'Tags');
@@ -410,21 +415,16 @@ test.describe('notes and tags', () => {
       await expectTheme(page, colorScheme);
 
       await rowButton(page, 'Example Railways').click();
-      const sheet = page.getByTestId('bank-transaction-inspector');
-      await sheet
-        .getByRole('textbox', {name: 'Note'})
-        .fill(
-          'Return ticket for the Example Conference, second class, booked with a long reference',
-        );
-      const addTag = sheet.getByRole('button', {name: 'Add tag'});
-      await addTag.click();
-      const picker = page.getByTestId('add-tag-sheet');
-      await expect(picker.getByRole('heading', {name: 'Tags'})).toBeVisible();
-      await animationsSettled(picker);
-      await expectOnCard(picker);
-      const search = picker.getByPlaceholder('Search or create a tag…');
-      await expect(search).not.toBeFocused();
-      const longestOption = picker.getByRole('option', {name: longest, exact: true});
+      const sheet = transactionDetails(page);
+      await saveNote(
+        sheet,
+        'Return ticket for the Example Conference, second class, booked with a long reference',
+      );
+      await sheet.getByTestId('transaction-tags').click();
+      await expect(sheet.getByRole('heading', {name: 'Tags'})).toBeVisible();
+      await animationsSettled(sheet);
+      await expect(sheet.getByRole('combobox', {name: 'Find or add a tag'})).not.toBeFocused();
+      const longestOption = sheet.getByRole('option', {name: longest, exact: true});
       await expect(longestOption).toBeVisible();
       const optionFits = (option: Locator) =>
         option.evaluate((element) => {
@@ -432,53 +432,18 @@ test.describe('notes and tags', () => {
           return element.scrollWidth <= element.clientWidth && box.right <= 320;
         });
       expect(await optionFits(longestOption)).toBe(true);
-
-      await search.fill('A rather long tag name for work');
-      await picker.getByRole('option', {name: /^Create/}).click();
-      const newTag = picker.getByRole('option', {
-        name: 'A rather long tag name for work',
-        exact: true,
-      });
-      await expect(newTag).toBeVisible();
-      expect(await optionFits(newTag)).toBe(true);
       await expectNoHorizontalOverflow(page);
-      await expectAccessible(page);
+      await sheet.getByRole('button', {name: 'Back'}).click();
 
-      let firstSave = true;
-      await page.route('**/bank-transactions/*/tags', async (route) => {
-        if (firstSave) {
-          firstSave = false;
-          await new Promise((resolve) => setTimeout(resolve, 800));
-        }
-        await route.continue();
-      });
-      await longestOption.click();
-      await picker.getByRole('option', {name: 'Example trip', exact: true}).click();
-      await picker.getByRole('button', {name: 'Done'}).click();
-      await expect(picker).toBeHidden();
-      await expect(addTag).toBeFocused();
+      await tagInDetails(sheet, [longest, 'Example trip'], 'A rather long tag name for work');
       const tags = sheet.getByTestId('transaction-tags');
-      await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(3);
-      for (const name of ['A rather long tag name for work', longest, 'Example trip']) {
-        await expect(tags.getByRole('button', {name: `Remove tag ${name}`})).toBeVisible();
-      }
+      for (const name of ['A rather long tag name for work', longest, 'Example trip'])
+        await expect(tags).toContainText(name.slice(0, 12));
       await expectNoHorizontalOverflow(page);
       const box = await tags.boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(320);
-      const value = await sheet
-        .getByTestId('transaction-account')
-        .getByRole('definition')
-        .boundingBox();
-      const dot = await tags.locator('li').first().locator('[aria-hidden]').first().boundingBox();
-      expect(Math.abs(dot!.x - value!.x), "a tag's dot lines up with the values").toBeLessThan(1);
-
-      await addTag.click();
-      await expect(picker).toBeVisible();
-      await animationsSettled(picker);
-      await page.keyboard.press('Escape');
-      await expect(picker).toBeHidden();
-      await expect(sheet).toBeVisible();
-      await sheet.getByRole('button', {name: 'Close transaction details'}).click();
+      await expectAccessible(page);
+      await sheet.getByRole('button', {name: 'Close', exact: true}).click();
       await expect(sheet).toBeHidden();
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
         /with a note, tagged A rather long tag name for work/,

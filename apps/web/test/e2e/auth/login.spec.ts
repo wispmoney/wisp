@@ -5,6 +5,7 @@ import {
   VERIFIED_ACCOUNT_PASSWORD,
 } from '../../constants/seed.constants';
 import {createVerifiedAccount, expect, test} from '../../fixtures';
+import {transactionDetails} from '../../utils/transaction-details';
 import {LoginPage} from '../../pages/login.page';
 import {fulfillJson, mockApi} from '../../utils/api-mocks';
 import {recordAuthPageEntrances} from '../../utils/layout';
@@ -116,11 +117,11 @@ test.describe('Login', () => {
       await loginPage.login(VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
       await homePage.expectToBeOnPage();
       await page.goto(transactionUrl);
-      const inspector = page.getByTestId('bank-transaction-inspector');
+      const inspector = transactionDetails(page);
       await expect(
         inspector.getByRole('heading', {name: 'Coffee shop', exact: true}),
       ).toBeVisible();
-      await inspector.getByRole('button', {name: 'Close transaction details'}).click();
+      await inspector.getByRole('button', {name: 'Close', exact: true}).click();
       await expect(inspector).toBeHidden();
 
       await homePage.logOut();

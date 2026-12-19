@@ -5,7 +5,7 @@ import {
   LEFT_OUT_USER_AUTH_FILE,
 } from '../../constants/auth.constants';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {boxOf} from '../../utils/layout';
+import {transactionDetails} from '../../utils/transaction-details';
 
 const CAFE = '00000000-0000-4000-8000-000000000501';
 const BOOKSHOP = '00000000-0000-4000-8000-000000000502';
@@ -47,22 +47,19 @@ test.describe('leave out of totals', () => {
     await row(page, CAFE)
       .getByRole('button', {name: /^Example Cafe /})
       .click();
-    const details = page.getByTestId('bank-transaction-inspector');
-    const leaveOut = details.getByRole('switch', {name: 'Leave out of totals'});
-    const setting = details.getByTestId('left-out-setting');
-    await expect(leaveOut).not.toBeChecked();
-    await expect(setting).toHaveText('Leave out of totals');
-    const heightBefore = (await boxOf(setting)).height;
-    await leaveOut.click();
-    await expect(leaveOut).toBeChecked();
-    await expect(setting).toHaveText('Leave out of totals');
-    expect((await boxOf(setting)).height).toBe(heightBefore);
+    const details = transactionDetails(page);
+    const inTotals = details.getByTestId('transaction-in-totals');
+    await expect(inTotals).toContainText('Spending');
+    await inTotals.click();
+    await details.getByRole('button', {name: 'Leave out of totals'}).click();
+    await expect(details.getByRole('heading', {name: 'Transaction'})).toBeVisible();
+    await expect(inTotals).toContainText('Left out');
     await expect(marker(page, CAFE)).toHaveText('Left out');
     await expect(row(page, CAFE).getByTestId('ledger-row-amount')).toHaveCSS(
       'text-decoration-line',
       'line-through',
     );
-    await details.getByRole('button', {name: 'Close transaction details'}).click();
+    await details.getByRole('button', {name: 'Close', exact: true}).click();
     await expect.poll(() => textOf(totals)).toContain('Spending €35.40');
 
     await row(page, BOOKSHOP).getByRole('checkbox', {name: 'Select Example Bookshop'}).click();

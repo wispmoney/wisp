@@ -148,6 +148,7 @@ function DetailsSession({
             transaction={transaction}
             correction={correction}
             onStep={(next) => goTo(next)}
+            onOpenTransaction={onOpenTransaction}
           />
         );
       case 'category':

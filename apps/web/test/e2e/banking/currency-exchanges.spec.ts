@@ -1,6 +1,7 @@
 import {OWN_TRANSFER_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {expect, test} from '../../fixtures';
-import {boxOf, pageScroller} from '../../utils/layout';
+import {boxOf, pageScroller, wheelPage} from '../../utils/layout';
+import {transactionDetails} from '../../utils/transaction-details';
 
 const EXCHANGE_OUTGOING_ID = '00000000-0000-4000-8000-000000000111';
 const EXCHANGE_INCOMING_ID = '00000000-0000-4000-8000-000000000112';
@@ -12,57 +13,45 @@ test.describe('currency exchanges', () => {
   test('links the other side of an exchange both ways', async ({page}) => {
     await page.setViewportSize({width: 1280, height: 400});
     await page.goto(`/transactions?transactionId=${EXCHANGE_OUTGOING_ID}`);
-    const inspector = page.getByTestId('bank-transaction-inspector');
-    const exchange = inspector.getByRole('region', {name: 'Internal movement'});
-    await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('-€80.00');
-    const properties = inspector.getByTestId('transaction-properties');
-    await expect(properties.getByRole('term')).toContainText(['Date', 'Type', 'Note', 'Tags']);
-    await expect(properties.getByRole('definition')).toContainText([
-      '16 Aug 2026',
-      'Currency exchange',
-    ]);
-    await expect(exchange.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
-    await expect(exchange).toContainText('Excluded from income and spending');
-    await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toHaveCount(0);
-    await expect(inspector.getByRole('switch', {name: 'Own transfer'})).toHaveCount(0);
+    const details = transactionDetails(page);
+    await expect(details.getByTestId('transaction-amount')).toHaveText('-€80.00');
+    await expect(details.getByText('Currency exchange').first()).toBeVisible();
+    await expect(details.getByRole('button', {name: /^Category/})).toHaveCount(0);
+    await expect(details.getByTestId('transaction-in-totals')).toContainText('Currency exchange');
 
-    const counterpartCard = exchange.getByTestId('movement-counterpart');
-    await expect(counterpartCard.getByTestId('movement-account')).toHaveText('Revolut');
-    await expect(counterpartCard.getByTestId('movement-bank')).toHaveText('To · USD');
-    await expect(counterpartCard).toHaveAccessibleName(/\$92\.00/);
+    const otherSide = details.getByTestId('movement-counterpart');
+    await expect(otherSide).toContainText('Revolut');
+    await expect(otherSide).toContainText('$92.00');
     const scroller = pageScroller(page);
     await expect(page.getByTestId(/^bank-transaction-row-/).first()).toBeVisible();
-    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await wheelPage(page.getByTestId(/^bank-transaction-row-/).first(), 4000);
     const listTop = await scroller.evaluate((element) => element.scrollTop);
     expect(listTop).toBeGreaterThan(0);
-    await counterpartCard.click();
+    await otherSide.click();
 
     await expect(page).toHaveURL(new RegExp(`transactionId=${EXCHANGE_INCOMING_ID}`));
-    await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText('92');
+    await expect(details.getByTestId('transaction-amount')).toContainText('92');
     expect(await scroller.evaluate((element) => element.scrollTop)).toBe(listTop);
-    const backCard = exchange.getByTestId('movement-counterpart');
-    await expect(backCard).toContainText('Travel');
-    await expect(backCard).toHaveAccessibleName(/€80\.00/);
-    await backCard.click();
+    await expect(details.getByTestId('movement-counterpart')).toContainText('€80.00');
+    await details.getByTestId('movement-counterpart').click();
     await expect(page).toHaveURL(new RegExp(`transactionId=${EXCHANGE_OUTGOING_ID}`));
   });
 
   test('says when the other side is not matched', async ({page}) => {
     await page.goto(`/transactions?transactionId=${UNMATCHED_EXCHANGE_ID}`);
-    const exchange = page.getByRole('region', {name: 'Internal movement'});
-    await expect(exchange).toContainText('Other side not matched');
-    await expect(exchange.getByRole('link')).toHaveCount(0);
+    const details = transactionDetails(page);
+    await expect(details.getByText('Not matched')).toBeVisible();
+    await expect(details.getByTestId('movement-counterpart')).toHaveCount(0);
   });
 
-  test('fits the other side on mobile', async ({page}) => {
+  test('fits the other side on a phone', async ({page}) => {
     await page.setViewportSize({width: 393, height: 852});
     await page.goto(`/transactions?transactionId=${EXCHANGE_OUTGOING_ID}`);
-    const exchange = page.getByRole('region', {name: 'Internal movement'});
-    const counterpartCard = exchange.getByTestId('movement-counterpart');
-    await expect(counterpartCard).toBeVisible();
+    const otherSide = transactionDetails(page).getByTestId('movement-counterpart');
+    await expect(otherSide).toBeVisible();
     await expect
-      .poll(() => counterpartCard.evaluate((element) => element.scrollWidth <= element.clientWidth))
+      .poll(() => otherSide.evaluate((element) => element.scrollWidth <= element.clientWidth))
       .toBe(true);
-    expect((await boxOf(exchange)).width).toBeLessThanOrEqual(393);
+    expect((await boxOf(otherSide)).width).toBeLessThanOrEqual(393);
   });
 });

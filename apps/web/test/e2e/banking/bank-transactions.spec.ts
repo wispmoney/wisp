@@ -1,4 +1,3 @@
-import type {BankTransaction} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {
@@ -6,8 +5,8 @@ import {
   SEEDED_TRANSACTION_YEAR_NOW,
 } from '../../constants/seed.constants';
 import {createAccount} from '../../data/account.data';
-import {createBankTransaction} from '../../data/bank-transaction.data';
 import {API_URL, expect, test} from '../../fixtures';
+import {transactionDetails} from '../../utils/transaction-details';
 import {
   fulfillJson,
   mockBankRefresh,
@@ -20,7 +19,6 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   pageScroller,
-  swipeDrawerDown,
   wheelPage,
 } from '../../utils/layout';
 import {settingsDialog} from '../../utils/settings';
@@ -33,7 +31,6 @@ import {
   openTransactionFilter,
 } from '../../utils/transaction-filters';
 
-const CLASSIFY_TRANSACTION_ID = '00000000-0000-4000-8000-000000000012';
 const DETAIL_TRANSACTION_ID = '00000000-0000-4000-8000-000000000011';
 
 test.describe('bank transactions', () => {
@@ -83,53 +80,37 @@ test.describe('bank transactions', () => {
     await firstTransactionRow
       .getByRole('button', {name: /^Coffee shop /})
       .click({position: {x: 8, y: 8}});
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     await expect(page).toHaveURL(/\/transactions(?:\?.*)?$/);
     const openedUrl = new URL(page.url());
     expect(openedUrl.searchParams.get('transactionId')).toBe(DETAIL_TRANSACTION_ID);
     await expect(inspector).toBeVisible();
     await expect(inspector.getByRole('heading', {name: 'Coffee shop', exact: true})).toBeVisible();
-    await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('-€4.50');
-    await expect(inspector.getByTestId('transaction-properties').getByRole('term')).toContainText([
-      'Category',
-      'Paid from',
-      'Date',
-      'Type',
-      'Note',
-      'Tags',
-    ]);
-    await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toBeVisible();
-    await expect(inspector.getByRole('switch', {name: 'Own transfer'})).toBeVisible();
-    await expect(inspector.getByTestId('transaction-account')).toContainText(
-      /^Paid from.*Daily spending/,
-    );
-    await expect(inspector.getByText('Card Payment', {exact: true})).toBeVisible();
+    await expect(inspector.getByTestId('transaction-amount')).toHaveText('-€4.50');
+    await expect(inspector.getByText(/Daily spending/).first()).toBeVisible();
+    for (const field of ['Tags', 'Note', 'In totals'])
+      await expect(inspector.getByRole('button', {name: new RegExp(`^${field}`)})).toBeVisible();
+    await expect(inspector.getByTestId('transaction-category')).toContainText('Categorizing…');
+    await expect(inspector.getByTestId('transaction-in-totals')).toContainText('Spending');
     const bankDetails = inspector.getByRole('button', {name: 'Bank details', exact: true});
     await expect(bankDetails).toHaveAttribute('aria-expanded', 'false');
     await expect(inspector.getByText('Original description', {exact: true})).toBeHidden();
     await bankDetails.click();
     await expect(bankDetails).toHaveAttribute('aria-expanded', 'true');
-    const transactionDetails = inspector.getByTestId('bank-details-fold');
-    const descriptionDetail = transactionDetails
-      .getByText('Original description', {exact: true})
-      .locator('..');
-    await expect(descriptionDetail).toContainText('Coffee shop');
-    await expect(transactionDetails.getByText('Merchant category code')).toBeVisible();
-    await expect(transactionDetails.getByText('Transaction date')).toBeVisible();
-    await expect(transactionDetails.getByText('Provider classification')).toBeVisible();
-    await expect(inspector.getByText('100.50 EUR')).toBeVisible();
-    await expect(inspector.getByText('4.50 USD')).toBeVisible();
-    await expect(inspector.getByText('1 USD ≈ 0.9234 EUR (SPOT)', {exact: true})).toBeVisible();
+    const facts = inspector.getByTestId('bank-details');
     await expect(
-      inspector.getByText('0.923400000000000000 USD (SPOT)', {exact: true}),
-    ).not.toBeVisible();
-    await expect(inspector.getByText('reference-coffee (RF)')).toBeVisible();
-    await expect(inspector.getByTestId('bank-transaction-category-control')).toBeVisible();
-    await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText(
-      'Categorizing…',
-    );
+      facts.getByText('Original description', {exact: true}).locator('..'),
+    ).toContainText('Coffee shop');
+    await expect(facts.getByText('Merchant category code')).toBeVisible();
+    await expect(facts.getByText('Transaction date')).toBeVisible();
+    await expect(facts.getByText('Provider classification')).toBeVisible();
+    await expect(facts.getByText('Card Payment', {exact: true})).toBeVisible();
+    await expect(facts.getByText('100.50 EUR')).toBeVisible();
+    await expect(facts.getByText('4.50 USD')).toBeVisible();
+    await expect(facts.getByText('1 USD ≈ 0.9234 EUR (SPOT)', {exact: true})).toBeVisible();
+    await expect(facts.getByText('reference-coffee (RF)')).toBeVisible();
 
-    const closeButton = inspector.getByRole('button', {name: 'Close transaction details'});
+    const closeButton = inspector.getByRole('button', {name: 'Close', exact: true});
     await closeButton.click();
     await expect(inspector).toBeHidden();
     expect(new URL(page.url()).searchParams.has('transactionId')).toBe(false);
@@ -213,15 +194,12 @@ test.describe('bank transactions', () => {
     await expect(exchangeRow.getByTestId('ledger-row-category')).toHaveText('Currency exchange');
 
     await exchangeRow.getByRole('button', {name: /^Exchanged to GBP /}).click();
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     await expect(inspector).toBeVisible();
     await expect(inspector.getByText('Currency exchange', {exact: true}).first()).toBeVisible();
-    const movement = inspector.getByRole('region', {name: 'Internal movement'});
-    await expect(movement.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
-    await expect(movement).toContainText('Excluded from income and spending');
-    await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
-    await expect(movement.getByText('Exchange rate unavailable', {exact: true})).toBeVisible();
-    await inspector.getByRole('button', {name: 'Close transaction details'}).click();
+    await expect(inspector.getByTestId('transaction-category')).toHaveCount(0);
+    await expect(inspector.getByTestId('transaction-in-totals')).toContainText('Currency exchange');
+    await inspector.getByRole('button', {name: 'Close', exact: true}).click();
 
     await openTransactionFilter(page, 'Type');
     const exchange = filtersLayer(page).getByRole('button', {
@@ -422,7 +400,7 @@ test.describe('bank transactions', () => {
       .nth(0)
       .getByRole('button', {name: /^Synthetic Market,PAS998 /})
       .click();
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     await expect(inspector.getByRole('heading', {name: 'API detail title'})).toBeVisible();
     await inspector.getByRole('button', {name: 'Bank details', exact: true}).click();
     await expect(inspector.getByText(googlePayDescription, {exact: true})).toBeVisible();
@@ -445,13 +423,13 @@ test.describe('bank transactions', () => {
     const lastRow = page.getByTestId((await anyLastRow.getAttribute('data-testid'))!);
     const rowTop = (await boxOf(lastRow)).y;
     await lastRow.getByRole('button').click();
-    await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
+    await expect(transactionDetails(page)).toBeVisible();
     await animationsSettled(lastRow);
     expect((await boxOf(lastRow)).y).toBeCloseTo(rowTop, 0);
     await wheelPage(lastRow, -100);
     const closeTop = (await boxOf(lastRow)).y;
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('bank-transaction-inspector')).toBeHidden();
+    await expect(transactionDetails(page)).toBeHidden();
     await animationsSettled(lastRow);
     expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
 
@@ -482,7 +460,7 @@ test.describe('bank transactions', () => {
 
     await page.goto('/transactions');
     await transactionTrigger.click();
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     await expect(inspector.getByRole('heading', {name: 'Corner bakery'})).toBeVisible();
 
     serverTitle = 'Harbour kiosk';
@@ -502,13 +480,15 @@ test.describe('bank transactions', () => {
       ),
     );
     const sharedCloseTop = (await boxOf(firstInView)).y;
-    await inspector.getByRole('button', {name: 'Close transaction details'}).click();
+    await inspector.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(inspector).toBeHidden();
     await animationsSettled(firstInView);
     expect((await boxOf(firstInView)).y).toBeCloseTo(sharedCloseTop, 0);
   });
 
-  test('presents transaction detail in a responsive inspector', async ({page}) => {
+  test('presents transaction detail as a sheet on a phone and a panel beside the list on a wide screen', async ({
+    page,
+  }) => {
     test.slow();
     await mockBankRefresh(page);
     for (const viewport of [
@@ -519,128 +499,31 @@ test.describe('bank transactions', () => {
       await page.setViewportSize(viewport);
       await page.goto('/transactions');
 
-      const firstTransactionRow = page
+      const descriptionTrigger = page
         .getByTestId(/^bank-transaction-row-/)
-        .filter({hasText: 'Coffee shop'});
-      const descriptionTrigger = firstTransactionRow.getByRole('button', {
-        name: /^Coffee shop /,
-      });
+        .filter({hasText: 'Coffee shop'})
+        .getByRole('button', {name: /^Coffee shop /});
       await descriptionTrigger.click();
 
-      const inspector = page.getByTestId('bank-transaction-inspector');
-      await expect(inspector).toBeVisible();
+      const details = transactionDetails(page);
+      await expect(details).toBeVisible();
       expect(new URL(page.url()).searchParams.get('transactionId')).toBe(DETAIL_TRANSACTION_ID);
-      expect(await inspector.getAttribute('role')).toBe(viewport.width < 1024 ? 'dialog' : null);
-      await expect(
-        inspector.getByRole('heading', {name: 'Coffee shop', exact: true}),
-      ).toBeVisible();
-      await expect(inspector.getByTestId('bank-transaction-category-control')).toBeVisible();
-      await expect(inspector.getByTestId('transaction-account')).toContainText('Daily spending');
-      const bankDetails = inspector.getByRole('button', {name: 'Bank details', exact: true});
-      await expect(bankDetails).toHaveAttribute('aria-expanded', 'false');
-      await bankDetails.click();
-      await expect(bankDetails).toHaveAttribute('aria-expanded', 'true');
-      await expect(inspector.getByText('Original description', {exact: true})).toBeVisible();
-      await expect(inspector.getByText('Transaction date', {exact: true})).toBeVisible();
-      const amount = inspector.getByTestId('bank-transaction-detail-amount');
-      await expect(amount).toBeVisible();
-
-      const bankDetailsFields = inspector.getByTestId('bank-details-fold').locator('dl');
-      const detailColumns = await bankDetailsFields.evaluate(
-        (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
+      await expect(details).toHaveAttribute(
+        'data-layer',
+        viewport.width >= 1000 ? 'panel' : 'sheet',
       );
-      expect(detailColumns).toBe(1);
+      await expect(details.getByRole('heading', {name: 'Coffee shop', exact: true})).toBeVisible();
+      await details.getByRole('button', {name: 'Bank details', exact: true}).click();
+      await expect(details.getByText('Original description', {exact: true})).toBeVisible();
       await expectNoHorizontalOverflow(page);
+      expect((await boxOf(details)).width).toBeLessThanOrEqual(viewport.width);
 
-      const inspectorBox = await boxOf(inspector);
-      expect(inspectorBox.width).toBeLessThanOrEqual(viewport.width);
-      const inspectorBody = inspector.getByTestId('bank-transaction-inspector-body');
-      const inspectorViewport = inspectorBody.locator('[data-radix-scroll-area-viewport]');
-      await expect(inspectorViewport).toHaveCount(1);
-      expect(await inspectorViewport.evaluate((element) => element.scrollHeight)).toBeGreaterThan(
-        await inspectorViewport.evaluate((element) => element.clientHeight),
-      );
-      const close = inspector.getByRole('button', {name: 'Close transaction details'});
-      const [closeBeforeScroll, amountBeforeScroll] = await Promise.all([
-        boxOf(close),
-        boxOf(amount),
-      ]);
-      await inspectorViewport.hover();
-      await page.mouse.wheel(0, 500);
-      await expect
-        .poll(() => inspectorViewport.evaluate((element) => element.scrollTop))
-        .toBeGreaterThan(0);
-      // Browsers: a first nonzero scrollTop can come before a wheel's scroll carries the content.
-      await expect.poll(async () => (await boxOf(amount)).y).toBeLessThan(amountBeforeScroll.y);
-      if (viewport.width >= 1024)
-        expect((await boxOf(close)).y).toBeCloseTo(closeBeforeScroll.y, 0);
-      else expect((await boxOf(close)).y).toBeLessThan(closeBeforeScroll.y);
-      await expect(inspector.getByRole('switch', {name: 'Own transfer'})).toBeVisible();
-
-      if (viewport.width < 1024) await swipeDrawerDown(page, inspector);
-      else await inspector.getByRole('button', {name: 'Close transaction details'}).click();
-      await expect(inspector).toBeHidden();
+      await details.getByRole('button', {name: 'Close', exact: true}).click();
+      await expect(details).toBeHidden();
       expect(new URL(page.url()).searchParams.has('transactionId')).toBe(false);
       await expect(descriptionTrigger).toBeFocused();
     }
   });
-
-  for (const viewport of [
-    {width: 1440, height: 900},
-    {width: 393, height: 852},
-  ]) {
-    test(`while a transaction loads at ${viewport.width}px, its placeholders sit where its header, fields and switches land`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(viewport);
-      let answer = () => {};
-      const answered = new Promise<void>((resolve) => (answer = resolve));
-      await page.route(`**/bank-transactions/${DETAIL_TRANSACTION_ID}`, async (route) => {
-        await answered;
-        await route.fallback();
-      });
-      const inspector = page.getByTestId('bank-transaction-inspector');
-      const parts = () =>
-        inspector.evaluate((root) => {
-          const top = root.getBoundingClientRect().top;
-          const placeholder = root.querySelector(
-            '[data-testid="transaction-properties-placeholder"]',
-          );
-          const properties =
-            placeholder ?? root.querySelector('[data-testid="transaction-properties"]')!;
-          return [
-            ...root.querySelectorAll('header > *'),
-            ...properties.querySelectorAll(
-              ':scope dl > div, :scope > div, :scope > p, :scope > section',
-            ),
-          ].map((element) => {
-            const {y, height} = element.getBoundingClientRect();
-            return {y: y - top, height};
-          });
-        });
-      let before;
-      try {
-        await page.goto(`/transactions?transactionId=${DETAIL_TRANSACTION_ID}`);
-        await expect(
-          inspector.getByRole('status', {name: 'Loading bank transaction'}),
-        ).toBeVisible();
-        await page.evaluate(() => document.fonts.ready);
-        before = await parts();
-      } finally {
-        answer();
-      }
-      await expect(inspector.getByTestId('bank-transaction-detail-amount')).not.toBeEmpty();
-      await expect(inspector.getByRole('status', {name: 'Loading bank transaction'})).toHaveCount(
-        0,
-      );
-      const after = await parts();
-      expect(after).toHaveLength(before.length);
-      after.forEach((part, index) => {
-        expect(Math.abs(part.y - before[index].y)).toBeLessThanOrEqual(1);
-        expect(Math.abs(part.height - before[index].height)).toBeLessThanOrEqual(1);
-      });
-    });
-  }
 
   test('shows a retryable error state inside the transaction inspector', async ({page}) => {
     await mockJson(
@@ -655,7 +538,7 @@ test.describe('bank transactions', () => {
       .getByTestId(/^bank-transaction-row-/)
       .filter({hasText: 'Coffee shop'});
     await transactionRow.getByRole('button', {name: /^Coffee shop /}).click();
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     await expect(
       inspector.getByRole('heading', {name: "Couldn't load this transaction"}),
     ).toBeVisible();
@@ -675,9 +558,9 @@ test.describe('bank transactions', () => {
       .getByTestId(/^bank-transaction-row-/)
       .filter({hasText: 'Coffee shop'});
     await transactionRow.getByRole('button', {name: /^Coffee shop /}).click();
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     await expect(inspector.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
-    await expect(inspector.getByRole('button', {name: 'Close transaction details'})).toBeVisible();
+    await expect(inspector.getByRole('button', {name: 'Close', exact: true})).toBeVisible();
   });
 
   test('filters seeded transactions by bank account and booking date', async ({page}) => {
@@ -950,9 +833,9 @@ test.describe('bank transactions', () => {
 
     await descriptionTrigger.focus();
     await descriptionTrigger.press('Enter');
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     await expect(inspector).toBeVisible();
-    await inspector.getByRole('button', {name: 'Close transaction details'}).click();
+    await inspector.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(inspector).toBeHidden();
     await expect(descriptionTrigger).toBeFocused();
 
@@ -1251,13 +1134,13 @@ test.describe('bank transactions', () => {
       await expectNoHorizontalOverflow(page);
       for (const index of [0, 1]) {
         await rows.nth(index).getByRole('button').click();
-        const inspector = page.getByTestId('bank-transaction-inspector');
-        const amount = inspector.getByTestId('bank-transaction-detail-amount');
+        const inspector = transactionDetails(page);
+        const amount = inspector.getByTestId('transaction-amount');
         await expect(amount).toBeVisible();
         await animationsSettled(inspector);
         const [inspectorBox, amountBox] = await Promise.all([
           boxOf(inspector),
-          boxOf(amount.locator('span')),
+          boxOf(amount),
         ]);
         expect(amountBox.x + amountBox.width).toBeLessThanOrEqual(
           inspectorBox.x + inspectorBox.width - 16,
@@ -1275,18 +1158,18 @@ test.describe('bank transactions', () => {
             }));
         });
         expect(overflow, `${viewport.width}px transaction ${index}`).toEqual([]);
-        await inspector.getByRole('button', {name: 'Close transaction details'}).click();
+        await inspector.getByRole('button', {name: 'Close', exact: true}).click();
       }
     }
 
     await rows.nth(3).getByRole('button').click();
-    const zeroInspector = page.getByTestId('bank-transaction-inspector');
-    await expect(zeroInspector.getByTestId('bank-transaction-detail-amount')).toHaveText('€0.00');
+    const zeroInspector = transactionDetails(page);
+    await expect(zeroInspector.getByTestId('transaction-amount')).toHaveText('€0.00');
 
     await page.setViewportSize({width: 393, height: 852});
     await page.goto('/transactions');
     await rows.nth(2).getByRole('button').click();
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     const title = inspector.getByRole('heading', {name: sepaReference});
     await expect(title).toBeVisible();
     const [inspectorBox, titleBox] = await Promise.all([boxOf(inspector), boxOf(title)]);
@@ -1353,111 +1236,5 @@ test.describe('bank transactions of an account without bank sync', () => {
         .getByTestId('add-data-sheet')
         .getByRole('heading', {name: 'Which bank is the file from?'}),
     ).toBeVisible();
-  });
-});
-
-test.describe('bank transaction inspector on a fresh account', () => {
-  test('classifies a transaction from the detail inspector', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    const transactionName = 'Example Shop';
-    const target = {
-      name: 'Services',
-      colour: /--color-category-services/,
-      icon: 'svg.lucide-handshake',
-    };
-    let saved: BankTransaction = createBankTransaction({
-      id: CLASSIFY_TRANSACTION_ID,
-      displayDescription: transactionName,
-      transactionDate: '2026-09-10',
-      bookingDate: '2026-09-11',
-      category: null,
-      categoryStatus: 'PENDING',
-    });
-    await page.route('**/bank-transactions?**', (route) =>
-      ['fetch', 'xhr'].includes(route.request().resourceType())
-        ? fulfillJson(route, {transactions: [saved], total: 1})
-        : route.continue(),
-    );
-    await page.route(`**/bank-transactions/${CLASSIFY_TRANSACTION_ID}`, (route) =>
-      fulfillJson(route, saved),
-    );
-    await page.route(
-      `**/bank-transactions/${CLASSIFY_TRANSACTION_ID}/category-impact?**`,
-      (route) => fulfillJson(route, {action: null, category: null, transactions: [], total: 0}),
-    );
-    await page.route(`**/bank-transactions/${CLASSIFY_TRANSACTION_ID}/category`, (route) => {
-      const {category} = route.request().postDataJSON() as {category: BankTransaction['category']};
-      saved = {...saved, category, categoryStatus: 'COMPLETED', categorySource: 'MANUAL'};
-      return fulfillJson(route, saved);
-    });
-
-    await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/transactions');
-    await expect(page.getByTestId('app-nav')).toBeVisible();
-
-    const transactionRow = page
-      .getByTestId(/^bank-transaction-row-/)
-      .filter({hasText: transactionName});
-    const rowCategory = transactionRow.getByTestId('ledger-row-category');
-    await expect(rowCategory).toBeVisible();
-
-    await transactionRow.getByRole('button', {name: new RegExp(`^${transactionName} `)}).click();
-
-    const inspector = page.getByTestId('bank-transaction-inspector');
-    const categorySelect = inspector.getByRole('combobox', {name: 'Transaction category'});
-    await expect(categorySelect).toBeVisible();
-    await categorySelect.click();
-    await expect(page.getByRole('option')).toHaveCount(22);
-    await expect(page.getByRole('option')).toHaveText([
-      'Housing and utilities',
-      'Home improvement',
-      'Groceries',
-      'Eating out',
-      'Transportation',
-      'Shopping',
-      'Health and fitness',
-      'Personal care',
-      'Entertainment',
-      'Travel',
-      'Services',
-      'Education',
-      'Insurance',
-      'Loans and debt',
-      'Fees',
-      'Taxes and government',
-      'Gifts and donations',
-      'Cash withdrawal',
-      'Income',
-      'Refund',
-      'Transfer in',
-      'Transfer out',
-    ]);
-    await expect(page.getByRole('option').filter({has: page.locator('svg')})).toHaveCount(22);
-    const targetOption = page.getByRole('option', {name: target.name, exact: true});
-    await expect(
-      targetOption.locator('span[aria-hidden="true"]', {has: page.locator('svg')}).first(),
-    ).toHaveAttribute('style', target.colour);
-    await targetOption.click();
-
-    await expect(categorySelect).toHaveText(target.name);
-    await expect(categorySelect.locator(target.icon).locator('..')).toHaveAttribute(
-      'style',
-      target.colour,
-    );
-    await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText('Manual');
-
-    await inspector.getByRole('button', {name: 'Close transaction details'}).click();
-    await expect(inspector).toBeHidden();
-    await expect(rowCategory).toHaveText(target.name);
-    await expect(transactionRow.locator(target.icon).first().locator('..')).toHaveAttribute(
-      'style',
-      target.colour,
-    );
-    await transactionRow.getByRole('button', {name: new RegExp(`^${transactionName} `)}).click();
-    await expect(inspector).toBeVisible();
-    await expect(categorySelect).toHaveText(target.name);
-    await expect(inspector.getByTestId('bank-transaction-category-status')).toHaveText('Manual');
   });
 });

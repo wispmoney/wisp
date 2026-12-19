@@ -13,6 +13,7 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {mockHistoryEndpoints} from '../../data/home-history.data';
 import {recurringLists, recurringSeries} from '../../data/recurring.data';
 import {API_URL, expect, test} from '../../fixtures';
+import {transactionDetails} from '../../utils/transaction-details';
 import {
   expectFailedPageRetried,
   failLaterPages,
@@ -614,7 +615,7 @@ for (const scenario of [
     await page.goto(`/transactions?search=Burger&sort=${sort}`);
     if (scenario.theme) await expectTheme(page, scenario.theme);
     await page.getByTestId(`bank-transaction-row-${transaction.id}`).getByRole('button').click();
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     const history = inspector.getByTestId('merchant-link');
     await expect(history).toHaveText(`Merchant${UNBROKEN_NAME}41 payments since Oct 2025`);
     const kind = inspector.locator('header').getByText('Transaction', {exact: true});
@@ -662,7 +663,7 @@ for (const scenario of [
       }, scenario.scale);
     if (scenario.scale > 1) await enlarge(inspector);
     await animationsSettled(inspector);
-    const amount = inspector.getByTestId('bank-transaction-detail-amount');
+    const amount = inspector.getByTestId('transaction-amount');
     const properties = inspector.getByTestId('transaction-properties');
     const date = properties.getByRole('definition').filter({hasText: /^14 Oct 2026$/});
     const type = properties.getByRole('definition').filter({hasText: /^Card Payment$/});
@@ -896,14 +897,14 @@ test('a merchant that fails to load says so once and goes back to the transactio
   const transaction = burgerTransaction(4);
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(`/transactions?transactionId=${transaction.id}`);
-  const inspector = page.getByTestId('bank-transaction-inspector');
+  const inspector = transactionDetails(page);
   await inspector.getByTestId('merchant-link').click();
   const merchant = inspector.getByRole('region', {name: 'Merchant', exact: true});
   await expect(merchant.getByText("Couldn't load this merchant", {exact: true})).toHaveCount(1);
   await expect(page.getByText("Couldn't load this merchant", {exact: true})).toHaveCount(1);
   await merchant.getByRole('button', {name: 'Transaction'}).click();
   await expect(merchant).toHaveCount(0);
-  await expect(inspector.getByTestId('bank-transaction-detail-amount')).toBeVisible();
+  await expect(inspector.getByTestId('transaction-amount')).toBeVisible();
 });
 
 test.describe('on a touch phone', () => {
@@ -915,7 +916,7 @@ test.describe('on a touch phone', () => {
       await mockSignedIn(page);
       await mockMerchants(page);
       const sheet =
-        entry === 'Trends' ? panel(page) : page.getByTestId('bank-transaction-inspector');
+        entry === 'Trends' ? panel(page) : transactionDetails(page);
       if (entry === 'Trends') {
         await page.goto(`/trends?merchant=${BRAND}`);
       } else {
@@ -994,7 +995,7 @@ test('a payment opened from Recurring opens payments from its merchant in place'
     .click();
   await expect(merchant).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`^[^?]*/upcoming\\?series=${key}&payment=${refund.id}$`));
-  await expect(page.getByTestId('bank-transaction-detail-amount')).toContainText('10.00');
+  await expect(page.getByTestId('transaction-amount')).toContainText('10.00');
   await page.getByRole('button', {name: 'Back to recurring payment'}).click();
   await expect(page).toHaveURL(new RegExp(`^[^?]*/upcoming\\?series=${key}$`));
 });
@@ -1055,8 +1056,8 @@ test.describe('with seeded transactions', () => {
     page,
   }) => {
     await page.goto(`/transactions?transactionId=${OUTFITTER_REFUND_ID}`);
-    const inspector = page.getByTestId('bank-transaction-inspector');
-    await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText('+€20.00');
+    const inspector = transactionDetails(page);
+    await expect(inspector.getByTestId('transaction-amount')).toHaveText('+€20.00');
     await expect(inspector.getByRole('heading', {name: 'Example Outfitter'})).toBeVisible();
     await expect(inspector.getByTestId('merchant-link')).toContainText('Example Outfitter');
     await inspector.getByTestId('merchant-link').click();

@@ -13,6 +13,7 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {mockHistoryEndpoints} from '../../data/home-history.data';
 import {recurringLists, recurringSeries} from '../../data/recurring.data';
 import {API_URL, expect, test} from '../../fixtures';
+import {transactionDetails} from '../../utils/transaction-details';
 import {
   EMPTY_REVIEW_COUNTS,
   SETTLED_REPORTING_CURRENCY,
@@ -429,17 +430,14 @@ for (const width of [1440, 390]) {
           name: /^Example Market /,
         });
         await transactionTrigger.click();
-        const inspector = page.getByTestId('bank-transaction-inspector');
+        const inspector = transactionDetails(page);
         const inspectorTile = inspector.getByTestId('merchant-logo-tile');
-        const category = inspector.getByTestId('bank-transaction-category-control');
-        await expect(category.getByRole('term')).toHaveText('Category');
-        await expect(category.getByTestId('bank-transaction-category-status')).toHaveText(
-          'Suggested by AI',
-        );
+        await expect(inspector.getByTestId('transaction-category')).toBeVisible();
         await expectLogo(inspectorTile, theme);
         await animationsSettled(inspector);
         await expectTintedPixels(inspectorTile, theme);
-        expect(await boxOf(inspectorTile)).toMatchObject({width: 28, height: 28});
+        const identity = width >= 1000 ? 42 : 53;
+        expect(await boxOf(inspectorTile)).toMatchObject({width: identity, height: identity});
         await test.info().attach(`inspector-${width}-${theme}`, {
           body: await page.screenshot({fullPage: true}),
           contentType: 'image/png',
@@ -448,9 +446,9 @@ for (const width of [1440, 390]) {
           boxOf(inspectorTile),
           boxOf(inspector.getByRole('heading', {name: 'Example Market', exact: true})),
         ]);
-        expect(tileBox.x + tileBox.width).toBeLessThanOrEqual(titleBox.x);
-        expect(tileBox.y + tileBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
-        await page.getByRole('button', {name: 'Close transaction details', exact: true}).click();
+        expect(tileBox.y + tileBox.height).toBeLessThanOrEqual(titleBox.y);
+        expect(tileBox.x + tileBox.width / 2).toBeCloseTo(titleBox.x + titleBox.width / 2, 0);
+        await inspector.getByRole('button', {name: 'Close', exact: true}).click();
         await expect(inspector).toBeHidden();
         await expect(page).toHaveURL(listUrl);
         await expect(transactionTrigger).toBeFocused();
@@ -477,7 +475,7 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(listUrl);
         await page.goForward();
         await expect(inspector).toBeVisible();
-        await page.getByRole('button', {name: 'Close transaction details', exact: true}).click();
+        await transactionDetails(page).getByRole('button', {name: 'Close', exact: true}).click();
         await expect(inspector).toBeHidden();
         await expect(page).toHaveURL(listUrl);
 
@@ -497,7 +495,7 @@ for (const width of [1440, 390]) {
         await expect(
           inspector.getByRole('heading', {name: 'Example Bakery', exact: true}),
         ).toBeVisible();
-        await page.getByRole('button', {name: 'Close transaction details', exact: true}).click();
+        await transactionDetails(page).getByRole('button', {name: 'Close', exact: true}).click();
         await expect(inspector).toBeHidden();
         await expect(page).toHaveURL(listUrl);
         await expect(transferTrigger).toBeFocused();
@@ -508,7 +506,7 @@ for (const width of [1440, 390]) {
             inspector.getByRole('heading', {name: 'Example Bakery', exact: true}),
           ).toBeVisible();
           if (reload) await page.reload();
-          await page.getByRole('button', {name: 'Close transaction details', exact: true}).click();
+          await transactionDetails(page).getByRole('button', {name: 'Close', exact: true}).click();
           await expect(inspector).toBeHidden();
           await expect(page).toHaveURL(listUrl);
         }
@@ -565,7 +563,7 @@ for (const width of [1440, 390]) {
         await expect(
           inspector.getByRole('heading', {name: 'Example Market', exact: true}),
         ).toBeVisible();
-        await page.getByRole('button', {name: 'Close transaction details', exact: true}).click();
+        await transactionDetails(page).getByRole('button', {name: 'Close', exact: true}).click();
         await expect(inspector).toBeHidden();
         deepLink.searchParams.delete('transactionId');
         await expect(page).toHaveURL(deepLink.href);

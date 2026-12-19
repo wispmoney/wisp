@@ -1,10 +1,11 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {Link} from '@tanstack/react-router';
-import {ChevronRight} from 'lucide-react';
-import {type ReactNode, useState} from 'react';
+import {ChevronRight, FileQuestion} from 'lucide-react';
+import {type ReactNode, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
-import {LoadErrorState} from '@/components/shared/state-message';
+import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {HttpError} from '@/utils/api';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {
@@ -12,6 +13,7 @@ import {
   formatBankTransactionExchangeRate,
   formatBankTransactionType,
   formatOwnTransferEvidence,
+  resolveBankAccountLabel,
   resolveBankTransactionAccountLabel,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
@@ -76,12 +78,15 @@ export function DetailsStep({
   transaction,
   correction,
   onStep,
+  onOpenTransaction,
 }: {
   transaction: BankTransaction;
   correction: ReturnType<typeof useCategoryCorrection>;
   onStep: (step: Step) => void;
+  onOpenTransaction: (id: string) => void;
 }) {
   const [bankDetails, setBankDetails] = useState(false);
+  const bankDetailsId = useId();
   const movement = isMovement(transaction);
   const exchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const title = resolveBankTransactionDisplayTitle(transaction);
@@ -118,7 +123,10 @@ export function DetailsStep({
       </div>
       <div className='flex flex-col border-t border-rule py-2.5'>
         {movement ? (
-          <Field label='Type' value={exchange ? 'Currency exchange' : 'Own transfer'} />
+          <>
+            <Field label='Type' value={exchange ? 'Currency exchange' : 'Own transfer'} />
+            <OtherSide transaction={transaction} onOpen={onOpenTransaction} />
+          </>
         ) : (
           <Field
             label='Category'
@@ -161,6 +169,7 @@ export function DetailsStep({
       <button
         type='button'
         aria-expanded={bankDetails}
+        aria-controls={bankDetailsId}
         onClick={() => setBankDetails(!bankDetails)}
         className='row-surface flex w-full items-center gap-1 border-t border-rule py-3.5 text-left font-text text-detail text-ink-quiet'
       >
@@ -171,9 +180,53 @@ export function DetailsStep({
         />
       </button>
       {bankDetails && (
-        <BankDetails transaction={transaction} onTransfer={() => onStep('transfer')} />
+        <BankDetails
+          id={bankDetailsId}
+          transaction={transaction}
+          onTransfer={() => onStep('transfer')}
+        />
       )}
     </>
+  );
+}
+
+function OtherSide({
+  transaction,
+  onOpen,
+}: {
+  transaction: BankTransaction;
+  onOpen: (id: string) => void;
+}) {
+  const counterpart =
+    transaction.financialEventType === 'CURRENCY_EXCHANGE'
+      ? transaction.currencyExchangeCounterpart
+      : transaction.ownTransfer?.counterpart;
+  if (!counterpart)
+    return (
+      <Field
+        label='Other side'
+        value={
+          transaction.financialEventType === 'CURRENCY_EXCHANGE'
+            ? 'Not matched'
+            : 'Account not connected'
+        }
+      />
+    );
+  const account = resolveBankAccountLabel({
+    alias: counterpart.bankAccountAlias,
+    name: counterpart.bankAccountName,
+  });
+  return (
+    <Field
+      label='Other side'
+      testId='movement-counterpart'
+      value={
+        <span className='truncate'>
+          {[account || counterpart.bankName, signedAmount(Number(counterpart.amount), counterpart.currency)].join(' · ')}
+        </span>
+      }
+      onClick={() => onOpen(counterpart.id)}
+    />
   );
 }
 
@@ -226,9 +279,11 @@ function MerchantHistoryRow({
 }
 
 function BankDetails({
+  id,
   transaction,
   onTransfer,
 }: {
+  id: string;
   transaction: BankTransaction;
   onTransfer: () => void;
 }) {
@@ -263,7 +318,7 @@ function BankDetails({
     ],
   ];
   return (
-    <div data-testid='bank-details' className='flex flex-col gap-3 pb-3'>
+    <div id={id} data-testid='bank-details' className='flex flex-col gap-3 pb-3'>
       <dl className='grid grid-cols-1 gap-x-6 gap-y-3 @md:grid-cols-2'>
         {facts
           .filter((fact): fact is [string, string] => Boolean(fact[1]))
@@ -299,6 +354,15 @@ export function DetailsUnavailable({
   error: unknown;
   onRetry: () => void;
 }) {
+  if (error instanceof HttpError && error.status === 404)
+    return (
+      <StateMessage
+        size='section'
+        icon={FileQuestion}
+        title='Transaction not found'
+        description='It may have been removed, or the link is out of date.'
+      />
+    );
   if (failed)
     return (
       <LoadErrorState

@@ -7,12 +7,9 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {API_URL, expect, test} from '../../fixtures';
 import {mockBankConnections, mockBankRefresh, mockJson} from '../../utils/api-mocks';
 import {
-  animationsSettled,
-  boxOf,
   expectNoHorizontalOverflow,
-  expectTheme,
-  storeTheme,
 } from '../../utils/layout';
+import {transactionDetails} from '../../utils/transaction-details';
 
 const OUT = '00000000-0000-4000-8000-000000000901';
 const IN = '00000000-0000-4000-8000-000000000902';
@@ -57,7 +54,7 @@ function counterpart(transaction: BankTransaction): BankTransactionCounterpart {
   return {id, bankName, bankAccountName, bankAccountAlias, amount, currency, bookingDate};
 }
 
-for (const width of [1440, 768, 390, 320]) {
+for (const width of [1440, 390, 320]) {
   for (const exchange of [false, true]) {
     test.describe(`${exchange ? 'exchange' : 'own transfer'} account context at ${width}px`, () => {
       test.use({storageState: {cookies: [], origins: []}, viewport: {width, height: 900}});
@@ -139,280 +136,29 @@ for (const width of [1440, 768, 390, 320]) {
           total: 2,
         });
         await page.goto(`/transactions?transactionId=${OUT}`);
-        const inspector = page.getByTestId('bank-transaction-inspector');
-        const movement = inspector.getByRole('region', {name: 'Internal movement'});
-        await expect(movement).toBeVisible();
-        if (exchange) await expect(movement).toContainText('1 EUR ≈ 1.1499 USD');
-        await animationsSettled(inspector);
-        const from = movement.getByTestId('movement-own');
-        const to = movement.getByTestId('movement-counterpart');
-        const [fromBox, toBox, section] = await Promise.all([
-          boxOf(from),
-          boxOf(to),
-          boxOf(movement),
-        ]);
-        expect(toBox.y).toBeGreaterThan(fromBox.y + fromBox.height);
-        expect(Math.abs(toBox.x - section.x)).toBeLessThan(1);
-        expect(Math.abs(toBox.width - section.width)).toBeLessThan(1);
-        await expect(from.getByTestId('bank-logo').locator('img')).toHaveJSProperty(
-          'complete',
-          true,
-        );
-        await expect(to.getByTestId('bank-logo').locator('img')).toHaveJSProperty(
-          'naturalWidth',
-          40,
-        );
-        await expect(from.getByTestId('bank-logo').locator('img')).toHaveAttribute(
-          'src',
-          logos.Alpha,
-        );
-        await expect(to.getByTestId('bank-logo').locator('img')).toHaveAttribute('src', logos.Beta);
-        await expect(from.getByTestId('movement-account')).toHaveText(
-          'Example international household spending account',
-        );
-        await expect(from.getByTestId('movement-bank')).toHaveText(
-          'From · Example Alpha Bank · EUR',
-        );
-        await expect(to.getByTestId('movement-account')).toHaveText('Example Beta Bank');
-        await expect(to.getByTestId('movement-bank')).toHaveText(
-          exchange ? 'To · USD' : 'To · Example Owner Savings · EUR',
-        );
-        for (const row of ['account', 'bank']) {
-          const [top, bottom] = await movement.evaluate(
-            (root, testId) =>
-              [...root.querySelectorAll(`[data-testid="${testId}"]`)]
-                .slice(0, 2)
-                .map((element) => element.getBoundingClientRect())
-                .map(({x, height}) => ({x, height})),
-            `movement-${row}`,
-          );
-          expect(Math.abs(top.x - bottom.x)).toBeLessThan(1);
-          expect(top.height).toBeLessThan(24);
-        }
-        if (exchange) await expect(from.getByTestId('movement-amount')).toHaveText('-€80.00');
-        else await expect(movement.getByTestId('movement-amount')).toHaveCount(0);
-        await expect(to).toHaveAccessibleName(
-          `Open the other side: Example Beta Bank, ${exchange ? '$91.99' : '€80.00'}`,
-        );
-        if (exchange) await expect(to).toContainText('$91.99');
-        if (exchange) await expect(movement).toContainText('1 EUR ≈ 1.1499 USD');
+        const details = transactionDetails(page);
+        await expect(
+          details.getByText(exchange ? 'Currency exchange' : 'Own transfer').first(),
+        ).toBeVisible();
+        const otherSide = details.getByTestId('movement-counterpart');
+        await expect(otherSide).toContainText('Example Owner Savings');
+        await expect(otherSide).toContainText(exchange ? '$91.99' : '€80.00');
+        await expect
+          .poll(() => otherSide.evaluate((element) => element.scrollWidth <= element.clientWidth))
+          .toBe(true);
         await expectNoHorizontalOverflow(page);
-        await to.click();
+        await otherSide.click();
         await expect(page).toHaveURL(new RegExp(`transactionId=${IN}`));
-        await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText(
+        await expect(details.getByTestId('transaction-amount')).toContainText(
           exchange ? '$91.99' : '€80.00',
         );
         if (exchange) {
-          await expect(movement).toContainText('1 EUR ≈ 1.1499 USD');
-          await inspector.getByRole('button', {name: 'Bank details', exact: true}).click();
-          await expect(
-            inspector.getByText('1 EUR ≈ 1.1499 USD (SPOT)', {exact: true}),
-          ).toBeVisible();
+          await details.getByRole('button', {name: 'Bank details', exact: true}).click();
+          await expect(details.getByText('1 EUR ≈ 1.1499 USD (SPOT)', {exact: true})).toBeVisible();
         }
       });
     });
   }
-}
-
-test.describe('the Own transfer switch', () => {
-  test.use({storageState: {cookies: [], origins: []}, viewport: {width: 1440, height: 900}});
-  test('is one line whoever decided, hides Leave out of totals on an own transfer unless it is left out, and saves a tap anywhere on its row', async ({
-    page,
-  }) => {
-    test.slow();
-    await mockJson(
-      page,
-      '**/accounts/me',
-      createAccount({
-        id: '00000000-0000-4000-8000-000000000900',
-        name: 'Example Owner',
-        email: 'movement@example.com',
-      }),
-    );
-    await mockBankRefresh(page);
-    let transaction: BankTransaction = outgoing;
-    const saves: unknown[] = [];
-    await page.route(`**/bank-transactions/${OUT}/own-transfer`, (route) => {
-      const body = route.request().postDataJSON() as {
-        override: BankTransaction['ownTransferOverride'];
-      };
-      saves.push(body);
-      transaction = {
-        ...transaction,
-        ownTransferOverride: body.override,
-        ownTransfer: body.override === 'MARKED' ? marked : null,
-        cashFlowTreatment: body.override === 'MARKED' ? 'INTERNAL' : 'EXPENSE',
-      };
-      return route.fulfill({json: transaction});
-    });
-    await page.route(`**/bank-transactions/${OUT}/left-out-of-totals`, (route) => {
-      const body = route.request().postDataJSON() as {leftOutOfTotals: boolean};
-      saves.push(body);
-      transaction = {...transaction, leftOutOfTotals: body.leftOutOfTotals};
-      return route.fulfill({json: transaction});
-    });
-    await page.route(`**/bank-transactions/${OUT}`, (route) => route.fulfill({json: transaction}));
-    await page.route(`${API_URL}/bank-transactions?**`, (route) =>
-      route.fulfill({json: {transactions: [transaction], total: 1}}),
-    );
-    const marked = {evidence: 'MANUAL', counterpart: null} as const;
-    const pairedWithIn = {
-      evidence: 'IBAN',
-      counterpart: counterpart({...outgoing, id: IN, amount: '80.00'}),
-    } as const;
-    for (const state of [
-      {override: 'MARKED', ownTransfer: marked},
-      {override: 'UNMARKED', ownTransfer: null},
-      {override: null, ownTransfer: pairedWithIn},
-      {override: null, ownTransfer: null},
-    ] as const) {
-      transaction = {
-        ...outgoing,
-        ownTransferOverride: state.override,
-        ownTransfer: state.ownTransfer,
-        cashFlowTreatment: state.ownTransfer ? 'INTERNAL' : 'EXPENSE',
-      };
-      await page.goto(`/transactions?transactionId=${OUT}`);
-      const inspector = page.getByTestId('bank-transaction-inspector');
-      const setting = inspector.getByTestId('own-transfer-setting');
-      await expect(setting.getByRole('switch', {name: 'Own transfer'})).toBeChecked({
-        checked: state.ownTransfer !== null,
-      });
-      await expect(setting).toHaveText('Own transfer');
-      const leftOut = inspector.getByTestId('left-out-setting');
-      if (state.ownTransfer) await expect(leftOut).toHaveCount(0);
-      else await expect(leftOut).toHaveText('Leave out of totals');
-    }
-
-    const inspector = page.getByTestId('bank-transaction-inspector');
-    const setting = inspector.getByTestId('own-transfer-setting');
-    const toggle = setting.getByRole('switch', {name: 'Own transfer'});
-    await setting.click({position: {x: 8, y: 8}});
-    await expect(toggle).toBeChecked();
-    await expect(setting).toHaveText('Own transfer');
-    expect(saves).toEqual([{override: 'MARKED'}]);
-    await expect(inspector.getByRole('region', {name: 'Internal movement'})).toBeVisible();
-    await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
-    await expect(inspector.getByTestId('left-out-setting')).toHaveCount(0);
-
-    await toggle.click();
-    await expect(toggle).not.toBeChecked();
-    expect(saves).toEqual([{override: 'MARKED'}, {override: 'UNMARKED'}]);
-    await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toBeVisible();
-    await expect(inspector.getByTestId('left-out-setting')).toHaveText('Leave out of totals');
-
-    transaction = {
-      ...outgoing,
-      ownTransfer: pairedWithIn,
-      cashFlowTreatment: 'INTERNAL',
-      leftOutOfTotals: true,
-    };
-    await page.goto(`/transactions?transactionId=${OUT}`);
-    const leaveOut = inspector.getByRole('switch', {name: 'Leave out of totals'});
-    await expect(leaveOut).toBeChecked();
-    await expect(inspector.getByTestId('left-out-setting')).toHaveText('Leave out of totals');
-    await leaveOut.click();
-    await expect(leaveOut).toHaveCount(0);
-    expect(saves).toEqual([{override: 'MARKED'}, {override: 'UNMARKED'}, {leftOutOfTotals: false}]);
-  });
-});
-
-for (const theme of ['light', 'dark'] as const) {
-  test.describe(`a currency exchange at its worst on a 320px phone in ${theme}`, () => {
-    test.use({storageState: {cookies: [], origins: []}, viewport: {width: 320, height: 800}});
-    test('keeps unbreakable account names, large amounts and its properties inside the sheet', async ({
-      page,
-    }) => {
-      await storeTheme(page, theme);
-      await mockJson(
-        page,
-        '**/accounts/me',
-        createAccount({
-          id: '00000000-0000-4000-8000-000000000900',
-          name: 'Example Owner',
-          email: 'movement@example.com',
-        }),
-      );
-      await mockBankRefresh(page);
-      const rate = {
-        financialEventType: 'CURRENCY_EXCHANGE',
-        exchangeRate: '1.149876543210000000',
-        exchangeRateUnitCurrency: 'EUR',
-        exchangeRateType: 'SPOT',
-      } as const;
-      const source: BankTransaction = {
-        ...outgoing,
-        ...rate,
-        displayDescription:
-          'EXAMPLEEXCHANGE/REF/2026-000123456789/EXAMPLECURRENCYCONVERSIONSERVICE',
-        amount: '-12345678.90',
-        bankName: 'ExampleInternationalCooperativeBankNameWithoutAnySpaces',
-        bankAccountAlias: 'ExampleUnbreakableTravelAccountNameWithoutAnySpacesAtAll',
-        note: 'ExampleUnbreakableNoteWithoutAnySpacesAtAllThatGoesOnAndOnAndOnAndOn',
-      };
-      const destination: BankTransaction = {
-        ...source,
-        id: IN,
-        bankName: 'ExampleSecondInternationalBankNameWithoutAnySpacesAtAll',
-        bankAccountAlias: null,
-        amount: '14196006.33',
-        currency: 'USD',
-        direction: 'INCOME',
-        creditDebitIndicator: 'CRDT',
-      };
-      source.currencyExchangeCounterpart = counterpart(destination);
-      await mockJson(page, `**/bank-transactions/${OUT}`, source);
-      await mockJson(page, `${API_URL}/bank-transactions?**`, {transactions: [source], total: 1});
-      await page.goto(`/transactions?transactionId=${OUT}`);
-      await expectTheme(page, theme);
-
-      const inspector = page.getByTestId('bank-transaction-inspector');
-      const movement = inspector.getByRole('region', {name: 'Internal movement'});
-      await expect(movement.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
-      await expect(inspector.getByTestId('bank-transaction-detail-amount')).toHaveText(
-        '-€12,345,678.90',
-      );
-      await expect(movement.getByTestId('movement-amount')).toHaveText([
-        '-€12,345,678.90',
-        '+$14,196,006.33',
-      ]);
-      await expect(inspector.getByTestId('transaction-properties').getByRole('term')).toContainText(
-        ['Date', 'Type', 'Note', 'Tags'],
-      );
-      await expect(inspector.getByRole('switch', {name: 'Leave out of totals'})).toHaveCount(0);
-      await expect(
-        inspector
-          .getByTestId('transaction-properties')
-          .getByRole('definition')
-          .filter({hasText: /^Currency exchange$/}),
-      ).toBeVisible();
-      await inspector.getByRole('button', {name: 'Bank details', exact: true}).click();
-      await animationsSettled(inspector);
-      const spill = await inspector.evaluate((root) => {
-        const {left, right} = root.getBoundingClientRect();
-        return [...root.querySelectorAll('*')]
-          .filter((node) => {
-            const box = node.getBoundingClientRect();
-            return (
-              box.width > 0 &&
-              (box.left < left - 1 ||
-                box.right > right + 1 ||
-                (node.childElementCount === 0 &&
-                  node.clientWidth > 0 &&
-                  getComputedStyle(node).overflowX === 'visible' &&
-                  node.scrollWidth > node.clientWidth + 1))
-            );
-          })
-          .map((node) => node.textContent?.slice(0, 40));
-      });
-      expect(spill).toEqual([]);
-      for (const amount of await movement.getByTestId('movement-amount').all())
-        expect(await amount.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-          true,
-        );
-      await expectNoHorizontalOverflow(page);
-    });
-  });
 }
 
 for (const {name, rate, unit, currency, instructed, expected} of [

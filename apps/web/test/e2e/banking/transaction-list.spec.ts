@@ -19,6 +19,7 @@ import {createAccount} from '../../data/account.data';
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
+import {transactionDetails} from '../../utils/transaction-details';
 import {
   EMPTY_REVIEW_COUNTS,
   failLaterPages,
@@ -469,7 +470,7 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   });
   try {
     await page.getByTestId(`bank-transaction-row-${later.id}`).getByRole('button').first().click();
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page);
     await expect(inspector.getByRole('heading', {name: 'Example Shop 111'})).toBeVisible();
   } finally {
     release();
@@ -800,7 +801,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
   await page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByRole('button').click();
   await expect(rail.getByRole('heading', {name: 'Example Shop 4'})).toBeVisible();
-  await rail.getByRole('button', {name: 'Close transaction details'}).click();
+  await rail.getByRole('button', {name: 'Close', exact: true}).click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(rail).toHaveCount(0);
   await expect.poll(async () => (await boxOf(ledger(page))).width).toBe(fullList.width);
@@ -868,7 +869,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await expect(page).not.toHaveURL(/uncategorized/);
   await expect(listRows(page)).toHaveCount(50);
   await expect(rail.getByRole('heading', {name: 'Example Shop 6'})).toBeVisible();
-  await rail.getByRole('button', {name: 'Close transaction details'}).click();
+  await rail.getByRole('button', {name: 'Close', exact: true}).click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(filterChip(page, 'Uncategorized')).toHaveCount(0);
   await expect(uncategorizedChip(page)).toHaveText('1 uncategorized');
@@ -1027,7 +1028,7 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await page.setViewportSize({width: 1440, height: 900});
   const rail = page.getByRole('complementary', {name: 'Transaction details'});
 
-  const close = rail.getByRole('button', {name: 'Close transaction details'});
+  const close = rail.getByRole('button', {name: 'Close', exact: true});
 
   await page.goto(`/transactions?transactionId=${rows[2].id}`);
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
@@ -1201,7 +1202,7 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(note.getByRole('heading')).toHaveText(
     '1 transaction is over the AI limit and will be categorized from 15 Jan 2027.',
   );
-  await rail.getByRole('button', {name: 'Close transaction details'}).click();
+  await rail.getByRole('button', {name: 'Close', exact: true}).click();
 
   await note.getByRole('button', {name: 'Close'}).click();
   await expect(note).toHaveCount(0);
@@ -2230,7 +2231,7 @@ test('a merchant’s first payment says so in History, with no months, and its m
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await listRows(page).first().getByRole('button').click();
-  const inspector = page.getByTestId('bank-transaction-inspector');
+  const inspector = transactionDetails(page);
   const summary = inspector.getByTestId('transaction-history');
   await expect(
     summary.getByRole('heading', {
@@ -2624,8 +2625,8 @@ for (const theme of ['light', 'dark'] as const) {
           [3, '-SEK 1,234,567.89'],
         ] as const) {
           await listRows(page).nth(index).getByRole('button').click();
-          const inspector = page.getByTestId('bank-transaction-inspector');
-          const amount = inspector.getByTestId('bank-transaction-detail-amount');
+          const inspector = transactionDetails(page);
+          const amount = inspector.getByTestId('transaction-amount');
           await expect(amount).toHaveText(figure);
           await animationsSettled(inspector);
           const [panel, heading] = await Promise.all([
@@ -2844,7 +2845,7 @@ for (const theme of ['light', 'dark'] as const) {
                   .evaluate((element) => element.scrollTop),
               )
               .toBeGreaterThan(80);
-            const close = inspector.getByRole('button', {name: 'Close transaction details'});
+            const close = inspector.getByRole('button', {name: 'Close', exact: true});
             const [closeBox, body] = await Promise.all([boxOf(close), boxOf(scrolled)]);
             if (width >= 1024) {
               expect(closeBox.y - panel.y, `${width}px pinned Close`).toBeLessThanOrEqual(16);
@@ -3195,7 +3196,7 @@ test('with a larger default font, the search line stays in reach over the scroll
   await page.keyboard.press('Escape');
 
   await listRows(page).first().getByRole('button').first().click();
-  const details = page.getByTestId('bank-transaction-inspector');
+  const details = transactionDetails(page);
   await expect(details).toBeVisible();
   await animationsSettled(details);
   const filters = await boxOf(toolbar.getByRole('button', {name: /^Filters/}));
@@ -3335,7 +3336,7 @@ test.describe('on a phone', () => {
     const summary = page.getByTestId('selection-summary').filter({visible: true});
     const dock = page.getByRole('toolbar', {name: 'Selected transactions'});
     const title = page.getByRole('searchbox', {name: 'Search transactions'});
-    const details = page.getByTestId('bank-transaction-inspector');
+    const details = transactionDetails(page);
     const leading = (index: number) =>
       listRows(page).nth(index).locator('[data-transaction-row] span.contents > *').first();
 
@@ -3390,7 +3391,7 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
     await tapRow(2);
     await expect(details).toBeVisible();
-    await details.getByRole('button', {name: 'Close transaction details'}).tap();
+    await details.getByRole('button', {name: 'Close', exact: true}).tap();
     await expect(details).toHaveCount(0);
     await expect(box(3)).toBeHidden();
   });
