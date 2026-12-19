@@ -108,11 +108,6 @@
     "playwright/no-conditional-in-test",
     "wisp-playwright/test-id"
   ],
-  "test/e2e/recurring/recurring-month.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id"
-  ],
   "test/e2e/recurring/recurring-series.spec.ts": [
     "max-lines",
     "playwright/no-conditional-expect",
@@ -136,7 +131,6 @@
   "test/utils/bank-picker.ts": ["wisp-playwright/test-id"],
   "test/utils/file-import.ts": ["wisp-playwright/test-id"],
   "test/utils/layout.ts": ["wisp-playwright/test-id"],
-  "test/utils/recurring.ts": ["wisp-playwright/test-id"],
   "test/utils/settings.ts": ["wisp-playwright/test-id"],
   "test/utils/transaction-category.ts": ["wisp-playwright/test-id"]
 }
