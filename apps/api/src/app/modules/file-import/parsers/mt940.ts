@@ -1,5 +1,5 @@
 import {normalizeIban} from '../../banking/own-transfer/iban';
-import {ABN_AMRO_BIC, abnAmroDescriptionFields, abnAmroIban} from './abn-amro';
+import {ABN_AMRO_BIC, abnAmroDescriptionFields, abnAmroIban, abnAmroMt940Description} from './abn-amro';
 import {isCalendarDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {InformationFields, informationFields} from './mt940-information';
@@ -14,7 +14,6 @@ const BALANCE = /^([CD])(\d{6})([A-Z]{3})(\d{1,15},\d*)$/;
  */
 const ENTRY = /^(\d{6})(\d{4}| {4})?(RC|RD|C|D)([A-Z])?(\d{1,15},\d*) ?([A-Z])([A-Z0-9]{3}|[A-Z0-9]{2} )(.*)$/;
 const SNIFF_LINES = 5;
-const ABN_AMRO_LINE_WIDTH = 65;
 const NO_REFERENCE = 'NONREF';
 const MAX_ENTRY_DATE_DISTANCE_DAYS = 180;
 const DAY_MS = 86_400_000;
@@ -222,12 +221,7 @@ function parseEntry(
 	let description: string | null;
 	let fields: InformationFields | null = null;
 	if (abnAmro) {
-		const lines = entry.information.flat();
-		description =
-			lines
-				.map((line, index) => (index < lines.length - 1 ? line.padEnd(ABN_AMRO_LINE_WIDTH) : line))
-				.join('')
-				.trimEnd() || null;
+		description = abnAmroMt940Description(entry.information.flat());
 		fields = description ? {...abnAmroDescriptionFields(description), description} : null;
 	} else {
 		fields = joinFields(entry.information.map((lines) => informationFields(lines, credit)));
