@@ -50,7 +50,6 @@ export class BankConnectionQueryService {
 		const connections = await this.bankConnectionRepository
 			.createQueryBuilder('connection')
 			.where('connection.accountId = :accountId', {accountId})
-			// An attempt that never finished authorizing holds no accounts: a finished one merges into the bank's connection.
 			.andWhere('connection.status NOT IN (:...unfinished)', {unfinished: UNFINISHED_AUTHORIZATION_STATUSES})
 			.orderBy('connection.createdAt', 'DESC')
 			.getMany();
@@ -139,7 +138,6 @@ export class BankConnectionQueryService {
 		return connection?.bankAccounts.find(({id}) => id === bankAccountId) ?? null;
 	}
 
-	/** `lastSyncedAt` also advances for partial runs, so the last fully successful run is read from the run history. */
 	private async findLastSuccessfulSyncAt(
 		accountId: Account['id'],
 		connectionIds: string[],
@@ -192,10 +190,6 @@ export class BankConnectionQueryService {
 		return latestBalancesByAccountId;
 	}
 
-	/**
-	 * Converts current balances with the newest stored ECB rates up to today, at a date both currencies were
-	 * published. Approximate by design: unlike transactions, a balance has no single historical date.
-	 */
 	private async convertBalances(
 		bankAccounts: BankAccount[],
 		baseCurrency: string | null,
@@ -270,7 +264,6 @@ export class BankConnectionQueryService {
 	}
 }
 
-/** A synced account's bank is its connection's; an imported-files account's is the one its bank identity names. */
 function bankNameOf(
 	account: Pick<BankAccount, 'bankIdentity' | 'bankName'>,
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>,

@@ -20,19 +20,10 @@ import {
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
-/** The balance type of an imported-files account's balance: a closing balance, from the file or the owner. */
 export const FILE_ACCOUNT_BALANCE_TYPE = 'CLBD';
 
 export type FileAccountBalance = Pick<BankAccount, 'currentBalanceAmount' | 'currentBalanceType' | 'balanceUpdatedAt'>;
 
-/**
- * The balance of an account that exists only from imported files. It is the anchor amount plus every row booked
- * after the anchor's day, reported as of midnight UTC of the later of that day and the newest booking day, so the
- * balance trend rebuilds history from it like a synced account's. The anchor is the newer (`newerBalanceAnchor`) of
- * the newest balance the account's files state (an unambiguous end-of-day balance of its stored rows,
- * `findFileAnchor`, or a statement's closing balance an import recorded for it, the rows' on the same day) and the
- * balance the owner stated, dated the day they stated it.
- */
 @Injectable()
 export class FileAccountBalanceService {
 	constructor(
@@ -40,14 +31,12 @@ export class FileAccountBalanceService {
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 	) {}
 
-	/** Dated the owner's today in their time zone. Refuses an account of a bank connection: bank sync reports its balance. */
 	async setStatedBalance(
 		owner: Pick<Account, 'id' | 'timeZone'>,
 		connectionId: BankConnection['id'],
 		bankAccountId: BankAccount['id'],
 		amount: string,
 	): Promise<void> {
-		// Checked before any lock, so an account of a syncing bank is refused at once.
 		const owned = await this.dataSource.getRepository(BankAccount).findOne({
 			where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: owner.id}},
 			relations: {bankConnection: true},
@@ -55,7 +44,6 @@ export class FileAccountBalanceService {
 		if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 		if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) throw new BalanceFromBankException();
 		await this.dataSource.transaction(async (manager) => {
-			// Imports and import removals lock the imported-files connection, so its rows stay as read.
 			const connection = await manager.getRepository(BankConnection).findOne({
 				where: {id: connectionId, accountId: owner.id, provider: BANK_CONNECTION_PROVIDERS.FILE},
 				lock: {mode: 'pessimistic_write'},
@@ -65,7 +53,6 @@ export class FileAccountBalanceService {
 				(await manager
 					.getRepository(BankAccount)
 					.findOne({where: {id: owned.id, bankConnection: {id: connection.id}}}));
-			// Only an import or connection removal committing in between gets here.
 			if (!account) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 			await manager
 				.getRepository(BankAccount)
@@ -94,11 +81,6 @@ export class FileAccountBalanceService {
 		return fields;
 	}
 
-	/**
-	 * The imported-files accounts whose balance may anchor on a closing balance an import recorded under the
-	 * connection states; removing the connection removes those imports, so the caller recomputes them after
-	 * (`recomputeAll`), in the same transaction.
-	 */
 	async findAnchoredByConnection(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -113,7 +95,6 @@ export class FileAccountBalanceService {
 		bankAccountIds: readonly BankAccount['id'][],
 	): Promise<void> {
 		if (bankAccountIds.length === 0) return;
-		// Imports and import removals lock it, so its rows stay as read.
 		const connection = await manager.getRepository(BankConnection).findOne({
 			where: {accountId: ownerId, provider: BANK_CONNECTION_PROVIDERS.FILE},
 			lock: {mode: 'pessimistic_write'},
@@ -122,7 +103,6 @@ export class FileAccountBalanceService {
 		for (const id of bankAccountIds) await this.recompute(manager, ownerId, id);
 	}
 
-	/** Where each account's balance comes from and the day it was stated, for accounts already scoped to their owner. */
 	async findBalanceSources(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -157,10 +137,6 @@ export class FileAccountBalanceService {
 		);
 	}
 
-	/**
-	 * The account's file anchor: the newer of its rows' (`findRowAnchor`) and the newest closing balance its imports
-	 * recorded, the rows' on the same day.
-	 */
 	private async findFileAnchor(
 		manager: EntityManager,
 		ownerId: Account['id'],
@@ -192,7 +168,6 @@ export class FileAccountBalanceService {
 		return findFileAnchor(rows);
 	}
 
-	/** The anchor plus the rows booked after its day, summed exactly in PostgreSQL. */
 	private async balanceFrom(
 		manager: EntityManager,
 		bankAccountId: BankAccount['id'],

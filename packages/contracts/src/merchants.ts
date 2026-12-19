@@ -1,5 +1,12 @@
 import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
-import type {CashFlowInterval, ComparedSpending, PeriodInterval, ReportScope, SpendingComparison} from './dashboard.js';
+import type {
+	CashFlowInterval,
+	ComparedSpending,
+	PeriodInterval,
+	ReportScope,
+	SpendingComparison,
+	Unknown,
+} from './dashboard.js';
 
 /**
  * A merchant group's id: `b_` for a `BRAND` group, `k_` for a `MERCHANT` group. Stable for as long as the company,
@@ -115,6 +122,19 @@ export type MerchantGroupPeriods = {
 	baseCurrency: string | null;
 	interval: CashFlowInterval;
 	periods: MerchantGroupPeriod[];
+};
+
+/**
+ * `GET /merchants/:id/periods` with a scope: the group's rows on its accounts, in the owner's months, like the scoped
+ * cash flow. It has every period asked for, each ending at its last day counted, and `spent` and `received` are null
+ * when the period is unknown. Each period's `spent` equals the scoped ranking's `spending` for the group over the same
+ * days.
+ */
+export type ScopedMerchantGroupPeriods = Omit<MerchantGroupPeriods, 'periods'> & {
+	periods: Array<
+		Omit<MerchantGroupPeriod, 'spent' | 'received'> & Unknown<Pick<MerchantGroupPeriod, 'spent' | 'received'>>
+	>;
+	scope: ReportScope;
 };
 
 /** `GET /merchants/ranking` query. */

@@ -2,18 +2,17 @@ import {
 	type CashFlowInterval,
 	type DateRange,
 	MAX_DAYS_BEHIND,
-	MIN_USUAL_PACE_MONTHS,
 	MIN_USUAL_PERIODS,
 	type ReportScope,
-	USUAL_PACE_MONTHS,
 } from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
-import {CALENDAR_MONTHS, type Calendar, type PeriodGrid, calendarGrid, monthStart, periodEndIn} from './calendar';
+import {CALENDAR_MONTHS, type Calendar, type PeriodGrid, monthStart, periodEndIn} from './calendar';
 import {mergeRanges, withoutGaps} from './date-ranges';
 import {
 	type ComparedPeriod,
 	NO_COMPARISONS,
+	baselineCounts,
 	completePeriodsBefore,
 	countedThrough,
 	hasGap,
@@ -52,14 +51,15 @@ export function isKnown({through, covered}: CountedPeriod, stored: boolean): boo
 
 export function countWindow(
 	report: ScopedReport,
-	{start, end}: ReportPeriod & {start: string},
+	{start, end, from = start}: ReportPeriod & {start: string; from?: string},
 	{interval, asOf}: {interval: CashFlowInterval; asOf: string},
 	stored: boolean,
 ): {end: string; complete: boolean; known: boolean} {
-	const counted = report.count({start, end});
+	const counted = report.count({start: from, end});
 	if (!isKnown(counted, stored) || !counted.through) return {end, complete: false, known: false};
 	const {through} = counted;
 	const complete =
+		from === start &&
 		through === periodEnd(start, interval, report.calendar) &&
 		through < asOf &&
 		periodCoverage(start, through, report.completeDays) === 'whole';
@@ -118,30 +118,74 @@ export async function compareReportPeriod(
 	};
 }
 
-export async function usualMonths(
+export async function usualPeriodStarts(
 	report: Report,
-	month: string,
-	findStored: (months: readonly string[]) => Promise<ReadonlySet<string>>,
+	grid: PeriodGrid,
+	start: string,
+	findStored: FindStoredPeriods,
 ): Promise<string[]> {
-	const start = monthStart(month, report.calendar);
-	const {comparableDays} = countMonth(report, month);
-	const complete = completePeriodsBefore(start, calendarGrid('month', report.calendar), comparableDays, Infinity).map(
-		(first) => first.slice(0, 7),
+	const {comparableDays} = countPeriod(report, grid, start);
+	const previous = previousPeriodStart(start, grid);
+	const limit = grid.interval === 'custom' ? 1 : Infinity;
+	const complete = completePeriodsBefore(start, grid, comparableDays, limit).filter(
+		(earlier) => grid.interval !== 'custom' || earlier === previous,
 	);
-	const isCovered = (earlier: string) => countMonth(report, earlier).covered;
-	const oldest = complete.filter(isCovered).at(-USUAL_PACE_MONTHS) ?? '';
+	const isCovered = (earlier: string) => countPeriod(report, grid, earlier).covered;
+	const oldest = complete.filter(isCovered).at(-baselineCounts(grid.interval).most) ?? '';
 	const needed = complete.filter((earlier) => earlier >= oldest);
-	const uncovered = needed.filter((earlier) => !isCovered(earlier));
-	return averagedMonths(report, needed, uncovered.length > 0 ? await findStored(uncovered) : new Set());
+	const uncovered = needed
+		.filter((earlier) => !isCovered(earlier))
+		.map((from) => ({from, to: periodEndIn(grid, from)}));
+	return averagedPeriods(report, grid, needed, uncovered.length > 0 ? await findStored(uncovered) : new Set());
 }
 
-export function averagedMonths(report: Report, months: readonly string[], stored: ReadonlySet<string>): string[] {
-	const known = months.filter((month) => isKnown(countMonth(report, month), stored.has(month)));
-	return known.length < MIN_USUAL_PACE_MONTHS ? [] : known.slice(-USUAL_PACE_MONTHS);
+export type ComparedStarts = {previous: string | null; lastYear: string | null};
+
+export async function comparedPeriodStarts(
+	report: Report,
+	grid: PeriodGrid,
+	start: string,
+	findStored: FindStoredPeriods,
+): Promise<ComparedStarts> {
+	const {comparableDays} = countPeriod(report, grid, start);
+	const complete = (earlier: string | null) =>
+		earlier !== null && comparableDays.some(({from, to}) => from <= earlier && periodEndIn(grid, earlier) <= to)
+			? earlier
+			: null;
+	const starts = {
+		previous: complete(previousPeriodStart(start, grid)),
+		lastYear: complete(lastYearStart(start, grid)),
+	};
+	const uncovered = [starts.previous, starts.lastYear]
+		.filter((earlier): earlier is string => earlier !== null && !countPeriod(report, grid, earlier).covered)
+		.map((from) => ({from, to: periodEndIn(grid, from)}));
+	return knownComparedStarts(report, grid, starts, uncovered.length > 0 ? await findStored(uncovered) : new Set());
 }
 
-function countMonth(report: Report, month: string): CountedPeriod {
-	return report.count(monthPeriod(month, report.calendar));
+export function knownComparedStarts(
+	report: Report,
+	grid: PeriodGrid,
+	starts: ComparedStarts,
+	stored: ReadonlySet<string>,
+): ComparedStarts {
+	const known = (earlier: string | null) =>
+		earlier !== null && isKnown(countPeriod(report, grid, earlier), stored.has(earlier)) ? earlier : null;
+	return {previous: known(starts.previous), lastYear: known(starts.lastYear)};
+}
+
+export function averagedPeriods(
+	report: Report,
+	grid: PeriodGrid,
+	starts: readonly string[],
+	stored: ReadonlySet<string>,
+): string[] {
+	const known = starts.filter((start) => isKnown(countPeriod(report, grid, start), stored.has(start)));
+	const {most, least} = baselineCounts(grid.interval);
+	return known.length < least ? [] : known.slice(-most);
+}
+
+function countPeriod(report: Report, grid: PeriodGrid, start: string): CountedPeriod {
+	return report.count({start, end: periodEndIn(grid, start)});
 }
 
 export function monthPeriod(month: string, calendar: Calendar = CALENDAR_MONTHS): {start: string; end: string} {

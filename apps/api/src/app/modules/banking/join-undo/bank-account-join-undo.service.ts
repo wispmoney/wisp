@@ -19,7 +19,7 @@ import {BankAccountJoinUndo, JoinedRowsBefore} from './bank-account-join-undo.en
 import {JoinUndoRefusedException} from './join-undo-refused.exception';
 import {restoreRows, whileTransactionExistsSql} from './restore-rows';
 
-// docs/corrections-and-undo.md, "Undoing a join": what counts as changed.
+// apps/api/docs/corrections-and-undo.md, "Undoing a join": what counts as changed.
 const DERIVED_TRANSACTION_COLUMNS = [
 	'updatedAt',
 	'date',

@@ -4,6 +4,8 @@ import {addDays} from '../banking.utils';
 
 export type Calendar = {monthStartDay: number};
 
+export type PeriodStart = string;
+
 export const CALENDAR_MONTHS: Calendar = {monthStartDay: 1};
 
 export type PeriodGrid = {
@@ -54,6 +56,27 @@ export function periodGrid(
 
 export function periodEndIn(grid: PeriodGrid, start: string): string {
 	return addDays(grid.next(start), -1);
+}
+
+export function periodLength(grid: PeriodGrid, start: string): number {
+	return daysBetween(start, grid.next(start));
+}
+
+export function dayOfPeriod(start: string, date: string): number {
+	return daysBetween(start, date) + 1;
+}
+
+export function comparedDay(grid: PeriodGrid, start: string, date: string): number {
+	const from = grid.startOf(date);
+	if (grid.interval !== 'year') return dayOfPeriod(from, date);
+	const {calendar} = grid;
+	const month = addMonths(monthOf(start, calendar), monthsBetween(monthOf(from, calendar), monthOf(date, calendar)));
+	const day = dayOfPeriod(start, addDays(monthStart(month, calendar), dayOfMonth(date, calendar) - 1));
+	return Math.min(day, periodLength(grid, start));
+}
+
+export function comparedLength(grid: PeriodGrid, start: string, earlier: string): number {
+	return periodLength(grid, grid.interval === 'year' ? start : earlier);
 }
 
 export function addMonths(month: string, count: number): string {

@@ -38,15 +38,11 @@ export class McpReaderService {
 		private readonly dataSource: DataSource,
 	) {}
 
-	/** Capture the authenticated owner once; caller input can only filter that owner's data. */
 	forAccount(account: Account): ToolReader {
 		const query = <T>(value: unknown, metatype: new () => T): Promise<T> =>
 			this.validation.transform(value, {type: 'query', metatype});
 		const read = async <T>(operation: () => Promise<T>): Promise<T> => {
 			try {
-				// These services explicitly map entities to the same @wisp/contracts shapes REST returns.
-				// Apply the global REST ClassSerializerInterceptor's class-transformer boundary too; it keeps the shape.
-				// Like REST's TotalsCurrencyInterceptor: no currency name for amounts read across a currency change.
 				return (await settleTotalsCurrency(
 					this.dataSource.manager,
 					account,
@@ -54,7 +50,6 @@ export class McpReaderService {
 				)) as T;
 			} catch (error) {
 				if (error instanceof HttpException) throw new ToolReadError(error.getStatus());
-				// Like REST's exception filter, log unexpected failures; name and stack frames only, never the message.
 				this.logger.error(`MCP read failed unexpectedly: ${safeErrorStack(error)}`);
 				throw new ToolReadError(500);
 			}
