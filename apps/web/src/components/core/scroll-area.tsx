@@ -1,0 +1,34 @@
+import {ScrollArea as BaseScrollArea} from '@base-ui/react/scroll-area';
+import type {ReactNode} from 'react';
+
+import {cn} from '@/utils/cn';
+
+const COARSE_POINTER =
+  typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
+type ScrollAreaProps = {
+  className?: string;
+  viewportClassName?: string;
+  children?: ReactNode;
+};
+
+export function ScrollArea({className, viewportClassName, children}: ScrollAreaProps) {
+  if (COARSE_POINTER)
+    return (
+      <div className={cn('overflow-auto overscroll-contain', className, viewportClassName)}>
+        {children}
+      </div>
+    );
+  return (
+    <BaseScrollArea.Root className={cn('relative flex flex-col', className)}>
+      <BaseScrollArea.Viewport
+        className={cn('min-h-0 flex-1 overscroll-contain rounded-[inherit]', viewportClassName)}
+      >
+        {children}
+      </BaseScrollArea.Viewport>
+      <BaseScrollArea.Scrollbar className='group/bar flex w-scrollbar touch-none justify-end py-px opacity-0 transition-opacity duration-change select-none data-hovering:opacity-100 data-scrolling:opacity-100'>
+        <BaseScrollArea.Thumb className='w-scroll-thumb rounded-full bg-handle group-hover/bar:bg-ink-quiet' />
+      </BaseScrollArea.Scrollbar>
+    </BaseScrollArea.Root>
+  );
+}

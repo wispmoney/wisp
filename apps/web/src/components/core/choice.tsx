@@ -1,0 +1,64 @@
+import {Check} from 'lucide-react';
+import type {ComponentProps, ReactNode} from 'react';
+
+import {cn} from '@/utils/cn';
+
+export const CHOICE =
+  'row-surface flex min-h-choice w-full cursor-pointer items-center gap-3 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:cursor-default disabled:opacity-50';
+
+export function Tick({checked}: {checked: boolean}) {
+  return (
+    <span
+      aria-hidden
+      data-tick
+      className={cn(
+        'ml-auto grid size-check shrink-0 place-items-center rounded-check transition-colors duration-press',
+        checked ? 'bg-action text-on-action' : 'inset-ring inset-ring-ink-quiet',
+        '[&_svg]:size-check-glyph [&_svg]:icon-stroke',
+      )}
+    >
+      {checked && <Check />}
+    </span>
+  );
+}
+
+export function ChoiceLabel({
+  mark,
+  checked,
+  children,
+}: {
+  mark?: ReactNode;
+  checked: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {mark}
+      <span className={cn('min-w-0 truncate', checked && 'text-action')}>{children}</span>
+    </>
+  );
+}
+
+type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> & {
+  checked: boolean;
+  mark?: ReactNode;
+  many?: boolean;
+  children: ReactNode;
+};
+
+export function Choice({checked, mark, many = false, className, children, ...props}: ChoiceProps) {
+  return (
+    <button type='button' aria-pressed={checked} className={cn(CHOICE, className)} {...props}>
+      <ChoiceLabel mark={mark} checked={checked}>
+        {children}
+      </ChoiceLabel>
+      {many ? (
+        <Tick checked={checked} />
+      ) : (
+        checked && (
+          <Check aria-hidden className='ml-auto size-check shrink-0 icon-stroke text-action' />
+        )
+      )}
+    </button>
+  );
+}

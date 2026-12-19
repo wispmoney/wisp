@@ -9,6 +9,8 @@ import {
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
+import {NoticeProvider} from '@/components/core/notice';
+
 import '../index.css';
 import {Catalogue} from './catalogue';
 import {forceStates} from './force-states';
@@ -24,6 +26,8 @@ const router = createRouter({
 
 ReactDOM.createRoot(document.getElementById('catalogue')!).render(
   <React.StrictMode>
-    <RouterProvider router={router} />
+    <NoticeProvider>
+      <RouterProvider router={router} />
+    </NoticeProvider>
   </React.StrictMode>,
 );

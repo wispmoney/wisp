@@ -325,6 +325,17 @@ test.describe('the app lint config', () => {
     expect(await ruleIds(code, 'src/utils/api.ts')).toContain('no-restricted-properties');
   });
 
+  test('only the core components import Base UI', async () => {
+    const code = `import {Menu} from '@base-ui/react/menu';\nexport const a = Menu;\n`;
+    expect(await ruleIds(code, 'src/components/core/menu.ts')).not.toContain(
+      'no-restricted-imports',
+    );
+    expect(await ruleIds(code, 'src/routes/_app/transactions.ts')).toContain(
+      'no-restricted-imports',
+    );
+    expect(await ruleIds(code, 'src/catalogue/interactive.ts')).toContain('no-restricted-imports');
+  });
+
   test('a test title that says it still holds is refused, however the test is declared', async () => {
     const code = [
       `import {test} from '../fixtures';`,

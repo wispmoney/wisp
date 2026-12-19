@@ -34,10 +34,10 @@ Components use the named roles only. A missing role is added there first, for bo
 ## Space and shape
 
 - Space separates before lines do, and lines before boxes. A box means one thing you can act on. Boxes never sit inside boxes.
-- Corners are rounder on phones, where things are pressed by a thumb, and tighter on desktop.
-- Shadow belongs to what truly floats: the dock, sheets, menus, notices.
+- Corners are rounder on phones and tighter on desktop.
+- Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Layout changes once, at 1000 px. On a touch screen every control takes presses across 44 px or more, drawn at its usual size; its focus ring traces that area.
+- Layout changes once, at 1000 px. On a touch screen every control takes presses across 44 px or more, and its focus ring traces that area. Option rows and fields grow to 44 px; other controls keep their drawn size.
 
 ## Finding your way
 
@@ -59,7 +59,7 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 - A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
-- Hover is one neutral tint for rows, options and list items. Selection has its own tint plus a check. Keyboard focus is an outline that looks the same everywhere and doesn't depend on hover.
+- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Keyboard focus is one outline everywhere, apart from hover.
 - Pressing, hovering, focusing or loading never moves or resizes anything.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are in plain ink.
 

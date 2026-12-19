@@ -5,15 +5,19 @@ import {cn} from '@/utils/cn';
 
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
+  negative: 'justify-items-center',
   soft: 'justify-items-start',
   text: 'justify-items-start',
 } as const;
 
+const FILLED = cn(
+  'flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 text-center text-button text-on-action',
+  'enabled:not-aria-disabled:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
+);
+
 const VARIANTS = {
-  primary: cn(
-    'flex min-h-input w-full justify-center gap-2.5 rounded-action bg-action px-4 text-center text-button text-on-action',
-    'enabled:not-aria-disabled:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
-  ),
+  primary: cn(FILLED, 'bg-action'),
+  negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-negative)]'),
   soft: cn(
     'min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
     'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',

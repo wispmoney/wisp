@@ -37,8 +37,10 @@ const near = (a: string, b: string) =>
       (i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 1,
     ));
 
+const located = (sample: string) => (sample.startsWith('[') ? sample : `[data-sample="${sample}"]`);
+
 async function read(page: Page, {sample, part}: Expectation, properties: string[]) {
-  const sampleBox = page.locator(`[data-sample="${sample}"]`).first();
+  const sampleBox = page.locator(located(sample)).first();
   await expect(sampleBox).toBeVisible();
   return sampleBox.evaluate(
     (element, [part, properties]) => {
@@ -143,7 +145,25 @@ for (const theme of THEMES) {
 
       for (const [component, expectations] of Object.entries(COMPONENTS)) {
         test(component, async ({page}) => {
-          for (const expected of expectations) await expectDrawn(page, expected, width, theme);
+          for (const expected of expectations) {
+            if (expected.opener) {
+              const opener = page.locator(located(expected.opener));
+              if (expected.opensOnHover) await opener.hover();
+              else {
+                await opener.click();
+                await page.locator(located(expected.sample)).hover();
+              }
+            }
+            await expectDrawn(page, expected, width, theme);
+            if (expected.opener) {
+              const close = page
+                .locator(located(expected.sample))
+                .getByRole('button', {name: 'Close'});
+              if (await close.count()) await close.click();
+              else await page.keyboard.press('Escape');
+              await expect(page.locator(located(expected.sample))).toHaveCount(0);
+            }
+          }
         });
       }
 
@@ -235,6 +255,7 @@ type Hit = {
   missedAt: string[];
 };
 
+// Chromium: clientWidth and clientHeight round to whole pixels, so the padding box comes from the fractional border box.
 async function hitAreas(page: Page) {
   return page.locator('button, a').evaluateAll((controls) =>
     controls
@@ -243,15 +264,20 @@ async function hitAreas(page: Page) {
         control.scrollIntoView({block: 'center'});
         const box = control.getBoundingClientRect();
         const hit = {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
+        const border = getComputedStyle(control);
+        const padding = {
+          left: box.left + parseFloat(border.borderLeftWidth),
+          right: box.right - parseFloat(border.borderRightWidth),
+          top: box.top + parseFloat(border.borderTopWidth),
+          bottom: box.bottom - parseFloat(border.borderBottomWidth),
+        };
         for (const pseudo of ['::before', '::after']) {
           const style = getComputedStyle(control, pseudo);
           if (style.content === 'none' || style.position !== 'absolute') continue;
-          const left = box.left + control.clientLeft;
-          const top = box.top + control.clientTop;
-          hit.left = Math.min(hit.left, left + parseFloat(style.left));
-          hit.right = Math.max(hit.right, left + control.clientWidth - parseFloat(style.right));
-          hit.top = Math.min(hit.top, top + parseFloat(style.top));
-          hit.bottom = Math.max(hit.bottom, top + control.clientHeight - parseFloat(style.bottom));
+          hit.left = Math.min(hit.left, padding.left + parseFloat(style.left));
+          hit.right = Math.max(hit.right, padding.right - parseFloat(style.right));
+          hit.top = Math.min(hit.top, padding.top + parseFloat(style.top));
+          hit.bottom = Math.max(hit.bottom, padding.bottom - parseFloat(style.bottom));
         }
         let clippedBy: string | undefined;
         if (hit.left < 0 || hit.right > document.documentElement.clientWidth)
@@ -345,7 +371,7 @@ for (const width of [320, 390, 1280]) {
       ).toEqual([]);
     });
 
-    test('every control is drawn the same size and place as with a mouse', async ({
+    test('option rows and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse', async ({
       page,
       browser,
     }) => {
@@ -356,18 +382,42 @@ for (const width of [320, 390, 1280]) {
         isMobile: false,
       });
       const drawn = (on: Page) =>
-        on.locator('button, a').evaluateAll((controls) =>
+        on.locator('button, a, input').evaluateAll((controls) =>
           controls.map((control) => {
+            const grows = control.matches('[data-option], [data-field] > input');
             const box = control.getBoundingClientRect();
-            const top = box.top + window.scrollY;
-            return `${control.textContent?.trim().slice(0, 20)} ${box.left},${top} ${box.width}×${box.height}`;
+            return {
+              name: control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),
+              grows,
+              across: `${box.left} ${box.width}`,
+              height: box.height,
+            };
           }),
         );
       await openCatalogue(page);
       await openCatalogue(mouse);
       const onTouch = await drawn(page);
+      const withMouse = await drawn(mouse);
       expect(onTouch.length).toBeGreaterThan(40);
-      expect(onTouch).toEqual(await drawn(mouse));
+      const grown = (controls: typeof withMouse) =>
+        controls.map((control) => ({
+          ...control,
+          height: control.grows ? Math.max(44, control.height) : control.height,
+        }));
+      expect(onTouch.filter((control) => control.grows).length).toBeGreaterThan(3);
+      expect(onTouch).toEqual(grown(withMouse));
+
+      const optionHeights = async (on: Page) => {
+        await on.locator('[data-sample="menu-open"]').click();
+        const options = on.locator('[data-option]');
+        await expect(options.first()).toBeVisible();
+        return options.evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+      };
+      const optionsWithMouse = await optionHeights(mouse);
+      expect(optionsWithMouse.length).toBeGreaterThan(3);
+      expect(await optionHeights(page)).toEqual(
+        optionsWithMouse.map((height) => Math.max(44, height)),
+      );
       await mouse.close();
     });
   });

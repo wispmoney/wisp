@@ -245,6 +245,11 @@
   --color-grid: #e7dde1;
   --color-positive: #026956;
   --color-negative: #98411d;
+  --color-action-inverse: #ffa7be;
+  --color-shade: #07070955;
+  --color-handle: color-mix(in srgb, var(--color-ink-quiet) 32%, transparent);
+  --color-inverse-hover: color-mix(in srgb, var(--color-paper) 12%, var(--color-ink));
+  --color-thumb: #ffffff;
   --color-glass: #fffdfdeb;
   --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
   --color-tab-current: color-mix(in srgb, var(--color-action) 12%, transparent);
@@ -295,6 +300,43 @@
   --text-button--line-height: 1.5;
   --text-button--letter-spacing: -0.026em;
   --text-button--font-weight: 610;
+  --text-sheet-title: 1.09rem;
+  --text-sheet-title--line-height: 1.15;
+  --text-sheet-title--letter-spacing: -0.035em;
+  --text-sheet-title--font-weight: 580;
+  --text-panel-title: 0.96rem;
+  --text-panel-title--line-height: 1.2;
+  --text-panel-title--letter-spacing: -0.035em;
+  --text-panel-title--font-weight: 580;
+  --text-option: 0.95rem;
+  --text-option--line-height: 1.5;
+  --text-option--letter-spacing: -0.026em;
+  --text-option--font-weight: 530;
+  --text-choice: 0.96rem;
+  --text-choice--line-height: 1.5;
+  --text-choice--letter-spacing: -0.02em;
+  --text-choice--font-weight: 490;
+  --text-group: 0.813rem;
+  --text-group--line-height: 1.4;
+  --text-group--letter-spacing: -0.012em;
+  --text-group--font-weight: 480;
+  --text-segment: 0.87rem;
+  --text-segment--line-height: 1.5;
+  --text-segment--letter-spacing: -0.02em;
+  --text-segment--font-weight: 550;
+  --text-notice: 0.87rem;
+  --text-notice--line-height: 1.25;
+  --text-notice--letter-spacing: -0.02em;
+  --text-notice--font-weight: 520;
+  --text-field: 1rem;
+  --text-field--line-height: 1.5;
+  --text-field--letter-spacing: -0.02em;
+  --text-field--font-weight: 400;
+  --text-field-label: 0.79rem;
+  --text-field-label--line-height: 1.5;
+  --text-field-label--letter-spacing: -0.026em;
+  --text-field-label--font-weight: 400;
+
   --text-tab: 0.72rem;
   --text-tab--line-height: 1.15;
   --text-tab--letter-spacing: -0.015em;
@@ -331,6 +373,32 @@
   --spacing-hairline: 1px;
   --spacing-bone-strip: 42px;
   --spacing-bone-mark: 38px;
+  --spacing-sheet-header: 53px;
+  --spacing-popover-header: 44px;
+  --spacing-panel-header: 36px;
+  --spacing-popover: 370px;
+  --spacing-popover-max: 560px;
+  --spacing-dialog: 400px;
+  --spacing-sheet: 500px;
+  --spacing-handle-width: 38px;
+  --spacing-scrollbar: 10px;
+  --spacing-scroll-thumb: 6px;
+  --spacing-handle-height: 4px;
+  --spacing-layer-button: 36px;
+  --spacing-layer-glyph: 19px;
+  --spacing-option: 53px;
+  --spacing-option-glyph: 24px;
+  --spacing-choice: 51px;
+  --spacing-choice-mark: 32px;
+  --spacing-check: 19px;
+  --spacing-check-glyph: 14px;
+  --spacing-field: 46px;
+  --spacing-field-glyph: 18px;
+  --spacing-switch-width: 44px;
+  --spacing-switch-height: 26px;
+  --spacing-thumb: 20px;
+  --spacing-notice-glyph: 17px;
+  --spacing-notice-lift: 87px;
   --spacing-avatar: 44px;
   --spacing-tab: 48px;
   --spacing-tab-glyph: 24px;
@@ -364,6 +432,22 @@
   --shadow-dock: 0 4px 22px #19001121, inset 0 1px 1px #fff3;
   --blur-dock: 20px;
   --saturate-dock: 135%;
+  --radius-sheet: 28px;
+  --radius-popover: 20px;
+  --radius-field: 16px;
+  --radius-option: 12px;
+  --radius-choice: 9px;
+  --radius-check: 6px;
+  --radius-tabs: 16px;
+  --radius-segment: 13px;
+  --radius-notice: 22px;
+
+  --shadow-lift: 0 12px 54px #200f1a22, 0 2px 6px #200f1a0e;
+  --shadow-tab: 0 1px 5px #2107121a;
+  --shadow-notice: 0 4px 22px #0002;
+  --blur-shade: 4px;
+  --inset-option: 2px -10px;
+  --inset-choice: 3px -9px;
 
   --transition-duration-press: 120ms;
   --transition-duration-change: 210ms;
@@ -376,6 +460,7 @@
   --focus-width: 2.5px;
   --press-scale: 0.97;
   --press-opacity: 1;
+  --press-opacity-negative: 1;
 
   @keyframes breathe {
     50% {
@@ -484,19 +569,19 @@
   @media (width < 1000px) and (pointer: coarse) {
     body:has(
         :is(
-            input:not(
-                [type='checkbox'],
-                [type='radio'],
-                [type='range'],
-                [type='button'],
-                [type='submit'],
-                [type='reset'],
-                [type='file'],
-                [type='color']
-              ),
-            textarea,
-            [contenteditable='true']
-          ):focus
+          input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='button'],
+            [type='submit'],
+            [type='reset'],
+            [type='file'],
+            [type='color']
+          ),
+          textarea,
+          [contenteditable='true']
+        ):focus
       )
       & {
       visibility: hidden;
@@ -510,9 +595,9 @@
   &::before {
     content: '';
     position: absolute;
-    inset: 0 calc(var(--spacing) * -1.5);
+    inset: var(--fill-inset, 0 calc(var(--spacing) * -1.5));
     z-index: -1;
-    border-radius: var(--radius-row);
+    border-radius: var(--fill-radius, var(--radius-row));
     background-color: var(--row-fill, transparent);
     transition: background-color var(--transition-duration-press);
   }
@@ -525,6 +610,13 @@
   }
   &[aria-current='true'] {
     --row-fill: var(--color-row-selected);
+  }
+  &[data-highlighted] {
+    --row-fill: var(--color-row-hover);
+  }
+  [data-search-list]:has(input:focus-visible) &[data-highlighted]::before {
+    outline: var(--focus-width) solid var(--color-action);
+    outline-offset: var(--spacing-focus-offset);
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover:enabled {
@@ -539,6 +631,39 @@
   }
   &[aria-current='true']:active:enabled {
     --row-fill: var(--color-row-selected-press);
+  }
+}
+
+@utility shade {
+  position: fixed;
+  inset: 0;
+  background-color: var(--color-shade);
+  backdrop-filter: blur(var(--blur-shade));
+}
+
+@utility sheet-height {
+  margin-bottom: var(--drawer-keyboard-inset, 0px);
+  max-height: calc(
+    100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) - var(--drawer-keyboard-inset, 0px)
+  );
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: var(--focus-width) solid var(--color-action);
+    outline-offset: var(--spacing-focus-offset);
+  }
+}
+
+body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [data-layer='dialog'])
+  [data-notices] {
+  visibility: hidden;
+}
+
+@utility field-ring {
+  &:has(:focus-visible) {
+    outline: var(--focus-width) solid var(--color-action);
+    outline-offset: var(--spacing-focus-offset);
   }
 }
 
@@ -1345,7 +1470,25 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --spacing-glyph: 18px;
       --spacing-soft-glyph: 15px;
       --spacing-focus-offset: 1px;
+      --spacing-layer-glyph: 17px;
+      --spacing-option: 42px;
+      --spacing-choice: 44px;
+      --spacing-field: 40px;
 
+      --text-sheet-title: 1.04rem;
+      --text-option: 0.9rem;
+      --text-option--letter-spacing: -0.018em;
+      --text-choice: 0.9rem;
+      --text-field: 0.92rem;
+
+      --inset-option: 2px -8px;
+
+      --radius-sheet: 16px;
+      --radius-field: 12px;
+      --radius-option: 7px;
+      --radius-tabs: 9px;
+      --radius-segment: 9px;
+      --radius-notice: 15px;
       --radius-input: 8px;
       --radius-action: 8px;
       --radius-round: 8px;
@@ -1361,6 +1504,14 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --focus-width: 2px;
       --press-scale: 1;
       --press-opacity: 0.8;
+      --press-opacity-negative: 0.85;
+    }
+  }
+  @media (width >= 1000px) and (pointer: coarse) {
+    :root {
+      --spacing-option: var(--spacing-touch);
+      --inset-option: 3px -8px;
+      --spacing-field: var(--spacing-touch);
     }
   }
   @media (width >= 1000px) and (width < 1211px) {
@@ -1389,6 +1540,9 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
     --color-grid: #383136;
     --color-positive: #77d9bd;
     --color-negative: #ffac75;
+    --color-action-inverse: #98335a;
+    --color-shade: #07070955;
+    --color-thumb: #ffffff;
     --color-glass: #252224e8;
     --shadow-float: 0 15px 70px #0005;
   }

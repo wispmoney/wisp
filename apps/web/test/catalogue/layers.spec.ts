@@ -1,0 +1,515 @@
+import {type Page, expect, test} from '@playwright/test';
+
+import {expectAccessible} from '../utils/accessibility';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  dragFingerDown,
+  swipeDrawerDown,
+} from '../utils/layout';
+
+const PHONE = {width: 390, height: 844};
+const WIDE = {width: 1280, height: 900};
+
+async function openCatalogue(page: Page, theme: 'light' | 'dark' = 'light') {
+  await page.goto(`/catalogue.html?theme=${theme}`);
+  await expect(page.locator('[data-sample="filters-open"]')).toBeVisible();
+}
+
+const layer = (page: Page) => page.locator('[data-layer]');
+const title = (page: Page) => layer(page).getByRole('heading', {level: 2});
+
+async function expectPressableAcross44px(page: Page) {
+  const missed = await layer(page)
+    .locator('button, input')
+    .evaluateAll((controls) =>
+      controls.flatMap((control) => {
+        const box = control.getBoundingClientRect();
+        const middle = {x: box.left + box.width / 2, y: box.top + box.height / 2};
+        if (!control.contains(document.elementFromPoint(middle.x, middle.y))) return [];
+        const edges = [
+          [middle.x - 21, middle.y],
+          [middle.x + 21, middle.y],
+          [middle.x, middle.y - 21],
+          [middle.x, middle.y + 21],
+        ];
+        return edges.some(([x, y]) => !control.contains(document.elementFromPoint(x, y)))
+          ? [control.getAttribute('aria-label') ?? control.textContent?.trim()]
+          : [];
+      }),
+    );
+  expect(missed, 'controls that miss a press within 44 px').toEqual([]);
+}
+
+for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
+  test.describe(`on a ${name} screen`, () => {
+    test.use({viewport});
+
+    test('filters open by keyboard, step into categories, and close one layer at a time with Escape and Back', async ({
+      page,
+    }) => {
+      await openCatalogue(page);
+      const opener = page.locator('[data-sample="filters-open"]');
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      await expect(title(page)).toHaveText('Filters');
+      await expect(title(page)).toBeFocused();
+      await layer(page).getByRole('button', {name: 'June'}).focus();
+      await page.keyboard.press('Enter');
+      const from = layer(page).getByLabel('From');
+      await expect(from).toHaveValue('2026-06-01');
+
+      const category = layer(page).locator('[data-sample="filters-category"]');
+      await category.focus();
+      await page.keyboard.press('Enter');
+      await expect(title(page)).toHaveText('Category');
+      await expect(title(page)).toBeFocused();
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+      await expect(layer(page).getByRole('combobox', {name: 'Find category'})).toBeFocused();
+      await page.keyboard.type('groc');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      await expect(layer(page).getByRole('option', {name: 'Groceries'})).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+
+      await page.keyboard.press('Escape');
+      await expect(title(page)).toHaveText('Filters');
+      await expect(category).toHaveText('Category · 1 chosen');
+      await expect(category).toBeFocused();
+      await expect(from).toHaveValue('2026-06-01');
+      await layer(page).getByLabel('Note contains').click();
+      await layer(page).getByRole('button', {name: 'June'}).click();
+      await page.goForward();
+      await expect(title(page)).toHaveText('Category');
+      await page.keyboard.press('Escape');
+      await expect(title(page)).toHaveText('Filters');
+      await expect(category).toBeFocused();
+
+      await layer(page).getByRole('button', {name: 'Close'}).click();
+      await expect(layer(page)).toHaveCount(0);
+      await page.goForward();
+      await expect(title(page)).toHaveText('Filters');
+      await page.goForward();
+      await expect(title(page)).toHaveText('Category');
+      await page.keyboard.press('Escape');
+      await expect(title(page)).toHaveText('Filters');
+      await expect(category).toBeFocused();
+      await layer(page).getByRole('button', {name: 'Reset'}).click();
+      await expect(from).toHaveValue('');
+      await expect(category).toHaveText('Category · Any');
+
+      await page.goBack();
+      await expect(layer(page)).toHaveCount(0);
+      await expect(opener).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect(title(page)).toHaveText('Filters');
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press('Tab');
+        expect(
+          await layer(page).evaluate((element) => element.contains(document.activeElement)),
+          'focus stays in the open layer',
+        ).toBe(true);
+      }
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    });
+
+    test('a layer open across a reload closes with one press and Back leaves it closed', async ({
+      page,
+    }) => {
+      await openCatalogue(page);
+      await page.locator('[data-sample="filters-open"]').click();
+      await layer(page).locator('[data-sample="filters-category"]').click();
+      await expect(title(page)).toHaveText('Category');
+      await page.reload();
+      await expect(page.locator('[data-sample="filters-open"]')).toBeVisible();
+      await page.locator('[data-sample="filters-open"]').click();
+      await layer(page).getByRole('button', {name: 'Close'}).click();
+      await expect(layer(page)).toHaveCount(0);
+      await page.goBack();
+      await expect(page.locator('[data-sample="filters-open"]')).toBeVisible();
+      await expect(layer(page)).toHaveCount(0);
+    });
+
+    test('the actions menu chooses by keyboard and returns focus to its button', async ({page}) => {
+      await openCatalogue(page);
+      const opener = page.locator('[data-sample="menu-open"]');
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      await expect(layer(page)).toHaveAccessibleName('Actions');
+      const oldest = layer(page).getByRole(name === 'wide' ? 'menuitemradio' : 'button', {
+        name: 'Oldest',
+      });
+      await oldest.focus();
+      await page.keyboard.press('Enter');
+      await expect(layer(page)).toHaveCount(0);
+      await expect(opener).toBeFocused();
+
+      await page.keyboard.press('Enter');
+      await expect(
+        layer(page).getByRole(name === 'wide' ? 'menuitemradio' : 'button', {name: 'Oldest'}),
+      ).toHaveAttribute(name === 'wide' ? 'aria-checked' : 'aria-pressed', 'true');
+      await expect(
+        layer(page).getByRole(name === 'wide' ? 'menuitem' : 'button', {
+          name: 'Undo last bulk edit',
+        }),
+      ).toBeDisabled();
+      await page.goBack();
+      await expect(layer(page)).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    });
+
+    test('deleting asks first, keeps focus inside, and only the confirm button deletes', async ({
+      page,
+    }) => {
+      await openCatalogue(page);
+      const opener = page.locator('[data-sample="dialog-open"]');
+      const dialog = page.getByRole('alertdialog', {name: 'Delete this account?'});
+      const deleted = page.locator('[data-notice]').filter({hasText: 'Account deleted'});
+      await opener.click();
+      await expect(dialog).toBeVisible();
+      for (let i = 0; i < 4; i++) {
+        await page.keyboard.press('Tab');
+        expect(
+          await dialog.evaluate((element) => element.contains(document.activeElement)),
+          'focus stays in the dialog',
+        ).toBe(true);
+      }
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+
+      await opener.click();
+      await dialog.getByRole('button', {name: 'Cancel'}).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+
+      await opener.click();
+      await page.goBack();
+      await expect(dialog).toHaveCount(0);
+      await expect(deleted).toHaveCount(0);
+
+      await opener.click();
+      await dialog.getByRole('button', {name: 'Delete account'}).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(deleted).toBeVisible();
+    });
+
+    test('a dialog taller than the window scrolls to its buttons by wheel', async ({page}) => {
+      await page.setViewportSize({width: viewport.width, height: 150});
+      await openCatalogue(page);
+      await page.locator('[data-sample="dialog-open"]').click();
+      const dialog = page.getByRole('alertdialog', {name: 'Delete this account?'});
+      const confirm = dialog.getByRole('button', {name: 'Delete account'});
+      await animationsSettled(dialog);
+      await expect(confirm).not.toBeInViewport({ratio: 1});
+      const box = await boxOf(dialog);
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 400);
+      await expect(confirm).toBeInViewport({ratio: 1});
+    });
+
+    test('a notice stands aside while a sheet or popover is open', async ({page}) => {
+      await openCatalogue(page);
+      await page.locator('[data-sample="notice-open"]').click();
+      const notice = page.locator('[data-notice]');
+      await expect(notice).toBeVisible();
+      await page.locator('[data-sample="filters-open"]').click();
+      await expect(layer(page)).toBeVisible();
+      await expect(notice).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+      await expect(notice).toBeVisible();
+    });
+
+    test('open layers fit at 150% text without scrolling sideways', async ({page}) => {
+      for (const width of [320, name === 'wide' ? 1440 : viewport.width]) {
+        await page.setViewportSize({width, height: viewport.height});
+        await openCatalogue(page);
+        if (width >= 1000) {
+          await page.locator('[data-sample="panel-row-long"]').click();
+          await expect(layer(page)).toHaveAttribute('data-layer', 'panel');
+          await atLargeText(page, async () => {
+            const box = await boxOf(layer(page));
+            expect(box.x + box.width, 'the panel stays on screen').toBeLessThanOrEqual(width);
+            const sideways = await layer(page).evaluate((element) =>
+              [...element.querySelectorAll('*')].some(
+                (part) =>
+                  ['auto', 'scroll'].includes(getComputedStyle(part).overflowX) &&
+                  part.scrollWidth > part.clientWidth,
+              ),
+            );
+            expect(sideways, 'nothing in the panel scrolls sideways').toBe(false);
+          });
+          await page.keyboard.press('Escape');
+        }
+        await page.locator('[data-sample="filters-open"]').click();
+        await layer(page).locator('[data-sample="filters-category"]').click();
+        await atLargeText(page, async () => {
+          for (let i = 0; i < 12; i++) {
+            await page.keyboard.press('Tab');
+            const shifted = await layer(page).evaluate((element) =>
+              [element, ...element.querySelectorAll('*')].some((part) => part.scrollLeft !== 0),
+            );
+            expect(shifted, 'nothing in the layer scrolls sideways').toBe(false);
+          }
+          const box = await boxOf(layer(page));
+          expect(box.x + box.width, 'the layer stays on screen').toBeLessThanOrEqual(width);
+        });
+      }
+    });
+
+    test('a notice with Undo leaves after 6 seconds, and waits while the pointer or keyboard focus is on it', async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await openCatalogue(page);
+      await page.clock.pauseAt(Date.now() + 1_000);
+      const opener = page.locator('[data-sample="notice-open"]');
+      const notice = page.locator('[data-notice]:not([data-limited])');
+      await opener.click();
+      await page.mouse.move(0, 0);
+      await expect(notice).toHaveText(/12 transactions changed to Groceries/);
+      await page.clock.runFor(5_900);
+      await expect(notice).toBeVisible();
+      await page.clock.runFor(200);
+      await expect(notice).toHaveCount(0);
+
+      await opener.click();
+      await notice.hover();
+      await page.clock.runFor(10_000);
+      await expect(notice).toBeVisible();
+      await page.mouse.move(0, 0);
+      await page.clock.runFor(6_100);
+      await expect(notice).toHaveCount(0);
+
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('F6');
+      await page.clock.runFor(10_000);
+      await expect(notice).toBeVisible();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(notice.getByRole('button', {name: 'Undo'})).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(notice).toHaveText(/Change undone/);
+    });
+
+    test('open layers meet WCAG 2.2 AA in both themes', async ({page}) => {
+      test.slow();
+      for (const theme of ['light', 'dark'] as const) {
+        await openCatalogue(page, theme);
+        for (const opener of ['filters-open', 'menu-open', 'select']) {
+          await page.locator(`[data-sample="${opener}"]`).click();
+          await expect(layer(page)).toBeVisible();
+          await expectAccessible(page);
+          await page.keyboard.press('Escape');
+          await expect(layer(page)).toHaveCount(0);
+        }
+        await page.locator('[data-sample="dialog-open"]').click();
+        await expectAccessible(page);
+        await page.keyboard.press('Escape');
+        await expect(layer(page)).toHaveCount(0);
+        await page.locator('[data-sample="tooltip-open"]').hover();
+        await expect(page.locator('[data-layer="tooltip"]')).toBeVisible();
+        await expectAccessible(page);
+        await page.locator('[data-sample="notice-open"]').click();
+        await expect(page.locator('[data-notice]')).toBeVisible();
+        await expectAccessible(page);
+        await page.mouse.move(0, 0);
+      }
+    });
+  });
+}
+
+test("choosing from a searchable list keeps choices that the list doesn't show", async ({page}) => {
+  await openCatalogue(page);
+  const chosen = page.locator('[data-sample="search-list-chosen"]');
+  await expect(chosen).toContainText(/Groceries.*Travel|Travel.*Groceries/);
+  await page
+    .locator('[data-sample="search-list"]')
+    .getByRole('option', {name: 'Eating out'})
+    .click();
+  for (const name of ['Groceries', 'Travel', 'Eating out'])
+    await expect(chosen).toContainText(name);
+});
+
+test.describe('on a wide screen with a side panel', () => {
+  test.use({viewport: WIDE});
+
+  test('a transaction opens in the panel, starts fresh for another row, and Back closes it', async ({
+    page,
+  }) => {
+    await openCatalogue(page);
+    const shop = page.locator('[data-sample="panel-row-shop"]');
+    await shop.click();
+    await expect(layer(page)).toHaveAttribute('data-layer', 'panel');
+    await expect(title(page)).toBeFocused();
+    await layer(page).getByLabel('Note').fill('Birthday present');
+
+    await page.locator('[data-sample="panel-row-transit"]').click();
+    await expect(layer(page).getByLabel('Note')).toHaveValue('');
+
+    await page.goBack();
+    await expect(layer(page)).toHaveCount(0);
+    await expect(page.locator('[data-sample="panel-row-transit"]')).toBeFocused();
+
+    await shop.click();
+    const note = layer(page).getByLabel('Note');
+    const field = await boxOf(note.locator('..'));
+    await page.mouse.click(field.x + 4, field.y + field.height / 2);
+    await expect(note, 'pressing the field padding types into it').toBeFocused();
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(layer(page)).toHaveCount(0);
+
+    await shop.click();
+    await page.locator('[data-sample="panel-row-cafe"]').focus();
+    await page.keyboard.press('Escape');
+    await expect(layer(page)).toHaveCount(0);
+  });
+
+  test('Back closes a select opened over the panel and leaves the panel open', async ({page}) => {
+    await openCatalogue(page);
+    await page.locator('[data-sample="panel-row-shop"]').click();
+    await expect(layer(page)).toHaveAttribute('data-layer', 'panel');
+    await page.locator('[data-sample="select"] button').click();
+    const menu = page.locator('[data-layer="menu"]');
+    await expect(menu).toBeVisible();
+    await page.goBack();
+    await expect(menu).toHaveCount(0);
+    await expect(page.locator('[data-layer="panel"]')).toBeVisible();
+  });
+});
+
+async function fingerDown(page: Page, at: {x: number; y: number}) {
+  const touch = await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [at]});
+  return {
+    async moveTo(y: number) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{x: at.x, y}],
+      });
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    },
+    async lift() {
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      await touch.detach();
+    },
+  };
+}
+
+test.describe('on a touch phone', () => {
+  test.use({viewport: PHONE, hasTouch: true, isMobile: true});
+
+  test('a sheet follows the finger, scrolls inside, keeps its action above the keyboard, and swipes back one step at a time', async ({
+    page,
+  }) => {
+    test.slow();
+    await openCatalogue(page);
+    await page.locator('[data-sample="filters-open"]').tap();
+    await animationsSettled(layer(page));
+    const resting = await boxOf(layer(page));
+    const finger = await fingerDown(page, {x: resting.x + resting.width / 2, y: resting.y + 20});
+    for (let y = resting.y + 30; y <= resting.y + 140; y += 10) await finger.moveTo(y);
+    const held = await boxOf(layer(page));
+    await finger.moveTo(resting.y + 20);
+    await finger.lift();
+    expect(held.y - resting.y, 'the sheet moves no further than the finger').toBeLessThanOrEqual(
+      120,
+    );
+    expect(held.y - resting.y, 'the sheet moves with the finger').toBeGreaterThan(60);
+    await expect(title(page)).toHaveText('Filters');
+
+    await layer(page).locator('[data-sample="filters-category"]').tap();
+    await expect(title(page)).toHaveText('Category');
+    await expectPressableAcross44px(page);
+
+    const pageScroll = await page.evaluate(() => scrollY);
+    const list = layer(page).getByRole('listbox', {name: 'Find category'});
+    const last = list.getByRole('option').last();
+    const listBox = await boxOf(list);
+    for (let i = 0; i < 6 && !((await last.isVisible()) && (await boxOf(last)).y < 700); i++)
+      await dragFingerDown(page, {x: listBox.x + listBox.width / 2, y: 650}, -400);
+    await expect(last).toBeInViewport({ratio: 1});
+    expect(await page.evaluate(() => scrollY), 'the page behind stays put').toBe(pageScroll);
+    await expectPressableAcross44px(page);
+
+    await animationsSettled(layer(page));
+    const top = await boxOf(layer(page));
+    await dragFingerDown(page, {x: top.x + top.width / 2, y: top.y + 12}, top.height * 0.6);
+    await expect(title(page)).toHaveText('Filters');
+    const action = layer(page).getByRole('button', {name: 'Show 6 transactions'});
+    await layer(page).getByLabel('Note contains').tap();
+    await page.evaluate(() => {
+      Object.defineProperty(VisualViewport.prototype, 'height', {get: () => 420});
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+    await expect
+      .poll(
+        async () => {
+          const box = await boxOf(action);
+          return box.y + box.height;
+        },
+        {message: 'the action sits above the keyboard'},
+      )
+      .toBeLessThanOrEqual(420);
+    await page.evaluate(() => {
+      Object.defineProperty(VisualViewport.prototype, 'height', {get: () => innerHeight});
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+
+    await swipeDrawerDown(page, layer(page));
+  });
+
+  test('a dialog taller than the window scrolls to its buttons by touch', async ({page}) => {
+    await page.setViewportSize({width: PHONE.width, height: 150});
+    await openCatalogue(page);
+    await page.locator('[data-sample="dialog-open"]').tap();
+    const dialog = page.getByRole('alertdialog', {name: 'Delete this account?'});
+    const confirm = dialog.getByRole('button', {name: 'Delete account'});
+    await animationsSettled(dialog);
+    await expect(confirm).not.toBeInViewport({ratio: 1});
+    const box = await boxOf(dialog);
+    await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + box.height / 2}, -60);
+    await expect(confirm).toBeInViewport({ratio: 1});
+  });
+
+  test('a draft stays as the screen widens from sheet to panel and back', async ({page}) => {
+    await openCatalogue(page);
+    await page.locator('[data-sample="panel-row-shop"]').tap();
+    await expect(title(page)).toHaveText('Transaction');
+    await expect(layer(page)).toHaveAttribute('data-layer', 'sheet');
+    await layer(page).getByLabel('Note').fill('Birthday present');
+
+    await page.setViewportSize(WIDE);
+    await expect(layer(page)).toHaveAttribute('data-layer', 'panel');
+    await expect(layer(page).getByLabel('Note')).toHaveValue('Birthday present');
+    await layer(page).getByLabel('Note').fill('Birthday present for Example Person');
+
+    await page.setViewportSize(PHONE);
+    await expect(layer(page)).toHaveAttribute('data-layer', 'sheet');
+    await expect(layer(page).getByLabel('Note')).toHaveValue('Birthday present for Example Person');
+  });
+});
+
+test.describe('with reduced motion', () => {
+  test.use({viewport: PHONE, reducedMotion: 'reduce'});
+
+  test('a sheet appears and leaves without moving', async ({page}) => {
+    await openCatalogue(page);
+    await page.locator('[data-sample="filters-open"]').click();
+    await expect(layer(page)).toBeVisible();
+    expect(
+      await layer(page).evaluate((element) => getComputedStyle(element).transitionDuration),
+    ).toBe('0s');
+    await page.keyboard.press('Escape');
+    await expect(layer(page)).toHaveCount(0);
+  });
+});

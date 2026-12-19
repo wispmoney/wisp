@@ -1,0 +1,368 @@
+import {Drawer} from '@base-ui/react/drawer';
+import {Popover} from '@base-ui/react/popover';
+import {ArrowLeft, X} from 'lucide-react';
+import {type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
+
+import {cn} from '@/utils/cn';
+
+import {IconButton} from './icon-button';
+import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
+import {ScrollArea} from './scroll-area';
+import {useWide} from './use-wide';
+
+type Presentation = 'sheet' | 'popover' | 'panel';
+
+export type LayerProps = {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  onBack?: () => void;
+  opener: HTMLElement | null;
+  panel?: HTMLElement | null;
+  footer?: ReactNode;
+  children: ReactNode;
+};
+
+type ChangeDetails = {reason: string; cancel: () => void};
+
+const STEP_OPENER = 'button, a, input, [role="option"]';
+
+const openPanels: HTMLElement[] = [];
+
+const HEADER: Record<Presentation, string> = {
+  sheet: 'min-h-sheet-header justify-center mb-1.25',
+  popover: 'min-h-popover-header justify-center mb-1.5',
+  panel: 'min-h-panel-header gap-3 mb-2.5',
+};
+
+const BLEED: Record<Presentation, {area: string; content: string}> = {
+  sheet: {area: '-mx-edge', content: 'px-edge'},
+  popover: {area: '-mx-4.5', content: 'px-4.5'},
+  panel: {area: '-mx-3', content: 'px-3'},
+};
+
+function Body({content, presentation}: {content: HTMLElement; presentation: Presentation}) {
+  const host = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    host.current!.append(content);
+    return () => content.remove();
+  }, [content]);
+  return (
+    <ScrollArea
+      className={cn('min-h-0 flex-1 rounded-focus', BLEED[presentation].area)}
+      viewportClassName='focus-ring'
+    >
+      <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
+    </ScrollArea>
+  );
+}
+
+type HeaderProps = {
+  presentation: Presentation;
+  title: string;
+  titleRef?: RefObject<HTMLHeadingElement | null>;
+  titleId?: string;
+  decorative?: boolean;
+  onBack?: () => void;
+  onClose: () => void;
+};
+
+export function LayerHeader({
+  presentation,
+  title,
+  titleRef,
+  titleId,
+  decorative = false,
+  onBack,
+  onClose,
+}: HeaderProps) {
+  const centred = presentation !== 'panel';
+  const close = (
+    <IconButton
+      variant='soft'
+      label='Close'
+      icon={<X />}
+      tabIndex={decorative ? -1 : undefined}
+      className={cn(centred && 'absolute right-0')}
+    />
+  );
+  return (
+    <header
+      aria-hidden={decorative || undefined}
+      className={cn('relative flex shrink-0 items-center', HEADER[presentation])}
+    >
+      {onBack && (
+        <IconButton
+          variant='soft'
+          label='Back'
+          icon={<ArrowLeft />}
+          onClick={onBack}
+          className={cn(centred && 'absolute left-0')}
+        />
+      )}
+      <h2
+        ref={titleRef}
+        id={titleId}
+        tabIndex={-1}
+        className={cn(
+          'min-w-0 truncate font-text text-ink outline-none',
+          presentation === 'panel' ? 'flex-1 text-panel-title' : 'px-12 text-sheet-title',
+        )}
+      >
+        {title}
+      </h2>
+      {presentation === 'popover' && !decorative ? (
+        <Popover.Close render={close} />
+      ) : (
+        <IconButton {...close.props} onClick={onClose} />
+      )}
+    </header>
+  );
+}
+
+function Footer({children}: {children: ReactNode}) {
+  return (
+    <footer className='flex shrink-0 items-center gap-5 border-t border-rule pt-3'>
+      {children}
+    </footer>
+  );
+}
+
+export function Layer({open, title, onClose, onBack, opener, panel, footer, children}: LayerProps) {
+  const wide = useWide();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [bodyNode] = useState(() => {
+    const body = document.createElement('div');
+    return body;
+  });
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  useStepFocus(open, title, titleRef, bodyNode);
+
+  let presentation: Presentation = 'sheet';
+  if (wide) presentation = panel ? 'panel' : 'popover';
+  const returnFocus = () => (opener?.isConnected ? opener : true);
+  const change = (next: boolean, details: ChangeDetails) => {
+    if (next) return;
+    if (onBack && details.reason !== 'close-press') {
+      details.cancel();
+      onBack();
+    } else onClose();
+  };
+  const settled = (isOpen: boolean) => {
+    if (!isOpen) setMounted(false);
+  };
+
+  const header = (
+    <LayerHeader
+      presentation={presentation}
+      title={title}
+      titleRef={titleRef}
+      onBack={onBack}
+      onClose={onClose}
+    />
+  );
+  const content = (
+    <>
+      {header}
+      <Body content={bodyNode} presentation={presentation} />
+      {footer && <Footer>{footer}</Footer>}
+    </>
+  );
+
+  return (
+    <>
+      {mounted && createPortal(children, bodyNode)}
+      {mounted && presentation === 'sheet' && (
+        <Drawer.Root open={open} onOpenChange={change} onOpenChangeComplete={settled}>
+          <Drawer.VirtualKeyboardProvider>
+            <Drawer.Portal>
+              <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 data-starting-style:opacity-0' />
+              <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
+                <Drawer.Popup
+                  initialFocus={titleRef}
+                  finalFocus={returnFocus}
+                  aria-labelledby={undefined}
+                  aria-label={title}
+                  data-layer='sheet'
+                  className={cn(
+                    'relative flex w-full max-w-sheet flex-col overflow-clip rounded-t-sheet bg-paper font-text text-ink shadow-float outline-none',
+                    'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),--spacing(3))]',
+                    'sheet-height',
+                    'transition-transform duration-enter ease-settle',
+                    'data-ending-style:translate-y-full data-starting-style:translate-y-full data-swiping:transition-none',
+                    'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle',
+                  )}
+                >
+                  {content}
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.VirtualKeyboardProvider>
+        </Drawer.Root>
+      )}
+      {mounted && presentation === 'popover' && (
+        <Popover.Root open={open} onOpenChange={change} onOpenChangeComplete={settled} modal>
+          <Popover.Portal>
+            <Popover.Positioner
+              anchor={opener}
+              side='bottom'
+              align='end'
+              sideOffset={POPUP_GAP}
+              collisionPadding={SCREEN_EDGE_GAP}
+              positionMethod='fixed'
+              className='z-40'
+            >
+              <Popover.Popup
+                initialFocus={titleRef}
+                finalFocus={returnFocus}
+                aria-label={title}
+                data-layer='popover'
+                className={POPOVER_FRAME}
+              >
+                {content}
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      )}
+      {mounted && presentation === 'panel' && panel && (
+        <Panel
+          open={open}
+          title={title}
+          titleRef={titleRef}
+          host={panel}
+          returnTo={opener}
+          onEscape={() => (onBack ?? onClose)()}
+          onClosed={() => setMounted(false)}
+        >
+          {content}
+        </Panel>
+      )}
+    </>
+  );
+}
+
+function Panel({
+  open,
+  title,
+  titleRef,
+  host,
+  returnTo,
+  onEscape,
+  onClosed,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  titleRef: RefObject<HTMLHeadingElement | null>;
+  host: HTMLElement;
+  returnTo: HTMLElement | null;
+  onEscape: () => void;
+  onClosed: () => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    titleRef.current?.focus({preventScroll: true});
+  }, [titleRef]);
+  useEffect(() => {
+    if (open) return;
+    onClosed();
+    if (returnTo?.isConnected) returnTo.focus({preventScroll: true});
+  }, [open, onClosed, returnTo]);
+  const aside = useRef<HTMLElement>(null);
+  const latestOnEscape = useRef(onEscape);
+  useEffect(() => {
+    latestOnEscape.current = onEscape;
+  });
+  useEffect(() => {
+    const self = aside.current;
+    if (!open || !self) return;
+    openPanels.push(self);
+    const escape = (event: globalThis.KeyboardEvent) => {
+      const layer = (event.target as Element).closest?.('[data-layer]');
+      const fromOtherLayer = layer && layer.getAttribute('data-layer') !== 'panel';
+      if (event.key !== 'Escape' || event.defaultPrevented || fromOtherLayer) return;
+      if (openPanels[openPanels.length - 1] !== self) return;
+      event.preventDefault();
+      latestOnEscape.current();
+    };
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('keydown', escape);
+      openPanels.splice(openPanels.indexOf(self), 1);
+    };
+  }, [open]);
+  return createPortal(
+    <aside
+      ref={aside}
+      aria-label={title}
+      data-layer='panel'
+      className='flex max-h-full min-h-0 flex-col font-text text-ink'
+    >
+      {children}
+    </aside>,
+    host,
+  );
+}
+
+function useStepFocus(
+  open: boolean,
+  title: string,
+  titleRef: RefObject<HTMLHeadingElement | null>,
+  body: HTMLElement,
+) {
+  const pressed = useRef<StepOpener | null>(null);
+  useEffect(() => {
+    const remember = (event: Event) => {
+      const control = (event.target as Element).closest<HTMLElement>(STEP_OPENER);
+      if (control)
+        pressed.current = {
+          control,
+          index: [...body.querySelectorAll(STEP_OPENER)].indexOf(control),
+        };
+    };
+    const forget = () => (pressed.current = null);
+    body.addEventListener('click', remember);
+    document.addEventListener('click', forget);
+    return () => {
+      body.removeEventListener('click', remember);
+      document.removeEventListener('click', forget);
+    };
+  }, [body]);
+  const openedFrom = useRef(new Map<string, StepOpener>());
+  const shown = useRef<string | null>(null);
+  const steps = useRef<{title: string; opener: StepOpener | undefined}[]>([]);
+  useEffect(() => {
+    if (!open) {
+      steps.current = [];
+      shown.current = null;
+      return;
+    }
+    if (shown.current === null || shown.current === title) {
+      shown.current = title;
+      return;
+    }
+    const earlier = steps.current.findIndex((step) => step.title === title);
+    let target: HTMLElement | null = null;
+    if (earlier >= 0) {
+      target = findOpener(body, steps.current[earlier].opener);
+      steps.current.length = earlier;
+    } else {
+      const opener = pressed.current ?? openedFrom.current.get(title);
+      if (opener) openedFrom.current.set(title, opener);
+      steps.current.push({title: shown.current, opener});
+    }
+    shown.current = title;
+    (target ?? titleRef.current)?.focus({preventScroll: true});
+  }, [open, title, titleRef, body]);
+}
+
+type StepOpener = {control: HTMLElement; index: number};
+
+const findOpener = (body: HTMLElement, opener: StepOpener | undefined) => {
+  if (!opener) return null;
+  if (opener.control.isConnected) return opener.control;
+  return body.querySelectorAll<HTMLElement>(STEP_OPENER)[opener.index] ?? null;
+};
