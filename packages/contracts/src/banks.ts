@@ -679,7 +679,7 @@ export const BANK_LIST: readonly Bank[] = [
 		name: 'BNP Paribas Fortis',
 		country: 'BE',
 		status: 'verified',
-		layouts: ['bnp-paribas-fortis-be'],
+		layouts: ['bnp-paribas-fortis-be', 'bnp-paribas-fortis-be-fr'],
 		formats: [],
 		exportSteps: {
 			steps: [

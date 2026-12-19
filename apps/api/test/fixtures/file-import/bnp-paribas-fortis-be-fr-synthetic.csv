@@ -1,0 +1,4 @@
+Nº de séquence;Date d'exécution;Date valeur;Montant;Devise du compte;Numéro de compte;Type de transaction;Contrepartie;Nom de la contrepartie;Communication;Détails;Statut;Motif du refus
+2026-00024;09/10/2026;09/10/2026;-400.00;EUR;BE68539007547034;Virement en euros;BE71096123456769;Example Location SA;Loyer octobre;BE71 0961 2345 6769 COMMUNICATION : Loyer octobre DATE VALEUR : 09/10/2026;Refusé;Solde insuffisant
+2026-00023;05/10/2026;05/10/2026;-23.40;EUR;BE68539007547034;Paiement par carte;;EXAMPLE BOULANGERIE;;PAIEMENT AVEC LA CARTE DE DEBIT NUMERO 0000 00XX XXXX X000 0 EXAMPLE BOULANGERIE 1000 05/10/2026 DATE VALEUR : 05/10/2026;Accepté;
+2026-00022;01/10/2026;01/10/2026;2070.00;EUR;BE68539007547034;Virement instantané en euros;NL91ABNA0417164300;Example Employeur SA;Salaire octobre;NL91 ABNA 0417 1643 00 BIC ABNANL2A COMMUNICATION : Salaire octobre DATE VALEUR : 01/10/2026;Accepté;

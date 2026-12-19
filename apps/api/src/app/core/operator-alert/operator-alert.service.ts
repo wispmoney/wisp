@@ -2,9 +2,10 @@ import {Injectable, Logger} from '@nestjs/common';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 
-export type OperatorAlert = {
+type OperatorAlert = {
 	kind: string;
 	subject: string;
 	text: string;
@@ -27,8 +28,7 @@ export class OperatorAlertService {
 			await this.emailService.send({to, subject, text}, undefined, jobId);
 			return true;
 		} catch (error) {
-			const errorName = error instanceof Error && error.name.length > 0 ? error.name : 'UnknownError';
-			this.logger.warn(`Operator alert ${kind} could not be queued: ${errorName}`);
+			this.logger.warn(`Operator alert ${kind} could not be queued: ${safeErrorName(error)}`);
 			return false;
 		}
 	}

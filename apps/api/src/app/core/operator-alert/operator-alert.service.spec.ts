@@ -1,3 +1,5 @@
+import {Logger} from '@nestjs/common';
+
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 
@@ -13,6 +15,8 @@ function serviceWith(address: string | undefined, send: jest.Mock) {
 }
 
 describe('OperatorAlertService', () => {
+	afterEach(() => jest.restoreAllMocks());
+
 	it('sends nothing and resolves false when no operator address is configured', async () => {
 		const send = jest.fn();
 
@@ -21,9 +25,12 @@ describe('OperatorAlertService', () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
-	it('resolves false when the email cannot be queued, so the failure it reports stays the caller’s', async () => {
-		const send = jest.fn().mockRejectedValue(new Error('Redis unavailable'));
+	it('resolves false and logs only the error name when the email cannot be queued, so the failure it reports stays the caller’s', async () => {
+		const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		const send = jest.fn().mockRejectedValue(new TypeError('Redis unavailable at example.ts.net'));
 
 		await expect(serviceWith('operator@example.test', send).send(alert)).resolves.toBe(false);
+
+		expect(warn).toHaveBeenCalledWith('Operator alert example-failure could not be queued: TypeError');
 	});
 });

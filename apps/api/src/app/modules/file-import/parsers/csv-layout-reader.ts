@@ -350,6 +350,8 @@ function readTable(
 		) ||
 		(layout.pendingSuffix !== undefined &&
 			(cells[layout.pendingSuffix.column]?.text ?? '').endsWith(layout.pendingSuffix.text)) ||
+		(layout.bookedWords !== undefined &&
+			!layout.bookedWords.words.includes(cells[layout.bookedWords.column]?.text ?? '')) ||
 		layout.description.some((column) =>
 			PENDING_SUFFIXES.some((suffix) => (cells[column]?.text ?? '').trim().toLowerCase().endsWith(suffix)),
 		);
