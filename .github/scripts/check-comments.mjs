@@ -14,7 +14,7 @@ const ts = createRequire(path.join(here, '../../apps/web/package.json'))('typesc
 const NAMES_FILE = '.github/scripts/comment-names.json';
 const FORMS =
   `open with an outside name from ${NAMES_FILE} ("Safari: …"), ` +
-  'link a doc heading by its repo-root path (`docs/example.md, "Heading": <the rule>`) or an issue (`WISP-123: <the rule>`), ' +
+  'link a doc heading by its repo-root path (`docs/example.md, "Heading": <the rule>`), ' +
   'or delete the comment';
 
 function scriptKind(file) {
@@ -138,7 +138,6 @@ function body(text) {
 
 const LINK =
   /^https:\/\/(?:github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+|(?:www\.rfc-editor\.org|datatracker\.ietf\.org|[\w.-]+\.whatwg\.org|www\.w3\.org|tc39\.es)\/)\S*: \S/;
-const ISSUE = /^WISP-\d+: \S/;
 const DOC_LINK = /^(\S+\.md), "([^"]+)": \S/;
 
 function headingsOf(text) {
@@ -186,7 +185,7 @@ function directiveProblem({text, code}) {
 }
 
 function problemOf(comment, file, context) {
-  const {names} = context;
+  const {names, used} = context;
   const directive = directiveProblem(comment);
   if (directive !== undefined) return directive;
   if (comment.text.startsWith('/**')) {
@@ -195,10 +194,14 @@ function problemOf(comment, file, context) {
       return null;
   }
   const first = body(comment.text)[0] ?? '';
-  if (LINK.test(first) || ISSUE.test(first)) return null;
+  if (LINK.test(first)) return null;
   const link = DOC_LINK.exec(first);
   if (link) return docLinkProblem(link, context);
-  if (names.some((name) => first.startsWith(`${name}: `))) return null;
+  const name = names.find((entry) => first.startsWith(`${entry}: `));
+  if (name !== undefined) {
+    used.add(name);
+    return null;
+  }
   const opening = NAME_OPENING.exec(first)?.[1];
   if (opening)
     return `\`${opening}\` is not an outside name in ${NAMES_FILE}: add it there if Wisp doesn't own it, or ${FORMS}`;
@@ -206,8 +209,10 @@ function problemOf(comment, file, context) {
 }
 
 export function checkComments({tracked, read, paths}) {
+  const namesText = read(NAMES_FILE);
   const context = {
-    names: JSON.parse(read(NAMES_FILE)),
+    names: JSON.parse(namesText),
+    used: new Set(),
     files: new Set(tracked),
     read,
     headings: new Map(),
@@ -227,6 +232,16 @@ export function checkComments({tracked, read, paths}) {
     for (const comment of language.comments(file, read(file))) {
       const message = problemOf(comment, file, context);
       if (message) problems.push({file, line: comment.line, message});
+    }
+  }
+  if (!prefixes) {
+    const lines = namesText.split('\n');
+    for (const name of context.names.filter((entry) => !context.used.has(entry))) {
+      problems.push({
+        file: NAMES_FILE,
+        line: lines.findIndex((line) => line.includes(JSON.stringify(name))) + 1,
+        message: `\`${name}\` opens no comment: remove it from the list`,
+      });
     }
   }
   return problems;
