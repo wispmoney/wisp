@@ -1511,7 +1511,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
   await expect(chips).toHaveText(['example employer']);
 });
 
-test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized rows are categorized one by one with a way back', async ({
+test('on a phone, a row opens in a drawer that Back closes on the same row and a reload keeps, and the uncategorized rows are categorized one by one with a way back', async ({
   page,
 }) => {
   const rows = history();
@@ -1526,6 +1526,22 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await expect(uncategorizedChip(page)).toHaveText('3 uncategorized');
   await expect(strip).toHaveCount(0);
   await expect(page.getByRole('complementary')).toBeHidden();
+
+  const far = page.getByTestId(`bank-transaction-row-${rows[64].id}`).getByRole('button');
+  await expect(async () => {
+    await pageScroller(page).evaluate((scroller) => scroller.scrollBy(0, scroller.clientHeight));
+    await expect(far).toBeAttached({timeout: 500});
+  }).toPass();
+  await far.scrollIntoViewIfNeeded();
+  const before = await boxOf(far);
+  await far.click();
+  const farSheet = page.getByRole('dialog', {name: 'Example Shop 65'});
+  await expect(farSheet).toBeVisible();
+  await page.goBack();
+  await expect(farSheet).toBeHidden();
+  await expect(far).toBeFocused();
+  expect((await boxOf(far)).y).toBeCloseTo(before.y, 0);
+  await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
   const sheet = page.getByRole('dialog', {name: 'Example Shop 3'});
@@ -2815,9 +2831,15 @@ for (const theme of ['light', 'dark'] as const) {
               expect(closeBox.y - panel.y, `${width}px pinned Close`).toBeLessThanOrEqual(16);
               await expect(close).toHaveCSS(
                 'background-color',
-                await inspector.evaluate(
-                  (element) => getComputedStyle(element.closest('aside')!).backgroundColor,
-                ),
+                await inspector.evaluate((element) => {
+                  let painted: Element | null = element;
+                  while (
+                    painted &&
+                    getComputedStyle(painted).backgroundColor === 'rgba(0, 0, 0, 0)'
+                  )
+                    painted = painted.parentElement;
+                  return getComputedStyle(painted ?? document.body).backgroundColor;
+                }),
               );
               expect(
                 await close.evaluate((element) =>
@@ -2902,11 +2924,14 @@ for (const theme of ['light', 'dark'] as const) {
         const summary = page.getByTestId('selection-summary').filter({visible: true});
         if (width < 1440) {
           await page.getByRole('button', {name: 'More', exact: true}).click();
-          await page.getByRole('menuitem', {name: 'Select'}).click();
+          await page
+            .getByRole('dialog', {name: 'Transactions'})
+            .getByRole('button', {name: 'Select', exact: true})
+            .click();
           await expect(summary).toHaveText('Select transactions');
           const [box, tile] = await Promise.all([
             boxOf(firstRow.getByRole('checkbox')),
-            boxOf(firstRow.getByTestId('merchant-logo-tile')),
+            boxOf(firstRow.getByTestId(/^(merchant-logo-tile|ledger-row-mark)$/).first()),
           ]);
           expect(Math.round(tile.x), `tile at ${width}px`).toBe(16);
           expect(
@@ -3375,6 +3400,7 @@ test.describe('on a phone', () => {
       {
         open: () => openTransactionFilter(page, 'Category'),
         search: page.getByRole('combobox', {name: 'Find category'}),
+        top: 12,
       },
       {
         open: async () => {
@@ -3382,13 +3408,15 @@ test.describe('on a phone', () => {
           await dock.getByRole('button', {name: 'Tag'}).click();
         },
         search: page.getByTestId('bulk-tag-sheet').getByRole('combobox'),
+        top: 16,
       },
       {
         open: () => dock.getByRole('button', {name: 'Category'}).click(),
         search: page.getByRole('searchbox', {name: 'Search categories'}),
+        top: 16,
       },
     ];
-    for (const [index, {open, search}] of sheets.entries()) {
+    for (const [index, {open, search, top}] of sheets.entries()) {
       await open();
       const sheet = page.getByRole('dialog');
       await sheet.evaluate((element) => {
@@ -3404,7 +3432,7 @@ test.describe('on a phone', () => {
       });
       await animationsSettled(sheet);
       await expect.poll(() => inView(search), `sheet ${index} over the keyboard`).toBe(true);
-      expect((await boxOf(sheet)).y, `sheet ${index} over the keyboard`).toBe(12);
+      expect((await boxOf(sheet)).y, `sheet ${index} over the keyboard`).toBe(top);
       await keyboard(250);
       await expect.poll(() => inView(search), `sheet ${index} over a shorter keyboard`).toBe(true);
       await search.blur();
@@ -3422,6 +3450,7 @@ test.describe('on a phone', () => {
       expect(await limit(), `sheet ${index} with no keyboard`).toBe(ownLimit);
       await keyboard(0);
       await page.keyboard.press('Escape');
+      if (index === 0) await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
   });

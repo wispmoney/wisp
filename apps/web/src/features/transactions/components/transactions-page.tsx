@@ -628,6 +628,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           transactionId={transactionId}
           onClose={() => closeTransaction(false)}
           focusOnOpen
+          onPaper
         />
       </div>
     ) : (

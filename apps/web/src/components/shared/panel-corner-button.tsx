@@ -10,6 +10,12 @@ const PLACE = {
     back: 'left-3 max-sm:left-2 pointer-coarse:left-2',
     close: 'right-3 max-sm:right-2 pointer-coarse:right-2',
   },
+  beside: {
+    size: 'corner',
+    box: 'top-3 bg-paper pointer-coarse:top-2',
+    back: 'left-3 pointer-coarse:left-2',
+    close: 'right-3 pointer-coarse:right-2',
+  },
   sheet: {size: 'cornerSheet', box: 'top-2', back: 'left-2', close: 'right-2'},
   inset: {
     size: 'corner',

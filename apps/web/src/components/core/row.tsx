@@ -71,7 +71,7 @@ export function Row({
       <span className='flex min-w-0 items-center gap-3'>
         {leading}
         <span className='min-w-0'>
-          <span className='block truncate'>{title}</span>
+          <span className='relative block truncate'>{title}</span>
           {detail && (
             <span
               className={cn(

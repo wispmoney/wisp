@@ -42,10 +42,9 @@ export async function importStatement(page: Page, payments: readonly StatementPa
 }
 
 export async function importedTransactions(page: Page) {
-  const response = await page.request.get(
-    `${API_URL}/bank-transactions?pagination[pageSize]=50`,
-    {headers: APP_ORIGIN_HEADERS},
-  );
+  const response = await page.request.get(`${API_URL}/bank-transactions?pagination[pageSize]=50`, {
+    headers: APP_ORIGIN_HEADERS,
+  });
   expect(response.status()).toBe(200);
   return ((await response.json()) as {transactions: BankTransaction[]}).transactions;
 }
