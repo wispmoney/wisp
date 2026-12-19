@@ -133,8 +133,18 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const [detailsEscapeRef, detailsEscapeToTopmost] = useEscapeToTopmost(() =>
     closeTransaction(false),
   );
-  const {pages, transactions, total, totals, totalsFailed, dayTotals, isFiltered, filters, sort} =
-    useBankTransactionLedger(searchParams);
+  const {
+    pages,
+    transactions,
+    total,
+    totals,
+    totalsPlaceholder,
+    totalsFailed,
+    dayTotals,
+    isFiltered,
+    filters,
+    sort,
+  } = useBankTransactionLedger(searchParams);
   const rows = [...new Map(transactions.map((row) => [row.id, row])).values()];
   const labels = useBankTransactionFilterLabels(filters, today);
   const {reviewCounts} = useGetBankTransactionReviewCounts();
@@ -322,6 +332,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     knownEmpty ||
     (!isPending && !isError && !pages.isPlaceholderData && total === 0 && !isFiltered);
   const settled = !pages.isPlaceholderData && !isPending;
+  const noMatches = settled && rows.length === 0;
   const onlyUncategorized = Boolean(filters.uncategorized) && countOtherFilters(filters) === 0;
   const byDay = sort.by === 'date' && !DAY_GROUPS_OFF.some((key) => isFilterSet(filters[key]));
   const scope =
@@ -346,7 +357,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
 
   const metaStart = () => {
     if (isFiltered)
-      return totals && !totalsFailed && settled ? (
+      return totals && !totalsFailed && settled && !noMatches ? (
         <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
       ) : null;
     if (uncategorized > 0)
@@ -623,9 +634,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       </div>
     ) : (
       !isEmpty &&
-      !isError && (
+      !isError &&
+      !noMatches && (
         <ViewTotals
           totals={totalsFailed ? undefined : totals}
+          settling={totalsPlaceholder}
           filters={filters}
           sortLabel={sortLabel(sort)}
           onSort={(opener) => openLayer(opener, 'sort')}

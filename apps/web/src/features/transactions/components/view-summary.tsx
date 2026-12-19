@@ -74,12 +74,14 @@ const FLOWS = [
 
 export function ViewTotals({
   totals,
+  settling,
   filters,
   sortLabel,
   onSort,
   onFlow,
 }: {
   totals: Totals | undefined;
+  settling: boolean;
   filters: BankTransactionFilterParams;
   sortLabel: string;
   onSort: (opener: HTMLElement) => void;
@@ -128,7 +130,7 @@ export function ViewTotals({
       {totals && (
         <p className='pt-2 font-text text-meta text-ink-quiet'>
           {countLabel(totals.count)}
-          {totals.excluded.missingBaseAmount > 0 && (
+          {!settling && totals.excluded.missingBaseAmount > 0 && (
             <>
               {' · '}
               <MissingAmounts totals={totals} />

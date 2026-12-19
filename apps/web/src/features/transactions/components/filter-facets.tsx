@@ -90,16 +90,18 @@ export function MerchantPane({filters, onChange}: PaneProps) {
   const merchants = useMerchantOptions(search);
   const chosen = useGetMerchant(filters.merchantGroup);
   const listed = merchants.data ?? [];
-  const missing =
+  const chosenMissing =
+    !search.trim() &&
     filters.merchantGroup !== undefined &&
-    chosen.merchant &&
-    !listed.some(({id}) => id === filters.merchantGroup)
-      ? [chosen.merchant]
-      : [];
-  const items = [...missing, ...listed].map(({id, name}) => ({value: id, label: name}));
+    !listed.some(({id}) => id === filters.merchantGroup);
+  const loading = merchants.isPending || (chosenMissing && chosen.isPending);
+  const shown = loading
+    ? []
+    : [...(chosenMissing && chosen.merchant ? [chosen.merchant] : []), ...listed];
+  const items = shown.map(({id, name}) => ({value: id, label: name}));
   const empty = () => {
     if (merchants.isError) return "Couldn't load merchants. Try again in a moment.";
-    if (merchants.isPending) return 'Loading merchants…';
+    if (loading) return 'Loading merchants…';
     return query.trim() ? 'No matching merchant' : 'No merchants yet';
   };
   return (

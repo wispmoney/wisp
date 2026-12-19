@@ -9,7 +9,10 @@ export const filtersLayer = (page: Page) => page.locator('[data-layer]');
 export async function openFilters(page: Page) {
   const layer = filtersLayer(page);
   if (!(await layer.isVisible()))
-    await page.getByTestId('transactions-toolbar').getByRole('button', {name: /^Filters/}).click();
+    await page
+      .getByTestId('transactions-toolbar')
+      .getByRole('button', {name: /^Filters/})
+      .click();
   await expect(layer).toBeVisible();
   return layer;
 }
@@ -22,7 +25,10 @@ export async function openTransactionFilter(page: Page, facet: string) {
     const more = layer.getByRole('button', {name: 'More filters and sorting'});
     if (await more.isVisible()) await more.click();
   }
-  await layer.getByRole('button', {name: new RegExp(`^${facet}`)}).click();
+  await layer
+    .locator('[data-facet]')
+    .filter({has: page.getByText(facet, {exact: true})})
+    .click();
   await expect(layer.getByRole('heading', {name: facet, exact: true, level: 2})).toBeVisible();
   return layer;
 }
