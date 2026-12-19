@@ -128,8 +128,9 @@ export function FiltersLayer({
     );
   };
 
-  const backToList = () => {
-    if (!direct) setFacet(undefined);
+  const picked = (next: {filters?: Filters; sort?: Sort}) => {
+    if (direct) onApply(next.filters ?? query, next.sort ?? order);
+    else setFacet(undefined);
   };
   const pane = () => {
     const props = {filters: draft, onChange: patch};
@@ -142,7 +143,7 @@ export function FiltersLayer({
             filters={draft}
             onChange={(change) => {
               patch(change);
-              backToList();
+              picked({filters: {...query, ...change}});
             }}
           />
         );
@@ -164,7 +165,7 @@ export function FiltersLayer({
             sort={order}
             onChange={(next) => {
               setOrder(next);
-              backToList();
+              picked({sort: next});
             }}
           />
         );

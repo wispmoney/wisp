@@ -157,8 +157,12 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     setBulkDraft(null);
   };
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !picking) return;
-    if (wide && transactionId) return;
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (wide && transactionId) {
+      closeTransaction(false);
+      return;
+    }
+    if (!picking) return;
     if (
       event.target instanceof Element &&
       event.target.closest('input, textarea, [contenteditable]')
@@ -350,7 +354,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           {uncategorized.toLocaleString()} uncategorized
         </Button>
       );
-    return reviewCounts ? <span>All categorized</span> : null;
+    if (!reviewCounts) return null;
+    if (reviewCounts.categorizing > 0)
+      return <span>{reviewCounts.categorizing.toLocaleString()} categorizing</span>;
+    return reviewCounts.waiting > 0 ? null : <span>All categorized</span>;
   };
 
   const canWidenDates =

@@ -1,7 +1,6 @@
 import {
   BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES,
   BANK_TRANSACTION_CATEGORIZATION_SOURCES,
-  BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
   BANK_TRANSACTION_UNCATEGORIZED,
   MERCHANT_SEARCH_MAX_LENGTH,
 } from '@wisp/contracts';
@@ -16,7 +15,7 @@ import {TextField} from '@/components/core/field';
 import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
 import {Tabs} from '@/components/core/tabs';
-import {describeFailure} from '@/components/shared/load-failure';
+import {FailedAt, describeFailure} from '@/components/shared/load-failure';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {
@@ -25,7 +24,10 @@ import {
   isBankTransactionCategoryFilterValue,
   isInternalMovementKind,
 } from '@/features/banking/types/bank-transaction';
-import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
+import {
+  BANK_TRANSACTION_CATEGORY_META,
+  PICKABLE_CATEGORIES,
+} from '@/features/banking/utils/bank-transaction-category-meta';
 import {SORTS, SORT_IDS, sortIdOf} from '@/features/banking/utils/bank-transaction-sort';
 import {
   DATE_FILTER_PRESETS,
@@ -133,7 +135,7 @@ function CategoryChoiceMark({value}: {value: string}) {
 }
 
 export function CategoryPane({filters, onChange}: PaneProps) {
-  const items = [...BANK_TRANSACTION_CATEGORY_FILTER_VALUES]
+  const items = [...PICKABLE_CATEGORIES]
     .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b)))
     .map((value) => ({
       value,
@@ -224,9 +226,10 @@ function PaneFailed({
   return (
     <div role='alert' className='flex flex-col items-start gap-1 py-3 font-text'>
       <h3 className='text-choice text-ink'>{title}</h3>
-      <p className='text-detail text-ink-quiet'>
-        {failure.description}
-        {failure.code && ` ${failure.code}`}
+      <p className='text-detail text-ink-quiet'>{failure.description}</p>
+      <p className='text-detail text-ink-quiet tabular-nums'>
+        {failure.code && `${failure.code} · `}
+        <FailedAt />
       </p>
       <Button variant='text' onClick={() => void onRetry()}>
         Try again

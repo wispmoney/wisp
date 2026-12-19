@@ -153,7 +153,7 @@ export function TransactionRow({
           </>
         }
         detail={
-          <>
+          <span data-testid='ledger-row-meta'>
             {transaction.note && (
               <StickyNote
                 aria-hidden
@@ -162,12 +162,14 @@ export function TransactionRow({
               />
             )}
             {detail}
-          </>
+          </span>
         }
         cells={[
           <Fragment key='category'>
             <CategoryMark transaction={transaction} size='cell' />
-            <span data-testid='ledger-row-category'>{shownCategory}</span>
+            <span data-testid='ledger-row-category'>
+              {pending ? `Pending · ${shownCategory}` : shownCategory}
+            </span>
           </Fragment>,
           account ? (
             <span key='account' data-testid='ledger-row-account'>
@@ -177,7 +179,7 @@ export function TransactionRow({
         ]}
         value={
           <span className={cn('flex flex-col items-end', leftOut && 'text-ink-quiet')}>
-            <span className={cn(leftOut && 'line-through')}>
+            <span data-testid='ledger-row-amount' className={cn(leftOut && 'line-through')}>
               {signedAmount(amount, transaction.currency)}
             </span>
           </span>
