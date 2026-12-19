@@ -1036,7 +1036,7 @@ export class BankImportService {
 		if (ambiguous.length === 0 && unconfirmed.length === 0) return routed.map((entry) => entry!.target);
 
 		const questions: Array<{index: number; first: BankAccount[]; others: BankAccount[]}> = ambiguous.map(
-			({index, matches}) => ({index, first: [], others: matches}),
+			({index, matches}) => ({index, first: matches, others: []}),
 		);
 		if (unconfirmed.length > 0) {
 			const ownedAccounts = await this.dataSource.getRepository(BankAccount).find({
@@ -1080,9 +1080,10 @@ export class BankImportService {
 				return {
 					bank,
 					currency: rows.currency,
-					candidates: [...first, ...byBankThenName(unlisted ? [...others, fileAccount] : others, bank)].map(
-						toAccountCandidate,
-					),
+					candidates: [
+						...byBankThenName(first, bank),
+						...byBankThenName(unlisted ? [...others, fileAccount] : others, bank),
+					].map(toAccountCandidate),
 					newAccount: !fileAccount,
 					layoutPreview,
 				};
