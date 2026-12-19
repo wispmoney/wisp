@@ -99,6 +99,25 @@ test.describe('Account Settings: Time zone', () => {
       await expect(accountSettingsPage.timeZone).toHaveText('America/New York');
     });
 
+    test("India's zone, picked under whichever name the browser lists, is saved under its current name, then listed once and marked as the current zone", async ({
+      page,
+      accountSettingsPage,
+    }) => {
+      const list = timeZoneList(page);
+      const india = /^Asia\/(Kolkata|Calcutta) /;
+      await accountSettingsPage.editTimeZoneButton.click();
+      await accountSettingsPage.timeZoneSearch.fill('GMT+5:30');
+      await list.getByRole('button', {name: india}).click();
+      await expect(list).toBeHidden();
+      await expect(accountSettingsPage.timeZone).toHaveText('Asia/Kolkata');
+      await accountSettingsPage.editTimeZoneButton.click();
+      await accountSettingsPage.timeZoneSearch.fill('GMT+5:30');
+      const listed = list.getByRole('button', {name: india});
+      await expect(listed).toHaveCount(1);
+      await expect(listed).toHaveAccessibleName(/^Asia\/Kolkata /);
+      await expect(listed).toHaveAttribute('aria-current', 'true');
+    });
+
     test.describe('on a phone', () => {
       test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 

@@ -10,6 +10,7 @@ export type TimeZoneOption = {
   value: string;
   label: string;
   offset: string;
+  otherName?: string;
 };
 
 export function formatTimeZone(timeZone: string): string {
@@ -28,20 +29,39 @@ function offsetNow(timeZone: string, now: Date): string {
   }
 }
 
+function resolvedTimeZone(timeZone: string): string | undefined {
+  try {
+    return new Intl.DateTimeFormat('en-US', {timeZone}).resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
 // IANA: a time zone can have several names, such as Asia/Calcutta and Asia/Kolkata, and browsers pick differently.
 export function timeZoneOptions(current: string, now = new Date()): TimeZoneOption[] {
   // TypeScript: types Intl.supportedValuesOf only from the ES2022 lib.
   const {supportedValuesOf} = Intl as {supportedValuesOf?: (key: 'timeZone') => string[]};
-  const names = new Set<string>(supportedValuesOf ? supportedValuesOf('timeZone') : []);
+  const currentZone = resolvedTimeZone(current);
+  const names = new Set<string>(
+    (supportedValuesOf ? supportedValuesOf('timeZone') : []).filter(
+      (name) => resolvedTimeZone(name) !== currentZone,
+    ),
+  );
   names.add('UTC');
   names.add(current);
   return [...names]
     .sort((left, right) => left.localeCompare(right))
-    .map((value) => ({value, label: formatTimeZone(value), offset: offsetNow(value, now)}));
+    .map((value) => ({
+      value,
+      label: formatTimeZone(value),
+      offset: offsetNow(value, now),
+      ...(value === current && currentZone !== current && {otherName: currentZone}),
+    }));
 }
 
 export function matchesTimeZone(option: TimeZoneOption, query: string): boolean {
-  const haystack = `${option.label} ${option.value} ${option.offset}`.toLocaleLowerCase();
+  const haystack =
+    `${option.label} ${option.value} ${option.otherName ?? ''} ${option.offset}`.toLocaleLowerCase();
   return query
     .toLocaleLowerCase()
     .split(/\s+/)
