@@ -69,6 +69,11 @@ describe('extractProcessorCollectedBusinessName', () => {
 			description: 'SEPA Incasso Naam: Adyen N.V. Omschrijving: Example Fitness B.V. payment for example plan',
 		},
 		{
+			name: 'a legal entity followed by note text up to the reference',
+			description:
+				'SEPA Incasso Naam: Adyen N.V. Omschrijving: Example Fitness B.V. payment for example plan Kenmerk: example-ref',
+		},
+		{
 			name: 'the processor itself in the remittance',
 			description: 'SEPA Incasso Naam: Adyen N.V. Omschrijving: Adyen B.V. Example City: example-ref',
 		},
