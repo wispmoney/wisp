@@ -1,6 +1,17 @@
 import {HttpException, HttpStatus} from '@nestjs/common';
 import type {BankImportAccountQuestion, BankImportError, BankImportErrorCode} from '@wisp/contracts';
-import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} from '@wisp/contracts';
+import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS, BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} from '@wisp/contracts';
+
+import {
+	MAX_ARCHIVE_ENTRIES,
+	MAX_ARCHIVE_UNPACKED_BYTES,
+	MAX_DROP_BYTES,
+	MAX_FILES_PER_DROP,
+	MAX_FILE_BYTES,
+	MAX_ROWS_PER_DROP,
+} from './parsers/parse-limits';
+
+const megabytes = (bytes: number) => `${bytes / (1024 * 1024)} MB`;
 
 const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string}> = {
 	unsupported_format: {
@@ -33,7 +44,7 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 	// the general rate limit.
 	mapper_limit_reached: {
 		status: HttpStatus.UNPROCESSABLE_ENTITY,
-		message: 'Wisp has worked out the columns of 5 files in the last 24 hours. Try again later.',
+		message: `Wisp has worked out the columns of ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} files in the last 24 hours. Try again later.`,
 	},
 	layout_proposal_expired: {
 		status: HttpStatus.GONE,
@@ -57,17 +68,26 @@ const REFUSALS: Record<BankImportErrorCode, {status: HttpStatus; message: string
 		message:
 			"Wisp can't read PDF files yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
 	},
-	file_too_large: {status: HttpStatus.PAYLOAD_TOO_LARGE, message: 'A file can be at most 10 MB.'},
+	file_too_large: {
+		status: HttpStatus.PAYLOAD_TOO_LARGE,
+		message: `A file can be at most ${megabytes(MAX_FILE_BYTES)}.`,
+	},
 	drop_too_large: {
 		status: HttpStatus.PAYLOAD_TOO_LARGE,
-		message: 'These files are too large together. One drop can hold at most 25 MB.',
+		message: `These files are too large together. One drop can hold at most ${megabytes(MAX_DROP_BYTES)}.`,
 	},
-	archive_too_large: {status: HttpStatus.PAYLOAD_TOO_LARGE, message: 'An archive can unpack to at most 50 MB.'},
+	archive_too_large: {
+		status: HttpStatus.PAYLOAD_TOO_LARGE,
+		message: `An archive can unpack to at most ${megabytes(MAX_ARCHIVE_UNPACKED_BYTES)}.`,
+	},
 	too_many_files: {
 		status: HttpStatus.UNPROCESSABLE_ENTITY,
-		message: 'Drop at most 20 files at once, with at most 500 statements in an archive.',
+		message: `Drop at most ${MAX_FILES_PER_DROP} files at once, with at most ${MAX_ARCHIVE_ENTRIES} statements in an archive.`,
 	},
-	too_many_rows: {status: HttpStatus.UNPROCESSABLE_ENTITY, message: 'One drop can hold at most 20,000 transactions.'},
+	too_many_rows: {
+		status: HttpStatus.UNPROCESSABLE_ENTITY,
+		message: `One drop can hold at most ${MAX_ROWS_PER_DROP.toLocaleString('en-US')} transactions.`,
+	},
 	parse_failed: {status: HttpStatus.UNPROCESSABLE_ENTITY, message: "Wisp couldn't read this file."},
 	parse_timeout: {status: HttpStatus.UNPROCESSABLE_ENTITY, message: 'Reading this file took too long.'},
 	ambiguous_target_account: {

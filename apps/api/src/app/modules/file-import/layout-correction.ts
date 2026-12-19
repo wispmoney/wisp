@@ -12,15 +12,14 @@ import {
 	csvLayoutColumnCount,
 } from './parsers/csv-layout';
 
-export const INVALID_LAYOUT_CORRECTION =
+const INVALID_LAYOUT_CORRECTION =
 	"Wisp couldn't read these columns. Send each column with what it holds, and how amounts and dates are written.";
 export const OTHER_LAYOUT_FILE = 'Choose the file these columns were worked out for.';
-export const COLUMN_NOT_IN_FILE = (column: number) => `This file has no column ${column}.`;
-export const COLUMN_USED_TWICE = (column: number) =>
-	`Column ${column} is chosen twice. Choose one thing for each column.`;
-export const DATE_COLUMN_MISSING = 'Choose the column with the date.';
-export const DIRECTION_WORDS_MISSING = 'Enter the words that mean money out and money in.';
-export const BALANCE_SIDE_MISSING = 'Choose whether the balance is the one after or before each row.';
+const COLUMN_NOT_IN_FILE = (column: number) => `This file has no column ${column}.`;
+const COLUMN_USED_TWICE = (column: number) => `Column ${column} is chosen twice. Choose one thing for each column.`;
+const DATE_COLUMN_MISSING = 'Choose the column with the date.';
+const DIRECTION_WORDS_MISSING = 'Enter the words that mean money out and money in.';
+const BALANCE_SIDE_MISSING = 'Choose whether the balance is the one after or before each row.';
 export const LAYOUT_UNREADABLE =
 	"Some dates or amounts don't read with these columns. Check the date and amount columns and how dates are written.";
 const AMOUNT_COLUMNS_MISSING: Record<CsvAmount['kind'], string> = {
