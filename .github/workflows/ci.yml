@@ -10,7 +10,7 @@ on:
     pull_request:
 
 concurrency:
-    group: ci-${{ github.event.pull_request.number || github.sha }}
+    group: ci-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # A skipped job reports success, while a workflow skipped by `on: paths:` leaves a required check pending.
@@ -18,6 +18,9 @@ jobs:
     changes:
         name: Changes
         runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            actions: read
         outputs:
             api: ${{ steps.paths.outputs.api }}
             web: ${{ steps.paths.outputs.web }}
@@ -36,8 +39,8 @@ jobs:
             - name: Detect changed areas
               id: paths
               env:
-                  BEFORE: ${{ github.event.before }}
                   OWNER: ${{ github.repository_owner }}
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   set -euo pipefail
                   shared='^\.github/(workflows/ci\.yml|scripts/)'
@@ -58,7 +61,7 @@ jobs:
                       api_tip=HEAD
                       api_base=$(.github/scripts/released-revision.sh "$OWNER/api" main) || api_base=''
                       web_base=$(.github/scripts/released-revision.sh "$OWNER/web" main) || web_base=''
-                      ops_base=$BEFORE
+                      ops_base=$(.github/scripts/last-passed-main.sh "$GITHUB_REPOSITORY") || ops_base=''
                   fi
                   echo "bases: api=${api_base:-unknown} web=${web_base:-unknown} ops=${ops_base:-unknown}"
                   api=$(touched "$api_base" '^(apps/api|packages/contracts)/|^\.dockerignore$')
@@ -134,6 +137,9 @@ jobs:
     secret-scan:
         name: Secret scan
         runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            actions: read
         steps:
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -145,7 +151,7 @@ jobs:
               env:
                   GITLEAKS_VERSION: 8.30.1
                   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-                  BEFORE: ${{ github.event.before }}
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   set -euo pipefail
                   archive=$RUNNER_TEMP/gitleaks.tar.gz
@@ -155,8 +161,8 @@ jobs:
                   # A PR's merge commit has the base as its first parent.
                   if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
                       range=HEAD^1..HEAD
-                  elif [[ -n $BEFORE && ! $BEFORE =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-                      range=$BEFORE..HEAD
+                  elif base=$(.github/scripts/last-passed-main.sh "$GITHUB_REPOSITORY") && [[ -n $base ]] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+                      range=$base..HEAD
                   else
                       range='-1 HEAD'
                   fi
@@ -176,7 +182,7 @@ jobs:
 
             - name: Check deploy scripts and Compose files
               run: |
-                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh .github/scripts/check-changed.sh apps/web/scripts/e2e-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/released-digest.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/select-api-image.sh
+                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh .github/scripts/check-changed.sh apps/web/scripts/e2e-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/last-passed-main.sh .github/scripts/released-digest.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/select-api-image.sh
                   export WISP_API_IMAGE=api WISP_WEB_IMAGE=web DB_USERNAME=u DB_PASSWORD=p DB_NAME=d WISP_PRODUCTION_ENV_FILE=/dev/null ENABLE_BANKING_PRIVATE_KEY_HOST_PATH=/dev/null
                   docker compose -f ops/production.compose.yml config -q
                   docker run --rm -v "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$(docker compose -f ops/production.compose.yml config --images caddy)" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
