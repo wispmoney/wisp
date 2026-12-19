@@ -1,54 +1,59 @@
-import {BANK_TRANSACTION_CATEGORIES, type BankTransactionBreakdown} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import {
+  BANK_TRANSACTION_CATEGORIES,
+  type BankTransactionBulkCategoryUpdate,
+  type BankTransactionCategory,
+  type TestBankTransactionInput,
+} from '@wisp/contracts';
 
-import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 
-// A fractional display scale, where a browser may round what it holds still to a different pixel as content scrolls.
-test.use({storageState: {cookies: [], origins: []}, deviceScaleFactor: 1.25});
+test.use({deviceScaleFactor: 1.25});
 
-const part = (key: string, amount: string, count: number) => ({key, label: key, amount, count});
+const rows = (count: number, row: Omit<TestBankTransactionInput, 'bookingDate'>, year: number) =>
+  Array.from({length: count}, (_, index) => ({
+    ...row,
+    bookingDate: `${year}-${String((index % 12) + 1).padStart(2, '0')}-${String((index % 28) + 1).padStart(2, '0')}`,
+  }));
+
+async function categorize(page: Page, search: string, category: BankTransactionCategory) {
+  const response = await page.request.patch(`${API_URL}/bank-transactions/bulk-category`, {
+    data: {
+      filter: {search},
+      category,
+      scope: 'SELECTED',
+    } satisfies BankTransactionBulkCategoryUpdate,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(response.status()).toBe(200);
+}
 
 test('Categories lists every category under its group with the transactions the breakdown counts in it', async ({
   page,
+  bankData,
 }) => {
-  await mockApi(page, '**/accounts/me', createAccount());
-  await mockApi(page, '**/accounts/me/ai-allowance', AI_ALLOWANCE);
-  const requests: URLSearchParams[] = [];
-  await page.route('**/bank-transactions/breakdown?**', (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    requests.push(params);
-    return fulfillJson(route, {
-      baseCurrency: 'EUR',
-      interval: 'year',
-      by: 'allCategories',
-      periods: [
-        {
-          start: '2025-01-01',
-          end: '2025-12-31',
-          complete: true,
-          total: '28800.00',
-          parts: [
-            part('INCOME', '30000.00', 12),
-            part('SHOPPING', '0.00', 2),
-            part('GROCERIES', '-1200.00', 41),
-          ],
-        },
-        {
-          start: '2026-01-01',
-          end: params.get('to')!,
-          complete: false,
-          total: '2080.00',
-          parts: [
-            part('INCOME', '2500.00', 1),
-            part('UNCATEGORIZED', '-20.00', 1),
-            part('GROCERIES', '-400.00', 1240),
-          ],
-        },
-      ],
-    } satisfies BankTransactionBreakdown);
+  const year = new Date().getFullYear() - 1;
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          ...rows(41, {amount: '-29.27', description: 'Example Grocer'}, year - 1),
+          ...rows(1240, {amount: '-0.32', description: 'Example Grocer'}, year),
+          ...rows(12, {amount: '2500.00', description: 'Example Employer'}, year - 1),
+          ...rows(1, {amount: '2500.00', description: 'Example Employer'}, year),
+          ...rows(2, {amount: '-15.00', description: 'Example Shop'}, year - 1),
+          ...rows(1, {amount: '-20.00', description: 'Example Unknown'}, year),
+        ],
+      },
+    ],
   });
+  await categorize(page, 'Example Grocer', 'GROCERIES');
+  await categorize(page, 'Example Employer', 'INCOME');
+  await categorize(page, 'Example Shop', 'SHOPPING');
+  const breakdownRequest = page.waitForRequest((request) =>
+    request.url().startsWith(`${API_URL}/bank-transactions/breakdown?`),
+  );
 
   await page.goto('/settings/categories');
   const list = page.getByRole('region', {name: 'Transactions per category'});
@@ -74,7 +79,11 @@ test('Categories lists every category under its group with the transactions the 
   ).toEqual(['Categories', 'Money in', 'Transfers', 'Other']);
   await expect(list.getByText('Money in', {exact: true})).toBeVisible();
   const heading = page.getByRole('heading', {name: 'Transactions per category'});
-  const title = page.getByTestId('settings-dialog').locator('header h2');
+  const title = settingsDialog(page).root.getByRole('heading', {
+    level: 2,
+    name: 'Categories',
+    exact: true,
+  });
   const [from, to] = await Promise.all([boxOf(title), boxOf(heading)]);
   const still = () =>
     page.screenshot({
@@ -91,7 +100,7 @@ test('Categories lists every category under its group with the transactions the 
     expect((await still()).equals(before), `pixels after scrolling ${top}px`).toBe(true);
   }
 
-  const [params] = requests;
+  const params = new URL((await breakdownRequest).url()).searchParams;
   expect(Object.fromEntries(params)).toMatchObject({interval: 'year', by: 'allCategories'});
   expect(params.get('to')).toBe(params.get('asOf'));
   expect(Number(params.get('to')!.slice(0, 4)) - Number(params.get('from')!.slice(0, 4))).toBe(19);

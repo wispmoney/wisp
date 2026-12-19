@@ -2,10 +2,11 @@ import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
 import {expect, profileSettings, settingsDialog, test} from '../../fixtures';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const nameForm = (page: Page) =>
-  settingsDialog(page).root.getByRole('region', {name: 'Change name'});
+const nameForm = (page: Page) => profileSettings(page).nameForm;
+const title = (page: Page, name: string) =>
+  settingsDialog(page).root.getByRole('heading', {name, exact: true});
 
 test.describe('Account Settings: Name change', () => {
   test.beforeEach(async ({page, freshAccount}) => {
@@ -15,22 +16,22 @@ test.describe('Account Settings: Name change', () => {
 
   test('Change name opens inside Settings under Back and its title, Back leaves the name as it was, and a saved name persists after reload', async ({
     page,
+    freshAccount,
   }) => {
-    const oldName = (await profileSettings(page).name.textContent())!;
+    const oldName = freshAccount.name;
     const newName = `${oldName} Example`;
     const form = nameForm(page);
-    const title = settingsDialog(page).root.locator('header h2');
 
     await profileSettings(page).changeName.click();
     await expect(form).toBeVisible();
-    await expect(title).toHaveText('Change name');
+    await expect(title(page, 'Change name')).toBeVisible();
     await expect(form).toContainText('Shown across the app and used to greet you in emails.');
     await expect(profileSettings(page).changeName).toBeHidden();
     await expect(profileSettings(page).nameInput).toBeFocused();
     await page.keyboard.type(' Draft');
     await settingsDialog(page).root.getByRole('button', {name: 'Back to Profile'}).click();
     await expect(form).toBeHidden();
-    await expect(title).toHaveText('Profile');
+    await expect(title(page, 'Profile')).toBeVisible();
     await expect(profileSettings(page).name).toContainText(oldName);
     await expect(profileSettings(page).changeName).toBeFocused();
 
@@ -59,7 +60,7 @@ test.describe('Account Settings: Name change', () => {
 
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
     await expect(page.getByText('Saving name…')).toHaveCount(0);
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(1);
+    expect(await countAfterToasts(page, toasts(page))).toBe(1);
     await expect(nameForm(page)).toBeVisible();
   });
 
@@ -92,7 +93,7 @@ test.describe('Account Settings: Name change', () => {
       release();
     }
     await expect(
-      page.locator('[data-sonner-toast]').filter({hasText: "Couldn't save your name. Try again."}),
+      toasts(page).filter({hasText: "Couldn't save your name. Try again."}),
     ).toBeVisible();
     expect(
       await countAfterToasts(page, page.getByText("Couldn't save your name. Try again.")),
@@ -108,7 +109,7 @@ test.describe('Account Settings: Name change', () => {
   test('should show error for whitespace-only name', async ({page}) => {
     await profileSettings(page).rename('   ');
     await expect(page.getByText('Please enter your name.')).toBeVisible();
-    await expect(page.getByTestId('name-input')).toBeFocused();
+    await expect(profileSettings(page).nameInput).toBeFocused();
   });
 
   test('should show error for name longer than 100 characters', async ({page}) => {

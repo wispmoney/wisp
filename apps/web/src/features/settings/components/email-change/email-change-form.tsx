@@ -111,7 +111,6 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
               <FormControl>
                 <Input
                   {...field}
-                  id='newEmail'
                   type='email'
                   autoCapitalize='none'
                   autoComplete='email'

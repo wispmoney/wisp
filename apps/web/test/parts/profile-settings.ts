@@ -7,10 +7,10 @@ export function profileSettings(page: Page) {
   const valueOf = (button: string) =>
     dialog.getByRole('definition').filter({has: page.getByRole('button', {name: button})});
   const nameForm = dialog.getByRole('region', {name: 'Change name'});
-  const nameInput = nameForm.getByRole('textbox');
+  const nameInput = nameForm.getByRole('textbox', {name: 'Name', exact: true});
   const saveName = nameForm.getByRole('button', {name: 'Save'});
   const emailForm = dialog.getByRole('region', {name: 'Change email'});
-  const newEmail = emailForm.getByRole('textbox').first();
+  const newEmail = emailForm.getByRole('textbox', {name: 'New email'});
   const currentPassword = emailForm.getByRole('textbox', {name: 'Current password'});
   const sendLink = emailForm.getByRole('button', {name: 'Send verification link'});
   const timeZone = dialog.getByRole('combobox', {name: 'Time zone'});

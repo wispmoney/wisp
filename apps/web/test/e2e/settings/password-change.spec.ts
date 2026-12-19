@@ -1,30 +1,23 @@
 import {format} from 'date-fns';
 
-import {createAccount} from '../../data/account.data';
-import {
-  expect,
-  home,
-  loginForm,
-  securitySettings,
-  settingsDialog,
-  sidebar,
-  test,
-} from '../../fixtures';
-import {countAfterToasts} from '../../utils/toasts';
+import {expect, home, loginForm, securitySettings, settingsDialog, test} from '../../fixtures';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Password change', () => {
   test.beforeEach(async ({page, freshAccount: _account}) => {
     await page.goto('/settings/security');
-    await expect(sidebar(page).navigation).toBeVisible();
+    await expect(securitySettings(page).changePassword).toBeVisible();
   });
 
   test('should change password successfully', async ({page, freshAccount}) => {
     const newPassword = 'newSecurePassword123';
     const security = securitySettings(page);
     const changePasswordButton = security.changePassword;
-    const lastChanged = `PasswordLast changed ${format(new Date(), 'd MMM yyyy')}Change`;
-    const passwordRow = settingsDialog(page).root.locator('#setting-password');
-    await expect(passwordRow).toHaveText(lastChanged);
+    const lastChanged = `Last changed ${format(new Date(), 'd MMM yyyy')}`;
+    const passwordRow = settingsDialog(page)
+      .root.getByRole('definition')
+      .filter({has: page.getByRole('button', {name: 'Change password'})});
+    await expect(passwordRow).toContainText(lastChanged);
     await expect(changePasswordButton).toHaveAccessibleName('Change password');
     await changePasswordButton.click();
     const settings = settingsDialog(page).root;
@@ -33,7 +26,9 @@ test.describe('Account Settings: Password change', () => {
     await expect(form.getByLabel('New password', {exact: true})).toHaveAccessibleDescription(
       'Use at least 8 characters.',
     );
-    await expect(settings.locator('header h2')).toHaveText('Change password');
+    await expect(
+      settings.getByRole('heading', {name: 'Change password', exact: true}),
+    ).toBeVisible();
     await settings.getByRole('button', {name: 'Back to Security'}).click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();
@@ -48,17 +43,16 @@ test.describe('Account Settings: Password change', () => {
       await settings.getByRole('button', {name: 'Back to Security'}).click();
       await expect(form).toBeHidden();
       await changePasswordButton.click();
-      await expect(security.confirmPassword).toHaveText('Changing password…');
-      await expect(security.confirmPassword).toBeDisabled();
+      await expect(form.getByRole('button', {name: 'Changing password…'})).toBeDisabled();
     } finally {
       release();
     }
     await expect(page.getByText('Password changed.')).toBeVisible();
-    await expect(passwordRow).toHaveText(lastChanged);
     await expect(security.confirmPassword).toHaveText('Change password');
     await settings.getByRole('button', {name: 'Back to Security'}).click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();
+    await expect(passwordRow).toContainText(lastChanged);
 
     await settingsDialog(page).logOut();
     await expect(page).toHaveURL('/login');
@@ -105,13 +99,10 @@ test.describe('Account Settings: Password change', () => {
 });
 
 test.describe('a password change that fails', () => {
-  test.use({storageState: {cookies: [], origins: []}});
-
-  test('is reported in the open form, or as a toast once it has closed', async ({page}) => {
-    await page.route('**/accounts/me', (route) =>
-      route.fulfill({json: createAccount({email: 'alex@example.com'})}),
-    );
-    await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
+  test('is reported in the open form, or as a toast once it has closed', async ({
+    page,
+    freshAccount,
+  }) => {
     let held: Promise<void> | null = null;
     await page.route('**/auth/change-password', async (route) => {
       await held;
@@ -119,7 +110,10 @@ test.describe('a password change that fails', () => {
     });
     const message = "Couldn't change your password. Try again.";
     await page.goto('/settings/security');
-    await securitySettings(page).changePasswordTo('example-password', 'another-example-password');
+    await securitySettings(page).changePasswordTo(
+      freshAccount.password,
+      'another-example-password',
+    );
     const form = settingsDialog(page).root.getByRole('region', {name: 'Change password'});
     await expect(form.getByRole('alert')).toHaveText(message);
     expect(await countAfterToasts(page, page.getByText(message))).toBe(1);
@@ -133,7 +127,7 @@ test.describe('a password change that fails', () => {
     } finally {
       release();
     }
-    await expect(page.locator('[data-sonner-toast]').filter({hasText: message})).toBeVisible();
+    await expect(toasts(page).filter({hasText: message})).toBeVisible();
     expect(await countAfterToasts(page, page.getByText(message))).toBe(1);
   });
 });
