@@ -221,7 +221,7 @@ describe('Test-mode bank data', () => {
 		});
 	});
 
-	it("sets the bank's country, an account's currency and type, and the days bank sync covered, which file import treats as final", async () => {
+	it("sets the bank's country, an account's currency and type, the days bank sync covered and a payment's bank reference, which file import reads", async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const data = (
 			await caller.agent
@@ -235,6 +235,14 @@ describe('Test-mode bank data', () => {
 							cashAccountType: 'SVGS',
 							syncCoveredFrom: '2026-01-01',
 							syncCoveredThrough: '2026-06-30',
+							transactions: [
+								{
+									amount: '-20.00',
+									bookingDate: '2026-07-10',
+									currency: 'GBP',
+									entryReference: 'BANK-REF-1',
+								},
+							],
 						},
 					],
 				} satisfies TestBankDataRequest)
@@ -249,12 +257,19 @@ describe('Test-mode bank data', () => {
 			bankAccounts: [expect.objectContaining({currency: 'GBP', cashAccountType: 'SVGS'})],
 		});
 		const statement = camt053([
-			{iban: SAVINGS_IBAN, currency: 'GBP', entries: [{amount: '5.00', bookingDate: '2026-03-02'}]},
+			{
+				iban: SAVINGS_IBAN,
+				currency: 'GBP',
+				entries: [
+					{amount: '5.00', bookingDate: '2026-03-02'},
+					{amount: '20.00', indicator: 'DBIT', bookingDate: '2026-07-10', reference: 'FILE-REF-9'},
+				],
+			},
 		]);
 		const imported = await caller.agent
 			.post('/bank-imports')
 			.attach('files', Buffer.from(statement), 'statement.xml')
 			.expect(201);
-		expect(imported.body).toMatchObject({rowsAdded: 0, rowsNotInBank: 1});
+		expect(imported.body).toMatchObject({rowsAdded: 0, rowsNotInBank: 1, rowsDoubtful: 1});
 	});
 });

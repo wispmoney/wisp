@@ -22,6 +22,8 @@ export type TestBankTransactionInput = {
 	description?: string;
 	counterpartyName?: string;
 	counterpartyIban?: string;
+	/** The bank's reference for the booking, which statement file import matches on. */
+	entryReference?: string;
 	category?: BankTransactionCategory | null;
 	categoryStatus?: BankTransactionCategorizationStatus;
 	categorySource?: BankTransactionCategorizationSource | null;

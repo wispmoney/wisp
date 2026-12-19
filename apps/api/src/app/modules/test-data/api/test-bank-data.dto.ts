@@ -88,6 +88,11 @@ class TestBankTransactionDto implements TestBankTransactionInput {
 	@MaxLength(34)
 	counterpartyIban?: string;
 
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	entryReference?: string;
+
 	@ValidateIf((_, value) => value !== undefined && value !== null)
 	@IsEnum(BANK_TRANSACTION_CATEGORIES)
 	category?: BankTransactionCategory | null;
