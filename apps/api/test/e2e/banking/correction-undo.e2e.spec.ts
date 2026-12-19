@@ -94,7 +94,7 @@ describe('Undo a correction', () => {
 
 	beforeAll(async () => {
 		app = getApp();
-		// Requests that overlap need one listener.
+		// supertest: starts a server per request on an app that isn't listening, so overlapping requests need one listener.
 		await app.listen(0, '127.0.0.1');
 		fixtures = new BankingFixtures(app);
 	});

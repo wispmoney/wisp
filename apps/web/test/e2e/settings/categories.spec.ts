@@ -5,7 +5,7 @@ import {expect, test} from '../../fixtures';
 import {fulfillJson, mockJson} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
-// A fractional display scale, where a browser may round what it holds still to a different pixel as content scrolls.
+// Browsers: at a fractional display scale, may round what they hold still to a different pixel as content scrolls.
 test.use({storageState: {cookies: [], origins: []}, deviceScaleFactor: 1.25});
 
 const part = (key: string, amount: string, count: number) => ({key, label: key, amount, count});

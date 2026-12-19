@@ -12,6 +12,13 @@ export type ImportedRowQuestion = {imported: BankTransaction; candidateIds: stri
 
 export type RemovedImportedRow = {row: BankTransaction; ownerEdits: OwnerEdits | null};
 
+export type AccountRecordsCopy = {
+	bankAccountIds: string[];
+	importIds: string[];
+	imports: unknown[];
+	rows: unknown[];
+};
+
 export type StatementClosingBalance = {date: string; amount: string};
 
 export type AccountImportCoverage = {
@@ -74,6 +81,22 @@ export interface ImportedRowRecords {
 		ownerId: Account['id'],
 		from: BankAccount['id'],
 		to: {bankAccountId: BankAccount['id']; connectionId: BankConnection['id']},
+	): Promise<void>;
+	copyAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountIds: readonly BankAccount['id'][],
+	): Promise<AccountRecordsCopy>;
+	fingerprintAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		copy: AccountRecordsCopy,
+	): Promise<string>;
+	restoreAccountRecords(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		copy: AccountRecordsCopy,
+		fileConnection: {from: BankConnection['id']; to: BankConnection['id']},
 	): Promise<void>;
 	replaceSavedTag(manager: EntityManager, ownerId: Account['id'], from: string, into: string): Promise<void>;
 }

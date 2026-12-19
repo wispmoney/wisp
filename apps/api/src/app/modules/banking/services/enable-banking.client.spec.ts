@@ -476,6 +476,7 @@ describe('EnableBankingClient', () => {
 		['grave accent', 'D\u00e9p\u00f4t Goods'],
 		['middle dot', 'G\u00b7Roast Coffee'],
 	])('decodes valid UTF-8 bodies regardless of a legacy declared charset (%s)', async (_case, merchant) => {
+		// Enable Banking: some feeds declare iso-8859-1 while emitting UTF-8 bytes.
 		fetchMock.mockResolvedValueOnce(
 			new Response(
 				JSON.stringify({
@@ -884,6 +885,7 @@ describe('EnableBankingClient', () => {
 
 		const {transactions} = await client.getAccountTransactions('account-id', {strategy: 'default'});
 
+		// apps/api/docs/banking-invariants.md, "Provider field normalization": the other party may be the account holder.
 		expect(transactions.map(({description}) => description)).toEqual([undefined, 'Example incoming transfer']);
 		for (const transaction of transactions) {
 			expect(transaction.counterpartyName).toBeUndefined();

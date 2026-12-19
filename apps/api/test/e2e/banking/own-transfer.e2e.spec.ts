@@ -17,7 +17,7 @@ const AMOUNTS = Array.from({length: 20}, (_, index) => `${10 + index * 5}.50`);
 const HOLDER = 'Jane Example';
 const OTHER_PERSON = 'John Sample';
 
-/** Enable Banking's identification hash of an IBAN in a currency, so the recompute can verify it. */
+/** Enable Banking: hashes an IBAN account's identification in this shape. */
 function identificationHash(iban: string, currency: string): string {
 	const header = Buffer.from(
 		JSON.stringify([

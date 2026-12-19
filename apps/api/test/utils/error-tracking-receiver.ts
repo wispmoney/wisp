@@ -37,7 +37,7 @@ export async function startErrorTrackingReceiver() {
 
 export type ErrorTrackingReceiver = Awaited<ReturnType<typeof startErrorTrackingReceiver>>;
 
-/** An envelope is newline-separated JSON: a header, then item headers each followed by their payload. */
+/** Sentry: an envelope is newline-separated JSON: a header, then item headers each followed by their payload. */
 function eventIn(raw: string): Record<string, unknown> | undefined {
 	const lines = raw.split('\n');
 	for (let index = 1; index < lines.length - 1; index += 2) {

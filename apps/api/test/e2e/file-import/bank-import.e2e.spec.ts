@@ -99,7 +99,7 @@ const TYPE_CODE_MT940 = readFileSync(join(FIXTURES, 'type-code-reference-mt940-s
 const BANK_CODE_OFX = readFileSync(join(FIXTURES, 'bank-code-account-ofx-synthetic.ofx'));
 const BANK_CODE_OTHER_ROWS_OFX = readFileSync(join(FIXTURES, 'bank-code-account-other-rows-ofx-synthetic.ofx'));
 const BLZ_MT940 = readFileSync(join(FIXTURES, 'blz-account-mt940-synthetic.sta'));
-// Enable Banking's identification hash of EXAMPLE_IBAN in EUR, in the shape it uses for IBAN accounts.
+// Enable Banking: hashes an IBAN account's identification in this shape.
 const EXAMPLE_IBAN_HASH = [
 	Buffer.from(
 		JSON.stringify([
@@ -134,7 +134,7 @@ const archiveRow = (
 	entryReference: string,
 	balanceAfterAmount: string,
 ) => ({bookingDate, valueDate, amount, entryReference, balanceAfterAmount});
-// The archive's 7 rows in booking order; its statements list them newest first.
+// ABN AMRO: its statements list rows newest first.
 const ARCHIVE_ROWS = [
 	archiveRow('2026-03-02', '2026-03-01', '-12.50000000', '6061000000000001', '987.50000000'),
 	archiveRow('2026-03-02', '2026-03-02', '-850.00000000', '6061000000000002', '137.50000000'),
@@ -145,7 +145,7 @@ const ARCHIVE_ROWS = [
 	archiveRow('2026-03-04', '2026-03-04', '-1.95000000', '6063000000000004', '2570.56000000'),
 ];
 type Mt940Row = readonly [bookingDate: string, amount: string];
-// Two days of rows on the archive's account, as MT940 lists them: oldest first, and so do their balances.
+// MT940: lists rows oldest first, and their balances too.
 const OLDEST_FIRST_ROWS: readonly Mt940Row[] = [
 	['2026-03-02', '-10.00'],
 	['2026-03-02', '-20.00'],
@@ -267,7 +267,7 @@ describe('Bank imports', () => {
 
 	type RawReply = {status: number; body: Record<string, unknown> | null};
 
-	/** Without `declareLength` the body is sent chunked, with no Content-Length to check. */
+	/** Node.js: sends a body without a Content-Length chunked. */
 	async function openUpload(cookie: string, files: Buffer[], {declareLength = true} = {}) {
 		await listen();
 		const boundary = 'example-e2e-boundary';
@@ -381,7 +381,7 @@ describe('Bank imports', () => {
 		await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
 	});
 
-	/** Until the test ends, so overlapping requests share one listener. */
+	/** supertest: starts a server per request on an app that isn't listening, so overlapping requests need one listener. */
 	async function listen() {
 		if (!httpServer.listening) await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
 	}
@@ -1516,7 +1516,7 @@ describe('Bank imports', () => {
 
 	it('imports a statement named by a bank code and account number into the synced account whose IBAN holds them, once its rows confirm it', async () => {
 		const {owner, agent} = await createOwner();
-		// A published example IBAN: bank 20041, branch 01005, account 0500013M026, key 06.
+		// IBAN: FR1420041010050500013M02606 is a published example: bank 20041, branch 01005, account 0500013M026, key 06.
 		const frConnection = await fixtures.createConnection(owner, {aspspName: 'Example Bank FR'});
 		const frAccount = await fixtures.createBankAccount(frConnection, {iban: 'FR1420041010050500013M02606'});
 		const deConnection = await fixtures.createConnection(owner, {aspspName: 'Example Bank DE'});
@@ -1669,7 +1669,7 @@ describe('Bank imports', () => {
 			format: 'camt053',
 			rowsAdded: 8,
 		});
-		// TXT books each row on its value date, MT940 on its statement's date.
+		// apps/api/docs/file-import-formats.md, "Statement file formats": an ABN AMRO MT940 entry without an entry date is booked on the statement's date.
 		for (const [file, format, dateFrom] of [
 			[TXT_FILE, 'abnAmroTxt', '2026-03-01'],
 			[MT940_FILE, 'mt940', '2026-03-02'],

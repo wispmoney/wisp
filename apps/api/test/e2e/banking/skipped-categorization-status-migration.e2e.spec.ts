@@ -53,7 +53,7 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 					return {category, categoryStatus, categoryLastError};
 				}),
 			);
-		// xmin changes on every write to a row.
+		// PostgreSQL: xmin changes on every write to a row.
 		const rowVersions = () =>
 			dataSource.query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<unknown[]>;
 		const before = await rows();

@@ -11,7 +11,7 @@ export type CamtEntry = {
 	bookingDate?: string | null;
 	valueDate?: string;
 	reference?: string;
-	/** Raw `NtryDtls` content (one or more `TxDtls`); omitted entries carry no details, like card payments. */
+	/** CAMT.053: raw `NtryDtls` content, one or more `TxDtls`; card payments carry none. */
 	details?: string;
 	info?: string;
 	currency?: string;
@@ -27,11 +27,11 @@ export type CamtStatement = {
 	openingDate?: string;
 	closingDate?: string;
 	servicerBic?: string | null;
-	/** ABN AMRO lists a statement's entries newest first. */
+	/** ABN AMRO: lists a statement's entries newest first. */
 	entries: CamtEntry[];
 };
 
-/** A camt.053 document; `version` picks the namespace and, from 08 on, the later status and BIC shapes. */
+/** CAMT.053: each version has its own namespace, and from 08 on, status and BIC take later shapes. */
 export function camt053(statements: CamtStatement[], version = '02'): string {
 	const laterStatus = Number(version) >= 8;
 	return (
@@ -82,8 +82,7 @@ function camtEntry(entry: CamtEntry, accountCurrency: string, laterStatus: boole
 }
 
 /**
- * A workbook whose first sheet holds `rows`: strings as inline text cells, numbers as numeric cells (day serials for
- * dates, counted from 1904 when `date1904` is set), `null` as a missing cell.
+ * XLSX: dates are day serials, counted from 1904 when the workbook's date1904 flag is set.
  */
 export function createWorkbook(rows: Array<Array<string | number | null>>, {date1904 = false} = {}): Buffer {
 	const column = (index: number) => String.fromCharCode(65 + index);
@@ -123,7 +122,7 @@ export function createWorkbook(rows: Array<Array<string | number | null>>, {date
 export type ZipEntry = {
 	name: string;
 	content: Buffer | string;
-	/** 8 (deflate, default) or 0 (stored). */
+	/** ZIP: method 8 is deflate and 0 is stored. */
 	method?: 0 | 8;
 	declaredSize?: number;
 	crc?: number;
