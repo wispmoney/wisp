@@ -126,6 +126,12 @@ export default [
           message:
             'Drawers never scale the background: it moves the fixed tab bar and blackens the body during close.',
         },
+        {
+          selector:
+            "CallExpression[callee.name='useMutation'] > ObjectExpression > Property[key.name=/^(retry|networkMode)$/]",
+          message:
+            'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
+        },
       ],
     },
   },

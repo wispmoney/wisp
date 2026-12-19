@@ -22,7 +22,6 @@ const WISP_CLIENT_CODES = new Set([
 	'provider_unreachable',
 ]);
 
-/** The Enable Banking bank (ASPSP) catalog: the live bank picker list and a per-country Redis cache for every other reader. */
 @Injectable()
 export class AspspCatalogService {
 	private readonly logger = new Logger(AspspCatalogService.name);
@@ -59,7 +58,6 @@ export class AspspCatalogService {
 		);
 	}
 
-	/** Shared through Redis for an hour so readers do not download it every time. Provider failures become a sanitized 502. */
 	async getAspsps(country: string, signal?: AbortSignal): Promise<EnableBankingAspsp[]> {
 		const key = `banking:aspsp-catalog:${country}`;
 		try {
