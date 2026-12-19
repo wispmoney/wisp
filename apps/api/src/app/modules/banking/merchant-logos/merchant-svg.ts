@@ -1,4 +1,15 @@
 import {spawn} from 'node:child_process';
+import sharp from 'sharp';
+
+sharp.block({operation: ['VipsForeignLoad']});
+sharp.unblock({
+	operation: [
+		'VipsForeignLoadPngBuffer',
+		'VipsForeignLoadJpegBuffer',
+		'VipsForeignLoadWebpBuffer',
+		'VipsForeignLoadNsgifBuffer',
+	],
+});
 
 export const SVG_RENDER_SIZE = 512;
 const MAX_SVG_BYTES = 256 * 1024;
