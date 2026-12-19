@@ -282,6 +282,36 @@ for (const {read, url, section, failed, loaded} of [
     await expect(failedSection).not.toContainText("Couldn't load");
   });
 
+test('when Spending fails and another month is chosen, Spending loads that month instead of the failure', async ({
+  page,
+  homePage,
+}) => {
+  await mockLoadingHome(page);
+  let release = () => {};
+  const answer = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/bank-transactions/spending-pace?**', async (route) => {
+    if (route.request().resourceType() === 'document') return route.fallback();
+    if (!new URL(route.request().url()).searchParams.has('scope[period]'))
+      return fulfillJson(route, {message: 'Too Many Requests'}, 429);
+    await answer;
+    return route.fallback();
+  });
+  await page.goto('/');
+
+  const spending = homePage.section('Spending');
+  await expect(spending).toContainText("Couldn't load this month's spending");
+  try {
+    await spending.getByTestId('month-button').click();
+    await page.getByRole('menuitemradio').nth(1).click();
+    await expect(page).toHaveURL(/period=/);
+    await expect(spending).not.toContainText("Couldn't load");
+  } finally {
+    release();
+  }
+  await expect(spending.getByTestId('month-button')).toHaveAccessibleName('Month, 1 – 31 Oct');
+  await expect(spending).toContainText('€2,000.00');
+});
+
 for (const {device, viewport} of [
   {device: 'phone', viewport: {width: 390, height: 844}},
   {device: 'desktop', viewport: {width: 1440, height: 900}},

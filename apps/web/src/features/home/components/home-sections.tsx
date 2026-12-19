@@ -63,7 +63,11 @@ export function HomeSections({
     now,
   });
 
-  const spendingFailure = useHeldFailure(reading, !reading.pace);
+  const spendingFailure = useHeldFailure(
+    reading,
+    !reading.pace,
+    JSON.stringify([search.period, search.accounts]),
+  );
   const pace =
     known && reading.pace && accepted(reading.pace.baseCurrency) ? reading.pace : undefined;
   const standsOut =
