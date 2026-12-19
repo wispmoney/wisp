@@ -1,19 +1,17 @@
 import type {Page} from '@playwright/test';
 
-import {
-  HOME_REVIEW_COUNTS,
-  PAYEE_LOGO,
-  homeRecurring,
-  homeStandsOut,
-  mockPayeeLogo,
-  mockSyntheticHome,
-} from '../../data/home-history.data';
+import {HOME_NOW, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {fulfillJson} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
-test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam'});
+
+test.beforeEach(async ({page, bankData}) => {
+  await bankData(standingOutHome());
+  await page.clock.setFixedTime(HOME_NOW);
+});
 
 /** Chromium: the only engine that reports layout shifts. */
 type Shift = {
@@ -31,7 +29,7 @@ declare global {
 async function recordShifts(page: Page) {
   await page.addInitScript(() => {
     window.__shifts = [];
-    const describe = (node: Node | null) => {
+    const nodeName = (node: Node | null) => {
       if (!(node instanceof Element)) return node?.nodeName ?? 'unknown';
       const label = node.getAttribute('aria-label');
       const classes = (node.getAttribute('class') ?? '').slice(0, 60);
@@ -50,7 +48,7 @@ async function recordShifts(page: Page) {
           value: entry.value,
           time: Math.round(entry.startTime),
           sources: entry.sources.map((source) => ({
-            node: describe(source.node),
+            node: nodeName(source.node),
             region:
               source.node instanceof Element
                 ? (source.node.closest('[role="region"]')?.getAttribute('aria-label') ?? null)
@@ -75,34 +73,27 @@ const STAGGER: [string, number][] = [
   ['**/recurring-series?**', 1100],
   ['**/bank-transactions/review-counts', 1400],
   ['**/bank-transactions?**', 1200],
-  ['**/merchants/ranking?**', 1300],
-  [`**${PAYEE_LOGO}/mask-v3`, 1700],
+  ['**/merchant-logos/**', 1700],
 ];
 
-async function staggerHome(page: Page, held: Promise<void> = Promise.resolve()) {
+async function staggerHome(page: Page, held: Promise<void>) {
+  const state = {pending: 0};
   for (const [url, delay] of STAGGER)
     await page.route(url, async (route) => {
+      state.pending++;
       await held;
       await new Promise((resolve) => setTimeout(resolve, delay));
       await route.fallback();
+      state.pending--;
     });
+  return state;
 }
 
-async function mockLoadingHome(page: Page, reviewCounts = HOME_REVIEW_COUNTS) {
-  await mockSyntheticHome(page, {reviewCounts});
-  await mockPayeeLogo(page);
-  await mockApi(page, '**/bank-transactions/stands-out?**', homeStandsOut());
-  const recurring = homeRecurring();
-  recurring.expenses.series = recurring.expenses.series.map((series) => ({
-    ...series,
-    merchantLogoUrl: PAYEE_LOGO,
-  }));
-  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
-}
-
-async function settledShifts(page: Page) {
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(1000);
+async function settledShifts(page: Page, staggered: {pending: number}) {
+  await expect.poll(() => staggered.pending, {timeout: 10_000}).toBe(0);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
   const shifts = await page.evaluate(() => window.__shifts);
   await test.info().attach('layout-shifts', {
     body: JSON.stringify(shifts, null, 2),
@@ -115,19 +106,13 @@ async function settledShifts(page: Page) {
 for (const width of [1440, 390]) {
   test(`at ${width}px, a repeat visit to Home fills each section in without moving its heading`, async ({
     page,
-    browserName,
+    bankData,
   }) => {
-    test.skip(browserName !== 'chromium', 'Layout shift entries are a Chromium API');
-    test.setTimeout(20_000);
+    test.setTimeout(30_000);
+    for (const part of waitingToCategorize()) await bankData(part);
     await page.setViewportSize({width, height: width > 500 ? 900 : 844});
     await recordShifts(page);
     await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
-    await mockLoadingHome(page, {
-      ...HOME_REVIEW_COUNTS,
-      waiting: 1240,
-      waitingUntil: '2026-12-03',
-      waitingLast: '2026-12-28',
-    });
     await page.goto('/');
     await expect(home(page).section('Coming up')).toContainText('Example Mobile');
     await expect(home(page).section('Needs you')).toContainText('1,240 transactions');
@@ -135,7 +120,7 @@ for (const width of [1440, 390]) {
 
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await staggerHome(page, held);
+    const staggered = await staggerHome(page, held);
     await page.reload();
     const headings = () =>
       page
@@ -159,17 +144,16 @@ for (const width of [1440, 390]) {
       'Coming up',
       'Latest transactions',
     ]);
-    await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
+    await expect(home(page).section('Coming up')).toContainText('Example Mobile');
     await expectLoaded(page.getByRole('main'));
     expect(await headings()).toEqual(loading);
 
-    const {shifts, total} = await settledShifts(page);
+    const {shifts, total} = await settledShifts(page, staggered);
     expect(total, JSON.stringify(shifts)).toBeLessThanOrEqual(0.005);
   });
 }
 
 test('Home shows each section as soon as its own data arrives', async ({page}) => {
-  await mockLoadingHome(page);
   const held: (() => void)[] = [];
   for (const url of [
     '**/bank-transactions?**',
@@ -183,7 +167,7 @@ test('Home shows each section as soon as its own data arrives', async ({page}) =
 
   try {
     await page.goto('/');
-    await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
+    await expect(home(page).pace.getByText('€1,701', {exact: true})).toBeVisible();
     await expect(home(page).balance.getByText('€24,300', {exact: true})).toBeVisible();
     await expect(home(page).balance).toHaveAttribute('aria-busy', 'true');
     for (const [name, loading] of [
@@ -197,33 +181,35 @@ test('Home shows each section as soon as its own data arrives', async ({page}) =
     held.forEach((release) => release());
   }
 
-  await expect(home(page).balance.getByText('€50 due by 19 Nov', {exact: true})).toBeVisible();
+  await expect(home(page).balance.getByText('€91 due by 19 Nov', {exact: true})).toBeVisible();
   await expect(home(page).section('Stands out this month')).toContainText('Example Gym');
   await expect(home(page).section('Coming up')).toContainText('Example Mobile');
-  await expect(home(page).section('Latest transactions')).toContainText('Example Shop 1');
+  await expect(home(page).section('Latest transactions')).toContainText('Example Furniture');
 });
 
 const SECTIONS = {
-  'This month': '€1,200',
+  'This month': '€1,701',
   'Needs you': '3 uncategorized',
   'Stands out this month': 'Example Mobile went up',
   'Coming up': 'Example Mobile',
-  'Latest transactions': 'Example Shop 1',
+  'Latest transactions': 'Example Furniture',
 } as const;
 
-for (const {read, url, section, failed, loaded} of [
+for (const {read, url, section, failed, stays, loaded} of [
   {
     read: "the month's spending",
     url: '**/bank-transactions/spending-pace?**',
     section: 'This month',
     failed: "Couldn't load this month's spending",
-    loaded: '€1,200',
+    stays: ['€24,300'],
+    loaded: '€1,701',
   },
   {
     read: 'the balance',
     url: '**/bank-connections',
     section: 'This month',
     failed: "Couldn't load your balance",
+    stays: ['€1,701'],
     loaded: '€24,300',
   },
   {
@@ -231,6 +217,7 @@ for (const {read, url, section, failed, loaded} of [
     url: '**/bank-transactions/review-counts',
     section: 'Needs you',
     failed: "Couldn't load what needs you",
+    stays: [],
     loaded: '3 uncategorized',
   },
   {
@@ -238,6 +225,7 @@ for (const {read, url, section, failed, loaded} of [
     url: '**/bank-transactions/stands-out?**',
     section: 'Stands out this month',
     failed: "Couldn't load what stands out",
+    stays: [],
     loaded: 'Example Mobile went up',
   },
   {
@@ -245,6 +233,7 @@ for (const {read, url, section, failed, loaded} of [
     url: '**/recurring-series?**',
     section: 'Coming up',
     failed: "Couldn't load what's coming up",
+    stays: [],
     loaded: 'Example Mobile',
   },
   {
@@ -252,29 +241,28 @@ for (const {read, url, section, failed, loaded} of [
     url: '**/bank-transactions?**',
     section: 'Latest transactions',
     failed: "Couldn't load your latest transactions",
-    loaded: 'Example Shop 1',
+    stays: [],
+    loaded: 'Example Furniture',
   },
-])
+]) {
+  const others = Object.entries(SECTIONS).filter(([name]) => name !== section);
+
   test(`when ${read} fails, the rest of Home stays and Try again fills it in`, async ({page}) => {
-    await mockLoadingHome(page);
     let failing = true;
     await page.route(url, (route) =>
-      failing && route.request().resourceType() !== 'document'
-        ? fulfillJson(route, {message: 'Too Many Requests'}, 429)
-        : route.fallback(),
+      failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
     );
     await page.goto('/');
 
     const failedSection = home(page).section(section);
     await expect(failedSection).toContainText(failed);
     expect(await countAfterToasts(page, page.getByText(failed))).toBe(1);
-    for (const [name, text] of Object.entries(SECTIONS))
-      if (name !== section) await expect(home(page).section(name)).toContainText(text);
-    if (section === 'This month')
-      await expect(failedSection).toContainText(loaded === '€1,200' ? '€24,300' : '€1,200');
+    for (const [name, text] of others) await expect(home(page).section(name)).toContainText(text);
+    for (const text of stays) await expect(failedSection).toContainText(text);
 
     failing = false;
     await failedSection.getByRole('button', {name: 'Try again'}).click();
     await expect(failedSection).toContainText(loaded);
     await expect(failedSection).not.toContainText("Couldn't load");
   });
+}

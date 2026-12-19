@@ -96,3 +96,50 @@ export function homeBankData({
     ],
   };
 }
+
+const RECENT_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
+const MOBILE_LOGO =
+  'iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAAyElEQVR42u3RQQ0AAAjEsDODMuRjAhnwaDIFa6pHh8UCAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAAwAUAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIAAABACAAAAQAgAAAEAAAAgBAAAAIwIcWcBbFZSync0QAAAAASUVORK5CYII=';
+
+/** Home's history plus a bill that went up, a new weekly bill and a one-off purchase in November. */
+export const standingOutHome = () => {
+  const data = homeBankData({
+    november: [
+      paid('2026-11-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+      paid('2026-11-02', '-480.00', 'Example Furniture', 'SHOPPING'),
+      paid('2026-11-03', '-20.50', 'Example Gym', 'HEALTH'),
+    ],
+  });
+  const mobile = (bookingDate: string, amount: string) => ({
+    ...paid(bookingDate, amount, 'Example Mobile', 'SERVICES'),
+    merchant: {brand: 'Example Mobile', logo: MOBILE_LOGO},
+  });
+  data.accounts[0].transactions!.push(
+    ...RECENT_MONTHS.map((month) => mobile(`${month}-14`, '-12.50')),
+    mobile('2026-10-14', '-15.00'),
+    ...[...RECENT_MONTHS, '2026-10'].map((month) =>
+      paid(`${month}-02`, '-35.00', 'Example Energy', 'HOUSING_AND_UTILITIES'),
+    ),
+    paid('2026-10-20', '-20.50', 'Example Gym', 'HEALTH'),
+    paid('2026-10-27', '-20.50', 'Example Gym', 'HEALTH'),
+  );
+  return data;
+};
+
+/** 1,240 rows past the AI allowance, waiting to be categorized from 3 Dec, in banks of a size one request takes. */
+export const waitingToCategorize = (): TestBankDataRequest[] =>
+  Array.from({length: 4}, (_, part) => ({
+    syncedAt: '2026-11-05T11:00:00.000Z',
+    accounts: [
+      {
+        balance: '100.00',
+        transactions: Array.from({length: 310}, (_, index) => ({
+          amount: '-1.00',
+          bookingDate: `2026-11-0${(index % 4) + 1}`,
+          counterpartyName: `Example Shop ${part}-${index}`,
+          categoryStatus: 'PENDING' as const,
+          categoryWaitingUntil: '2026-12-03',
+        })),
+      },
+    ],
+  }));

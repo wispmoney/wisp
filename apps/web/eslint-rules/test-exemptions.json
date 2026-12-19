@@ -22,25 +22,11 @@
   "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/focus-outlines.spec.ts": ["wisp-playwright/typed-mock"],
   "test/e2e/home/first-run.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
-  "test/e2e/home/import-reminders.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/home/layout.spec.ts": [
     "max-lines",
     "playwright/no-conditional-expect",
     "playwright/no-conditional-in-test",
     "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/home/loading.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "playwright/no-networkidle",
-    "playwright/no-wait-for-timeout",
-    "playwright/valid-describe-callback",
     "wisp-playwright/typed-mock"
   ],
   "test/e2e/insights/cash-flow.spec.ts": [

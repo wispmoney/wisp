@@ -4,31 +4,15 @@ import type {
   TestBankTransactionInput,
 } from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
+import {
+  HOME_NOW,
+  homeBankData,
+  paid,
+  standingOutHome,
+  toCategorize,
+} from '../../data/home-bank-data.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-
-const RECENT_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
-
-const standingOut = () => {
-  const data = homeBankData({
-    november: [
-      paid('2026-11-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
-      paid('2026-11-02', '-480.00', 'Example Furniture', 'SHOPPING'),
-      paid('2026-11-03', '-20.50', 'Example Gym', 'HEALTH'),
-    ],
-  });
-  data.accounts[0].transactions!.push(
-    ...RECENT_MONTHS.map((month) => paid(`${month}-14`, '-12.50', 'Example Mobile', 'SERVICES')),
-    paid('2026-10-14', '-15.00', 'Example Mobile', 'SERVICES'),
-    ...[...RECENT_MONTHS, '2026-10'].map((month) =>
-      paid(`${month}-02`, '-35.00', 'Example Energy', 'HOUSING_AND_UTILITIES'),
-    ),
-    paid('2026-10-20', '-20.50', 'Example Gym', 'HEALTH'),
-    paid('2026-10-27', '-20.50', 'Example Gym', 'HEALTH'),
-  );
-  return data;
-};
 
 const sectionNames = (page: Parameters<typeof home>[0]) =>
   page
@@ -42,7 +26,7 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
   page,
   bankData,
 }) => {
-  const data = standingOut();
+  const data = standingOutHome();
   const {
     bankAccounts: [{transactionIds}],
   } = await bankData(data);
@@ -125,7 +109,7 @@ test('a line about a recurring payment opens it, and hiding the payment there ta
   page,
   bankData,
 }) => {
-  await bankData(standingOut());
+  await bankData(standingOutHome());
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');
   const standsOut = home(page).section('Stands out this month');

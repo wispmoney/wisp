@@ -1,12 +1,15 @@
 import type {TestBankDataRequest} from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
+import {
+  HOME_NOW,
+  homeBankData,
+  paid,
+  toCategorize,
+  waitingToCategorize,
+} from '../../data/home-bank-data.data';
 import {API_URL, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
-
-const WAITING = 1240;
-const WAITING_PER_BANK = 310;
 
 test('Home ignores connections that never finished authorizing', async ({page, bankData}) => {
   await bankData({status: 'PENDING_AUTHORIZATION', syncStatus: 'IDLE', accounts: [{}]});
@@ -174,22 +177,7 @@ test.describe('Home on a phone', () => {
         },
       ],
     });
-    for (let part = 0; part < WAITING / WAITING_PER_BANK; part++)
-      await bankData({
-        syncedAt: '2026-11-05T11:00:00.000Z',
-        accounts: [
-          {
-            balance: '100.00',
-            transactions: Array.from({length: WAITING_PER_BANK}, (_, index) => ({
-              amount: '-1.00',
-              bookingDate: `2026-11-0${(index % 4) + 1}`,
-              counterpartyName: `Example Shop ${part}-${index}`,
-              categoryStatus: 'PENDING',
-              categoryWaitingUntil: '2026-12-03',
-            })),
-          },
-        ],
-      });
+    for (const part of waitingToCategorize()) await bankData(part);
     await page.goto('/');
     const waiting = home(page)
       .section('Needs you')
