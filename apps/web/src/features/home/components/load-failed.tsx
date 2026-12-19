@@ -34,6 +34,11 @@ export function LoadFailed({
     const shown = alert.current!;
     const section = shown.closest('section');
     const next = nextFocusable(shown);
+    let movedOn = false;
+    const onFocus = (event: FocusEvent) => {
+      if (!shown.contains(event.target as Node)) movedOn = true;
+    };
+    document.addEventListener('focusin', onFocus);
     setRetrying(true);
     try {
       await failure.retry();
@@ -41,9 +46,10 @@ export function LoadFailed({
       setRetrying(false);
     }
     requestAnimationFrame(() => {
-      if (shown.isConnected) return;
+      document.removeEventListener('focusin', onFocus);
+      if (shown.isConnected || movedOn) return;
       const inSection = section?.isConnected && section.querySelector<HTMLElement>(FOCUSABLE);
-      (inSection || next)?.focus();
+      (inSection || next)?.focus({preventScroll: true});
     });
   };
   return (
