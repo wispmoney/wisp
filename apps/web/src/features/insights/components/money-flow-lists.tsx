@@ -23,7 +23,7 @@ export function MoneyFlowLists({
         <SideTotal label='Came in' className='pb-1'>
           {wholeCents(flow.income, currency)}
         </SideTotal>
-        <NodeRows nodes={flow.sources} label='Came in' testId='money-flow-source' {...rows} />
+        <NodeRows nodes={flow.sources} label='Came in' {...rows} />
       </div>
       <div>
         <SideTotal label='Went out' className='pb-2'>
@@ -38,13 +38,7 @@ export function MoneyFlowLists({
             />
           ))}
         </div>
-        <NodeRows
-          nodes={flow.targets}
-          label='Went out'
-          testId='money-flow-target'
-          shares
-          {...rows}
-        />
+        <NodeRows nodes={flow.targets} label='Went out' shares {...rows} />
       </div>
     </div>
   );
@@ -53,14 +47,12 @@ export function MoneyFlowLists({
 function NodeRows({
   nodes,
   label,
-  testId,
   shares = false,
   currency,
   links,
 }: {
   nodes: MoneyFlowNode[];
   label: string;
-  testId: string;
   shares?: boolean;
   currency: string | null;
   links: FlowLinks;
@@ -68,7 +60,7 @@ function NodeRows({
   return (
     <ul aria-label={label} className='grid grid-cols-1'>
       {nodes.map((node) => (
-        <li key={node.key} data-testid={testId}>
+        <li key={node.key}>
           <NodeLink
             node={node}
             links={links}

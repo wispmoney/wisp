@@ -25,7 +25,6 @@ export function SpendingFigure({
       name={`Spent in ${period.label}`}
       label='Spent'
       counted={counted}
-      testId='spending-figure'
       figure={spending && wholeCents(toCents(spending.total.spending), spending.baseCurrency)}
       note={
         spending && (
