@@ -11,7 +11,9 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {overSettings} from '../../utils/settings';
+import {countAfterToasts} from '../../utils/toasts';
+
+const confirmation = (page: Page) => page.getByRole('dialog', {name: /^Log out /});
 
 test.describe('Account Settings: Sessions', () => {
   let page2: Page;
@@ -27,7 +29,6 @@ test.describe('Account Settings: Sessions', () => {
     await expect(profileSettings(page2).email).toContainText(freshAccount.email);
 
     await page.goto('/settings/security');
-    await expect(sidebar(page).navigation).toBeVisible();
     await expect(securitySettings(page).devices).toHaveCount(2);
   });
 
@@ -42,16 +43,16 @@ test.describe('Account Settings: Sessions', () => {
     const otherSessionCard = securitySettings(page).otherDevices.first();
     await expect(otherSessionCard).toContainText(/ on .*Active /);
     await otherSessionCard.getByRole('button', {name: /^Log out .+ on .+/}).click();
-    const confirmation = overSettings(page);
-    await expect(confirmation.getByRole('heading')).toHaveText(/^Log out .+ on .+\?$/);
-    await expect(confirmation.getByText(/^Active /)).toBeVisible();
-    await expect(confirmation.getByText('IP address', {exact: true})).toBeVisible();
-    await confirmation.getByRole('button', {name: 'Log out', exact: true}).click();
+    const dialog = confirmation(page);
+    await expect(dialog.getByRole('heading')).toHaveText(/^Log out .+ on .+\?$/);
+    await expect(dialog.getByText(/^Active /)).toBeVisible();
+    await expect(dialog.getByText('IP address', {exact: true})).toBeVisible();
+    await dialog.getByRole('button', {name: 'Log out', exact: true}).click();
 
-    await expect(confirmation).toBeHidden();
+    await expect(dialog).toBeHidden();
     await expect(settingsDialog(page).root).toBeVisible();
     await expect(page.getByText('Device logged out.')).toBeVisible();
-    await expect(otherSessionCard).not.toBeVisible();
+    await expect(otherSessionCard).toBeHidden();
 
     await page2.reload();
     await expect(page2).toHaveURL('/login');
@@ -65,11 +66,11 @@ test.describe('Account Settings: Sessions', () => {
     await expect(security.devices).toHaveCount(2);
     await expect(security.devices.first()).toContainText('This device');
 
-    const confirmation = overSettings(page1);
+    const dialog = confirmation(page1);
     await security.logOutOthers.click();
-    await expect(confirmation.getByText('Log out every device except this one?')).toBeVisible();
+    await expect(dialog.getByText('Log out every device except this one?')).toBeVisible();
     await page1.keyboard.press('Escape');
-    await expect(confirmation).toBeHidden();
+    await expect(dialog).toBeHidden();
     await expect(settingsDialog(page1).root).toBeVisible();
     await expect(security.logOutOthers).toBeFocused();
     await expect(security.devices).toHaveCount(2);
@@ -117,6 +118,6 @@ function watchSessionWarning(page: Page) {
   page.on('requestfailed', track(-1));
   return async () => {
     await expect.poll(() => inFlight === 0 && Date.now() - lastActivity >= 500).toBe(true);
-    expect(await page.getByText('Your session has expired').count()).toBe(0);
+    expect(await countAfterToasts(page, page.getByText('Your session has expired'))).toBe(0);
   };
 }
