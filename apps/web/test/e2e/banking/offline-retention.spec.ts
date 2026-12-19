@@ -43,7 +43,7 @@ async function padTransactionPages(page: Page) {
 async function search(page: Page, text: string, row: string) {
   await page.getByRole('searchbox', {name: 'Search transactions'}).fill(text);
   await expect(page).toHaveURL(new RegExp(`search=${text}`));
-  await expect(page.getByText(row, {exact: true}).first()).toBeVisible();
+  await expect(page.getByRole('button', {name: new RegExp(`^${row}\\b`)}).first()).toBeVisible();
 }
 
 test.describe('offline retention', () => {
@@ -74,19 +74,21 @@ test.describe('offline retention', () => {
     ]) {
       const previousSave = await savedAt(page);
       await page.goto(`/transactions?search=${text}`);
-      await expect(page.getByText(row, {exact: true}).first()).toBeVisible();
+      await expect(
+        page.getByRole('button', {name: new RegExp(`^${row}\\b`)}).first(),
+      ).toBeVisible();
       await expect.poll(() => savedAt(page)).not.toBe(previousSave);
     }
     expect(await savedSearches(page)).toEqual(['Extra', 'Provider', 'Salary']);
     await page.goto('/transactions?search=Coffee');
     await expect(page.getByRole('heading', {name: "You're offline"})).toBeVisible();
     await expect(page.getByText('This loads once the device is back online.')).toBeVisible();
-    await expect(page.getByText('Coffee shop', {exact: true})).not.toBeVisible();
+    await expect(page.getByRole('button', {name: /^Coffee shop\b/})).not.toBeVisible();
     await page.getByRole('button', {name: 'Try again'}).click();
     await expect(page.getByRole('button', {name: 'Trying again…'})).toBeDisabled();
 
     await context.setOffline(false);
-    await expect(page.getByText('Coffee shop', {exact: true})).toBeVisible({timeout: 15000});
+    await expect(page.getByRole('button', {name: /^Coffee shop\b/})).toBeVisible({timeout: 15000});
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).not.toBeVisible({
       timeout: 15000,
     });
@@ -138,7 +140,7 @@ test.describe('offline retention', () => {
 
     await context.setOffline(true);
     await page.reload();
-    await expect(page.getByText('Extra transaction 1', {exact: true}).first()).toBeVisible();
+    await expect(page.getByRole('button', {name: /^Extra transaction 1\b/}).first()).toBeVisible();
     await context.setOffline(false);
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).not.toBeVisible({
       timeout: 15000,

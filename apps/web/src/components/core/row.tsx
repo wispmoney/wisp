@@ -33,6 +33,30 @@ const LAYOUTS = [
   ['lead', 'leadCells'],
 ] as const;
 
+const LINE =
+  'grid min-h-row w-full items-center gap-row-gap font-text text-row text-ink tabular-nums';
+const VALUE = 'text-right text-amount whitespace-nowrap';
+
+export function RowLine({
+  leading,
+  title,
+  value,
+}: {
+  leading?: ReactNode;
+  title: ReactNode;
+  value: ReactNode;
+}) {
+  return (
+    <div className={cn(LINE, GRID.plain)}>
+      <span className='flex min-w-0 items-center gap-3'>
+        {leading}
+        <span className='min-w-0 truncate'>{title}</span>
+      </span>
+      <span className={VALUE}>{value}</span>
+    </div>
+  );
+}
+
 const CELL =
   'hidden min-w-0 items-center gap-1.75 text-cell text-ink-soft wide:flex [&>span]:min-w-0 [&>span]:truncate';
 
@@ -55,10 +79,10 @@ export function Row({
       type={type}
       aria-current={selected || undefined}
       className={cn(
-        'grid min-h-row w-full items-center gap-row-gap',
+        LINE,
         GRID[layout],
         lead !== undefined && 'min-h-dated-row',
-        'group/row row-surface cursor-pointer text-left font-text text-row text-ink tabular-nums disabled:cursor-default disabled:opacity-50',
+        'group/row row-surface cursor-pointer text-left disabled:cursor-default disabled:opacity-50',
         className,
       )}
       {...props}
@@ -91,14 +115,7 @@ export function Row({
         </>
       )}
       {value !== undefined && (
-        <span
-          className={cn(
-            'text-right text-amount whitespace-nowrap',
-            incoming ? 'text-positive' : 'text-ink',
-          )}
-        >
-          {value}
-        </span>
+        <span className={cn(VALUE, incoming ? 'text-positive' : 'text-ink')}>{value}</span>
       )}
     </button>
   );

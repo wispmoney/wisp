@@ -1,9 +1,8 @@
 import {keepPreviousData, useQuery} from '@tanstack/react-query';
-import {ChevronRight} from 'lucide-react';
 import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
-import {CHOICE} from '@/components/core/choice';
+import {ChoiceStep} from '@/components/core/choice';
 import {Layer} from '@/components/core/layer';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {listTotalsQueryOptions} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -11,7 +10,6 @@ import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transactio
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {showTransactionsLabel} from '@/features/banking/utils/transaction-filter-list';
 import {useBankTransactionFilterLabels} from '@/hooks/use-bank-transaction-filter-labels';
-import {cn} from '@/utils/cn';
 
 import {
   type AmountText,
@@ -106,25 +104,15 @@ export function FiltersLayer({
     const Icon = FACETS[id].icon;
     const value = summary(id);
     return (
-      <button
+      <ChoiceStep
         key={id}
-        type='button'
         data-facet={id}
         onClick={() => setFacet(id)}
-        className={cn(CHOICE, 'border-b border-rule last:border-b-0')}
-      >
-        <Icon aria-hidden className='size-glyph shrink-0 icon-stroke text-ink-soft' />
-        <span className='shrink-0'>{FACETS[id].title}</span>
-        <span
-          className={cn(
-            'ml-auto min-w-0 truncate text-right text-detail',
-            value ? 'text-action' : 'text-ink-quiet',
-          )}
-        >
-          {value ?? FACETS[id].empty}
-        </span>
-        <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
-      </button>
+        icon={<Icon aria-hidden />}
+        label={FACETS[id].title}
+        value={value}
+        empty={FACETS[id].empty}
+      />
     );
   };
 
@@ -207,11 +195,6 @@ export function FiltersLayer({
         </>
       }
     >
-      {facet === 'date' && datesError(draft) && (
-        <p role='alert' className='pb-2 font-text text-detail text-negative'>
-          {datesError(draft)}
-        </p>
-      )}
       {pane()}
     </Layer>
   );

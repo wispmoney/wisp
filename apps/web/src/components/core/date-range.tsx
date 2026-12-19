@@ -1,3 +1,5 @@
+import type {ReactNode} from 'react';
+
 import {Choice} from './choice';
 import {DateField} from './field';
 
@@ -8,9 +10,10 @@ type DateRangeProps = {
   presets: DatePreset[];
   value: DateRangeValue;
   onChange: (value: DateRangeValue) => void;
+  error?: ReactNode;
 };
 
-export function DateRange({presets, value, onChange}: DateRangeProps) {
+export function DateRange({presets, value, onChange, error}: DateRangeProps) {
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex flex-col'>
@@ -33,6 +36,7 @@ export function DateRange({presets, value, onChange}: DateRangeProps) {
         <DateField
           label='To'
           value={value.to}
+          error={error}
           onChange={(event) => onChange({...value, preset: null, to: event.target.value})}
         />
       </div>

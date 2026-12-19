@@ -440,6 +440,27 @@ describe('BankTransactionController', () => {
 			]);
 		}
 
+		const foreign = await fixtures.createTransaction(fixtureBankAccount, {
+			bookingDate: '2026-08-25',
+			description: 'Example foreign shop',
+			amount: '-12.50',
+			currency: 'USD',
+			amountInBaseCurrency: '-11.48',
+		});
+		try {
+			for (const search of ['12.50', '$12.50', '11.48']) {
+				const byAmount = await verifiedAgent
+					.get('/bank-transactions')
+					.query({'filter[search]': search, 'filter[bankAccountIds][]': fixtureBankAccount.id})
+					.expect(200);
+				expect(byAmount.body.transactions.map((row: {description: string}) => row.description)).toEqual([
+					'Example foreign shop',
+				]);
+			}
+		} finally {
+			await bankTransactionRepository.remove(foreign);
+		}
+
 		const olderClientResponse = await verifiedAgent
 			.get('/bank-transactions')
 			.query({

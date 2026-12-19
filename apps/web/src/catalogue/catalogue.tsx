@@ -8,6 +8,7 @@ import {
   Inbox,
   ReceiptText,
   RotateCcw,
+  Scale,
   Search,
   ShoppingBasket,
   SlidersHorizontal,
@@ -30,7 +31,8 @@ import {GroupHeading} from '@/components/core/group-heading';
 import {IconButton, IconLink} from '@/components/core/icon-button';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
-import {Row} from '@/components/core/row';
+import {PageColumns} from '@/components/core/page-columns';
+import {Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Total} from '@/components/core/total';
@@ -798,10 +800,25 @@ export function Catalogue() {
               value='−€11.71'
             />
           </Specimen>
+          <Specimen state='Line without an action'>
+            <div data-sample='row-line'>
+              <RowLine leading={<Mark icon={<Scale />} />} title='Net' value='−€1,234.56' />
+            </div>
+          </Specimen>
+          <Specimen state='Page columns: side column from 1000 px'>
+            <div data-sample='page-columns'>
+              <PageColumns
+                main={<GroupHeading title='Main column' value='−€42.10' />}
+                side={<GroupHeading title='Side column' value='+€12.00' />}
+                sideLabel='Side column'
+              />
+            </div>
+          </Specimen>
           <Specimen state='Picked'>
             <Row
               data-sample='row-picked'
               aria-pressed
+              data-picked
               leading={<Mark icon={<ShoppingBasket />} />}
               title='Example Shop'
               detail='Groceries · 18 Jun'
@@ -818,7 +835,7 @@ export function Catalogue() {
             />
           </Specimen>
           <Specimen state='Filter chips: editable, remove only, hover and focus'>
-            <div className='flex flex-wrap gap-x-1.5'>
+            <div className='flex flex-wrap gap-x-1.5 gap-y-1'>
               <FilterChip
                 data-sample='chip'
                 label='Groceries'

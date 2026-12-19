@@ -517,13 +517,14 @@ test.describe('on a touch phone', () => {
 test.describe('west of UTC', () => {
   test.use({timezoneId: 'America/New_York'});
 
-  test('the summary line keeps its figures until both the filtered list and its totals arrive', async ({
+  test('the side totals keep their figures and the count line waits until both the filtered list and its totals arrive', async ({
     page,
   }) => {
     const requests = await mockLedger(page, history());
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
     const totals = summaryLine(page);
+    const strip = page.getByTestId('bank-transactions-summary-strip');
     await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
 
     await totals.evaluate((element: HTMLElement) => {
@@ -555,10 +556,12 @@ test.describe('west of UTC', () => {
       await expect.poll(() => last(requests.list)?.get('filter[categories][]')).toBe('SHOPPING');
       await expect(listRows(page).nth(1)).toContainText('Example Shop 4');
       expect(await textOf(totals)).toBe(ALL_TOTALS);
+      await expect(strip).toHaveCount(0);
     } finally {
       release();
     }
     await expect.poll(() => textOf(totals)).toBe(SHOPPING_TOTALS);
+    await expect(strip).toHaveText(/^\d+ transactions · /);
     expect(await page.evaluate(() => Reflect.get(window, 'totalsLines') as string[])).toEqual([
       ALL_TOTALS,
       SHOPPING_TOTALS,
@@ -1146,9 +1149,10 @@ test('rows past the AI allowance say Waiting under a note with their count and d
 
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  await expect(note).toContainText(
-    '2 transactions are over the AI limit and will be categorized from 3 Dec. You can choose their categories yourself now. AI allowance',
+  await expect(note.getByRole('heading')).toHaveText(
+    '2 transactions are over the AI limit and will be categorized from 3 Dec.',
   );
+  await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
   const [titleRow, shown] = await Promise.all([
     boxOf(page.getByTestId('transactions-toolbar')),
     boxOf(note),
@@ -1194,8 +1198,8 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await rail.getByRole('combobox', {name: 'Transaction category'}).click();
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   await expect(listed).toHaveCount(1);
-  await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can choose their categories yourself now. AI allowance',
+  await expect(note.getByRole('heading')).toHaveText(
+    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027.',
   );
   await rail.getByRole('button', {name: 'Close transaction details'}).click();
 
@@ -1226,8 +1230,8 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   };
   waiting(4, '2027-03-01');
   await page.reload();
-  await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can choose their categories yourself now. AI allowance',
+  await expect(note.getByRole('heading')).toHaveText(
+    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027.',
   );
 
   await page.setViewportSize({width: 390, height: 844});
@@ -1510,7 +1514,40 @@ test('shows every filter in force as a removable chip, Home drills included, and
   await expect(chips).toHaveText(['example employer']);
 });
 
-test('on a phone, a row opens in a drawer that Back closes on the same row and a reload keeps, and the uncategorized rows are categorized one by one with a way back', async ({
+test('on a phone, closing a transaction from a later page with Escape or Back lands on its row, in view and focused', async ({
+  page,
+}) => {
+  const rows = history();
+  await mockLedger(page, rows);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  await expect(listRows(page)).toHaveCount(50);
+
+  const far = page.getByTestId(`bank-transaction-row-${rows[64].id}`).getByRole('button');
+  await listRows(page).first().getByRole('button').focus();
+  await expect(async () => {
+    await page.keyboard.press('PageDown');
+    await expect(far).toBeInViewport({ratio: 1, timeout: 500});
+  }).toPass();
+  await far.click();
+  const farSheet = page.getByRole('dialog', {name: 'Example Shop 65'});
+  await expect(farSheet).toBeVisible();
+  await animationsSettled(farSheet);
+  await page.keyboard.press('Escape');
+  await expect(farSheet).toBeHidden();
+  await expect(far).toBeFocused();
+  await expect(far).toBeInViewport({ratio: 1});
+
+  await far.click();
+  await expect(farSheet).toBeVisible();
+  await animationsSettled(farSheet);
+  await page.goBack();
+  await expect(farSheet).toBeHidden();
+  await expect(far).toBeFocused();
+  await expect(far).toBeInViewport({ratio: 1});
+});
+
+test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized rows are categorized one by one with a way back', async ({
   page,
 }) => {
   const rows = history();
@@ -1525,22 +1562,6 @@ test('on a phone, a row opens in a drawer that Back closes on the same row and a
   await expect(uncategorizedChip(page)).toHaveText('3 uncategorized');
   await expect(strip).toHaveCount(0);
   await expect(page.getByRole('complementary')).toBeHidden();
-
-  const far = page.getByTestId(`bank-transaction-row-${rows[64].id}`).getByRole('button');
-  await expect(async () => {
-    await pageScroller(page).evaluate((scroller) => scroller.scrollBy(0, scroller.clientHeight));
-    await expect(far).toBeAttached({timeout: 500});
-  }).toPass();
-  await far.scrollIntoViewIfNeeded();
-  const before = await boxOf(far);
-  await far.click();
-  const farSheet = page.getByRole('dialog', {name: 'Example Shop 65'});
-  await expect(farSheet).toBeVisible();
-  await page.goBack();
-  await expect(farSheet).toBeHidden();
-  await expect(far).toBeFocused();
-  expect((await boxOf(far)).y).toBeCloseTo(before.y, 0);
-  await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
   const sheet = page.getByRole('dialog', {name: 'Example Shop 3'});
@@ -2377,9 +2398,10 @@ for (const width of [320, 1440]) {
     await page.addStyleTag({content: 'html { font-size: 150%; }'});
     await animationsSettled(page.locator('body'));
     const note = page.getByTestId('waiting-note');
-    await expect(note).toContainText(
-      '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
+    await expect(note.getByRole('heading')).toHaveText(
+      '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027.',
     );
+    await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
     const line = listRows(page)
       .nth(3)
       .locator(
@@ -2418,14 +2440,12 @@ for (const width of [320, 1440]) {
     for (const over of linkLines)
       expect(over, 'The link keeps its sentence’s line height').toBeLessThanOrEqual(1);
     expect(close.x + close.width, 'Close at the right end').toBeGreaterThanOrEqual(
-      noteBox.x + noteBox.width - 16,
+      noteBox.x + noteBox.width - 24,
     );
-    if (width === 1440)
-      expect(
-        Math.abs(close.y + close.height / 2 - (show.y + show.height / 2)),
-        'Close beside Show',
-      ).toBeLessThanOrEqual(1);
-    else expect(close.y - noteBox.y, 'Close in the top corner').toBeLessThanOrEqual(4);
+    expect(
+      Math.abs(close.y + close.height / 2 - (show.y + show.height / 2)),
+      'Close beside Show',
+    ).toBeLessThanOrEqual(1);
     await expect(note, 'The note is a filled card').not.toHaveCSS(
       'background-color',
       'rgba(0, 0, 0, 0)',
@@ -2546,8 +2566,8 @@ for (const theme of ['light', 'dark'] as const) {
         rows.length = 4;
         await page.goto('/transactions');
         await expect(listRows(page)).toHaveCount(4);
-        await expect(page.getByTestId('waiting-note')).toContainText(
-          '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
+        await expect(page.getByTestId('waiting-note').getByRole('heading')).toHaveText(
+          '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027.',
         );
         await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
           'Day total +€86,419,753.20',
@@ -2932,7 +2952,9 @@ for (const theme of ['light', 'dark'] as const) {
             boxOf(firstRow.getByRole('checkbox')),
             boxOf(firstRow.getByTestId(/^(merchant-logo-tile|ledger-row-mark)$/).first()),
           ]);
-          expect(Math.round(tile.x), `tile at ${width}px`).toBe(16);
+          expect(Math.round(tile.x), `tile at ${width}px`).toBe(
+            Math.round((await boxOf(firstRow)).x),
+          );
           expect(
             Math.abs(box.x + box.width / 2 - tile.x - tile.width / 2),
             `box on its tile at ${width}px`,

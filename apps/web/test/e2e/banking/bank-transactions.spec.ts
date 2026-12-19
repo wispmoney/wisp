@@ -435,10 +435,14 @@ test.describe('bank transactions', () => {
     await page.goto('/transactions');
 
     const scroller = pageScroller(page);
-    const lastRow = page.getByTestId(/^bank-transaction-row-/).last();
-    await expect(lastRow).not.toBeInViewport();
-    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-    await expect(lastRow).toBeInViewport();
+    const anyLastRow = page.getByTestId(/^bank-transaction-row-/).last();
+    await expect(anyLastRow).not.toBeInViewport();
+    await expect(async () => {
+      await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      await expect(page.locator('[data-list-end] [role=status]')).toHaveText('', {timeout: 1000});
+      await expect(anyLastRow).toBeInViewport({timeout: 1000});
+    }).toPass();
+    const lastRow = page.getByTestId((await anyLastRow.getAttribute('data-testid'))!);
     const rowTop = (await boxOf(lastRow)).y;
     await lastRow.getByRole('button').click();
     await expect(page.getByTestId('bank-transaction-inspector')).toBeVisible();
@@ -750,10 +754,12 @@ test.describe('bank transactions', () => {
     await expect(layer.getByRole('button', {name: 'Last year', pressed: true})).toBeVisible();
     await layer.getByLabel('From').fill('2026-08-20');
     await expect(layer.getByRole('button', {pressed: true})).toHaveCount(0);
-    await expect(layer.getByRole('alert')).toHaveText('The start date is after the end date.');
+    await expect(layer.getByLabel('To')).toHaveAccessibleDescription(
+      'The start date is after the end date.',
+    );
     await expect(layer.getByRole('button', {name: /^Show/})).toBeDisabled();
     await layer.getByLabel('To').fill('2026-08-24');
-    await expect(layer.getByRole('alert')).toHaveCount(0);
+    await expect(layer.getByText('The start date is after the end date.')).toHaveCount(0);
     await closeTransactionFilters(page);
     await expect(header('20 Aug 2026 – 24 Aug 2026')).toBeVisible();
     await expect(page.getByText('Coffee shop')).toBeVisible();

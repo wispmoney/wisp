@@ -24,6 +24,7 @@ import {
   isBankTransactionCategoryFilterValue,
   isInternalMovementKind,
 } from '@/features/banking/types/bank-transaction';
+import {toAmountBound} from '@/features/banking/utils/amount-filter';
 import {
   BANK_TRANSACTION_CATEGORY_META,
   PICKABLE_CATEGORIES,
@@ -42,7 +43,7 @@ import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {cn} from '@/utils/cn';
 
 import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
-import type {AmountText, Filters, Sort} from '../utils/drafts';
+import {type AmountText, type Filters, type Sort, datesError} from '../utils/drafts';
 
 type PaneProps = {filters: Filters; onChange: (patch: Partial<Filters>) => void};
 
@@ -81,7 +82,14 @@ export function DatesPane({filters, onChange, today}: PaneProps & {today: string
     const to = next.to ? parseISO(next.to) : undefined;
     onChange({date: from || to ? {from, to} : undefined});
   };
-  return <DateRange presets={presets} value={value} onChange={change} />;
+  return (
+    <DateRange
+      presets={presets}
+      value={value}
+      onChange={change}
+      error={datesError(filters) ?? undefined}
+    />
+  );
 }
 
 export function MerchantPane({filters, onChange}: PaneProps) {
@@ -187,7 +195,7 @@ export function AmountPane({
           inputMode='decimal'
           placeholder='Any'
           value={text.min}
-          aria-invalid={error ? true : undefined}
+          error={text.exact || toAmountBound(text.min) === null ? error : undefined}
           onChange={(event) => onTextChange({...text, min: event.target.value})}
         />
         {!text.exact && (
@@ -196,16 +204,11 @@ export function AmountPane({
             inputMode='decimal'
             placeholder='Any'
             value={text.max}
-            aria-invalid={error ? true : undefined}
+            error={toAmountBound(text.min) === null ? undefined : error}
             onChange={(event) => onTextChange({...text, max: event.target.value})}
           />
         )}
       </div>
-      {error && (
-        <p role='alert' className='font-text text-detail text-negative'>
-          {error}
-        </p>
-      )}
       <p className='font-text text-detail text-ink-quiet'>
         In {currency}, for money in or out. Both limits are included.
       </p>

@@ -234,7 +234,9 @@ export function applyBankTransactionFilters(
 					.orWhere(`transaction.note ILIKE :search ESCAPE '\\'`, {search: pattern});
 				const amount = searchedAmount(search);
 				if (amount !== null) {
-					searchQuery.orWhere(`ABS(${SQL_BASE_AMOUNT}) = :searchAmount::numeric`, {searchAmount: amount});
+					searchQuery
+						.orWhere(`ABS(transaction.amount) = :searchAmount::numeric`, {searchAmount: amount})
+						.orWhere(`ABS(${SQL_BASE_AMOUNT}) = :searchAmount::numeric`, {searchAmount: amount});
 				}
 			}),
 		);

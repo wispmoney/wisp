@@ -66,6 +66,7 @@ export function Button({
     <button
       type={type}
       aria-busy={busy || undefined}
+      data-variant={variant}
       aria-disabled={busy || undefined}
       onClick={busy ? ignore : onClick}
       className={cn(

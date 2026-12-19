@@ -89,10 +89,8 @@ function Leading({transaction, size}: {transaction: BankTransaction; size: 'row'
   return <CategoryMark transaction={transaction} size={size} testId='ledger-row-mark' />;
 }
 
-const QUICK_PICK = cn(
-  'absolute top-1/2 left-0 grid -translate-y-1/2 cursor-pointer place-items-center rounded-full outline-none',
-  'focus-visible:outline-(length:--focus-width) focus-visible:outline-action [&_svg]:size-glyph [&_svg]:icon-stroke',
-);
+const QUICK_PICK =
+  'hit-area pointer-events-auto grid size-full cursor-pointer place-items-center rounded-full [&_svg]:size-glyph [&_svg]:icon-stroke';
 
 export function TransactionRow({
   transaction,
@@ -145,6 +143,7 @@ export function TransactionRow({
       <Row
         selected={open}
         aria-pressed={picked}
+        data-picked={picked || undefined}
         onClick={click}
         lead={date === null ? undefined : <span aria-hidden>{date}</span>}
         leading={
@@ -202,26 +201,32 @@ export function TransactionRow({
         data-transaction-row
       />
       {picking && (
-        <button
-          type='button'
-          role='checkbox'
-          aria-checked={isPicked}
-          aria-label={`Select ${title}`}
-          onClick={(event) => {
-            if (longPress.endsLongPress()) return;
-            picking.toggle(transaction.id, {range: event.shiftKey});
-          }}
+        <span
           style={dated ? {left: 'calc(var(--lead-width) + var(--spacing-row-gap))'} : undefined}
           className={cn(
-            QUICK_PICK,
+            'pointer-events-none absolute top-1/2 left-0 grid -translate-y-1/2',
             MARK_SIZE[dated ? 'dated' : 'row'],
-            isPicked ? 'text-action' : 'text-ink-quiet',
-            !picking.active &&
-              'opacity-0 focus-visible:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/item:opacity-100',
           )}
         >
-          {isPicked ? <CircleCheck aria-hidden /> : <Circle aria-hidden />}
-        </button>
+          <button
+            type='button'
+            role='checkbox'
+            aria-checked={isPicked}
+            aria-label={`Select ${title}`}
+            onClick={(event) => {
+              if (longPress.endsLongPress()) return;
+              picking.toggle(transaction.id, {range: event.shiftKey});
+            }}
+            className={cn(
+              QUICK_PICK,
+              isPicked ? 'text-action' : 'text-ink-quiet',
+              !picking.active &&
+                'opacity-0 focus-visible:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/item:opacity-100',
+            )}
+          >
+            {isPicked ? <CircleCheck aria-hidden /> : <Circle aria-hidden />}
+          </button>
+        </span>
       )}
     </li>
   );

@@ -38,7 +38,7 @@ export function FilterChips({
       role='group'
       aria-label='Filters in force'
       data-testid='bank-transaction-filter-chips'
-      className='flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pt-2'
+      className='flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-2'
     >
       {chips.map((chip, index) => {
         const facet = facetOf(chip.key);

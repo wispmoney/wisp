@@ -132,7 +132,8 @@ export function BankTransactionDetailsPanel({
     );
   }
 
-  const place = !pinClose ? 'sheet' : onPaper ? 'beside' : 'pinned';
+  const pinnedPlace = onPaper ? 'beside' : 'pinned';
+  const place = pinClose ? pinnedPlace : 'sheet';
   const closeButton = (
     <PanelCornerButton
       action='close'

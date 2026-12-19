@@ -11,7 +11,7 @@ type FilterChipProps = Omit<ComponentProps<'span'>, 'children'> & {
   onRemove: () => void;
 };
 
-const PART = 'hit-area min-h-chip cursor-pointer rounded-chip outline-none';
+const PART = 'hit-area press min-h-chip cursor-pointer rounded-chip outline-none';
 
 export function FilterChip({
   label,
@@ -55,7 +55,7 @@ export function FilterChip({
         onClick={onRemove}
         className={cn(
           PART,
-          '-my-1 grid min-w-chip flex-none place-items-center [&_svg]:size-chip-glyph [&_svg]:icon-stroke',
+          '-my-1 grid min-w-touch flex-none place-items-center [&_svg]:size-chip-glyph [&_svg]:icon-stroke',
           'pointer-fine:hover:[&_svg]:rounded-full pointer-fine:hover:[&_svg]:bg-row-hover pointer-fine:hover:[&_svg]:text-ink pointer-fine:hover:[&_svg]:ring-3 pointer-fine:hover:[&_svg]:ring-row-hover',
         )}
       >

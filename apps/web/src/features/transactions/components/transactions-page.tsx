@@ -10,7 +10,6 @@ import {parseISO} from 'date-fns';
 import {
   ChevronDown,
   CircleCheck,
-  Clock,
   Download,
   Ellipsis,
   FileUp,
@@ -19,11 +18,14 @@ import {
   ReceiptText,
   Search,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import {type ReactNode, useEffect, useEffectEvent, useRef, useState} from 'react';
 import {toast} from 'sonner';
 
+import {ACTION_LINK} from '@/components/core/action-link';
 import {Button} from '@/components/core/button';
+import {Card} from '@/components/core/card';
 import {EmptyState} from '@/components/core/empty-state';
 import {SearchField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
@@ -36,14 +38,6 @@ import {PhoneFrameBottom} from '@/components/shared/layout/phone-frame';
 import {describeFailure} from '@/components/shared/load-failure';
 import {LoadingBar} from '@/components/shared/loading-bar';
 import {SelectionDock, SelectionLine} from '@/components/shared/selection-dock';
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertDismiss,
-  AlertTitle,
-} from '@/components/ui/alert';
-import {Button as OldButton} from '@/components/ui/button';
 import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {useAddData} from '@/features/add-data/use-add-data';
@@ -298,6 +292,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const clearChips = () => void clearKeys([...chipKeys, 'sort']);
   const filterCount = chipKeys.filter((key) => isFilterSet(filters[key])).length;
   const clearEverything = () => void clearKeys([...BANK_TRANSACTION_FILTER_KEYS, 'sort']);
+  const clearLabel = filters.search?.trim() ? 'Clear search and filters' : 'Clear filters';
   const chips = chipsOf(
     labels.filter(({key}) => key !== 'date'),
     isDefaultSort(sort) ? null : sortLabel(sort),
@@ -355,7 +350,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
 
   const metaStart = () => {
     if (isFiltered)
-      return totals && !totalsFailed && settled && !noMatches ? (
+      return totals && !totalsFailed && !totalsPlaceholder && settled && !noMatches ? (
         <MetaSummary totals={totals} cashFlows={filters.cashFlows} />
       ) : null;
     if (uncategorized > 0)
@@ -394,7 +389,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         action={
           <span className='flex flex-wrap justify-center gap-x-6'>
             <Button variant='text' onClick={clearEverything}>
-              {filters.search?.trim() ? 'Clear search and filters' : 'Clear filters'}
+              {clearLabel}
             </Button>
             {canWidenDates && (
               <Button variant='text' onClick={() => void clearKeys(['date'])}>
@@ -520,7 +515,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       return (
         <>
           {header}
-          <LoadFailed error={pages.error} onRetry={() => void pages.refetch()} />
+          <LoadFailed
+            error={pages.error}
+            onRetry={() => pages.refetch()}
+            clear={isFiltered ? {label: clearLabel, onClick: clearEverything} : undefined}
+          />
         </>
       );
     if (isEmpty)
@@ -536,9 +535,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         {searchLine}
         <div className='flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet'>
           {metaStart()}
-          {isFiltered && totals && filters.baseAmount !== 'MISSING' && !wide && (
-            <MissingAmounts totals={totals} />
-          )}
+          {isFiltered &&
+            totals &&
+            !totalsPlaceholder &&
+            filters.baseAmount !== 'MISSING' &&
+            !wide && <MissingAmounts totals={totals} />}
           {categorize}
           {!picking && rows.length > 0 && (
             <Button
@@ -552,30 +553,35 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           )}
         </div>
         {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-          <Alert data-testid='waiting-note' className='mb-2'>
-            <Clock aria-hidden='true' />
-            <AlertTitle>
-              {formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.
-            </AlertTitle>{' '}
-            <AlertDescription>
-              {WAITING_MEANWHILE}.{' '}
-              <Link to='/settings/categories' className={TEXT_LINK}>
-                AI allowance
-              </Link>
-            </AlertDescription>
-            {!filters.waiting && (
-              <AlertAction>
-                <OldButton variant='outline' onClick={showWaiting}>
-                  Show
-                </OldButton>
-              </AlertAction>
-            )}
-            <AlertDismiss
-              onClick={() =>
-                dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
-              }
-            />
-          </Alert>
+          <Card
+            data-testid='waiting-note'
+            className='mb-2'
+            title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
+            detail={
+              <>
+                {WAITING_MEANWHILE}.{' '}
+                <Link to='/settings/categories' className={TEXT_LINK}>
+                  AI allowance
+                </Link>
+              </>
+            }
+            action={
+              <span className='flex items-center gap-1'>
+                {!filters.waiting && (
+                  <Button variant='soft' onClick={showWaiting}>
+                    Show
+                  </Button>
+                )}
+                <IconButton
+                  label='Close'
+                  icon={<X />}
+                  onClick={() =>
+                    dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
+                  }
+                />
+              </span>
+            }
+          />
         )}
         <GroupTop of={groupTop}>{list()}</GroupTop>
         <PhoneFrameBottom>
@@ -754,9 +760,26 @@ function MoreMenu({
   );
 }
 
-function LoadFailed({error, onRetry}: {error: unknown; onRetry: () => void}) {
+function LoadFailed({
+  error,
+  onRetry,
+  clear,
+}: {
+  error: unknown;
+  onRetry: () => Promise<unknown>;
+  clear?: {label: string; onClick: () => void};
+}) {
   const failure = describeFailure(error);
   const Icon = failure.icon;
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await onRetry();
+    } finally {
+      setRetrying(false);
+    }
+  };
   return (
     <div role='alert'>
       <EmptyState
@@ -764,9 +787,21 @@ function LoadFailed({error, onRetry}: {error: unknown; onRetry: () => void}) {
         title={failure.offline ? "You're offline" : "Couldn't load transactions"}
         detail={failure.description}
         action={
-          <Button variant='text' onClick={onRetry}>
-            Try again
-          </Button>
+          <span className='flex flex-wrap justify-center gap-x-6'>
+            <Button
+              variant='text'
+              busy={retrying}
+              busyLabel='Trying again…'
+              onClick={() => void retry()}
+            >
+              Try again
+            </Button>
+            {clear && (
+              <Button variant='text' onClick={clear.onClick}>
+                {clear.label}
+              </Button>
+            )}
+          </span>
         }
       />
     </div>
@@ -793,7 +828,7 @@ function NoTransactionsYet() {
       );
     if (needsBank)
       return (
-        <Link to='/accounts' className='font-text text-link text-action'>
+        <Link to='/accounts' className={ACTION_LINK}>
           Connect a bank
         </Link>
       );

@@ -384,7 +384,9 @@ for (const width of [320, 390, 1280]) {
       const drawn = (on: Page) =>
         on.locator('button, a, input').evaluateAll((controls) =>
           controls.map((control) => {
-            const grows = control.matches('[data-option], [data-field] > input');
+            const grows = control.matches(
+              '[data-option], [data-field] > input, [data-variant="field"]',
+            );
             const box = control.getBoundingClientRect();
             return {
               name: control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),

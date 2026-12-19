@@ -287,7 +287,7 @@ test.describe('on the seeded account', () => {
     const panel = await openTransactionFilter(page, 'Amount');
     const atLeast = panel.getByRole('textbox', {name: 'At least'});
     const atMost = panel.getByRole('textbox', {name: 'At most'});
-    const error = panel.getByRole('alert');
+    const error = panel.getByText(/^(Enter an amount|The lowest amount)/);
     const show = panel.getByRole('button', {name: /^Show/});
 
     await atLeast.pressSequentially('.5', {delay: 40});
@@ -303,7 +303,7 @@ test.describe('on the seeded account', () => {
     await expect(error).toHaveCount(0);
     await expect(show).toBeDisabled();
     await atMost.fill('3');
-    await expect(error).toHaveText('The lowest amount is above the highest.');
+    await expect(atMost).toHaveAccessibleDescription('The lowest amount is above the highest.');
     await atMost.fill('300');
     await expect(show).toBeEnabled();
     await closeTransactionFilters(page);

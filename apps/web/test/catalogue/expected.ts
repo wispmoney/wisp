@@ -1067,6 +1067,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
+    {sample: 'page-columns', part: ':scope > div', wide: {columnGap: 38.4}},
   ],
   'Filter chip and filter button': [
     {

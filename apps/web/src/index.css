@@ -426,8 +426,7 @@
   --spacing-check-glyph: 14px;
   --spacing-field: 46px;
   --spacing-field-glyph: 18px;
-  --spacing-chip: 44px;
-  --spacing-chip-end: 44px;
+  --spacing-chip: 40px;
   --spacing-chip-glyph: 15px;
   --spacing-group-head: 46px;
   --spacing-meta: 47px;
@@ -656,7 +655,7 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }
-  &:is([aria-current='true'], [aria-pressed='true']) {
+  &:is([aria-current='true'], [data-picked]) {
     --row-fill: var(--color-row-selected);
   }
   &[data-highlighted] {
@@ -670,14 +669,14 @@
     &:hover:enabled {
       --row-fill: var(--color-row-hover);
     }
-    &:is([aria-current='true'], [aria-pressed='true']):hover:enabled {
+    &:is([aria-current='true'], [data-picked]):hover:enabled {
       --row-fill: var(--color-row-selected-hover);
     }
   }
   &:active:enabled {
     --row-fill: var(--color-row-selected);
   }
-  &[aria-current='true']:active:enabled {
+  &:is([aria-current='true'], [data-picked]):active:enabled {
     --row-fill: var(--color-row-selected-press);
   }
 }
@@ -1558,12 +1557,6 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --press-scale: 1;
       --press-opacity: 0.8;
       --press-opacity-negative: 0.85;
-    }
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :root {
-      --spacing-chip: 40px;
-      --spacing-chip-end: 34px;
     }
   }
   @media (width >= 1000px) and (pointer: coarse) {

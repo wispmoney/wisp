@@ -4,7 +4,7 @@ import {ArrowDownLeft, ArrowUpRight, Download, Scale} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {IconButton} from '@/components/core/icon-button';
-import {Row} from '@/components/core/row';
+import {Row, RowLine} from '@/components/core/row';
 import {SectionHeading} from '@/components/core/section-heading';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
@@ -117,14 +117,12 @@ export function ViewTotals({
             />
           </li>
         ))}
-        <li className='grid min-h-row grid-cols-[minmax(0,1fr)_max-content] items-center gap-row-gap font-text text-row text-ink tabular-nums'>
-          <span className='flex items-center gap-3'>
-            <Scale aria-hidden className={FLOW_ICON} />
-            Net
-          </span>
-          <span className='text-right text-amount whitespace-nowrap'>
-            {totals && currency ? signedAmount(Number(totals.net), currency) : ''}
-          </span>
+        <li>
+          <RowLine
+            leading={<Scale aria-hidden className={FLOW_ICON} />}
+            title='Net'
+            value={totals && currency ? signedAmount(Number(totals.net), currency) : ''}
+          />
         </li>
       </ul>
       {totals && (
