@@ -5,7 +5,7 @@ const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 export const AES_256_KEY_LENGTH = 32;
 
-export class ShortCiphertextError extends Error {
+class ShortCiphertextError extends Error {
 	constructor() {
 		super('short_ciphertext');
 		this.name = 'ShortCiphertextError';
