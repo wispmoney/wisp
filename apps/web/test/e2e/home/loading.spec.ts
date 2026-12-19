@@ -313,7 +313,7 @@ test('when Spending fails and another month is chosen, Spending loads that month
   await expect(spending).toContainText('€2,000.00');
 });
 
-test('when Show all accounts leads to a Spending failure, focus moves to its Try again', async ({
+test('when Show all accounts leads to a Spending failure, focus moves to its Try again, and Back returns it to Show all accounts', async ({
   page,
   homePage,
 }) => {
@@ -331,6 +331,11 @@ test('when Show all accounts leads to a Spending failure, focus moves to its Try
   await showAll.focus();
   await page.keyboard.press('Enter');
   await expect(spending).toContainText("Couldn't load this month's spending");
+  await expect(spending.getByRole('button', {name: 'Try again'})).toBeFocused();
+
+  await page.goBack();
+  await expect(showAll).toBeFocused();
+  await page.goForward();
   await expect(spending.getByRole('button', {name: 'Try again'})).toBeFocused();
 });
 

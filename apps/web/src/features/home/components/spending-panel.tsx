@@ -63,7 +63,7 @@ const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
 export function SpendingPanel({today, search, pace, shown, failure, names}: SpendingPanelProps) {
   const reading = pace && spendingDays(pace);
   const section = useRef<HTMLElement>(null);
-  useFocusOpener(section);
+  useFocusOpener(section, search);
   const scopeTo = useScopeTo();
   return (
     <section ref={section} aria-label='Spending' data-testid='spending'>
@@ -309,13 +309,20 @@ function valueText(day: SpendingDay | undefined, currency: string) {
   return `${longDayLabel(day.date)}, ${centsMoney(day.through, currency)} spent${usual}`;
 }
 
-function useFocusOpener(section: RefObject<HTMLElement | null>) {
-  const {key, opener} = useLocation({
-    select: (location) => ({key: location.state.__TSR_key, opener: location.state.homeOpener}),
+const scopeOf = ({period, accounts}: HomeSearch) => JSON.stringify([period, accounts]);
+
+function useFocusOpener(section: RefObject<HTMLElement | null>, search: HomeSearch) {
+  const {key, opener, entry} = useLocation({
+    select: (location) => ({
+      key: location.state.__TSR_key,
+      opener: location.state.homeOpener,
+      entry: scopeOf(location.search as HomeSearch),
+    }),
   });
+  const shows = scopeOf(search);
   const restored = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!opener || restored.current === key) return;
+    if (!opener || restored.current === key || entry !== shows) return;
     const target =
       section.current?.querySelector<HTMLElement>(`[data-home-focus='${opener}']`) ??
       section.current?.querySelector<HTMLElement>("[data-home-focus='retry']");
