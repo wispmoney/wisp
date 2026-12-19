@@ -64,7 +64,10 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
   return (
     <section aria-label='Total balance' data-testid='balance' className='font-text'>
       {!balance && failure ? (
-        <LoadFailed title="Couldn't load your balance" failure={failure} />
+        <div className='flex items-start gap-3'>
+          <LoadFailed title="Couldn't load your balance" failure={failure} className='flex-1' />
+          <AddDataButton />
+        </div>
       ) : (
         <BalanceDetail balance={balance} now={now} />
       )}

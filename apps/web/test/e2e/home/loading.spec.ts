@@ -282,25 +282,30 @@ for (const {read, url, section, failed, loaded} of [
     await expect(failedSection).not.toContainText("Couldn't load");
   });
 
-test('on a phone, when the balance fails, Home says so above the month and Try again fills in the balance', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  await mockLoadingHome(page);
-  let failing = true;
-  await page.route('**/bank-connections', (route) =>
-    failing && route.request().resourceType() !== 'document'
-      ? fulfillJson(route, {message: 'Too Many Requests'}, 429)
-      : route.fallback(),
-  );
-  await page.goto('/');
+for (const {device, viewport} of [
+  {device: 'phone', viewport: {width: 390, height: 844}},
+  {device: 'desktop', viewport: {width: 1440, height: 900}},
+])
+  test(`on a ${device}, when the balance fails, Home says so with Try again, keeps Add data, and Try again fills in the balance`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await mockLoadingHome(page);
+    let failing = true;
+    await page.route('**/bank-connections', (route) =>
+      failing && route.request().resourceType() !== 'document'
+        ? fulfillJson(route, {message: 'Too Many Requests'}, 429)
+        : route.fallback(),
+    );
+    await page.goto('/');
 
-  const failed = page.getByRole('alert').filter({hasText: "Couldn't load your balance"});
-  await expect(failed).toBeVisible();
-  failing = false;
-  await failed.getByRole('button', {name: 'Try again'}).click();
-  await expect(page.getByTestId('app-phone-header').getByTestId('balance')).toContainText(
-    '€24,300',
-  );
-  await expect(failed).toHaveCount(0);
-});
+    const failed = page.getByRole('alert').filter({hasText: "Couldn't load your balance"});
+    await expect(failed).toBeVisible();
+    await expect(
+      page.getByRole('button', {name: 'Add data'}).filter({visible: true}),
+    ).toBeVisible();
+    failing = false;
+    await failed.getByRole('button', {name: 'Try again'}).click();
+    await expect(page.getByTestId('balance').filter({visible: true})).toContainText('€24,300');
+    await expect(failed).toHaveCount(0);
+  });
