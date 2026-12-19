@@ -287,6 +287,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const removeChip = (key: Chip['key']) => clearKeys([key]);
   const chipKeys = BANK_TRANSACTION_FILTER_KEYS.filter((key) => key !== 'search' && key !== 'date');
   const clearChips = () => void clearKeys([...chipKeys, 'sort']);
+  const filterCount = chipKeys.filter((key) => isFilterSet(filters[key])).length;
   const clearEverything = () => void clearKeys([...BANK_TRANSACTION_FILTER_KEYS, 'sort']);
   const chips = chipsOf(
     labels.filter(({key}) => key !== 'date'),
@@ -418,7 +419,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             onClick={(event) => openLayer(event.currentTarget)}
           >
             <span className='max-wide:sr-only'>
-              Filters{countActiveFilters(filters) > 0 ? ` · ${countActiveFilters(filters)}` : ''}
+              Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
             </span>
           </Button>
         </div>

@@ -41,7 +41,12 @@ function categoryOf(transaction: BankTransaction) {
   if (activity) return {label: activity, kind: 'activity' as const};
   if (isUncategorized(transaction)) return {label: 'Uncategorized', kind: 'uncategorized' as const};
   if (transaction.categoryWaitingUntil !== null)
-    return {label: 'Waiting', kind: 'waiting' as const};
+    return {
+      label: transaction.category
+        ? `${formatBankTransactionCategory(transaction.category)} · Waiting`
+        : 'Waiting',
+      kind: 'waiting' as const,
+    };
   if (!transaction.category && ['PENDING', 'PROCESSING'].includes(transaction.categoryStatus))
     return {label: 'Categorizing…', kind: 'waiting' as const};
   return {
