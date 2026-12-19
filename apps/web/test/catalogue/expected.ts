@@ -366,6 +366,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {...FOCUS.wide, ...OWN_CORNER.wide},
     },
     {sample: 'icon-link-press', ...PRESS},
+    {sample: 'icon-link-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
     {
       sample: 'icon-link-mark',
       both: {width: 8, height: 8},
@@ -440,6 +441,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'profile-current',
       ...paints(paint('backgroundColor', ACTION), paint('color', COLOURS['on-action'])),
+    },
+    {
+      sample: 'profile-current',
+      part: 'span',
+      wide: {width: 34, height: 2},
+      lightWide: {backgroundColor: ACTION.lightWide},
+      darkWide: {backgroundColor: ACTION.darkWide},
     },
     {sample: 'wordmark', both: {height: 35}},
   ],
