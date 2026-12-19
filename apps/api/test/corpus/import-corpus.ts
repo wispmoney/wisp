@@ -14,7 +14,7 @@ import {
 } from '@modules/banking/bank-transaction-matcher';
 import {findFileAnchor} from '@modules/banking/file-account-balance';
 import {buildLayout} from '@modules/file-import/bank-import-layout.service';
-import {groupByAccount, statementNumbering, toMatchRow} from '@modules/file-import/bank-import.service';
+import {groupByAccount, statementNumbering} from '@modules/file-import/bank-import.service';
 import {
 	LAYOUT_ANSWER_JSON_SCHEMA,
 	LAYOUT_MAPPER_INSTRUCTIONS,
@@ -32,6 +32,7 @@ import {
 	StatementBalance,
 } from '@modules/file-import/parsers/parse-result';
 import {sampleTable} from '@modules/file-import/parsers/table-sample';
+import {toMatchRow} from '@modules/file-import/statement-chain';
 
 export const CORPUS_ENV = 'WISP_IMPORT_CORPUS';
 export const MAPPER_ENV = 'WISP_IMPORT_CORPUS_MAPPER';
