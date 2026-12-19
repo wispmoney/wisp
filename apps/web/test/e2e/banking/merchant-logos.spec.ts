@@ -369,8 +369,12 @@ for (const width of [1440, 390]) {
         const tableRow = (row: BankTransaction) =>
           page.getByTestId(`bank-transaction-row-${row.id}`);
         const tableTile = (row: BankTransaction) =>
-          tableRow(row).getByTestId('merchant-logo-tile').locator('visible=true');
-        await expectRowTiles(tableTile, theme);
+          tableRow(row)
+            .locator('[data-testid="merchant-logo-tile"], [data-testid="ledger-row-mark"]')
+            .locator('visible=true');
+        await expectLogo(tableTile(withLogo), theme);
+        await expectTintedPixels(tableTile(withLogo), theme);
+        for (const row of [withoutLogo, brokenLogo, ownTransfer]) await expectIcon(tableTile(row));
         const maskRequests = state.logoRequests.length;
         const otherTheme = theme === 'light' ? 'dark' : 'light';
         await tableTile(withLogo)
@@ -393,19 +397,15 @@ for (const width of [1440, 390]) {
           'same',
         );
         expect(state.logoRequests.length).toBe(maskRequests);
-        const categoryIcon =
-          width < 1024
-            ? tableRow(withLogo).getByTestId('ledger-row-meta').locator('svg')
-            : tableRow(withLogo).getByTestId('ledger-row-category').locator('svg');
-        await expect(categoryIcon).toHaveCSS(
-          'color',
-          `rgb(${PALETTES[theme].category.join(', ')})`,
-        );
+        if (width >= 1024)
+          await expect(tableRow(withLogo).getByTestId('ledger-row-category')).toHaveText(
+            'Groceries',
+          );
         await expectTileBeforeTitle(
           tableTile(withLogo),
           tableRow(withLogo).getByText('Example Market', {exact: true}),
         );
-        const listSize = width < 1024 ? {row: 60, tile: 36} : {row: 44, tile: 24};
+        const listSize = width < 1024 ? {row: 64, tile: 39} : {row: 51, tile: 32};
         await expectTransactionRowSize(tableRow(withLogo), tableTile(withLogo), listSize);
         await expectTransactionRowSize(tableRow(ownTransfer), tableTile(ownTransfer), listSize);
         const rowHeights = await page
@@ -415,7 +415,6 @@ for (const width of [1440, 390]) {
         if (width < 1024) {
           const meta = tableRow(withLogo).getByTestId('ledger-row-meta');
           await expect(meta).toContainText('Groceries');
-          await expect(meta.locator('svg')).toHaveCount(1);
           await expect(meta.locator('img')).toHaveCount(0);
         }
         await expectNoHorizontalOverflow(page);

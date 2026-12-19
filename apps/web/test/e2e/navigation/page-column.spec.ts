@@ -105,7 +105,7 @@ for (const width of [320, 390]) {
     expect(home.x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
-      ['/transactions', 'Transactions', page.getByTestId('ledger-day-label').first()],
+      ['/transactions', 'Transactions', page.getByTestId(/^bank-transaction-row-/).first()],
       ['/trends', 'Trends', page.getByRole('region', {name: 'By category'})],
     ] as const) {
       await page.goto(path);

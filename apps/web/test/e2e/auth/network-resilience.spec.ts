@@ -255,16 +255,22 @@ test.describe('saved app', () => {
       await expect.poll(() => failedRequests).toContain('/bank-connections');
       await expect(savedStatus(page)).toBeVisible();
       await openTransactionFilter(page, 'Account');
-      await expect(chip).toBeVisible();
+      await expect(
+        filters.getByRole('button', {name: /Daily spending/, pressed: true}),
+      ).toBeVisible();
       await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
       await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
       await expect(filters).toBeHidden();
+      await expect(chip).toBeVisible();
 
       await restoreConnection(page);
       await expect(savedStatus(page)).not.toBeVisible({timeout: 15000});
       await expect.poll(() => connectionRequests).toBeGreaterThan(loadedRequests);
       await openTransactionFilter(page, 'Account');
-      await expect(chip).toBeVisible();
+      await expect(
+        filters.getByRole('button', {name: /Daily spending/, pressed: true}),
+      ).toBeVisible();
       await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
     });
 

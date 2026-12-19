@@ -3,7 +3,7 @@ import type {Page} from '@playwright/test';
 import {OWN_TRANSFER_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {expect, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
-import {openTransactionFilter} from '../../utils/transaction-filters';
+import {closeTransactionFilters, openTransactionFilter} from '../../utils/transaction-filters';
 
 const IBAN_PAIR_OUTGOING_ID = '00000000-0000-4000-8000-000000000101';
 const IBAN_PAIR_INCOMING_ID = '00000000-0000-4000-8000-000000000102';
@@ -82,7 +82,8 @@ test.describe('own transfers', () => {
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
 
     await openTransactionFilter(page, 'Type');
-    await page.getByRole('option', {name: 'Own transfer', exact: true}).click();
+    await page.getByRole('button', {name: 'Own transfer', exact: true}).click();
+    await closeTransactionFilters(page);
     await expect(page.getByTestId(/^bank-transaction-row-/)).toHaveCount(5);
     await expect(page).toHaveURL(/OWN_TRANSFER/);
   });

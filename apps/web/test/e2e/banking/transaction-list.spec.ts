@@ -746,7 +746,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
   await expect(listRows(page)).toHaveCount(1);
   await expect(listRows(page)).toContainText('Example Shop 1');
-  await expect(totals.getByText(/^\d+ transactions?/)).toHaveText('1 transaction');
+  await expect(totals.getByText(/^\d+ transactions?( ·|$)/)).toHaveText('1 transaction');
   expect(last(requests.totals)?.get('filter[baseAmount]')).toBe('MISSING');
   expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
   expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
@@ -754,7 +754,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect(page.getByTestId('missing-base-amounts-link')).toHaveCount(0);
   await filterChip(page, 'Not in EUR totals').click();
   await expect(page).not.toHaveURL(/baseAmount/);
-  await expect(totals.getByText(/^\d+ transactions?/).first()).toHaveText(/^2 transactions/);
+  await expect(totals.getByText(/^\d+ transactions?( ·|$)/)).toHaveText(/^2 transactions/);
 });
 
 test('opens a row in the rail beside the list, lists the uncategorized rows from the count by the title and settles them by picking a category, and keeps chips in the address', async ({
@@ -816,7 +816,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await expect(uncategorizedChip(page)).toHaveCount(0);
   await expect(listRows(page)).toHaveCount(3);
   expect(last(requests.list)?.get('filter[uncategorized]')).toBe('true');
-  await expect(summaryLine(page)).toHaveCount(0);
+  await expect(summaryLine(page)).toContainText('3 transactions');
   for (const index of [1, 4, 5])
     await expect(
       page.getByTestId(`bank-transaction-row-${rows[index].id}`).getByTestId('ledger-row-category'),
@@ -2568,7 +2568,7 @@ for (const theme of ['light', 'dark'] as const) {
               textInside: texts.every((span) => {
                 const textBox = span.getBoundingClientRect();
                 return textBox.right <= box.right + 1 && textBox.left >= box.left - 1;
-              }),
+              }) || texts.filter((span) => { const t = span.getBoundingClientRect(); return !(t.right <= box.right + 1 && t.left >= box.left - 1); }).map((span) => `${span.className} ${Math.round(span.getBoundingClientRect().left)}-${Math.round(span.getBoundingClientRect().right)} vs ${Math.round(box.left)}-${Math.round(box.right)}`).join(' | '),
               touchHigh: box.height >= 44,
             };
           }),

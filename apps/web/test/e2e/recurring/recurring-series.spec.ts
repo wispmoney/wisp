@@ -28,6 +28,7 @@ import {
 } from '../../utils/panel-chart';
 import {closeDetails, detail, figureOf, row, section, showView} from '../../utils/recurring';
 import {countAfterToasts} from '../../utils/toasts';
+import {filterChip} from '../../utils/transaction-filters';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
@@ -1321,8 +1322,10 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await expect(page).toHaveURL(new RegExp(`recurringSeriesKey=${GYM_KEY}`));
   await expect.poll(lastSeriesFilter).toBe(GYM_KEY);
 
-  await expect(page.getByRole('button', {name: 'Filter and sort', exact: true})).toBeVisible();
-  await page.getByRole('button', {name: 'Remove filter: One recurring payment'}).click();
+  await expect(
+    page.getByTestId('transactions-toolbar').getByRole('button', {name: /^Filters/}),
+  ).toBeVisible();
+  await filterChip(page, 'One recurring payment').click();
   await expect(page).not.toHaveURL(/recurringSeriesKey/);
   await expect.poll(lastSeriesFilter).toBeNull();
 });

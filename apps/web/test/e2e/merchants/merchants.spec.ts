@@ -40,6 +40,7 @@ import {
   themeColour,
 } from '../../utils/panel-chart';
 import {countAfterToasts} from '../../utils/toasts';
+import {filterChip} from '../../utils/transaction-filters';
 
 const isInView = (element: Element) => {
   const box = element.getBoundingClientRect();
@@ -557,7 +558,7 @@ test('merchant details lead with the total, then facts, folded statement names, 
 
   await transactions.getByRole('link', {name: 'Open in Transactions'}).click();
   await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${BRAND}`));
-  await expect(page.getByRole('button', {name: 'Remove filter: Example Burger'})).toBeVisible();
+  await expect(filterChip(page, 'Example Burger')).toBeVisible();
 });
 
 for (const scenario of [

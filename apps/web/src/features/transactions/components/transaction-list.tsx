@@ -4,6 +4,7 @@ import {parseISO} from 'date-fns';
 import {GroupHeading} from '@/components/core/group-heading';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {resolveBankTransactionAccountLabel} from '@/features/banking/utils/formatters';
+import {cn} from '@/utils/cn';
 
 import {dayName, dayTitle, signedAmount} from '../utils/lines';
 import {type RowPicking, TransactionRow} from './transaction-row';
@@ -46,6 +47,7 @@ export function TransactionList({
 }: TransactionListProps) {
   const {accounts, needsAccountName} = useActiveBankAccounts();
   const now = parseISO(today);
+  const clearOfDock = picking?.active && '[&_button]:scroll-mb-28';
   const account = (transaction: BankTransaction) => {
     if (accounts.length < 2) return null;
     return needsAccountName(transaction.bankAccountId)
@@ -71,7 +73,7 @@ export function TransactionList({
     return (
       <div
         data-testid='bank-transaction-ledger'
-        className={withYear ? '[--lead-width:6.3em]' : '[--lead-width:3.65em]'}
+        className={cn(withYear ? '[--lead-width:6.3em]' : '[--lead-width:3.65em]', clearOfDock)}
       >
         <ColumnHeads />
         <ul aria-label='Transactions' className={LIST}>
@@ -87,7 +89,10 @@ export function TransactionList({
   }
 
   return (
-    <div data-testid='bank-transaction-ledger' className='flex flex-col gap-2.75'>
+    <div
+      data-testid='bank-transaction-ledger'
+      className={cn('flex flex-col gap-2.75', clearOfDock)}
+    >
       {[...days].map(([day, rows]) => {
         const title = dayTitle(day, now);
         const totals = dayTotals?.get(day);

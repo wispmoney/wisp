@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {createAccount} from '../data/account.data';
+import {createBankTransaction} from '../data/bank-transaction.data';
 import {mockSyntheticHome} from '../data/home-history.data';
 import {expect, test} from '../fixtures';
 import {shownPeriod} from '../utils/insights';
@@ -52,20 +53,13 @@ test.beforeEach(async ({page}) => {
     route.fulfill({
       json: {
         transactions: [
-          {
-            id: '00000000-0000-4000-8000-000000000010',
-            description: 'Example purchase',
+          createBankTransaction({
+            displayDescription: 'Example purchase',
             bookingDate: '2026-10-05',
-            amount: '-10.00',
-            currency: 'EUR',
             category: 'SHOPPING',
             categoryStatus: 'COMPLETED',
             categorySource: 'MANUAL',
-            financialEventType: null,
-            cashFlowTreatment: 'EXPENSE',
-            note: null,
-            tags: [],
-          },
+          }),
         ],
         total: 1,
       },
