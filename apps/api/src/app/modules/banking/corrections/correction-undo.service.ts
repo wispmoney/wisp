@@ -25,17 +25,21 @@ import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {AccountHistoryWriterService} from '../services/account-history-writer.service';
 import {BANK_CONNECTION_PROVIDERS} from '../services/banking-sync.constants';
 import {
+	type Correction,
 	REFERENCE_KEPT_MS,
 	UNDO_WINDOW_MS,
 	findCorrection,
 	lockOwnedTransactions,
 	lockOwnerCorrections,
+	undoWindowEnded,
 } from './correction-records';
 import {CorrectionUndoRefusedException} from './correction-undo-refused.exception';
 import {CorrectionUndoRow} from './correction-undo-row.entity';
 import {CorrectionUndo} from './correction-undo.entity';
 
 type Restored = {count: number; waitingIds: string[]};
+
+type Undone = {result: BankTransactionUndoResult; waitingIds: string[]};
 
 class LeasesMissing extends Error {
 	constructor(readonly connectionIds: string[]) {
@@ -72,7 +76,7 @@ export class CorrectionUndoService implements OnModuleInit {
 		const answered = this.answered(await this.findOwned(this.dataSource.manager, ownerId, undoId));
 		if (answered) return answered;
 		let syncedConnectionIds = await this.findSyncedConnectionIds(this.dataSource.manager, ownerId, undoId);
-		let undone: {result: BankTransactionUndoResult; waitingIds: string[]} | null = null;
+		let undone: Undone | null = null;
 		while (!undone) {
 			try {
 				undone = await this.accountHistoryWriter.write(ownerId, {syncedConnectionIds}, ({manager}) =>
@@ -97,7 +101,7 @@ export class CorrectionUndoService implements OnModuleInit {
 		ownerId: Account['id'],
 		undoId: CorrectionUndo['id'],
 		heldConnectionIds: readonly string[],
-	): Promise<{result: BankTransactionUndoResult; waitingIds: string[]}> {
+	): Promise<Undone> {
 		await lockOwnerCorrections(manager, ownerId);
 		const undo = await this.findOwned(manager, ownerId, undoId);
 		const answeredMeanwhile = this.answered(undo);
@@ -122,7 +126,7 @@ export class CorrectionUndoService implements OnModuleInit {
 			),
 		].filter((id) => !heldConnectionIds.includes(id));
 		if (missing.length > 0) throw new LeasesMissing(missing);
-		const restored = await restoreRows(manager, ownerId, undo, recorded, rows);
+		const restored = await restoreCorrectedRows(manager, ownerId, undo.id, undo.correction!, recorded, rows);
 		await manager.query(
 			`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
 			WHERE undo."id" = recorded."undoId" AND undo."id" = $1 AND undo."accountId" = $2`,
@@ -137,18 +141,18 @@ export class CorrectionUndoService implements OnModuleInit {
 	}
 
 	async deleteOld(): Promise<void> {
-		const now = this.clock.now().getTime();
+		const pastHour = new Date(this.clock.now().getTime() - UNDO_WINDOW_MS);
 		await this.dataSource.query(
 			`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
 			WHERE undo."id" = recorded."undoId" AND undo."createdAt" <= $1`,
-			[new Date(now - UNDO_WINDOW_MS)],
+			[pastHour],
 		);
 		await this.dataSource.query(
 			`UPDATE "correction_undos" SET "correction" = NULL WHERE "createdAt" <= $1 AND "correction" IS NOT NULL`,
-			[new Date(now - UNDO_WINDOW_MS)],
+			[pastHour],
 		);
 		await this.dataSource.query(`DELETE FROM "correction_undos" WHERE "createdAt" <= $1`, [
-			new Date(now - UNDO_WINDOW_MS - REFERENCE_KEPT_MS),
+			new Date(pastHour.getTime() - REFERENCE_KEPT_MS),
 		]);
 	}
 
@@ -161,8 +165,7 @@ export class CorrectionUndoService implements OnModuleInit {
 	private answered({changed, restored, replacedAt, createdAt}: CorrectionUndo): BankTransactionUndoResult | null {
 		if (restored !== null) return toResult(changed, restored);
 		if (replacedAt) throw new CorrectionUndoRefusedException('undo_replaced');
-		if (createdAt.getTime() + UNDO_WINDOW_MS <= this.clock.now().getTime())
-			throw new CorrectionUndoRefusedException('undo_expired');
+		if (undoWindowEnded(createdAt, this.clock.now())) throw new CorrectionUndoRefusedException('undo_expired');
 		return null;
 	}
 
@@ -188,22 +191,23 @@ const toResult = (changed: number, restored: number): BankTransactionUndoResult 
 	skipped: changed - restored,
 });
 
-async function restoreRows(
+async function restoreCorrectedRows(
 	manager: EntityManager,
 	ownerId: Account['id'],
-	{id: undoId, correction}: CorrectionUndo,
+	undoId: CorrectionUndo['id'],
+	correction: Correction,
 	recorded: readonly CorrectionUndoRow[],
 	rows: readonly BankTransaction[],
 ): Promise<Restored> {
-	if (correction!.kind === 'CATEGORY') return restoreCategories(manager, ownerId, undoId, recorded, rows);
+	if (correction.kind === 'CATEGORY') return restoreCategories(manager, ownerId, undoId, recorded, rows);
 	const ids = rows.map(({id}) => id);
-	if (correction!.kind === 'TAG') {
+	if (correction.kind === 'TAG') {
 		const [removed] = await manager.query<[unknown[], number]>(
 			`DELETE FROM "bank_transaction_tags" tagged USING "tags" tag
 			WHERE tag."id" = tagged."tagId" AND tag."id" = $1 AND tag."accountId" = $3
 				AND tagged."transactionId" = ANY($2::uuid[]) AND ${ownedTransactionSql('$3', 'tagged."transactionId"')}
 			RETURNING tagged."transactionId"`,
-			[correction!.tagId, ids, ownerId],
+			[correction.tagId, ids, ownerId],
 		);
 		return {count: removed.length, waitingIds: []};
 	}
@@ -212,7 +216,7 @@ async function restoreRows(
 		WHERE transaction."id" = ANY($2::uuid[]) AND transaction."leftOutOfTotals" = $1
 			AND ${ownedBankAccountSql('$3', 'transaction."bankAccountId"')}
 		RETURNING transaction."id"`,
-		[correction!.leftOutOfTotals, ids, ownerId],
+		[correction.leftOutOfTotals, ids, ownerId],
 	);
 	return {count: counted.length, waitingIds: []};
 }
