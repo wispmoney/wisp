@@ -14,7 +14,7 @@ const ts = createRequire(path.join(here, '../../apps/web/package.json'))('typesc
 const NAMES_FILE = '.github/scripts/comment-names.json';
 const FORMS =
   `open with an outside name from ${NAMES_FILE} ("Safari: …"), ` +
-  'link a doc heading by its repo-root path (`docs/example.md, "Heading": <the rule>`) or an issue (`<issue URL>: <the rule>`), ' +
+  'link a doc heading by its repo-root path (`docs/example.md, "Heading": <the rule>`) or an issue (`WISP-123: <the rule>`), ' +
   'or delete the comment';
 
 function scriptKind(file) {
@@ -119,10 +119,10 @@ const LANGUAGES = [
     comments: (file, text) =>
       blockComments(text, /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\*[\s\S]*?\*\//g),
   },
-  {files: /\.html$/, comments: (file, text) => blockComments(text, /<!--[\s\S]*?-->/g)},
+  {files: /\.html$/, comments: (file, text) => blockComments(text, /<!--[\s\S]*?--!?>/g)},
   {
     files: /\.hbs$/,
-    comments: (file, text) => blockComments(text, /<!--[\s\S]*?-->|\{\{![\s\S]*?\}\}/g),
+    comments: (file, text) => blockComments(text, /<!--[\s\S]*?--!?>|\{\{![\s\S]*?\}\}/g),
   },
 ];
 
@@ -130,14 +130,15 @@ const NAME_OPENING = /^([A-Z][\w.&'+-]*(?: [\w.&'+-]+){0,2}):\s/;
 
 function body(text) {
   return text
-    .replace(/^(?:\/\*+|<!--|\{\{!(?:--)?)|(?:\*+\/|-->|(?:--)?\}\})$/g, '')
+    .replace(/^(?:\/\*+|<!--|\{\{!(?:--)?)|(?:\*+\/|--!?>|(?:--)?\}\})$/g, '')
     .split('\n')
     .map((line) => line.replace(/^\s*(?:\/\/+|#+|--|\*(?!\/))?/, '').trim())
     .filter(Boolean);
 }
 
 const LINK =
-  /^https:\/\/(?:linear\.app\/[\w-]+\/issue\/[A-Z]+-\d+|github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+|(?:www\.rfc-editor\.org|datatracker\.ietf\.org|[\w.-]+\.whatwg\.org|www\.w3\.org|tc39\.es)\/)\S*: \S/;
+  /^https:\/\/(?:github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+|(?:www\.rfc-editor\.org|datatracker\.ietf\.org|[\w.-]+\.whatwg\.org|www\.w3\.org|tc39\.es)\/)\S*: \S/;
+const ISSUE = /^WISP-\d+: \S/;
 const DOC_LINK = /^(\S+\.md), "([^"]+)": \S/;
 
 function headingsOf(text) {
@@ -194,7 +195,7 @@ function problemOf(comment, file, context) {
       return null;
   }
   const first = body(comment.text)[0] ?? '';
-  if (LINK.test(first)) return null;
+  if (LINK.test(first) || ISSUE.test(first)) return null;
   const link = DOC_LINK.exec(first);
   if (link) return docLinkProblem(link, context);
   if (names.some((name) => first.startsWith(`${name}: `))) return null;
