@@ -1,4 +1,3 @@
-// `lhci assert` decides pass or fail on the budgets; this script fails the job only for a page it cannot vouch for.
 import {appendFileSync, readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 
@@ -12,7 +11,7 @@ const METRICS = [
   ['total-blocking-time', 'TBT'],
 ];
 
-// The same median as `lhci assert` with `aggregationMethod: "median"`.
+// Lighthouse CI: `lhci assert` with `aggregationMethod: "median"` takes this median.
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor((sorted.length - 1) / 2);
@@ -29,8 +28,7 @@ let warned = false;
 for (const file of readdirSync(dir).filter((name) => /^lhr-.*\.json$/.test(name))) {
   const lhr = JSON.parse(readFileSync(join(dir, file), 'utf8'));
   const path = new URL(lhr.requestedUrl).pathname;
-  // `lhci assert` picks a page's budget by its final URL, so a page that ends anywhere else, even with a query
-  // string added, would be checked against another budget or none.
+  // Lighthouse CI: `lhci assert` picks a page's budget by its final URL.
   if (lhr.finalDisplayedUrl !== lhr.requestedUrl) {
     const {pathname, search} = new URL(lhr.finalDisplayedUrl);
     errors.push(`${path} landed on ${pathname}${search}`);

@@ -3,7 +3,7 @@ import * as React from 'react';
 
 import {cn} from '@/utils/cn';
 
-// Radix hides the native bar on every device and draws its own, which touch screens neither need nor drag.
+// Radix: ScrollArea hides the native scrollbar on every device and draws its own, which a touch screen can't drag.
 const COARSE_POINTER =
   typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
@@ -102,7 +102,7 @@ const ScrollBar = React.forwardRef<
       orientation={orientation}
       className={cn(
         'group/bar flex touch-none justify-end select-none',
-        // Radix sizes the thumb's cross axis from these variables.
+        // Radix: sizes the thumb's cross axis from these variables.
         orientation === 'vertical' &&
           'w-2.5 py-px [--radix-scroll-area-thumb-width:0.375rem] hover:[--radix-scroll-area-thumb-width:0.625rem] active:[--radix-scroll-area-thumb-width:0.625rem]',
         orientation === 'horizontal' &&

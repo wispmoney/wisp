@@ -51,7 +51,7 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 1775
+      "words": 1892
     },
     {
       "pattern": "apps/web/docs/product-ui-rules.md",
@@ -67,7 +67,7 @@
     },
     {
       "pattern": "apps/web/docs/env-boundaries.md",
-      "words": 983
+      "words": 1039
     },
     {
       "pattern": "apps/web/docs/e2e-helpers.md",
@@ -87,7 +87,7 @@
     },
     {
       "pattern": "ops/README.md",
-      "words": 2180
+      "words": 2209
     },
     {
       "pattern": "apps/api/README.md",
@@ -151,7 +151,7 @@
     },
     {
       "pattern": "docs/ci-and-images.md",
-      "words": 1578
+      "words": 1611
     },
     {
       "pattern": "docs/new-host.md",

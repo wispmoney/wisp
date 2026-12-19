@@ -10,7 +10,7 @@ const tags = [
   ...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/g),
   ...html.matchAll(/<link\b[^>]*\brel="modulepreload"[^>]*\bhref="([^"]+)"/g),
 ];
-// Vite names every built file under assets/, whatever the base path in front of it.
+// Vite: names every built file under `assets/`, whatever the base path in front of it.
 const files = tags.map(([, url]) => url.slice(url.lastIndexOf('assets/')));
 
 if (!files.some((file) => file.startsWith('assets/'))) {

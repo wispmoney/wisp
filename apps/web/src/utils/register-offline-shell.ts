@@ -6,8 +6,7 @@ export function registerOfflineShell() {
       updateViaCache: 'none',
     })
     .catch(() => {});
-  // A page whose load began before the worker activated, but which opened after the worker's own
-  // claim, would stay uncontrolled until its next load.
+  // apps/web/docs/pwa.md, "Offline shell": a page the worker's claim missed asks the worker to claim it.
   void navigator.serviceWorker.ready.then((registration) => {
     if (!navigator.serviceWorker.controller) registration.active?.postMessage('claim');
   });

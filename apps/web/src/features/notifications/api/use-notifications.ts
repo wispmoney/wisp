@@ -64,7 +64,6 @@ export function useDeviceSubscription() {
   });
 }
 
-/** Only call it from a click. */
 export function useAllowNotifications() {
   const queryClient = useQueryClient();
   const update = useUpdateNotificationPreferences();

@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 
 const URL_KEYS = ['VITE_API_URL', 'VITE_APP_URL', 'VITE_EMAIL_UI_URL'] as const;
-// docs/env-boundaries.md, "Vite values": where the E2E stack's addresses come from.
+// apps/web/docs/env-boundaries.md, "Vite values": Playwright runs take the E2E stack's addresses, never a development env file's.
 const ownStack =
   existsSync(`${import.meta.dirname}/.env.development.local`) ||
   Object.keys(process.env).some((key) => key.startsWith('WISP_E2E_'));
@@ -32,7 +32,7 @@ if (!ownStack) {
   for (const key of URL_KEYS) process.env[key] ||= resolved[key];
 }
 const appUrl = new URL(process.env.VITE_APP_URL!);
-// URL drops a scheme's default port, so http://localhost:80 has an empty port.
+// https://url.spec.whatwg.org/#concept-url-port: the URL parser drops a scheme's default port, so http://localhost:80 has an empty port.
 const previewPort = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
 const everyPageSpec = 'e2e/accessibility/every-page.spec.ts';
@@ -47,7 +47,7 @@ const mainFlowSpecs = [
 
 export default defineConfig({
   webServer: {
-    // ../../docs/ci-and-images.md, "What each job covers": no typecheck here.
+    // docs/ci-and-images.md, "What each job covers": this build skips the typecheck, which CI runs on its own.
     command: `npx tsr generate && npx vite build && npx vite preview --port ${previewPort} --strictPort`,
     url: appUrl.href,
     reuseExistingServer: !process.env.CI,
@@ -71,7 +71,7 @@ export default defineConfig({
     },
     {
       name: 'chromium',
-      // The headless shell never restores pages from the back-forward cache.
+      // Chromium: the headless shell never restores pages from the back-forward cache.
       testIgnore: backForwardCacheSpec,
       use: {...devices['Desktop Chrome']},
       dependencies: ['setup'],
@@ -82,20 +82,19 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         channel: 'chromium',
-        // Playwright turns Chrome's back-forward cache off by default.
+        // Playwright: turns Chrome's back-forward cache off by default.
         launchOptions: {ignoreDefaultArgs: ['--disable-back-forward-cache']},
       },
     },
     {
       name: 'firefox',
-      // Playwright's Firefox build keeps every page out of the back-forward cache, so that spec checks
-      // what Back shows, not a restore.
+      // Playwright: its Firefox build keeps every page out of the back-forward cache.
       testMatch: [backForwardCacheSpec, ...mainFlowSpecs],
       use: {...devices['Desktop Firefox']},
       dependencies: ['setup'],
     },
     {
-      // Every iPhone browser is WebKit.
+      // iOS: every browser runs on WebKit.
       name: 'webkit',
       testIgnore: [
         everyPageSpec,
@@ -107,7 +106,7 @@ export default defineConfig({
       ],
       use: {
         ...devices['Desktop Safari'],
-        // WebKit sends service-worker requests past page.route, so mocked responses would leak to the API.
+        // Playwright: in WebKit, `page.route` does not see service-worker requests.
         serviceWorkers: 'block',
       },
       dependencies: ['setup'],

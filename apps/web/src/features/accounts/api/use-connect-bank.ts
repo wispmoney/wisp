@@ -4,6 +4,7 @@ import {toast} from 'sonner';
 import {useStartBankConnection} from '@/features/banking/api/use-start-bank-connection';
 import type {ConnectingBank as Bank} from '@/features/banking/components/connect-bank-steps';
 import {wasToasted} from '@/utils/api';
+import {writeStorage} from '@/utils/storage';
 
 const CONNECTING_KEY = 'wisp-connecting-bank';
 
@@ -39,14 +40,11 @@ export function useConnectBank() {
       aspspName: bank.name,
       aspspCountry: bank.country,
     });
-    try {
-      sessionStorage.setItem(
-        CONNECTING_KEY,
-        JSON.stringify({name: bank.name, country: bank.country}),
-      );
-    } catch {
-      // Without storage the return still says what happened, only not at which bank.
-    }
+    writeStorage(
+      'session',
+      CONNECTING_KEY,
+      JSON.stringify({name: bank.name, country: bank.country}),
+    );
     window.location.assign(authorizationUrl);
   };
 

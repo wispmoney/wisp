@@ -135,6 +135,11 @@ function PaneSurface({
   );
 }
 
+function focusSheetNotSearch(event: Event) {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement | null)?.focus();
+}
+
 function FilterOverlay({
   open,
   onOpenChange,
@@ -182,15 +187,7 @@ function FilterOverlay({
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-      <DrawerContent
-        data-testid={testId}
-        className={SHEET}
-        // Browsers: focusing a field raises a phone's keyboard over the sheet, so focus goes to the sheet, not its search box.
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          (event.currentTarget as HTMLElement | null)?.focus();
-        }}
-      >
+      <DrawerContent data-testid={testId} className={SHEET} onOpenAutoFocus={focusSheetNotSearch}>
         <DrawerHeader className='flex h-14 shrink-0 flex-row items-center gap-1 border-b p-0 px-2 text-left'>
           {sheetHeader}
         </DrawerHeader>
@@ -365,7 +362,7 @@ export function FilterMenu({
           >
             {list}
           </PopoverSurface>
-          {/* Radix: a pop-up that grows is placed again, and lands a fraction of a pixel off on a scaled display. */}
+          {/* Floating UI: places a pop-up that grows again, a fraction of a pixel off on a scaled display. */}
           <div className={cn('relative shrink-0 self-stretch', PANE_WIDTH.wide)}>
             {shown && (
               <PaneSurface

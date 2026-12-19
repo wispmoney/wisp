@@ -25,8 +25,6 @@ export function PageHeader({
   const [marker, stuck] = useScrolledAbove();
   return (
     <>
-      {/* Its own formatting context keeps the row's pull-up inside the page instead of collapsing into the page's top
-          margin. */}
       <div
         ref={marker}
         aria-hidden='true'

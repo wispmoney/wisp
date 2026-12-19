@@ -18,8 +18,8 @@ import {
   useNotificationSettings,
 } from './use-notifications';
 
-// docs/pwa.md, "Push alerts and the app badge": when a lost subscription is restored.
-/** Clearing site data on Android removes the push subscription and keeps the permission. */
+// apps/web/docs/pwa.md, "Push alerts and the app badge": a lost subscription comes back without a prompt.
+// Android: clearing site data removes the push subscription and keeps the permission.
 export function useRestoreDeviceSubscription(confirmed: boolean) {
   const queryClient = useQueryClient();
   const device = useDeviceSubscription();
@@ -57,9 +57,7 @@ export function useRestoreDeviceSubscription(confirmed: boolean) {
       }
       await unsubscribeDevice();
       await queryClient.invalidateQueries({queryKey: DEVICE_KEY});
-    })().catch(() => {
-      /* The browser refused, as iPhone and iPad may outside a click: Allow notifications still works. */
-    });
+    })().catch(() => undefined);
     return () => {
       stopped = true;
     };

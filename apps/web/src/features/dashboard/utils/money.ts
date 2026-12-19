@@ -2,7 +2,7 @@ import {formatCurrency} from '@/utils/format-currency';
 
 const formatters = new Map<string, Intl.NumberFormat>();
 
-/** One shared Intl.NumberFormat per key; building a formatter is far costlier than using one. */
+// Intl.NumberFormat: building a formatter costs far more than formatting with one.
 export function getFormatter(key: string, options: Intl.NumberFormatOptions) {
   let formatter = formatters.get(key);
   if (!formatter) {
@@ -12,7 +12,7 @@ export function getFormatter(key: string, options: Intl.NumberFormatOptions) {
   return formatter;
 }
 
-/** Rounding removes the binary float error of the decimal string. */
+// IEEE 754: most decimal fractions have no exact binary float, so ×100 can land beside a whole cent.
 export function toCents(value: string) {
   return Math.round(Number(value) * 100);
 }

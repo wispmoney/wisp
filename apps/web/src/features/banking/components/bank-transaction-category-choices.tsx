@@ -35,7 +35,6 @@ export function BankTransactionCategoryChoices({
   incomeFirst?: boolean;
   pending?: BankTransactionCategory | null;
   disabled?: boolean;
-  /** `native` inside a drawer or a full-screen phone sheet, which need the browser's own scroller. */
   scroller: 'native' | 'area';
   className?: string;
 }) {

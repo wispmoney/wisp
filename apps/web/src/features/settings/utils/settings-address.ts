@@ -37,7 +37,7 @@ export function validateSettingsSearch(search: Record<string, unknown>): {settin
   return isView(search.settings) ? {settings: search.settings} : {};
 }
 
-// The router's loader reloads the page when a deploy has removed a chunk, as route chunks do.
+// TanStack Router: lazyRouteComponent reloads the page when a deploy has removed its chunk.
 export const SettingsDialog = lazyRouteComponent(
   () => import('@/features/settings/components/settings-dialog'),
   'SettingsDialog',

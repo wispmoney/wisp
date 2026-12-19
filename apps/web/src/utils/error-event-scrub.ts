@@ -1,7 +1,7 @@
 import type {Breadcrumb, ErrorEvent, Exception, StackFrame} from '@sentry/browser';
 import {routeTemplate} from '@wisp/contracts';
 
-// docs/env-boundaries.md, "Production image": what an error report may keep.
+// apps/web/docs/env-boundaries.md, "Production image": error reports keep only route templates.
 export function scrubErrorEvent(event: ErrorEvent): ErrorEvent {
   const breadcrumbs = event.breadcrumbs?.flatMap((breadcrumb) => scrubBreadcrumb(breadcrumb) ?? []);
   return {
@@ -64,7 +64,7 @@ function scrubFrame({
   };
 }
 
-/** Code that runs from the page itself (an inline handler) is named by the page's address. */
+// Chrome: names the page's address as the file of code that runs from the page itself, such as an inline handler.
 function scriptAddress(address: string): string {
   let url: URL;
   try {

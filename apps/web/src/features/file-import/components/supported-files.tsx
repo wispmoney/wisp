@@ -26,7 +26,7 @@ export function SupportedFiles() {
   const [open, setOpen] = useState(false);
   return (
     <ResponsiveDialog open={open} onOpenChange={setOpen}>
-      {/* The trigger takes focus back when the dialog closes. */}
+      {/* Radix: a Dialog returns focus to its Trigger when it closes. */}
       <ResponsiveDialogTrigger asChild>
         <TextAction type='button' className='-ml-2'>
           {SUPPORTED_FILES}

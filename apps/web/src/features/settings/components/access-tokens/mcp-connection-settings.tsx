@@ -22,7 +22,7 @@ type ToolChoice = {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
 };
 
-/** Claude keeps a token until its connector is added again, so a year spares most reconnecting. */
+// Claude: keeps a connector's token until the connector is added again.
 const CLAUDE_APP_LIFETIME: TokenLifetime = 365;
 
 const TOOLS: ToolChoice[] = [
@@ -35,8 +35,7 @@ const TOOLS: ToolChoice[] = [
 ];
 
 const SAVE_TOKEN = 'export WISP_TOKEN="<your token>"';
-// Asks for the token, so it stays out of the command history, and keeps it in the account's own environment, which
-// apps started afterwards read and no synced folder holds.
+// Windows: a user environment variable reaches apps started afterwards, and no synced folder holds it.
 const SAVE_TOKEN_WINDOWS =
   "[Environment]::SetEnvironmentVariable('WISP_TOKEN', (Read-Host 'Wisp token'), 'User')";
 
@@ -59,11 +58,11 @@ const saveTokenStep = (tool: string) => ({
 
 const cursorServer = (url: string) => ({url, headers: {Authorization: 'Bearer ${env:WISP_TOKEN}'}});
 
-/** Opens Cursor with Wisp ready to add (cursor.com/docs/mcp/install-links). */
+// Cursor: an install link opens Cursor with the server ready to add (cursor.com/docs/mcp/install-links).
 const cursorInstallLink = (url: string) =>
   `cursor://anysphere.cursor-deeplink/mcp/install?name=wisp&config=${encodeURIComponent(btoa(JSON.stringify(cursorServer(url))))}`;
 
-/** VS Code asks for the token once, hidden, and keeps it in its secret storage. */
+// VS Code: asks for an input once, hidden, and keeps it in its secret storage.
 const VS_CODE_TOKEN_INPUT = {
   type: 'promptString',
   id: 'wisp-token',
@@ -130,7 +129,7 @@ function toolSteps(tool: Tool, url: string): {title: string; body: ReactNode}[] 
               </p>
               <CodeBlock
                 label='Command'
-                // One line, so it runs as it is in PowerShell too; the quotes keep the variable for Claude Code to read.
+                // Claude Code: expands `${VAR}` in a header itself when it connects.
                 code={`claude mcp add --transport http --scope user wisp ${url} --header 'Authorization: Bearer \${WISP_TOKEN}'`}
               />
             </>

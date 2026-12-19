@@ -70,7 +70,7 @@ export function BankTransactionDetailsPanel({
   }, [focusOnOpen, transactionId]);
   const historyRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
-  // Safari resets the scroll of a hidden element.
+  // Safari: resets the scroll of a hidden element.
   const returnScrollRef = useRef<{viewport: Element; top: number} | null>(null);
   const focusHeadingRef = useRef(false);
   useEffect(() => {

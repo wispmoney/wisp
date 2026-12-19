@@ -4,7 +4,7 @@ export function logoSliceColor(color: string) {
   const [red, green, blue] = [1, 3, 5].map(
     (start) => parseInt(color.slice(start, start + 2), 16) / 255,
   );
-  // Relative colours, `oklch(from …)`, would do it in CSS but are newer than the browsers Wisp supports.
+  // Safari: relative colours, `oklch(from …)`, are complete only from Safari 18.
   const {a, b} = srgbToOklab(red, green, blue);
   const chroma = Math.min(MAX_CHROMA, Math.hypot(a, b));
   const hue = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;

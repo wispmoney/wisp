@@ -32,16 +32,14 @@ window.addEventListener('pointerdown', clearLeaveAttempt, {capture: true, passiv
 window.addEventListener('keydown', clearLeaveAttempt, {capture: true, passive: true});
 window.addEventListener('vite:preloadError', ({payload}) => {
   if (leaveAttempt?.defaultPrevented === false && isModuleNotFoundError(payload)) {
-    // Browsers can reject the import after beforeunload. TanStack Router recognizes missing chunks
-    // by their error message prefix and would reload the departing document.
+    // TanStack Router: reloads the page for an import error whose message reads like a missing chunk's.
+    // Chrome: rejects a dynamic import still loading when the page unloads.
     payload.message = `Document navigation interrupted the import: ${payload.message}`;
   }
 });
 
-// Back can restore this page from the browser's back-forward cache with the account and data it
-// had when it was left, which need not match this browser's session any more
-// (docs/adr/0004-back-reloads-restored-pages.md). Browsers report a restored page visible before
-// its pageshow, so the page stops acting as soon as it is frozen.
+// docs/adr/0004-back-reloads-restored-pages.md, "Back reloads a page the browser restores": a restored page reloads.
+// Chrome: reports a restored page visible before its pageshow.
 window.addEventListener('pagehide', (event) => {
   if (event.persisted) leavePage();
 });
@@ -66,8 +64,7 @@ const root = ReactDOM.createRoot(rootElement, {
   },
 });
 
-// Logout is coordinated across tabs with Web Locks, which browsers expose only on HTTPS and
-// localhost.
+// Web Locks API: browsers expose it only on HTTPS and localhost.
 if (!('locks' in navigator)) {
   root.render(
     <ThemeProvider storageKey='vite-ui-theme'>
@@ -87,17 +84,17 @@ if (!('locks' in navigator)) {
   );
   const [initialRoutes] = router.getMatchedRoutes(router.state.location.pathname);
   const loadInitialPage = () =>
+    // TanStack Router: loads a failed chunk again, and reloads the page if it is gone.
     Promise.all([
       ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),
       preloadSettings(router.state.location),
-    ]).catch(() => {
-      /* The router loads the chunk again, and reloads the page if it is gone. */
-    });
+    ]).catch(() => undefined);
   const loadInitialPageAndCheckSessionAgain = async () => {
     queryClient.removeQueries({queryKey: CURRENT_ACCOUNT_KEY, exact: true});
     await loadInitialPage();
   };
-  // docs/frontend-conventions.md, "Routing and URL state": start-up without a saved account.
+  // apps/web/docs/frontend-conventions.md, "Routing and URL state": start-up without a saved account checks the
+  // session.
   const ready =
     hasSavedAccount() || !onlineManager.isOnline()
       ? loadInitialPage()

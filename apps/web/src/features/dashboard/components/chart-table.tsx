@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 
-/** A div clips the table, since a table won't shrink. */
+// https://www.w3.org/TR/CSS22/tables.html#auto-table-layout: a table is never narrower than its content.
 export function ChartTable({
   caption,
   columns,
