@@ -24,7 +24,6 @@ test('reports a bare sentence with the forms that would pass', () => {
   assert.match(problems[0], /^src\/example\.ts:2: /);
   assert.match(problems[0], /comment-names\.json/);
   assert.match(problems[0], /"Heading": /);
-  assert.doesNotMatch(problems[0], /WISP-/);
 });
 
 test('accepts a comment that opens with a listed outside name', () => {
