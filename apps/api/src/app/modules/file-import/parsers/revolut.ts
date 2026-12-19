@@ -1,7 +1,7 @@
 import {readCsv} from './csv';
 import {CURRENCY_CODE} from './currency-codes';
 import {checkedDate, serialDate} from './dates';
-import {AMOUNT_SCALE, amountScale, formatUnits, parseDecimal} from './decimal';
+import {amountScale, formatUnits, parseDecimal, parseWorkbookNumber} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementFormat} from './parse-result';
 import {readFirstSheet} from './xlsx';
 
@@ -95,30 +95,14 @@ export function parseRevolutXlsx(bytes: Uint8Array): NormalizedStatement[] {
 					const value = cell(column);
 					if (value === null || (value.type === 'string' && value.value.trim() === '')) return null;
 					if (value.type !== 'number') throw new ParseRefusal('parse_failed');
-					return spreadsheetNumber(value.value.trim());
+					const number = parseWorkbookNumber(value.value.trim());
+					if (!number) throw new ParseRefusal('parse_failed');
+					return formatUnits(number.units, number.scale);
 				},
 			};
 		}),
 		'revolutXlsx',
 	);
-}
-
-/** XLSX: spreadsheets store binary floats written out in full (`195.49999999999997`, `1.0000000001E8`). */
-function spreadsheetNumber(written: string): string {
-	const [, sign, whole, fraction = '', exponent = '0'] =
-		/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d{1,3}))?$/.exec(written) ?? [];
-	if (whole === undefined || whole + fraction === '') throw new ParseRefusal('parse_failed');
-	const digits = whole + fraction;
-	const point = whole.length + Number(exponent);
-	const padded = point < 0 ? '0'.repeat(-point) + digits : digits.padEnd(point, '0');
-	const pointIndex = Math.max(point, 0);
-	const integer = padded.slice(0, pointIndex).replace(/^0+(?=\d)/, '') || '0';
-	if (integer.length > 15) throw new ParseRefusal('parse_failed');
-	const withRoundingDigit = BigInt(
-		integer + padded.slice(pointIndex, pointIndex + AMOUNT_SCALE + 1).padEnd(AMOUNT_SCALE + 1, '0'),
-	);
-	const units = (withRoundingDigit + 5n) / 10n;
-	return formatUnits(sign === '-' ? -units : units, AMOUNT_SCALE).replace(/\.?0+$/, '');
 }
 
 /**
