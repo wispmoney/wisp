@@ -128,11 +128,11 @@ test('reports a doc link to an untracked file, a relative path or a missing head
   );
 });
 
-test('accepts a Linear or GitHub issue link, or a spec link, followed by the rule', () => {
+test('accepts a Wisp issue id or a GitHub issue link, or a spec link, followed by the rule', () => {
   assert.deepEqual(
     run({
       'src/example.ts': [
-        '// https://linear.app/example/issue/WISP-1: the page overflows at 320px with large text.',
+        '// WISP-1: the page overflows at 320px with large text.',
         'export const a = 1;',
         '// https://github.com/example/repo/issues/12: the retry waits for the lock.',
         'export const b = 1;',
@@ -147,18 +147,20 @@ test('accepts a Linear or GitHub issue link, or a spec link, followed by the rul
   );
 });
 
-test('reports a link to anything else, and an issue link without its rule', () => {
+test('reports a link to anything else, a Linear URL, and an issue id without its rule', () => {
   assert.deepEqual(
     run({
       'src/example.ts': [
         '// https://example.com/blog: the retry waits.',
         'export const a = 1;',
-        '// https://linear.app/example/issue/WISP-1',
+        '// WISP-1',
         'export const b = 1;',
+        '// https://linear.app/example/issue/WISP-1: the rule.',
+        'export const c = 1;',
         '',
       ].join('\n'),
     }).map((problem) => problem.split(': ')[0]),
-    ['src/example.ts:1', 'src/example.ts:3'],
+    ['src/example.ts:1', 'src/example.ts:3', 'src/example.ts:5'],
   );
 });
 
@@ -222,7 +224,7 @@ test('the same forms pass and fail in CSS, `#` languages, SQL, HTML and Handleba
       'x',
       comment(['docs/example.md, "Lock order": the account row first.']),
       'x',
-      comment(['https://linear.app/example/issue/WISP-1: the rule.']),
+      comment(['WISP-1: the rule.']),
       'x',
       comment(['Adds one to the total,', 'then rounds.']),
       'x',
@@ -236,6 +238,13 @@ test('the same forms pass and fail in CSS, `#` languages, SQL, HTML and Handleba
       file,
     );
   }
+  assert.deepEqual(
+    run({
+      'web/closed.html': '<p>x</p>\n<!-- Adds one. --!>\n<p>y</p>\n',
+      'web/closed.hbs': '<p>x</p>\n<!-- Adds one. --!>\n<p>y</p>\n',
+    }).map((problem) => problem.split(': ')[0]),
+    ['web/closed.html:2', 'web/closed.hbs:2'],
+  );
 });
 
 test('accepts shebangs, shellcheck directives and the version after a pinned action', () => {
