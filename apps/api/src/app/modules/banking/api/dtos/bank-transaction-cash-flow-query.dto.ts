@@ -10,10 +10,14 @@ import {IsIn} from 'class-validator';
 
 import {IsCalendarDate} from '@core/validation/is-calendar-date';
 
+import {IsOwnPeriodField} from './period-query.dto';
+
 export abstract class PeriodRangeQueryDto {
+	@IsOwnPeriodField()
 	@IsCalendarDate()
 	from: string;
 
+	@IsOwnPeriodField()
 	@IsCalendarDate()
 	to: string;
 

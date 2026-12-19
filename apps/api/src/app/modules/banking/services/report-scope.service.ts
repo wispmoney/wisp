@@ -1,18 +1,30 @@
 import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
-import type {DateRange, ReportScopeQuery} from '@wisp/contracts';
-import {DataSource} from 'typeorm';
+import type {DateRange, ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
+import {DataSource, EntityManager} from 'typeorm';
 
 import type {Account} from '@modules/account/account.entity';
 
-import {BANKING_ACCOUNT_NOT_FOUND, REPORT_HIDDEN_ACCOUNT} from '../api/constants/banking-messages.constants';
-import {CALENDAR_MONTHS, type Calendar} from '../summary/calendar';
 import {
+	BANKING_ACCOUNT_NOT_FOUND,
+	PERIOD_SPENDING_FUTURE_PERIOD,
+	REPORT_HIDDEN_ACCOUNT,
+} from '../api/constants/banking-messages.constants';
+import {
+	CALENDAR_MONTHS,
+	type Calendar,
+	type PeriodGrid,
+	calendarGrid,
+	periodEndIn,
+	periodGrid,
+} from '../summary/calendar';
+import {
+	type ComparedStarts,
 	type Report,
 	type ScopedReport,
 	commonDayReport,
-	monthPeriod,
+	comparedPeriodStarts,
 	ownerWideReport,
-	usualMonths,
+	usualPeriodStarts,
 } from '../summary/report-scope';
 import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
 
@@ -20,6 +32,44 @@ export type ReportOwner = CoverageOwner & Pick<Account, 'monthStartDay'>;
 
 export function reportCalendar(owner: ReportOwner, scope: ReportScopeQuery | undefined): Calendar {
 	return scope ? {monthStartDay: owner.monthStartDay} : CALENDAR_MONTHS;
+}
+
+export function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQuery | undefined {
+	if (!scope?.interval || !scope.period) return undefined;
+	return {interval: scope.interval, period: scope.period, to: scope.to};
+}
+
+export type PeriodKeys = keyof ReportPeriodQuery;
+
+export function askedPeriod<Query extends Partial<ReportPeriodQuery>>(
+	query: Query,
+	scope: ReportScopeQuery | undefined,
+): Query & ReportPeriodQuery {
+	const {interval, period, to} = scopePeriod(scope) ?? query;
+	return {...query, interval: interval!, period: period!, to};
+}
+
+export function reportPeriod(
+	scope: ReportScopeQuery | undefined,
+	calendar: Calendar,
+	asOf: string,
+	day: string,
+): {grid: PeriodGrid; start: string; end: string} {
+	const asked = scopePeriod(scope);
+	const grid = asked ? periodGrid(asked, calendar) : calendarGrid('month', calendar);
+	const start = grid.startOf(asked?.period ?? day);
+	if (asked && start > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
+	return {grid, start, end: periodEndIn(grid, start)};
+}
+
+export function chartRange(
+	{from, to, asOf}: {from?: string; to?: string; asOf: string},
+	scope: ReportScopeQuery | undefined,
+	calendar: Calendar,
+): {from: string; to: string; first?: string} {
+	if (!scopePeriod(scope)) return {from: from!, to: to!};
+	const {start, end} = reportPeriod(scope, calendar, asOf, asOf);
+	return {from: start, to: end < asOf ? end : asOf, first: start};
 }
 
 @Injectable()
@@ -33,8 +83,13 @@ export class ReportScopeService {
 		return ownerWideReport(await this.dataCoverageService.findCoveredDays(owner, asOf), asOf);
 	}
 
-	async scoped(owner: ReportOwner, scope: ReportScopeQuery, asOf: string): Promise<ScopedReport> {
-		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf);
+	async scoped(
+		owner: ReportOwner,
+		scope: ReportScopeQuery,
+		asOf: string,
+		manager: EntityManager = this.dataSource.manager,
+	): Promise<ScopedReport> {
+		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
 		const shown = [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
 		const calendar = reportCalendar(owner, scope);
 		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
@@ -43,7 +98,7 @@ export class ReportScopeService {
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
 		const unknown = [...chosen].filter((id) => !accounts.has(id));
 		if (unknown.length > 0) {
-			const hidden = await this.countHidden(owner, unknown);
+			const hidden = await this.countHidden(owner, unknown, manager);
 			if (hidden < unknown.length) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
 			throw new BadRequestException(REPORT_HIDDEN_ACCOUNT);
 		}
@@ -54,26 +109,23 @@ export class ReportScopeService {
 		);
 	}
 
-	findUsualMonths(accountId: string, report: Report, month: string): Promise<string[]> {
-		return usualMonths(report, month, async (months) => {
-			const stored = await this.findStoredPeriods(
-				accountId,
-				report,
-				months.map((earlier) => {
-					const {start, end} = monthPeriod(earlier, report.calendar);
-					return {from: start, to: end};
-				}),
-			);
-			return new Set([...stored].map((start) => start.slice(0, 7)));
-		});
+	findUsualPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string): Promise<string[]> {
+		return usualPeriodStarts(report, grid, start, (periods) => this.findStoredPeriods(accountId, report, periods));
+	}
+
+	findComparedPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string): Promise<ComparedStarts> {
+		return comparedPeriodStarts(report, grid, start, (periods) =>
+			this.findStoredPeriods(accountId, report, periods),
+		);
 	}
 
 	async findStoredPeriods(
 		accountId: string,
 		report: Pick<Report, 'bankAccountIds'>,
 		periods: readonly DateRange[],
+		manager: EntityManager = this.dataSource.manager,
 	): Promise<Set<string>> {
-		const rows = await this.dataSource.manager.query<Array<{from: string}>>(
+		const rows = await manager.query<Array<{from: string}>>(
 			`SELECT to_char(period."from", 'YYYY-MM-DD') AS "from" FROM unnest($3::date[], $4::date[]) period("from", "to")
 			WHERE EXISTS (
 				SELECT 1 FROM "bank_transactions" "transaction"
@@ -87,8 +139,8 @@ export class ReportScopeService {
 		return new Set(rows.map((row) => row.from));
 	}
 
-	private async countHidden(owner: CoverageOwner, bankAccountIds: string[]): Promise<number> {
-		const [{count}] = await this.dataSource.manager.query<[{count: number}]>(
+	private async countHidden(owner: CoverageOwner, bankAccountIds: string[], manager: EntityManager): Promise<number> {
+		const [{count}] = await manager.query<[{count: number}]>(
 			`SELECT COUNT(*)::int AS "count" FROM "bank_accounts" bank_account
 			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
 			WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[]) AND bank_account."isHidden"`,

@@ -56,10 +56,7 @@ export function joinStatements(statements: readonly NormalizedStatement[]): Join
 	return {rows, newestFirst: newestFirstByStatement.flat(), repeated, gaps, closingBalance};
 }
 
-/**
- * Revolut's exports and ABN AMRO's TXT export list oldest first, and MT940 statement lines nearly always run from the
- * opening to the closing balance. CAMT, OFX and bank CSV files come in either order.
- */
+// apps/api/docs/file-import-formats.md, "Statement file formats": rows of these formats are read oldest first.
 export const OLDEST_FIRST_FORMATS: ReadonlySet<StatementFormat> = new Set([
 	'revolutCsv',
 	'revolutXlsx',

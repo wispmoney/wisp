@@ -1,6 +1,6 @@
 import {Injectable} from '@nestjs/common';
 import {DATA_COVERAGE_DAYS, type DataCoverage, type DataCoverageSource, type DateRange} from '@wisp/contracts';
-import {DataSource} from 'typeorm';
+import {DataSource, EntityManager} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
@@ -15,12 +15,6 @@ export type CoveredDays = {days: DateRange[]; accounts: ReadonlyMap<string, Date
 
 type AccountCoverage = {bankAccountId: string; source: DataCoverageSource; ranges: DateRange[]};
 
-/**
- * Which days an owner's data covers, per shown account (a hidden one counts in no total, so it covers nothing here). An
- * account covers from its first transaction (or the earlier day its sync recorded covering) through its last covered
- * day: the newer of the day its transactions were last fetched completely and the newest booking day its imports gave it. Only gaps something recorded are left out: between two imported statements whose balances do not
- * follow on, and before a reconnect's sync coverage when an earlier sync left off sooner. No day after `asOf` counts.
- */
 @Injectable()
 export class DataCoverageService {
 	constructor(
@@ -30,14 +24,16 @@ export class DataCoverageService {
 
 	async getCoverage(owner: CoverageOwner, asOf: string): Promise<DataCoverage> {
 		const from = addDays(asOf, 1 - DATA_COVERAGE_DAYS);
-		const accounts = (await this.findAccountCoverage(owner, asOf)).map(({bankAccountId, source, ranges}) => ({
-			bankAccountId,
-			source,
-			coveredThrough: ranges.at(-1)?.to ?? null,
-			ranges: ranges.flatMap((range) =>
-				range.to < from ? [] : [{from: range.from < from ? from : range.from, to: range.to}],
-			),
-		}));
+		const accounts = (await this.findAccountCoverage(owner, asOf, this.dataSource.manager)).map(
+			({bankAccountId, source, ranges}) => ({
+				bankAccountId,
+				source,
+				coveredThrough: ranges.at(-1)?.to ?? null,
+				ranges: ranges.flatMap((range) =>
+					range.to < from ? [] : [{from: range.from < from ? from : range.from, to: range.to}],
+				),
+			}),
+		);
 		return {from, to: asOf, lastCoveredDay: newest(accounts.map((account) => account.coveredThrough)), accounts};
 	}
 
@@ -46,8 +42,12 @@ export class DataCoverageService {
 	}
 
 	/** The days covered by any account, and by each. */
-	async findCovered(owner: CoverageOwner, asOf: string): Promise<CoveredDays> {
-		const accounts = await this.findAccountCoverage(owner, asOf);
+	async findCovered(
+		owner: CoverageOwner,
+		asOf: string,
+		manager: EntityManager = this.dataSource.manager,
+	): Promise<CoveredDays> {
+		const accounts = await this.findAccountCoverage(owner, asOf, manager);
 		return {
 			days: mergeRanges(
 				accounts.flatMap(({ranges}) => ranges),
@@ -57,8 +57,11 @@ export class DataCoverageService {
 		};
 	}
 
-	private async findAccountCoverage(owner: CoverageOwner, asOf: string): Promise<AccountCoverage[]> {
-		const manager = this.dataSource.manager;
+	private async findAccountCoverage(
+		owner: CoverageOwner,
+		asOf: string,
+		manager: EntityManager,
+	): Promise<AccountCoverage[]> {
 		const [accounts, imports] = await Promise.all([
 			manager.query<
 				Array<{
@@ -103,8 +106,6 @@ export class DataCoverageService {
 						}
 					: null;
 			const synced = (day: string) => !!sync && sync.from <= day && day <= sync.to;
-			// A gap ends on the statements either side of it, and the days between are the missing ones; an end the
-			// importer cut where sync coverage starts or stops is a missing day itself.
 			const gaps = (imported?.gaps ?? []).map((gap) => ({
 				from: synced(addDays(gap.from, -1)) ? gap.from : addDays(gap.from, 1),
 				to: synced(addDays(gap.to, 1)) ? gap.to : addDays(gap.to, -1),
@@ -114,7 +115,6 @@ export class DataCoverageService {
 					from: addDays(account.lastSyncedBeforeCoverage, 1),
 					to: addDays(account.syncCoveredFrom, -1),
 				});
-			// Days sync has since fetched completely are in, whatever an earlier statement left out.
 			const ranges = withoutGaps(mergeRanges([{from, to: through}], asOf), gaps);
 			return {bankAccountId: account.id, source, ranges: mergeRanges(sync ? [...ranges, sync] : ranges, asOf)};
 		});
