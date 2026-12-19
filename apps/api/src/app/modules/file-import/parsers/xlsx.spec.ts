@@ -91,6 +91,19 @@ describe('readFirstSheet', () => {
 		expect(rows.map(([cell]) => cell?.value)).toEqual(Array.from({length: 2500}, (_, row) => String(row)));
 	});
 
+	it('reads a long sheet whose text sections hold a row end tag', () => {
+		const sheet = Array.from(
+			{length: 2500},
+			(_, row) =>
+				`<row r="${row + 1}"><c r="A${row + 1}" t="inlineStr"><is><t><![CDATA[${row}</row>]]></t></is></c>` +
+				`<!-- </row> --></row>`,
+		).join('');
+
+		const {rows} = readFirstSheet(workbook(sheet));
+
+		expect(rows.map(([cell]) => cell?.value)).toEqual(Array.from({length: 2500}, (_, row) => `${row}</row>`));
+	});
+
 	it('places cells without a reference after the cell before them', () => {
 		expect(readFirstSheet(workbook('<row><c r="B1"><v>1</v></c><c><v>2</v></c></row>')).rows).toEqual([
 			[null, {type: 'number', value: '1'}, {type: 'number', value: '2'}],

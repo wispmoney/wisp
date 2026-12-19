@@ -13,6 +13,7 @@ const RELATIONSHIPS_NAMESPACE = 'http://schemas.openxmlformats.org/officeDocumen
 const SHARED_STRINGS_TYPE = `${RELATIONSHIPS_NAMESPACE}/sharedStrings`;
 const CELL_REFERENCE = /^([A-Z]{1,3})\d+$/;
 const SHEET_DATA_START = /<((?:[^\s<>/:]+:)?)sheetData\s*>/;
+const TEXT_SECTION_START = /<!|.<\?/s;
 const WORKSHEET_ROWS_PER_PARSE = 1000;
 
 export type XlsxCell = {type: 'string' | 'number'; value: string};
@@ -58,7 +59,7 @@ export function readFirstSheet(bytes: Uint8Array): XlsxSheet {
 function readWorksheetRows(xml: string, sharedStrings: readonly string[]): (XlsxCell | null)[][] {
 	const open = SHEET_DATA_START.exec(xml);
 	const close = open ? xml.lastIndexOf(`</${open[1]}sheetData>`) : -1;
-	if (!open || close < open.index) return readRows(readPart(xml), sharedStrings);
+	if (!open || close < open.index || TEXT_SECTION_START.test(xml)) return readRows(readPart(xml), sharedStrings);
 	const head = xml.slice(0, open.index + open[0].length);
 	const tail = xml.slice(close);
 	const rowEnd = `</${open[1]}row>`;
