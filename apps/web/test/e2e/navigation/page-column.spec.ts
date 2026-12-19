@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {HOME_CONNECTION, mockSyntheticHome} from '../../data/home-history.data';
 import {demoRecurring, mockRecurringPage} from '../../data/recurring.data';
@@ -55,7 +55,7 @@ for (const width of [1440, 1280]) {
     await mockPages(page);
 
     await page.goto('/');
-    await expect(page.getByTestId('pace-figure')).toBeVisible();
+    await expect(page.getByTestId('spending-figure')).toBeVisible();
     expect(await scrolls(page)).toBe(true);
     const home = await column(page);
 
@@ -80,16 +80,19 @@ for (const width of [1440, 1280]) {
 }
 
 for (const width of [320, 390]) {
-  test(`starts every page title where Home's starts on a ${width}px phone`, async ({page}) => {
+  test(`starts every page title where Home's balance starts on a ${width}px phone`, async ({
+    page,
+  }) => {
     await page.setViewportSize({width, height: 844});
     await mockPages(page);
     await page.goto('/');
-    await expect(page.getByTestId('pace-figure')).toBeVisible();
-    const place = async () => {
-      const {x, y} = await title(page);
-      return {x, y};
+    await expect(page.getByTestId('spending-figure')).toBeVisible();
+    const placeOf = async (locator: Locator) => {
+      const {x, y, height} = await boxOf(locator);
+      return {x, centre: Math.round(y + height / 2)};
     };
-    const home = await place();
+    const place = () => placeOf(page.locator('main h1'));
+    const home = await placeOf(page.getByTestId('balance').filter({visible: true}));
     expect(home.x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],

@@ -127,15 +127,12 @@ test.describe('First run', () => {
   test('a new account goes from the empty Home through its bank, a dropped file and Check before you import to a filled Home', async ({
     page,
     homePage,
-    freshAccount,
+    freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     const {imports, release} = await mockImports(page);
     await openHome(page);
 
-    await expect(page.getByRole('heading', {level: 1})).toHaveText(
-      new RegExp(`^Good (morning|afternoon|evening), ${freshAccount.name.split(' ')[0]}$`),
-    );
     await expect(homePage.emptyStateTitle).toBeVisible();
     await expect(page.getByTestId('first-run-drop-hint')).toContainText(
       'Already have the file? Drop it anywhere on this page.',
@@ -286,14 +283,14 @@ test.describe('Home while a new bank fetches', () => {
     await expect(page.getByRole('main')).toContainText(
       `${HOME_CONNECTION.aspspName} is sending your transactions.`,
     );
-    await expect(homePage.monthBand).toHaveCount(0);
+    await expect(homePage.spending).toHaveCount(0);
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Home');
     await expect(homePage.section('Latest transactions')).toBeVisible();
     await expect(homePage.section('Latest transactions').getByRole('listitem')).toHaveCount(0);
 
     connection = {...HOME_CONNECTION};
     await page.clock.runFor(5_000);
-    await expect(homePage.paceFigure).toBeVisible();
+    await expect(homePage.spendingFigure).toBeVisible();
     await expect(page.getByRole('heading', {name: 'Your data is on its way'})).toHaveCount(0);
   });
 });

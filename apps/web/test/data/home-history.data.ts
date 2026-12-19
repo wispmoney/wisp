@@ -22,13 +22,15 @@ import type {
   RecurringSeries,
   RecurringSeriesLine,
   RecurringSeriesLists,
-  SpendingPace,
+  ScopedSpendingPace,
   StandsOut,
   TagWithCount,
 } from '@wisp/contracts';
 
 import {fulfillJson, mockBankConnections, mockJson} from '../utils/api-mocks';
 import {createAccount} from './account.data';
+
+export const HOME_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
 
 export const HOME_CONNECTION: BankConnection = {
   id: '00000000-0000-4000-8000-0000000000c1',
@@ -46,7 +48,7 @@ export const HOME_CONNECTION: BankConnection = {
   baseCurrency: 'EUR',
   bankAccounts: [
     {
-      id: '00000000-0000-4000-8000-0000000000a1',
+      id: HOME_ACCOUNT_ID,
       name: 'Example Account Holder',
       alias: null,
       details: null,
@@ -428,10 +430,10 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     return Array.from({length: throughDay}, (_, index) => rent + (index + 1 >= 15 ? rest : 0));
   };
 
-  const paceOf = (asOf: string): SpendingPace => {
-    const month = asOf.slice(0, 7);
-    const throughDay = Number(asOf.slice(8));
+  const paceOf = (asOf: string, period = asOf): ScopedSpendingPace => {
+    const month = period.slice(0, 7);
     const days = daysIn(month);
+    const throughDay = month === asOf.slice(0, 7) ? Number(asOf.slice(8)) : days;
     const usualMonths = monthsBetween(firstMonth, month).slice(-7, -1);
     const spent = cumulativeOf(month, throughDay);
     const usualDaily = Array.from({length: days}, (_, index) => {
@@ -444,6 +446,8 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         ) / Math.max(1, usualMonths.length);
       return {day, average: money(average), low: null, high: null};
     });
+    const start = `${month}-01`;
+    const through = `${month}-${String(throughDay).padStart(2, '0')}`;
     return {
       baseCurrency: 'EUR',
       month,
@@ -462,10 +466,25 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
           ? null
           : {
               months: usualMonths,
+              periods: usualMonths.map((of) => `${of}-01`),
               daily: usualDaily,
               byLastCoveredDay: usualDaily[throughDay - 1].average,
               month: usualDaily[days - 1].average,
             },
+      interval: 'month',
+      start,
+      end: `${month}-${days}`,
+      excluded: {missingBaseAmount: 0},
+      comparisons: {previous: null, lastYear: null},
+      scope: {
+        bankAccountIds: [HOME_ACCOUNT_ID],
+        from: start,
+        through,
+        heldBackBy: [],
+        outOfDate: [],
+        newAccounts: [],
+        missingDays: [],
+      },
     };
   };
 
@@ -843,7 +862,10 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
     ),
   );
   await page.route('**/bank-transactions/spending-pace?**', (route) =>
-    fulfillJson(route, history.paceOf(params(route).get('asOf')!)),
+    fulfillJson(
+      route,
+      history.paceOf(params(route).get('asOf')!, params(route).get('scope[period]') ?? undefined),
+    ),
   );
   await page.route('**/bank-connections/coverage?**', (route) =>
     fulfillJson(route, history.coverageOf(params(route).get('asOf')!)),

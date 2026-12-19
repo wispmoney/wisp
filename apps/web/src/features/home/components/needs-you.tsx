@@ -27,7 +27,7 @@ import {cn} from '@/utils/cn';
 
 import type {Need} from '../utils/needs';
 import {rememberSectionCounts} from '../utils/section-counts';
-import type {Failure} from './month-band';
+import type {Failure} from './load-failed';
 
 type RowView = {
   icon: LucideIcon;

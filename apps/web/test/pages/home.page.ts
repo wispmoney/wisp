@@ -12,14 +12,12 @@ export class HomePage {
   readonly alreadyVerifiedToastTitle: Locator;
   readonly emptyStateTitle: Locator;
   readonly chooseBankButton: Locator;
-  readonly monthBand: Locator;
-  readonly pace: Locator;
-  readonly paceFigure: Locator;
-  readonly paceNote: Locator;
-  readonly paceLine: Locator;
+  readonly spending: Locator;
+  readonly spendingFigure: Locator;
+  readonly spendingDelta: Locator;
+  readonly chart: Locator;
+  readonly heldBack: Locator;
   readonly balance: Locator;
-  readonly balanceFigure: Locator;
-  readonly balanceNote: Locator;
   readonly yearTable: Locator;
   readonly title: Locator;
 
@@ -37,18 +35,14 @@ export class HomePage {
       name: 'See where your money goes, from one bank statement',
     });
     this.chooseBankButton = page.getByRole('main').getByRole('button', {name: 'Choose your bank'});
-    this.monthBand = this.section('This month');
-    this.pace = this.monthBand.getByTestId('pace');
-    this.paceFigure = this.monthBand.getByTestId('pace-figure');
-    this.paceNote = this.monthBand.getByTestId('pace-note');
-    this.paceLine = this.monthBand.getByRole('slider');
-    this.balance = this.monthBand.getByTestId('balance');
-    this.balanceFigure = this.monthBand.getByTestId('balance-figure');
-    this.balanceNote = this.monthBand.getByTestId('balance-note');
+    this.spending = page.getByTestId('spending');
+    this.spendingFigure = this.spending.getByTestId('spending-figure');
+    this.spendingDelta = this.spending.getByTestId('spending-delta');
+    this.chart = this.spending.getByRole('slider');
+    this.heldBack = this.spending.getByTestId('held-back');
+    this.balance = page.getByTestId('balance').filter({visible: true});
     this.yearTable = page.getByRole('region', {name: 'Year by year'});
-    this.title = page
-      .getByRole('main')
-      .getByRole('heading', {level: 1, name: /^(Home|Good (morning|afternoon|evening), .+)$/});
+    this.title = page.getByRole('main').getByRole('heading', {level: 1, name: 'Home', exact: true});
   }
 
   section(name: string) {

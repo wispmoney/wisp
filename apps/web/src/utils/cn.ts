@@ -30,6 +30,7 @@ const twMerge = extendTailwindMerge({
           'cell',
           'column',
         ],
+        ...['context', 'portfolio', 'side-total', 'delta', 'axis', 'tick', 'pin', 'stat'],
       ],
     },
   },

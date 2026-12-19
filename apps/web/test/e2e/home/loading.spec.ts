@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {
+  HOME_ACCOUNT_ID,
   HOME_REVIEW_COUNTS,
   PAYEE_LOGO,
   homeRecurring,
@@ -147,20 +148,22 @@ for (const width of [1440, 390]) {
         );
     try {
       await expect(homePage.section('Latest transactions')).toBeVisible();
-      await expect(homePage.monthBand).toContainText('Spent in November');
-      await expect(homePage.monthBand).not.toContainText('€');
+      await expect(homePage.spending).toBeVisible();
+      await expect(homePage.spendingFigure).not.toContainText('€');
     } finally {
       release();
     }
     const loading = await headings();
     expect(loading.map(([name]) => name)).toEqual([
-      expect.stringContaining('Good'),
+      'Home',
+      'Spending',
       'Needs you',
       'Stands out this month',
       'Coming up',
       'Latest transactions',
+      ...(width >= 1000 ? ['Total balance'] : []),
     ]);
-    await expect(homePage.paceFigure).toHaveText('€1,200');
+    await expect(homePage.spendingFigure).toHaveText('€1,200.00');
     await expectLoaded(page.getByRole('main'));
     expect(await headings()).toEqual(loading);
 
@@ -184,9 +187,8 @@ test('Home shows each section as soon as its own data arrives', async ({page, ho
 
   try {
     await page.goto('/');
-    await expect(homePage.paceFigure).toHaveText('€1,200');
-    await expect(homePage.balanceFigure).toHaveText('€24,300');
-    await expect(homePage.balance).toHaveAttribute('aria-busy', 'true');
+    await expect(homePage.spendingFigure).toHaveText('€1,200.00');
+    await expect(homePage.balance).toContainText('€24,300.00');
     for (const [name, loading] of [
       ['Stands out this month', 'Loading stands out this month'],
       ['Coming up', 'Loading coming up'],
@@ -198,14 +200,14 @@ test('Home shows each section as soon as its own data arrives', async ({page, ho
     held.forEach((release) => release());
   }
 
-  await expect(homePage.balanceNote).toHaveText('€50 due by 19 Nov');
   await expect(homePage.section('Stands out this month')).toContainText('Example Gym');
   await expect(homePage.section('Coming up')).toContainText('Example Mobile');
   await expect(homePage.section('Latest transactions')).toContainText('Example Shop 1');
 });
 
 const SECTIONS = {
-  'This month': '€1,200',
+  Spending: '€1,200.00',
+  'Total balance': '€24,300.00',
   'Needs you': '3 uncategorized',
   'Stands out this month': 'Example Mobile went up',
   'Coming up': 'Example Mobile',
@@ -216,16 +218,16 @@ for (const {read, url, section, failed, loaded} of [
   {
     read: "the month's spending",
     url: '**/bank-transactions/spending-pace?**',
-    section: 'This month',
+    section: 'Spending',
     failed: "Couldn't load this month's spending",
-    loaded: '€1,200',
+    loaded: '€1,200.00',
   },
   {
     read: 'the balance',
     url: '**/bank-connections',
-    section: 'This month',
+    section: 'Total balance',
     failed: "Couldn't load your balance",
-    loaded: '€24,300',
+    loaded: '€24,300.00',
   },
   {
     read: 'what needs the owner',
@@ -274,11 +276,128 @@ for (const {read, url, section, failed, loaded} of [
     expect(await countAfterToasts(page, page.getByText(failed))).toBe(1);
     for (const [name, text] of Object.entries(SECTIONS))
       if (name !== section) await expect(homePage.section(name)).toContainText(text);
-    if (section === 'This month')
-      await expect(failedSection).toContainText(loaded === '€1,200' ? '€24,300' : '€1,200');
 
     failing = false;
     await failedSection.getByRole('button', {name: 'Try again'}).click();
     await expect(failedSection).toContainText(loaded);
     await expect(failedSection).not.toContainText("Couldn't load");
+  });
+
+test('when Spending fails and another month is chosen, Spending loads that month instead of the failure', async ({
+  page,
+  homePage,
+}) => {
+  await mockLoadingHome(page);
+  let release = () => {};
+  const answer = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/bank-transactions/spending-pace?**', async (route) => {
+    if (route.request().resourceType() === 'document') return route.fallback();
+    if (!new URL(route.request().url()).searchParams.has('scope[period]'))
+      return fulfillJson(route, {message: 'Too Many Requests'}, 429);
+    await answer;
+    return route.fallback();
+  });
+  await page.goto('/');
+
+  const spending = homePage.section('Spending');
+  await expect(spending).toContainText("Couldn't load this month's spending");
+  try {
+    await spending.getByTestId('month-button').click();
+    await page.getByRole('menuitemradio').nth(1).click();
+    await expect(page).toHaveURL(/period=/);
+    await expect(spending).not.toContainText("Couldn't load");
+  } finally {
+    release();
+  }
+  await expect(spending.getByTestId('month-button')).toHaveAccessibleName('Month, 1 – 31 Oct');
+  await expect(spending).toContainText('€2,000.00');
+});
+
+test('when Show all accounts leads to a Spending failure, focus moves to its Try again, Back returns it to Show all accounts, and a slow read leaves focus where the owner moved it', async ({
+  page,
+  homePage,
+}) => {
+  await mockLoadingHome(page);
+  let answer = Promise.resolve();
+  await page.route('**/bank-transactions/spending-pace?**', async (route) => {
+    if (
+      route.request().resourceType() === 'document' ||
+      new URL(route.request().url()).searchParams.has('scope[bankAccountIds][]')
+    )
+      return route.fallback();
+    await answer;
+    return fulfillJson(route, {message: 'Too Many Requests'}, 429);
+  });
+  await page.goto(`/?accounts=${encodeURIComponent(JSON.stringify([HOME_ACCOUNT_ID]))}`);
+
+  const spending = homePage.spending;
+  const showAll = spending.getByRole('link', {name: 'Show all accounts'});
+  await showAll.focus();
+  await page.keyboard.press('Enter');
+  await expect(spending).toContainText("Couldn't load this month's spending");
+  await expect(spending.getByRole('button', {name: 'Try again'})).toBeFocused();
+
+  await page.goBack();
+  await expect(showAll).toBeFocused();
+  await page.goForward();
+  await expect(spending.getByRole('button', {name: 'Try again'})).toBeFocused();
+
+  let release = () => {};
+  answer = new Promise((resolve) => (release = resolve));
+  await page.reload();
+  const addData = page.getByRole('button', {name: 'Add data'}).filter({visible: true});
+  try {
+    await addData.focus();
+  } finally {
+    release();
+  }
+  await expect(spending).toContainText("Couldn't load this month's spending");
+  await expect(addData).toBeFocused();
+});
+
+for (const {device, viewport} of [
+  {device: 'phone', viewport: {width: 390, height: 844}},
+  {device: 'desktop', viewport: {width: 1440, height: 900}},
+])
+  test(`on a ${device}, when the balance fails, Home says so with Try again, keeps Add data, Try again stays busy until the retry settles, and a successful retry fills in the balance and moves focus on`, async ({
+    page,
+    homePage,
+  }) => {
+    await page.setViewportSize(viewport);
+    await mockLoadingHome(page);
+    let failing = true;
+    let answer = Promise.resolve();
+    await page.route('**/bank-connections', async (route) => {
+      if (!failing || route.request().resourceType() === 'document') return route.fallback();
+      await answer;
+      return fulfillJson(route, {message: 'Too Many Requests'}, 429);
+    });
+    await page.goto('/');
+
+    const failed = page.getByRole('alert').filter({hasText: "Couldn't load your balance"});
+    await expect(failed).toBeVisible();
+    await expect(
+      page.getByRole('button', {name: 'Add data'}).filter({visible: true}),
+    ).toBeVisible();
+    const tryAgain = failed.getByRole('button', {name: /^Try(ing)? again/});
+    let release = () => {};
+    answer = new Promise((resolve) => (release = resolve));
+    await tryAgain.focus();
+    await page.keyboard.press('Enter');
+    try {
+      await expect(failed.getByRole('button', {name: 'Trying again…'})).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(failed.getByRole('button', {name: 'Try again'})).toBeFocused();
+
+    failing = false;
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('balance').filter({visible: true})).toContainText('€24,300');
+    await expect(failed).toHaveCount(0);
+    await expect(
+      device === 'desktop'
+        ? homePage.section('Total balance').getByRole('link', {name: /^Total balance/})
+        : homePage.spending.getByRole('button', {name: /^Month/}),
+    ).toBeFocused();
   });

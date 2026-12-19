@@ -15,7 +15,7 @@ import {
   type RecurringChanges,
   type RecurringSeriesLists,
   type ReportingCurrency,
-  type SpendingPace,
+  type ScopedSpendingPace,
   type StandsOut,
   type TagSpending,
 } from '@wisp/contracts';
@@ -247,17 +247,32 @@ export async function mockEmptyHome(page: Page) {
   );
   await page.route('**/bank-transactions/spending-pace?**', (route) => {
     const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';
+    const month = asOf.slice(0, 7);
     return fulfillJson(route, {
       baseCurrency: null,
-      month: asOf.slice(0, 7),
+      month,
       daysInMonth: 30,
       lastCoveredDay: null,
       daily: [],
       uncovered: [],
-      spending: '0.00',
-      income: '0.00',
+      spending: null,
+      income: null,
       usual: null,
-    } satisfies SpendingPace);
+      interval: 'month',
+      start: `${month}-01`,
+      end: `${month}-30`,
+      excluded: {missingBaseAmount: 0},
+      comparisons: {previous: null, lastYear: null},
+      scope: {
+        bankAccountIds: [],
+        from: null,
+        through: null,
+        heldBackBy: [],
+        outOfDate: [],
+        newAccounts: [],
+        missingDays: [],
+      },
+    } satisfies ScopedSpendingPace);
   });
   await page.route('**/bank-transactions/stands-out?**', (route) => {
     const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';

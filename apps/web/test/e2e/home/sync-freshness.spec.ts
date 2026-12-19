@@ -72,7 +72,7 @@ test('Home refreshes its figures and the review badge when a polled sync complet
     });
   });
   await page.goto('/');
-  await expect(homePage.paceFigure).toHaveText('€1,200');
+  await expect(homePage.spendingFigure).toHaveText('€1,200.00');
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
@@ -85,7 +85,7 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   completed = true;
   current = {...current, syncStatus: 'SUCCEEDED', lastSyncedAt: '2026-11-05T12:00:30.000Z'};
   await expect.poll(() => connectionReads, {timeout: 15_000}).toBe(3);
-  await expect(homePage.paceFigure).toHaveText('€1,600');
+  await expect(homePage.spendingFigure).toHaveText('€1,600.00');
   await expect(
     page.getByRole('link', {name: 'Transactions, 4 uncategorized'}).first(),
   ).toBeVisible();

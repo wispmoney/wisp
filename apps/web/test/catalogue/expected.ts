@@ -382,6 +382,30 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 15, height: 15},
     },
   ],
+  'Text link': [
+    {
+      sample: 'link-text',
+      both: {
+        height: 44,
+        columnGap: 4,
+        paddingLeft: 12,
+        marginRight: -12,
+        fontSize: 14.8,
+        textDecorationLine: 'none',
+      },
+      wide: {height: 34, columnGap: 6, fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {sample: 'link-text', part: 'svg', both: {width: 16, height: 16}},
+    {sample: 'link-text-hover', both: {textDecorationLine: 'underline'}},
+    {
+      sample: 'link-text-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '8px'},
+      wide: {...FOCUS.wide, borderRadius: '6px'},
+    },
+  ],
   'Text button': [
     {
       sample: 'text',
@@ -645,6 +669,33 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK),
     },
     {sample: 'section-heading', part: 'h2 + span', both: {marginRight: -3}},
+  ],
+  'Spending chart': [
+    {sample: 'spending-chart', part: '[role="slider"]', both: {height: 189}, wide: {height: 216}},
+    {
+      sample: 'spending-chart',
+      part: ':scope > div > div > span',
+      both: {fontSize: 11.52, fontWeight: '440'},
+      wide: {fontSize: 12.4},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'spending-chart',
+      part: '[data-testid="chart-pin"]',
+      both: {height: 30, fontSize: 12.56, fontWeight: '600'},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'spending-chart',
+      part: '[data-testid="chart-guide"] > span',
+      both: {width: 13, height: 13},
+      ...paint('backgroundColor', {
+        light: '#c13360',
+        dark: '#ff93ad',
+        lightWide: '#c13360',
+        darkWide: '#ff93ad',
+      }),
+    },
   ],
   Loading: [
     {sample: 'bones', part: '[data-bone-row]', both: {height: 64}, wide: {height: 51}},

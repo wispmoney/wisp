@@ -10,21 +10,16 @@ import {
   Wallet,
 } from 'lucide-react';
 
-import {IconButton, IconLink} from '@/components/core/icon-button';
+import {IconButton} from '@/components/core/icon-button';
 import {useAddData} from '@/features/add-data/use-add-data';
-import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
-import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
-import {
-  getAutomaticSyncProblemForConnection,
-  isConsentEndingSoon,
-} from '@/features/banking/utils/bank-sync-status';
 import {useSettingsView} from '@/features/settings/utils/settings-address';
-import {useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
+import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {cn} from '@/utils/cn';
 
-import {BankDot, type NavBadge, NavItemContent} from './nav-item';
+import {NavItemContent} from './nav-item';
 import {NAV, NAV_ITEM, PAGE_LINK, PROFILE, PROFILE_MARK} from './nav-look';
+import {useNavBadges} from './use-nav-badges';
 
 type NavItem = {
   label: string;
@@ -41,39 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   {label: 'Accounts', to: '/accounts', icon: Wallet, wideOnly: true},
 ];
 
-const ACCOUNTS = NAV_ITEMS.find((item) => item.to === '/accounts')!;
-
 const SETTINGS = '/settings';
-
-function problemsLabel(problems: number) {
-  if (problems === 0) return null;
-  if (problems === 1) return 'a bank needs attention';
-  return `${problems} banks need attention`;
-}
-
-function endingSoonLabel(endingSoon: number) {
-  if (endingSoon === 0) return null;
-  if (endingSoon === 1) return 'a bank needs reconnecting soon';
-  return `${endingSoon} banks need reconnecting soon`;
-}
-
-function useNavBadges() {
-  const {reviewCounts} = useGetBankTransactionReviewCounts();
-  const {bankConnections} = useGetAllBankConnections();
-  const review = reviewCounts?.uncategorized ?? 0;
-  const connections = useBankSync() ? (bankConnections ?? []) : [];
-  const problems = connections.filter(getAutomaticSyncProblemForConnection).length;
-  const endingSoon = connections.filter(isConsentEndingSoon).length;
-  const banksLabel = [problemsLabel(problems), endingSoonLabel(endingSoon)]
-    .filter(Boolean)
-    .join(' and ');
-  return (item: NavItem): NavBadge | null => {
-    if (item.to === '/transactions' && review > 0)
-      return {count: review, label: `${review} uncategorized`};
-    if (item.to === '/accounts' && banksLabel) return {count: null, label: banksLabel};
-    return null;
-  };
-}
 
 function useIsCurrent() {
   const pathname = useLocation({select: (location) => location.pathname});
@@ -103,28 +66,13 @@ export function AppNav() {
             <NavItemContent
               icon={item.icon}
               label={item.label}
-              badge={badgeOf(item)}
+              badge={badgeOf(item.to)}
               current={current}
             />
           </Link>
         );
       })}
     </nav>
-  );
-}
-
-export function AccountsButton({className}: {className?: string}) {
-  const badge = useNavBadges()(ACCOUNTS);
-  return (
-    <IconLink
-      to='/accounts'
-      {...PAGE_LINK}
-      label={badge ? `Accounts, ${badge.label}` : 'Accounts'}
-      icon={<Wallet aria-hidden />}
-      mark={badge && <BankDot className='absolute top-1.5 right-1.5' />}
-      data-testid='accounts-button'
-      className={className}
-    />
   );
 }
 
