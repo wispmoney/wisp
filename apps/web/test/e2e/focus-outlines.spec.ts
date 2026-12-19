@@ -56,7 +56,7 @@ for (const width of [1440, 390]) {
         await expectTheme(page, theme);
         const filter = await filterPanel(page).open('Date');
         await filter.getByRole('radio', {name: 'Custom', exact: true}).click();
-        // Reached by keyboard, so the browser shows focus.
+        // Browsers: show focus on an element reached by keyboard.
         await filter.getByRole('combobox', {name: /^Year/}).focus();
         await page.keyboard.press('Shift+Tab');
         const month = filter.getByRole('combobox', {name: /^Month/});

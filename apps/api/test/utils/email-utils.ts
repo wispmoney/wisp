@@ -19,7 +19,7 @@ const SLOW_EMAIL_QUEUE_MS = 1_000;
 
 const isEmpty = (counts: Record<string, number>) => Object.values(counts).every((count) => count === 0);
 
-/** The plain-text footer every email ends with, as Mailpit derives it from the HTML. */
+/** Mailpit: derives the plain-text part from the HTML. */
 export const emailFooterText = (webUrl: string) =>
 	`Wisp sent this email about your account. Questions? Email support@wispmoney.com.
 Wisp's official addresses ( ${webUrl}/help#official-addresses )`;
@@ -108,7 +108,7 @@ export class EmailUtils {
 
 	static extractToken(body?: string): string {
 		if (!body) return '';
-		// Quoted-printable: `=3D` is `=`, and `=` at a line end is a soft line break.
+		// MIME: in quoted-printable, `=3D` is `=`, and `=` at a line end is a soft line break.
 		const decodedBody = body.replace(/=3D/g, '=').replace(/=\r?\n/g, '');
 
 		const pattern = new RegExp(`[?&]token=(${UUID_REGEX.source})`, 'i');

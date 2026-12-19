@@ -1,6 +1,6 @@
 # Corrections and undo
 
-Constraints behind `src/app/modules/banking/corrections/`. How a correction reaches other rows is in `docs/derived-data-writes.md`; what each kind records and when a row is skipped is in `src/app/modules/banking/corrections/correction-records.ts` and `src/app/modules/banking/corrections/correction-undo.service.ts`.
+Constraints behind `src/app/modules/banking/corrections/` and the undo of a join (`src/app/modules/banking/join-undo/`). How a correction reaches other rows is in `docs/derived-data-writes.md`; what each kind records and when a row is skipped is in `src/app/modules/banking/corrections/correction-records.ts` and `src/app/modules/banking/corrections/correction-undo.service.ts`.
 
 ## Locks
 
@@ -27,3 +27,13 @@ Undo leaves alone a row the owner edited since, in any field, even back to the v
 ## Retention
 
 A replaced or undone correction keeps only its owner, counts and times; one past its hour keeps its payload until the hourly cleanup clears it. Each is kept for a day after its hour, so its reference is answered with the reason instead of 404.
+
+## Undoing a join
+
+A join is undone whole or not at all, within the hour. About four syncs a day sweep the moved rows off days the bank is final for, so a later or partial undo would need its own rule for every case in between.
+
+- A join copies, before it writes, every row it may change as JSON: the imported account, the transactions of both accounts with their tags, both accounts' import records and kept rows, the pairs kept apart that go with the imported account, the hidden recurring series and the correction rows of the imported account. Once the join has written, the copy keeps only the transactions it changed. Undo writes the copy back by id, so a column added later comes back without a change here.
+- "Changed since" is the joined account's transactions as a sync, an import or the owner set them: which rows it holds, their bank data, and the owner's category, note, tags, leaving out and own-transfer choice. The join stores their fingerprint, together with the import records and kept rows it copied, and undo compares it under the same locks. An import record can hold several accounts, so another join from the same statement changes it too: joins from one statement are undone newest first. Columns Wisp derives (converted amounts, merchant keys, own-transfer and exchange recognition, the model's category) change after any write, so they don't count; the copy puts them back and the refresh after the undo decides them again.
+- Join and undo both lock the owner's account row before any transaction row, as a correction does, so no owner edit lands between the copy and the fingerprint. Undo also takes the bank's sync lease and the imported-files connection, creating that connection when it is gone and filing the account and its imports there.
+- Account and connection removals don't check for a join undo: a bank removed since leaves nothing to undo, and undo refuses it as changed.
+- The copy goes after its hour with the hourly cleanup of corrections; the record stays a day longer, so its reference is answered with the reason instead of 404.

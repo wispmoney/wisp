@@ -33,7 +33,7 @@ describe('AddMerchantKind migration', () => {
 				])
 			)[0] as Record<string, unknown>;
 
-		// xmin changes on every write to a row.
+		// PostgreSQL: xmin changes on every write to a row.
 		const rowVersions = () =>
 			dataSource.query(`SELECT "id", xmin::text FROM "merchants" ORDER BY "id"`) as Promise<unknown[]>;
 

@@ -669,10 +669,10 @@ test.describe('on an Android phone', () => {
     page,
     browserName,
   }) => {
-    // Android browsers are Chromium, the only engine here that can emulate a phone's screen orientation and insets.
+    // Playwright: only Chromium emulates a phone's screen orientation and insets.
     test.skip(browserName !== 'chromium', 'Android runs Chromium');
     await openDarkPhoneHome(page);
-    // Android leaves the strip under its gesture bar to the page only when it draws edge to edge; otherwise Android
+    // Android: leaves the strip under its gesture bar to the page only when it draws edge to edge; otherwise Android
     // paints that strip itself, light even in dark mode.
     const viewport = page.locator('meta[name="viewport"]');
     await expect(viewport).toHaveAttribute('content', EDGE_TO_EDGE);
@@ -728,7 +728,7 @@ test.describe('on an Android phone', () => {
 test("the manifest names no theme colour, leaving an installed app's navigation bar to the phone's theme", async ({
   page,
 }) => {
-  // Android colours an installed app's navigation bar with the manifest's theme colour, which has no dark variant;
+  // Android: colours an installed app's navigation bar with the manifest's theme colour, which has no dark variant;
   // without one the bar follows the phone's own setting. The status bar takes the page's per-scheme theme-color tags.
   await mockPages(page);
   await page.goto('/');
@@ -785,7 +785,7 @@ const statusBar = (page: Page) =>
 test.describe('on an iPhone', () => {
   test.use({userAgent: IPHONE});
 
-  // iPhones fill the strip under the home indicator with the page colour themselves; edge to edge would also put
+  // iOS: fills the strip under the home indicator with the page colour itself; edge to edge would also put
   // content under the camera cutout of a phone held sideways.
   test('the page stays inside the safe area, leaving the home-indicator strip and camera cutout to the phone', async ({
     page,

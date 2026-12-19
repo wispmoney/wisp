@@ -1638,7 +1638,7 @@ describe('BankConnectionController', () => {
 			syncCoveredFrom: firstRun!.requestedTo,
 			syncCoveredThrough: firstRun!.requestedTo,
 		});
-		// The dormant account was last fetched longer ago than banks serve history without the user present.
+		// PSD2: banks serve older history only with the user present.
 		const dormantFetchedThrough = addDays(firstRun!.requestedTo!, -200);
 		await bankAccountRepository.update(
 			{bankConnection: {id: originalConnection.id}, providerAccountId: 'provider-account-dormant'},
@@ -1671,7 +1671,7 @@ describe('BankConnectionController', () => {
 			aspsp: {name: 'ABN AMRO', country: 'NL'},
 			accounts: [
 				{
-					// Enable Banking rotates the session-scoped uid; the identification hash is stable.
+					// Enable Banking: rotates the session-scoped uid; the identification hash is stable.
 					uid: 'provider-account-rotated',
 					identificationHash: 'stable-account-reauth',
 					currency: 'EUR',
@@ -2583,7 +2583,7 @@ describe('BankConnectionController', () => {
 			}),
 			debit('holder-only-withdrawal', '40.00', {remittance_information: ['Example cash withdrawal']}),
 			debit('holder-only-bare', '2.00', {}),
-			// Banks may pad or lowercase the direction code; it still names the party.
+			// Enable Banking: banks may pad or lowercase the direction code.
 			debit('named-payee', '9.00', {credit_debit_indicator: ' dbit ', creditor: {name: 'Example Shop'}}),
 			{
 				entry_reference: 'named-payer',
@@ -3098,7 +3098,7 @@ describe('BankConnectionController', () => {
 					(row) => [row.counterpartyName, row.id],
 				),
 			);
-			// Providers send no time of day, so same-day rows list in the order the bank sent them.
+			// Enable Banking: sends no time of day.
 			const sameDayOrder = async () => {
 				const listed = await verifiedAgent
 					.get(`/bank-connections/${connection.id}/transactions?limit=10`)
@@ -3112,7 +3112,7 @@ describe('BankConnectionController', () => {
 			const bankOrder = lookAlikes.map(({counterpartyName}) => counterpartyName);
 			expect(await sameDayOrder()).toEqual(bankOrder);
 
-			// Providers list the newest booking first, so the new row precedes the stored one.
+			// Enable Banking: lists the newest booking first.
 			getAccountTransactions.mockResolvedValueOnce(
 				fetchedTransactions([newPayment, storedPayment, ...lookAlikes]),
 			);
@@ -3602,7 +3602,7 @@ describe('BankConnectionController', () => {
 
 	it('keeps the connection authorized for a retry and logs an error when the provider refuses Wisp itself', async () => {
 		const {connection} = await createAuthorizedConnection('application-refused-session');
-		// HTTP 401 without a session code: Wisp's own JWT, key or clock, not the user's consent.
+		// Enable Banking: a 401 without a session code means Wisp's own JWT, key or clock failed, not the user's consent.
 		getSessionAccounts.mockRejectedValueOnce(new EnableBankingClientError('UNAUTHORIZED_ACCESS', 401));
 		getAccountBalances.mockClear();
 		getAccountTransactions.mockClear();

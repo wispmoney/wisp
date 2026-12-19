@@ -37,6 +37,7 @@ import {Public} from '@modules/auth/decorators/public.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {BankingSyncCooldownError} from '../errors/banking-sync-cooldown.error';
+import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
 import {AspspCatalogService} from '../services/aspsp-catalog.service';
 import {BankAccountJoinService} from '../services/bank-account-join.service';
 import {BankAccountSettingsService} from '../services/bank-account-settings.service';
@@ -66,6 +67,7 @@ export class BankConnectionController {
 	constructor(
 		private readonly aspspCatalogService: AspspCatalogService,
 		private readonly bankAccountJoinService: BankAccountJoinService,
+		private readonly bankAccountJoinUndoService: BankAccountJoinUndoService,
 		private readonly bankAccountSettingsService: BankAccountSettingsService,
 		private readonly bankAuthorizationService: BankAuthorizationService,
 		private readonly bankConnectionQueryService: BankConnectionQueryService,
@@ -116,6 +118,15 @@ export class BankConnectionController {
 	@HttpCode(204)
 	async joinAccounts(@Body() dto: BankAccountJoinDto, @CurrentAccount() account: Account): Promise<void> {
 		await this.bankAccountJoinService.join(account.id, dto);
+	}
+
+	@Post('join/undo/:undoId')
+	@HttpCode(204)
+	async undoJoin(
+		@CurrentAccount() account: Account,
+		@Param('undoId', new ParseUUIDPipe({version: '4'})) undoId: string,
+	): Promise<void> {
+		await this.bankAccountJoinUndoService.undo(account.id, undoId);
 	}
 
 	@Post(':connectionId/refresh')

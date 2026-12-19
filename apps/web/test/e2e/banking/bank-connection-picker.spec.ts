@@ -24,7 +24,7 @@ test.use({storageState: {cookies: [], origins: []}});
 
 const AUTHORIZATION_URL = 'https://auth.example.test/consent';
 
-/** A wide wordmark, the shape the bank provider ships its logos in. */
+/** Enable Banking: ships bank logos as wide wordmarks. */
 const wordmark = (text: string) =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100"><text x="0" y="76" font-family="Arial" font-size="80" font-weight="700" fill="#1d3b8f">${text}</text></svg>`,
@@ -464,7 +464,7 @@ test.describe('Connect a bank', () => {
     );
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
     await refreshed;
-    // By text: the open sheet hides the page from the accessibility tree.
+    // Radix: an open sheet hides the page from the accessibility tree.
     await expect(page.getByText("Couldn't load accounts")).toBeVisible();
     await expect(picker.getByRole('heading', {name: 'Connect Demo Pankki'})).toBeVisible();
 

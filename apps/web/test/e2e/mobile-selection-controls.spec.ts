@@ -140,7 +140,7 @@ for (const width of [320, 820]) {
   test(`touch selection presents finger-sized options at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 850});
     const trigger = await openExpirationSelect(page);
-    // Measure once the dialog has opened: mid-animation, its boxes carry rounding from the moving transform.
+    // Browsers: mid-animation, a dialog's boxes carry rounding from its moving transform.
     await animationsSettled(page.getByRole('dialog'));
     if (width < 640) expect((await boxOf(trigger)).height).toBeGreaterThanOrEqual(44);
     await trigger.tap();
@@ -246,7 +246,7 @@ test('touch verification-code entry uses readable digits across the phone field'
   await input.fill('123456');
   const digit = page.getByText('1', {exact: true});
   await expect(digit).toHaveCSS('font-size', '16px');
-  // The slots settle after the code fills them; WebKit can measure mid-transition.
+  // WebKit: can measure a box mid-transition.
   await expect.poll(async () => (await boxOf(digit)).height).toBeGreaterThanOrEqual(44);
   expect(
     await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),

@@ -7,7 +7,7 @@ export async function boxOf(locator: Locator) {
 }
 
 /**
- * WebKit: with a drawer's transform it puts the same box a few hundred-thousandths of a pixel apart, so exact equality
+ * WebKit: with a drawer's transform, puts the same box a few hundred-thousandths of a pixel apart, so exact equality
  * fails where nothing moved.
  */
 export function layoutShifts(before: unknown, after: unknown): string[] {
@@ -52,7 +52,7 @@ export async function expectLoaded(scope: Page | Locator) {
   await expect(scope.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
-/** WebKit: rejects `finished` when an animation is cancelled, so this polls instead. */
+/** WebKit: rejects `finished` when an animation is cancelled. */
 export async function animationsSettled(scope: Locator) {
   await expect
     .poll(() =>
@@ -68,8 +68,8 @@ export async function animationsSettled(scope: Locator) {
 }
 
 /**
- * Chromium: touches go through its DevTools protocol, so other browsers close it with Escape instead. The drawer ignores
- * drags for half a second after it opens, so a swipe that comes too early is made again.
+ * Playwright: only Chromium's DevTools protocol can send touches. Vaul ignores drags for half a second after a drawer
+ * opens.
  */
 export async function swipeDrawerDown(page: Page, drawer: Locator) {
   if (page.context().browser()?.browserType().name() !== 'chromium') {
@@ -87,7 +87,7 @@ export async function swipeDrawerDown(page: Page, drawer: Locator) {
   }).toPass({intervals: [500]});
 }
 
-/** Chromium: the touch goes through its DevTools protocol. */
+/** Playwright: only Chromium's DevTools protocol can send touches. */
 export async function dragFingerDown(page: Page, from: {x: number; y: number}, distance: number) {
   const touch = await page.context().newCDPSession(page);
   await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [from]});
@@ -136,13 +136,13 @@ export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }
 
-/** WebKit: eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
 export const contentBox = (page: Page) =>
   pageScroller(page).evaluate((card) => {
     const top = card.getBoundingClientRect().top + card.clientTop;
     return {top, bottom: top + card.clientHeight};
   });
 
+/** WebKit: eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
 export async function wheelPage(over: Locator, by: number) {
   const page = over.page();
   const box = await boxOf(over);
@@ -223,7 +223,7 @@ export async function expectOnCard(panel: Locator) {
   await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
 
-/** Playwright: runs a page's init scripts in no set order, so each one only seeds an empty storage. */
+/** Playwright: runs a page's init scripts in no set order. */
 export async function storeTheme(page: Page, theme: 'light' | 'dark') {
   await page.addInitScript((value) => {
     if (!localStorage.getItem('vite-ui-theme')) localStorage.setItem('vite-ui-theme', value);
@@ -245,10 +245,12 @@ export const brokenAmounts = (scope: Page | Locator) =>
       )
         .filter((element) => element.offsetParent !== null && element.children.length === 0)
         .filter((element) => !element.closest('svg'))
+        // Browsers: a field's value scrolls inside it rather than wrapping.
         .filter((element) => !(element instanceof HTMLInputElement))
         .filter((element) => {
           const range = document.createRange();
           range.selectNodeContents(element);
+          // Browsers: text on more than one line has client rects at more than one height.
           const lines = new Set(
             Array.from(range.getClientRects()).map((rect) => Math.round(rect.bottom)),
           );
@@ -293,7 +295,7 @@ export function isInScroller(element: Element) {
 
 export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 150%; }'});
-  // Recharts: charts size themselves from a ResizeObserver, which reports in the next frame.
+  // Browsers: a ResizeObserver reports in the next frame.
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
@@ -301,7 +303,7 @@ export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 100%; }'});
 }
 
-/** Chromium: sets the default font through DevTools, so unlike `atLargeText` rem media queries move too. */
+/** Chromium: sets the default font size only through DevTools. */
 export async function atLargeDefaultFont(page: Page, check: () => Promise<void>) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.setFontSizes', {fontSizes: {standard: 24}});

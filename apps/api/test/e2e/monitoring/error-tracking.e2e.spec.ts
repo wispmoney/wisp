@@ -52,7 +52,7 @@ describe('Error tracking', () => {
 			.expect(500);
 
 		const {raw, event} = await receivedErrors().eventWith(marker);
-		// The envelope's first line addresses the tracker; what follows is what it stores.
+		// Sentry: an envelope's first line addresses the tracker; what follows is what it stores.
 		const stored = raw.slice(raw.indexOf('\n'));
 		expect(event).toMatchObject({
 			transaction: 'POST /web-vitals',
