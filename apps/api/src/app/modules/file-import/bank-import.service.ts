@@ -36,11 +36,10 @@ import {
 import {
 	MATCH_WINDOW_DAYS,
 	MatchExistingRow,
-	MatchOutcome,
-	REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES,
+	MatchSituation,
 	matchDay,
-	matchTransactions,
-	matchWithReferenceFallback,
+	matchFor,
+	storedMatchCandidate,
 } from '@modules/banking/bank-transaction-matcher';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, addDays, chunkArray} from '@modules/banking/banking.utils';
@@ -82,14 +81,7 @@ import {
 } from './parsers/parse-result';
 import {recordedAccounts} from './recorded-accounts';
 import {ParseRunnerService} from './runner/parse-runner.service';
-import {
-	RepeatedRows,
-	StatementGap,
-	gapsOutsideCoverage,
-	joinStatements,
-	matchText,
-	toMatchRow,
-} from './statement-chain';
+import {RepeatedRows, StatementGap, gapsOutsideCoverage, joinStatements, toMatchRow} from './statement-chain';
 
 export const BANK_IMPORT_NOT_FOUND = 'Import not found.';
 const BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND = 'Row not found.';
@@ -1066,7 +1058,11 @@ export class BankImportService {
 		if (!largest || largest.inRange.length < UNCONFIRMED_TARGET_MIN_OVERLAP_ROWS) return true;
 		const incoming = largest.rows.map(toMatchRow);
 		const candidates = await this.findMatchCandidates(this.dataSource.manager, ownerId, account.id, largest.rows);
-		const {outcomes} = matchRows(incoming, candidates, bankCodeAndAccount(rows) ? 'confirmed' : 'plain');
+		const {outcomes} = matchFor(
+			bankCodeAndAccount(rows) ? 'confirmedStatement' : 'plainStatement',
+			incoming,
+			candidates,
+		);
 		const matched = largest.inRange.filter((index) => outcomes[index].kind === 'matched').length;
 		const {numerator, denominator} = UNCONFIRMED_TARGET_MIN_MATCH_SHARE;
 		return matched * denominator >= largest.inRange.length * numerator;
@@ -1803,23 +1799,9 @@ function formatBank(
 	);
 }
 
-function matchingOf(target: Target, rows: AccountRows): 'confirmed' | 'betweenFiles' | 'plain' {
-	if (target.kind === 'synced') return target.confirmed ? 'confirmed' : 'plain';
-	return !target.bank && !!rows.iban && !rows.learnedBank ? 'betweenFiles' : 'plain';
-}
-
-function matchRows(
-	incoming: Parameters<typeof matchTransactions>[0],
-	candidates: readonly MatchExistingRow[],
-	matching: ReturnType<typeof matchingOf>,
-): {outcomes: MatchOutcome[]; referencesSetAside: boolean} {
-	if (matching === 'confirmed') return matchWithReferenceFallback(incoming, candidates, {pairLookAlikeGroups: true});
-	if (matching === 'betweenFiles')
-		return matchWithReferenceFallback(incoming, candidates, {
-			pairLookAlikeGroups: true,
-			minProbedRows: REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES,
-		});
-	return {outcomes: matchTransactions(incoming, candidates), referencesSetAside: false};
+function matchingOf(target: Target, rows: AccountRows): MatchSituation {
+	if (target.kind === 'synced') return target.confirmed ? 'confirmedStatement' : 'plainStatement';
+	return !target.bank && !!rows.iban && !rows.learnedBank ? 'statementBetweenNumberings' : 'plainStatement';
 }
 
 type AccountStatement = {target: Target; rows: AccountRows};
@@ -1858,8 +1840,11 @@ async function matchOnAccount(
 		const matching = matchingOf(target, accountRows);
 		for (const part of accountRows.byFormat) {
 			const numbering = statementNumbering(part.format, part.layout);
-			const candidates = await findCandidates(part.rows, matching === 'betweenFiles' ? numbering : null);
-			const ladder = matchRows(part.rows.map(toMatchRow), candidates, matching);
+			const candidates = await findCandidates(
+				part.rows,
+				matching === 'statementBetweenNumberings' ? numbering : null,
+			);
+			const ladder = matchFor(matching, part.rows.map(toMatchRow), candidates);
 			const outcomes = decideOnFinalDays(part.rows, ladder.outcomes, finalDays);
 			const added = new Set(part.rows.filter((_, index) => outcomes[index].kind === 'new'));
 			const newRows = part.newestFirst.filter((row) => added.has(row));
@@ -1948,16 +1933,7 @@ function matchWindow(rows: readonly NormalizedRow[]): MatchWindow | null {
 
 function toMatchCandidate(row: StoredMatchRow, numbering: string | null): MatchExistingRow {
 	return {
-		id: row.id,
-		createdAt: row.createdAt,
-		text: matchText(row.counterpartyName, row.description),
-		amount: row.amount,
-		currency: row.currency,
-		bookingDate: row.bookingDate,
-		valueDate: row.valueDate,
-		balanceAfter: row.balanceAfterAmount,
-		reference: row.entryReference,
-		source: row.importId,
+		...storedMatchCandidate(row),
 		sameNumbering:
 			row.importId !== null &&
 			(numbering === null || row.statementNumbering === null || row.statementNumbering === numbering),
