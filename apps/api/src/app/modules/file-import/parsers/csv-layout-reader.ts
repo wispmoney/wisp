@@ -14,6 +14,7 @@ import {
 	isPendingWord,
 } from './csv-layout';
 import {CSV_LAYOUTS} from './csv-layouts';
+import {CURRENCY_CODE} from './currency-codes';
 import {type DateSystem, isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
@@ -35,7 +36,6 @@ export type CsvLayoutReadOptions = {
 };
 
 const BYTE_ORDER_MARK = /\ufeff/g;
-const CURRENCY = /^[A-Z]{3}$/;
 const TIME_OF_DAY = String.raw`(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:\s?[AaPp][Mm])?(?:\s?(?:Z|[+-]\d{2}:?\d{2}))?)?`;
 type DatePattern = {pattern: RegExp; order: [year: number, month: number, day: number]; shortYear?: true};
 const MONTH = String.raw`(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)`;
@@ -601,7 +601,7 @@ function readRow(
 		}
 	}
 	const currency = 'fixed' in layout.currency ? layout.currency.fixed : cell(layout.currency.column);
-	if (!CURRENCY.test(currency)) throw new RowProblem();
+	if (!CURRENCY_CODE.test(currency)) throw new RowProblem();
 	if (moneyColumns(layout).some((column) => namesOtherCurrency(cells[column], currency))) throw new RowProblem();
 
 	const amount = readAmount(cells, layout, debitsNegative);
@@ -744,14 +744,14 @@ function hasBookingDate(cells: readonly TableCell[], layout: CsvLayout): boolean
 	return cell !== undefined && dateOf(cell, layout) !== null;
 }
 
-function tryParseDate(text: string, format: CsvDateFormat, today = new Date()): string | null {
+function tryParseDate(text: string, format: CsvDateFormat): string | null {
 	const {pattern, order, shortYear} = DATE_PATTERNS[format];
 	const parts = pattern.exec(text);
 	if (!parts) return null;
 	let year = parts[order[0]];
 	if (shortYear) {
 		const full = 2000 + Number(year);
-		year = String(full > today.getUTCFullYear() + 1 ? full - 100 : full);
+		year = String(full > new Date().getUTCFullYear() + 1 ? full - 100 : full);
 	}
 	const month = MONTH_NUMBERS[parts[order[1]].toLowerCase()] ?? parts[order[1]];
 	const date = `${year}-${month.padStart(2, '0')}-${parts[order[2]].padStart(2, '0')}`;

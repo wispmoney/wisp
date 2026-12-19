@@ -89,8 +89,8 @@ describe('parseCamt053', () => {
 		},
 		{
 			name: 'an amount without a leading zero and dates with a time zone, read as written',
-			entry: {amount: '.21', bookingDate: '2026-03-02+01:00', valueDate: '2026-03-01Z'},
-			expected: row({amount: '-0.21', valueDate: '2026-03-01'}),
+			entry: {amount: '.215', bookingDate: '2026-03-02+01:00', valueDate: '2026-03-01Z'},
+			expected: row({amount: '-0.215', valueDate: '2026-03-01'}),
 		},
 		{
 			name: 'NOTPROVIDED is no reference number',

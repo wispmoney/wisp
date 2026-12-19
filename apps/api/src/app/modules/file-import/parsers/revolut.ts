@@ -1,4 +1,5 @@
 import {readCsv} from './csv';
+import {CURRENCY_CODE} from './currency-codes';
 import {checkedDate, serialDate} from './dates';
 import {AMOUNT_SCALE, amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementFormat} from './parse-result';
@@ -19,9 +20,7 @@ const REVOLUT_HEADER = [
 type RevolutColumn = (typeof REVOLUT_HEADER)[number];
 
 const HEADER_LINE = REVOLUT_HEADER.join(',');
-const BYTE_ORDER_MARK = '\ufeff';
 const CSV_DATE = /^(\d{4}-\d{2}-\d{2}) \d{1,2}:\d{2}:\d{2}$/;
-const CURRENCY = /^[A-Z]{3}$/;
 const IMPORTED_PRODUCT = 'Current';
 const IMPORTED_STATE = 'COMPLETED';
 
@@ -46,7 +45,7 @@ export function parseRevolutCsv(bytes: Uint8Array): NormalizedStatement[] {
 	} catch {
 		throw new ParseRefusal('parse_failed');
 	}
-	const [header, ...records] = readCsv(text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text, {
+	const [header, ...records] = readCsv(text, {
 		delimiter: ',',
 		quote: '"',
 	});
@@ -131,7 +130,7 @@ function revolutStatements(records: readonly RevolutRecord[], format: StatementF
 	const balances = new Map<string, bigint>();
 	for (const record of records) {
 		const currency = record.text('Currency');
-		if (!CURRENCY.test(currency)) throw new ParseRefusal('parse_failed');
+		if (!CURRENCY_CODE.test(currency)) throw new ParseRefusal('parse_failed');
 		const statement: NormalizedStatement = statements.get(currency) ?? {
 			format,
 			layout: null,

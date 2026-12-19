@@ -4,6 +4,7 @@ import {isCalendarDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {InformationFields, informationFields} from './mt940-information';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, institutionBic} from './parse-result';
+import {latin1HeadWithoutBom} from './sniff';
 
 const TAG = /^:(\d{2}[A-Z]?):(.*)$/;
 const BALANCE = /^([CD])(\d{6})([A-Z]{3})(\d{1,15},\d*)$/;
@@ -12,7 +13,6 @@ const BALANCE = /^([CD])(\d{6})([A-Z]{3})(\d{1,15},\d*)$/;
  * code, amount, type and code (some banks put a space before the type, or pad a two-letter code with one), references.
  */
 const ENTRY = /^(\d{6})(\d{4}| {4})?(RC|RD|C|D)([A-Z])?(\d{1,15},\d*) ?([A-Z])([A-Z0-9]{3}|[A-Z0-9]{2} )(.*)$/;
-const SNIFF_BYTES = 4096;
 const SNIFF_LINES = 5;
 const ABN_AMRO_LINE_WIDTH = 65;
 const NO_REFERENCE = 'NONREF';
@@ -33,9 +33,7 @@ const MESSAGE_END = /^-(\}|$)/;
 const CENTRAL_EUROPEAN_COUNTRIES = new Set(['PL', 'CZ', 'SK', 'HU', 'SI', 'HR', 'RO']);
 
 export function looksLikeMt940(bytes: Uint8Array): boolean {
-	const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, SNIFF_BYTES))
-		.toString('latin1')
-		.replace(/^\u00ef\u00bb\u00bf/, '');
+	const head = latin1HeadWithoutBom(bytes);
 	return head
 		.split(/\r?\n/)
 		.filter((line) => line.trim())

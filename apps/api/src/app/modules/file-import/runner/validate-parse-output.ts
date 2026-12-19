@@ -2,7 +2,7 @@ import {normalizeIban} from '@modules/banking/own-transfer/iban';
 
 import {CSV_DELIMITERS, CSV_TEXT_ENCODINGS, CsvLayout, MAX_LAYOUT_COLUMNS, isCsvLayoutId} from '../parsers/csv-layout';
 import {CSV_LAYOUTS, namesNoAccount} from '../parsers/csv-layouts';
-import {ISO_CURRENCY_CODES} from '../parsers/currency-codes';
+import {CURRENCY_CODE, ISO_CURRENCY_CODES} from '../parsers/currency-codes';
 import {MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {
 	INSTITUTION_BIC,
@@ -24,7 +24,6 @@ import {PreviewChildOutput, SampleChildOutput} from './parse-runner.protocol';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const AMOUNT = /^-?\d{1,15}(\.\d{1,8})?$/;
-const CURRENCY = /^[A-Z]{3}$/;
 const TEXT_LIMITS = {
 	bankReference: 255,
 	counterpartyName: 255,
@@ -198,7 +197,7 @@ function validAmount(value: unknown): string {
 
 function validCurrency(value: unknown): string {
 	const currency = asString(value);
-	if (!CURRENCY.test(currency)) throw new ParseRefusal('parse_failed');
+	if (!CURRENCY_CODE.test(currency)) throw new ParseRefusal('parse_failed');
 	return currency;
 }
 
