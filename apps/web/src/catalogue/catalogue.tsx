@@ -32,10 +32,47 @@ import {SectionHeading} from '@/components/core/section-heading';
 import {Total} from '@/components/core/total';
 import {BankDot, NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
+import {SpendingChart} from '@/features/home/components/spending-chart';
+import type {SpendingDay} from '@/features/home/utils/spending-days';
 import {cn} from '@/utils/cn';
 
 import {Interactive} from './interactive';
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+
+const SPENT = [
+  950, 950, 950, 991.2, 1011.2, 1011.2, 1011.2, 1040.1, 1040.1, 1040.1, 1104.1, 1089.1, 1109.09,
+  1109.09,
+];
+
+function chartDays({missing = [] as number[], through = 14, usual = true} = {}): SpendingDay[] {
+  return Array.from({length: 19}, (_, index) => {
+    const day = index + 1;
+    const known = day <= through && !missing.includes(day);
+    const cents = Math.round((SPENT[index] ?? 0) * 100);
+    return {
+      day,
+      date: `2026-10-${String(day).padStart(2, '0')}`,
+      known,
+      through: known ? cents : null,
+      only: known ? cents - Math.round((SPENT[index - 1] ?? 0) * 100) : null,
+      usual: known && usual ? 95000 + day * 1000 : null,
+    };
+  });
+}
+
+function ChartSpecimen({days, at}: {days: SpendingDay[]; at: number}) {
+  return (
+    <SpendingChart
+      days={days}
+      at={at}
+      currency='EUR'
+      label='Spending through day'
+      valueText=''
+      onPick={() => undefined}
+      onOpen={() => undefined}
+    />
+  );
+}
 
 const COLOURS = [
   'ink',
@@ -747,6 +784,22 @@ export function Catalogue() {
         <div data-sample='bones' className='wide:w-1/2'>
           <RowBones count={3} />
         </div>
+      </Chapter>
+
+      <Chapter id='spending-chart' title='Spending chart'>
+        <Specimens>
+          <Specimen state='Against usual, days after the data hatched'>
+            <div data-sample='spending-chart'>
+              <ChartSpecimen days={chartDays()} at={13} />
+            </div>
+          </Specimen>
+          <Specimen state='Missing days, not compared'>
+            <ChartSpecimen days={chartDays({missing: [5, 6], usual: false})} at={4} />
+          </Specimen>
+          <Specimen state='No data yet'>
+            <ChartSpecimen days={chartDays({through: 0, usual: false})} at={18} />
+          </Specimen>
+        </Specimens>
       </Chapter>
 
       <Chapter id='empty' title='Empty and no matches'>

@@ -1,0 +1,110 @@
+import {Link} from '@tanstack/react-router';
+import type {BankConnection} from '@wisp/contracts';
+import {ChevronRight} from 'lucide-react';
+
+import {BankDot} from '@/components/shell/nav-item';
+import {useAccountsBadge} from '@/components/shell/use-nav-badges';
+import {shortDate} from '@/features/accounts/utils/account-freshness';
+import {accountBalance, groupAccounts} from '@/features/accounts/utils/account-groups';
+import {accountName} from '@/features/banking/utils/bank-account-name';
+import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
+import {useBankSync} from '@/hooks/use-current-account';
+
+import {balanceDays} from '../utils/balance-day';
+import {type Failure, LoadFailed} from './load-failed';
+
+type BalanceProps = {
+  connections: BankConnection[] | undefined;
+  failure: Failure | undefined;
+  now: number;
+};
+
+const totalOf = (balance: ReturnType<typeof useBalance>, format: typeof formatMoney) => {
+  if (!balance) return ' ';
+  return balance.total ? format(balance.total.amount, balance.total.currency) : '—';
+};
+
+function useBalance(connections: BankConnection[] | undefined, now: number) {
+  const bankSync = useBankSync();
+  if (!connections) return undefined;
+  const {total, groups} = groupAccounts(connections, now, bankSync);
+  const accounts = groups.flatMap((group) => group.accounts);
+  return {total, accounts, day: balanceDays(connections)?.oldest};
+}
+
+export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>) {
+  const balance = useBalance(connections, now);
+  const badge = useAccountsBadge();
+  const count = balance?.accounts.length ?? 0;
+  const detail = balance && [
+    count === 1 ? '1 account' : `${count} accounts`,
+    balance.day && shortDate(balance.day, now),
+  ];
+  return (
+    <Link
+      to='/accounts'
+      data-testid='balance'
+      className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text'
+    >
+      {badge && <BankDot className='absolute top-1.5 right-0' />}
+      <small className='truncate text-detail text-ink-quiet'>
+        {detail ? detail.filter(Boolean).join(' · ') : ' '}
+      </small>
+      <strong className='truncate text-portfolio text-ink tabular-nums'>
+        {totalOf(balance, formatWholeMoney)}
+        {badge && <span className='sr-only'>, {badge.label}</span>}
+      </strong>
+    </Link>
+  );
+}
+
+export function BalanceColumn({connections, failure, now}: BalanceProps) {
+  const balance = useBalance(connections, now);
+  return (
+    <section aria-label='Total balance' data-testid='balance' className='font-text'>
+      {!balance && failure ? (
+        <LoadFailed title="Couldn't load your balance" failure={failure} />
+      ) : (
+        <BalanceDetail balance={balance} now={now} />
+      )}
+    </section>
+  );
+}
+
+function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; now: number}) {
+  return (
+    <>
+      <Link to='/accounts' className='group hit-area block rounded-focus'>
+        <h2 className='flex min-h-control items-center gap-1 font-text text-context text-ink-soft group-hover:text-action'>
+          Total balance
+          <ChevronRight aria-hidden className='size-4 icon-stroke' />
+        </h2>
+        <p className='font-display text-side-total wrap-anywhere text-ink tabular-nums'>
+          {totalOf(balance, formatMoney)}
+        </p>
+      </Link>
+      {balance?.day && (
+        <p className='mt-1 text-detail text-ink-quiet'>Updated {shortDate(balance.day, now)}</p>
+      )}
+      <ul className='mt-4 border-t border-rule'>
+        {balance?.accounts.map(({account}) => {
+          const money = accountBalance(account);
+          return (
+            <li key={account.id}>
+              <Link
+                to='/accounts'
+                search={{accountId: account.id}}
+                className='flex min-h-row items-center gap-3 border-b border-rule text-control text-ink hover:text-action'
+              >
+                <span className='min-w-0 flex-1 truncate'>{accountName(account)}</span>
+                <span className='tabular-nums'>
+                  {money ? formatMoney(money.amount, money.currency) : '—'}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}

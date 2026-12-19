@@ -231,7 +231,7 @@ test.describe('fully mocked', () => {
     const setup = page.getByRole('region', {name: QUESTION});
     const month = page.getByTestId('spending-figure');
     await expect(setup.getByText('Choose a currency before saving.')).toBeVisible();
-    await expect(homePage.monthBand).toBeHidden();
+    await expect(homePage.spending).toBeHidden();
     await expect(month).toBeHidden();
     await setup.getByRole('button', {name: 'Save'}).click();
     await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
@@ -239,7 +239,7 @@ test.describe('fully mocked', () => {
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
     expect(api.saved).toEqual(['GBP']);
-    await expect(homePage.monthBand).toBeHidden();
+    await expect(homePage.spending).toBeHidden();
     await expect(month).toBeHidden();
 
     currency = 'GBP';
@@ -251,7 +251,7 @@ test.describe('fully mocked', () => {
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Home', exact: true})
       .click();
-    await expect(homePage.paceFigure).toContainText('£');
+    await expect(homePage.spendingFigure).toContainText('£');
   });
 
   test('Home and Insights show no figures before the reporting currency is known', async ({
@@ -274,14 +274,14 @@ test.describe('fully mocked', () => {
       const main = page.getByRole('main');
       await expect.poll(() => asked).toBe(true);
       await page.waitForTimeout(300);
-      await expect(homePage.monthBand).toHaveCount(0);
+      await expect(homePage.spending).toHaveCount(0);
       await expect(main.getByRole('region', {name: 'By category'})).toBeVisible();
       await expect(main).not.toContainText(/[€£]\d/);
     } finally {
       release();
     }
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
-    await expect(homePage.monthBand).toBeHidden();
+    await expect(homePage.spending).toBeHidden();
     await expect(page.getByTestId('spending-figure')).toBeHidden();
   });
 
@@ -297,7 +297,7 @@ test.describe('fully mocked', () => {
       {recalculates: false},
     );
     await page.goto('/');
-    await expect(homePage.paceFigure).toContainText('€');
+    await expect(homePage.spendingFigure).toContainText('€');
 
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -311,7 +311,7 @@ test.describe('fully mocked', () => {
     await setup.getByRole('button', {name: 'Use GBP'}).click();
     await expect.poll(() => api.saved).toEqual(['GBP']);
     try {
-      await expect(homePage.pace).not.toContainText('€');
+      await expect(homePage.spending).not.toContainText('€');
     } finally {
       release();
     }
@@ -383,7 +383,7 @@ test.describe('fully mocked', () => {
       };
     });
     await page.goto('/');
-    await expect(homePage.paceFigure).toContainText('€');
+    await expect(homePage.spendingFigure).toContainText('€');
 
     racing = true;
     const setup = page.getByRole('region', {name: QUESTION});
@@ -392,7 +392,7 @@ test.describe('fully mocked', () => {
     await setup.getByRole('button', {name: 'Use GBP'}).click();
     await expect.poll(() => api.saved).toEqual(['GBP']);
 
-    await expect(homePage.paceFigure).toContainText('£', {timeout: 5_000});
+    await expect(homePage.spendingFigure).toContainText('£', {timeout: 5_000});
   });
 
   test('stops asking once the bank in the other currency is removed', async ({page, baseURL}) => {
@@ -474,7 +474,7 @@ test.describe('fully mocked', () => {
       });
     });
     await page.goto('/');
-    await expect(homePage.paceFigure).toContainText('€');
+    await expect(homePage.spendingFigure).toContainText('€');
 
     api.state = {...api.state, currency: 'USD'};
     currency = 'USD';
@@ -490,13 +490,13 @@ test.describe('fully mocked', () => {
       await expect.poll(() => api.reads).toBeGreaterThan(reads);
       await page.goBack();
 
-      await expect(homePage.monthBand).toBeVisible();
+      await expect(homePage.spending).toBeVisible();
       await page.waitForTimeout(300);
-      expect(await homePage.pace.innerText()).not.toContain('€');
+      expect(await homePage.spending.innerText()).not.toContain('€');
     } finally {
       release();
     }
-    await expect(homePage.paceFigure).toContainText('$');
+    await expect(homePage.spendingFigure).toContainText('$');
 
     await page.route('**/bank-transactions/period-spending?**', (route) =>
       fulfillJson(route, {
@@ -547,7 +547,7 @@ test.describe('fully mocked', () => {
       fulfillJson(route, currency ? homeStandsOut() : {...NO_STANDS_OUT, baseCurrency: null}),
     );
     await page.goto('/');
-    await expect(homePage.paceFigure).toContainText('€');
+    await expect(homePage.spendingFigure).toContainText('€');
     const standsOut = homePage.section('Stands out this month');
     await expect(standsOut).toContainText('Example Furniture');
 
@@ -556,7 +556,7 @@ test.describe('fully mocked', () => {
     await page.clock.runFor(5 * 60_000 + 1_000);
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
-    await expect(homePage.monthBand).toBeHidden();
+    await expect(homePage.spending).toBeHidden();
     await expect(standsOut).toHaveCount(0);
     await expect(homePage.section('Needs you')).toContainText('3 uncategorized');
     await expect(homePage.section('Coming up')).toContainText('Example Mobile');
@@ -719,7 +719,7 @@ test.describe('against the API', () => {
     await page.goto('/');
 
     await expect(page.getByRole('region', {name: QUESTION})).toContainText('EUR and GBP');
-    await expect(homePage.monthBand).toHaveCount(0);
+    await expect(homePage.spending).toHaveCount(0);
     const coming = homePage.section('Coming up');
     await expect(coming.getByRole('listitem').filter({hasText: 'Example Gym'})).toContainText(
       '€12.99',

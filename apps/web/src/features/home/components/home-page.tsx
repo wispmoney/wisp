@@ -1,3 +1,4 @@
+import {getRouteApi} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
@@ -5,7 +6,7 @@ import {DataOnItsWay} from '@/components/shared/data-on-its-way';
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {SectionSkeleton} from '@/components/shared/page-section';
-import {AccountsButton, AddDataButton, ProfileButton} from '@/components/shell/app-nav';
+import {AddDataButton, ProfileButton} from '@/components/shell/app-nav';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {
@@ -16,36 +17,35 @@ import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useNow} from '@/hooks/use-now';
 
 import {useLatestTransactions} from '../api/use-home-reads';
 import {awaitingFirstFetch, isOnFirstFetch, onFirstFetch, withData} from '../utils/first-fetch';
-import {greeting} from '../utils/greeting';
 import {latestRows} from '../utils/section-counts';
+import {BalanceButton} from './balance-summary';
 import {HomeSections} from './home-sections';
-import {ABOVE_PINNED_BAND} from './month-band';
 import {NoDataHome} from './no-data-home';
 
+const route = getRouteApi('/');
+
 export function HomePage() {
-  const name = useCurrentAccount({skipFetch: true}).currentAccount?.name.trim().split(/\s+/)[0];
+  const now = useNow();
+  const {bankConnections} = useGetAllBankConnections();
   return (
     <AppBodyLayout>
-      <PageHeader pinned className={ABOVE_PINNED_BAND}>
-        <h1 className='min-w-0 truncate text-page-title'>
-          {name ? `${greeting(new Date())}, ${name}` : 'Home'}
-        </h1>
+      <h1 className='sr-only'>Home</h1>
+      <PageHeader className='wide:hidden'>
+        <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
         <AddDataButton className='ml-auto' />
-        <AccountsButton className='wide:hidden' />
         <ProfileButton className='wide:hidden' />
       </PageHeader>
-      <div className='flex flex-col gap-8 pt-4'>
-        <HomeBody />
-      </div>
+      <HomeBody />
     </AppBodyLayout>
   );
 }
 
 function HomeBody() {
+  const search = route.useSearch();
   const reporting = useReportingCurrency();
   const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
   const connections = bankConnections?.filter(isConnectedBank);
@@ -57,9 +57,9 @@ function HomeBody() {
     <HomeSections
       connections={connections}
       failure={isError && !connections ? {error, retry: () => refetch()} : undefined}
-      currency={settings?.currency}
       known={known}
       band={band}
+      search={search}
     />
   );
   if (known && settings?.setupRequired && settings.currency === null)

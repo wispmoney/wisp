@@ -58,7 +58,7 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
 }) => {
   const state = await mockDerivedData(page);
   await page.goto('/');
-  await expect(homePage.paceFigure).toHaveText('€1,200');
+  await expect(homePage.spendingFigure).toHaveText('€1,200.00');
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
@@ -68,10 +68,10 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
   await page.clock.runFor(29_000);
   expect(state.reads).toEqual({pace: 1, recurring: 1, review: 1});
   await page.clock.runFor(1_500);
-  await expect(homePage.paceFigure).toHaveText('€1,600');
+  await expect(homePage.spendingFigure).toHaveText('€1,600.00');
   await expect(page.getByRole('link', {name: 'Transactions', exact: true}).first()).toBeVisible();
   await expect.poll(() => state.reads).toEqual({pace: 2, recurring: 2, review: 2});
-  await expect(homePage.balanceFigure).toHaveText('€24,300');
+  await expect(homePage.balance).toContainText('€24,300.00');
 });
 
 test('a month is read once, ahead of being opened, and opens again from cache within 30 seconds', async ({
@@ -140,7 +140,7 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
     return route.fulfill({status: 429, json: {retryAfterSeconds: 60}});
   });
   await page.goto('/');
-  await expect(homePage.monthBand.getByRole('alert')).toContainText(
+  await expect(homePage.spending.getByRole('alert')).toContainText(
     "Couldn't load this month's spendingToo many requests for now. Try again in about 1 minute.",
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
@@ -152,7 +152,7 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
 test('Home does not refresh while the tab is hidden', async ({page, homePage}) => {
   const state = await mockDerivedData(page);
   await page.goto('/');
-  await expect(homePage.paceFigure).toHaveText('€1,200');
+  await expect(homePage.spendingFigure).toHaveText('€1,200.00');
   await expect.poll(() => state.reads).toEqual({pace: 1, recurring: 1, review: 1});
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'hidden'});

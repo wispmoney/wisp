@@ -1,3 +1,4 @@
+import {Link, type LinkComponentProps} from '@tanstack/react-router';
 import {LoaderCircle} from 'lucide-react';
 import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
@@ -28,6 +29,23 @@ const VARIANTS = {
     'underline-offset-3 enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
   ),
 } as const;
+
+const PRESSABLE = 'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke';
+
+export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
+  return (
+    <Link
+      className={cn(
+        'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
+        PRESSABLE,
+        '-mx-3 min-h-link gap-link-gap rounded-focus px-3 text-link text-action',
+        'underline-offset-3 hover:underline [&_svg]:size-4',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 export type ButtonVariant = keyof typeof VARIANTS;
 
@@ -66,7 +84,7 @@ export function Button({
       className={cn(
         'inline-flex cursor-pointer items-center font-text disabled:cursor-default aria-disabled:cursor-default',
         'transition-[background-color,color,scale,opacity,filter] duration-press',
-        'hit-area press [&_svg]:shrink-0 [&_svg]:icon-stroke',
+        PRESSABLE,
         VARIANTS[variant],
         className,
       )}
