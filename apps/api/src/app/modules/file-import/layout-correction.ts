@@ -89,7 +89,6 @@ export function correctLayout(
 		byColumn.set(entry.column, [...(byColumn.get(entry.column) ?? []), entry.field]);
 		byField.set(entry.field, [...(byField.get(entry.field) ?? []), entry]);
 	}
-	// A date column that says a word such as `offen` on rows not booked yet also marks them pending.
 	for (const [column, fields] of byColumn) {
 		const pendingOnDate =
 			fields.length === 2 && fields.includes('pending') && fields.some((field) => DATE_FIELDS.has(field));

@@ -1,4 +1,5 @@
 import {
+	extractCardMerchantName,
 	extractProcessorCollectedBusinessName,
 	extractStructuredCounterpartyName,
 	getBankTransactionDisplayDescription,
@@ -104,6 +105,30 @@ describe('extractStructuredCounterpartyName', () => {
 		['SEPA Overboeking Naam: Example\nShop Omschrijving: Rent', null],
 	])('reads the name field of %s as %s', (description, expected) => {
 		expect(extractStructuredCounterpartyName(description)).toBe(expected);
+	});
+});
+
+describe('extractCardMerchantName', () => {
+	it.each([
+		['BEA, Google Pay BCK*Example Rail 201,PAS123 NR:EX0001, 01.02.26/10:00 EXAMPLETOWN', 'Example Rail 201'],
+		['GEA, Betaalpas Example Bank Atm 12,PAS123 NR:EX0004, 05.01.26/18:00 EXAMPLETOWN', 'Example Bank Atm 12'],
+		['BEA, Example Cafe NR:EX0003', 'Example Cafe'],
+		['BEA, Example Cafe, 04.01.26/12:30 OTHERTOWN', 'Example Cafe'],
+		['Example Cafe,PAS123', null],
+	])('reads the merchant of %s as %s', (description, expected) => {
+		expect(extractCardMerchantName(description)).toBe(expected);
+	});
+
+	it.each([
+		['a long card number', `BEA, Example Cafe,PAS${'0'.repeat(50_000)}\n`],
+		['many terminal numbers', `BEA, Example Cafe${'\tnr:'.repeat(20_000)}\n`],
+	])('reads the merchant of a line with %s in under 250 ms', (_, description) => {
+		const start = performance.now();
+
+		const merchant = extractCardMerchantName(description);
+
+		expect(merchant).toBe('Example Cafe');
+		expect(performance.now() - start).toBeLessThan(250);
 	});
 });
 

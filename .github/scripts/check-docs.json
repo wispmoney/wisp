@@ -115,7 +115,7 @@
     },
     {
       "pattern": "apps/api/docs/file-import-formats.md",
-      "words": 1150
+      "words": 1224
     },
     {
       "pattern": "apps/api/docs/mcp.md",
@@ -139,7 +139,7 @@
     },
     {
       "pattern": "apps/api/docs/reporting-currency.md",
-      "words": 724
+      "words": 742
     },
     {
       "pattern": "apps/api/docs/file-import.md",
@@ -169,7 +169,7 @@
   "defaultBudget": 2500,
   "overrides": {
     "apps/api/docs/banking-invariants.md": {
-      "words": 4149,
+      "words": 4335,
       "reason": "every remaining line is a banking invariant that no test or other doc states"
     }
   },
@@ -257,15 +257,6 @@
         "docs/ci-and-images.md"
       ],
       "reason": "the workflow name, not a path"
-    },
-    {
-      "paths": [
-        "use-x.ts"
-      ],
-      "docs": [
-        "apps/web/AGENTS.md"
-      ],
-      "reason": "an example file name for a naming rule"
     }
   ]
 }

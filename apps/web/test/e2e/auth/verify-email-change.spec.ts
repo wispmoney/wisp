@@ -1,6 +1,5 @@
 import {faker} from '@faker-js/faker';
 
-import {UNVERIFIED_USER_AUTH_FILE, VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {invalidEmailChangeVerifySearchParams} from '../../data/verify-email-change-params.data';
 import {
   createVerifiedAccount,
@@ -17,10 +16,9 @@ const verifyEmailChangeUrl = (params: object) => withSearchParams('/verify-email
 test.describe('Email Change Verification', () => {
   test.describe('Invalid search params', () => {
     test.describe('Authenticated + Verified', () => {
-      test.use({storageState: VERIFIED_USER_AUTH_FILE});
-
       test('should redirect to Account settings with "Invalid or expired verification link" for valid but incorrect params', async ({
         page,
+        freshAccount: _account,
       }) => {
         await page.goto(
           verifyEmailChangeUrl({email: faker.internet.email(), token: faker.string.uuid()}),
@@ -29,12 +27,13 @@ test.describe('Email Change Verification', () => {
         await expect(
           page.getByText('This verification link is invalid or has expired.'),
         ).toBeVisible();
-        await page.waitForURL('/settings/profile');
+        await expect(page).toHaveURL('/settings/profile');
       });
 
       for (const {name, params} of invalidEmailChangeVerifySearchParams) {
         test(`should redirect to Home and show "Invalid verification link" with ${name}`, async ({
           page,
+          freshAccount: _account,
         }) => {
           await page.goto(verifyEmailChangeUrl(params));
           await home(page).arrived();
@@ -44,10 +43,11 @@ test.describe('Email Change Verification', () => {
     });
 
     test.describe('Authenticated + Unverified', () => {
-      test.use({storageState: UNVERIFIED_USER_AUTH_FILE});
-
       for (const {name, params} of invalidEmailChangeVerifySearchParams) {
-        test(`should not navigate away from /verify-email for ${name}`, async ({page}) => {
+        test(`should not navigate away from /verify-email for ${name}`, async ({
+          page,
+          unverifiedAccount: _account,
+        }) => {
           await page.goto(verifyEmailChangeUrl(params));
           await expect(page).toHaveURL(/\/verify-email/);
           await expect(verifyEmailForm(page).heading).toBeVisible();
@@ -61,7 +61,7 @@ test.describe('Email Change Verification', () => {
         await page.goto(verifyEmailChangeUrl(params));
 
         await expect(page.getByText('Log in to finish changing your email.')).toBeVisible();
-        await page.waitForURL((url) => url.pathname === '/login');
+        await expect(page).toHaveURL((url) => url.pathname === '/login');
         const redirect = new URL(page.url()).searchParams.get('redirect');
         expect(redirect).toBe(verifyEmailChangeUrl(params));
       });
@@ -75,7 +75,7 @@ test.describe('Email Change Verification', () => {
         await loginForm(page).password.fill(account.password);
         await loginForm(page).submit.click();
 
-        await page.waitForURL('/');
+        await expect(page).toHaveURL('/');
       });
 
       for (const {name, params} of invalidEmailChangeVerifySearchParams) {

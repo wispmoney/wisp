@@ -1,5 +1,4 @@
 import {accountDeletion, expect, loginForm, sidebar, test} from '../../fixtures';
-import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Delete account', () => {
@@ -25,14 +24,14 @@ test.describe('Account Settings: Delete account', () => {
     });
     await accountDeletion(page).confirm.click();
     await expect(page.getByText('Please enter your password.')).toBeVisible();
-    await expect(overSettings(page)).toBeVisible();
+    await expect(accountDeletion(page).dialog).toBeVisible();
     expect(deleteRequests).toBe(0);
 
     await accountDeletion(page).password.fill('typed-then-cancelled');
     await deleteCancelButton.click();
     await accountDeletion(page).open.click();
     await expect(accountDeletion(page).password).toHaveValue('');
-    await expect(page.getByText('Please enter your password.')).not.toBeVisible();
+    await expect(page.getByText('Please enter your password.')).toBeHidden();
 
     await accountDeletion(page).password.fill('wrong-password');
     await accountDeletion(page).confirm.click();

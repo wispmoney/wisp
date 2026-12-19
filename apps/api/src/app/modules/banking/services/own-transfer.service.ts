@@ -20,16 +20,11 @@ export class OwnTransferService {
 		private readonly categorizationService: CategorizationScheduler,
 	) {}
 
-	/**
-	 * Recomputes the whole history in the same transaction, so both legs of a pair change together. Marking a row
-	 * automatic recognition already counts, or unmarking one it doesn't, keeps no decision, so Wisp's pairing applies.
-	 */
 	async updateOverride(
 		ownerId: Account['id'],
 		transactionId: string,
 		override: OwnTransferOverride | null,
 	): Promise<boolean> {
-		// Before any shared lock, so another owner's row is answered 404 at once.
 		if (!(await findOwnedRow(this.dataSource.manager, ownerId, transactionId))) return false;
 		const requeuedIds = await this.dataSource.transaction(async (manager) => {
 			await lockOwnerCorrections(manager, ownerId);
@@ -49,14 +44,12 @@ export class OwnTransferService {
 			);
 			if (updated.length === 0) return [];
 			const recomputed = await recomputeOwnTransfersAndCategories(manager, ownerId);
-			// Unmarking one leg also changes its counterpart: every row the recompute changed is the owner's edit too.
 			await leaveEditedRowsOutOfUndo(manager, ownerId, [
 				...new Set([transactionId, ...recomputed.result.changedIds]),
 			]);
 			return recomputed.requeuedIds;
 		});
 		if (requeuedIds === null) return false;
-		// Rows that stopped being own transfers go back to the model once the transaction has committed.
 		if (requeuedIds.length === 0) return true;
 		try {
 			await this.categorizationService.enqueueForTransactions(requeuedIds);

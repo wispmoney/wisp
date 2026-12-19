@@ -13,7 +13,7 @@ import {
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, layoutShifts} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const timeZoneList = (page: Page) => page.getByRole('dialog', {name: 'Time zone'});
 
@@ -32,7 +32,6 @@ test.describe('Account Settings: Time zone', () => {
     test.use({timezoneId: 'Europe/Lisbon'});
 
     test("starts in the browser's time zone", async ({page}) => {
-      await EmailUtils.clearEmails();
       await page.goto('/signup');
       const email = await signupForm(page).signUp();
       await expect(page).toHaveURL(/\/verify-email/);
@@ -112,7 +111,7 @@ test.describe('Account Settings: Time zone', () => {
       await profileSettings(page).chooseTimeZone('new york', 'America/New York');
       await expect(list).toBeHidden();
       await expect(profileSettings(page).timeZone).toHaveText('America/New York');
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
       await page.reload();
       await expect(profileSettings(page).timeZone).toHaveText('America/New York');
@@ -167,9 +166,7 @@ test.describe('Account Settings: Time zone', () => {
       } finally {
         release();
       }
-      await expect(page.locator('[data-sonner-toast]')).toHaveText(
-        "Couldn't save your time zone. Try again.",
-      );
+      await expect(toasts(page)).toHaveText("Couldn't save your time zone. Try again.");
       expect(
         await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
       ).toBe(1);
