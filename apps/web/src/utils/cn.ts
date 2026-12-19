@@ -36,6 +36,7 @@ const twMerge = extendTailwindMerge({
           'property-value',
           'target',
         ],
+        ...['context', 'portfolio', 'side-total', 'delta', 'axis', 'tick', 'pin', 'stat'],
       ],
     },
   },

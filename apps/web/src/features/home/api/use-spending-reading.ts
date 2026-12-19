@@ -1,0 +1,52 @@
+import {keepPreviousData, useQuery} from '@tanstack/react-query';
+import type {HomeReadQuery, ReportScopeQuery, ScopedSpendingPace} from '@wisp/contracts';
+
+import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {api} from '@/utils/api';
+
+import {FRESHNESS} from './use-home-reads';
+
+export type HomeScope = {accounts: string[] | undefined; period: string | undefined};
+
+function scopeParams({accounts, period}: HomeScope) {
+  const params = new URLSearchParams({
+    'scope[countThrough]': 'commonCoveredDay' satisfies ReportScopeQuery['countThrough'],
+  });
+  for (const id of accounts ?? []) params.append('scope[bankAccountIds][]', id);
+  if (period) {
+    params.set('scope[interval]', 'month' satisfies ReportScopeQuery['interval']);
+    params.set('scope[period]', period);
+  }
+  return params;
+}
+
+const readPace = (asOf: string, scope: HomeScope) =>
+  api.get<ScopedSpendingPace>(
+    `/bank-transactions/spending-pace?${new URLSearchParams({asOf} satisfies HomeReadQuery)}&${scopeParams(scope)}`,
+  );
+
+const startsAfterCount = (pace: ScopedSpendingPace) =>
+  pace.lastCoveredDay !== null && pace.lastCoveredDay < pace.start;
+
+export function useSpendingReading(asOf: string, {accounts, period}: HomeScope) {
+  const query = useQuery({
+    queryKey: dashboardQueryKeys.homeSpending(asOf, accounts ?? null, period ?? null),
+    queryFn: async () => {
+      const pace = await readPace(asOf, {accounts, period});
+      if (period || !startsAfterCount(pace)) return pace;
+      const counted = await readPace(asOf, {accounts, period: pace.lastCoveredDay!});
+      const {heldBackBy, outOfDate} = pace.scope;
+      return {...counted, scope: {...counted.scope, heldBackBy, outOfDate}};
+    },
+    placeholderData: keepPreviousData,
+    ...FRESHNESS,
+  });
+  return {
+    pace: query.isPlaceholderData ? undefined : query.data,
+    shown: query.data,
+    isError: query.isError,
+    isFetching: query.isFetching,
+    error: query.error,
+    refetch: query.refetch,
+  };
+}

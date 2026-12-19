@@ -31,8 +31,8 @@ const readCache = (page: Page) =>
   );
 
 const offlineStatus = (page: Page) => page.getByRole('status').filter({hasText: /^Offline/});
-const paceFigure = (page: Page) =>
-  page.getByRole('region', {name: 'This month', exact: true}).getByTestId('pace-figure');
+const spendingFigure = (page: Page) =>
+  page.getByRole('region', {name: 'Spending', exact: true}).getByTestId('spending-figure');
 const reviewBadge = (page: Page, count: number) =>
   page.getByRole('link', {name: `Transactions, ${count} uncategorized`}).first();
 const spent = (page: Page) => page.getByTestId('spending-figure');
@@ -135,7 +135,7 @@ test.describe('saved Home', () => {
       page.getByTestId('account-bank-logo').first().locator('img:visible'),
     ).toHaveAttribute('src', LOGO_URL);
     await page.goBack();
-    await expect(paceFigure(page)).toHaveText('€1,200');
+    await expect(spendingFigure(page)).toHaveText('€1,200.00');
     const savedQueries = async () => {
       await page.clock.runFor(1100);
       return (await readCache(page))?.clientState.queries ?? [];
@@ -154,7 +154,7 @@ test.describe('saved Home', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(offlineStatus(page)).toBeVisible();
-    await expect(paceFigure(page)).toHaveText('€1,200');
+    await expect(spendingFigure(page)).toHaveText('€1,200.00');
     await expect(reviewBadge(page, 3)).toBeVisible();
 
     await page.goto('/trends?period=2026-09');
@@ -184,15 +184,15 @@ test.describe('saved Home', () => {
     expect(icon.width).toBeLessThan(20);
     expect(narrow.x + narrow.width).toBeLessThanOrEqual(icon.x);
     await page.goto('/');
-    const greeting = await boxOf(phoneHeader.getByRole('heading', {level: 1}));
+    const balance = await boxOf(phoneHeader.getByTestId('balance'));
     const word = await boxOf(phoneOffline);
     expect(word.width).toBeGreaterThan(40);
     expect(word.width).toBeLessThan(80);
-    expect(greeting.x + greeting.width).toBeLessThanOrEqual(word.x);
+    expect(balance.x + balance.width).toBeLessThanOrEqual(word.x);
     expect(word.x + word.width).toBeLessThanOrEqual(320);
     await page.setViewportSize(viewport);
     await page.goto('/');
-    await expect(paceFigure(page)).toHaveText('€1,200');
+    await expect(spendingFigure(page)).toHaveText('€1,200.00');
 
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -202,7 +202,7 @@ test.describe('saved Home', () => {
       page.getByTestId('account-bank-logo').first().locator('img:visible'),
     ).toHaveAttribute('src', LOGO_URL);
     await page.goBack();
-    await expect(paceFigure(page)).toHaveText('€1,200');
+    await expect(spendingFigure(page)).toHaveText('€1,200.00');
 
     state.refreshed = true;
     await context.setOffline(false);

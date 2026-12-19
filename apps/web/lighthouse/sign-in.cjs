@@ -5,9 +5,10 @@ const SIGNED_OUT_PATHS = new Set(['/login', '/signup']);
 // text show data whatever today's date is.
 const HOME = {email: 'home@test.com', password: 'home-owner'};
 const RECURRING = {email: 'recurring@test.com', password: 'recurring'};
+const HOME_ACCOUNTS = {email: 'home-accounts@test.com', password: 'home-accounts'};
 const SIGNED_IN_PAGES = {
   '/': {account: HOME, text: 'Example Bookshop'},
-  '/transactions': {account: HOME, text: 'Example Bookshop'},
+  '/transactions': {account: HOME_ACCOUNTS, text: 'Example Kiosk'},
   '/trends': {account: HOME, text: 'Housing and utilities'},
   '/upcoming': {account: RECURRING, text: ' ended'},
   '/accounts': {account: HOME, text: 'Example Bank'},
