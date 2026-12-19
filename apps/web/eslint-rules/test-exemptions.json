@@ -20,21 +20,10 @@
     "wisp-playwright/test-id"
   ],
   "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
-  "test/e2e/focus-outlines.spec.ts": ["wisp-playwright/typed-mock"],
   "test/e2e/merchants/merchants.spec.ts": [
     "max-lines",
     "playwright/no-conditional-expect",
     "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/mobile-selection-controls.spec.ts": [
-    "playwright/consistent-spacing-between-blocks",
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id"
-  ],
-  "test/e2e/navigation/app-navigation.spec.ts": [
     "wisp-playwright/test-id",
     "wisp-playwright/typed-mock"
   ],
@@ -55,25 +44,11 @@
     "wisp-playwright/test-id",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/navigation/route-chunk-recovery.spec.ts": [
-    "playwright/expect-expect",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/operator/stats.spec.ts": [
     "playwright/no-conditional-expect",
     "playwright/no-conditional-in-test",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/support/help-and-legal.spec.ts": [
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/support/monitoring.spec.ts": [
-    "playwright/no-networkidle",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/support/unsupported-browser.spec.ts": ["playwright/prefer-to-have-count"],
   "test/utils/api-mocks.ts": ["wisp-playwright/toast-helper"],
   "test/utils/bank-connections.ts": ["wisp-playwright/test-id"],
   "test/utils/bank-picker.ts": ["wisp-playwright/test-id"],

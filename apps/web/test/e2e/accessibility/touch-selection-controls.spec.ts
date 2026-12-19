@@ -1,22 +1,21 @@
 import type {Page} from '@playwright/test';
+import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {createAccount} from '../data/account.data';
-import {mockSyntheticHome} from '../data/home-history.data';
-import {expect, filterPanel, settingsDialog, test} from '../fixtures';
-import {shownPeriod} from '../utils/insights';
+import {cashFlowBankData} from '../../data/home-bank-data.data';
+import {expect, filterPanel, settingsDialog, test, verifyEmailForm} from '../../fixtures';
+import {openInsights, shownPeriod} from '../../utils/insights';
 import {
   animationsSettled,
   boxOf,
   dragFingerDown,
   expectNoHorizontalOverflow,
-} from '../utils/layout';
+} from '../../utils/layout';
 
 test.use({
   viewport: {width: 320, height: 850},
   isMobile: true,
   hasTouch: true,
   timezoneId: 'Europe/Amsterdam',
-  storageState: {cookies: [], origins: []},
 });
 
 test.beforeEach(async ({page}) => {
@@ -32,43 +31,28 @@ test.beforeEach(async ({page}) => {
     });
   });
   await page.clock.setFixedTime(new Date('2026-10-15T12:00:00Z'));
-  await page.route('**/health', (route) => route.fulfill({status: 200, json: {status: 'ok'}}));
-  await page.route('**/accounts/me', (route) =>
-    route.fulfill({
-      json: createAccount({
-        id: '00000000-0000-4000-8000-000000000001',
-        name: 'Example Owner',
-        email: 'owner@example.com',
-      }),
-    }),
-  );
-  await page.route('**/bank-transactions?**', (route) =>
-    route.fulfill({
-      json: {
+});
+
+function addPurchase(bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>) {
+  return bankData({
+    accounts: [
+      {
         transactions: [
           {
-            id: '00000000-0000-4000-8000-000000000010',
-            description: 'Example purchase',
-            bookingDate: '2026-10-05',
             amount: '-10.00',
-            currency: 'EUR',
+            bookingDate: '2026-10-05',
+            description: 'Example purchase',
             category: 'SHOPPING',
             categoryStatus: 'COMPLETED',
             categorySource: 'MANUAL',
-            financialEventType: null,
-            cashFlowTreatment: 'EXPENSE',
-            note: null,
-            tags: [],
           },
         ],
-        total: 1,
       },
-    }),
-  );
-});
+    ],
+  });
+}
 
 async function openExpirationSelect(page: Page) {
-  await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).click();
   const select = settingsDialog(page).root.getByRole('combobox', {name: 'Expiration'});
@@ -83,7 +67,9 @@ const expirationOption = (page: Page, name: string) =>
 
 test('touch date selection offers finger-sized ranges and, under Custom, a full seven-column calendar on a narrow phone', async ({
   page,
+  bankData,
 }) => {
+  await addPurchase(bankData);
   await page.goto('/transactions');
   const drawer = await filterPanel(page).open('Date');
   const ranges = drawer.getByRole('radiogroup', {name: 'Date range'});
@@ -91,7 +77,7 @@ test('touch date selection offers finger-sized ranges and, under Custom, a full 
   for (const range of await ranges.getByRole('radio').all()) {
     expect((await boxOf(range)).height).toBeGreaterThanOrEqual(44);
   }
-  const calendar = drawer.getByTestId('bank-transaction-mobile-calendar');
+  const calendar = drawer.getByRole('grid');
   await expect(calendar).toHaveCount(0);
   await ranges.getByRole('radio', {name: 'Custom', exact: true}).tap();
   await expect(calendar).toBeInViewport();
@@ -100,23 +86,23 @@ test('touch date selection offers finger-sized ranges and, under Custom, a full 
   const sheet = await boxOf(drawer);
   expect(sheet.y).toBeGreaterThanOrEqual(0);
   expect(sheet.y + sheet.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-  const month = calendar.getByRole('combobox', {name: 'Month:'});
+  const month = drawer.getByRole('combobox', {name: 'Month:'});
   await expect(month).toBeVisible();
   expect((await boxOf(month)).height).toBeGreaterThanOrEqual(44);
-  const previous = await boxOf(calendar.getByRole('button', {name: 'Go to previous month'}));
-  const next = await boxOf(calendar.getByRole('button', {name: 'Go to next month'}));
+  const previous = await boxOf(drawer.getByRole('button', {name: 'Go to previous month'}));
+  const next = await boxOf(drawer.getByRole('button', {name: 'Go to next month'}));
   const monthBox = await boxOf(month);
-  const yearBox = await boxOf(calendar.getByRole('combobox', {name: 'Year:'}));
+  const yearBox = await boxOf(drawer.getByRole('combobox', {name: 'Year:'}));
   expect(previous.height).toBeGreaterThanOrEqual(44);
   expect(yearBox.height).toBeGreaterThanOrEqual(44);
   expect(previous.x + previous.width).toBeLessThanOrEqual(monthBox.x);
   expect(yearBox.x + yearBox.width).toBeLessThanOrEqual(next.x);
-  const week = calendar.locator('tbody tr').nth(1);
-  const cells = await week.locator('td').evaluateAll((items) =>
+  const week = calendar.getByRole('row').nth(2);
+  const cells = await week.getByRole('gridcell').evaluateAll((items) =>
     items.map((item) => ({
-      cell: item.getBoundingClientRect().width,
-      hit: item.querySelector('button')!.getBoundingClientRect().width,
-      height: item.querySelector('button')!.getBoundingClientRect().height,
+      cell: item.parentElement!.getBoundingClientRect().width,
+      hit: item.getBoundingClientRect().width,
+      height: item.getBoundingClientRect().height,
     })),
   );
   expect(cells).toHaveLength(7);
@@ -125,8 +111,8 @@ test('touch date selection offers finger-sized ranges and, under Custom, a full 
     expect(cell.height).toBeGreaterThanOrEqual(44);
   }
   await expectNoHorizontalOverflow(page);
-  const bounds = await boxOf(calendar);
-  const lastDay = await boxOf(week.locator('td').last());
+  const bounds = await boxOf(drawer);
+  const lastDay = await boxOf(week.getByRole('gridcell').last());
   expect(lastDay.x + lastDay.width).toBeLessThanOrEqual(bounds.x + bounds.width);
   await calendar.getByRole('gridcell', {name: '5', exact: true}).tap();
   await expect(page).toHaveURL(/[?&]date=/);
@@ -136,13 +122,19 @@ test('touch date selection offers finger-sized ranges and, under Custom, a full 
   await expect(calendar).toHaveCount(0);
 });
 
-for (const width of [320, 820]) {
-  test(`touch selection presents finger-sized options at ${width}px`, async ({page}) => {
+for (const {width, triggerHeight} of [
+  {width: 320, triggerHeight: 44},
+  {width: 820, triggerHeight: 0},
+]) {
+  test(`touch selection presents finger-sized options at ${width}px`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
     await page.setViewportSize({width, height: 850});
     const trigger = await openExpirationSelect(page);
     // Browsers: mid-animation, a dialog's boxes carry rounding from its moving transform.
     await animationsSettled(page.getByRole('dialog'));
-    if (width < 640) expect((await boxOf(trigger)).height).toBeGreaterThanOrEqual(44);
+    expect((await boxOf(trigger)).height).toBeGreaterThanOrEqual(triggerHeight);
     await trigger.tap();
     const option = expirationOption(page, '1 year');
     await expect(option).toBeVisible();
@@ -163,14 +155,10 @@ async function swipeFilterUp(page: Page) {
     page.context().browser()?.browserType().name() !== 'chromium',
     'Touches are sent through Chromium CDP.',
   );
-  const viewport = page
-    .getByTestId('filter-pane-scroll-area')
-    .locator(':scope > [data-radix-scroll-area-viewport]');
+  const viewport = filterPanel(page).root.locator('[data-radix-scroll-area-viewport]').last();
   await expect
     .poll(() =>
-      page
-        .getByTestId('bank-transaction-filters')
-        .evaluate((element) => element.getBoundingClientRect().bottom),
+      filterPanel(page).root.evaluate((element) => element.getBoundingClientRect().bottom),
     )
     .toBeLessThanOrEqual(850);
   const box = await boxOf(viewport);
@@ -192,7 +180,9 @@ async function swipeFilterUp(page: Page) {
 
 test('touch category filtering uses readable search text and finger-sized choices', async ({
   page,
+  bankData,
 }) => {
+  await addPurchase(bankData);
   await page.goto('/transactions');
   const drawer = await filterPanel(page).open('Categories');
   const search = drawer.getByPlaceholder('Search categories…');
@@ -215,12 +205,15 @@ test('touch category filtering uses readable search text and finger-sized choice
 
 test('on a wide touch screen the filter menu opens with its search box unfocused, and a tap focuses it', async ({
   page,
+  bankData,
 }) => {
+  await addPurchase(bankData);
   await page.setViewportSize({width: 1024, height: 850});
   await page.goto('/transactions');
-  await page.getByTestId('bank-transaction-filters-trigger').tap();
-  const search = page.getByTestId('bank-transaction-filters-search');
-  await expect(page.getByTestId('bank-transaction-filters-list')).toBeVisible();
+  const filters = filterPanel(page);
+  await filters.trigger.tap();
+  const search = filters.root.getByRole('searchbox', {name: 'Search filters'});
+  await expect(filters.list).toBeVisible();
   await expect(search).not.toBeFocused();
   await search.tap();
   await expect(search).toBeFocused();
@@ -228,19 +221,11 @@ test('on a wide touch screen the filter menu opens with its search box unfocused
 
 test('touch verification-code entry uses readable digits across the phone field', async ({
   page,
+  unverifiedAccount: _account,
 }) => {
-  await page.route('**/accounts/me', (route) =>
-    route.fulfill({
-      json: createAccount({
-        id: '00000000-0000-4000-8000-000000000001',
-        name: 'Example Owner',
-        email: 'owner@example.com',
-        isEmailVerified: false,
-      }),
-    }),
-  );
   await page.goto('/verify-email');
-  const input = page.getByTestId('input-otp');
+  const form = verifyEmailForm(page);
+  const input = form.code;
   await expect(input).toBeVisible();
   await input.tap();
   await input.fill('123456');
@@ -251,16 +236,16 @@ test('touch verification-code entry uses readable digits across the phone field'
   expect(
     await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
   ).toBeGreaterThanOrEqual(16);
-  await page.locator('#verify-password').fill('example-password');
-  await expect(page.getByTestId('verify-button')).toBeEnabled();
+  await form.password.fill('example-password');
+  await expect(form.verify).toBeEnabled();
   await expectNoHorizontalOverflow(page);
 });
 
 test('Insights period and comparison choices are finger-sized and select quietly', async ({
   page,
+  bankData,
 }) => {
-  await mockSyntheticHome(page);
-  await page.goto('/insights');
+  await openInsights(page, bankData, cashFlowBankData(), '/insights');
   for (const name of ['Previous month', 'Next month']) {
     const step = await boxOf(page.getByRole('button', {name}));
     expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
@@ -301,14 +286,16 @@ test('Insights period and comparison choices are finger-sized and select quietly
   await expectNoHorizontalOverflow(page);
 });
 
-test('on a short phone a swipe scrolls the period choices to the whole year', async ({page}) => {
+test('on a short phone a swipe scrolls the period choices to the whole year', async ({
+  page,
+  bankData,
+}) => {
   test.skip(
     page.context().browser()?.browserType().name() !== 'chromium',
     'Touches are sent through Chromium CDP.',
   );
   await page.setViewportSize({width: 320, height: 400});
-  await mockSyntheticHome(page);
-  await page.goto('/insights');
+  await openInsights(page, bankData, cashFlowBankData(), '/insights');
   await shownPeriod(page, 'Nov 2026').tap();
   const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
   const year = periods.getByRole('radio', {name: 'All of 2026'});
@@ -323,6 +310,7 @@ test('on a short phone a swipe scrolls the period choices to the whole year', as
 
 test('a choice opened upright and dismissed sideways is closed when the phone turns back', async ({
   page,
+  freshAccount: _account,
 }) => {
   await page.setViewportSize({width: 390, height: 844});
   const size = await openExpirationSelect(page);
@@ -337,7 +325,8 @@ test('a choice opened upright and dismissed sideways is closed when the phone tu
   await expect(expirationOption(page, '1 year')).toHaveCount(0);
 });
 
-test('reduced-motion touch selections commit quietly', async ({page}) => {
+test('reduced-motion touch selections commit quietly', async ({page, bankData}) => {
+  await addPurchase(bankData);
   await page.emulateMedia({reducedMotion: 'reduce'});
   const size = await openExpirationSelect(page);
   await size.tap();
@@ -356,7 +345,8 @@ test('reduced-motion touch selections commit quietly', async ({page}) => {
 });
 
 for (const support of ['unavailable', 'restricted']) {
-  test(`touch selections work when haptics are ${support}`, async ({page}) => {
+  test(`touch selections work when haptics are ${support}`, async ({page, bankData}) => {
+    await addPurchase(bankData);
     const size = await openExpirationSelect(page);
     await page.evaluate((mode) => {
       Object.defineProperty(navigator, 'vibrate', {
@@ -386,6 +376,7 @@ for (const support of ['unavailable', 'restricted']) {
 test('cancelled touch selection leaves the value unchanged and keyboard selection stays quiet', async ({
   page,
   browserName,
+  freshAccount: _account,
 }) => {
   test.skip(browserName !== 'chromium', 'Touches are sent through Chromium CDP.');
   const size = await openExpirationSelect(page);
@@ -415,7 +406,9 @@ test('cancelled touch selection leaves the value unchanged and keyboard selectio
 
 test.describe('precise-pointer controls', () => {
   test.use({isMobile: false, hasTouch: false, viewport: {width: 1440, height: 900}});
-  test('mouse and keyboard selections commit without haptics', async ({page}) => {
+
+  test('mouse and keyboard selections commit without haptics', async ({page, bankData}) => {
+    await addPurchase(bankData);
     const size = await openExpirationSelect(page);
     await size.click();
     await page.getByRole('option', {name: '30 days', exact: true}).click();
@@ -442,17 +435,18 @@ test.describe('precise-pointer controls', () => {
   });
 });
 
-test('pending touch token creation keeps its expiration locked and quiet', async ({page}) => {
+test('pending touch token creation keeps its expiration locked and quiet', async ({
+  page,
+  freshAccount: _account,
+}) => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
   await page.route('**/personal-access-tokens', async (route) => {
-    if (route.request().method() === 'POST') {
-      await held;
-      return route.fulfill({status: 500, json: {message: 'Example creation failure'}});
-    }
-    return route.fulfill({json: []});
+    if (route.request().method() !== 'POST') return route.fallback();
+    await held;
+    return route.fulfill({status: 500, json: {message: 'Example creation failure'}});
   });
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).tap();

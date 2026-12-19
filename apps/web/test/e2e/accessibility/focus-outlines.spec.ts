@@ -1,26 +1,22 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator} from '@playwright/test';
 
-import {createAccount} from '../data/account.data';
-import {createBankTransaction} from '../data/bank-transaction.data';
-import {expect, filterPanel, test} from '../fixtures';
-import {mockApi} from '../utils/api-mocks';
-import {expectTheme, storeTheme} from '../utils/layout';
+import {expect, filterPanel, test} from '../../fixtures';
+import {expectTheme, storeTheme} from '../../utils/layout';
 
-test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam'});
 
-async function signInAs(page: Page, isEmailVerified: boolean) {
-  await mockApi(page, '**/health', {status: 'ok'});
-  await mockApi(
-    page,
-    '**/accounts/me',
-    createAccount({
-      id: '00000000-0000-4000-8000-000000000001',
-      name: 'Example Owner',
-      email: 'owner@example.com',
-      isEmailVerified,
-    }),
-  );
-}
+const VIEWPORTS = [
+  {width: 1440, ring: (month: Locator) => month},
+  // react-day-picker: on a phone its native select lies invisible over the box that shows its focus.
+  {
+    width: 390,
+    ring: (month: Locator) =>
+      month
+        .page()
+        .locator('div', {has: month.page().getByRole('combobox', {name: /^Month/})})
+        .last(),
+  },
+];
 
 async function expectFocusOutline(mark: Locator) {
   await expect(mark).toHaveCSS('outline-style', 'solid');
@@ -39,17 +35,24 @@ async function expectFocusOutline(mark: Locator) {
     .toBe(true);
 }
 
-for (const width of [1440, 390]) {
+for (const {width, ring} of VIEWPORTS) {
   for (const theme of ['light', 'dark'] as const) {
     test.describe(`at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 900}});
 
-      test('the focused month select of the date calendar shows an outline', async ({page}) => {
+      test('the focused month select of the date calendar shows an outline', async ({
+        page,
+        bankData,
+      }) => {
         await page.clock.setFixedTime(new Date('2026-10-15T12:00:00Z'));
-        await signInAs(page, true);
-        await mockApi(page, '**/bank-transactions?**', {
-          transactions: [createBankTransaction({bookingDate: '2026-10-05'})],
-          total: 1,
+        await bankData({
+          accounts: [
+            {
+              transactions: [
+                {amount: '-12.50', bookingDate: '2026-10-05', description: 'Example Shop'},
+              ],
+            },
+          ],
         });
         await storeTheme(page, theme);
         await page.goto('/transactions');
@@ -61,11 +64,13 @@ for (const width of [1440, 390]) {
         await page.keyboard.press('Shift+Tab');
         const month = filter.getByRole('combobox', {name: /^Month/});
         await expect(month).toBeFocused();
-        await expectFocusOutline(width < 768 ? month.locator('..') : month);
+        await expectFocusOutline(ring(month));
       });
 
-      test('the active slot of the verification code shows an outline', async ({page}) => {
-        await signInAs(page, false);
+      test('the active slot of the verification code shows an outline', async ({
+        page,
+        unverifiedAccount: _account,
+      }) => {
         await storeTheme(page, theme);
         await page.goto('/verify-email');
         await expectTheme(page, theme);

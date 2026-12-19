@@ -61,6 +61,8 @@ const TEST_ID_REASONS = {
     'bank-wordmark',
     'category-icon',
     'merchant-logo-tile',
+    'wisp-symbol',
+    'wisp-wordmark',
   ],
   'a scroll container a layout check scrolls, which has no role': [
     'category-impact-body',

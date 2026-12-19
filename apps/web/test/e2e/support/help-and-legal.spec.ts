@@ -1,25 +1,28 @@
 import type {Page} from '@playwright/test';
 import type {SupportBanner} from '@wisp/contracts';
 
-import {createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
+import {expect, settingsDialog, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 
-test.use({storageState: {cookies: [], origins: []}});
-
 const BANNER = 'Imports are slow today. Your data is safe, and replies may take an extra day.';
 
-function mockLoggedOut(page: Page) {
-  return mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
+// The support banner is one setting for every account: setting it for real would show it in every other test.
+function mockBanner(page: Page, text: string) {
+  return mockApi<SupportBanner>(page, '**/support-banner', {text});
 }
 
-function mockBanner(page: Page, text: string | null) {
-  return mockApi(page, '**/support-banner', {text} satisfies SupportBanner);
-}
+const VIEWPORTS = [
+  {width: 1280, openContents: async () => {}},
+  {
+    width: 390,
+    openContents: (page: Page) =>
+      page.getByText('On this page', {exact: true}).filter({visible: true}).click(),
+  },
+];
 
-for (const width of [1280, 390]) {
+for (const {width, openContents} of VIEWPORTS) {
   for (const theme of ['light', 'dark'] as const) {
     test.describe(`at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 900}});
@@ -27,7 +30,6 @@ for (const width of [1280, 390]) {
       test('Help, the privacy notice and Terms open logged out, linked to each other, each with its contents', async ({
         page,
       }) => {
-        await mockLoggedOut(page);
         await storeTheme(page, theme);
         await page.goto('/help');
         await expectTheme(page, theme);
@@ -59,7 +61,7 @@ for (const width of [1280, 390]) {
             .getByRole('navigation', {name: 'Wisp pages'})
             .getByRole('link', {name: 'Privacy notice'}),
         ).toHaveAttribute('aria-current', 'page');
-        if (width < 1024) await page.locator('summary', {hasText: 'On this page'}).click();
+        await openContents(page);
         await page
           .getByRole('link', {name: 'How long data stays', exact: true})
           .filter({visible: true})
@@ -83,24 +85,26 @@ for (const width of [1280, 390]) {
   }
 }
 
-test('a support banner the operator set shows on Help and atop the Settings sections', async ({
-  page,
-}) => {
-  await mockLoggedOut(page);
+test('a support banner the operator set shows on Help logged out', async ({page}) => {
   await mockBanner(page, BANNER);
   await page.goto('/help');
   await expect(page.getByRole('main').getByRole('status')).toHaveText(BANNER);
+});
 
-  await page.unroute('**/accounts/me');
-  await mockApi(page, '**/accounts/me', createAccount());
+test('a support banner the operator set shows atop the Settings sections and on Help', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await mockBanner(page, BANNER);
   await page.goto('/settings/profile');
-  await expect(page.getByTestId('support-banner')).toHaveText(BANNER);
+  await expect(settingsDialog(page).root.getByRole('status').filter({hasText: BANNER})).toHaveText(
+    BANNER,
+  );
   await page.goto('/help');
   await expect(page.getByRole('main').getByRole('status')).toHaveText(BANNER);
 });
 
 test('the official-addresses link in every email opens that section of Help', async ({page}) => {
-  await mockLoggedOut(page);
   await page.goto('/help#official-addresses');
   const heading = page.getByRole('heading', {name: 'Is this email or link really from Wisp?'});
   await expect(heading).toBeInViewport();
@@ -121,12 +125,14 @@ test('the official-addresses link in every email opens that section of Help', as
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 900}, hasTouch: true, isMobile: true});
 
-  test('the Settings list shows the banner above its sections', async ({page}) => {
-    await mockApi(page, '**/accounts/me', createAccount());
+  test('the Settings list shows the banner above its sections', async ({
+    page,
+    freshAccount: _account,
+  }) => {
     await mockBanner(page, BANNER);
     await page.goto('/settings');
     const sections = page.getByRole('navigation', {name: 'Settings sections'});
-    const banner = page.getByTestId('support-banner');
+    const banner = page.getByRole('status').filter({hasText: BANNER});
     await expect(banner).toHaveText(BANNER);
     const bannerBox = (await banner.boundingBox())!;
     const firstGroup = (await sections.getByRole('list', {name: 'Account'}).boundingBox())!;
