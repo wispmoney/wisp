@@ -1,82 +1,71 @@
 import type {Page} from '@playwright/test';
 
-import {
-  HOME_REVIEW_COUNTS,
-  USUAL_SPENDING,
-  homeHistory,
-  mockSyntheticHome,
-} from '../../data/home-history.data';
+import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
 import {shownPeriod} from '../../utils/insights';
 import {countAfterToasts} from '../../utils/toasts';
 
-test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam'});
 
-async function mockDerivedData(page: Page) {
-  const state = {enriched: false, reads: {pace: 0, recurring: 0, review: 0}};
-  const before = homeHistory();
-  const after = homeHistory({
-    spending: (month) =>
-      month === '2026-11'
-        ? {HOUSING_AND_UTILITIES: 1600}
-        : {...USUAL_SPENDING, ...(month === '2026-03' ? {TRAVEL: 1500} : {})},
-  });
-  await mockSyntheticHome(page, {history: before, clock: 'installed'});
-  const current = () => (state.enriched ? after : before);
-  await page.route('**/bank-transactions/spending-pace?**', (route) => {
-    state.reads.pace++;
-    return fulfillJson(
-      route,
-      current().paceOf(new URL(route.request().url()).searchParams.get('asOf')!),
-    );
-  });
-  await page.route('**/recurring-series?**', (route) => {
-    state.reads.recurring++;
-    return route.fallback();
-  });
-  await page.route('**/bank-transactions/review-counts', (route) => {
-    state.reads.review++;
-    return fulfillJson(
-      route,
-      state.enriched
-        ? {
-            ...HOME_REVIEW_COUNTS,
-            needsReview: 0,
-            categorizationFailed: 0,
-            uncategorized: 0,
-          }
-        : HOME_REVIEW_COUNTS,
-    );
-  });
-  return state;
+test.beforeEach(async ({bankData}) => {
+  await bankData(homeBankData());
+});
+
+async function countReads(page: Page) {
+  const reads = {pace: 0, recurring: 0, review: 0};
+  for (const [read, url] of [
+    ['pace', '**/bank-transactions/spending-pace?**'],
+    ['recurring', '**/recurring-series?**'],
+    ['review', '**/bank-transactions/review-counts'],
+  ] as const)
+    await page.route(url, (route) => {
+      reads[read]++;
+      return route.fallback();
+    });
+  await page.clock.install({time: HOME_NOW});
+  return reads;
 }
+
+const spent = (page: Page, period: string) =>
+  page.getByRole('region', {name: `Spent in ${period}`});
 
 test('Home refreshes its figures and the review badge every 30 seconds while visible', async ({
   page,
+  bankData,
 }) => {
-  const state = await mockDerivedData(page);
+  const reads = await countReads(page);
   await page.goto('/');
   await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
-  await expect.poll(() => state.reads).toEqual({pace: 1, recurring: 1, review: 1});
+  await expect.poll(() => reads).toEqual({pace: 1, recurring: 1, review: 1});
 
-  state.enriched = true;
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          paid('2026-11-03', '-400.00', 'Example Store', 'SHOPPING'),
+          toCategorize('2026-11-04', '-6.00', 'Example Kiosk'),
+        ],
+      },
+    ],
+  });
   await page.clock.runFor(29_000);
-  expect(state.reads).toEqual({pace: 1, recurring: 1, review: 1});
+  expect(reads).toEqual({pace: 1, recurring: 1, review: 1});
   await page.clock.runFor(1_500);
-  await expect(home(page).pace.getByText('€1,600', {exact: true})).toBeVisible();
-  await expect(page.getByRole('link', {name: 'Transactions', exact: true}).first()).toBeVisible();
-  await expect.poll(() => state.reads).toEqual({pace: 2, recurring: 2, review: 2});
+  await expect(home(page).pace.getByText('€1,606', {exact: true})).toBeVisible();
+  await expect(
+    page.getByRole('link', {name: 'Transactions, 4 uncategorized'}).first(),
+  ).toBeVisible();
+  await expect.poll(() => reads).toEqual({pace: 2, recurring: 2, review: 2});
   await expect(home(page).balance.getByText('€24,300', {exact: true})).toBeVisible();
 });
 
 test('a month is read once, ahead of being opened, and opens again from cache within 30 seconds', async ({
   page,
 }) => {
-  await mockSyntheticHome(page);
+  await page.clock.setFixedTime(HOME_NOW);
   const reads: string[] = [];
   page.on('request', (request) => {
     const {pathname, searchParams} = new URL(request.url());
@@ -85,8 +74,7 @@ test('a month is read once, ahead of being opened, and opens again from cache wi
   });
   const readsOf = (month: string) => reads.filter((read) => read === month).length;
   await page.goto('/insights?period=2026-09');
-  const figure = page.getByTestId('spending-figure');
-  await expect(figure).toContainText('€2,000');
+  await expect(spent(page, 'September 2026')).toContainText('€2,005');
   await expect.poll(() => reads).toEqual(['2026-09', '2026-09', '2026-09']);
 
   const previous = page.getByRole('button', {name: 'Previous month'});
@@ -94,19 +82,19 @@ test('a month is read once, ahead of being opened, and opens again from cache wi
   await expect.poll(() => readsOf('2026-08')).toBe(3);
   await previous.click();
   await expect(shownPeriod(page, 'August 2026')).toBeVisible();
-  await expect(figure).toContainText('€2,000');
+  await expect(spent(page, 'August 2026')).toContainText('€1,965');
   await expect.poll(() => readsOf('2026-07')).toBe(3);
 
   await page.getByRole('button', {name: 'Next month'}).click();
   await expect(shownPeriod(page, 'September 2026')).toBeVisible();
-  await expect(figure).toContainText('€2,000');
+  await expect(spent(page, 'September 2026')).toContainText('€2,005');
   expect([readsOf('2026-08'), readsOf('2026-09')]).toEqual([3, 3]);
 });
 
 test('a month that can’t be read ahead says nothing and loads once it is opened', async ({
   page,
 }) => {
-  await mockSyntheticHome(page);
+  await page.clock.setFixedTime(HOME_NOW);
   let refused = 0;
   let limited = true;
   await page.route('**/bank-transactions/period-spending?**', (route) => {
@@ -116,7 +104,7 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
     return route.fulfill({status: 429, json: {retryAfterSeconds: 60}});
   });
   await page.goto('/insights?period=2026-09');
-  await expect(page.getByTestId('spending-figure')).toContainText('€2,000');
+  await expect(spent(page, 'September 2026')).toContainText('€2,005');
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.hover();
   await expect.poll(() => refused).toBe(1);
@@ -125,13 +113,13 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
   limited = false;
   await previous.click();
   await expect(shownPeriod(page, 'August 2026')).toBeVisible();
-  await expect(page.getByTestId('spending-figure')).toContainText('€2,000');
+  await expect(spent(page, 'August 2026')).toContainText('€1,965');
 });
 
 test('a rate-limited read is reported once, in its place, with the wait, and not retried before the next refresh', async ({
   page,
 }) => {
-  await mockSyntheticHome(page, {clock: 'installed'});
+  await page.clock.install({time: HOME_NOW});
   let reads = 0;
   await page.route('**/bank-transactions/spending-pace?**', (route) => {
     reads++;
@@ -148,14 +136,14 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
 });
 
 test('Home does not refresh while the tab is hidden', async ({page}) => {
-  const state = await mockDerivedData(page);
+  const reads = await countReads(page);
   await page.goto('/');
   await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
-  await expect.poll(() => state.reads).toEqual({pace: 1, recurring: 1, review: 1});
+  await expect.poll(() => reads).toEqual({pace: 1, recurring: 1, review: 1});
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'hidden'});
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await page.clock.runFor(95_000);
-  expect(state.reads).toEqual({pace: 1, recurring: 1, review: 1});
+  expect(reads).toEqual({pace: 1, recurring: 1, review: 1});
 });
