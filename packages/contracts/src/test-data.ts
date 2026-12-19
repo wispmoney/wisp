@@ -109,8 +109,8 @@ export type TestBankDataRequest = {
 	bankCountry?: string;
 	/** The caller's statement-file accounts instead of a bank connection: never synced, nothing for bank settings to override. */
 	statementFiles?: boolean;
-	/** ISO date-time of the connection's last successful sync. */
-	syncedAt?: string;
+	/** ISO date-time of the connection's last successful sync; null for a connection that has never synced. */
+	syncedAt?: string | null;
 	status?: BankConnectionStatus;
 	/** The outcome of the connection's latest sync, such as `RATE_LIMITED`. */
 	syncStatus?: BankSyncStatus;

@@ -282,7 +282,7 @@ export class TestBankDataDto implements TestBankDataRequest {
 
 	@IsOptional()
 	@IsDateString({strict: true})
-	syncedAt?: string;
+	syncedAt?: string | null;
 
 	@IsOptional()
 	@IsIn(BANK_CONNECTION_STATUSES)

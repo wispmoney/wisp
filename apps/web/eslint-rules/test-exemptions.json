@@ -1,12 +1,5 @@
 {
   "test/auth.setup.ts": ["playwright/expect-expect", "playwright/no-conditional-in-test"],
-  "test/e2e/accounts/accounts.spec.ts": [
-    "max-lines",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/accounts/layout.spec.ts": [
     "playwright/no-conditional-expect",
     "playwright/no-conditional-in-test",

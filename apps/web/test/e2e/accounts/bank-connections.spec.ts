@@ -1,0 +1,531 @@
+import type {Page} from '@playwright/test';
+import type {
+  Account,
+  BankConnection,
+  BankConnectionAspsp,
+  BankConnectionAuthorizationResponse,
+  BankLogo,
+  BankSyncRun,
+  TestBankAccountInput,
+  TestBankDataRequest,
+} from '@wisp/contracts';
+
+import {REFRESH_RESULT} from '../../data/bank-connection.data';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  addDataSheet,
+  expect,
+  test,
+} from '../../fixtures';
+import {fulfillJson, fulfillRedirect, mockApi, mockBankRefresh} from '../../utils/api-mocks';
+import {connectThroughPicker} from '../../utils/bank-picker';
+import {watchConnections} from '../../utils/bank-refresh';
+import {boxOf, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
+
+const BANK = 'Example Bank';
+const PROVIDER = 'https://enablebanking.test';
+const SYNC_IN_PROGRESS_REMOVAL =
+  'Bank sync is in progress. Wait for it to finish before removing this connection.';
+const HOUR = 60 * 60_000;
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+const checking: TestBankAccountInput = {
+  name: 'Example Checking',
+  cashAccountType: 'CACC',
+  maskedIdentifier: 'NL** **** **** 1234',
+  balance: '1234.56',
+};
+const savings: TestBankAccountInput = {
+  name: 'Example Savings',
+  cashAccountType: 'SVGS',
+  maskedIdentifier: 'NL** **** **** 5678',
+  balance: '100.44',
+};
+const bank = (request: Partial<TestBankDataRequest> = {}): TestBankDataRequest => ({
+  bankName: BANK,
+  accounts: [checking, savings],
+  ...request,
+});
+
+async function removeConnection(page: Page, connectionId: string) {
+  const removed = await page.request.delete(`${API_URL}/bank-connections/${connectionId}`, {
+    data: {confirmation: 'DELETE'},
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(removed.ok()).toBe(true);
+}
+
+function countConnectionReads(page: Page) {
+  const reads = {count: 0};
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.origin === API_URL && url.pathname === '/bank-connections') reads.count++;
+  });
+  return reads;
+}
+
+async function withoutBankSync(page: Page) {
+  await page.route(`${API_URL}/accounts/me`, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const account = (await response.json()) as Account;
+    await route.fulfill({response, json: {...account, bankSyncEnabled: false} satisfies Account});
+  });
+}
+
+function trackBankRequests(page: Page) {
+  const paths: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.origin !== API_URL) return;
+    if (/^\/bank-connections\/(aspsps|authorize|[^/]+\/refresh)$/.test(url.pathname))
+      paths.push(url.pathname);
+  });
+  return paths;
+}
+
+// Playwright: page.route misses requests a service worker answers.
+test.use({serviceWorkers: 'block'});
+
+test.describe('a bank that needs attention', () => {
+  test.beforeEach(async ({page}) => {
+    await mockBankRefresh(page);
+  });
+
+  for (const {syncStatus, label, detail, reconnect} of [
+    {
+      syncStatus: 'FAILED',
+      label: 'Sync failed',
+      detail: 'no updates since 1 Jan 2020 · retries on its own',
+      reconnect: false,
+    },
+    {
+      syncStatus: 'PARTIAL',
+      label: 'Automatic sync is partial',
+      detail: 'no updates since 1 Jan 2020 · retries on its own',
+      reconnect: false,
+    },
+    {
+      syncStatus: 'RATE_LIMITED',
+      label: 'Automatic sync is rate-limited',
+      detail: 'no updates since 1 Jan 2020 · retries on its own',
+      reconnect: false,
+    },
+    {
+      syncStatus: 'EXPIRED',
+      label: 'Access expired',
+      detail: 'no updates since 1 Jan 2020',
+      reconnect: true,
+    },
+  ] as const) {
+    test(`shows the ${syncStatus} sync problem with the bank's last successful sync`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData(bank({syncStatus, syncedAt: '2020-01-01T12:00:00.000Z'}));
+      await page.goto('/accounts');
+      const accounts = accountsPage(page);
+      const region = accounts.bank(BANK);
+      await expect(region.getByText(`${label} · ${detail}`)).toBeVisible();
+      await expect(accounts.main.getByText(label, {exact: true})).toHaveCount(1);
+      await expect(region.getByRole('button', {name: 'Reconnect'})).toHaveCount(reconnect ? 1 : 0);
+      await expect(accounts.attention).toHaveText('1 bank needs attention');
+
+      await accounts.account('Example Checking').click();
+      await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(
+        reconnect ? 1 : 0,
+      );
+    });
+  }
+
+  test('asks to reconnect once the bank’s consent has ended', async ({page, bankData}) => {
+    await bankData(bank({consentValidUntil: '2020-01-01T00:00:00.000Z'}));
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    await expect(accounts.bank(BANK).getByText('Access expired', {exact: true})).toBeVisible();
+    await accounts.account('Example Checking').click();
+    await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toBeVisible();
+  });
+
+  test('asks to reconnect every bank when all their access has ended, even one, and counts and shows each bank that needs attention', async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await bankData(bank({status: 'EXPIRED'}));
+    const second = await bankData(bank({bankName: 'Example Second Bank', status: 'EXPIRED'}));
+    const allHidden = await bankData(
+      bank({
+        bankName: 'Example Savings Bank',
+        status: 'EXPIRED',
+        accounts: [{...savings, hidden: true}],
+      }),
+    );
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    await expect(page.getByText('Reconnect your banks to sync them again.')).toBeVisible();
+    await expect(accounts.attention).toHaveAccessibleName('3 banks need attention');
+    await expect(accounts.attention).toHaveText('3 banks need attention');
+    expect((await boxOf(accounts.attention)).width).toBeLessThan(80);
+    await expect(accounts.main.getByText('Access expired', {exact: true})).toHaveCount(3);
+    for (const name of [BANK, 'Example Second Bank', 'Example Savings Bank'])
+      await expect(accounts.bank(name).getByRole('button', {name: 'Reconnect'})).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    await removeConnection(page, second.connectionId);
+    await removeConnection(page, allHidden.connectionId);
+    await page.reload();
+    await expect(accounts.attention).toHaveText('1 bank needs attention');
+    await expect(page.getByText('Reconnect your bank to sync it again.')).toBeVisible();
+  });
+});
+
+test.describe('a bank sync that is fine for now', () => {
+  test.beforeEach(async ({page}) => {
+    await mockBankRefresh(page);
+  });
+
+  for (const syncStatus of ['FAILED', 'PARTIAL', 'RATE_LIMITED'] as const) {
+    for (const {since, syncedAt} of [
+      {since: 'the last successful sync', syncedAt: ago(23 * HOUR)},
+      {since: 'connecting a bank that never fully synced', syncedAt: null},
+    ]) {
+      test(`keeps a ${syncStatus} sync quiet within a day of ${since}`, async ({
+        page,
+        bankData,
+      }) => {
+        await bankData(bank({syncStatus, syncedAt}));
+        await page.goto('/accounts');
+        const accounts = accountsPage(page);
+        await expect(accounts.totalFigure).toHaveText('€1,335.00');
+        await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
+        await expect(accounts.attention).toHaveCount(0);
+        await expect(
+          page
+            .getByRole('navigation', {name: 'Primary'})
+            .getByRole('link', {name: 'Accounts', exact: true}),
+        ).toBeVisible();
+      });
+    }
+  }
+
+  for (const syncStatus of ['QUEUED', 'RUNNING'] as const) {
+    test(`keeps ${syncStatus} automatic sync silent while polling`, async ({page, bankData}) => {
+      await bankData(bank({syncStatus, syncedAt: ago(HOUR)}));
+      const reads = countConnectionReads(page);
+      await page.goto('/accounts');
+      const accounts = accountsPage(page);
+      await expect(accounts.totalFigure).toHaveText('€1,335.00');
+      await expect(accounts.bank(BANK).getByText('Synced 1h ago')).toBeVisible();
+      await expect.poll(() => reads.count, {timeout: 12_000}).toBeGreaterThan(1);
+      await expect(accounts.attention).toHaveCount(0);
+      await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
+    });
+  }
+});
+
+test('reconnects an expired bank from its problem line after a failed start, and from its panel', async ({
+  page,
+  bankData,
+}) => {
+  await mockBankRefresh(page);
+  const expired = await bankData(bank({status: 'EXPIRED'}));
+  let startFails = true;
+  const authorizations: unknown[] = [];
+  await page.route(`${API_URL}/bank-connections/authorize`, async (route) => {
+    if (startFails) {
+      startFails = false;
+      return fulfillJson(route, {message: 'Internal server error'}, 500);
+    }
+    authorizations.push(route.request().postDataJSON());
+    await fulfillJson(route, {authorizationUrl: `${PROVIDER}/consent`}, 201);
+  });
+  // Enable Banking: its callback sends the owner straight back once it has the consent.
+  await page.route(`${PROVIDER}/consent`, async (route) => {
+    await removeConnection(page, expired.connectionId);
+    await bankData(bank());
+    await fulfillRedirect(route, new URL('/accounts?result=connected', page.url()).toString());
+  });
+  await page.goto('/accounts');
+
+  const accounts = accountsPage(page);
+  const region = accounts.bank(BANK);
+  await expect(region.getByText('Access expired', {exact: true})).toBeVisible();
+  await region.getByRole('button', {name: 'Reconnect'}).click();
+  const startFailed = toasts(page).filter({hasText: "Couldn't add the bank connection"});
+  await expect(startFailed).toHaveText("Couldn't add the bank connectionTry again in a moment.");
+  expect(await countAfterToasts(page, startFailed)).toBe(1);
+
+  await accounts.account('Example Checking').click();
+  await accounts.panel.getByRole('button', {name: 'Reconnect'}).click();
+  await expect(page.getByText('Bank connection added')).toBeVisible();
+  await expect(page).toHaveURL(/\/accounts$/);
+  expect(authorizations).toEqual([{aspspName: BANK, aspspCountry: 'NL'}]);
+  await expect(accounts.account('Example Checking')).toBeVisible();
+  await expect(accounts.attention).toHaveCount(0);
+  await expect(accounts.main.getByText('Access expired', {exact: true})).toHaveCount(0);
+});
+
+test('returns to the installed app after bank authorization', async ({
+  page,
+  context,
+  freshAccount: _account,
+}) => {
+  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
+    {name: BANK, country: 'NL', logoUrl: 'https://enablebanking.com/brands/NL/Example-Bank/'},
+  ]);
+  await page.goto('/accounts');
+  const authorizationUrl = 'https://bank.example.test/mock-bank-authorization';
+  const callbackUrl = new URL('./accounts?result=connected', page.url()).toString();
+  await mockApi<BankConnectionAuthorizationResponse>(
+    page,
+    '**/bank-connections/authorize',
+    {authorizationUrl},
+    201,
+  );
+  await context.route('**/mock-bank-authorization', (route) => fulfillRedirect(route, callbackUrl));
+  let popupOpened = false;
+  page.on('popup', () => {
+    popupOpened = true;
+  });
+
+  await connectThroughPicker(page, {name: BANK, countryLabel: 'Netherlands'});
+
+  await expect(page.getByText('Bank connection added')).toBeVisible();
+  await expect(page).toHaveURL(/\/accounts$/);
+  expect(popupOpened).toBe(false);
+});
+
+for (const {width, theme} of [
+  {width: 1440, theme: 'light'},
+  {width: 390, theme: 'dark'},
+  {width: 320, theme: 'light'},
+] as const) {
+  test(`connects, refreshes on opening, and removes a bank at ${width}px in ${theme}`, async ({
+    page,
+    baseURL,
+    bankData,
+  }) => {
+    test.setTimeout(20_000);
+    await page.setViewportSize({width, height: 900});
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await storeTheme(page, theme);
+    const metadataUrl = '/bank-connections/aspsps/logos/NL/example';
+    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
+      {name: BANK, country: 'NL', logo: {metadataUrl}},
+    ]);
+    await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {
+      url: '/example-neutral.svg',
+    });
+    await page.route('**/example-neutral.svg', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40"><rect width="160" height="40" fill="#000000"/></svg>',
+      }),
+    );
+    let connectionId = '';
+    let authorizationRequest: unknown;
+    let callbackRequest: URL | undefined;
+    let refreshRequests = 0;
+    let releaseRefresh!: () => void;
+    const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
+    const connections = await watchConnections(page);
+    await page.route('**/bank-connections/*/refresh', async (route) => {
+      refreshRequests++;
+      await refreshHeld;
+      connections.change = (connection: BankConnection) => ({
+        bankAccounts: connection.bankAccounts.map((account) => ({
+          ...account,
+          currentBalanceAmount: '1000.00',
+        })),
+      });
+      await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
+    });
+    await page.route(`${API_URL}/bank-connections/authorize`, async (route) => {
+      authorizationRequest = route.request().postDataJSON();
+      await fulfillJson(route, {authorizationUrl: `${PROVIDER}/consent`}, 201);
+    });
+    await page.route(`${PROVIDER}/consent`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: `<!doctype html><html><body><h1>Enable Banking</h1>
+<a href="${PROVIDER}/accounts">Continue with authentication</a></body></html>`,
+      }),
+    );
+    await page.route(`${PROVIDER}/accounts`, (route) => {
+      const callback = new URL('/bank-connections/callback', baseURL);
+      callback.searchParams.set('state', 'example-authorization-state');
+      callback.searchParams.set('code', 'example-provider-code');
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: `<!doctype html><html><body><h1>Please select the account</h1>
+<label><input type="checkbox" name="account" /> Example Checking</label>
+<a href="${callback}">Authorize</a></body></html>`,
+      });
+    });
+    // Enable Banking: the callback exchanges the code for the consent the bank gave.
+    await page.route('**/bank-connections/callback**', async (route) => {
+      callbackRequest = new URL(route.request().url());
+      connectionId = (await bankData(bank({syncedAt: null}))).connectionId;
+      await fulfillRedirect(route, new URL('/accounts?result=connected', baseURL).toString());
+    });
+
+    await page.goto('/accounts');
+    await expectTheme(page, theme);
+    await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
+    await connectThroughPicker(page, {name: BANK, countryLabel: 'Netherlands'});
+    await expect.poll(() => authorizationRequest).toEqual({aspspName: BANK, aspspCountry: 'NL'});
+    await expect(page).toHaveURL(`${PROVIDER}/consent`);
+    await page.getByRole('link', {name: 'Continue with authentication'}).click();
+    await expect(page.getByRole('heading', {name: 'Please select the account'})).toBeVisible();
+    await page.getByRole('checkbox', {name: 'Example Checking'}).check();
+    await page.getByRole('link', {name: 'Authorize', exact: true}).click();
+
+    await expect(page.getByText('Bank connection added', {exact: true})).toBeVisible();
+    await expect(page).toHaveURL(/\/accounts$/);
+    expect(callbackRequest?.searchParams.get('code')).toBe('example-provider-code');
+    expect(callbackRequest?.searchParams.get('state')).toBe('example-authorization-state');
+
+    const accounts = accountsPage(page);
+    const row = accounts.account('Example Checking');
+    await expect(row).toContainText('Current account · ••1234');
+    const plate = accounts.bank(BANK).getByTestId('account-bank-logo');
+    await expect(plate).toHaveCSS(
+      'background-color',
+      theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
+    );
+    await expect(plate).toHaveCSS('border-top-width', '1px');
+    await expect(plate).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
+    const image = plate.locator('img:visible');
+    await expect(image).toHaveAttribute('src', /example-neutral\.svg$/);
+    await expect(image).toHaveJSProperty('naturalWidth', 160);
+    await expect(accounts.accounts).toHaveCount(2);
+    await expectNoHorizontalOverflow(page);
+
+    await row.click();
+    await expect(accounts.property('Access until')).toContainText('1 Jan 2030');
+    await accounts.removeBank(BANK).click();
+    await accounts.removal.getByText('Delete everything', {exact: true}).click();
+    await expect(accounts.removalChoice('Delete everything')).toBeChecked();
+    try {
+      await expect.poll(() => refreshRequests).toBe(1);
+      await expect(accounts.removal.getByRole('status')).toHaveText(SYNC_IN_PROGRESS_REMOVAL);
+      await expect(accounts.confirmRemoval).toBeDisabled();
+    } finally {
+      releaseRefresh();
+    }
+    await expect(accounts.confirmRemoval).toBeEnabled();
+    await expectNoHorizontalOverflow(page);
+    await page.keyboard.press('Escape');
+    await expect(accounts.removal).toBeHidden();
+    await expect(accounts.panelBalance).toHaveText('€1,000.00');
+    await expect(
+      accounts.panel.locator('header').getByText('Account', {exact: true}),
+    ).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    expect(refreshRequests).toBe(1);
+    await accounts.removeBank(BANK).click();
+    await accounts.removal.getByText('Delete everything', {exact: true}).click();
+    await accounts.confirmRemoval.click();
+
+    await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
+    const left = (await (
+      await page.request.get(`${API_URL}/bank-connections`)
+    ).json()) as BankConnection[];
+    expect(left.map(({id}) => id)).not.toContain(connectionId);
+  });
+}
+
+test.describe('an account without bank sync', () => {
+  test.beforeEach(async ({page}) => {
+    await withoutBankSync(page);
+  });
+
+  test('offers only file import on Accounts and in Add data at 320px, and asks nothing of banks', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const bankRequests = trackBankRequests(page);
+    await page.setViewportSize({width: 320, height: 700});
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`${API_URL}/bank-imports`, async (route) => {
+      await held;
+      await route.fallback();
+    });
+
+    const sheet = addDataSheet(page).root;
+    const whichBank = sheet.getByRole('heading', {name: 'Which bank is the file from?'});
+    try {
+      await page.goto('/accounts');
+      await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
+      await expect(
+        page.getByText('Import a statement file from your bank to see its accounts here.'),
+      ).toBeVisible();
+      await expect(page.getByRole('button', {name: 'Import a file'})).toHaveCount(1);
+      await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
+      await expectNoHorizontalOverflow(page);
+      await page.getByRole('button', {name: 'Add data'}).first().click();
+      await expect(whichBank).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(whichBank).toBeVisible();
+    await expect(sheet.getByText(/Connect/)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+
+    await page.goto('/accounts?result=error');
+    await expect(page).toHaveURL(/\/accounts$/);
+    await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
+    await expect(sheet).toBeHidden();
+    expect(bankRequests).toEqual([]);
+  });
+
+  test('shows a bank left from before as plain accounts, with no access, sync or reconnect state, at 320px', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(
+      bank({
+        status: 'EXPIRED',
+        syncStatus: 'EXPIRED',
+        syncedAt: '2025-05-01T10:00:00.000Z',
+        accounts: [checking],
+      }),
+    );
+    const bankRequests = trackBankRequests(page);
+    await page.setViewportSize({width: 320, height: 700});
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    const row = accounts.account('Example Checking');
+    await expect(row).toContainText('Current account · ••1234');
+    await expect(row).toContainText('€1,234.56');
+    const freshness = accounts.bank(BANK).getByText('Up to 1 May 2025');
+    await expect(freshness).toBeVisible();
+    await expect(freshness).toHaveAttribute('data-tone', 'quiet');
+    await expect(accounts.attention).toHaveCount(0);
+    await expect(page.getByRole('button', {name: /Reconnect/})).toHaveCount(0);
+    await expect(page.getByText(/sync|Access/i)).toHaveCount(0);
+    await expect(page.getByRole('link', {name: /attention|reconnecting/})).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+
+    await row.click();
+    await expect(accounts.property('Bank')).toContainText(BANK);
+    await expect(accounts.property('Status')).toContainText('Up to 1 May 2025');
+    await expect(accounts.panel).not.toContainText(/sync|Access|Updated/i);
+    await expect(accounts.removeBank(BANK)).toBeVisible();
+    await expect(page.getByRole('button', {name: /Reconnect/})).toHaveCount(0);
+    await expect(page.getByText(/sync/i)).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    expect(bankRequests).toEqual([]);
+  });
+});

@@ -74,6 +74,7 @@ const TEST_ID_REASONS = {
   'a scroll container a layout check scrolls, which has no role': [
     'category-impact-body',
     'category-impact-step',
+    'join-pairs-scroll',
   ],
 };
 const EXEMPTIONS = Object.entries(exemptions).map(([file, rules]) => ({

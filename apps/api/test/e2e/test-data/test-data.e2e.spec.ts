@@ -320,7 +320,7 @@ describe('Test-mode bank data', () => {
 			expect.objectContaining({source: 'sync', ranges: [{from: '2026-10-20', to: '2026-10-31'}]}),
 		]);
 	});
-	it("sets when the bank last synced, the connection's state and consent, and the balance and visibility of an account", async () => {
+	it("sets when the bank last synced, the connection's state and consent, and the balance and visibility of an account, or that it never synced", async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const data = (
 			await caller.agent
@@ -353,6 +353,18 @@ describe('Test-mode bank data', () => {
 			}),
 			expect.objectContaining({currentBalanceAmount: '-15.00000000', isHidden: true}),
 		]);
+
+		const neverSynced = (
+			await caller.agent
+				.post('/test-data/bank-connections')
+				.send({syncedAt: null, accounts: [{}]} satisfies TestBankDataRequest)
+				.expect(201)
+		).body as TestBankDataResponse;
+		const connections = (await caller.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		expect(connections.find(({id}) => id === neverSynced.connectionId)).toMatchObject({
+			lastSyncedAt: null,
+			lastSuccessfulSyncAt: null,
+		});
 	});
 
 	it('holds accounts from statement files, each last imported when the test says', async () => {

@@ -43,7 +43,7 @@ export class TestDataService {
 
 	async createBankData(ownerId: Account['id'], request: TestBankDataRequest): Promise<TestBankDataResponse> {
 		const fixtures = new BankingFixtures({get: (token) => this.moduleRef.get(token, {strict: false})});
-		const syncedAt = request.syncedAt === undefined ? new Date() : new Date(request.syncedAt);
+		const syncedAt = request.syncedAt === null ? null : new Date(request.syncedAt ?? Date.now());
 		const connection = await fixtures.createConnection(
 			{id: ownerId},
 			request.statementFiles
@@ -65,7 +65,7 @@ export class TestDataService {
 							: {consentValidUntil: new Date(request.consentValidUntil)}),
 					},
 		);
-		if (!request.statementFiles)
+		if (!request.statementFiles && syncedAt)
 			await fixtures.createSyncRun(connection, {startedAt: syncedAt, finishedAt: syncedAt});
 		const bankAccounts = [];
 		for (const input of request.accounts) {
@@ -228,7 +228,7 @@ export class TestDataService {
 
 function accountValues(
 	{transactions: _transactions, balance, hidden, ...values}: TestBankAccountInput,
-	syncedAt: Date,
+	syncedAt: Date | null,
 ) {
 	return {
 		...Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)),
