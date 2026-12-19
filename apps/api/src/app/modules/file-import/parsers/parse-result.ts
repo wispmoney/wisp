@@ -64,33 +64,24 @@ export function institutionBic(bic: string | null): string | null {
 	return bic && BIC.test(bic) ? bic.slice(0, 8) : null;
 }
 
-/** CAMT's other id has at most 34 characters; OFX's bank, branch and account ids together at most 55. */
+/** CAMT.053: the other id has at most 34 characters; OFX's bank, branch and account ids together at most 55. */
 export const MAX_ACCOUNT_OTHER_ID_LENGTH = 55;
 
 export type NormalizedStatement = {
 	format: StatementFormat;
 	layout: string | null;
 	accountIban: string | null;
-	/** The account's other id (CAMT `Acct/Id/Othr/Id`, MT940 `:25:`) when it has no IBAN. */
+	/** CAMT.053: `Acct/Id/Othr/Id`; MT940: `:25:` without an IBAN. */
 	accountOtherId: string | null;
 	bank: string | null;
-	/**
-	 * The institution BIC of the bank holding the account (`institutionBic` of CAMT `Acct/Svcr/FinInstnId/BIC` or
-	 * `BICFI`, or of the MT940 header); null when the file states none.
-	 */
+	/** CAMT.053: `Acct/Svcr/FinInstnId/BIC` or `BICFI`; MT940: the header's BIC. */
 	servicerBic: string | null;
 	accountCurrency: string;
 	sequenceNumber: string | null;
 	entriesSkipped: number;
-	/**
-	 * The booked balance before the statement's first entry, as the file states it (CAMT `OPBD`/`PRCD`, MT940
-	 * `:60F:`/`:60M:`); null when it states none.
-	 */
+	/** CAMT.053: `OPBD`/`PRCD`; MT940: `:60F:`/`:60M:`. */
 	openingBalance: StatementBalance | null;
-	/**
-	 * The booked balance after the statement's last entry, as the file states it (CAMT `CLBD`, MT940 `:62F:`/`:62M:`,
-	 * OFX `LEDGERBAL` dated on or after every entry); null when it states none.
-	 */
+	/** CAMT.053: `CLBD`; MT940: `:62F:`/`:62M:`; OFX: `LEDGERBAL` dated on or after every entry. */
 	closingBalance: StatementBalance | null;
 	rows: NormalizedRow[];
 };
