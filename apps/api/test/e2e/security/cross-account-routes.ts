@@ -21,6 +21,7 @@ export type SeededOwner = {
 	seriesKey: string;
 	tagId: string;
 	undoId: string;
+	joinUndoId: string;
 	exportId: string;
 	logoPath: string;
 };
@@ -255,6 +256,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			path: '/bank-connections/join',
 			body: {join: [{importedAccountId: a.fileBankAccountId, syncedAccountId: b.bankAccountId}], keepApart: []},
 		}),
+		status: 404,
+	},
+	{
+		route: 'post /bank-connections/join/undo/:undoId',
+		request: (a) => ({path: `/bank-connections/join/undo/${a.joinUndoId}`}),
 		status: 404,
 	},
 	{

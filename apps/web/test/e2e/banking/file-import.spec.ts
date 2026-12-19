@@ -1023,7 +1023,7 @@ test.describe('statement file import on Accounts', () => {
 
       const working = dialog.getByRole('status').filter({hasText: 'Working out the columns…'});
       await expect(working).toBeVisible();
-      // The spinner rotates, which grows its box around a fixed centre, so compare centres.
+      // Browsers: a rotating element's box grows around its fixed centre.
       const [line, spinner] = [await boxOf(working), await boxOf(working.locator('svg'))];
       expect(line.height).toBeLessThan(28);
       expect(
@@ -1183,7 +1183,7 @@ test.describe('statement file import on Accounts', () => {
     await expect(preview.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
     await expect(preview.getByLabel('Currency')).toHaveText('EUR');
     await preview.getByLabel('Currency').click();
-    // Old statements can be in a currency the ECB no longer publishes.
+    // ECB: no longer publishes some currencies old statements are in, such as HRK.
     await expect(page.getByRole('option', {name: 'HRK'})).toBeVisible();
     await page.getByRole('option', {name: 'GBP'}).click();
     await expect(preview.getByTestId('bank-import-layout-totals')).toContainText('£2,545.00');
@@ -2196,8 +2196,8 @@ test.describe('statement file import on Accounts', () => {
     const dialog = await openImport(page);
     const area = dialog.getByTestId('bank-import-drop-area');
 
-    // The browser lets a drop through only when the drag's last answer allows it. A drag event made in a test
-    // ignores what handlers set, so record the answers.
+    // Browsers: let a drop through only when the drag's last answer allows it. A drag event made in a test ignores
+    // what handlers set.
     const answers = await area.evaluate((target) => {
       const data = new DataTransfer();
       data.items.add(new File(['synthetic'], 'dropped-statement.xml'));

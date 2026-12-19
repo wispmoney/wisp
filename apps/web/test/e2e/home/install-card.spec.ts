@@ -109,7 +109,7 @@ test.describe('Installing Wisp on Android', () => {
   });
 
   test("Add opens Chrome's own install prompt, once the browser offers one", async ({page}) => {
-    // Chrome's install event, as it fires shortly after the page loads.
+    // Chrome: fires its install event shortly after the page loads.
     await page.addInitScript(() => {
       const prompts: string[] = [];
       (window as unknown as {installPrompts: string[]}).installPrompts = prompts;
@@ -135,7 +135,7 @@ test.describe('Installing Wisp on Android', () => {
         page.evaluate(() => (window as unknown as {installPrompts: string[]}).installPrompts),
       )
       .toEqual(['prompt']);
-    // Chrome's prompt opens once per event, so the card goes with it.
+    // Chrome: its prompt opens once per event.
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
   });
 });

@@ -157,7 +157,7 @@ describe('Merchant logo colours', () => {
 				ON CONFLICT ("domain") DO UPDATE SET "image" = EXCLUDED."image", "version" = EXCLUDED."version"`,
 				[domain, image, createHash('sha256').update(image).digest('hex')],
 			);
-		// xmin changes on every write to a row.
+		// PostgreSQL: xmin changes on every write to a row.
 		const rowVersions = () => dataSource.query(`SELECT "id", xmin::text FROM "merchant_logos" ORDER BY "id"`);
 		const waiting = () =>
 			dataSource.query(

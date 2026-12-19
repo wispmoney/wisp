@@ -92,7 +92,7 @@
     "@tanstack/router-cli": "^1.168.2",
     "@tanstack/router-devtools": "^1.167.5",
     "@tanstack/router-plugin": "^1.170.1",
-    "@trivago/prettier-plugin-sort-imports": "^6.0.3",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

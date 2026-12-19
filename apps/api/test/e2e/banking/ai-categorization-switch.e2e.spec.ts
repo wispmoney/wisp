@@ -37,7 +37,7 @@ const categorizeSpy = jest
 		}));
 	});
 
-// docs/e2e-and-seeding.md, "Reusing test setup": a sweep test runs in its own spec file.
+// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a sweep test runs in its own spec file.
 describe('AI categorization switch', () => {
 	jest.setTimeout(30_000);
 
@@ -104,7 +104,7 @@ describe('AI categorization switch', () => {
 		expect(stored).toEqual(Array(3).fill({categoryLastError: null}));
 
 		const scheduler = app.get(CategorizationScheduler);
-		// xmin changes on every write to a row.
+		// PostgreSQL: xmin changes on every write to a row.
 		const rowVersions = () =>
 			app.get(DataSource).query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<
 				unknown[]

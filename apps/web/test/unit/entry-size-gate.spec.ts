@@ -10,7 +10,7 @@ const SCRIPT = new URL('../../scripts/check-entry-size.mjs', import.meta.url).pa
 function builtApp(sizes: {entry: number; preloaded: number; lazy: number}, base = '/') {
   const dist = mkdtempSync(join(tmpdir(), 'entry-size-'));
   mkdirSync(join(dist, 'assets'));
-  // Random bytes don't compress, so each file's Brotli size is about its raw size.
+  // Brotli: random bytes don't compress, so each file's Brotli size is about its raw size.
   const write = (name: string, bytes: number) =>
     writeFileSync(join(dist, 'assets', name), `/*${randomBytes(bytes).toString('base64')}*/`);
   write('index-abc.js', sizes.entry);

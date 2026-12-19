@@ -73,6 +73,8 @@ const OWNED_ROWS: Record<string, string> = {
 	bank_transaction_tags: 't."tagId" IN (SELECT id FROM tags WHERE "accountId" = $1)',
 	correction_undos: 't."accountId" = $1',
 	correction_undo_rows: 't."undoId" IN (SELECT id FROM correction_undos WHERE "accountId" = $1)',
+	bank_account_join_undos: 't."accountId" = $1',
+	bank_account_join_undo_rows: 't."undoId" IN (SELECT id FROM bank_account_join_undos WHERE "accountId" = $1)',
 	data_exports: 't."accountId" = $1',
 };
 const SHARED_TABLES = [
@@ -338,6 +340,17 @@ describe('Cross-account access', () => {
 				.send({transactionIds: [transaction.id], leftOutOfTotals: true})
 				.expect(200)
 		).body.undoId;
+		const [{id: joinUndoId}] = await app.get(DataSource).query<Array<{id: string}>>(
+			`INSERT INTO "bank_account_join_undos" ("accountId", "importedBankAccountId", "syncedBankAccountId", "fingerprint",
+				"before")
+			VALUES ($1, gen_random_uuid(), $2, md5(''), '{}'::jsonb) RETURNING "id"`,
+			[account.id, bankAccount.id],
+		);
+		await app.get(DataSource).query(
+			`INSERT INTO "bank_account_join_undo_rows" ("undoId", "transactionId", "before", "tagIds")
+				SELECT $1, t."id", to_jsonb(t), '{}' FROM "bank_transactions" t WHERE t."id" = $2`,
+			[joinUndoId, transaction.id],
+		);
 
 		await settle();
 		const merchantGroupId: string = (await agent.get('/merchants').expect(200)).body.merchants.find(
@@ -388,6 +401,7 @@ describe('Cross-account access', () => {
 			seriesKey,
 			tagId,
 			undoId,
+			joinUndoId,
 			exportId,
 			logoPath: `/merchant-logos/${logo.id}/${logo.version}`,
 		};

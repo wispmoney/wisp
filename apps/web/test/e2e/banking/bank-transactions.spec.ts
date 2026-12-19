@@ -429,7 +429,7 @@ test.describe('bank transactions', () => {
   });
 
   test('reopens a transaction inspector from the list and its shareable URL', async ({page}) => {
-    // Opens and closes the inspector four times, each waiting out its animation: WebKit takes about 10 s.
+    // WebKit: runs these animations slowly enough to pass the default timeout.
     test.slow();
     await page.setViewportSize({width: 1100, height: 500});
     await page.goto('/transactions');
@@ -566,7 +566,7 @@ test.describe('bank transactions', () => {
       await expect
         .poll(() => inspectorViewport.evaluate((element) => element.scrollTop))
         .toBeGreaterThan(0);
-      // Read once the wheel's scroll has carried the content: a first nonzero scrollTop can come before it moves on.
+      // Browsers: a first nonzero scrollTop can come before a wheel's scroll carries the content.
       await expect.poll(async () => (await boxOf(amount)).y).toBeLessThan(amountBeforeScroll.y);
       if (viewport.width >= 1024)
         expect((await boxOf(close)).y).toBeCloseTo(closeBeforeScroll.y, 0);
@@ -1251,7 +1251,7 @@ test.describe('bank transactions', () => {
   test('keeps worst-case transaction values readable and pending rows marked at every width', async ({
     page,
   }) => {
-    // Four viewports of inspector checks run close to the default limit in WebKit.
+    // WebKit: runs these animations slowly enough to come close to the default timeout.
     test.setTimeout(20_000);
     const sepaReference =
       '/TRTP/SEPA-TRANSFER/IBAN/NL91ABNA0417164300/BIC/ABNANL2A/NAME/EXAMPLE-SHOP-BV/REMI/INV-2026-000123456789';

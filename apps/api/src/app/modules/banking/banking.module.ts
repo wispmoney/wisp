@@ -39,6 +39,9 @@ import {CorrectionUndoRow} from './corrections/correction-undo-row.entity';
 import {CorrectionUndo} from './corrections/correction-undo.entity';
 import {CorrectionUndoCleanupProcessor} from './corrections/correction-undo.processor';
 import {CorrectionUndoService} from './corrections/correction-undo.service';
+import {BankAccountJoinUndoRow} from './join-undo/bank-account-join-undo-row.entity';
+import {BankAccountJoinUndo} from './join-undo/bank-account-join-undo.entity';
+import {BankAccountJoinUndoService} from './join-undo/bank-account-join-undo.service';
 import {MerchantLogoModule} from './merchant-logos/merchant-logo.module';
 import {RecurringChangesService} from './recurring/recurring-changes.service';
 import {RecurringContinuationUnlink} from './recurring/recurring-continuation-unlink.entity';
@@ -97,6 +100,8 @@ import {TagService} from './tags/tag.service';
 			BankTransactionTag,
 			CorrectionUndo,
 			CorrectionUndoRow,
+			BankAccountJoinUndo,
+			BankAccountJoinUndoRow,
 		]),
 		BullModule.registerQueue({name: BANK_CONNECTION_SYNC_QUEUE}),
 		BullModule.registerQueue({name: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE}),
@@ -116,6 +121,7 @@ import {TagService} from './tags/tag.service';
 	providers: [
 		AspspCatalogService,
 		BankAccountJoinService,
+		BankAccountJoinUndoService,
 		BankAccountSettingsService,
 		BankAuthorizationService,
 		BankConnectionQueryService,

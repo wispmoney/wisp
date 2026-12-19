@@ -132,15 +132,15 @@ describe('Hosted MCP', () => {
 					'',
 					'',
 				].join('\r\n');
-				// Node's HTTP client may re-encode non-ASCII headers; send exact HTTP/1.1 header bytes.
+				// Node.js: its HTTP client may re-encode non-ASCII headers.
 				socket.write(Buffer.concat([Buffer.from(head, 'latin1'), Buffer.from(body)]));
 			});
 		});
 	}
 
 	/**
-	 * ioredis' monitor() raises a command queue error when a monitored line arrives in the same read as the MONITOR
-	 * reply, which the queue workers' polling makes likely.
+	 * ioredis: monitor() raises a command queue error when a monitored line arrives in the same read as the MONITOR
+	 * reply.
 	 */
 	function monitorRedis(redis: Redis, onCommand: (args: string[]) => void) {
 		return new Promise<{stop: () => void; dropped: () => boolean}>((resolve, reject) => {
@@ -725,7 +725,7 @@ describe('Hosted MCP', () => {
 					requestInit: {headers: {Authorization: `Bearer ${zonedToken}`, Origin: ORIGIN}},
 				}),
 			);
-			// UTC+14 and UTC-11 are always on different calendar dates.
+			// IANA: Pacific/Kiritimati is UTC+14 and Pacific/Pago_Pago UTC-11, always on different calendar dates.
 			for (const timeZone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
 				await accounts.update(zoned.id, {timeZone});
 				const today = () => new Intl.DateTimeFormat('en-CA', {timeZone}).format(new Date());
