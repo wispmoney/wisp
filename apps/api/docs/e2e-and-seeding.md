@@ -31,7 +31,7 @@
 
 - API E2E setup boots the application and runs `seedAccounts` for each spec file. It empties every queue before seeding and after each test, so leftover jobs never reach later mocks. It does not load the full banking dataset: create the rows a spec depends on with `BankingFixtures`.
 - `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. Tests that change account data use the account dedicated to that flow, not the shared `VERIFIED` one; scenarios that need their own banking totals use an isolated user.
-- `npm run db:seed` and API-backed web E2E run the full seed (`scripts/seed.ts`). It lifts the daily sign-up limit for per-test accounts.
+- `npm run db:seed` and API-backed web E2E run the full seed (`scripts/seed.ts`). It lifts the daily sign-up limit.
 - `seedBankingData` is a full synthetic dataset with fixed row IDs, not a per-user fixture factory: do not make feature assertions depend on its exact contents.
 - Data a test counts as a whole goes under its own user (as in `scripts/seed-data/seed-recurring-data.ts`), so default pagination fixtures keep their counts.
 
@@ -49,7 +49,7 @@
 
 Web E2E (`apps/web`) runs an API image and seeds it inside the container. In CI that image is built from the same commit whenever the change touches `apps/api`, so a seed or route change here reaches web E2E in the same PR.
 
-- Web tests get bank data from `POST /test-data/bank-connections` (`src/app/modules/test-data/`) through the `bankData` fixture (`apps/web/test/fixtures.ts`). Registered only under `NODE_ENV=test` (`registersTestData`), it writes the caller's rows through `BankingFixtures`, then refreshes and converts them like a sync.
+- Web tests get bank data from `POST /test-data/bank-connections` (`src/app/modules/test-data/`) through the `bankData` fixture (`apps/web/test/fixtures.ts`). Registered only under `NODE_ENV=test` (`registersTestData`), it writes rows through `BankingFixtures`, processed like a sync.
 - If only the changed feature fails in web E2E while auth and unrelated pages pass, check the image first: inspect `dist` in the pulled image for the route, field or seed marker. A missing route is version skew; never weaken web assertions to match an older API.
 - The runtime image ships no env files (`scripts/runtime-image-smoke.js`). Consumers that run it with `NODE_ENV=test` pass their own synthetic config; before dropping a file or default from the image, grep `apps/web/docker-compose.e2e.yml` and `.github/workflows/ci.yml` for what they rely on.
 
