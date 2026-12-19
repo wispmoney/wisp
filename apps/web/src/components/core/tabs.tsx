@@ -1,0 +1,41 @@
+import {Tabs as BaseTabs} from '@base-ui/react/tabs';
+import type {ReactNode} from 'react';
+
+type TabsProps = {
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  items: {value: string; label: string}[];
+  children?: ReactNode;
+};
+
+export function Tabs({label, value, onValueChange, items, children}: TabsProps) {
+  return (
+    <BaseTabs.Root value={value} onValueChange={(next: string) => onValueChange(next)}>
+      <BaseTabs.List
+        aria-label={label}
+        className='relative isolate grid auto-cols-fr grid-flow-col rounded-tabs bg-surface p-0.75 font-text'
+      >
+        {items.map((item) => (
+          <BaseTabs.Tab
+            key={item.value}
+            value={item.value}
+            className='hit-area min-h-control press cursor-pointer rounded-tab px-2 text-center text-tab text-balance text-ink-quiet transition-[color,scale,opacity] duration-press hover:text-ink-soft data-active:text-ink'
+          >
+            {item.label}
+          </BaseTabs.Tab>
+        ))}
+        <BaseTabs.Indicator className='absolute top-0.75 bottom-0.75 left-0 -z-1 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-tab bg-paper shadow-tab transition-[translate,width] duration-change ease-settle' />
+      </BaseTabs.List>
+      {children}
+    </BaseTabs.Root>
+  );
+}
+
+export function TabPanel({value, children}: {value: string; children: ReactNode}) {
+  return (
+    <BaseTabs.Panel value={value} className='rounded-focus focus-ring'>
+      {children}
+    </BaseTabs.Panel>
+  );
+}

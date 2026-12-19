@@ -3,6 +3,8 @@ import '@fontsource-variable/newsreader/opsz.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
+import {NoticeProvider} from '@/components/core/notice';
+
 import '../index.css';
 import {Catalogue} from './catalogue';
 import {forceStates} from './force-states';
@@ -13,6 +15,8 @@ document.documentElement.classList.toggle('dark', theme === 'dark');
 
 ReactDOM.createRoot(document.getElementById('catalogue')!).render(
   <React.StrictMode>
-    <Catalogue />
+    <NoticeProvider>
+      <Catalogue />
+    </NoticeProvider>
   </React.StrictMode>,
 );

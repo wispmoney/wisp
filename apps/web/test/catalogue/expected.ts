@@ -34,6 +34,9 @@ export type Painted = Partial<{
 
 export type Expectation = {
   sample: string;
+  opener?: string;
+  /** Opens on hover instead of a press, as a tooltip does. */
+  opensOnHover?: boolean;
   part?: string;
   both?: Measured;
   wide?: Measured;
@@ -44,6 +47,7 @@ export type Expectation = {
 };
 
 const GEIST = 'Geist Variable';
+const SHEET = '[data-layer]';
 const NEWSREADER = 'Newsreader Variable';
 
 const INK = {light: '#211b1f', dark: '#faf7f6', lightWide: '#221c1f', darkWide: '#faf6f7'};
@@ -494,6 +498,293 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'p',
       both: {height: 21.61, fontSize: 14.4},
       ...paint('color', INK_QUIET),
+    },
+  ],
+
+  'Sheet and popover': [
+    {
+      sample: SHEET,
+      opener: 'filters-open',
+      both: {borderRadius: '28px 28px 0px 0px', paddingTop: 14, paddingBottom: 12, width: 390},
+      wide: {borderRadius: '20px', paddingTop: 8, paddingLeft: 18, paddingBottom: 16, width: 370},
+      ...paint('backgroundColor', PAPER),
+    },
+    {
+      sample: SHEET,
+      opener: 'filters-open',
+      part: 'h2',
+      both: {fontFamily: GEIST, fontSize: 17.44, fontWeight: '580', letterSpacing: -0.61},
+      wide: {fontSize: 16.64, letterSpacing: -0.582},
+      ...paint('color', INK),
+    },
+    {
+      sample: SHEET,
+      opener: 'filters-open',
+      part: 'header button:last-child',
+      both: {width: 36, height: 36},
+      wide: {borderRadius: '8px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: SHEET,
+      opener: 'filters-open',
+      part: 'footer button:last-child',
+      both: {height: 48},
+      wide: {height: 40},
+      ...paint('backgroundColor', ACTION),
+    },
+  ],
+  Menu: [
+    {
+      sample: SHEET,
+      opener: 'menu-open',
+      part: '[data-option]',
+      both: {height: 53, fontSize: 15.2, fontWeight: '530', columnGap: 16},
+      wide: {height: 42, fontSize: 14.4},
+      ...paint('color', INK),
+    },
+    {
+      sample: SHEET,
+      opener: 'menu-open',
+      part: '[data-option]:is([aria-pressed="true"], [aria-checked="true"])',
+      ...paint('color', ACTION),
+    },
+  ],
+  'Choice list': [
+    {
+      sample: 'choice',
+      both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
+      wide: {height: 44, fontSize: 14.4},
+      ...paints(paint('color', INK), paint('backgroundColor', TRANSPARENT)),
+    },
+    {sample: 'choice-checked', part: ':scope > span', ...paint('color', ACTION)},
+    {sample: 'choice-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
+    {
+      sample: 'choice-many',
+      part: '[data-tick]',
+      both: {width: 19, height: 19, borderRadius: '6px'},
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+    {
+      sample: 'choice-many-off',
+      part: '[data-tick]',
+      both: {width: 19, height: 19},
+      ...paint('backgroundColor', TRANSPARENT),
+    },
+    {sample: 'choice-many', part: ':scope > span:first-child', both: {width: 32, height: 32}},
+  ],
+  'Search field': [
+    {
+      sample: 'search-list',
+      part: 'label',
+      both: {height: 46, borderRadius: '16px', columnGap: 10, paddingLeft: 12},
+      wide: {height: 40, borderRadius: '12px'},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_QUIET)),
+    },
+    {sample: 'search-list', part: 'input', both: {fontSize: 16}, wide: {fontSize: 14.72}},
+    {sample: 'search-list', part: 'label svg', both: {width: 18, height: 18}},
+  ],
+  Fields: [
+    {
+      sample: 'field',
+      part: 'label',
+      both: {fontSize: 12.64, height: 18.95},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'field',
+      part: 'input',
+      both: {height: 46, fontSize: 16},
+      wide: {height: 40, fontSize: 14.72},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'field-focus',
+      part: ':has(> input)',
+      both: {borderRadius: '16px', outlineStyle: 'solid', outlineWidth: 2},
+      wide: {borderRadius: '12px'},
+      ...paints(paint('backgroundColor', SURFACE), paint('outlineColor', ACTION)),
+    },
+    {
+      sample: 'field-error',
+      part: ':scope > div > div:last-child',
+      ...paint('color', COLOURS.negative),
+    },
+  ],
+  Switch: [
+    {sample: 'switch', both: {paddingTop: 14, paddingBottom: 14, columnGap: 10}},
+    {
+      sample: 'switch',
+      part: '[data-switch-track]',
+      both: {width: 44, height: 26, paddingTop: 3},
+      ...paint('backgroundColor', INK_QUIET),
+    },
+    {sample: 'switch-on', part: '[data-switch-track]', ...paint('backgroundColor', ACTION)},
+    {
+      sample: 'switch',
+      part: '[data-switch-track] > span',
+      both: {width: 20, height: 20},
+      light: {backgroundColor: '#ffffff'},
+      dark: {backgroundColor: '#ffffff'},
+    },
+  ],
+  Tabs: [
+    {
+      sample: 'tabs',
+      part: '[role="tablist"]',
+      both: {height: 50, borderRadius: '16px', paddingTop: 3},
+      wide: {height: 42, borderRadius: '9px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'tabs',
+      part: '[role="tab"][aria-selected="true"]',
+      both: {height: 44, fontSize: 13.92, fontWeight: '550', borderRadius: '13px'},
+      wide: {height: 36, borderRadius: '9px'},
+      ...paint('color', INK),
+    },
+    {sample: 'tabs', part: '[role="tab"][aria-selected="false"]', ...paint('color', INK_QUIET)},
+  ],
+  Notice: [
+    {
+      sample: '[data-notice]',
+      opener: 'notice-open',
+      both: {borderRadius: '22px', fontSize: 13.92, fontWeight: '520', paddingLeft: 16},
+      wide: {borderRadius: '15px'},
+      ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
+    },
+  ],
+
+  'Side panel': [
+    {
+      sample: SHEET,
+      opener: 'panel-row-shop',
+      part: 'h2',
+      both: {fontSize: 17.44, fontWeight: '580'},
+      wide: {fontSize: 15.36},
+      ...paint('color', INK),
+    },
+    {
+      sample: SHEET,
+      opener: 'panel-row-shop',
+      part: 'header button:last-child',
+      both: {width: 36, height: 36},
+      wide: {borderRadius: '8px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+  ],
+  Dialog: [
+    {
+      sample: '[data-layer="dialog"]',
+      opener: 'dialog-open',
+      both: {borderRadius: '28px 28px 0px 0px', paddingTop: 24, width: 390},
+      wide: {borderRadius: '20px', paddingLeft: 24, width: 400},
+      ...paint('backgroundColor', PAPER),
+    },
+    {
+      sample: '[data-layer="dialog"]',
+      opener: 'dialog-open',
+      part: 'h2',
+      both: {fontFamily: NEWSREADER, fontSize: 22.8},
+      wide: {fontSize: 24.8},
+      ...paint('color', INK),
+    },
+    {
+      sample: '[data-layer="dialog"]',
+      opener: 'dialog-open',
+      part: 'button:last-child',
+      both: {height: 48},
+      wide: {height: 40},
+      ...paints(paint('backgroundColor', COLOURS.negative), paint('color', PAPER)),
+    },
+  ],
+  Select: [
+    {
+      sample: 'select',
+      part: 'button',
+      both: {height: 44, fontFamily: GEIST},
+      wide: {height: 36},
+      ...paints(
+        paint('backgroundColor', {
+          ...SURFACE,
+          lightWide: PAPER.lightWide,
+          darkWide: PAPER.darkWide,
+        }),
+        paint('color', INK),
+      ),
+    },
+    {
+      sample: SHEET,
+      opener: 'select',
+      part: '[data-option]:is([aria-pressed="true"], [aria-checked="true"])',
+      both: {height: 53},
+      wide: {height: 42},
+      ...paint('color', ACTION),
+    },
+  ],
+  Checkbox: [
+    {
+      sample: 'checkbox',
+      both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
+      wide: {height: 44, fontSize: 14.4},
+    },
+    {
+      sample: 'checkbox',
+      part: '[data-tick]',
+      both: {width: 19, height: 19, borderRadius: '6px'},
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+    {sample: 'checkbox-off', part: '[data-tick]', ...paint('backgroundColor', TRANSPARENT)},
+    {sample: 'checkbox-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
+  ],
+  'Date field': [
+    {sample: 'date', part: 'label', both: {fontSize: 12.64}, ...paint('color', INK_QUIET)},
+    {
+      sample: 'date',
+      part: 'input',
+      both: {height: 46, fontSize: 16},
+      wide: {height: 40, fontSize: 14.72},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'date',
+      part: ':has(> input)',
+      both: {borderRadius: '16px'},
+      wide: {borderRadius: '12px'},
+      ...paint('backgroundColor', SURFACE),
+    },
+  ],
+  'Standalone search field': [
+    {
+      sample: 'search',
+      part: 'label',
+      both: {height: 46, borderRadius: '16px', columnGap: 10, paddingLeft: 12},
+      wide: {height: 40, borderRadius: '12px'},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_QUIET)),
+    },
+    {
+      sample: 'search-none',
+      part: '[data-no-matches]',
+      both: {fontSize: 14.4, paddingTop: 16},
+      ...paint('color', INK_QUIET),
+    },
+  ],
+  Tooltip: [
+    {
+      sample: '[data-layer="tooltip"]',
+      opener: 'tooltip-open',
+      opensOnHover: true,
+      both: {fontSize: 12.8, paddingTop: 6, paddingLeft: 10, borderRadius: '8px'},
+      wide: {borderRadius: '6px'},
+      ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
+    },
+  ],
+  'Negative button': [
+    {
+      sample: 'negative',
+      both: {height: 48, fontWeight: '610'},
+      wide: {height: 40},
+      ...paints(paint('backgroundColor', COLOURS.negative), paint('color', PAPER)),
     },
   ],
 };

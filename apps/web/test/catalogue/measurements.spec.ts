@@ -39,8 +39,10 @@ const near = (a: string, b: string) =>
       (i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 1,
     ));
 
+const located = (sample: string) => (sample.startsWith('[') ? sample : `[data-sample="${sample}"]`);
+
 async function read(page: Page, {sample, part}: Expectation, properties: string[]) {
-  const sampleBox = page.locator(`[data-sample="${sample}"]`).first();
+  const sampleBox = page.locator(located(sample)).first();
   await expect(sampleBox).toBeVisible();
   return sampleBox.evaluate(
     (element, [part, properties]) => {
@@ -145,7 +147,25 @@ for (const theme of THEMES) {
 
       for (const [component, expectations] of Object.entries(COMPONENTS)) {
         test(component, async ({page}) => {
-          for (const expected of expectations) await expectDrawn(page, expected, width, theme);
+          for (const expected of expectations) {
+            if (expected.opener) {
+              const opener = page.locator(located(expected.opener));
+              if (expected.opensOnHover) await opener.hover();
+              else {
+                await opener.click();
+                await page.locator(located(expected.sample)).hover();
+              }
+            }
+            await expectDrawn(page, expected, width, theme);
+            if (expected.opener) {
+              const close = page
+                .locator(located(expected.sample))
+                .getByRole('button', {name: 'Close'});
+              if (await close.count()) await close.click();
+              else await page.keyboard.press('Escape');
+              await expect(page.locator(located(expected.sample))).toHaveCount(0);
+            }
+          }
         });
       }
 
@@ -237,22 +257,28 @@ type Hit = {
   missedAt: string[];
 };
 
-// A positioned ::before or ::after takes presses for its element, placed from its padding box.
+// A positioned ::before or ::after takes presses for its element, placed from its padding box. clientWidth rounds to
+// whole pixels, so the padding box comes from the fractional border box.
 async function hitAreas(page: Page) {
   return page.locator('button, a').evaluateAll((controls) =>
     controls.map((control): Hit => {
       control.scrollIntoView({block: 'center'});
       const box = control.getBoundingClientRect();
       const hit = {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
+      const border = getComputedStyle(control);
+      const padding = {
+        left: box.left + parseFloat(border.borderLeftWidth),
+        right: box.right - parseFloat(border.borderRightWidth),
+        top: box.top + parseFloat(border.borderTopWidth),
+        bottom: box.bottom - parseFloat(border.borderBottomWidth),
+      };
       for (const pseudo of ['::before', '::after']) {
         const style = getComputedStyle(control, pseudo);
         if (style.content === 'none' || style.position !== 'absolute') continue;
-        const left = box.left + control.clientLeft;
-        const top = box.top + control.clientTop;
-        hit.left = Math.min(hit.left, left + parseFloat(style.left));
-        hit.right = Math.max(hit.right, left + control.clientWidth - parseFloat(style.right));
-        hit.top = Math.min(hit.top, top + parseFloat(style.top));
-        hit.bottom = Math.max(hit.bottom, top + control.clientHeight - parseFloat(style.bottom));
+        hit.left = Math.min(hit.left, padding.left + parseFloat(style.left));
+        hit.right = Math.max(hit.right, padding.right - parseFloat(style.right));
+        hit.top = Math.min(hit.top, padding.top + parseFloat(style.top));
+        hit.bottom = Math.max(hit.bottom, padding.bottom - parseFloat(style.bottom));
       }
       let clippedBy: string | undefined;
       if (hit.left < 0 || hit.right > document.documentElement.clientWidth)

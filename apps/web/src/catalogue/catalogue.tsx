@@ -10,7 +10,7 @@ import {
   TrainFront,
   X,
 } from 'lucide-react';
-import {type ReactNode, useLayoutEffect, useState} from 'react';
+import {useLayoutEffect, useState} from 'react';
 
 import {Badge} from '@/components/core/badge';
 import {Button} from '@/components/core/button';
@@ -23,8 +23,8 @@ import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Total} from '@/components/core/total';
 
-const LONG_NAME = 'Example Supermarket Amsterdam Centraal Station Kiosk 4471 Northern Entrance';
-const UNBROKEN = 'EXAMPLESHOPPAYMENTREFERENCE20261218000447120091';
+import {Interactive} from './interactive';
+import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const COLOURS = [
   'ink',
@@ -108,30 +108,6 @@ function useRootValues(names: readonly string[]) {
     return () => window.removeEventListener('resize', read);
   }, [names]);
   return values;
-}
-
-function Chapter({id, title, children}: {id: string; title: string; children: ReactNode}) {
-  return (
-    <section aria-labelledby={id} className='border-t border-rule py-8'>
-      <h2 id={id} className='pb-4 font-display text-heading text-ink'>
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function Specimen({state, children}: {state: string; children: ReactNode}) {
-  return (
-    <div className='flex min-w-0 flex-col gap-2'>
-      <span className='font-text text-detail text-ink-quiet'>{state}</span>
-      <div className='min-w-0'>{children}</div>
-    </div>
-  );
-}
-
-function Specimens({children}: {children: ReactNode}) {
-  return <div className='grid gap-6 wide:grid-cols-2'>{children}</div>;
 }
 
 function ValueList({names}: {names: readonly string[]}) {
@@ -308,6 +284,35 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Long label'>
             <Button>Change 1,248 transactions from Groceries to Eating out and similar</Button>
+          </Specimen>
+        </Specimens>
+
+        <h3 className='pt-8 pb-3 text-row'>Negative</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='negative' variant='negative'>
+              Delete account
+            </Button>
+          </Specimen>
+          <Specimen state='Hover'>
+            <Button data-sample='negative-hover' data-force='hover' variant='negative'>
+              Delete account
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='negative-focus' data-force='focus' variant='negative'>
+              Delete account
+            </Button>
+          </Specimen>
+          <Specimen state='Pressed'>
+            <Button data-force='press' variant='negative'>
+              Delete account
+            </Button>
+          </Specimen>
+          <Specimen state='Disabled'>
+            <Button disabled variant='negative'>
+              Delete account
+            </Button>
           </Specimen>
         </Specimens>
 
@@ -632,6 +637,8 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
       </Chapter>
+
+      <Interactive />
     </div>
   );
 }

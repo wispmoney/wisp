@@ -122,6 +122,24 @@ export default [
     rules: {'design/values': 'error'},
   },
   {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/core/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@base-ui/*'],
+              message:
+                'Use the components in src/components/core, which give Base UI the design (DESIGN.md).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['src/utils/toast-request.ts'],
     rules: {
       'no-restricted-properties': ['error', NO_ACTIVE_ELEMENT],
