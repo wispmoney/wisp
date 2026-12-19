@@ -1,9 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {
-  BankTransaction,
-  BankTransactionCategoryImpact,
-  TestBankDataResponse,
-} from '@wisp/contracts';
+import type {TestBankDataResponse} from '@wisp/contracts';
 
 import {
   HISTORY_TOTALS,
@@ -24,7 +20,6 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -62,51 +57,6 @@ const categoryStatus = (page: Page) =>
     .filter({has: page.getByRole('combobox', {name: 'Transaction category'})})
     .getByRole('status');
 
-async function offerFollowUp(page: Page, correctedId: string, otherIds: string[]) {
-  const others = await Promise.all(
-    otherIds.map(async (id) => {
-      const response = await page.request.get(`${API_URL}/bank-transactions/${id}`, {
-        headers: APP_ORIGIN_HEADERS,
-      });
-      const row = (await response.json()) as BankTransaction;
-      return {
-        id: row.id,
-        transactionDate: row.transactionDate,
-        bookingDate: row.bookingDate,
-        displayDescription: row.displayDescription,
-        amount: row.amount,
-        currency: row.currency,
-        category: row.category,
-        categoryStatus: row.categoryStatus,
-        categorySource: row.categorySource,
-      };
-    }),
-  );
-  await page.route(new RegExp(`/bank-transactions/${correctedId}/category-impact\\?`), (route) => {
-    const category = new URL(route.request().url()).searchParams.get(
-      'category',
-    ) as BankTransactionCategoryImpact['category'];
-    return fulfillJson(route, {
-      action: 'APPLY',
-      category,
-      total: others.length,
-      transactions: others,
-    } satisfies BankTransactionCategoryImpact);
-  });
-  await page.route(new RegExp(`/bank-transactions/${correctedId}/category$`), async (route) => {
-    const {category, applyToTransactionIds = []} = route.request().postDataJSON() as {
-      category: string;
-      applyToTransactionIds?: string[];
-    };
-    for (const id of applyToTransactionIds)
-      await page.request.patch(`${API_URL}/bank-transactions/${id}/category`, {
-        data: {category},
-        headers: APP_ORIGIN_HEADERS,
-      });
-    await route.fallback();
-  });
-}
-
 const idsOf = (data: TestBankDataResponse) => data.bankAccounts[0].transactionIds;
 
 async function openList(page: Page, path = '/transactions') {
@@ -127,7 +77,6 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   const lists = recordQueries(page, /\/bank-transactions$/);
   const dayTotals = recordQueries(page, /\/bank-transactions\/day-totals$/);
   const writes = recordWrites(page);
-  await offerFollowUp(page, ids[1], [ids[4]]);
   await openList(page);
   await expect(list.rows).toHaveCount(50);
   await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);

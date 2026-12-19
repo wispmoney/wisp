@@ -7,8 +7,8 @@ export async function boxOf(locator: Locator) {
 }
 
 /**
- * WebKit and a drawer's transform put the same box a few hundred-thousandths of a pixel apart, so exact equality fails
- * where nothing moved.
+ * WebKit: with a drawer's transform it puts the same box a few hundred-thousandths of a pixel apart, so exact equality
+ * fails where nothing moved.
  */
 export function layoutShifts(before: unknown, after: unknown): string[] {
   return shifts(before, after, 'value');
@@ -52,7 +52,7 @@ export async function expectLoaded(scope: Page | Locator) {
   await expect(scope.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
-/** Polls rather than awaiting `finished`, which WebKit rejects when an animation is cancelled. */
+/** WebKit: rejects `finished` when an animation is cancelled, so this polls instead. */
 export async function animationsSettled(scope: Locator) {
   await expect
     .poll(() =>
@@ -68,7 +68,7 @@ export async function animationsSettled(scope: Locator) {
 }
 
 /**
- * Touches go through Chromium's DevTools protocol, so other browsers close it with Escape instead. The drawer ignores
+ * Chromium: touches go through its DevTools protocol, so other browsers close it with Escape instead. The drawer ignores
  * drags for half a second after it opens, so a swipe that comes too early is made again.
  */
 export async function swipeDrawerDown(page: Page, drawer: Locator) {
@@ -87,7 +87,7 @@ export async function swipeDrawerDown(page: Page, drawer: Locator) {
   }).toPass({intervals: [500]});
 }
 
-/** Chromium only. */
+/** Chromium: the touch goes through its DevTools protocol. */
 export async function dragFingerDown(page: Page, from: {x: number; y: number}, distance: number) {
   const touch = await page.context().newCDPSession(page);
   await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [from]});
@@ -136,7 +136,7 @@ export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }
 
-/** WebKit eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
+/** WebKit: eases a wheel scroll over several frames and can fire `scrollend` before it settles. */
 export async function wheelPage(over: Locator, by: number) {
   const page = over.page();
   const box = await boxOf(over);
@@ -217,7 +217,7 @@ export async function expectOnCard(panel: Locator) {
   await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
 
-/** Playwright runs a page's init scripts in no set order, so each one only seeds an empty storage. */
+/** Playwright: runs a page's init scripts in no set order, so each one only seeds an empty storage. */
 export async function storeTheme(page: Page, theme: 'light' | 'dark') {
   await page.addInitScript((value) => {
     if (!localStorage.getItem('vite-ui-theme')) localStorage.setItem('vite-ui-theme', value);
@@ -239,19 +239,18 @@ export const brokenAmounts = (scope: Page | Locator) =>
       )
         .filter((element) => element.offsetParent !== null && element.children.length === 0)
         .filter((element) => !element.closest('svg'))
-        // A field's value scrolls inside it rather than wrapping.
         .filter((element) => !(element instanceof HTMLInputElement))
         .filter((element) => {
           const range = document.createRange();
           range.selectNodeContents(element);
-          // Text on more than one line has client rects at more than one height.
           const lines = new Set(
             Array.from(range.getClientRects()).map((rect) => Math.round(rect.bottom)),
           );
           if (lines.size > 1) return true;
           const text = range.getBoundingClientRect();
           for (let box: HTMLElement | null = element; box; box = box.parentElement) {
-            const overflow = getComputedStyle(box).overflowX;
+            const {overflowX: overflow, display} = getComputedStyle(box);
+            if (display === 'contents') continue;
             if (overflow === 'auto' || overflow === 'scroll') return false;
             const rect = box.getBoundingClientRect();
             if (text.left < rect.left - 1 || text.right > rect.right + 1) return true;
@@ -286,7 +285,7 @@ export function isInScroller(element: Element) {
 
 export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 150%; }'});
-  // Charts size themselves from a ResizeObserver, which reports in the next frame.
+  // Recharts: charts size themselves from a ResizeObserver, which reports in the next frame.
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
@@ -294,7 +293,7 @@ export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 100%; }'});
 }
 
-/** Unlike `atLargeText`, rem media queries move too. Chromium only, through DevTools. */
+/** Chromium: sets the default font through DevTools, so unlike `atLargeText` rem media queries move too. */
 export async function atLargeDefaultFont(page: Page, check: () => Promise<void>) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.setFontSizes', {fontSizes: {standard: 24}});
@@ -307,7 +306,7 @@ export async function atLargeDefaultFont(page: Page, check: () => Promise<void>)
 
 type AuthPageEntrance = {element: string; shownAtOnce: boolean};
 
-/** Chrome counts an element as the page's largest paint only once it is painted at non-zero opacity. */
+/** Chrome: counts an element as the page's largest paint only once it is painted at non-zero opacity. */
 export async function recordAuthPageEntrances(page: Page) {
   await page.addInitScript(() => {
     const entrances: AuthPageEntrance[] = [];
@@ -362,7 +361,7 @@ export async function wheelIntoView(page: Page, locator: Locator) {
               : target.top - box.top - 8,
         };
       });
-      // WebKit eases a wheel scroll over several frames, so boxes read before it ends move afterwards.
+      // WebKit: eases a wheel scroll over several frames, so boxes read before it ends move afterwards.
       const scrolled = await locator.evaluateHandle((element) => ({
         ended: new Promise((resolve) => {
           element

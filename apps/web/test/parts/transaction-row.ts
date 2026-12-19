@@ -11,7 +11,7 @@ export function rowParts(root: Locator) {
     open,
     line,
     account: open.getByRole('paragraph').nth(2),
-    amount: open.locator('.numeric').first(),
+    amount: open.locator('.numeric').last(),
     leftOut: open.getByText(/^(Left out|Hidden account)$/),
     waiting: line.getByText(/Waiting$/),
     tile: root.locator('[aria-hidden="true"]').first(),
