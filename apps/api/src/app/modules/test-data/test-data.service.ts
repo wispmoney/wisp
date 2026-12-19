@@ -11,6 +11,8 @@ import {createHash} from 'node:crypto';
 import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
+import {BankAccount} from '@modules/banking/bank-account.entity';
+import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {createBankTransactionCategorizationInputHash} from '@modules/banking/categorization/bank-transaction-categorization-input';
@@ -19,9 +21,15 @@ import {convertOwnerAmounts} from '@modules/banking/converted-amounts';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {lockReportingCurrencyForAmountWrites} from '@modules/banking/reporting-currency';
+import {
+	BANK_CONNECTION_PROVIDERS,
+	BANK_SYNC_STATUSES,
+	FILE_CONNECTION_ASPSP,
+} from '@modules/banking/services/banking-sync.constants';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
 import {BankTransactionTag} from '@modules/banking/tags/bank-transaction-tag.entity';
 import {Tag} from '@modules/banking/tags/tag.entity';
+import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures} from '../../../../scripts/seed-data/banking-fixtures';
 
@@ -38,18 +46,27 @@ export class TestDataService {
 		const syncedAt = request.syncedAt === undefined ? new Date() : new Date(request.syncedAt);
 		const connection = await fixtures.createConnection(
 			{id: ownerId},
-			{
-				lastSyncedAt: syncedAt,
-				...(request.bankName === undefined ? {} : {aspspName: request.bankName}),
-				...(request.bankCountry === undefined ? {} : {aspspCountry: request.bankCountry}),
-				...(request.status === undefined ? {} : {status: request.status}),
-				...(request.syncStatus === undefined ? {} : {syncStatus: request.syncStatus}),
-				...(request.consentValidUntil === undefined
-					? {}
-					: {consentValidUntil: new Date(request.consentValidUntil)}),
-			},
+			request.statementFiles
+				? {
+						provider: BANK_CONNECTION_PROVIDERS.FILE,
+						aspspName: FILE_CONNECTION_ASPSP.name,
+						aspspCountry: FILE_CONNECTION_ASPSP.country,
+						syncStatus: BANK_SYNC_STATUSES.IDLE,
+						consentValidUntil: null,
+					}
+				: {
+						lastSyncedAt: syncedAt,
+						...(request.bankName === undefined ? {} : {aspspName: request.bankName}),
+						...(request.bankCountry === undefined ? {} : {aspspCountry: request.bankCountry}),
+						...(request.status === undefined ? {} : {status: request.status}),
+						...(request.syncStatus === undefined ? {} : {syncStatus: request.syncStatus}),
+						...(request.consentValidUntil === undefined
+							? {}
+							: {consentValidUntil: new Date(request.consentValidUntil)}),
+					},
 		);
-		await fixtures.createSyncRun(connection, {startedAt: syncedAt, finishedAt: syncedAt});
+		if (!request.statementFiles)
+			await fixtures.createSyncRun(connection, {startedAt: syncedAt, finishedAt: syncedAt});
 		const bankAccounts = [];
 		for (const input of request.accounts) {
 			const bankAccount = await fixtures.createBankAccount(connection, accountValues(input, syncedAt));
@@ -99,6 +116,14 @@ export class TestDataService {
 					merchant: input.transactions![index].merchant,
 				})),
 			);
+			if (input.importedAt !== undefined)
+				await this.recordImport(
+					ownerId,
+					connection,
+					bankAccount,
+					transactions.length,
+					new Date(input.importedAt),
+				);
 			bankAccounts.push({id: bankAccount.id, transactionIds: transactions.map(({id}) => id)});
 		}
 
@@ -106,6 +131,28 @@ export class TestDataService {
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'sync-write', writtenIds, formerCounterpartIds: []});
 		await this.convertAmounts(ownerId);
 		return {connectionId: connection.id, bankAccounts};
+	}
+
+	private async recordImport(
+		ownerId: Account['id'],
+		connection: BankConnection,
+		bankAccount: BankAccount,
+		rows: number,
+		createdAt: Date,
+	): Promise<void> {
+		await this.dataSource.getRepository(BankImport).insert({
+			accountId: ownerId,
+			bankConnectionId: connection.id,
+			fileHash: createHash('sha256').update(bankAccount.id).digest('hex'),
+			format: 'csv',
+			filesCount: 1,
+			rowsParsed: rows,
+			rowsAdded: rows,
+			rowsAlreadyPresent: 0,
+			bankAccountIds: [bankAccount.id],
+			createdBankAccountIds: [bankAccount.id],
+			createdAt,
+		});
 	}
 
 	private async tagTransactions(

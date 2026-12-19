@@ -5,6 +5,7 @@ import type {
 	BankTransactionCategoryImpact,
 	BankTransactionsResponse,
 	DataCoverage,
+	ImportReminderList,
 	TestBankDataRequest,
 	TestBankDataResponse,
 } from '@wisp/contracts';
@@ -351,6 +352,38 @@ describe('Test-mode bank data', () => {
 				isHidden: false,
 			}),
 			expect.objectContaining({currentBalanceAmount: '-15.00000000', isHidden: true}),
+		]);
+	});
+
+	it('holds accounts from statement files, each last imported when the test says', async () => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const lastImported = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
+		const data = (
+			await caller.agent
+				.post('/test-data/bank-connections')
+				.send({
+					statementFiles: true,
+					accounts: [{name: 'Example Card', importedAt: lastImported}, {name: 'Example Savings'}],
+				} satisfies TestBankDataRequest)
+				.expect(201)
+		).body as TestBankDataResponse;
+
+		const [connection] = (await caller.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		expect(connection).toMatchObject({
+			id: data.connectionId,
+			provider: 'file',
+			syncStatus: 'IDLE',
+			consentValidUntil: null,
+			lastSyncedAt: null,
+		});
+		const {reminders} = (await caller.agent.get('/import-reminders').expect(200)).body as ImportReminderList;
+		expect(reminders).toEqual([
+			expect.objectContaining({
+				bankAccountId: data.bankAccounts[0].id,
+				lastImportedAt: lastImported,
+				outOfDate: true,
+			}),
+			expect.objectContaining({bankAccountId: data.bankAccounts[1].id, lastImportedAt: null, outOfDate: false}),
 		]);
 	});
 

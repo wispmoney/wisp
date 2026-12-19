@@ -256,6 +256,10 @@ class TestBankAccountDto implements TestBankAccountInput {
 	hidden?: boolean;
 
 	@IsOptional()
+	@IsDateString({strict: true})
+	importedAt?: string;
+
+	@IsOptional()
 	@IsArray()
 	@ValidateNested({each: true})
 	@Type(() => TestBankTransactionDto)
@@ -271,6 +275,10 @@ export class TestBankDataDto implements TestBankDataRequest {
 	@IsOptional()
 	@Matches(/^[A-Z]{2}$/)
 	bankCountry?: string;
+
+	@IsOptional()
+	@IsBoolean()
+	statementFiles?: boolean;
 
 	@IsOptional()
 	@IsDateString({strict: true})

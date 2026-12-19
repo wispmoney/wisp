@@ -91,6 +91,8 @@ export type TestBankAccountInput = {
 	balance?: string;
 	/** An account the owner hid. */
 	hidden?: boolean;
+	/** ISO date-time a statement file for the account was last imported; only with `statementFiles`. */
+	importedAt?: string;
 	transactions?: TestBankTransactionInput[];
 };
 
@@ -105,6 +107,8 @@ export type TestBankDataRequest = {
 	bankName?: string;
 	/** The bank's ISO 3166 country code; the default bank's when left out. */
 	bankCountry?: string;
+	/** The caller's statement-file accounts instead of a bank connection: never synced, nothing for bank settings to override. */
+	statementFiles?: boolean;
 	/** ISO date-time of the connection's last successful sync. */
 	syncedAt?: string;
 	status?: BankConnectionStatus;
