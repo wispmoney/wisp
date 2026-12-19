@@ -2,11 +2,14 @@ import type {Page, Route} from '@playwright/test';
 import {
   type AddBankImportNeverSentRowsRequest,
   BANK_IMPORT_MAX_ROWS_PER_ADD,
+  type BankImportList,
   type BankImportNeverSentRow,
+  type TestBankDataRequest,
+  type TestBankDataResponse,
 } from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, statementImport, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, statementImport, test} from '../../fixtures';
 import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
@@ -22,6 +25,16 @@ import {
 import {overSettings} from '../../utils/settings';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+
+const FEE_AND_CHARGE = statementFile(
+  'june.xml',
+  camt053({
+    entries: [
+      {amount: '-30.00', day: '2026-06-03', info: 'Example Fee'},
+      {amount: '-30.00', day: '2026-06-03', info: 'Example Charge'},
+    ],
+  }),
+);
 
 const JUNE = statementFile(
   'june.xml',
@@ -102,6 +115,15 @@ test.describe('rows a bank never sent', () => {
     await expect(pocketRows.nth(0)).toContainText('Round-up');
     await expect(pocketRows.nth(2)).toContainText('Top-up');
 
+    let releaseList!: () => void;
+    const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
+    let listReads = 0;
+    await page.route(`${API_URL}/bank-imports`, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      listReads++;
+      await listHeld;
+      await route.fallback();
+    });
     const addFee = groups.nth(1).getByRole('button', {name: 'Add Example Fee on 3 Jun'});
     try {
       await addFee.click();
@@ -112,9 +134,14 @@ test.describe('rows a bank never sent', () => {
     } finally {
       release();
     }
-    await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
-    await expect(files.sheet.getByRole('button', {name: '3 rows not added'})).toBeVisible();
-    await expect(files.fact('New transactions')).toContainText('1');
+    try {
+      await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
+      await expect(files.sheet.getByRole('button', {name: '3 rows not added'})).toBeVisible();
+      await expect(files.fact('New transactions')).toContainText('1');
+      await expect.poll(() => listReads).toBeGreaterThan(0);
+    } finally {
+      releaseList();
+    }
 
     held = Promise.resolve();
     await groups.nth(0).getByRole('button', {name: 'Add 3 from Example Pocket'}).click();
@@ -126,6 +153,113 @@ test.describe('rows a bank never sent', () => {
 
     await page.goto('/transactions');
     await expect(page.getByRole('main')).toContainText('Example Fee');
+  });
+
+  async function refuseAddThenReread(
+    page: Page,
+    bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+    before: (importId: string, feeId: string) => Promise<void>,
+    reread: (route: Route) => Promise<void> = (route) => route.fallback(),
+  ) {
+    await bankData({
+      bankName: 'Example Bank',
+      accounts: [
+        {
+          name: 'Example Holder',
+          iban: EXAMPLE_IBAN,
+          syncCoveredFrom: '2026-05-01',
+          syncCoveredThrough: '2026-07-31',
+        },
+      ],
+    });
+    let reads = 0;
+    await page.route(`${API_URL}/bank-imports/*/never-sent-rows`, (route) => {
+      reads += 1;
+      return reads === 2 ? reread(route) : route.fallback();
+    });
+    let adds = 0;
+    await page.route(`${API_URL}/bank-imports/*/never-sent-rows/add`, (route) => {
+      adds += 1;
+      return route.fallback();
+    });
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([FEE_AND_CHARGE]);
+    await files.confirm();
+    const list = files.sheet.getByRole('region', {name: 'Rows not added'});
+    await list.getByRole('button', {name: '2 rows not added'}).click();
+    await expect(list.getByRole('button', {name: 'Add Example Fee on 3 Jun'})).toBeEnabled();
+    const {imports} = (await (
+      await page.request.get(`${API_URL}/bank-imports`)
+    ).json()) as BankImportList;
+    const rows = (await (
+      await page.request.get(`${API_URL}/bank-imports/${imports[0].id}/never-sent-rows`)
+    ).json()) as BankImportNeverSentRow[];
+    const fee = rows.find(({row}) => row.description === 'Example Fee')!;
+    await before(imports[0].id, fee.id);
+    await list.getByRole('button', {name: 'Add Example Fee on 3 Jun'}).click();
+    return {list, reads: () => reads, adds: () => adds};
+  }
+
+  const addElsewhere = (page: Page) => async (importId: string, feeId: string) => {
+    const response = await page.request.post(
+      `${API_URL}/bank-imports/${importId}/never-sent-rows/add`,
+      {data: {rowIds: [feeId]}, headers: APP_ORIGIN_HEADERS},
+    );
+    expect(response.status()).toBe(200);
+  };
+
+  test('a refused add whose list cannot be read again leaves the list as it was', async ({
+    page,
+    bankData,
+  }) => {
+    const {list, reads, adds} = await refuseAddThenReread(
+      page,
+      bankData,
+      addElsewhere(page),
+      (route) => fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429),
+    );
+
+    const shown = toasts(page);
+    await expect(shown.filter({hasText: "Couldn't add the transaction"})).toBeVisible();
+    await expect(shown.filter({hasText: 'Too many requests'})).toBeVisible();
+    await expect.poll(reads).toBe(2);
+    expect(await countAfterToasts(page, shown)).toBe(2);
+    await expect(list.getByRole('alert')).toHaveCount(0);
+    await expect(list.getByRole('button', {name: 'Add Example Fee on 3 Jun'})).toBeEnabled();
+    await expect(list.getByRole('button', {name: 'Add Example Charge on 3 Jun'})).toBeEnabled();
+    expect(adds()).toBe(1);
+  });
+
+  test('an add refused because the import is gone does not read the list again', async ({
+    page,
+    bankData,
+  }) => {
+    const {list, reads} = await refuseAddThenReread(page, bankData, async (importId) => {
+      const response = await page.request.delete(`${API_URL}/bank-imports/${importId}`, {
+        headers: APP_ORIGIN_HEADERS,
+      });
+      expect(response.status()).toBe(204);
+    });
+
+    const shown = toasts(page);
+    await expect(shown).toContainText("Couldn't add the transaction");
+    expect(await countAfterToasts(page, shown)).toBe(1);
+    expect(reads()).toBe(1);
+    await expect(list.getByRole('button', {name: 'Add Example Charge on 3 Jun'})).toBeEnabled();
+    await expect(list.getByRole('status')).toHaveCount(0);
+  });
+
+  test('a refused add whose list is read again after the session ended signs out', async ({
+    page,
+    bankData,
+  }) => {
+    await refuseAddThenReread(page, bankData, addElsewhere(page), (route) =>
+      fulfillJson(route, {statusCode: 401, message: 'Unauthorized'}, 401),
+    );
+
+    await expect(page).toHaveURL(/\/login$/);
   });
 });
 
@@ -242,86 +376,6 @@ test.describe('rows a bank never sent, against a mocked API', () => {
       [removed.id],
       [last],
     ]);
-  });
-
-  async function refuseAddThenReread(
-    page: Page,
-    reread: (route: Route) => Promise<void>,
-    refusal = 409,
-  ) {
-    const row = (id: number, description: string): BankImportNeverSentRow => ({
-      id: `00000000-0000-4000-8000-00000000090${id}`,
-      kind: 'not_in_bank',
-      bankAccountId: CHECKING.id,
-      row: {
-        bookingDate: '2026-06-03',
-        valueDate: '2026-06-03',
-        amount: '-30.00',
-        currency: 'EUR',
-        balanceAfter: null,
-        bankReference: null,
-        counterpartyName: null,
-        description,
-        remittanceInformation: null,
-      },
-    });
-    const api = await mockFileImport(page, {
-      uploads: [created(importSummary({rowsAdded: 0, rowsDoubtful: 0, rowsNotInBank: 2}))],
-      neverSentRows: [row(1, 'Example Fee'), row(2, 'Example Charge')],
-      failAdds: {0: refusal},
-    });
-    let reads = 0;
-    await page.route(`${API_URL}/bank-imports/*/never-sent-rows`, (route) => {
-      reads += 1;
-      return reads === 2 ? reread(route) : route.fallback();
-    });
-    await page.goto('/accounts');
-    const dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('june.xml')]);
-    await importFound(dialog);
-    const list = dialog.getByRole('region', {name: 'Rows not added'});
-    await list.getByRole('button', {name: '2 rows not added'}).click();
-    await list.getByRole('button', {name: 'Add Example Fee on 3 Jun'}).click();
-    return {api, list, reads: () => reads};
-  }
-
-  test('a refused add whose list cannot be read again leaves the list as it was', async ({
-    page,
-  }) => {
-    const {api, list, reads} = await refuseAddThenReread(page, (route) =>
-      fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429),
-    );
-
-    const shown = toasts(page);
-    await expect(shown.filter({hasText: "Couldn't add the transaction"})).toBeVisible();
-    await expect(shown.filter({hasText: 'Too many requests'})).toBeVisible();
-    await expect.poll(reads).toBe(2);
-    expect(await countAfterToasts(page, shown)).toBe(2);
-    await expect(list.getByRole('alert')).toHaveCount(0);
-    await expect(list.getByRole('button', {name: 'Add Example Fee on 3 Jun'})).toBeEnabled();
-    await expect(list.getByRole('button', {name: 'Add Example Charge on 3 Jun'})).toBeEnabled();
-    expect(api.adds).toHaveLength(1);
-  });
-
-  test('an add refused because the import is gone does not read the list again', async ({page}) => {
-    const {list, reads} = await refuseAddThenReread(page, (route) => fulfillJson(route, []), 404);
-
-    const shown = toasts(page);
-    await expect(shown).toContainText("Couldn't add the transaction");
-    expect(await countAfterToasts(page, shown)).toBe(1);
-    expect(reads()).toBe(1);
-    await expect(list.getByRole('button', {name: 'Add Example Charge on 3 Jun'})).toBeEnabled();
-    await expect(list.getByRole('status')).toHaveCount(0);
-  });
-
-  test('a refused add whose list is read again after the session ended signs out', async ({
-    page,
-  }) => {
-    await refuseAddThenReread(page, (route) =>
-      fulfillJson(route, {statusCode: 401, message: 'Unauthorized'}, 401),
-    );
-
-    await expect(page).toHaveURL(/\/login$/);
   });
 
   test('shows the rows a later sync removed in the import summary only, and adds them back by row or by group', async ({

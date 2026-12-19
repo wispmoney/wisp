@@ -21,7 +21,7 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 function layoutProposal(fields: Partial<BankImportLayoutProposal> = {}): BankImportLayoutProposal {
@@ -547,5 +547,92 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     await expect(yours).toHaveText([/^Example Savings Bank/]);
     expect(api.removed).toEqual([LAYOUT_ID]);
+  });
+
+  test('keeps the column preview and Your layouts inside 390px and 320px with long names and amounts', async ({
+    page,
+  }) => {
+    const long = 'Example Household Shared Everyday Account Payment Reference 2026';
+    const row = (amount: string) => ({
+      date: '2026-03-02',
+      amount,
+      currency: 'EUR',
+      counterparty: long,
+      description: long,
+      balanceAfter: null,
+    });
+    const proposal = layoutProposal({
+      bankName: 'Example Bank With A Long Name For Statements Exported 2026'.slice(0, 60),
+      currencyNeeded: true,
+      dateCheck: {written: '03/04/2026', date: '2026-04-03'},
+      mapping: {
+        ...layoutProposal().mapping,
+        columns: layoutProposal().mapping.columns.map((column) => ({...column, header: long})),
+      },
+      preview: {
+        ...layoutProposal().preview,
+        rowCount: 1_234_567,
+        firstRows: Array.from({length: 5}, () => row('-1234567.89')),
+        lastRows: [row('1234567.89'), row('-1234567.89')],
+        totals: [{currency: 'EUR', moneyIn: '987654321.00', moneyOut: '987654321.00'}],
+        accounts: ['DE89370400440532013000', 'GB82WEST12345698765432'],
+      },
+    });
+    await mockFileImport(page, {
+      mapper: true,
+      uploads: [refused({code: 'layout_unknown', file: 1})],
+      proposals: [proposed(proposal)],
+      layouts: [{id: LAYOUT_ID, bankName: proposal.bankName!, createdAt: TODAY.toISOString()}],
+    });
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(`${long}.csv`)]);
+    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+    await expect(dialog.getByRole('note', {name: 'Date check'})).toBeVisible();
+
+    const previewRow = dialog
+      .getByRole('group', {name: 'Preview'})
+      .getByRole('listitem')
+      .filter({hasNotText: / more$/})
+      .last();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({width, height: 844});
+      await animationsSettled(dialog);
+      await expect
+        .poll(async () => {
+          const [box, tile] = await Promise.all([
+            previewRow.boundingBox(),
+            previewRow.locator('[aria-hidden="true"]').first().boundingBox(),
+          ]);
+          return box && tile ? [box.height, tile.width, tile.height] : null;
+        })
+        .toEqual([60, 36, 36]);
+    }
+    for (const width of [390, 320]) {
+      await page.setViewportSize({width, height: 700});
+      await expectNoHorizontalOverflow(page);
+      const confirm = dialog.getByRole('button', {name: 'Looks right'});
+      await expect(confirm).toBeInViewport();
+      expect((await boxOf(confirm)).height).toBeGreaterThanOrEqual(44);
+    }
+    await dialog.getByRole('button', {name: 'Not right'}).click();
+    await dialog.getByRole('button', {name: 'Supported files'}).click();
+    const supported = page.getByRole('dialog', {name: 'Supported files'});
+    await expect(supported.getByRole('list', {name: 'Your layouts'})).toBeVisible();
+    const remove = supported.getByRole('button', {name: `Remove ${proposal.bankName}`});
+    for (const width of [390, 320]) {
+      await page.setViewportSize({width, height: 700});
+      await animationsSettled(supported);
+      await expectNoHorizontalOverflow(page);
+      const [sheet, name, button] = await Promise.all([
+        boxOf(supported),
+        boxOf(supported.getByText(proposal.bankName!, {exact: true})),
+        boxOf(remove),
+      ]);
+      expect(name.x + name.width).toBeLessThanOrEqual(button.x);
+      expect(button.x + button.width).toBeLessThanOrEqual(sheet.x + sheet.width);
+      expect(button.height).toBeGreaterThanOrEqual(44);
+    }
   });
 });

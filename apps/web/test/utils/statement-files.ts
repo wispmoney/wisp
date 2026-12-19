@@ -113,3 +113,101 @@ export async function reportMapperOn(page: Page) {
     });
   });
 }
+
+const RABOBANK_HEADER = [
+  'IBAN/BBAN',
+  'Munt',
+  'BIC',
+  'Volgnr',
+  'Datum',
+  'Rentedatum',
+  'Bedrag',
+  'Saldo na trn',
+  'Tegenrekening IBAN/BBAN',
+  'Naam tegenpartij',
+  'Naam uiteindelijke partij',
+  'Naam initiërende partij',
+  'BIC tegenpartij',
+  'Code',
+  'Batch ID',
+  'Transactiereferentie',
+  'Machtigingskenmerk',
+  'Incassant ID',
+  'Betalingskenmerk',
+  'Omschrijving-1',
+  'Omschrijving-2',
+  'Omschrijving-3',
+  'Reden retour',
+  'Oorspr bedrag',
+  'Oorspr munt',
+  'Koers',
+];
+
+export function rabobankExport(date: string) {
+  const row = RABOBANK_HEADER.map(() => '');
+  Object.assign(row, {
+    0: EXAMPLE_IBAN,
+    1: 'EUR',
+    2: 'RABONL2U',
+    3: '000000000000000001',
+    4: date,
+    5: date,
+    6: '-12,50',
+    7: '+987,50',
+    9: 'Example Shop',
+    19: 'Card payment',
+  });
+  const line = (cells: string[]) => cells.map((cell) => `"${cell}"`).join(',');
+  return Buffer.from(`${line(RABOBANK_HEADER)}\r\n${line(row)}\r\n`, 'latin1');
+}
+
+const RABOBANK_CARD_HEADER = [
+  'Tegenrekening IBAN',
+  'Munt',
+  'Creditcard Nummer',
+  'Productnaam',
+  'Creditcard Regel1',
+  'Creditcard Regel2',
+  'Transactiereferentie',
+  'Datum',
+  'Bedrag',
+  'Omschrijving',
+  'Oorspr bedrag',
+  'Oorspr munt',
+  'Koers',
+];
+
+export function rabobankCardExport(rows: Array<{day: string; amount: string; info: string}>) {
+  const line = (cells: string[]) => cells.map((cell) => `"${cell}"`).join(',');
+  const body = rows.map(({day, amount, info}, index) =>
+    line([
+      EXAMPLE_IBAN,
+      'EUR',
+      '1234',
+      'Example Card',
+      'EXAMPLE HOLDER',
+      '',
+      String(index + 1).padStart(10, '0'),
+      day,
+      amount.replace('.', ','),
+      info,
+      '',
+      '',
+      '',
+    ]),
+  );
+  return Buffer.from([line(RABOBANK_CARD_HEADER), ...body, ''].join('\r\n'), 'latin1');
+}
+
+export async function watchImportPosts(page: Page) {
+  const sent = {previews: [] as Request[], uploads: [] as Request[]};
+  for (const [path, requests] of [
+    ['/bank-imports/preview', sent.previews],
+    ['/bank-imports', sent.uploads],
+  ] as const)
+    await page.route(`${API_URL}${path}`, async (route) => {
+      if (route.request().method() === 'POST') requests.push(route.request());
+      await route.fallback();
+    });
+  return sent;
+}

@@ -51,6 +51,8 @@ export type TestBankAccountInput = {
 	/** The owner's own name for the account. */
 	alias?: string;
 	iban?: string;
+	/** The account number as the bank shows it with most digits hidden, such as `NL** **** **** 4300`. */
+	maskedIdentifier?: string;
 	/** False for an account the bank no longer reports. */
 	isActive?: boolean;
 	transactions?: TestBankTransactionInput[];
