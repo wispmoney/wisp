@@ -224,6 +224,11 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
     const header = page.getByTestId('page-title-row').filter({has: heading});
     await expect(header).not.toHaveAttribute('data-stuck');
     const scroller = pageScroller(page);
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollHeight - element.clientHeight), {
+        message: `${path} renders all its rows`,
+      })
+      .toBeGreaterThan(300);
     await scroller.evaluate((element) => element.scrollBy(0, 300));
     await expect(header, path).toHaveAttribute('data-stuck', 'true');
     expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);
@@ -245,22 +250,14 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
     expect(pinned.label, path).toBeCloseTo(row.height, 1);
   }
 
-  const centres = await page
-    .locator('[data-pinned-list] > section')
-    .nth(1)
-    .evaluate((section) => {
-      const heading = section.firstElementChild!;
-      const middle = (box: DOMRect) => box.top + box.height / 2;
-      return {
-        bar:
-          middle(heading.getBoundingClientRect()) -
-          parseFloat(getComputedStyle(heading).borderBottomWidth) / 2,
-        logo: middle(
-          heading.querySelector('[data-testid="account-bank-logo"]')!.getBoundingClientRect(),
-        ),
-      };
-    });
-  expect(centres.logo).toBeCloseTo(centres.bar, 1);
+  const bankSection = page.locator('[data-pinned-list] > section').nth(1);
+  const bar = await bankSection.evaluate((section) => {
+    const heading = section.firstElementChild!;
+    const box = heading.getBoundingClientRect();
+    return box.top + box.height / 2 - parseFloat(getComputedStyle(heading).borderBottomWidth) / 2;
+  });
+  const logo = await boxOf(bankSection.getByTestId('account-bank-logo').first());
+  expect(logo.y + logo.height / 2).toBeCloseTo(bar, 1);
 
   const total = page.getByTestId('accounts-header-total');
   const figure = await accountsPage(page)

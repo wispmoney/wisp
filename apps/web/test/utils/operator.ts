@@ -16,10 +16,7 @@ import {
 } from '../data/operator.data';
 import {fulfillJson, mockApi} from './api-mocks';
 
-/**
- * Shows the signed-in account's pages as an operator's. Only the database marks an operator, and the operator pages
- * read figures and settings shared by every account in the stack, which other tests keep changing.
- */
+// apps/web/docs/e2e-helpers.md, "Writing a spec": only the database marks an operator, and operator pages read figures shared by every account.
 export async function signInAsOperator(page: Page) {
   await page.route('**/accounts/me', async (route) => {
     if (route.request().method() !== 'GET' || route.request().resourceType() === 'document')

@@ -55,7 +55,7 @@ test('an error goes to the tracker named by the server, with route templates and
   freshAccount,
   bankData,
 }) => {
-  // The E2E stack runs without an error tracker, which only the server's configuration names.
+  // apps/web/docs/e2e-helpers.md, "Writing a spec": the E2E stack runs without an error tracker.
   await mockApi<ErrorTrackingConfig>(page, '**/error-tracking', {
     dsn: `https://e2e0web0key@errors.example.test/2`,
   });

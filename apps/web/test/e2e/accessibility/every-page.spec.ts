@@ -198,7 +198,7 @@ const PAGES: PageScan[] = [
   {
     route: '/reminder-off',
     visit: async (page) => {
-      // The code arrives only in a reminder email.
+      // apps/web/docs/e2e-helpers.md, "Writing a spec": the code arrives only in a reminder email.
       await page.route(`${API_URL}/import-reminders/unsubscribe`, (route) =>
         route.fulfill({status: 204}),
       );
