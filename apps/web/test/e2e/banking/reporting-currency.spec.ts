@@ -17,7 +17,7 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {fulfillJson} from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {watchConnections} from '../../utils/bank-refresh';
 import {boxOf, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
@@ -87,7 +87,9 @@ test.describe('choosing the main currency', () => {
     page,
     freshAccount: _account,
   }) => {
-    await mockApi(page, `${API_URL}/reporting-currency`, {retryAfterSeconds: 30}, 429);
+    await page.route(`${API_URL}/reporting-currency`, (route) =>
+      fulfillJson(route, {retryAfterSeconds: 30}, 429),
+    );
     await page.goto('/help');
     await page.getByRole('link', {name: 'Settings', exact: true}).click();
 

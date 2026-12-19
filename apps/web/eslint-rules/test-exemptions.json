@@ -201,6 +201,7 @@
   "test/e2e/support/unsupported-browser.spec.ts": ["playwright/prefer-to-have-count"],
   "test/utils/api-mocks.ts": ["wisp-playwright/toast-helper"],
   "test/utils/bank-connections.ts": ["wisp-playwright/test-id"],
+  "test/utils/bank-picker.ts": ["wisp-playwright/test-id"],
   "test/utils/file-import.ts": ["wisp-playwright/test-id"],
   "test/utils/layout.ts": ["wisp-playwright/test-id"],
   "test/utils/recurring.ts": ["wisp-playwright/test-id"],
