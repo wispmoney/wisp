@@ -17,7 +17,6 @@ export const SIGN_UP_PAUSED = 'Sign-ups are paused for today. Try again tomorrow
 export const SIGN_UP_PAUSED_ALERT_SUBJECT = 'Wisp: sign-ups paused for today';
 
 export const LOGOUT_SUCCESS = 'Logged out.';
-export const LOGIN_SUCCESS = 'Logged in.';
 
 export const INVALID_CREDENTIALS = 'Invalid email or password.';
 export const INVALID_PASSWORD = 'That password is wrong. Enter your current password.';

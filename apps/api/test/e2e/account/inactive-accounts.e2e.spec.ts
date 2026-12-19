@@ -106,6 +106,7 @@ describe('Inactive accounts', () => {
 		const [first] = await runOn(monthsAfterUse(23), email);
 		expect(first?.Subject).toBe(`${WARNING_SUBJECT}${longDate.format(new Date(deleteOn))}`);
 		const firstMessage = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, first.Subject);
+		expect(firstMessage?.Text).toContain(`log in before ${longDate.format(new Date(deleteOn))}`);
 		expect(firstMessage?.Text).toContain(`${webOrigin()}/login`);
 		expect(firstMessage?.Text).not.toContain('last warning');
 

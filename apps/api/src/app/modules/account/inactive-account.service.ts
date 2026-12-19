@@ -69,9 +69,6 @@ const DUE_SQL = `
 
 const longDate = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
 
-const inactiveAccountWarningSubject = (deleteOn: string) =>
-	`Your Wisp account will be deleted on ${longDate.format(new Date(`${deleteOn}T00:00:00Z`))}`;
-
 @Injectable()
 export class InactiveAccountService implements OnModuleInit {
 	private readonly logger = new Logger(InactiveAccountService.name);
@@ -124,7 +121,8 @@ export class InactiveAccountService implements OnModuleInit {
 			[row.id, step, today, row.lastVisitOn, row.firstWarningOn, row.secondWarningOn],
 		);
 		if (claimed === 0) return false;
-		const subject = inactiveAccountWarningSubject(row.deleteOn);
+		const deleteOn = longDate.format(new Date(`${row.deleteOn}T00:00:00Z`));
+		const subject = `Your Wisp account will be deleted on ${deleteOn}`;
 		try {
 			await this.emailService.send(
 				{
@@ -134,7 +132,7 @@ export class InactiveAccountService implements OnModuleInit {
 					context: {
 						subject,
 						email: row.email,
-						deleteOn: longDate.format(new Date(`${row.deleteOn}T00:00:00Z`)),
+						deleteOn,
 						loginUrl: createWebUrl('/login', this.configurationService.get('WEB_BASE_URL')),
 						last: step === 'second',
 					},
