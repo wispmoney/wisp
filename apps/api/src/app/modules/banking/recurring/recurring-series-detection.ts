@@ -182,7 +182,6 @@ export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' 
 	return addDays(entry.firstDate, -(nominalDays + toleranceDays));
 }
 
-/** Keeps the next payment's day after a short month (WISP-398). */
 export function expectedDatesThrough(entry: UndatedRecurringSeries, until: string): string[] {
 	return datesFromNext(entry, Number(entry.nextExpectedDate.slice(8, 10)), entry.nextExpectedDate, until);
 }
@@ -206,7 +205,7 @@ function datesFromNext(entry: UndatedRecurringSeries, anchorDay: number, from: s
 			rule.months > 0
 				? anchorDate(year, month - 1 + rule.months * cycles, anchorDay)
 				: addDays(entry.nextExpectedDate, rule.nominalDays * cycles);
-		// `toISOString` writes a year past 9999 as `+010000`, which sorts before every four-digit year.
+		// JavaScript: `toISOString` writes a year past 9999 as `+010000`, which sorts before every four-digit year.
 		if (date > until || date.startsWith('+')) return dates;
 		if (date >= from) dates.push(date);
 	}

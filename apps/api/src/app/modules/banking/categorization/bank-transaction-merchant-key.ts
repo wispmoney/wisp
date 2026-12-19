@@ -20,11 +20,9 @@ type MerchantKeyText = {
 type MerchantKeyTransaction = MerchantKeyText & {creditDebitIndicator: CreditDebitIndicator};
 
 const TRAILING_TERMINAL_NUMBER_PATTERN = /\s\d{1,5}$/;
-// Some terminals glue a store number to the name ("Example Burger00632"); four or five digits right after a letter
-// count as one, while shorter tails stay because they are often part of the name ("Example R10").
+// apps/api/docs/categorization.md, "Key normalization": a glued terminal number is four or five digits right after a letter.
 const GLUED_TERMINAL_NUMBER_PATTERN = /(?<=\p{L})\d{4,5}$/u;
-// "Example Shop via Example Pay" or "Example Shop by Example Pay": banks cut the processor tail of a counterparty
-// name at varying lengths, so it is dropped to keep every row of one merchant on one key.
+// apps/api/docs/categorization.md, "Key normalization": banks cut a processor tail at varying lengths, so the whole tail goes.
 const PROCESSOR_SUFFIX_PATTERN = /([^\s,;])[\s,;]+(?:via|by)(?:\s[\s\S]*)?$/i;
 const MULTI_WORD_PATTERN = /\S\s+\S/;
 const LEGAL_FORM_PATTERN =
@@ -33,11 +31,11 @@ const SHORT_LEGAL_FORM_PATTERN = /([^\s,])[\s,]+(?:NV|AB|AG|SA|SE|A\.B\.|A\.G\.|
 const ENTITY_WORDS = '\\(?(?:eu|europe|benelux|nederland|netherlands|payments)\\)?';
 const ENTITY_WORD_PATTERN = new RegExp(`^${ENTITY_WORDS}$`, 'i');
 const NAME_SEPARATOR = /[\s,]/;
-// Banks cut long names mid-word, which can leave one letter of a legal form after an entity word ("Europe S").
+// apps/api/docs/categorization.md, "Key normalization": a name cut mid-word can leave one letter of a legal form after an entity word.
 const TRUNCATED_LEGAL_FORM_PATTERN = new RegExp(`([^\\s,])[\\s,]+${ENTITY_WORDS}\\s+[bglns]\\.?$`, 'i');
 const TRAILING_SEPARATOR = /[\s,;]/;
 
-// docs/categorization.md, "Merchant identity": changing the stored key.
+// apps/api/docs/categorization.md, "Merchant identity": a change to the key's output needs a migration that backfills stored keys.
 export function getBankTransactionMerchantKey(transaction: MerchantKeyTransaction): string | null {
 	const description = normalizeBankTransactionText(transaction.description);
 	const entityName = getEntityName(transaction, description);
@@ -122,8 +120,7 @@ function trimTrailingSeparators(name: string): string {
 function stripLegalEntity(name: string): string {
 	const trimmed = trimTrailingSeparators(name);
 	if (!trimmed) return name;
-	// Banks that write everything in capitals hide whether "SA" is a legal form or a surname ("MARIA SA"), so a
-	// two-letter form in an all-caps name counts only when at least two words remain.
+	// apps/api/docs/categorization.md, "Key normalization": a two-letter form in an all-caps name goes only when two words remain.
 	const shortForm = (value: string) => {
 		const stripped = value.replace(SHORT_LEGAL_FORM_PATTERN, '$1');
 		return value !== value.toUpperCase() || MULTI_WORD_PATTERN.test(stripped) ? stripped : value;
@@ -151,7 +148,7 @@ function stripTrailingEntityWords(name: string): string {
 	return name.slice(0, end);
 }
 
-// Card terminals append their number ("Example Rail 201"); drop it so every terminal of one merchant matches.
+// apps/api/docs/categorization.md, "Key normalization": card terminals append their number, so it goes.
 function getCardMerchantName(description: string | null): string | null {
 	const name = description ? extractCardMerchantName(description) : null;
 	return name

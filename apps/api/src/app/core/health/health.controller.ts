@@ -5,7 +5,7 @@ import Redis from 'ioredis';
 import {REDIS} from '@core/redis/redis.constants';
 import {Public} from '@modules/auth/decorators/public.decorator';
 
-/** The client queues commands while Redis is down instead of failing them, so a ping gets a deadline. */
+// ioredis: queues commands while Redis is down instead of failing them.
 const REDIS_PING_TIMEOUT_MS = 2_000;
 
 @Controller('health')

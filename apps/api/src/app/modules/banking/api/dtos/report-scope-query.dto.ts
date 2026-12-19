@@ -80,7 +80,7 @@ function hasPeriod({interval, period, to}: ReportScopeQueryDto): boolean {
 const IsReportScope = () =>
 	applyDecorators(
 		IsOptional(),
-		// `ValidateNested` alone accepts an array.
+		// class-validator: `ValidateNested` alone accepts an array.
 		IsObject(),
 		ValidateNested(),
 		Type(() => ReportScopeQueryDto),

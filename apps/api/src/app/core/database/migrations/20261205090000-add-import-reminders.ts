@@ -15,7 +15,7 @@ export class AddImportReminders20261205090000 implements MigrationInterface {
 				ADD COLUMN IF NOT EXISTS "importReminderToken" varchar(64)`,
 		);
 		if (!(await queryRunner.hasColumn('accounts', 'importReminderStep'))) {
-			// A constant default fills existing rows without rewriting the table; new rows then take the entity's default.
+			// PostgreSQL: a constant default fills existing rows without rewriting the table.
 			await queryRunner.query(
 				`ALTER TABLE "accounts" ADD COLUMN "importReminderStep" boolean NOT NULL DEFAULT false`,
 			);

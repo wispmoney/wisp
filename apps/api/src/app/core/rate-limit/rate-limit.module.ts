@@ -8,7 +8,7 @@ import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {RedisModule} from '@core/redis/redis.module';
 
-// Route-level `@Throttle` metadata does not apply to named throttlers.
+// NestJS: route-level `@Throttle` metadata does not apply to named throttlers.
 export const TEST_THROTTLER_NAME = 'test';
 
 export function throttlerOptions(

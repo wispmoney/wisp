@@ -11,7 +11,7 @@ import {BankConnectionAlertService} from './bank-connection-alert.service';
 import type {BankConnectionAlert} from './bank-connection-alerts';
 
 const TITLE = 'Wisp';
-// A notification can be read on a locked screen without opening Wisp.
+// apps/api/docs/banking-invariants.md, "Alerts": push text names no bank, account or amount.
 const BODIES: Record<BankConnectionAlert, string> = {
 	CONSENT_EXPIRING: 'A bank needs reconnecting soon',
 	CONSENT_FINAL: 'Last day to reconnect a bank',

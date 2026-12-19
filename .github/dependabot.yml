@@ -4,6 +4,9 @@ updates:
     directory: /apps/api
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:
@@ -35,6 +38,9 @@ updates:
     directory: /apps/web
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:
@@ -79,6 +85,9 @@ updates:
     directory: /apps/web/lighthouse
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:
@@ -89,6 +98,9 @@ updates:
     directories: [/apps/api, /ops, /ops/staging]
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:
@@ -121,6 +133,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:

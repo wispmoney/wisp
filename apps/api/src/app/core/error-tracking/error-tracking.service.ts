@@ -15,8 +15,8 @@ export class ErrorTrackingService implements OnModuleInit, OnApplicationShutdown
 	onModuleInit() {
 		const dsn = this.config.get('BUGSINK_DSN');
 		if (!dsn) return;
-		// Without the default integrations the SDK adds no request data, console or HTTP breadcrumbs, source lines or
-		// tracing; these only capture errors and their causes.
+		// Sentry: without the default integrations the SDK adds no request data, console or HTTP breadcrumbs, source lines
+		// or tracing; these only capture errors and their causes.
 		this.client = Sentry.initWithoutDefaultIntegrations({
 			dsn,
 			release: this.config.get('IMAGE_REVISION'),

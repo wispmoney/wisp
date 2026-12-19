@@ -18,7 +18,7 @@ export async function findLogoColor(image: Buffer): Promise<string | null> {
 		.raw()
 		.toBuffer();
 	const channels = pixels.length / (SAMPLE_SIZE * SAMPLE_SIZE);
-	// A greyscale image decodes to a single channel.
+	// sharp: a greyscale image decodes to a single channel.
 	if (channels < 3) return null;
 	const votes = new Map<number, HueVotes>();
 	let coloured = 0;

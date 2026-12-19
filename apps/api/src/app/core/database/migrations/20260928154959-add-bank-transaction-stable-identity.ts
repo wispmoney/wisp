@@ -109,7 +109,7 @@ export class AddBankTransactionStableIdentity20260928154959 implements Migration
 		if (!(await queryRunner.hasTable(TABLE_NAME))) return;
 
 		const table = await queryRunner.getTable(TABLE_NAME);
-		// Compare the marker, not reconstructed row fields: PostgreSQL NUMERIC scale loses the provider's original amount text.
+		// PostgreSQL: NUMERIC scale loses the provider's original amount text.
 		const incompatibleDedupeKeyResult = (await queryRunner.query(
 			`SELECT EXISTS (
 				SELECT 1 FROM "${TABLE_NAME}"

@@ -35,7 +35,7 @@ export function pushAlertDeliveryTime(now: Date, timeZone: string): Date {
 	const {year, month, day, hour} = wallTime(now, timeZone);
 	if (hour >= QUIET_UNTIL_HOUR && hour < QUIET_FROM_HOUR) return now;
 	const morning = Date.UTC(year, month - 1, hour >= QUIET_FROM_HOUR ? day + 1 : day, QUIET_UNTIL_HOUR);
-	// The offset can change overnight (daylight saving time starts and ends at night), so take it at the morning.
+	// IANA: daylight saving time starts and ends at night.
 	const estimate = new Date(morning - offsetAt(now, timeZone));
 	return new Date(morning - offsetAt(estimate, timeZone));
 }
