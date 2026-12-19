@@ -337,7 +337,10 @@ export function normalizeIdentityAmount(value: string): string {
 	if (!match) return normalized.toLowerCase();
 
 	const integer = match[2].replace(/^0+(?=\d)/, '');
-	const fraction = (match[3] ?? '').replace(/0+$/, '');
+	const digits = match[3] ?? '';
+	let fractionEnd = digits.length;
+	while (digits[fractionEnd - 1] === '0') fractionEnd--;
+	const fraction = digits.slice(0, fractionEnd);
 	const isZero = integer === '0' && fraction.length === 0;
 	const sign = !isZero && match[1] === '-' ? '-' : '';
 

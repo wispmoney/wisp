@@ -30,7 +30,6 @@ type RefreshPlan = {
 	logoTransactionIds: readonly string[] | null;
 };
 
-// apps/api/docs/derived-data-writes.md, "Refresh after a write": a write whose changed rows are unknown refreshes the whole history.
 function planRefresh(change: DerivedDataChange): RefreshPlan | null {
 	switch (change.kind) {
 		case 'sync-write':
@@ -43,22 +42,22 @@ function planRefresh(change: DerivedDataChange): RefreshPlan | null {
 		case 'failed-sync-write':
 			return {
 				reconcile: null,
-				ownTransferIds: 'all',
+				ownTransferIds: null,
 				writtenIds: [],
 				logoTransactionIds: [],
 			};
 		case 'file-write':
 			return {
 				reconcile: {historySettled: true},
-				ownTransferIds: 'all',
+				ownTransferIds: null,
 				writtenIds: change.writtenIds,
-				logoTransactionIds: 'all',
+				logoTransactionIds: null,
 			};
 		case 'authorization':
 		case 'removal':
 			return {
 				reconcile: {historySettled: false},
-				ownTransferIds: 'all',
+				ownTransferIds: null,
 				writtenIds: [],
 				logoTransactionIds: [],
 			};
@@ -66,7 +65,7 @@ function planRefresh(change: DerivedDataChange): RefreshPlan | null {
 			if (!change.amountsConverted && !change.reportingCurrencyChanged) return null;
 			return {
 				reconcile: null,
-				ownTransferIds: 'all-if-reclassified',
+				ownTransferIds: 'if-reclassified',
 				writtenIds: [],
 				logoTransactionIds: [],
 			};
@@ -79,7 +78,7 @@ function ownTransferScope(
 ): OwnTransferRecomputeScope | undefined | 'skip' {
 	if (ownTransferIds === null) return undefined;
 	if (reclassifiedIds === null) return undefined;
-	if (ownTransferIds === 'all-if-reclassified') return reclassifiedIds.length > 0 ? undefined : 'skip';
+	if (ownTransferIds === 'if-reclassified') return reclassifiedIds.length > 0 ? undefined : 'skip';
 	return {transactionIds: [...new Set([...ownTransferIds, ...reclassifiedIds])]};
 }
 
@@ -100,10 +99,7 @@ export class DerivedDataRefreshService {
 		if (plan.reconcile) await this.reportingCurrencyService.reconcileSafely(ownerId, plan.reconcile);
 		await this.recomputeLabels(ownerId, plan);
 		if (plan.writtenIds.length === 0) return;
-		await this.merchantLogoService.enqueueForOwnerSafely(
-			ownerId,
-			plan.logoTransactionIds === 'all' ? undefined : plan.logoTransactionIds,
-		);
+		await this.merchantLogoService.enqueueForOwnerSafely(ownerId, plan.logoTransactionIds ?? undefined);
 	}
 
 	async recomputeAllLabels(): Promise<void> {
@@ -111,7 +107,7 @@ export class DerivedDataRefreshService {
 			'SELECT DISTINCT "accountId" FROM "bank_connections" ORDER BY "accountId"',
 		);
 		for (const {accountId} of owners) {
-			await this.recomputeLabels(accountId, {ownTransferIds: 'all', writtenIds: []});
+			await this.recomputeLabels(accountId, {ownTransferIds: null, writtenIds: []});
 		}
 	}
 

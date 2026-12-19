@@ -16,7 +16,7 @@ const MAX_COMMENT_SIZE = 0xffff;
 
 export type ZipLimits = {maxEntries: number; maxUnpackedBytes: number};
 
-/** Whether the bytes start like a zip archive (a local file header, or the end record of an empty archive). */
+/** ZIP: an archive starts with a local file header, or with the end record when empty. */
 export function isZip(bytes: Uint8Array): boolean {
 	if (bytes.length < 4) return false;
 	const signature = Buffer.from(bytes.buffer, bytes.byteOffset, 4).readUInt32LE(0);
@@ -46,7 +46,7 @@ export function readZipEntries(
 	const entryCount = archive.readUInt16LE(end + 10);
 	const directorySize = archive.readUInt32LE(end + 12);
 	const directoryOffset = archive.readUInt32LE(end + 16);
-	// ZIP64 markers.
+	// ZIP: these values mark ZIP64.
 	if (entryCount === 0xffff || directorySize === 0xffffffff || directoryOffset === 0xffffffff) {
 		throw new ParseRefusal('parse_failed');
 	}
@@ -78,7 +78,7 @@ export function readZipEntries(
 
 		if (++fileCount > limits.maxEntries) throw new ParseRefusal('too_many_files');
 		if (!select(name)) continue;
-		// Bit 0 marks an encrypted entry.
+		// ZIP: bit 0 of the flags marks an encrypted entry.
 		if ((flags & 0x1) !== 0) throw new ParseRefusal('parse_failed');
 
 		const data = readEntryData(archive, localHeaderOffset, compressedSize, directoryOffset);

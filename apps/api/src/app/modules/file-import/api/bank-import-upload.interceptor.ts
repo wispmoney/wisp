@@ -34,7 +34,7 @@ const RELEASE_SLOT = Symbol('bankImportReleaseSlot');
 
 type UploadRequest = Request & {[FILES_SEEN]?: number; [RELEASE_SLOT]?: ReleaseUploadSlot};
 
-/** Once busboy stops, multer drops the files read so far and discards the rest of the body. */
+/** Multer: once busboy stops, multer drops the files read so far and discards the rest of the body. */
 function countingStreamHandler(request: UploadRequest, busboy: Writable) {
 	let received = 0;
 	const count = (chunk: Buffer) => {
@@ -45,14 +45,15 @@ function countingStreamHandler(request: UploadRequest, busboy: Writable) {
 		busboy.destroy(new BankImportRefusalException('drop_too_large'));
 	};
 	const stop = () => request.off('data', count);
-	// Added in the same tick as the pipe, so both see every chunk; the pipe still pauses the body for busboy.
+	// Node.js: a data listener added in the same tick as the pipe sees every chunk; the pipe still pauses the body for
+	// busboy.
 	request.pipe(busboy);
 	request.on('data', count);
 	request.once('end', stop);
 	request.once('close', stop);
 }
 
-// Without a storage or destination, multer keeps each file in memory as a buffer.
+// Multer: without a storage or destination, it keeps each file in memory as a buffer.
 const Upload = FilesInterceptor(BANK_IMPORT_FILES_FIELD, MAX_FILES_PER_DROP + 1, {
 	limits: {
 		fileSize: MAX_FILE_BYTES,
@@ -69,7 +70,7 @@ const Upload = FilesInterceptor(BANK_IMPORT_FILES_FIELD, MAX_FILES_PER_DROP + 1,
 		if (seen > MAX_FILES_PER_DROP) return accept(new BankImportRefusalException('too_many_files'), false);
 		accept(null, true);
 	},
-	// Multer's own option, which Nest's options type does not list.
+	// Multer: `streamHandler` is its own option, which NestJS's options type does not list.
 	streamHandler: countingStreamHandler,
 } as MulterOptions);
 

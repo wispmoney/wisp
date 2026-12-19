@@ -129,14 +129,14 @@ export class ReportingCurrencyService {
 		manager: EntityManager,
 		ownerId: string,
 		now: Date,
-		excludedCurrency: string | null,
+		current: string | null,
 	): Promise<string | null> {
 		const today = dateInAppTimeZone(now);
 		const rows = await manager.query<Array<{currency: string; count: number}>>(SUGGESTION_SQL, [
 			ownerId,
 			addDays(today, -SUGGESTION_WINDOW_DAYS),
 			today,
-			[...SUPPORTED].filter((currency) => currency !== excludedCurrency),
+			[...SUPPORTED].filter((currency) => currency !== current),
 		]);
 		if (rows.length === 0 || rows[1]?.count === rows[0].count) return null;
 		return rows[0].currency;
