@@ -10,7 +10,7 @@ import {
 } from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
-import {averageCents, formatCents} from './bank-transaction-summary';
+import {averageCents, formatCents, sumCents} from './bank-transaction-summary';
 import {
 	type PeriodGrid,
 	type PeriodStart,
@@ -20,11 +20,12 @@ import {
 	periodEndIn,
 	periodLength,
 } from './calendar';
-import {baselineCounts, completePeriodsBefore, usualPeriods} from './spending-comparison';
+import type {ComparedStarts} from './report-scope';
+import {baselineCounts, completePeriodsBefore, lastCoveredDayIn, usualPeriods} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
 
-export type SpendingPaceInput = {
+type SpendingPaceInput = {
 	daysInMonth: number;
 	throughDay: number;
 	daily: DailyCents;
@@ -87,9 +88,8 @@ export function buildHomePace({
 	usual: (UsualPace & {periods: string[]}) | null;
 } {
 	const length = periodLength(grid, start);
-	const end = periodEndIn(grid, start);
-	const last = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
-	const throughDay = lastCoveredDay && lastCoveredDay >= start ? dayOfPeriod(start, last) : 0;
+	const through = lastCoveredDayIn({start, end: periodEndIn(grid, start)}, lastCoveredDay);
+	const throughDay = through ? dayOfPeriod(start, through) : 0;
 	const pace = buildSpendingPace({
 		daysInMonth: length,
 		throughDay,
@@ -102,9 +102,7 @@ export function buildHomePace({
 						daily: spending.get(earlier) ?? new Map(),
 					})),
 	});
-	const usualTotals = usualStarts.map((earlier) =>
-		[...(spending.get(earlier)?.values() ?? [])].reduce((sum, cents) => sum + cents, 0n),
-	);
+	const usualTotals = usualStarts.map((earlier) => sumCents(spending.get(earlier)?.values() ?? []));
 	const uncovered = uncoveredDays(
 		start,
 		Math.min(length, Math.max(throughDay, dayOfPeriod(start, asOf) - 1)),
@@ -126,7 +124,7 @@ export function buildHomePace({
 
 export function comparedPaces(
 	{grid, start, throughDay}: {grid: PeriodGrid; start: string; throughDay: number},
-	starts: {previous: PeriodStart | null; lastYear: PeriodStart | null},
+	starts: ComparedStarts,
 	spending: ReadonlyMap<PeriodStart, DailyCents>,
 ): PeriodComparisons {
 	const pace = (earlier: PeriodStart | null): ComparedPace | null => {

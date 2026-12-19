@@ -750,15 +750,18 @@ describe('Report scope', () => {
 		expect(incomeBreakdown.periods.at(-1)!.excluded).toEqual(excluded);
 	});
 
-	it.each<[string, AccountName[], Expected]>([
-		['the late bank', ['late'], {spending: '12.00', income: '0.00', through: '2026-10-14', pages: 1}],
+	it.each<[string, AccountName[], Expected, string]>([
+		['the late bank', ['late'], {spending: '12.00', income: '0.00', through: '2026-10-14', pages: 1}, '2026-01-02'],
 		[
 			'the new and the gapped account',
 			['new', 'gapped'],
 			{spending: '60.00', income: '0.00', through: '2026-10-18', pages: 1},
+			'2026-01-04',
 		],
-	])('gives the same total as its transactions for %s', async (_name, names, expected) => {
-		await reconcile(names, expected);
+	])('gives the same total and first day as its transactions for %s', async (_name, names, expected, firstDate) => {
+		const {periodSpending} = await reconcile(names, expected);
+
+		expect(periodSpending.firstDate).toBe(firstDate);
 	});
 
 	it('takes an account id in either case and counts it once', async () => {
