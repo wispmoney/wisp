@@ -1,25 +1,23 @@
 import type {Page} from '@playwright/test';
-import type {BankConnection, RecurringChanges} from '@wisp/contracts';
+import type {BankConnectionAspsp, BankLogo} from '@wisp/contracts';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {MOCK_CONNECTION} from '../../data/bank-connection.data';
+import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {
-  HOME_NOW,
-  HOME_REVIEW_COUNTS,
-  mockHomeHistory,
-  monthTransactions,
-  oneOffPurchase,
-} from '../../data/home-history.data';
-import {API_URL, expect, settingsDialog, sidebar, test} from '../../fixtures';
-import {
-  SETTLED_REPORTING_CURRENCY,
-  fulfillJson,
-  mockApi,
-  mockBankConnections,
-} from '../../utils/api-mocks';
+  API_URL,
+  accountsPage,
+  expect,
+  home,
+  settingsDialog,
+  sidebar,
+  test,
+  transactionList,
+} from '../../fixtures';
+import {mockApi} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
 const CACHE_KEY = 'wisp-offline-cache';
+const OVER_BUDGET = 700_000;
+const EXAMPLE_BANK_LOGO = `/bank-connections/aspsps/logos/NL/${Buffer.from('Example Bank').toString('base64url')}`;
 type SavedCache = {
   timestamp: number;
   clientState: {queries: {queryKey: unknown[]; state: {dataUpdatedAt: number; data: unknown}}[]};
@@ -31,82 +29,41 @@ const readCache = (page: Page) =>
   );
 
 const offlineStatus = (page: Page) => page.getByRole('status').filter({hasText: /^Offline/});
-const paceFigure = (page: Page) =>
-  page.getByRole('region', {name: 'This month', exact: true}).getByTestId('pace-figure');
+const paceFigure = (page: Page) => home(page).pace.getByText('€1,200', {exact: true});
 const reviewBadge = (page: Page, count: number) =>
   page.getByRole('link', {name: `Transactions, ${count} uncategorized`}).first();
-const spent = (page: Page) => page.getByTestId('spending-figure');
+const spent = (page: Page, period: string) =>
+  page.getByRole('region', {name: `Spent in ${period}`});
 const purchases = (page: Page) =>
   page.getByRole('region', {name: 'One-off purchases'}).getByRole('listitem');
-const connection: BankConnection = {
-  id: '00000000-0000-4000-8000-000000000001',
-  provider: 'ENABLE_BANKING',
-  aspspName: 'Example Bank',
-  aspspCountry: 'NL',
-  logo: {metadataUrl: '/bank-connections/aspsps/logos/NL/Example%20Bank'},
-  status: 'AUTHORIZED',
-  consentValidUntil: '2027-01-01T00:00:00Z',
-  lastSyncedAt: '2026-09-30T00:00:00Z',
-  lastSuccessfulSyncAt: '2026-09-30T00:00:00Z',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  lastSyncError: null,
-  nextSyncAt: null,
-  syncStatus: 'SUCCEEDED',
-  baseCurrency: 'EUR',
-  bankAccounts: [MOCK_CONNECTION.bankAccounts[0]],
-};
+const phoneHeader = (page: Page) => page.locator('header').filter({visible: true});
 const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#2563eb"/></svg>',
 )}`;
+const bankLogo = (page: Page) => page.getByRole('main').locator(`img[src="${LOGO_URL}"]`).first();
 
-async function mockHome(page: Page, padding = 0) {
-  const state = {refreshed: false};
+const withPurchases = () => {
+  const data = homeBankData();
+  data.accounts[0].transactions!.push(
+    paid('2026-07-14', '-900.00', 'Example Furniture', 'SHOPPING'),
+    paid('2026-08-14', '-1100.00', 'Example Laptop', 'SHOPPING'),
+    paid('2026-09-14', '-1300.00', 'Example Sofa', 'SHOPPING'),
+  );
+  return data;
+};
+
+async function mockBankLogos(page: Page) {
   await page.clock.install({time: HOME_NOW});
-  await mockBankConnections(page, () => [connection]);
-  await mockApi(page, '**/bank-connections/aspsps', [
+  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
     {name: 'Example Bank', country: 'NL', logoUrl: LOGO_URL},
     {name: 'Other Bank', country: 'FI', logoUrl: LOGO_URL},
   ]);
-  await mockApi(page, '**/bank-connections/aspsps/logos/NL/Example%20Bank', {
-    url: LOGO_URL,
-  });
-  await mockHomeHistory(page);
-  await mockApi(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
-  await page.route('**/bank-transactions/review-counts', (route) =>
-    fulfillJson(route, {
-      ...HOME_REVIEW_COUNTS,
-      needsReview: state.refreshed ? 3 : 2,
-      uncategorized: state.refreshed ? 4 : 3,
-    }),
-  );
-  await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
-    const query = new URL(route.request().url()).searchParams;
-    const start = query.get('period')!;
-    return fulfillJson(route, {
-      ...{baseCurrency: 'EUR', interval: query.get('interval'), start, end: start, through: start},
-      purchases: [oneOffPurchase('a1', {date: start, displayDescription: `Bought ${start}`})],
-      padding: 'x'.repeat(padding),
-    });
-  });
-  await page.route('**/recurring-series/changes?**', (route) =>
-    fulfillJson(route, {
-      month: new URL(route.request().url()).searchParams.get('month')!,
-      changes: [],
-    } satisfies RecurringChanges),
-  );
-  await page.route(`${API_URL}/bank-transactions?**`, (route) => {
-    const from = new URL(route.request().url()).searchParams.get('filter[date][from]');
-    return fulfillJson(route, {
-      ...(from ? monthTransactions(from.slice(0, 7), 3) : {transactions: [], total: 0}),
-      padding: 'x'.repeat(padding),
-    });
-  });
-  return state;
+  await mockApi<BankLogo>(page, `**${EXAMPLE_BANK_LOGO}`, {url: LOGO_URL});
 }
 
 async function openSavedHome(page: Page) {
   await page.goto('/insights?period=2026-09');
-  await expect(purchases(page)).toContainText('Bought 2026-09-01');
+  await expect(purchases(page)).toContainText('Example Sofa');
   await page
     .getByRole('navigation', {name: 'Primary'})
     .getByRole('link', {name: 'Home', exact: true})
@@ -118,24 +75,24 @@ async function openSavedHome(page: Page) {
 }
 
 test.describe('saved Home', () => {
-  test.use({storageState: VERIFIED_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
+  test.use({timezoneId: 'Europe/Amsterdam'});
 
   test('reopens Home, its months and review counts offline and refreshes them on reconnect', async ({
     page,
     context,
+    bankData,
   }) => {
     test.setTimeout(30000);
-    const state = await mockHome(page);
+    await bankData(withPurchases());
+    await mockBankLogos(page);
     await openSavedHome(page);
     await page
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Accounts', exact: true})
       .click();
-    await expect(
-      page.getByTestId('account-bank-logo').first().locator('img:visible'),
-    ).toHaveAttribute('src', LOGO_URL);
+    await expect(bankLogo(page)).toBeVisible();
     await page.goBack();
-    await expect(paceFigure(page)).toHaveText('€1,200');
+    await expect(paceFigure(page)).toBeVisible();
     const savedQueries = async () => {
       await page.clock.runFor(1100);
       return (await readCache(page))?.clientState.queries ?? [];
@@ -146,7 +103,11 @@ test.describe('saved Home', () => {
           (await savedQueries()).find((query) => query.queryKey[0] === 'connected-bank-logos')
             ?.state.data,
       )
-      .toEqual({'NL:example bank': {logo: connection.logo}});
+      .toEqual({
+        'NL:example bank': {
+          logo: {metadataUrl: EXAMPLE_BANK_LOGO},
+        },
+      });
     await expect
       .poll(async () => (await savedQueries()).some((query) => query.queryKey[0] === 'bank-logo'))
       .toBe(true);
@@ -154,26 +115,27 @@ test.describe('saved Home', () => {
     await context.setOffline(true);
     await page.reload();
     await expect(offlineStatus(page)).toBeVisible();
-    await expect(paceFigure(page)).toHaveText('€1,200');
+    await expect(paceFigure(page)).toBeVisible();
     await expect(reviewBadge(page, 3)).toBeVisible();
 
     await page.goto('/insights?period=2026-09');
-    await expect(purchases(page)).toContainText('Bought 2026-09-01');
+    await expect(purchases(page)).toContainText('Example Sofa');
     await page.getByRole('button', {name: 'Previous month'}).click();
     await expect(page).toHaveURL('/insights?period=2026-08');
-    await expect(spent(page)).toHaveText('Spent');
-    await expect(page.getByText('Bought 2026-09-01')).toHaveCount(0);
+    await expect(spent(page, 'August 2026')).toHaveText('Spent');
+    await expect(page.getByText('Example Sofa')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
-    await expect(spent(page)).toContainText('Spent€2,000');
-    await expect(purchases(page)).toContainText('Bought 2026-09-01');
+    await expect(spent(page, 'September 2026')).toContainText('Spent€3,305');
+    await expect(purchases(page)).toContainText('Example Sofa');
     await page.goto('/insights/categories/HOUSING_AND_UTILITIES');
     const viewport = page.viewportSize()!;
     await page.setViewportSize({width: 390, height: 844});
-    const phoneHeader = page.getByTestId('app-phone-header');
-    await expect(phoneHeader.getByRole('link', {name: 'Back to Insights'})).toBeVisible();
-    const phoneOffline = phoneHeader.getByRole('status').filter({hasText: /^Offline/});
+    await expect(phoneHeader(page).getByRole('link', {name: 'Back to Insights'})).toBeVisible();
+    const phoneOffline = phoneHeader(page)
+      .getByRole('status')
+      .filter({hasText: /^Offline/});
     await expect(phoneOffline).toBeVisible();
-    const title = phoneHeader.getByRole('heading', {name: 'Housing and utilities'});
+    const title = phoneHeader(page).getByRole('heading', {name: 'Housing and utilities'});
     const wide = await boxOf(title);
     const labelled = await boxOf(phoneOffline);
     expect(labelled.width).toBeGreaterThan(40);
@@ -184,7 +146,7 @@ test.describe('saved Home', () => {
     expect(icon.width).toBeLessThan(20);
     expect(narrow.x + narrow.width).toBeLessThanOrEqual(icon.x);
     await page.goto('/');
-    const greeting = await boxOf(phoneHeader.getByRole('heading', {level: 1}));
+    const greeting = await boxOf(phoneHeader(page).getByRole('heading', {level: 1}));
     const word = await boxOf(phoneOffline);
     expect(word.width).toBeGreaterThan(40);
     expect(word.width).toBeLessThan(80);
@@ -192,34 +154,52 @@ test.describe('saved Home', () => {
     expect(word.x + word.width).toBeLessThanOrEqual(320);
     await page.setViewportSize(viewport);
     await page.goto('/');
-    await expect(paceFigure(page)).toHaveText('€1,200');
+    await expect(paceFigure(page)).toBeVisible();
 
     await page
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Accounts', exact: true})
       .click();
-    await expect(
-      page.getByTestId('account-bank-logo').first().locator('img:visible'),
-    ).toHaveAttribute('src', LOGO_URL);
+    await expect(bankLogo(page)).toBeVisible();
     await page.goBack();
-    await expect(paceFigure(page)).toHaveText('€1,200');
+    await expect(paceFigure(page)).toBeVisible();
 
-    state.refreshed = true;
+    await bankData({
+      accounts: [{transactions: [toCategorize('2026-11-04', '-6.00', 'Example Kiosk')]}],
+    });
     await context.setOffline(false);
     await page.clock.resume();
     await expect(offlineStatus(page)).not.toBeVisible({timeout: 15000});
     await expect(reviewBadge(page, 4)).toBeVisible();
   });
 
-  test('shares the recent-data budget with transaction views on every page', async ({page}) => {
+  test('shares the recent-data budget with transaction views on every page', async ({
+    page,
+    bankData,
+  }) => {
     test.setTimeout(30000);
-    await mockHome(page, 700_000);
+    await bankData(withPurchases());
+    await mockBankLogos(page);
+    for (const url of [
+      `${API_URL}/bank-transactions?**`,
+      '**/bank-transactions/one-off-purchases?**',
+    ])
+      await page.route(url, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          json: {...((await response.json()) as object), padding: 'x'.repeat(OVER_BUDGET)},
+        });
+      });
     await page.goto('/insights?period=2026-07');
-    await expect(purchases(page)).toContainText('Bought 2026-07-01');
-    for (const month of ['2026-08', '2026-09']) {
+    await expect(purchases(page)).toContainText('Example Furniture');
+    for (const [month, bought] of [
+      ['2026-08', 'Example Laptop'],
+      ['2026-09', 'Example Sofa'],
+    ]) {
       await page.getByRole('button', {name: 'Next month'}).click();
       await expect(page).toHaveURL(`/insights?period=${month}`);
-      await expect(purchases(page)).toContainText(`Bought ${month}-01`);
+      await expect(purchases(page)).toContainText(bought);
       await page.clock.runFor(1100);
     }
     const savedMonths = async () =>
@@ -232,11 +212,11 @@ test.describe('saved Home', () => {
       .getByRole('link', {name: /^Transactions/})
       .first()
       .click();
-    await expect(page.getByRole('heading', {name: 'No transactions yet'})).toBeVisible();
+    await expect(transactionList(page).rows.first()).toBeVisible();
     await page.clock.runFor(1100);
     await expect.poll(savedMonths).toEqual(['2026-08', '2026-09']);
     await page.getByRole('link', {name: 'Accounts', exact: true}).first().click();
-    await expect(page.locator('[data-testid^="bank-group-"]').first()).toBeVisible();
+    await expect(accountsPage(page).bank('Example Bank')).toBeVisible();
     await page.clock.runFor(1100);
     await expect.poll(savedMonths).toEqual(['2026-09']);
     const queries = (await readCache(page))!.clientState.queries;
@@ -253,9 +233,10 @@ test.describe('saved Home', () => {
 test('logout removes saved Home data and prevents an offline reload from reopening it', async ({
   page,
   context,
-  freshAccount: _account,
+  bankData,
 }) => {
-  await mockHome(page);
+  await bankData(withPurchases());
+  await mockBankLogos(page);
   await openSavedHome(page);
   await expect(sidebar(page).navigation).toBeVisible();
   const rowCounts = (): Promise<unknown[]> =>
@@ -281,5 +262,5 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   await context.setOffline(true);
   await page.goto('/insights?period=2026-09');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
-  await expect(spent(page)).toHaveCount(0);
+  await expect(spent(page, 'September 2026')).toHaveCount(0);
 });
