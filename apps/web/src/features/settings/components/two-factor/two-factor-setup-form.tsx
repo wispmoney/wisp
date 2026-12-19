@@ -146,7 +146,7 @@ function AuthenticatorStep({
   const first = useFocusOnMount<HTMLHeadingElement>();
   const isPhone = useIsMobile();
   const [qrShown, setQrShown] = useState(false);
-  // Authenticator apps need a white quiet zone of 4 modules, in either theme.
+  // ISO/IEC 18004: a QR code needs a light quiet zone 4 modules wide.
   const qrCode = (
     <QRCodeSVG
       value={setupData.otpauthUrl}

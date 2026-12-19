@@ -16,8 +16,7 @@ import {scrubBreadcrumb, scrubErrorEvent} from './error-event-scrub';
 import {currentRouteTemplate, routeTemplateOf} from './monitoring';
 
 export function startErrorTracking(dsn: string): (error: unknown) => void {
-  // Without the default integrations the SDK records no clicks, console output, requests or page URLs; these only
-  // capture errors and their causes.
+  // Sentry: without its default integrations the SDK records no clicks, console output, requests or page URLs.
   init({
     dsn,
     release: import.meta.env.VITE_RELEASE || undefined,

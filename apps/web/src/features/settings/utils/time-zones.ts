@@ -28,9 +28,9 @@ function offsetNow(timeZone: string, now: Date): string {
   }
 }
 
-/** Another browser may spell the account's time zone differently. */
+// IANA: a time zone can have several names, such as Asia/Calcutta and Asia/Kolkata, and browsers pick differently.
 export function timeZoneOptions(current: string, now = new Date()): TimeZoneOption[] {
-  // Not in this project's TypeScript lib yet; every supported browser has it.
+  // TypeScript: types Intl.supportedValuesOf only from the ES2022 lib.
   const {supportedValuesOf} = Intl as {supportedValuesOf?: (key: 'timeZone') => string[]};
   const names = new Set<string>(supportedValuesOf ? supportedValuesOf('timeZone') : []);
   names.add('UTC');

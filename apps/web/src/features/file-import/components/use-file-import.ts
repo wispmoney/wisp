@@ -395,7 +395,7 @@ export function useFileImport({
 
   const rejectProposal = useCallback(
     (step: Extract<ImportStep, {kind: 'preview'}>) => {
-      // docs/file-import.md, "File import screens": a failed discard is ignored.
+      // apps/web/docs/file-import.md, "File import screens": a failed discard is ignored.
       void rejectLayout(step.proposal.id).catch(() => undefined);
       setStep({
         kind: 'choose',

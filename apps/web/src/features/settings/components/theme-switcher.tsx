@@ -25,7 +25,7 @@ export function ThemeSwitcher() {
         size='segment'
         aria-label='Theme'
         value={theme}
-        // Radix clears the value when the active item is clicked again; keep a theme selected.
+        // Radix: a single ToggleGroup clears its value when the active item is clicked again.
         onValueChange={(value) => value && setTheme(value as Theme)}
         className='w-fit flex-wrap justify-start'
       >

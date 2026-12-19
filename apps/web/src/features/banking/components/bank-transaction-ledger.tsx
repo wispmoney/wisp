@@ -309,7 +309,7 @@ function RowLead({
         <Checkbox
           checked={picked}
           aria-label={`Select ${title}`}
-          // A click carries Shift for a range; the box's own toggle would drop it.
+          // Radix: a Checkbox's onCheckedChange gets no event, so no Shift key.
           onClick={(event) => {
             event.preventDefault();
             if (endsLongPress()) return;
@@ -400,7 +400,7 @@ function LedgerRow({
         selection={selection}
         endsLongPress={longPress.endsLongPress}
       />
-      {/* The row's visible text is its name, so speech input can say what it shows (WCAG 2.5.3). */}
+      {/* https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html: a control's name holds its visible text. */}
       <button
         type='button'
         aria-current={selected || undefined}

@@ -5,10 +5,7 @@ import {GroupHeading} from '@/components/shared/property-list';
 
 import {PinnedSlotContext} from './pinned-slot-context';
 
-/**
- * On a fractional display scale, a browser rounds `sticky` rows to a different pixel as the content
- * scrolls, so they shake.
- */
+// Chrome: on a fractional display scale, rounds a `sticky` row to a different pixel as content scrolls.
 export function PinnedSettings({
   place = 'top',
   children,

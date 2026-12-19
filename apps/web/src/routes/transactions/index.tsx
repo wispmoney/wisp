@@ -367,8 +367,8 @@ function TransactionsPage() {
     );
   const [searchOpen, setSearchOpen] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
-  // Safari keeps focus where it was when a button is tapped, so the field blurs to nothing just before Close search or
-  // the field's × gets its click.
+  // Safari: keeps focus where it was when a button is tapped, so a field blurs to nothing just before the button's
+  // click.
   const pressedInToolbar = useRef(false);
   useEffect(() => {
     if (searchOpen) toolbar.current?.querySelector('input')?.focus();
@@ -415,7 +415,7 @@ function TransactionsPage() {
             pressedInToolbar.current = false;
           }}
           onFocus={(event) => {
-            // React also bubbles focus here from the filter menu's own search box, outside this row.
+            // React: bubbles focus events through a portal to the portal's parents.
             const ownField = event.currentTarget.contains(event.target);
             if (ownField && event.target instanceof HTMLInputElement) setSearchOpen(true);
           }}

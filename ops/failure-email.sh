@@ -8,7 +8,7 @@ SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 source "$SCRIPT_DIR/targets/production.env"
 export DOCKER_CONFIG
 
-# Compose refuses to render the file while a `${VAR:?}` it uses is unset.
+# Compose: refuses to render the file while a `${VAR:?}` it uses is unset.
 API_CONFIG=$(WISP_API_IMAGE=unused WISP_WEB_IMAGE=unused \
     docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" config --format json api)
 UNIT_LOG=$(journalctl -u "$UNIT" -n 40 --no-pager -o short-iso 2>&1) || UNIT_LOG="(no journal: $UNIT_LOG)"

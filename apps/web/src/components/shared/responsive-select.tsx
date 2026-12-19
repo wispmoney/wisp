@@ -63,7 +63,7 @@ export function ResponsiveSelect({
           {saving ? (
             <PickerSaving />
           ) : (
-            // Radix shows the placeholder, not the children, for a value in no option.
+            // Radix: Select shows the placeholder, not the children, for a value in no option.
             <SelectValue placeholder={shown}>{shown}</SelectValue>
           )}
         </SelectTrigger>

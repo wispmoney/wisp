@@ -1,5 +1,5 @@
 name: ${WISP_E2E_PROJECT:-wisp-web}
-# Read by scripts/e2e-compose.sh, which refuses a project that differs from it.
+# apps/web/docs/env-boundaries.md, "E2E stack": scripts/e2e-compose.sh refuses a project that differs from this one.
 x-project: ${WISP_E2E_PROJECT:-wisp-web}
 
 services:
@@ -40,7 +40,6 @@ services:
     image: ${WISP_API_E2E_IMAGE:-ghcr.io/wispmoney/api:main}
     ports:
       - '${WISP_E2E_API_PORT:-3000}:3000'
-    # Synthetic test configuration; the API image ships no env file.
     environment:
       NODE_ENV: test
       PORT: 3000
@@ -57,7 +56,7 @@ services:
       SESSION_REDIS_KEY: sess
       REDIS_URL: redis://redis:6379
       BANKING_INTEGRATION_ENABLED: 'true'
-      # New accounts get bank sync, so the banking specs can connect banks.
+      # apps/web/docs/env-boundaries.md, "E2E stack": new accounts get bank sync, so the banking specs can connect banks.
       BANK_SYNC_DEFAULT: 'true'
       ENABLE_BANKING_API_URL: https://api.example.invalid
       ENABLE_BANKING_APPLICATION_ID: wisp-web-e2e-application
@@ -73,11 +72,11 @@ services:
       PASSWORD_RESET_REDIS_KEY: pwd_reset
       THROTTLE_TTL: 1m
       THROTTLE_LIMIT: 400
-      # Every browser test signs up from one address.
+      # apps/web/docs/env-boundaries.md, "E2E stack": every browser test signs up from one address.
       SIGN_UP_LIMIT_PER_IP_HOUR: 100000
       SIGN_UP_LIMIT_PER_IP_DAY: 100000
       AI_CATEGORIZATION_ENABLED: 'false'
-      # Statement file import is on, as on staging; a file in no known layout is refused rather than sent to a model.
+      # apps/web/docs/env-boundaries.md, "E2E stack": a file in no known layout is refused, not sent to a model.
       FILE_IMPORT_ENABLED: 'true'
       FILE_IMPORT_MAPPER_ENABLED: 'false'
     depends_on:

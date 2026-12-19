@@ -6,7 +6,7 @@ export function pageScroller(): HTMLElement | null {
   return document.querySelector<HTMLElement>(PAGE_SCROLLER);
 }
 
-/** Radix measures the track from the scrollbar's own box, so the thumb still maps the whole scroll range. */
+// Radix: ScrollArea measures the track from the scrollbar's own box.
 export const PAGE_END_INSET = '--page-end-inset';
 
 let stopKeeping: (() => void) | null = null;
@@ -56,10 +56,7 @@ export function holdPageScroll() {
 
 const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
 
-/**
- * The router's own scroll restoration would also carry every other scroller's position, such as an open details
- * body, over to the next entry.
- */
+// TanStack Router: its scroll restoration carries every scroller's position over to the next entry.
 export function keepPageScrollForBack(router: {
   history: RouterHistory;
   subscribe: AnyRouter['subscribe'];

@@ -282,7 +282,7 @@ function MonthLink({
   active: boolean;
   onActive: (active: boolean) => void;
 }) {
-  // A tap also focuses the link before its click, so what was shown has to be read as the finger lands.
+  // Chrome: a tap focuses a link before its click.
   const tap = useRef<{shown: boolean} | null>(null);
   return (
     <Link

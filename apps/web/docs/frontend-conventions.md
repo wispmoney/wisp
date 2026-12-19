@@ -33,6 +33,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - Phones cannot hover: no information only in a `title` tooltip.
 - Calendar days fill their seven-column cells on narrow phones; do not force seven 44px columns into a 320px viewport.
 - Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`. Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space.
+- A sheet or dialog that opens on a search field focuses itself, not the field (`focusSheetNotSearch` in `src/components/shared/filter-menu.tsx`), so a phone keeps its keyboard closed until the field is tapped. The bank picker in file import relies on its host doing this.
 - Escape closes only the top dialog. Radix moves its Escape listener to a dialog opened over another one a render late, so `src/components/ui/responsive-dialog.tsx` makes the dialog beneath pass an early Escape to the top one instead of closing both. A `ResponsiveDialog` without an `open` prop keeps its open state there for that, and closes when it swaps between dialog and drawer.
 
 ## Scrolling and secondary disclosures
@@ -48,6 +49,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - Haptics are only for a committed touch selection in Select and Command, never for every Button or overlay opening; unsupported or restricted vibration never blocks the action.
 - Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
 - Navigation, lists and financial values get no decorative entry motion, except a phone tab's arrival icon motion (under 0.3s; none with reduced motion).
+- The tab-icon motion in `src/index.css` picks each icon's paths by their order, so a Lucide update that reorders them breaks it: check the motion after one.
 
 ## Charts
 
@@ -87,6 +89,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): an old figure kept while new ones load would be added to new ones under the new currency's name. A money response naming another currency, or none, reads the settings again; one that lands during that read is checked once the read is in, since the read may have begun before the change. A read can cache the new currency before a choice's answer arrives, so the chooser checks both the noted and the cached currency.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep it and `setQueriesData` before caching another shape under an existing root.
 - A mutation that changes a server-filtered field can patch cached lists for an immediate result, then invalidates the derived data, since the server decides membership and totals (`src/features/banking/api/use-update-bank-transaction-category.ts`).
+- `useCurrentAccount` reads only query fields that change with the account. TanStack Query re-renders a component only for the result fields it reads, so a field that changes when a refetch merely starts (`isFetching`) would push the stale account into the router context while a caller navigates.
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData`, as the Transactions page does (`src/routes/transactions/index.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is an entry in `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); a param outside misses the request, Clear filters and chips. The menu counts only `TRANSACTION_FILTERS`.
 

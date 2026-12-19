@@ -41,8 +41,7 @@ export const useIsOperator = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.isOperator === true;
 
 export const useCurrentAccount = ({skipFetch = false} = {}) => {
-  // TanStack Query re-renders only for the fields read here; one that changes when a refetch merely starts would
-  // push this stale account into the router context while a caller is about to navigate.
+  // apps/web/docs/frontend-conventions.md, "Query caches": read no field that changes when a refetch merely starts.
   const {data, isPending, error, refetch, dataUpdatedAt} = useQuery<Account, HttpError>({
     ...currentAccountQuery,
     enabled: !skipFetch,

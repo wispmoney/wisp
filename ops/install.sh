@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 REPO=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-# --no-optional-locks: git otherwise refreshes the index, leaving root-owned files in the checkout.
+# Git: without `--no-optional-locks`, read commands refresh the index file, which a root run then owns.
 git() { command git --no-optional-locks -c safe.directory="$REPO" -C "$REPO" "$@"; }
 VERSION=$(git rev-parse HEAD)
 
@@ -41,7 +41,7 @@ copy() {
     fi
 }
 
-# uutils `install` cannot read /dev/stdin.
+# uutils: `install` cannot read /dev/stdin.
 copy_rendered() {
     local mode=$1 src=$2 dest=$3 user=$4 home=$5 rendered
     rendered="$tmp/$(basename "$src")"

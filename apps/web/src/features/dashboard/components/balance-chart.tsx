@@ -183,7 +183,7 @@ export function BalanceChart({
         <ComposedChart
           data={data}
           margin={{left: 0, right: RIGHT, top: TOP, bottom: 0}}
-          // Recharts sets its own cursor; the container's applies instead.
+          // Recharts: sets its own cursor on the chart surface.
           style={{cursor: 'inherit'}}
           onClick={(_state, event) => {
             const plot = plotRef.current?.getBoundingClientRect();
@@ -205,7 +205,7 @@ export function BalanceChart({
             domain={n > 1 ? [0, n - 1] : [-1, 1]}
             padding={{left: X_PAD, right: X_PAD}}
             ticks={xPlaced.map(({index}) => index)}
-            // Only the ticks chosen above, all of them: Recharts' own thinning drops them unevenly.
+            // Recharts: thins ticks unevenly unless `interval` is 0.
             interval={0}
             tickLine={false}
             axisLine={false}
@@ -296,7 +296,6 @@ export function BalanceChart({
           }}
         />
       )}
-      {/* A div clips it: a table won't shrink. */}
       <div className='sr-only'>
         <table>
           <caption>{label}</caption>

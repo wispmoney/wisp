@@ -38,7 +38,7 @@ export function MerchantLogoStyleSwitcher() {
         size='segment'
         aria-label='Merchant logos'
         value={style}
-        // Radix clears the value when the active item is clicked again; keep a style selected.
+        // Radix: a single ToggleGroup clears its value when the active item is clicked again.
         onValueChange={(value) => value && setStyle(value as MerchantLogoStyle)}
         className='w-fit flex-wrap justify-start'
       >

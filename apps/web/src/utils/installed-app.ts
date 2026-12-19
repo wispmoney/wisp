@@ -5,7 +5,7 @@ export function isStandalone() {
   );
 }
 
-/** iPadOS reports a Mac user agent, which a touch screen tells apart. */
+// iPadOS: reports a Mac user agent.
 export function isAppleMobile() {
   const ua = navigator.userAgent;
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -18,7 +18,7 @@ export function iosVersion(): number | null {
   return match ? Number(match[1]) * 100 + Number(match[2]) : null;
 }
 
-/** Chrome's install event: `prompt` opens its own install dialog, once per event. */
+// Chrome: beforeinstallprompt's `prompt` opens its install dialog, once per event.
 export type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{outcome: 'accepted' | 'dismissed'}>;
@@ -29,7 +29,7 @@ let installedHere = false;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 
-/** Called once at start-up, because the event fires early and only once per page. */
+// Chrome: fires beforeinstallprompt early, once per page.
 export function keepInstallPrompt() {
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
@@ -51,7 +51,6 @@ export function subscribeInstallPrompt(listener: () => void) {
 export const getInstallPrompt = () => installPrompt;
 export const getInstalledHere = () => installedHere;
 
-/** Opens the browser's own install dialog; the event is spent either way. */
 export async function promptInstall() {
   const event = installPrompt;
   if (!event) return;

@@ -1,7 +1,4 @@
-/**
- * `AbortSignal.any` arrived in Chrome 116 and Safari 17.4, after Wisp's minimum browsers, so older ones combine the
- * signals here.
- */
+// AbortSignal: `any()` shipped in Chrome 116 and Safari 17.4.
 export function anySignal(signals: AbortSignal[]): AbortSignal {
   if ('any' in AbortSignal) return AbortSignal.any(signals);
   const controller = new AbortController();

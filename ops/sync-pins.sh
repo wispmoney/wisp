@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 022
-# Outside the C locale, regex character ranges can match non-ASCII characters.
+# Bash: outside the C locale, regex character ranges can match non-ASCII characters.
 export LC_ALL=C
 
 REPO_URL=https://github.com/wispmoney/wisp
-# Fetched by commit, not branch: the raw CDN caches branch files and could serve an older pin.
+# GitHub: raw file URLs by branch are cached and can serve an older file.
 SOURCE=${SYNC_PINS_SOURCE:-}
 STATE=${STATE_DIRECTORY:-/var/lib/wisp-sync-pins}
 declare -A FILES=(
     [ops/production.compose.yml]=${SYNC_PINS_ETC:-/etc/wisp/compose}/production.compose.yml
 )
-# README.md, "Production": why PIN stays ASCII-only.
+# ops/README.md, "Production": PIN's character ranges stay ASCII.
 PIN='^( +)image: ([a-z0-9._/-]+):([A-Za-z0-9._-]+)@(sha256:[0-9a-f]{64})$'
 
 log() { echo "wisp-sync-pins: $*"; }
@@ -93,7 +93,7 @@ for path in "${!FILES[@]}"; do
     installed=${FILES[$path]}
     candidate=$tmp/${path##*/}
     cmp -s "$installed" "$candidate" && continue
-    # A NUL byte would hide content from the line comparison below.
+    # Bash: variables cannot hold NUL bytes, so a NUL hides content from a line comparison.
     if [[ $(tr -d '\0' <"$candidate" | wc -c) == $(wc -c <"$candidate") ]] && pin_only_change "$installed" "$candidate"; then
         install -m 644 "$candidate" "$installed.new"
         mv -f -- "$installed.new" "$installed"

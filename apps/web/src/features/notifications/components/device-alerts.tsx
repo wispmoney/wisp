@@ -19,9 +19,7 @@ export function DeviceAlerts() {
 
   useEffect(() => {
     if (!confirmedAccountId) return;
-    void registerExistingSubscription().catch(() => {
-      /* Alerts resume the next time Wisp opens. */
-    });
+    void registerExistingSubscription().catch(() => undefined);
   }, [confirmedAccountId]);
   useRestoreDeviceSubscription(!!confirmedAccountId);
 

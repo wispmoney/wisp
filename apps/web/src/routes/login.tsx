@@ -9,15 +9,12 @@ import {LogInForm} from '@/features/auth/components/login-form';
 import {sourceTagSearch} from '@/features/auth/types/source-tag';
 import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
 
+const SAME_ORIGIN_PATH = /^\/(?![/\\])/;
+
 const searchParamsSchema = z.object({
   showVerifyMessage: z.boolean().optional(),
   email: z.string().email().optional().catch(undefined),
-  // Same-origin path to resume after login; protocol-relative and backslash tricks are dropped.
-  redirect: z
-    .string()
-    .regex(/^\/(?![/\\])/)
-    .optional()
-    .catch(undefined),
+  redirect: z.string().regex(SAME_ORIGIN_PATH).optional().catch(undefined),
   ...sourceTagSearch,
 });
 

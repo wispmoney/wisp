@@ -1,3 +1,5 @@
+import {writeStorage} from '@/utils/storage';
+
 const KEY = 'wisp-known-sizes';
 
 type KnownSizes = Record<string, number>;
@@ -14,17 +16,9 @@ export function readKnownSizes(): KnownSizes {
 export function saveKnownSize(list: string, size: number) {
   const sizes = readKnownSizes();
   if (sizes[list] === size) return;
-  try {
-    localStorage.setItem(KEY, JSON.stringify({...sizes, [list]: size}));
-  } catch {
-    // Without storage every first load looks like the first one.
-  }
+  writeStorage('local', KEY, JSON.stringify({...sizes, [list]: size}));
 }
 
 export function clearKnownSizes() {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    // Storage may be disabled.
-  }
+  writeStorage('local', KEY, null);
 }
