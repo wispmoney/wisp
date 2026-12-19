@@ -1,3 +1,9 @@
+import {CURRENT_TIME_ZONE_NAMES} from '@wisp/contracts';
+
+const OLD_TIME_ZONE_NAMES = new Map(
+  [...CURRENT_TIME_ZONE_NAMES].map(([old, current]) => [current, old]),
+);
+
 export function browserTimeZone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
@@ -55,7 +61,7 @@ export function timeZoneOptions(current: string, now = new Date()): TimeZoneOpti
       value,
       label: formatTimeZone(value),
       offset: offsetNow(value, now),
-      ...(value === current && currentZone !== current && {otherName: currentZone}),
+      otherName: CURRENT_TIME_ZONE_NAMES.get(value) ?? OLD_TIME_ZONE_NAMES.get(value),
     }));
 }
 

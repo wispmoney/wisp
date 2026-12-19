@@ -2,7 +2,7 @@ import {expect, test} from '@playwright/test';
 
 import {matchesTimeZone, timeZoneOptions} from '../../src/features/settings/utils/time-zones';
 
-test("lists each time zone once, under the saved name when the browser knows the zone by another, and finds it by the browser's name too", () => {
+test('lists each time zone once, under the saved name when the browser knows the zone by another, and finds a zone by its old or current name', () => {
   const listedIndiaNames = (current: string) =>
     timeZoneOptions(current)
       .filter(({value}) => value === 'Asia/Kolkata' || value === 'Asia/Calcutta')
@@ -19,4 +19,6 @@ test("lists each time zone once, under the saved name when the browser knows the
       .map(({value}) => value);
   expect(found('Asia/Kolkata', 'calcutta')).toEqual(['Asia/Kolkata']);
   expect(found('Asia/Kolkata', 'kolkata')).toEqual(['Asia/Kolkata']);
+  expect(found('Europe/Amsterdam', 'kolkata')).toEqual(listedIndiaNames('Europe/Amsterdam'));
+  expect(found('Europe/Amsterdam', 'calcutta')).toEqual(listedIndiaNames('Europe/Amsterdam'));
 });
