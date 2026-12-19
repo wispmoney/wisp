@@ -244,7 +244,6 @@ async function openMergePicker(page: Page) {
 }
 
 const scrollTopOf = (list: Locator) => list.evaluate((element) => element.scrollTop);
-// True once a touch fling has stopped moving the list, so a following wheel is not swallowed by it.
 const settled = (list: Locator) => {
   let last = -1;
   return async () => {
@@ -255,7 +254,7 @@ const settled = (list: Locator) => {
   };
 };
 
-// Touch input reaches the page only through Chromium's DevTools protocol.
+// Chromium: touch input reaches the page only through its DevTools protocol.
 async function flingByTouch(page: Page, list: Locator, browserName: string) {
   if (browserName !== 'chromium') return;
   const box = await boxOf(list);
@@ -321,7 +320,7 @@ for (const {name, viewport, dismissal, list: listOf, leave} of [
     await list.hover();
     await page.mouse.wheel(0, 3000);
     await expect(picker.getByRole('option', {name: 'Example tag 24'})).toBeInViewport({ratio: 1});
-    // An open sheet hides Settings behind it from roles.
+    // Radix: an open sheet hides Settings behind it from roles.
     expect((await boxOf(page.getByRole('dialog', {name: 'Settings', includeHidden: true}))).y).toBe(
       settingsTop,
     );

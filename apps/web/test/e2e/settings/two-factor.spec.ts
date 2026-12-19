@@ -3,8 +3,8 @@ import {readFile} from 'node:fs/promises';
 
 import {expect, home, loginForm, settingsDialog, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {recordCopies} from '../../utils/clipboard';
 import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
-import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode} from '../../utils/two-factor';
 
@@ -47,18 +47,13 @@ test.describe('Settings: two-factor authentication', () => {
   test('turns on with the password and a code from the app, saves the backup codes, then login asks for a code', async ({
     page,
     freshAccount,
-    browserName,
   }) => {
     test.setTimeout(30_000);
-    // Headless Chromium refuses clipboard writes without the permission; WebKit and Firefox allow them.
-    if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-write']);
+    const copies = await recordCopies(page);
     await page.setViewportSize({width: 320, height: 800});
     await storeTheme(page, 'dark');
     await page.goto('/');
-    await page
-      .getByTestId('app-phone-header')
-      .getByRole('link', {name: 'Settings', exact: true})
-      .click();
+    await page.getByRole('link', {name: 'Settings', exact: true}).filter({visible: true}).click();
     const settings = settingsDialog(page).root;
     await settings
       .getByRole('navigation', {name: 'Settings sections'})
@@ -116,9 +111,8 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(qrCode).toBeHidden();
     await setup.getByRole('button', {name: 'Show QR code', exact: true}).click();
     await expect(qrCode).toBeVisible();
-    // Authenticator apps find the code by its white quiet zone, which must hold in dark mode too.
     expect(await edgeColours(qrCode)).toEqual(Array(4).fill('rgb(255, 255, 255)'));
-    const key = setup.getByTestId('two-factor-secret');
+    const key = setup.getByRole('group', {name: 'Setup key'}).getByText(/^[A-Z2-7]{32}$/);
     await expect(key).toHaveText(/^[A-Z2-7]{32}$/);
     await expectAccessible(page);
     await expectNoHorizontalOverflow(page);
@@ -132,6 +126,7 @@ test.describe('Settings: two-factor authentication', () => {
     await page.setViewportSize({width: 320, height: 800});
     await setup.getByRole('button', {name: 'Copy key', exact: true}).click();
     await expect(setup.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
+    expect(await copies()).toEqual([secret]);
     await expect(
       setup.getByText('Enter the 6-digit code from your authenticator app.'),
     ).toHaveCount(0);
@@ -207,9 +202,7 @@ test.describe('Settings: two-factor authentication', () => {
 
     await page.goto('/settings/security');
     await turnOffButton.click();
-    const turnOff = overSettings(page).and(
-      page.getByRole('dialog', {name: 'Turn off two-factor authentication'}),
-    );
+    const turnOff = page.getByRole('dialog', {name: 'Turn off two-factor authentication'});
     await turnOff.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
     const switchKind = turnOff.getByRole('button', {name: 'Use a backup code', exact: true});
     await switchKind.click({trial: true});

@@ -1,17 +1,19 @@
 import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {
-  UNVERIFIED_ACCOUNT_EMAIL,
-  VERIFIED_ACCOUNT_EMAIL,
-  VERIFIED_ACCOUNT_PASSWORD,
-} from '../../constants/seed.constants';
-import {expect, loginForm, profileSettings, settingsDialog, test} from '../../fixtures';
+  type TestAccount,
+  createUnverifiedAccount,
+  expect,
+  loginForm,
+  profileSettings,
+  settingsDialog,
+  test,
+} from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, boxOf} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const emailForm = (page: Page) =>
   settingsDialog(page).root.getByRole('region', {name: 'Change email'});
@@ -26,7 +28,9 @@ test.describe('Account Settings: Email change', () => {
 
     await page.goto('/settings/profile');
     await profileSettings(page).changeEmail.click();
-    await expect(settingsDialog(page).root.locator('header h2')).toHaveText('Change email');
+    await expect(
+      settingsDialog(page).root.getByRole('heading', {name: 'Change email', exact: true}),
+    ).toBeVisible();
     await expect(form).toContainText(freshAccount.email);
     await expect(profileSettings(page).newEmail).toBeFocused();
     await page.keyboard.type(newEmail);
@@ -188,54 +192,56 @@ test.describe('Account Settings: Email change', () => {
   }
 
   test.describe('Validation errors', () => {
-    test.use({storageState: VERIFIED_USER_AUTH_FILE});
-
-    for (const {name, email, password = VERIFIED_ACCOUNT_PASSWORD, error} of [
+    const ownPassword = (account: TestAccount) => account.password;
+    for (const {name, email, password = ownPassword, error} of [
       {
         name: 'new email is the same as the current one',
-        email: VERIFIED_ACCOUNT_EMAIL,
+        email: (account: TestAccount) => account.email,
         error: 'This is already your email.',
       },
       {
         name: 'new email is the current one with different casing',
-        email: VERIFIED_ACCOUNT_EMAIL.toUpperCase(),
+        email: (account: TestAccount) => account.email.toUpperCase(),
         error: 'This is already your email.',
       },
       {
         name: 'invalid email format',
-        email: 'not-an-email',
+        email: () => 'not-an-email',
         error: 'Please enter a valid email address.',
       },
       {
         name: 'the current password is wrong',
-        email: 'wrong-password@example.com',
-        password: 'not-the-password',
+        email: () => 'wrong-password@example.com',
+        password: () => 'not-the-password',
         error: 'That password is wrong. Try again.',
       },
       {
         name: 'the current password is missing',
-        email: 'missing-password@example.com',
-        password: '',
+        email: () => 'missing-password@example.com',
+        password: () => '',
         error: 'Please enter your current password.',
       },
-    ] as const) {
-      test(`should show an inline error when ${name}`, async ({page}) => {
-        await profileSettings(page).requestEmailChange(email, password);
+    ]) {
+      test(`should show an inline error when ${name}`, async ({page, freshAccount}) => {
+        await profileSettings(page).requestEmailChange(email(freshAccount), password(freshAccount));
 
         await expect(page.getByText(error)).toBeVisible();
         expect(await countAfterToasts(page, page.getByText(error))).toBe(1);
-        await expect(profileSettings(page).newEmail).toHaveValue(email);
+        await expect(profileSettings(page).newEmail).toHaveValue(email(freshAccount));
         await expect(profileSettings(page).emailSent).toBeHidden();
       });
     }
 
-    test('shows one error and keeps the form when sending the link fails', async ({page}) => {
+    test('shows one error and keeps the form when sending the link fails', async ({
+      page,
+      freshAccount,
+    }) => {
       await page.route('**/auth/change-email/request', (route) =>
         fulfillJson(route, {message: 'Internal server error'}, 500),
       );
       const email = 'server-error@example.com';
 
-      await profileSettings(page).requestEmailChange(email, VERIFIED_ACCOUNT_PASSWORD);
+      await profileSettings(page).requestEmailChange(email, freshAccount.password);
 
       await expect(emailForm(page).getByRole('alert')).toHaveText(
         "Couldn't send a verification link. Try again.",
@@ -246,16 +252,19 @@ test.describe('Account Settings: Email change', () => {
           page.getByText("Couldn't send a verification link. Try again."),
         ),
       ).toBe(1);
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await expect(profileSettings(page).newEmail).toHaveValue(email);
     });
 
     test("an address another account uses gets the same 'check your inbox' screen", async ({
       page,
+      request,
+      freshAccount,
     }) => {
+      const other = await createUnverifiedAccount(request);
       await profileSettings(page).requestEmailChange(
-        UNVERIFIED_ACCOUNT_EMAIL.toUpperCase(),
-        VERIFIED_ACCOUNT_PASSWORD,
+        other.email.toUpperCase(),
+        freshAccount.password,
       );
 
       await expect(profileSettings(page).emailSent).toBeVisible();

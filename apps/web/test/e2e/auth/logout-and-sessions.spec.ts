@@ -39,7 +39,6 @@ async function expectSignedInAs(page: Page, account: {name: string}) {
   await expect(profileSettings(page).name).toContainText(account.name);
 }
 
-/** Holds every name save until the returned release runs, then answers it with `answer`. */
 async function holdNameSaves(page: Page, answer: (route: Route) => Promise<void>) {
   let release!: () => void;
   const released = new Promise<void>((resolve) => (release = resolve));
@@ -85,7 +84,7 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   await page.goto('/');
   await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readSavedData(page)).not.toBe(null);
-  // Browsers withhold Web Locks on plain HTTP origins other than localhost.
+  // Chrome: withholds Web Locks on plain HTTP origins other than localhost.
   await page.addInitScript(() => {
     delete (Navigator.prototype as {locks?: unknown}).locks;
   });
@@ -130,7 +129,6 @@ test('a logout that could not reach Wisp is completed once it is reachable again
   context,
   freshAccount: _account,
 }) => {
-  // Waits for the offline shell to install, then for the reconnect retry.
   test.setTimeout(30000);
   await page.goto('/transactions');
   await expect(sidebar(page).navigation).toBeVisible();
@@ -184,7 +182,6 @@ test('two reconnecting tabs finish a pending logout only once', async ({
   context,
   freshAccount,
 }) => {
-  // Waits for two offline shells to install, then for the reconnect retry.
   test.setTimeout(30000);
   await page.goto('/');
   await expectSignedInAs(page, freshAccount);
@@ -406,7 +403,6 @@ test('does not queue an offline account change for replay after reconnect', asyn
   context,
   freshAccount,
 }) => {
-  // Waits for the reconnect check after the outage.
   test.setTimeout(20000);
   await page.goto('/settings/profile');
   await expect(profileSettings(page).changeName).toBeVisible();
@@ -415,7 +411,7 @@ test('does not queue an offline account change for replay after reconnect', asyn
     if (request.method() === 'PATCH' && request.url().endsWith('/accounts/me')) writes++;
   });
   await context.setOffline(true);
-  // Checked before the dialog opens: a modal hides the header status from assistive tech.
+  // Radix: a modal hides the header status from assistive tech, so it is checked before the dialog opens.
   await expect(offlineStatus(page)).toBeVisible();
   await profileSettings(page).changeName.click();
   await expect(profileSettings(page).nameInput).toHaveValue(freshAccount.name);
@@ -533,7 +529,6 @@ for (const outage of OUTAGES) {
     context,
     freshAccount: _account,
   }) => {
-    // Waits for the offline shell to install, then for the reconnect check.
     test.setTimeout(30000);
     await page.goto('/help');
     await expect(sidebar(page).navigation).toBeVisible();

@@ -13,7 +13,7 @@ export type PushStub = {
   answer: NotificationPermission;
   permissionRequests: number;
   subscribed: boolean;
-  /** How many subscribe calls fail first, as iPhone and iPad may fail one that no click started. */
+  // iOS: may fail a subscribe call that no click started.
   subscribeRefusals: number;
   holdSubscribe: boolean;
   holdReady: boolean;
@@ -121,7 +121,6 @@ export const setPushOnLoad = (page: Page, values: Partial<PushStub>) =>
 export const pushState = (page: Page) =>
   page.evaluate(() => (window as unknown as {__push: PushStub}).__push);
 
-/** The E2E server runs without push keys, so its settings name none; every other field is the server's. */
 export async function serveWithPushKey(route: Route) {
   const response = await route.fetch();
   const settings = (await response.json()) as NotificationSettings;

@@ -1,33 +1,34 @@
-import type {Page, Route} from '@playwright/test';
-import {TAG_COLORS, type TagWithCount} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import {type PersonalAccessToken, TAG_COLORS, type Tag, type TagSaveRequest} from '@wisp/contracts';
 
-import {createAccount} from '../../data/account.data';
-import {API_URL, expect, settingsDialog, test} from '../../fixtures';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {API_URL, APP_ORIGIN_HEADERS, expect, logIn, settingsDialog, test} from '../../fixtures';
+import {mockApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf} from '../../utils/layout';
 
-test.use({storageState: {cookies: [], origins: []}});
+const tagName = (index: number) => `Example tag ${String(index).padStart(2, '0')}`;
 
-const tags = (count: number) =>
-  Array.from({length: count}, (_, index): TagWithCount => ({
-    id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-    name: `Example tag ${index + 1}`,
-    color: TAG_COLORS[index % TAG_COLORS.length],
-    transactionCount: index,
-  }));
+async function createTags(page: Page, count: number) {
+  const created = await Promise.all(
+    Array.from({length: count}, (_, index) =>
+      page.request.post(`${API_URL}/tags`, {
+        data: {
+          name: tagName(index + 1),
+          color: TAG_COLORS[index % TAG_COLORS.length],
+        } satisfies TagSaveRequest,
+        headers: APP_ORIGIN_HEADERS,
+      }),
+    ),
+  );
+  expect(created.map((response) => response.status())).toEqual(Array(count).fill(201));
+  return Promise.all(created.map(async (response) => (await response.json()) as Tag));
+}
 
 const newTag = (page: Page) =>
   settingsDialog(page).root.getByRole('button', {name: 'New tag', exact: true});
 const tagRow = (page: Page, index: number) =>
-  settingsDialog(page).root.getByRole('button', {name: new RegExp(`^Example tag ${index} `)});
+  settingsDialog(page).root.getByRole('button', {name: new RegExp(`^${tagName(index)} `)});
 
-test.beforeEach(async ({page}) => {
-  await mockApi(
-    page,
-    `${API_URL}/accounts/me`,
-    createAccount({name: 'Alex Example', email: 'alex@example.com'}),
-  );
-});
+test.beforeEach(async ({freshAccount: _account}) => {});
 
 for (const {width, height} of [
   {width: 1440, height: 900},
@@ -37,7 +38,7 @@ for (const {width, height} of [
     page,
   }) => {
     await page.setViewportSize({width, height});
-    await mockApi(page, `${API_URL}/tags`, tags(30));
+    await createTags(page, 30);
     await page.goto('/settings/tags');
     await expect(tagRow(page, 1)).toBeVisible();
     await animationsSettled(settingsDialog(page).root);
@@ -64,14 +65,15 @@ for (const {width, height} of [
 
 test('a section opens at its top after another was scrolled', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 500});
-  await mockApi(page, `${API_URL}/tags`, tags(30));
-  await mockApi(
+  await createTags(page, 30);
+  await mockApi<PersonalAccessToken[]>(
     page,
     '**/personal-access-tokens',
     Array.from({length: 30}, (_, index) => ({
       id: `00000000-0000-4000-9000-${String(index).padStart(12, '0')}`,
       name: `Example token ${index + 1}`,
       prefix: 'wisp_example',
+      scopes: ['read'],
       createdAt: '2026-11-01T12:00:00.000Z',
       lastUsedAt: null,
       expiresAt: null,
@@ -79,7 +81,9 @@ test('a section opens at its top after another was scrolled', async ({page}) => 
   );
   const settings = settingsDialog(page).root;
   const section = (name: string) => settings.getByRole('link', {name, exact: true});
-  const tokens = settings.getByTestId('access-token-row');
+  const tokens = settings
+    .getByRole('region', {name: 'Access tokens', exact: true})
+    .getByRole('listitem');
   await page.goto('/settings/integrations');
   await expect(tokens).toHaveCount(30);
   await section('Tags').click();
@@ -99,14 +103,14 @@ test('a section opens at its top after another was scrolled', async ({page}) => 
 
 test('a loading list holds one line where it never loaded, then the rows it last had, until it is empty or logged out', async ({
   page,
+  freshAccount,
 }) => {
-  let count = 3;
+  let created = await createTags(page, 3);
   const held: (() => void)[] = [];
   let hold = true;
-  const answer = (route: Route) => fulfillJson(route, tags(count));
   await page.route(`${API_URL}/tags`, async (route) => {
     if (hold) await new Promise<void>((release) => held.push(release));
-    await answer(route);
+    await route.fallback();
   });
   const loading = settingsDialog(page).root.getByRole('status').filter({hasText: 'Loading tags'});
   const release = () => {
@@ -137,21 +141,23 @@ test('a loading list holds one line where it never loaded, then the rows it last
     expect(firstVisit).toBeLessThan(rows / 2);
 
     expect(Math.abs((await open()) - rows)).toBeLessThanOrEqual(3);
-    count = 0;
+    const deleted = await Promise.all(
+      created.map(({id}) =>
+        page.request.delete(`${API_URL}/tags/${id}`, {headers: APP_ORIGIN_HEADERS}),
+      ),
+    );
+    expect(deleted.every((response) => response.ok())).toBe(true);
     await loadThenHoldNext();
     await expect(tagRow(page, 1)).toHaveCount(0);
 
     expect(await open()).toBe(firstVisit);
-    count = 3;
+    created = await createTags(page, 3);
     await loadThenHoldNext();
     await expect(tagRow(page, 3)).toBeVisible();
 
-    await page.route(`${API_URL}/auth/logout`, (route) =>
-      fulfillJson(route, {message: 'Logged out.'}),
-    );
-    if (!(await page.getByTestId('log-out-button').isVisible())) await page.goto('/settings');
-    await page.getByTestId('log-out-button').click();
+    await settingsDialog(page).logOut();
     await expect(page).toHaveURL(/\/login/);
+    await logIn(page.request, freshAccount);
     expect(await open()).toBe(firstVisit);
     await loadThenHoldNext();
   } finally {

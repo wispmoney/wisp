@@ -49,7 +49,7 @@ const deviceSwitch = (page: Page) =>
 
 test.beforeEach(async ({freshAccount: _account}) => {});
 
-/** Chrome's install event, as it fires shortly after the page loads. */
+// Chrome: fires its install event shortly after the page loads.
 const offerInstall = (page: Page) =>
   page.addInitScript(() => {
     const prompts: string[] = [];
@@ -82,7 +82,6 @@ test.describe('Notification settings', () => {
     await expect(deviceSwitch(page)).toBeChecked();
     const state = await pushState(page);
     expect(state.permissionRequests).toBe(1);
-    // The server key decodes to an uncompressed P-256 point.
     expect(state.subscribeKeyLength).toBe(65);
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
@@ -270,8 +269,7 @@ test.describe('Notification settings', () => {
     await page.goto('/settings/notifications');
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
     await expect(deviceSwitch(page)).toBeVisible();
-    // Playwright still answers mocked routes while the context is offline, so a reply already on its way would tell
-    // Wisp it is reachable again. A real lost connection fails every request.
+    // Playwright: answers mocked routes while the context is offline, so a reply on its way would report Wisp reachable.
     await page.route(`${API_URL}/**`, (route) =>
       route.request().url().endsWith('/notifications/subscriptions')
         ? route.fallback()
@@ -391,7 +389,7 @@ test.describe('Notification settings', () => {
         page.evaluate(() => (window as unknown as {installPrompts: string[]}).installPrompts),
       )
       .toEqual(['prompt']);
-    // Chrome's prompt opens once per event, so the row goes with it.
+    // Chrome: its install prompt opens once per event, so the row goes with it.
     await expect(install).toHaveCount(0);
   });
 
@@ -408,7 +406,6 @@ test.describe('Notification settings', () => {
     page,
   }) => {
     await stubPush(page);
-    // Bank sync is a plan setting the operator changes; the E2E server gives every new account bank sync.
     await page.route(`${API_URL}/accounts/me`, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback();
       const response = await route.fetch();
@@ -516,7 +513,7 @@ test.describe('Notification settings', () => {
     page,
     freshAccount,
   }) => {
-    // Rows wait for the owner only after AI categorization, which the E2E server runs without.
+    // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off, so no row waits for the owner.
     await mockApi<BankTransactionReviewCounts>(page, `${API_URL}/bank-transactions/review-counts`, {
       ...EMPTY_REVIEW_COUNTS,
       needsReview: 2,

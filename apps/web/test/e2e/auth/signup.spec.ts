@@ -1,9 +1,8 @@
 import {faker} from '@faker-js/faker';
 import type {CodedErrorResponse, SignUpErrorCode} from '@wisp/contracts';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {VERIFIED_ACCOUNT_EMAIL} from '../../constants/seed.constants';
 import {
+  createVerifiedAccount,
   expect,
   home,
   loginForm,
@@ -140,9 +139,10 @@ test.describe('Signup', () => {
   });
 
   test.describe('Signup (Authenticated)', () => {
-    test.use({storageState: VERIFIED_USER_AUTH_FILE});
-
-    test('should redirect to home if a logged in user navigates to /signup', async ({page}) => {
+    test('should redirect to home if a logged in user navigates to /signup', async ({
+      page,
+      freshAccount: _account,
+    }) => {
       await page.goto('/signup');
       await home(page).arrived();
       await sidebar(page).settings.click();
@@ -156,13 +156,15 @@ test.describe('Signup', () => {
   test.describe('Validation errors', () => {
     test("an address that already has an account gets the same 'check your email' screen", async ({
       page,
+      request,
     }) => {
-      await signupForm(page).signUp({email: VERIFIED_ACCOUNT_EMAIL});
+      const {email} = await createVerifiedAccount(request);
+      await signupForm(page).signUp({email});
 
       await expect(page).toHaveURL(/\/verify-email/);
 
       await expect(verifyEmailForm(page).heading).toBeVisible();
-      await expect(verifyEmailForm(page).sentTo(VERIFIED_ACCOUNT_EMAIL)).toBeVisible();
+      await expect(verifyEmailForm(page).sentTo(email)).toBeVisible();
       await expect(page.getByText(/already in use/i)).toHaveCount(0);
     });
 

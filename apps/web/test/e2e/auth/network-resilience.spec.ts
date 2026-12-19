@@ -40,10 +40,7 @@ async function saveTransactions(page: Page) {
     .toBe(true);
 }
 
-/**
- * A bank sync runs only against a bank provider, so the first answer marks the real connections as syncing, which
- * makes the page ask again; every later answer is `fail`.
- */
+// Enable Banking: only the provider can put a sync in progress, so the first reply marks the connections syncing.
 async function syncingThenFailing(page: Page, fail: (route: Route) => Promise<void>) {
   let requests = 0;
   await routeBankConnectionsApi(page, async (route) => {
@@ -118,7 +115,6 @@ test.describe('saved app', () => {
     context,
     bankData,
   }) => {
-    // Waits for the offline shell to install, then for the reconnect check.
     test.setTimeout(25000);
     await bankData(COFFEE);
     await page.setViewportSize({width: 393, height: 852});
@@ -140,7 +136,6 @@ test.describe('saved app', () => {
     page,
     bankData,
   }) => {
-    // Waits for the offline shell to install, then for the reconnect check.
     test.setTimeout(25000);
     await bankData(COFFEE);
     await saveTransactions(page);
@@ -165,7 +160,6 @@ test.describe('saved app', () => {
     await page.goto('/accounts');
     const bank = page.getByRole('region', {name: 'ABN AMRO'});
     await expect(bank).toBeVisible();
-    // The page asks again on its sync poll interval.
     await expect.poll(requests, {timeout: 12_000}).toBeGreaterThan(1);
     await expect(offlineStatus(page)).toBeVisible();
     await expect(bank).toBeVisible();
@@ -179,7 +173,6 @@ test.describe('saved app', () => {
     );
     await page.goto('/accounts');
     await expect(page.getByRole('region', {name: 'ABN AMRO'})).toBeVisible();
-    // The page asks again on its sync poll interval.
     await expect.poll(requests, {timeout: 12_000}).toBeGreaterThan(1);
     await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
     await expect(offlineStatus(page)).toBeHidden();
@@ -203,7 +196,6 @@ test.describe('saved app', () => {
       page,
       bankData,
     }) => {
-      // Waits for the reconnect check after the outage.
       test.setTimeout(25000);
       await bankData(TWO_ACCOUNTS);
       let connectionRequests = 0;

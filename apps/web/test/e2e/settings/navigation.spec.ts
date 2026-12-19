@@ -12,7 +12,6 @@ import {
 } from '../../fixtures';
 import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
 
-// The service worker would serve route code from its cache, past the delay below.
 test.use({serviceWorkers: 'block'});
 
 test.beforeEach(async ({freshAccount: _account}) => {});
@@ -291,7 +290,7 @@ test.describe('Settings navigation', () => {
     const dialog = settingsDialog(page).root;
     await expect(profileSettings(page).changeName).toBeVisible();
     await animationsSettled(dialog);
-    // Settings hides the page from the accessibility tree, so the page's heading is found by tag.
+    // Radix: Settings hides the page from the accessibility tree, so the page's heading is found by tag.
     await expect(page.locator('main h1')).toHaveCount(0);
 
     await dialog.getByRole('button', {name: 'Close Settings'}).click();

@@ -36,7 +36,6 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   freshAccount: _account,
 }) => {
   const location = 'An unusually long example city, region and country name';
-  // The E2E stack reaches the API over local IPv4, which the API places as Localhost.
   await mockApi<Session[]>(page, '**/auth/sessions', [
     {
       id: 'example-session',

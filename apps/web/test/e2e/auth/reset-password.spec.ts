@@ -1,8 +1,6 @@
 import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {VERIFIED_ACCOUNT_EMAIL} from '../../constants/seed.constants';
 import {invalidResetPasswordSearchParams} from '../../data/reset-password-params.data';
 import {
   createVerifiedAccount,
@@ -52,10 +50,11 @@ async function requestReset(page: Page, address: string) {
 }
 
 async function openResetLink(page: Page, address: string) {
-  await EmailUtils.clearEmails();
   await requestReset(page, address);
-  const message = await EmailUtils.findEmailByRecipient(address);
-  await page.goto(EmailUtils.extractResetPasswordLink(message?.Text));
+  const resetLink = async () =>
+    EmailUtils.extractResetPasswordLink((await EmailUtils.findEmailByRecipient(address))?.Text);
+  await expect.poll(resetLink).not.toBe('');
+  await page.goto(await resetLink());
 }
 
 async function expectVerifyForm(page: Page) {
@@ -69,7 +68,7 @@ async function expectRequestForm(page: Page) {
   await expect(resetPassword(page).logIn).toBeVisible();
 }
 
-test.describe.serial('Password Reset', () => {
+test.describe('Password Reset', () => {
   test.describe('Successful Flow', () => {
     test('refuses the current password, then resets to a new one', async ({page, request}) => {
       const account = await createVerifiedAccount(request);
@@ -97,10 +96,9 @@ test.describe.serial('Password Reset', () => {
   });
 
   test.describe('Authenticated Flow', () => {
-    test.use({storageState: VERIFIED_USER_AUTH_FILE});
-
     test('should redirect to home page if a logged in user navigates to /reset-password', async ({
       page,
+      freshAccount: _account,
     }) => {
       await page.goto('/reset-password');
       await home(page).arrived();
@@ -115,11 +113,13 @@ test.describe.serial('Password Reset', () => {
     test('should show reset confirmation message, fading in its heading, but not send an email for a non-existent account', async ({
       page,
     }) => {
-      await EmailUtils.clearEmails();
       const email = faker.internet.email();
       const entrances = await recordAuthPageEntrances(page);
       await requestReset(page, email);
-      await expect(page.locator('#auth-title')).toHaveCSS('opacity', '1');
+      await expect(page.getByRole('heading', {level: 1, name: 'Check your email'})).toHaveCSS(
+        'opacity',
+        '1',
+      );
       expect(await entrances()).toEqual([
         {element: 'Reset your password', shownAtOnce: true},
         {element: 'form card', shownAtOnce: true},
@@ -129,23 +129,23 @@ test.describe.serial('Password Reset', () => {
       expect(message).toBeUndefined();
     });
 
-    test('should resend and expect 2 emails', async ({page}) => {
-      await EmailUtils.clearEmails();
-      await requestReset(page, VERIFIED_ACCOUNT_EMAIL);
-      let count = await EmailUtils.countEmailsByRecipient(VERIFIED_ACCOUNT_EMAIL, 1);
-      expect(count).toBe(1);
+    test('sends the link again on Resend', async ({page, request}) => {
+      const {email} = await createVerifiedAccount(request);
+      const signUpCode = await EmailUtils.countEmailsByRecipient(email, 1);
+      expect(signUpCode).toBe(1);
+      await requestReset(page, email);
+      expect(await EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
 
       await resetPassword(page).resend.click();
       await expect(resetPassword(page).resend).toBeHidden();
 
-      count = await EmailUtils.countEmailsByRecipient(VERIFIED_ACCOUNT_EMAIL, 2);
-      expect(count).toBe(2);
+      expect(await EmailUtils.countEmailsByRecipient(email, 3)).toBe(3);
     });
 
     test('should return to email input form when "use a different email" is clicked', async ({
       page,
     }) => {
-      await requestReset(page, VERIFIED_ACCOUNT_EMAIL);
+      await requestReset(page, 'user@example.com');
       await resetPassword(page).useDifferentEmail.click();
       await expect(resetPassword(page).useDifferentEmail).toBeHidden();
       await expect(resetPassword(page).resend).toBeHidden();
@@ -153,8 +153,9 @@ test.describe.serial('Password Reset', () => {
       await expectRequestForm(page);
     });
 
-    test('should validate the new password on the reset form', async ({page}) => {
-      await openResetLink(page, VERIFIED_ACCOUNT_EMAIL);
+    test('should validate the new password on the reset form', async ({page, request}) => {
+      const {email} = await createVerifiedAccount(request);
+      await openResetLink(page, email);
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword('');

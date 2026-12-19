@@ -25,7 +25,7 @@ const secret = 'wisp_pat_example_synthetic_secret_not_a_real_token';
 
 const tokensSection = (page: Page) =>
   page.getByRole('region', {name: 'Access tokens', exact: true});
-/** Rows stay found while a dialog over Settings hides them from assistive tech. */
+// Radix: a dialog over Settings hides these rows from assistive tech, so hidden rows are included.
 const tokenRows = (page: Page) =>
   page
     .getByRole('region', {name: 'Access tokens', exact: true, includeHidden: true})
@@ -34,7 +34,6 @@ const connectSteps = (page: Page) => page.getByRole('region', {name: 'Connect an
 const revokeDialog = (page: Page) => page.getByRole('dialog', {name: /^Revoke .*\?$/});
 const serverUrl = (page: Page) => new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href;
 
-/** The day and month a date shows as in this browser, with the year it adds outside the current year. */
 function shownDay(value: string) {
   const [day, month] = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short'})
     .format(new Date(value))
@@ -556,7 +555,6 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
     let loadFails = true;
     let revokeFails: 'rate-limit' | 'conflict' | null = 'rate-limit';
     const longName = 'W'.repeat(100);
-    // Use and expiry dates relative to a fixed day, which tokens the API creates now can't have.
     let tokens: PersonalAccessToken[] = [
       {
         ...tokenMetadata,

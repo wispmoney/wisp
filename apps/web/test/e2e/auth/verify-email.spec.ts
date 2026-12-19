@@ -1,7 +1,6 @@
 import {faker} from '@faker-js/faker';
 import type {EmailVerifyRequest} from '@wisp/contracts';
 
-import {UNVERIFIED_USER_AUTH_FILE, VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {invalidEmailVerifySearchParams} from '../../data/verify-email-params.data';
 import {
   API_URL,
@@ -17,7 +16,7 @@ import {
 } from '../../fixtures';
 import {fulfillJson} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {withSearchParams} from '../../utils/url';
 
 const verifyEmailUrl = (params: object) => withSearchParams('/verify-email', params);
@@ -37,7 +36,7 @@ test.describe('Email Verification', () => {
     expect(
       await countAfterToasts(page, page.getByText("Couldn't confirm your email. Try again.")),
     ).toBe(1);
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await verifyEmailForm(page).verify.click();
     await expect.poll(() => attempts).toBe(2);
   });
@@ -49,13 +48,13 @@ test.describe('Email Verification', () => {
       const email = await signupForm(page).signUp();
       const code = await EmailUtils.getVerificationCode(email);
 
-      const wrongCode = code === '123456' ? '111111' : '123456';
+      const wrongCode = String((Number(code) + 1) % 1_000_000).padStart(code.length, '0');
       await verifyEmailForm(page).enterCode(wrongCode);
       await expect(page.getByText('This code is invalid or has expired.')).toBeVisible();
       expect(
         await countAfterToasts(page, page.getByText('This code is invalid or has expired.')),
       ).toBe(1);
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 
     test('sends a new code from the screen, without a session', async ({page}) => {
@@ -92,7 +91,7 @@ test.describe('Email Verification', () => {
           page.getByText("Couldn't send a new verification email. Try again."),
         ),
       ).toBe(1);
-      expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await expect(verifyEmailForm(page).resend).toBeEnabled();
     });
 
@@ -159,10 +158,9 @@ test.describe('Email Verification', () => {
 
   test.describe('Invalid URL Search Params', () => {
     test.describe('Authenticated + Verified', () => {
-      test.use({storageState: VERIFIED_USER_AUTH_FILE});
-
       test('should redirect to Home with "already been verified" toast for valid but incorrect params', async ({
         page,
+        freshAccount: _account,
       }) => {
         await page.goto(verifyEmailUrl({email: faker.internet.email(), code: '000000'}));
 
@@ -171,7 +169,10 @@ test.describe('Email Verification', () => {
       });
 
       for (const {name, params} of invalidEmailVerifySearchParams) {
-        test(`should redirect to Home with "already been verified" for ${name}`, async ({page}) => {
+        test(`should redirect to Home with "already been verified" for ${name}`, async ({
+          page,
+          freshAccount: _account,
+        }) => {
           await page.goto(verifyEmailUrl(params));
           await expect(page.getByText('Your email has already been verified')).toBeVisible();
           await home(page).arrived();
@@ -180,10 +181,11 @@ test.describe('Email Verification', () => {
     });
 
     test.describe('Authenticated + Unverified', () => {
-      test.use({storageState: UNVERIFIED_USER_AUTH_FILE});
-
       for (const {name, params} of invalidEmailVerifySearchParams) {
-        test(`should not navigate away from /verify-email for ${name}`, async ({page}) => {
+        test(`should not navigate away from /verify-email for ${name}`, async ({
+          page,
+          unverifiedAccount: _account,
+        }) => {
           await page.goto(verifyEmailUrl(params));
           await expect(page).toHaveURL(/\/verify-email/);
           await expect(verifyEmailForm(page).heading).toBeVisible();
@@ -210,9 +212,7 @@ test.describe('Email Verification', () => {
           );
           await expect(wrong).toBeVisible();
           expect(await countAfterToasts(otherPage, wrong)).toBe(1);
-          expect(await countAfterToasts(otherPage, otherPage.locator('[data-sonner-toast]'))).toBe(
-            0,
-          );
+          expect(await countAfterToasts(otherPage, toasts(otherPage))).toBe(0);
         } finally {
           await otherBrowser.close();
         }

@@ -1,9 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {expect, profileSettings, test} from '../../fixtures';
-
-test.use({storageState: VERIFIED_USER_AUTH_FILE});
 
 const themeOption = (page: Page, name: string) => page.getByRole('radio', {name, exact: true});
 const storedTheme = (page: Page) => page.evaluate(() => localStorage.getItem('vite-ui-theme'));
@@ -12,16 +9,14 @@ async function expectSelected(page: Page, selected: 'Light' | 'Dark' | 'System')
   for (const theme of ['Light', 'Dark', 'System']) {
     const option = themeOption(page, theme);
     await expect(option).toHaveAttribute('aria-checked', String(theme === selected));
-    const fill = expect.poll(() =>
-      option.evaluate((element) => getComputedStyle(element).backgroundColor),
-    );
-    if (theme === selected) await fill.not.toBe('rgba(0, 0, 0, 0)');
-    else await fill.toBe('rgba(0, 0, 0, 0)');
+    const fill = () => option.evaluate((element) => getComputedStyle(element).backgroundColor);
+    if (theme === selected) await expect.poll(fill).not.toBe('rgba(0, 0, 0, 0)');
+    else await expect.poll(fill).toBe('rgba(0, 0, 0, 0)');
   }
 }
 
 test.describe('Theme Switcher', () => {
-  test.beforeEach(async ({page}) => {
+  test.beforeEach(async ({page, freshAccount: _account}) => {
     await page.goto('/settings/appearance');
   });
 

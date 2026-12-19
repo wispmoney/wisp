@@ -4,7 +4,10 @@ import {API_URL, APP_ORIGIN_HEADERS, type TestAccount, logIn} from '../fixtures'
 
 export const OTHER_DEVICE = 'Firefox on Linux';
 
-export async function logInOnOtherDevice(playwright: PlaywrightWorkerArgs['playwright'], account: TestAccount) {
+export async function logInOnOtherDevice(
+  playwright: PlaywrightWorkerArgs['playwright'],
+  account: TestAccount,
+) {
   const device = await playwright.request.newContext({
     baseURL: API_URL,
     extraHTTPHeaders: APP_ORIGIN_HEADERS,

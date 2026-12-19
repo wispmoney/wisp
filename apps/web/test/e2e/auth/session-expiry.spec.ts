@@ -17,7 +17,6 @@ import {
 import {fulfillJson} from '../../utils/api-mocks';
 import {countAfterToasts} from '../../utils/toasts';
 
-/** Opening the app refreshes each connected bank, then reads the connections again. */
 function bankRefreshSettled(page: Page) {
   let refreshed = false;
   let settled = false;

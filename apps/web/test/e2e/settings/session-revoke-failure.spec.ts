@@ -32,7 +32,9 @@ test('a failed device logout is reported in its confirmation, which stays open t
 }) => {
   const release = await holdFailure(page, '**/auth/sessions/*', 'DELETE');
   await page.goto('/settings/security');
-  await securitySettings(page).otherDevices.getByRole('button', {name: /^Log out /}).click();
+  await securitySettings(page)
+    .otherDevices.getByRole('button', {name: /^Log out /})
+    .click();
   const confirmation = deviceConfirmation(page);
   const logOut = logOutDevice(page);
   await logOut.click();
@@ -52,7 +54,9 @@ test('a failed device logout is reported in its confirmation, which stays open t
 test('a device logout that fails after its confirmation closed toasts once', async ({page}) => {
   const release = await holdFailure(page, '**/auth/sessions/*', 'DELETE');
   await page.goto('/settings/security');
-  await securitySettings(page).otherDevices.getByRole('button', {name: /^Log out /}).click();
+  await securitySettings(page)
+    .otherDevices.getByRole('button', {name: /^Log out /})
+    .click();
   await logOutDevice(page).click();
   try {
     await page.keyboard.press('Escape');
@@ -71,7 +75,9 @@ test('a device logout that fails after leaving Security toasts once', async ({pa
   await sidebar(page).settings.click();
   await settingsDialog(page).section('Security').click();
   await expect(page).toHaveURL(/\/settings\/security$/);
-  await securitySettings(page).otherDevices.getByRole('button', {name: /^Log out /}).click();
+  await securitySettings(page)
+    .otherDevices.getByRole('button', {name: /^Log out /})
+    .click();
   await logOutDevice(page).click();
   try {
     await page.goBack();
@@ -90,8 +96,7 @@ test('a confirmation reopened while a device logs out shows it running, then its
 }) => {
   const release = await holdFailure(page, '**/auth/sessions/*', 'DELETE');
   await page.goto('/settings/security');
-  const otherSession = securitySettings(page)
-    .otherDevices.getByRole('button', {name: /^Log out /});
+  const otherSession = securitySettings(page).otherDevices.getByRole('button', {name: /^Log out /});
   await otherSession.click();
   const confirmation = deviceConfirmation(page);
   await logOutDevice(page).click();

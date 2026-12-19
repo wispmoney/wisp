@@ -15,7 +15,7 @@ export const readSavedData = (page: Page) =>
     SAVED_DATA_KEY,
   );
 
-/** The header status, which an open modal hides from assistive tech but not from sight. */
+// Radix: an open modal hides the header status from assistive tech but not from sight.
 export const offlineStatus = (page: Page) =>
   page.getByRole('status', {includeHidden: true}).filter({hasText: /^Offline/, visible: true});
 
@@ -31,11 +31,9 @@ export function logOutOnServer(page: Page) {
   });
 }
 
-// Route components load as separate chunks; offline, only the service worker can serve them.
 export const waitForOfflineShell = (page: Page) =>
   expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
-/** Needs `clock.install()` before the page loads. */
 export const flushPersistence = (page: Page) => page.clock.runFor(1000);
 
 export const refocus = (page: Page) =>

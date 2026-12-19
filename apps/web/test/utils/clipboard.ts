@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-/** Records each text the page copies. Headless Chromium refuses clipboard writes without the permission. */
+// Chromium: the headless shell refuses clipboard writes without the permission.
 export async function recordCopies(page: Page) {
   if (page.context().browser()?.browserType().name() === 'chromium')
     await page.context().grantPermissions(['clipboard-write']);
