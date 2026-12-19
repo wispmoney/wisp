@@ -119,6 +119,12 @@ jobs:
             - name: Check repository rules
               run: node .github/scripts/check-repo.mjs
 
+            - name: Test the comment check
+              run: node --test .github/scripts/check-comments.test.mjs
+
+            - name: Check comments
+              run: node .github/scripts/check-comments.mjs
+
             # actionlint: checks every workflow's expressions, job outputs, action inputs and, with
             # the runner's shellcheck, its `run:` scripts.
             - name: Lint workflows

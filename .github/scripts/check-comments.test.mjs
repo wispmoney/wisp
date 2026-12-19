@@ -4,7 +4,9 @@ import {test} from 'node:test';
 import {checkComments} from './check-comments.mjs';
 
 const synthetic = {
-  '.github/scripts/comment-names.json': JSON.stringify(['Safari', 'Example Bank']),
+  '.github/scripts/comment-names.json': JSON.stringify(['Safari', 'Example Bank'], null, 2),
+  'src/outside.ts':
+    '// Safari: resets the scroll.\nexport const a = 1;\n// Example Bank: sends dates in UTC.\nexport const b = 1;\n',
 };
 
 function run(changes = {}, paths) {
@@ -22,7 +24,6 @@ test('reports a bare sentence with the forms that would pass', () => {
   assert.match(problems[0], /^src\/example\.ts:2: /);
   assert.match(problems[0], /comment-names\.json/);
   assert.match(problems[0], /"Heading": /);
-  assert.match(problems[0], /issue/);
 });
 
 test('accepts a comment that opens with a listed outside name', () => {
@@ -128,16 +129,10 @@ test('reports a doc link to an untracked file, a relative path or a missing head
   );
 });
 
-test('accepts a Wisp issue id or a GitHub issue link, or a spec link, followed by the rule', () => {
+test('accepts a spec link followed by the rule', () => {
   assert.deepEqual(
     run({
       'src/example.ts': [
-        '// WISP-1: the page overflows at 320px with large text.',
-        'export const a = 1;',
-        '// https://github.com/example/repo/issues/12: the retry waits for the lock.',
-        'export const b = 1;',
-        '// https://github.com/example/repo/pull/34: the import keeps the order.',
-        'export const c = 1;',
         '// https://www.rfc-editor.org/rfc/rfc9116: the file expires within a year.',
         'export const d = 1;',
         '',
@@ -147,7 +142,7 @@ test('accepts a Wisp issue id or a GitHub issue link, or a spec link, followed b
   );
 });
 
-test('reports a link to anything else, a Linear URL, and an issue id without its rule', () => {
+test('reports a link to anything else: a blog, an issue id, an issue tracker URL', () => {
   assert.deepEqual(
     run({
       'src/example.ts': [
@@ -157,10 +152,14 @@ test('reports a link to anything else, a Linear URL, and an issue id without its
         'export const b = 1;',
         '// https://linear.app/example/issue/WISP-1: the rule.',
         'export const c = 1;',
+        '// WISP-1: the page overflows at 320px with large text.',
+        'export const d = 1;',
+        '// https://github.com/example/repo/issues/12: the retry waits for the lock.',
+        'export const e = 1;',
         '',
       ].join('\n'),
     }).map((problem) => problem.split(': ')[0]),
-    ['src/example.ts:1', 'src/example.ts:3', 'src/example.ts:5'],
+    ['src/example.ts:1', 'src/example.ts:3', 'src/example.ts:5', 'src/example.ts:7', 'src/example.ts:9'],
   );
 });
 
@@ -234,7 +233,7 @@ test('the same forms pass and fail in CSS, `#` languages, SQL, HTML and Handleba
       run({'docs/example.md': DOC, [file]: lines.join('\n')}).map(
         (problem) => problem.split(': ')[0],
       ),
-      [`${file}:8`],
+      [`${file}:6`, `${file}:8`],
       file,
     );
   }
@@ -285,4 +284,14 @@ test('given paths, checks only those files and the files under those folders', (
     ).map((problem) => problem.split(': ')[0]),
     ['scr:0', 'src/two.ts:1', 'lib/three.ts:1'],
   );
+});
+
+test('a whole-tree run reports each listed name that opens no comment', () => {
+  const unused = {
+    'src/outside.ts': '// Safari: resets the scroll.\nexport const a = 1;\n',
+  };
+  assert.deepEqual(run(unused), [
+    '.github/scripts/comment-names.json:3: `Example Bank` opens no comment: remove it from the list',
+  ]);
+  assert.deepEqual(run(unused, ['src/']), []);
 });
