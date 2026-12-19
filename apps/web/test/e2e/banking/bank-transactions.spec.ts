@@ -219,9 +219,9 @@ test.describe('bank transactions', () => {
 
     const filters = await filterPanel(page).open('Cash flow');
     const activityOption = filters.getByRole('option', {name: 'Currency exchange', exact: true});
-    await expect(activityOption).toHaveAttribute('data-filter-selected', 'false');
+    await expect(activityOption).toHaveAccessibleDescription('Not selected');
     await activityOption.click();
-    await expect(activityOption).toHaveAttribute('data-filter-selected', 'true');
+    await expect(activityOption).toHaveAccessibleDescription('Selected');
     await expect(page.getByTestId(/^bank-transaction-row-/)).toHaveCount(1);
     await expect(
       page.getByTestId(/^bank-transaction-row-/).filter({hasText: 'Currency exchange'}),
