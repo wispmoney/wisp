@@ -35,7 +35,7 @@ const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 // Handlebars: the mailer's adapter reads `template` and `context`, and fills `html` with the rendered template.
 type TemplatedMail = {data: {template?: string; context?: object; html?: string; text?: string}};
 
-export class EmailTemplateAdapter extends HandlebarsAdapter {
+class EmailTemplateAdapter extends HandlebarsAdapter {
 	compile(mail: TemplatedMail, callback: (error?: Error) => void, mailerOptions: MailerOptions) {
 		super.compile(
 			mail,
@@ -100,6 +100,6 @@ export const createMailerOptions = (config: ConfigurationService) => {
 		BullModule.registerQueue({name: EMAIL_QUEUE}),
 	],
 	providers: [EmailService, EmailProcessor],
-	exports: [EmailService, BullModule],
+	exports: [EmailService],
 })
 export class EmailModule {}
