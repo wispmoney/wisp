@@ -56,7 +56,7 @@ export const useUpdateBankTransactionCategory = () => {
   return {updateBankTransactionCategory, isPending};
 };
 
-function matchesBankTransactionFilters(
+export function matchesBankTransactionFilters(
   transaction: BankTransaction,
   filters: BankTransactionFilterParams | undefined,
 ) {

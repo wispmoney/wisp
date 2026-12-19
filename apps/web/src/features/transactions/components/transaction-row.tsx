@@ -58,14 +58,16 @@ function categoryOf(transaction: BankTransaction) {
 type MarkSize = 'row' | 'dated' | 'cell';
 const MARK_SIZE = {row: 'size-mark', dated: 'size-dated-mark'} as const;
 
-function CategoryMark({
+export function CategoryMark({
   transaction,
   size,
   testId,
+  className,
 }: {
   transaction: BankTransaction;
   size: MarkSize;
   testId?: string;
+  className?: string;
 }) {
   const internal = transaction.cashFlowTreatment === 'INTERNAL';
   const category = internal ? null : toBankTransactionCategory(transaction.category);
@@ -77,11 +79,12 @@ function CategoryMark({
       tone={meta ? (meta.color as `var(--color-${string})`) : undefined}
       size={size}
       data-testid={testId}
+      className={className}
     />
   );
 }
 
-function Leading({transaction, size}: {transaction: BankTransaction; size: 'row' | 'dated'}) {
+export function Leading({transaction, size}: {transaction: BankTransaction; size: 'row' | 'dated'}) {
   if (transaction.merchantLogoUrl)
     return (
       <MerchantLogoTile transaction={transaction} className={cn(MARK_SIZE[size], 'border-0')} />

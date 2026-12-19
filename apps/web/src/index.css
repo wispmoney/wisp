@@ -384,6 +384,30 @@
   --text-column--line-height: 1.4;
   --text-column--letter-spacing: -0.01em;
   --text-column--font-weight: 460;
+  --text-identity: 1.56rem;
+  --text-identity--line-height: 1.13;
+  --text-identity--letter-spacing: -0.04em;
+  --text-identity--font-weight: 485;
+  --text-figure: 2.55rem;
+  --text-figure--line-height: 1.1;
+  --text-figure--letter-spacing: -0.05em;
+  --text-figure--font-weight: 485;
+  --text-figure-wide: 2.08rem;
+  --text-figure-wide--line-height: 1.1;
+  --text-figure-wide--letter-spacing: -0.05em;
+  --text-figure-wide--font-weight: 485;
+  --text-property: 0.92rem;
+  --text-property--line-height: 1.35;
+  --text-property--letter-spacing: -0.02em;
+  --text-property--font-weight: 440;
+  --text-property-value: 0.92rem;
+  --text-property-value--line-height: 1.35;
+  --text-property-value--letter-spacing: -0.02em;
+  --text-property-value--font-weight: 535;
+  --text-target: 1.52rem;
+  --text-target--line-height: 1.15;
+  --text-target--letter-spacing: -0.04em;
+  --text-target--font-weight: 500;
 
   --font-weight-current: 640;
 
@@ -433,6 +457,11 @@
   --spacing-dated-row: 58px;
   --spacing-column-head: 34px;
   --spacing-cell-mark: 23px;
+  --spacing-identity-mark: 53px;
+  --spacing-identity-mark-wide: 42px;
+  --spacing-property: 46px;
+  --spacing-property-wide: 39px;
+  --spacing-impact-track: 5px;
   --spacing-dated-mark: 32px;
   --spacing-amount: 98px;
   --spacing-amount-narrow: 88px;

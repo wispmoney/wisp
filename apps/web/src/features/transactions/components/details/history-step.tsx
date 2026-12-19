@@ -1,0 +1,88 @@
+import type {BankTransaction} from '@wisp/contracts';
+
+import {ListEnd} from '@/components/core/list-end';
+import {Row} from '@/components/core/row';
+import {RowBones} from '@/components/core/row-bones';
+import {describeFailure} from '@/components/shared/load-failure';
+import {LoadErrorState} from '@/components/shared/state-message';
+import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
+import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merchant-transactions';
+import {
+  formatBankTransactionCategory,
+  resolveBankTransactionDisplayTitle,
+} from '@/features/banking/utils/formatters';
+import {formatCurrency} from '@/utils/format-currency';
+
+import {shortDate, signedAmount} from '../../utils/lines';
+import {CategoryMark} from '../transaction-row';
+import {IdentityMark} from './details-step';
+
+const PAGE_SIZE = 10;
+
+export function HistoryStep({
+  transaction,
+  onOpen,
+}: {
+  transaction: BankTransaction;
+  onOpen: (id: string) => void;
+}) {
+  const merchantGroupId = transaction.merchantGroupId!;
+  const {merchant} = useGetMerchant(merchantGroupId);
+  const pages = useGetMerchantTransactions(merchantGroupId);
+  const rows = pages.data?.pages.flatMap((page) => page.transactions) ?? [];
+  const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? merchant?.count ?? 0;
+  return (
+    <div className='flex flex-col'>
+      <div className='flex items-center gap-3 pb-4'>
+        <IdentityMark transaction={transaction} />
+        <span className='min-w-0'>
+          <h3 className='truncate font-display text-target text-ink'>
+            {merchant?.name ?? resolveBankTransactionDisplayTitle(transaction)}
+          </h3>
+          {merchant && (
+            <span className='block text-detail text-ink-quiet'>
+              {merchant.count} {merchant.count === 1 ? 'transaction' : 'transactions'} · All
+              accounts
+              {merchant.baseCurrency &&
+                Number(merchant.spent) > 0 &&
+                ` · ${formatCurrency(Number(merchant.spent), merchant.baseCurrency)} spent`}
+            </span>
+          )}
+        </span>
+      </div>
+      {pages.isPending && <RowBones count={3} />}
+      {pages.isError && !pages.data && (
+        <LoadErrorState
+          size='section'
+          title="Couldn't load this merchant's transactions"
+          error={pages.error}
+          onRetry={() => pages.refetch()}
+        />
+      )}
+      <ul aria-label='Merchant transactions' className='flex flex-col'>
+        {rows.map((row) => (
+          <li key={row.id}>
+            <Row
+              selected={row.id === transaction.id}
+              leading={<CategoryMark transaction={row} size='row' />}
+              title={shortDate(row.date, true)}
+              detail={[formatBankTransactionCategory(row.category), row.bankName].join(' · ')}
+              value={signedAmount(Number(row.amount), row.currency)}
+              onClick={() => onOpen(row.id)}
+            />
+          </li>
+        ))}
+      </ul>
+      {pages.data && (
+        <ListEnd
+          pages={pages}
+          loaded={rows.length}
+          total={total}
+          pageSize={PAGE_SIZE}
+          noun='transactions'
+          failure={pages.isFetchNextPageError ? describeFailure(pages.error).description : null}
+        />
+      )}
+    </div>
+  );
+}

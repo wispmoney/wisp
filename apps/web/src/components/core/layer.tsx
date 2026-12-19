@@ -13,16 +13,22 @@ import {useWide} from './use-wide';
 
 type Presentation = 'sheet' | 'popover' | 'panel';
 
+type Opener = HTMLElement | null;
+
 export type LayerProps = {
   open: boolean;
   title: string;
   onClose: () => void;
   onBack?: () => void;
-  opener: HTMLElement | null;
+  opener: Opener | (() => Opener);
   panel?: HTMLElement | null;
+  action?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 };
+
+const openerOf = (opener: LayerProps['opener']) =>
+  typeof opener === 'function' ? opener() : opener;
 
 type ChangeDetails = {reason: string; cancel: () => void};
 
@@ -66,6 +72,7 @@ type HeaderProps = {
   decorative?: boolean;
   onBack?: () => void;
   onClose: () => void;
+  action?: ReactNode;
 };
 
 export function LayerHeader({
@@ -76,6 +83,7 @@ export function LayerHeader({
   decorative = false,
   onBack,
   onClose,
+  action,
 }: HeaderProps) {
   const centred = presentation !== 'panel';
   const close = (
@@ -112,6 +120,11 @@ export function LayerHeader({
       >
         {title}
       </h2>
+      {action && !(centred && onBack) && (
+        <span className={cn('flex shrink-0', centred ? 'absolute left-0 ml-1.5' : 'mr-1')}>
+          {action}
+        </span>
+      )}
       {presentation === 'popover' && !decorative ? (
         <Popover.Close render={close} />
       ) : (
@@ -129,7 +142,17 @@ function Footer({children}: {children: ReactNode}) {
   );
 }
 
-export function Layer({open, title, onClose, onBack, opener, panel, footer, children}: LayerProps) {
+export function Layer({
+  open,
+  title,
+  onClose,
+  onBack,
+  opener,
+  panel,
+  action,
+  footer,
+  children,
+}: LayerProps) {
   const wide = useWide();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [bodyNode] = useState(() => {
@@ -142,7 +165,10 @@ export function Layer({open, title, onClose, onBack, opener, panel, footer, chil
 
   let presentation: Presentation = 'sheet';
   if (wide) presentation = panel ? 'panel' : 'popover';
-  const returnFocus = () => (opener?.isConnected ? opener : true);
+  const returnFocus = () => {
+    const target = openerOf(opener);
+    return target?.isConnected ? target : true;
+  };
   const change = (next: boolean, details: ChangeDetails) => {
     if (next) return;
     if (onBack && details.reason !== 'close-press') {
@@ -161,6 +187,7 @@ export function Layer({open, title, onClose, onBack, opener, panel, footer, chil
       titleRef={titleRef}
       onBack={onBack}
       onClose={onClose}
+      action={action}
     />
   );
   const content = (
@@ -206,7 +233,7 @@ export function Layer({open, title, onClose, onBack, opener, panel, footer, chil
         <Popover.Root open={open} onOpenChange={change} onOpenChangeComplete={settled} modal>
           <Popover.Portal>
             <Popover.Positioner
-              anchor={opener}
+              anchor={openerOf(opener)}
               side='bottom'
               align='end'
               sideOffset={POPUP_GAP}
@@ -258,7 +285,7 @@ function Panel({
   title: string;
   titleRef: RefObject<HTMLHeadingElement | null>;
   host: HTMLElement;
-  returnTo: HTMLElement | null;
+  returnTo: LayerProps['opener'];
   onEscape: () => void;
   onClosed: () => void;
   children: ReactNode;
@@ -269,7 +296,8 @@ function Panel({
   useEffect(() => {
     if (open) return;
     onClosed();
-    if (returnTo?.isConnected) returnTo.focus({preventScroll: true});
+    const target = openerOf(returnTo);
+    if (target?.isConnected) target.focus({preventScroll: true});
   }, [open, onClosed, returnTo]);
   const aside = useRef<HTMLElement>(null);
   const latestOnEscape = useRef(onEscape);
