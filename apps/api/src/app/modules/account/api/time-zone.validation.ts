@@ -3,7 +3,7 @@ import {ValidateBy, ValidationOptions} from 'class-validator';
 
 import {supportedTimeZone} from '@core/time/app-time-zone';
 
-export const INVALID_TIME_ZONE = 'timeZone must be a supported IANA time zone';
+const INVALID_TIME_ZONE = 'timeZone must be a supported IANA time zone';
 
 export function IsSupportedTimeZone(options?: ValidationOptions): PropertyDecorator {
 	const normalize = Transform(({value}: {value: unknown}) => supportedTimeZone(value) ?? value);

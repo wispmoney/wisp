@@ -12,7 +12,6 @@ import {PushNotificationService} from '@modules/notifications/push-notification.
 import {
 	EMAIL_INVALID_TOKEN,
 	EMAIL_VERIFICATION_SENT,
-	LOGIN_SUCCESS,
 	LOGOUT_SUCCESS,
 	PASSWORD_CHANGE_SUCCESS,
 } from '../api/constants/api-messages.constants';
@@ -117,12 +116,11 @@ export class AuthService {
 		return {message: LOGOUT_SUCCESS};
 	}
 
-	private async logIn(account: Account, request: Request, generation: number) {
+	private async logIn(account: Account, request: Request, generation: number): Promise<void> {
 		await new Promise<void>((resolve, reject) => {
 			request.logIn(account, (error?: Error) => (error ? reject(error) : resolve()));
 		});
 		await this.sessionService.startSession(request, generation);
-		return {message: LOGIN_SUCCESS};
 	}
 
 	async changePassword(account: Account, dto: PasswordChangeDto, currentSession: Request['session']) {
