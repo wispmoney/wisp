@@ -1,9 +1,8 @@
 import {useQuery} from '@tanstack/react-query';
-import {
-  type BankImportAccountCandidate,
-  type BankImportAccountQuestion,
-  type BankImportErrorCode,
-  bankNameKey,
+import type {
+  BankImportAccountCandidate,
+  BankImportAccountQuestion,
+  BankImportErrorCode,
 } from '@wisp/contracts';
 import {Plus} from 'lucide-react';
 import {type ReactNode, useMemo} from 'react';
@@ -70,20 +69,6 @@ function CandidateTile({
   );
 }
 
-function byBankThenName(question: BankImportAccountQuestion, code: BankImportErrorCode) {
-  const [routed, ...others] = question.candidates;
-  const pinned = code === 'target_account_unconfirmed' && routed ? [routed] : [];
-  const atOtherBank = ({imported, bankName}: BankImportAccountCandidate) =>
-    Number(imported || bankNameKey(bankName) !== bankNameKey(question.bank));
-  const sorted = [...(pinned.length > 0 ? others : question.candidates)].sort(
-    (left, right) =>
-      atOtherBank(left) - atOtherBank(right) ||
-      accountName(left).localeCompare(accountName(right), undefined, {sensitivity: 'base'}) ||
-      left.bankAccountId.localeCompare(right.bankAccountId),
-  );
-  return [...pinned, ...sorted];
-}
-
 function questionHint(question: BankImportAccountQuestion, code: BankImportErrorCode) {
   const first = question.candidates[0];
   if (question.layoutPreview)
@@ -112,7 +97,7 @@ export function AccountQuestions({
       {questions.map((question) => {
         const key = accountQuestionKey(question);
         const options: Array<{value: string; title: string; detail: string; tile: ReactNode}> = [
-          ...byBankThenName(question, code).map((candidate) => ({
+          ...question.candidates.map((candidate) => ({
             value: candidate.bankAccountId,
             title: accountName(candidate),
             detail: candidateDetail(candidate),

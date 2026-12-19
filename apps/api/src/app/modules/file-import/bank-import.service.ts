@@ -1035,10 +1035,9 @@ export class BankImportService {
 		}
 		if (ambiguous.length === 0 && unconfirmed.length === 0) return routed.map((entry) => entry!.target);
 
-		const questions: Array<{index: number; candidates: BankAccount[]}> = ambiguous.map(({index, matches}) => ({
-			index,
-			candidates: matches,
-		}));
+		const questions: Array<{index: number; first: BankAccount[]; others: BankAccount[]}> = ambiguous.map(
+			({index, matches}) => ({index, first: [], others: matches}),
+		);
 		if (unconfirmed.length > 0) {
 			const ownedAccounts = await this.dataSource.getRepository(BankAccount).find({
 				where: {bankConnection: {accountId: ownerId}},
@@ -1050,25 +1049,24 @@ export class BankImportService {
 				const first = routedTo ? [routedTo] : (fittingByIndex.get(index) ?? []);
 				questions.push({
 					index,
-					candidates: [
-						...first,
-						...ownedAccounts.filter(
-							({id, currency, isActive}) =>
-								isActive &&
-								!first.some((account) => account.id === id) &&
-								currency === accountRows[index].currency,
-						),
-					],
+					first,
+					others: ownedAccounts.filter(
+						({id, currency, isActive}) =>
+							isActive &&
+							!first.some((account) => account.id === id) &&
+							currency === accountRows[index].currency,
+					),
 				});
 			}
 		}
 		const asked = questions
 			.filter(({index}) => banks[index])
 			.sort((left, right) => left.index - right.index)
-			.map(({index, candidates}) => ({
+			.map(({index, first, others}) => ({
 				rows: accountRows[index],
 				bank: banks[index]!,
-				candidates,
+				first,
+				others,
 				layoutPreview: askOwner[index] ? headerlessLayoutPreview(accountRows[index], headerlessLayouts) : null,
 			}));
 		const known = await fileAccountsOnce();
@@ -1076,13 +1074,15 @@ export class BankImportService {
 		throw new BankImportRefusalException(
 			ambiguous.length > 0 ? 'ambiguous_target_account' : 'target_account_unconfirmed',
 			null,
-			asked.map(({rows, bank, candidates, layoutPreview}, askedIndex) => {
+			asked.map(({rows, bank, first, others, layoutPreview}, askedIndex) => {
 				const fileAccount = newAccounts[askedIndex];
-				const unlisted = fileAccount && !candidates.some(({id}) => id === fileAccount.id);
+				const unlisted = fileAccount && ![...first, ...others].some(({id}) => id === fileAccount.id);
 				return {
 					bank,
 					currency: rows.currency,
-					candidates: (unlisted ? [...candidates, fileAccount] : candidates).map(toAccountCandidate),
+					candidates: [...first, ...byBankThenName(unlisted ? [...others, fileAccount] : others, bank)].map(
+						toAccountCandidate,
+					),
 					newAccount: !fileAccount,
 					layoutPreview,
 				};
@@ -2153,6 +2153,23 @@ function newAccountRows(rows: AccountRows, bank: string): AccountRows {
 
 function accountChoiceKey(bank: string, currency: string): string {
 	return `${bank}:${currency}`;
+}
+
+function byBankThenName(accounts: readonly BankAccount[], bank: string): BankAccount[] {
+	const bankRank = ({bankConnection}: BankAccount) =>
+		Number(
+			bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE ||
+				bankNameKey(bankConnection.aspspName) !== bankNameKey(bank),
+		);
+	const shownName = ({alias, details, name}: BankAccount) => alias || details || name || '';
+	return [...accounts].sort(
+		(left, right) =>
+			bankRank(left) - bankRank(right) ||
+			Number(!shownName(left)) - Number(!shownName(right)) ||
+			shownName(left).localeCompare(shownName(right), undefined, {sensitivity: 'base'}) ||
+			(left.cashAccountType ?? '').localeCompare(right.cashAccountType ?? '') ||
+			left.id.localeCompare(right.id),
+	);
 }
 
 function toAccountCandidate(account: BankAccount): BankImportAccountCandidate {
