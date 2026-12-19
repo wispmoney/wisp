@@ -1,10 +1,10 @@
+import type {BankLogo, TestBankAccountInput} from '@wisp/contracts';
+
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, test} from '../../fixtures';
-import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
+import {expect, statementImport, test} from '../../fixtures';
+import {mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
-  CHECKING,
-  FILE_ACCOUNT_ID,
   TODAY,
   created,
   importFound,
@@ -12,12 +12,222 @@ import {
   mockFileImport,
   openImport,
   refused,
-  sentForm,
   statement,
 } from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  EXAMPLE_IBAN,
+  OTHER_IBAN,
+  camt053,
+  importStatements,
+  rabobankCardExport,
+  sentForm,
+  statementFile,
+  watchImportPosts,
+} from '../../utils/statement-files';
 
-test.describe('which account a statement is, against a mocked API', () => {
+const LOGO =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#808080"/></svg>',
+  );
+
+const CARD_EXPORT = statementFile(
+  'card.csv',
+  rabobankCardExport(
+    ['03', '05', '09', '12', '17', '24'].map((day, index) => ({
+      day: `2026-03-${day}`,
+      amount: `-${index + 11}.40`,
+      info: `Example Shop ${index + 1}`,
+    })),
+  ),
+);
+
+const holder = (account: TestBankAccountInput = {}): TestBankAccountInput => ({
+  name: 'Example Holder',
+  cashAccountType: 'CACC',
+  maskedIdentifier: 'NL** **** **** 4300',
+  transactions: [
+    {amount: '-80.00', bookingDate: '2026-03-01', description: 'Example Market'},
+    {amount: '-90.00', bookingDate: '2026-03-31', description: 'Example Market'},
+  ],
+  ...account,
+});
+
+test.describe('which account a statement is', () => {
+  test.use({timezoneId: 'Europe/Amsterdam'});
+
+  test('refuses files too large together before uploading them, then imports a smaller choice', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const sent = await watchImportPosts(page);
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles(
+      ['a', 'b', 'c'].map((name) =>
+        statementFile(`statement-${name}.xml`, Buffer.alloc(9 * 1024 * 1024, 0x20)),
+      ),
+    );
+
+    await expect(files.alert.getByText('These files are too large together')).toBeVisible();
+    await expect(files.alert).toContainText(
+      'Import them in smaller batches. Nothing was imported.',
+    );
+    expect(sent.previews).toHaveLength(0);
+    await files.fileInput.setInputFiles([
+      statementFile(
+        'statement-a.xml',
+        camt053({entries: [{amount: '-12.50', day: '2026-03-02', info: 'Example Shop'}]}),
+      ),
+    ]);
+    await files.confirm();
+    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    expect(sent.uploads).toHaveLength(1);
+  });
+
+  test('asks which account a statement is when few of its rows match, then sends the same file with the answer', async ({
+    page,
+    bankData,
+  }) => {
+    await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: LOGO});
+    await bankData({
+      bankName: 'Example Bank',
+      bankCountry: 'NL',
+      accounts: [
+        {
+          alias: 'Rainy day',
+          cashAccountType: 'SVGS',
+          maskedIdentifier: 'NL** **** **** 1234',
+        },
+      ],
+    });
+    const [synced] = (
+      await bankData({bankName: 'Rabobank', bankCountry: 'NL', accounts: [holder()]})
+    ).bankAccounts;
+    await importStatements(page.request, [
+      statementFile(
+        'other.xml',
+        camt053({
+          iban: OTHER_IBAN,
+          bic: 'COBADEFF',
+          entries: [{amount: '-5.00', day: '2026-02-02', info: 'Example Kiosk'}],
+        }),
+      ),
+    ]);
+    const sent = await watchImportPosts(page);
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([CARD_EXPORT]);
+
+    await expect(files.sheet.getByRole('heading', {name: 'Which account is this?'})).toBeVisible();
+    const question = files.sheet.getByRole('group', {name: 'Rabobank · EUR'});
+    await expect(
+      question.getByText("Few of these transactions match what's already in Example Holder."),
+    ).toBeVisible();
+    const radios = question.getByRole('radio');
+    await expect(radios).toHaveCount(4);
+    for (const radio of await radios.all()) await expect(radio).not.toBeChecked();
+    await expect(radios.first()).toHaveAccessibleName(
+      /^Example Holder\s*Current account · ••4300 · Rabobank$/,
+    );
+    const savings = question.getByRole('radio', {name: /^Rainy day/});
+    await expect(savings).toHaveAccessibleName(/^Rainy day\s*Savings · ••1234 · Example Bank$/);
+    const imported = question.getByRole('radio', {name: /Imported$/});
+    await expect(imported).toHaveCount(1);
+    await expect(radios.last()).toHaveAccessibleName(/^A new account/);
+    const tiles = question.getByTestId('bank-import-account-tile');
+    await expect(tiles).toHaveCount(4);
+    await expect(tiles.first().getByTestId('bank-logo').locator('img')).toHaveAttribute(
+      'src',
+      LOGO,
+    );
+    await expect(tiles.first().locator('svg.lucide-wallet')).toBeVisible();
+    const savingsTile = tiles.filter({has: page.locator('svg.lucide-piggy-bank')});
+    await expect(savingsTile.getByTestId('bank-logo').locator('img')).toHaveAttribute('src', LOGO);
+    const importedTile = tiles.filter({has: page.locator('svg.lucide-files')});
+    await expect(importedTile.getByTestId('bank-logo')).toHaveCount(0);
+    await expect(importedTile.locator('svg.lucide-landmark')).toBeVisible();
+    const continueButton = files.sheet.getByRole('button', {name: 'Continue'});
+    await expect(continueButton).toBeDisabled();
+
+    await radios.first().focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowDown');
+    await expect(radios.nth(1)).toBeChecked();
+    await question.getByText('Example Holder', {exact: true}).click();
+    await expect(continueButton).toBeEnabled();
+    await continueButton.click();
+    await files.confirm();
+
+    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.wentTo).toContainText(['Example Holder']);
+    expect(sent.previews).toHaveLength(2);
+    expect(sent.uploads).toHaveLength(1);
+    for (const request of [sent.previews[1], sent.uploads[0]]) {
+      const retry = sentForm(request);
+      expect(retry.files).toEqual(['card.csv']);
+      expect(JSON.parse(retry.fields.accountChoices)).toEqual({'Rabobank:EUR': synced.id});
+    }
+  });
+
+  test('a new account answers the question too, Cancel goes back to choosing files, and a file no question can settle is refused', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      bankName: 'Rabobank',
+      bankCountry: 'NL',
+      accounts: [
+        holder({iban: EXAMPLE_IBAN}),
+        {name: 'Everyday', iban: EXAMPLE_IBAN, cashAccountType: 'CACC'},
+      ],
+    });
+    const sent = await watchImportPosts(page);
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([CARD_EXPORT]);
+    await expect(
+      files.sheet.getByText('You have more than one account this could be.'),
+    ).toBeVisible();
+    await files.sheet.getByRole('button', {name: 'Cancel'}).click();
+    await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
+
+    await files.fileInput.setInputFiles([CARD_EXPORT]);
+    const question = files.sheet.getByRole('group', {name: 'Rabobank · EUR'});
+    const tiles = question.getByTestId('bank-import-account-tile');
+    await expect(tiles).toHaveCount(3);
+    await expect(tiles.last().locator('svg.lucide-plus')).toBeVisible();
+    const [accountTile, newTile] = await Promise.all([boxOf(tiles.first()), boxOf(tiles.last())]);
+    expect(newTile.x).toBe(accountTile.x);
+    expect(newTile.width).toBe(accountTile.width);
+    await question.getByText('A new account').click();
+    await files.sheet.getByRole('button', {name: 'Continue'}).click();
+    await files.confirm();
+    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    expect(JSON.parse(sentForm(sent.uploads[0]).fields.accountChoices)).toEqual({
+      'Rabobank:EUR': 'new',
+    });
+
+    await files.done.click();
+    await files.open();
+    await files.fileInput.setInputFiles([
+      statementFile(
+        'statement.xml',
+        camt053({entries: [{amount: '-12.50', day: '2026-04-02', info: 'Example Shop'}]}),
+      ),
+    ]);
+    await expect(files.alert).toContainText(
+      'This file fits more than one account' +
+        'More than one of your accounts has the account number this file names. Nothing was imported.',
+    );
+  });
+});
+
+test.describe('a saved layout question, against a mocked API', () => {
   test.use({
     storageState: {cookies: [], origins: []},
     serviceWorkers: 'block',
@@ -28,149 +238,6 @@ test.describe('which account a statement is, against a mocked API', () => {
     await page.clock.setFixedTime(TODAY);
     await routeMockedBankApp(page, baseURL);
     await mockBankConnections(page, [MOCK_CONNECTION]);
-  });
-
-  test('refuses files too large together before uploading them, with the copy the API would answer', async ({
-    page,
-  }) => {
-    const api = await mockFileImport(page, {uploads: [created(importSummary({filesCount: 1}))]});
-    await page.goto('/accounts');
-    const dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles(
-      ['a', 'b', 'c'].map((name) => ({
-        ...statement(`statement-${name}.xml`),
-        buffer: Buffer.alloc(9 * 1024 * 1024, 0x20),
-      })),
-    );
-
-    const alert = dialog.getByRole('alert');
-    await expect(alert.getByText('These files are too large together')).toBeVisible();
-    await expect(alert).toContainText('Import them in smaller batches. Nothing was imported.');
-    expect(api.previews).toHaveLength(0);
-    expect(api.uploads).toHaveLength(0);
-    await dialog
-      .getByTestId('bank-import-file-input')
-      .setInputFiles([statement('statement-a.xml')]);
-    await importFound(dialog);
-    await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    expect(api.uploads).toHaveLength(1);
-  });
-
-  test('asks which account a statement is, then sends the same files with the answer', async ({
-    page,
-  }) => {
-    const savings = MOCK_CONNECTION.bankAccounts[1];
-    const atExampleBank = {
-      name: 'Example Holder',
-      details: null,
-      currency: 'EUR',
-      bankName: 'Example Bank',
-      imported: false,
-    };
-    const logo =
-      'data:image/svg+xml,' +
-      encodeURIComponent(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#808080"/></svg>',
-      );
-    await page.route(`${API_URL}/bank-connections/aspsps`, (route) =>
-      fulfillJson(route, [
-        {name: MOCK_CONNECTION.aspspName, country: MOCK_CONNECTION.aspspCountry, logoUrl: logo},
-      ]),
-    );
-    const api = await mockFileImport(page, {
-      uploads: [
-        refused({
-          statusCode: 409,
-          code: 'target_account_unconfirmed',
-          accountQuestions: [
-            {
-              bank: 'Example Bank',
-              currency: 'EUR',
-              candidates: [
-                {
-                  ...atExampleBank,
-                  bankAccountId: CHECKING.id,
-                  alias: null,
-                  cashAccountType: 'CACC',
-                  maskedIdentifier: 'NL** **** **** 4300',
-                },
-                {
-                  ...atExampleBank,
-                  bankAccountId: savings.id,
-                  alias: 'Rainy day',
-                  cashAccountType: 'SVGS',
-                  maskedIdentifier: 'NL** **** **** 1234',
-                },
-                {
-                  bankAccountId: FILE_ACCOUNT_ID,
-                  name: 'Example Bank EUR',
-                  details: null,
-                  alias: null,
-                  cashAccountType: null,
-                  maskedIdentifier: null,
-                  currency: 'EUR',
-                  bankName: 'Imported files',
-                  imported: true,
-                },
-              ],
-              newAccount: false,
-              layoutPreview: null,
-            },
-          ],
-        }),
-        created(importSummary({filesCount: 1})),
-      ],
-    });
-    await page.goto('/accounts');
-    const dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('statement.csv')]);
-
-    await expect(dialog.getByRole('heading', {name: 'Which account is this?'})).toBeVisible();
-    const question = dialog.getByRole('group', {name: 'Example Bank · EUR'});
-    await expect(
-      question.getByText("Few of these transactions match what's already in Example Holder."),
-    ).toBeVisible();
-    const radios = question.getByRole('radio');
-    await expect(radios).toHaveCount(3);
-    for (const radio of await radios.all()) await expect(radio).not.toBeChecked();
-    await expect(radios.nth(0)).toHaveAccessibleName(
-      /^Example Holder\s*Current account · ••4300 · Example Bank$/,
-    );
-    await expect(radios.nth(1)).toHaveAccessibleName(
-      /^Rainy day\s*Savings · ••1234 · Example Bank$/,
-    );
-    await expect(radios.nth(2)).toHaveAccessibleName(/^Example Bank EUR\s*Imported$/);
-    const tiles = question.getByTestId('bank-import-account-tile');
-    await expect(tiles).toHaveCount(3);
-    for (const index of [0, 1])
-      await expect(tiles.nth(index).getByTestId('bank-logo').locator('img')).toHaveAttribute(
-        'src',
-        logo,
-      );
-    await expect(tiles.nth(2).getByTestId('bank-logo')).toHaveCount(0);
-    await expect(tiles.nth(2).locator('svg.lucide-files')).toBeVisible();
-    for (const [index, type] of ['wallet', 'piggy-bank', 'landmark'].entries())
-      await expect(tiles.nth(index).locator(`svg.lucide-${type}`)).toBeVisible();
-    const continueButton = dialog.getByRole('button', {name: 'Continue'});
-    await expect(continueButton).toBeDisabled();
-
-    await radios.first().focus();
-    await page.keyboard.press('Space');
-    await page.keyboard.press('ArrowDown');
-    await expect(question.getByRole('radio', {name: /Rainy day/})).toBeChecked();
-    await question.getByText('Example Holder', {exact: true}).click();
-    await expect(continueButton).toBeEnabled();
-    await continueButton.click();
-    await importFound(dialog);
-
-    await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    expect(api.previews).toHaveLength(2);
-    expect(api.uploads).toHaveLength(1);
-    for (const request of [api.previews[1], api.uploads[0]]) {
-      const retry = sentForm(request);
-      expect(retry.files).toEqual(['statement.csv']);
-      expect(JSON.parse(retry.fields.accountChoices)).toEqual({'Example Bank:EUR': CHECKING.id});
-    }
   });
 
   test("shows a saved layout's rows for a file without a header or account, then sends the answer", async ({
@@ -250,85 +317,5 @@ test.describe('which account a statement is, against a mocked API', () => {
     expect(JSON.parse(sentForm(api.uploads[0]).fields.accountChoices)).toEqual({
       'Example Bank:EUR': 'new',
     });
-  });
-
-  test('a new account answers the question too, and Cancel goes back to choosing files', async ({
-    page,
-  }) => {
-    const question = {
-      statusCode: 409,
-      code: 'ambiguous_target_account' as const,
-      accountQuestions: [
-        {
-          bank: 'Example Bank',
-          currency: 'EUR',
-          candidates: [
-            {
-              bankAccountId: CHECKING.id,
-              name: 'Everyday',
-              details: null,
-              alias: null,
-              cashAccountType: null,
-              maskedIdentifier: null,
-              currency: 'EUR',
-              bankName: 'Example Bank',
-              imported: false,
-            },
-          ],
-          newAccount: true,
-          layoutPreview: null,
-        },
-        {
-          bank: 'Example Bank',
-          currency: 'USD',
-          candidates: [],
-          newAccount: true,
-          layoutPreview: null,
-        },
-      ],
-    };
-    const api = await mockFileImport(page, {
-      uploads: [refused(question), refused(question), created(importSummary({filesCount: 1}))],
-    });
-    await page.goto('/accounts');
-    let dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('statement.csv')]);
-    await expect(dialog.getByText('You have more than one account this could be.')).toHaveCount(2);
-    await dialog.getByRole('button', {name: 'Cancel'}).click();
-    await expect(dialog.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('statement.csv')]);
-    const eur = dialog.getByRole('group', {name: 'Example Bank · EUR'});
-    const tiles = eur.getByTestId('bank-import-account-tile');
-    await expect(tiles).toHaveCount(2);
-    await expect(tiles.nth(1).locator('svg.lucide-plus')).toBeVisible();
-    const [accountTile, newTile] = await Promise.all([boxOf(tiles.nth(0)), boxOf(tiles.nth(1))]);
-    expect(newTile.x).toBe(accountTile.x);
-    expect(newTile.width).toBe(accountTile.width);
-    for (const currency of ['EUR', 'USD'])
-      await dialog
-        .getByRole('group', {name: `Example Bank · ${currency}`})
-        .getByText('A new account')
-        .click();
-    await dialog.getByRole('button', {name: 'Continue'}).click();
-    await importFound(dialog);
-    await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    const retry = sentForm(api.uploads[0]);
-    expect(JSON.parse(retry.fields.accountChoices)).toEqual({
-      'Example Bank:EUR': 'new',
-      'Example Bank:USD': 'new',
-    });
-
-    await page.unroute(`${API_URL}/bank-imports`);
-    await mockFileImport(page, {
-      uploads: [refused({statusCode: 409, code: 'ambiguous_target_account', accountQuestions: []})],
-    });
-    await dialog.getByRole('button', {name: 'Done'}).click();
-    dialog = await openImport(page);
-    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('statement.xml')]);
-    await expect(dialog.getByRole('alert')).toContainText(
-      'This file fits more than one account' +
-        'More than one of your accounts has the account number this file names. Nothing was imported.',
-    );
   });
 });
