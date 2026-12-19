@@ -49,15 +49,26 @@ export class TestDataService {
 					...stored,
 				})),
 			);
-			await this.dataSource.getRepository(BankTransaction).save(
-				transactions.map((transaction) => ({
-					id: transaction.id,
-					categoryInputHash: createBankTransactionCategorizationInputHash({
-						...transaction,
-						bankAccount: {...bankAccount, bankConnection: connection},
-					}),
-				})),
-			);
+			await this.dataSource
+				.createQueryBuilder()
+				.update(BankTransaction)
+				.set({categoryInputHash: () => 'CAST(:hashes AS jsonb) ->> CAST("id" AS text)'})
+				.whereInIds(transactions.map(({id}) => id))
+				.setParameter(
+					'hashes',
+					JSON.stringify(
+						Object.fromEntries(
+							transactions.map((transaction) => [
+								transaction.id,
+								createBankTransactionCategorizationInputHash({
+									...transaction,
+									bankAccount: {...bankAccount, bankConnection: connection},
+								}),
+							]),
+						),
+					),
+				)
+				.execute();
 			await this.tagTransactions(
 				ownerId,
 				transactions.map(({id}, index) => ({id, tags: input.transactions![index].tags ?? []})),
