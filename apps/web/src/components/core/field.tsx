@@ -32,7 +32,7 @@ export function TextField({label, hint, error, ...props}: TextFieldProps) {
   return (
     <Field.Root invalid={!!error} className='flex flex-col gap-1.5 font-text'>
       <Field.Label className='text-field-label text-ink-quiet'>{label}</Field.Label>
-      <span className={FIELD_BOX} onMouseDown={focusInput}>
+      <span data-field className={FIELD_BOX} onMouseDown={focusInput}>
         <Field.Control className={FIELD_INPUT} {...props} />
       </span>
       {hint && !error && (
@@ -58,7 +58,7 @@ type SearchFieldProps = InputProps & {
 
 export function SearchField({label, input = <input />, ...props}: SearchFieldProps) {
   return (
-    <label className={FIELD_BOX}>
+    <label data-field className={FIELD_BOX}>
       <Search aria-hidden />
       {cloneElement(input, {
         type: 'search',

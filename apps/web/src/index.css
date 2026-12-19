@@ -1446,6 +1446,13 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --press-opacity-negative: 0.85;
     }
   }
+  @media (width >= 1000px) and (pointer: coarse) {
+    :root {
+      --spacing-option: var(--spacing-touch);
+      --inset-option: 3px -8px;
+      --spacing-field: var(--spacing-touch);
+    }
+  }
   @media (width >= 1000px) and (width < 1211px) {
     :root {
       --spacing-edge: 27px;

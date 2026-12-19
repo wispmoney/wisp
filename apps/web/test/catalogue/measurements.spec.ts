@@ -372,7 +372,7 @@ for (const width of [320, 390, 1280]) {
       ).toEqual([]);
     });
 
-    test('every control is drawn the same size and place as with a mouse', async ({
+    test('option rows and fields grow to 44 px tall; every other control is drawn the same size and place as with a mouse', async ({
       page,
       browser,
     }) => {
@@ -383,18 +383,42 @@ for (const width of [320, 390, 1280]) {
         isMobile: false,
       });
       const drawn = (on: Page) =>
-        on.locator('button, a').evaluateAll((controls) =>
+        on.locator('button, a, input').evaluateAll((controls) =>
           controls.map((control) => {
+            const grows = control.matches('[data-option], [data-field] > input');
             const box = control.getBoundingClientRect();
-            const top = box.top + window.scrollY;
-            return `${control.textContent?.trim().slice(0, 20)} ${box.left},${top} ${box.width}×${box.height}`;
+            return {
+              name: control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),
+              grows,
+              across: `${box.left} ${box.width}`,
+              height: box.height,
+            };
           }),
         );
       await openCatalogue(page);
       await openCatalogue(mouse);
       const onTouch = await drawn(page);
+      const withMouse = await drawn(mouse);
       expect(onTouch.length).toBeGreaterThan(40);
-      expect(onTouch).toEqual(await drawn(mouse));
+      const grown = (controls: typeof withMouse) =>
+        controls.map((control) => ({
+          ...control,
+          height: control.grows ? Math.max(44, control.height) : control.height,
+        }));
+      expect(onTouch.filter((control) => control.grows).length).toBeGreaterThan(3);
+      expect(onTouch).toEqual(grown(withMouse));
+
+      const optionHeights = async (on: Page) => {
+        await on.locator('[data-sample="menu-open"]').click();
+        const options = on.locator('[data-option]');
+        await expect(options.first()).toBeVisible();
+        return options.evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+      };
+      const optionsWithMouse = await optionHeights(mouse);
+      expect(optionsWithMouse.length).toBeGreaterThan(3);
+      expect(await optionHeights(page)).toEqual(
+        optionsWithMouse.map((height) => Math.max(44, height)),
+      );
       await mouse.close();
     });
   });

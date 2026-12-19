@@ -27,7 +27,6 @@ export type LayerProps = {
 type ChangeDetails = {reason: string; cancel: () => void};
 
 const STEP_OPENER = 'button, a, input, [role="option"]';
-const STEP_PRESS_MS = 1000;
 
 const openPanels: HTMLElement[] = [];
 
@@ -314,39 +313,56 @@ function useStepFocus(
   titleRef: RefObject<HTMLHeadingElement | null>,
   body: HTMLElement,
 ) {
-  const pressed = useRef<{control: HTMLElement | null; at: number}>({control: null, at: 0});
-  const openedFrom = useRef(new Map<string, HTMLElement | null>());
+  const pressed = useRef<StepOpener | null>(null);
   useEffect(() => {
     const remember = (event: Event) => {
       const control = (event.target as Element).closest<HTMLElement>(STEP_OPENER);
-      pressed.current = {control, at: event.timeStamp};
+      if (control)
+        pressed.current = {
+          control,
+          index: [...body.querySelectorAll(STEP_OPENER)].indexOf(control),
+        };
     };
+    const forget = () => (pressed.current = null);
     body.addEventListener('click', remember);
-    return () => body.removeEventListener('click', remember);
+    document.addEventListener('click', forget);
+    return () => {
+      body.removeEventListener('click', remember);
+      document.removeEventListener('click', forget);
+    };
   }, [body]);
-  const shown = useRef(title);
-  const steps = useRef<{title: string; opener: HTMLElement | null}[]>([]);
+  const openedFrom = useRef(new Map<string, StepOpener>());
+  const shown = useRef<string | null>(null);
+  const steps = useRef<{title: string; opener: StepOpener | undefined}[]>([]);
   useEffect(() => {
     if (!open) {
       steps.current = [];
-      openedFrom.current.clear();
+      shown.current = null;
+      return;
+    }
+    if (shown.current === null || shown.current === title) {
       shown.current = title;
       return;
     }
-    if (shown.current === title) return;
     const earlier = steps.current.findIndex((step) => step.title === title);
     let target: HTMLElement | null = null;
     if (earlier >= 0) {
-      target = steps.current[earlier].opener;
+      target = findOpener(body, steps.current[earlier].opener);
       steps.current.length = earlier;
     } else {
-      const {control, at} = pressed.current;
-      const opener =
-        performance.now() - at < STEP_PRESS_MS ? control : (openedFrom.current.get(title) ?? null);
-      openedFrom.current.set(title, opener);
+      const opener = pressed.current ?? openedFrom.current.get(title);
+      if (opener) openedFrom.current.set(title, opener);
       steps.current.push({title: shown.current, opener});
     }
     shown.current = title;
-    (target?.isConnected ? target : titleRef.current)?.focus({preventScroll: true});
-  }, [open, title, titleRef]);
+    (target ?? titleRef.current)?.focus({preventScroll: true});
+  }, [open, title, titleRef, body]);
 }
+
+type StepOpener = {control: HTMLElement; index: number};
+
+const findOpener = (body: HTMLElement, opener: StepOpener | undefined) => {
+  if (!opener) return null;
+  if (opener.control.isConnected) return opener.control;
+  return body.querySelectorAll<HTMLElement>(STEP_OPENER)[opener.index] ?? null;
+};

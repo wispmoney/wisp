@@ -81,7 +81,17 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(category).toBeFocused();
       await expect(from).toHaveValue('2026-06-01');
       await layer(page).getByLabel('Note contains').click();
-      await page.waitForTimeout(1000);
+      await layer(page).getByRole('button', {name: 'June'}).click();
+      await page.goForward();
+      await expect(title(page)).toHaveText('Category');
+      await page.keyboard.press('Escape');
+      await expect(title(page)).toHaveText('Filters');
+      await expect(category).toBeFocused();
+
+      await layer(page).getByRole('button', {name: 'Close'}).click();
+      await expect(layer(page)).toHaveCount(0);
+      await page.goForward();
+      await expect(title(page)).toHaveText('Filters');
       await page.goForward();
       await expect(title(page)).toHaveText('Category');
       await page.keyboard.press('Escape');
