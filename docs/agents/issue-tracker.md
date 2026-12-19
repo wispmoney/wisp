@@ -4,10 +4,10 @@ Issues and specs live in the Linear project **Wisp**; GitHub Issues are disabled
 
 ## Conventions
 
-- **Team**: new issues go to the team that owns the Wisp project. Look it up with `list_projects` (query "Wisp", field `teams`).
+- **Team**: new issues go to the team owning the Wisp project (`list_projects`, query "Wisp", field `teams`).
 - **Read an issue**: the issue, then its comments.
 - **Blocking**: an issue is unblocked when every blocker is Done or Canceled.
-- **Start**: before the first code change, assign to "me", set `state` to `In Progress`, and branch from the issue's `gitBranchName`.
+- **Start**: before any code change, assign to "me", set `state` to `In Progress`, and branch as `wisp-<number>-` plus two to five words naming the change (`wisp-123-add-csv-export`).
 - **Link a PR**: `Fixes <ID>` in the PR body, one per issue, lets Linear move it to In Review, then Done on merge.
 - **Close without a PR**: comment why, then set `state` to `Done`, or `Canceled` for won't-fix.
 

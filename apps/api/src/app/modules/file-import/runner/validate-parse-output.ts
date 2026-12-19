@@ -38,22 +38,16 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 const MASKED = /^[^\p{L}\p{N}]*(?:[aA9][^\p{L}\p{N}]*)*$/u;
 const MAX_DATE_CHECK_LENGTH = 64;
 
-export type ValidatedParseOutput =
-	{ok: true; result: ParseResult} | {ok: false; code: ParseRefusalCode; layout?: string};
+const NO_ACCOUNT_CSV_LAYOUTS = CSV_LAYOUTS.filter(namesNoAccount);
+
+type ValidatedParseOutput = {ok: true; result: ParseResult} | {ok: false; code: ParseRefusalCode; layout?: string};
 
 export function validateParseOutput(output: unknown, owned: readonly CsvLayout[] = []): ValidatedParseOutput {
 	const record = asRecord(output);
 	if (record.ok === false) {
-		const code = record.code;
-		if (typeof code !== 'string' || !(PARSE_REFUSAL_CODES as readonly string[]).includes(code)) {
-			throw new ParseRefusal('parse_failed');
-		}
-		if (code !== 'layout_not_recognized') {
-			if (record.layout !== undefined) throw new ParseRefusal('parse_failed');
-			return {ok: false, code: code as ParseRefusalCode};
-		}
+		if (record.code !== 'layout_not_recognized') return refusalOf(record);
 		if (!isCsvLayoutId(record.layout)) throw new ParseRefusal('parse_failed');
-		return {ok: false, code, layout: record.layout};
+		return {ok: false, code: 'layout_not_recognized', layout: record.layout};
 	}
 	if (record.ok !== true) throw new ParseRefusal('parse_failed');
 	const files = record.files;
@@ -107,7 +101,7 @@ function validateStatement(value: unknown, owned: readonly CsvLayout[]): Normali
 	if (format === 'csv' ? !isCsvLayoutId(layout) : layout !== null) throw new ParseRefusal('parse_failed');
 	const banks: readonly unknown[] =
 		format === 'csv'
-			? [...CSV_LAYOUTS.filter(namesNoAccount), ...owned].filter(({id}) => id === layout).map(({bank}) => bank)
+			? [...NO_ACCOUNT_CSV_LAYOUTS, ...owned].filter(({id}) => id === layout).map(({bank}) => bank)
 			: STATEMENT_BANKS;
 	if (bank !== null && (!banks.includes(bank) || accountIban || accountOtherId)) {
 		throw new ParseRefusal('parse_failed');
@@ -281,10 +275,7 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 
 export function validatePreviewOutput(output: unknown, layout: CsvLayout): PreviewChildOutput {
 	const record = asRecord(output);
-	if (record.ok === false) {
-		if (record.code === 'layout_not_mappable') return {ok: false, code: 'layout_not_mappable'};
-		return refusalOf(record);
-	}
+	if (record.ok === false) return refusalOf(record);
 	if (record.ok !== true || !Array.isArray(record.statements)) throw new ParseRefusal('parse_failed');
 	let rowCount = 0;
 	const statements = record.statements.map((value) => {

@@ -12,6 +12,9 @@ const WORKBOOK_RELATIONSHIPS = 'xl/_rels/workbook.xml.rels';
 const RELATIONSHIPS_NAMESPACE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const SHARED_STRINGS_TYPE = `${RELATIONSHIPS_NAMESPACE}/sharedStrings`;
 const CELL_REFERENCE = /^([A-Z]{1,3})\d+$/;
+const SHEET_DATA_START = /<((?:[^\s<>/:]+:)?)sheetData\s*>/;
+const TEXT_SECTION_START = /<!|.<\?/s;
+const WORKSHEET_ROWS_PER_PARSE = 1000;
 
 export type XlsxCell = {type: 'string' | 'number'; value: string};
 
@@ -28,13 +31,12 @@ export function readFirstSheet(bytes: Uint8Array): XlsxSheet {
 			names.includes(name),
 		);
 		budget -= entries.reduce((total, {content}) => total + content.length, 0);
-		return new Map(entries.map(({name, content}) => [name, readPart(content)]));
+		return new Map(entries.map(({name, content}) => [name, partText(content)]));
 	};
 
 	const parts = read([WORKBOOK, WORKBOOK_RELATIONSHIPS]);
-	const workbook = parts.get(WORKBOOK);
-	const relationships = parts.get(WORKBOOK_RELATIONSHIPS);
-	if (!workbook || !relationships) throw new ParseRefusal('parse_failed');
+	const workbook = readPart(parts.get(WORKBOOK));
+	const relationships = readPart(parts.get(WORKBOOK_RELATIONSHIPS));
 	const sheet = descendants(workbook, 'sheet')[0];
 	const sheetId = sheet && sheet.getAttributeNS(RELATIONSHIPS_NAMESPACE, 'id');
 	const targets = descendants(relationships, 'Relationship');
@@ -45,13 +47,34 @@ export function readFirstSheet(bytes: Uint8Array): XlsxSheet {
 
 	const content = read(stringsPath ? [sheetPath, stringsPath] : [sheetPath]);
 	const worksheet = content.get(sheetPath);
-	if (!worksheet) throw new ParseRefusal('parse_failed');
-	const sharedStrings = stringsPath ? readSharedStrings(content.get(stringsPath)) : [];
+	if (worksheet === undefined) throw new ParseRefusal('parse_failed');
+	const sharedStrings = stringsPath ? readSharedStrings(readPart(content.get(stringsPath))) : [];
 	const date1904 = descendants(workbook, 'workbookPr')[0]?.getAttribute('date1904');
 	return {
-		rows: readRows(worksheet, sharedStrings),
+		rows: readWorksheetRows(worksheet, sharedStrings),
 		dateSystem: date1904 === '1' || date1904 === 'true' ? '1904' : '1900',
 	};
+}
+
+function readWorksheetRows(xml: string, sharedStrings: readonly string[]): (XlsxCell | null)[][] {
+	const open = SHEET_DATA_START.exec(xml);
+	const close = open ? xml.lastIndexOf(`</${open[1]}sheetData>`) : -1;
+	if (!open || close < open.index || TEXT_SECTION_START.test(xml)) return readRows(readPart(xml), sharedStrings);
+	const head = xml.slice(0, open.index + open[0].length);
+	const tail = xml.slice(close);
+	const rowEnd = `</${open[1]}row>`;
+	const rows: (XlsxCell | null)[][] = [];
+	let start = head.length;
+	do {
+		let end = start;
+		for (let row = 0; row < WORKSHEET_ROWS_PER_PARSE && end < close; row++) {
+			const next = xml.indexOf(rowEnd, end);
+			end = next === -1 || next >= close ? close : next + rowEnd.length;
+		}
+		rows.push(...readRows(readPart(head + xml.slice(start, end) + tail), sharedStrings));
+		start = end;
+	} while (start < close);
+	return rows;
 }
 
 function readRows(worksheet: Element, sharedStrings: readonly string[]): (XlsxCell | null)[][] {
@@ -123,13 +146,16 @@ function columnIndex(letters: string): number {
 }
 
 /** XLSX: workbook parts are UTF-8 XML. */
-function readPart(content: Buffer): Element {
-	let xml: string;
+function partText(content: Buffer): string {
 	try {
-		xml = new TextDecoder('utf-8', {fatal: true}).decode(content);
+		return new TextDecoder('utf-8', {fatal: true}).decode(content);
 	} catch {
 		throw new ParseRefusal('parse_failed');
 	}
+}
+
+function readPart(xml: string | undefined): Element {
+	if (xml === undefined) throw new ParseRefusal('parse_failed');
 	const root = parseXml(xml);
 	if (!root) throw new ParseRefusal('parse_failed');
 	return root;

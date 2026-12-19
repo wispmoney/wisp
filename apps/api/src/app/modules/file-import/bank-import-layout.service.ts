@@ -18,7 +18,7 @@ import {
 	bankNameSpelling,
 } from '@wisp/contracts';
 import {createHash, randomUUID} from 'node:crypto';
-import {DataSource, EntityManager, In, MoreThan, Not} from 'typeorm';
+import {DataSource, EntityManager, In, Not} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {Account} from '@modules/account/account.entity';
@@ -33,6 +33,7 @@ import {
 import {BankImportLayoutProposal, LayoutProposalStatus} from './bank-import-layout-proposal.entity';
 import {BankImportLayout, savedLayoutId} from './bank-import-layout.entity';
 import {BankImportRefusalException} from './bank-import-refusal.exception';
+import {dailyLimitRetryAt, lockOwner} from './daily-limit';
 import {LAYOUT_UNREADABLE, OTHER_LAYOUT_FILE, correctLayout} from './layout-correction';
 import {recordLayoutMisses} from './layout-misses';
 import {LayoutMapper, LayoutMapperError} from './mapper/layout-mapper';
@@ -51,14 +52,14 @@ import {amountScale, formatUnits, parseDecimal} from './parsers/decimal';
 import {FORMAT_BANKS, NormalizedRow, NormalizedStatement, STATEMENT_BANKS} from './parsers/parse-result';
 import {MaskedTable} from './parsers/table-mask';
 import {TableSample} from './parsers/table-sample';
+import {PreviewOutcome} from './runner/parse-runner';
 import {ParseRunnerService} from './runner/parse-runner.service';
 
 const IMPORT_CURRENCY_CODES: ReadonlySet<string> = new Set([...ISO_CURRENCY_CODES, ...BANK_IMPORT_CURRENCIES]);
 
-export const PROPOSAL_LIFETIME_MS = 60 * 60 * 1000;
+const PROPOSAL_LIFETIME_MS = 60 * 60 * 1000;
 export const MAX_SAVED_LAYOUTS = 50;
 export const MAX_SAVED_LAYOUT_BYTES = 16 * 1024;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_BANK_NAME_LENGTH = 60;
 const PREVIEW_FIRST_ROWS = 5;
 const PREVIEW_LAST_ROWS = 2;
@@ -66,14 +67,14 @@ const PROPOSED_LAYOUT_ID = 'proposed';
 const PROPOSED_BANK = 'Proposed';
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
-export const LAYOUT_PROPOSAL_NOT_FOUND = 'Preview not found.';
+const LAYOUT_PROPOSAL_NOT_FOUND = 'Preview not found.';
 export const LAYOUT_PROPOSAL_CLOSED = 'This preview is no longer open.';
 export const LAYOUT_PROPOSAL_PENDING = "Wisp hasn't worked out this file's columns yet.";
 export const LAYOUT_PROPOSAL_UNUSABLE = "Wisp can't use this preview anymore. Work out the columns again.";
-export const LAYOUT_NOT_FOUND = 'Layout not found.';
-export const INVALID_BANK_NAME = 'Name the bank in 1 to 60 characters.';
-export const INVALID_CURRENCY = 'Choose the currency of this file.';
-export const CURRENCY_NOT_ASKED = 'This file states its currency.';
+const LAYOUT_NOT_FOUND = 'Layout not found.';
+const INVALID_BANK_NAME = 'Name the bank in 1 to 60 characters.';
+const INVALID_CURRENCY = 'Choose the currency of this file.';
+const CURRENCY_NOT_ASKED = 'This file states its currency.';
 function assertOpenProposal(
 	proposal: BankImportLayoutProposal,
 ): asserts proposal is BankImportLayoutProposal & {layout: CsvLayout} {
@@ -226,7 +227,7 @@ export class BankImportLayoutService {
 		) {
 			throw this.refuse('layout_not_mappable');
 		}
-		const owner = await this.dataSource.getRepository(Account).findOneByOrFail({id: ownerId});
+		const defaultCurrency = await this.defaultCurrency(ownerId);
 		const proposal = await this.reserve(ownerId, file, sample, bankId);
 
 		let answer: LayoutAnswer;
@@ -239,7 +240,6 @@ export class BankImportLayoutService {
 					: 'mapper_unavailable';
 			throw await this.fail(proposal, code);
 		}
-		const defaultCurrency = owner.baseCurrency ?? 'EUR';
 		const built = buildLayout(answer, sample, defaultCurrency);
 		const validation = built && validateCsvLayout(built.layout);
 		if (!built || !validation?.ok) throw await this.fail(proposal, 'layout_not_mappable');
@@ -254,16 +254,15 @@ export class BankImportLayoutService {
 				{id: proposal.id, accountId: ownerId},
 				{layout: validation.layout, currencyNeeded: built.currencyNeeded},
 			);
-		return {
-			id: proposal.id,
-			expiresAt: proposal.expiresAt.toISOString(),
-			bankName: bankNameOf(answer.bankName),
-			currencyNeeded: built.currencyNeeded,
+		const {id, expiresAt, ...view} = proposalView(
+			proposal,
+			validation.layout,
+			sample.header,
+			built.currencyNeeded,
 			defaultCurrency,
-			mapping: mappingOf(validation.layout, sample.header),
-			dateCheck: preview.dateCheck,
-			preview: previewOf(preview.statements),
-		};
+			preview,
+		);
+		return {id, expiresAt, bankName: bankNameOf(answer.bankName), ...view};
 	}
 
 	async correct(
@@ -278,8 +277,7 @@ export class BankImportLayoutService {
 				.findOne({where: {id: proposalId, accountId: ownerId}}),
 		);
 		if (hashFile(file) !== proposal.fileHash) throw new BadRequestException(OTHER_LAYOUT_FILE);
-		const owner = await this.dataSource.getRepository(Account).findOneByOrFail({id: ownerId});
-		const defaultCurrency = owner.baseCurrency ?? 'EUR';
+		const defaultCurrency = await this.defaultCurrency(ownerId);
 		const corrected = correctLayout(proposal.layout, proposal.currencyNeeded, correction, defaultCurrency);
 		const validation = validateCsvLayout(corrected.layout);
 		if (!validation.ok) throw new BadRequestException(LAYOUT_UNREADABLE);
@@ -296,15 +294,14 @@ export class BankImportLayoutService {
 				.update({id: locked.id}, {layout: validation.layout, currencyNeeded: corrected.currencyNeeded});
 			return locked;
 		});
-		return {
-			id: saved.id,
-			expiresAt: saved.expiresAt.toISOString(),
-			currencyNeeded: corrected.currencyNeeded,
+		return proposalView(
+			saved,
+			validation.layout,
+			saved.headerCells,
+			corrected.currencyNeeded,
 			defaultCurrency,
-			mapping: mappingOf(validation.layout, saved.headerCells),
-			dateCheck: preview.dateCheck,
-			preview: previewOf(preview.statements),
-		};
+			preview,
+		);
 	}
 
 	async confirm(
@@ -365,20 +362,14 @@ export class BankImportLayoutService {
 		bankId: string | null,
 	): Promise<BankImportLayoutProposal> {
 		return this.dataSource.transaction(async (manager) => {
-			await lockOwner(manager, ownerId);
+			const retryAt = await dailyLimitRetryAt(
+				manager,
+				BankImportLayoutProposal,
+				ownerId,
+				BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY,
+			);
+			if (retryAt) throw this.refuse('mapper_limit_reached', {retryAt: retryAt.toISOString()});
 			const proposals = manager.getRepository(BankImportLayoutProposal);
-			const since = new Date(Date.now() - DAY_MS);
-			const recent = await proposals.find({
-				select: {id: true, createdAt: true},
-				where: {accountId: ownerId, createdAt: MoreThan(since)},
-				order: {createdAt: 'ASC'},
-			});
-			if (recent.length >= BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY) {
-				const retryAt = new Date(
-					recent[recent.length - BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY].createdAt.getTime() + DAY_MS,
-				);
-				throw this.refuse('mapper_limit_reached', {retryAt: retryAt.toISOString()});
-			}
 			const now = new Date();
 			return proposals.save(
 				proposals.create({
@@ -395,6 +386,13 @@ export class BankImportLayoutService {
 				}),
 			);
 		});
+	}
+
+	private async defaultCurrency(ownerId: Account['id']): Promise<string> {
+		const owner = await this.dataSource
+			.getRepository(Account)
+			.findOneOrFail({select: {id: true, baseCurrency: true}, where: {id: ownerId}});
+		return owner.baseCurrency ?? 'EUR';
 	}
 
 	private async fail(
@@ -436,12 +434,27 @@ function openProposal(proposal: BankImportLayoutProposal | null): BankImportLayo
 	return proposal;
 }
 
-function hashFile(file: Buffer): string {
-	return createHash('sha256').update(file).digest('hex');
+function proposalView(
+	proposal: BankImportLayoutProposal,
+	layout: CsvLayout,
+	header: string[] | null,
+	currencyNeeded: boolean,
+	defaultCurrency: string,
+	preview: Extract<PreviewOutcome, {ok: true}>,
+): BankImportCorrectedLayoutProposal {
+	return {
+		id: proposal.id,
+		expiresAt: proposal.expiresAt.toISOString(),
+		currencyNeeded,
+		defaultCurrency,
+		mapping: mappingOf(layout, header),
+		dateCheck: preview.dateCheck,
+		preview: previewOf(preview.statements),
+	};
 }
 
-async function lockOwner(manager: EntityManager, ownerId: Account['id']): Promise<void> {
-	await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [ownerId]);
+function hashFile(file: Buffer): string {
+	return createHash('sha256').update(file).digest('hex');
 }
 
 function toLayoutResponse(row: BankImportLayout): BankImportLayoutResponse {
@@ -667,7 +680,7 @@ export function mappingOf(layout: CsvLayout, header: readonly string[] | null): 
 	};
 }
 
-export function previewOf(statements: readonly NormalizedStatement[]): BankImportLayoutPreview {
+function previewOf(statements: readonly NormalizedStatement[]): BankImportLayoutPreview {
 	return previewOfRows(
 		statements.flatMap((statement) => statement.rows),
 		[...new Set(statements.flatMap(({accountIban}) => (accountIban ? [accountIban] : [])))],

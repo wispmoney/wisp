@@ -3,27 +3,22 @@ import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 
 import {CsvLayout} from '../parsers/csv-layout';
-import {NormalizedStatement, ParseRefusal, ParseRefusalCode, ParseResult} from '../parsers/parse-result';
-import {TableSample} from '../parsers/table-sample';
-import {ParseChildRequest} from './parse-runner.protocol';
+import {ParseRefusal, ParseRefusalCode, ParseResult} from '../parsers/parse-result';
+import {ParseChildRequest, PreviewChildOutput, SampleChildOutput} from './parse-runner.protocol';
 import {validateParseOutput, validatePreviewOutput, validateSampleOutput} from './validate-parse-output';
 
 export const PARSE_MEMORY_LIMIT_MB = 256;
 export const PARSE_TIMEOUT_MS = 10_000;
-export const PARSE_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+const PARSE_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 type ChildFailure = {ok: false; code: 'parse_failed' | 'parse_timeout'};
 
 export type ParseOutcome =
 	{ok: true; result: ParseResult} | {ok: false; code: ParseRefusalCode | 'parse_timeout'; layout?: string};
+export type SampleOutcome = SampleChildOutput | ChildFailure;
+export type PreviewOutcome = PreviewChildOutput | ChildFailure;
 
-export type SampleOutcome = {ok: true; sample: TableSample} | {ok: false; code: ParseRefusalCode | 'parse_timeout'};
-
-export type PreviewOutcome =
-	| {ok: true; statements: NormalizedStatement[]; dateCheck: {written: string; date: string} | null}
-	| {ok: false; code: ParseRefusalCode | 'parse_timeout' | 'layout_not_mappable'};
-
-export type ParseChildOptions = {
+type ParseChildOptions = {
 	args?: readonly string[];
 	timeoutMs?: number;
 	maxOutputBytes?: number;
@@ -42,7 +37,7 @@ export function parseChildArgs(directory = __dirname): string[] {
 	];
 }
 
-export async function runParseChild(
+export async function parseInChild(
 	bytes: Buffer,
 	options: ParseChildOptions = {},
 	owned: readonly CsvLayout[] = [],
