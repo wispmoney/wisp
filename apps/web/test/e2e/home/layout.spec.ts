@@ -1007,8 +1007,8 @@ for (const [name, data] of Object.entries(insightsData)) {
         if (width < 640) expect.soft(await smallTargets(page, 'main')).toEqual([]);
         expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
         await atLargeText(page, async () => {
-          // WISP-269: the page overflows at 320px with large text.
-          if (width > 320) await expectNoHorizontalOverflow(page);
+          const overflowsAtLargeText = width <= 320;
+          if (!overflowsAtLargeText) await expectNoHorizontalOverflow(page);
           expect.soft(await outside(spending, 'dd, li, span')).toEqual([]);
         });
         expect.soft(await outside(merchants, 'button, span')).toEqual([]);

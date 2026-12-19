@@ -13,7 +13,7 @@ export class WebVitalSample {
 	@Column({type: 'varchar', length: 8})
 	metric: WebVitalMetric;
 
-	/** Milliseconds, or the layout shift score for CLS. */
+	// Web Vitals: values are milliseconds, except CLS, a layout shift score.
 	@Column({type: 'double precision'})
 	value: number;
 

@@ -15,7 +15,14 @@ import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
 import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {CamtEntry, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {
+	CamtEntry,
+	EXAMPLE_IBAN,
+	OTHER_EXAMPLE_IBAN,
+	camt053,
+	exampleAccountsStatement,
+	exampleNlIban,
+} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
@@ -83,6 +90,31 @@ describe('Bank import preview', () => {
 			misses: await misses.countBy({accountId: owner.id}),
 		};
 	}
+
+	it('refuses the preview of a drop that would make more than 100 imported accounts, writing nothing, and previews one into accounts Wisp already has', async () => {
+		const {owner, agent} = await createOwner();
+		const upTo = (count: number) => exampleAccountsStatement(Array.from({length: count}, (_, index) => index + 1));
+		await send(agent, '/bank-imports', [upTo(99)]).expect(201);
+		const oneMore = exampleAccountsStatement([1, 100]);
+		expect((await send(agent, '/bank-imports/preview', [oneMore]).expect(200)).body.accounts).toHaveLength(2);
+
+		await send(agent, '/bank-imports', [oneMore]).expect(201);
+		const before = await written(owner);
+		const refused = await send(agent, '/bank-imports/preview', [exampleAccountsStatement([1, 101])]).expect(409);
+		expect(refused.body).toMatchObject({
+			code: 'account_limit_reached',
+			message:
+				"Couldn't add more than 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+		});
+		expect(await written(owner)).toEqual(before);
+
+		const connection = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
+		await fixtures.createBankAccount(connection, {iban: exampleNlIban(102)});
+		expect((await send(agent, '/bank-imports/preview', [upTo(100)]).expect(200)).body).toMatchObject({
+			rowsAdded: 0,
+			rowsAlreadyPresent: 100,
+		});
+	});
 
 	it("lists the accounts a drop would create or write to, with their rows and days, writing nothing, and the archive's import goes to the account it listed", async () => {
 		const {owner, agent} = await createOwner();

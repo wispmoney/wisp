@@ -73,6 +73,8 @@ export const BANK_IMPORT_ERROR_CODES = [
 	'layout_proposal_expired',
 	/** The owner has 50 saved layouts: remove one first. */
 	'layout_limit_reached',
+	/** The drop would give the owner more than `BANK_IMPORT_MAX_IMPORTED_ACCOUNTS` imported accounts. */
+	'account_limit_reached',
 ] as const;
 export type BankImportErrorCode = (typeof BANK_IMPORT_ERROR_CODES)[number];
 
@@ -471,6 +473,9 @@ export type BankImportLayoutPreview = {
 	/** The IBANs the rows name; empty when the file names no account. */
 	accounts: string[];
 };
+
+/** Imported accounts an owner may hold; a drop that would make more is `account_limit_reached`. */
+export const BANK_IMPORT_MAX_IMPORTED_ACCOUNTS = 100;
 
 /** Layout proposals (model calls) an owner may start in 24 hours, whatever their outcome; more are `mapper_limit_reached`. */
 export const BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY = 5;

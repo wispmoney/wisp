@@ -350,10 +350,9 @@ export class BankTransactionPersistenceService {
 					parameters: {processingStatus: 'PROCESSING', exchangeMarkerKeys},
 				},
 			})
-			// xmax is 0 only on a freshly inserted row version, so it tells inserts apart from updates.
+			// PostgreSQL: `xmax` is 0 only on a freshly inserted row version.
 			.returning('"id", ("xmax" = 0) AS "inserted"')
-			// Rows skipped by the condition are missing from RETURNING, so merging it back by position would hand
-			// the wrong ids to the values; keep them unmodified.
+			// TypeORM: rows the overwrite condition skips are missing from RETURNING, which `updateEntity` merges back by position.
 			.updateEntity(false)
 			.execute();
 		const insertedTransactionIds = this.getInsertedTransactionIds(upsertResult.raw);
@@ -638,7 +637,7 @@ export class BankTransactionPersistenceService {
 		const removedIds = onFinalDays.filter(({id, importId}) => importIds.has(importId) && !kept.has(id));
 		if (removedIds.length === 0) return {removedCount: 0, recomputeIds: []};
 		const removed = await repository.find({
-			// The owner's accounts by subquery: a relation filter's outer join cannot be locked.
+			// TypeORM: a relation filter joins outer, and PostgreSQL cannot lock an outer join's nullable side.
 			where: {
 				id: In(removedIds.map(({id}) => id)),
 				importId: In([...importIds]),
@@ -732,7 +731,7 @@ export class BankTransactionPersistenceService {
 				`DELETE FROM "bank_transactions" WHERE "id" = ANY($1::uuid[]) RETURNING "ownTransferCounterpartId"`,
 				[chunk],
 			);
-			// TypeORM returns [rows, affected] for a DELETE on PostgreSQL.
+			// TypeORM: returns [rows, affected] for a DELETE on PostgreSQL.
 			const rows = (Array.isArray(result) && Array.isArray(result[0]) ? result[0] : []) as Array<{
 				ownTransferCounterpartId: string | null;
 			}>;
@@ -753,7 +752,7 @@ export class BankTransactionPersistenceService {
 		syncCoverage: SyncCoverage | null,
 	): Promise<{replacedCount: number; movedCount: number}> {
 		const rows = await repository.find({
-			// The owner's accounts by subquery: a relation filter's outer join cannot be locked.
+			// TypeORM: a relation filter joins outer, and PostgreSQL cannot lock an outer join's nullable side.
 			where: {
 				bankAccountId: Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {
 					bankAccountId: imported.id,
@@ -999,7 +998,7 @@ export class BankTransactionPersistenceService {
 			RETURNING t."ownTransferCounterpartId"`,
 			[bankAccountId, returnedTransactionIds, coveredFrom, ownerId],
 		);
-		// TypeORM returns [rows, affected] for a DELETE on PostgreSQL.
+		// TypeORM: returns [rows, affected] for a DELETE on PostgreSQL.
 		const rows = (Array.isArray(result) && Array.isArray(result[0]) ? result[0] : (result ?? [])) as Array<{
 			ownTransferCounterpartId: string | null;
 		}>;

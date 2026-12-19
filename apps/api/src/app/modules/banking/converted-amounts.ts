@@ -32,7 +32,7 @@ const inReportingCurrencySql = (alias: string, reportingCurrency: string) =>
 	`${alias}."currency" = ${reportingCurrency}`;
 const sameCurrencyAmountSql = (alias: string) => `ROUND(${alias}."amount", 2)`;
 
-// docs/reporting-currency.md, "Reporting currency": every write here runs under the reporting-currency lock.
+// apps/api/docs/reporting-currency.md, "Amount writes": every write here runs under the reporting-currency lock.
 export async function copySameCurrencyAmounts(
 	manager: EntityManager,
 	ownerId: Account['id'],
@@ -111,7 +111,7 @@ export async function convertAgainForChange(
 }
 
 export const CONVERSION_RATE_DATE_SQL = `COALESCE(t."transactionDate", t."bookingDate")`;
-// docs/reporting-currency.md, "Reporting currency": the business date must match `toWeekday`.
+// apps/api/docs/reporting-currency.md, "Converting amounts": the business date must match `toWeekday`.
 const BUSINESS_DATE_SQL = `${CONVERSION_RATE_DATE_SQL} - CASE EXTRACT(ISODOW FROM ${CONVERSION_RATE_DATE_SQL}) WHEN 6 THEN 1 WHEN 7 THEN 2 ELSE 0 END`;
 
 const rateLateral = (alias: string, currency: string) => `

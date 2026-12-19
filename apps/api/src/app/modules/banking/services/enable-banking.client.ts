@@ -213,7 +213,6 @@ export class EnableBankingClient {
 			unparseableCount += parsed.unparseableCount;
 
 			if (!parsed.continuationKey) return {transactions, unparseableCount};
-			// A key the provider already sent would page in a loop.
 			if (seenContinuationKeys.has(parsed.continuationKey)) {
 				return fail(new EnableBankingClientError('provider_pagination_loop'));
 			}
@@ -224,7 +223,7 @@ export class EnableBankingClient {
 		return fail(new EnableBankingClientError('provider_pagination_limit_exceeded'));
 	}
 
-	/** Deletes the session, which also closes the user's consent at the bank where the bank supports it. */
+	// Enable Banking: deleting a session also closes the user's consent at the bank, where the bank supports it.
 	async deleteSession(sessionId: string, signal?: AbortSignal): Promise<void> {
 		await this.request(`/sessions/${encodeURIComponent(sessionId)}`, undefined, signal, undefined, 'DELETE');
 	}
@@ -471,11 +470,10 @@ export class EnableBankingClient {
 		const currency = this.asCurrency(amountRecord?.currency);
 		if (!amount || !currency) return [];
 
-		// Required by the provider: without it the row counts as neither spending nor income.
+		// apps/api/docs/banking-invariants.md, "Background and foreground sync": a transaction without a usable amount, currency or direction is skipped, never stored half-read.
 		const creditDebitIndicator = this.asOptionalString(record?.credit_debit_indicator)?.trim().toUpperCase();
 		if (!isCreditDebitIndicator(creditDebitIndicator)) return [];
-		// The other party is the creditor of a debit and the debtor of a credit. The opposite party may be the
-		// account holder, so a missing counterparty leaves the name and location empty.
+		// apps/api/docs/banking-invariants.md, "Provider field normalization": the counterparty is the creditor of a DBIT and the debtor of a CRDT, or no one.
 		const counterparty = this.asRecord(creditDebitIndicator === 'DBIT' ? record?.creditor : record?.debtor);
 		const counterpartyName = this.asString(counterparty?.name);
 		const counterpartyLocation = this.parseCounterpartyLocation(counterparty);
@@ -542,7 +540,7 @@ export class EnableBankingClient {
 
 	private decodeBodyText(bytes: Buffer, contentType: string | null): string {
 		try {
-			// Some ASPSP feeds declare a legacy charset while emitting UTF-8 bytes; valid UTF-8 always wins.
+			// Enable Banking: some banks' feeds declare a legacy charset while sending UTF-8 bytes.
 			return new TextDecoder('utf-8', {fatal: true}).decode(bytes);
 		} catch {}
 

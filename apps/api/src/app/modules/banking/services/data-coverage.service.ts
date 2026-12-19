@@ -41,7 +41,6 @@ export class DataCoverageService {
 		return (await this.findCovered(owner, asOf)).days;
 	}
 
-	/** The days covered by any account, and by each. */
 	async findCovered(
 		owner: CoverageOwner,
 		asOf: string,

@@ -69,7 +69,7 @@ export class AddBankHistoryChanges20261113170000 implements MigrationInterface {
 		await queryRunner.query(`CREATE OR REPLACE TRIGGER "bank_transactions_history_delete"
 			AFTER DELETE ON "bank_transactions" REFERENCING OLD TABLE AS old_rows
 			FOR EACH STATEMENT EXECUTE FUNCTION note_bank_history_change()`);
-		// No foreign key: its lock on the owner row would make writers wait on an account deletion holding their rows.
+		// PostgreSQL: a foreign key's lock on the owner row would make writers wait on an account deletion holding their rows.
 		await queryRunner.query(`CREATE OR REPLACE FUNCTION forget_bank_history_changes() RETURNS trigger
 			LANGUAGE plpgsql AS $$
 			BEGIN

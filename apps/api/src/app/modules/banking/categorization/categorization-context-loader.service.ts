@@ -76,7 +76,7 @@ const MIN_AI_RELATED_PAYMENTS = 2;
 
 function isRelatedEvidence({category, description, transactionStatus}: RelatedMerchantRow): boolean {
 	if (category === 'TRANSFER_IN' || category === 'TRANSFER_OUT' || isTransferDescription(description)) return false;
-	// A card hold can stay beside its booked payment, which would count one purchase twice.
+	// Enable Banking: a card hold (PDNG) can stay beside its booked payment.
 	return transactionStatus?.trim().toUpperCase() !== 'PDNG';
 }
 
@@ -571,7 +571,7 @@ function toPreviousManualCategories(
 		.map(([category, count]) => ({category, count, recentExamples: examples?.get(category) ?? []}));
 }
 
-/** "-12.30000000" -> "-12.30": numeric columns come back with the full scale. */
+// PostgreSQL: numeric columns come back with the full scale ("-12.30000000").
 function normalizeAmount(amount: string): string {
 	return amount.replace(/(\.\d{2}\d*?)0+$/, '$1');
 }

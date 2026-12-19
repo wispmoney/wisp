@@ -63,7 +63,7 @@ import {RecurringSeriesHide} from './recurring-series-hide.entity';
 import {RecurringSnapshot} from './recurring-snapshot.entity';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
-// docs/banking-invariants.md, "Concurrency patterns used here": when to change the rules version.
+// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": any change to detection output or `toPayload` raises this version.
 export const RECURRING_DETECTION_RULES_VERSION = '18';
 const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
@@ -108,7 +108,7 @@ type Continuation = {
 	saved: RecurringContinuationUnlink[];
 };
 
-/** Cents stored as strings, since JSON has no bigint. */
+// JSON: has no bigint.
 const CENTS_FIELDS = ['usualMonthlyEquivalent', 'usualBaseAmount', 'paidMonthlyEquivalent'] as const;
 type CentsField = (typeof CENTS_FIELDS)[number];
 type StoredSeries = Omit<UndatedRecurringSeries, CentsField> & {[field in CentsField]: string | null} & {
@@ -166,7 +166,7 @@ export class RecurringSeriesService {
 		private readonly reportScopeService: ReportScopeService,
 	) {}
 
-	// docs/banking-invariants.md, "Concurrency patterns used here": shared detection per history version.
+	// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": overlapping reads share one detection per history version.
 	private readonly detecting = new Map<string, {readers: number; versions: Map<string, Promise<Detection>>}>();
 
 	async list(owner: ReportingOwner, asOf: string, scope?: undefined): Promise<RecurringSeriesLists>;
@@ -456,7 +456,7 @@ export class RecurringSeriesService {
 		const series = detected.find((entry) => entry.key === seriesKey);
 		if (!series) throw new NotFoundException(BANKING_RECURRING_SERIES_NOT_FOUND);
 		await this.hideRepository.manager.transaction(async (manager) => {
-			// docs/banking-invariants.md, "Concurrency patterns used here": user answers that must not race.
+			// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": a recurring decision locks the owner's account row, re-reads its state and answers 409 when it changed.
 			await manager.query('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
 			const hides = await manager.find(RecurringSeriesHide, {where: {accountId}});
 			const superseded = assignHides(detected, hides).get(seriesKey) ?? [];
@@ -483,7 +483,7 @@ export class RecurringSeriesService {
 			throw new NotFoundException(BANKING_RECURRING_SERIES_NOT_FOUND);
 		}
 		await this.unlinkRepository.manager.transaction(async (manager) => {
-			// docs/banking-invariants.md, "Concurrency patterns used here": user answers that must not race.
+			// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": a recurring decision locks the owner's account row, re-reads its state and answers 409 when it changed.
 			await manager.query('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
 			const current = await manager.find(RecurringContinuationUnlink, {select: {id: true}, where: {accountId}});
 			if (current.length !== unlinkIds.size || current.some(({id}) => !unlinkIds.has(id))) {
@@ -570,7 +570,7 @@ export class RecurringSeriesService {
 		};
 	}
 
-	// docs/banking-invariants.md, "Concurrency patterns used here": when the leader computes and stores.
+	// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": the leader computes and stores only after releasing its read connection.
 	private async detect(accountId: Account['id']): Promise<Detection> {
 		const reads = this.detecting.get(accountId) ?? {readers: 0, versions: new Map<string, Promise<Detection>>()};
 		this.detecting.set(accountId, reads);
@@ -631,7 +631,7 @@ export class RecurringSeriesService {
 		for (const {accountId} of owners) await this.foldChangeNotes(accountId);
 	}
 
-	/** Notes of transactions still running are not visible here and keep their own weight. */
+	// PostgreSQL: rows written by transactions still running are invisible to this one.
 	private async foldChangeNotes(accountId: Account['id']): Promise<void> {
 		try {
 			await this.bankTransactionRepository.manager.query(

@@ -135,10 +135,10 @@ export class BankTransactionService {
 		query
 			.addOrderBy('transaction.bookingDate', 'DESC', 'NULLS LAST')
 			.addOrderBy('transaction.valueDate', 'DESC', 'NULLS LAST')
-			// Providers send dates without a time, so the order sync first saw rows in breaks same-day ties.
+			// Enable Banking: dates come without a time.
 			.addOrderBy('transaction.createdAt', 'DESC')
 			.addOrderBy('transaction.id', 'DESC')
-			// Every join is many-to-one, so a plain LIMIT pages rows without TypeORM's extra distinct-id query.
+			// TypeORM: `take` adds a distinct-id query.
 			.offset(pageIndex * pageSize)
 			.limit(pageSize);
 
@@ -331,7 +331,7 @@ export class BankTransactionService {
 		);
 	}
 
-	// docs/banking-invariants.md, "Connection removal and sync coordination": no sync lease.
+	// apps/api/docs/corrections-and-undo.md, "Locks": owner edits other than undo take no sync lease, so they never wait for a sync.
 	private async correctSelection(
 		accountId: Account['id'],
 		selection: BulkSelection,

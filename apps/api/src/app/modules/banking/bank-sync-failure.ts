@@ -18,15 +18,12 @@ export type BankSyncRetryCall = {
 export const UNPARSEABLE_TRANSACTIONS_CODE = 'unparseable_transactions';
 export const INTERRUPTED_SYNC_CODE = 'sync_interrupted';
 
-/** Enable Banking error codes (API reference, `ErrorCode`) meaning the session no longer grants access. */
+// Enable Banking: error codes (API reference, `ErrorCode`) meaning the session no longer grants access.
 const SESSION_ENDED_CODES = new Set(['CLOSED_SESSION', 'EXPIRED_SESSION', 'REVOKED_SESSION', 'SESSION_DOES_NOT_EXIST']);
 const WISP_SESSION_ENDED_CODE = 'PROVIDER_SESSION_NOT_AUTHORIZED';
-/** Enable Banking error codes for rate limits. */
+// Enable Banking: error codes for rate limits.
 const RATE_LIMIT_CODES = new Set(['ASPSP_RATE_LIMIT_EXCEEDED']);
-/**
- * Enable Banking refusing Wisp's own application credentials (JWT, key, clock or allowed IP) rather than the
- * user's session.
- */
+// Enable Banking: error codes refusing Wisp's application credentials (JWT, key, clock or allowed IP), not the session.
 const APPLICATION_AUTH_CODES = new Set(['AUTHORIZATION_NOT_PROVIDED', 'UNAUTHORIZED_ACCESS', 'UNAUTHORIZED_IP']);
 const WISP_APPLICATION_AUTH_CODE = 'PROVIDER_AUTHENTICATION_FAILED';
 

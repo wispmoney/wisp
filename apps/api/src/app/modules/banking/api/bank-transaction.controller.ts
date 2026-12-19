@@ -116,7 +116,7 @@ export class BankTransactionController {
 		return this.bankTransactionService.findAll(account.id, query);
 	}
 
-	// Declared before `:id` so these paths are not parsed as transaction ids.
+	// NestJS: routes match in declaration order.
 	@Get('totals')
 	@TokenReadable()
 	@Throttle(BROWSING_THROTTLE)
@@ -263,7 +263,7 @@ export class BankTransactionController {
 		@Res() response: Response,
 	): Promise<BankTransactionRecurring | null> {
 		const recurring = await this.bankTransactionService.getRecurring(account.id, id, query.asOf);
-		// Nest's default null response is empty; this read's wire contract is JSON null.
+		// NestJS: a null return sends an empty body.
 		response.json(recurring);
 		return recurring;
 	}

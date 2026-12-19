@@ -15,7 +15,7 @@ import type {
 	BankImportSummary,
 	ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
-import {bankNameKey} from '@wisp/contracts';
+import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS, bankNameKey} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {Between, DataSource, EntityManager, FindOperator, In, IsNull, Not} from 'typeorm';
 
@@ -433,6 +433,9 @@ export class BankImportService {
 			};
 			byAccount.set(key, {account: previewed, found: account ?? null, statements: [{target, rows}]});
 		}
+		const created = [...byAccount.values()].filter(({found}) => !found).length;
+		if (created > 0 && created > (await importedAccountRoom(this.dataSource.manager, ownerId)))
+			throw new BankImportRefusalException('account_limit_reached');
 		for (const {account, found: stored, statements: reaching} of byAccount.values()) {
 			account.rowCount = (await previewCounts(reaching, null, () => [])).rowsAdded;
 			const finalDays = stored
@@ -1195,6 +1198,7 @@ export class BankImportService {
 				target.kind === 'file' && !target.account ? [accountRows[index].currency] : [],
 			),
 		);
+		let room: number | null = null;
 		for (const [index, target] of targets.entries()) {
 			if (target.kind === 'file' && target.account) {
 				const account = await manager.getRepository(BankAccount).findOne({
@@ -1206,6 +1210,11 @@ export class BankImportService {
 			}
 			if (target.kind === 'file') {
 				const rows = target.bank ? withoutAccount(accountRows[index], target.bank) : accountRows[index];
+				if (!fileAccounts.find(rows).account) {
+					room ??= await importedAccountRoom(manager, ownerId);
+					if (room <= 0) throw new BankImportRefusalException('account_limit_reached');
+					room -= 1;
+				}
 				accounts.push(await this.findOrCreateFileAccount(manager, fileConnection!, fileAccounts, rows));
 				continue;
 			}
@@ -1740,6 +1749,13 @@ async function recordBankIdentities(
 		account.bankIdentity = evidence.get(account.id) ?? account.bankIdentity;
 		account.bankName = evidence.has(account.id) ? (names.get(evidence.get(account.id)!) ?? null) : account.bankName;
 	}
+}
+
+async function importedAccountRoom(manager: EntityManager, ownerId: Account['id']): Promise<number> {
+	const held = await manager.getRepository(BankAccount).countBy({
+		bankConnection: {accountId: ownerId, provider: BANK_CONNECTION_PROVIDERS.FILE},
+	});
+	return BANK_IMPORT_MAX_IMPORTED_ACCOUNTS - held;
 }
 
 class FileAccounts {

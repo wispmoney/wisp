@@ -32,7 +32,7 @@ export class MerchantController {
 		return this.merchantSpendingService.list(account, query);
 	}
 
-	// Declared before `:id` so the path is not parsed as a merchant id.
+	// NestJS: routes match in declaration order.
 	@Get('ranking')
 	@TokenReadable()
 	@Throttle(BROWSING_THROTTLE)

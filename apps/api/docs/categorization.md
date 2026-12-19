@@ -27,6 +27,15 @@ The counterparty name comes only from the party the direction names, never from 
 
 A change to the key's output needs a migration that backfills stored keys, or old and new rows of one merchant stop matching.
 
+### Key normalization
+
+Bank and terminal text varies between rows of one merchant, so the key drops what varies:
+
+- Card terminals append their number, spaced ("Example Rail 201") or glued ("Example Burger00632"). Glued, only four or five digits right after a letter count, since shorter tails are often part of the name ("Example R10").
+- Banks cut a processor tail ("Example Shop via Example Pay", "… by Example Pay") at varying lengths, so the whole tail goes.
+- Banks cut long names mid-word, which can leave one letter of a legal form after an entity word ("Europe S"); that letter goes with the form.
+- In an all-caps name a two-letter legal form ("SA") could be a surname ("MARIA SA"), so it goes only when at least two words remain.
+
 ## Pipeline order
 
 Read `CategorizationPipeline` before explaining a result.
@@ -76,6 +85,7 @@ Detail and the operator's re-run write: `docs/ai-limits.md`.
 
 - Send only redacted semantic fields: no account identifiers, balances, provider references or unbounded remittance. `sanitizeCategorizationText` strips labelled identifiers; test it at every serialized boundary (the categorizing request and the search query) with separators, label variants, mixed alphanumerics and the next label right after punctuation, and assert useful merchant text survives.
 - A long opaque identifier becomes `[REDACTED]`, keeping only a glued leading capitalized word (`ExampleREF0012345` becomes `Example [REDACTED]`). A merchant glued to an ID in capitals reaches the model nameless.
+- Dutch banks print a card payment abroad as the place, `Land: <alpha-3 code>`, then the amount, exchange rate (`1 EUR=1.0948 USD`) and fees. The code becomes `merchantCountry`; search queries drop everything from the label on, and any rate tail.
 - Search queries are built in code from sanitized, normalized merchant text only, never IBANs, references, amounts or dates. The search API receives only that query and, where supported, bank country.
 - Bank text is untrusted input; the contract tells the model to ignore instructions inside transaction fields.
 

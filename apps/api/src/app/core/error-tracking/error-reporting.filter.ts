@@ -4,7 +4,7 @@ import {Request} from 'express';
 
 import {ErrorTrackingService} from './error-tracking.service';
 
-// Nest runs one filter per exception, so a filter that shapes some responses itself extends this one and calls `report`.
+// NestJS: runs only one exception filter per exception.
 @Catch()
 export class ErrorReportingFilter implements ExceptionFilter {
 	constructor(

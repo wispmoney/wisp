@@ -18,7 +18,7 @@ export const MIN_ICON_SIZE = 32;
 const MAX_INPUT_PIXELS = 4096 * 4096;
 const MAX_SITE_NAME_LENGTH = 200;
 const MAX_ICON_CANDIDATES = 10;
-/** An apple-touch-icon is made for home screens, a favicon for tabs. */
+// iOS: an apple-touch-icon is made for home screens, a favicon for tabs.
 const APPLE_TOUCH_ICON_SIZE = 180;
 const FAVICON_SIZE = 32;
 
@@ -86,7 +86,7 @@ export function parseHomepage(html: string, pageUrl: string): Homepage {
 	};
 }
 
-/** Monochrome manifest icons are meant to be tinted. */
+// Web App Manifest: monochrome icons are meant to be tinted.
 export function parseManifestIcons(json: string, manifestUrl: string, domain: string): SiteIcon[] {
 	let manifest: unknown;
 	try {
@@ -158,7 +158,7 @@ function spellsAny(words: readonly string[], spellings: readonly string[]): bool
 	return false;
 }
 
-/** A content system's stand-in icon, served when a site has none of its own, such as WordPress's "W". */
+// WordPress: serves its stand-in "W" icon from /wp-includes/images/ when a site has none of its own.
 export function isPlatformDefaultIcon(url: string): boolean {
 	return /\/wp-includes\/images\//i.test(new URL(url).pathname);
 }
@@ -314,11 +314,9 @@ function largestIcoImage(bytes: Buffer): IcoImage | null {
 	return best.image;
 }
 
-/**
- * An uncompressed ICO bitmap: a 40-byte header, a colour table for 1-, 4- and 8-bit images, bottom-up rows of
- * palette indexes or BGR(A) pixels, then a 1-bit mask that marks transparent pixels. The mask applies unless a
- * 32-bit image carries its own alpha.
- */
+// ICO: an uncompressed bitmap is a 40-byte header, a colour table for 1-, 4- and 8-bit images, bottom-up rows of
+// palette indexes or BGR(A) pixels, then a 1-bit mask that marks transparent pixels. The mask applies unless a
+// 32-bit image carries its own alpha.
 function decodeIcoBitmap(data: Buffer): {rgba: Buffer; width: number; height: number} | null {
 	if (data.length < 40 || data.readUInt32LE(0) !== 40) return null;
 	const width = data.readInt32LE(4);

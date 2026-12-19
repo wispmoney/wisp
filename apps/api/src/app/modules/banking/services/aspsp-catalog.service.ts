@@ -88,7 +88,7 @@ export class AspspCatalogService {
 	}
 }
 
-/** Wisp's own codes, the provider failure class and HTTP status only: a provider's code field can hold free text. */
+// Enable Banking: an error's code field can hold free text.
 function describeFailure(error: unknown, signal?: AbortSignal): string {
 	const status =
 		error instanceof EnableBankingClientError && error.providerStatus ? ` HTTP ${error.providerStatus}` : '';
