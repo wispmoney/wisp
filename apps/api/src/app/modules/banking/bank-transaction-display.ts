@@ -35,7 +35,8 @@ export function normalizeBankTransactionText(value: string | null | undefined): 
 }
 
 // SEPA: Dutch banks write "SEPA ... Naam: <payee> Omschrijving: <note> Kenmerk: <reference>".
-const SEPA_FIELD_LABEL = '(?:omschrijving|kenmerk|machtiging|iban|bic):';
+const SEPA_TRAILING_LABELS = 'kenmerk|machtiging|iban|bic';
+const SEPA_FIELD_LABEL = `(?:omschrijving|${SEPA_TRAILING_LABELS}):`;
 // SEPA: only the first "Naam:" names the payee; a later one belongs to the remittance text.
 const SEPA_NAME_PATTERN = new RegExp(
 	`^sepa\\b.*?\\bnaam:(?:\\s*(?=${SEPA_FIELD_LABEL})|\\s*(.*?)(?=\\s+${SEPA_FIELD_LABEL}|$))`,
@@ -85,11 +86,13 @@ export function extractProcessorCollectedBusinessName({
 	return businessName && !isPaymentProcessorName(businessName) ? businessName : null;
 }
 
+const SEPA_REMITTANCE_END_PATTERN = new RegExp(`\\s(?:${SEPA_TRAILING_LABELS}|naam):`, 'i');
+
 function readSepaRemittance(text: string): string | null {
 	const found = /\bomschrijving:/i.exec(text);
 	if (!found) return null;
 	const value = text.slice(found.index + found[0].length);
-	const end = value.search(/\s(?:kenmerk|machtiging|iban|bic|naam):/i);
+	const end = value.search(SEPA_REMITTANCE_END_PATTERN);
 	return (end === -1 ? value : value.slice(0, end)).trim();
 }
 

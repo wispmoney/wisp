@@ -5,10 +5,11 @@ import type {
 	BankTransactionFinancialEventType,
 } from '@wisp/contracts';
 
+import {type CreditDebitIndicator, isCreditDebitIndicator} from './bank-transaction-direction';
 import {normalizeBankTransactionText} from './bank-transaction-display';
 import {normalizeCurrency} from './services/bank-transaction-amount-conversion.utils';
 
-export type {BankTransactionCashFlowTreatment, BankTransactionFinancialEventSource, BankTransactionFinancialEventType};
+export type {BankTransactionFinancialEventSource, BankTransactionFinancialEventType};
 
 export const BANK_TRANSACTION_FINANCIAL_EVENT_TYPES = {
 	CURRENCY_EXCHANGE: 'CURRENCY_EXCHANGE',
@@ -38,7 +39,7 @@ export type CurrencyExchangeMarkerInput = {
 };
 
 export type CurrencyExchangeMarker = {
-	indicator: 'DBIT' | 'CRDT';
+	indicator: CreditDebitIndicator;
 	currency: string;
 	targetCurrency: string | null;
 };
@@ -50,7 +51,7 @@ const EXCHANGE_WORD = /^exchange$/i;
 const FOREIGN_EXCHANGE_DOMAIN = 'FORX';
 const FOREIGN_EXCHANGE_SPOT_FAMILY = 'SPOT';
 
-export function parseCurrencyExchangeTarget(description: string | null | undefined): string | null {
+function parseCurrencyExchangeTarget(description: string | null | undefined): string | null {
 	const normalized = normalizeBankTransactionText(description);
 	return normalized ? (EXCHANGE_TO_PHRASE.exec(normalized)?.[1].toUpperCase() ?? null) : null;
 }
@@ -59,9 +60,9 @@ export function parseCurrencyExchangeTarget(description: string | null | undefin
 export function detectCurrencyExchangeMarker(input: CurrencyExchangeMarkerInput): CurrencyExchangeMarker | null {
 	const accountCurrency = normalizeCurrency(input.accountCurrency);
 	const currency = normalizeCurrency(input.transactionCurrency);
-	if (!accountCurrency || !currency || accountCurrency !== currency) return null;
+	if (!currency || accountCurrency !== currency) return null;
 	const indicator = input.creditDebitIndicator?.trim().toUpperCase();
-	if (indicator !== 'DBIT' && indicator !== 'CRDT') return null;
+	if (!isCreditDebitIndicator(indicator)) return null;
 
 	const texts = [input.description, input.bankTransactionDescription];
 	const targets = new Set(texts.flatMap((text) => parseCurrencyExchangeTarget(text) ?? []));

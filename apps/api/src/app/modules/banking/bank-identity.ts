@@ -22,8 +22,12 @@ export function bicBankIdentity(bic: string): BankIdentity {
 	return `${BIC_PREFIX}${bic}` as BankIdentity;
 }
 
+function isNameIdentity(identity: BankIdentity): boolean {
+	return identity.startsWith(NAME_PREFIX);
+}
+
 export function identityBankName(identity: BankIdentity | null): string | null {
-	return identity?.startsWith(NAME_PREFIX) ? identity.slice(NAME_PREFIX.length) : null;
+	return identity && isNameIdentity(identity) ? identity.slice(NAME_PREFIX.length) : null;
 }
 
 export function namedBankIdentities(): FindOperator<BankIdentity> {
@@ -32,12 +36,12 @@ export function namedBankIdentities(): FindOperator<BankIdentity> {
 
 export function strongerBankIdentity(left: BankIdentity | null, right: BankIdentity | null): BankIdentity | null {
 	if (left === null || right === null) return left ?? right;
-	const leftIsName = identityBankName(left) !== null;
-	if (leftIsName !== (identityBankName(right) !== null)) return leftIsName ? left : right;
+	const leftIsName = isNameIdentity(left);
+	if (leftIsName !== isNameIdentity(right)) return leftIsName ? left : right;
 	return left <= right ? left : right;
 }
 
 export function differentBanks(left: BankIdentity | null, right: BankIdentity | null): boolean {
 	if (left === null || right === null || left === right) return false;
-	return (identityBankName(left) === null) === (identityBankName(right) === null);
+	return isNameIdentity(left) === isNameIdentity(right);
 }
