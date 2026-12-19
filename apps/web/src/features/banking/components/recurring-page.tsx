@@ -207,9 +207,7 @@ export function RecurringPage({
     keepRowInView(
       'main [data-series-key]',
       selected &&
-        document.querySelector<HTMLElement>(
-          `main [data-series-key="${CSS.escape(selected.key)}"]`,
-        ),
+        document.querySelector<HTMLElement>(`main [data-series-key="${CSS.escape(selected.key)}"]`),
     );
     onChange({series: undefined, payment: undefined});
   };
