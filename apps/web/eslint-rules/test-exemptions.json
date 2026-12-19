@@ -43,12 +43,6 @@
     "wisp-playwright/typed-mock"
   ],
   "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
-  "test/e2e/banking/transaction-recurring-context.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/focus-outlines.spec.ts": ["wisp-playwright/typed-mock"],
   "test/e2e/home/category-mutation.spec.ts": ["playwright/consistent-spacing-between-blocks"],
   "test/e2e/home/first-run.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
