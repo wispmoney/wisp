@@ -63,6 +63,7 @@ export class TestDataService {
 						creditDebitIndicator: amount.startsWith('-') ? ('DBIT' as const) : ('CRDT' as const),
 						transactionStatus: pending ? 'PDNG' : 'BOOK',
 						transactionType: BANK_TRANSACTION_TYPES.OTHER,
+						currency: bankAccount.currency,
 						...stored,
 					}),
 				),

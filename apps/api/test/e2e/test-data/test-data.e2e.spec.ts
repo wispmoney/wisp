@@ -265,7 +265,6 @@ describe('Test-mode bank data', () => {
 								{
 									amount: '-20.00',
 									bookingDate: '2026-07-10',
-									currency: 'GBP',
 									entryReference: 'BANK-REF-1',
 								},
 							],
