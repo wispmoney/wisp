@@ -281,9 +281,12 @@ async function expectTintedPixels(tile: Locator, theme: Theme) {
     ...ink.map((channel, i) => Math.round((channel * a) / 255 + field[i] * (1 - a / 255))),
     255,
   ]);
+  const {x, y} = await boxOf(tile);
+  // Browsers: a tile drawn at a fractional position is resampled, which moves a channel by up to 2.
+  const tolerance = Number.isInteger(x) && Number.isInteger(y) ? 1 : 2;
   for (let i = 0; i < pixels.length; i++) {
     for (let channel = 0; channel < 4; channel++) {
-      expect(Math.abs(pixels[i][channel] - expected[i][channel])).toBeLessThanOrEqual(1);
+      expect(Math.abs(pixels[i][channel] - expected[i][channel])).toBeLessThanOrEqual(tolerance);
     }
   }
   await test.info().attach(`tinted-tile-${theme}`, {body: screenshot, contentType: 'image/png'});
@@ -369,8 +372,11 @@ for (const width of [1440, 390]) {
         const tableRow = (row: BankTransaction) =>
           page.getByTestId(`bank-transaction-row-${row.id}`);
         const tableTile = (row: BankTransaction) =>
-          tableRow(row).getByTestId('merchant-logo-tile').locator('visible=true');
-        await expectRowTiles(tableTile, theme);
+          tableRow(row)
+            .locator('[data-testid="merchant-logo-tile"], [data-testid="ledger-row-mark"]')
+            .locator('visible=true');
+        await expectLogo(tableTile(withLogo), theme);
+        for (const row of [withoutLogo, brokenLogo, ownTransfer]) await expectIcon(tableTile(row));
         const maskRequests = state.logoRequests.length;
         const otherTheme = theme === 'light' ? 'dark' : 'light';
         await tableTile(withLogo)
@@ -381,8 +387,6 @@ for (const width of [1440, 390]) {
           document.documentElement.classList.add(theme);
         }, otherTheme);
         await expectCategoryTint(tableTile(withLogo), otherTheme);
-        await expectTintedPixels(tableTile(withLogo), otherTheme);
-        await expectCategoryTint(tableTile(withoutLogo), otherTheme);
         await page.evaluate((theme) => {
           document.documentElement.classList.remove('light', 'dark');
           document.documentElement.classList.add(theme);
@@ -393,19 +397,17 @@ for (const width of [1440, 390]) {
           'same',
         );
         expect(state.logoRequests.length).toBe(maskRequests);
-        const categoryIcon =
-          width < 1024
-            ? tableRow(withLogo).getByTestId('ledger-row-meta').locator('svg')
-            : tableRow(withLogo).getByTestId('ledger-row-category').locator('svg');
-        await expect(categoryIcon).toHaveCSS(
-          'color',
-          `rgb(${PALETTES[theme].category.join(', ')})`,
-        );
+        if (width >= 1024)
+          await expect(tableRow(withLogo).getByTestId('ledger-row-category')).toHaveText(
+            'Groceries',
+          );
         await expectTileBeforeTitle(
           tableTile(withLogo),
-          tableRow(withLogo).getByText('Example Market', {exact: true}),
+          tableRow(withLogo)
+            .getByText(/^Example Market/)
+            .first(),
         );
-        const listSize = width < 1024 ? {row: 60, tile: 36} : {row: 44, tile: 24};
+        const listSize = width < 1024 ? {row: 64, tile: 32} : {row: 51, tile: 32};
         await expectTransactionRowSize(tableRow(withLogo), tableTile(withLogo), listSize);
         await expectTransactionRowSize(tableRow(ownTransfer), tableTile(ownTransfer), listSize);
         const rowHeights = await page
@@ -415,7 +417,6 @@ for (const width of [1440, 390]) {
         if (width < 1024) {
           const meta = tableRow(withLogo).getByTestId('ledger-row-meta');
           await expect(meta).toContainText('Groceries');
-          await expect(meta.locator('svg')).toHaveCount(1);
           await expect(meta.locator('img')).toHaveCount(0);
         }
         await expectNoHorizontalOverflow(page);
@@ -616,7 +617,7 @@ test.describe('merchant logo style', () => {
     const tileOf = (row: BankTransaction) =>
       page
         .getByTestId(`bank-transaction-row-${row.id}`)
-        .getByTestId('merchant-logo-tile')
+        .locator('[data-testid="merchant-logo-tile"], [data-testid="ledger-row-mark"]')
         .locator('visible=true');
     const image = tileOf(withLogo).locator('img');
     await expect(image).toHaveAttribute('src', `${API_URL}${LOGO}`);
@@ -624,7 +625,6 @@ test.describe('merchant logo style', () => {
     await expect(image).toHaveCSS('filter', 'none');
     await expect(tileOf(withLogo)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expectIcon(tileOf(withoutLogo));
-    await expectCategoryTint(tileOf(withoutLogo), 'light');
 
     await page.reload();
     await expect(image).toHaveAttribute('src', `${API_URL}${LOGO}`);

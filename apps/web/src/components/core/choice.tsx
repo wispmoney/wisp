@@ -1,7 +1,8 @@
-import {Check} from 'lucide-react';
-import type {ComponentProps, ReactNode} from 'react';
+import {Check, ChevronRight} from 'lucide-react';
+import {type ComponentProps, type ReactNode, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
+import {selectionHaptic} from '@/utils/haptics';
 
 export const CHOICE =
   'row-surface flex min-h-choice w-full cursor-pointer items-center gap-3 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:cursor-default disabled:opacity-50';
@@ -46,9 +47,37 @@ type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> & {
   children: ReactNode;
 };
 
-export function Choice({checked, mark, many = false, className, children, ...props}: ChoiceProps) {
+export function Choice({
+  checked,
+  mark,
+  many = false,
+  className,
+  children,
+  onClick,
+  onPointerDown,
+  onKeyDown,
+  ...props
+}: ChoiceProps) {
+  const pointerType = useRef('');
   return (
-    <button type='button' aria-pressed={checked} className={cn(CHOICE, className)} {...props}>
+    <button
+      type='button'
+      aria-pressed={checked}
+      className={cn(CHOICE, className)}
+      onPointerDown={(event) => {
+        pointerType.current = event.pointerType;
+        onPointerDown?.(event);
+      }}
+      onKeyDown={(event) => {
+        pointerType.current = '';
+        onKeyDown?.(event);
+      }}
+      onClick={(event) => {
+        selectionHaptic(pointerType.current);
+        onClick?.(event);
+      }}
+      {...props}
+    >
       <ChoiceLabel mark={mark} checked={checked}>
         {children}
       </ChoiceLabel>
@@ -59,6 +88,39 @@ export function Choice({checked, mark, many = false, className, children, ...pro
           <Check aria-hidden className='ml-auto size-check shrink-0 icon-stroke text-action' />
         )
       )}
+    </button>
+  );
+}
+
+type ChoiceStepProps = Omit<ComponentProps<'button'>, 'children' | 'value'> & {
+  icon: ReactNode;
+  label: ReactNode;
+  value?: ReactNode;
+  empty: ReactNode;
+};
+
+export function ChoiceStep({icon, label, value, empty, className, ...props}: ChoiceStepProps) {
+  return (
+    <button
+      type='button'
+      className={cn(
+        CHOICE,
+        'border-b border-rule last:border-b-0 [&>svg:first-child]:size-glyph [&>svg:first-child]:shrink-0 [&>svg:first-child]:icon-stroke [&>svg:first-child]:text-ink-soft',
+        className,
+      )}
+      {...props}
+    >
+      {icon}
+      <span className='shrink-0'>{label}</span>
+      <span
+        className={cn(
+          'ml-auto min-w-0 truncate text-right text-detail',
+          value ? 'text-action' : 'text-ink-quiet',
+        )}
+      >
+        {value ?? empty}
+      </span>
+      <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
     </button>
   );
 }

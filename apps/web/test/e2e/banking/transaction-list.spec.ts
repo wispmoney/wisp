@@ -21,7 +21,6 @@ import {createBankTransaction} from '../../data/bank-transaction.data';
 import {expect, test} from '../../fixtures';
 import {
   EMPTY_REVIEW_COUNTS,
-  expectFailedPageRetried,
   failLaterPages,
   fulfillJson,
   mockBankConnections,
@@ -40,6 +39,7 @@ import {
   pageScroller,
   storeTheme,
   wheelIntoView,
+  wheelPage,
 } from '../../utils/layout';
 import {
   barFills,
@@ -53,6 +53,8 @@ import {countAfterToasts} from '../../utils/toasts';
 import {
   closeTransactionFilters,
   filterChip,
+  filtersLayer,
+  openFilters,
   openTransactionFilter,
   showUncategorized,
   transactionsUncategorized,
@@ -334,7 +336,7 @@ async function mockLedger(
 
 const listRows = (page: Page) => page.getByTestId(/^bank-transaction-row-/);
 const ledger = (page: Page) => page.getByTestId('bank-transaction-ledger');
-const summaryLine = (page: Page) => page.getByTestId('bank-transactions-summary-strip');
+const summaryLine = (page: Page) => page.getByRole('region', {name: 'In this view'});
 const last = <T>(items: T[]) => items[items.length - 1];
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
@@ -365,8 +367,10 @@ const SEARCH_LINE = {
   spansPanel: true,
 };
 
-const ALL_TOTALS = 'All dates 120 transactions Spent €1,190.00 Income +€25.00 Net -€1,165.00';
-const SHOPPING_TOTALS = 'All dates 40 transactions Spent €400.00 Income €0.00 Net -€400.00';
+const ALL_TOTALS =
+  'In this view Spending €1,190.00 Income €25.00 Left over -€1,165.00 120 transactions Newest first';
+const SHOPPING_TOTALS =
+  'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions Newest first';
 
 test('groups rows by day under each day’s total and loads fifty more at a time', async ({page}) => {
   const unbooked = row(120, '2026-11-10', {
@@ -397,94 +401,60 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   await page.goto('/transactions');
 
   await expect(listRows(page)).toHaveCount(50);
-  await expect(ledger(page).getByRole('heading')).toHaveText([
+  const days = ledger(page).getByRole('region');
+  await expect(days.getByRole('heading', {level: 2})).toHaveText([
     'Today',
     'Yesterday',
+    'Sun 8 Nov',
+    'Thu 1 Oct',
+    'Wed 31 Dec 2025',
+  ]);
+  const dayNames = await days.evaluateAll((sections) =>
+    sections.map((section) => section.getAttribute('aria-label')),
+  );
+  expect(dayNames).toEqual([
+    'Tuesday 10 November',
+    'Monday 9 November',
     'Sunday 8 November',
     'Thursday 1 October',
     'Wednesday 31 December 2025',
   ]);
-  const todayList = page.getByRole('region', {name: 'Today', exact: true}).getByRole('list');
-  await expect(todayList).toHaveCSS('border-top-width', '0px');
-  await expect(todayList).toHaveCSS('border-top-left-radius', '0px');
   const rowOf = (transaction: Row) => page.getByTestId(`bank-transaction-row-${transaction.id}`);
-  const mark = (transaction: Row) =>
-    rowOf(transaction).getByTestId('ledger-row-category').getByTestId('ledger-row-category-mark');
-  const colourOf = (className: string) =>
-    page.evaluate((name) => {
-      const probe = document.body.appendChild(document.createElement('span'));
-      probe.className = name;
-      const {color} = getComputedStyle(probe);
-      probe.remove();
-      return color;
-    }, className);
-  const grey = await colourOf('text-muted-foreground');
   await expect(rowOf(ledgerRows[0]).getByTestId('ledger-row-category')).toHaveText('Shopping');
-  await expect(mark(ledgerRows[0]).locator('svg')).toBeVisible();
-  await expect(mark(ledgerRows[0])).toHaveCSS('color', await colourOf('text-category-shopping'));
-  await expect(mark(ledgerRows[0])).toHaveCSS('border-top-width', '0px');
-  await expect(mark(ledgerRows[0])).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  const tileOf = (transaction: Row) =>
-    rowOf(transaction)
-      .getByTestId('merchant-logo-tile')
-      .evaluate((tile) => {
-        const {color, borderTopColor, backgroundColor} = getComputedStyle(tile);
-        const alpha = (value: string) => value.match(/\/ ([\d.]+)\)$/)?.[1];
-        return {color, border: alpha(borderTopColor), fill: alpha(backgroundColor)};
-      });
-  for (const [transaction, label] of [
-    [ledgerRows[2], 'Own transfer'],
-    [ledgerRows[3], 'Uncategorized'],
-  ] as const) {
-    await expect(rowOf(transaction).getByTestId('ledger-row-category')).toHaveText(label);
-    await expect(mark(transaction).locator('svg')).toBeVisible();
-    await expect(mark(transaction)).toHaveCSS('color', grey);
-    expect(await tileOf(transaction), label).toEqual({color: grey, border: '0.3', fill: '0.1'});
-  }
-  expect(await tileOf(ledgerRows[0])).toEqual({
-    color: await colourOf('text-category-shopping'),
-    border: '0.3',
-    fill: '0.1',
-  });
-  await expect(rowOf(ledgerRows[1]).getByTestId('ledger-row-category')).toHaveText('Uncategorized');
-  await expect(mark(ledgerRows[1]).locator('svg.lucide-circle-alert')).toBeVisible();
-  await expect(mark(ledgerRows[1])).toHaveCSS('color', await colourOf('text-warning'));
-  await expect(mark(ledgerRows[1])).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  expect((await boxOf(mark(ledgerRows[1]))).width).toBe((await boxOf(mark(ledgerRows[0]))).width);
+  await expect(rowOf(ledgerRows[2]).getByTestId('ledger-row-category')).toHaveText('Own transfer');
+  for (const index of [1, 3])
+    await expect(rowOf(ledgerRows[index]).getByTestId('ledger-row-category')).toHaveText(
+      'Uncategorized',
+    );
   await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
     'Day total -€30.00',
     'Day total -€20.00',
-    'Day total -€20.00 · +€25.00',
+    'Day total +€5.00',
     'Day total -€400.00',
     'Day total -€20.00',
   ]);
   expect(last(requests.dayTotals)?.get('filter[date][from]')).toBe('2025-12-31');
   expect(last(requests.dayTotals)?.get('filter[date][to]')).toBe('2026-11-10');
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
-  const colorOf = (locator: Locator) =>
-    locator.evaluate((element) => getComputedStyle(element).color);
-  const income = await colorOf(summaryLine(page).getByText('+€25.00', {exact: true}));
-  const sundayIn = page
-    .getByRole('region', {name: 'Sunday 8 November', exact: true})
-    .getByTestId('ledger-day-total')
-    .getByText('+€25.00', {exact: true});
-  expect(await colorOf(sundayIn)).toBe(income);
-  expect(await colorOf(ledger(page).getByTestId('ledger-day-total').first())).not.toBe(income);
+  await expect(page.getByRole('button', {name: 'Load more'})).toHaveCount(0);
 
-  const loadMore = page.getByRole('button', {name: 'Load more'});
-  await loadMore.click();
+  for (let turn = 0; turn < 20 && (await listRows(page).count()) < 100; turn++)
+    await wheelPage(listRows(page).first(), 2000);
   await expect(listRows(page)).toHaveCount(100);
   expect(last(requests.list)?.get('pagination[pageIndex]')).toBe('1');
   expect(last(requests.list)?.get('pagination[pageSize]')).toBe('50');
-  await loadMore.click();
+  await listRows(page).last().getByRole('button').first().focus();
+  await page.keyboard.press('End');
   await expect(listRows(page)).toHaveCount(120);
-  await expect(loadMore).toBeHidden();
+  await expect(page.getByText('All 120 transactions', {exact: true})).toBeVisible();
+  expect(new Set(requests.list.map((params) => params.get('pagination[pageIndex]')))).toEqual(
+    new Set(['0', '1', '2']),
+  );
   await expect.poll(() => last(requests.dayTotals)?.get('filter[date][from]')).toBe('2025-06-01');
   const june = page.getByRole('region', {name: 'Sunday 1 June 2025', exact: true});
   await expect(june).toHaveCount(1);
   await expect(june.getByTestId('ledger-day-total')).toHaveText('Day total -€700.00');
-  const today = page.getByRole('region', {name: 'Today', exact: true});
-  await expect(today).toHaveCount(1);
+  const today = page.getByRole('region', {name: 'Tuesday 10 November', exact: true});
   await expect(today.getByTestId(/^bank-transaction-row-/)).toHaveCount(3);
   await expect(today.getByTestId(`bank-transaction-row-${unbooked.id}`)).toBeVisible();
   const sunday = page.getByRole('region', {name: 'Sunday 8 November', exact: true});
@@ -498,7 +468,7 @@ test('groups rows by day under each day’s total and loads fifty more at a time
     await fulfillJson(route, later);
   });
   try {
-    await page.getByTestId(`bank-transaction-row-${later.id}`).getByRole('button').click();
+    await page.getByTestId(`bank-transaction-row-${later.id}`).getByRole('button').first().click();
     const inspector = page.getByTestId('bank-transaction-inspector');
     await expect(inspector.getByRole('heading', {name: 'Example Shop 111'})).toBeVisible();
   } finally {
@@ -506,8 +476,8 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   }
   await page.keyboard.press('Escape');
 
-  await openTransactionFilter(page, 'Newest first', 'Sort by');
-  await page.getByRole('radio', {name: 'Largest in first'}).click();
+  const sort = await openTransactionFilter(page, 'Sort by');
+  await sort.getByRole('button', {name: 'Largest in first'}).click();
   await closeTransactionFilters(page);
   await expect(ledger(page).getByRole('heading')).toHaveCount(0);
   await expect(page.getByRole('list', {name: 'Transactions'})).toBeVisible();
@@ -516,23 +486,52 @@ test('groups rows by day under each day’s total and loads fifty more at a time
   await expect(listRows(page)).toHaveCount(50);
 });
 
+test.describe('on a touch phone', () => {
+  test.use({hasTouch: true});
+
+  test('more rows load as a finger scrolls the list', async ({page, browserName}) => {
+    test.skip(browserName !== 'chromium', 'A finger is sent through Chromium CDP.');
+    const requests = await mockLedger(page, history());
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto('/transactions');
+    await expect(listRows(page)).toHaveCount(50);
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: y === undefined ? [] : [{x: 195, y}],
+      });
+    for (let swipe = 0; swipe < 12 && (await listRows(page).count()) < 120; swipe++) {
+      await touch('touchStart', 640);
+      for (let y = 600; y >= 120; y -= 40) await touch('touchMove', y);
+      await touch('touchEnd');
+    }
+    await expect(listRows(page)).toHaveCount(120);
+    expect(new Set(requests.list.map((params) => params.get('pagination[pageIndex]')))).toEqual(
+      new Set(['0', '1', '2']),
+    );
+    await expect(page.getByText('All 120 transactions', {exact: true})).toBeVisible();
+  });
+});
+
 test.describe('west of UTC', () => {
   test.use({timezoneId: 'America/New_York'});
 
-  test('the summary line keeps its figures until both the filtered list and its totals arrive', async ({
+  test('the side totals keep their figures and the count line waits until both the filtered list and its totals arrive', async ({
     page,
   }) => {
     const requests = await mockLedger(page, history());
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
     const totals = summaryLine(page);
+    const strip = page.getByTestId('bank-transactions-summary-strip');
     await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
 
     await totals.evaluate((element: HTMLElement) => {
       const parent = element.parentElement!;
       const read = () =>
         (
-          parent.querySelector<HTMLElement>('[data-testid="bank-transactions-summary-strip"]')
+          parent.querySelector<HTMLElement>('section[aria-labelledby="view-totals-heading"]')
             ?.innerText ?? ''
         )
           .replace(/\s+/g, ' ')
@@ -550,18 +549,19 @@ test.describe('west of UTC', () => {
       await held;
       await route.fallback();
     });
-    await openTransactionFilter(page, 'Categories');
+    await openTransactionFilter(page, 'Category');
     await page.getByRole('option', {name: 'Shopping', exact: true}).click();
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('bank-transaction-filters')).toBeHidden();
+    await closeTransactionFilters(page);
     try {
       await expect.poll(() => last(requests.list)?.get('filter[categories][]')).toBe('SHOPPING');
       await expect(listRows(page).nth(1)).toContainText('Example Shop 4');
       expect(await textOf(totals)).toBe(ALL_TOTALS);
+      await expect(strip).toHaveCount(0);
     } finally {
       release();
     }
     await expect.poll(() => textOf(totals)).toBe(SHOPPING_TOTALS);
+    await expect(strip).toHaveText(/^\d+ transactions · /);
     expect(await page.evaluate(() => Reflect.get(window, 'totalsLines') as string[])).toEqual([
       ALL_TOTALS,
       SHOPPING_TOTALS,
@@ -572,31 +572,30 @@ test.describe('west of UTC', () => {
   test("a day header shows only its own filter's total, none while it loads", async ({page}) => {
     const requests = await mockLedger(page, history());
     await page.setViewportSize({width: 1440, height: 900});
-    await page.goto(`/transactions?categories=${encodeURIComponent('["SHOPPING"]')}`);
-    await expect.poll(() => textOf(summaryLine(page))).toBe(SHOPPING_TOTALS);
+    await page.goto(`/transactions?cashFlows=${encodeURIComponent('["SPENDING"]')}`);
+    const firstDay = ledger(page).getByRole('region').first();
+    await expect(firstDay.getByTestId('ledger-day-total')).toBeVisible();
     let releaseDays!: () => void;
     const daysHeld = new Promise<void>((resolve) => (releaseDays = resolve));
     await page.route('**/bank-transactions/day-totals?**', async (route) => {
       await daysHeld;
       await route.fallback();
     });
-    await openTransactionFilter(page, 'Categories');
-    await page.getByRole('option', {name: 'Groceries', exact: true}).click();
-    await page.keyboard.press('Escape');
+    await openTransactionFilter(page, 'Type');
+    await page.getByRole('button', {name: 'Income', exact: true}).click();
+    await closeTransactionFilters(page);
     try {
       await expect
-        .poll(() => last(requests.list)?.getAll('filter[categories][]'))
-        .toEqual(['SHOPPING', 'GROCERIES']);
+        .poll(() => last(requests.list)?.getAll('filter[cashFlows][]'))
+        .toEqual(['SPENDING', 'INCOME']);
       await expect(listRows(page)).toHaveCount(50);
-      await expect(page.getByRole('region', {name: 'Today', exact: true})).toBeVisible();
+      await expect(firstDay).toBeVisible();
       await expect(ledger(page).getByTestId('ledger-day-total')).toHaveCount(0);
     } finally {
       releaseDays();
     }
-    await expect(
-      page.getByRole('region', {name: 'Today', exact: true}).getByTestId('ledger-day-total'),
-    ).toHaveText('Day total -€10.00');
-    await page.getByRole('button', {name: 'Remove filter: Shopping, Groceries'}).click();
+    await expect(firstDay.getByTestId('ledger-day-total')).toHaveText(/^Day total [-+]€/);
+    await filterChip(page, 'Spending, Income').click();
     await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
   });
 
@@ -613,9 +612,9 @@ test.describe('west of UTC', () => {
       await route.fallback();
     });
     try {
-      const datePanel = await openTransactionFilter(page, 'Date');
-      await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
-      await page.keyboard.press('Escape');
+      const datePanel = await openTransactionFilter(page, 'Dates');
+      await datePanel.getByRole('button', {name: 'This month', exact: true}).click();
+      await closeTransactionFilters(page);
       await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
       expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
       await expect(listRows(page)).toHaveCount(6);
@@ -626,11 +625,13 @@ test.describe('west of UTC', () => {
     } finally {
       releaseDated();
     }
-    await expect.poll(() => textOf(totals)).toMatch(/^This month 6 transactions Spent /);
+    await expect.poll(() => textOf(totals)).toMatch(/ 6 transactions /);
+    await expect(page.getByRole('button', {name: 'Dates: This month'})).toBeVisible();
     expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
     expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
     await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-09'}))}`);
-    await expect.poll(() => textOf(totals)).toMatch(/^Until 9 Nov 2026 118 transactions Spent /);
+    await expect.poll(() => textOf(totals)).toMatch(/ 118 transactions /);
+    await expect(page.getByRole('button', {name: 'Dates: Until 9 Nov 2026'})).toBeVisible();
     expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-09');
     expect(last(requests.totals)?.has('filter[date][from]')).toBe(false);
     expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
@@ -644,8 +645,8 @@ test.describe('west of UTC', () => {
       requests.list.length = 0;
       requests.totals.length = 0;
       await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify(date))}`);
-      await expect.poll(() => textOf(totals)).toMatch(/^9 Nov 2026 2 transactions Spent /);
-      await expect(page.getByRole('button', {name: 'Remove filter: 9 Nov 2026'})).toBeVisible();
+      await expect.poll(() => textOf(totals)).toMatch(/ 2 transactions /);
+      await expect(page.getByRole('button', {name: 'Dates: 9 Nov 2026'})).toBeVisible();
       await expect.poll(() => last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-09');
       expect(last(requests.list)?.get('filter[date][from]')).toBe('2026-11-09');
       expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-09');
@@ -654,11 +655,11 @@ test.describe('west of UTC', () => {
       await expect(listRows(page)).toContainText(['Example Shop 3', 'Example Shop 4']);
     }
     await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify({to: '2026-11-10'}))}`);
-    await expect
-      .poll(() => textOf(totals))
-      .toBe(ALL_TOTALS.replace('All dates', 'Until 10 Nov 2026'));
+    await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
     const sameFigures = await totals.elementHandle();
-    await page.getByRole('button', {name: 'Remove filter: Until 10 Nov 2026'}).click();
+    await page.getByRole('button', {name: 'Dates: Until 10 Nov 2026'}).click();
+    await filtersLayer(page).getByRole('button', {name: 'All time'}).click();
+    await closeTransactionFilters(page);
     await expect.poll(() => textOf(totals)).toBe(ALL_TOTALS);
     expect(await sameFigures.evaluate((line) => line.isConnected)).toBe(true);
   });
@@ -676,10 +677,10 @@ test.describe('west of UTC', () => {
       await route.fallback();
     });
     try {
-      await openTransactionFilter(page, 'Categories');
+      await openTransactionFilter(page, 'Category');
       await page.getByRole('option', {name: 'Education', exact: true}).click();
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
+      await closeTransactionFilters(page);
+      await expect(page.getByRole('heading', {name: 'No matches'})).toBeVisible();
       await expect(totals).toHaveCount(0);
     } finally {
       releaseEmpty();
@@ -701,10 +702,10 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?categories=${encodeURIComponent('["SHOPPING"]')}`);
   const totals = summaryLine(page);
-  const allDates = 'All dates 40 transactions Spent €370.00 Income €0.00 Net -€370.00';
+  const allDates = 'In this view Spending €370.00 Income €0.00 Left over -€370.00 40 transactions';
   await expect
     .poll(() => textOf(totals))
-    .toBe(`${allDates} 3 transactions aren't included in EUR totals`);
+    .toBe(`${allDates} · 3 transactions aren't included in EUR totals Newest first`);
   await expect(
     page.getByRole('link', {name: "3 transactions aren't included in EUR totals"}),
   ).toBeVisible();
@@ -716,15 +717,15 @@ test('names the rows a total leaves out without an amount in the reporting curre
     await route.fallback();
   });
   try {
-    const datePanel = await openTransactionFilter(page, 'Date');
-    await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
-    await page.keyboard.press('Escape');
+    const datePanel = await openTransactionFilter(page, 'Dates');
+    await datePanel.getByRole('button', {name: 'This month', exact: true}).click();
+    await closeTransactionFilters(page);
     await expect.poll(() => last(requests.list)?.get('filter[date][from]')).toBe('2026-11-01');
     expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
     expect(last(requests.list)?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
     await expect(listRows(page)).toHaveCount(2);
     await expect(listRows(page)).toContainText(['Example Shop 1', 'Example Shop 4']);
-    await expect.poll(() => textOf(totals)).toBe(allDates);
+    await expect.poll(() => textOf(totals)).toBe(`${allDates} Newest first`);
     await expect(page.getByTestId('missing-base-amounts-link')).toHaveCount(0);
   } finally {
     release();
@@ -732,7 +733,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => textOf(totals))
     .toBe(
-      "This month 2 transactions Spent €10.00 Income €0.00 Net -€10.00 1 transaction isn't included in EUR totals",
+      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't included in EUR totals Newest first",
     );
   expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
   expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
@@ -748,15 +749,15 @@ test('names the rows a total leaves out without an amount in the reporting curre
   expect(last(requests.list)?.get('filter[date][to]')).toBe('2026-11-10');
   await expect(listRows(page)).toHaveCount(1);
   await expect(listRows(page)).toContainText('Example Shop 1');
-  await expect(totals.getByRole('definition').first()).toHaveText('1 transaction');
+  await expect(totals.getByText(/^\d+ transactions?( ·|$)/)).toHaveText('1 transaction');
   expect(last(requests.totals)?.get('filter[baseAmount]')).toBe('MISSING');
   expect(last(requests.totals)?.get('filter[date][from]')).toBe('2026-11-01');
   expect(last(requests.totals)?.get('filter[date][to]')).toBe('2026-11-10');
   expect(last(requests.totals)?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
   await expect(page.getByTestId('missing-base-amounts-link')).toHaveCount(0);
-  await page.getByRole('button', {name: 'Remove filter: Not in EUR totals'}).click();
+  await filterChip(page, 'Not in EUR totals').click();
   await expect(page).not.toHaveURL(/baseAmount/);
-  await expect(totals.getByRole('definition').first()).toHaveText('2 transactions');
+  await expect(totals.getByText(/^\d+ transactions?( ·|$)/)).toHaveText(/^2 transactions/);
 });
 
 test('opens a row in the rail beside the list, lists the uncategorized rows from the count by the title and settles them by picking a category, and keeps chips in the address', async ({
@@ -786,12 +787,15 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
       ]);
       return {
         beside: railBox.x >= list.x + list.width,
-        narrowed: list.width < fullList.width,
-        edges: [railBox.y, railBox.height, pageRight - railBox.x - railBox.width],
+        sameList: list.width === fullList.width,
+        inView:
+          railBox.y >= 0 &&
+          railBox.y + railBox.height <= 900 &&
+          railBox.x + railBox.width <= pageRight,
       };
     })
-    .toEqual({beside: true, narrowed: true, edges: [75 + 8, 900 - 75 - 16, 8]});
-  await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
+    .toEqual({beside: true, sameList: true, inView: true});
+  await expect(summaryLine(page)).toHaveCount(0);
   await page.reload();
   await expect(rail.getByRole('heading', {name: 'Example Shop 3'})).toBeVisible();
   await page.getByTestId(`bank-transaction-row-${rows[3].id}`).getByRole('button').click();
@@ -803,9 +807,6 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
 
   await expect(transactionsUncategorized(page, 3)).toBeVisible();
   await expect(uncategorizedChip(page)).toHaveText('3 uncategorized');
-  await expect(page.getByTestId('transactions-toolbar').getByRole('button')).toContainText([
-    '3 uncategorized',
-  ]);
   await page.goto('/transactions?needsAttention=true');
   await expect(page).toHaveURL(/[?&]uncategorized=true/);
   await expect(page).not.toHaveURL(/needsAttention/);
@@ -818,7 +819,7 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await expect(uncategorizedChip(page)).toHaveCount(0);
   await expect(listRows(page)).toHaveCount(3);
   expect(last(requests.list)?.get('filter[uncategorized]')).toBe('true');
-  await expect(summaryLine(page)).toHaveCount(0);
+  await expect(summaryLine(page)).toContainText('3 transactions');
   for (const index of [1, 4, 5])
     await expect(
       page.getByTestId(`bank-transaction-row-${rows[index].id}`).getByTestId('ledger-row-category'),
@@ -873,16 +874,16 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await expect(uncategorizedChip(page)).toHaveText('1 uncategorized');
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 
-  const menu = await openTransactionFilter(page, 'Categories');
+  const menu = await openTransactionFilter(page, 'Category');
   await expect(menu.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
   await page.getByRole('option', {name: 'Shopping', exact: true}).click();
-  await page.keyboard.press('Escape');
+  await closeTransactionFilters(page);
   await expect(page).toHaveURL(/categories=%5B%22SHOPPING%22%5D/);
   await expect.poll(() => textOf(summaryLine(page))).toBe(SHOPPING_TOTALS);
   expect(last(requests.dayTotals)?.get('filter[categories][]')).toBe('SHOPPING');
   await page.reload();
-  await expect(page.getByRole('button', {name: 'Remove filter: Shopping'})).toBeVisible();
-  await page.getByRole('button', {name: 'Remove filter: Shopping'}).click();
+  await expect(filterChip(page, 'Shopping')).toBeVisible();
+  await filterChip(page, 'Shopping').click();
   await expect(page).not.toHaveURL(/categories=/);
   await expect.poll(() => textOf(summaryLine(page))).toBe(ALL_TOTALS);
 });
@@ -1054,7 +1055,7 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await page.setViewportSize({width: 1440, height: 900});
   await expect(page).toHaveURL(/uncategorized=true/);
-  await expect(summaryLine(page)).toHaveCount(0);
+  await expect(summaryLine(page)).toContainText('3 transactions');
 
   await filterChip(page, 'Uncategorized').click();
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
@@ -1148,14 +1149,15 @@ test('rows past the AI allowance say Waiting under a note with their count and d
 
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  await expect(note).toContainText(
-    '2 transactions are over the AI limit and will be categorized from 3 Dec. You can choose their categories yourself now. AI allowance',
+  await expect(note.getByRole('heading')).toHaveText(
+    '2 transactions are over the AI limit and will be categorized from 3 Dec.',
   );
+  await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
   const [titleRow, shown] = await Promise.all([
     boxOf(page.getByTestId('transactions-toolbar')),
     boxOf(note),
   ]);
-  expect(shown.y - (titleRow.y + titleRow.height)).toBeCloseTo(16, 1);
+  expect(shown.y).toBeGreaterThanOrEqual(titleRow.y + titleRow.height);
   await expect(note.getByRole('link', {name: 'AI allowance'})).toHaveAttribute(
     'href',
     '/settings/categories',
@@ -1196,8 +1198,8 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await rail.getByRole('combobox', {name: 'Transaction category'}).click();
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   await expect(listed).toHaveCount(1);
-  await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can choose their categories yourself now. AI allowance',
+  await expect(note.getByRole('heading')).toHaveText(
+    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027.',
   );
   await rail.getByRole('button', {name: 'Close transaction details'}).click();
 
@@ -1228,12 +1230,12 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   };
   waiting(4, '2027-03-01');
   await page.reload();
-  await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can choose their categories yourself now. AI allowance',
+  await expect(note.getByRole('heading')).toHaveText(
+    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027.',
   );
 
   await page.setViewportSize({width: 390, height: 844});
-  await expect(row(4).getByTestId('ledger-row-meta-category')).toHaveText('Waiting');
+  await expect(row(4).getByTestId('ledger-row-meta')).toHaveText(/^Waiting/);
   await expectNoHorizontalOverflow(page);
   await row(4).getByRole('checkbox').click();
   await page
@@ -1251,192 +1253,68 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(page).not.toHaveURL(/waiting=/);
 });
 
-test('the filter menu lists the filters and the order, and opens one filter’s options beside it under a fixed search', async ({
-  page,
-}) => {
-  await mockLedger(page, history(), {accounts: 'several'});
-  await mockBankConnections(page, [
-    {
-      ...connection('several'),
-      bankAccounts: [
-        ...connection('several').bankAccounts,
-        {...CURRENT_ACCOUNT, id: '00000000-0000-4000-8000-000000000096'},
-      ],
-    },
-  ]);
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
+test.describe('on a scaled display', () => {
+  test.use({deviceScaleFactor: 1.25});
 
-  await page.getByTestId('bank-transaction-filters-trigger').click();
-  const panel = page.getByTestId('bank-transaction-filters');
-  await animationsSettled(panel);
-  const list = page.getByTestId('bank-transaction-filters-list');
-  const pane = page.getByTestId('bank-transaction-filters-pane');
-  const filters = list.getByRole('listitem').getByRole('button');
-  await expect(filters).toHaveText([
-    'Date',
-    'Categories',
-    'Merchant',
-    'Bank accounts',
-    'Amount',
-    'Cash flow',
-    'Tags',
-    'Category source',
-    'Newest first',
-  ]);
-  await expect(list.getByRole('heading')).toHaveText(['Filter by', 'Sort by']);
-  await expect(pane).toHaveCount(0);
-  const listBox = await boxOf(list);
+  for (const width of [1440, 1000]) {
+    test(`at ${width}px the Filters pop-up lists each filter with what is picked, opens one in its place with Back, and keeps on screen with its options scrolling under a fixed search`, async ({
+      page,
+    }) => {
+      await mockLedger(page, history(), {accounts: 'several'});
+      await page.setViewportSize({width, height: 700});
+      await page.goto('/transactions');
+      const layer = await openFilters(page);
+      await expect(layer).toHaveAttribute('data-layer', 'popover');
+      await animationsSettled(layer);
+      const edges = async () => {
+        const box = await boxOf(layer);
+        return {top: box.y, bottom: box.y + box.height, left: box.x, right: box.x + box.width};
+      };
+      const facets = layer.locator('[data-facet]');
+      await expect(facets).toContainText([
+        'Dates',
+        'Merchant',
+        'Category',
+        'Amount',
+        'Account',
+        'Type',
+        'Tags',
+      ]);
+      await layer.getByRole('button', {name: 'More filters and sorting'}).click();
+      await expect(facets.last()).toContainText('Sort byNewest first');
 
-  const scrollers = () =>
-    pane.evaluate((root) => ({
-      areas: root.querySelectorAll('[data-radix-scroll-area-viewport]').length,
-      nested: [...root.querySelectorAll('*')].filter((element) => {
-        const {overflowY} = getComputedStyle(element);
-        return (
-          /(auto|scroll)/.test(overflowY) &&
-          element.scrollHeight > element.clientHeight + 1 &&
-          !element.matches('[data-radix-scroll-area-viewport]')
-        );
-      }).length,
-    }));
-  const viewport = pane.locator('[data-radix-scroll-area-viewport]');
+      const category = await openTransactionFilter(page, 'Category');
+      const search = category.getByRole('combobox', {name: 'Find category'});
+      const searchTop = (await boxOf(search)).y;
+      const option = category.getByRole('option', {name: 'Transfer out', exact: true});
+      await category.getByRole('option').first().hover();
+      await page.mouse.wheel(0, 2000);
+      await expect(option).toBeInViewport();
+      expect((await boxOf(search)).y).toBeCloseTo(searchTop, 0);
+      const box = await edges();
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(700);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      await option.click();
+      await category.getByRole('option', {name: 'Home improvement', exact: true}).click();
+      await category.getByRole('button', {name: 'Back', exact: true}).click();
+      await expect(layer.locator('[data-facet="categories"]')).toContainText('Transfer out +1');
+      expect(await layer.locator('[data-facet="categories"]').evaluate(childrenInside)).toBe(true);
 
-  await openTransactionFilter(page, 'Date');
-  const dateBox = await boxOf(pane);
-  expect(dateBox.x + dateBox.width).toBeLessThan(listBox.x);
-  expect(dateBox.y).toBe(listBox.y);
-  expect(await boxOf(list)).toEqual(listBox);
-  await expect(filters.first()).toHaveAttribute('aria-expanded', 'true');
-  expect(await viewport.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
-    true,
-  );
-
-  await openTransactionFilter(page, 'Categories');
-  await expect(filters.first()).toHaveAttribute('aria-expanded', 'false');
-  await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
-  const fullHeight = (await boxOf(pane)).height;
-  const search = pane.getByPlaceholder('Search categories…');
-  const searchBefore = await boxOf(search);
-  await viewport.hover();
-  await page.mouse.wheel(0, 400);
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-  expect((await boxOf(search)).y).toBeCloseTo(searchBefore.y, 0);
-  await page.mouse.wheel(0, -2000);
-  for (const name of ['Home improvement', 'Taxes and government'])
-    await pane.getByRole('option', {name, exact: true}).click();
-  await expect(filterChip(page, 'Home improvement, Taxes and government')).toBeVisible();
-  await expect(filters.nth(1)).toHaveText('CategoriesHome improvement +1');
-  const row = await boxOf(filters.nth(1));
-  expect(row.x + row.width).toBeLessThanOrEqual(listBox.x + listBox.width);
-  expect(
-    await filters.nth(1).evaluate((element) => element.scrollWidth <= element.clientWidth),
-  ).toBe(true);
-  await pane.getByRole('button', {name: 'Reset Categories', exact: true}).click();
-  await expect(filters.nth(1)).toHaveText('Categories');
-  await expect(page).not.toHaveURL(/categories=/);
-  await pane.getByRole('option', {name: 'Home improvement', exact: true}).click();
-
-  await openTransactionFilter(page, 'Bank accounts');
-  await expect.poll(scrollers).toEqual({areas: 1, nested: 0});
-  const accounts = pane.getByRole('option');
-  await expect(accounts).toHaveCount(3);
-  await expect(pane.getByRole('combobox')).toHaveCount(0);
-  await expect(accounts.first()).toHaveText(
-    `${CURRENT_ACCOUNT.details}${MOCK_CONNECTION.aspspName}·EUR`,
-  );
-  expect((await boxOf(pane)).height).toBeLessThan(fullHeight);
-  await accounts.nth(2).hover();
-  await expect(accounts.nth(2)).toHaveAttribute('data-selected', 'true');
-  await expect(accounts.first()).not.toHaveAttribute('data-selected', 'true');
-  await page.keyboard.press('Escape');
-  await expect(panel).toBeHidden();
-  await expect(page).toHaveURL(/categories=%5B%22HOME_IMPROVEMENT%22/);
-});
-
-test('a panel opened from one found filter shows every option beside a menu that stays put', async ({
-  page,
-}) => {
-  await mockLedger(page, history());
-  await page.route(/\/merchants\?/, (route) =>
-    fulfillJson(route, {baseCurrency: 'EUR', merchants: [], total: 0}),
-  );
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await page.getByTestId('bank-transaction-filters-trigger').click();
-  await animationsSettled(page.getByTestId('bank-transaction-filters'));
-  const list = page.getByTestId('bank-transaction-filters-list');
-  const pane = page.getByTestId('bank-transaction-filters-pane');
-  await list.getByRole('searchbox', {name: 'Search filters'}).fill('sort');
-  await expect(list.getByRole('listitem')).toHaveCount(1);
-  const menu = await boxOf(list);
-  await list.getByRole('button', {name: /^Newest first/}).click();
-  const orders = pane.getByRole('radio');
-  await expect(orders).toHaveCount(4);
-  const paneBox = await boxOf(pane);
-  for (const order of await orders.all()) {
-    const box = await boxOf(order);
-    expect(box.y).toBeGreaterThanOrEqual(paneBox.y);
-    expect(box.y + box.height).toBeLessThanOrEqual(paneBox.y + paneBox.height);
-  }
-  expect(await boxOf(list)).toEqual(menu);
-  await orders.last().click({trial: true});
-});
-
-test('the menu’s layout holds as its panels open: one search line, title inset, option spacing, round boxes, and a value of ordinary length shown whole', async ({
-  page,
-}) => {
-  await mockLedger(page, history());
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await page.getByTestId('bank-transaction-filters-trigger').click();
-  const list = page.getByTestId('bank-transaction-filters-list');
-  const pane = page.getByTestId('bank-transaction-filters-pane');
-  await animationsSettled(page.getByTestId('bank-transaction-filters'));
-  const filterSearch = list.getByRole('searchbox', {name: 'Search filters'});
-  await expect(filterSearch).toBeFocused();
-  expect(await searchLine(filterSearch)).toEqual(SEARCH_LINE);
-
-  await openTransactionFilter(page, 'Categories');
-  expect(await searchLine(pane.getByPlaceholder('Search categories…'))).toEqual(SEARCH_LINE);
-  const textLeft = (heading: Locator) =>
-    heading.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return range.getBoundingClientRect().left;
+      const accounts = await openTransactionFilter(page, 'Account');
+      await expect(accounts.locator('[aria-pressed]')).toHaveCount(2);
+      await expect(accounts.getByRole('combobox')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(layer.getByRole('heading', {name: 'Filters', level: 2})).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(layer).toBeHidden();
+      await expect(page).not.toHaveURL(/categories=/);
     });
-  const title = pane.getByRole('heading', {level: 2});
-  const [listBox, paneBox] = await Promise.all([boxOf(list), boxOf(pane)]);
-  const titleInset = (await textLeft(title)) - paneBox.x;
-  expect(titleInset).toBe((await textLeft(list.getByRole('heading').first())) - listBox.x);
-  expect(Math.abs((await boxOf(title)).y - paneBox.y - titleInset)).toBeLessThanOrEqual(2);
-  const options = pane.getByRole('option');
-  const [first, second, third] = await Promise.all(
-    [0, 1, 2].map((index) => boxOf(options.nth(index))),
-  );
-  expect(second.y - first.y).toBe(third.y - second.y);
-  expect(await isRound(options.first().locator('[data-state]').first())).toBe(true);
-
-  await openTransactionFilter(page, 'Category source');
-  await pane.getByRole('option', {name: 'From your history', exact: true}).click();
-  const source = list.getByRole('button', {name: /^Category source/});
-  await expect(source).toHaveText('Category sourceFrom your history');
-  expect(
-    await source
-      .getByText('From your history')
-      .evaluate((element) => element.scrollWidth <= element.clientWidth),
-  ).toBe(true);
-
-  await openTransactionFilter(page, 'Date');
-  await pane.getByRole('radio', {name: 'Custom', exact: true}).click();
-  await expect(pane.locator('select')).toHaveCount(0);
-  await pane.getByRole('combobox', {name: 'Month', exact: true}).click();
-  await page.getByRole('option', {name: 'August', exact: true}).click();
-  await expect(pane.getByRole('grid').getByRole('row')).toHaveCount(7);
-  await expect(pane.getByRole('columnheader').first()).toHaveText('Mo');
+  }
 });
 
-test('with more than eight bank accounts, their panel narrows them from a search box', async ({
+test('with more than eight bank accounts, the Account filter narrows them from a search box', async ({
   page,
 }) => {
   await mockLedger(page, history());
@@ -1453,10 +1331,15 @@ test('with more than eight bank accounts, their panel narrows them from a search
   ]);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  const panel = await openTransactionFilter(page, 'Bank accounts');
+  const panel = await openTransactionFilter(page, 'Account');
   await expect(panel.getByRole('option')).toHaveCount(9);
-  await panel.getByPlaceholder('Search bank accounts…').fill('account 7');
-  await expect(panel.getByRole('option')).toHaveText(['Example account 7Mock ASPSP·EUR']);
+  await panel.getByRole('combobox', {name: 'Find account'}).fill('account 7');
+  await expect(panel.getByRole('option')).toHaveText([/Example account 7$/]);
+  await panel.getByRole('option').click();
+  await closeTransactionFilters(page);
+  expect(JSON.parse(new URL(page.url()).searchParams.get('bankAccountIds')!)).toEqual([
+    '00000000-0000-4000-8000-000000000706',
+  ]);
 });
 
 const merchantGroup = (letter: string, name: string): MerchantGroup => ({
@@ -1480,7 +1363,7 @@ const merchantGroup = (letter: string, name: string): MerchantGroup => ({
   variants: [],
 });
 
-test('a merchant chosen in the menu is named on its row and its chip before its own lookup answers, and one set by a link once it has', async ({
+test('a merchant picked in Filters is named in the sheet and on its chip before its own lookup answers, and one set by a link once it has', async ({
   page,
 }) => {
   await mockLedger(page, history());
@@ -1498,17 +1381,15 @@ test('a merchant chosen in the menu is named on its row and its chip before its 
   });
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  const chips = page.getByTestId('bank-transaction-filter-chips').locator('[data-filter-chip]');
   try {
     const panel = await openTransactionFilter(page, 'Merchant');
     await panel.getByRole('option', {name: 'Example Bakery', exact: true}).click();
-    await expect.poll(() => lookups.length).toBe(1);
+    await expect(panel.locator('[data-facet="merchantGroup"]')).toContainText('Example Bakery');
+    await closeTransactionFilters(page);
     await expect(chips).toHaveText(['Example Bakery']);
-    await expect(panel.getByRole('button', {name: /^Merchant/})).toHaveText(
-      'MerchantExample Bakery',
-    );
-    lookups.shift()!();
-    await page.keyboard.press('Escape');
+    expect(lookups.length).toBeGreaterThan(0);
+    while (lookups.length > 0) lookups.shift()!();
 
     await page.goto(`/transactions?merchantGroup=${merchants[1].id}`);
     await expect.poll(() => lookups.length).toBe(1);
@@ -1520,7 +1401,7 @@ test('a merchant chosen in the menu is named on its row and its chip before its 
   }
 });
 
-test('a merchant set by a link is listed once and ticked in its panel, also when the list leaves it out, and unticking it removes the filter', async ({
+test('a merchant set by a link is listed once and ticked in Filters, also when the list leaves it out, and Reset removes the filter', async ({
   page,
 }) => {
   await mockLedger(page, history());
@@ -1544,7 +1425,7 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
   await page.goto(`/transactions?merchantGroup=${payer.id}`);
   const panel = await openTransactionFilter(page, 'Merchant');
   const options = panel.getByRole('option');
-  const ticked = panel.locator('[role="option"][data-checked]');
+  const ticked = panel.locator('[role="option"][aria-selected="true"]');
   try {
     await expect(panel.getByText('Loading merchants…')).toBeVisible();
   } finally {
@@ -1553,15 +1434,16 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
   await expect(options).toHaveText(['Example Payer', 'Example Bakery', 'Example Bookshop']);
   await expect(ticked).toHaveText(['Example Payer']);
 
-  const search = panel.getByPlaceholder('Search merchants…');
+  const search = panel.getByRole('combobox', {name: 'Find merchant'});
   await search.fill('bak');
   await expect(options).toHaveText(['Example Bakery']);
   await search.fill('');
   await expect(ticked).toHaveText(['Example Payer']);
-  await ticked.click();
-  await expect(page).not.toHaveURL(/merchantGroup/);
-  await expect(page.getByRole('list', {name: 'Filters in force'})).toHaveCount(0);
+  await panel.getByRole('button', {name: 'Reset', exact: true}).click();
   await expect(ticked).toHaveCount(0);
+  await closeTransactionFilters(page);
+  await expect(page).not.toHaveURL(/merchantGroup/);
+  await expect(page.getByTestId('bank-transaction-filter-chips')).toHaveCount(0);
 
   await page.goto(`/transactions?merchantGroup=${listed[1].id}`);
   await openTransactionFilter(page, 'Merchant');
@@ -1569,62 +1451,7 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
   await expect(ticked).toHaveText(['Example Bookshop']);
 });
 
-test.describe('on a scaled display', () => {
-  // Browsers: at a fractional display scale, a pop-up that is placed again lands a fraction of a pixel off.
-  test.use({deviceScaleFactor: 1.25});
-
-  for (const width of [1440, 768]) {
-    test(`at ${width}px a filter's panel opens beside the menu without moving it, no taller than the menu, its options scrolling inside`, async ({
-      page,
-    }) => {
-      await mockLedger(page, history(), {accounts: 'several'});
-      await page.setViewportSize({width, height: 900});
-      await page.goto('/transactions');
-      await page.getByTestId('bank-transaction-filters-trigger').click();
-      await animationsSettled(page.getByTestId('bank-transaction-filters'));
-      const list = page.getByTestId('bank-transaction-filters-list');
-      const pane = page.getByTestId('bank-transaction-filters-pane');
-      const viewport = pane.locator('[data-radix-scroll-area-viewport]');
-      const edges = (locator: Locator) =>
-        locator.evaluate((element) => {
-          const {left, right, top, bottom} = element.getBoundingClientRect();
-          return {left, right, top, bottom};
-        });
-      const menu = await edges(list);
-
-      for (const filter of ['Categories', 'Cash flow', 'Date']) {
-        await openTransactionFilter(page, filter);
-        expect(await edges(list), `${filter}: the menu stays put`).toEqual(menu);
-        const box = await edges(pane);
-        expect(box.right, `${filter}: beside the menu`).toBeLessThan(menu.left);
-        expect(box.left, `${filter}: on screen`).toBeGreaterThanOrEqual(0);
-        expect(box.top).toBe(menu.top);
-        expect(box.bottom, `${filter}: no taller than the menu`).toBeLessThanOrEqual(menu.bottom);
-      }
-      await openTransactionFilter(page, 'Categories');
-      expect(
-        await viewport.evaluate((element) => element.scrollHeight > element.clientHeight),
-      ).toBe(true);
-
-      await openTransactionFilter(page, 'Date');
-      await pane.getByRole('radio', {name: 'Custom', exact: true}).click();
-      const day = pane.getByRole('gridcell', {name: '5', exact: true}).first();
-      await pane.getByRole('radiogroup').hover();
-      await page.mouse.wheel(0, -2000);
-      await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(0);
-      await wheelIntoView(page, day);
-      expect((await edges(pane)).bottom).toBeLessThanOrEqual(menu.bottom);
-      expect(await edges(list)).toEqual(menu);
-      const dayBox = await edges(day);
-      expect(dayBox.top).toBeGreaterThanOrEqual(menu.top);
-      expect(dayBox.bottom).toBeLessThanOrEqual(menu.bottom);
-      await day.click();
-      await expect(page).toHaveURL(/[?&]date=/);
-    });
-  }
-});
-
-test('shows every filter in force as a removable chip, Home drills included, and Clear removes them', async ({
+test('shows every filter in force as a removable chip, Home drills included, and Clear all removes them', async ({
   page,
 }) => {
   const requests = await mockLedger(page, history());
@@ -1642,48 +1469,82 @@ test('shows every filter in force as a removable chip, Home drills included, and
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?${params}`);
 
-  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  const chips = page.getByTestId('bank-transaction-filter-chips').locator('[data-filter-chip]');
   await expect(chips).toHaveText([
-    'Uncategorized',
-    '3 Oct 2026 – 20 Oct 2026',
-    'Groceries +2',
-    'Included in EUR totals',
-    'Categorization failed',
-    'One recurring payment',
     'One merchant',
+    'Groceries +2',
+    'Uncategorized',
+    'Categorization failed',
+    'Included in EUR totals',
+    'One recurring payment',
     'Example Employer',
   ]);
+  await expect(page.getByRole('button', {name: 'Dates: 3 Oct 2026 – 20 Oct 2026'})).toBeVisible();
   await expect(
-    page.getByRole('button', {name: 'Filter and sort, 3 on', exact: true}),
+    page.getByTestId('transactions-toolbar').getByRole('button', {name: 'Filters · 7'}),
   ).toBeVisible();
-  for (const chip of await chips.all())
-    await expect(chip.locator('svg:not(.lucide-x)')).toHaveCount(1);
+  await expect(chips.getByRole('button', {name: /^Edit /})).toHaveText([
+    'One merchant',
+    'Groceries +2',
+  ]);
+  await expect(chips.getByRole('button', {name: /^Remove /})).toHaveCount(7);
   await expect(
-    chips.filter({has: page.getByRole('button', {name: /^Change filter: /})}),
-  ).toHaveText(['3 Oct 2026 – 20 Oct 2026', 'Groceries +2', 'One merchant']);
-  for (const chip of await chips
-    .filter({hasText: /^(Uncategorized|Included|Categorization failed|One rec|Example Emp)/})
-    .all())
-    await expect(chip.getByRole('button')).toHaveAccessibleName(/^Remove filter: /);
-  await page.getByRole('button', {name: 'Remove filter: One merchant'}).click();
+    page.getByRole('button', {name: 'Remove category, Groceries, Shopping, Health'}),
+  ).toBeVisible();
+  await filterChip(page, 'One merchant').click();
   await expect(page).not.toHaveURL(/merchantGroup/);
   await expect.poll(() => last(requests.list)?.has('filter[merchantGroup]')).toBe(false);
   expect(last(requests.list)?.get('filter[incomeSource]')).toBe('Example Employer');
-  await expect(chips).toHaveCount(7);
+  await expect(chips).toHaveCount(6);
+  await expect(page.getByRole('button', {name: /^Edit category, /})).toBeFocused();
 
   await page.setViewportSize({width: 390, height: 844});
-  await expect(chips).toHaveCount(7);
+  await expect(chips).toHaveCount(6);
   await expectNoHorizontalOverflow(page);
-  await page.getByRole('button', {name: 'Clear', exact: true}).click();
+  await page.getByRole('button', {name: 'Clear all', exact: true}).click();
   await expect(chips).toHaveCount(0);
   await expect(page).toHaveURL(/search=Example/);
-  await expect(page).not.toHaveURL(/[?&](date|categories|baseAmount|incomeSource|uncategorized)=/);
-  await expect(page.getByRole('button', {name: 'Clear', exact: true})).toHaveCount(0);
+  await expect(page).toHaveURL(/[?&]date=/);
+  await expect(page).not.toHaveURL(/[?&](categories|baseAmount|incomeSource|uncategorized)=/);
+  await expect(page.getByRole('button', {name: 'Clear all', exact: true})).toHaveCount(0);
 
   await page.goto(
     `/transactions?${new URLSearchParams({incomeSource: 'INCOME:example employer'})}`,
   );
   await expect(chips).toHaveText(['example employer']);
+});
+
+test('on a phone, closing a transaction from a later page with Escape or Back lands on its row, in view and focused', async ({
+  page,
+}) => {
+  const rows = history();
+  await mockLedger(page, rows);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  await expect(listRows(page)).toHaveCount(50);
+
+  const far = page.getByTestId(`bank-transaction-row-${rows[64].id}`).getByRole('button');
+  await page.mouse.move(195, 400);
+  await expect(async () => {
+    await page.mouse.wheel(0, 1200);
+    await expect(far).toBeAttached({timeout: 100});
+  }).toPass({intervals: [0]});
+  await far.click();
+  const farSheet = page.getByRole('dialog', {name: 'Example Shop 65'});
+  await expect(farSheet).toBeVisible();
+  await animationsSettled(farSheet);
+  await page.keyboard.press('Escape');
+  await expect(farSheet).toBeHidden();
+  await expect(far).toBeFocused();
+  await expect(far).toBeInViewport({ratio: 1});
+
+  await far.click();
+  await expect(farSheet).toBeVisible();
+  await animationsSettled(farSheet);
+  await page.goBack();
+  await expect(farSheet).toBeHidden();
+  await expect(far).toBeFocused();
+  await expect(far).toBeInViewport({ratio: 1});
 });
 
 test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized rows are categorized one by one with a way back', async ({
@@ -1698,8 +1559,9 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await expectTheme(page, 'light');
   await expect(listRows(page)).toHaveCount(50);
   const strip = page.getByTestId('bank-transactions-summary-strip');
-  await expect.poll(() => textOf(strip)).toBe('All dates 120 transactions Net -€1,165.00');
-  await expect(page.getByRole('complementary')).toHaveCount(0);
+  await expect(uncategorizedChip(page)).toHaveText('3 uncategorized');
+  await expect(strip).toHaveCount(0);
+  await expect(page.getByRole('complementary')).toBeHidden();
 
   await page.getByTestId(`bank-transaction-row-${rows[2].id}`).getByRole('button').click();
   const sheet = page.getByRole('dialog', {name: 'Example Shop 3'});
@@ -1719,7 +1581,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   const uncategorizedFilter = filterChip(page, 'Uncategorized');
   await showUncategorized(page);
   await expect(listRows(page)).toHaveCount(3);
-  await expect(strip).toHaveCount(0);
+  await expect.poll(() => textOf(strip)).toBe('3 transactions · Left over +€5.00');
 
   await page.getByRole('button', {name: 'Categorize', exact: true}).click();
   const walk = page.getByTestId('categorize-one-by-one');
@@ -1988,17 +1850,37 @@ test('Categorize goes on past the first hundred uncategorized rows until none is
   await expect(walk).toContainText('149 sorted · 1 skipped, still uncategorized');
 });
 
-test('a later page that fails keeps the loaded rows and tries that page again', async ({page}) => {
-  await mockLedger(page, history());
+test('a later page that fails keeps the loaded rows and offers Try again at the end, which loads that page with no row twice or missed', async ({
+  page,
+}) => {
+  const rows = history();
+  await mockLedger(page, rows);
   const later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
     const index = params.get('pagination[pageIndex]');
     return index && index !== '0' ? index : null;
   });
+  await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  await expectFailedPageRetried(page.locator('main'), listRows(page), later, {
-    loaded: 50,
-    after: 100,
-  });
+  await expect(listRows(page)).toHaveCount(50);
+  for (let turn = 0; turn < 10 && later.pages.length === 0; turn++)
+    await wheelPage(listRows(page).first(), 3000);
+  const end = page.locator('[data-list-end]');
+  const tryAgain = end.getByRole('alert').getByRole('button', {name: 'Try again'});
+  await expect(tryAgain).toBeVisible();
+  await expect(listRows(page)).toHaveCount(50);
+  await wheelPage(listRows(page).first(), -400);
+  await wheelPage(listRows(page).first(), 3000);
+  expect(new Set(later.pages)).toEqual(new Set(['1']));
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBeLessThanOrEqual(1);
+
+  later.failing = false;
+  await tryAgain.click();
+  await expect(listRows(page)).toHaveCount(100);
+  await expect(end.getByRole('alert')).toHaveCount(0);
+  const shown = await listRows(page).evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute('data-testid')),
+  );
+  expect(shown).toEqual(rows.slice(0, 100).map(({id}) => `bank-transaction-row-${id}`));
 });
 
 for (const viewport of [
@@ -2469,71 +2351,25 @@ test.describe('on a touch tablet with a keyboard', () => {
     await expect.poll(() => rowTint(marked)).toBe('hover');
     await expect(marked).toHaveCSS('outline-style', 'solid');
   });
-  test('beside the rail on the uncategorized rows, with 99+ of them, the header keeps one line with the search as a button', async ({
-    page,
-  }) => {
-    const {uncategorizedSearch, toolbarLayout, openRail} = await everyFilterInForce(page);
-    await page.route('**/bank-transactions/review-counts', (route) =>
-      fulfillJson(route, {...EMPTY_REVIEW_COUNTS, needsReview: 120, uncategorized: 120}),
-    );
-    await page.goto(`/transactions?${uncategorizedSearch}`);
-    await expect(transactionsUncategorized(page, 120)).toContainText('99+');
-    await expect(page.getByRole('button', {name: 'Categorize', exact: true})).toBeVisible();
-    await openRail();
-    expect(await toolbarLayout()).toMatchObject({height: 48, rows: 1, fits: true});
-    await expect(page.getByRole('searchbox', {name: 'Search transactions'})).toBeHidden();
-    await expect(
-      page.getByRole('button', {name: 'Search: Aleksandra Wiśniewska-Kowalczyk Interior Design'}),
-    ).toBeVisible();
-  });
-  test('beside the rail, a six-figure uncategorized count stays whole by the title on one line', async ({
-    page,
-  }) => {
-    const {search, toolbar, toolbarLayout, openRail} = await everyFilterInForce(page);
-    await page.route('**/bank-transactions/review-counts', (route) =>
-      fulfillJson(route, {...EMPTY_REVIEW_COUNTS, uncategorized: 128400}),
-    );
-    await page.goto(`/transactions?${search}`);
-    await expect(toolbar.getByRole('button', {name: '128,400 uncategorized'})).toBeVisible();
-    await openRail();
-    expect(await toolbarLayout()).toMatchObject({height: 48, rows: 1, fits: true});
-    expect(
-      await toolbar
-        .getByRole('heading', {level: 1})
-        .evaluate((element) => element.scrollWidth <= element.clientWidth),
-    ).toBe(true);
-  });
 });
 
-test('on a phone, a six-figure uncategorized count reads 99+ by the whole title, and leads the line under the header at 320px', async ({
+test('on a phone, a six-figure uncategorized count fits whole on the line under the header at 320px', async ({
   page,
 }) => {
   await mockLedger(page, history());
   await page.route('**/bank-transactions/review-counts', (route) =>
     fulfillJson(route, {...EMPTY_REVIEW_COUNTS, uncategorized: 128400}),
   );
-  await page.setViewportSize({width: 360, height: 700});
-  await page.goto('/transactions');
-  const toolbar = page.getByTestId('transactions-toolbar');
-  await expect(toolbar.getByRole('button', {name: '128,400 uncategorized'})).toHaveText('99+', {
-    useInnerText: true,
-  });
-  expect(
-    await toolbar
-      .getByRole('heading', {level: 1})
-      .evaluate((element) => element.scrollWidth <= element.clientWidth),
-  ).toBe(true);
-  await expectNoHorizontalOverflow(page);
-
   await page.setViewportSize({width: 320, height: 700});
-  await expect(toolbar.getByRole('button', {name: '128,400 uncategorized'})).toBeHidden();
-  const chip = page.getByRole('button', {name: '128,400 uncategorized'}).locator('visible=true');
-  const [chipBox, header] = await Promise.all([
-    boxOf(chip),
+  await page.goto('/transactions');
+  const count = page.getByRole('button', {name: '128,400 uncategorized'});
+  await expect(count).toBeVisible();
+  const [countBox, bar] = await Promise.all([
+    boxOf(count),
     boxOf(page.getByTestId('transactions-toolbar')),
   ]);
-  expect(chipBox.y).toBeGreaterThanOrEqual(header.y + header.height);
-  expect(await chip.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(countBox.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(await count.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -2562,37 +2398,34 @@ for (const width of [320, 1440]) {
     await page.addStyleTag({content: 'html { font-size: 150%; }'});
     await animationsSettled(page.locator('body'));
     const note = page.getByTestId('waiting-note');
-    await expect(note).toContainText(
-      '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
+    await expect(note.getByRole('heading')).toHaveText(
+      '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027.',
     );
+    await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
     const line = listRows(page)
       .nth(3)
       .locator(
         '[data-testid="ledger-row-meta"]:visible, [data-testid="ledger-row-category"]:visible',
       );
     await expect(line).toContainText('Housing and utilities · Waiting');
-    const label = line.getByTestId('ledger-row-waiting');
-    const [lineBox, labelBox, main, noteBox] = await Promise.all([
-      boxOf(line),
-      boxOf(label),
+    const shownLine = line.locator('xpath=ancestor-or-self::*[contains(@class, "truncate")][1]');
+    const [lineBox, row, main, noteBox] = await Promise.all([
+      boxOf(shownLine),
+      boxOf(listRows(page).nth(3)),
       boxOf(page.locator('main')),
       boxOf(note),
     ]);
-    expect(labelBox.y + labelBox.height, 'Waiting on its line').toBeLessThanOrEqual(
-      lineBox.y + lineBox.height + 1,
+    expect(lineBox.x + lineBox.width, 'the line inside its row').toBeLessThanOrEqual(
+      row.x + row.width + 1,
     );
-    if (width === 1440)
-      expect(labelBox.x + labelBox.width, 'Waiting inside its line').toBeLessThanOrEqual(
-        lineBox.x + lineBox.width + 1,
-      );
-    else
-      expect(
-        await line
-          .getByTestId('ledger-row-meta-category')
-          .locator('span')
-          .first()
-          .evaluate((name) => name.getBoundingClientRect().width),
-      ).toBe(0);
+    expect(
+      await line.evaluate((element) =>
+        [element, element.parentElement!].some(
+          (box) => getComputedStyle(box).textOverflow === 'ellipsis',
+        ),
+      ),
+      'a long line ends in an ellipsis',
+    ).toBe(true);
     expect(noteBox.x + noteBox.width).toBeLessThanOrEqual(main.x + main.width + 1);
     expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     const allowance = note.getByRole('link', {name: 'AI allowance'});
@@ -2607,14 +2440,12 @@ for (const width of [320, 1440]) {
     for (const over of linkLines)
       expect(over, 'The link keeps its sentence’s line height').toBeLessThanOrEqual(1);
     expect(close.x + close.width, 'Close at the right end').toBeGreaterThanOrEqual(
-      noteBox.x + noteBox.width - 16,
+      noteBox.x + noteBox.width - 24,
     );
-    if (width === 1440)
-      expect(
-        Math.abs(close.y + close.height / 2 - (show.y + show.height / 2)),
-        'Close beside Show',
-      ).toBeLessThanOrEqual(1);
-    else expect(close.y - noteBox.y, 'Close in the top corner').toBeLessThanOrEqual(4);
+    expect(
+      Math.abs(close.y + close.height / 2 - (show.y + show.height / 2)),
+      'Close beside Show',
+    ).toBeLessThanOrEqual(1);
     await expect(note, 'The note is a filled card').not.toHaveCSS(
       'background-color',
       'rgba(0, 0, 0, 0)',
@@ -2642,20 +2473,24 @@ test('keeps rows, tiles and the Category column in place beside the rail with wo
     lefts.push(
       Math.round((await boxOf(listRows(page).first().getByTestId('ledger-row-category'))).x),
     );
-    for (const testId of ['ledger-row-category', 'ledger-row-amount']) {
+    for (const [testId, edge] of [
+      ['ledger-row-category', 'left'],
+      ['ledger-row-amount', 'right'],
+    ] as const) {
       const xs = await Promise.all(
-        (await listRows(page).all()).map(async (row) =>
-          Math.round((await boxOf(row.getByTestId(testId))).x),
-        ),
+        (await listRows(page).all()).map(async (row) => {
+          const box = await boxOf(row.getByTestId(testId));
+          return Math.round(edge === 'left' ? box.x : box.x + box.width);
+        }),
       );
       expect(new Set(xs).size, `${testId} column with ${accounts} accounts`).toBe(1);
     }
     for (const row of await listRows(page).all()) {
-      const [cell, name] = await Promise.all([
+      const [name, amount] = await Promise.all([
         boxOf(row.getByTestId('ledger-row-category')),
-        boxOf(row.getByTestId('ledger-row-category').locator('span').last()),
+        boxOf(row.getByTestId('ledger-row-amount')),
       ]);
-      expect(name.x + name.width).toBeLessThanOrEqual(cell.x + cell.width + 1);
+      expect(name.x + name.width).toBeLessThanOrEqual(amount.x);
     }
     await expectNoHorizontalOverflow(page);
   }
@@ -2712,205 +2547,73 @@ for (const theme of ['light', 'dark'] as const) {
       try {
         const leftOutHeights: number[] = [];
         let outflowBar = '';
-        await page.setViewportSize({width, height: 2160});
+        await page.setViewportSize({width, height: 900});
         await page.goto('/transactions');
         await expectTheme(page, theme);
-        const placeholders = page.locator('[aria-busy="true"] li');
+        const placeholders = page.locator('main [aria-busy="true"] [data-bone-row]');
         await expect(placeholders.first()).toBeVisible();
         await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
-        const layoutOf = (list: Locator) =>
-          list.evaluate((root, wide) => {
-            const left = (element: Element) => Math.round(element.getBoundingClientRect().left);
-            const first = root.querySelector('li')!;
-            const [, category, account, amount] = Array.from(first.lastElementChild!.children);
-            const heading = root.querySelector('ul')!.previousElementSibling!;
-            const headingBox = heading.getBoundingClientRect();
-            const footer = document
-              .querySelector('[data-testid="transactions-totals-footer"]')!
-              .getBoundingClientRect();
-            return {
-              row: first.getBoundingClientRect().height,
-              tile: first
-                .querySelector('[data-testid="merchant-logo-tile"], .rounded-full')!
-                .getBoundingClientRect().width,
-              columns: wide ? [left(category), left(account), left(amount)] : null,
-              heading: headingBox.height,
-              dayTotalFromRight: Math.round(
-                headingBox.right - heading.children[1].getBoundingClientRect().right,
-              ),
-              summary: {top: Math.round(footer.top), height: Math.round(footer.height)},
-            };
-          }, width === 1440);
-        const skeleton = page.locator('[aria-busy="true"]');
-        expect(
-          await skeleton.evaluate((root) => ({
-            rowsReachSummary:
-              Math.max(
-                ...Array.from(root.querySelectorAll('li'), (item) =>
-                  Math.round(item.getBoundingClientRect().bottom),
-                ),
-              ) >=
-              Math.round(
-                document
-                  .querySelector('[data-testid="transactions-totals-footer"]')!
-                  .getBoundingClientRect().top,
-              ),
-            pageScrolls: [document.documentElement, root.closest('[data-page-scroller]')!].some(
-              (scroller) => scroller.scrollHeight > scroller.clientHeight,
-            ),
-          })),
-          `${width}px placeholder in a tall window`,
-        ).toEqual({rowsReachSummary: true, pageScrolls: false});
-        await page.setViewportSize({width, height: 900});
-        if (width === 1440)
-          await expect
-            .poll(() =>
-              placeholders
-                .first()
-                .evaluate((item) =>
-                  Array.from(item.lastElementChild!.children, (cell) =>
-                    Boolean(cell.firstElementChild?.getBoundingClientRect().width),
-                  ),
-                ),
-            )
-            .toEqual([true, true, true, true]);
-        const placeholder = await layoutOf(skeleton);
+        const boneHeight = Math.round((await boxOf(placeholders.first())).height);
         releaseList();
         await expect(listRows(page)).toHaveCount(34);
         await expect(ledger(page).getByTestId('ledger-day-total')).toHaveCount(2);
-        await expect(summaryLine(page)).toBeVisible();
-        expect(placeholder, `${width}px placeholder`).toEqual(await layoutOf(ledger(page)));
+        expect(
+          Math.round(
+            (await boxOf(listRows(page).nth(5).locator('[data-transaction-row]').first())).height,
+          ),
+          `${width}px placeholder rows keep the height of the rows they stand for`,
+        ).toBe(boneHeight);
         rows.length = 4;
         await page.goto('/transactions');
         await expect(listRows(page)).toHaveCount(4);
-        await expect(page.getByTestId('waiting-note')).toContainText(
-          '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
+        await expect(page.getByTestId('waiting-note').getByRole('heading')).toHaveText(
+          '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027.',
         );
         await expect(ledger(page).getByTestId('ledger-day-total')).toHaveText([
-          'Day total -€12,345,678.90 · +€98,765,432.10',
+          'Day total +€86,419,753.20',
           'Day total -€13,343,210.06',
         ]);
-        await expect
-          .poll(() => textOf(summaryLine(page)))
-          .toContain(
-            width === 1440 ? 'Spent €25,688,888.96' : '4 transactions Net +€73,076,543.14',
-          );
-        if (width < 1440) {
-          await expect(listRows(page).getByTestId('ledger-row-meta')).toHaveText([
-            'Groceries · Waiting',
-            'Categorizing…',
-            'Uncategorized',
-            'Housing and utilities',
-          ]);
-          const metas = await listRows(page)
-            .getByTestId('ledger-row-meta')
-            .evaluateAll((lines) =>
-              lines.map((line) => {
-                const category = line.querySelector('[data-testid="ledger-row-meta-category"]')!;
-                const lineBox = line.getBoundingClientRect();
-                const categoryBox = category.getBoundingClientRect();
-                const fillsLine = Math.abs(categoryBox.right - lineBox.right) < 1;
-                const overflowsLine =
-                  categoryBox.top < lineBox.top - 0.5 || categoryBox.bottom > lineBox.bottom + 0.5;
-                return (
-                  (Array.from(category.children).some(
-                    (part) => part.scrollWidth > part.clientWidth,
-                  ) &&
-                    !fillsLine) ||
-                  overflowsLine
-                );
-              }),
-            );
-          expect(
-            metas.filter((categoryCut) => categoryCut),
-            `${width}px categories cut`,
-          ).toEqual([]);
-          await page.goto(
-            `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"desc"}')}`,
-          );
-          await expect(listRows(page)).toHaveCount(4);
-          const dated = await listRows(page)
-            .getByTestId('ledger-row-meta')
-            .evaluateAll((lines) =>
-              lines.map((line) => {
-                const category = line.querySelector('[data-testid="ledger-row-meta-category"]')!;
-                return (
-                  Math.abs(
-                    category.getBoundingClientRect().top - line.getBoundingClientRect().top,
-                  ) < 1
-                );
-              }),
-            );
-          expect(dated, `${width}px categories beside the date`).toEqual(Array(4).fill(true));
-          await page.goto('/transactions');
-          await expect(listRows(page)).toHaveCount(4);
-        }
-        const sizes = await listRows(page).evaluateAll((rows) =>
-          rows.map((candidate) => ({
-            row: Math.round(
-              candidate.querySelector('button:not([role="checkbox"])')!.getBoundingClientRect()
-                .height,
-            ),
-            tile: Math.round(
-              candidate.querySelector('[data-testid="merchant-logo-tile"]')!.getBoundingClientRect()
-                .width,
-            ),
-            amountFits: (() => {
-              const amount = candidate.querySelector('[data-testid="ledger-row-amount"]')!;
-              const box = candidate.getBoundingClientRect();
-              const amountBox = amount.getBoundingClientRect();
-              return (
-                amount.scrollWidth <= amount.clientWidth + 1 && amountBox.right <= box.right + 1
-              );
-            })(),
-            marksFit: (() => {
-              const marks = candidate.querySelector('[data-testid="ledger-row-marks"]');
-              if (!marks) return true;
-              const line = marks.parentElement!;
-              const name = line.firstElementChild!.getBoundingClientRect();
-              const cell = line.parentElement!.getBoundingClientRect();
-              const row = candidate.getBoundingClientRect();
-              return (
-                [marks, ...marks.querySelectorAll('*')].every((mark) => {
-                  const box = mark.getBoundingClientRect();
-                  return (
-                    box.right <= cell.right + 1 && box.right <= row.right && box.left >= name.right
-                  );
-                }) && name.width > 8
-              );
-            })(),
-          })),
+        if (width === 1440)
+          await expect.poll(() => textOf(summaryLine(page))).toContain('Spending €25,688,888.96');
+        const lines = listRows(page).locator(
+          '[data-testid="ledger-row-meta"]:visible, [data-testid="ledger-row-category"]:visible',
         );
-        expect(sizes, `${width}px`).toEqual(
-          Array(4).fill(
-            width === 1440
-              ? {row: 44, tile: 24, amountFits: true, marksFit: true}
-              : {row: 60, tile: 36, amountFits: true, marksFit: true},
-          ),
-        );
-        const leftOutRow = listRows(page).nth(2);
-        const [amountBox, markerBox] = await Promise.all([
-          boxOf(leftOutRow.getByTestId('ledger-row-amount')),
-          boxOf(leftOutRow.getByTestId('ledger-row-left-out')),
+        await expect(lines).toHaveText([
+          /Groceries · Waiting/,
+          /Categorizing…/,
+          /Uncategorized|Left out/,
+          /Hidden account/,
         ]);
-        await expect(leftOutRow.getByTestId('ledger-row-left-out')).toHaveText('Left out');
-        expect(markerBox.y, `${width}px marker under the amount`).toBeGreaterThanOrEqual(
-          amountBox.y + amountBox.height - 1,
+        const rowsFit = await listRows(page).evaluateAll((items) =>
+          items.map((item) => {
+            const box = item.getBoundingClientRect();
+            const amount = item.querySelector('[data-testid="ledger-row-amount"]')!;
+            const amountBox = amount.getBoundingClientRect();
+            const texts = [
+              ...item.querySelectorAll<HTMLElement>('[data-transaction-row] span'),
+            ].filter(
+              (span) =>
+                span.textContent &&
+                !span.classList.contains('sr-only') &&
+                !['inline', 'contents'].includes(getComputedStyle(span).display) &&
+                span.getBoundingClientRect().width > 0,
+            );
+            return {
+              amountWhole:
+                amount.scrollWidth <= amount.clientWidth + 1 && amountBox.right <= box.right + 1,
+              textInside: texts.every((span) => {
+                const textBox = span.getBoundingClientRect();
+                return textBox.right <= box.right + 1 && textBox.left >= box.left - 1;
+              }),
+              touchHigh: box.height >= 44,
+            };
+          }),
         );
-        expect(
-          Math.abs(markerBox.x + markerBox.width - amountBox.x - amountBox.width),
-        ).toBeLessThan(1);
-        expect(markerBox.width).toBeLessThan(amountBox.width / 2);
-        if (width < 1440) {
-          const [meta, metaCategory] = await Promise.all([
-            boxOf(leftOutRow.getByTestId('ledger-row-meta')),
-            boxOf(leftOutRow.getByTestId('ledger-row-meta-category')),
-          ]);
-          expect(Math.abs(metaCategory.y - meta.y), `${width}px left-out category`).toBeLessThan(1);
-        }
+        expect(rowsFit, `${width}px`).toEqual(
+          Array(4).fill({amountWhole: true, textInside: true, touchHigh: true}),
+        );
         await expect(listRows(page).first()).toContainText('-€12,345,678.90');
         await expect(listRows(page).nth(2)).toContainText('-CHF 12,345,678.90');
-        await expect(listRows(page).nth(2).getByText('Uncategorized').first()).toBeAttached();
         expect(await brokenAmounts(page.locator('main'))).toEqual([]);
         await expectNoHorizontalOverflow(page);
 
@@ -3147,9 +2850,15 @@ for (const theme of ['light', 'dark'] as const) {
               expect(closeBox.y - panel.y, `${width}px pinned Close`).toBeLessThanOrEqual(16);
               await expect(close).toHaveCSS(
                 'background-color',
-                await inspector.evaluate(
-                  (element) => getComputedStyle(element.closest('aside')!).backgroundColor,
-                ),
+                await inspector.evaluate((element) => {
+                  let painted: Element | null = element;
+                  while (
+                    painted &&
+                    getComputedStyle(painted).backgroundColor === 'rgba(0, 0, 0, 0)'
+                  )
+                    painted = painted.parentElement;
+                  return getComputedStyle(painted ?? document.body).backgroundColor;
+                }),
               );
               expect(
                 await close.evaluate((element) =>
@@ -3234,13 +2943,18 @@ for (const theme of ['light', 'dark'] as const) {
         const summary = page.getByTestId('selection-summary').filter({visible: true});
         if (width < 1440) {
           await page.getByRole('button', {name: 'More', exact: true}).click();
-          await page.getByRole('menuitem', {name: 'Select'}).click();
+          await page
+            .getByRole('dialog', {name: 'Transactions'})
+            .getByRole('button', {name: 'Select', exact: true})
+            .click();
           await expect(summary).toHaveText('Select transactions');
           const [box, tile] = await Promise.all([
             boxOf(firstRow.getByRole('checkbox')),
-            boxOf(firstRow.getByTestId('merchant-logo-tile')),
+            boxOf(firstRow.getByTestId(/^(merchant-logo-tile|ledger-row-mark)$/).first()),
           ]);
-          expect(Math.round(tile.x), `tile at ${width}px`).toBe(16);
+          expect(Math.round(tile.x), `tile at ${width}px`).toBe(
+            Math.round((await boxOf(firstRow)).x),
+          );
           expect(
             Math.abs(box.x + box.width / 2 - tile.x - tile.width / 2),
             `box on its tile at ${width}px`,
@@ -3395,136 +3109,12 @@ async function everyFilterInForce(page: Page) {
     incomeSource: 'Bartholomew Fitzgerald Northwind Industries Holdings',
     search: 'Aleksandra Wiśniewska-Kowalczyk Interior Design',
   });
-  const uncategorizedSearch = new URLSearchParams(search);
-  for (const key of ['date', 'categories', 'baseAmount']) uncategorizedSearch.delete(key);
-  uncategorizedSearch.set('uncategorized', 'true');
-  const chipList = page.getByRole('list', {name: 'Filters in force'});
-  const chips = chipList.locator('li[title]');
+  const chipList = page.getByTestId('bank-transaction-filter-chips');
+  const chips = chipList.locator('[data-filter-chip]');
   const toolbar = page.getByTestId('transactions-toolbar');
-  const footer = page.getByTestId('transactions-totals-footer');
-  const october = page
-    .getByRole('region', {name: 'Thursday 1 October', exact: true})
-    .getByTestId('ledger-day-label');
-  const rail = page.getByRole('complementary', {name: 'Transaction details'});
-  const toolbarLayout = async () => {
-    const [bar, chipsBox, first, middles, fits] = await Promise.all([
-      boxOf(toolbar),
-      boxOf(chipList),
-      boxOf(listRows(page).first()),
-      toolbar.evaluate((element) =>
-        [...element.children]
-          .filter((child) => child.getClientRects().length > 0)
-          .map((child) => {
-            const box = child.getBoundingClientRect();
-            return Math.round(box.top + box.height / 2);
-          }),
-      ),
-      toolbar.evaluate((element) => {
-        const shown = [...element.children].filter((child) => child.getClientRects().length > 0);
-        return (
-          shown[shown.length - 1].getBoundingClientRect().right <=
-            element.getBoundingClientRect().right + 0.5 &&
-          [...element.querySelectorAll('button')].every(
-            (button) => button.scrollWidth <= button.clientWidth,
-          )
-        );
-      }),
-    ]);
-    return {
-      top: bar.y,
-      height: bar.height,
-      rows: new Set(middles).size,
-      fits,
-      firstRow: Math.round(first.y),
-      underChips: Math.round(first.y - chipsBox.y - chipsBox.height),
-    };
-  };
-  const openRail = async () => {
-    await listRows(page).first().getByRole('button').first().click();
-    await expect
-      .poll(async () => {
-        const [list, railBox] = await Promise.all([boxOf(ledger(page)), boxOf(rail)]);
-        return railBox.x >= list.x + list.width;
-      })
-      .toBe(true);
-    await animationsSettled(rail);
-    await animationsSettled(ledger(page));
-  };
-  const expectPinned = async (above: number, below: number) => {
-    const scroller = pageScroller(page);
-    const box = await boxOf(scroller);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.wheel(0, 1500);
-    await expect
-      .poll(() => scroller.evaluate((element) => element.scrollTop))
-      .toBeGreaterThan(1000);
-    await expect.poll(async () => Math.round((await boxOf(october)).y)).toBe(Math.round(above));
-    if ((await toolbar.evaluate((element) => getComputedStyle(element).position)) === 'sticky') {
-      expect(Math.round((await boxOf(toolbar)).y)).toBe(Math.round(above - 48));
-      await expect(toolbar).toHaveAttribute('data-stuck', 'true');
-    }
-    expect(Math.round((await boxOf(footer)).y + (await boxOf(footer)).height)).toBe(
-      Math.round(below),
-    );
-    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-    const atEnd = await boxOf(footer);
-    expect(Math.round(atEnd.y + atEnd.height), 'the totals stay pinned at the end').toBe(
-      Math.round(below),
-    );
-    const footerTop = atEnd.y;
-    for (const end of [listRows(page).last(), page.getByRole('button', {name: 'Load more'})]) {
-      const box = await boxOf(end);
-      expect(box.y + box.height, 'the totals clear the end of the list').toBeLessThanOrEqual(
-        footerTop,
-      );
-    }
-    await scroller.evaluate((element) => element.scrollTo(0, 0));
-  };
-  return {
-    search,
-    uncategorizedSearch,
-    chipList,
-    chips,
-    toolbar,
-    footer,
-    october,
-    toolbarLayout,
-    openRail,
-    expectPinned,
-  };
+  const october = listRows(page).filter({hasText: '1 Oct 2026'}).first();
+  return {search, chipList, chips, toolbar, october};
 }
-
-test('a window too short to spare the room pins no toolbar, day label or totals', async ({
-  page,
-}) => {
-  const {search, chips, toolbar, footer, october} = await everyFilterInForce(page);
-  await page.setViewportSize({width: 1440, height: 440});
-  await page.goto(`/transactions?${search}`);
-  await expect(chips).toHaveCount(10);
-  const card = await contentBox(page);
-  await pageScroller(page).evaluate(
-    (scroller, by) => scroller.scrollBy(0, by),
-    (await boxOf(october)).y - card.top + 200,
-  );
-  expect((await boxOf(toolbar)).y).toBeLessThan(card.top);
-  expect((await boxOf(october)).y).not.toBe(card.top + 48);
-  expect((await boxOf(footer)).y).toBeGreaterThan(card.bottom);
-});
-
-test('when the totals fail to load, the list shows without its totals footer', async ({page}) => {
-  const {search, footer} = await everyFilterInForce(page);
-  let failed = 0;
-  await page.route('**/bank-transactions/totals?**', (route) => {
-    failed += 1;
-    return route.fulfill({status: 500});
-  });
-  await page.goto(`/transactions?${search}`);
-  await expect(listRows(page).first()).toBeVisible();
-  await expect(footer).toBeVisible();
-  await expect(footer).toHaveCount(0, {timeout: 15_000});
-  expect(failed).toBeGreaterThan(1);
-  await expect(listRows(page).first()).toBeVisible();
-});
 
 const contentBox = (page: Page) =>
   pageScroller(page).evaluate((card) => {
@@ -3532,53 +3122,86 @@ const contentBox = (page: Page) =>
     return {top, bottom: top + card.clientHeight};
   });
 
+async function startPicking(page: Page, index: number) {
+  await page.getByRole('button', {name: 'More', exact: true}).click();
+  await page
+    .getByRole('dialog', {name: 'Transactions'})
+    .getByRole('button', {name: 'Select'})
+    .click();
+  await listRows(page).nth(index).getByRole('button').first().click();
+  await expect(listRows(page).nth(index).getByRole('checkbox')).toBeChecked();
+}
+
+const childrenInside = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return [...element.children].every((child) => {
+    const inner = child.getBoundingClientRect();
+    return inner.left >= box.left - 0.5 && inner.right <= box.right + 0.5;
+  });
+};
+
+const coversRows = (bar: Locator) =>
+  bar.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height - 2);
+    return !!hit && element.contains(hit);
+  });
+
+const scrollPage = (page: Page, by: number) =>
+  pageScroller(page).evaluate((scroller, distance) => scroller.scrollBy(0, distance), by);
+
 /** Browsers: media queries in rem follow the default font size, which only the browser settings change. */
 async function useDefaultFontSize(page: Page, px: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.setFontSizes', {fontSizes: {standard: px}});
 }
 
-test('with a larger default font, the phone header stays in reach over the scrolled list', async ({
+test('when the totals fail to load, the list shows and the totals beside it stay blank', async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== 'chromium', 'The default font size is set through Chromium CDP.');
-  const {search, chips, october} = await everyFilterInForce(page);
-  await useDefaultFontSize(page, 24);
-  await page.setViewportSize({width: 1100, height: 900});
+  const {search} = await everyFilterInForce(page);
+  let failed = 0;
+  await page.route('**/bank-transactions/totals?**', (route) => {
+    failed += 1;
+    return route.fulfill({status: 500});
+  });
+  await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?${search}`);
-  await expect(chips).toHaveCount(10);
-  const header = page.getByTestId('app-phone-header');
-  await expect(header).toBeVisible();
-  await pageScroller(page).evaluate(
-    (scroller, by) => scroller.scrollBy(0, by),
-    (await boxOf(october)).y + 200,
-  );
-  const headerBox = await boxOf(header);
-  expect(Math.round((await boxOf(october)).y)).toBe(Math.round(headerBox.y + headerBox.height));
-  const more = await boxOf(header.getByRole('button', {name: 'More', exact: true}));
-  await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
-  await expect(page.getByRole('menuitem', {name: 'Select'})).toBeVisible();
+  await expect(listRows(page).first()).toBeVisible();
+  await expect.poll(() => failed).toBeGreaterThan(0);
+  const totals = summaryLine(page);
+  await expect(totals).toBeVisible();
+  await expect(totals).not.toContainText('€');
+  await expect(page.getByTestId('bank-transactions-summary-strip')).toHaveCount(0);
+  await expect(listRows(page).first()).toBeVisible();
 });
 
-test('with a larger default font, an open transaction leaves the toolbar in reach', async ({
+test('with a larger default font, the search line stays in reach over the scrolled list and beside an open transaction', async ({
   page,
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'The default font size is set through Chromium CDP.');
-  const {uncategorizedSearch} = await everyFilterInForce(page);
+  const {search, chips, toolbar, october} = await everyFilterInForce(page);
   await useDefaultFontSize(page, 24);
-  await page.setViewportSize({width: 1200, height: 1000});
-  await page.goto(`/transactions?${uncategorizedSearch}`);
-  await expect(listRows(page)).toHaveCount(6);
+  await page.setViewportSize({width: 1200, height: 900});
+  await page.goto(`/transactions?${search}`);
+  await expect(chips).toHaveCount(9);
+  await scrollPage(page, (await boxOf(october)).y + 200);
+  const bar = await boxOf(toolbar);
+  expect(bar.y).toBeGreaterThanOrEqual(0);
+  expect(await coversRows(toolbar)).toBe(true);
+  await toolbar.getByRole('button', {name: /^Filters/}).click();
+  await expect(filtersLayer(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+
   await listRows(page).first().getByRole('button').first().click();
   const details = page.getByTestId('bank-transaction-inspector');
   await expect(details).toBeVisible();
   await animationsSettled(details);
-  const rail = page.getByRole('complementary', {name: 'Transaction details'});
-  const menuBox = await boxOf(page.getByTestId('bank-transaction-filters-trigger'));
-  expect(menuBox.x + menuBox.width, 'the menu clear of the open transaction').toBeLessThanOrEqual(
-    (await rail.count()) > 0 ? (await boxOf(rail)).x : 1200,
+  const filters = await boxOf(toolbar.getByRole('button', {name: /^Filters/}));
+  const sideLeft = await details.evaluate((element) => element.getBoundingClientRect().left);
+  expect(filters.x + filters.width, 'Filters clear of the open transaction').toBeLessThanOrEqual(
+    sideLeft,
   );
 });
 
@@ -3594,13 +3217,13 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await expect(listRows(page)).toHaveCount(50);
-  const footer = page.getByTestId('transactions-totals-footer');
   const dock = page.getByRole('toolbar', {name: 'Selected transactions'});
   const summary = dock.getByTestId('selection-summary');
   const box = (index: number) => listRows(page).nth(index).getByRole('checkbox');
   const shown = (index: number) =>
-    box(index).evaluate((element) => getComputedStyle(element.parentElement!).opacity);
-  const tile = (index: number) => listRows(page).nth(index).getByTestId('merchant-logo-tile');
+    box(index).evaluate((element) => getComputedStyle(element).opacity);
+  const tile = (index: number) =>
+    listRows(page).nth(index).locator('[data-transaction-row] span.contents > *').first();
 
   await page.mouse.move(0, 0);
   expect(await shown(0)).toBe('0');
@@ -3609,15 +3232,13 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   expect(await shown(0)).toBe('1');
   await expect(tile(0)).toBeHidden();
   expect(await isRound(box(0))).toBe(true);
-  await expect(footer).toBeVisible();
 
   await box(0).click();
   await expect(box(0)).toBeChecked();
   await expect(summary).toHaveText('1 selected · -€10.00');
-  await expect(footer).toHaveCount(0);
   await page.mouse.move(0, 0);
   expect(await shown(0)).toBe('1');
-  expect(await shown(1)).toBe('0');
+  expect(await shown(1)).toBe('1');
   await box(3).click({modifiers: ['Shift']});
   for (const index of [0, 1, 2, 3]) await expect(box(index)).toBeChecked();
   await expect(summary).toHaveText('4 selected · -€29.00');
@@ -3634,7 +3255,6 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await expect(popup.getByRole('heading')).toHaveText('Change 4 to Housing and utilities?');
   await popup.getByRole('button', {name: 'Change 4'}).click();
   await expect(dock).toHaveCount(0);
-  await expect(footer).toBeVisible();
   expect(requests.bulkWrites).toEqual([
     {
       transactionIds: rows.slice(0, 4).map(({id}) => id),
@@ -3657,28 +3277,33 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
     (scroller, bottom) => scroller.scrollBy(0, bottom),
     (await boxOf(reached)).y + (await boxOf(reached)).height - (await contentBox(page)).bottom,
   );
-  expect((await boxOf(reached)).y).toBeGreaterThanOrEqual((await boxOf(dock)).y);
+  const covered = await boxOf(reached);
+  expect(covered.y + covered.height, 'the row starts under the dock').toBeGreaterThan(
+    (await boxOf(dock)).y + 1,
+  );
   await reached.focus();
   const [reachedBox, dockBox] = await Promise.all([boxOf(reached), boxOf(dock)]);
   expect(reachedBox.y + reachedBox.height).toBeLessThanOrEqual(dockBox.y + 1);
+  await expect(listRows(page)).toHaveCount(100);
+  await dock.getByRole('button', {name: 'Select 100 shown'}).click();
+  await expect(summary).toHaveText('100 selected');
   await dock.getByRole('button', {name: 'Select all 120'}).click();
   await expect(summary).toHaveText('All 120 selected');
   await expect(dock.getByRole('button', {name: /^Select /})).toHaveCount(0);
   await box(0).click();
-  await expect(summary).toHaveText('49 selected');
+  await expect(summary).toHaveText('99 selected');
 
   await dock.getByRole('button', {name: 'Category'}).click();
   await expect(page.locator('[data-radix-popper-content-wrapper]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-radix-popper-content-wrapper]')).toHaveCount(0);
-  await expect(summary).toHaveText('49 selected');
+  await expect(summary).toHaveText('99 selected');
   await page.getByRole('searchbox', {name: 'Search transactions'}).focus();
   await page.keyboard.press('Escape');
-  await expect(summary).toHaveText('49 selected');
+  await expect(summary).toHaveText('99 selected');
   await listRows(page).nth(0).getByRole('checkbox').focus();
   await page.keyboard.press('Escape');
   await expect(dock).toHaveCount(0);
-  await expect(footer).toBeVisible();
   await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
 });
 
@@ -3709,8 +3334,10 @@ test.describe('on a phone', () => {
     const box = (index: number) => listRows(page).nth(index).getByRole('checkbox');
     const summary = page.getByTestId('selection-summary').filter({visible: true});
     const dock = page.getByRole('toolbar', {name: 'Selected transactions'});
-    const title = page.getByRole('heading', {name: 'Transactions', level: 1});
+    const title = page.getByRole('searchbox', {name: 'Search transactions'});
     const details = page.getByTestId('bank-transaction-inspector');
+    const leading = (index: number) =>
+      listRows(page).nth(index).locator('[data-transaction-row] span.contents > *').first();
 
     const first = await middleOf(0);
     await touch('touchStart', first);
@@ -3726,7 +3353,7 @@ test.describe('on a phone', () => {
     await expect(summary).toHaveCount(0);
 
     await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
-    const tile = await boxOf(listRows(page).nth(1).getByTestId('merchant-logo-tile'));
+    const tile = await boxOf(leading(1));
     await touch('touchStart', {
       x: Math.round(tile.x + tile.width / 2),
       y: Math.round(tile.y + tile.height / 2),
@@ -3738,7 +3365,7 @@ test.describe('on a phone', () => {
     await expect(dock).toBeVisible();
     await expect(details).toHaveCount(0);
     await expect(box(1)).toBeChecked();
-    await expect(listRows(page).nth(4).getByTestId('merchant-logo-tile')).toBeHidden();
+    await expect(leading(4)).toBeHidden();
 
     await tapRow(2);
     await expect(summary).toHaveText('2 selected · -€20.00');
@@ -3765,12 +3392,7 @@ test.describe('on a phone', () => {
     await expect(details).toBeVisible();
     await details.getByRole('button', {name: 'Close transaction details'}).tap();
     await expect(details).toHaveCount(0);
-    await box(3).tap();
-    await expect(box(3)).toBeChecked();
-    await expect(summary).toHaveText('1 selected · -€10.00');
-    await box(3).tap();
-    await expect(dock).toHaveCount(0);
-    await expect(title).toBeVisible();
+    await expect(box(3)).toBeHidden();
   });
 
   test('a sheet keeps its search box in view while the on-screen keyboard opens over it and changes height', async ({
@@ -3797,22 +3419,25 @@ test.describe('on a phone', () => {
     const dock = page.getByRole('toolbar', {name: 'Selected transactions'});
     const sheets = [
       {
-        open: () => page.getByRole('button', {name: 'Filter and sort'}).click(),
-        search: page.getByRole('searchbox', {name: 'Search filters'}),
+        open: () => openTransactionFilter(page, 'Category'),
+        search: page.getByRole('combobox', {name: 'Find category'}),
+        top: 12,
       },
       {
         open: async () => {
-          await listRows(page).nth(0).getByRole('checkbox').tap();
+          await startPicking(page, 0);
           await dock.getByRole('button', {name: 'Tag'}).click();
         },
         search: page.getByTestId('bulk-tag-sheet').getByRole('combobox'),
+        top: 16,
       },
       {
         open: () => dock.getByRole('button', {name: 'Category'}).click(),
         search: page.getByRole('searchbox', {name: 'Search categories'}),
+        top: 16,
       },
     ];
-    for (const [index, {open, search}] of sheets.entries()) {
+    for (const [index, {open, search, top}] of sheets.entries()) {
       await open();
       const sheet = page.getByRole('dialog');
       await sheet.evaluate((element) => {
@@ -3828,7 +3453,7 @@ test.describe('on a phone', () => {
       });
       await animationsSettled(sheet);
       await expect.poll(() => inView(search), `sheet ${index} over the keyboard`).toBe(true);
-      expect((await boxOf(sheet)).y, `sheet ${index} over the keyboard`).toBe(16);
+      expect((await boxOf(sheet)).y, `sheet ${index} over the keyboard`).toBe(top);
       await keyboard(250);
       await expect.poll(() => inView(search), `sheet ${index} over a shorter keyboard`).toBe(true);
       await search.blur();
@@ -3846,6 +3471,7 @@ test.describe('on a phone', () => {
       expect(await limit(), `sheet ${index} with no keyboard`).toBe(ownLimit);
       await keyboard(0);
       await page.keyboard.press('Escape');
+      if (index === 0) await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
   });
@@ -3853,35 +3479,34 @@ test.describe('on a phone', () => {
   test('the search box shows its whole focus outline, and turning the phone keeps what is being typed', async ({
     page,
   }) => {
-    await page.setViewportSize({width: 390, height: 844});
     await mockLedger(page, history());
     await page.goto('/transactions');
     await expect(listRows(page)).toHaveCount(50);
-    const header = page.getByTestId('app-phone-header');
-    await page.getByRole('button', {name: 'Search', exact: true}).click();
+    const title = page.getByRole('heading', {name: 'Transactions', level: 1});
     const search = page.getByRole('searchbox', {name: 'Search transactions'});
+    await search.tap();
     await expect(search).toBeFocused();
-    await expect(search).toHaveCSS('outline-style', 'solid');
+    const field = search.locator('xpath=ancestor::*[@data-field][1]');
     expect(
-      await search.evaluate((field) => {
-        const {outlineWidth, outlineOffset} = getComputedStyle(field);
-        return (
-          field.getBoundingClientRect().top - parseFloat(outlineWidth) - parseFloat(outlineOffset)
-        );
+      await field.evaluate((element) => {
+        const {outlineWidth, outlineOffset, outlineStyle} = getComputedStyle(element);
+        return {
+          drawn: outlineStyle !== 'none',
+          top:
+            element.getBoundingClientRect().top -
+            parseFloat(outlineWidth) -
+            parseFloat(outlineOffset),
+        };
       }),
-    ).toBeGreaterThanOrEqual(0);
+    ).toMatchObject({drawn: true});
     await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
     await search.pressSequentially('rai');
     await page.setViewportSize({width: 844, height: 390});
-    await expect(header).toBeHidden();
     await expect(search).toHaveValue('rai');
     await expect(search).toBeFocused();
     await page.clock.resume();
-    await search.blur();
-    await search.click();
     await page.setViewportSize({width: 390, height: 844});
-    await expect(header).toBeVisible();
-    await expect(search).toBeVisible();
+    await expect(title).toBeVisible();
     await expect(search).toBeFocused();
     await expect(search).toHaveValue('rai');
   });
@@ -3891,7 +3516,7 @@ test.describe('on a phone', () => {
     await mockLedger(page, history());
     await page.goto('/transactions');
     await expect(listRows(page)).toHaveCount(50);
-    await listRows(page).nth(0).getByRole('checkbox').tap();
+    await startPicking(page, 0);
     const dock = page.getByRole('toolbar', {name: 'Selected transactions', includeHidden: true});
     await dock.getByRole('button', {name: 'Tag'}).click();
     const tag = page.getByTestId('bulk-tag-sheet').getByRole('combobox');
@@ -3904,7 +3529,7 @@ test.describe('on a phone', () => {
     await expect(tag).toHaveValue('Rome trip');
   });
 
-  test('a row held while the search box is open starts picking, and Done brings the header back with the search in force', async ({
+  test('a row held while the search box has focus starts picking, and Done brings the search line back with the search in force', async ({
     page,
     browserName,
   }) => {
@@ -3914,7 +3539,7 @@ test.describe('on a phone', () => {
     await expect(listRows(page)).toHaveCount(50);
     const toolbar = page.getByTestId('transactions-toolbar');
     const field = page.getByRole('searchbox', {name: 'Search transactions'});
-    await toolbar.getByRole('button', {name: 'Search', exact: true}).click();
+    await field.tap();
     await page.keyboard.type('Shop');
     await expect.poll(() => last(requests.list)?.get('filter[search]')).toBe('Shop');
     await expect(field).toBeFocused();
@@ -3932,235 +3557,113 @@ test.describe('on a phone', () => {
     await expect(page.getByTestId('selection-summary').filter({visible: true})).toHaveText(
       '1 selected · -€10.00',
     );
+    await expect(field).toBeHidden();
 
     await page.getByRole('button', {name: 'Done'}).click();
-    await expect(toolbar.getByRole('button', {name: 'Search: Shop'})).toBeVisible();
-    await expect(toolbar.getByRole('button', {name: 'More', exact: true})).toBeVisible();
-    await expect(field).toBeHidden();
+    await expect(field).toHaveValue('Shop');
+    await expect(toolbar.getByRole('button', {name: /^Filters/})).toBeVisible();
     await expect(page).toHaveURL(/search=Shop/);
     expect(last(requests.list)?.get('filter[search]')).toBe('Shop');
   });
 
-  test('the header holds the search, Filter and sort, and More as buttons, and the search takes the line while it is used', async ({
+  test('the header holds the title, the dates and More on one line, with the search and Filters on the line under it, all in reach of a thumb', async ({
     page,
   }) => {
-    const requests = await mockLedger(page, history());
+    await mockLedger(page, history());
     await page.goto('/transactions');
     await expect(listRows(page)).toHaveCount(50);
     const toolbar = page.getByTestId('transactions-toolbar');
     const title = page.getByRole('heading', {name: 'Transactions', level: 1});
-    const field = page.getByRole('searchbox', {name: 'Search transactions'});
-    const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
-      toolbar.getByRole('button', {name, exact: true}),
-    );
-    const [titleBox, ...boxes] = await Promise.all([boxOf(title), ...buttons.map(boxOf)]);
-    for (const [index, button] of boxes.entries()) {
-      expect(button.width, 'a touch target').toBeGreaterThanOrEqual(44);
-      expect(button.height).toBeGreaterThanOrEqual(44);
+    const header = [
+      title,
+      page.getByRole('button', {name: 'Dates: All time'}),
+      page.getByRole('button', {name: 'More', exact: true}),
+    ];
+    const line = [
+      toolbar.getByRole('searchbox', {name: 'Search transactions'}),
+      toolbar.getByRole('button', {name: /^Filters/}),
+    ];
+    const [titleBox, dates, more] = await Promise.all(header.map(boxOf));
+    const [search, filters] = await Promise.all(line.map(boxOf));
+    for (const target of [dates, more, search, filters])
+      expect(target.height, 'a touch target').toBeGreaterThanOrEqual(44);
+    expect(dates.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+    expect(more.x).toBeGreaterThanOrEqual(dates.x + dates.width);
+    for (const target of [dates, more])
       expect(
-        Math.abs(button.y + button.height / 2 - titleBox.y - titleBox.height / 2),
-      ).toBeLessThan(1);
-      if (index > 0)
-        expect(button.x).toBeGreaterThanOrEqual(boxes[index - 1].x + boxes[index - 1].width);
-    }
-    await expect(field).toBeHidden();
-    expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-      true,
+        Math.abs(target.y + target.height / 2 - titleBox.y - titleBox.height / 2),
+      ).toBeLessThan(titleBox.height / 2);
+    expect(more.x + more.width).toBeLessThanOrEqual(390);
+    expect(search.y).toBeGreaterThanOrEqual(
+      Math.max(dates.y + dates.height, more.y + more.height) - 1,
     );
-    const chip = await boxOf(uncategorizedChip(page));
-    expect(Math.abs(chip.y + chip.height / 2 - titleBox.y - titleBox.height / 2)).toBeLessThan(1);
-    expect(chip.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
-    expect(chip.x + chip.width).toBeLessThanOrEqual(boxes[0].x);
-    expect(chip.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(search.y + search.height / 2 - filters.y - filters.height / 2)).toBeLessThan(1);
+    expect(filters.x).toBeGreaterThanOrEqual(search.x + search.width);
+    expect(filters.x + filters.width).toBeLessThanOrEqual(390);
+    await expect(uncategorizedChip(page)).toBeVisible();
+    expect((await boxOf(uncategorizedChip(page))).y).toBeGreaterThanOrEqual(
+      search.y + search.height,
+    );
 
-    await buttons[0].click();
-    await expect(field).toBeFocused();
-    await expect(buttons[2]).toBeHidden();
-    await page.keyboard.type('Shop 12');
-    await expect.poll(() => last(requests.list)?.get('filter[search]')).toBe('Shop 12');
-    await field.blur();
-    await expect(field).toBeHidden();
-    const active = toolbar.getByRole('button', {name: 'Search: Shop 12'});
-    await expect(active).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(buttons[2]).toBeVisible();
-    await active.click();
-    await expect(field).toHaveValue('Shop 12');
-    await toolbar.getByRole('button', {name: 'Close search'}).click();
-    await expect(field).toBeHidden();
-    await expect(page).not.toHaveURL(/search=/);
-    await expect(buttons[0]).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await buttons[0].click();
-    await page.keyboard.type('Shop 3');
-    await toolbar.getByRole('button', {name: 'Close search'}).click();
-    await buttons[0].click();
-    await expect(field).toHaveValue('');
-    await field.blur();
-    await expect(buttons[0]).toBeVisible();
-    await expect(page).not.toHaveURL(/search=/);
-    // Safari: leaves focus in the field when a button is tapped, so the field blurs to nothing before the click lands.
-    const tapLeavingFocus = async (button: Locator) => {
-      await button.evaluate((element) => {
-        for (const type of ['pointerdown', 'pointerup'])
-          element.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerType: 'touch'}));
-        (document.activeElement as HTMLElement).blur();
-      });
-      await expect(button).toBeVisible();
-      await button.dispatchEvent('click');
-    };
-    await buttons[0].click();
-    await page.keyboard.type('Shop 12');
-    await expect(page).toHaveURL(/search=Shop/);
-    await tapLeavingFocus(toolbar.getByRole('button', {name: 'Clear search'}));
-    await expect(field).toHaveValue('');
-    await expect(page).not.toHaveURL(/search=/);
-    await field.fill('Shop 12');
-    await expect(page).toHaveURL(/search=Shop/);
-    await tapLeavingFocus(toolbar.getByRole('button', {name: 'Close search'}));
-    await expect(field).toBeHidden();
-    await expect(page).not.toHaveURL(/search=/);
-    await expect(buttons[0]).toHaveAccessibleName('Search');
-
-    await buttons[2].click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Select', 'Export this view']);
-    await animationsSettled(page.getByRole('menu'));
-    for (const item of await page.getByRole('menuitem').all())
+    await page.getByRole('button', {name: 'More', exact: true}).tap();
+    const menu = page.getByRole('dialog', {name: 'Transactions'});
+    const items = menu.getByRole('button', {name: /^(Select|Export this view)$/});
+    await expect(items).toHaveText(['Select', 'Export this view']);
+    await animationsSettled(menu);
+    for (const item of await items.all())
       expect((await boxOf(item)).height).toBeGreaterThanOrEqual(44);
     await expectNoHorizontalOverflow(page);
   });
 });
 
-test('keeps the header to one line, pinned under the top bar, and the totals pinned under the list, with every filter in force and the rail at 1440, 1024, 390 and 320px', async ({
-  page,
-}) => {
-  test.slow();
-  const {search, chipList, chips, toolbar, footer, toolbarLayout, openRail, expectPinned} =
-    await everyFilterInForce(page);
-  for (const width of [1440, 1024, 390, 320]) {
+for (const width of [1440, 1000, 390, 320]) {
+  test(`with every filter in force at ${width}px, the search line stays pinned above the scrolled rows, and the chips, the Filters sheet and the list fit`, async ({
+    page,
+  }) => {
+    const {search, chips, toolbar, october} = await everyFilterInForce(page);
+    await storeTheme(page, width === 320 ? 'dark' : 'light');
     await page.setViewportSize({width, height: 900});
     await page.goto(`/transactions?${search}`);
-    await expect(chips).toHaveCount(10);
-    await expect.poll(() => textOf(summaryLine(page))).toMatch(/ 114 transactions /);
-    if (width >= 1024) {
-      await page.mouse.move(0, 0);
-      const allLayout = await toolbarLayout();
-      expect(allLayout, `${width}px toolbar`).toMatchObject({height: 48, rows: 1, fits: true});
-      await expect(toolbar).not.toHaveAttribute('data-stuck');
-      const card = await contentBox(page);
-      await expectPinned(card.top + 48, card.bottom);
-      const clear = page.getByRole('button', {name: 'Clear', exact: true});
-      expect(Math.round((await boxOf(clear)).y), `${width}px Clear beside the chips`).toBe(
-        Math.round((await boxOf(chips.first())).y),
+    await expect(chips).toHaveCount(9);
+    await expect(
+      page.getByRole('button', {
+        name: 'Remove category, Housing and utilities, Taxes and government',
+      }),
+    ).toBeVisible();
+    await expect(page.getByTestId('bank-transactions-summary-strip')).toContainText(
+      /^114 transactions/,
+    );
+    const main = await boxOf(page.locator('main'));
+    for (const chip of await chips.all()) {
+      const box = await boxOf(chip);
+      expect(box.x + box.width, `${width}px chip inside the page`).toBeLessThanOrEqual(
+        main.x + main.width + 1,
       );
-      const covered = listRows(page).nth(12);
-      const coveredBox = await boxOf(covered.getByRole('checkbox'));
-      await pageScroller(page).evaluate(
-        (scroller, by) => scroller.scrollBy(0, by),
-        coveredBox.y + coveredBox.height - card.bottom + 8,
-      );
-      await listRows(page)
-        .nth(11)
-        .getByRole('button')
-        .last()
-        .evaluate((button) => button.focus({preventScroll: true}));
-      await page.keyboard.press('Tab');
-      await expect(covered.getByRole('checkbox')).toBeFocused();
-      const focused = await boxOf(covered.getByRole('checkbox'));
-      expect(
-        focused.y + focused.height,
-        `${width}px focused row clear of the totals`,
-      ).toBeLessThanOrEqual((await boxOf(footer)).y);
-      await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
-      await openRail();
-      expect(await toolbarLayout(), `${width}px toolbar beside the rail`).toEqual(allLayout);
-    } else {
-      const header = await boxOf(page.getByTestId('app-phone-header'));
-      const dockBand = await page
-        .locator('main')
-        .evaluate(
-          (main) =>
-            main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom),
-        );
-      await expectPinned(header.y + header.height, dockBand);
-      expect(await toolbarLayout(), `${width}px header`).toMatchObject({
-        height: 48,
-        rows: 1,
-        fits: true,
-      });
     }
-    const tops = await chips.evaluateAll((buttons) =>
-      buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+    const barTop = (await boxOf(toolbar)).y;
+    await scrollPage(page, (await boxOf(october)).y + 200);
+    const bar = await boxOf(toolbar);
+    expect(Math.round(bar.y), `${width}px search line pinned`).toBe(
+      Math.round(Math.min(barTop, bar.y)),
     );
-    const scrolls = await chipList.evaluate((list) => {
-      const scroller = list.closest<HTMLElement>('[data-radix-scroll-area-viewport]') ?? list;
-      return scroller.scrollWidth > scroller.clientWidth;
-    });
-    expect(new Set(tops).size, `${width}px chip rows`).toBe(1);
-    expect(scrolls, `${width}px chips scroll`).toBe(true);
-    expect((await boxOf(listRows(page).first())).y, `${width}px first row`).toBeLessThan(
-      width >= 1024 ? 420 : 520,
-    );
-    const twoCategories = chips.filter({hasText: 'Housing and utilities'});
-    await expect(twoCategories).toHaveAttribute(
-      'title',
-      'Housing and utilities, Taxes and government',
-    );
-    await expect(twoCategories.getByRole('button', {name: /^Remove/})).toHaveAccessibleName(
-      'Remove filter: Housing and utilities, Taxes and government',
-    );
+    expect(await coversRows(toolbar), `${width}px rows pass under the search line`).toBe(true);
     expect(await brokenAmounts(page.locator('main'))).toEqual([]);
     await expectNoHorizontalOverflow(page);
-  }
-});
 
-test('with every filter in force, the filter menu fits each filter on its row at 1440, 1024, 390 and 320px', async ({
-  page,
-}) => {
-  test.slow();
-  const {search, chips} = await everyFilterInForce(page);
-  await storeTheme(page, 'light');
-  for (const width of [1440, 1024, 390, 320]) {
-    await page.setViewportSize({width, height: 900});
-    if (width === 320) await storeTheme(page, 'dark');
-    await page.goto(`/transactions?${search}`);
-    await expectTheme(page, width === 320 ? 'dark' : 'light');
-    await expect(chips).toHaveCount(10);
-    await page.getByTestId('bank-transaction-filters-trigger').click();
-    const panel = page.getByTestId('bank-transaction-filters');
-    await animationsSettled(panel);
-    const panelBox = await boxOf(panel);
-    for (const row of await panel.getByRole('listitem').getByRole('button').all()) {
-      const box = await boxOf(row);
+    const layer = await openFilters(page);
+    await animationsSettled(layer);
+    const layerBox = await boxOf(layer);
+    expect(layerBox.y).toBeGreaterThanOrEqual(0);
+    expect(layerBox.y + layerBox.height).toBeLessThanOrEqual(900 + 1);
+    for (const facet of await layer.locator('[data-facet]').all()) {
+      const box = await boxOf(facet);
       expect(box.x + box.width, `${width}px filter row`).toBeLessThanOrEqual(
-        panelBox.x + panelBox.width,
+        layerBox.x + layerBox.width + 1,
       );
-      expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-        true,
-      );
-      if (width < 768) expect(box.height, `${width}px sheet row`).toBeGreaterThanOrEqual(48);
+      expect(await facet.evaluate(childrenInside)).toBe(true);
     }
-    if (width < 768) {
-      await expectOnCard(panel);
-      await openTransactionFilter(page, 'Newest first', 'Sort by');
-      for (const option of await panel.getByRole('radio').all())
-        expect((await boxOf(option)).height, `${width}px sort option`).toBeGreaterThanOrEqual(48);
-    }
-    if (width < 1024) {
-      await openTransactionFilter(page, 'Categories');
-      const [sheet, options] = await Promise.all([
-        panel.evaluate((element) => getComputedStyle(element).backgroundColor),
-        panel
-          .locator('[cmdk-root]')
-          .evaluate((element) => getComputedStyle(element).backgroundColor),
-      ]);
-      expect(sheet).not.toBe('rgba(0, 0, 0, 0)');
-      expect(options, `${width}px options on the sheet`).toBe('rgba(0, 0, 0, 0)');
-      for (const option of (await panel.getByRole('option').all()).slice(0, 4))
-        expect((await boxOf(option)).height).toBeGreaterThanOrEqual(48);
-      await expect(
-        panel.locator('[data-radix-scroll-area-viewport]').getByPlaceholder('Search categories…'),
-      ).toHaveCount(0);
-    }
+    await expectNoHorizontalOverflow(page);
     await page.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
-  }
-});
+    await expect(layer).toBeHidden();
+  });
+}

@@ -388,6 +388,38 @@
   --text-count: 0.66rem;
   --text-count--line-height: 1;
   --text-count--font-weight: 640;
+  --text-chip: 0.82rem;
+  --text-chip--line-height: 1.5;
+  --text-chip--letter-spacing: -0.015em;
+  --text-chip--font-weight: 520;
+  --text-group-title: 1.39rem;
+  --text-group-title--line-height: 1.1;
+  --text-group-title--letter-spacing: -0.04em;
+  --text-group-title--font-weight: 500;
+  --text-group-value: 0.8rem;
+  --text-group-value--line-height: 1.4;
+  --text-group-value--letter-spacing: -0.017em;
+  --text-group-value--font-weight: 440;
+  --text-meta: 0.84rem;
+  --text-meta--line-height: 1.5;
+  --text-meta--letter-spacing: -0.02em;
+  --text-meta--font-weight: 400;
+  --text-scope: 0.875rem;
+  --text-scope--line-height: 1.5;
+  --text-scope--letter-spacing: -0.02em;
+  --text-scope--font-weight: 510;
+  --text-date: 0.755rem;
+  --text-date--line-height: 1.25;
+  --text-date--letter-spacing: -0.01em;
+  --text-date--font-weight: 430;
+  --text-cell: 0.82rem;
+  --text-cell--line-height: 1.28;
+  --text-cell--letter-spacing: -0.015em;
+  --text-cell--font-weight: 425;
+  --text-column: 0.766rem;
+  --text-column--line-height: 1.4;
+  --text-column--letter-spacing: -0.01em;
+  --text-column--font-weight: 460;
 
   --font-weight-current: 640;
 
@@ -430,6 +462,20 @@
   --spacing-check-glyph: 14px;
   --spacing-field: 46px;
   --spacing-field-glyph: 18px;
+  --spacing-chip: 40px;
+  --spacing-chip-glyph: 15px;
+  --spacing-group-head: 46px;
+  --spacing-meta: 47px;
+  --spacing-dated-row: 58px;
+  --spacing-column-head: 34px;
+  --spacing-cell-mark: 23px;
+  --spacing-dated-mark: 32px;
+  --spacing-amount: 98px;
+  --spacing-amount-narrow: 88px;
+  --spacing-columns: clamp(24px, 3vw, 54px);
+  --spacing-side: 338px;
+  --spacing-side-height: calc(100dvh - var(--spacing-chrome) - 48px);
+  --spacing-page: 1536px;
   --spacing-switch-width: 44px;
   --spacing-switch-height: 26px;
   --spacing-thumb: 20px;
@@ -493,6 +539,7 @@
   --radius-tabs: 16px;
   --radius-segment: 13px;
   --radius-notice: 22px;
+  --radius-chip: 22px;
 
   --shadow-lift: 0 12px 54px #200f1a22, 0 2px 6px #200f1a0e;
   --shadow-tab: 0 1px 5px #2107121a;
@@ -662,7 +709,7 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }
-  &[aria-current='true'] {
+  &:is([aria-current='true'], [data-picked]) {
     --row-fill: var(--color-row-selected);
   }
   &[data-highlighted] {
@@ -676,14 +723,14 @@
     &:hover:enabled {
       --row-fill: var(--color-row-hover);
     }
-    &[aria-current='true']:hover:enabled {
+    &:is([aria-current='true'], [data-picked]):hover:enabled {
       --row-fill: var(--color-row-selected-hover);
     }
   }
   &:active:enabled {
     --row-fill: var(--color-row-selected);
   }
-  &[aria-current='true']:active:enabled {
+  &:is([aria-current='true'], [data-picked]):active:enabled {
     --row-fill: var(--color-row-selected-press);
   }
 }
@@ -714,8 +761,9 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
   visibility: hidden;
 }
 
+/* Chromium: a date input keeps focus in its inner fields, so only :focus-within matches it. */
 @utility field-ring {
-  &:has(:focus-visible) {
+  &:has(:focus-visible, input[type='date']:focus-within) {
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }
@@ -1549,6 +1597,10 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --spacing-option: 42px;
       --spacing-choice: 44px;
       --spacing-field: 40px;
+      --spacing-group-head: 42px;
+      --spacing-dated-row: var(--spacing-row);
+      --text-group-title: 1.27rem;
+      --text-scope: 0.88rem;
 
       --text-sheet-title: 1.04rem;
       --text-option: 0.9rem;
@@ -1593,6 +1645,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
     :root {
       --spacing-edge: 27px;
       --spacing-mast-gap: 8px;
+      --spacing-columns: 23px;
     }
   }
   @media (height <= 800px) {

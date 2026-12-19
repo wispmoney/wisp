@@ -31,6 +31,7 @@ type BankTransactionDetailsPanelProps = {
   renderTitle?: (title: ReactNode) => ReactNode;
   focusOnOpen?: boolean;
   pinClose?: boolean;
+  onPaper?: boolean;
   back?: {label: string; onBack: () => void};
   onOpenTransaction?: (id: BankTransaction['id']) => void;
 };
@@ -48,6 +49,7 @@ export function BankTransactionDetailsPanel({
   renderTitle = (title) => title,
   focusOnOpen = false,
   pinClose = true,
+  onPaper = false,
   back,
   onOpenTransaction,
 }: BankTransactionDetailsPanelProps) {
@@ -130,7 +132,8 @@ export function BankTransactionDetailsPanel({
     );
   }
 
-  const place = pinClose ? 'pinned' : 'sheet';
+  const pinnedPlace = onPaper ? 'beside' : 'pinned';
+  const place = pinClose ? pinnedPlace : 'sheet';
   const closeButton = (
     <PanelCornerButton
       action='close'

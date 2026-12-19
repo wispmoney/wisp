@@ -1,0 +1,20 @@
+import {useMutation} from '@tanstack/react-query';
+import {format} from 'date-fns';
+import {toast} from 'sonner';
+
+import {appendBankTransactionFilterParams} from '@/features/banking/api/bank-transaction-filter-params';
+import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
+import {HttpError, api, wasToasted} from '@/utils/api';
+
+export function useExportView() {
+  return useMutation<void, HttpError, BankTransactionFilterParams>({
+    mutationFn: (current) =>
+      api.download(
+        `/bank-transactions/export?${appendBankTransactionFilterParams(new URLSearchParams(), current)}`,
+        `wisp-transactions-${format(new Date(), 'yyyy-MM-dd')}.csv`,
+      ),
+    onError: (error) => {
+      if (!wasToasted(error)) toast.error("Couldn't export these transactions. Try again.");
+    },
+  });
+}

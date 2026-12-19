@@ -9,6 +9,7 @@ import {
   Inbox,
   ReceiptText,
   RotateCcw,
+  Scale,
   Search,
   ShoppingBasket,
   SlidersHorizontal,
@@ -17,7 +18,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import {useLayoutEffect, useState} from 'react';
+import {Fragment, useLayoutEffect, useState} from 'react';
 
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
@@ -25,9 +26,14 @@ import {Badge} from '@/components/core/badge';
 import {Button, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {EmptyState} from '@/components/core/empty-state';
+import {SearchField} from '@/components/core/field';
+import {FilterChip} from '@/components/core/filter-chip';
+import {GroupHeading} from '@/components/core/group-heading';
 import {IconButton, IconLink} from '@/components/core/icon-button';
+import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
-import {Row} from '@/components/core/row';
+import {PageColumns} from '@/components/core/page-columns';
+import {Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Total} from '@/components/core/total';
@@ -97,6 +103,13 @@ const COLOURS = [
   'negative',
 ];
 
+const NEXT_PAGES: NextPages = {
+  hasNextPage: true,
+  isFetchingNextPage: false,
+  isFetchNextPageError: false,
+  fetchNextPage: () => Promise.resolve(),
+};
+
 const COLOUR_VALUES = COLOURS.map((name) => `color-${name}`);
 
 const TEXT_STYLES = [
@@ -111,6 +124,14 @@ const TEXT_STYLES = [
   ['link', 'font-text text-link', 'See all'],
   ['control', 'font-text text-control', '1 – 18 Jun'],
   ['button', 'font-text text-button', 'Show 6 transactions'],
+  ['group-title', 'font-display text-group-title', 'Yesterday'],
+  ['group-value', 'font-text text-group-value tabular-nums', '−€42.10'],
+  ['chip', 'font-text text-chip', 'Groceries'],
+  ['meta', 'font-text text-meta', '12 transactions · Spent €84.20'],
+  ['scope', 'font-text text-scope', 'This month'],
+  ['date', 'font-text text-date', '18 Jun'],
+  ['cell', 'font-text text-cell', 'Groceries'],
+  ['column', 'font-text text-column', 'Merchant'],
 ] as const;
 
 const VALUES = [
@@ -804,6 +825,156 @@ export function Catalogue() {
             />
           </Specimen>
         </div>
+      </Chapter>
+
+      <Chapter id='lists' title='Lists, chips and filters'>
+        <Specimens>
+          <Specimen state='Group heading'>
+            <div data-sample='group-heading'>
+              <GroupHeading title='Yesterday' value='−€42.10' />
+            </div>
+          </Specimen>
+          <Specimen state='Group heading, long title'>
+            <GroupHeading title={LONG_NAME} value='+€1,234,567.89' />
+          </Specimen>
+          <Specimen state='Dated row'>
+            <Row
+              data-sample='row-dated'
+              lead='18 Jun'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Row with category and account cells from 1000 px'>
+            <Row
+              data-sample='row-cells'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · Example Bank'
+              cells={[
+                <Fragment key='category'>
+                  <Mark size='cell' icon={<ShoppingBasket />} />
+                  <span>Groceries</span>
+                </Fragment>,
+                <span key='account'>Example Bank</span>,
+              ]}
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Line without an action'>
+            <div data-sample='row-line'>
+              <RowLine leading={<Mark icon={<Scale />} />} title='Left over' value='−€1,234.56' />
+            </div>
+          </Specimen>
+          <Specimen state='Page columns: side column from 1000 px'>
+            <div data-sample='page-columns'>
+              <PageColumns
+                main={<GroupHeading title='Main column' value='−€42.10' />}
+                side={<GroupHeading title='Side column' value='+€12.00' />}
+                sideLabel='Side column'
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Picked'>
+            <Row
+              data-sample='row-picked'
+              aria-pressed
+              data-picked
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries · 18 Jun'
+              value='−€11.71'
+            />
+          </Specimen>
+          <Specimen state='Dated row, long text'>
+            <Row
+              lead='18 Jun 2025'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title={LONG_NAME}
+              detail={UNBROKEN}
+              value='−€1,234,567.89'
+            />
+          </Specimen>
+          <Specimen state='Filter chips: editable, remove only, hover and focus'>
+            <div className='flex flex-wrap gap-x-1.5 gap-y-1'>
+              <FilterChip
+                data-sample='chip'
+                label='Groceries'
+                name='category'
+                onEdit={() => undefined}
+                onRemove={() => undefined}
+              />
+              <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
+              <FilterChip
+                data-force='hover'
+                label='Over €100'
+                name='amount'
+                onEdit={() => undefined}
+                onRemove={() => undefined}
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Filter chip, long text'>
+            <FilterChip
+              label={UNBROKEN}
+              name='merchant'
+              onEdit={() => undefined}
+              onRemove={() => undefined}
+            />
+          </Specimen>
+          <Specimen state='Search line: field button, with and without filters'>
+            <div className='flex items-center gap-2.25'>
+              <div className='min-w-0 flex-1'>
+                <SearchField label='Search transactions' />
+              </div>
+              <Button data-sample='field-button' variant='field' icon={<SlidersHorizontal />}>
+                <span className='max-wide:sr-only'>Filters</span>
+              </Button>
+              <Button
+                data-sample='field-button-active'
+                variant='field'
+                data-active=''
+                icon={<SlidersHorizontal />}
+              >
+                <span className='max-wide:sr-only'>Filters · 2</span>
+              </Button>
+            </div>
+          </Specimen>
+          <Specimen state='List end: loading more, failed, all loaded'>
+            <div className='flex flex-col gap-4'>
+              <ListEnd
+                pages={{...NEXT_PAGES, isFetchingNextPage: true}}
+                loaded={50}
+                total={120}
+                pageSize={50}
+                noun='transactions'
+                failure={null}
+              />
+              <div data-sample='list-end-failed'>
+                <ListEnd
+                  pages={{...NEXT_PAGES, isFetchNextPageError: true}}
+                  loaded={50}
+                  total={120}
+                  pageSize={50}
+                  noun='transactions'
+                  failure="Couldn't load more transactions."
+                />
+              </div>
+              <div data-sample='list-end'>
+                <ListEnd
+                  pages={{...NEXT_PAGES, hasNextPage: false}}
+                  loaded={120}
+                  total={120}
+                  pageSize={50}
+                  noun='transactions'
+                  failure={null}
+                />
+              </div>
+            </div>
+          </Specimen>
+        </Specimens>
       </Chapter>
 
       <Chapter id='loading' title='Loading'>

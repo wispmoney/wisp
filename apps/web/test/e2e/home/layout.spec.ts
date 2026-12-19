@@ -578,9 +578,10 @@ const panels = [
   {
     path: `/transactions?transactionId=${FIRST_TRANSACTION.id}`,
     rail: 'Transaction details',
+    floating: false,
     phone: 'bank-transaction-inspector',
   },
-  {path: `/upcoming?series=${RENT_KEY}`, rail: 'Recurring payment', phone: null},
+  {path: `/upcoming?series=${RENT_KEY}`, rail: 'Recurring payment', floating: true, phone: null},
 ];
 
 for (const width of [1440, 1024, 390, 320]) {
@@ -592,10 +593,12 @@ for (const width of [1440, 1024, 390, 320]) {
     await page.route(`**/bank-transactions/${FIRST_TRANSACTION.id}`, (route) =>
       fulfillJson(route, FIRST_TRANSACTION),
     );
-    for (const {path, rail, phone} of panels) {
+    for (const {path, rail, floating, phone} of panels) {
       await page.goto(path);
-      if (width >= 1024) {
+      if (width >= 1024 && floating) {
         await expectPanelBesidePage(page, page.getByRole('complementary', {name: rail}), path);
+      } else if (width >= 1024) {
+        await expect(page.getByRole('complementary', {name: rail})).toBeInViewport();
       } else if (phone) {
         await expect(page.getByTestId(phone)).toBeVisible();
       } else {

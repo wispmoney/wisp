@@ -7,6 +7,7 @@ import type {
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {API_URL, expect, test} from '../../fixtures';
+import {filterChip} from '../../utils/transaction-filters';
 
 test.use({storageState: VERIFIED_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
 
@@ -65,10 +66,10 @@ test('a real category total in a month reconciles with its transaction drill', a
       0,
     ),
   ).toBe(spendingCents);
-  await expect(
-    page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
-  ).toHaveText(
-    `${list.total.toLocaleString('en')} ${list.total === 1 ? 'transaction' : 'transactions'}`,
+  await expect(page.getByTestId('bank-transactions-summary-strip')).toHaveText(
+    new RegExp(
+      `^${list.total.toLocaleString('en')} ${list.total === 1 ? 'transaction' : 'transactions'} · `,
+    ),
   );
 });
 
@@ -105,7 +106,7 @@ test('a real income source reconciles with its drill from its month', async ({pa
   expect(part.merchantGroupId).toBeTruthy();
   expect(search.get('merchantGroup')).toBe(part.merchantGroupId);
   expect(JSON.parse(search.get('cashFlows')!)).toEqual(['INCOME']);
-  await expect(page.getByRole('button', {name: 'Remove filter: Employer'})).toBeVisible();
+  await expect(filterChip(page, 'Employer')).toBeVisible();
   const params = new URLSearchParams({
     'filter[date][from]': '2026-08-01',
     'filter[date][to]': '2026-08-31',
@@ -123,9 +124,9 @@ test('a real income source reconciles with its drill from its month', async ({pa
       0,
     ),
   ).toBe(Math.round(Number(part.amount) * 100));
-  await expect(
-    page.getByTestId('bank-transactions-summary-strip').getByRole('definition').first(),
-  ).toHaveText(
-    `${list.total.toLocaleString('en')} ${list.total === 1 ? 'transaction' : 'transactions'}`,
+  await expect(page.getByTestId('bank-transactions-summary-strip')).toHaveText(
+    new RegExp(
+      `^${list.total.toLocaleString('en')} ${list.total === 1 ? 'transaction' : 'transactions'} · `,
+    ),
   );
 });

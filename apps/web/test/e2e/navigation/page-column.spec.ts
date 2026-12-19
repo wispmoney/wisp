@@ -76,18 +76,6 @@ for (const width of [1440, 1280]) {
     expect(await column(page)).toEqual(home);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
-
-    await mockJson(page, '**/bank-transactions?**', {transactions: [], total: 0});
-    await page
-      .getByRole('navigation', {name: 'Primary'})
-      .getByRole('link', {name: /^Transactions/})
-      .click();
-    await expect(
-      page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
-    ).toBeVisible();
-    await expectLoaded(page);
-    expect(await column(page)).toEqual(home);
-    expect(await title(page)).toEqual(connections);
   });
 }
 
@@ -108,7 +96,6 @@ for (const width of [320, 390]) {
     expect(home.x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
-      ['/transactions', 'Transactions', page.getByTestId('ledger-day-label').first()],
       ['/trends', 'Trends', page.getByRole('region', {name: 'By category'})],
     ] as const) {
       await page.goto(path);
@@ -162,17 +149,17 @@ const titleAndFirstLine = (page: Page) =>
     return null;
   });
 
-test('starts the title and the first line under it at the same heights on Transactions, Upcoming, Trends and Accounts', async ({
+test('starts the title and the first line under it at the same heights on Upcoming, Trends and Accounts', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 800});
   await mockPages(page);
-  await page.goto('/transactions');
+  await page.goto('/upcoming');
+  await expect(page.getByRole('region', {name: /^Left to pay/})).toBeVisible();
   await expectLoaded(page);
-  const transactions = await titleAndFirstLine(page);
-  expect(transactions).not.toBeNull();
+  const upcoming = await titleAndFirstLine(page);
+  expect(upcoming).not.toBeNull();
   for (const [name, ready] of [
-    ['Upcoming', page.getByRole('region', {name: /^Left to pay/})],
     ['Accounts', page.getByTestId(/^account-row-/).first()],
     ['Trends', page.getByRole('region', {name: 'By category'})],
   ] as const) {
@@ -180,7 +167,7 @@ test('starts the title and the first line under it at the same heights on Transa
     await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
     await expect(ready).toBeVisible();
     await expectLoaded(page);
-    expect(layoutShifts(transactions, await titleAndFirstLine(page)), name).toEqual([]);
+    expect(layoutShifts(upcoming, await titleAndFirstLine(page)), name).toEqual([]);
   }
 });
 
