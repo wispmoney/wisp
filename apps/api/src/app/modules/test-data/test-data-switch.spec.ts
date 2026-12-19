@@ -1,11 +1,11 @@
-import {ENV_VALUES, NodeEnv} from '@core/config/config.schema';
+import type {NodeEnv} from '@core/config/config.schema';
 
 import {registersTestData} from './test-data-switch';
 
 const REGISTERS: Record<NodeEnv, boolean> = {development: false, production: false, test: true};
 
 describe('registersTestData', () => {
-	it.each(ENV_VALUES.map((env) => [env, REGISTERS[env]] as const))(
+	it.each(Object.entries(REGISTERS) as [NodeEnv, boolean][])(
 		'with NODE_ENV=%s registers the test-data routes: %s',
 		(env, registers) => {
 			expect(registersTestData({NODE_ENV: env})).toBe(registers);
