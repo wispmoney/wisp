@@ -25,7 +25,7 @@ export const toCategorize = (bookingDate: string, amount: string, counterpartyNa
   ...paid(bookingDate, amount, counterpartyName, 'NEEDS_REVIEW'),
 });
 
-const monthsBetween = (from: string, to: string) => {
+export const monthsBetween = (from: string, to: string) => {
   const months: string[] = [];
   for (let date = new Date(`${from}-01T00:00:00Z`); date.toISOString().slice(0, 7) <= to;) {
     months.push(date.toISOString().slice(0, 7));
