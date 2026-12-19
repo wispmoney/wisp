@@ -253,7 +253,7 @@ async function expectLogo(tile: Locator, theme: Theme, src = LOGO) {
   const image = tile.locator('img');
   await expect(image).toHaveAttribute('src', `${API_URL}${src}/mask-v3`);
   await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(128);
-  // Ordinary image requests include the cross-origin API session; anonymous CORS masks do not.
+  // Browsers: an ordinary image request sends the cross-origin API session; an anonymous CORS one does not.
   expect(await image.evaluate((el: HTMLImageElement) => el.crossOrigin)).toBeNull();
   await expectCategoryTint(tile, theme);
 }
@@ -293,7 +293,7 @@ async function expectTintedPixels(tile: Locator, theme: Theme) {
   });
 }
 
-/** Chromium reports the mixes in oklab. */
+/** Chromium: reports the mixes in oklab. */
 async function expectCategoryTint(
   tile: Locator,
   theme: Theme,

@@ -94,7 +94,7 @@ export async function startLoginPausedAfterPasswordCheck(
 
 export async function stopListening(httpServer: Server): Promise<void> {
 	if (!httpServer.listening) return;
-	// A test that failed before `finish` leaves its paused login's connection open, which would hold `close`.
+	// Node.js: `server.close` waits for open connections.
 	(httpServer as HttpServer).closeAllConnections();
 	await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
 }

@@ -468,7 +468,7 @@ export class BankingSyncService {
 		const accounts: AccountFetchResult[] = [];
 		let authoritativeAccountIds: Set<string> | null = null;
 		const stopped = () => syncRunStopped(calls);
-		// A targeted retry repeats only the calls the previous run failed; the bank counts every unattended call.
+		// apps/api/docs/banking-invariants.md, "Background and foreground sync": banks allow few unattended calls per account per day, so a failed run is retried narrowly.
 		const wanted = (kind: BankSyncRetryCall['kind'], bankAccountId: string | null) =>
 			!retryCalls || retryCalls.some((call) => call.kind === kind && call.bankAccountId === bankAccountId);
 		const recordFailure = (call: SyncCall & {error: unknown}) => {

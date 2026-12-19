@@ -125,7 +125,7 @@ export class TwoFactorService {
 		}
 		const step = this.matchingStep(secret, account.email, code);
 		if (step === null) return false;
-		// docs/auth-and-sessions.md, "Two-factor authentication and the re-ask": a code works once.
+		// apps/api/docs/auth-and-sessions.md, "Two-factor authentication and the re-ask": a code works once.
 		const result = await this.accountRepository
 			.createQueryBuilder()
 			.update(Account)

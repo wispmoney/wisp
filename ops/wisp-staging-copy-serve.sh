@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Forced in the feed account's authorized_keys, so sshd ignores whatever command the client asks for.
+# OpenSSH: a `command=` in authorized_keys runs in place of whatever command the client asks for.
 set -Eeuo pipefail
 
 OUTBOX=${OUTBOX:-/var/lib/wisp-staging-copy}

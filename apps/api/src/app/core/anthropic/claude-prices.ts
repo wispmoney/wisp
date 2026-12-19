@@ -1,12 +1,9 @@
 import type {Usage} from '@anthropic-ai/sdk/resources/messages';
 
-/** Anthropic prices in USD per million tokens; `cacheWrite` is the 5-minute cache's price, the only cache Wisp uses. */
+// Anthropic: prices are in USD per million tokens, and a 5-minute cache write has its own price.
 type ClaudePrice = {input: number; cacheRead: number; cacheWrite: number; output: number};
 
-/**
- * Anthropic's list prices for the models Wisp is configured with. Haiku 5.5 charges these for prompts up to 100K
- * tokens, far above any Wisp request.
- */
+// Anthropic: Haiku 5.5 charges these list prices for prompts up to 100K tokens.
 const CLAUDE_PRICES: Readonly<Record<string, ClaudePrice>> = {
 	'claude-haiku-5-5': {input: 0.1, cacheRead: 0.01, cacheWrite: 0.125, output: 0.5},
 	'claude-sonnet-5-5': {input: 2, cacheRead: 0.1, cacheWrite: 2.5, output: 10},

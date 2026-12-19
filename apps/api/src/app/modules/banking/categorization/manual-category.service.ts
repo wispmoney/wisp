@@ -328,7 +328,7 @@ export class ManualCategoryService {
 		return {undoId};
 	}
 
-	/** Null when the follow-up failed. Its savepoint keeps a failed statement from aborting the owner's choice. */
+	// PostgreSQL: a failed statement aborts the whole transaction.
 	private async tryMerchantFollowUp(
 		manager: EntityManager,
 		accountId: string,

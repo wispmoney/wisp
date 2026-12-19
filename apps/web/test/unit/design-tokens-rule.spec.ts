@@ -16,7 +16,7 @@ const ruleTester = new RuleTester({
   },
 });
 
-// RuleTester registers the rule under test as `rule-to-test/<name>`, so this suite's exception names that id.
+// ESLint: RuleTester registers the rule under test as `rule-to-test/<name>`.
 const testedTokens = 'rule-to-test/design/tokens';
 
 ruleTester.run('design/tokens', design.rules.tokens, {

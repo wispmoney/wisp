@@ -12,7 +12,7 @@ import {IMPORT_TILE} from '../utils/import-tile';
 import {dragHasFiles, useCanDropFiles} from './drop-files';
 import {SupportedFiles} from './supported-files';
 
-/** Any file can be chosen, since banks name their exports with odd extensions. */
+// apps/web/docs/file-import.md, "File import screens": the picker accepts any extension.
 export function FileChoice({
   onFiles,
   disabled,
@@ -23,7 +23,7 @@ export function FileChoice({
   const input = useRef<HTMLInputElement>(null);
   const canDrop = useCanDropFiles();
   const [over, setOver] = useState(false);
-  // dragenter and dragleave fire for every child, so the area counts how deep the drag is.
+  // https://html.spec.whatwg.org/multipage/dnd.html#dndevents: dragenter and dragleave fire for every child crossed.
   const depth = useRef(0);
   const latestDrop = useRef(0);
   const latest = useRef({onFiles});
@@ -61,7 +61,8 @@ export function FileChoice({
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           latestDrop.current += 1;
-          // Cleared so choosing the same file again still counts as a choice.
+          // https://html.spec.whatwg.org/multipage/input.html#file-upload-state-(type=file): choosing the same file
+          // again fires no change.
           event.target.value = '';
           if (files.length > 0) onFiles(files);
         }}

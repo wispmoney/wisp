@@ -4,6 +4,9 @@ updates:
     directory: /apps/api
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:
@@ -15,19 +18,19 @@ updates:
     ignore:
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
-      # Nest 12 waits until @nest-lab/throttler-storage-redis accepts it as a peer.
+      # @nest-lab/throttler-storage-redis: its NestJS peer range stops below 12.
       - dependency-name: '@nestjs/*'
         update-types: ['version-update:semver-major']
-      # connect-redis 9+ dropped ioredis, which the session store uses.
+      # connect-redis: version 9 dropped ioredis support.
       - dependency-name: connect-redis
         update-types: ['version-update:semver-major']
-      # Remove when typeorm's optional ioredis peer accepts 6 (it caps at ^5.0.4).
+      # TypeORM: its optional ioredis peer range caps at ^5.0.4.
       - dependency-name: ioredis
         update-types: ['version-update:semver-major']
-      # typescript-eslint accepts TypeScript below 6.1 and ts-jest below 7; loosen as they move.
+      # typescript-eslint: supports TypeScript below 6.1.
       - dependency-name: typescript
         versions: ['>= 6.1.0']
-      # ESM-only from this major; Jest loads it only with a transform or --experimental-vm-modules.
+      # parse5: ESM-only from version 8, which Jest loads only through a transform or --experimental-vm-modules.
       - dependency-name: parse5
         update-types: ['version-update:semver-major']
 
@@ -35,6 +38,9 @@ updates:
     directory: /apps/web
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:
@@ -45,33 +51,33 @@ updates:
         patterns:
           - '@tanstack/*router*'
           - '@tanstack/zod-adapter'
-      # Radix packages share internals (layers, focus scope); bump them together to keep one copy.
+      # Radix: packages share internals (layers, focus scope), so mixed versions load two copies.
       radix:
         patterns:
           - '@radix-ui/*'
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # date-fns 4 needs react-day-picker 9+, which changes the calendar component's API.
+      # react-day-picker: date-fns 4 needs version 9, which changes its component API.
       - dependency-name: date-fns
         update-types: ['version-update:semver-major']
       - dependency-name: react-day-picker
         update-types: ['version-update:semver-major']
-      # Remove when eslint-plugin-react supports ESLint 10 and the lint stack is upgraded together.
+      # eslint-plugin-react: does not support ESLint 10.
       - dependency-name: eslint
         versions: ['10.x.x']
       - dependency-name: '@eslint/js'
         versions: ['10.x.x']
-      # typescript-eslint accepts TypeScript below 6.1; loosen as it moves.
+      # typescript-eslint: supports TypeScript below 6.1.
       - dependency-name: typescript
         versions: ['>= 6.1.0']
-      # v9 rewrites the table API.
+      # TanStack Table: v9 rewrites the table API.
       - dependency-name: '@tanstack/react-table'
         versions: ['9.x.x']
-      # Remove when route validators are migrated from the Zod 3-only TanStack adapter.
+      # @tanstack/zod-adapter: supports Zod 3 only.
       - dependency-name: zod
         versions: ['4.x.x']
-      # Playwright 1.66's WebKit freezes when the file import shows a long list of rows; retry on the next minor.
+      # Playwright: 1.66's WebKit freezes on a long list of rows.
       - dependency-name: '@playwright/test'
         versions: ['1.66.x']
 
@@ -79,6 +85,9 @@ updates:
     directory: /apps/web/lighthouse
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:
@@ -89,13 +98,16 @@ updates:
     directories: [/apps/api, /ops, /ops/staging]
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:
       compose-images:
         group-by: dependency-name
     ignore:
-      # Major upgrades are planned by hand: PostgreSQL needs a dump and restore.
+      # PostgreSQL: a major upgrade needs a dump and restore.
       - dependency-name: postgres
         update-types: ['version-update:semver-major']
       - dependency-name: redis
@@ -116,11 +128,14 @@ updates:
       - dependency-name: node
         update-types: ['version-update:semver-major']
 
-  # Dependabot updates a pinned commit SHA and its release comment together.
+  # Dependabot: updates a pinned commit SHA and its release comment together.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
     cooldown:
       default-days: 7
     groups:

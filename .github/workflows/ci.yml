@@ -10,14 +10,17 @@ on:
     pull_request:
 
 concurrency:
-    group: ci-${{ github.event.pull_request.number || github.sha }}
+    group: ci-${{ github.event.pull_request.number || (github.run_attempt != '1' && github.sha) || github.ref }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# A skipped job reports success, while a workflow skipped by `on: paths:` leaves a required check pending.
+# GitHub Actions: a skipped job reports success, while a workflow skipped by `on: paths:` leaves a required check pending.
 jobs:
     changes:
         name: Changes
         runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            actions: read
         outputs:
             api: ${{ steps.paths.outputs.api }}
             web: ${{ steps.paths.outputs.web }}
@@ -36,8 +39,8 @@ jobs:
             - name: Detect changed areas
               id: paths
               env:
-                  BEFORE: ${{ github.event.before }}
                   OWNER: ${{ github.repository_owner }}
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   set -euo pipefail
                   shared='^\.github/(workflows/ci\.yml|scripts/)'
@@ -58,7 +61,7 @@ jobs:
                       api_tip=HEAD
                       api_base=$(.github/scripts/released-revision.sh "$OWNER/api" main) || api_base=''
                       web_base=$(.github/scripts/released-revision.sh "$OWNER/web" main) || web_base=''
-                      ops_base=$BEFORE
+                      ops_base=$(.github/scripts/last-passed-main.sh "$GITHUB_REPOSITORY") || ops_base=''
                   fi
                   echo "bases: api=${api_base:-unknown} web=${web_base:-unknown} ops=${ops_base:-unknown}"
                   api=$(touched "$api_base" '^(apps/api|packages/contracts)/|^\.dockerignore$')
@@ -122,7 +125,7 @@ jobs:
             - name: Check comments
               run: node .github/scripts/check-comments.mjs
 
-            # actionlint checks every workflow's expressions, job outputs, action inputs and, with
+            # actionlint: checks every workflow's expressions, job outputs, action inputs and, with
             # the runner's shellcheck, its `run:` scripts.
             - name: Lint workflows
               env:
@@ -136,10 +139,13 @@ jobs:
                   tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
                   "$RUNNER_TEMP/actionlint"
 
-    # gitleaks `--redact` keeps a found key out of the log.
+    # gitleaks: `--redact` keeps a found key out of the log.
     secret-scan:
         name: Secret scan
         runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            actions: read
         steps:
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -151,20 +157,18 @@ jobs:
               env:
                   GITLEAKS_VERSION: 8.30.1
                   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-                  BEFORE: ${{ github.event.before }}
+                  GH_TOKEN: ${{ github.token }}
               run: |
                   set -euo pipefail
                   archive=$RUNNER_TEMP/gitleaks.tar.gz
                   curl -fsSL -m 60 -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
                   echo "$GITLEAKS_SHA256  $archive" | sha256sum -c -
                   tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
-                  # A PR's merge commit has the base as its first parent.
+                  # GitHub: a pull request's merge commit has the base branch as its first parent.
                   if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
                       range=HEAD^1..HEAD
-                  elif [[ -n $BEFORE && ! $BEFORE =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-                      range=$BEFORE..HEAD
                   else
-                      range='-1 HEAD'
+                      range=$(.github/scripts/secret-scan-range.sh "$GITHUB_REPOSITORY")
                   fi
                   echo "Scanning $range"
                   "$RUNNER_TEMP/gitleaks" git --redact --verbose --no-banner --config .gitleaks.toml --log-opts="$range" .
@@ -182,7 +186,7 @@ jobs:
 
             - name: Check deploy scripts and Compose files
               run: |
-                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh .github/scripts/check-changed.sh apps/web/scripts/e2e-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/released-digest.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/select-api-image.sh
+                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh .github/scripts/check-changed.sh apps/web/scripts/e2e-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/last-passed-main.sh .github/scripts/released-digest.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/secret-scan-range.sh .github/scripts/secret-scan-range.test.sh .github/scripts/select-api-image.sh
                   export WISP_API_IMAGE=api WISP_WEB_IMAGE=web DB_USERNAME=u DB_PASSWORD=p DB_NAME=d WISP_PRODUCTION_ENV_FILE=/dev/null ENABLE_BANKING_PRIVATE_KEY_HOST_PATH=/dev/null
                   docker compose -f ops/production.compose.yml config -q
                   docker run --rm -v "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$(docker compose -f ops/production.compose.yml config --images caddy)" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -198,6 +202,7 @@ jobs:
                   ops/test-release-trigger.sh
                   .github/scripts/move-tag.test.sh
                   .github/scripts/released-is-current.test.sh
+                  .github/scripts/secret-scan-range.test.sh
 
     api-lint-format:
         name: API lint & format
@@ -283,7 +288,7 @@ jobs:
             - name: Run unit tests
               run: npm run test
 
-    # Fork and Dependabot PRs get no secret.
+    # GitHub Actions: pull requests from forks and Dependabot get no secrets.
     api-corpus-check:
         name: API real-file corpus
         runs-on: ubuntu-latest
@@ -373,7 +378,7 @@ jobs:
         name: API image
         runs-on: ubuntu-latest
         needs: [changes, api-lint-format]
-        # `!cancelled()` lets a web-only PR build the image while `API lint & format` is skipped.
+        # GitHub Actions: a job is skipped when a job up its `needs:` chain was, unless its `if:` calls a status check.
         if: ${{ !cancelled() && needs.changes.outputs.api_image == 'true' && needs.api-lint-format.result != 'failure' }}
         permissions:
             contents: read
@@ -654,7 +659,7 @@ jobs:
             - name: Install npm dependencies
               run: npm ci
 
-            # The official image ships the browsers and their system packages for this exact
+            # Playwright: the official image ships the browsers and their system packages for one
             # Playwright version.
             - name: Pull Playwright image
               id: playwright
@@ -738,7 +743,7 @@ jobs:
                   PLAYWRIGHT_JSON_OUTPUT_NAME: merged-report.json
               run: npx playwright merge-reports --reporter=html,json ./all-blob-reports
 
-            # Playwright retries keep the job green when a test fails and then passes.
+            # Playwright: retries keep the job green when a test fails and then passes.
             - name: List flaky tests
               continue-on-error: true
               run: |
@@ -747,7 +752,7 @@ jobs:
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:
-                  # Named per attempt, so rerunning a failed shard keeps the failed try's errors and page snapshots.
+                  # GitHub Actions: a rerun keeps the earlier attempt's artifacts, and upload-artifact refuses a name already in the run.
                   name: playwright-report-attempt-${{ github.run_attempt }}
                   path: apps/web/playwright-report/
                   retention-days: 30
@@ -816,7 +821,7 @@ jobs:
                       org.opencontainers.image.source=https://github.com/${{ github.repository }}
                       org.opencontainers.image.revision=${{ env.SOURCE_SHA }}
 
-            # Fork and Dependabot PRs get no secret.
+            # GitHub Actions: pull requests from forks and Dependabot get no secrets.
             - name: Build stage with the source maps
               if: env.HAS_BUGSINK_TOKEN == 'true'
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -861,7 +866,7 @@ jobs:
             group: release
             cancel-in-progress: false
         needs: [changes, ci]
-        # `!cancelled()` stops the jobs `ci` skipped by design from skipping this one too.
+        # GitHub Actions: a job is skipped when a job up its `needs:` chain was, unless its `if:` calls a status check.
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.ci.result == 'success' }}
         permissions:
             contents: read

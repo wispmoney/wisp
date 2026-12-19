@@ -15,7 +15,7 @@ import {countAfterToasts} from '../../utils/toasts';
 
 test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
 
-/** Layout shifts as the browser reports them, with the elements that moved. Chromium only. */
+/** Chromium: the only engine that reports layout shifts. */
 type Shift = {
   value: number;
   time: number;

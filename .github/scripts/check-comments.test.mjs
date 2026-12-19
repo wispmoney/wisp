@@ -130,14 +130,10 @@ test('reports a doc link to an untracked file, a relative path or a missing head
   );
 });
 
-test('accepts a GitHub issue or pull request link, or a spec link, followed by the rule', () => {
+test('accepts a spec link followed by the rule', () => {
   assert.deepEqual(
     run({
       'src/example.ts': [
-        '// https://github.com/example/repo/issues/12: the retry waits for the lock.',
-        'export const b = 1;',
-        '// https://github.com/example/repo/pull/34: the import keeps the order.',
-        'export const c = 1;',
         '// https://www.rfc-editor.org/rfc/rfc9116: the file expires within a year.',
         'export const d = 1;',
         '',
@@ -147,7 +143,7 @@ test('accepts a GitHub issue or pull request link, or a spec link, followed by t
   );
 });
 
-test('reports a link to anything else, a Linear URL, and a Wisp issue id', () => {
+test('reports a link to anything else: a blog, an issue id, an issue tracker URL', () => {
   assert.deepEqual(
     run({
       'src/example.ts': [
@@ -159,10 +155,12 @@ test('reports a link to anything else, a Linear URL, and a Wisp issue id', () =>
         'export const c = 1;',
         '// WISP-1: the page overflows at 320px with large text.',
         'export const d = 1;',
+        '// https://github.com/example/repo/issues/12: the retry waits for the lock.',
+        'export const e = 1;',
         '',
       ].join('\n'),
     }).map((problem) => problem.split(': ')[0]),
-    ['src/example.ts:1', 'src/example.ts:3', 'src/example.ts:5', 'src/example.ts:7'],
+    ['src/example.ts:1', 'src/example.ts:3', 'src/example.ts:5', 'src/example.ts:7', 'src/example.ts:9'],
   );
 });
 

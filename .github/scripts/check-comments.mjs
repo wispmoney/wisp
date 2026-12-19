@@ -136,8 +136,8 @@ function body(text) {
     .filter(Boolean);
 }
 
-const LINK =
-  /^https:\/\/(?:github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+|(?:www\.rfc-editor\.org|datatracker\.ietf\.org|[\w.-]+\.whatwg\.org|www\.w3\.org|tc39\.es)\/)\S*: \S/;
+const SPEC_LINK =
+  /^https:\/\/(?:www\.rfc-editor\.org|datatracker\.ietf\.org|[\w.-]+\.whatwg\.org|www\.w3\.org|tc39\.es)\/\S*: \S/;
 const DOC_LINK = /^(\S+\.md), "([^"]+)": \S/;
 
 function headingsOf(text) {
@@ -194,7 +194,7 @@ function problemOf(comment, file, context) {
       return null;
   }
   const first = body(comment.text)[0] ?? '';
-  if (LINK.test(first)) return null;
+  if (SPEC_LINK.test(first)) return null;
   const link = DOC_LINK.exec(first);
   if (link) return docLinkProblem(link, context);
   const name = names.find((entry) => first.startsWith(`${entry}: `));

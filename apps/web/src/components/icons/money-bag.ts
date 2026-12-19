@@ -1,5 +1,5 @@
 /*
- * The moneybag icon from Tabler Icons (https://tabler.io/icons), drawn like the Lucide set.
+ * Tabler Icons: the moneybag icon (https://tabler.io/icons), under this licence.
  *
  * MIT License
  *

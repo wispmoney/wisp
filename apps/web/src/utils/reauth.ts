@@ -20,7 +20,7 @@ const INVALID_PASSWORD_MESSAGE = 'That password is wrong. Try again.';
 export function reauthFailure(
   error: HttpError,
 ): {field: 'password' | 'twoFactorCode'; message: string} | null {
-  // Read first: the auth-error check narrows `error` away, as its classes share HttpError's shape.
+  // TypeScript: a type guard for a class of the same shape narrows the other class away when false.
   const {status} = error;
   const code = errorCode(error, [...TWO_FACTOR_ERROR_CODES, INVALID_PASSWORD_CODE]);
   if (status !== 401 || isAuthError(error) || !code) return null;

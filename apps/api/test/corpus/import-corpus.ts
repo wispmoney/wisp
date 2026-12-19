@@ -177,7 +177,7 @@ export function rerunMapper(dir: string, entry: CorpusEntry, truth: Truth, model
 			'json',
 			JSON.stringify(toMapperInput(sample)),
 		],
-		// Without an API key the CLI runs on the signed-in subscription, never on the paid API; outside the repo it
+		// Claude Code: without an API key the CLI runs on the signed-in subscription, never on the paid API; outside the repo it
 		// reads no project instructions.
 		{encoding: 'utf8', env: withoutApiKey(), cwd: tmpdir(), timeout: 120_000},
 	);

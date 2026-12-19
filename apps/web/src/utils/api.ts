@@ -4,6 +4,7 @@ import {toast} from 'sonner';
 
 import {formatRetryAfter, parseRetryAfter} from './retry-after';
 import {saveFile} from './save-file';
+import {writeStorage} from './storage';
 
 export class HttpError extends Error {
   constructor(
@@ -116,11 +117,7 @@ export async function completePendingLogout() {
       if (!response.ok && response.status !== 401) {
         throw new HttpError(response.status, 'Wisp could not confirm the logout.');
       }
-      try {
-        localStorage.removeItem(PENDING_LOGOUT_KEY);
-      } catch {
-        /* Storage may be disabled. */
-      }
+      writeStorage('local', PENDING_LOGOUT_KEY, null);
       unpersistedLogout = false;
     });
   })();
@@ -174,7 +171,8 @@ async function request<T = unknown>(
   if (pageLeft) throw new SessionChangedError('Page left');
   init?.signal?.throwIfAborted();
   const url = API_BASE_URL + resource;
-  // A multipart body sets its own content type with the boundary.
+  // https://fetch.spec.whatwg.org/#concept-bodyinit-extract: a FormData body sets its own multipart content
+  // type with the boundary.
   const headers =
     init?.body instanceof FormData
       ? {...init.headers}
@@ -207,7 +205,7 @@ async function request<T = unknown>(
   assertSameSession(epoch);
 
   if (!response.ok) {
-    // A proxy in front of the API can answer with a page rather than JSON (an upload over its size limit).
+    // Nginx: can answer with its own page rather than JSON, as for an upload over its size limit.
     const body: unknown = await response.json().catch(() => null);
     assertSameSession(epoch);
     init?.signal?.throwIfAborted();

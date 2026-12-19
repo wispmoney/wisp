@@ -115,16 +115,13 @@ type ApiCall = {kind: 'categorize' | 'merchant identification'; items: number; u
 type RequestInput = {correlationId: string};
 type ClaudeEffort = NonNullable<NonNullable<MessageCreateParamsNonStreaming['output_config']>['effort']>;
 const API_TIMEOUT_MS = 90_000;
-// Refusals that clear on their own: authentication, permission, rate limit, overload.
+// apps/api/docs/categorization.md, "Calls and failure handling": a refusal that clears without a code change leaves rows pending.
 const UNAVAILABLE_STATUSES = new Set([401, 403, 429, 529]);
-// Anthropic answers an exhausted credit balance with 400 and this text, or with a billing error.
+// Anthropic: an exhausted credit balance is a 400 with this text, or a billing error.
 const CREDIT_BALANCE_PATTERN = /credit balance is too low/i;
-// Adaptive thinking shares this budget with the reply, about 40 tokens per row of a 50-row group; a
-// reply cut off at the limit fails the group rather than leaving it pending.
+// apps/api/docs/categorization.md, "Calls and failure handling": adaptive thinking shares this budget with the reply.
 const CATEGORIZATION_MAX_TOKENS = 16_384;
-// The categorizing call returns its answer as the input of this tool, which Wisp reads and never runs. A strict
-// json_schema format made the model often skip thinking and send well-known merchants to review. Adaptive thinking
-// rejects a forced tool choice, so the choice stays auto and the description asks for exactly one call.
+// apps/api/docs/categorization.md, "Calls and failure handling": the answer is this tool's input, with an auto choice and one call asked.
 const STRUCTURED_OUTPUT_TOOL = 'StructuredOutput';
 const STRUCTURED_OUTPUT_DESCRIPTION =
 	'Use this tool to return your final response in the requested structured format. You MUST call this tool exactly once at the end of your response to provide the structured output.';
@@ -310,7 +307,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		};
 	}
 
-	/** The StructuredOutput tool's input is not constrained to the schema; the caller validates it. */
+	// Anthropic: a non-strict tool's input is not constrained to its schema.
 	private createStructuredOutputRequest(
 		system: TextBlockParam[],
 		input: object,
@@ -404,7 +401,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		};
 		if (typeof status !== 'number') return false;
 		if (UNAVAILABLE_STATUSES.has(status) || status === 402 || type === 'billing_error') return true;
-		// The SDK error's message repeats the body's; either one names the credit balance.
+		// Anthropic: the SDK error's message repeats the body's, so either one can name the credit balance.
 		return (
 			status === 400 &&
 			[body?.error?.message, message].some(
@@ -508,12 +505,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return normalized && normalized.length <= merchantContract.maxBrandLength ? normalized : null;
 	}
 
-	/**
-	 * The categorizing call's system prompt: the instructions, then the category definitions as JSON. Rendered after
-	 * the tools, they are the same for every call, so the cache breakpoint on the last block caches tools, instructions
-	 * and categories for five minutes; the transactions follow in the user message. The prefix must stay
-	 * byte-identical across calls, so nothing per request goes into it.
-	 */
+	// apps/api/docs/categorization.md, "Calls and failure handling": the cached prompt start stays byte-identical, with nothing per request.
 	private createCategorizationSystem(categories: readonly BankTransactionCategoryDefinition[]): TextBlockParam[] {
 		return [
 			{type: 'text', text: CATEGORIZATION_INSTRUCTIONS},

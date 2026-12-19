@@ -10,6 +10,7 @@ const BANK_CONNECTION_QUERY_SERVICE_DEPENDENCIES = [
 	'bankAccountBalanceRepository',
 	'dataSource',
 	'fileAccountBalanceService',
+	'joinUndos',
 ] as const;
 
 const OWNER = {id: 'owner-account-id', baseCurrency: null, baseCurrencyRevision: 0, baseAmountsRevision: 0};
@@ -18,6 +19,7 @@ const unusedDataSource = {} as DataSource;
 
 const DEFAULT_DEPENDENCIES: Partial<Record<string, unknown>> = {
 	fileAccountBalanceService: new FileAccountBalanceService(unusedDataSource, new ImportedRowRecordsRegistry()),
+	joinUndos: {findUndoable: async () => new Map()},
 };
 
 function createBankConnectionQueryService(

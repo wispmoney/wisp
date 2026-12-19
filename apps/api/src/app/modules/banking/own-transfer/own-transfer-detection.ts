@@ -38,7 +38,7 @@ export type OwnTransferTransaction = {
 	transactionType: string | null;
 	financialEventType: string | null;
 	counterpartyIban: string | null;
-	/** The party the direction names (creditor of a debit, debtor of a credit), as the provider reported it. */
+	// apps/api/docs/banking-invariants.md, "Provider field normalization": the counterparty is the party the direction names.
 	counterpartyName: string | null;
 	description: string | null;
 	override: string | null;
@@ -61,7 +61,6 @@ type Leg = {
 
 type PairCandidate = {gap: number; firstDay: number; low: Leg; high: Leg};
 
-/** Forms of address that some banks put before the holder name. */
 const SALUTATIONS = new Set([
 	'MR',
 	'MRS',

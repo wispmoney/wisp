@@ -75,7 +75,7 @@ function getAutomaticSyncProblem(
   }
 }
 
-// docs/product-ui-rules.md, "Density and copy": a sync problem shows once the owner is emailed.
+// apps/web/docs/product-ui-rules.md, "Density and copy": a sync problem shows once its owner is emailed.
 function isSyncBroken(connection: BankConnection, now = Date.now()) {
   const lastSuccess = connection.lastSuccessfulSyncAt ?? connection.createdAt;
   return now - Date.parse(lastSuccess) >= SYNC_BROKEN_AFTER_MS;

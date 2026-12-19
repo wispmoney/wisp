@@ -1,6 +1,6 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-// Both columns are nullable without a default, so adding them rewrites no rows.
+// PostgreSQL: adding nullable columns without a default rewrites no rows.
 export class AddMerchantLogoColor20261215090000 implements MigrationInterface {
 	name = 'AddMerchantLogoColor20261215090000';
 

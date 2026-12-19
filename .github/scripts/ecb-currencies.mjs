@@ -3,8 +3,7 @@ import {readFileSync, writeFileSync} from 'node:fs';
 
 const TABLE = new URL('../../packages/contracts/src/ecb-currencies.ts', import.meta.url);
 const SOURCE = 'https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A?lastNObservations=1&format=csvdata';
-// The ECB skips weekends and TARGET holidays, at most five days in a row (Easter). A currency whose last rate is
-// further behind the newest one has stopped.
+// ECB: publishes no rates on weekends and TARGET holidays, at most five days in a row (Easter).
 const PUBLISHED_WITHIN_DAYS = 10;
 
 const [header, ...rows] = parseCsv(process.argv[2] ? readFileSync(process.argv[2], 'utf8') : await fetchReply());
@@ -45,7 +44,7 @@ const previous = new Map(
 );
 
 if (previous.size === 0) throw new Error('Could not read the current table');
-// The ECB keeps the series of every currency it stopped, so one missing from the reply means the reply is incomplete.
+// ECB: keeps the series of every currency it stopped.
 const missing = [...previous.keys()].filter((code) => !table.has(code));
 if (missing.length > 0) throw new Error(`ECB reply lacks ${missing.join(', ')}, which the table lists`);
 
@@ -80,7 +79,7 @@ ${lines.join('\n')}
 `;
 }
 
-/** RFC 4180 CSV: quoted fields may hold commas, quotes ("") and line breaks. */
+/** https://www.rfc-editor.org/rfc/rfc4180: quoted fields may hold commas, doubled quotes and line breaks. */
 function parseCsv(text) {
 	const records = [];
 	let record = [];

@@ -1,6 +1,8 @@
 import type {BankTransactionReviewCounts} from '@wisp/contracts';
 import {useEffect, useSyncExternalStore} from 'react';
 
+import {writeStorage} from '@/utils/storage';
+
 const DISMISSED_KEY = 'wisp-waiting-note-dismissed';
 
 type WaitingCounts = Pick<BankTransactionReviewCounts, 'waiting' | 'waitingUntil' | 'waitingLast'>;
@@ -10,7 +12,6 @@ const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  // Another tab's change arrives as a storage event.
   const onStorage = (event: StorageEvent) => {
     if (event.key === DISMISSED_KEY) listener();
   };
@@ -29,17 +30,8 @@ function readClosedThrough(): string | null {
   }
 }
 
-function tryWriteLocalStorage(key: string, value: string | null) {
-  try {
-    if (value) localStorage.setItem(key, value);
-    else localStorage.removeItem(key);
-  } catch {
-    return;
-  }
-}
-
 function writeClosedThrough(value: string | null) {
-  tryWriteLocalStorage(DISMISSED_KEY, value);
+  writeStorage('local', DISMISSED_KEY, value || null);
   closedThisPageLoad = value;
   listeners.forEach((listener) => listener());
 }

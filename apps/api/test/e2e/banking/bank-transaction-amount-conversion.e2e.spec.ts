@@ -20,11 +20,10 @@ import {
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent} from '../../setup/e2e.setup';
 
-// Units of currency per 1 EUR, as the ECB quotes them.
+// ECB: quotes units of currency per 1 EUR.
 const SYNTHETIC_RATES: Readonly<Record<string, string>> = {GBP: '0.800000', USD: '1.250000', RON: '5.000000'};
-// Wednesday 2026-09-09, 17:00 in Berlin: that day's ECB rates should already be published.
+// ECB: publishes a day's rates around 16:00 Berlin time.
 const NOW = new Date('2026-09-09T15:00:00.000Z');
-// The same Wednesday at 10:00 in Berlin, before that day's publication.
 const BEFORE_PUBLICATION = new Date('2026-09-09T08:00:00.000Z');
 
 const UNCONVERTED = {amountInBaseCurrency: null, baseAmountMethod: null, baseAmountRateDate: null};

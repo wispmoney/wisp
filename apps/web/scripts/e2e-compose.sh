@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compose takes a project name from COMPOSE_PROJECT_NAME (shell or env file) and settings from an implicit .env.
+# Compose: takes a project name from COMPOSE_PROJECT_NAME (shell or env file) and settings from an implicit .env.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 file=.env.development.local

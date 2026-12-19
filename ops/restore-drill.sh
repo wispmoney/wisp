@@ -35,7 +35,7 @@ docker rm -f -v "$DRILL" >/dev/null 2>&1 || true
 password=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
 docker run -d --name "$DRILL" --network none -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB="$DRILL_DB" \
     "$image" >/dev/null || die 'could not start the throwaway database'
-# The image's init server listens on the socket only; TCP answers once the real server runs.
+# PostgreSQL: the image's init server listens on the socket only; TCP answers once the real server runs.
 for _ in $(seq 60); do
     docker exec "$DRILL" pg_isready -q -h 127.0.0.1 -U postgres && break
     sleep 1

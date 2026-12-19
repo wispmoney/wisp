@@ -90,7 +90,7 @@ docker build \
     --tag "$image" \
     "$repo_root/../.." >/dev/null
 
-# NET_ADMIN lets the test add the trusted proxy address inside the container and send requests from it.
+# Linux: CAP_NET_ADMIN lets a process add addresses to its network interfaces.
 docker run --detach --name "$container" \
     --publish 127.0.0.1::8080 \
     --add-host api:127.0.0.1 \
@@ -122,7 +122,7 @@ check spa / spa
 check asset /favicon.svg spa
 email_header_type=$(curl -fsS --max-time 5 -o /dev/null -w '%{content_type}' "http://127.0.0.1:$port/email-header.png")
 [[ $email_header_type == image/png ]] || { echo "email header image served as '$email_header_type'" >&2; exit 1; }
-# The domain's BIMI record points mail clients at this logo; they accept only SVG Tiny PS.
+# BIMI: mail clients accept only an SVG Tiny PS logo.
 curl -fsS --max-time 5 -D "$tmp_dir/bimi.headers" -o "$tmp_dir/bimi.svg" "http://127.0.0.1:$port/bimi-logo.svg"
 grep -qiE '^content-type: image/svg\+xml(;|[[:space:]]*$)' "$tmp_dir/bimi.headers" || { echo 'BIMI logo not served as image/svg+xml' >&2; exit 1; }
 python3 - "$tmp_dir/bimi.svg" <<'PY'
@@ -144,8 +144,9 @@ for element in root.iter():
     assert not any(k.endswith('href') for k in element.attrib), f'{element.tag} links outside the file'
 print('wisp BIMI logo: PASS')
 PY
-# RFC 9116: security.txt is plain text naming a contact and a future expiry.
-# ../../SECURITY.md, "Scope": renewing security.txt before it expires.
+# https://www.rfc-editor.org/rfc/rfc9116: security.txt is plain text naming a contact and a future expiry.
+
+# SECURITY.md, "Scope": security.txt is renewed before it expires.
 curl -fsS --max-time 5 -D "$tmp_dir/security-txt.headers" -o "$tmp_dir/security.txt" "http://127.0.0.1:$port/.well-known/security.txt"
 grep -qiE '^content-type: text/plain' "$tmp_dir/security-txt.headers" || { echo 'security.txt not served as text/plain' >&2; exit 1; }
 python3 - "$tmp_dir/security.txt" <<'PY'
@@ -245,13 +246,13 @@ assert manifest['id'] == '/' and manifest['start_url'] == '/' and manifest['scop
 assert manifest['icons'], 'the manifest names no icons'
 for icon in manifest['icons']:
     served(icon['src'], icon['type'])
-# The old-browser check runs under the CSP's script-src 'self', so it must be a same-origin file.
+# https://www.w3.org/TR/CSP3/#grammardef-self: script-src 'self' allows only same-origin scripts.
 assert '/browser-check.js' in head.classic_scripts, head.classic_scripts
 served('/browser-check.js', ('text/javascript', 'application/javascript'))
 print('wisp web title, link preview, manifest and old-browser check: PASS')
 PY
 
-# Sharing only the network namespace keeps the synthetic API isolated from host services.
+# Docker: `--network container:<name>` shares only that container's network namespace.
 docker run --detach --name "$mcp_upstream" \
     --network "container:$container" \
     --volume "$repo_root/scripts/mcp-proxy-server.mjs:/server.mjs:ro" \
@@ -301,7 +302,7 @@ else:
     raise AssertionError('MCP requests larger than 100 KiB must be refused')
 print('wisp MCP proxy streaming and request limit: PASS')
 
-# Nginx refuses request bodies over 1 MB by default.
+# Nginx: refuses request bodies over 1 MB by default.
 upload = b'x' * (12 * 1024 * 1024)
 for path in ('/bank-imports', '/bank-imports/preview', '/bank-imports/layout-proposals'):
     imports = url.removesuffix('/mcp') + path

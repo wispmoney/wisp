@@ -34,7 +34,7 @@ export function MerchantDetails({id, onClose}: {id: string | undefined; onClose:
       <ResponsiveDialogContent dismiss='own' ownScroll>
         <ResponsiveDialogTitle className='sr-only'>Merchant</ResponsiveDialogTitle>
         {phone ? (
-          // The drawer itself takes no touch scrolling, so its content scrolls in here.
+          // Vaul: a drawer's own content takes no touch scrolling.
           <div className='min-h-0 overflow-y-auto overscroll-contain px-6 pt-4 pb-[calc(--spacing(6)+env(safe-area-inset-bottom))]'>
             {panel}
           </div>

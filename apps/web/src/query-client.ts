@@ -47,10 +47,7 @@ export function signOut() {
   void router.navigate({to: '/login'});
 }
 
-/**
- * Router redirects only take effect when thrown from route `beforeLoad`/loaders, so auth failures
- * surfaced by queries and mutations are turned into navigation here instead.
- */
+// TanStack Router: a thrown redirect takes effect only from a route's beforeLoad or loader.
 const handleAuthError = (error: Error) => {
   if (error instanceof SessionExpiredError) {
     if (!isSignedOut()) signOut();
@@ -84,7 +81,8 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
   handleAuthError(error);
 };
 
-// docs/frontend-conventions.md, "Feedback: one message per event": rate-limited reads.
+// apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the
+// toast.
 class WispQueryClient extends QueryClient {
   override async fetchQuery<
     TQueryFnData,

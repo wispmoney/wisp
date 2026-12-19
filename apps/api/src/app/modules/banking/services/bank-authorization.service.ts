@@ -279,7 +279,7 @@ export class BankAuthorizationService {
 			await this.dataSource.transaction(async (manager) => {
 				assertLocksHealthy();
 				const connectionRepository = manager.getRepository(BankConnection);
-				// docs/banking-invariants.md, "Connection removal and sync coordination": database lock order.
+				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": lock the owner's account row, then the imported-files connection, then the bank's connections.
 				const [owner] = await manager.query<Array<Pick<Account, 'bankSyncEnabled'>>>(
 					'SELECT "bankSyncEnabled" FROM "accounts" WHERE "id" = $1 FOR UPDATE',
 					[accountId],

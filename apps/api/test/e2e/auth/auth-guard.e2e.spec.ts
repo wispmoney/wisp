@@ -129,6 +129,7 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['delete', `/bank-connections/${RESOURCE_ID}/accounts/${RESOURCE_ID}`],
 	['get', '/bank-connections/join-candidates'],
 	['post', '/bank-connections/join'],
+	['post', `/bank-connections/join/undo/${RESOURCE_ID}`],
 	['post', '/bank-imports'],
 	['post', '/bank-imports/preview'],
 	['get', '/bank-imports'],
@@ -193,7 +194,7 @@ const PUBLIC_CHANGE_ROUTES: [path: string, body: object, status: number][] = [
 	['/import-reminders/unsubscribe', {}, 400],
 ];
 
-// HEAD requests cannot carry a body, and their responses omit it.
+// HTTP: a HEAD request carries no body, and its response omits it.
 function send(test: request.Test, method: Method) {
 	return method === 'head' ? test : test.send({});
 }
@@ -289,7 +290,7 @@ describe('AuthGuard - protected routes', () => {
 	it.each(SESSION_CHANGE_ROUTES)(
 		'%s %s refuses a signed-in change from another origin, an opaque origin or none',
 		async (method, path) => {
-			// A sibling host on the same site still receives the SameSite=Strict session cookie.
+			// Browsers: send a SameSite=Strict session cookie to a sibling host on the same site too.
 			for (const origin of ['https://other-device.example.ts.net', 'null', undefined]) {
 				const change = ownerAgent[method](path);
 				if (origin === undefined) change.unset('Origin');
@@ -311,7 +312,7 @@ describe('AuthGuard - protected routes', () => {
 				expect(response.body.message).toBe('Forbidden');
 				expect(response.headers['set-cookie']).toBeUndefined();
 			}
-			// What an HTML form can send: url-encoded fields, or JSON-looking text/plain.
+			// HTML: a form can send url-encoded fields, or JSON-looking text/plain.
 			for (const [type, payload] of [
 				['application/x-www-form-urlencoded', new URLSearchParams(body as Record<string, string>).toString()],
 				['text/plain', JSON.stringify(body)],

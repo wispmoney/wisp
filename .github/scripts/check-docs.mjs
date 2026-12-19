@@ -114,7 +114,7 @@ export function* codeSegments(text) {
     const lineNumber = index + 1;
     const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
     if (fence) {
-      // A closing fence is the fence character alone (at least as many), with no info string.
+      // CommonMark: a closing fence is the opening fence's character alone, at least as many, with no info string.
       const close = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
       if (close && close[1][0] === fence[0] && close[1].length >= fence.length) {
         fence = null;
@@ -290,7 +290,7 @@ function main(argv) {
     config,
   });
   const annotate = process.env.GITHUB_ACTIONS === 'true';
-  // Workflow-command escaping, as the Actions toolkit does it.
+  // GitHub Actions: workflow commands escape `%`, CR and LF in data, and also `:` and `,` in properties.
   const escapeData = (value) =>
     String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
   const escapeProperty = (value) => escapeData(value).replaceAll(':', '%3A').replaceAll(',', '%2C');

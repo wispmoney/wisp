@@ -33,7 +33,7 @@ import {
 
 const SCAN_INTERVAL_MS = 60 * 60 * 1000;
 const ALERTABLE_STATUSES = [BANK_CONNECTION_STATUSES.AUTHORIZED, BANK_CONNECTION_STATUSES.EXPIRED];
-// Copy the stored value in SQL so the marker compares equal at full database precision.
+// PostgreSQL: a timestamp keeps microseconds that a JavaScript Date loses.
 const CONSENT_MARKER_UPDATES: Record<
 	Exclude<BankConnectionAlert, typeof BANK_CONNECTION_ALERTS.SYNC_BROKEN>,
 	QueryDeepPartialEntity<BankConnection>

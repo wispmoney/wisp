@@ -24,7 +24,7 @@ type FreePool = {spentUsd: number; resetOn: string};
 
 export type AdmittedRows = {first: string[]; later: string[]};
 
-// docs/ai-limits.md, "AI allowance" and "Free pool": how many rows an account may send.
+// apps/api/docs/ai-limits.md, "AI allowance": a row reaches the model only within its account's allowance and the free pool.
 @Injectable()
 export class AiLimitsService {
 	constructor(

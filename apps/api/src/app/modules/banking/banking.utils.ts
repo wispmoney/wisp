@@ -143,7 +143,7 @@ export function buildPostgresValuesList(
 	return {sql, parameters};
 }
 
-// docs/banking-invariants.md, "Concurrency patterns used here": lock order.
+// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": recomputes write rows sorted by id, so concurrent writers lock in one order.
 export function sortInLockOrder(rows: Array<{id: string}>): void {
 	rows.sort((first, second) => {
 		if (first.id === second.id) return 0;

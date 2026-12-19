@@ -8,7 +8,7 @@ import {addDataButton} from '../../utils/bank-picker';
 import {boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
-// Headless Chromium hides scrollbars; desktop Chrome on Linux and Windows takes room for them.
+// Chromium: hides scrollbars when headless; desktop Chrome on Linux and Windows takes room for them.
 test.use({
   storageState: {cookies: [], origins: []},
   timezoneId: 'Europe/Amsterdam',
@@ -19,7 +19,7 @@ test.skip(({browserName}) => browserName !== 'chromium', 'Only Chromium shows th
 const scrolls = (page: Page) =>
   pageScroller(page).evaluate((scroller) => scroller.scrollHeight > scroller.clientHeight);
 
-// CSS locators: an open menu or dialog hides the page from the accessibility tree.
+// Radix: an open menu or dialog hides the page from the accessibility tree.
 const column = async (page: Page) => {
   const sidebar = await page.locator('[data-sidebar="sidebar"]').boundingBox();
   const shellX = sidebar ? sidebar.x + sidebar.width : 0;

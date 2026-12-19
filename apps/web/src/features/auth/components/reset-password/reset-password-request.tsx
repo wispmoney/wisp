@@ -32,7 +32,7 @@ export function ResetPasswordRequest() {
       await requestPasswordReset(form.getValues());
       setHasResent(true);
     } catch {
-      // The mutation surfaces its own network and server feedback.
+      return;
     }
   };
 

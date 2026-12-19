@@ -29,7 +29,7 @@ BEGIN
         ('bank_requests', 'owned', 't."accountId" = $1'),
         ('data_exports', 'owned', 't."accountId" = $1'),
         ('ai_usage_records', 'owned', 't."accountId" = $1'),
-        -- ../../docs/staging-feed.md, "The filter": operator changes keep no other account's link.
+        -- docs/staging-feed.md, "The filter": operator changes keep no other account's link.
         ('operator_changes', 'owned', 't."operatorId" = $1 AND (t."accountId" IS NULL OR t."accountId" = $1)'),
         ('merchants', 'owned', 't."accountId" = $1'),
         ('bank_connections', 'owned', 't."accountId" = $1'),
@@ -62,7 +62,10 @@ BEGIN
                 AND EXISTS (SELECT 1 FROM bank_transactions x JOIN bank_accounts a ON a."id" = x."bankAccountId"
                     JOIN bank_connections c ON c."id" = a."bankConnectionId"
                     WHERE x."id" = t."transactionId" AND c."accountId" = $1)'),
-        -- ../../docs/staging-feed.md, "The filter": rule order and the tables that keep no rows.
+        ('bank_account_join_undos', 'owned', 't."accountId" = $1'),
+        ('bank_account_join_undo_rows', 'owned',
+            'EXISTS (SELECT 1 FROM bank_account_join_undos u WHERE u."id" = t."undoId" AND u."accountId" = $1)'),
+        -- docs/staging-feed.md, "The filter": rules run in list order, and four shared tables keep no rows.
         ('bank_history_changes', 'owned', 't."accountId" = $1'),
         ('merchant_logos', 'shared', 'EXISTS (SELECT 1 FROM merchants m WHERE m."logoId" = t."id")'),
         ('account_tallies', 'shared', 'false'),

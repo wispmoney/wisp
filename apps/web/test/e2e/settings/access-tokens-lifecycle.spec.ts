@@ -10,7 +10,7 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   freshAccount,
   browserName,
 }) => {
-  // Only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
+  // Playwright: only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
   const canReadClipboard = browserName === 'chromium';
   if (canReadClipboard)
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);

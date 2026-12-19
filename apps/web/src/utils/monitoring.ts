@@ -17,10 +17,8 @@ export function routeTemplateOf(pathname: string): string {
 
 export const currentRouteTemplate = () => routeTemplateOf(router.state.location.pathname);
 
-/**
- * An error a React error boundary caught, which never reaches the window's error handlers. The router's not-found
- * signal also passes through boundaries, and is no error.
- */
+// React: an error an error boundary caught never reaches the window's error handlers.
+// TanStack Router: its not-found signal also passes through error boundaries.
 export function reportCaughtError(error: unknown) {
   if (error instanceof Error) reportError?.(error);
 }
@@ -47,7 +45,7 @@ function measureSpeed(route: string) {
       credentials: 'include',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(report),
-      // The report goes out while the page is being hidden or closed.
+      // https://fetch.spec.whatwg.org/#request-keepalive-flag: a keepalive request outlives the page that sends it.
       keepalive: true,
     }).catch(() => {});
   });

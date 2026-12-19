@@ -199,8 +199,7 @@ export function PanelBarChart({
           />
           <ChartTooltip
             cursor={{fill: 'var(--color-foreground)', fillOpacity: 0.05, stroke: 'none'}}
-            // An element, not a function: Recharts mounts a function as a new component on every render, and each
-            // remount would report the bar as left and inspected again.
+            // Recharts: mounts a function `content` as a new component on every render.
             content={<InspectedBar onInspect={onInspect} />}
           />
           {series.map(({key, outlined}) => {
@@ -248,7 +247,7 @@ export function PanelBarChart({
   );
 }
 
-/** Recharts fills in the other props. */
+// Recharts: clones the `content` element with the bar's props.
 function InspectedBar({
   active,
   payload,

@@ -235,7 +235,7 @@ export function RecurringSeriesDetail({
           <ul
             aria-label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}
             className='-mx-4 mt-1 divide-y divide-border/60'
-            // Caught on the way down, so the link's own navigation sees the click already handled.
+            // TanStack Router: a Link skips its navigation for a click whose default is already prevented.
             onClickCapture={(event) => {
               if (
                 event.button !== 0 ||

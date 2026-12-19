@@ -26,7 +26,7 @@ export const reportingCurrencyQueryOptions = queryOptions({
   queryFn: () => api.get<ReportingCurrency>('/reporting-currency'),
 });
 
-// docs/frontend-conventions.md, "Query caches": why figures drop on a currency change.
+// apps/web/docs/frontend-conventions.md, "Query caches": a changed reporting currency drops every cached money figure.
 export function resetMoneyFigures(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all(MONEY_QUERY_ROOTS.map((queryKey) => queryClient.resetQueries({queryKey})));
 }
@@ -105,7 +105,8 @@ function responseCurrencies(data: unknown, depth = 0): Array<string | null> {
   return Object.values(record).flatMap((value) => responseCurrencies(value, depth + 1));
 }
 
-// docs/frontend-conventions.md, "Query caches": reading the settings again.
+// apps/web/docs/frontend-conventions.md, "Query caches": a money response naming another currency reads the settings
+// again.
 export function useWatchTotalsCurrency() {
   const queryClient = useQueryClient();
   useEffect(() => {

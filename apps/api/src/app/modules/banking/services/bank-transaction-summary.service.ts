@@ -903,7 +903,7 @@ export class BankTransactionSummaryService {
 		};
 	}
 
-	/** Every row the list gives, in one statement: a total and what it leaves out agree while amounts are being converted. */
+	// apps/api/docs/banking-invariants.md, "Reports": a total and the rows it leaves out come from one statement, so they agree while amounts are being converted.
 	private findDayRows(
 		accountId: string,
 		from: string,

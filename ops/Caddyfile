@@ -12,7 +12,7 @@ app.wispmoney.com {
 	import hsts
 	@signup path /api/auth/signup /api/auth/signup/*
 	respond @signup "Sign-up is not open yet." 403
-	# Caddy sends the client address as the only X-Forwarded-For entry.
+	# Caddy: sends the client address as the only X-Forwarded-For entry.
 	reverse_proxy web:8080
 }
 

@@ -103,7 +103,7 @@ export function SpendingDonut({
   );
 }
 
-/** An outline on an arc would box the whole circle, so the donut takes the focus ring and the focused arc widens. */
+// Chrome: outlines a focused SVG path's bounding box, not its shape.
 function Slice({
   slice,
   label,
@@ -123,7 +123,7 @@ function Slice({
   href: string | undefined;
   onOpen: () => void;
 }) {
-  // A tap also focuses the slice before its click, so what was shown has to be read as the finger lands.
+  // Chrome: a tap focuses an element before its click.
   const tap = useRef<{shown: boolean} | null>(null);
   const arc = Math.max(MIN_ARC, slice.share * AROUND - gap);
   const dashes = {strokeDasharray: `${arc} ${AROUND - arc}`, strokeDashoffset: -start};

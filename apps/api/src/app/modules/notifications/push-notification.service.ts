@@ -32,7 +32,7 @@ export type PushPayload = {title: string; body: string; url: string; tag: string
 
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {bankConnections: true};
 const IDEMPOTENT_JOB_RETENTION = {age: 7 * 24 * 60 * 60};
-/** Status codes with which a push service says the subscription is gone for good. */
+// Web Push: a push service answers 404 or 410 when the subscription is gone for good.
 const GONE_STATUS_CODES = new Set([404, 410]);
 
 class PushDeliveryError extends Error {

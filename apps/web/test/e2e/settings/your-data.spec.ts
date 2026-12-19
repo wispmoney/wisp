@@ -106,7 +106,7 @@ test.describe('Your data', () => {
     await page.getByRole('button', {name: 'Download'}).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^wisp-data-\d{4}-\d{2}-\d{2}\.zip$/);
-    // A zip archive starts with a local file header.
+    // ZIP: an archive starts with a local file header.
     expect((await readFile(await file.path())).subarray(0, 4).toString('hex')).toBe('504b0304');
   });
 

@@ -57,7 +57,7 @@ export function MerchantLogoTile({
         className,
       )}
     >
-      {/* Cross-origin CSS masks omit API cookies. */}
+      {/* https://www.w3.org/TR/css-masking-1/#the-mask-image: a cross-origin mask image is fetched without cookies. */}
       {!brand && (
         <svg aria-hidden='true' className='absolute h-0 w-0 overflow-hidden'>
           <defs>

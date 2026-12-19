@@ -39,7 +39,7 @@ function isCodeOnly(node) {
 }
 
 const CURLY = /[‘’“”]/;
-// TypeORM spreads a list parameter as `(:...name)`; that is query text, not an ellipsis.
+// TypeORM: spreads a list parameter written as `(:...name)`.
 const THREE_DOTS = /(?<!\(:)\.\.\./;
 const PLEASE_RETRY = /\bplease,? try again\b/i;
 const UNABLE = /\bunable to\b/i;

@@ -27,7 +27,7 @@ const WEB_PATH = /^apps\/web\/(?:src|test)\//;
 const KEBAB_WORD = '[a-z0-9]+(?:-[a-z0-9]+)*';
 const KEBAB = new RegExp(`^${KEBAB_WORD}$`);
 const KEBAB_FILE = new RegExp(`^${KEBAB_WORD}(?:\\.${KEBAB_WORD})*$`);
-// TanStack Router names route parameters `$name` and the root route `__root`.
+// TanStack Router: names route parameters `$name` and the root route `__root`.
 const ROUTE_FILE = /^(?:\$[a-zA-Z0-9]+|__root)\.tsx$/;
 const WEB_PRETTIER = 'apps/web/.prettierrc';
 const TAILWIND_PLUGIN = 'prettier-plugin-tailwindcss';
@@ -35,7 +35,7 @@ const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 const USES = /^\s*(-\s+)?["']?uses["']?\s*:\s*(\S+)/;
 const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/;
 
-// Jest's ignore patterns are regexes over the absolute path.
+// Jest: ignore patterns are regexes over the absolute path.
 function jestMatcher({file, key}, read) {
   const parsed = JSON.parse(read(file));
   const config = key ? parsed[key] : parsed;

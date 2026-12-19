@@ -39,7 +39,7 @@ export function CategoryCounts({headingId}: {headingId: string}) {
   return (
     <section
       aria-labelledby={headingId}
-      // Nothing in the list takes focus, so the list does: a keyboard can then scroll it in every browser.
+      // Safari: scrolls a scroll container by keyboard only if it can take focus.
       tabIndex={0}
       className='-mt-2 min-w-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
     >

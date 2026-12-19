@@ -33,7 +33,7 @@ SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 # shellcheck source=targets/staging.env
 source "$SCRIPT_DIR/targets/$TARGET.env"
 [[ -n $DEFAULT_TAG || ${#REQUESTED[@]} -gt 0 ]] || usage
-# README.md, "Production": the unit timeout covers four of these waits.
+# ops/README.md, "Production": the unit timeout covers four of these waits.
 WAIT_TIMEOUT=${WAIT_TIMEOUT:-120}
 
 export DOCKER_HOST DOCKER_CONFIG
@@ -105,7 +105,7 @@ healthy() {
     done
 }
 
-# Nginx resolves the API address at startup.
+# Nginx: resolves the API address at startup.
 rollout() {
     write_images "$1" "$2" || return 1
     if [[ $3 == 1 ]]; then

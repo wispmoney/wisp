@@ -150,8 +150,7 @@ export async function recomputeCurrencyExchanges(
 		);
 	}
 
-	// Single-table updates keep every guard on the target row, so Postgres re-checks them when a concurrent write
-	// commits first.
+	// apps/api/docs/derived-data-writes.md, "Writes": every guard stays on the target row, so PostgreSQL re-checks it after a concurrent write.
 	for (const ids of chunkArray(becameExchange, BATCH_WRITE_CHUNK_SIZE)) {
 		await executor.query(
 			`UPDATE "bank_transactions" SET ${categoryResetSql('NOT_APPLICABLE')}

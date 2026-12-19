@@ -35,7 +35,7 @@ export function mockApi(page: Page, url: string, body: unknown, status = 200) {
   );
 }
 
-/** WebKit refuses to fulfill a mocked 3xx. */
+/** WebKit: refuses to fulfill a mocked 3xx. */
 export function fulfillRedirect(route: Route, location: string) {
   return route.fulfill({
     contentType: 'text/html',
