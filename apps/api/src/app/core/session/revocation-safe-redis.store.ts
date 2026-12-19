@@ -5,11 +5,10 @@ import Redis from 'ioredis';
 
 type Callback = (err?: unknown) => void;
 
-// RedisStore saves with a plain SET, so a request that loaded its session before a logout or revocation would
-// otherwise write the deleted session back. With touch disabled, the stored expiry moves only with a save, which is
-// also the only time express-session sends the cookie again.
+// connect-redis: RedisStore saves with a plain SET, which writes a session deleted since it was loaded back.
+// express-session: with touch disabled, the stored expiry moves only with a save, the only time it sends the cookie again.
 export class RevocationSafeRedisStore extends RedisStore {
-	// Relies on express-session's Session#save passing the same object createSession returned.
+	// express-session: Session#save passes the same object createSession returned.
 	private readonly loadedSessions = new WeakSet<object>();
 
 	constructor(
@@ -34,7 +33,7 @@ export class RevocationSafeRedisStore extends RedisStore {
 		}
 
 		try {
-			// XX: only overwrite the session if it still exists.
+			// Redis: XX overwrites the session only if it still exists.
 			await this.redis.set(this.prefix + sid, this.serializer.stringify(sess), 'EX', ttl, 'XX');
 			cb?.();
 		} catch (err) {

@@ -1,6 +1,6 @@
 import type {ErrorEvent, Exception, StackFrame} from '@sentry/node';
 
-// Events outlive the request in Bugsink, and its tags outlive the events.
+// Bugsink: keeps events after the request, and their tags after the events.
 export function scrubErrorEvent(event: ErrorEvent): ErrorEvent {
 	return {
 		type: event.type,

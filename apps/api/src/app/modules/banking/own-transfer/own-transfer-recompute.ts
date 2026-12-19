@@ -125,7 +125,7 @@ export async function recognizesOwnTransfer(
 		accounts.map(({id}) => id),
 		[transactionId],
 	])) as TransactionRow[];
-	// The database answers with the id's canonical lowercase spelling, whatever case it was asked in.
+	// PostgreSQL: answers a uuid in lowercase, whatever case it was asked in.
 	const id = transactionId.toLowerCase();
 	if (!transactions.some((transaction) => transaction.id === id)) return null;
 	return detectOwnTransfers({

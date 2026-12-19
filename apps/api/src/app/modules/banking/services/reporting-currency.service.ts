@@ -181,7 +181,7 @@ async function changeBaseCurrency(
 		]);
 		return null;
 	}
-	// TypeORM answers an UPDATE on PostgreSQL with [rows, affected].
+	// TypeORM: answers an UPDATE on PostgreSQL with [rows, affected].
 	const [[{baseCurrencyRevision}]] = await manager.query<[Array<{baseCurrencyRevision: number}>, number]>(
 		`UPDATE "accounts" SET "baseCurrencyRevision" = "baseCurrencyRevision" + 1 WHERE "id" = $1
 		RETURNING "baseCurrencyRevision"`,

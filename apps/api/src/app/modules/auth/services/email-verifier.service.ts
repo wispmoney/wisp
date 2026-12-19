@@ -228,7 +228,7 @@ export class EmailVerifierService {
 	async findPendingEmailChange(accountId: Account['id']): Promise<PendingEmailChangeResponse> {
 		const key = emailChangeKey(this.REDIS_KEY, accountId);
 		const pending = await this._getPendingEmailChange(key);
-		// Negative once the key expired between the two reads.
+		// Redis: PTTL is negative once the key expired between the two reads.
 		const expiresInMs = pending ? await this.redisClient.pttl(key) : -1;
 		if (!pending || expiresInMs < 0) return {pending: null};
 		return {pending: {email: pending.email, expiresAt: new Date(Date.now() + expiresInMs).toISOString()}};

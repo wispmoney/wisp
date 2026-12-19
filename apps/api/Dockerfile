@@ -1,5 +1,4 @@
-# `@wisp/contracts` is a `file:../../packages/contracts` dependency, so it sits two levels above the app directory
-# here too.
+# apps/api/docs/migrations-and-image.md, "Image": `@wisp/contracts` sits two levels above the app directory.
 FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /usr/src/app
 
@@ -48,7 +47,7 @@ COPY apps/api/scripts/runtime-image-smoke.js /tmp/runtime-image-smoke.js
 RUN node /tmp/runtime-image-smoke.js \
     && rm /tmp/dev-dependencies.json /tmp/runtime-image-smoke.js
 
-# Set last, so a new commit reuses every cached layer above.
+# Docker: an ARG invalidates the cache of every layer after it.
 ARG IMAGE_REVISION=
 ENV IMAGE_REVISION=$IMAGE_REVISION
 

@@ -19,6 +19,8 @@ A statement goes, in this order, to the account the user chose, else the synced 
 
 Such a guessed account (found by bank and currency, by bank code and account number, or by an IBAN a model-proposed saved layout read) must look like the statement before anything is written (`isTargetConfirmed`): once enough rows of one format (the one with the most; on a tie, the earlier in `FORMAT_MATCH_ORDER`) fall within the days the account stores, the plain ladder must match at least half of them, else the drop is refused with `target_account_unconfirmed`. On real exports under 3% of those rows matched by coincidence on the wrong account and over 99% on the right one; the minimum overlap is a chosen value. This check reads without the sync lock, since it only decides whether to ask the owner and the ladder runs again under the lock. Two fitting synced accounts refuse it with `ambiguous_target_account`. A built-in reader's or layout's IBAN is trusted unchecked, and a statement the user placed is not checked again. Choosing a new account picks the imported-files account of that bank and currency, so later drops of that bank's files find it again.
 
+Files can name an account per row, hence `BANK_IMPORT_MAX_IMPORTED_ACCOUNTS`.
+
 ## Matching
 
 The ladder is in `src/app/modules/banking/bank-transaction-matcher.ts`. Traps it handles:
@@ -48,9 +50,9 @@ Removing an import (`DELETE /bank-imports/:id`) deletes the rows it inserted (ne
 
 ## Formats
 
-The formats read, what each reader takes from the text, and the built-in bank CSV layouts: `file-import-formats.md`.
+Formats, readers and built-in CSV layouts: `file-import-formats.md`.
 
-Real exports of the verified banks are checked by a local corpus check outside CI: `real-file-corpus.md`.
+Real exports of the verified banks are checked locally, outside CI: `real-file-corpus.md`.
 
 ## Balances
 

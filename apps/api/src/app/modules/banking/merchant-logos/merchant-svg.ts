@@ -5,10 +5,8 @@ const MAX_SVG_BYTES = 256 * 1024;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 const RENDER_TIMEOUT_MS = 5000;
 
-/**
- * librsvg loads no external references (images, stylesheets, entities) from a buffer, and sharp's own timeout cannot
- * stop librsvg mid-render.
- */
+// librsvg: loads no external references (images, stylesheets, entities) from a buffer, and sharp's own timeout
+// cannot stop it mid-render.
 const RENDERER = `
 const sharp = require(process.argv[1]);
 const size = Number(process.argv[2]);
@@ -95,7 +93,7 @@ export function rasterizeSvg(svg: Buffer): Promise<Buffer> {
 			if (code === 0 && size <= MAX_OUTPUT_BYTES) resolve(Buffer.concat(chunks));
 			else reject(new Error('SVG render failed.'));
 		});
-		// The child may exit before reading everything; that is reported by its exit code.
+		// Node.js: stdin errors when the child exits before reading everything; its exit code reports that.
 		child.stdin.once('error', () => {});
 		child.stdin.end(svg);
 	});

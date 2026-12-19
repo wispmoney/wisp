@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 
-// It lives outside `migrations/` because TypeORM instantiates every function exported from a file there as a migration.
+// TypeORM: instantiates every function exported from a file in `migrations/` as a migration.
 
 const IDENTITY_VERSION = 'enable-banking-transaction-v2';
 

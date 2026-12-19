@@ -2,7 +2,7 @@ import sharp, {OutputInfo} from 'sharp';
 
 import {resizeMask} from './mask-resample';
 
-// docs/merchant-logos.md, "Serving": what each mask version adds.
+// apps/api/docs/merchant-logos.md, "Serving": every listed mask version stays served with its exact output.
 export const MERCHANT_LOGO_MASK_VERSIONS = ['mask-v1', 'mask-v2', 'mask-v3'] as const;
 export type MerchantLogoMaskVersion = (typeof MERCHANT_LOGO_MASK_VERSIONS)[number];
 export const MERCHANT_LOGO_MASK_VERSION: MerchantLogoMaskVersion = 'mask-v3';
@@ -12,7 +12,7 @@ const MIN_RING_WINDOW_ROUNDNESS = 0.96;
 type Colour = [number, number, number];
 const clip = (value: number) => Math.max(0, Math.min(255, value));
 
-/** NumPy rint / Python round use ties-to-even, unlike Math.round. */
+// NumPy: rint and Python's round use ties-to-even, unlike Math.round.
 function roundEven(value: number): number {
 	const floor = Math.floor(value);
 	return value - floor === 0.5 ? floor + (floor % 2) : Math.round(value);
@@ -37,7 +37,7 @@ function distance(rgb: Buffer, index: number, field: Colour): number {
 	);
 }
 
-/** Translated AOSP QPR2 RGB-average alpha, range expansion and contrast pass (not the bitmap adapter). */
+// AOSP: QPR2 takes a monochrome icon's alpha from the RGB average, then expands its range and raises its contrast.
 function aospAlpha(rgb: Buffer): Float64Array {
 	const alpha = new Float64Array(rgb.length / 3);
 	let low = 255;
@@ -248,7 +248,7 @@ export function sourceForegroundMatte(
 		}
 	}
 	if (!edgeCount) return null;
-	// NumPy bincount.argmax selects the lowest key on ties.
+	// NumPy: bincount.argmax selects the lowest key on ties.
 	const dominant = [...bins.entries()].sort(([a, av], [b, bv]) => bv.length - av.length || a - b)[0][1];
 	let background = fieldMedian(rgb, dominant);
 	const dominance = dominant.length / edgeCount;

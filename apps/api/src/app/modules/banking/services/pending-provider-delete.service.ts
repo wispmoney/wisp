@@ -134,7 +134,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 			.update(PendingProviderDelete)
 			.set({
 				tries: () => '"tries" + 1',
-				// SET reads "tries" from before the update.
+				// PostgreSQL: SET reads "tries" from before the update.
 				nextTryAt: () =>
 					`:now::timestamptz + make_interval(secs => :callTimeLimitSeconds + :delaySeconds * power(2, "tries"))`,
 			})

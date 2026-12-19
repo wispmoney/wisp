@@ -1,9 +1,6 @@
 import {normalizeIdentityAmount} from './bank-transaction-identity';
 
-/**
- * Banks reuse a reference for a later payment (monthly rent, a weekly transfer), and one payment's dates can differ
- * between two sources (a booking moved over a weekend).
- */
+// apps/api/docs/file-import.md, "Matching": a reference matches only within 3 days, because monthly and weekly payments reuse theirs.
 export const MATCH_WINDOW_DAYS = 3;
 
 export type MatchStep = 'reference' | 'balance' | 'sameDay' | 'nearby' | 'sameDayGroup';
@@ -255,13 +252,9 @@ function referencesConflict(left: MatchIncomingRow, right: MatchIncomingRow): bo
 	return !!left.reference && !!right.reference && left.reference !== right.reference;
 }
 
-/** Words a bank writes where it has no reference for an entry (SWIFT `NONREF`, ISO 20022 `NOTPROVIDED` and the like). */
 const PLACEHOLDER_REFERENCE = /^(?:NONREF|NOREF|NOREFERENCE|NOTPROVIDED|NOTAVAILABLE|NONE|NA|NULL|UNKNOWN|0*)$/;
 
-/**
- * Banks fill the reference field with a transaction-type code, a card scheme or a number that restarts every day, and
- * those repeat within a file.
- */
+// apps/api/docs/file-import.md, "Matching": a reference counts only when no other row of its own source among the rows compared carries it.
 function identityReferences<Incoming extends MatchIncomingRow, Existing extends MatchExistingRow>(
 	incoming: readonly Incoming[],
 	existing: readonly Existing[],

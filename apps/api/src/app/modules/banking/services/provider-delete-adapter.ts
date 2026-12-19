@@ -8,7 +8,7 @@ export type ProviderDeleteAdapter = {
 	delete(kind: ProviderDeleteKind, reference: string, signal?: AbortSignal): Promise<string | null>;
 };
 
-/** Enable Banking deletes sessions only; deleting one closes its bank consent where the bank supports it. */
+// Enable Banking: deletes sessions only; deleting one closes its bank consent where the bank supports it.
 export class EnableBankingDeleteAdapter implements ProviderDeleteAdapter {
 	constructor(private readonly client: EnableBankingClient) {}
 
@@ -20,7 +20,7 @@ export class EnableBankingDeleteAdapter implements ProviderDeleteAdapter {
 		} catch (error) {
 			if (!(error instanceof EnableBankingClientError)) return 'internal_error';
 			if (error.providerStatus === 404 || classifyProviderFailure(error) === 'session_ended') return null;
-			// The provider's error field is free text and may echo the reference or a name; only Wisp's own codes are kept.
+			// Enable Banking: an error's code field is free text and may echo the reference or a name.
 			const code = `provider_${WISP_CLIENT_CODES.has(error.code) ? error.code : 'refused'}`;
 			return error.providerStatus === undefined ? code : `${code} (HTTP ${error.providerStatus})`;
 		}

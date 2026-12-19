@@ -54,7 +54,7 @@ const STRUCTURED_CODE_TYPES: Record<string, BankTransactionType> = {
 	WITHDRAWAL: BANK_TRANSACTION_TYPES.CASH_WITHDRAWAL,
 };
 
-// Numeric mutation codes are scoped to an ASPSP because their namespace is not global.
+// Enable Banking: numeric mutation codes are each bank's own.
 const ASPSP_CODE_TYPES: Record<string, Record<string, BankTransactionType>> = {
 	'ABN AMRO': {
 		'426': BANK_TRANSACTION_TYPES.CARD_PAYMENT,

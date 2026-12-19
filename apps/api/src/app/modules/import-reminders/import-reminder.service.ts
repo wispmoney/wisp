@@ -71,7 +71,7 @@ function accountName(row: DueRow): string {
 	return 'your imported account';
 }
 
-// Every time zone's day has ended by noon UTC the next day.
+// IANA: every time zone's day has ended by noon UTC the next day.
 function lastRunOn(date: string, timeZone: string): number {
 	let run = Date.parse(`${date}T12:00:00Z`) + DAY_MS + SEND_MINUTE * 60 * 1000;
 	while (dateInTimeZone(new Date(run), timeZone) > date) run -= HOUR_MS;

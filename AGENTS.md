@@ -26,7 +26,7 @@ This repository and everything attached to it (commits, PRs, comments, CI logs, 
 
 ## Comments
 
-Comment only (1) behaviour forced by something outside Wisp, opening with its name from `.github/scripts/comment-names.json`: `// Safari: resets the scroll of a hidden element.`; (2) doc comments on exported `packages/contracts` shapes; (3) a link to a doc heading or an issue (`WISP-123`) for a rule the code can't express, followed by that rule in one line: `// apps/api/docs/file-import.md, "Thresholds": <the rule>`. Say an invariant of Wisp's own code (lock order, why a step runs first, a money rule) with a name, type, helper or test; where none can, write it in the area's doc (`apps/api/docs/banking-invariants.md` for banking) and link that heading. Never describe what the code does or its history. When unsure, leave it out. `node .github/scripts/check-comments.mjs` checks these forms.
+Comment only (1) behaviour forced by something outside Wisp, opening with its name from `.github/scripts/comment-names.json`: `// Safari: resets the scroll of a hidden element.`; (2) doc comments on exported `packages/contracts` shapes; (3) a link to a doc heading for a rule the code can't express, followed by that rule in one line: `// apps/api/docs/file-import.md, "Thresholds": <the rule>`. Say an invariant of Wisp's own code (lock order, why a step runs first, a money rule) with a name, type, helper or test; where none can, write it in the area's doc (`apps/api/docs/banking-invariants.md` for banking) and link that heading. Never describe what the code does or its history. When unsure, leave it out. `node .github/scripts/check-comments.mjs` checks these forms.
 
 ## Docs
 

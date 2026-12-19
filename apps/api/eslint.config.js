@@ -45,7 +45,7 @@ module.exports = [
 		},
 	},
 	{
-		// supertest bodies, jest mocks and their casts are untyped.
+		// supertest: response bodies are untyped, as are Jest mocks and their casts.
 		files: ['test/**/*.ts', 'src/**/*.spec.ts', 'eslint-rules/**/*.spec.ts'],
 		rules: {
 			'@typescript-eslint/no-unsafe-argument': 'off',
@@ -112,14 +112,13 @@ module.exports = [
 		},
 	},
 	{
-		// Migrations compile against live banking code on purpose (docs/migrations-and-image.md).
+		// apps/api/docs/migrations-and-image.md, "Migrations": migrations import live banking code.
 		files: ['src/**/*.ts'],
 		ignores: ['src/app/core/database/migrations/**'],
 		rules: {'wisp/module-boundaries': 'error'},
 	},
 	{
-		// The file parsers run in the parse child, which a source checkout starts through ts-node without the path
-		// aliases.
+		// ts-node: starts the file parsers' parse child in a source checkout without the path aliases.
 		files: ['src/app/modules/file-import/parsers/**/*.ts'],
 		rules: {
 			'wisp/module-boundaries': [

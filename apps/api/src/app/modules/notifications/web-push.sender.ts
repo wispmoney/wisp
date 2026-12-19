@@ -8,7 +8,7 @@ import type {PushSubscription} from './push-subscription.entity';
 const PUSH_TTL_SECONDS = 24 * 60 * 60;
 const PUSH_TIMEOUT_MS = 10_000;
 
-// Failures throw `WebPushError` with the push service's status code.
+// web-push: failures throw `WebPushError` with the push service's status code.
 @Injectable()
 export class WebPushSender {
 	private readonly vapid: {publicKey: string; privateKey: string; subject: string} | null;

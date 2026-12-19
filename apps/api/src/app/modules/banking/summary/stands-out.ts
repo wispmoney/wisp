@@ -1,4 +1,4 @@
-// docs/banking-invariants.md, "Stands out": what each limit compares and why a claim waits.
+// apps/api/docs/banking-invariants.md, "Stands out": every spending limit is a share of the owner's own spending, never an amount of money.
 import {
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionCategory,

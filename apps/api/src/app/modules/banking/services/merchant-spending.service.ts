@@ -397,7 +397,7 @@ export class MerchantSpendingService {
 		} = {},
 	): Promise<Group[]> {
 		if (groupIds?.length === 0) return [];
-		// Byte order groups exactly like the database's deterministic collation and sorts the history much faster.
+		// PostgreSQL: COLLATE "C" groups exactly like the deterministic default collation and sorts much faster.
 		const variants = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
 			.addSelect(
@@ -433,8 +433,7 @@ export class MerchantSpendingService {
 			.groupBy('1');
 		const filters = {date: range, categories: category ? [category] : undefined};
 		applyBankTransactionFilters(variants, filters);
-		// A card line names the merchant itself. A display name that isn't the whole description is the payee the bank
-		// put in the text (a SEPA "Naam:" field, a business a processor collected for).
+		// apps/api/docs/banking-invariants.md, "Totals and financial events": a display name that isn't the whole description is a payee the bank put in the text.
 		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '${JS_WHITESPACE}+', ' ', 'g')))`;
 		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
@@ -454,7 +453,7 @@ export class MerchantSpendingService {
 			.addGroupBy('3');
 		applyBankTransactionFilters(payees, filters);
 		const [variantSql, parameters]: [string, unknown[]] = variants.getQueryAndParameters();
-		// The same group as SQL_MERCHANT_GROUP gives each of the key's rows; the default collation keeps the key index.
+		// apps/api/docs/banking-invariants.md, "Totals and financial events": each key takes the group SQL_MERCHANT_GROUP gives its rows; the default collation keeps the key index.
 		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE COALESCE((SELECT 'b_' || md5(lower(${sqlMerchantGroupName('merchant')})) FROM "merchants" merchant WHERE merchant."accountId" = $${parameters.length + 1} AND merchant."key" = variant."key" COLLATE "default" AND merchant."status" = '${MERCHANT_STATUSES.IDENTIFIED}' AND btrim(merchant."brand") <> ''), 'k_' || md5(variant."key")) END`;
 		const filter = groupIds ? `WHERE grouped."groupId" = ANY($${parameters.length + 2}::text[])` : '';
 		const [rows, brandNames, payeeRows]: [VariantRow[], Map<string, string>, PayeeRow[]] = await Promise.all([
@@ -603,8 +602,7 @@ function toGroup(
 	};
 }
 
-// JavaScript's \\s, which normalizeBankTransactionText uses for the stored display description; PostgreSQL's \\s leaves
-// the non-ASCII spaces in place.
+// JavaScript: `\s` matches these spaces; PostgreSQL's `\s` doesn't.
 const JS_WHITESPACE = '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
 
 type PayeeRow = {key: string; payee: string | null; displayName: string | null; count: number};

@@ -24,7 +24,7 @@ export function isAmountConversionEnabled(configurationService: ConfigurationSer
 	);
 }
 
-// docs/reporting-currency.md: bump the suffix when a migration clears stored amounts.
+// apps/api/docs/reporting-currency.md, "Conversion jobs": a migration that clears stored amounts raises this version.
 const BACKFILL_JOB_ID = 'bank-transaction-amount-backfill-v2';
 const CONVERSION_INTERVAL_MS = 15 * 60 * 1000;
 const OWN_TRANSFER_RECOMPUTE_PATTERN = '0 3 * * *';
@@ -71,7 +71,7 @@ export class BankTransactionAmountConversionQueueService implements OnModuleInit
 	async enqueueConversion(key: string): Promise<void> {
 		if (this.configurationService.get('NODE_ENV') === 'test') return;
 		const jobId = `reporting-currency-${key}`;
-		// A failed pass keeps its id for a day, and the queue ignores a job added under it: clear it first.
+		// BullMQ: ignores a job added under the id of a retained failed job.
 		const previous = await this.queue.getJob(jobId);
 		if (previous && (await previous.getState()) === 'failed') await previous.remove();
 		await this.queue.add(
