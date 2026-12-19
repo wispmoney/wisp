@@ -6,6 +6,7 @@ import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
 import {MERCHANT_LOGO_NOT_FOUND} from '../api/constants/banking-messages.constants';
+import {immutablePng} from '../logo-cache';
 import {MERCHANT_LOGO_MASK_VERSIONS, MerchantLogoMaskVersion} from './merchant-logo-mask';
 import {MerchantLogoMaskService} from './merchant-logo-mask.service';
 import {MerchantLogoService} from './merchant-logo.service';
@@ -30,8 +31,7 @@ export class MerchantLogoController {
 		if (!MERCHANT_LOGO_MASK_VERSIONS.some((known) => known === algorithm))
 			throw new NotFoundException(MERCHANT_LOGO_NOT_FOUND);
 		const original = await this.merchantLogoService.getLogoImage(account.id, logoId, version);
-		const image = await this.masks.getImage(original, algorithm as MerchantLogoMaskVersion);
-		return this.png(response, image);
+		return immutablePng(response, await this.masks.getImage(original, algorithm as MerchantLogoMaskVersion));
 	}
 
 	@Get(':logoId/:version')
@@ -42,15 +42,6 @@ export class MerchantLogoController {
 		@Param('version') version: string,
 		@Res({passthrough: true}) response: Response,
 	): Promise<StreamableFile> {
-		const image = await this.merchantLogoService.getLogoImage(account.id, logoId, version);
-		return this.png(response, image);
-	}
-
-	private png(response: Response, image: Buffer): StreamableFile {
-		response.set({
-			'Cache-Control': 'private, max-age=31536000, immutable',
-			'Cross-Origin-Resource-Policy': 'same-site',
-		});
-		return new StreamableFile(image, {type: 'image/png', length: image.length});
+		return immutablePng(response, await this.merchantLogoService.getLogoImage(account.id, logoId, version));
 	}
 }
