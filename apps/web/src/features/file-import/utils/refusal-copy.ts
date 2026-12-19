@@ -1,6 +1,7 @@
 import {
   BANK_IMPORT_DROP_LIMITS,
   BANK_IMPORT_ERROR_CODES,
+  BANK_IMPORT_MAX_IMPORTED_ACCOUNTS,
   BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY,
   type BankImportAccountQuestion,
   type BankImportError,
@@ -49,6 +50,10 @@ const REFUSAL_COPY: Record<
   layout_limit_reached: {
     title: 'You have 50 saved layouts',
     description: 'Remove one under Supported files before saving another.',
+  },
+  account_limit_reached: {
+    title: "Couldn't import these files",
+    description: `They would take you past ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts, the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again.`,
   },
   legacy_xls_not_supported: {
     title: "Old Excel files aren't supported",

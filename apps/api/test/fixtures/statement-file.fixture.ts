@@ -4,6 +4,13 @@ export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_EXAMPLE_IBAN = 'DE89370400440532013000';
 export const THIRD_EXAMPLE_IBAN = 'GB82WEST12345698765432';
 
+export function exampleNlIban(number: number): string {
+	const bban = `ABNA${String(number).padStart(10, '0')}`;
+	const digits = `${bban}NL00`.replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
+	const check = 98 - Number(BigInt(digits) % 97n);
+	return `NL${String(check).padStart(2, '0')}${bban}`;
+}
+
 export type CamtEntry = {
 	amount: string;
 	indicator?: 'CRDT' | 'DBIT';

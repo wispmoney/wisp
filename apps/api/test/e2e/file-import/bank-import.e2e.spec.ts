@@ -63,6 +63,7 @@ import {
 	OTHER_EXAMPLE_IBAN,
 	camt053,
 	createZip,
+	exampleNlIban,
 } from '../../fixtures/statement-file.fixture';
 import {
 	OPERATOR_ALERT_E2E_EMAIL,
@@ -468,13 +469,6 @@ describe('Bank imports', () => {
 		} finally {
 			dataSource.subscribers.splice(dataSource.subscribers.indexOf(subscriber), 1);
 		}
-	}
-
-	function exampleNlIban(number: number): string {
-		const bban = `ABNA${String(number).padStart(10, '0')}`;
-		const digits = `${bban}NL00`.replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
-		const check = 98 - Number(BigInt(digits) % 97n);
-		return `NL${String(check).padStart(2, '0')}${bban}`;
 	}
 
 	function debit(amount: string, bookingDate: string, info: string): CamtEntry {
@@ -1512,6 +1506,55 @@ describe('Bank imports', () => {
 		});
 		expect(await transactions.countBy({bankAccountId: synced.id, importId: response.body.id})).toBe(4);
 		expect(await transactions.countBy({bankAccountId: fileAccount.id})).toBe(3);
+	});
+
+	it('imports up to 100 imported accounts, refuses a drop that would make more with nothing written, and takes one again once removing an account makes room', async () => {
+		const {owner, agent} = await createOwner();
+		const accountsFile = (numbers: number[]) =>
+			Buffer.from(
+				camt053(
+					numbers.map((number) => ({
+						iban: exampleNlIban(number),
+						entries: [debit('1.00', '2026-10-01', 'Example Shop')],
+					})),
+				),
+			);
+		const upTo = (count: number) => accountsFile(Array.from({length: count}, (_, index) => index + 1));
+		await drop(agent, [upTo(99)]).expect(201);
+		const connection = (await fileConnection(owner))!;
+		const held = () => bankAccounts.countBy({bankConnection: {id: connection.id}});
+
+		expect((await drop(agent, [accountsFile([1, 100, 101])]).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'account_limit_reached',
+			message:
+				"Couldn't import these files. They would take you past 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+			file: null,
+		});
+		expect(await held()).toBe(99);
+		expect(await imports.countBy({accountId: owner.id})).toBe(1);
+
+		await drop(agent, [upTo(100)]).expect(201);
+		expect(await held()).toBe(100);
+		const oneMore = accountsFile([1, 101]);
+		await drop(agent, [oneMore]).expect(409);
+
+		const pastLimit = await fixtures.createBankAccount(connection, {iban: exampleNlIban(102)});
+		const again = await drop(agent, [upTo(100)]).expect(201);
+		expect(again.body).toMatchObject({rowsAdded: 0, rowsAlreadyPresent: 100});
+
+		const unused = await bankAccounts.findOneByOrFail({
+			bankConnection: {id: connection.id},
+			iban: exampleNlIban(50),
+		});
+		for (const removed of [pastLimit, unused])
+			await agent
+				.delete(`/bank-connections/${connection.id}/accounts/${removed.id}`)
+				.set('Origin', ORIGIN)
+				.send({confirmation: 'DELETE'})
+				.expect(204);
+		await drop(agent, [oneMore]).expect(201);
+		expect(await held()).toBe(100);
 	});
 
 	it('imports a statement named by a bank code and account number into the synced account whose IBAN holds them, once its rows confirm it', async () => {
