@@ -60,9 +60,16 @@ const TEST_ID_REASONS = {
     'bank-step-skeleton',
     'bank-wordmark',
     'category-icon',
+    'account-bank-logo',
+    'accounts-header-total',
     'merchant-logo-tile',
     'wisp-symbol',
     'wisp-wordmark',
+  ],
+  'a layout box a layout check measures, which has no role': [
+    'app-phone-header',
+    'page-content',
+    'page-title-row',
   ],
   'a scroll container a layout check scrolls, which has no role': [
     'category-impact-body',

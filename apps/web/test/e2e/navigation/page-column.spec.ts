@@ -1,15 +1,16 @@
 import type {Page} from '@playwright/test';
+import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {HOME_CONNECTION, mockSyntheticHome} from '../../data/home-history.data';
-import {demoRecurring, mockRecurringPage} from '../../data/recurring.data';
-import {expect, sidebar, test} from '../../fixtures';
-import {mockApi, mockBankConnections} from '../../utils/api-mocks';
+import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
+import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
+import {accountsPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
 import {boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
+
 // Chromium: hides scrollbars when headless; desktop Chrome on Linux and Windows takes room for them.
 test.use({
-  storageState: {cookies: [], origins: []},
   timezoneId: 'Europe/Amsterdam',
   launchOptions: {ignoreDefaultArgs: ['--hide-scrollbars']},
 });
@@ -38,24 +39,38 @@ const title = (page: Page) =>
     contentY: heading.parentElement!.nextElementSibling?.getBoundingClientRect().y ?? null,
   }));
 
-const mockPages = async (page: Page) => {
-  await mockSyntheticHome(page);
-  await mockApi(page, '**/bank-connections/aspsps', []);
-  await mockApi(page, '**/notifications', {
-    publicKey: null,
-    preferences: {bankConnections: true},
-  });
+const BILL_DAYS = [2, 3, 4, 8, 12, 15, 18, 21, 24, 27];
+const BILL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
+
+const billsBankData = () =>
+  fetchedThrough(
+    '2026-11-05',
+    BILL_DAYS.flatMap((day, index) =>
+      payments(
+        `Example Bill ${index + 1}`,
+        'HOUSING_AND_UTILITIES',
+        onDay(day < 5 ? [...BILL_MONTHS, '2026-11'] : BILL_MONTHS, day).map(
+          (date) => [date, `-${20 + index}.00`] as [string, string],
+        ),
+      ),
+    ),
+  );
+
+const addHistory = async (page: Page, bankData: BankData) => {
+  await page.clock.setFixedTime(HOME_NOW);
+  await bankData(cashFlowBankData());
 };
 
 for (const width of [1440, 1280]) {
   test(`keeps the sidebar and content in place across long and short pages at ${width}px`, async ({
     page,
+    bankData,
   }) => {
     await page.setViewportSize({width, height: 640});
-    await mockPages(page);
+    await addHistory(page, bankData);
 
     await page.goto('/');
-    await expect(page.getByTestId('pace-figure')).toBeVisible();
+    await expect(homeParts(page).pace).toBeVisible();
     expect(await scrolls(page)).toBe(true);
     const home = await column(page);
 
@@ -77,7 +92,6 @@ for (const width of [1440, 1280]) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    await mockApi(page, '**/bank-transactions?**', {transactions: [], total: 0});
     await page
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: /^Transactions/})
@@ -92,11 +106,14 @@ for (const width of [1440, 1280]) {
 }
 
 for (const width of [320, 390]) {
-  test(`starts every page title where Home's starts on a ${width}px phone`, async ({page}) => {
+  test(`starts every page title where Home's starts on a ${width}px phone`, async ({
+    page,
+    bankData,
+  }) => {
     await page.setViewportSize({width, height: 844});
-    await mockPages(page);
+    await addHistory(page, bankData);
     await page.goto('/');
-    await expect(page.getByTestId('pace-figure')).toBeVisible();
+    await expect(homeParts(page).pace).toBeVisible();
     const place = async () => {
       const {x, y} = await title(page);
       return {x, y};
@@ -105,7 +122,11 @@ for (const width of [320, 390]) {
     expect(home.x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
-      ['/transactions', 'Transactions', page.getByTestId('ledger-day-label').first()],
+      [
+        '/transactions',
+        'Transactions',
+        page.getByRole('main').getByRole('heading', {level: 2}).first(),
+      ],
       ['/insights', 'Insights', page.getByRole('region', {name: 'By category'})],
     ] as const) {
       await page.goto(path);
@@ -114,14 +135,12 @@ for (const width of [320, 390]) {
       await expectLoaded(page);
       expect(layoutShifts(home, await place()), path).toEqual([]);
     }
-    await mockBankConnections(page, [
-      {...HOME_CONNECTION, status: 'EXPIRED', syncStatus: 'EXPIRED'},
-    ]);
+    await bankData({bankName: 'Example Expired Bank', status: 'EXPIRED', accounts: [{}]});
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
     const [heading, count] = await Promise.all([
       boxOf(page.getByRole('heading', {name: 'Accounts', exact: true})),
-      boxOf(page.getByTestId('accounts-attention-count')),
+      boxOf(page.getByRole('button', {name: '1 bank needs attention'})),
     ]);
     expect(count.y + count.height / 2).toBe(heading.y + heading.height / 2);
     expect(layoutShifts(home, await place())).toEqual([]);
@@ -134,9 +153,10 @@ for (const [name, path] of [
 ] as const)
   test(`going offline on a 320px phone keeps the height of the bar over ${name}`, async ({
     page,
+    bankData,
   }) => {
     await page.setViewportSize({width: 320, height: 844});
-    await mockPages(page);
+    await addHistory(page, bankData);
     await page.goto(path);
     const header = page.getByTestId('app-phone-header');
     await expect(header.getByRole('heading', {level: 1})).toBeVisible();
@@ -161,16 +181,17 @@ const titleAndFirstLine = (page: Page) =>
 
 test('starts the title and the first line under it at the same heights on Transactions, Recurring, Insights and Accounts', async ({
   page,
+  bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 800});
-  await mockPages(page);
+  await addHistory(page, bankData);
   await page.goto('/transactions');
   await expectLoaded(page);
   const transactions = await titleAndFirstLine(page);
   expect(transactions).not.toBeNull();
   for (const [name, ready] of [
     ['Recurring', page.getByRole('region', {name: /^Left to pay/})],
-    ['Accounts', page.getByTestId(/^account-row-/).first()],
+    ['Accounts', accountsPage(page).accounts.first()],
     ['Insights', page.getByRole('region', {name: 'By category'})],
   ] as const) {
     await page.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name}).click();
@@ -183,27 +204,20 @@ test('starts the title and the first line under it at the same heights on Transa
 
 test('keeps the title row of Recurring and Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and on Accounts the total once its figure scrolls under', async ({
   page,
+  bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 500});
-  await mockPages(page);
+  await page.clock.setFixedTime(HOME_NOW);
+  await bankData(billsBankData());
+  for (const n of [2, 3, 4, 5])
+    await bankData({
+      bankName: `Example Bank ${n}`,
+      accounts: [{balance: `${n}00.00`}, {alias: 'Savings', balance: `${n}000.00`}],
+    });
   for (const [path, name] of [
     ['/recurring', 'Recurring'],
     ['/accounts', 'Accounts'],
   ] as const) {
-    if (path === '/recurring') await mockRecurringPage(page, demoRecurring());
-    else
-      await mockBankConnections(
-        page,
-        [1, 2, 3, 4, 5].map((n) => ({
-          ...HOME_CONNECTION,
-          id: `00000000-0000-4000-8000-0000000001c${n}`,
-          aspspName: `Example Bank ${n}`,
-          bankAccounts: HOME_CONNECTION.bankAccounts.map((account) => ({
-            ...account,
-            id: `00000000-0000-4000-8000-0000000001a${n}`,
-          })),
-        })),
-      );
     await page.goto(path);
     await expectLoaded(page);
     const heading = page.getByRole('heading', {name, exact: true, level: 1});
@@ -249,10 +263,13 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
   expect(centres.logo).toBeCloseTo(centres.bar, 1);
 
   const total = page.getByTestId('accounts-header-total');
-  const figure = await page.getByTestId('accounts-total-figure').textContent();
+  const figure = await accountsPage(page)
+    .total.getByText(/^€[\d,.]+$/)
+    .first()
+    .textContent();
   await expect(total).toHaveCSS('opacity', '1');
   await expect(total).toHaveAttribute('data-total', figure!);
-  const bankTotal = page.locator('[data-pinned-list] > section').nth(1).locator('.numeric').first();
+  const bankTotal = page.locator('[data-pinned-list] > section').nth(1).getByText(/^€/).first();
   const [totalBox, bankTotalBox] = await Promise.all([boxOf(total), boxOf(bankTotal)]);
   expect(totalBox.x + totalBox.width).toBeCloseTo(bankTotalBox.x + bankTotalBox.width, 1);
   await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));
