@@ -1,12 +1,6 @@
-
 import {API_URL, expect, statementImport, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
-import {
-  UNKNOWN_TABLE,
-  camt053,
-  rabobankExport,
-  statementFile,
-} from '../../utils/statement-files';
+import {UNKNOWN_TABLE, camt053, rabobankExport, statementFile} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 
 const APRIL = statementFile(
