@@ -55,7 +55,11 @@ describe('validateParseOutput', () => {
 					counterpartyName: `Example\u0000Shop\u001b[31m ${'x'.repeat(300)}`,
 					description: '\n\tExample card payment\r\n',
 				}),
-				row({counterpartyIban: 'NL00NOTANIBAN', amount: '0.00'}),
+				row({
+					counterpartyIban: 'NL00NOTANIBAN',
+					amount: '0.00',
+					description: `Example payment ${'y'.repeat(600)}`,
+				}),
 			]),
 		);
 
@@ -66,6 +70,7 @@ describe('validateParseOutput', () => {
 		expect(first.counterpartyName).toBe(`Example Shop [31m ${'x'.repeat(300)}`.slice(0, 255));
 		expect(first.description).toBe('Example card payment');
 		expect(second.counterpartyIban).toBeNull();
+		expect(second.description).toBe(`Example payment ${'y'.repeat(484)}`);
 		expect(result).toMatchObject({
 			result: {statements: [{openingBalance: {date: '2026-03-01', amount: '1000.00'}, closingBalance: null}]},
 		});
