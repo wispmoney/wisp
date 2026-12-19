@@ -7,7 +7,6 @@
     "wisp-playwright/toast-helper",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/accounts/imports.spec.ts": ["wisp-playwright/test-id", "wisp-playwright/typed-mock"],
   "test/e2e/accounts/layout.spec.ts": [
     "playwright/no-conditional-expect",
     "playwright/no-conditional-in-test",
