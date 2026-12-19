@@ -82,12 +82,6 @@
     "playwright/no-conditional-in-test",
     "wisp-playwright/typed-mock"
   ],
-  "test/e2e/recurring/layout.spec.ts": [
-    "playwright/consistent-spacing-between-blocks",
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id"
-  ],
   "test/e2e/recurring/recurring-series.spec.ts": [
     "max-lines",
     "playwright/no-conditional-expect",

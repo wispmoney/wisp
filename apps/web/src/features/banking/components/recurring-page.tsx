@@ -205,10 +205,10 @@ export function RecurringPage({
 
   const close = () => {
     keepRowInView(
-      'main [data-testid^="recurring-series-"]',
+      'main [data-series-key]',
       selected &&
         document.querySelector<HTMLElement>(
-          `main [data-testid="recurring-series-${CSS.escape(selected.key)}"]`,
+          `main [data-series-key="${CSS.escape(selected.key)}"]`,
         ),
     );
     onChange({series: undefined, payment: undefined});
@@ -758,7 +758,7 @@ type RowProps = {
 function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = false}: RowProps) {
   const selected = ctx.selectedKey === series.key;
   return (
-    <li data-testid={`recurring-series-${series.key}`}>
+    <li data-series-key={series.key}>
       <button
         type='button'
         onClick={(event) => ctx.onOpen(series.key, event.currentTarget)}
