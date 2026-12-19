@@ -564,7 +564,7 @@ for (const viewport of [
             async (button) => (await button.boundingBox())!.height,
           ),
         );
-      await expect.poll(actionHeights).toEqual(phone ? [72, 72] : [48, 48]);
+      await expect.poll(actionHeights).toEqual([72, 72]);
       await step
         .getByRole('checkbox', {
           name: 'Example Regional Department Store Terminal 202, 9 Sep 2026, -€12.00',

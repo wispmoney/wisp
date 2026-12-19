@@ -3,7 +3,7 @@ import type {Page} from '@playwright/test';
 import {OWN_TRANSFER_USER_AUTH_FILE} from '../../constants/auth.constants';
 import {expect, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
-import {openTransactionFilter} from '../../utils/transaction-filters';
+import {closeTransactionFilters, openTransactionFilter} from '../../utils/transaction-filters';
 
 const IBAN_PAIR_OUTGOING_ID = '00000000-0000-4000-8000-000000000101';
 const IBAN_PAIR_INCOMING_ID = '00000000-0000-4000-8000-000000000102';
@@ -52,8 +52,7 @@ test.describe('own transfers', () => {
     const ibanRow = page.getByTestId(`bank-transaction-row-${IBAN_PAIR_OUTGOING_ID}`);
     const ibanCategory = ibanRow.getByTestId('ledger-row-category');
     await expect(ibanCategory).toHaveText('Own transfer');
-    const activityTile = ibanCategory.locator('svg.lucide-refresh-cw').locator('..');
-    expect(await boxOf(activityTile)).toMatchObject({width: 16, height: 16});
+    await expect(ibanRow.locator('svg.lucide-arrow-left-right').first()).toBeVisible();
     const coincidenceRow = page.getByTestId(`bank-transaction-row-${COINCIDENCE_OUTGOING_ID}`);
     await expect(coincidenceRow.getByTestId('ledger-row-category')).not.toContainText(
       'Own transfer',
@@ -81,8 +80,9 @@ test.describe('own transfers', () => {
     await expect(movement).toContainText('Account not connected');
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
 
-    await openTransactionFilter(page, 'Cash flow');
-    await page.getByRole('option', {name: 'Own transfer', exact: true}).click();
+    await openTransactionFilter(page, 'Type');
+    await page.getByRole('button', {name: 'Own transfer', exact: true}).click();
+    await closeTransactionFilters(page);
     await expect(page.getByTestId(/^bank-transaction-row-/)).toHaveCount(5);
     await expect(page).toHaveURL(/OWN_TRANSFER/);
   });

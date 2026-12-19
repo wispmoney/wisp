@@ -45,7 +45,7 @@ for (const width of [1440, 390]) {
     test.describe(`at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 900}});
 
-      test('the focused month select of the date calendar shows an outline', async ({page}) => {
+      test('the focused From date field shows an outline', async ({page}) => {
         await page.clock.setFixedTime(new Date('2026-10-15T12:00:00Z'));
         await signInAs(page, true);
         await mockApi(page, '**/bank-transactions?**', {
@@ -55,14 +55,28 @@ for (const width of [1440, 390]) {
         await storeTheme(page, theme);
         await page.goto('/transactions');
         await expectTheme(page, theme);
-        const filter = await openTransactionFilter(page, 'Date');
-        await filter.getByRole('radio', {name: 'Custom', exact: true}).click();
+        const filter = await openTransactionFilter(page, 'Dates');
         // Browsers: show focus on an element reached by keyboard.
-        await filter.getByRole('combobox', {name: /^Year/}).focus();
+        await filter.getByLabel('To', {exact: true}).focus();
         await page.keyboard.press('Shift+Tab');
-        const month = filter.getByRole('combobox', {name: /^Month/});
-        await expect(month).toBeFocused();
-        await expectFocusOutline(width < 768 ? month.locator('..') : month);
+        const from = filter.getByLabel('From', {exact: true});
+        await expect(from).toBeFocused();
+        const field = from.locator('xpath=ancestor::*[@data-field][1]');
+        await expect(field).toHaveCSS('outline-style', 'solid');
+        expect(
+          await field.evaluate((element) => {
+            const probe = document.createElement('span');
+            probe.style.outline = 'var(--focus-width) solid var(--color-action)';
+            document.body.append(probe);
+            const {outlineWidth, outlineColor} = getComputedStyle(probe);
+            probe.remove();
+            const drawn = getComputedStyle(element);
+            return (
+              [drawn.outlineWidth, drawn.outlineColor].join() ===
+              [outlineWidth, outlineColor].join()
+            );
+          }),
+        ).toBe(true);
       });
 
       test('the active slot of the verification code shows an outline', async ({page}) => {

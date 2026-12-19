@@ -2,10 +2,17 @@ import type {CSSProperties, ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
+const SIZES = {
+  row: 'size-mark',
+  choice: 'size-choice-mark',
+  cell: 'size-cell-mark',
+  dated: 'size-dated-mark',
+} as const;
+
 type MarkProps = ComponentProps<'span'> & {
   icon: ReactNode;
   tone?: `var(--color-${string})`;
-  size?: 'row' | 'choice';
+  size?: keyof typeof SIZES;
 };
 
 export function Mark({icon, tone, size = 'row', className, style, ...props}: MarkProps) {
@@ -15,7 +22,7 @@ export function Mark({icon, tone, size = 'row', className, style, ...props}: Mar
       style={tone ? ({...style, '--tone': tone} as CSSProperties) : style}
       className={cn(
         'grid shrink-0 place-items-center rounded-full [&_svg]:size-[51%] [&_svg]:icon-stroke',
-        size === 'row' ? 'size-mark' : 'size-choice-mark',
+        SIZES[size],
         tone ? 'mark-tone' : 'bg-surface text-ink-soft',
         className,
       )}

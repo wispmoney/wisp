@@ -25,8 +25,9 @@ async function restoreSeed(page: Page) {
 const textOf = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 const row = (page: Page, id: string) => page.getByTestId(`bank-transaction-row-${id}`);
-const marker = (page: Page, id: string) =>
-  row(page, id).getByTestId('ledger-row-left-out').filter({visible: true});
+const leftOutLabel = (scope: Page | Locator) =>
+  scope.getByTestId('ledger-row-category').filter({visible: true, hasText: /^Left out$/});
+const marker = (page: Page, id: string) => leftOutLabel(row(page, id));
 
 test.describe('leave out of totals', () => {
   test.use({storageState: LEFT_OUT_USER_AUTH_FILE});
@@ -38,10 +39,10 @@ test.describe('leave out of totals', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
-    const totals = page.getByTestId('bank-transactions-summary-strip');
-    await expect.poll(() => textOf(totals)).toContain('Spent €39.90');
-    await expect.poll(() => textOf(totals)).toContain('Income +€1,500.00');
-    await expect(page.getByTestId('ledger-row-left-out')).toHaveCount(0);
+    const totals = page.getByRole('region', {name: 'In this view'});
+    await expect.poll(() => textOf(totals)).toContain('Spending €39.90');
+    await expect.poll(() => textOf(totals)).toContain('Income €1,500.00');
+    await expect(leftOutLabel(page)).toHaveCount(0);
 
     await row(page, CAFE)
       .getByRole('button', {name: /^Example Cafe /})
@@ -62,7 +63,7 @@ test.describe('leave out of totals', () => {
       'line-through',
     );
     await details.getByRole('button', {name: 'Close transaction details'}).click();
-    await expect.poll(() => textOf(totals)).toContain('Spent €35.40');
+    await expect.poll(() => textOf(totals)).toContain('Spending €35.40');
 
     await row(page, BOOKSHOP).getByRole('checkbox', {name: 'Select Example Bookshop'}).click();
     await row(page, MARKET).getByRole('checkbox', {name: 'Select Example Market'}).click();
@@ -73,8 +74,8 @@ test.describe('leave out of totals', () => {
     await expect(bar).toBeHidden();
     await expect(marker(page, BOOKSHOP)).toBeVisible();
     await expect(marker(page, MARKET)).toBeVisible();
-    await expect.poll(() => textOf(totals)).toContain('Spent €0.00');
-    await expect.poll(() => textOf(totals)).toContain('Income +€1,500.00');
+    await expect.poll(() => textOf(totals)).toContain('Spending €0.00');
+    await expect.poll(() => textOf(totals)).toContain('Income €1,500.00');
 
     for (const [id, name] of [
       [CAFE, 'Example Cafe'],
@@ -87,8 +88,8 @@ test.describe('leave out of totals', () => {
     }
     await bar.getByRole('button', {name: 'Count in totals'}).click();
     await expect(page.getByText('3 counted in totals again')).toBeVisible();
-    await expect(page.getByTestId('ledger-row-left-out')).toHaveCount(0);
-    await expect.poll(() => textOf(totals)).toContain('Spent €39.90');
+    await expect(leftOutLabel(page)).toHaveCount(0);
+    await expect.poll(() => textOf(totals)).toContain('Spending €39.90');
   });
 });
 
@@ -113,7 +114,7 @@ test.describe('leave out every matching row', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions?search=Example%20Bookshop');
-    const markers = page.getByTestId('ledger-row-left-out').filter({visible: true});
+    const markers = leftOutLabel(page);
     const first = page.getByTestId(/^bank-transaction-row-/).first();
     await expect(first).toBeVisible();
     await expect(markers).toHaveCount(0);

@@ -15,7 +15,7 @@ import {
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
-import {openTransactionFilter} from '../../utils/transaction-filters';
+import {closeTransactionFilters, openTransactionFilter} from '../../utils/transaction-filters';
 
 function logOutOnServer(page: Page) {
   return page.request.post(`${API_URL}/auth/logout`, {
@@ -243,30 +243,35 @@ test.describe('saved app', () => {
         return withSecondAccount(connections);
       });
       await page.goto('/transactions');
-      const filters = await openTransactionFilter(page, 'Bank accounts');
-      const chip = page.getByRole('button', {name: /^Remove filter: .*Daily spending/});
-      await filters.getByRole('option', {name: /Daily spending/}).click();
+      const filters = await openTransactionFilter(page, 'Account');
+      const chip = page.getByRole('button', {name: /^Remove account, .*Daily spending/});
+      await filters.getByRole('button', {name: /Daily spending/, pressed: false}).click();
+      await closeTransactionFilters(page);
       await expect(page).toHaveURL(/bankAccountIds/);
       await expect(chip).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(filters).toBeHidden();
       const loadedRequests = connectionRequests;
 
       await loseConnection(page);
       await expect.poll(() => failedRequests).toContain('/bank-connections');
       await expect(savedStatus(page)).toBeVisible();
-      await openTransactionFilter(page, 'Bank accounts');
-      await expect(chip).toBeVisible();
-      await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+      await openTransactionFilter(page, 'Account');
+      await expect(
+        filters.getByRole('button', {name: /Daily spending/, pressed: true}),
+      ).toBeVisible();
+      await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
+      await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await expect(filters).toBeHidden();
+      await expect(chip).toBeVisible();
 
       await restoreConnection(page);
       await expect(savedStatus(page)).not.toBeVisible({timeout: 15000});
       await expect.poll(() => connectionRequests).toBeGreaterThan(loadedRequests);
-      await openTransactionFilter(page, 'Bank accounts');
-      await expect(chip).toBeVisible();
-      await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+      await openTransactionFilter(page, 'Account');
+      await expect(
+        filters.getByRole('button', {name: /Daily spending/, pressed: true}),
+      ).toBeVisible();
+      await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
     });
 
     test('says the bank accounts could not load, with no options, when they never loaded', async ({
@@ -277,12 +282,11 @@ test.describe('saved app', () => {
       await page.goto('/transactions');
       await expect(page.getByText('Coffee shop')).toBeVisible();
       await expect(savedStatus(page)).toBeVisible();
-      const filters = await openTransactionFilter(page, 'Bank accounts');
-      const pane = filters.getByTestId('filter-pane-scroll-area');
-      await expect(pane.getByRole('alert').getByRole('heading')).toHaveText(
+      const filters = await openTransactionFilter(page, 'Account');
+      await expect(filters.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
       );
-      await expect(pane.getByRole('option')).toHaveCount(0);
+      await expect(filters.locator('[aria-pressed]')).toHaveCount(0);
       expect(await countAfterToasts(page, page.getByText("Couldn't load bank accounts"))).toBe(1);
     });
 
@@ -299,16 +303,15 @@ test.describe('saved app', () => {
         });
       });
       await page.goto('/transactions');
-      const filters = await openTransactionFilter(page, 'Bank accounts');
-      const pane = filters.getByTestId('filter-pane-scroll-area');
-      await expect(pane.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+      const filters = await openTransactionFilter(page, 'Account');
+      await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
 
       failing = true;
       await refocus(page);
-      await expect(pane.getByRole('alert').getByRole('heading')).toHaveText(
+      await expect(filters.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
       );
-      await expect(pane.getByRole('alert')).toContainText(/503 · \d{2}:\d{2}/);
+      await expect(filters.getByRole('alert')).toContainText(/503 · \d{2}:\d{2}/);
       await expect(savedStatus(page)).not.toBeVisible();
       expect(await countAfterToasts(page, page.getByText('The server had an error.'))).toBe(1);
     });

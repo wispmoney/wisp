@@ -37,6 +37,7 @@ export function amountFilterLabel(range: AmountRange, currency: string | null | 
   const preset = amountPresetOf(range);
   if (preset) return preset.label(money);
   const {min, max} = range;
+  if (min !== undefined && min === max) return money(min);
   if (min !== undefined && max !== undefined) return `${money(min)} – ${money(max)}`;
   if (min !== undefined) return `At least ${money(min)}`;
   return max === undefined ? '' : `At most ${money(max)}`;

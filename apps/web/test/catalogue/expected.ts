@@ -234,6 +234,88 @@ export const TEXT_STYLES: Expectation[] = [
     },
     wide: {fontSize: 14.5, lineHeight: 21.75, letterSpacing: -0.261},
   },
+  {
+    sample: 'text-group-title',
+    both: {
+      fontFamily: NEWSREADER,
+      fontSize: 22.24,
+      fontWeight: '500',
+      lineHeight: 24.46,
+      letterSpacing: -0.89,
+    },
+    wide: {fontSize: 20.32, lineHeight: 22.35, letterSpacing: -0.813},
+  },
+  {
+    sample: 'text-group-value',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 12.8,
+      fontWeight: '440',
+      lineHeight: 17.92,
+      letterSpacing: -0.218,
+    },
+  },
+  {
+    sample: 'text-chip',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 13.12,
+      fontWeight: '520',
+      lineHeight: 19.68,
+      letterSpacing: -0.197,
+    },
+  },
+  {
+    sample: 'text-meta',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 13.44,
+      fontWeight: '400',
+      lineHeight: 20.16,
+      letterSpacing: -0.269,
+    },
+  },
+  {
+    sample: 'text-scope',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 14,
+      fontWeight: '510',
+      lineHeight: 21,
+      letterSpacing: -0.28,
+    },
+    wide: {fontSize: 14.08, lineHeight: 21.12, letterSpacing: -0.282},
+  },
+  {
+    sample: 'text-date',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 12.08,
+      fontWeight: '430',
+      lineHeight: 15.1,
+      letterSpacing: -0.121,
+    },
+  },
+  {
+    sample: 'text-cell',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 13.12,
+      fontWeight: '425',
+      lineHeight: 16.79,
+      letterSpacing: -0.197,
+    },
+  },
+  {
+    sample: 'text-column',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 12.26,
+      fontWeight: '460',
+      lineHeight: 17.16,
+      letterSpacing: -0.123,
+    },
+  },
 ];
 
 const FOCUS = {
@@ -965,6 +1047,57 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...FOCUS,
       both: {...FOCUS.both, ...OWN_CORNER.both},
       wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
+  ],
+  'List rows and group headings': [
+    {sample: 'group-heading', both: {height: 46}, wide: {height: 42}},
+    {
+      sample: 'group-heading',
+      part: '[role=heading], h2, h3',
+      both: {fontFamily: NEWSREADER, fontSize: 22.24},
+      wide: {fontSize: 20.32},
+      ...paint('color', INK),
+    },
+    {sample: 'row-dated', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'row-dated',
+      part: ':scope > span:first-child',
+      both: {width: 37.28, fontSize: 12.08, fontWeight: '430'},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
+    {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
+    {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
+    {sample: 'page-columns', part: ':scope > div', wide: {columnGap: 38.4}},
+  ],
+  'Filter chip and filter button': [
+    {
+      sample: 'chip',
+      both: {height: 40, borderRadius: '22px', fontSize: 13.12, fontWeight: '520'},
+      ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
+    },
+    {sample: 'chip', part: 'button', both: {paddingLeft: 14, paddingTop: 6}},
+    {
+      sample: 'field-button',
+      both: {width: 46, height: 46, borderRadius: '16px'},
+      wide: {width: 99.03, height: 40, borderRadius: '12px', paddingLeft: 16},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
+    },
+    {
+      sample: 'field-button-active',
+      both: {width: 46, height: 46},
+      wide: {width: 115.91, height: 40},
+      ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
+    },
+  ],
+  'List end': [
+    {sample: 'list-end', both: {height: 37.27}},
+    {
+      sample: 'list-end-failed',
+      part: 'button',
+      both: {height: 44, fontSize: 14.8},
+      wide: {height: 34, fontSize: 13.84},
+      ...paint('color', ACTION),
     },
   ],
 };

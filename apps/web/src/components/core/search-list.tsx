@@ -1,6 +1,8 @@
 import {Combobox} from '@base-ui/react/combobox';
 import {Check} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {type ReactNode, useRef} from 'react';
+
+import {selectionHaptic} from '@/utils/haptics';
 
 import {CHOICE, ChoiceLabel, Tick} from './choice';
 import {SearchField} from './field';
@@ -12,6 +14,7 @@ type Shared = {
   defaultQuery?: string;
   items: SearchItem[];
   empty: string;
+  onQueryChange?: (query: string) => void;
 };
 
 type SearchListProps = Shared &
@@ -21,12 +24,14 @@ type SearchListProps = Shared &
   );
 
 export function SearchList(props: SearchListProps) {
-  const {label, items, empty, defaultQuery, multiple = false} = props;
+  const {label, items, empty, defaultQuery, onQueryChange, multiple = false} = props;
   const single = props.multiple || props.value === null ? [] : [props.value];
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
+  const pointerType = useRef('');
   const change = (next: SearchItem | SearchItem[] | null) => {
+    selectionHaptic(pointerType.current);
     if (props.multiple)
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
@@ -35,6 +40,8 @@ export function SearchList(props: SearchListProps) {
     <Combobox.Root
       inline
       defaultInputValue={defaultQuery}
+      onInputValueChange={onQueryChange}
+      filter={onQueryChange ? null : undefined}
       open
       items={items}
       multiple={multiple}
@@ -44,7 +51,15 @@ export function SearchList(props: SearchListProps) {
       isItemEqualToValue={(item: SearchItem, value: SearchItem) => item.value === value.value}
       highlightItemOnHover={false}
     >
-      <div data-search-list>
+      <div
+        data-search-list
+        onPointerDownCapture={(event) => {
+          pointerType.current = event.pointerType;
+        }}
+        onKeyDownCapture={() => {
+          pointerType.current = '';
+        }}
+      >
         <div className='sticky top-0 z-10 bg-paper pb-1.5'>
           <SearchField label={label} input={<Combobox.Input />} />
         </div>

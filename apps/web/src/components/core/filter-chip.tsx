@@ -1,0 +1,66 @@
+import {X} from 'lucide-react';
+import type {ComponentProps, MouseEvent} from 'react';
+
+import {cn} from '@/utils/cn';
+
+type FilterChipProps = Omit<ComponentProps<'span'>, 'children'> & {
+  label: string;
+  spoken?: string;
+  name: string;
+  onEdit?: (event: MouseEvent<HTMLButtonElement>) => void;
+  onRemove: () => void;
+};
+
+const PART = 'hit-area press min-h-chip cursor-pointer rounded-chip outline-none';
+
+export function FilterChip({
+  label,
+  spoken = label,
+  name,
+  onEdit,
+  onRemove,
+  className,
+  ...props
+}: FilterChipProps) {
+  return (
+    <span
+      data-filter-chip
+      className={cn(
+        'flex max-w-full rounded-chip border-y-4 border-transparent bg-tint bg-clip-padding font-text text-chip text-action',
+        className,
+      )}
+      {...props}
+    >
+      {onEdit ? (
+        <button
+          type='button'
+          aria-haspopup='dialog'
+          aria-label={`Edit ${name}, ${spoken}`}
+          onClick={onEdit}
+          className={cn(
+            PART,
+            '-my-1 py-1.5 pl-3.5 text-center wrap-anywhere underline-offset-3 pointer-fine:hover:underline',
+          )}
+        >
+          {label}
+        </button>
+      ) : (
+        <span className='-my-1 flex min-h-chip items-center py-1.5 pl-3.5 wrap-anywhere'>
+          {label}
+        </span>
+      )}
+      <button
+        type='button'
+        aria-label={`Remove ${name}, ${spoken}`}
+        onClick={onRemove}
+        className={cn(
+          PART,
+          '-my-1 grid min-w-touch flex-none place-items-center [&_svg]:size-chip-glyph [&_svg]:icon-stroke',
+          'pointer-fine:hover:[&_svg]:rounded-full pointer-fine:hover:[&_svg]:bg-row-hover pointer-fine:hover:[&_svg]:text-ink pointer-fine:hover:[&_svg]:ring-3 pointer-fine:hover:[&_svg]:ring-row-hover',
+        )}
+      >
+        <X aria-hidden />
+      </button>
+    </span>
+  );
+}
