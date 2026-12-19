@@ -5,7 +5,7 @@ import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
 
 export type StatementPayment = {name: string; amount: string; day: string};
 
-export function camtStatement(payments: readonly StatementPayment[]) {
+export function camtStatement(payments: readonly StatementPayment[], iban = 'NL91ABNA0417164300') {
   const entries = payments
     .map(({name, amount, day}, index) => {
       const debit = amount.startsWith('-');
@@ -23,7 +23,7 @@ export function camtStatement(payments: readonly StatementPayment[]) {
     `<?xml version="1.0" encoding="UTF-8"?>` +
       `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>` +
       `<GrpHdr><MsgId>EXAMPLE</MsgId><CreDtTm>2026-10-31T00:00:00</CreDtTm></GrpHdr>` +
-      `<Stmt><Id>EXAMPLE-STMT</Id><Acct><Id><IBAN>NL91ABNA0417164300</IBAN></Id><Ccy>EUR</Ccy>` +
+      `<Stmt><Id>EXAMPLE-${iban}</Id><Acct><Id><IBAN>${iban}</IBAN></Id><Ccy>EUR</Ccy>` +
       `<Svcr><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></Svcr></Acct>` +
       `<Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">1000.00</Amt>` +
       `<CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>${entries}</Stmt>` +
@@ -31,10 +31,18 @@ export function camtStatement(payments: readonly StatementPayment[]) {
   );
 }
 
-export async function importStatement(page: Page, payments: readonly StatementPayment[]) {
+export async function importStatement(
+  page: Page,
+  payments: readonly StatementPayment[],
+  iban?: string,
+) {
   const response = await page.request.post(`${API_URL}/bank-imports`, {
     multipart: {
-      files: {name: 'statement.xml', mimeType: 'application/xml', buffer: camtStatement(payments)},
+      files: {
+        name: 'statement.xml',
+        mimeType: 'application/xml',
+        buffer: camtStatement(payments, iban),
+      },
     },
     headers: APP_ORIGIN_HEADERS,
   });

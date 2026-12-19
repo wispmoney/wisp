@@ -41,6 +41,11 @@ test('a list opened from a spending figure keeps its account, dates and rule, an
   ];
   await importStatement(page, payments);
   const [imported] = await importedTransactions(page);
+  await importStatement(
+    page,
+    [{name: 'Example Garage', amount: '-99.00', day: '2026-10-04'}],
+    'DE89370400440532013000',
+  );
   const params = new URLSearchParams({
     date: JSON.stringify({from: '2026-10-01', to: '2026-10-31'}),
     bankAccountIds: JSON.stringify([imported.bankAccountId]),
@@ -56,6 +61,7 @@ test('a list opened from a spending figure keeps its account, dates and rule, an
   const rows = page.getByTestId(/^bank-transaction-row-/);
   await expect(rows).toHaveCount(spent.length);
   await expect(rows).toContainText(spent.map(({name}) => name).reverse());
+  await expect(page.getByText('Example Garage')).toHaveCount(0);
   const figure = spent.reduce((sum, {amount}) => sum - Number(amount), 0).toFixed(2);
   await expect(page.getByTestId('bank-transactions-summary-strip')).toHaveText(
     `${spent.length} transactions · Spent €${figure}`,
