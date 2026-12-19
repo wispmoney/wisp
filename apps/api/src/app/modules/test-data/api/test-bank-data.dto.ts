@@ -88,6 +88,11 @@ class TestBankTransactionDto implements TestBankTransactionInput {
 	@MaxLength(34)
 	counterpartyIban?: string;
 
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	entryReference?: string;
+
 	@ValidateIf((_, value) => value !== undefined && value !== null)
 	@IsEnum(BANK_TRANSACTION_CATEGORIES)
 	category?: BankTransactionCategory | null;
@@ -134,6 +139,22 @@ class TestBankAccountDto implements TestBankAccountInput {
 	name?: string;
 
 	@IsOptional()
+	@Matches(CURRENCY)
+	currency?: string;
+
+	@IsOptional()
+	@Matches(/^[A-Z]{4}$/)
+	cashAccountType?: string;
+
+	@IsOptional()
+	@Matches(DATE)
+	syncCoveredFrom?: string;
+
+	@IsOptional()
+	@Matches(DATE)
+	syncCoveredThrough?: string;
+
+	@IsOptional()
 	@IsString()
 	@MaxLength(255)
 	alias?: string;
@@ -159,6 +180,10 @@ export class TestBankDataDto implements TestBankDataRequest {
 	@IsString()
 	@MaxLength(255)
 	bankName?: string;
+
+	@IsOptional()
+	@Matches(/^[A-Z]{2}$/)
+	bankCountry?: string;
 
 	@IsArray()
 	@ArrayMinSize(1)

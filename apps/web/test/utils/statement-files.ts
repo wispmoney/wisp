@@ -1,0 +1,114 @@
+import {type APIRequestContext, type Page, type Request, expect} from '@playwright/test';
+import type {BankImportList, BankImportSummary} from '@wisp/contracts';
+import {addDays, format} from 'date-fns';
+
+import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
+
+export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
+export const OTHER_IBAN = 'DE89370400440532013000';
+
+export type StatementEntry = {
+  amount: string;
+  day: string;
+  info: string;
+  reference?: string;
+  counterparty?: string;
+};
+
+export type Statement = {
+  iban?: string;
+  bic?: string;
+  currency?: string;
+  opening?: string;
+  closing?: string;
+  entries: StatementEntry[];
+};
+
+export const daysAgo = (days: number) => format(addDays(new Date(), -days), 'yyyy-MM-dd');
+
+function balance(type: string, amount: string, currency: string, day: string) {
+  return (
+    `<Bal><Tp><CdOrPrtry><Cd>${type}</Cd></CdOrPrtry></Tp><Amt Ccy="${currency}">${amount.replace('-', '')}</Amt>` +
+    `<CdtDbtInd>${amount.startsWith('-') ? 'DBIT' : 'CRDT'}</CdtDbtInd><Dt><Dt>${day}</Dt></Dt></Bal>`
+  );
+}
+
+export function camt053(...statements: Statement[]) {
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>' +
+    '<GrpHdr><MsgId>EXAMPLE</MsgId><CreDtTm>2026-01-01T00:00:00</CreDtTm></GrpHdr>' +
+    statements
+      .map(
+        ({iban = EXAMPLE_IBAN, bic = 'ABNANL2A', currency = 'EUR', opening, closing, entries}) => {
+          const days = entries.map(({day}) => day).sort();
+          return (
+            `<Stmt><Id>EXAMPLE-STMT</Id><Acct><Id><IBAN>${iban}</IBAN></Id><Ccy>${currency}</Ccy>` +
+            `<Svcr><FinInstnId><BIC>${bic}</BIC></FinInstnId></Svcr></Acct>` +
+            (opening ? balance('PRCD', opening, currency, days[0]) : '') +
+            (closing ? balance('CLBD', closing, currency, days[days.length - 1]) : '') +
+            entries
+              .map(
+                ({amount, day, info, reference, counterparty}) =>
+                  `<Ntry><Amt Ccy="${currency}">${amount.replace('-', '')}</Amt>` +
+                  `<CdtDbtInd>${amount.startsWith('-') ? 'DBIT' : 'CRDT'}</CdtDbtInd><Sts>BOOK</Sts>` +
+                  `<BookgDt><Dt>${day}</Dt></BookgDt><ValDt><Dt>${day}</Dt></ValDt>` +
+                  (reference ? `<AcctSvcrRef>${reference}</AcctSvcrRef>` : '') +
+                  '<BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>POSD</SubFmlyCd></Fmly></Domn></BkTxCd>' +
+                  (counterparty
+                    ? `<NtryDtls><TxDtls><RltdPties><${amount.startsWith('-') ? 'Cdtr' : 'Dbtr'}><Nm>${counterparty}</Nm></${amount.startsWith('-') ? 'Cdtr' : 'Dbtr'}></RltdPties></TxDtls></NtryDtls>`
+                    : '') +
+                  `<AddtlNtryInf>${info}</AddtlNtryInf></Ntry>`,
+              )
+              .join('') +
+            '</Stmt>'
+          );
+        },
+      )
+      .join('') +
+    '</BkToCstmrStmt></Document>'
+  );
+}
+
+export const statementFile = (name: string, content: string | Buffer) => ({
+  name,
+  mimeType: 'application/octet-stream',
+  buffer: Buffer.isBuffer(content) ? content : Buffer.from(content),
+});
+
+export async function importStatements(
+  request: APIRequestContext,
+  files: ReturnType<typeof statementFile>[],
+) {
+  const form = new FormData();
+  for (const {name, buffer} of files) form.append('files', new File([buffer], name));
+  const response = await request.post(`${API_URL}/bank-imports`, {
+    multipart: form,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(response.status()).toBe(201);
+  return (await response.json()) as BankImportSummary;
+}
+
+export function sentForm(request: Request) {
+  const body = request.postDataBuffer()?.toString('latin1') ?? '';
+  const files = [...body.matchAll(/name="files"; filename="([^"]*)"/g)].map((match) => match[1]);
+  const fields = Object.fromEntries(
+    [...body.matchAll(/name="(\w+)"\r\n\r\n([^\r]*)\r\n/g)].map((match) => [match[1], match[2]]),
+  );
+  return {files, fields};
+}
+
+export const UNKNOWN_TABLE =
+  'Day;Sum;What\n02.03.2026;-12,50;Example Shop\n03.03.2026;2500,00;Example Employer\n';
+
+export async function reportMapperOn(page: Page) {
+  await page.route(`${API_URL}/bank-imports`, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {...((await response.json()) as BankImportList), mapper: true},
+    });
+  });
+}

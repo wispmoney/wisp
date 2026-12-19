@@ -1,7 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {expect, test} from '../../fixtures';
-import {importFound} from '../../utils/file-import';
+import {accountsPage, addDataSheet, expect, sidebar, statementImport, test} from '../../fixtures';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -31,19 +30,6 @@ async function openWithImportOn(page: Page, path: string) {
   await importList;
 }
 
-async function dropOnPage(page: Page, file: {name: string; content: string}) {
-  const transfer = await page.evaluateHandle(({name, content}) => {
-    const data = new DataTransfer();
-    data.items.add(new File([content], name));
-    return data;
-  }, file);
-  const column = page.getByTestId('page-content');
-  await column.dispatchEvent('dragenter', {dataTransfer: transfer});
-  await expect(page.getByTestId('bank-import-page-drop')).toContainText('Drop to import');
-  await column.dispatchEvent('dragover', {dataTransfer: transfer});
-  await column.dispatchEvent('drop', {dataTransfer: transfer});
-}
-
 test.describe('Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -64,16 +50,20 @@ test.describe('Add data', () => {
       await route.continue();
     });
 
-    const sheet = page.getByTestId('add-data-sheet');
+    const files = statementImport(page);
+    const sheet = addDataSheet(page).root;
     try {
-      await dropOnPage(page, {name: 'example-statement.xml', content: STATEMENT});
+      await files.drop(page.getByRole('main'), [
+        {name: 'example-statement.xml', content: STATEMENT},
+      ]);
       await expect.poll(() => sheetAsked).toBe(true);
       await expect(sheet).toHaveCount(0);
-      await page.getByRole('button', {name: 'Add data'}).click();
+      await sidebar(page).addData.click();
     } finally {
       release();
     }
-    await importFound(sheet);
+    await expect(files.checkHeading).toBeVisible();
+    await files.confirm();
     await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
     const box = (await sheet.boundingBox())!;
     expect(box.x).toBeGreaterThan(720);
@@ -83,14 +73,15 @@ test.describe('Add data', () => {
     await sheet.getByRole('button', {name: 'Done'}).click();
     await expect(sheet).toBeHidden();
 
-    await page.getByRole('link', {name: 'Accounts'}).click();
-    const row = page.getByTestId(/^account-row-/);
-    await expect(row).toHaveCount(1);
-    const stale = page.getByTestId('bank-problem');
-    await expect(stale).toContainText('Imported · up to 10 Mar');
-    await expect(stale.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
+    await sidebar(page).link('Accounts').click();
+    const accounts = accountsPage(page);
+    await expect(accounts.accounts).toHaveCount(1);
+    await expect(accounts.main.getByText('Imported · up to 10 Mar')).toBeVisible();
+    await expect(accounts.main.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
     await page.goto('/settings/data');
-    await expect(page.getByTestId('bank-import-row')).toContainText('3 new');
+    await expect(
+      page.getByRole('region', {name: 'Imports'}).getByRole('button', {name: /3 new/}),
+    ).toBeVisible();
   });
 
   test('a file Wisp cannot read is refused inside the sheet, and nothing is imported', async ({
@@ -99,9 +90,11 @@ test.describe('Add data', () => {
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     await openWithImportOn(page, '/insights');
-    await dropOnPage(page, {name: 'holiday-photo.heic', content: 'not a statement'});
+    await statementImport(page).drop(page.getByRole('main'), [
+      {name: 'holiday-photo.heic', content: 'not a statement'},
+    ]);
 
-    const sheet = page.getByTestId('add-data-sheet');
+    const sheet = addDataSheet(page).root;
     const alert = sheet.getByRole('alert');
     await expect(alert).toContainText("Wisp can't read this file");
     await expect(alert).toContainText('Nothing was imported.');

@@ -19,40 +19,6 @@
     "playwright/no-conditional-in-test",
     "wisp-playwright/test-id"
   ],
-  "test/e2e/add-data/add-data.spec.ts": ["wisp-playwright/test-id"],
-  "test/e2e/add-data/bank-picker.spec.ts": [
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/add-data/connect.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/add-data/layout.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/banking/bank-connection-picker.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "playwright/prefer-to-have-count",
-    "playwright/prefer-web-first-assertions",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/banking/bank-refresh.spec.ts": [
-    "max-lines",
-    "playwright/prefer-to-have-count",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/banking/bank-transactions.spec.ts": [
     "max-lines",
     "playwright/no-conditional-expect",
@@ -82,15 +48,6 @@
     "wisp-playwright/typed-mock"
   ],
   "test/e2e/banking/currency-exchanges.spec.ts": ["wisp-playwright/test-id"],
-  "test/e2e/banking/file-import.spec.ts": [
-    "max-lines",
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "playwright/no-wait-for-timeout",
-    "playwright/prefer-to-have-count",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper"
-  ],
   "test/e2e/banking/left-out-of-totals.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/banking/merchant-logos.spec.ts": [
     "playwright/no-conditional-expect",
@@ -109,13 +66,6 @@
     "wisp-playwright/test-id"
   ],
   "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
-  "test/e2e/banking/reporting-currency.spec.ts": [
-    "max-lines",
-    "playwright/no-wait-for-timeout",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/banking/transaction-movement-context.spec.ts": [
     "playwright/consistent-spacing-between-blocks",
     "playwright/no-conditional-expect",
