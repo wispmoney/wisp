@@ -1,13 +1,12 @@
 import {INestApplicationContext} from '@nestjs/common';
-import {getRepositoryToken} from '@nestjs/typeorm';
-import {DataSource, Repository} from 'typeorm';
+import {DataSource} from 'typeorm';
 
-import {Account} from '@modules/account/account.entity';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
 import {copySameCurrencyAmounts} from '@modules/banking/converted-amounts';
 import {lockReportingCurrencyForAmountWrites} from '@modules/banking/reporting-currency';
 
 import {BankingFixtures} from './banking-fixtures';
+import {confirmSeededEuroAccount} from './seed-accounts';
 import {VERIFIED_ACCOUNT_EMAIL} from './seed.constants';
 
 const SEEDED_BANK_CONNECTION_ID = '00000000-0000-4000-8000-000000000001';
@@ -19,12 +18,7 @@ export async function seedBankingData(
 	app: INestApplicationContext,
 	{accountEmail = VERIFIED_ACCOUNT_EMAIL}: {accountEmail?: string} = {},
 ) {
-	const account = await app
-		.get<Repository<Account>>(getRepositoryToken(Account))
-		.findOneByOrFail({email: accountEmail});
-	await app
-		.get<Repository<Account>>(getRepositoryToken(Account))
-		.update(account.id, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
+	const account = await confirmSeededEuroAccount(app, accountEmail);
 	const fixtures = new BankingFixtures(app);
 
 	const bankConnection = await fixtures.createConnection(account, {
@@ -53,7 +47,7 @@ export async function seedBankingData(
 		balancesFetched: 2,
 		transactionsFetched: 13,
 	});
-	const balances = await fixtures.createBalances(bankAccount, bankSyncRun, [
+	await fixtures.createBalances(bankAccount, bankSyncRun, [
 		{
 			id: SEEDED_BALANCE_IDS[0],
 			name: 'Available balance',
@@ -77,12 +71,6 @@ export async function seedBankingData(
 		await lockReportingCurrencyForAmountWrites(manager, account.id);
 		await copySameCurrencyAmounts(manager, account.id, bankAccount.id);
 	});
-	const transactions = await fixtures.transactions.find({
-		where: {bankAccountId: bankAccount.id, bankAccount: {bankConnection: {accountId: account.id}}},
-		order: {id: 'ASC'},
-	});
-
-	return {bankConnection, bankAccount, bankSyncRun, balances, transactions};
 }
 
 function createSeedTransactions() {

@@ -193,9 +193,9 @@ beforeAll(async () => {
 	app = moduleFixture.createNestApplication({forceCloseConnections: true, bodyParser: false});
 	(app as NestExpressApplication).useBodyParser('json');
 	(app as NestExpressApplication).set('query parser', 'extended');
-	const webOrigin = new URL(app.get(ConfigurationService).get('WEB_BASE_URL')).origin;
-	app.use(mcpOriginMiddleware(webOrigin));
-	app.enableCors({origin: webOrigin, credentials: true});
+	const origin = webOrigin();
+	app.use(mcpOriginMiddleware(origin));
+	app.enableCors({origin, credentials: true});
 	app.useGlobalPipes(new ValidationPipe({whitelist: true, transform: true}));
 	await app.init();
 

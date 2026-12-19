@@ -1,10 +1,7 @@
 import {INestApplicationContext} from '@nestjs/common';
-import {getRepositoryToken} from '@nestjs/typeorm';
-import {Repository} from 'typeorm';
-
-import {Account} from '@modules/account/account.entity';
 
 import {BankingFixtures, bookedRow} from './banking-fixtures';
+import {confirmSeededEuroAccount} from './seed-accounts';
 import {RECURRING_ACCOUNT_EMAIL} from './seed.constants';
 
 const MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
@@ -13,10 +10,8 @@ const ENERGY = ['61.00', '95.00', '48.00', '80.00', '77.00'];
 const payee = (name: string, category: string) => ({counterpartyName: name, description: name, category});
 
 export async function seedRecurringData(app: INestApplicationContext) {
-	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
 	const fixtures = new BankingFixtures(app);
-	const account = await accounts.findOneByOrFail({email: RECURRING_ACCOUNT_EMAIL});
-	await accounts.update(account.id, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
+	const account = await confirmSeededEuroAccount(app, RECURRING_ACCOUNT_EMAIL);
 	const bankAccount = await fixtures.createBankAccount(
 		await fixtures.createConnection(account, {
 			providerSessionId: 'seed-recurring-session',
