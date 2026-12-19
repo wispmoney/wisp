@@ -121,7 +121,6 @@ describe('Period spending', () => {
 				},
 			],
 			unspentCategories: [
-				{category: 'ENTERTAINMENT', spending: '0.00', usual: '0.00', previous: '0.00', lastYear: '0.00'},
 				{category: 'SHOPPING', spending: '0.00', usual: '10.00', previous: '60.00', lastYear: '0.00'},
 			],
 		} satisfies PeriodSpending);
