@@ -20,15 +20,7 @@ import {PushPreferences} from './push-preferences.entity';
 import {PushSubscription} from './push-subscription.entity';
 import {WebPushSender} from './web-push.sender';
 
-export type PushAlert = {
-	alert: 'CONSENT_EXPIRING' | 'CONSENT_FINAL' | 'SYNC_BROKEN';
-	connectionId: string;
-	episode: string;
-};
-
-export type PushAlertJob = {accountId: string; alert: PushAlert};
-
-export type PushPayload = {title: string; body: string; url: string; tag: string; badge: number};
+type PushPayload = {title: string; body: string; url: string; tag: string; badge: number};
 
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {bankConnections: true};
 const IDEMPOTENT_JOB_RETENTION = {age: 7 * 24 * 60 * 60};
@@ -49,7 +41,7 @@ export class PushNotificationService {
 	constructor(
 		@InjectRepository(PushSubscription) private readonly subscriptions: Repository<PushSubscription>,
 		@InjectRepository(PushPreferences) private readonly preferences: Repository<PushPreferences>,
-		@InjectQueue(PUSH_NOTIFICATION_QUEUE) private readonly queue: Queue<PushAlertJob>,
+		@InjectQueue(PUSH_NOTIFICATION_QUEUE) private readonly queue: Queue,
 		private readonly sender: WebPushSender,
 		private readonly sessionService: SessionService,
 	) {}
@@ -84,11 +76,11 @@ export class PushNotificationService {
 		await this.subscriptions.delete({accountId, sessionId});
 	}
 
-	isConfigured(): boolean {
+	private isConfigured(): boolean {
 		return this.sender.publicKey !== null;
 	}
 
-	async queueAlert(job: PushAlertJob, jobId: string, timeZone: Account['timeZone'], now = new Date()): Promise<void> {
+	async queueAlert(job: object, jobId: string, timeZone: Account['timeZone'], now = new Date()): Promise<void> {
 		if (!this.isConfigured()) return;
 		const delay = pushAlertDeliveryTime(now, timeZone).getTime() - now.getTime();
 		await this.queue.add(DELIVER_PUSH_ALERT_JOB, job, {
@@ -99,7 +91,11 @@ export class PushNotificationService {
 		});
 	}
 
-	async deliver(accountId: Account['id'], payload: PushPayload): Promise<number> {
+	async deliver(
+		accountId: Account['id'],
+		payload: Omit<PushPayload, 'badge'>,
+		badge: () => Promise<number>,
+	): Promise<number> {
 		if (!this.isConfigured() || !(await this.getPreferences(accountId)).bankConnections) return 0;
 		const subscriptions = await this.subscriptions.find({where: {accountId}, order: {createdAt: 'ASC'}});
 		const active = await this.sessionService.findActiveSessionIds(
@@ -109,10 +105,12 @@ export class PushNotificationService {
 		const ended = subscriptions.filter(({sessionId}) => !active.has(sessionId));
 		if (ended.length > 0) await this.subscriptions.delete({accountId, id: In(ended.map(({id}) => id))});
 
-		const body = JSON.stringify(payload);
+		const live = subscriptions.filter(({sessionId}) => active.has(sessionId));
+		if (live.length === 0) return 0;
+		const body = JSON.stringify({...payload, badge: await badge()} satisfies PushPayload);
 		let sent = 0;
 		let failed = 0;
-		for (const subscription of subscriptions.filter(({sessionId}) => active.has(sessionId))) {
+		for (const subscription of live) {
 			try {
 				await this.sender.send(subscription, body);
 				sent++;
