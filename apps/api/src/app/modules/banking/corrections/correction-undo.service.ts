@@ -24,12 +24,16 @@ import {restoredCategorySql} from '../categorization/category-fields';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {AccountHistoryWriterService} from '../services/account-history-writer.service';
 import {BANK_CONNECTION_PROVIDERS} from '../services/banking-sync.constants';
-import {UNDO_WINDOW_MS, findCorrection, lockOwnedTransactions, lockOwnerCorrections} from './correction-records';
+import {
+	REFERENCE_KEPT_MS,
+	UNDO_WINDOW_MS,
+	findCorrection,
+	lockOwnedTransactions,
+	lockOwnerCorrections,
+} from './correction-records';
 import {CorrectionUndoRefusedException} from './correction-undo-refused.exception';
 import {CorrectionUndoRow} from './correction-undo-row.entity';
 import {CorrectionUndo} from './correction-undo.entity';
-
-const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
 
 type Restored = {count: number; waitingIds: string[]};
 

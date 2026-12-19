@@ -14,6 +14,8 @@ export type Correction =
 
 export const UNDO_WINDOW_MS = 60 * 60 * 1000;
 
+export const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
+
 export function canBeUndone({restored, replacedAt, createdAt}: CorrectionUndo, now: Date): boolean {
 	return restored === null && replacedAt === null && createdAt.getTime() + UNDO_WINDOW_MS > now.getTime();
 }
