@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {HOME_CONNECTION, mockSyntheticHome} from '../../data/home-history.data';
 import {demoRecurring, mockRecurringPage} from '../../data/recurring.data';
@@ -99,12 +99,12 @@ for (const width of [320, 390]) {
     await mockPages(page);
     await page.goto('/');
     await expect(page.getByTestId('spending-figure')).toBeVisible();
-    const place = async () => {
-      const {x, y} = await title(page);
-      return {x, y};
+    const placeOf = async (locator: Locator) => {
+      const {x, y, height} = await boxOf(locator);
+      return {x, centre: Math.round(y + height / 2)};
     };
-    const {x, y} = await boxOf(page.getByTestId('balance').filter({visible: true}));
-    const home = {x, y};
+    const place = () => placeOf(page.locator('main h1'));
+    const home = await placeOf(page.getByTestId('balance').filter({visible: true}));
     expect(home.x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],

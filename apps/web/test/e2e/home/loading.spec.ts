@@ -286,8 +286,9 @@ for (const {device, viewport} of [
   {device: 'phone', viewport: {width: 390, height: 844}},
   {device: 'desktop', viewport: {width: 1440, height: 900}},
 ])
-  test(`on a ${device}, when the balance fails, Home says so with Try again, keeps Add data, and Try again fills in the balance`, async ({
+  test(`on a ${device}, when the balance fails, Home says so with Try again, keeps Add data, and Try again fills in the balance and moves focus on`, async ({
     page,
+    homePage,
   }) => {
     await page.setViewportSize(viewport);
     await mockLoadingHome(page);
@@ -305,7 +306,13 @@ for (const {device, viewport} of [
       page.getByRole('button', {name: 'Add data'}).filter({visible: true}),
     ).toBeVisible();
     failing = false;
-    await failed.getByRole('button', {name: 'Try again'}).click();
+    await failed.getByRole('button', {name: 'Try again'}).focus();
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('balance').filter({visible: true})).toContainText('€24,300');
     await expect(failed).toHaveCount(0);
+    await expect(
+      device === 'desktop'
+        ? homePage.section('Total balance').getByRole('link', {name: /^Total balance/})
+        : homePage.spending.getByRole('button', {name: /^Month/}),
+    ).toBeFocused();
   });

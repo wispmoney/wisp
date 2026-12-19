@@ -1,11 +1,22 @@
 import {RotateCcw} from 'lucide-react';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {describeFailure} from '@/components/shared/load-failure';
 import {cn} from '@/utils/cn';
 
 export type Failure = {error: unknown; retry: () => unknown};
+
+const FOCUSABLE = 'a[href], button:not(:disabled), [tabindex="0"]';
+
+function nextFocusable(from: HTMLElement) {
+  const all = [...document.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  return all.find(
+    (element) =>
+      !from.contains(element) &&
+      from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
 
 export function LoadFailed({
   title,
@@ -17,17 +28,30 @@ export function LoadFailed({
   className?: string;
 }) {
   const [retrying, setRetrying] = useState(false);
+  const alert = useRef<HTMLDivElement>(null);
   const {offline, description} = describeFailure(failure.error);
   const retry = async () => {
+    const shown = alert.current!;
+    const section = shown.closest('section');
+    const next = nextFocusable(shown);
     setRetrying(true);
     try {
       await failure.retry();
     } finally {
       setRetrying(false);
     }
+    requestAnimationFrame(() => {
+      if (shown.isConnected) return;
+      const inSection = section?.isConnected && section.querySelector<HTMLElement>(FOCUSABLE);
+      (inSection || next)?.focus();
+    });
   };
   return (
-    <div role='alert' className={cn('flex flex-col items-start gap-1 font-text', className)}>
+    <div
+      ref={alert}
+      role='alert'
+      className={cn('flex flex-col items-start gap-1 font-text', className)}
+    >
       <p className='text-copy text-ink'>{offline ? "You're offline" : title}</p>
       {description && <p className='text-detail text-ink-quiet'>{description}</p>}
       <Button
