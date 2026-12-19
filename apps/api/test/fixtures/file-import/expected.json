@@ -7870,7 +7870,7 @@
 				"accountOtherId": null,
 				"accountCurrency": "EUR",
 				"sequenceNumber": null,
-				"entriesSkipped": 0,
+				"entriesSkipped": 1,
 				"openingBalance": null,
 				"closingBalance": null,
 				"rows": [
@@ -7921,6 +7921,57 @@
 						"counterpartyIban": null,
 						"remittanceInformation": null,
 						"description": "000000001 MET KAART 0000 00XX XXXX X000 0 EXAMPLE BAKKERIJ 1000 01-10-2026 VALUTADATUM : 01/10/2026",
+						"bankTransactionCode": null,
+						"bankTransactionSubCode": null,
+						"referenceNumber": null
+					}
+				]
+			}
+		]
+	},
+	"bnp-paribas-fortis-be-fr-synthetic.csv": {
+		"format": "csv",
+		"statements": [
+			{
+				"layout": "bnp-paribas-fortis-be-fr",
+				"accountIban": "BE68539007547034",
+				"accountOtherId": null,
+				"accountCurrency": "EUR",
+				"sequenceNumber": null,
+				"entriesSkipped": 1,
+				"openingBalance": null,
+				"closingBalance": null,
+				"rows": [
+					{
+						"bookingDate": "2026-10-05",
+						"valueDate": "2026-10-05",
+						"transactionDate": null,
+						"amount": "-23.40",
+						"creditDebitIndicator": "DBIT",
+						"currency": "EUR",
+						"balanceAfter": null,
+						"bankReference": null,
+						"counterpartyName": "EXAMPLE BOULANGERIE",
+						"counterpartyIban": null,
+						"remittanceInformation": null,
+						"description": "PAIEMENT AVEC LA CARTE DE DEBIT NUMERO 0000 00XX XXXX X000 0 EXAMPLE BOULANGERIE 1000 05/10/2026 DATE VALEUR : 05/10/2026",
+						"bankTransactionCode": null,
+						"bankTransactionSubCode": null,
+						"referenceNumber": null
+					},
+					{
+						"bookingDate": "2026-10-01",
+						"valueDate": "2026-10-01",
+						"transactionDate": null,
+						"amount": "2070.00",
+						"creditDebitIndicator": "CRDT",
+						"currency": "EUR",
+						"balanceAfter": null,
+						"bankReference": null,
+						"counterpartyName": "Example Employeur SA",
+						"counterpartyIban": null,
+						"remittanceInformation": null,
+						"description": "Salaire octobre NL91 ABNA 0417 1643 00 BIC ABNANL2A COMMUNICATION : Salaire octobre DATE VALEUR : 01/10/2026",
 						"bankTransactionCode": null,
 						"bankTransactionSubCode": null,
 						"referenceNumber": null

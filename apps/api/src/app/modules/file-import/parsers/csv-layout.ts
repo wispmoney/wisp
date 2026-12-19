@@ -37,6 +37,7 @@ type CsvLayoutColumns = {
 	pendingColumn?: number;
 	yearlessSettlementDate?: number;
 	pendingSuffix?: {column: number; text: string};
+	bookedWords?: {column: number; words: string[]};
 	description: number[];
 	continuationColumn?: number;
 	textSpills?: true;
@@ -235,6 +236,7 @@ function layoutOf(value: unknown): CsvLayout {
 			'pendingColumn',
 			'yearlessSettlementDate',
 			'pendingSuffix',
+			'bookedWords',
 			'continuationColumn',
 			'textSpills',
 			'bankTransactionCode',
@@ -376,6 +378,7 @@ function layoutOf(value: unknown): CsvLayout {
 		...defined('pendingColumn', optionalColumn(layout.pendingColumn, 'pendingColumn')),
 		...defined('yearlessSettlementDate', optionalColumn(layout.yearlessSettlementDate, 'yearlessSettlementDate')),
 		...(layout.pendingSuffix === undefined ? {} : {pendingSuffix: pendingSuffixOf(layout.pendingSuffix, column)}),
+		...(layout.bookedWords === undefined ? {} : {bookedWords: bookedWordsOf(layout.bookedWords, column)}),
 		description: layout.description.map((value: unknown) => column(value, 'description')),
 		...defined('continuationColumn', continuationColumn),
 		...(layout.textSpills ? {textSpills: true as const} : {}),
@@ -490,6 +493,15 @@ function record(
 function pendingSuffixOf(value: unknown, column: (value: unknown, name: string) => number) {
 	const suffix = record(value, 'pendingSuffix', {required: ['column', 'text'], optional: []});
 	return {column: column(suffix.column, 'pendingSuffix.column'), text: text(suffix.text, 'pendingSuffix.text')};
+}
+
+function bookedWordsOf(value: unknown, column: (value: unknown, name: string) => number) {
+	const booked = record(value, 'bookedWords', {required: ['column', 'words'], optional: []});
+	if (!Array.isArray(booked.words) || booked.words.length === 0) throw new LayoutProblem('bookedWords.words');
+	return {
+		column: column(booked.column, 'bookedWords.column'),
+		words: booked.words.map((word: unknown) => text(word, 'bookedWords.words')),
+	};
 }
 
 function text(value: unknown, name: string): string {
