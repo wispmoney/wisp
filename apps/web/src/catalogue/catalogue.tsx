@@ -31,7 +31,7 @@ import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {Total} from '@/components/core/total';
 import {BankDot, NavItemContent} from '@/components/shell/nav-item';
-import {NAV, NAV_ITEM, PROFILE} from '@/components/shell/nav-look';
+import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
 import {cn} from '@/utils/cn';
 
 const LONG_NAME = 'Example Supermarket Amsterdam Centraal Station Kiosk 4471 Northern Entrance';
@@ -198,24 +198,24 @@ function Colours() {
 }
 
 const SAMPLE_NAV = [
-  {label: 'Home', icon: House, badge: null, force: undefined},
+  {label: 'Home', icon: House, badge: null, force: undefined, sample: 'nav-current'},
   {
     label: 'Transactions',
     icon: ReceiptText,
     badge: {count: 120, label: '120 uncategorized'},
     force: 'hover',
+    sample: 'nav-hover',
   },
-  {label: 'Trends', icon: ChartNoAxesCombined, badge: null, force: undefined},
-  {label: 'Upcoming', icon: CalendarDays, badge: null, force: 'focus'},
+  {label: 'Trends', icon: ChartNoAxesCombined, badge: null, force: undefined, sample: 'nav-item'},
+  {label: 'Upcoming', icon: CalendarDays, badge: null, force: 'focus', sample: 'nav-focus'},
   {
     label: 'Accounts',
     icon: Wallet,
     badge: {count: null, label: 'a bank needs attention'},
     force: undefined,
+    sample: undefined,
   },
 ];
-
-const SAMPLE_NAV_NAMES = ['nav-current', 'nav-hover', 'nav-item', 'nav-focus'];
 
 export function Catalogue() {
   const dark = document.documentElement.classList.contains('dark');
@@ -462,6 +462,20 @@ export function Catalogue() {
           <Specimen state='Disabled'>
             <IconButton disabled label='Close' icon={<X />} />
           </Specimen>
+          <Specimen state='Link, hover, focus and pressed'>
+            <div className='flex gap-2'>
+              {(['hover', 'focus', 'press'] as const).map((force) => (
+                <IconLink
+                  key={force}
+                  data-sample={`icon-link-${force}`}
+                  data-force={force}
+                  to='/'
+                  label='Accounts'
+                  icon={<Wallet aria-hidden />}
+                />
+              ))}
+            </div>
+          </Specimen>
           <Specimen state='Link, with a mark'>
             <IconLink
               data-sample='icon-link'
@@ -507,11 +521,11 @@ export function Catalogue() {
                 data-sample='nav'
                 className={cn(NAV, 'static! wide:h-mast')}
               >
-                {SAMPLE_NAV.map(({label, icon, badge, force}, index) => (
+                {SAMPLE_NAV.map(({label, icon, badge, force, sample}, index) => (
                   <a
                     key={label}
                     href='#navigation'
-                    data-sample={SAMPLE_NAV_NAMES[index]}
+                    data-sample={sample}
                     data-force={force}
                     aria-current={index === 0 ? 'page' : undefined}
                     className={cn(NAV_ITEM, label === 'Accounts' && 'max-wide:hidden')}
@@ -523,9 +537,11 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Pressed item'>
-            <a href='#navigation' data-sample='nav-press' data-force='press' className={NAV_ITEM}>
-              <NavItemContent icon={House} label='Home' badge={null} current={false} />
-            </a>
+            <div className={cn(NAV, 'static! wide:h-mast')}>
+              <a href='#navigation' data-sample='nav-press' data-force='press' className={NAV_ITEM}>
+                <NavItemContent icon={House} label='Home' badge={null} current={false} />
+              </a>
+            </div>
           </Specimen>
           <Specimen state='Profile button, with an initial and without'>
             <div className='flex gap-4'>
@@ -558,6 +574,7 @@ export function Catalogue() {
                 className={PROFILE}
               >
                 A
+                <span aria-hidden className={PROFILE_MARK} />
               </a>
             </div>
           </Specimen>

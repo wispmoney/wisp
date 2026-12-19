@@ -1,12 +1,14 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {HOME_USER_AUTH_FILE} from '../../constants/auth.constants';
+import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {HOME_REVIEW_COUNTS, mockSyntheticHome} from '../../data/home-history.data';
 import {expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {mockEmptyRecurringLists, mockJson} from '../../utils/api-mocks';
 import {addDataButton} from '../../utils/bank-picker';
 import {
+  animationsSettled,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -202,6 +204,16 @@ test('the top bar reaches every page under its own tab title, marking the open o
   await expect(settingsDialog(page)).toBeVisible();
   await expect(profile).toHaveAttribute('aria-current', 'page');
   await expect(profile).toHaveCSS('background-color', action);
+  expect(
+    await profile.locator('span').evaluate((mark) => {
+      const box = mark.getBoundingClientRect();
+      return {
+        height: box.height,
+        colour: getComputedStyle(mark).backgroundColor,
+        bottom: box.bottom,
+      };
+    }),
+  ).toEqual({height: 2, colour: action, bottom: 62});
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
   await settingsDialog(page).getByRole('button', {name: 'Close Settings'}).click();
   await expect(page).toHaveURL(/\/trends(?:\?|$)/);
@@ -631,6 +643,7 @@ test.describe('at 200% zoom', () => {
       await page.setViewportSize({width, height});
       await mockPages(page);
       for (const [path, heading] of [
+        ['/', /^Good (morning|afternoon|evening), /],
         ['/transactions', 'Transactions'],
         ['/trends', 'Trends'],
         ['/upcoming', 'Upcoming'],
@@ -638,6 +651,7 @@ test.describe('at 200% zoom', () => {
       ] as const) {
         await page.goto(path);
         await expect(page.getByRole('heading', {level: 1, name: heading})).toBeVisible();
+        await expectLoaded(page);
         await expectNoHorizontalOverflow(page);
         expect((await dockPlace(page)).x).toBeGreaterThanOrEqual(16);
       }
@@ -652,22 +666,45 @@ test.describe('the seeded owner', () => {
     test(`reaches every screen from the navigation at ${width}px and comes back`, async ({
       page,
     }) => {
+      await page.clock.install({time: SEEDED_TRANSACTION_YEAR_NOW});
+      await page.clock.resume();
       await page.setViewportSize({width, height: 844});
       await page.goto('/');
       const home = new HomePage(page);
       await expect(home.title).toBeVisible();
       const wide = width >= 1000;
       const header = page.getByTestId(wide ? 'app-top-bar' : 'app-phone-header');
-      const ways: [string, Locator, RegExp, string, Locator?][] = [
+      type Detail = {opens: Locator; url: RegExp; shows: Locator; leave: () => Promise<void>};
+      const ways: [string, Locator, RegExp, string, Detail?][] = [
         ['Transactions', navItem(page, 'Transactions'), /\/transactions/, 'Transactions'],
-        ['Trends', navItem(page, 'Trends'), /\/trends/, 'Trends'],
+        [
+          'Trends',
+          navItem(page, 'Trends'),
+          /\/trends/,
+          'Trends',
+          {
+            opens: page
+              .getByRole('region', {name: 'By category'})
+              .getByRole('listitem')
+              .getByRole('link')
+              .first(),
+            url: /\/trends\/categories\//,
+            shows: page.getByRole('heading', {level: 1}).filter({hasNotText: /^Trends$/}),
+            leave: () => page.goBack().then(() => undefined),
+          },
+        ],
         ['Upcoming', navItem(page, 'Upcoming'), /\/upcoming/, 'Upcoming'],
         [
           'Accounts',
           wide ? navItem(page, 'Accounts') : header.getByRole('link', {name: /^Accounts/}),
           /\/accounts/,
           'Accounts',
-          page.getByRole('main').getByRole('button', {name: /^Current account/}),
+          {
+            opens: page.getByRole('main').getByRole('button', {name: /^Current account/}),
+            url: /\/accounts\?accountId=/,
+            shows: page.getByTestId('account-panel'),
+            leave: () => page.keyboard.press('Escape'),
+          },
         ],
       ];
       for (const [name, way, url, heading, detail] of ways) {
@@ -677,12 +714,15 @@ test.describe('the seeded owner', () => {
         await expectLoaded(page);
         await expectNoHorizontalOverflow(page);
         if (detail) {
-          await detail.click();
-          await expect(page, `${name} detail`).toHaveURL(/\/accounts\?accountId=/);
+          await detail.opens.click();
+          await expect(page, `${name} detail`).toHaveURL(detail.url);
+          await expect(detail.shows).toBeVisible();
+          await animationsSettled(detail.shows);
           await expectLoaded(page);
           await expectNoHorizontalOverflow(page);
-          await page.keyboard.press('Escape');
-          await expect(page).toHaveURL(/\/accounts$/);
+          await detail.leave();
+          await expect(page).toHaveURL(new RegExp(`${url.source}(?:\\?[^]*)?$`));
+          await expect(detail.shows).toBeHidden();
         }
         await page.goBack();
         await expect(page).toHaveURL(HOME);

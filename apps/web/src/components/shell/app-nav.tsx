@@ -24,7 +24,7 @@ import {useIsWide} from '@/hooks/use-is-wide';
 import {cn} from '@/utils/cn';
 
 import {BankDot, type NavBadge, NavItemContent} from './nav-item';
-import {NAV, NAV_ITEM, PAGE_LINK, PROFILE} from './nav-look';
+import {NAV, NAV_ITEM, PAGE_LINK, PROFILE, PROFILE_MARK} from './nav-look';
 
 type NavItem = {
   label: string;
@@ -145,6 +145,7 @@ export function ProfileButton({className}: {className?: string}) {
       className={cn(PROFILE, className)}
     >
       {initial ?? <UserRound aria-hidden className='size-soft-glyph icon-stroke' />}
+      <span aria-hidden className={PROFILE_MARK} />
     </Link>
   );
 }

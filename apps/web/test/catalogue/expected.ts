@@ -357,6 +357,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36, borderRadius: '8px'},
       ...paint('color', INK),
     },
+    {sample: 'icon-link-hover', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
+    {
+      sample: 'icon-link-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
+    {sample: 'icon-link-press', ...PRESS},
     {
       sample: 'icon-link-mark',
       both: {width: 8, height: 8},
@@ -575,6 +584,7 @@ export const RING_TRACES_FILL: [fill: string, ring: string][] = [
   ['row-hover', 'row-focus'],
   ['row-press', 'row-focus'],
   ['icon-hover', 'icon-focus'],
+  ['icon-link-hover', 'icon-link-focus'],
   ['primary', 'primary-focus'],
   ['soft', 'soft-focus'],
 ];
