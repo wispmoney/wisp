@@ -298,10 +298,20 @@ async function billsAt(
     });
 }
 
-test('due by adds up the late and coming bills in the main currency, and Coming up shows six rows with the late ones as one', async ({
+test('due by adds up the late, waiting and coming bills in the main currency, and Coming up shows six rows with the late ones as one', async ({
   page,
   bankData,
 }) => {
+  await bankData({
+    syncedAt: '2026-11-05T11:00:00.000Z',
+    bankName: 'Example Behind Bank',
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-04',
+        transactions: monthly('Example Waiting', '-24.00', '04'),
+      },
+    ],
+  });
   await billsAt(
     bankData,
     [
@@ -316,17 +326,17 @@ test('due by adds up the late and coming bills in the main currency, and Coming 
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');
 
-  await expect(home(page).balance.getByText('€106 due by 19 Nov', {exact: true})).toBeVisible();
+  await expect(home(page).balance.getByText('€130 due by 19 Nov', {exact: true})).toBeVisible();
   const coming = home(page).section('Coming up');
   await expect(coming.getByRole('listitem')).toHaveText([
     '1 late payment',
+    'Example WaitingWed 4 Nov€24.00',
     'Example WeeklyToday€10.00',
     'Example GymTomorrow€20.50',
     'Example AbroadSat 7 Nov£90.00',
     'Example WeeklyThu 12 Nov€10.00',
-    'Example EmployerFri 13 Nov+€3,000.00',
   ]);
-  await expect(coming.getByRole('link', {name: '2 more'})).toBeVisible();
+  await expect(coming.getByRole('link', {name: '3 more'})).toBeVisible();
 });
 
 for (const {bills, coming, due} of [
