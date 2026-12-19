@@ -19,22 +19,6 @@
     "playwright/no-conditional-in-test",
     "wisp-playwright/test-id"
   ],
-  "test/e2e/banking/bank-transactions.spec.ts": [
-    "max-lines",
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "playwright/no-useless-not",
-    "playwright/prefer-web-first-assertions",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
-  "test/e2e/banking/category-correction-preview.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/toast-helper",
-    "wisp-playwright/typed-mock"
-  ],
   "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/focus-outlines.spec.ts": ["wisp-playwright/typed-mock"],
   "test/e2e/home/category-mutation.spec.ts": ["playwright/consistent-spacing-between-blocks"],

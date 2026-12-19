@@ -13,3 +13,20 @@ export async function pickTransactionCategory(page: Page, name: string) {
   await sheet.getByRole('button', {name, exact: true}).click();
   await expect(sheet).toBeHidden();
 }
+
+type CategoryWrite = {id: string; category: string; applyToTransactionIds?: string[]};
+
+export function recordSavedCategoryWrites(page: Page) {
+  const writes: CategoryWrite[] = [];
+  page.on('response', (response) => {
+    const match = new URL(response.url()).pathname.match(
+      /\/bank-transactions\/([\da-f-]{36})\/category$/,
+    );
+    if (response.request().method() === 'PATCH' && match && response.ok())
+      writes.push({
+        id: match[1],
+        ...(response.request().postDataJSON() as Omit<CategoryWrite, 'id'>),
+      });
+  });
+  return writes;
+}

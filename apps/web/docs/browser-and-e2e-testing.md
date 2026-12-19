@@ -65,6 +65,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Test reconnect session rejection on `/help`, which has no data queries: other pages' requests (Home's, behind Settings) redirect on their own 401 and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
 - In polling tests, a request count does not prove the response or derived queries have settled. Keep the installed clock running with `page.clock.resume()` while awaiting polls, and assert the refreshed UI too.
 - Offline specs need the service worker, which only a production build registers (see `docs/env-boundaries.md`).
+- Chromium too sends a worker-controlled page's requests past `page.route`: specs mocking after load block service workers.
 
 ## Dates
 
@@ -105,7 +106,7 @@ Run `test/e2e/navigation/back-forward-cache.spec.ts` with `--project=chrome --pr
 
 Every iPhone browser is WebKit, so `playwright.config.ts` runs the specs a second time in the `webkit` project, except those its `testIgnore` lists. It uses the desktop default viewport, so a spec reaches iPhone layouts by setting a phone width itself. Run one spec with `--project=webkit`.
 
-- WebKit sends requests from a controlling service worker past `page.route`, so mocks stop applying once the worker takes over and requests leak to the real API. The project blocks service workers and ignores the saved-app specs that need one (`testIgnore` in `playwright.config.ts`); a new spec that needs the worker goes on that list.
+- The project blocks service workers, which WebKit lets send requests past `page.route` to the real API, and ignores the saved-app specs that need one (`testIgnore` in `playwright.config.ts`); a new spec that needs the worker goes on that list.
 - CDP touch gestures and hover-tooltip checks skip outside Chromium. Real iPhone touch, native drag-and-drop and the Android on-screen keyboard are not covered; check them by hand on a device.
 - With Playwright's clock installed (`mockSyntheticHome` does), WebKit can report a stale mid-transition position for hundreds of milliseconds after a CSS transition ends, so an element that stands still may not have arrived. Read positions after `animationsSettled`, which polls because awaiting `animation.finished` fails in WebKit when an animation is cancelled.
 - WebKit cannot fulfill a mocked 3xx; use `fulfillRedirect` (`test/utils/api-mocks.ts`). Only Chromium lets a test read the clipboard back.

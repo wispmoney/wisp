@@ -31,6 +31,7 @@ import {
   visibleText,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {recordSavedCategoryWrites} from '../../utils/transaction-category';
 import {
   filterChip,
   showUncategorized,
@@ -38,20 +39,6 @@ import {
 } from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
-
-type Write = {id: string; category: string; applyToTransactionIds?: string[]};
-
-function recordSavedWrites(page: Page) {
-  const writes: Write[] = [];
-  page.on('response', (response) => {
-    const match = new URL(response.url()).pathname.match(
-      /\/bank-transactions\/([\da-f-]{36})\/category$/,
-    );
-    if (response.request().method() === 'PATCH' && match && response.ok())
-      writes.push({id: match[1], ...(response.request().postDataJSON() as Omit<Write, 'id'>)});
-  });
-  return writes;
-}
 
 const api = (path: string) => `${API_URL}${path}`;
 
@@ -135,7 +122,7 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
   rows[4] = {...rows[4], counterpartyName: rows[1].counterpartyName, bookingDate: '2026-11-09'};
   rows[7] = {...rows[7], counterpartyName: rows[1].counterpartyName};
   const ids = idsOf(await bankData({accounts: [{transactions: rows}]}));
-  const writes = recordSavedWrites(page);
+  const writes = recordSavedCategoryWrites(page);
   const list = transactionList(page);
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize({width: 1440, height: 900});
@@ -231,7 +218,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
 }) => {
   test.slow();
   const ids = idsOf(await bankData({accounts: [{transactions: sameMerchantHistory()}]}));
-  const writes = recordSavedWrites(page);
+  const writes = recordSavedCategoryWrites(page);
   const list = transactionList(page);
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize({width: 390, height: 844});
@@ -377,7 +364,7 @@ test('on a phone, Categorize leaves a row it sent back for an AI re-check unsort
 }) => {
   const ids = idsOf(await bankData({accounts: [{transactions: sameMerchantHistory()}]}));
   await offerRecheck(page);
-  const writes = recordSavedWrites(page);
+  const writes = recordSavedCategoryWrites(page);
   await storeTheme(page, 'light');
   const walk = await openWalkOnPhone(page);
   await expectTheme(page, 'light');
@@ -425,7 +412,7 @@ test('on a phone, a failed save from the other-payments step is toasted once, an
   bankData,
 }) => {
   const ids = idsOf(await bankData({accounts: [{transactions: sameMerchantHistory()}]}));
-  const writes = recordSavedWrites(page);
+  const writes = recordSavedCategoryWrites(page);
   let failNext = true;
   await page.route(/\/bank-transactions\/[\da-f-]{36}\/category$/, async (route) => {
     if (!failNext) return route.fallback();
