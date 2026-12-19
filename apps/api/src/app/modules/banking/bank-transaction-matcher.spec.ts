@@ -3,6 +3,7 @@ import {
 	MatchIncomingRow,
 	REFERENCE_FALLBACK_MIN_PROBED_ROWS,
 	REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES,
+	matchFor,
 	matchTransactions,
 	matchWithReferenceFallback,
 	pairLookAlikeGroups,
@@ -499,5 +500,97 @@ describe('matchWithReferenceFallback for a statement file', () => {
 			{kind: 'matched', existingId: 'c1', step: 'sameDayGroup'},
 			{kind: 'matched', existingId: 'c2', step: 'sameDayGroup'},
 		]);
+	});
+});
+
+describe('matchFor', () => {
+	const coffee = {amount: '-2.50', bookingDate: '2026-05-01', valueDate: null};
+	const lookAlikes = () => ({
+		incoming: [incoming({...coffee, text: 'Example Bar'}), incoming({...coffee, text: 'Example Cafe'})],
+		existing: [
+			existing('cafe', {...coffee, text: 'Example Cafe'}),
+			existing('bar', {...coffee, text: 'Example Bar'}),
+		],
+	});
+	const settled = {
+		inOrder: [
+			{kind: 'matched', existingId: 'cafe', step: 'sameDay'},
+			{kind: 'matched', existingId: 'bar', step: 'sameDay'},
+		],
+		byText: [
+			{kind: 'matched', existingId: 'bar', step: 'sameDayGroup'},
+			{kind: 'matched', existingId: 'cafe', step: 'sameDayGroup'},
+		],
+		doubtful: [
+			{kind: 'doubtful', candidateIds: ['cafe', 'bar']},
+			{kind: 'doubtful', candidateIds: ['cafe', 'bar']},
+		],
+	} as const;
+
+	it.each([
+		{situation: 'confirmedStatement', lookAlikesSettle: 'inOrder'},
+		{situation: 'statementBetweenNumberings', lookAlikesSettle: 'inOrder'},
+		{situation: 'plainStatement', lookAlikesSettle: 'inOrder'},
+		{situation: 'syncTakeover', lookAlikesSettle: 'byText'},
+		{situation: 'syncJoin', lookAlikesSettle: 'byText'},
+		{situation: 'syncContinuedPayment', lookAlikesSettle: 'doubtful'},
+	] as const)('$situation settles a same-day look-alike group $lookAlikesSettle', ({situation, lookAlikesSettle}) => {
+		const rows = lookAlikes();
+
+		expect(matchFor(situation, rows.incoming, rows.existing)).toEqual({
+			referencesSetAside: false,
+			outcomes: settled[lookAlikesSettle],
+		});
+	});
+
+	it.each([
+		{situation: 'confirmedStatement', probedRows: REFERENCE_FALLBACK_MIN_PROBED_ROWS, lookAlikesSettle: 'byText'},
+		{
+			situation: 'statementBetweenNumberings',
+			probedRows: REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES,
+			lookAlikesSettle: 'byText',
+		},
+		{situation: 'syncTakeover', probedRows: REFERENCE_FALLBACK_MIN_PROBED_ROWS, lookAlikesSettle: 'byText'},
+		{situation: 'syncJoin', probedRows: REFERENCE_FALLBACK_MIN_PROBED_ROWS, lookAlikesSettle: 'byText'},
+		{
+			situation: 'syncContinuedPayment',
+			probedRows: REFERENCE_FALLBACK_MIN_PROBED_ROWS,
+			lookAlikesSettle: 'doubtful',
+		},
+	] as const)(
+		'$situation sets references aside after $probedRows probed rows, not one sooner, then settles look-alikes $lookAlikesSettle',
+		({situation, probedRows, lookAlikesSettle}) => {
+			const withTwins = (count: number) => {
+				const twins = referencedTwins(count);
+				const rows = lookAlikes();
+				return {
+					twins,
+					result: matchFor(
+						situation,
+						[...twins.incoming, ...rows.incoming],
+						[...twins.existing, ...rows.existing],
+					),
+				};
+			};
+
+			expect(withTwins(probedRows - 1).result.referencesSetAside).toBe(false);
+			const {twins, result} = withTwins(probedRows);
+			expect(result).toEqual({
+				referencesSetAside: true,
+				outcomes: [
+					...twins.existing.map(({id}) => ({kind: 'matched', existingId: id, step: 'sameDay'})),
+					...settled[lookAlikesSettle],
+				],
+			});
+		},
+	);
+
+	it('plainStatement keeps references however many rows are probed', () => {
+		const twins = referencedTwins(REFERENCE_FALLBACK_MIN_PROBED_ROWS + 10);
+
+		expect(matchFor('plainStatement', twins.incoming, twins.existing)).toEqual({
+			referencesSetAside: false,
+			outcomes: matchTransactions(twins.incoming, twins.existing),
+		});
 	});
 });

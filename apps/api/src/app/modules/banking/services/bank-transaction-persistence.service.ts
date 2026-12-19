@@ -17,10 +17,12 @@ import {
 import {BankTransactionLocation, normalizeBankTransactionLocation} from '../bank-transaction-location';
 import {
 	MATCH_WINDOW_DAYS,
-	MatchIncomingRow,
 	MatchOutcome,
 	matchDay,
-	matchWithReferenceFallback,
+	matchFor,
+	matchText,
+	storedMatchCandidate,
+	storedMatchRow,
 } from '../bank-transaction-matcher';
 import {deriveBankTransactionTextColumns} from '../bank-transaction-text-columns';
 import {normalizeBankTransactionType} from '../bank-transaction-type';
@@ -517,12 +519,6 @@ export class BankTransactionPersistenceService {
 			},
 		});
 		const candidates = imported.filter(({id}) => !takenOverIds.has(id));
-		const toExisting = (transaction: BankTransaction) => ({
-			...toMatchRow(transaction),
-			id: transaction.id,
-			createdAt: transaction.createdAt,
-			source: transaction.importId,
-		});
 		const ask = (transaction: BankTransaction, candidate: {key?: string; id?: string}) => {
 			const day = matchDay(transaction);
 			if (syncCoverage && day && day >= syncCoverage.from && day <= syncCoverage.through) return;
@@ -536,10 +532,7 @@ export class BankTransactionPersistenceService {
 			questions.set(transaction.id, question);
 		};
 		const candidatesById = new Map(candidates.map((transaction) => [transaction.id, transaction]));
-		const {outcomes} = matchWithReferenceFallback(toAdopt.map(toMatchRow), candidates.map(toExisting), {
-			uniqueCandidatesOnly: true,
-			pairLookAlikeGroups: true,
-		});
+		const {outcomes} = matchFor('syncTakeover', toAdopt.map(storedMatchRow), candidates.map(storedMatchCandidate));
 		for (const [index, outcome] of outcomes.entries()) {
 			if (outcome.kind !== 'matched') continue;
 			const value = toAdopt[index];
@@ -563,10 +556,10 @@ export class BankTransactionPersistenceService {
 		}
 		const left = candidates.filter(({id}) => !takenOverIds.has(id));
 		if (continued.length > 0 && left.length > 0) {
-			const {outcomes: continuedOutcomes} = matchWithReferenceFallback(
-				continued.map(({value}) => toMatchRow(value)),
-				left.map(toExisting),
-				{uniqueCandidatesOnly: true},
+			const {outcomes: continuedOutcomes} = matchFor(
+				'syncContinuedPayment',
+				continued.map(({value}) => storedMatchRow(value)),
+				left.map(storedMatchCandidate),
 			);
 			for (const [index, outcome] of continuedOutcomes.entries()) {
 				for (const id of candidateIdsOf(outcome))
@@ -681,7 +674,7 @@ export class BankTransactionPersistenceService {
 			currency: row.currency,
 			bookingDate: row.bookingDate,
 			valueDate: row.valueDate,
-			text: toMatchRow(row).text ?? null,
+			text: matchText(row.counterpartyName, row.description),
 		});
 		const tagIds = await findTagIds(repository.manager, ids);
 		const editsOf = (row: BankTransaction): OwnerEdits | null => {
@@ -782,11 +775,7 @@ export class BankTransactionPersistenceService {
 					},
 				})
 			: [];
-		const {outcomes} = matchWithReferenceFallback(
-			bankRows.map(toMatchRow),
-			rows.map((row) => ({...toMatchRow(row), id: row.id, createdAt: row.createdAt, source: row.importId})),
-			{uniqueCandidatesOnly: true, pairLookAlikeGroups: true},
-		);
+		const {outcomes} = matchFor('syncJoin', bankRows.map(storedMatchRow), rows.map(storedMatchCandidate));
 
 		const tagIds = await findTagIds(
 			repository.manager,
@@ -1157,27 +1146,6 @@ export class BankTransactionPersistenceService {
 		if (creditDebitIndicator === 'CRDT' && isNegative) return unsignedAmount;
 		return normalizedAmount;
 	}
-}
-
-function toMatchRow(row: {
-	amount: string;
-	currency: string;
-	bookingDate: string | null;
-	valueDate: string | null;
-	balanceAfterAmount?: string | null;
-	entryReference: string | null;
-	counterpartyName?: string | null;
-	description?: string | null;
-}): MatchIncomingRow {
-	return {
-		text: [row.counterpartyName, row.description].filter(Boolean).join(' ') || null,
-		amount: row.amount,
-		currency: row.currency,
-		bookingDate: row.bookingDate,
-		valueDate: row.valueDate,
-		balanceAfter: row.balanceAfterAmount ?? null,
-		reference: row.entryReference,
-	};
 }
 
 type ImportQuestion = {imported: BankTransaction; candidateKeys: string[]; candidateIds: string[]};
