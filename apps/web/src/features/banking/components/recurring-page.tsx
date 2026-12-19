@@ -606,7 +606,7 @@ function Summary({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} data-testid='recurring-figure'>
+    <section aria-labelledby={id}>
       <p id={id} className='truncate text-body-small text-muted-foreground'>
         {label}
       </p>
