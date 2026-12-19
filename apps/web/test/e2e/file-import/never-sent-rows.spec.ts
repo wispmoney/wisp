@@ -102,6 +102,15 @@ test.describe('rows a bank never sent', () => {
     await expect(pocketRows.nth(0)).toContainText('Round-up');
     await expect(pocketRows.nth(2)).toContainText('Top-up');
 
+    let releaseList!: () => void;
+    const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
+    let listReads = 0;
+    await page.route(`${API_URL}/bank-imports`, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      listReads++;
+      await listHeld;
+      await route.fallback();
+    });
     const addFee = groups.nth(1).getByRole('button', {name: 'Add Example Fee on 3 Jun'});
     try {
       await addFee.click();
@@ -112,9 +121,14 @@ test.describe('rows a bank never sent', () => {
     } finally {
       release();
     }
-    await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
-    await expect(files.sheet.getByRole('button', {name: '3 rows not added'})).toBeVisible();
-    await expect(files.fact('New transactions')).toContainText('1');
+    try {
+      await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
+      await expect(files.sheet.getByRole('button', {name: '3 rows not added'})).toBeVisible();
+      await expect(files.fact('New transactions')).toContainText('1');
+      await expect.poll(() => listReads).toBeGreaterThan(0);
+    } finally {
+      releaseList();
+    }
 
     held = Promise.resolve();
     await groups.nth(0).getByRole('button', {name: 'Add 3 from Example Pocket'}).click();
