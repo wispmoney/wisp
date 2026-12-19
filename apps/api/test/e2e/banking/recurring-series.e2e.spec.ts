@@ -1366,6 +1366,77 @@ describe('RecurringSeries', () => {
 		}
 	});
 
+	it('keeps a payment due after its account’s data ends waiting while another account is up to date, counts what that account paid, calls the payment late once the data passes its due day, and ends it when the data is out of date', async () => {
+		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		try {
+			const upToDate = await fixtures.createBankAccount(fresh.connection, {
+				transactionsFetchedThrough: '2026-11-19',
+			});
+			await fixtures.createTransactions(
+				upToDate,
+				[...MONTHS, '2026-11'].map((month) =>
+					bookedRow(`${month}-05`, '-50.00', {
+						counterpartyName: 'Example Streaming',
+						description: 'Example Streaming',
+					}),
+				),
+			);
+			await fixtures.createTransactions(
+				fresh.bankAccount,
+				MONTHS.map((month) =>
+					bookedRow(`${month}-01`, '-1200.00', {
+						counterpartyName: 'Example Housing',
+						description: 'Example Housing',
+					}),
+				),
+			);
+			const readWithDataThrough = async (fetchedThrough: string) => {
+				await fixtures.bankAccounts.update(
+					{id: fresh.bankAccount.id},
+					{transactionsFetchedThrough: fetchedThrough},
+				);
+				const {expenses} = (await fresh.agent.get('/recurring-series').query({asOf: '2026-11-19'}).expect(200))
+					.body as {expenses: ListBody & {series: (SeriesBody & {thisMonth: unknown})[]}};
+				return {
+					housing: byName(expenses.series, 'Example Housing'),
+					streaming: byName(expenses.series, 'Example Streaming').map(({thisMonth}) => thisMonth),
+					thisMonth: expenses.thisMonth,
+				};
+			};
+			const streaming = [{paid: [{date: '2026-11-05', amount: '50.00'}], due: []}];
+
+			expect(await readWithDataThrough('2026-10-28')).toEqual({
+				housing: [
+					expect.objectContaining({
+						status: 'ACTIVE',
+						flags: [],
+						thisMonth: {paid: [], due: [{date: '2026-11-01', amount: '1200.00', late: false}]},
+					}),
+				],
+				streaming,
+				thisMonth: {month: '2026-11', paid: '50.00', remaining: '1200.00'},
+			});
+			expect(await readWithDataThrough('2026-11-05')).toEqual({
+				housing: [
+					expect.objectContaining({
+						status: 'ACTIVE',
+						flags: ['LATE'],
+						thisMonth: {paid: [], due: [{date: '2026-11-01', amount: '1200.00', late: true}]},
+					}),
+				],
+				streaming,
+				thisMonth: {month: '2026-11', paid: '50.00', remaining: '1200.00'},
+			});
+			expect(await readWithDataThrough('2026-10-01')).toEqual({
+				housing: [expect.objectContaining({status: 'ENDED', flags: [], thisMonth: null})],
+				streaming,
+				thisMonth: {month: '2026-11', paid: '50.00', remaining: '0.00'},
+			});
+		} finally {
+			await fixtures.connections.delete(fresh.connection.id);
+		}
+	});
+
 	it('expects each counted series’ payments between two dates once, across three calendar months', async () => {
 		const fresh = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const named = (name: string) => ({counterpartyName: name, description: name});

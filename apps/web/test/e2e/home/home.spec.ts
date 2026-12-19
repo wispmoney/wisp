@@ -397,7 +397,7 @@ test.describe('Home sections', () => {
     await expect(homePage.section('Coming up')).toHaveCount(0);
   });
 
-  test('due by adds up the late and coming bills in the main currency, and Coming up shows six rows with the late ones as one', async ({
+  test('due by adds up the late, waiting and coming bills in the main currency, and Coming up shows six rows with the late ones as one', async ({
     page,
     homePage,
   }) => {
@@ -406,6 +406,11 @@ test.describe('Home sections', () => {
     let lists = recurringLists(
       [
         {name: 'Example Late', typicalAmount: '40.00', thisMonth: due('2026-11-02', '2026-11-04')},
+        {
+          name: 'Example Waiting',
+          typicalAmount: '24.50',
+          thisMonth: {paid: [], due: [{date: '2026-11-03', amount: null, late: false}]},
+        },
         {
           name: 'Example Weekly',
           typicalAmount: '10.00',
@@ -426,17 +431,17 @@ test.describe('Home sections', () => {
     await page.route('**/recurring-series?**', (route) => fulfillJson(route, lists));
     await page.goto('/');
 
-    await expect(homePage.balanceNote).toHaveText('€146 due by 19 Nov');
+    await expect(homePage.balanceNote).toHaveText('€170 due by 19 Nov');
     const coming = homePage.section('Coming up');
     await expect(coming.getByRole('listitem')).toHaveText([
       '4 late payments',
+      'Example WaitingTue 3 Nov€24.50',
       'Example WeeklyToday€10.00',
       'Example GymTomorrow€20.50',
       'Example AbroadSat 7 Nov£90.00',
       'Example WeeklyThu 12 Nov€10.00',
-      'Example EmployerFri 13 Nov+€3,000.00',
     ]);
-    await expect(coming.getByRole('link', {name: '2 more'})).toBeVisible();
+    await expect(coming.getByRole('link', {name: '3 more'})).toBeVisible();
 
     lists = recurringLists([{...pound, thisMonth: due('2026-11-07')}]);
     await page.reload();
