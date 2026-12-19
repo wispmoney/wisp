@@ -2,6 +2,7 @@ import {Check} from 'lucide-react';
 import type {ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
+import {selectionHaptic} from '@/utils/haptics';
 
 export const CHOICE =
   'row-surface flex min-h-choice w-full cursor-pointer items-center gap-3 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:cursor-default disabled:opacity-50';
@@ -46,9 +47,28 @@ type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> & {
   children: ReactNode;
 };
 
-export function Choice({checked, mark, many = false, className, children, ...props}: ChoiceProps) {
+export function Choice({
+  checked,
+  mark,
+  many = false,
+  className,
+  children,
+  onClick,
+  ...props
+}: ChoiceProps) {
   return (
-    <button type='button' aria-pressed={checked} className={cn(CHOICE, className)} {...props}>
+    <button
+      type='button'
+      aria-pressed={checked}
+      className={cn(CHOICE, className)}
+      onClick={(event) => {
+        selectionHaptic(
+          event.nativeEvent instanceof PointerEvent ? event.nativeEvent.pointerType : '',
+        );
+        onClick?.(event);
+      }}
+      {...props}
+    >
       <ChoiceLabel mark={mark} checked={checked}>
         {children}
       </ChoiceLabel>

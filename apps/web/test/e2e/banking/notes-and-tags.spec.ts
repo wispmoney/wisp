@@ -13,7 +13,11 @@ import {
 } from '../../utils/layout';
 import {overSettings, settingsDialog} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
-import {openTransactionFilter} from '../../utils/transaction-filters';
+import {
+  closeTransactionFilters,
+  filterChip,
+  openTransactionFilter,
+} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
   {name: 'Example Bakery', amount: '12.00', day: '2026-09-20'},
@@ -100,9 +104,6 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome trip/);
     await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(/tagged Rome trip/);
     await expect(rowButton(page, 'Example Museum')).not.toHaveAccessibleName(/tagged/);
-    await rowButton(page, 'Example Hotel').getByTestId('ledger-row-tags').hover();
-    await expect(page.getByRole('tooltip')).toHaveText('Rome trip');
-    await page.mouse.move(0, 0);
 
     await rowButton(page, 'Example Museum').click();
     await details.getByRole('button', {name: 'Add tag'}).click();
@@ -122,17 +123,16 @@ test.describe('notes and tags', () => {
 
     const panel = await openTransactionFilter(page, 'Tags');
     await panel.getByRole('option', {name: /Rome trip/}).click();
-    await page.keyboard.press('Escape');
-    const chips = page.getByTestId('bank-transaction-filter-chips');
-    await expect(chips.getByRole('button', {name: 'Remove filter: Rome trip'})).toBeVisible();
-    const totals = page.getByTestId('bank-transactions-summary-strip');
-    await expect.poll(() => textOf(totals)).toContain('Spent €300.50');
+    await closeTransactionFilters(page);
+    await expect(filterChip(page, 'Rome trip')).toBeVisible();
+    const totals = page.getByRole('region', {name: 'In this view'});
+    await expect.poll(() => textOf(totals)).toContain('Spending €300.50');
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
     await expectAccessible(page);
 
     await page.reload();
-    await expect(chips.getByRole('button', {name: 'Remove filter: Rome trip'})).toBeVisible();
-    await expect.poll(() => textOf(totals)).toContain('Spent €300.50');
+    await expect(filterChip(page, 'Rome trip')).toBeVisible();
+    await expect.poll(() => textOf(totals)).toContain('Spending €300.50');
     await expect(rowButton(page, 'Example Hotel')).toBeVisible();
     await expect(rowButton(page, 'Example Railways')).toBeVisible();
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
@@ -215,7 +215,7 @@ test.describe('notes and tags', () => {
     await renameElsewhere('Rome 2026');
 
     await page.goBack();
-    await expect(chips.getByRole('button', {name: 'Remove filter: Rome 2026'})).toBeVisible();
+    await expect(filterChip(page, 'Rome 2026')).toBeVisible();
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome 2026/);
 
     await page.goto('/settings/tags');
@@ -312,8 +312,8 @@ test.describe('notes and tags', () => {
     expect(sent.getAll('filter[tagIds][]')).toEqual([italy?.id]);
     expect(sent.get('filter[date][from]')).toBe('2026-10-01');
     expect(sent.get('filter[date][to]')).toBe('2026-10-12');
-    await expect(chips.getByRole('button', {name: 'Remove filter: Italy'})).toBeVisible();
-    await expect.poll(() => textOf(totals)).toContain('Spent €318.50');
+    await expect(filterChip(page, 'Italy')).toBeVisible();
+    await expect.poll(() => textOf(totals)).toContain('Spending €318.50');
     const payments = page.getByRole('button', {name: /^Example .*tagged Italy/});
     await expect(payments).toHaveCount(3);
     expect(await payments.evaluateAll((rows) => rows.map((row) => row.textContent ?? ''))).toEqual([

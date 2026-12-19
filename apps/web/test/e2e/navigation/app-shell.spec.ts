@@ -13,7 +13,6 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
-  layoutShifts,
   pageColumn,
   pageScroller,
   storeTheme,
@@ -256,7 +255,7 @@ test("with a mouse, another page opens at its top and Back returns the page colu
   await mockPages(page);
   await page.goto('/transactions');
   const viewport = pageScroller(page);
-  const totals = page.getByTestId('transactions-totals-footer');
+  const totals = page.getByRole('region', {name: 'In this view'});
   await expect(totals).toBeVisible();
   await viewport.hover();
   await page.mouse.wheel(0, 300);
@@ -276,7 +275,7 @@ test('crossing 1000px either way swaps the top bar and the dock and keeps the op
   await mockPages(page);
   await page.goto('/transactions');
   const viewport = pageScroller(page);
-  await expect(page.getByTestId('transactions-totals-footer')).toBeVisible();
+  await expect(page.getByRole('region', {name: 'In this view'})).toBeVisible();
   await viewport.evaluate((element) => {
     element.scrollTo({top: 300});
     element.dataset.kept = 'yes';
@@ -306,39 +305,26 @@ test('crossing 1000px either way swaps the top bar and the dock and keeps the op
 
 const columnScrollbar = (page: Page) => page.locator('main > div > [data-orientation="vertical"]');
 
-test("with a mouse, the page column's bar stays clear of the Transactions bars pinned over it", async ({
+test("with a mouse, the page column's bar runs to the bottom and stays clear of the Transactions search line pinned over it", async ({
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
   await mockPages(page);
   await page.goto('/transactions');
   const viewport = pageScroller(page);
-  const totals = page.getByTestId('transactions-totals-footer');
-  await expect(totals).toBeVisible();
-  await expect
-    .poll(async () => {
-      const [track, bar] = await Promise.all([boxOf(columnScrollbar(page)), boxOf(totals)]);
-      return Math.abs(track.y + track.height - bar.y) <= 0.5;
-    })
-    .toBe(true);
+  await expect(page.getByTestId(/^bank-transaction-row-/).first()).toBeVisible();
   const trackEnd = async () => {
     const [track, shown] = await Promise.all([boxOf(columnScrollbar(page)), boxOf(viewport)]);
     return Math.round(shown.y + shown.height - (track.y + track.height));
   };
+  await expect.poll(trackEnd).toBe(0);
   await page.setViewportSize({width: 1440, height: 440});
   await expect.poll(trackEnd).toBe(0);
-  await viewport.evaluate((element) => element.scrollTo({top: element.scrollHeight}));
-  await expect
-    .poll(async () => {
-      const [bar, shown] = await Promise.all([boxOf(totals), boxOf(viewport)]);
-      return Math.round(shown.y + shown.height - (bar.y + bar.height));
-    })
-    .toBe(24);
   await page.setViewportSize({width: 1024, height: 600});
   await viewport.hover();
   await page.mouse.wheel(0, 120);
   const toolbar = page.getByTestId('transactions-toolbar');
-  await expect(toolbar).toHaveAttribute('data-stuck', 'true');
+  await expect.poll(async () => (await boxOf(toolbar)).y).toBe((await boxOf(viewport)).y);
   const pinned = await boxOf(toolbar);
   expect(
     await columnScrollbar(page).evaluate(
@@ -487,44 +473,30 @@ test.describe('on a touch phone', () => {
     await page.goto('/transactions');
     const dock = primary(page);
     await expect(dock).toBeVisible();
-    await page.getByRole('button', {name: 'Search', exact: true}).tap();
-    const search = page.getByTestId('bank-transactions-search');
+    const search = page.getByRole('searchbox', {name: 'Search transactions'});
+    await search.tap();
     await expect(search).toBeFocused();
     await expect(dock).toBeHidden();
     await search.blur();
     await expect(dock).toBeVisible();
   });
 
-  test("a phone page scrolls between its title row and the dock, opens at its top, and Back returns to a scrolled list's place", async ({
+  test("a phone page scrolls from the top of the screen to the dock, opens at its top, and Back returns to a scrolled list's place", async ({
     page,
     context,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     await mockPages(page);
     await page.goto('/transactions');
-    const header = page.getByTestId('app-phone-header');
-    const title = header.getByRole('heading', {name: 'Transactions', level: 1});
-    const totals = page.getByTestId('transactions-totals-footer');
+    const rows = page.getByTestId(/^bank-transaction-row-/);
     const dock = primary(page);
     const scroller = pageScroller(page);
     const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
-    await expect(page.getByTestId('ledger-day-label').first()).toBeVisible();
-    await expect(totals).toBeVisible();
-    const [titleAtTop, totalsAtTop] = [await boxOf(title), await boxOf(totals)];
-    const hairline = () =>
-      header.evaluate((element) => getComputedStyle(element).borderBottomColor);
-    expect(await hairline()).toBe('rgba(0, 0, 0, 0)');
-    expect(await phoneFrame(page)).toEqual({
-      top: 0,
-      underHeader: 0,
-      overDock: totalsAtTop.height,
-    });
+    await expect(rows.first()).toBeVisible();
+    expect(await phoneFrame(page)).toEqual({top: 0, overDock: 0});
 
     await scroller.evaluate((element) => element.scrollTo(0, 300));
     await expect.poll(scrollTop).toBe(300);
-    expect(layoutShifts(titleAtTop, await boxOf(title))).toEqual([]);
-    expect(layoutShifts(totalsAtTop, await boxOf(totals))).toEqual([]);
-    await expect.poll(hairline).toBe(await themeColour(page, 'border'));
     expect(
       await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
     ).toBe(0);
@@ -532,32 +504,23 @@ test.describe('on a touch phone', () => {
     await navItem(page, 'Upcoming').tap();
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Upcoming');
     expect(await scrollTop()).toBe(0);
-    expect(await phoneFrame(page)).toEqual({top: 0, underHeader: 0, overDock: 0});
     await page.goBack();
-    await expect(totals).toBeVisible();
+    await expect(rows.first()).toBeAttached();
     await expect.poll(scrollTop).toBe(300);
     await navItem(page, 'Transactions').tap();
     await expect.poll(scrollTop).toBe(0);
     await expect(dock).toBeVisible();
 
     await context.setOffline(true);
-    const offline = header.getByRole('status').filter({hasText: /^Offline/});
-    await expect(offline).toBeVisible();
-    const [icon, more] = [
-      await boxOf(offline),
-      await boxOf(header.getByRole('button', {name: 'More'})),
-    ];
-    expect(icon.width).toBeLessThan(20);
-    expect(icon.x).toBeGreaterThanOrEqual(more.x + more.width);
-    const corner = ({x, y}: {x: number; y: number}) => ({x, y});
-    expect(layoutShifts(corner(titleAtTop), corner(await boxOf(title)))).toEqual([]);
+    const offline = page.getByTestId('app-phone-header').getByRole('status');
+    await expect(offline).toBeInViewport({ratio: 1});
+    expect((await boxOf(scroller)).y).toBeGreaterThanOrEqual((await boxOf(offline)).y);
     await context.setOffline(false);
 
     await page.setViewportSize({width: 667, height: 375});
-    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overDock: 0});
-    await expect(totals).not.toBeInViewport();
+    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, overDock: 0});
     await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-    await expect(totals).toBeInViewport({ratio: 1});
+    await expect(rows.last()).toBeInViewport({ratio: 1});
   });
 
   test('on a phone, Help shows its own header alone, and the offline label above it while Wisp is offline', async ({
@@ -734,15 +697,10 @@ test.describe('the seeded owner', () => {
 });
 
 const phoneFrame = async (page: Page) => {
-  const [header, scroller, place] = await Promise.all([
-    boxOf(page.getByTestId('app-phone-header')),
-    boxOf(pageScroller(page)),
-    dockPlace(page),
-  ]);
+  const [scroller, place] = await Promise.all([boxOf(pageScroller(page)), dockPlace(page)]);
   const dockTop = page.viewportSize()!.height - place.below - place.height;
   return {
-    top: header.y,
-    underHeader: scroller.y - (header.y + header.height),
+    top: scroller.y,
     overDock: Math.round(dockTop - place.aboveDock - (scroller.y + scroller.height)),
   };
 };

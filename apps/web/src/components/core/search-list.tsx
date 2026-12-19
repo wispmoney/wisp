@@ -2,6 +2,8 @@ import {Combobox} from '@base-ui/react/combobox';
 import {Check} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import {selectionHaptic} from '@/utils/haptics';
+
 import {CHOICE, ChoiceLabel, Tick} from './choice';
 import {SearchField} from './field';
 
@@ -27,7 +29,8 @@ export function SearchList(props: SearchListProps) {
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
   const unlisted = [...chosen].filter((value) => !items.some((item) => item.value === value));
-  const change = (next: SearchItem | SearchItem[] | null) => {
+  const change = (next: SearchItem | SearchItem[] | null, {event}: {event: Event}) => {
+    selectionHaptic(event instanceof PointerEvent ? event.pointerType : '');
     if (props.multiple)
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);

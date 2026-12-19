@@ -545,7 +545,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           {!picking && rows.length > 0 && (
             <Button
               variant='text'
-              className='ml-auto'
+              className='mr-0 ml-auto pr-0'
               icon={<ListChecks />}
               onClick={() => setSelectMode(true)}
             >

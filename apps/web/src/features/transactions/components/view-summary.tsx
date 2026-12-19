@@ -130,12 +130,14 @@ export function ViewTotals({
       {totals && (
         <p className='pt-2 font-text text-meta text-ink-quiet'>
           {countLabel(totals.count)}
-          {!settling && totals.excluded.missingBaseAmount > 0 && (
-            <>
-              {' · '}
-              <MissingAmounts totals={totals} />
-            </>
-          )}
+          {!settling &&
+            filters.baseAmount !== 'MISSING' &&
+            totals.excluded.missingBaseAmount > 0 && (
+              <>
+                {' · '}
+                <MissingAmounts totals={totals} />
+              </>
+            )}
         </p>
       )}
       <Button

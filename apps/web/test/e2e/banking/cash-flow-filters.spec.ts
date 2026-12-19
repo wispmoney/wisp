@@ -61,7 +61,7 @@ test('a list opened from a spending figure keeps its account, dates and rule, an
     `${spent.length} transactions · Spent €${figure}`,
   );
   await expect(page.getByRole('region', {name: 'In this view'})).toContainText(
-    `Spending €${figure}`,
+    new RegExp(`Spending\\s*€${figure.replace('.', '\\.')}`),
   );
   await expect(page.getByRole('button', {name: 'Dates: 1 Oct 2026 – 31 Oct 2026'})).toBeVisible();
   await expect(filterChip(page, 'Spending')).toBeVisible();
