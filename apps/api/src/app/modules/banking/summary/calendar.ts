@@ -71,7 +71,7 @@ export function comparedDay(grid: PeriodGrid, start: string, date: string): numb
 	if (grid.interval !== 'year') return dayOfPeriod(from, date);
 	const {calendar} = grid;
 	const month = addMonths(monthOf(start, calendar), monthsBetween(monthOf(from, calendar), monthOf(date, calendar)));
-	const day = dayOfPeriod(start, addDays(monthStart(month, calendar), dayOfMonth(date, calendar) - 1));
+	const day = dayOfPeriod(start, dateOfDay(month, dayOfMonth(date, calendar), calendar));
 	return Math.min(day, periodLength(grid, start));
 }
 
@@ -97,7 +97,7 @@ export function monthOf(date: string, calendar: Calendar): string {
 }
 
 export function dayOfMonth(date: string, calendar: Calendar): number {
-	return daysBetween(monthStart(monthOf(date, calendar), calendar), date) + 1;
+	return dayOfPeriod(monthStart(monthOf(date, calendar), calendar), date);
 }
 
 export function dateOfDay(month: string, day: number, calendar: Calendar): string {

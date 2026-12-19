@@ -1,4 +1,5 @@
-import {MatchExistingRow, matchDay, matchTransactions} from '@modules/banking/bank-transaction-matcher';
+import {matchDay, matchTransactions} from '@modules/banking/bank-transaction-matcher';
+import {addDays} from '@modules/banking/banking.utils';
 
 import {amountScale, formatUnits, parseDecimal} from './parsers/decimal';
 import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} from './parsers/parse-result';
@@ -57,7 +58,7 @@ export function joinStatements(statements: readonly NormalizedStatement[]): Join
 }
 
 // apps/api/docs/file-import-formats.md, "Statement file formats": rows of these formats are read oldest first.
-export const OLDEST_FIRST_FORMATS: ReadonlySet<StatementFormat> = new Set([
+const OLDEST_FIRST_FORMATS: ReadonlySet<StatementFormat> = new Set([
 	'revolutCsv',
 	'revolutXlsx',
 	'mt940',
@@ -108,10 +109,6 @@ export function gapsOutsideCoverage(
 	});
 }
 
-function addDays(day: string, days: number): string {
-	return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
 function earlier(left: string, right: string): string {
 	return left < right ? left : right;
 }
@@ -126,16 +123,16 @@ function withoutRepeated(
 	repeated: RepeatedRows,
 ): NormalizedRow[] {
 	const dropped = new Set<number>();
-	const byDay = new Map<string, number[]>();
-	for (const [index, row] of incoming.entries()) {
-		const day = matchDay(row);
-		if (day) byDay.set(day, [...(byDay.get(day) ?? []), index]);
-	}
+	const byDay = groupByDay(incoming.map((row, index) => [row, index] as const));
+	const earlierByDay = groupByDay(
+		earlier.map(
+			(row, position) =>
+				[row, {...toMatchRow(row), id: String(position), createdAt: new Date(position)}] as const,
+		),
+	);
 	for (const [day, indexes] of byDay) {
-		const existing: MatchExistingRow[] = earlier.flatMap((row, position) =>
-			matchDay(row) === day ? [{...toMatchRow(row), id: String(position), createdAt: new Date(position)}] : [],
-		);
-		if (existing.length === 0) continue;
+		const existing = earlierByDay.get(day);
+		if (!existing) continue;
 		const outcomes = matchTransactions(
 			indexes.map((index) => toMatchRow(incoming[index])),
 			existing,
@@ -151,8 +148,21 @@ function withoutRepeated(
 	return incoming.filter((_row, index) => !dropped.has(index));
 }
 
-function toMatchRow(row: NormalizedRow) {
+function groupByDay<T>(entries: readonly (readonly [NormalizedRow, T])[]): Map<string, T[]> {
+	const byDay = new Map<string, T[]>();
+	for (const [row, value] of entries) {
+		const day = matchDay(row);
+		if (!day) continue;
+		const values = byDay.get(day);
+		if (values) values.push(value);
+		else byDay.set(day, [value]);
+	}
+	return byDay;
+}
+
+export function toMatchRow(row: NormalizedRow) {
 	return {
+		text: matchText(row.counterpartyName, row.description),
 		amount: row.amount,
 		currency: row.currency,
 		bookingDate: row.bookingDate,
@@ -160,6 +170,10 @@ function toMatchRow(row: NormalizedRow) {
 		balanceAfter: row.balanceAfter,
 		reference: row.bankReference,
 	};
+}
+
+export function matchText(counterpartyName: string | null, description: string | null): string | null {
+	return [counterpartyName, description].filter(Boolean).join(' ') || null;
 }
 
 function lastDay(rows: readonly NormalizedRow[]): string | null {
@@ -170,7 +184,7 @@ function lastDay(rows: readonly NormalizedRow[]): string | null {
 }
 
 function sameAmount(left: string, right: string): boolean {
-	return parseDecimal(left, '.')!.units === parseDecimal(right, '.')!.units;
+	return units(left) === units(right);
 }
 
 function difference(left: string, right: string): string {

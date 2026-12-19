@@ -38,19 +38,21 @@ import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
+	addTo,
 	divideRounded,
 	formatCents,
 	periodStarts,
 	periodWindows,
+	sumCents,
 	windowsFrom,
 } from '../summary/bank-transaction-summary';
 import {CALENDAR_MONTHS, periodGrid} from '../summary/calendar';
 import {type Report, compareReportPeriod, countWindow} from '../summary/report-scope';
 import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
 import {
-	SQL_BASE_AMOUNT,
 	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORY_KEY,
+	SQL_HAS_BASE_AMOUNT,
 	SQL_INCOME,
 	SQL_INTERNAL,
 	SQL_MERCHANT_GROUP,
@@ -61,6 +63,8 @@ import {
 	createOwnerScopedQuery,
 	findFirstTransactionDate,
 	selectPeriodStart,
+	sqlBrandGroupId,
+	sqlMerchantGroupId,
 	sqlMerchantGroupName,
 } from './bank-transaction-filters';
 import {DataCoverageService} from './data-coverage.service';
@@ -186,12 +190,12 @@ export class MerchantSpendingService {
 		});
 
 		if (!scope) {
-			const [exists, firstTransactionDate] = await Promise.all([
+			const [exists, firstTransactionDate, totals] = await Promise.all([
 				this.groupExists(accountId, groupId),
 				findFirstTransactionDate(this.bankTransactionRepository, accountId),
+				findTotals({from: starts[0], to}),
 			]);
 			if (!exists) throw new NotFoundException(MERCHANT_NOT_FOUND);
-			const totals = await findTotals({from: starts[0], to});
 			const periods = periodWindows(interval, starts, to, asOf, firstTransactionDate).map(
 				(window): MerchantGroupPeriod => {
 					const row = totals.get(window.start);
@@ -271,20 +275,7 @@ export class MerchantSpendingService {
 		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
 		);
-		const {bankAccountIds} = report;
-		const {ranking, current, earlier} = await this.rank(owner, compared, query.limit, bankAccountIds);
-		const unspent = [...earlier].filter(
-			([groupId, byPeriod]) => !current.get(groupId) && [...byPeriod.values()].some((cents) => cents > 0n),
-		);
-		const groups = await this.withLogos(
-			owner.id,
-			await this.findGroups(
-				owner.id,
-				unspent.map(([groupId]) => groupId),
-				{bankAccountIds},
-			),
-		);
-		const byId = new Map(groups.map((group) => [group.id, group]));
+		const {ranking, unspent, byId} = await this.rank(owner, compared, query.limit, report.bankAccountIds);
 		return {
 			...ranking,
 			spending: known ? ranking.spending : null,
@@ -308,6 +299,13 @@ export class MerchantSpendingService {
 		const {interval, start, end, through, periods} = compared;
 		const rows = through ? await this.findSpending(accountId, compared.from, through, bankAccountIds) : [];
 		const {current, earlier} = addUpSpending(compared, rows);
+		const unspent =
+			bankAccountIds === undefined
+				? []
+				: [...earlier].filter(
+						([groupId, byPeriod]) =>
+							!current.get(groupId) && [...byPeriod.values()].some((cents) => cents > 0n),
+					);
 
 		const ranked = [...current.entries()]
 			.filter(([, cents]) => cents > 0n)
@@ -318,7 +316,9 @@ export class MerchantSpendingService {
 		const shown = ranked.slice(0, limit);
 		const shownIds = shown.map(([groupId]) => groupId);
 		const [groups, counts] = await Promise.all([
-			this.findGroups(accountId, shownIds, {bankAccountIds}).then((found) => this.withLogos(accountId, found)),
+			this.findGroups(accountId, [...shownIds, ...unspent.map(([groupId]) => groupId)], {bankAccountIds}).then(
+				(found) => this.withLogos(accountId, found),
+			),
 			this.countRows(accountId, shownIds, start, through ?? start, bankAccountIds),
 		]);
 		const byId = new Map(groups.map((group) => [group.id, group]));
@@ -348,11 +348,11 @@ export class MerchantSpendingService {
 			end,
 			through,
 			comparedPeriods: periods,
-			spending: formatCents(ranked.reduce((sum, [, cents]) => sum + cents, 0n)),
+			spending: formatCents(sumCents(ranked.map(([, cents]) => cents))),
 			merchants,
 			total: ranked.length,
 		};
-		return {ranking, current, earlier};
+		return {ranking, unspent, byId};
 	}
 
 	private async findSpending(
@@ -415,7 +415,7 @@ export class MerchantSpendingService {
 			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
 			.addSelect('COUNT(*)::int', 'count')
 			.addSelect(
-				`COUNT(*) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT} AND ${SQL_BASE_AMOUNT} IS NOT NULL)::int`,
+				`COUNT(*) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT} AND ${SQL_HAS_BASE_AMOUNT})::int`,
 				'paymentCount',
 			)
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_MISSING_BASE_AMOUNT})::int`, 'missingBaseAmount')
@@ -453,8 +453,8 @@ export class MerchantSpendingService {
 			.addGroupBy('3');
 		applyBankTransactionFilters(payees, filters);
 		const [variantSql, parameters]: [string, unknown[]] = variants.getQueryAndParameters();
-		// apps/api/docs/banking-invariants.md, "Totals and financial events": each key takes the group SQL_MERCHANT_GROUP gives its rows; the default collation keeps the key index.
-		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE COALESCE((SELECT 'b_' || md5(lower(${sqlMerchantGroupName('merchant')})) FROM "merchants" merchant WHERE merchant."accountId" = $${parameters.length + 1} AND merchant."key" = variant."key" COLLATE "default" AND merchant."status" = '${MERCHANT_STATUSES.IDENTIFIED}' AND btrim(merchant."brand") <> ''), 'k_' || md5(variant."key")) END`;
+		// PostgreSQL: a key compared in the default collation can use the merchants key index.
+		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE ${sqlMerchantGroupId('variant."key" COLLATE "default"', `$${parameters.length + 1}`)} END`;
 		const filter = groupIds ? `WHERE grouped."groupId" = ANY($${parameters.length + 2}::text[])` : '';
 		const [rows, brandNames, payeeRows]: [VariantRow[], Map<string, string>, PayeeRow[]] = await Promise.all([
 			this.bankTransactionRepository.manager.query<VariantRow[]>(
@@ -497,7 +497,7 @@ export class MerchantSpendingService {
 
 	private async findBrandNames(accountId: string): Promise<Map<string, string>> {
 		const rows: Array<{id: string; name: string}> = await this.bankTransactionRepository.manager.query(
-			`SELECT 'b_' || md5(lower(${sqlMerchantGroupName('merchant')})) AS "id", mode() WITHIN GROUP (ORDER BY ${sqlMerchantGroupName('merchant')}) AS "name"
+			`SELECT ${sqlBrandGroupId('merchant')} AS "id", mode() WITHIN GROUP (ORDER BY ${sqlMerchantGroupName('merchant')}) AS "name"
 			FROM "merchants" merchant
 			WHERE "accountId" = $1 AND "status" = $2 AND btrim("brand") <> ''
 			GROUP BY 1`,
@@ -514,10 +514,11 @@ export class MerchantSpendingService {
 		bankAccountIds?: Report['bankAccountIds'],
 	) {
 		if (groupIds.length === 0) return new Map<string, number>();
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
+		applyBankTransactionFilters(query, {date: {from, to}});
+		const rows = await query
 			.select(SQL_MERCHANT_GROUP, 'groupId')
 			.addSelect('COUNT(*)::int', 'count')
-			.andWhere('"transaction"."date" BETWEEN :from AND :to', {from, to})
 			.andWhere(`${SQL_MERCHANT_GROUP} IN (:...groupIds)`, {groupIds})
 			.groupBy('1')
 			.getRawMany<{groupId: string; count: number}>();
@@ -547,15 +548,18 @@ function toGroup(
 	const sum = (pick: (row: VariantRow) => bigint) => rows.reduce((total, row) => total + pick(row), 0n);
 	const count = (pick: (row: VariantRow) => number) => rows.reduce((total, row) => total + pick(row), 0);
 	const variants = rows
-		.map((row): MerchantGroupVariant & {spentCents: bigint} => ({
-			key: row.key,
-			name: row.name,
-			spentCents: BigInt(row.paid) - BigInt(row.refunded),
-			spent: formatCents(BigInt(row.paid) - BigInt(row.refunded)),
-			received: formatCents(BigInt(row.received)),
-			count: row.count,
-			lastDate: row.lastDate,
-		}))
+		.map((row): MerchantGroupVariant & {spentCents: bigint} => {
+			const spentCents = BigInt(row.paid) - BigInt(row.refunded);
+			return {
+				key: row.key,
+				name: row.name,
+				spentCents,
+				spent: formatCents(spentCents),
+				received: formatCents(BigInt(row.received)),
+				count: row.count,
+				lastDate: row.lastDate,
+			};
+		})
 		.sort((left, right) => {
 			if (left.spentCents !== right.spentCents) return left.spentCents > right.spentCents ? -1 : 1;
 			return (right.lastDate ?? '').localeCompare(left.lastDate ?? '');
@@ -653,7 +657,7 @@ function findMainCategories(rows: readonly SpendingRow[]): Map<string, BankTrans
 	for (const {key, category, cents} of rows) {
 		if (category === BANK_TRANSACTION_UNCATEGORIZED) continue;
 		const byCategory = totals.get(key) ?? new Map<BankTransactionCategory, bigint>();
-		totals.set(key, byCategory.set(category, (byCategory.get(category) ?? 0n) + cents));
+		totals.set(key, addTo(byCategory, category, cents));
 	}
 	const main = new Map<string, BankTransactionCategory>();
 	for (const [key, byCategory] of totals) {
