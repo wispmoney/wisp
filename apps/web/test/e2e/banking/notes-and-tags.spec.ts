@@ -1,5 +1,10 @@
 import type {Locator, Page} from '@playwright/test';
-import {TAG_NAME_MAX_LENGTH, type TagWithCount} from '@wisp/contracts';
+import {
+  TAG_NAME_MAX_LENGTH,
+  type TagWithCount,
+  type TestBankDataRequest,
+  type TestBankDataResponse,
+} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -8,6 +13,9 @@ import {
   filterPanel,
   settingsDialog,
   test,
+  transactionDetails,
+  transactionList,
+  transactionRow,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -17,6 +25,7 @@ import {
   expectTheme,
   layoutShifts,
   storeTheme,
+  visibleText,
 } from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
@@ -28,55 +37,44 @@ const PAYMENTS = [
   {name: 'Example Museum', amount: '18.00', day: '2026-10-12'},
 ];
 
-function statement() {
-  const entries = PAYMENTS.map(
-    ({name, amount, day}, index) =>
-      `<Ntry><Amt Ccy="EUR">${amount}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts>` +
-      `<BookgDt><Dt>${day}</Dt></BookgDt><ValDt><Dt>${day}</Dt></ValDt>` +
-      `<AcctSvcrRef>EXAMPLE${index}</AcctSvcrRef>` +
-      `<BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>POSD</SubFmlyCd></Fmly></Domn></BkTxCd>` +
-      `<AddtlNtryInf>${name}</AddtlNtryInf></Ntry>`,
-  ).join('');
-  return Buffer.from(
-    `<?xml version="1.0" encoding="UTF-8"?>` +
-      `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>` +
-      `<GrpHdr><MsgId>EXAMPLE</MsgId><CreDtTm>2026-10-31T00:00:00</CreDtTm></GrpHdr>` +
-      `<Stmt><Id>EXAMPLE-STMT</Id><Acct><Id><IBAN>NL91ABNA0417164300</IBAN></Id><Ccy>EUR</Ccy>` +
-      `<Svcr><FinInstnId><BIC>ABNANL2A</BIC></FinInstnId></Svcr></Acct>` +
-      `<Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">1000.00</Amt>` +
-      `<CdtDbtInd>CRDT</CdtDbtInd><Dt><Dt>2026-10-31</Dt></Dt></Bal>${entries}</Stmt>` +
-      `</BkToCstmrStmt></Document>`,
-  );
-}
-
-async function importPayments(page: Page) {
-  const response = await page.request.post(`${API_URL}/bank-imports`, {
-    multipart: {
-      files: {name: 'statement.xml', mimeType: 'application/xml', buffer: statement()},
-    },
-    headers: APP_ORIGIN_HEADERS,
+async function addPayments(bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>) {
+  await bankData({
+    accounts: [
+      {
+        iban: 'NL91ABNA0417164300',
+        transactionsFetchedThrough: '2026-10-12',
+        transactions: PAYMENTS.map(({name, amount, day}) => ({
+          amount: `-${amount}`,
+          bookingDate: day,
+          description: name,
+        })),
+      },
+    ],
   });
-  expect(response.status()).toBe(201);
 }
 
-const textOf = (locator: Locator) =>
-  locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
-const rowButton = (page: Page, name: string) =>
-  page.getByRole('button', {name: new RegExp(`^${name} `)});
+const rowButton = (page: Page, name: string) => transactionRow(page, name).open;
+const removeFilter = (page: Page, value: string) =>
+  page.getByRole('button', {name: `Remove filter: ${value}`, exact: true});
+const propertyRow = (scope: Locator, label: string) =>
+  scope
+    .locator('div')
+    .filter({has: scope.page().getByRole('term').getByText(label, {exact: true})})
+    .last();
 
 test.describe('notes and tags', () => {
   test('adds a note, tags rows from the bulk bar and from details, filters by a tag with its total after a reload, renames and recolours a tag in Settings, merges it into another, and opens a tag total from Insights', async ({
     page,
-    freshAccount: _account,
+    bankData,
   }) => {
     test.slow();
-    await importPayments(page);
+    await addPayments(bankData);
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/transactions');
 
     await rowButton(page, 'Example Hotel').click();
-    const details = page.getByTestId('bank-transaction-inspector');
-    const note = details.getByRole('textbox', {name: 'Note'});
+    const details = transactionDetails(page).root;
+    const note = transactionDetails(page).note;
     const noteRow = note.locator('xpath=ancestor::div[contains(@class, "border-b")][1]');
     const rowHeight = () => noteRow.evaluate((row) => row.getBoundingClientRect().height);
     await animationsSettled(details);
@@ -106,7 +104,7 @@ test.describe('notes and tags', () => {
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome trip/);
     await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(/tagged Rome trip/);
     await expect(rowButton(page, 'Example Museum')).not.toHaveAccessibleName(/tagged/);
-    await rowButton(page, 'Example Hotel').getByTestId('ledger-row-tags').hover();
+    await rowButton(page, 'Example Hotel').getByText('Rome trip', {exact: true}).hover();
     await expect(page.getByRole('tooltip')).toHaveText('Rome trip');
     await page.mouse.move(0, 0);
 
@@ -129,16 +127,15 @@ test.describe('notes and tags', () => {
     const panel = await filterPanel(page).open('Tags');
     await panel.getByRole('option', {name: /Rome trip/}).click();
     await page.keyboard.press('Escape');
-    const chips = page.getByTestId('bank-transaction-filter-chips');
-    await expect(chips.getByRole('button', {name: 'Remove filter: Rome trip'})).toBeVisible();
-    const totals = page.getByTestId('bank-transactions-summary-strip');
-    await expect.poll(() => textOf(totals)).toContain('Spent €300.50');
+    await expect(removeFilter(page, 'Rome trip')).toBeVisible();
+    const totals = transactionList(page).totals;
+    await expect.poll(() => visibleText(totals)).toContain('Spent €300.50');
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
     await expectAccessible(page);
 
     await page.reload();
-    await expect(chips.getByRole('button', {name: 'Remove filter: Rome trip'})).toBeVisible();
-    await expect.poll(() => textOf(totals)).toContain('Spent €300.50');
+    await expect(removeFilter(page, 'Rome trip')).toBeVisible();
+    await expect.poll(() => visibleText(totals)).toContain('Spent €300.50');
     await expect(rowButton(page, 'Example Hotel')).toBeVisible();
     await expect(rowButton(page, 'Example Railways')).toBeVisible();
     await expect(rowButton(page, 'Example Museum')).toBeHidden();
@@ -221,7 +218,7 @@ test.describe('notes and tags', () => {
     await renameElsewhere('Rome 2026');
 
     await page.goBack();
-    await expect(chips.getByRole('button', {name: 'Remove filter: Rome 2026'})).toBeVisible();
+    await expect(removeFilter(page, 'Rome 2026')).toBeVisible();
     await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome 2026/);
 
     await page.goto('/settings/tags');
@@ -239,7 +236,7 @@ test.describe('notes and tags', () => {
     const countFailure = dialog.getByRole('alert').filter({hasText: "Couldn't count"});
     await expect(countFailure).toBeVisible({timeout: 15_000});
     await expect(confirm).toBeEnabled();
-    const result = dialog.getByTestId('merge-result');
+    const result = propertyRow(dialog, 'Result');
     await expect(result).toContainText('Italy');
     await expect(result).not.toContainText('transaction');
     await page.unroute('**/bank-transactions/totals*');
@@ -288,7 +285,7 @@ test.describe('notes and tags', () => {
     await page.route(`${API_URL}/tags/*`, (route) =>
       route.request().method() === 'DELETE' ? route.fulfill({status: 500}) : route.fallback(),
     );
-    await page.getByTestId('delete-tag-confirm').click();
+    await confirmation.getByRole('button', {name: 'Delete tag'}).click();
     await expect(confirmation.getByRole('alert')).toHaveText("Couldn't delete the tag. Try again.");
     expect(
       await countAfterToasts(page, page.getByText("Couldn't delete the tag. Try again.")),
@@ -318,8 +315,8 @@ test.describe('notes and tags', () => {
     expect(sent.getAll('filter[tagIds][]')).toEqual([italy?.id]);
     expect(sent.get('filter[date][from]')).toBe('2026-10-01');
     expect(sent.get('filter[date][to]')).toBe('2026-10-12');
-    await expect(chips.getByRole('button', {name: 'Remove filter: Italy'})).toBeVisible();
-    await expect.poll(() => textOf(totals)).toContain('Spent €318.50');
+    await expect(removeFilter(page, 'Italy')).toBeVisible();
+    await expect.poll(() => visibleText(totals)).toContain('Spent €318.50');
     const payments = page.getByRole('button', {name: /^Example .*tagged Italy/});
     await expect(payments).toHaveCount(3);
     expect(await payments.evaluateAll((rows) => rows.map((row) => row.textContent ?? ''))).toEqual([
@@ -396,9 +393,9 @@ test.describe('notes and tags', () => {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`adds a tag from a row's sheet on a 320 px phone in ${colorScheme} without sideways scroll`, async ({
       page,
-      freshAccount: _account,
+      bankData,
     }) => {
-      await importPayments(page);
+      await addPayments(bankData);
       const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
       const created = await page.request.post(`${API_URL}/tags`, {
         data: {name: longest},
@@ -416,15 +413,14 @@ test.describe('notes and tags', () => {
       await expectTheme(page, colorScheme);
 
       await rowButton(page, 'Example Railways').click();
-      const sheet = page.getByTestId('bank-transaction-inspector');
-      await sheet
-        .getByRole('textbox', {name: 'Note'})
-        .fill(
-          'Return ticket for the Example Conference, second class, booked with a long reference',
-        );
-      const addTag = sheet.getByRole('button', {name: 'Add tag'});
+      const details = transactionDetails(page);
+      const sheet = details.root;
+      await details.note.fill(
+        'Return ticket for the Example Conference, second class, booked with a long reference',
+      );
+      const addTag = details.addTag;
       await addTag.click();
-      const picker = page.getByTestId('add-tag-sheet');
+      const picker = page.getByRole('dialog', {name: 'Tags'});
       await expect(picker.getByRole('heading', {name: 'Tags'})).toBeVisible();
       await animationsSettled(picker);
       await expectOnCard(picker);
@@ -463,7 +459,7 @@ test.describe('notes and tags', () => {
       await picker.getByRole('button', {name: 'Done'}).click();
       await expect(picker).toBeHidden();
       await expect(addTag).toBeFocused();
-      const tags = sheet.getByTestId('transaction-tags');
+      const tags = details.tags;
       await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(3);
       for (const name of ['A rather long tag name for work', longest, 'Example trip']) {
         await expect(tags.getByRole('button', {name: `Remove tag ${name}`})).toBeVisible();
@@ -471,10 +467,7 @@ test.describe('notes and tags', () => {
       await expectNoHorizontalOverflow(page);
       const box = await tags.boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(320);
-      const value = await sheet
-        .getByTestId('transaction-account')
-        .getByRole('definition')
-        .boundingBox();
+      const value = await details.property('Paid from').getByRole('definition').boundingBox();
       const dot = await tags.locator('li').first().locator('[aria-hidden]').first().boundingBox();
       expect(Math.abs(dot!.x - value!.x), "a tag's dot lines up with the values").toBeLessThan(1);
 
@@ -484,13 +477,21 @@ test.describe('notes and tags', () => {
       await page.keyboard.press('Escape');
       await expect(picker).toBeHidden();
       await expect(sheet).toBeVisible();
-      await sheet.getByRole('button', {name: 'Close transaction details'}).click();
+      await details.close.click();
       await expect(sheet).toBeHidden();
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
         /with a note, tagged A rather long tag name for work/,
       );
-      const marks = page.getByTestId('ledger-row-marks').filter({visible: true});
-      await expect(marks).toHaveCount(1);
+      await expect(
+        rowButton(page, 'Example Railways').getByText('A rather long tag name for work', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        transactionList(page).rows.filter({
+          has: page.getByRole('button', {name: /, (with a note|tagged)/}),
+        }),
+      ).toHaveCount(1);
       await expectNoHorizontalOverflow(page);
     });
   }
