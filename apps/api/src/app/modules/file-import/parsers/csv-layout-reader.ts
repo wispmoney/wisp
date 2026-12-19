@@ -16,7 +16,7 @@ import {
 import {CSV_LAYOUTS} from './csv-layouts';
 import {CURRENCY_CODE} from './currency-codes';
 import {type DateSystem, isCalendarDate, serialDate} from './dates';
-import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
+import {Decimal, amountScale, formatUnits, parseDecimal, parseWorkbookNumber} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
 import {joinSpilled, looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
@@ -82,8 +82,6 @@ const SWAPPED_DATE_FORMATS: Partial<Record<CsvDateFormat, CsvDateFormat>> = {
 	'MM/DD/YY': 'DD/MM/YY',
 };
 const EARLIEST_PLAUSIBLE_DATE = '1990-01-01';
-/** XLSX: a number cell holds a binary float written out in full, such as `195.49999999999997`. */
-const WORKBOOK_NUMBER_DECIMALS = 8;
 const STYLED_AMOUNT =
 	/^(?<open>\()?\s*(?<lead>[+-])?\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<sign>[+-])?\s*(?<number>\d[\d.,'\s]*?)\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<trail>-)?\s*(?<close>\))?$/u;
 /** IBAN: statements print one above the table grouped in blocks of four, or compact. */
@@ -717,10 +715,8 @@ function parseAmount(cell: TableCell, layout: CsvLayout, signed: boolean): Decim
 	// XLSX: a leading apostrophe marks a number kept as text (Crédit Agricole Italia).
 	const text = cell.text.trim().replace(/^'/, '');
 	if (cell.number) {
-		const number = Number(text);
-		if (!Number.isFinite(number) || Math.abs(number) >= 1e15 || (!signed && number < 0)) throw new RowProblem();
-		const amount = parseDecimal(number.toFixed(WORKBOOK_NUMBER_DECIMALS).replace(/\.?0+$/, ''), '.');
-		if (!amount) throw new RowProblem();
+		const amount = parseWorkbookNumber(text);
+		if (!amount || (!signed && amount.units < 0n)) throw new RowProblem();
 		return amount;
 	}
 	if (!layout.amountStyle) {
