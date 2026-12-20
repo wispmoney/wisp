@@ -96,7 +96,7 @@ describe('Joining imported accounts into synced ones', () => {
 	const rowsOf = (bankAccountId: string) =>
 		fixtures.transactions.find({where: {bankAccountId}, order: {bookingDate: 'ASC'}});
 
-	it('offers an imported account with the IBAN and currency of a newly synced one, joins it with the bank’s rows winning and the owner’s edits kept, keeps their shared import with the account left behind, and never offers a pair kept apart again', async () => {
+	it('offers an imported account with the IBAN and currency of a newly synced one, joins it with the bank’s rows winning, the owner’s edits kept and nothing asked about look-alikes on days sync covers, keeps their shared import with the account left behind, and never offers a pair kept apart again', async () => {
 		const {owner, agent} = await createOwner();
 		const statement = (
 			await drop(
@@ -108,6 +108,8 @@ describe('Joining imported accounts into synced ones', () => {
 							sequence: '1',
 							entries: [
 								debit('10.00', '2026-02-10', 'Example Bakery', 'R-A'),
+								debit('7.00', '2026-03-05', 'Example Kiosk', 'R-E'),
+								debit('7.00', '2026-03-05', 'Example Kiosk', 'R-F'),
 								debit('20.00', '2026-03-15', 'Example Market', 'R-B'),
 								debit('30.00', '2026-03-20', 'Example Cafe', 'R-C'),
 							],
@@ -151,6 +153,7 @@ describe('Joining imported accounts into synced ones', () => {
 		const [bankMarket, bankRent] = await fixtures.createTransactions(synced, [
 			bookedRow('2026-03-15', '-20.00', {description: 'Example Market', counterpartyName: 'Example Market'}),
 			bookedRow('2026-03-25', '-40.00', {description: 'Example Rent', counterpartyName: 'Example Rent'}),
+			bookedRow('2026-03-05', '-7.00', {description: 'Example Kiosk', counterpartyName: 'Example Kiosk'}),
 		]);
 		const revolut = await fixtures.createConnection(owner, {aspspName: 'Revolut', aspspCountry: 'LT'});
 		const revolutSynced = await fixtures.createBankAccount(revolut, {currency: 'EUR'});
@@ -164,7 +167,7 @@ describe('Joining imported accounts into synced ones', () => {
 					syncedAccountId: synced.id,
 					syncedConnectionId: bank.id,
 					match: 'iban',
-					importedTransactionCount: 3,
+					importedTransactionCount: 5,
 					importedFrom: '2026-02-10',
 					importedThrough: '2026-03-20',
 				},
@@ -181,7 +184,7 @@ describe('Joining imported accounts into synced ones', () => {
 		);
 		expect(offered).toHaveLength(2);
 		expect(await candidatesOf(other.agent)).toEqual([]);
-		expect(await rowsOf(importedId)).toHaveLength(3);
+		expect(await rowsOf(importedId)).toHaveLength(5);
 		expect(await candidatesOf(agent)).toHaveLength(2);
 
 		await agent
@@ -194,12 +197,18 @@ describe('Joining imported accounts into synced ones', () => {
 			.expect(204);
 
 		expect(await fixtures.bankAccounts.findOneBy({id: importedId})).toBeNull();
-		const joined = await rowsOf(synced.id);
+		const joinedRows = await rowsOf(synced.id);
+		const kioskDay = joinedRows.filter(({bookingDate}) => bookingDate === '2026-03-05');
+		const joined = joinedRows.filter(({bookingDate}) => bookingDate !== '2026-03-05');
 		expect(joined.map(({bookingDate, amount, importId}) => [bookingDate, amount, importId])).toEqual([
 			['2026-02-10', '-10.00000000', statement.id],
 			['2026-03-15', '-20.00000000', null],
 			['2026-03-25', '-40.00000000', null],
 		]);
+		expect(
+			kioskDay.map(({amount, importId}) => `${amount} ${importId === statement.id ? 'imported' : 'bank'}`).sort(),
+		).toEqual(['-7.00000000 bank', '-7.00000000 imported', '-7.00000000 imported']);
+		expect((await agent.get(`/bank-imports/${statement.id}/doubtful-rows`).expect(200)).body).toEqual([]);
 		expect(joined[1]).toMatchObject({id: bankMarket.id, category: 'GROCERIES', note: 'Weekly shop'});
 		expect(joined[1].categorySource).toBe('MANUAL');
 		expect(joined[2]).toMatchObject({id: bankRent.id, note: null});
@@ -570,6 +579,10 @@ describe('Joining imported accounts into synced ones', () => {
 			bankAccountId: importedId,
 			bookingDate: '2026-03-15',
 		});
+		const cafe = await fixtures.transactions.findOneByOrFail({
+			bankAccountId: importedId,
+			bookingDate: '2026-03-20',
+		});
 		await agent.patch(`/bank-transactions/${market.id}/category`).send({category: 'GROCERIES'}).expect(200);
 		await agent.patch(`/bank-transactions/${market.id}/note`).send({note: 'Weekly shop'}).expect(200);
 		const tag = (await agent.post('/tags').send({name: 'Household'}).expect(201)).body as TagWithCount;
@@ -578,6 +591,10 @@ describe('Joining imported accounts into synced ones', () => {
 				.put(`/bank-transactions/${id}/tags`)
 				.send({tagIds: [tag.id]})
 				.expect(200);
+		await agent
+			.patch('/bank-transactions/bulk-left-out-of-totals')
+			.send({transactionIds: [cafe.id], leftOutOfTotals: true})
+			.expect(200);
 		await app
 			.get(DataSource)
 			.query(
@@ -601,6 +618,12 @@ describe('Joining imported accounts into synced ones', () => {
 			bookedRow('2026-03-15', '-20.00', {description: 'Example Market', counterpartyName: 'Example Market'}),
 			bookedRow('2026-03-25', '-40.00', {description: 'Example Rent', counterpartyName: 'Example Rent'}),
 		]);
+		const otherBank = await fixtures.createBankAccount(await fixtures.createConnection(owner), {currency: 'EUR'});
+		await keptApart.insert({
+			accountId: owner.id,
+			importedBankAccountId: importedId,
+			syncedBankAccountId: otherBank.id,
+		});
 		const beforeJoin = await stateOf(owner.id);
 		await agent
 			.post(JOIN)
@@ -623,6 +646,9 @@ describe('Joining imported accounts into synced ones', () => {
 
 	it('undoes a join within the hour, after a sync that changed nothing: the imported account, its import and every transaction with the owner’s edits come back as they were, the bank’s account keeps only its own, the pair is not offered again, and undoing again changes nothing', async () => {
 		const {owner, agent, importedId, bank, synced, beforeJoin, joinUndo} = await joinedOwner();
+		expect(beforeJoin.bank_account_kept_apart).toHaveLength(1);
+		expect(beforeJoin.correction_undo_rows).toHaveLength(1);
+		expect(beforeJoin.bank_imports).toHaveLength(1);
 		expect(joinUndo).toEqual({
 			undoId: expect.any(String),
 			importedAccountId: importedId,
@@ -640,12 +666,13 @@ describe('Joining imported accounts into synced ones', () => {
 			rows.map(({updatedAt, transactionsFetchedThrough, ...row}) =>
 				row.id === synced.id ? row : {...row, updatedAt, transactionsFetchedThrough},
 			);
+		const keptApartByUndo = (pair: Record<string, unknown>) => pair.syncedBankAccountId === synced.id;
 		expect({
 			...undone,
 			bank_accounts: withoutSync(undone.bank_accounts),
-			bank_account_kept_apart: [],
+			bank_account_kept_apart: undone.bank_account_kept_apart.filter((pair) => !keptApartByUndo(pair)),
 		}).toEqual({...beforeJoin, bank_accounts: withoutSync(beforeJoin.bank_accounts)});
-		expect(undone.bank_account_kept_apart).toEqual([
+		expect(undone.bank_account_kept_apart.filter(keptApartByUndo)).toEqual([
 			expect.objectContaining({importedBankAccountId: importedId, syncedBankAccountId: synced.id}),
 		]);
 		expect(await candidatesOf(agent)).toEqual([]);
@@ -654,6 +681,53 @@ describe('Joining imported accounts into synced ones', () => {
 
 		await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(204);
 		expect(await stateOf(owner.id)).toEqual(undone);
+	});
+
+	it('undoes a join after its imported-files connection was removed, filing the account and its import under a new one', async () => {
+		const {owner, agent} = await createOwner();
+		const statement = (
+			await drop(
+				agent,
+				Buffer.from(
+					camt053([
+						{
+							iban: EXAMPLE_IBAN,
+							sequence: '1',
+							entries: [debit('10.00', '2026-02-10', 'Example Bakery', 'R-A')],
+						},
+					]),
+				),
+			)
+		).body as BankImportSummary;
+		const importedId = statement.accounts[0].id;
+		const removedFiles = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
+		const bank = await fixtures.createConnection(owner);
+		const synced = await fixtures.createBankAccount(bank, {iban: EXAMPLE_IBAN});
+		await agent
+			.post(JOIN)
+			.set('Origin', ORIGIN)
+			.send({join: [{importedAccountId: importedId, syncedAccountId: synced.id}], keepApart: []})
+			.expect(204);
+		expect(await imports.findOneByOrFail({id: statement.id})).toMatchObject({bankConnectionId: bank.id});
+		await agent
+			.delete(`/bank-connections/${removedFiles.id}`)
+			.set('Origin', ORIGIN)
+			.send({confirmation: 'DELETE'})
+			.expect(204);
+		const {joinUndo} = await accountOf(agent, synced.id);
+
+		await agent.post(undoPath(joinUndo!.undoId)).set('Origin', ORIGIN).expect(204);
+
+		const files = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
+		expect(files.id).not.toBe(removedFiles.id);
+		expect(
+			await fixtures.bankAccounts.findOneOrFail({where: {id: importedId}, relations: {bankConnection: true}}),
+		).toMatchObject({bankConnection: {id: files.id}});
+		expect(await imports.findOneByOrFail({id: statement.id})).toMatchObject({
+			bankConnectionId: files.id,
+			bankAccountIds: [importedId],
+		});
+		expect((await rowsOf(importedId)).map(({importId}) => importId)).toEqual([statement.id]);
 	});
 
 	const newPayment: EnableBankingTransaction = {

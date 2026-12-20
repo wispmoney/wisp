@@ -317,18 +317,24 @@ describe('AccountHistoryWriterService', () => {
 
 			const first = await recordFetch(owner, connection, bankAccount.id, {
 				dateFrom: day(12),
-				transactions: [pending('CARD-1', '20.00', day(3)), pending('CARD-2', '7.50', day(2)), shop, shop],
+				transactions: [
+					pending('CARD-0', '20.00', day(3)),
+					pending('CARD-1', '20.00', day(3)),
+					pending('CARD-2', '7.50', day(2)),
+					shop,
+					shop,
+				],
 			});
 			const stored = await rowsOf(bankAccount.id);
 			expect(first).toEqual({
-				transactionsAdded: 4,
+				transactionsAdded: 5,
 				change: {
 					kind: 'sync-write',
 					writtenIds: expect.arrayContaining(stored.map(({id}) => id)),
 					formerCounterpartIds: [],
 				},
 			});
-			expect(first.change.writtenIds).toHaveLength(4);
+			expect(first.change.writtenIds).toHaveLength(5);
 			expect(stored.find(({description}) => description === 'Example Shop')).toMatchObject({
 				merchantLocation: {city: 'Exampletown', region: 'Example Region', country: 'NL'},
 			});
@@ -379,6 +385,21 @@ describe('AccountHistoryWriterService', () => {
 				syncCoveredFrom: day(30),
 				syncCoveredThrough: today,
 				transactionsFetchedThrough: today,
+			});
+
+			const repeated = pending('CARD-3', '20.00', day(3));
+			const third = await recordFetch(owner, connection, bankAccount.id, {
+				dateFrom: day(12),
+				transactions: [repeated, repeated],
+			});
+
+			expect(third.transactionsAdded).toBe(2);
+			const afterRepeat = await rowsOf(bankAccount.id);
+			expect(afterRepeat).toHaveLength(5);
+			expect(afterRepeat.filter(({entryReference}) => entryReference === 'CARD-3')).toHaveLength(2);
+			expect(afterRepeat.find(({id}) => id === card1.id)).toMatchObject({
+				transactionStatus: 'BOOK',
+				description: 'Example Card CARD-1',
 			});
 		});
 
