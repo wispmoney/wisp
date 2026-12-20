@@ -41,5 +41,6 @@ Paths are relative to `apps/api` unless they start at the repository root.
 - When a service moves into `core`, move the smallest shared contract (response type, error code, message constant) down with it, and type-check the test files too: the Nest build (`tsconfig.build.json`) excludes them.
 - HTTP request and response shapes come from `@wisp/contracts` (root `packages/contracts`). Controllers declare return types with them, request DTO classes keep their validators and `implements` the contract type, and response shapes are not redefined in the API. Rerun `npm run contracts:build` after editing the package. Type-check only with `npm run typecheck`: it rebuilds the contracts first and includes the test files, while a bare `tsc` reads the contracts' last build and reports errors that aren't there.
 - Expected races and refusals use the module's typed error codes (e.g. `BankingAuthorizationStateError('state_superseded')`) or Nest HTTP exceptions with a stated status.
-- Every account-owned query includes the user's account id.
+- Data access goes through a repository or the query builder. Raw SQL appears only where a Postgres feature needs it, in the files `eslint.config.js` allows, read through the typed query helper.
+- Every account-owned query includes the user's account id, through the owner helpers (`createOwnerScopedQuery`, `ownedBankAccountSql`, `ownedTransactionSql`).
 - Queue changes touch the `src/app/core/queue/` constants/module and the feature processor/service together. Jobs carry ids, never financial payloads.
