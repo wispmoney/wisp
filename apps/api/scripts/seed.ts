@@ -1,5 +1,5 @@
 import {NestFactory} from '@nestjs/core';
-import {DataSource, QueryRunner} from 'typeorm';
+import {DataSource} from 'typeorm';
 
 import {AppModule} from '../src/app.module';
 import {installSchemaExtras} from '../src/app/core/database/synchronized-schema-extras';
@@ -50,8 +50,6 @@ async function bootstrap() {
 }
 
 async function truncate() {
-	let queryRunner: QueryRunner | undefined = undefined;
-
 	const dataSource = new DataSource({
 		type: 'postgres',
 		host: process.env.DB_HOST,
@@ -66,16 +64,10 @@ async function truncate() {
 	try {
 		await dataSource.initialize();
 		console.log('Recreating schema...');
-
-		queryRunner = dataSource.createQueryRunner();
-		await queryRunner.connect();
-		await queryRunner.query('DROP SCHEMA public CASCADE;');
-		await queryRunner.query('CREATE SCHEMA public;');
-		await queryRunner.release();
-
+		await dataSource.query('DROP SCHEMA public CASCADE;');
+		await dataSource.query('CREATE SCHEMA public;');
 		console.log('Public schema recreated.');
 	} finally {
-		if (queryRunner) queryRunner.release();
 		if (dataSource.isInitialized) await dataSource.destroy();
 	}
 }

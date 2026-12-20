@@ -7,6 +7,16 @@ export type OwnTransferSqlExecutor = {
 	query(sql: string, parameters?: unknown[]): Promise<unknown>;
 };
 
+export const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
+	JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
+	WHERE connection."accountId" = $1`;
+
+export function returnedIds(result: unknown): string[] {
+	const rows = result as [Array<{id: string}>, number] | Array<{id: string}>;
+	const returned = (Array.isArray(rows[0]) ? rows[0] : rows) as Array<{id: string}>;
+	return returned.map(({id}) => id);
+}
+
 export type OwnTransferRecomputeResult = {
 	accountIbansAdded: number;
 	transactionsChanged: number;
@@ -81,10 +91,7 @@ export async function recomputeOwnTransfers(
 	) as TransactionRow[];
 
 	const accountIbansAdded = await addVerifiedAccountIbans(executor, accounts, transactions);
-	const results = detectOwnTransfers({
-		accounts: accounts.map((account) => ({...account, bankGroup: bankGroupOf(account)})),
-		transactions,
-	});
+	const results = detectForAccounts(accounts, transactions);
 
 	const changes = transactions.flatMap((transaction) => {
 		const result = results.get(transaction.id);
@@ -128,12 +135,17 @@ export async function recognizesOwnTransfer(
 	// PostgreSQL: answers a uuid in lowercase, whatever case it was asked in.
 	const id = transactionId.toLowerCase();
 	if (!transactions.some((transaction) => transaction.id === id)) return null;
+	return detectForAccounts(
+		accounts,
+		transactions.map((transaction) => (transaction.id === id ? {...transaction, override: null} : transaction)),
+	).has(id);
+}
+
+function detectForAccounts(accounts: AccountRow[], transactions: OwnTransferTransaction[]) {
 	return detectOwnTransfers({
 		accounts: accounts.map((account) => ({...account, bankGroup: bankGroupOf(account)})),
-		transactions: transactions.map((transaction) =>
-			transaction.id === id ? {...transaction, override: null} : transaction,
-		),
-	}).has(id);
+		transactions,
+	});
 }
 
 async function loadAccounts(

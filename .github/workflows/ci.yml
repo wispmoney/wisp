@@ -67,7 +67,7 @@ jobs:
                   api=$(touched "$api_base" '^(apps/api|packages/contracts)/|^\.dockerignore$')
                   web=$(touched "$web_base" '^(apps/web|packages/contracts)/|^\.dockerignore$')
                   ops=$(touched "$ops_base" '^ops/')
-                  corpus=$(touched "$api_base" '^apps/api/src/app/modules/file-import/|^apps/api/test/corpus/|^packages/contracts/src/banks\.ts$')
+                  corpus=$(touched "$api_base" '^apps/api/src/app/modules/file-import/|^apps/api/src/app/modules/banking/(bank-transaction-matcher|file-account-balance|banking\.utils)\.ts$|^apps/api/test/corpus/|^packages/contracts/src/banks\.ts$')
                   e2e=false
                   if [[ $api == true || $web == true ]]; then e2e=true; fi
                   api_image=$api api_main=''
@@ -233,6 +233,9 @@ jobs:
 
             - name: Run format check
               run: npm run format:check
+
+            - name: Run type check
+              run: npm run typecheck
 
     api-build:
         name: API build

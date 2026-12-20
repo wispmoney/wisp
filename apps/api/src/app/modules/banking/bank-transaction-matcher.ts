@@ -185,6 +185,36 @@ export function matchWithReferenceFallback(
 	};
 }
 
+export type MatchSituation =
+	| 'confirmedStatement'
+	| 'statementBetweenNumberings'
+	| 'plainStatement'
+	| 'syncTakeover'
+	| 'syncJoin'
+	| 'syncContinuedPayment';
+
+const SITUATION_OPTIONS: Record<MatchSituation, ReferenceFallbackOptions | null> = {
+	confirmedStatement: {pairLookAlikeGroups: true},
+	statementBetweenNumberings: {
+		pairLookAlikeGroups: true,
+		minProbedRows: REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES,
+	},
+	plainStatement: null,
+	syncTakeover: {uniqueCandidatesOnly: true, pairLookAlikeGroups: true},
+	syncJoin: {uniqueCandidatesOnly: true, pairLookAlikeGroups: true},
+	syncContinuedPayment: {uniqueCandidatesOnly: true},
+};
+
+export function matchFor(
+	situation: MatchSituation,
+	incoming: readonly MatchIncomingRow[],
+	existing: readonly MatchExistingRow[],
+): ReferenceFallbackMatch {
+	const options = SITUATION_OPTIONS[situation];
+	if (!options) return {outcomes: matchTransactions(incoming, existing), referencesSetAside: false};
+	return matchWithReferenceFallback(incoming, existing, options);
+}
+
 export function pairLookAlikeGroups(
 	incomingRows: readonly MatchIncomingRow[],
 	existingRows: readonly MatchExistingRow[],
@@ -231,6 +261,42 @@ export function pairLookAlikeGroups(
 		}
 	}
 	return paired;
+}
+
+export type StoredMatchFields = {
+	amount: string;
+	currency: string;
+	bookingDate: string | null;
+	valueDate: string | null;
+	balanceAfterAmount?: string | null;
+	entryReference: string | null;
+	counterpartyName?: string | null;
+	description?: string | null;
+};
+
+export function storedMatchRow(row: StoredMatchFields): MatchIncomingRow {
+	return {
+		text: matchText(row.counterpartyName, row.description),
+		amount: row.amount,
+		currency: row.currency,
+		bookingDate: row.bookingDate,
+		valueDate: row.valueDate,
+		balanceAfter: row.balanceAfterAmount ?? null,
+		reference: row.entryReference,
+	};
+}
+
+export function storedMatchCandidate(
+	row: StoredMatchFields & {id: string; createdAt: Date; importId: string | null},
+): MatchExistingRow {
+	return {...storedMatchRow(row), id: row.id, createdAt: row.createdAt, source: row.importId};
+}
+
+export function matchText(
+	counterpartyName: string | null | undefined,
+	description: string | null | undefined,
+): string | null {
+	return [counterpartyName, description].filter(Boolean).join(' ') || null;
 }
 
 function textSimilarity(left: string | null | undefined, right: string | null | undefined): number {

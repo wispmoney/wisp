@@ -3,6 +3,7 @@ import {CURRENCY_CODE} from './currency-codes';
 import {checkedDate} from './dates';
 import {amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
+import {runningBalanceHolds} from './statement-balance';
 
 const COLUMNS = 8;
 const AMOUNT = /^[+-]?\d{1,15},\d{2}$/;
@@ -34,7 +35,9 @@ export function parseAbnAmroTxt(bytes: Uint8Array): NormalizedStatement[] {
 		if (!iban || !CURRENCY_CODE.test(currency) || !balanceBefore || !balanceAfter || !change) {
 			throw new ParseRefusal('parse_failed');
 		}
-		if (balanceBefore.units + change.units !== balanceAfter.units) throw new ParseRefusal('parse_failed');
+		if (!runningBalanceHolds([{units: change.units, balance: balanceAfter.units}], balanceBefore.units)) {
+			throw new ParseRefusal('parse_failed');
+		}
 
 		const key = JSON.stringify([iban, currency]);
 		const statement: NormalizedStatement = statements.get(key) ?? {

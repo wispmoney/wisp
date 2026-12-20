@@ -6,8 +6,8 @@ import {Account} from '@modules/account/account.entity';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 
-import {BankingFixtures} from '../../scripts/seed-data/banking-fixtures';
-import {VERIFIED_ACCOUNT_EMAIL} from '../../scripts/seed-data/seed.constants';
+import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
+import {VERIFIED_ACCOUNT_EMAIL} from '../../../scripts/seed-data/seed.constants';
 
 export const CATEGORIZATION_E2E_AI_TRANSACTION_ID = '00000000-0000-4000-8000-000000000103';
 export const CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID = '00000000-0000-4000-8000-000000000104';
@@ -23,10 +23,16 @@ export const CATEGORIZATION_E2E_COUNTERPARTY_TRANSACTION_ID = '00000000-0000-400
 export const CATEGORIZATION_E2E_GOVERNMENT_TRANSACTION_ID = '00000000-0000-4000-8000-000000000114';
 export const CATEGORIZATION_E2E_SHARED_IBAN_TRANSACTION_ID = '00000000-0000-4000-8000-000000000115';
 export const CATEGORIZATION_E2E_SHARED_IBAN_OTHER_MERCHANT_TRANSACTION_ID = '00000000-0000-4000-8000-000000000116';
-export const CATEGORIZATION_E2E_REMOVED_CATEGORY = 'RETIRED_CATEGORY';
-export const CATEGORIZATION_E2E_COUNTERPARTY_IBAN = 'DE89370400440532013000';
+const CATEGORIZATION_E2E_REMOVED_CATEGORY = 'RETIRED_CATEGORY';
+const CATEGORIZATION_E2E_COUNTERPARTY_IBAN = 'DE89370400440532013000';
 const CATEGORIZATION_E2E_PROCESSOR_IBAN = 'GB82WEST12345698765432';
 const CATEGORIZATION_E2E_OTHER_ACCOUNT_EMAIL = 'categorization-other@test.com';
+
+const completed = (category: string, categorySource: string) => ({
+	category,
+	categoryStatus: 'COMPLETED',
+	categorySource,
+});
 
 export async function seedBankTransactionCategorizationData(app: INestApplicationContext): Promise<void> {
 	const account = await app
@@ -85,9 +91,7 @@ export async function seedBankTransactionCategorizationData(app: INestApplicatio
 			amount: '-20.00',
 			description: 'BEA, Betaalpas BCK*Synthetic Rail 201,PAS001 NR:SY0001, 04.09.26/08:00 SYNTHTOWN',
 			counterpartyName: null,
-			category: 'TRANSPORTATION',
-			categoryStatus: 'COMPLETED',
-			categorySource: 'MANUAL',
+			...completed('TRANSPORTATION', 'MANUAL'),
 		},
 		{
 			...cardPurchase,
@@ -108,9 +112,7 @@ export async function seedBankTransactionCategorizationData(app: INestApplicatio
 			amount: '-16.00',
 			description: 'BEA, Google Pay Synthetic Market,PAS001 NR:SY0005, 07.09.26/09:15 SYNTHTOWN',
 			counterpartyName: null,
-			category: 'HEALTH',
-			categoryStatus: 'COMPLETED',
-			categorySource: 'MANUAL',
+			...completed('HEALTH', 'MANUAL'),
 		},
 		{
 			...cardPurchase,
@@ -120,9 +122,7 @@ export async function seedBankTransactionCategorizationData(app: INestApplicatio
 			amount: '-31.00',
 			description: 'BEA, Google Pay Synthetic Market,PAS001 NR:SY0006, 08.09.26/09:15 SYNTHTOWN',
 			counterpartyName: null,
-			category: 'GROCERIES',
-			categoryStatus: 'COMPLETED',
-			categorySource: 'AI',
+			...completed('GROCERIES', 'AI'),
 		},
 		{
 			...cardPurchase,
@@ -137,11 +137,6 @@ export async function seedBankTransactionCategorizationData(app: INestApplicatio
 	]);
 
 	const personTransfer = {transactionType: BANK_TRANSACTION_TYPES.TRANSFER, counterpartyName: 'Example Housemate'};
-	const completed = (category: string, categorySource: string) => ({
-		category,
-		categoryStatus: 'COMPLETED',
-		categorySource,
-	});
 	await fixtures.createTransactions(bankAccount, [
 		...['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04', '2026-05-05'].map((transactionDate) => ({
 			...personTransfer,
@@ -355,9 +350,7 @@ export async function seedBankTransactionCategorizationData(app: INestApplicatio
 			amount: '-20.00',
 			description: 'BEA, Betaalpas Synthetic Rail 201,PAS002 NR:SY0003, 04.09.26/08:00 SYNTHTOWN',
 			counterpartyName: null,
-			category: 'ENTERTAINMENT',
-			categoryStatus: 'COMPLETED',
-			categorySource: 'MANUAL',
+			...completed('ENTERTAINMENT', 'MANUAL'),
 		},
 		{
 			...cardPurchase,

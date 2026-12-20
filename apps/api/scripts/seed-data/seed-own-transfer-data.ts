@@ -1,13 +1,6 @@
 import {INestApplicationContext} from '@nestjs/common';
-import {getRepositoryToken} from '@nestjs/typeorm';
-import {DataSource, DeepPartial, Repository} from 'typeorm';
+import {DataSource, DeepPartial} from 'typeorm';
 
-import {Account} from '@modules/account/account.entity';
-import {
-	BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
-	BANK_TRANSACTION_FINANCIAL_EVENT_SOURCES,
-	BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
-} from '@modules/banking/bank-transaction-financial-event';
 import {BankTransactionFxRate} from '@modules/banking/bank-transaction-fx-rate.entity';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -17,13 +10,14 @@ import {recomputeCurrencyExchanges} from '@modules/banking/currency-exchange/cur
 import {recomputeOwnTransfersAndCategories} from '@modules/banking/own-transfer/own-transfer-category';
 import {lockReportingCurrencyForAmountWrites} from '@modules/banking/reporting-currency';
 
-import {BankingFixtures} from './banking-fixtures';
+import {BankingFixtures, CURRENCY_EXCHANGE_EVENT} from './banking-fixtures';
+import {confirmSeededEuroAccount} from './seed-accounts';
 import {OWN_TRANSFER_ACCOUNT_EMAIL} from './seed.constants';
 
 const SEEDED_HOLDER_NAME = 'Jane Example';
 const SEEDED_REVOLUT_IBAN = 'GB82WEST12345698765432';
 
-export const SEEDED_OWN_TRANSFER_IDS = {
+const SEEDED_OWN_TRANSFER_IDS = {
 	ibanPairOutgoing: '00000000-0000-4000-8000-000000000101',
 	ibanPairIncoming: '00000000-0000-4000-8000-000000000102',
 	namePairOutgoing: '00000000-0000-4000-8000-000000000103',
@@ -39,16 +33,8 @@ export const SEEDED_OWN_TRANSFER_IDS = {
 	unmatchedExchangeOtherIncoming: '00000000-0000-4000-8000-000000000115',
 } as const;
 
-export async function seedOwnTransferData(
-	app: INestApplicationContext,
-	{accountEmail = OWN_TRANSFER_ACCOUNT_EMAIL}: {accountEmail?: string} = {},
-) {
-	const account = await app
-		.get<Repository<Account>>(getRepositoryToken(Account))
-		.findOneByOrFail({email: accountEmail});
-	await app
-		.get<Repository<Account>>(getRepositoryToken(Account))
-		.update(account.id, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
+export async function seedOwnTransferData(app: INestApplicationContext) {
+	const account = await confirmSeededEuroAccount(app, OWN_TRANSFER_ACCOUNT_EMAIL);
 	const fixtures = new BankingFixtures(app);
 
 	const abnConnection = await fixtures.createConnection(account, {
@@ -193,7 +179,6 @@ export async function seedOwnTransferData(
 	await app
 		.get(CategorizationScheduler)
 		.enqueueForTransactions([...exchanges.requeuedIds, ...ownTransfers.requeuedIds]);
-	return {abnConnection, abnAccount, revolutConnection, revolutAccount, revolutUsdAccount};
 }
 
 function exchangeLeg(transaction: DeepPartial<BankTransaction> & {id: string; amount: string}) {
@@ -201,9 +186,7 @@ function exchangeLeg(transaction: DeepPartial<BankTransaction> & {id: string; am
 		description: 'Exchanged to USD',
 		transactionType: BANK_TRANSACTION_TYPES.OTHER,
 		categoryStatus: 'NOT_APPLICABLE',
-		financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-		financialEventSource: BANK_TRANSACTION_FINANCIAL_EVENT_SOURCES.RULE,
-		financialEventRuleVersion: BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
+		...CURRENCY_EXCHANGE_EVENT,
 		...transaction,
 	};
 }

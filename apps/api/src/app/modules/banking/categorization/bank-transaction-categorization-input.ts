@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 
+import {transactionBank} from '../bank-identity';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
 import {extractProcessorCollectedBusinessName, getBankTransactionDisplayDescription} from '../bank-transaction-display';
 import {formatBankTransactionLocation, normalizeBankTransactionLocation} from '../bank-transaction-location';
@@ -198,7 +199,7 @@ export function createBankTransactionCategorizationInputHash(
 		? value
 		: toBankTransactionCategorizationInput({
 				...value,
-				aspspName: value.bankAccount?.bankConnection?.aspspName,
+				aspspName: transactionBank(value),
 			});
 	const hashInput: Record<string, unknown> = {};
 	for (const field of CATEGORIZATION_HASHED_FIELDS) {

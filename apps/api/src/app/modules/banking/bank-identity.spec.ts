@@ -1,4 +1,10 @@
-import {bicBankIdentity, differentBanks, nameBankIdentity, strongerBankIdentity} from './bank-identity';
+import {
+	bicBankIdentity,
+	differentBanks,
+	identityBankName,
+	nameBankIdentity,
+	strongerBankIdentity,
+} from './bank-identity';
 
 describe('strongerBankIdentity', () => {
 	it.each([
@@ -26,6 +32,16 @@ describe('differentBanks', () => {
 	])('proves %s different banks: %s', (_case, left, right, different) => {
 		expect(differentBanks(left, right)).toBe(different);
 		expect(differentBanks(right, left)).toBe(different);
+	});
+});
+
+describe('identityBankName', () => {
+	it.each([
+		['a name identity', nameBankIdentity('Example  Bank'), 'example bank'],
+		['a BIC identity', bicBankIdentity('EXMPDEFF'), null],
+		['no identity', null, null],
+	])('reads the bank name from %s', (_case, identity, name) => {
+		expect(identityBankName(identity)).toBe(name);
 	});
 });
 

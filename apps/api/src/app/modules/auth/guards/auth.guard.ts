@@ -36,10 +36,7 @@ export class AuthGuard implements CanActivate {
 
 	async canActivate(context: ExecutionContext): Promise<boolean> {
 		const request = context.switchToHttp().getRequest<Request>();
-		const mcpTokenOnly = this.reflector.getAllAndOverride<boolean>(MCP_TOKEN_ONLY_KEY, [
-			context.getHandler(),
-			context.getClass(),
-		]);
+		const mcpTokenOnly = this.flag(context, MCP_TOKEN_ONLY_KEY);
 		if (isTokenRequest(request)) {
 			const token = mcpTokenOnly
 				? await this.authenticateMcp(context, request)
@@ -50,10 +47,7 @@ export class AuthGuard implements CanActivate {
 			return true;
 		}
 		if (mcpTokenOnly) throw new UnauthorizedException();
-		const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-			context.getHandler(),
-			context.getClass(),
-		]);
+		const isPublic = this.flag(context, IS_PUBLIC_KEY);
 		if (isPublic) {
 			if (!SAFE_METHODS.has(request.method)) {
 				this.assertWebOrigin(request);
@@ -69,10 +63,7 @@ export class AuthGuard implements CanActivate {
 			throw new UnauthorizedException();
 		}
 
-		const isSkipEmailVerification = this.reflector.getAllAndOverride<boolean>(SKIP_EMAIL_VERIFICATION_KEY, [
-			context.getHandler(),
-			context.getClass(),
-		]);
+		const isSkipEmailVerification = this.flag(context, SKIP_EMAIL_VERIFICATION_KEY);
 		if (!isSkipEmailVerification && user && !user.isEmailVerified) {
 			throw codedException(403, EMAIL_NOT_VERIFIED_CODE, EMAIL_NOT_VERIFIED);
 		}
@@ -98,12 +89,13 @@ export class AuthGuard implements CanActivate {
 
 	private async authenticateReader(context: ExecutionContext, request: Request) {
 		const token = await this.tokens.authenticate(request.headers.authorization ?? '');
-		const readable = this.reflector.getAllAndOverride<boolean>(TOKEN_READABLE_KEY, [
-			context.getHandler(),
-			context.getClass(),
-		]);
+		const readable = this.flag(context, TOKEN_READABLE_KEY);
 		if (request.method !== 'GET' || !readable) throw new ForbiddenException();
 		return token;
+	}
+
+	private flag(context: ExecutionContext, key: string): boolean | undefined {
+		return this.reflector.getAllAndOverride<boolean>(key, [context.getHandler(), context.getClass()]);
 	}
 
 	private assertWebOrigin(request: Request): void {

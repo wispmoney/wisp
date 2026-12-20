@@ -68,7 +68,7 @@ test.describe('files an import refuses', () => {
       file: 'statement.xls',
       content: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0]),
       title: "Old Excel files aren't supported",
-      description: 'Download the statement as CAMT.053, MT940, CSV or Excel (.xlsx) instead.',
+      description: 'Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead.',
     },
     {
       name: 'a PDF statement',
@@ -76,7 +76,7 @@ test.describe('files an import refuses', () => {
       content: '%PDF-1.4\n%Example statement\n',
       title: "PDF statements can't be read yet",
       description:
-        'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx) instead.',
+        'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead.',
     },
   ]) {
     test(`${name} is refused with the formats to download instead`, async ({
@@ -139,7 +139,7 @@ test.describe('files an import refuses', () => {
       files.alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
     ).toBeVisible();
     await expect(files.alert).toHaveText(
-      /Wisp didn't import anything from it\. Try exporting it again, or use CAMT\.053 or MT940 if your bank offers them\.$/,
+      /Try exporting it again, or use CAMT\.053 or MT940 if your bank offers them\. Nothing was imported\.$/,
     );
     await expect(files.sheet.getByRole('button', {name: 'Choose files'})).toBeVisible();
   });

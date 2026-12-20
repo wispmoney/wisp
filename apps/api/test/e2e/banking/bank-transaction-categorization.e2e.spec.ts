@@ -30,6 +30,15 @@ import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/cate
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {
+	enableAiCategorizationE2e,
+	enableAiCategorizationWebSearchE2e,
+	enableFileImportE2e,
+	getApp,
+	loginAgent,
+} from '../../setup/e2e.setup';
+import {createBankingOwner} from '../../utils/banking-utils';
+import {waitFor} from '../../utils/wait-utils';
+import {
 	CATEGORIZATION_E2E_AI_TRANSACTION_ID,
 	CATEGORIZATION_E2E_COUNTERPARTY_TRANSACTION_ID,
 	CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
@@ -45,16 +54,7 @@ import {
 	CATEGORIZATION_E2E_SINGLE_AMOUNT_TRANSACTION_ID,
 	CATEGORIZATION_E2E_WEB_TRANSACTION_ID,
 	seedBankTransactionCategorizationData,
-} from '../../setup/e2e-categorization-data';
-import {
-	enableAiCategorizationE2e,
-	enableAiCategorizationWebSearchE2e,
-	enableFileImportE2e,
-	getApp,
-	loginAgent,
-} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
-import {waitFor} from '../../utils/wait-utils';
+} from './bank-transaction-categorization-data';
 
 enableAiCategorizationE2e();
 enableAiCategorizationWebSearchE2e();

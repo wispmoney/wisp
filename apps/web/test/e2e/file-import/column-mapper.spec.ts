@@ -490,7 +490,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
     const alert = dialog.getByRole('alert');
-    await expect(alert.getByText("Working out the columns didn't work this time")).toBeVisible();
+    await expect(alert.getByText("Wisp can't work out columns right now")).toBeVisible();
     await expect(alert).toContainText(
       'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
@@ -501,7 +501,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     await expect(alert.getByText("Wisp couldn't work out this file's columns")).toBeVisible();
     await expect(alert).toContainText(
-      'Nothing was imported. Try another export format from your bank, such as CAMT.053 or MT940.',
+      'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
     );
     await expect(dialog.getByRole('button', {name: 'Work out the columns'})).toHaveCount(0);
 

@@ -21,9 +21,15 @@ import {AccountService} from './account.service';
 import {accountCodeKeys, revokePasswordResetToken} from './auth-secret-keys';
 import {TwoFactorService} from './two-factor.service';
 
-const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
-export {ACCOUNT_DELETED_EMAIL_SUBJECT};
+export const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
 export const ACCOUNT_DELETED_MESSAGE = 'Account deleted.';
+
+function connectionsWithSession(repository: Repository<BankConnection>, accountId: Account['id']) {
+	return repository.find({
+		select: {id: true, providerSessionId: true},
+		where: {accountId, providerSessionId: Not(IsNull())},
+	});
+}
 
 @Injectable()
 export class AccountDeletionService {
@@ -56,19 +62,13 @@ export class AccountDeletionService {
 		const accountId = account.id;
 		await this.sessionService.revokeAllCredentials(accountId, null);
 
-		const withSession = await this.bankConnectionRepository.find({
-			select: {id: true, providerSessionId: true},
-			where: {accountId, providerSessionId: Not(IsNull())},
-		});
+		const withSession = await connectionsWithSession(this.bankConnectionRepository, accountId);
 		const unconfirmed = await this.consentRevocationService.revokeSessions(withSession);
 
 		const savedSince = await this.dataSource.transaction(async (manager) => {
 			await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
 			const tried = new Set(withSession.map(({providerSessionId}) => providerSessionId));
-			const current = await manager.getRepository(BankConnection).find({
-				select: {id: true, providerSessionId: true},
-				where: {accountId, providerSessionId: Not(IsNull())},
-			});
+			const current = await connectionsWithSession(manager.getRepository(BankConnection), accountId);
 			const named = new Set(current.map(({providerSessionId}) => providerSessionId));
 			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});

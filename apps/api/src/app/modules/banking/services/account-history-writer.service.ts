@@ -7,6 +7,7 @@ import {BANKING_ACCOUNT_NOT_FOUND} from '../api/constants/banking-messages.const
 import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
+import {accountBank} from '../bank-identity';
 import {BankSyncRun} from '../bank-sync-run.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {normalizeBankCode, safeErrorName, selectPreferredBalance, toDateOnly, truncate} from '../banking.utils';
@@ -45,7 +46,7 @@ export type AccountHistoryWrite = {
 	fileConnection: BankConnection | null;
 };
 
-export type BankFetch = {
+type BankFetch = {
 	bankAccount: BankAccount;
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>;
 	transactions: readonly EnableBankingTransaction[];
@@ -67,15 +68,15 @@ export type RecordedBankFetch = {
 	change: Extract<DerivedDataChange, {kind: 'sync-write'}>;
 };
 
-export type FileRowsTarget = {
+type FileRowsTarget = {
 	account: BankAccount;
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>;
 	importId: ImportedTransactionsTarget['importId'];
 };
 
-export type OnFinalSyncDays = 'drop' | 'add';
+type OnFinalSyncDays = 'drop' | 'add';
 
-export type FileRowsWrite = {
+type FileRowsWrite = {
 	finalDays: FinalSyncDays | null;
 	insert: (
 		transactions: readonly BankTransactionInput[],
@@ -83,7 +84,7 @@ export type FileRowsWrite = {
 	) => Promise<string[]>;
 };
 
-export type AddedFileRows<T> = {
+type AddedFileRows<T> = {
 	result: T;
 	balance: FileAccountBalance | null;
 	change: Extract<DerivedDataChange, {kind: 'file-write'}>;
@@ -255,7 +256,7 @@ export class AccountHistoryWriterService {
 					ownerId,
 					account,
 					rows,
-					connection.aspspName,
+					accountBank({...account, bankConnection: connection}),
 					{importId, statementNumbering},
 				);
 				await copySameCurrencyAmounts(manager, ownerId, account.id, insertedTransactionIds);

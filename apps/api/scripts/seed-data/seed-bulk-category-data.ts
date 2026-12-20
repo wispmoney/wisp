@@ -1,14 +1,13 @@
 import {INestApplicationContext} from '@nestjs/common';
-import {getRepositoryToken} from '@nestjs/typeorm';
-import {DeepPartial, Repository} from 'typeorm';
+import {DeepPartial} from 'typeorm';
 
-import {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 
 import {BankingFixtures, bookedRow} from './banking-fixtures';
+import {confirmSeededEuroAccount} from './seed-accounts';
 import {BULK_CATEGORY_ACCOUNT_EMAIL} from './seed.constants';
 
-export const SEEDED_BULK_CATEGORY_IDS = {
+const SEEDED_BULK_CATEGORY_IDS = {
 	cafeToCheckNewest: '00000000-0000-4000-8000-000000000301',
 	cafeToCheckMiddle: '00000000-0000-4000-8000-000000000302',
 	cafeToCheckOldest: '00000000-0000-4000-8000-000000000303',
@@ -20,7 +19,7 @@ export const SEEDED_BULK_CATEGORY_IDS = {
 	outfitterRefund: '00000000-0000-4000-8000-000000000309',
 } as const;
 
-export const SEEDED_BULK_CATEGORY_BOOKSHOP_COUNT = 55;
+const SEEDED_BULK_CATEGORY_BOOKSHOP_COUNT = 55;
 
 const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Cafe'};
 const EXAMPLE_OUTFITTER = {description: 'Example Outfitter', counterpartyName: 'Example Outfitter'};
@@ -31,9 +30,7 @@ function row(id: string, bookingDate: string, amount: string, overrides: DeepPar
 }
 
 export async function seedBulkCategoryData(app: INestApplicationContext) {
-	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
-	const account = await accounts.findOneByOrFail({email: BULK_CATEGORY_ACCOUNT_EMAIL});
-	await accounts.update(account.id, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
+	const account = await confirmSeededEuroAccount(app, BULK_CATEGORY_ACCOUNT_EMAIL);
 	const fixtures = new BankingFixtures(app);
 	const connection = await fixtures.createConnection(account, {
 		providerSessionId: 'seed-bulk-category-session',

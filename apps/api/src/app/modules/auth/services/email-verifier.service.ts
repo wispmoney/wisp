@@ -63,7 +63,8 @@ return 0
 @Injectable()
 export class EmailVerifierService {
 	private readonly logger = new Logger(EmailVerifierService.name);
-	private readonly EXPIRATION_MS: number;
+	private readonly EXPIRATION_SECONDS: number;
+	private readonly EXPIRATION_TEXT: string;
 	private readonly REDIS_KEY;
 	private readonly WEB_BASE_URL;
 	private readonly dummyPasswordHash: Promise<string>;
@@ -77,7 +78,9 @@ export class EmailVerifierService {
 		private readonly limiter: SlidingWindowLimiter,
 		private readonly twoFactorService: TwoFactorService,
 	) {
-		this.EXPIRATION_MS = ms(this.configService.get('EMAIL_VERIFICATION_EXPIRATION') as ms.StringValue);
+		const expirationMs = ms(this.configService.get('EMAIL_VERIFICATION_EXPIRATION') as ms.StringValue);
+		this.EXPIRATION_SECONDS = Math.floor(expirationMs / 1000);
+		this.EXPIRATION_TEXT = ms(expirationMs, {long: true});
 		this.REDIS_KEY = this.configService.get('EMAIL_VERIFICATION_REDIS_KEY');
 		this.WEB_BASE_URL = this.configService.get('WEB_BASE_URL');
 		this.dummyPasswordHash = accountService.hashPassword(crypto.randomBytes(32).toString('base64url'));
@@ -113,7 +116,7 @@ export class EmailVerifierService {
 		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
-	async sendWelcomeEmail(account: Account) {
+	async sendWelcomeEmail(account: Account): Promise<void> {
 		const {email, name, isEmailVerified} = account;
 
 		if (isEmailVerified) {
@@ -122,19 +125,16 @@ export class EmailVerifierService {
 
 		const code = await this._createCode(account.id);
 		const verificationUrl = this._createUrl('/verify-email', {email, code});
-		const expiration = ms(this.EXPIRATION_MS, {long: true});
 
 		await this.emailService.send(
 			{
 				to: email,
 				subject: 'Confirm your email for Wisp',
 				template: 'welcome',
-				context: {name, verificationUrl, code, expiration},
+				context: {name, verificationUrl, code, expiration: this.EXPIRATION_TEXT},
 			},
 			account.id,
 		);
-
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
 	async sendAddressInUseNotice(owner: Account, attempt: 'sign-up' | 'email-change') {
@@ -173,14 +173,13 @@ export class EmailVerifierService {
 			this._createEmailChangeToken(account.id, newEmail),
 		);
 		const verificationUrl = this._createUrl('/verify-email-change', {email: newEmail, token});
-		const expiration = ms(this.EXPIRATION_MS, {long: true});
 
 		await this.emailService.send(
 			{
 				to: newEmail,
 				subject: EMAIL_CHANGE_VERIFICATION_SUBJECT,
 				template: 'verify-new-email',
-				context: {name: account.name, verificationUrl, expiration},
+				context: {name: account.name, verificationUrl, expiration: this.EXPIRATION_TEXT},
 			},
 			account.id,
 		);
@@ -251,13 +250,12 @@ export class EmailVerifierService {
 	private async _createCode(accountId: Account['id']) {
 		const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
 		const key = signupCodeKey(this.REDIS_KEY, accountId);
-		const expirationSeconds = Math.floor(this.EXPIRATION_MS / 1000);
 
 		await this.redisClient
 			.multi()
 			.del(key)
 			.hset(key, 'codeHash', hashSecret(code), 'attempts', 0)
-			.expire(key, expirationSeconds)
+			.expire(key, this.EXPIRATION_SECONDS)
 			.exec();
 		return code;
 	}
@@ -266,12 +264,11 @@ export class EmailVerifierService {
 		const token: string = crypto.randomUUID();
 		const pending: PendingEmailChange = {tokenHash: hashSecret(token), email};
 
-		const expirationSeconds = Math.floor(this.EXPIRATION_MS / 1000);
 		await this.redisClient.set(
 			emailChangeKey(this.REDIS_KEY, accountId),
 			JSON.stringify(pending),
 			'EX',
-			expirationSeconds,
+			this.EXPIRATION_SECONDS,
 		);
 		return token;
 	}

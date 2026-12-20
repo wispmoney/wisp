@@ -41,7 +41,7 @@ export function isFinalSyncDay(day: string | null, finalDays: FinalSyncDays | nu
 
 export type SyncCoverage = {from: string; through: string};
 
-export type CompleteTransactionFetch = {
+type CompleteTransactionFetch = {
 	options: EnableBankingTransactionFetchOptions;
 	transactions: readonly EnableBankingTransaction[];
 	fetchedOn: string;

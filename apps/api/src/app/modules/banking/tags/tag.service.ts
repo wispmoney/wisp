@@ -28,7 +28,7 @@ import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/cor
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
-	SQL_BASE_AMOUNT,
+	SQL_BASE_AMOUNT_CENTS,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 } from '../services/bank-transaction-filters';
@@ -61,14 +61,6 @@ export class TagService {
 		return findTagsWithCount(this.tagRepository.manager, accountId);
 	}
 
-	async getSpending(
-		owner: ReportingOwner & ReportOwner,
-		query: PeriodSpendingQuery & {scope?: undefined},
-	): Promise<TagSpending>;
-	async getSpending(
-		owner: ReportingOwner & ReportOwner,
-		query: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
-	): Promise<TagSpending | ScopedTagSpending>;
 	async getSpending(
 		owner: ReportingOwner & ReportOwner,
 		{scope, ...own}: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
@@ -140,7 +132,7 @@ export class TagService {
 		const rows = await this.createTaggedSpendingQuery(accountId, {from, to}, bankAccountIds)
 			.select('tagged."tagId"', 'key')
 			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
-			.addSelect(`COALESCE(SUM(ROUND(-${SQL_BASE_AMOUNT} * 100)), 0)::text`, 'spent')
+			.addSelect(SQL_SPENT_CENTS, 'spent')
 			.groupBy('1')
 			.addGroupBy('2')
 			.getRawMany<{key: string; date: string; spent: string}>();
@@ -153,13 +145,11 @@ export class TagService {
 		to: string,
 		bankAccountIds: Report['bankAccountIds'],
 	) {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
-		applyBankTransactionFilters(query, {date: {from, to}, cashFlows: ['SPENDING']});
-		const row = await query
+		const row = await this.createSpendingQuery(accountId, {from, to}, bankAccountIds)
 			.andWhere(
 				'EXISTS (SELECT 1 FROM "bank_transaction_tags" tagged WHERE tagged."transactionId" = "transaction"."id")',
 			)
-			.select(`COALESCE(SUM(ROUND(-${SQL_BASE_AMOUNT} * 100)), 0)::text`, 'spent')
+			.select(SQL_SPENT_CENTS, 'spent')
 			.getRawOne<{spent: string}>();
 		return BigInt(row!.spent);
 	}
@@ -177,11 +167,19 @@ export class TagService {
 		date: {from?: string; to: string},
 		bankAccountIds: Report['bankAccountIds'],
 	) {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds).innerJoin(
+		return this.createSpendingQuery(accountId, date, bankAccountIds).innerJoin(
 			'bank_transaction_tags',
 			'tagged',
 			'tagged."transactionId" = "transaction"."id"',
 		);
+	}
+
+	private createSpendingQuery(
+		accountId: Account['id'],
+		date: {from?: string; to: string},
+		bankAccountIds: Report['bankAccountIds'],
+	) {
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {date, cashFlows: ['SPENDING']});
 		return query;
 	}
@@ -284,7 +282,7 @@ export class TagService {
 			FROM "bank_transaction_tags" tagged
 			JOIN "tags" tag ON tag."id" = tagged."tagId"
 			WHERE tag."accountId" = $1 AND tagged."transactionId" = ANY($2::uuid[])
-			ORDER BY LOWER(tag."name"), tag."name", tag."id"`,
+			ORDER BY ${SQL_TAG_NAME_ORDER}`,
 			[accountId, transactionIds],
 		);
 		for (const {transactionId, ...tag} of rows) tags.get(transactionId)?.push(tag);
@@ -353,6 +351,9 @@ export class TagService {
 	}
 }
 
+const SQL_SPENT_CENTS = `COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}), 0)::text`;
+const SQL_TAG_NAME_ORDER = 'LOWER(tag."name"), tag."name", tag."id"';
+
 const toResponse = ({id, name, color}: Pick<Tag, 'id' | 'name' | 'color'>): TagResponse => ({id, name, color});
 
 async function findTagsWithCount(
@@ -366,7 +367,7 @@ async function findTagsWithCount(
 		LEFT JOIN "bank_transaction_tags" tagged ON tagged."tagId" = tag."id"
 		WHERE tag."accountId" = $1 AND ($2::uuid IS NULL OR tag."id" = $2)
 		GROUP BY tag."id"
-		ORDER BY LOWER(tag."name"), tag."name", tag."id"`,
+		ORDER BY ${SQL_TAG_NAME_ORDER}`,
 		[accountId, id ?? null],
 	);
 }

@@ -3,6 +3,7 @@ import {CURRENCY_CODE} from './currency-codes';
 import {checkedDate, serialDate} from './dates';
 import {amountScale, formatUnits, parseDecimal, parseWorkbookNumber} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementFormat} from './parse-result';
+import {RunningBalanceRow, runningBalanceHolds} from './statement-balance';
 import {type XlsxSheet, readFirstSheet} from './xlsx';
 
 const REVOLUT_HEADER = [
@@ -111,7 +112,7 @@ export function parseRevolutXlsx(file: Uint8Array | XlsxSheet): NormalizedStatem
  */
 function revolutStatements(records: readonly RevolutRecord[], format: StatementFormat): NormalizedStatement[] {
 	const statements = new Map<string, NormalizedStatement>();
-	const balances = new Map<string, bigint>();
+	const chains = new Map<string, RunningBalanceRow[]>();
 	for (const record of records) {
 		const currency = record.text('Currency');
 		if (!CURRENCY_CODE.test(currency)) throw new ParseRefusal('parse_failed');
@@ -130,7 +131,13 @@ function revolutStatements(records: readonly RevolutRecord[], format: StatementF
 			rows: [],
 		};
 		statements.set(currency, statement);
-		checkRunningBalance(balances, record, currency);
+		const link = runningBalanceRow(record);
+		if (link) {
+			const chain = JSON.stringify([record.text('Product'), currency]);
+			const rows = chains.get(chain);
+			if (rows) rows.push(link);
+			else chains.set(chain, [link]);
+		}
 		const row =
 			record.text('Product') === IMPORTED_PRODUCT && record.text('State') === IMPORTED_STATE
 				? revolutRow(record, currency)
@@ -138,20 +145,17 @@ function revolutStatements(records: readonly RevolutRecord[], format: StatementF
 		if (row) statement.rows.push(row);
 		else statement.entriesSkipped += 1;
 	}
+	if (![...chains.values()].every((rows) => runningBalanceHolds(rows))) throw new ParseRefusal('parse_failed');
 	return [...statements.values()].filter(({rows}) => rows.length > 0);
 }
 
-function checkRunningBalance(balances: Map<string, bigint>, record: RevolutRecord, currency: string): void {
+function runningBalanceRow(record: RevolutRecord): RunningBalanceRow | null {
 	if (record.text('State') !== IMPORTED_STATE) {
 		// Revolut: states no balance for a row that has not completed.
 		if (record.number('Balance') !== null) throw new ParseRefusal('parse_failed');
-		return;
+		return null;
 	}
-	const balance = toDecimal(record.number('Balance')).units;
-	const chain = JSON.stringify([record.text('Product'), currency]);
-	const previous = balances.get(chain);
-	if (previous !== undefined && previous + movement(record) !== balance) throw new ParseRefusal('parse_failed');
-	balances.set(chain, balance);
+	return {units: movement(record), balance: toDecimal(record.number('Balance')).units};
 }
 
 function movement(record: RevolutRecord): bigint {
