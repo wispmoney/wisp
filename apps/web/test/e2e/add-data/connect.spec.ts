@@ -67,6 +67,17 @@ async function connectFromAddData(page: Page) {
   return sheet;
 }
 
+async function backFromBank(page: Page, result: 'cancelled' | 'no_accounts') {
+  await page.goto('/help');
+  await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
+  await page.evaluate(
+    (bank) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(bank)),
+    BANK,
+  );
+  await page.goto(`/accounts?result=${result}`);
+  return addDataSheet(page).root;
+}
+
 test.describe('Connect a bank from Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block'});
@@ -90,19 +101,16 @@ test.describe('Connect a bank from Add data', () => {
     await expect(bank.getByText('Synced just now')).toBeVisible();
   });
 
-  test('back from the bank unfinished or without accounts, the sheet says nothing was connected and tries the same bank again, through a failed start', async ({
+  test('back from the bank unfinished, the sheet says nothing was connected and tries the same bank again, through a failed start', async ({
     page,
     baseURL,
     bankData,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    const answers = ['cancelled', 'error', 'no_accounts', 'connected'];
-    const authorizations = await mockConnect(page, baseURL, () => answers.shift()!, bankData);
-    await page.goto('/help');
+    const authorizations = await mockConnect(page, baseURL, () => 'error', bankData);
 
-    await connectFromAddData(page);
+    const sheet = await backFromBank(page, 'cancelled');
     await expect(page).toHaveURL(/\/accounts$/);
-    const sheet = addDataSheet(page).root;
     await expect(
       sheet.getByRole('heading', {name: "You didn't finish at Example Bank"}),
     ).toBeVisible();
@@ -129,7 +137,19 @@ test.describe('Connect a bank from Add data', () => {
     await expect(sheet.getByRole('alert')).toContainText("Couldn't finish the connection");
     expect(await countAfterToasts(page, page.getByText("Couldn't finish the connection"))).toBe(1);
     await expect(sheet.getByRole('button', {name: 'Import a file instead'})).toBeVisible();
-    await sheet.getByRole('button', {name: 'Try again'}).click();
+    expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
+  });
+
+  test('back from the bank without accounts, the sheet says nothing was connected, and choosing the bank again connects it', async ({
+    page,
+    baseURL,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    const authorizations = await mockConnect(page, baseURL, () => 'connected', bankData);
+
+    const sheet = await backFromBank(page, 'no_accounts');
+    await expect(page).toHaveURL(/\/accounts$/);
     await expect(
       sheet.getByRole('heading', {name: "Example Bank didn't share any accounts"}),
     ).toBeVisible();
@@ -146,7 +166,7 @@ test.describe('Connect a bank from Add data', () => {
     await sheet.getByRole('button', {name: 'Continue to Example Bank'}).click();
 
     await expect(page.getByText('Bank connection added')).toBeVisible();
-    expect(authorizations).toHaveLength(4);
+    expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
   });
 
   test('a hand-off that fails to start says so on the bank step while the sheet is open, also after a failed bank list refresh, or as a toast once it has closed', async ({
