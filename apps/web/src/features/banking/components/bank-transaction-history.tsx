@@ -25,7 +25,7 @@ import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
-import {countLabel, receivesOnly} from '@/features/merchants/utils/merchant-format';
+import {countLabel, countedSoFar, receivesOnly} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -534,7 +534,7 @@ function MonthChart({
     return incoming ? `${money} paid back` : `+${money} back`;
   };
   const label = (period: ScopedMerchantGroupPeriod, name: string) =>
-    period.complete ? name : `${name} so far`;
+    countedSoFar(period) ? `${name} so far` : name;
   const holds = (period: ScopedMerchantGroupPeriod) =>
     date !== null && period.start <= date && date <= period.end;
   const selected = shown.findIndex(holds);

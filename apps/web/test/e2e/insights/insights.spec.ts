@@ -9,6 +9,7 @@ import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {API_URL, expect, test} from '../../fixtures';
 import {shownPeriod} from '../../utils/insights';
 import {boxOf, swipeDrawerDown} from '../../utils/layout';
+import {panelChart} from '../../utils/panel-chart';
 
 const intervalResponse = (page: Page, path: string, interval = 'month') =>
   page.waitForResponse((response) => {
@@ -173,12 +174,19 @@ test.describe('Insights over a seeded history with a month no account covers', (
       scope.getByRole('row').filter({hasText: name}).locator('th, td');
     const history = page.getByTestId('transaction-history');
     await expect(july(history.getByTestId('merchant-months'), /^July 2026/)).toHaveText([
-      /^July 2026/,
+      'July 2026',
       '—',
       '0 payments',
     ]);
     await page.getByTestId('merchant-link').click();
     const overTime = page.getByRole('region', {name: 'Spending over time'});
     await expect(july(overTime, /^Jul 2026/)).toHaveText(['Jul 2026', '—', '0']);
+    const julyTick = panelChart(overTime).locator('.recharts-xAxis-tick-labels text', {
+      hasText: 'Jul',
+    });
+    const chartBox = await boxOf(panelChart(overTime).locator('svg.recharts-surface'));
+    const tickBox = await boxOf(julyTick);
+    await page.mouse.move(tickBox.x + tickBox.width / 2, chartBox.y + chartBox.height / 2);
+    await expect(overTime.getByTestId('chart-readout')).toHaveText('Jul 2026');
   });
 });

@@ -43,7 +43,7 @@ import {cn} from '@/utils/cn';
 
 import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
-import {countLabel, formatFrequency, receivesOnly} from '../utils/merchant-format';
+import {countLabel, countedSoFar, formatFrequency, receivesOnly} from '../utils/merchant-format';
 import {MerchantTile} from './merchant-tile';
 
 export function MerchantDetail({
@@ -256,7 +256,7 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
   };
   const period = inspected === null ? undefined : shown[inspected];
   const note = (period: ScopedMerchantGroupPeriod): PanelChartNote => {
-    const when = `${periodLabel(period, interval)}${period.complete ? '' : ' so far'}`;
+    const when = `${periodLabel(period, interval)}${countedSoFar(period) ? ' so far' : ''}`;
     if (showsReceived(period)) return {when};
     return period.received !== null && toCents(period.received) > 0
       ? {when, amount: `+${money(period.received)} received`}
