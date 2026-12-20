@@ -129,7 +129,7 @@ function ownerEditsOf(row: BankTransaction, tagIds: ReadonlyMap<string, string[]
 	};
 }
 
-function categoryInputHashOf(row: BankTransaction, aspspName: string | undefined): string {
+function categoryInputHashOf(row: BankTransaction, aspspName: string | null): string {
 	return createBankTransactionCategorizationInputHash(toBankTransactionCategorizationInput({...row, aspspName}));
 }
 
