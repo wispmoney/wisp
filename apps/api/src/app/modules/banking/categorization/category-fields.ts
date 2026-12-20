@@ -6,6 +6,7 @@ import type {
 
 import {isInternalMovement, sqlColumn, sqlInternalMovement} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import type {BankTransactionCategorizationSearchTrace} from './bank-transaction-categorization.types';
 import {CLAIMABLE_CATEGORIZATION_STATUSES, isManualCategorySource} from './bank-transaction-categorization.types';
 
@@ -212,10 +213,9 @@ export function modelCompletionValues(
 }
 
 export function aiCategorizationOffSql({forAccount = false}: {forAccount?: boolean} = {}): string {
-	return `"bankAccountId" IN (SELECT a."id" FROM "bank_accounts" a
-		JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-		JOIN "accounts" o ON o."id" = c."accountId"
-		WHERE o."aiCategorizationEnabled" = false${forAccount ? ' AND o."id" = :accountId' : ''})`;
+	return `EXISTS (SELECT 1 FROM "accounts" o
+		WHERE o."aiCategorizationEnabled" = false${forAccount ? ' AND o."id" = :accountId' : ''}
+			AND ${ownedBankAccountSql('o."id"')})`;
 }
 
 export function skippedValues(): CategoryFieldsUpdate {

@@ -307,7 +307,10 @@ describe('AccountHistoryWriterService', () => {
 				{syncCoveredFrom: day(30), syncCoveredThrough: day(5), transactionsFetchedThrough: day(5)},
 			);
 			const savings = await fixtures.createBankAccount(connection, {name: 'Savings'});
-			const [counterpart] = await fixtures.createTransactions(savings, [{amount: '7.50', bookingDate: day(2)}]);
+			const [counterpart, savingsPending] = await fixtures.createTransactions(savings, [
+				{amount: '7.50', bookingDate: day(2)},
+				{amount: '-3.00', bookingDate: day(3), transactionStatus: 'PDNG'},
+			]);
 			const shop = booked({
 				bookingDate: day(4),
 				valueDate: day(4),
@@ -386,6 +389,14 @@ describe('AccountHistoryWriterService', () => {
 				syncCoveredThrough: today,
 				transactionsFetchedThrough: today,
 			});
+			expect(await fixtures.bankAccounts.findOneByOrFail({id: savings.id})).toMatchObject({
+				syncCoveredFrom: null,
+				syncCoveredThrough: null,
+				transactionsFetchedThrough: null,
+			});
+			expect((await rowsOf(savings.id)).map(({id}) => id).sort()).toEqual(
+				[counterpart.id, savingsPending.id].sort(),
+			);
 
 			const repeated = pending('CARD-3', '20.00', day(3));
 			const third = await recordFetch(owner, connection, bankAccount.id, {

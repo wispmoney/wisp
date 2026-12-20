@@ -23,6 +23,7 @@ import type {
 import {UNKNOWN_BANK} from '@wisp/contracts';
 import {EntityManager, Repository} from 'typeorm';
 
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {DEFAULT_PAGE_INDEX, DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
 import {Account} from '@modules/account/account.entity';
 
@@ -44,6 +45,7 @@ import {
 import {findExportedTransactions, toTransactionsCsv} from '../export/transactions-csv';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import type {Report} from '../summary/report-scope';
 import {TagService} from '../tags/tag.service';
@@ -288,20 +290,8 @@ export class BankTransactionService {
 		await this.findOwnedTransaction(accountId, id);
 		await this.bankTransactionRepository.manager.transaction(async (manager) => {
 			await lockOwnerCorrections(manager, accountId);
-			const [changed] = await manager.query<[Array<{id: string}>, number]>(
-				`UPDATE "bank_transactions" transaction SET "note" = $1
-				FROM "bank_accounts" account, "bank_connections" connection
-				WHERE transaction."id" = $2 AND account."id" = transaction."bankAccountId"
-					AND connection."id" = account."bankConnectionId" AND connection."accountId" = $3
-					AND transaction."note" IS DISTINCT FROM $1
-				RETURNING transaction."id"`,
-				[note, id, accountId],
-			);
-			await leaveEditedRowsOutOfUndo(
-				manager,
-				accountId,
-				changed.map((row) => row.id),
-			);
+			const changedIds = await writeChangedColumn(manager, accountId, [id], 'note', note);
+			await leaveEditedRowsOutOfUndo(manager, accountId, changedIds);
 		});
 		return this.findById(accountId, id);
 	}
@@ -501,22 +491,32 @@ export class BankTransactionService {
 	}
 }
 
-async function writeLeftOutOfTotals(
+function writeLeftOutOfTotals(
 	manager: EntityManager,
 	accountId: Account['id'],
 	ids: readonly string[],
 	leftOutOfTotals: boolean,
 ): Promise<string[]> {
-	const [rows] = await manager.query<[Array<{id: string}>, number]>(
-		`UPDATE "bank_transactions" transaction SET "leftOutOfTotals" = $1
-		FROM "bank_accounts" account, "bank_connections" connection
-		WHERE transaction."id" = ANY($2::uuid[]) AND account."id" = transaction."bankAccountId"
-			AND connection."id" = account."bankConnectionId" AND connection."accountId" = $3
-			AND transaction."leftOutOfTotals" IS DISTINCT FROM $1
-		RETURNING transaction."id"`,
-		[leftOutOfTotals, ids, accountId],
-	);
-	return rows.map(({id}) => id);
+	return writeChangedColumn(manager, accountId, ids, 'leftOutOfTotals', leftOutOfTotals);
+}
+
+async function writeChangedColumn<Column extends 'note' | 'leftOutOfTotals'>(
+	manager: EntityManager,
+	accountId: Account['id'],
+	ids: readonly string[],
+	column: Column,
+	value: BankTransaction[Column],
+): Promise<string[]> {
+	const result = await manager
+		.createQueryBuilder()
+		.update(BankTransaction)
+		.set({...KEEP_UPDATED_AT, [column]: value})
+		.where('"id" = ANY(:ids::uuid[])', {ids})
+		.andWhere(ownedBankAccountSql(':accountId'), {accountId})
+		.andWhere(`"${column}" IS DISTINCT FROM :value`, {value})
+		.returning('"id"')
+		.execute();
+	return (result.raw as Array<{id: string}>).map(({id}) => id);
 }
 
 export function toCategoryImpactTransaction(row: BankTransaction): BankTransactionCategoryImpactTransaction {

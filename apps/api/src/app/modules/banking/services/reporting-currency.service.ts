@@ -2,35 +2,24 @@ import {BadRequestException, Injectable, Logger} from '@nestjs/common';
 import {REPORTING_CURRENCIES, type ReportingCurrency} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account, BaseCurrencyState} from '@modules/account/account.entity';
 
 import {REPORTING_CURRENCY_UNSUPPORTED} from '../api/constants/banking-messages.constants';
-import {sqlHiddenAccount, sqlPending} from '../bank-transaction-row-rules';
+import {BankAccount} from '../bank-account.entity';
+import {sqlPending} from '../bank-transaction-row-rules';
+import {BankTransaction} from '../bank-transaction.entity';
 import {addDays, safeErrorName} from '../banking.utils';
 import {convertAgainForChange} from '../converted-amounts';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {lockReportingCurrencyForChange} from '../reporting-currency';
 import {BankTransactionAmountConversionQueueService} from './bank-transaction-amount-conversion.queue.service';
-import {SQL_INTERNAL} from './bank-transaction-filters';
+import {SQL_HIDDEN_ACCOUNT, SQL_INTERNAL, createOwnerScopedQuery} from './bank-transaction-filters';
 
 export const SUGGESTION_WINDOW_DAYS = 90;
 
 const SUPPORTED: ReadonlySet<string> = new Set(REPORTING_CURRENCIES);
-
-const SUGGESTION_SQL = `
-	SELECT "transaction"."currency", COUNT(*)::integer AS "count"
-	FROM "bank_transactions" "transaction"
-	INNER JOIN "bank_accounts" bank_account ON bank_account."id" = "transaction"."bankAccountId"
-	INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-	WHERE connection."accountId" = $1
-		AND NOT ${sqlHiddenAccount('bank_account')}
-		AND NOT ${sqlPending('"transaction"')}
-		AND COALESCE("transaction"."bookingDate", "transaction"."transactionDate") BETWEEN $2::date AND $3::date
-		AND NOT ${SQL_INTERNAL}
-		AND "transaction"."currency" = ANY($4::text[])
-	GROUP BY "transaction"."currency"
-	ORDER BY "count" DESC, "transaction"."currency"
-	LIMIT 2`;
 
 @Injectable()
 export class ReportingCurrencyService {
@@ -134,12 +123,24 @@ export class ReportingCurrencyService {
 		current: string | null,
 	): Promise<string | null> {
 		const today = dateInAppTimeZone(now);
-		const rows = await manager.query<Array<{currency: string; count: number}>>(SUGGESTION_SQL, [
-			ownerId,
-			addDays(today, -SUGGESTION_WINDOW_DAYS),
-			today,
-			[...SUPPORTED].filter((currency) => currency !== current),
-		]);
+		const rows = await createOwnerScopedQuery(manager.getRepository(BankTransaction), ownerId)
+			.select('"transaction"."currency"', 'currency')
+			.addSelect('COUNT(*)::integer', 'count')
+			.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`)
+			.andWhere(`NOT ${sqlPending('"transaction"')}`)
+			.andWhere(
+				'COALESCE("transaction"."bookingDate", "transaction"."transactionDate") BETWEEN (:from)::date AND (:to)::date',
+				{from: addDays(today, -SUGGESTION_WINDOW_DAYS), to: today},
+			)
+			.andWhere(`NOT ${SQL_INTERNAL}`)
+			.andWhere('"transaction"."currency" = ANY(:currencies::text[])', {
+				currencies: [...SUPPORTED].filter((currency) => currency !== current),
+			})
+			.groupBy('"transaction"."currency"')
+			.orderBy('"count"', 'DESC')
+			.addOrderBy('"transaction"."currency"')
+			.limit(2)
+			.getRawMany<{currency: string; count: number}>();
 		if (rows.length === 0 || rows[1]?.count === rows[0].count) return null;
 		return rows[0].currency;
 	}
@@ -154,14 +155,15 @@ export class ReportingCurrencyService {
 }
 
 async function findConnectedCurrencies(manager: EntityManager, ownerId: string): Promise<string[]> {
-	const rows = await manager.query<Array<{currency: string}>>(
-		`SELECT DISTINCT UPPER(BTRIM(bank_account."currency")) AS "currency"
-		FROM "bank_accounts" bank_account
-		INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-		WHERE connection."accountId" = $1 AND bank_account."isActive" = TRUE AND BTRIM(bank_account."currency") <> ''
-		ORDER BY 1`,
-		[ownerId],
-	);
+	const rows = await manager
+		.getRepository(BankAccount)
+		.createQueryBuilder('bank_account')
+		.select('DISTINCT UPPER(BTRIM(bank_account.currency))', 'currency')
+		.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId})
+		.andWhere('bank_account.isActive = TRUE')
+		.andWhere(`BTRIM(bank_account.currency) <> ''`)
+		.orderBy('"currency"')
+		.getRawMany<{currency: string}>();
 	return rows.map(({currency}) => currency);
 }
 
@@ -171,23 +173,19 @@ async function changeBaseCurrency(
 	currency: string,
 	state: BaseCurrencyState,
 ): Promise<number | null> {
-	await manager.query(
-		`UPDATE "accounts" SET "baseCurrency" = $2, "baseCurrencyState" = $3, "updatedAt" = CURRENT_TIMESTAMP
-		WHERE "id" = $1`,
-		[ownerId, currency, state],
-	);
+	const accounts = manager.getRepository(Account);
+	await accounts.update({id: ownerId}, {baseCurrency: currency, baseCurrencyState: state});
 	const toConvert = await convertAgainForChange(manager, ownerId, currency);
 	if (!toConvert) {
-		await manager.query(`UPDATE "accounts" SET "baseAmountsRevision" = "baseCurrencyRevision" WHERE "id" = $1`, [
-			ownerId,
-		]);
+		await accounts.update({id: ownerId}, {...KEEP_UPDATED_AT, baseAmountsRevision: () => '"baseCurrencyRevision"'});
 		return null;
 	}
-	// TypeORM: answers an UPDATE on PostgreSQL with [rows, affected].
-	const [[{baseCurrencyRevision}]] = await manager.query<[Array<{baseCurrencyRevision: number}>, number]>(
-		`UPDATE "accounts" SET "baseCurrencyRevision" = "baseCurrencyRevision" + 1 WHERE "id" = $1
-		RETURNING "baseCurrencyRevision"`,
-		[ownerId],
-	);
-	return baseCurrencyRevision;
+	const result = await accounts
+		.createQueryBuilder()
+		.update()
+		.set({...KEEP_UPDATED_AT, baseCurrencyRevision: () => '"baseCurrencyRevision" + 1'})
+		.where('"id" = :ownerId', {ownerId})
+		.returning('"baseCurrencyRevision"')
+		.execute();
+	return (result.raw as Array<Pick<Account, 'baseCurrencyRevision'>>)[0].baseCurrencyRevision;
 }

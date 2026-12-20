@@ -140,6 +140,7 @@ describe('Bank account settings', () => {
 			isHidden: false,
 		});
 		expect(await accountOf(agent, card.id)).toMatchObject({alias: 'Holiday card'});
+		expect(await accountOf(agent, owner.bankAccount.id)).toMatchObject({alias: null});
 		expect((await listed(agent, AUGUST)).find(({id}) => id === shop.id)).toMatchObject({
 			bankAccountName: 'Card account',
 			bankAccountAlias: 'Holiday card',
