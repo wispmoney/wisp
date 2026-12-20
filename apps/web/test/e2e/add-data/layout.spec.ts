@@ -69,6 +69,17 @@ async function expectInside(page: Page, sheet: Locator) {
   expect(title.x + title.width).toBeLessThanOrEqual(box.x + box.width);
 }
 
+async function openAddData(page: Page, theme: 'light' | 'dark') {
+  await page.goto('/accounts');
+  await expectTheme(page, theme);
+  await sidebar(page).addData.click();
+  const sheet = addDataSheet(page).root;
+  await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
+  await animationsSettled(sheet);
+  await expectInside(page, sheet);
+  return sheet;
+}
+
 test.describe('Add data sheet layout', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block'});
@@ -83,64 +94,76 @@ test.describe('Add data sheet layout', () => {
     {width: 1440, height: 900, edges: {right: 1440 - 8, top: 8, bottom: 900 - 8}},
   ])
     for (const theme of ['light', 'dark'] as const)
-      test(`keeps every step inside the sheet with a long bank name at ${width}px in ${theme}`, async ({
-        page,
-      }) => {
-        await page.setViewportSize({width, height});
-        await storeTheme(page, theme);
+      test.describe(`at ${width}px in ${theme}`, () => {
+        test.beforeEach(async ({page}) => {
+          await page.setViewportSize({width, height});
+          await storeTheme(page, theme);
+        });
 
-        await page.goto('/accounts');
-        await expectTheme(page, theme);
-        await sidebar(page).addData.click();
-        const sheet = addDataSheet(page).root;
-        await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
-        await animationsSettled(sheet);
-        await expectInside(page, sheet);
-        await expectOnCard(sheet);
-        const box = await boxOf(sheet);
-        expect({
-          left: Math.round(box.x),
-          right: Math.round(box.x + box.width),
-          top: Math.round(box.y),
-          bottom: Math.round(box.y + box.height),
-        }).toMatchObject(edges);
-        await sheet.getByRole('button', {name: /^Import a statement file/}).click();
-        await expect(
-          sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
-        ).toBeVisible();
-        await expectInside(page, sheet);
-        const longest = [...BANK_LIST].sort(
-          (left, right) =>
-            right.name.length - left.name.length ||
-            right.exportSteps.steps.join('').length - left.exportSteps.steps.join('').length,
-        )[0];
-        await sheet.getByRole('button', {name: /Change$/}).click();
-        await expect(sheet.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
-        await expectInside(page, sheet);
-        await sheet.getByRole('button', {name: 'Back'}).click();
-        await sheet
-          .getByRole('searchbox', {name: 'Search banks in every country'})
-          .fill(longest.name.slice(0, 12));
-        await sheet.getByRole('button', {name: longest.name}).click();
-        await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-        await expectInside(page, sheet);
+        test('keeps Add data and every file import step inside the sheet with a long bank name', async ({
+          page,
+        }) => {
+          const sheet = await openAddData(page, theme);
+          await expectOnCard(sheet);
+          const box = await boxOf(sheet);
+          expect({
+            left: Math.round(box.x),
+            right: Math.round(box.x + box.width),
+            top: Math.round(box.y),
+            bottom: Math.round(box.y + box.height),
+          }).toMatchObject(edges);
+          await sheet.getByRole('button', {name: /^Import a statement file/}).click();
+          await expect(
+            sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
+          ).toBeVisible();
+          await expectInside(page, sheet);
+          const longest = [...BANK_LIST].sort(
+            (left, right) =>
+              right.name.length - left.name.length ||
+              right.exportSteps.steps.join('').length - left.exportSteps.steps.join('').length,
+          )[0];
+          await sheet.getByRole('button', {name: /Change$/}).click();
+          await expect(sheet.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
+          await expectInside(page, sheet);
+          await sheet.getByRole('button', {name: 'Back'}).click();
+          await sheet
+            .getByRole('searchbox', {name: 'Search banks in every country'})
+            .fill(longest.name.slice(0, 12));
+          await sheet.getByRole('button', {name: longest.name}).click();
+          await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
+          await expectInside(page, sheet);
 
-        await sheet.getByRole('button', {name: 'Back to the banks'}).click();
-        await sheet.getByRole('button', {name: 'Back to Add data'}).click();
-        await sheet.getByRole('button', {name: /^Connect a bank/}).click();
-        await sheet.getByRole('button', {name: LONG_BANK.name, exact: true}).click();
-        await expect(
-          sheet.getByRole('button', {name: `Continue to ${LONG_BANK.name}`}),
-        ).toBeVisible();
-        await expectInside(page, sheet);
-        await expectOnCard(sheet);
+          await sheet.getByRole('button', {name: 'Back to the banks'}).click();
+          await sheet.getByRole('button', {name: 'Back to Add data'}).click();
+          await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
+        });
 
-        for (const result of ['cancelled', 'error'] as const) {
-          const returned = await returnFromBank(page, result);
-          await expect(returned.getByRole('heading').first()).toContainText(LONG_BANK.name);
-          await expectInside(page, returned);
-          await page.keyboard.press('Escape');
-          await expect(returned).toBeHidden();
-        }
+        test('keeps the bank connect step inside the sheet with a long bank name', async ({
+          page,
+        }) => {
+          const sheet = await openAddData(page, theme);
+          await sheet.getByRole('button', {name: /^Connect a bank/}).click();
+          await sheet.getByRole('button', {name: LONG_BANK.name, exact: true}).click();
+          await expect(
+            sheet.getByRole('button', {name: `Continue to ${LONG_BANK.name}`}),
+          ).toBeVisible();
+          await expectInside(page, sheet);
+          await expectOnCard(sheet);
+        });
+
+        for (const [result, outcome] of [
+          ['cancelled', 'unfinished'],
+          ['error', 'failed'],
+        ] as const)
+          test(`keeps the ${outcome} step back from the bank inside the sheet with a long bank name`, async ({
+            page,
+          }) => {
+            const returned = await returnFromBank(page, result);
+            await expectTheme(page, theme);
+            await expect(returned.getByRole('heading').first()).toContainText(LONG_BANK.name);
+            await expectInside(page, returned);
+            await page.keyboard.press('Escape');
+            await expect(returned).toBeHidden();
+          });
       });
 });

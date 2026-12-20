@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Page, Request} from '@playwright/test';
 import type {Account} from '@wisp/contracts';
 
 import {
@@ -17,15 +17,20 @@ import {
 import {fulfillJson, stackSetting} from '../../utils/api-mocks';
 import {countAfterToasts} from '../../utils/toasts';
 
-function bankRefreshSettled(page: Page) {
+function apiQuietAfterBankRefresh(page: Page) {
   let refreshed = false;
-  let settled = false;
-  page.on('response', (response) => {
-    if (/\/bank-connections\/[^/]+\/refresh$/.test(response.url())) refreshed = true;
-    else if (refreshed && response.url() === `${API_URL}/bank-connections`)
-      void response.finished().then(() => (settled = true));
-  });
-  return () => settled;
+  let inFlight = 0;
+  let lastActivity = Date.now();
+  const track = (change: number) => (request: Request) => {
+    if (!request.url().startsWith(API_URL)) return;
+    if (/\/bank-connections\/[^/]+\/refresh$/.test(request.url())) refreshed = true;
+    inFlight += change;
+    lastActivity = Date.now();
+  };
+  page.on('request', track(1));
+  page.on('requestfinished', track(-1));
+  page.on('requestfailed', track(-1));
+  return () => refreshed && inFlight === 0 && Date.now() - lastActivity >= 500;
 }
 
 test.describe('auth errors during a session', () => {
@@ -37,7 +42,7 @@ test.describe('auth errors during a session', () => {
         },
       ],
     });
-    const settled = bankRefreshSettled(page);
+    const settled = apiQuietAfterBankRefresh(page);
     await page.goto('/transactions');
     await expect(page.getByText('Coffee shop')).toBeVisible();
     await expect.poll(settled).toBe(true);
