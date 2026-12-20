@@ -73,6 +73,8 @@ export const markSignedIn = () => {
 export const getSessionSignal = () => sessionController.signal;
 
 const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
+const LOGOUT_SIGNAL_KEY = 'wisp-logout-signal';
+
 let logoutRequest: Promise<void> | undefined;
 let unpersistedLogout = false;
 
@@ -84,6 +86,17 @@ export function leavePage() {
 }
 
 export const hasLeftPage = () => pageLeft;
+
+export function announceSignOut() {
+  if (pageLeft) return;
+  writeStorage('local', LOGOUT_SIGNAL_KEY, crypto.randomUUID());
+}
+
+export function onSignOutElsewhere(listener: () => void) {
+  window.addEventListener('storage', (event) => {
+    if (event.key === LOGOUT_SIGNAL_KEY && event.newValue !== null) listener();
+  });
+}
 
 export function keepRestoredPageForLogout() {
   if (!unpersistedLogout) return false;

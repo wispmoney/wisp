@@ -324,18 +324,33 @@ test.describe('saved app', () => {
     });
   });
 
-  test('removes saved data from a tab left offline past the saved-data limit', async ({
+  test('removes saved data from a tab left offline past the saved-data limit, and an online tab stays signed in', async ({
     page,
     context,
   }) => {
-    await page.clock.install();
+    test.setTimeout(25000);
+    await context.clock.install();
     await saveTransactions(page);
-    await context.setOffline(true);
+    const online = await context.newPage();
+    const onlineHome = new HomePage(online);
+    await online.goto('/');
+    await expect(onlineHome.sidebar).toBeVisible();
+    await page.route(`${API_URL}/**`, (route) => route.abort('internetdisconnected'));
+    await refocus(page);
     await expect(savedStatus(page)).toBeVisible();
-    await page.clock.fastForward('25:00:00');
+    const savedAt = Date.now();
+
+    await context.clock.fastForward('25:00:00');
     await expect(unreachableHeading(page)).toBeVisible();
     await expect(page.getByText('Coffee shop')).not.toBeVisible();
-    await expect.poll(() => readCache(page)).toBe(null);
+    await flushPersistence(online);
+    const cache = await readCache(page);
+    expect(
+      cache?.clientState.queries.filter((query) => query.state.dataUpdatedAt <= savedAt) ?? [],
+    ).toEqual([]);
+    await expect(online).not.toHaveURL(/\/login$/);
+    await expect(onlineHome.sidebar).toBeVisible();
+    await expect(savedStatus(online)).not.toBeVisible();
   });
 
   test('rejects expired account data even if the cache was saved recently', async ({
