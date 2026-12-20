@@ -580,11 +580,13 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
         expiresAt: '2026-06-30T09:00:00.000Z',
       },
     ];
+    // eslint-disable-next-line wisp-playwright/mock-helper -- tokens used and expiring at times the API's clock can't be set to
     await page.route(`${API_URL}/personal-access-tokens`, (route) => route.fulfill({json: tokens}));
     await rateLimited(page, `${API_URL}/personal-access-tokens`, {
       body: {message: 'Synthetic rate limit'},
       when: () => loadFails,
     });
+    // eslint-disable-next-line wisp-playwright/mock-helper -- revokes the listed tokens, which the API never created
     await page.route(`${API_URL}/personal-access-tokens/*`, (route) => {
       tokens = tokens.slice(1);
       return route.fulfill({status: 204});

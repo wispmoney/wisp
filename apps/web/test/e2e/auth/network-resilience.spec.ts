@@ -76,9 +76,6 @@ test('the offline shell takes over a tab whose page arrives while the shell acti
   page,
   context,
 }) => {
-  await context.route(`${API_URL}/accounts/me`, (route) =>
-    fulfillJson(route, {message: 'Unauthorized'}, 401),
-  );
   const releaseInstall = await holdRequests(context, '**/index.html');
   let releasePage = () => {};
   try {

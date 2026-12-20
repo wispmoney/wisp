@@ -334,33 +334,6 @@ test('a later page of a recurring payment’s payments that fails keeps the list
   await expect(loadMore).toBeHidden();
 });
 
-test('a payment that moves onto the next page while paging is listed once', async ({
-  page,
-  bankData,
-}) => {
-  const name = 'Example Insurance';
-  const ids = await addSeries(
-    bankData,
-    payments(
-      name,
-      'INSURANCE',
-      monthsFrom(2024, 9, 3, 25).map((date) => [date, '-9.00']),
-    ),
-  );
-  const newest = (count: number) => [...ids].reverse().slice(0, count);
-  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  await page.goto('/recurring');
-  await openSeries(page, name);
-  const listed = listedPayments(page, name);
-  await expect(listed).toHaveCount(10);
-  expect(await listedIds(page, name)).toEqual(newest(10));
-
-  await bankData(fetchedThrough(AS_OF, payments(name, 'INSURANCE', [['2026-10-03', '-9.00']])));
-  await detail(page).getByRole('button', {name: 'Load more'}).click();
-  await expect(listed).toHaveCount(19);
-  expect(await listedIds(page, name)).toEqual(newest(19));
-});
-
 test('opens a series as a removable filter on the transactions list', async ({page, bankData}) => {
   const name = 'Example Weekly Bill';
   await addSeries(

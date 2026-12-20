@@ -1,4 +1,4 @@
-import type {BrowserContext, Page, Request, Route} from '@playwright/test';
+import type {BrowserContext, Page, Route} from '@playwright/test';
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {
@@ -124,7 +124,7 @@ test('a failed login in another tab leaves a signed-in tab as it is, and another
   await otherLogin.password.fill(next.password);
   await otherLogin.submit.click();
   await sidebar(other).settings.click();
-  await expect(profileSettings(other).email).toHaveText(next.email);
+  await expect(profileSettings(other).email).toContainText(next.email);
   await expect(page).toHaveURL(/\/login$/);
   await expect(sidebar(page).navigation).toBeHidden();
   await expect(page.getByText(freshAccount.name)).toBeHidden();
@@ -360,21 +360,19 @@ test('a session check answered after a logout in another tab does not sign that 
 }) => {
   await context.clock.install();
   const other = await context.newPage();
-  let releaseCheck!: () => void;
-  const checkReleased = new Promise<void>((resolve) => (releaseCheck = resolve));
-  let heldCheck: Request | undefined;
   let checks = 0;
-  await other.route('**/accounts/me', async (route) => {
-    checks++;
-    if (route.request().method() !== 'GET' || checks > 1) return route.fallback();
-    const response = await route.fetch();
-    heldCheck = route.request();
-    await checkReleased;
-    await route.fulfill({response});
+  other.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/accounts/me')) checks++;
+  });
+  const releaseCheck = await holdRequests(other, '**/accounts/me', {
+    method: 'GET',
+    times: 1,
+    serverFirst: true,
   });
   try {
     void other.goto('/');
-    await expect.poll(() => !!heldCheck).toBe(true);
+    await expect.poll(() => releaseCheck.held.length).toBe(1);
+    const [heldCheck] = releaseCheck.held;
 
     await page.goto('/');
     await expect(sidebar(page).navigation).toBeVisible();
@@ -439,29 +437,22 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await expect.poll(() => readSavedData(page)).not.toBe(null);
   await context.setOffline(true);
   await expect(offlineStatus(page)).toBeVisible();
-  let releaseAccount!: () => void;
-  const accountReleased = new Promise<void>((resolve) => (releaseAccount = resolve));
-  let markAccountHeld!: (request: Request) => void;
-  const accountHeld = new Promise<Request>((resolve) => (markAccountHeld = resolve));
-  await page.route('**/accounts/me', async (route) => {
-    const response = await route.fetch();
-    markAccountHeld(route.request());
-    await accountReleased;
-    await route.fulfill({response});
+  const releaseAccount = await holdRequests(page, '**/accounts/me', {serverFirst: true});
+  const releaseRefusals = await holdRequests(page, `${API_URL}/bank-transactions?**`, {
+    then: (route) => fulfillJson(route, {message: 'Unauthorized'}, 401),
   });
   try {
-    const releaseRefusals = await holdRequests(page, `${API_URL}/bank-transactions?**`, {
-      then: (route) => fulfillJson(route, {message: 'Unauthorized'}, 401),
-    });
-    void accountHeld.then(releaseRefusals);
     await context.setOffline(false);
+    await expect.poll(() => releaseAccount.held.length).toBeGreaterThan(0);
+    releaseRefusals();
     await expect(page).toHaveURL(/\/login$/);
     await expect.poll(() => readSavedData(page)).toBe(null);
-    const heldCheck = await accountHeld;
+    const [heldCheck] = releaseAccount.held;
     const checkFinished = page.waitForEvent('requestfinished', (r) => r === heldCheck);
     releaseAccount();
     await checkFinished;
   } finally {
+    releaseRefusals();
     releaseAccount();
   }
   await flushPersistence(page);

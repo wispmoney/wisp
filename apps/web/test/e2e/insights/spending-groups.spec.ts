@@ -95,7 +95,9 @@ const LIGHTNESS = {light: 0.56, dark: 0.765};
 const LOGO_COLORS = ['#cc3322', '#dd2c20', '#ffdd00', '#102a83', '#a08a78', null];
 
 async function withLogoColors(page: Page) {
+  // eslint-disable-next-line wisp-playwright/mock-helper -- logo colours come from the logo download job, which test data doesn't run
   await page.route('**/merchant-logos/**', (route) => route.fulfill({status: 404}));
+  // eslint-disable-next-line wisp-playwright/mock-helper -- as above
   await page.route('**/merchants/ranking?**', async (route) => {
     const ranking = (await (await route.fetch()).json()) as MerchantRanking;
     return fulfillJson(route, {

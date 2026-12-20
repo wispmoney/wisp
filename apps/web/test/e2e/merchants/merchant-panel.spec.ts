@@ -70,6 +70,31 @@ test('a later page of a merchant’s transactions that fails keeps the listed on
   );
 });
 
+test('a transaction that moves onto the next page while paging is listed once', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(
+    fetchedToday(
+      Array.from({length: 25}, (_, index) =>
+        burgerPayment(`2026-10-${String(25 - index).padStart(2, '0')}`, '-8.00'),
+      ),
+    ),
+  );
+  const merchant = await merchantIdOf(page, BURGER);
+  await page.goto(`/insights?merchant=${merchant}`);
+  const {transactions, transactionCount, items, rows} = merchantPanel(page);
+  await expect(transactionCount).toHaveText('25 transactions');
+  await expect(items).toHaveCount(10);
+
+  await bankData(fetchedToday([burgerPayment('2026-10-26', '-8.00')]));
+  await transactions.getByRole('button', {name: 'Load more'}).click();
+  await expect(items).toHaveCount(20);
+  expect(await rows.evaluateAll(transactionIdsOf)).toEqual(
+    bankAccounts[0].transactionIds.slice(0, 20),
+  );
+});
+
 test('merchant details lead with the total, then facts, folded statement names, periods and transactions', async ({
   page,
   bankData,

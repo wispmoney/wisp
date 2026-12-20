@@ -112,11 +112,11 @@ test.describe('choosing the main currency', () => {
     connections.change = () => ({syncStatus: 'RUNNING'});
     const saved: string[] = [];
     let reads = 0;
-    page.on('request', (request) => {
+    page.on('response', (response) => {
+      const request = response.request();
       if (request.url() !== `${API_URL}/reporting-currency`) return;
-      if (request.method() === 'PUT')
-        saved.push((request.postDataJSON() as {currency: string}).currency);
-      else reads++;
+      if (request.method() !== 'PUT') reads++;
+      else if (response.ok()) saved.push((request.postDataJSON() as {currency: string}).currency);
     });
     await errorReply(page, `${API_URL}/reporting-currency`, {
       method: 'PUT',
@@ -169,7 +169,7 @@ test.describe('choosing the main currency', () => {
 
     await save.click();
     await expect(setup).toBeHidden();
-    expect(saved).toEqual(['EUR', 'EUR']);
+    expect(saved).toEqual(['EUR']);
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
 

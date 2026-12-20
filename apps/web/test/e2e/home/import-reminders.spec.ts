@@ -224,6 +224,7 @@ test('the link in a reminder email turns it off without logging in, and says so 
   page,
 }) => {
   const sent: string[] = [];
+  // eslint-disable-next-line wisp-playwright/mock-helper -- the code arrives only in a reminder email, which the API sends on its own schedule
   await page.route(`${API_URL}/import-reminders/unsubscribe`, async (route) => {
     const {token} = route.request().postDataJSON() as ImportReminderUnsubscribe;
     sent.push(token);

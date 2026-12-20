@@ -240,11 +240,12 @@ export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
 export const brokenAmounts = (scope: Page | Locator) =>
   ('mainFrame' in scope ? scope.locator('body') : scope).evaluate(
     (root, wholePage) =>
-      Array.from(
-        root.querySelectorAll<HTMLElement>(
+      [
+        ...(root.matches('.numeric') ? [root as HTMLElement] : []),
+        ...root.querySelectorAll<HTMLElement>(
           wholePage ? 'main .numeric, [role="dialog"] .numeric' : '.numeric',
         ),
-      )
+      ]
         .filter((element) => element.offsetParent !== null && element.children.length === 0)
         .filter((element) => !element.closest('svg'))
         // Browsers: a field's value scrolls inside it rather than wrapping.

@@ -26,7 +26,6 @@ import {countAfterToasts, toasts} from './toasts';
 
 export type MockScope = Page | BrowserContext;
 export type MockUrl = Parameters<Page['route']>[0];
-/** Which requests a mock answers: one method, those `when` accepts, and only the first `times`. The rest reach the API. */
 export type MockMatch = {method?: string; when?: (request: Request) => boolean; times?: number};
 
 function routeMatching(
@@ -45,7 +44,6 @@ function routeMatching(
   });
 }
 
-/** An error reply, 5xx unless a status says otherwise, that the API gives only under conditions a test can't set up. */
 export function errorReply(
   scope: MockScope,
   url: MockUrl,
@@ -56,7 +54,6 @@ export function errorReply(
   );
 }
 
-/** A 429 the API's rate limits give only after more requests than a test makes. */
 export function rateLimited(
   scope: MockScope,
   url: MockUrl,
@@ -76,7 +73,6 @@ export function rateLimited(
   );
 }
 
-/** Requests that never reach Wisp, as when the connection drops. */
 export function loseConnection(
   scope: MockScope,
   url: MockUrl,
@@ -85,7 +81,6 @@ export function loseConnection(
   return routeMatching(scope, url, match, (route) => route.abort(error));
 }
 
-/** A script or style file of the app that fails to load, as after a deploy replaced it. */
 export function failChunkLoad(
   scope: MockScope,
   url: MockUrl,
@@ -94,7 +89,6 @@ export function failChunkLoad(
   return routeMatching(scope, url, match, (route) => route.fulfill({status, body: ''}));
 }
 
-/** Replies that take `ms` longer than the API needs. */
 export function slowReplies(scope: MockScope, url: MockUrl, ms: number, match: MockMatch = {}) {
   return routeMatching(scope, url, match, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, ms));
@@ -102,11 +96,6 @@ export function slowReplies(scope: MockScope, url: MockUrl, ms: number, match: M
   });
 }
 
-/**
- * Holds each matching request until the returned release is called, then lets the API answer, or answers it with `then`.
- * With `serverFirst` the API handles the request at once and only its reply is held. `release.held` lists the requests
- * held so far.
- */
 export async function holdRequests(
   scope: MockScope,
   url: MockUrl,
@@ -120,8 +109,8 @@ export async function holdRequests(
   const released = new Promise<void>((resolve) => (release = resolve));
   const held: Request[] = [];
   await routeMatching(scope, url, match, async (route) => {
-    held.push(route.request());
     const response = serverFirst ? await route.fetch() : null;
+    held.push(route.request());
     await released;
     if (then) await then(route);
     else if (response) await route.fulfill({response});
@@ -140,19 +129,12 @@ type StateRoute = (
 const stateRoute: StateRoute = (scope, url, handler, match = {}) =>
   routeMatching(scope, url, match, handler);
 
-/** The bank provider's screens, logos and replies, which E2E never reaches. */
 export const bankProvider: StateRoute = stateRoute;
-/** A bank sync in progress or its outcome, which needs the bank provider. */
 export const bankSync: StateRoute = stateRoute;
-/** Rows a later bank sync removed while the page still shows them. */
 export const removedByLaterSync: StateRoute = stateRoute;
-/** A reply from an AI model, which is off in E2E. */
 export const aiReply: StateRoute = stateRoute;
-/** Counts, lengths or sizes too large to create through the API. */
 export const worstCaseReply: StateRoute = stateRoute;
-/** A stack-wide setting or a flag only the database sets, such as the operator flag or bank sync being off. */
 export const stackSetting: StateRoute = stateRoute;
-/** An outside service the app reports to or reads from, such as the error tracker or a push service. */
 export const outsideService: StateRoute = stateRoute;
 
 export function fulfillJson(route: Route, body: unknown, status = 200) {

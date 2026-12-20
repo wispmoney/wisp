@@ -58,6 +58,7 @@ export function TransactionListRow({
                   category={transaction.category}
                   uncategorized={uncategorized}
                   inline
+                  data-testid='category-icon'
                 />
                 {uncategorized ? <span className='text-warning'>{category}</span> : category}
               </>

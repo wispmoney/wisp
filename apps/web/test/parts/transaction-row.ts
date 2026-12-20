@@ -14,8 +14,8 @@ export function rowParts(root: Locator) {
     amount: open.locator('.numeric').last(),
     leftOut: open.getByText(/^(Left out|Hidden account)$/),
     waiting: line.getByText(/Waiting$/),
-    tile: root.locator('[aria-hidden="true"]').first(),
-    categoryMark: line.locator('[aria-hidden="true"]').first(),
+    tile: root.getByTestId('merchant-logo-tile'),
+    categoryMark: line.getByTestId('category-icon'),
   };
 }
 

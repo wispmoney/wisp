@@ -462,9 +462,10 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       bankData,
     }) => {
       const {id, writes} = await openCorrection(page, bankData);
-      await page.route(`**/bank-transactions/${id}/category-impact?**`, (route) =>
-        fulfillJson(route, {}, 401),
-      );
+      await errorReply(page, `**/bank-transactions/${id}/category-impact?**`, {
+        status: 401,
+        body: {},
+      });
       await pickTransactionCategory(page, 'Travel');
       await expect(page.getByText('Your session has expired')).toBeVisible();
       await expect(page).toHaveURL(/\/login/);
