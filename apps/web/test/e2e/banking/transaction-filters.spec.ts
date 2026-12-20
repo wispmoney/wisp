@@ -207,9 +207,10 @@ test('filters by bank account and by a booking day picked in the calendar', asyn
 });
 
 test.describe('the date range filter', () => {
-  test.use({viewport: {width: 1280, height: 720}});
+  test.use({viewport: {width: 1280, height: 720}, timezoneId: 'Europe/Amsterdam'});
 
-  const lastYear = new Date().getFullYear() - 1;
+  const TODAY = new Date('2026-11-18T12:00:00+01:00');
+  const lastYear = TODAY.getFullYear() - 1;
   const targetYear = lastYear - 2;
   const march = `${targetYear}-03`;
   const dateParam = (from: string, to: string) => encodeURIComponent(JSON.stringify({from, to}));
@@ -224,7 +225,8 @@ test.describe('the date range filter', () => {
     };
   };
 
-  test.beforeEach(async ({bankData}) => {
+  test.beforeEach(async ({page, bankData}) => {
+    await page.clock.setFixedTime(TODAY);
     await bankData({accounts: [{transactions: [coffee()]}]});
   });
 
@@ -283,7 +285,7 @@ test.describe('the date range filter', () => {
     await expect(page.getByText(`March ${targetYear}`, {exact: true})).toBeAttached();
   });
 
-  test('under Custom, picks the first and last day of a range from the calendar', async ({
+  test('under Custom, picks the first and last day of a range from the calendar, and keeps it when the panel closes and opens again', async ({
     page,
   }) => {
     await page.goto(`/transactions?date=${dateParam(`${march}-25`, `${march}-28`)}`);
@@ -295,6 +297,11 @@ test.describe('the date range filter', () => {
     await expect.poll(() => rowTint(dayCell('15'))).toBe('selection');
     expect(await rowTint(dayCell('25'))).toBe('none');
     await expect(filterChip(page, `10 Mar ${targetYear} – 20 Mar ${targetYear}`)).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    const reopened = await dateRanges(page);
+    await expect(reopened.checked).toHaveText(['Custom']);
+    await expect(reopened.calendar).toBeVisible();
   });
 
   test('opens a custom range under Custom, clears it from the calendar, and leaves Custom for a ready-made range', async ({
