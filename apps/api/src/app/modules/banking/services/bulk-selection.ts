@@ -8,7 +8,7 @@ import {BANKING_TRANSACTION_NOT_FOUND} from '../api/constants/banking-messages.c
 import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
 import {BankTransaction} from '../bank-transaction.entity';
 import type {RecurringSeriesService} from '../recurring/recurring-series.service';
-import {applyBankTransactionFilters} from './bank-transaction-filters';
+import {applyBankTransactionFilters, createOwnerScopedQuery} from './bank-transaction-filters';
 
 export type ResolvedBulkSelection =
 	{transactionIds: readonly string[]} | {filter: BankTransactionFilter; recurringIds: readonly string[] | undefined};
@@ -43,12 +43,10 @@ function namesSeriesWithoutPayments({recurringIds}: {recurringIds: readonly stri
 }
 
 function ownedTransactionsQuery(manager: EntityManager, accountId: Account['id']) {
-	return manager
-		.getRepository(BankTransaction)
-		.createQueryBuilder('transaction')
-		.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
-		.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
-		.where('connection.accountId = :accountId', {accountId});
+	return createOwnerScopedQuery(manager.getRepository(BankTransaction), accountId).addSelect([
+		'bankAccount',
+		'connection',
+	]);
 }
 
 async function findOwnedTransactions(

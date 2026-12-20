@@ -1,5 +1,6 @@
 import {EntityManager} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 
 import {BankConnection} from '../bank-connection.entity';
@@ -46,10 +47,8 @@ export async function lockExistingFileConnection(
 }
 
 async function lockOwnerForFileConnection(manager: EntityManager, ownerId: Account['id']): Promise<boolean> {
-	const owners: unknown[] = await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR KEY SHARE', [
-		ownerId,
-	]);
-	return owners.length > 0;
+	const {rows} = await rawQuery(manager, 'SELECT "id" FROM "accounts" WHERE "id" = $1 FOR KEY SHARE', [ownerId]);
+	return rows.length > 0;
 }
 
 export function findLockedFileConnection(

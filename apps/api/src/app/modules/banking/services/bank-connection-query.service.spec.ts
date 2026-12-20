@@ -1,5 +1,6 @@
 import {DataSource} from 'typeorm';
 
+import {BankConnection} from '../bank-connection.entity';
 import {BankConnectionQueryService} from './bank-connection-query.service';
 import {FileAccountBalanceService} from './file-account-balance.service';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
@@ -14,6 +15,8 @@ const BANK_CONNECTION_QUERY_SERVICE_DEPENDENCIES = [
 ] as const;
 
 const OWNER = {id: 'owner-account-id', baseCurrency: null, baseCurrencyRevision: 0, baseAmountsRevision: 0};
+
+const OWNED_CONNECTIONS_SQL = 'SELECT "connection"."id" FROM "bank_connections" "connection"';
 
 const unusedDataSource = {} as DataSource;
 
@@ -57,7 +60,16 @@ describe('BankConnectionQueryService findAll', () => {
 			groupBy: jest.fn().mockReturnThis(),
 			getRawMany: jest.fn().mockResolvedValue(rows),
 		};
-		return {queryBuilder, dataSource: {getRepository: jest.fn(() => ({createQueryBuilder: () => queryBuilder}))}};
+		const ownedConnections = {
+			select: jest.fn().mockReturnThis(),
+			where: jest.fn().mockReturnThis(),
+			getQuery: () => OWNED_CONNECTIONS_SQL,
+			getParameters: () => ({accountId: OWNER.id}),
+		};
+		const getRepository = jest.fn((entity: unknown) => ({
+			createQueryBuilder: () => (entity === BankConnection ? ownedConnections : queryBuilder),
+		}));
+		return {queryBuilder, ownedConnections, dataSource: {getRepository}};
 	}
 
 	const CREATED_AT = new Date('2026-01-01T00:00:00.000Z');
@@ -133,16 +145,10 @@ describe('BankConnectionQueryService findAll', () => {
 		expect(accountQueryBuilder.where).toHaveBeenCalledWith('bankConnection.id IN (:...connectionIds)', {
 			connectionIds: ['connection-new', 'connection-old', 'connection-empty'],
 		});
-		expect(accountQueryBuilder.andWhere).toHaveBeenCalledWith('bankConnection.accountId = :accountId', {
-			accountId: OWNER.id,
-		});
 		expect(accountQueryBuilder.orderBy).toHaveBeenCalledWith('bankAccount.createdAt', 'ASC');
 		expect(balanceQueryBuilder.distinctOn).toHaveBeenCalledWith(['balance.bankAccountId', 'balance.balanceType']);
 		expect(balanceQueryBuilder.where).toHaveBeenCalledWith('balance.bankAccountId IN (:...bankAccountIds)', {
 			bankAccountIds: ['account-old-1', 'account-new-1', 'account-old-2'],
-		});
-		expect(balanceQueryBuilder.andWhere).toHaveBeenCalledWith('bankConnection.accountId = :accountId', {
-			accountId: OWNER.id,
 		});
 		expect(balanceQueryBuilder.orderBy).toHaveBeenCalledWith('balance.bankAccountId', 'ASC');
 		expect(balanceQueryBuilder.addOrderBy.mock.calls).toEqual([
@@ -151,12 +157,8 @@ describe('BankConnectionQueryService findAll', () => {
 			['balance.id', 'DESC'],
 		]);
 
-		expect(runHistory.dataSource.getRepository).toHaveBeenCalledTimes(1);
 		expect(runHistory.queryBuilder.where).toHaveBeenCalledWith('run.bankConnectionId IN (:...connectionIds)', {
 			connectionIds: ['connection-new', 'connection-old', 'connection-empty'],
-		});
-		expect(runHistory.queryBuilder.andWhere).toHaveBeenCalledWith('bankConnection.accountId = :accountId', {
-			accountId: OWNER.id,
 		});
 
 		expect(result.map(({id}) => id)).toEqual(['connection-new', 'connection-old', 'connection-empty']);

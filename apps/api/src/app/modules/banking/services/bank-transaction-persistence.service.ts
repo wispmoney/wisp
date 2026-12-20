@@ -12,6 +12,7 @@ import {
 	Repository,
 } from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import type {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
@@ -51,6 +52,7 @@ import {ownedBankAccountSql} from '../owned-rows-sql';
 import {replaceHiddenSeriesPayments} from '../recurring/recurring-series-hides';
 import type {FinalSyncDays, SyncCoverage} from '../sync-coverage';
 import {type CarryRow, pickCarryTargets} from '../sync-sweep';
+import {BankTransactionTag} from '../tags/bank-transaction-tag.entity';
 import {type ImportedRowQuestion, ImportedRowRecordsRegistry} from './imported-row-records';
 
 const BANK_TRANSACTION_IDENTITY_SELECT = {
@@ -141,7 +143,10 @@ function isWithinSyncCoverage(day: string | null | undefined, coverage: SyncCove
 }
 
 function ownedBankAccountIs(bankAccountId: BankAccount['id'], ownerId: Account['id']) {
-	return Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {bankAccountId, ownerId});
+	return Raw((column) => `${column} = :bankAccountId AND ${ownedBankAccountSql(':ownerId', column)}`, {
+		bankAccountId,
+		ownerId,
+	});
 }
 
 function bookedWithinMatchWindow(days: readonly string[]) {
@@ -164,7 +169,7 @@ async function updateOwnedTransaction(
 		.update()
 		.set(values)
 		.where('id = :id', {id: transactionId})
-		.andWhere(OWNED_BANK_ACCOUNT_SQL, {ownerId})
+		.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
 		.andWhere(guardSql)
 		.execute();
 	return (result.affected ?? 0) > 0;
@@ -176,14 +181,18 @@ export async function findTagIds(
 ): Promise<Map<string, string[]>> {
 	const tagIds = new Map<string, string[]>();
 	if (transactionIds.length === 0) return tagIds;
-	const rows: Array<{transactionId: string; tagId: string}> = await manager.query(
-		`SELECT "transactionId", "tagId" FROM "bank_transaction_tags" WHERE "transactionId" = ANY($1::uuid[])
-		ORDER BY "tagId"`,
-		[transactionIds],
-	);
+	const rows = await manager
+		.getRepository(BankTransactionTag)
+		.createQueryBuilder('tagged')
+		.select(['tagged.transactionId', 'tagged.tagId'])
+		.where('tagged.transactionId = ANY(:transactionIds::uuid[])', {transactionIds})
+		.orderBy('tagged.tagId')
+		.getMany();
 	for (const {transactionId, tagId} of rows) tagIds.set(transactionId, [...(tagIds.get(transactionId) ?? []), tagId]);
 	return tagIds;
 }
+
+type CounterpartRow = Pick<BankTransaction, 'ownTransferCounterpartId'>;
 
 type SweepImportedRowsResult = {
 	recomputeIds: string[];
@@ -191,8 +200,6 @@ type SweepImportedRowsResult = {
 
 const PENDING_ROW_SQL = sqlPending();
 const PENDING_ROW_START_SQL = 'LEAST("transactionDate", "bookingDate", "valueDate")';
-
-const OWNED_BANK_ACCOUNT_SQL = ownedBankAccountSql(':ownerId');
 
 type PersistTransactionsResult = {
 	transactionsAdded: number;
@@ -272,14 +279,10 @@ export class BankTransactionPersistenceService {
 				candidates.flatMap(({keys}) => keys),
 				BATCH_WRITE_CHUNK_SIZE,
 			)) {
-				const rows: Array<{stableIdentityKey: string}> = await repository.query(
-					`SELECT t."stableIdentityKey" FROM "bank_transactions" t
-					INNER JOIN "bank_accounts" bank_account ON bank_account."id" = t."bankAccountId"
-					INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-					WHERE t."bankAccountId" = $1 AND connection."accountId" = $3
-						AND t."stableIdentityKey" = ANY($2::varchar[])`,
-					[bankAccountId, keys, ownerId],
-				);
+				const rows = await repository.find({
+					select: {stableIdentityKey: true},
+					where: {bankAccountId: ownedBankAccountIs(bankAccountId, ownerId), stableIdentityKey: In(keys)},
+				});
 				for (const {stableIdentityKey} of rows) occupied.add(stableIdentityKey);
 			}
 			ranges = candidates.flatMap(({groupKey, needed, first, count, keys}) => {
@@ -361,10 +364,12 @@ export class BankTransactionPersistenceService {
 			);
 		}
 		const stableIdentityKeys = transactionValues.map(({stableIdentityKey}) => stableIdentityKey);
-		const importedRows: Array<{importId: string}> = await repository.query(
-			`SELECT DISTINCT "importId" FROM "bank_transactions" WHERE "bankAccountId" = $1 AND "importId" IS NOT NULL`,
-			[bankAccount.id],
-		);
+		const importedRows = await repository
+			.createQueryBuilder('transaction')
+			.select('DISTINCT transaction.importId', 'importId')
+			.where('transaction.bankAccountId = :bankAccountId', {bankAccountId: bankAccount.id})
+			.andWhere('transaction.importId IS NOT NULL')
+			.getRawMany<{importId: string}>();
 		const hasImportedRows = importedRows.length > 0;
 		await this.importedRowRecords.records.lockImports(
 			repository.manager,
@@ -449,7 +454,7 @@ export class BankTransactionPersistenceService {
 				.update(BankTransaction)
 				.set(syncRecheckValues())
 				.where('"bankAccountId" = :bankAccountId', {bankAccountId: bankAccount.id})
-				.andWhere(OWNED_BANK_ACCOUNT_SQL, {ownerId})
+				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
 				.andWhere('id IN (:...ids)', {ids})
 				.andWhere(modelCategorizableSql())
 				.andWhere('"categoryStatus" IN (:...recheckStatuses)', {
@@ -652,16 +657,23 @@ export class BankTransactionPersistenceService {
 		takenOverIds: readonly string[],
 	): Promise<SweepImportedRowsResult> {
 		const records = this.importedRowRecords.records;
-		const rowsOnFinalDays: Array<{id: string; importId: string}> = await repository.query(
-			`SELECT t."id", t."importId" FROM "bank_transactions" t
-			INNER JOIN "bank_accounts" bank_account ON bank_account."id" = t."bankAccountId"
-			INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			WHERE t."bankAccountId" = $1 AND connection."accountId" = $5
-				AND t."importId" IS NOT NULL AND NOT (${PENDING_ROW_SQL})
-				AND COALESCE(t."bookingDate", t."valueDate") BETWEEN $2::date AND $3::date
-				AND NOT (t."id" = ANY($4::uuid[]))`,
-			[bankAccount.id, finalDays.from, finalDays.through, takenOverIds, ownerId],
-		);
+		const rowsOnFinalDays = await repository
+			.createQueryBuilder('transaction')
+			.select('transaction.id', 'id')
+			.addSelect('transaction.importId', 'importId')
+			.where('transaction.bankAccountId = :bankAccountId', {bankAccountId: bankAccount.id})
+			.andWhere(ownedBankAccountSql(':ownerId', '"transaction"."bankAccountId"'), {ownerId})
+			.andWhere('transaction.importId IS NOT NULL')
+			.andWhere(`NOT (${PENDING_ROW_SQL})`)
+			.andWhere(
+				'COALESCE(transaction.bookingDate, transaction.valueDate) BETWEEN (:from)::date AND (:through)::date',
+				{
+					from: finalDays.from,
+					through: finalDays.through,
+				},
+			)
+			.andWhere('NOT (transaction.id = ANY(:takenOverIds::uuid[]))', {takenOverIds})
+			.getRawMany<{id: string; importId: string}>();
 		if (rowsOnFinalDays.length === 0) return {recomputeIds: []};
 		const importIds = await records.lockImports(repository.manager, ownerId, [
 			...new Set(rowsOnFinalDays.map(({importId}) => importId)),
@@ -751,15 +763,17 @@ export class BankTransactionPersistenceService {
 
 		const formerCounterpartIds: string[] = [];
 		for (const chunk of chunkArray(ids, BATCH_WRITE_CHUNK_SIZE)) {
-			const result: unknown = await repository.query(
-				`DELETE FROM "bank_transactions" WHERE "id" = ANY($1::uuid[]) RETURNING "ownTransferCounterpartId"`,
-				[chunk],
+			const result = await repository
+				.createQueryBuilder()
+				.delete()
+				.where('"id" IN (:...ids)', {ids: chunk})
+				.returning('"ownTransferCounterpartId"')
+				.execute();
+			formerCounterpartIds.push(
+				...(result.raw as CounterpartRow[]).flatMap(
+					({ownTransferCounterpartId}) => ownTransferCounterpartId ?? [],
+				),
 			);
-			// TypeORM: returns [rows, affected] for a DELETE on PostgreSQL.
-			const rows = (Array.isArray(result) && Array.isArray(result[0]) ? result[0] : []) as Array<{
-				ownTransferCounterpartId: string | null;
-			}>;
-			formerCounterpartIds.push(...rows.flatMap(({ownTransferCounterpartId}) => ownTransferCounterpartId ?? []));
 		}
 		this.logger.log(
 			`Sync removed ${removed.length} imported row(s) it never sent on days it is final for, from ${new Set(removed.map(({importId}) => importId)).size} import(s); edits moved for ${moved}.`,
@@ -817,13 +831,12 @@ export class BankTransactionPersistenceService {
 				...replaced.keys(),
 			]);
 			for (const chunk of chunkArray([...replaced.keys()], BATCH_WRITE_CHUNK_SIZE)) {
-				await repository.query(
-					`DELETE FROM "bank_transactions" row
-					USING "bank_accounts" bank_account, "bank_connections" connection
-					WHERE row."id" = ANY($1::uuid[]) AND bank_account."id" = row."bankAccountId"
-						AND connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $2`,
-					[chunk, ownerId],
-				);
+				await repository
+					.createQueryBuilder()
+					.delete()
+					.where('"id" IN (:...ids)', {ids: chunk})
+					.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+					.execute();
 			}
 		}
 
@@ -852,14 +865,14 @@ export class BankTransactionPersistenceService {
 			return {id: row.id, groupKey, stableIdentityKey};
 		});
 		for (const chunk of chunkArray(moved, BATCH_WRITE_CHUNK_SIZE)) {
-			await repository.query(
+			await rawQuery(
+				repository.manager,
 				`UPDATE "bank_transactions" row
 				SET "bankAccountId" = $1, "stableIdentityGroupKey" = moved."groupKey", "stableIdentityKey" = moved."key",
 					"updatedAt" = CURRENT_TIMESTAMP
-				FROM unnest($2::uuid[], $3::varchar[], $4::varchar[]) AS moved("id", "groupKey", "key"),
-					"bank_accounts" bank_account, "bank_connections" connection
-				WHERE row."id" = moved."id" AND row."bankAccountId" = $5 AND bank_account."id" = row."bankAccountId"
-					AND connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $6`,
+				FROM unnest($2::uuid[], $3::varchar[], $4::varchar[]) AS moved("id", "groupKey", "key")
+				WHERE row."id" = moved."id" AND row."bankAccountId" = $5
+					AND ${ownedBankAccountSql('$6', 'row."bankAccountId"')}`,
 				[
 					synced.id,
 					chunk.map(({id}) => id),
@@ -939,19 +952,19 @@ export class BankTransactionPersistenceService {
 			);
 		}
 		if (edits.tagIds?.length) {
-			const added = await repository.manager.query<unknown[]>(
+			const added = await rawQuery(
+				repository.manager,
 				`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 				SELECT transaction."id", tag."id"
 				FROM "bank_transactions" transaction
-				JOIN "bank_accounts" account ON account."id" = transaction."bankAccountId"
-				JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-				JOIN "tags" tag ON tag."accountId" = connection."accountId"
-				WHERE transaction."id" = $1 AND connection."accountId" = $2 AND tag."id" = ANY($3::uuid[])
+				JOIN "tags" tag ON tag."accountId" = $2
+				WHERE transaction."id" = $1 AND ${ownedBankAccountSql('$2', 'transaction."bankAccountId"')}
+					AND tag."id" = ANY($3::uuid[])
 				ON CONFLICT DO NOTHING
 				RETURNING "tagId"`,
 				[transactionId, ownerId, edits.tagIds],
 			);
-			applied.tags = added.length > 0;
+			applied.tags = added.rows.length > 0;
 		}
 		return applied;
 	}
@@ -962,15 +975,15 @@ export class BankTransactionPersistenceService {
 		bankAccountIds: readonly string[],
 	): Promise<Map<string, string>> {
 		if (bankAccountIds.length === 0) return new Map();
-		const rows: Array<{bankAccountId: string; start: string | null}> = await repository.query(
-			`SELECT t."bankAccountId", to_char(MIN(${PENDING_ROW_START_SQL}), 'YYYY-MM-DD') AS "start"
-			FROM "bank_transactions" t
-			INNER JOIN "bank_accounts" bank_account ON bank_account."id" = t."bankAccountId"
-			INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			WHERE t."bankAccountId" = ANY($1::uuid[]) AND connection."accountId" = $2 AND ${PENDING_ROW_SQL}
-			GROUP BY t."bankAccountId"`,
-			[bankAccountIds, ownerId],
-		);
+		const rows = await repository
+			.createQueryBuilder('transaction')
+			.select('transaction.bankAccountId', 'bankAccountId')
+			.addSelect(`to_char(MIN(${PENDING_ROW_START_SQL}), 'YYYY-MM-DD')`, 'start')
+			.where('transaction.bankAccountId IN (:...bankAccountIds)', {bankAccountIds})
+			.andWhere(ownedBankAccountSql(':ownerId', '"transaction"."bankAccountId"'), {ownerId})
+			.andWhere(PENDING_ROW_SQL)
+			.groupBy('transaction.bankAccountId')
+			.getRawMany<{bankAccountId: string; start: string | null}>();
 		return new Map(rows.flatMap(({bankAccountId, start}) => (start ? [[bankAccountId, start] as const] : [])));
 	}
 
@@ -981,22 +994,20 @@ export class BankTransactionPersistenceService {
 		returnedTransactionIds: readonly string[],
 		coveredFrom: string | null,
 	): Promise<string[]> {
-		const result: unknown = await repository.query(
-			`DELETE FROM "bank_transactions" t
-			USING "bank_accounts" bank_account, "bank_connections" connection
-			WHERE t."bankAccountId" = $1 AND bank_account."id" = t."bankAccountId"
-				AND connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $4
-				AND ${PENDING_ROW_SQL}
-				AND NOT (t."id" = ANY($2::uuid[]))
-				AND ($3::date IS NULL OR COALESCE(${PENDING_ROW_START_SQL}, $3::date) >= $3::date)
-			RETURNING t."ownTransferCounterpartId"`,
-			[bankAccountId, returnedTransactionIds, coveredFrom, ownerId],
-		);
-		// TypeORM: returns [rows, affected] for a DELETE on PostgreSQL.
-		const rows = (Array.isArray(result) && Array.isArray(result[0]) ? result[0] : (result ?? [])) as Array<{
-			ownTransferCounterpartId: string | null;
-		}>;
-		return rows.flatMap(({ownTransferCounterpartId}) =>
+		const result = await repository
+			.createQueryBuilder()
+			.delete()
+			.where('"bankAccountId" = :bankAccountId', {bankAccountId})
+			.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+			.andWhere(PENDING_ROW_SQL)
+			.andWhere('NOT ("id" = ANY(:returnedTransactionIds::uuid[]))', {returnedTransactionIds})
+			.andWhere(
+				`((:coveredFrom)::date IS NULL OR COALESCE(${PENDING_ROW_START_SQL}, (:coveredFrom)::date) >= (:coveredFrom)::date)`,
+				{coveredFrom},
+			)
+			.returning('"ownTransferCounterpartId"')
+			.execute();
+		return (result.raw as CounterpartRow[]).flatMap(({ownTransferCounterpartId}) =>
 			ownTransferCounterpartId ? [ownTransferCounterpartId] : [],
 		);
 	}

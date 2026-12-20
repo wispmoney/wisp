@@ -69,6 +69,17 @@ function createBankingSyncService(
 	);
 }
 
+function emptyQueryBuilder(): unknown {
+	const results: Record<string, () => Promise<unknown>> = {
+		getRawMany: async () => [],
+		getMany: async () => [],
+		getRawOne: async () => undefined,
+		execute: async () => ({raw: [], affected: 0}),
+	};
+	const builder: object = new Proxy({}, {get: (_target, name: string) => results[name] ?? (() => builder)});
+	return builder;
+}
+
 describe('BankingSyncService disabled integration', () => {
 	it('skips automatic sync without touching persistence', async () => {
 		const bankConnectionRepository = {findOne: jest.fn()};
@@ -173,8 +184,12 @@ type LockOwner = {
 	expiresAt: number;
 };
 
-const transactionQuery = () =>
-	jest.fn(async (sql: string) => (sql.includes('FOR KEY SHARE OF bank_account') ? [{id: 'bank-account-id'}] : []));
+const transactionQueryRunner = () => ({
+	query: jest.fn(async (sql: string) => ({
+		records: sql.includes('FOR KEY SHARE') ? [{id: 'bank-account-id'}] : [],
+		affected: 0,
+	})),
+});
 
 describe('BankingSyncService synchronization lock', () => {
 	let service: BankingSyncService;
@@ -297,14 +312,16 @@ describe('BankingSyncService synchronization lock', () => {
 			insert: jest.fn().mockResolvedValue(undefined),
 			upsert: jest.fn().mockResolvedValue(undefined),
 			update: jest.fn().mockResolvedValue({affected: 1}),
-			createQueryBuilder: jest.fn(),
+			createQueryBuilder: jest.fn(emptyQueryBuilder),
 			manager: {},
 		};
 		const dataSource = {
 			transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
 				callback({
 					getRepository: jest.fn().mockReturnValue(transactionRepository),
-					query: transactionQuery(),
+					query: jest.fn().mockResolvedValue([]),
+					queryRunner: transactionQueryRunner(),
+					createQueryBuilder: jest.fn(emptyQueryBuilder),
 				}),
 			),
 			getRepository: jest.fn().mockReturnValue(transactionRepository),
@@ -468,7 +485,9 @@ describe('BankingSyncService synchronization lock', () => {
 				transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
 					callback({
 						getRepository: jest.fn().mockReturnValue(transactionRepository),
-						query: transactionQuery(),
+						query: jest.fn().mockResolvedValue([]),
+						queryRunner: transactionQueryRunner(),
+						createQueryBuilder: jest.fn(emptyQueryBuilder),
 					}),
 				),
 				getRepository: jest.fn().mockReturnValue(transactionRepository),
@@ -503,7 +522,9 @@ describe('BankingSyncService synchronization lock', () => {
 					await loseLockAtNextRenewal();
 					await callback({
 						getRepository: jest.fn().mockReturnValue(transactionRepository),
-						query: transactionQuery(),
+						query: jest.fn().mockResolvedValue([]),
+						queryRunner: transactionQueryRunner(),
+						createQueryBuilder: jest.fn(emptyQueryBuilder),
 					});
 					committed = true;
 				}),

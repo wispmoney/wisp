@@ -33,7 +33,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {getBankTransactionMerchantKey, getMerchantKeyName} from '../categorization/bank-transaction-merchant-key';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
-import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
+import {MERCHANT_STATUSES, Merchant} from '../merchant-logos/merchant.entity';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
 	addTo,
@@ -411,15 +411,20 @@ export class MerchantSpendingService {
 			.addGroupBy('3');
 		applyBankTransactionFilters(payees, filters);
 		if (shownAccountsOnly) payees.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
-		const [variantSql, parameters]: [string, unknown[]] = variants.getQueryAndParameters();
 		// PostgreSQL: a key compared in the default collation can use the merchants key index.
-		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE ${sqlMerchantGroupId('variant."key" COLLATE "default"', `$${parameters.length + 1}`)} END`;
-		const filter = groupIds ? `WHERE grouped."groupId" = ANY($${parameters.length + 2}::text[])` : '';
-		const [rows, brandNames, payeeRows]: [VariantRow[], Map<string, string>, PayeeRow[]] = await Promise.all([
-			this.bankTransactionRepository.manager.query<VariantRow[]>(
-				`SELECT grouped.* FROM (SELECT ${groupId} AS "groupId", variant.* FROM (${variantSql}) variant) grouped ${filter}`,
-				[...parameters, accountId, ...(groupIds ? [groupIds] : [])],
-			),
+		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE ${sqlMerchantGroupId('variant."key" COLLATE "default"', ':accountId')} END`;
+		const grouped = this.bankTransactionRepository.manager
+			.createQueryBuilder()
+			.select('grouped.*')
+			.from(
+				(query) =>
+					query.select(groupId, 'groupId').addSelect('variant.*').from(`(${variants.getQuery()})`, 'variant'),
+				'grouped',
+			)
+			.setParameters({...variants.getParameters(), accountId});
+		if (groupIds) grouped.where('grouped."groupId" = ANY(:groupIds::text[])', {groupIds});
+		const [rows, brandNames, payeeRows] = await Promise.all([
+			grouped.getRawMany<VariantRow>(),
 			this.findBrandNames(accountId),
 			payees.getRawMany<PayeeRow>(),
 		]);
@@ -455,13 +460,16 @@ export class MerchantSpendingService {
 	}
 
 	private async findBrandNames(accountId: string): Promise<Map<string, string>> {
-		const rows: Array<{id: string; name: string}> = await this.bankTransactionRepository.manager.query(
-			`SELECT ${sqlBrandGroupId('merchant')} AS "id", mode() WITHIN GROUP (ORDER BY ${sqlMerchantGroupName('merchant')}) AS "name"
-			FROM "merchants" merchant
-			WHERE "accountId" = $1 AND "status" = $2 AND btrim("brand") <> ''
-			GROUP BY 1`,
-			[accountId, MERCHANT_STATUSES.IDENTIFIED],
-		);
+		const rows = await this.bankTransactionRepository.manager
+			.getRepository(Merchant)
+			.createQueryBuilder('merchant')
+			.select(sqlBrandGroupId('merchant'), 'id')
+			.addSelect(`mode() WITHIN GROUP (ORDER BY ${sqlMerchantGroupName('merchant')})`, 'name')
+			.where('merchant.accountId = :accountId', {accountId})
+			.andWhere('merchant.status = :status', {status: MERCHANT_STATUSES.IDENTIFIED})
+			.andWhere(`btrim(merchant."brand") <> ''`)
+			.groupBy('1')
+			.getRawMany<{id: string; name: string}>();
 		return new Map(rows.map((row) => [row.id, row.name]));
 	}
 

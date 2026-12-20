@@ -34,6 +34,7 @@ import {
 } from '@wisp/contracts';
 import {Repository, SelectQueryBuilder} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 
 import {
@@ -45,6 +46,7 @@ import {
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
@@ -584,7 +586,7 @@ export class BankTransactionSummaryService {
 			return {start, last, end: last < lastDay ? last : lastDay};
 		});
 
-		const rows: Array<{
+		const {rows} = await rawQuery<{
 			id: string;
 			end: string;
 			balance: string | null;
@@ -592,7 +594,8 @@ export class BankTransactionSummaryService {
 			included: boolean;
 			hidden: boolean;
 			unknown: boolean;
-		}> = await this.bankTransactionRepository.manager.query(
+		}>(
+			this.bankTransactionRepository.manager,
 			`
 			WITH accounts AS (
 				SELECT a."id", a."currency", ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
@@ -606,8 +609,8 @@ export class BankTransactionSummaryService {
 					) AS "first"
 				FROM "bank_accounts" a
 				JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-				JOIN "accounts" o ON o."id" = c."accountId"
-				WHERE c."accountId" = $1 AND c."status" = ANY($2::varchar[]) AND a."isActive"
+				JOIN "accounts" o ON o."id" = $1
+				WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
 					AND a."currentBalanceAmount" IS NOT NULL AND ($7::uuid[] IS NULL OR a."id" = ANY($7::uuid[]))
 			), native AS (
 				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
