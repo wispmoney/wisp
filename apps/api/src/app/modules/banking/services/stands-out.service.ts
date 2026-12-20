@@ -7,7 +7,6 @@ import {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../bank-transaction.entity';
 import {RecurringChangesService, toSeriesLine} from '../recurring/recurring-changes.service';
-import {type DetectedRecurringSeries, atDate} from '../recurring/recurring-series-detection';
 import {type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
@@ -69,20 +68,23 @@ export class StandsOutService {
 		{asOf, scope}: Scopable<HomeReadQuery>,
 	): Promise<StandsOut | ScopedStandsOut> {
 		if (!scope) {
-			const [covered, report] = await Promise.all([
+			const [covered, report, allShown] = await Promise.all([
 				this.dataCoverageService.findCovered(owner, asOf),
 				this.reportScopeService.ownerWide(owner, asOf),
+				this.reportScopeService.allShown(owner, asOf),
 			]);
 			const grid = calendarGrid('month');
 			const start = monthStart(asOf.slice(0, 7), CALENDAR_MONTHS);
-			return this.pick(owner, asOf, covered, {
+			const period = {start, end: periodEndIn(grid, start)};
+			return this.pick(owner, covered, {
 				grid,
 				start,
-				through: report.count({start, end: periodEndIn(grid, start)}).through,
+				through: report.count(period).through,
 				usualStarts: usualPaceMonths(asOf.slice(0, 7), covered.days).map((month) =>
 					monthStart(month, CALENDAR_MONTHS),
 				),
 				accounts: covered.accounts,
+				judgedAt: allShown.count(period).through,
 			});
 		}
 
@@ -93,7 +95,7 @@ export class StandsOutService {
 		const usualStarts = await this.reportScopeService.findUsualPeriods(owner.id, report, grid, start);
 		const period = {start, end};
 		const {through} = report.count(period);
-		const items = await this.pick(owner, asOf, covered, {
+		const items = await this.pick(owner, covered, {
 			grid,
 			start,
 			through,
@@ -107,17 +109,19 @@ export class StandsOutService {
 
 	private async pick(
 		owner: ReportingOwner,
-		asOf: string,
 		covered: CoveredDays,
-		counted: Counted & {judgedAt?: string | null},
+		counted: Counted & {judgedAt: string | null},
 	): Promise<StandsOut> {
 		const {start} = counted;
 		const month = start.slice(0, 7);
 		const baseCurrency = totalsCurrency(owner);
-		if (baseCurrency === null) return {baseCurrency, month, items: []};
-		const {bankAccountIds, judgedAt = asOf} = counted;
-		const bills = await this.recurringSeriesService.findBills(owner.id, asOf);
-		const active = judgedAt ? await this.activeThrough(owner.id, bills, bankAccountIds, judgedAt) : [];
+		const {bankAccountIds, through, judgedAt} = counted;
+		const billsJudgedAt = judgedAt ?? through;
+		if (baseCurrency === null || billsJudgedAt === null) return {baseCurrency, month, items: []};
+		const bills = await this.recurringSeriesService.findBills(owner.id, billsJudgedAt);
+		const active = judgedAt
+			? await this.recurringSeriesService.paidLatestFrom(owner.id, bills.active, bankAccountIds)
+			: [];
 
 		const priceRises = active.flatMap((entry) => {
 			const rise = judgedAt && recentPriceRise(entry.priceHistory ?? [], judgedAt);
@@ -160,18 +164,6 @@ export class StandsOutService {
 			oneOffs: oneOffs.map((transaction): StandsOutItem => ({kind: 'ONE_OFF', transaction})),
 		});
 		return {baseCurrency, month, items};
-	}
-
-	private async activeThrough(
-		accountId: Account['id'],
-		bills: RecurringBills,
-		bankAccountIds: Report['bankAccountIds'],
-		through: string,
-	): Promise<DetectedRecurringSeries[]> {
-		if (!bankAccountIds) return bills.active;
-		const counted = await this.recurringSeriesService.countedThrough(accountId, bills.shown, through);
-		const chosen = await this.recurringSeriesService.paidLatestFrom(accountId, counted, bankAccountIds);
-		return chosen.map((entry) => atDate(entry, through)).filter(({status}) => status === 'ACTIVE');
 	}
 
 	private async findCategories(

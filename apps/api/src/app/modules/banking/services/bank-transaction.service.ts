@@ -204,7 +204,7 @@ export class BankTransactionService {
 		asOf: string,
 	): Promise<BankTransactionRecurring | null> {
 		await this.findOwnedTransaction(accountId, id);
-		return this.recurringSeriesService.findByTransactionId(accountId, id, asOf);
+		return this.recurringSeriesService.findByTransactionId({id: accountId}, id, asOf);
 	}
 
 	async getCategoryImpact(
