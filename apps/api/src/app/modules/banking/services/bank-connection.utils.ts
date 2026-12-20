@@ -3,6 +3,7 @@ import {Logger, ServiceUnavailableException} from '@nestjs/common';
 import {ConfigurationService} from '@core/config/config.service';
 
 import {BANKING_INTEGRATION_OFF} from '../api/constants/banking-messages.constants';
+import {providerErrorCode} from '../bank-sync-failure';
 import {BankingAuthorizationStateError} from '../errors/banking-authorization-state.error';
 import {BankingEncryptionError} from '../errors/banking-encryption.error';
 import {BankingConnectionLock} from './banking-connection-lock.service';
@@ -19,7 +20,7 @@ export function ensureBankingIntegrationEnabled(configurationService: Configurat
 }
 
 export function safeErrorCode(error: unknown): string {
-	if (error instanceof EnableBankingClientError) return `provider_${toLogSafeCode(error.code)}`;
+	if (error instanceof EnableBankingClientError) return providerErrorCode(error);
 	if (error instanceof BankingAuthorizationStateError) return `authorization_state_${error.code}`;
 	if (error instanceof BankingEncryptionError) return `encryption_${error.code}`;
 	return 'internal_error';
@@ -32,8 +33,4 @@ export async function releaseLockSafely(lock: BankingConnectionLock, logger: Log
 	} catch (error) {
 		logger.warn(`${warning}: ${safeErrorCode(error)}`);
 	}
-}
-
-function toLogSafeCode(value: string): string {
-	return value.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
 }

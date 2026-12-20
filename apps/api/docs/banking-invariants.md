@@ -75,6 +75,7 @@ Provider callbacks, background sync, deletion and Redis authorization state over
 - Keep provider calls outside database transactions; enqueue categorization only after the rows commit.
 - Once the sync transaction commits, the run is finished: a later lease loss or disconnect does not fail it. Before it commits, fencing and the history writer's lease check protect the write.
 - Every failed or partial run stores why in `bank_sync_runs.failures` (`src/app/modules/banking/bank-sync-failure.ts`) and logs it at WARN with the run id. Never store or log provider messages, response bodies, provider ids or exception messages; the user-facing `errorMessage` stays generic.
+- A provider error code is stored or logged only when shaped like one (`providerErrorCode`), otherwise as its failure class.
 - The database requires an amount, currency and direction, so a transaction without a usable one is skipped and recorded as a run failure, never stored half-read (`src/app/modules/banking/sync-run-outcome.ts`).
 
 ## Transaction identity
