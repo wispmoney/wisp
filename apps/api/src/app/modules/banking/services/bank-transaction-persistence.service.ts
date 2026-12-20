@@ -1,6 +1,16 @@
 import {Injectable, Logger} from '@nestjs/common';
 import type {BankTransactionCategory} from '@wisp/contracts';
-import {EntityManager, FindOptionsSelect, In, IsNull, Not, QueryRunner, Raw, Repository} from 'typeorm';
+import {
+	EntityManager,
+	FindOptionsSelect,
+	In,
+	IsNull,
+	Not,
+	QueryDeepPartialEntity,
+	QueryRunner,
+	Raw,
+	Repository,
+} from 'typeorm';
 
 import type {Account} from '@modules/account/account.entity';
 
@@ -40,7 +50,7 @@ import {ownedBankAccountSql} from '../owned-rows-sql';
 import {replaceHiddenSeriesPayments} from '../recurring/recurring-series-hides';
 import type {FinalSyncDays, SyncCoverage} from '../sync-coverage';
 import {type CarryRow, pickCarryTargets} from '../sync-sweep';
-import {ImportedRowRecordsRegistry} from './imported-row-records';
+import {type ImportedRowQuestion, ImportedRowRecordsRegistry} from './imported-row-records';
 
 const BANK_TRANSACTION_IDENTITY_SELECT = {
 	id: true,
@@ -74,6 +84,14 @@ const BANK_TRANSACTION_IDENTITY_SELECT = {
 	transactionStatus: true,
 } satisfies FindOptionsSelect<BankTransaction>;
 
+const STORED_ROW_SELECT = {
+	...BANK_TRANSACTION_IDENTITY_SELECT,
+	categoryInputHash: true,
+	categorySource: true,
+	categoryStatus: true,
+	importId: true,
+} satisfies FindOptionsSelect<BankTransaction>;
+
 export type ImportedTransactionsTarget = {
 	importId: string;
 	statementNumbering: string | null;
@@ -101,6 +119,58 @@ function hasOwnerEdits(edits: OwnerEdits): boolean {
 	);
 }
 
+function ownerEditsOf(row: BankTransaction, tagIds: ReadonlyMap<string, string[]>): OwnerEdits {
+	return {
+		category: isManualCategorySource(row.categorySource) ? row.category : null,
+		ownTransferOverride: row.ownTransferOverride,
+		leftOutOfTotals: row.leftOutOfTotals,
+		note: row.note,
+		tagIds: tagIds.get(row.id) ?? [],
+	};
+}
+
+function categoryInputHashOf(row: BankTransaction, aspspName: string | undefined): string {
+	return createBankTransactionCategorizationInputHash(toBankTransactionCategorizationInput({...row, aspspName}));
+}
+
+function isWithinSyncCoverage(day: string | null | undefined, coverage: SyncCoverage | null): boolean {
+	return Boolean(coverage && day && day >= coverage.from && day <= coverage.through);
+}
+
+function ownedBankAccountIs(bankAccountId: BankAccount['id'], ownerId: Account['id']) {
+	return Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {bankAccountId, ownerId});
+}
+
+function bookedWithinMatchWindow(days: readonly string[]) {
+	return Raw(
+		(column) =>
+			`COALESCE(${column}, "valueDate") BETWEEN (:from)::date - ${MATCH_WINDOW_DAYS} AND (:to)::date + ${MATCH_WINDOW_DAYS}`,
+		{from: days[0], to: days.at(-1)},
+	);
+}
+
+function notPendingStatus() {
+	return Raw((column) => `UPPER(BTRIM(COALESCE(${column}, ''))) <> 'PDNG'`);
+}
+
+async function updateOwnedTransaction(
+	repository: Repository<BankTransaction>,
+	ownerId: Account['id'],
+	transactionId: string,
+	values: QueryDeepPartialEntity<BankTransaction>,
+	guardSql: string,
+): Promise<boolean> {
+	const result = await repository
+		.createQueryBuilder()
+		.update()
+		.set(values)
+		.where('id = :id', {id: transactionId})
+		.andWhere(OWNED_BANK_ACCOUNT_SQL, {ownerId})
+		.andWhere(guardSql)
+		.execute();
+	return (result.affected ?? 0) > 0;
+}
+
 export async function findTagIds(
 	manager: EntityManager,
 	transactionIds: readonly string[],
@@ -116,8 +186,7 @@ export async function findTagIds(
 	return tagIds;
 }
 
-export type SweepImportedRowsResult = {
-	removedCount: number;
+type SweepImportedRowsResult = {
 	recomputeIds: string[];
 };
 
@@ -126,9 +195,8 @@ const PENDING_ROW_START_SQL = 'LEAST("transactionDate", "bookingDate", "valueDat
 
 const OWNED_BANK_ACCOUNT_SQL = ownedBankAccountSql(':ownerId');
 
-export type PersistTransactionsResult = {
+type PersistTransactionsResult = {
 	transactionsAdded: number;
-	insertedTransactionIds: string[];
 	persistedTransactionIds: string[];
 	takenOverImportedIds: string[];
 	previousRows: readonly ConversionInputs[];
@@ -229,7 +297,7 @@ export class BankTransactionPersistenceService {
 		bankAccount: BankAccount,
 		transactions: readonly BankTransactionInput[],
 		aspspName: string,
-		syncCoverage: SyncCoverage | null = null,
+		syncCoverage: SyncCoverage | null,
 	): Promise<PersistTransactionsResult> {
 		const unassignedTransactionValues = transactions.map((transaction) =>
 			this.toBankTransactionValues(bankAccount, transaction, aspspName),
@@ -245,14 +313,7 @@ export class BankTransactionPersistenceService {
 			),
 		];
 		const existingTransactions = await repository.find({
-			select: {
-				...BANK_TRANSACTION_IDENTITY_SELECT,
-				categoryInputHash: true,
-				categorySource: true,
-				categoryStatus: true,
-				importId: true,
-				financialEventType: true,
-			},
+			select: {...STORED_ROW_SELECT, financialEventType: true},
 			where: entryReferences.length
 				? [
 						{bankAccountId: bankAccount.id, stableIdentityGroupKey: In(stableIdentityGroupKeys)},
@@ -376,9 +437,7 @@ export class BankTransactionPersistenceService {
 			if (
 				!currentValue ||
 				(existingTransaction.categoryInputHash !== null &&
-					createBankTransactionCategorizationInputHash(
-						toBankTransactionCategorizationInput({...existingTransaction, aspspName}),
-					) === currentValue.categoryInputHash)
+					categoryInputHashOf(existingTransaction, aspspName) === currentValue.categoryInputHash)
 			) {
 				continue;
 			}
@@ -407,7 +466,6 @@ export class BankTransactionPersistenceService {
 
 		return {
 			transactionsAdded,
-			insertedTransactionIds,
 			persistedTransactionIds: persistedRows.map(({id}) => id),
 			takenOverImportedIds: takenOverIds,
 			previousRows: existingTransactions,
@@ -463,12 +521,7 @@ export class BankTransactionPersistenceService {
 	private async adoptImportedTwins(
 		repository: Repository<BankTransaction>,
 		bankAccount: BankAccount,
-		transactionValues: ReadonlyArray<
-			BankTransactionValues & {
-				stableIdentityKey: string;
-				stableIdentityGroupKey: string;
-			}
-		>,
+		transactionValues: readonly BankTransactionValues[],
 		existingTransactions: BankTransaction[],
 		syncCoverage: SyncCoverage | null,
 	): Promise<{takenOverIds: string[]; questions: Map<string, ImportQuestion>}> {
@@ -499,11 +552,7 @@ export class BankTransactionPersistenceService {
 
 		const imported = await repository.find({
 			select: {
-				...BANK_TRANSACTION_IDENTITY_SELECT,
-				categoryInputHash: true,
-				categorySource: true,
-				categoryStatus: true,
-				importId: true,
+				...STORED_ROW_SELECT,
 				balanceAfterAmount: true,
 				counterpartyIban: true,
 				createdAt: true,
@@ -511,17 +560,13 @@ export class BankTransactionPersistenceService {
 			where: {
 				bankAccountId: bankAccount.id,
 				importId: Not(IsNull()),
-				bookingDate: Raw(
-					(column) =>
-						`COALESCE(${column}, "valueDate") BETWEEN (:from)::date - ${MATCH_WINDOW_DAYS} AND (:to)::date + ${MATCH_WINDOW_DAYS}`,
-					{from: days[0], to: days.at(-1)},
-				),
+				bookingDate: bookedWithinMatchWindow(days),
 			},
 		});
 		const candidates = imported.filter(({id}) => !takenOverIds.has(id));
 		const ask = (transaction: BankTransaction, candidate: {key?: string; id?: string}) => {
 			const day = matchDay(transaction);
-			if (syncCoverage && day && day >= syncCoverage.from && day <= syncCoverage.through) return;
+			if (isWithinSyncCoverage(day, syncCoverage)) return;
 			const question = questions.get(transaction.id) ?? {
 				imported: transaction,
 				candidateKeys: [],
@@ -608,7 +653,7 @@ export class BankTransactionPersistenceService {
 		takenOverIds: readonly string[],
 	): Promise<SweepImportedRowsResult> {
 		const records = this.importedRowRecords.records;
-		const onFinalDays: Array<{id: string; importId: string}> = await repository.query(
+		const rowsOnFinalDays: Array<{id: string; importId: string}> = await repository.query(
 			`SELECT t."id", t."importId" FROM "bank_transactions" t
 			INNER JOIN "bank_accounts" bank_account ON bank_account."id" = t."bankAccountId"
 			INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
@@ -618,26 +663,23 @@ export class BankTransactionPersistenceService {
 				AND NOT (t."id" = ANY($4::uuid[]))`,
 			[bankAccount.id, finalDays.from, finalDays.through, takenOverIds, ownerId],
 		);
-		if (onFinalDays.length === 0) return {removedCount: 0, recomputeIds: []};
+		if (rowsOnFinalDays.length === 0) return {recomputeIds: []};
 		const importIds = await records.lockImports(repository.manager, ownerId, [
-			...new Set(onFinalDays.map(({importId}) => importId)),
+			...new Set(rowsOnFinalDays.map(({importId}) => importId)),
 		]);
 		const kept = await records.findKeptByOwner(
 			repository.manager,
 			ownerId,
-			onFinalDays.map(({id}) => id),
+			rowsOnFinalDays.map(({id}) => id),
 		);
-		const removedIds = onFinalDays.filter(({id, importId}) => importIds.has(importId) && !kept.has(id));
-		if (removedIds.length === 0) return {removedCount: 0, recomputeIds: []};
+		const toRemove = rowsOnFinalDays.filter(({id, importId}) => importIds.has(importId) && !kept.has(id));
+		if (toRemove.length === 0) return {recomputeIds: []};
 		const removed = await repository.find({
 			// TypeORM: a relation filter joins outer, and PostgreSQL cannot lock an outer join's nullable side.
 			where: {
-				id: In(removedIds.map(({id}) => id)),
+				id: In(toRemove.map(({id}) => id)),
 				importId: In([...importIds]),
-				bankAccountId: Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {
-					bankAccountId: bankAccount.id,
-					ownerId,
-				}),
+				bankAccountId: ownedBankAccountIs(bankAccount.id, ownerId),
 			},
 			order: {bookingDate: 'ASC', id: 'ASC'},
 			lock: {mode: 'pessimistic_write'},
@@ -659,12 +701,8 @@ export class BankTransactionPersistenceService {
 						bankAccountId: bankAccount.id,
 						importId: IsNull(),
 						...(takenOverIds.length ? {id: Not(In([...takenOverIds]))} : {}),
-						transactionStatus: Raw((column) => `UPPER(BTRIM(COALESCE(${column}, ''))) <> 'PDNG'`),
-						bookingDate: Raw(
-							(column) =>
-								`COALESCE(${column}, "valueDate") BETWEEN (:from)::date - ${MATCH_WINDOW_DAYS} AND (:to)::date + ${MATCH_WINDOW_DAYS}`,
-							{from: days[0], to: days.at(-1)},
-						),
+						transactionStatus: notPendingStatus(),
+						bookingDate: bookedWithinMatchWindow(days),
 					},
 				})
 			: [];
@@ -678,13 +716,7 @@ export class BankTransactionPersistenceService {
 		});
 		const tagIds = await findTagIds(repository.manager, ids);
 		const editsOf = (row: BankTransaction): OwnerEdits | null => {
-			const edits: OwnerEdits = {
-				category: isManualCategorySource(row.categorySource) ? row.category : null,
-				ownTransferOverride: row.ownTransferOverride,
-				leftOutOfTotals: row.leftOutOfTotals,
-				note: row.note,
-				tagIds: tagIds.get(row.id) ?? [],
-			};
+			const edits = ownerEditsOf(row, tagIds);
 			return hasOwnerEdits(edits) ? edits : null;
 		};
 		const withEdits = removed.filter((row) => editsOf(row));
@@ -733,7 +765,7 @@ export class BankTransactionPersistenceService {
 		this.logger.log(
 			`Sync removed ${removed.length} imported row(s) it never sent on days it is final for, from ${new Set(removed.map(({importId}) => importId)).size} import(s); edits moved for ${moved}.`,
 		);
-		return {removedCount: removed.length, recomputeIds: [...new Set([...formerCounterpartIds, ...recomputeIds])]};
+		return {recomputeIds: [...new Set([...formerCounterpartIds, ...recomputeIds])]};
 	}
 
 	async joinImportedRows(
@@ -743,35 +775,25 @@ export class BankTransactionPersistenceService {
 		synced: BankAccount,
 		aspspName: string,
 		syncCoverage: SyncCoverage | null,
-	): Promise<{replacedCount: number; movedCount: number}> {
+	): Promise<void> {
 		const rows = await repository.find({
 			// TypeORM: a relation filter joins outer, and PostgreSQL cannot lock an outer join's nullable side.
 			where: {
-				bankAccountId: Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {
-					bankAccountId: imported.id,
-					ownerId,
-				}),
+				bankAccountId: ownedBankAccountIs(imported.id, ownerId),
 			},
 			order: {bookingDate: 'ASC', id: 'ASC'},
 			lock: {mode: 'pessimistic_write'},
 		});
-		if (rows.length === 0) return {replacedCount: 0, movedCount: 0};
+		if (rows.length === 0) return;
 		const days = rows.flatMap((row) => matchDay(row) ?? []).sort();
 		const bankRows = days.length
 			? await repository.find({
 					select: {...BANK_TRANSACTION_IDENTITY_SELECT, balanceAfterAmount: true, createdAt: true},
 					where: {
-						bankAccountId: Raw((column) => `${column} = :bankAccountId AND ${OWNED_BANK_ACCOUNT_SQL}`, {
-							bankAccountId: synced.id,
-							ownerId,
-						}),
+						bankAccountId: ownedBankAccountIs(synced.id, ownerId),
 						importId: IsNull(),
-						transactionStatus: Raw((column) => `UPPER(BTRIM(COALESCE(${column}, ''))) <> 'PDNG'`),
-						bookingDate: Raw(
-							(column) =>
-								`COALESCE(${column}, "valueDate") BETWEEN (:from)::date - ${MATCH_WINDOW_DAYS} AND (:to)::date + ${MATCH_WINDOW_DAYS}`,
-							{from: days[0], to: days.at(-1)},
-						),
+						transactionStatus: notPendingStatus(),
+						bookingDate: bookedWithinMatchWindow(days),
 					},
 				})
 			: [];
@@ -785,13 +807,7 @@ export class BankTransactionPersistenceService {
 		for (const [index, outcome] of outcomes.entries()) {
 			if (outcome.kind !== 'matched') continue;
 			const row = rows.find(({id}) => id === outcome.existingId)!;
-			const edits: OwnerEdits = {
-				category: isManualCategorySource(row.categorySource) ? row.category : null,
-				ownTransferOverride: row.ownTransferOverride,
-				leftOutOfTotals: row.leftOutOfTotals,
-				note: row.note,
-				tagIds: tagIds.get(row.id) ?? [],
-			};
+			const edits = ownerEditsOf(row, tagIds);
 			if (hasOwnerEdits(edits))
 				await this.applyOwnerEdits(repository, ownerId, bankRows[index].id, edits, aspspName);
 			replaced.set(row.id, bankRows[index].id);
@@ -861,15 +877,13 @@ export class BankTransactionPersistenceService {
 			return outcome.candidateIds.flatMap((id) => {
 				const row = moving.find((candidate) => candidate.id === id);
 				const day = row && matchDay(row);
-				if (!row?.importId || (syncCoverage && day && day >= syncCoverage.from && day <= syncCoverage.through))
-					return [];
+				if (!row?.importId || isWithinSyncCoverage(day, syncCoverage)) return [];
 				return [{imported: {...row, bankAccountId: synced.id}, candidateIds: [bankRows[index].id]}];
 			});
 		});
 		if (asking.length > 0) {
 			await this.importedRowRecords.records.askAbout(repository.manager, ownerId, synced.id, asking);
 		}
-		return {replacedCount: replaced.size, movedCount: moved.length};
 	}
 
 	async applyOwnerEdits(
@@ -886,52 +900,44 @@ export class BankTransactionPersistenceService {
 				bankAccount: {bankConnection: {accountId: ownerId}},
 			});
 			if (target && !isManualCategorySource(target.categorySource)) {
-				const inputHash = createBankTransactionCategorizationInputHash(
-					toBankTransactionCategorizationInput({...target, aspspName}),
+				applied.category = await updateOwnedTransaction(
+					repository,
+					ownerId,
+					transactionId,
+					manualCategoryValues(
+						edits.category as BankTransactionCategory,
+						categoryInputHashOf(target, aspspName),
+					),
+					`"categorySource" IS DISTINCT FROM 'MANUAL'`,
 				);
-				const result = await repository
-					.createQueryBuilder()
-					.update()
-					.set(manualCategoryValues(edits.category as BankTransactionCategory, inputHash))
-					.where('id = :id', {id: transactionId})
-					.andWhere(OWNED_BANK_ACCOUNT_SQL, {ownerId})
-					.andWhere(`"categorySource" IS DISTINCT FROM 'MANUAL'`)
-					.execute();
-				applied.category = (result.affected ?? 0) > 0;
 			}
 		}
 		if (edits.ownTransferOverride) {
-			const result = await repository
-				.createQueryBuilder()
-				.update()
-				.set({ownTransferOverride: edits.ownTransferOverride})
-				.where('id = :id', {id: transactionId})
-				.andWhere(OWNED_BANK_ACCOUNT_SQL, {ownerId})
-				.andWhere(`"ownTransferOverride" IS NULL`)
-				.execute();
-			applied.ownTransferOverride = (result.affected ?? 0) > 0;
+			applied.ownTransferOverride = await updateOwnedTransaction(
+				repository,
+				ownerId,
+				transactionId,
+				{ownTransferOverride: edits.ownTransferOverride},
+				`"ownTransferOverride" IS NULL`,
+			);
 		}
 		if (edits.leftOutOfTotals) {
-			const result = await repository
-				.createQueryBuilder()
-				.update()
-				.set({leftOutOfTotals: true})
-				.where('id = :id', {id: transactionId})
-				.andWhere(OWNED_BANK_ACCOUNT_SQL, {ownerId})
-				.andWhere(`NOT "leftOutOfTotals"`)
-				.execute();
-			applied.leftOutOfTotals = (result.affected ?? 0) > 0;
+			applied.leftOutOfTotals = await updateOwnedTransaction(
+				repository,
+				ownerId,
+				transactionId,
+				{leftOutOfTotals: true},
+				`NOT "leftOutOfTotals"`,
+			);
 		}
 		if (edits.note) {
-			const result = await repository
-				.createQueryBuilder()
-				.update()
-				.set({note: edits.note})
-				.where('id = :id', {id: transactionId})
-				.andWhere(OWNED_BANK_ACCOUNT_SQL, {ownerId})
-				.andWhere(`"note" IS NULL`)
-				.execute();
-			applied.note = (result.affected ?? 0) > 0;
+			applied.note = await updateOwnedTransaction(
+				repository,
+				ownerId,
+				transactionId,
+				{note: edits.note},
+				`"note" IS NULL`,
+			);
 		}
 		if (edits.tagIds?.length) {
 			const added = await repository.manager.query<unknown[]>(
@@ -1148,7 +1154,7 @@ export class BankTransactionPersistenceService {
 	}
 }
 
-type ImportQuestion = {imported: BankTransaction; candidateKeys: string[]; candidateIds: string[]};
+type ImportQuestion = ImportedRowQuestion & {candidateKeys: string[]};
 
 function isPendingStatus(status: string | null | undefined): boolean {
 	return status?.trim().toUpperCase() === 'PDNG';
