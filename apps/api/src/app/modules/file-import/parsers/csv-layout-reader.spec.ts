@@ -261,6 +261,19 @@ describe('bank CSV layouts', () => {
 		expect(refusal(text.replace(from, to))).toEqual({code: 'layout_not_recognized', layout});
 	});
 
+	it('skips and counts the rows not booked yet: a pending status, a status outside the booked words, a date that says offen, a description ending', () => {
+		const read = (name: string) =>
+			parseFile(file(fixture(name))).statements.map(({entriesSkipped, rows}) => [
+				entriesSkipped,
+				rows.map(({amount}) => amount),
+			]);
+
+		expect(read('dkb-synthetic.csv')).toEqual([[1, ['-1060.00', '2500.00']]]);
+		expect(read('bnp-paribas-fortis-be-synthetic.csv')).toEqual([[1, ['-1060.00', '2500.00', '-50.00']]]);
+		expect(read('comdirect-synthetic.csv')).toEqual([[1, ['-1060.00', '2500.00']]]);
+		expect(read('mbank-pl-synthetic.csv')).toEqual([[1, ['-62.10', '2500.00', '-12.50']]]);
+	});
+
 	it('refuses a file whose rows name two accounts in the column that names one as several_accounts', () => {
 		const text = fixture('ing-at-synthetic.csv');
 		const lines = text.split('\n');

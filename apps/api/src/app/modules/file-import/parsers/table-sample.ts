@@ -238,13 +238,7 @@ type FoundTable = {shape: TableShape; records: string[][]; start: number; end: n
 function findTable(bytes: Uint8Array): FoundTable | null {
 	if (!isZip(bytes)) return textTable(bytes);
 	if (!isXlsx(bytes)) return null;
-	let sheet: XlsxSheet;
-	try {
-		sheet = readFirstSheet(bytes);
-	} catch {
-		return null;
-	}
-	return workbookTable(sheet);
+	return workbookTable(readFirstSheet(bytes));
 }
 
 function textTable(bytes: Uint8Array): FoundTable | null {
