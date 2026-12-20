@@ -191,7 +191,7 @@ ruleTester.run('wisp/owner-join', wisp.rules['owner-join'], {
 		'const rows = `SELECT t."id" FROM "bank_transactions" t WHERE ${ownedTransactionSql(\'$1\', \'t."id"\')}`;',
 		'const owners = `SELECT c."accountId" FROM "bank_connections" c GROUP BY c."accountId"`;',
 		'const owner = `JOIN "accounts" o ON o."id" = c."accountId"`;',
-		"query.where('connection.accountId = :accountId', {accountId});",
+		"repository.createQueryBuilder('connection').leftJoinAndSelect('connection.accounts', 'account').where('connection.accountId = :accountId', {accountId}).getMany();",
 		'const synced = `WHERE sync."accountId" = $1`;',
 	],
 	invalid: [
@@ -202,6 +202,19 @@ ruleTester.run('wisp/owner-join', wisp.rules['owner-join'], {
 		{code: 'const owned = `WHERE connection."accountId" = ${placeholder} AND account."isActive"`;', errors: 1},
 		{code: 'const owned = \'"connection"."accountId" = ANY($1::uuid[])\';', errors: 1},
 		{code: 'const owned = `connection."accountId" IN (${owners})`;', errors: 1},
+		{code: "query.where('connection.accountId = :accountId', {accountId});", errors: 1},
+		{
+			code: "repository.createQueryBuilder('transaction').innerJoin('transaction.bankAccount', 'bankAccount').innerJoin('bankAccount.bankConnection', 'connection').where('connection.accountId = :accountId', {accountId});",
+			errors: 1,
+		},
+		{
+			code: "repository.createQueryBuilder('run').innerJoin('run.bankConnection', 'bankConnection').andWhere('bankConnection.accountId = :accountId', {accountId});",
+			errors: 1,
+		},
+		{
+			code: "repository.createQueryBuilder('transaction').where('connection.\"accountId\" = :accountId', {accountId});",
+			errors: 1,
+		},
 		{code: 'const owned = `WHERE owned_connection."accountId" = ${ownerIdPlaceholder}`;', errors: 1},
 		{
 			code: 'const owned = `"bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "accountId" = $2 AND "provider" = $3)`;',

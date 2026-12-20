@@ -158,11 +158,47 @@ const rawSql = restrictedSyntax('Raw SQL stays in the files that need a Postgres
 });
 
 const OWNER_JOIN = `An account-owned query checks its owner through createOwnerScopedQuery, ownedBankAccountSql or ownedTransactionSql (apps/api/docs/banking-invariants.md, "Ownership").`;
-const OWNER_JOIN_SQL = `\\b(c|\\w*connection)"?\\."accountId"\\s*(=|IN\\b)|bank_connections"?\\s+WHERE\\b[^)]*"accountId"\\s*=`;
-const ownerJoin = restrictedSyntax('Owner checks go through the owner helpers.', {
-	[`Literal[value=/${OWNER_JOIN_SQL}/]`]: OWNER_JOIN,
-	[`TemplateElement[value.raw=/${OWNER_JOIN_SQL}/]`]: OWNER_JOIN,
-});
+const OWNER_COLUMN = /\b(c|\w*[cC]onnection)"?\."?accountId"?\s*(?:=|IN\b)/;
+const UNALIASED_OWNER = /bank_connections"?\s+WHERE\b[^)]*"accountId"\s*=/;
+
+function builderRootAlias(literal) {
+	const call = literal.parent;
+	if (call?.type !== 'CallExpression' || !call.arguments.includes(literal)) return null;
+	let link = call.callee;
+	while (link?.type === 'MemberExpression' && link.object.type === 'CallExpression') {
+		const inner = link.object;
+		if (inner.callee.type === 'MemberExpression' && inner.callee.property.name === 'createQueryBuilder') {
+			const alias = inner.arguments[0];
+			return alias?.type === 'Literal' ? alias.value : null;
+		}
+		link = inner.callee;
+	}
+	return null;
+}
+
+const ownerJoin = {
+	meta: {
+		type: 'problem',
+		docs: {description: 'Owner checks go through the owner helpers.'},
+		schema: [],
+		messages: {ownerJoin: OWNER_JOIN},
+	},
+	create(context) {
+		function check(node, text) {
+			const column = OWNER_COLUMN.exec(text);
+			if (column && column[1] !== builderRootAlias(node)) context.report({node, messageId: 'ownerJoin'});
+			else if (!column && UNALIASED_OWNER.test(text)) context.report({node, messageId: 'ownerJoin'});
+		}
+		return {
+			Literal(node) {
+				if (typeof node.value === 'string') check(node, node.value);
+			},
+			TemplateElement(node) {
+				check(node, node.value.raw);
+			},
+		};
+	},
+};
 
 const TEST_FUNCTION = /^(it|test|describe)$/;
 const TEST_CALL = `:matches(${[
