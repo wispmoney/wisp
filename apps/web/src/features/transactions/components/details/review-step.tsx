@@ -127,7 +127,10 @@ function PhaseNote({phase}: {phase: CorrectionPhase}) {
     unreachable: "Can't reach Wisp to check whether the change was saved.",
   }[phase];
   return (
-    <p role='status' className='text-detail text-negative empty:hidden'>
+    <p
+      role={phase === 'checking' ? 'status' : 'alert'}
+      className='text-detail text-negative empty:hidden'
+    >
       {text}
     </p>
   );
@@ -163,14 +166,25 @@ export function UpdateButton({
   );
 }
 
-type Moved = {amount: number; from: string};
+type Move = {amount: number; from: string | null; to: string | null};
 
 const counted = (transaction: BankTransaction) =>
-  Number(transaction.amount) < 0 &&
   !transaction.leftOutOfTotals &&
   !transaction.bankAccountHidden &&
   transaction.cashFlowTreatment !== 'INTERNAL' &&
   transaction.amountInBaseCurrency !== null;
+
+function spendingKey(amount: number, category: string | null) {
+  if (amount >= 0 && category !== 'REFUND') return null;
+  const known = toBankTransactionCategory(category);
+  return !known || known === 'NEEDS_REVIEW' ? UNCATEGORIZED : known;
+}
+
+const move = (amount: number, current: string | null, target: BankTransactionCategory): Move => ({
+  amount: -amount,
+  from: spendingKey(amount, current),
+  to: spendingKey(amount, target),
+});
 
 function EffectPreview({
   transaction,
@@ -184,7 +198,8 @@ function EffectPreview({
   others: BankTransactionCategoryImpact['transactions'];
 }) {
   const {breakdown, isPending, isError, month, from, end} = spending;
-  if (!counted(transaction)) return null;
+  const own = move(Number(transaction.amountInBaseCurrency), transaction.category, category);
+  if (!counted(transaction) || own.from === own.to) return null;
   if (isPending) return <RowBones count={2} />;
   if (isError || !breakdown?.baseCurrency)
     return (
@@ -193,37 +208,27 @@ function EffectPreview({
       </p>
     );
   const currency = breakdown.baseCurrency;
-  const moved: Moved[] = [
-    {
-      amount: -Number(transaction.amountInBaseCurrency),
-      from: toBankTransactionCategory(transaction.category) ?? UNCATEGORIZED,
-    },
+  const moves = [
+    own,
     ...others
       .filter((row) => {
         const date = row.transactionDate ?? row.bookingDate;
-        return (
-          Number(row.amount) < 0 &&
-          row.currency === currency &&
-          date !== null &&
-          date >= from &&
-          date <= end
-        );
+        return row.currency === currency && date !== null && date >= from && date <= end;
       })
-      .map((row) => ({
-        amount: -Number(row.amount),
-        from: toBankTransactionCategory(row.category) ?? UNCATEGORIZED,
-      })),
-  ].filter((row) => row.from !== category);
-  if (moved.length === 0) return null;
+      .map((row) => move(Number(row.amount), row.category, category)),
+  ].filter((row) => row.from !== row.to);
 
   const period = breakdown.periods.find((candidate) => candidate.start === from);
   const before = new Map(period?.parts.map((part) => [part.key, Number(part.amount)]));
   const after = new Map(before);
-  for (const row of moved) {
-    after.set(row.from, (after.get(row.from) ?? 0) - row.amount);
-    after.set(category, (after.get(category) ?? 0) + row.amount);
+  for (const row of moves) {
+    if (row.from) after.set(row.from, (after.get(row.from) ?? 0) - row.amount);
+    if (row.to) after.set(row.to, (after.get(row.to) ?? 0) + row.amount);
   }
-  const keys = [...new Set(moved.map((row) => row.from)), category];
+  const keys = [
+    ...new Set(moves.flatMap((row) => (row.from ? [row.from] : []))),
+    ...(moves.some((row) => row.to) ? [category] : []),
+  ].filter((key, index, all) => all.indexOf(key) === index);
   const largest = Math.max(...keys.flatMap((key) => [before.get(key) ?? 0, after.get(key) ?? 0]));
   return (
     <section

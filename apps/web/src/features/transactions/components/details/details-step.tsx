@@ -36,7 +36,7 @@ import type {Step} from './transaction-details';
 const NAV_ROW =
   'row-surface flex w-full items-center gap-3 border-t border-rule py-3.5 text-left font-text';
 const FIELD =
-  'row-surface flex min-h-property w-full items-center justify-between gap-4 text-left font-text wide:min-h-property-wide';
+  'row-surface flex min-h-property w-full items-center justify-between gap-4 text-left font-text wide:pointer-fine:min-h-property-wide';
 const FIELD_LABEL = 'shrink-0 text-property text-ink-quiet';
 const FIELD_VALUE =
   'flex min-w-0 items-center gap-1.5 text-property-value text-action underline decoration-action/25 underline-offset-4';
@@ -131,11 +131,15 @@ export function DetailsStep({
   return (
     <>
       <p role='status' className='sr-only'>
-        {announced}
+        {announced ?? notice}
       </p>
-      {notice && <p className='text-detail text-ink-soft'>{notice}</p>}
+      {notice && (
+        <p aria-hidden className='text-detail text-ink-soft'>
+          {notice}
+        </p>
+      )}
       {correction.refresh === 'failed' && (
-        <p className='flex flex-wrap items-center gap-x-3 text-detail text-ink-soft'>
+        <p role='alert' className='flex flex-wrap items-center gap-x-3 text-detail text-ink-soft'>
           {"Saved. Couldn't refresh the rest of your transactions."}
           <Button variant='text' className='mx-0' onClick={() => void correction.retryRefresh()}>
             Try again
@@ -333,7 +337,7 @@ function BankDetails({
   const money = (amount: string | null, currency: string | null) =>
     amount && currency ? `${Number(amount).toFixed(2)} ${currency}` : null;
   const withScheme = (value: string | null, scheme: string | null) =>
-    value && (scheme ? `${value} (${scheme})` : value);
+    value && (scheme ? `${value} · ${scheme}` : value);
   const facts: [string, string | null][] = [
     ['Original description', transaction.description || 'Not provided by your bank'],
     [
@@ -345,7 +349,7 @@ function BankDetails({
     ['Other party', transaction.counterpartyName],
     ['Transaction type', formatBankTransactionType(transaction.transactionType)],
     ['Account', resolveBankTransactionAccountLabel(transaction)],
-    ['Bank', `${transaction.bankName} (${transaction.bankCountry})`],
+    ['Bank', [transaction.bankName, transaction.bankCountry].filter(Boolean).join(' · ')],
     ['Merchant category code', transaction.merchantCategoryCode],
     ['Provider classification', transaction.providerTransactionDescription],
     [

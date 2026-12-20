@@ -1,5 +1,5 @@
 import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import {Layer} from '@/components/core/layer';
 import {
@@ -100,6 +100,13 @@ function DetailsSession({
     if (next === 'details') setDraft(EMPTY_DRAFT);
     setStep(next);
   };
+  const stepRef = useRef(step);
+  useEffect(() => {
+    stepRef.current = step;
+  }, [step]);
+  const finish = (from: Step) => {
+    if (stepRef.current === from) goTo('details');
+  };
 
   const update = async (current: BankTransaction) => {
     if (!draft.category) return;
@@ -139,9 +146,9 @@ function DetailsSession({
         />
       );
     if (step === 'note')
-      return <SaveNote transaction={transaction} draft={draft} onSaved={() => goTo('details')} />;
+      return <SaveNote transaction={transaction} draft={draft} onSaved={() => finish('note')} />;
     if (step === 'tags')
-      return <SaveTags transaction={transaction} draft={draft} onSaved={() => goTo('details')} />;
+      return <SaveTags transaction={transaction} draft={draft} onSaved={() => finish('tags')} />;
     return undefined;
   })();
 

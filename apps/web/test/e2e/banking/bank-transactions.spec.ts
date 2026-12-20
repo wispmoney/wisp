@@ -106,8 +106,8 @@ test.describe('bank transactions', () => {
     await expect(facts.getByText('Card Payment', {exact: true})).toBeVisible();
     await expect(facts.getByText('100.50 EUR')).toBeVisible();
     await expect(facts.getByText('4.50 USD')).toBeVisible();
-    await expect(facts.getByText('1 USD ≈ 0.9234 EUR (SPOT)', {exact: true})).toBeVisible();
-    await expect(facts.getByText('reference-coffee (RF)')).toBeVisible();
+    await expect(facts.getByText('1 USD ≈ 0.9234 EUR · SPOT', {exact: true})).toBeVisible();
+    await expect(facts.getByText('reference-coffee · RF')).toBeVisible();
 
     const closeButton = inspector.getByRole('button', {name: 'Close', exact: true});
     await closeButton.click();

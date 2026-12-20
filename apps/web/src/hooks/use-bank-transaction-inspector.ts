@@ -59,6 +59,9 @@ export function useBankTransactionInspector() {
   const detailsOpener = () => {
     const trigger = transactionTriggerRef.current;
     if (trigger?.isConnected) return trigger;
+    const shown = (location.search as {transactionId?: string}).transactionId;
+    const row = shown ? rowButton(`bank-transaction-row-${shown}`) : null;
+    if (row) return row;
     const {opened, order} = listedRef.current;
     const at = order.indexOf(opened);
     const nearest = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0)).reverse()];

@@ -4,13 +4,14 @@ import {
   type BankTransaction,
   type BankTransactionCategory,
   type BankTransactionCategoryImpact,
+  type BankTransactionCategoryImpactQuery,
   type BankTransactionCategoryUpdate,
   type BankTransactionCategoryUpdateResult,
   type BankTransactionUndoResult,
 } from '@wisp/contracts';
 import {useState} from 'react';
 
-import {HttpError, NetworkError, api, errorCode} from '@/utils/api';
+import {HttpError, NetworkError, api, errorCode, wasToasted} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {replaceListedTransaction} from './listed-transactions';
@@ -24,7 +25,7 @@ export const categoryImpactQueryOptions = (
   queryKey: [...bankQueryKeys.transaction(id), 'category-impact', category] as const,
   queryFn: () =>
     api.get<BankTransactionCategoryImpact>(
-      `/bank-transactions/${id}/category-impact?${new URLSearchParams({category})}`,
+      `/bank-transactions/${id}/category-impact?${new URLSearchParams({category} satisfies BankTransactionCategoryImpactQuery)}`,
     ),
   staleTime: 0,
   retry: false,
@@ -105,7 +106,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     setPhase('saving');
     setRefresh('idle');
     try {
-      const body: BankTransactionCategoryUpdate = {category, applyToTransactionIds};
+      const body = {category, applyToTransactionIds} satisfies BankTransactionCategoryUpdate;
       return accept(
         await api.patch<BankTransactionCategoryUpdateResult>(
           `/bank-transactions/${transactionId}/category`,
@@ -115,8 +116,9 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
         1 + applyToTransactionIds.length,
       );
     } catch (error) {
-      if (error instanceof NetworkError) return check({category, applyToTransactionIds});
-      setPhase('failed');
+      if (error instanceof NetworkError || !(error instanceof HttpError))
+        return check({category, applyToTransactionIds});
+      setPhase(wasToasted(error) ? 'idle' : 'failed');
       return false;
     }
   };
@@ -150,6 +152,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   };
 
   const reset = () => {
+    if (phase === 'saving' || phase === 'checking') return;
     setPhase('idle');
     setRefresh('idle');
     setUndo({kind: 'none'});

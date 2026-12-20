@@ -158,7 +158,7 @@ for (const width of [1440, 390, 320]) {
         );
         if (exchange) {
           await details.getByRole('button', {name: 'Bank details', exact: true}).click();
-          await expect(details.getByText('1 EUR ≈ 1.1499 USD (SPOT)', {exact: true})).toBeVisible();
+          await expect(details.getByText('1 EUR ≈ 1.1499 USD · SPOT', {exact: true})).toBeVisible();
         }
       });
     });

@@ -195,7 +195,7 @@ test('a correction the server refuses keeps the draft, says nothing changed, and
   );
 
   await details.getByRole('button', {name: 'Update 2 transactions'}).click();
-  await expect(details.getByRole('status')).toHaveText(
+  await expect(details.getByRole('alert')).toHaveText(
     "Couldn't save the change. Nothing was changed.",
   );
   await expect(details.getByRole('heading', {name: 'Review changes'})).toBeVisible();
@@ -222,7 +222,7 @@ test('when the connection drops during a correction, Wisp checks whether it arri
   await page.route(correctionUrl(first.id), (route) => route.abort('internetdisconnected'));
 
   await details.getByRole('button', {name: 'Update 2 transactions'}).click();
-  await expect(details.getByRole('status')).toHaveText(
+  await expect(details.getByRole('alert')).toHaveText(
     "Couldn't save the change. Nothing was changed.",
   );
   await expect(details.getByRole('checkbox', {name: /-€8\.10/})).toBeChecked();
@@ -238,20 +238,17 @@ test('when the connection drops during a correction, Wisp checks whether it arri
   expect((await categories(page, first))[0]).toEqual(MANUAL_GROCERIES);
 });
 
-const AFTER_READ_RETRIES = {timeout: 15_000};
-
 test('a saved correction shows as saved even when refreshing the list fails, the refresh can be tried again, and reopening the transaction offers no Undo', async ({
   page,
   freshAccount: _account,
 }) => {
-  test.setTimeout(30_000);
   const {details, first, second} = await reviewWithSecondTicked(page);
   let listFails = true;
   await page.route(
     (url) => url.pathname.endsWith('/bank-transactions'),
     (route) =>
       listFails
-        ? route.fulfill({status: 500, json: {message: 'Internal server error'}})
+        ? route.fulfill({status: 429, json: {message: 'Too many requests'}})
         : route.fallback(),
   );
 
@@ -260,7 +257,7 @@ test('a saved correction shows as saved even when refreshing the list fails, the
   await expect(details.getByTestId('transaction-category')).toContainText('Groceries');
   await expect(
     details.getByText("Saved. Couldn't refresh the rest of your transactions."),
-  ).toBeVisible(AFTER_READ_RETRIES);
+  ).toBeVisible();
   await expect(page.getByTestId(`bank-transaction-row-${second.id}`)).not.toContainText(
     'Groceries',
   );
@@ -356,6 +353,9 @@ test('merchant history lists every transaction at the merchant, loads more on sc
   const details = transactionDetails(page);
 
   await transactionRow(page, newest.id).click();
+  await expect(details.getByRole('button', {name: /^Merchant history/})).toContainText(
+    '14 transactions',
+  );
   await details.getByRole('button', {name: /^Merchant history/}).click();
   await expect(details.getByRole('heading', {name: 'Merchant history'})).toBeVisible();
   const listed = details.getByRole('list', {name: 'Merchant transactions'}).getByRole('listitem');
