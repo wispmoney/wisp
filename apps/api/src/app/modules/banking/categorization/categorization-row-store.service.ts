@@ -3,6 +3,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import type {BankTransactionCategorizationSource} from '@wisp/contracts';
 import {In, IsNull, Repository} from 'typeorm';
 
+import {transactionBank} from '../bank-identity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {chunkArray} from '../banking.utils';
 import {
@@ -128,7 +129,7 @@ export class CategorizationRowStore {
 
 		const input = toBankTransactionCategorizationInput({
 			...transaction,
-			aspspName: transaction.bankAccount?.bankConnection?.aspspName,
+			aspspName: transactionBank(transaction),
 		});
 		const inputHash = createBankTransactionCategorizationInputHash(input);
 		if (!(await this.refreshInputHash(transaction, inputHash))) return null;

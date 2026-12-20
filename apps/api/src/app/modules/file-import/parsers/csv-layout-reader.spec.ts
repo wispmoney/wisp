@@ -526,10 +526,10 @@ describe("an owner's saved layouts", () => {
 		});
 	});
 
-	it('skip the rows a status column marks as not booked yet, and count them', () => {
+	it('skip the rows a layout marks as not booked yet, and count them', () => {
 		// Barclaycard: in its workbook, a payment not booked yet says vorgemerkt and has no second date.
 		const workbook = readFileSync(join(FIXTURES, 'barclaycard-pending-synthetic.xlsx'));
-		const layout: CsvLayout = {
+		const card: CsvLayout = {
 			id: 'learned-card',
 			bank: 'Example Bank',
 			recognize: {
@@ -563,18 +563,19 @@ describe("an owner's saved layouts", () => {
 			counterpartyName: 4,
 			description: [14],
 		};
-		const read = (pendingColumn?: number) =>
-			readCsvLayout(workbook, [{...layout, ...(pendingColumn === undefined ? {} : {pendingColumn})}], {
+		const read = (statement: string | Buffer, readBy: CsvLayout) =>
+			readCsvLayout(typeof statement === 'string' ? file(statement) : statement, [readBy], {
 				owned: true,
 				today: '2026-11-13',
 			})?.statements.map(({entriesSkipped, rows}) => [entriesSkipped, rows.map(({amount}) => amount)]);
 
-		expect(read(6)).toEqual([[1, ['-12.50', '-41.25', '60.00']]]);
-		expect(refusal(workbook, [layout])).toEqual({code: 'layout_not_recognized', layout: 'learned-card'});
-	});
+		expect(read(workbook, {...card, pendingColumn: 6})).toEqual([[1, ['-12.50', '-41.25', '60.00']]]);
+		expect(read(workbook, {...card, bookedWords: {column: 6, words: ['Abgerechnet']}})).toEqual([
+			[1, ['-12.50', '-41.25', '60.00']],
+		]);
+		expect(refusal(workbook, [card])).toEqual({code: 'layout_not_recognized', layout: 'learned-card'});
 
-	it('skip the rows a date column marks as not booked yet', () => {
-		const layout: CsvLayout = {
+		const dated: CsvLayout = {
 			id: 'learned-pending',
 			bank: 'Example Bank',
 			recognize: {
@@ -596,16 +597,19 @@ describe("an owner's saved layouts", () => {
 		};
 		const text = fixture('comdirect-pending-synthetic.csv');
 
-		expect(ROWS_OF(layout, text)?.[0].rows.map(([, amount]) => amount)).toEqual(['-62.10', '2100.00']);
-		const booked = {...layout};
+		expect(read(text, dated)).toEqual([[1, ['-62.10', '2100.00']]]);
+		expect(read(text.replace('Example bill"', 'Example bill transakcja nierozliczona"'), dated)).toEqual([
+			[2, ['2100.00']],
+		]);
+		const booked = {...dated};
 		delete booked.pendingColumn;
 		expect(ownedRefusal(text, [booked])).toEqual({code: 'layout_not_recognized', layout: 'learned-pending'});
-		expect(ownedRefusal(text.replace('"-41,25";', '"-41,25";"x";"y";'), [layout])).toEqual({
+		expect(ownedRefusal(text.replace('"-41,25";', '"-41,25";"x";"y";'), [dated])).toEqual({
 			code: 'layout_not_recognized',
 			layout: 'learned-pending',
 		});
 		expect(
-			ownedRefusal(text.replace('Example bill";"-62,10";', 'Example bill";"1,00";"-62,10";'), [layout]),
+			ownedRefusal(text.replace('Example bill";"-62,10";', 'Example bill";"1,00";"-62,10";'), [dated]),
 		).toEqual({
 			code: 'layout_not_recognized',
 			layout: 'learned-pending',

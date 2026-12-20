@@ -53,10 +53,18 @@ import {
 } from './banking-sync.constants';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
 import {EnableBankingClient, EnableBankingClientError} from './enable-banking.client';
+import {findLockedFileConnection} from './file-connection';
 import {PendingProviderDeleteService} from './pending-provider-delete.service';
 
 const PROVIDER = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
 const AUTHORIZATION_LOCK_WAIT_MS = 10_000;
+
+type PendingAuthorizationCriteria = {
+	id: BankConnection['id'];
+	accountId: Account['id'];
+	status: typeof BANK_CONNECTION_STATUSES.PENDING_AUTHORIZATION;
+	authorizationStateHash: string;
+};
 
 @Injectable()
 export class BankAuthorizationService {
@@ -250,7 +258,6 @@ export class BankAuthorizationService {
 			throw new EnableBankingClientError('invalid_provider_response');
 		}
 
-		let authorizedConnectionId: string | undefined;
 		const authorizationLock = await this.connectionLockService.acquire(
 			this.getAuthorizationLockKey(accountId, session.aspsp.name, session.aspsp.country),
 			{waitForMs: AUTHORIZATION_LOCK_WAIT_MS},
@@ -261,6 +268,7 @@ export class BankAuthorizationService {
 			connectionLock?.assertHealthy();
 		};
 
+		let authorizedConnectionId: BankConnection['id'];
 		try {
 			assertLocksHealthy();
 			let lockConnectionId = replacesConnectionId ?? connectionId;
@@ -276,7 +284,7 @@ export class BankAuthorizationService {
 			});
 			assertLocksHealthy();
 
-			await this.dataSource.transaction(async (manager) => {
+			authorizedConnectionId = await this.dataSource.transaction(async (manager) => {
 				assertLocksHealthy();
 				const connectionRepository = manager.getRepository(BankConnection);
 				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": lock the owner's account row, then the imported-files connection, then the bank's connections.
@@ -285,10 +293,7 @@ export class BankAuthorizationService {
 					[accountId],
 				);
 				if (!owner?.bankSyncEnabled) throw new BankSyncNotEnabledException();
-				const fileConnection = await connectionRepository.findOne({
-					where: {accountId, provider: BANK_CONNECTION_PROVIDERS.FILE},
-					lock: {mode: 'pessimistic_write'},
-				});
+				const fileConnection = await findLockedFileConnection(manager, accountId);
 
 				const pendingConnection = await connectionRepository.findOne({
 					where: {
@@ -317,7 +322,6 @@ export class BankAuthorizationService {
 					throw new BankingAuthorizationStateError('state_superseded');
 				}
 				const targetConnection = reusableConnection ?? pendingConnection;
-				authorizedConnectionId = targetConnection.id;
 
 				await connectionRepository.update(
 					{id: targetConnection.id},
@@ -350,6 +354,7 @@ export class BankAuthorizationService {
 					await connectionRepository.delete({id: pendingConnection.id});
 				}
 				assertLocksHealthy();
+				return targetConnection.id;
 			});
 			assertLocksHealthy();
 		} finally {
@@ -359,7 +364,6 @@ export class BankAuthorizationService {
 			await releaseLockSafely(authorizationLock, this.logger, 'Bank authorization scope lock release failed');
 		}
 
-		if (!authorizedConnectionId) return;
 		await this.derivedDataRefresh.refresh(accountId, {kind: 'authorization'});
 		try {
 			await this.bankingSyncQueueService.enqueueInitialSync(authorizedConnectionId);
@@ -437,10 +441,7 @@ export class BankAuthorizationService {
 		}
 	}
 
-	private async refuseSession(
-		sessionId: string,
-		criteria: Parameters<BankAuthorizationService['updatePendingAuthorization']>[0],
-	): Promise<void> {
+	private async refuseSession(sessionId: string, criteria: PendingAuthorizationCriteria): Promise<void> {
 		const encryptedSessionId = this.encryptionService.encrypt(sessionId);
 		let pending: Map<string, string>;
 		try {
@@ -469,7 +470,7 @@ export class BankAuthorizationService {
 	}
 
 	private async updatePendingAuthorization(
-		criteria: {id: string; accountId: string; status: BankConnectionStatus; authorizationStateHash: string},
+		criteria: PendingAuthorizationCriteria,
 		status: BankConnectionStatus,
 		manager?: EntityManager,
 	): Promise<boolean> {

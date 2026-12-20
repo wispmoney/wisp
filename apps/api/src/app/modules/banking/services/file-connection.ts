@@ -52,7 +52,10 @@ async function lockOwnerForFileConnection(manager: EntityManager, ownerId: Accou
 	return owners.length > 0;
 }
 
-function findLockedFileConnection(manager: EntityManager, ownerId: Account['id']): Promise<BankConnection | null> {
+export function findLockedFileConnection(
+	manager: EntityManager,
+	ownerId: Account['id'],
+): Promise<BankConnection | null> {
 	return manager.getRepository(BankConnection).findOne({
 		where: {accountId: ownerId, provider: BANK_CONNECTION_PROVIDERS.FILE},
 		lock: {mode: 'pessimistic_write'},

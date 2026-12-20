@@ -16,6 +16,7 @@ import {
 
 import {BankConnection} from '../bank-connection.entity';
 import {safeErrorName} from '../banking.utils';
+import {isBankingIntegrationEnabled} from './bank-connection.utils';
 import {BankingConnectionLockService} from './banking-connection-lock.service';
 import {
 	BANK_CONNECTION_PROVIDERS,
@@ -45,7 +46,7 @@ export class BankingSyncQueueService implements OnModuleInit {
 		private readonly connectionLockService: BankingConnectionLockService,
 		private readonly operatorAlertService: OperatorAlertService,
 	) {
-		this.bankingIntegrationEnabled = configurationService.get('BANKING_INTEGRATION_ENABLED') !== false;
+		this.bankingIntegrationEnabled = isBankingIntegrationEnabled(configurationService);
 	}
 
 	isIntegrationEnabled(): boolean {

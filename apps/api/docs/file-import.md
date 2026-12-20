@@ -10,7 +10,7 @@ How `src/app/modules/file-import/` brings a bank's export files into the same ta
 
 - Limits are in `src/app/modules/file-import/parsers/parse-limits.ts` (its spec pins the web's copy equal). The route counts the body as it streams, whatever `Content-Length` says. Files are held in memory only and never stored, so only a few uploads per API process are read and imported at once; later ones wait before their body is read, then get `import_busy`.
 - Files are parsed in a short-lived child process (`src/app/modules/file-import/runner/`) It is not a sandbox: it starts with an empty environment and piped stdio under a V8 old-space limit and a time limit, and keeps the API user's filesystem and network access. A slow parse holds one of the shared upload slots until it ends or times out, so it can delay other users' uploads. The child loads only the parsers and their limits, and the parent validates its whole answer before using it.
-- Parsers decide the format from the content, never the name. A statement stating both balances must reconcile (opening plus its booked entries equals closing), or it is `parse_failed`.
+- Parsers decide the format from the content, never the name. A statement stating both balances must reconcile, and a running balance follow its rows (`src/app/modules/file-import/parsers/statement-balance.ts`): else `parse_failed`, or `layout_not_recognized`/`layout_unknown` for CSV.
 - Each account's statements per format are joined in sequence-number then date order, as if dropped in turn (`src/app/modules/file-import/statement-chain.ts`). One that opens at the previous closing balance is taken whole; otherwise its rows the matching ladder pairs with earlier statements' rows of the same day count as already present. A statement that neither follows on nor repeats a row is a gap: imported, with its days and amount in `statementGaps`; on a synced account only days outside sync coverage count, which may split it in two.
 
 ## Which account
@@ -52,7 +52,7 @@ Removing an import (`DELETE /bank-imports/:id`) deletes the rows it inserted (ne
 
 Formats, readers and built-in CSV layouts: `file-import-formats.md`.
 
-Real exports of the verified banks are checked locally, outside CI: `real-file-corpus.md`.
+Real exports of the verified banks are checked in CI: `real-file-corpus.md`.
 
 ## Balances
 
@@ -81,7 +81,7 @@ Proposals and saved layouts are limited per user. Proposals store the header and
 
 ## Refusals
 
-Every refusal is a typed code (`src/app/modules/file-import/bank-import-refusal.exception.ts`, mirrored in `@wisp/contracts`) and the web has copy for each (`apps/web/src/features/file-import/utils/refusal-copy.ts`). The parse child can only reach the codes in `PARSE_REFUSAL_CODES`. `mapper_limit_reached` answers 422, not 429, because the web reads every 429 as the API's general rate limit.
+Every refusal is a typed code of `@wisp/contracts`, worded once in `packages/contracts/src/imports.ts` for the API's `message` and the web's copy. The parse child reaches only `PARSE_REFUSAL_CODES`. `mapper_limit_reached` answers 422, not 429, because the web reads every 429 as the API's general rate limit.
 
 ## Running time
 
