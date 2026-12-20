@@ -55,8 +55,7 @@ export function parseMerchantKey(key: string): {direction: BankTransactionDirect
 	return {direction: key.slice(0, separator) as BankTransactionDirection, name: key.slice(separator + 1)};
 }
 
-function extractTransferPayeeName(description: string | null, direction: string): string | null {
-	if (direction !== 'EXPENSE' && direction !== 'INCOME') return null;
+function extractTransferPayeeName(description: string | null, direction: BankTransactionDirection): string | null {
 	const pattern = direction === 'EXPENSE' ? /^transfer to\s+(\S+\s+\S.*)$/i : /^transfer from\s+(\S+\s+\S.*)$/i;
 	return description ? (pattern.exec(description)?.[1] ?? null) : null;
 }

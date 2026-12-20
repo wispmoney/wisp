@@ -27,6 +27,19 @@ const RATE_LIMIT_CODES = new Set(['ASPSP_RATE_LIMIT_EXCEEDED']);
 const APPLICATION_AUTH_CODES = new Set(['AUTHORIZATION_NOT_PROVIDED', 'UNAUTHORIZED_ACCESS', 'UNAUTHORIZED_IP']);
 const WISP_APPLICATION_AUTH_CODE = 'PROVIDER_AUTHENTICATION_FAILED';
 
+const WISP_CLIENT_CODES = new Set([
+	'banking_integration_disabled',
+	'invalid_provider_response',
+	'provider_authentication_failed',
+	'provider_pagination_limit_exceeded',
+	'provider_pagination_loop',
+	'provider_request_failed',
+	'provider_response_unreadable',
+	'provider_session_not_authorized',
+	'provider_unreachable',
+]);
+const PROVIDER_CODE_SHAPE = /^[A-Z][A-Z0-9_]{1,63}$/;
+
 export type ProviderFailureClass = 'session_ended' | 'rate_limited' | 'application_auth' | 'failed';
 
 export function classifyProviderFailure(error: unknown): ProviderFailureClass {
@@ -42,6 +55,12 @@ export function classifyProviderFailure(error: unknown): ProviderFailureClass {
 	return 'failed';
 }
 
+// Enable Banking: an error's code field can hold free text.
+export function providerErrorCode(error: EnableBankingClientError): string {
+	if (WISP_CLIENT_CODES.has(error.code) || PROVIDER_CODE_SHAPE.test(error.code)) return error.code;
+	return `provider_${classifyProviderFailure(error)}`;
+}
+
 export function toBankSyncFailure(
 	error: unknown,
 	kind: BankSyncFailure['kind'],
@@ -51,7 +70,7 @@ export function toBankSyncFailure(
 		return {
 			kind,
 			bankAccountId,
-			code: error.code.replace(/[^\w.-]/g, '_').slice(0, 100),
+			code: providerErrorCode(error),
 			httpStatus: error.providerStatus ?? null,
 			retryAfter: error.retryAfterPresent,
 		};

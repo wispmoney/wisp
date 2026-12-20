@@ -38,7 +38,7 @@ import {
 	whereManualCategoryFollowUpCandidates,
 } from './manual-category-follow-up';
 
-export type ManualCategoryPreview = {
+type ManualCategoryPreview = {
 	followUp: ManualCategoryFollowUp | null;
 	transactions: BankTransaction[];
 	total: number;
@@ -51,6 +51,7 @@ type WrittenFollowUp = {
 };
 
 const NO_FOLLOW_UP: WrittenFollowUp = {matched: 0, rows: [], recheckIds: []};
+const NO_PREVIEW: ManualCategoryPreview = {followUp: null, transactions: [], total: 0};
 
 @Injectable()
 export class ManualCategoryService {
@@ -71,14 +72,11 @@ export class ManualCategoryService {
 		category: BankTransactionCategory,
 	): Promise<ManualCategoryPreview> {
 		const {merchantKey} = transaction;
-		if (!merchantKey) return {followUp: null, transactions: [], total: 0};
-		const counts = (
-			await this.contextLoader.loadManualCategoryCounts(accountId, [merchantKey], {
-				correction: {transactionIds: [transaction.id], category},
-			})
-		).get(merchantKey);
-		const followUp = planManualCategoryFollowUp(counts, this.scheduler.isEnabled());
-		if (!followUp) return {followUp: null, transactions: [], total: 0};
+		if (!merchantKey) return NO_PREVIEW;
+		const followUp = await this.planMerchantFollowUp(accountId, merchantKey, {
+			correction: {transactionIds: [transaction.id], category},
+		});
+		if (!followUp) return NO_PREVIEW;
 
 		const query = whereManualCategoryFollowUpCandidates(this.repository.createQueryBuilder('transaction'), {
 			accountId,
@@ -236,8 +234,7 @@ export class ManualCategoryService {
 		merchantKey: string,
 		transactionIds: readonly string[],
 	): Promise<WrittenFollowUp> {
-		const counts = await this.contextLoader.loadManualCategoryCounts(accountId, [merchantKey], {manager});
-		const followUp = planManualCategoryFollowUp(counts.get(merchantKey), this.scheduler.isEnabled());
+		const followUp = await this.planMerchantFollowUp(accountId, merchantKey, {manager});
 		if (!followUp) return NO_FOLLOW_UP;
 		return this.writeFollowUp(
 			manager,
@@ -245,6 +242,15 @@ export class ManualCategoryService {
 			followUp,
 			(query) => whereManualCategoryFollowUpCandidates(query, {accountId, merchantKey, followUp, transactionIds}),
 		);
+	}
+
+	private async planMerchantFollowUp(
+		accountId: string,
+		merchantKey: string,
+		options: Parameters<CategorizationContextLoader['loadManualCategoryCounts']>[2],
+	): Promise<ManualCategoryFollowUp | null> {
+		const counts = await this.contextLoader.loadManualCategoryCounts(accountId, [merchantKey], options);
+		return planManualCategoryFollowUp(counts.get(merchantKey), this.scheduler.isEnabled());
 	}
 
 	private async writeFollowUp(
