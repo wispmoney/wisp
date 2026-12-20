@@ -242,6 +242,9 @@ test.describe('a bank sync that is fine for now', () => {
       await page.clock.runFor(5_000);
       expect((await polled).ok()).toBe(true);
       expect(reads.count).toBeGreaterThan(readsBeforePoll);
+      const nextPoll = page.waitForRequest(`${API_URL}/bank-connections`);
+      await page.clock.runFor(5_000);
+      await nextPoll;
       await expect(accounts.attention).toHaveCount(0);
       await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
     });

@@ -90,6 +90,12 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(rows).toHaveCount(21);
     await expect(rows.nth(1)).toContainText('1 file · nothing new');
     await expect(rows.nth(1)).toContainText('Today');
+    await expect(rows).toContainText([
+      '2 files · 5 newToday',
+      '1 file · nothing newToday',
+      '1 file · 1 newToday',
+      ...Array.from({length: 18}, (_, index) => `${19 - index} Sep · Example Older ${18 - index}`),
+    ]);
 
     await rows.first().click();
     const summary = page.getByRole('dialog', {name: 'Imported 2 files'});

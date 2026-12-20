@@ -90,8 +90,8 @@ async function bankWithImportedAccounts(
       },
     ],
   });
-  const [checking, savings, cardAccount] = synced.bankAccounts.map(({id}) => id);
-  const [card, wallet, pot] = await importedAtBank(page, bankData, [
+  const [syncedChecking, syncedSavings, syncedCard] = synced.bankAccounts.map(({id}) => id);
+  const [importedCurrent, importedWallet, importedPot] = await importedAtBank(page, bankData, [
     {
       name: 'Example Current',
       iban: EXAMPLE_IBAN,
@@ -105,7 +105,7 @@ async function bankWithImportedAccounts(
     },
     {name: 'Example Pot', transactions: rows(8, '2025-01-02', '2025-10-31')},
   ]);
-  return {checking, savings, cardAccount, card, wallet, pot};
+  return {syncedChecking, syncedSavings, syncedCard, importedCurrent, importedWallet, importedPot};
 }
 
 function recordJoinAnswers(page: Page) {
@@ -128,7 +128,7 @@ const joinDialog = (page: Page) => {
 };
 
 for (const width of [1440, 390]) {
-  test(`after a bank's approval, asks which imported account joins which of its accounts, and Not now joins none, at ${width}px`, async ({
+  test(`after a bank's approval, asks which imported account joins which of its accounts, and Not now joins none and leaves a Review line, at ${width}px`, async ({
     page,
     bankData,
   }) => {
@@ -165,6 +165,9 @@ for (const width of [1440, 390]) {
     await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', {name: 'Not now'}).click();
     await expect(dialog).toBeHidden();
+    await expect(
+      accountsPage(page).bank(BANK).getByText('You may already import 3 of these accounts'),
+    ).toBeVisible();
     expect(answers).toEqual([]);
   });
 
@@ -197,10 +200,14 @@ for (const width of [1440, 390]) {
     bankData,
   }) => {
     await page.setViewportSize({width, height: 900});
-    const {checking, savings, cardAccount, card, wallet, pot} = await bankWithImportedAccounts(
-      page,
-      bankData,
-    );
+    const {
+      syncedChecking,
+      syncedSavings,
+      syncedCard,
+      importedCurrent,
+      importedWallet,
+      importedPot,
+    } = await bankWithImportedAccounts(page, bankData);
     const answers = recordJoinAnswers(page);
     await errorReply(page, `${API_URL}/bank-connections/join`, {
       times: 1,
@@ -238,8 +245,8 @@ for (const width of [1440, 390]) {
       syncedAccountId,
     });
     const answer: BankAccountJoinRequest = {
-      join: [pair(card, cardAccount), pair(pot, checking)],
-      keepApart: [pair(wallet, savings), pair(pot, savings)],
+      join: [pair(importedCurrent, syncedCard), pair(importedPot, syncedChecking)],
+      keepApart: [pair(importedWallet, syncedSavings), pair(importedPot, syncedSavings)],
     };
     expect(answers).toEqual([answer, answer]);
     await expect(review).toHaveCount(0);
