@@ -48,7 +48,7 @@ export type PreviousSyncState = Pick<
 	'status' | 'lastSyncedAt' | 'syncStatus' | 'nextSyncAt' | 'syncFailureCount' | 'syncRetryCalls'
 >;
 
-export type SyncTiming = {
+type SyncTiming = {
 	finishedAt: Date;
 	backgroundIntervalMs: number;
 };
