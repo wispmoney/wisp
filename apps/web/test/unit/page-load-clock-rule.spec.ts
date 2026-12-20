@@ -1,11 +1,11 @@
-import {test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
 import {RuleTester} from 'eslint';
 import {builtinRules} from 'eslint/use-at-your-own-risk';
+import {describe, test} from 'vitest';
 
 import {NO_PAGE_LOAD_SYNTAX} from '../../eslint.config.js';
 
-RuleTester.describe = (name: string, body: () => void) => test.describe(name, body);
+RuleTester.describe = (name: string, body: () => void) => describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
 RuleTester.itOnly = (name: string, body: () => void) => test.only(name, body);
 
