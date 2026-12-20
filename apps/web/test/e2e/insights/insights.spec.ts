@@ -1,11 +1,15 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {BankTransactionCashFlow, PeriodSpending} from '@wisp/contracts';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
+import {
+  MISSING_MONTH_USER_AUTH_FILE,
+  VERIFIED_USER_AUTH_FILE,
+} from '../../constants/auth.constants';
 import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {API_URL, expect, test} from '../../fixtures';
 import {shownPeriod} from '../../utils/insights';
 import {boxOf, swipeDrawerDown} from '../../utils/layout';
+import {panelChart} from '../../utils/panel-chart';
 
 const intervalResponse = (page: Page, path: string, interval = 'month') =>
   page.waitForResponse((response) => {
@@ -98,7 +102,7 @@ test.describe('Insights over the seeded history', () => {
 
     await page.getByRole('radio', {name: '12 months'}).click();
     const perMonth = page.getByRole('list', {name: /^Spent per month, .+ to October 2026$/});
-    await expect(perMonth.getByRole('link', {name: /^September 2026:/})).toBeVisible();
+    await expect(perMonth.getByRole('link', {name: 'September 2026: no data'})).toBeVisible();
     const caption = await boxOf(perMonth.getByText('Sep', {exact: true}));
     await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
     await expect(page).toHaveURL('/insights?period=2026-09');
@@ -142,4 +146,47 @@ test.describe('Insights over the seeded history', () => {
       await expect(panel).toHaveCount(0);
       await expect(page).toHaveURL('/insights?period=2026');
     });
+});
+
+test.describe('Insights over a seeded history with a month no account covers', () => {
+  test.use({storageState: MISSING_MONTH_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
+
+  test.beforeEach(async ({page}) => {
+    await page.clock.setFixedTime(SEEDED_TRANSACTION_YEAR_NOW);
+  });
+
+  test('the month says the data doesn’t cover it, and the merchant’s months mark it blank', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 1000});
+    await page.goto('/insights?period=2026-07');
+    await expect(page.getByRole('region', {name: 'No data for July 2026'})).toContainText(
+      "Your data doesn't cover these days.",
+    );
+
+    await page.goto('/transactions');
+    await page
+      .getByTestId(/^bank-transaction-row-/)
+      .first()
+      .getByRole('button')
+      .click();
+    const july = (scope: Locator, name: RegExp) =>
+      scope.getByRole('row').filter({hasText: name}).locator('th, td');
+    const history = page.getByTestId('transaction-history');
+    await expect(july(history.getByTestId('merchant-months'), /^July 2026/)).toHaveText([
+      'July 2026',
+      '—',
+      '0 payments',
+    ]);
+    await page.getByTestId('merchant-link').click();
+    const overTime = page.getByRole('region', {name: 'Spending over time'});
+    await expect(july(overTime, /^Jul 2026/)).toHaveText(['Jul 2026', '—', '0']);
+    const julyTick = panelChart(overTime).locator('.recharts-xAxis-tick-labels text', {
+      hasText: 'Jul',
+    });
+    const chartBox = await boxOf(panelChart(overTime).locator('svg.recharts-surface'));
+    const tickBox = await boxOf(julyTick);
+    await page.mouse.move(tickBox.x + tickBox.width / 2, chartBox.y + chartBox.height / 2);
+    await expect(overTime.getByTestId('chart-readout')).toHaveText('Jul 2026');
+  });
 });

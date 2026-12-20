@@ -2,7 +2,7 @@ import {queryOptions, useQuery} from '@tanstack/react-query';
 import {
   type BreakdownInterval,
   MERCHANT_RANKING_MAX_LIMIT,
-  type MerchantRanking,
+  type ScopedMerchantRanking,
 } from '@wisp/contracts';
 
 import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
@@ -14,7 +14,7 @@ export const merchantSpendingQuery = (interval: BreakdownInterval, period: strin
   queryOptions({
     queryKey: merchantQueryKeys.ranking(interval, period, asOf),
     queryFn: () =>
-      api.get<MerchantRanking>(
+      api.get<ScopedMerchantRanking>(
         `/merchants/ranking?${new URLSearchParams({interval, period, asOf, limit: String(MERCHANT_RANKING_MAX_LIMIT)})}`,
       ),
     staleTime: HOME_REFRESH_INTERVAL_MS,

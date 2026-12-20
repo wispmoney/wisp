@@ -34,7 +34,7 @@ export function CategoryBars({
     Math.ceil((Math.max(...bars.map((bar) => bar.tick.length)) * CAPTION_CHAR + 4) / (column || 1)),
   );
   const linked = column >= TARGET;
-  const partial = bars.filter((bar) => !bar.complete);
+  const partial = bars.filter((bar) => bar.known && !bar.complete);
   const unit = bars[0].unit;
 
   return (
@@ -75,7 +75,9 @@ export function CategoryBars({
             className='relative flex'
           >
             {bars.map((bar, index) => {
-              const label = `${bar.name}${bar.complete ? '' : ' so far'}: ${wholeCents(bar.cents, currency)}`;
+              const label = bar.known
+                ? `${bar.name}${bar.complete ? '' : ' so far'}: ${wholeCents(bar.cents, currency)}`
+                : `${bar.name}: no data`;
               const plot = (
                 <span
                   aria-hidden='true'

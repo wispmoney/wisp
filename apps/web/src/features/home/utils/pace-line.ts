@@ -1,4 +1,4 @@
-import type {SpendingPace} from '@wisp/contracts';
+import type {ScopedSpendingPace} from '@wisp/contracts';
 
 import {toCents} from '@/features/dashboard/utils/money';
 
@@ -8,7 +8,7 @@ const MIN_LONE_DAYS = 7;
 const TOP = 6;
 const BOTTOM = 2;
 
-export function paceLine(pace: SpendingPace) {
+export function paceLine(pace: ScopedSpendingPace) {
   const spent = pace.daily.map((entry) => toCents(entry.cumulative));
   if (spent.length === 0) return null;
   const usual = pace.usual?.daily.map((entry) => toCents(entry.average)) ?? null;

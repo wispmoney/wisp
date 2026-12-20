@@ -1,5 +1,5 @@
 import {INestApplication} from '@nestjs/common';
-import type {OneOffPurchases} from '@wisp/contracts';
+import type {ScopedOneOffPurchases} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
 import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -32,17 +32,22 @@ describe('One-off purchases', () => {
 		fixtures = new BankingFixtures(app);
 	});
 
+	const coveredOwner = async () => {
+		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		await fixtures.bankAccounts.update(owner.bankAccount.id, {transactionsFetchedThrough: AS_OF});
+		return owner;
+	};
 	const read = async (agent: TestAgent, query: Record<string, string | number>) =>
 		(
 			await agent
 				.get(ONE_OFFS)
 				.query({asOf: AS_OF, ...query})
 				.expect(200)
-		).body as OneOffPurchases;
-	const names = ({purchases}: OneOffPurchases) => purchases.map(({counterpartyName}) => counterpartyName);
+		).body as ScopedOneOffPurchases;
+	const names = ({purchases}: ScopedOneOffPurchases) => purchases.map(({counterpartyName}) => counterpartyName);
 
 	it('lists a month’s or year’s purchases above the bar of the owner’s 12 months, biggest first', async () => {
-		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const {agent, bankAccount} = await coveredOwner();
 		const other = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		await fixtures.createTransactions(bankAccount, [
 			...smallPurchases(95),
@@ -85,7 +90,7 @@ describe('One-off purchases', () => {
 	});
 
 	it('leaves out recurring payments, a pending one at about the bill’s price included, and money that is no purchase', async () => {
-		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const {agent, bankAccount} = await coveredOwner();
 		const rent = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((month) =>
 			bookedRow(`${month}-01`, '-1500.00', {...named('Example Housing'), category: 'HOUSING_AND_UTILITIES'}),
 		);
@@ -164,8 +169,8 @@ describe('One-off purchases', () => {
 	});
 
 	it('needs 60 purchases in the 12 months before a bar applies', async () => {
-		const under = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const enough = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const under = await coveredOwner();
+		const enough = await coveredOwner();
 		const october = bookedRow('2026-10-02', '-15.00', named('Example Cafe'));
 		await fixtures.createTransactions(under.bankAccount, [...smallPurchases(58), october]);
 		await fixtures.createTransactions(enough.bankAccount, [...smallPurchases(59), october]);

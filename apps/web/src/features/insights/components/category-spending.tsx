@@ -1,6 +1,6 @@
 import {linkOptions} from '@tanstack/react-router';
 import {
-  type PeriodSpending,
+  type ScopedPeriodSpending,
   type SpendingComparison,
   isBankTransactionCategory,
 } from '@wisp/contracts';
@@ -23,7 +23,7 @@ export function CategorySpending({
   comparison,
   search,
 }: {
-  spending: PeriodSpending | undefined;
+  spending: ScopedPeriodSpending | undefined;
   comparison: SpendingComparison;
   search: InsightsSubPageSearch;
 }) {

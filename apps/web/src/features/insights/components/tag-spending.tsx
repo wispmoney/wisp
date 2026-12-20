@@ -1,5 +1,5 @@
 import {linkOptions} from '@tanstack/react-router';
-import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
+import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
 import {Tag as TagIcon} from 'lucide-react';
 import {useEffect, useState} from 'react';
 
@@ -11,6 +11,7 @@ import {toCents} from '@/features/dashboard/utils/money';
 import {cn} from '@/utils/cn';
 
 import {useTagSpending} from '../api/use-tag-spending';
+import {noDataYet} from '../utils/no-data';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {rowChange} from '../utils/spending-changes';
 import type {SpendingPeriod} from '../utils/spending-period';
@@ -28,7 +29,7 @@ export function TagSpending({
   comparison,
   today,
 }: {
-  spending: PeriodSpending | undefined;
+  spending: ScopedPeriodSpending | undefined;
   waiting: boolean;
   period: SpendingPeriod;
   comparison: SpendingComparison;
@@ -57,6 +58,8 @@ export function TagSpending({
       <SpendingSharesLoading count={remembered} things='tags' label='Loading spending by tag' />
     );
   const {tags, tagged, start, end, through, baseCurrency} = byTag.spending;
+  if (tagged === null)
+    return <p className='pt-3 text-body-small text-muted-foreground'>{noDataYet(period.label)}.</p>;
   if (count === 0 && toCents(tagged) === 0)
     return (
       <p className='pt-3 text-body-small text-muted-foreground'>

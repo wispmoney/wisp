@@ -35,21 +35,6 @@ export const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue
 	BANK_TRANSACTION_UNCATEGORIZED,
 ]);
 
-export function countedThrough(start: string, end: string, coveredDays: readonly DateRange[]): string | null {
-	const last = coveredDays.findLast((range) => range.from <= end && start <= range.to);
-	if (!last) return null;
-	return last.to < end ? last.to : end;
-}
-
-export function lastCoveredDayIn(
-	{start, end}: {start: string; end: string},
-	lastCoveredDay: string | null,
-): string | null {
-	if (!lastCoveredDay) return null;
-	const through = lastCoveredDay < end ? lastCoveredDay : end;
-	return through < start ? null : through;
-}
-
 export function periodCoverage(start: string, end: string, coveredDays: readonly DateRange[]): PeriodCoverage {
 	if (coveredDays.some((range) => range.from <= start && end <= range.to)) return 'whole';
 	return coveredDays.some((range) => range.from <= end && start <= range.to) ? 'part' : 'none';
@@ -57,13 +42,6 @@ export function periodCoverage(start: string, end: string, coveredDays: readonly
 
 export function coversWholePeriod(grid: PeriodGrid, start: string, coveredDays: readonly DateRange[]): boolean {
 	return periodCoverage(start, periodEndIn(grid, start), coveredDays) === 'whole';
-}
-
-export function hasGap(
-	{start, end, through, asOf}: {start: string; end: string; through: string; asOf: string},
-	coveredDays: readonly DateRange[],
-): boolean {
-	return end < asOf && periodCoverage(start, through, coveredDays) !== 'whole';
 }
 
 export const previousPeriodStart = (start: string, grid: PeriodGrid) => grid.startOf(addDays(start, -1));
@@ -104,17 +82,6 @@ export function completePeriodsBefore(
 	return complete;
 }
 
-function comparisonPeriods(start: string, grid: PeriodGrid, coveredDays: readonly DateRange[]): ComparisonPeriods {
-	const usual = completePeriodsBefore(start, grid, coveredDays, usualPeriods(grid.interval));
-	const whole = (earlier: string | null) =>
-		earlier !== null && coversWholePeriod(grid, earlier, coveredDays) ? [earlier] : null;
-	return {
-		usual: usual.length < MIN_USUAL_PERIODS ? null : usual,
-		previous: whole(previousPeriodStart(start, grid)),
-		lastYear: whole(lastYearStart(start, grid)),
-	};
-}
-
 function sameDayIn(earlier: string, grid: PeriodGrid, through: string): string {
 	return grid.interval === 'year'
 		? sameMonthAndDayIn(earlier, grid, through)
@@ -145,21 +112,6 @@ export type ComparedPeriod = {
 	periods: ComparisonPeriods;
 	from: string;
 };
-
-export function comparePeriod(
-	{grid, period, asOf}: {grid: PeriodGrid; period: string; asOf: string},
-	coveredDays: readonly DateRange[],
-): ComparedPeriod {
-	const start = grid.startOf(period);
-	const end = periodEndIn(grid, start);
-	const through = countedThrough(start, end, coveredDays);
-	const ended = through === end && end < asOf;
-	const periods =
-		through && !hasGap({start, end, through, asOf}, coveredDays)
-			? comparisonPeriods(start, grid, coveredDays)
-			: NO_COMPARISONS;
-	return {interval: grid.interval, grid, start, end, through, ended, periods, from: earliestStart(start, periods)};
-}
 
 export function earliestStart(start: string, periods: ComparisonPeriods): string {
 	return [...comparedStarts(periods)].reduce((earliest, day) => (day < earliest ? day : earliest), start);

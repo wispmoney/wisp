@@ -21,8 +21,9 @@ describe('common covered day', () => {
 			'2026-10-14',
 			['late'],
 			[],
+			false,
 		],
-		['nobody is behind', [current], '2026-10-18', '2026-10-18', [], []],
+		['nobody is behind', [current], '2026-10-18', '2026-10-18', [], [], false],
 		[
 			'35 days behind still ends it',
 			[current, account('late', ['2026-01-01', '2026-09-13'])],
@@ -30,6 +31,7 @@ describe('common covered day', () => {
 			null,
 			['late'],
 			[],
+			false,
 		],
 		[
 			'36 days behind does not',
@@ -38,8 +40,17 @@ describe('common covered day', () => {
 			'2026-10-18',
 			[],
 			['stale'],
+			false,
 		],
-		['an account without data does not', [current, account('empty')], '2026-10-18', '2026-10-18', [], ['empty']],
+		[
+			'an account without data does not',
+			[current, account('empty')],
+			'2026-10-18',
+			'2026-10-18',
+			[],
+			['empty'],
+			false,
+		],
 		[
 			'every account is out of date, so the newest of their days ends it',
 			[account('old', ['2026-01-01', '2026-05-31']), account('older', ['2026-01-01', '2026-03-31'])],
@@ -47,13 +58,15 @@ describe('common covered day', () => {
 			null,
 			['old'],
 			['old', 'older'],
+			true,
 		],
-		['no account has data', [account('empty')], null, null, [], ['empty']],
-	])('%s', (_name, accounts, day, through, heldBackBy, outOfDate) => {
+		['no account has data', [account('empty')], null, null, [], ['empty'], true],
+	])('%s', (_name, accounts, day, through, heldBackBy, outOfDate, allOutOfDate) => {
 		const report = commonDayReport(accounts, AS_OF);
 		const scope = report.describe(OCTOBER);
 
 		expect(report.lastCoveredDay).toBe(day);
+		expect(report.allOutOfDate).toBe(allOutOfDate);
 		expect(report.count(OCTOBER)).toMatchObject({through, covered: through !== null});
 		expect(scope.heldBackBy.map(({bankAccountId}) => bankAccountId)).toEqual(heldBackBy);
 		expect(scope.outOfDate.map(({bankAccountId}) => bankAccountId)).toEqual(outOfDate);

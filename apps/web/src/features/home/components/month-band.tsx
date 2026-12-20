@@ -1,4 +1,4 @@
-import type {BankConnection, SpendingPace} from '@wisp/contracts';
+import type {BankConnection, ScopedSpendingPace} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -37,7 +37,7 @@ export function MonthBand({
 }: {
   today: string;
   now: number;
-  pace: SpendingPace | undefined;
+  pace: ScopedSpendingPace | undefined;
   paceFailure: Failure | undefined;
   hasLine: boolean;
   connections: BankConnection[] | undefined;
@@ -79,19 +79,30 @@ export function MonthBand({
   );
 }
 
-function Line({pace, kept}: {pace: SpendingPace | undefined; kept: boolean}) {
+function Line({pace, kept}: {pace: ScopedSpendingPace | undefined; kept: boolean}) {
   const line = pace ? <PaceLine pace={pace} /> : kept && <PaceLineLoading />;
   return <div className='@max-xl:order-last @max-xl:w-full @max-xl:empty:hidden'>{line}</div>;
 }
 
-function Spent({month, now, pace}: {month: string; now: number; pace: SpendingPace | undefined}) {
+function Spent({
+  month,
+  now,
+  pace,
+}: {
+  month: string;
+  now: number;
+  pace: ScopedSpendingPace | undefined;
+}) {
   return (
     <>
       <BandFigure
         testId='pace'
         to='/insights'
         label={`Spent in ${formatMonth(month, 'MMMM')}`}
-        figure={pace && wholeCents(toCents(pace.spending), pace.baseCurrency)}
+        figure={
+          pace &&
+          wholeCents(pace.spending === null ? null : toCents(pace.spending), pace.baseCurrency)
+        }
         note={pace && spentNote(pace, now)}
       />
       {!pace && <LoadingLabel>Loading this month&apos;s spending</LoadingLabel>}
@@ -99,10 +110,10 @@ function Spent({month, now, pace}: {month: string; now: number; pace: SpendingPa
   );
 }
 
-function spentNote(pace: SpendingPace, now: number): ReactNode {
+function spentNote(pace: ScopedSpendingPace, now: number): ReactNode {
   if (!pace.lastCoveredDay) return 'No data yet';
   const upTo = shortDate(pace.lastCoveredDay, now);
-  if (pace.daily.length === 0) return `Your data ends on ${upTo}`;
+  if (pace.spending === null || pace.daily.length === 0) return `Your data ends on ${upTo}`;
   if (!pace.usual) return `Up to ${upTo}`;
   const difference = toCents(pace.spending) - toCents(pace.usual.byLastCoveredDay);
   if (!isNotableAgainst(difference, toCents(pace.usual.month)))

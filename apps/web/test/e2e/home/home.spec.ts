@@ -49,15 +49,15 @@ test.describe('Home', () => {
     await page.clock.setFixedTime(new Date('2026-10-20T12:00:00.000Z'));
   });
 
-  test('shows the month against the usual up to the last synced day, the dated balance, and what to categorize', async ({
+  test('shows the month against the usual up to the last day every account covers, the dated balance, and what to categorize', async ({
     page,
     homePage,
   }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Good afternoon, Alex');
 
-    await expect(homePage.paceFigure).toHaveText('€1,119');
-    await expect(homePage.paceNote).toHaveText('€25 more than usual by 14 Oct');
+    await expect(homePage.paceFigure).toHaveText('€965');
+    await expect(homePage.paceNote).toHaveText('€15 more than usual by 2 Oct');
     await expect(homePage.balance).toContainText('Balance on 2 Oct');
     await expect(homePage.balanceFigure).toHaveText('€7,585');
 
@@ -66,6 +66,17 @@ test.describe('Home', () => {
     await expectAccessible(page);
     await needs.getByRole('link', {name: 'Categorize'}).click();
     await expect(page).toHaveURL(/\/transactions\?uncategorized=true$/);
+  });
+
+  test('a month the data has not reached shows no spent figure and says where the data ends', async ({
+    page,
+    homePage,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-11-05T12:00:00.000Z'));
+    await page.goto('/');
+
+    await expect(homePage.paceFigure).toHaveText('—');
+    await expect(homePage.paceNote).toHaveText('Your data ends on 2 Oct');
   });
 });
 
@@ -78,7 +89,7 @@ test.describe('Home on reopen', () => {
   }) => {
     await page.clock.install({time: new Date('2026-10-20T12:00:00.000Z')});
     await page.goto('/');
-    await expect(homePage.paceFigure).toHaveText('€1,119');
+    await expect(homePage.paceFigure).toHaveText('€965');
     await expect
       .poll(() =>
         page.evaluate(() => localStorage.getItem('wisp-offline-cache')?.includes('spending-pace')),
@@ -103,7 +114,7 @@ test.describe('Home on reopen', () => {
       await page.goto('/');
       await homePage.expectToBeOnPage();
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Good afternoon, Alex');
-      await expect(homePage.paceFigure).toHaveText('€1,119');
+      await expect(homePage.paceFigure).toHaveText('€965');
       await expect(homePage.balanceFigure).toHaveText('€7,585');
     } finally {
       release();
@@ -375,7 +386,8 @@ test.describe('Home sections', () => {
     history.paceOf = (asOf) => ({
       ...paceOf(asOf),
       daily: [],
-      spending: '0.00',
+      spending: null,
+      income: null,
       lastCoveredDay: '2026-10-28',
     });
     await mockSyntheticHome(page, {

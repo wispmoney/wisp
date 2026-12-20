@@ -19,11 +19,11 @@ describe('categories standing out', () => {
 			...WEEKS.flatMap((week) => [spent(week, 1, 'GROCERIES', 4000), spent(week, 2, 'SHOPPING', 1000)]),
 			spent(THIS_WEEK, 2, 'SHOPPING', 1000),
 		];
-		const through = (lastCoveredDay: string, accountCoveredThrough = lastCoveredDay) =>
+		const through = (day: string, accountCoveredThrough = day) =>
 			findCategoriesStandingOut({
 				grid: calendarGrid('week'),
 				start: THIS_WEEK,
-				lastCoveredDay,
+				through: day,
 				usualStarts: WEEKS,
 				accounts: new Map([['account', [{from: WEEKS[0], to: accountCoveredThrough}]]]),
 				spending,

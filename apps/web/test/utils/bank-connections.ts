@@ -29,7 +29,7 @@ export const attentionLines = (scope: Page | Locator) => scope.getByTestId('bank
 
 export async function openAccount(page: Page, accountId: string) {
   await accountRow(page, accountId).click();
-  await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${accountId}$`));
+  await expect(page).toHaveURL(new RegExp(`/accounts\\?(?:.+&)?accountId=${accountId}$`));
   const panel = page.getByTestId('account-panel');
   await expect(panel).toBeVisible();
   return panel;

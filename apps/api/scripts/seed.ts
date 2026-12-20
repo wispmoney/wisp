@@ -8,6 +8,7 @@ import {seedBankingData} from './seed-data/seed-banking-data';
 import {seedBulkCategoryData} from './seed-data/seed-bulk-category-data';
 import {seedHomeData} from './seed-data/seed-home-data';
 import {seedLeftOutData} from './seed-data/seed-left-out-data';
+import {seedMissingMonthData} from './seed-data/seed-missing-month-data';
 import {seedOwnTransferData} from './seed-data/seed-own-transfer-data';
 import {seedRecurringData} from './seed-data/seed-recurring-data';
 
@@ -25,6 +26,7 @@ async function seed() {
 	await seedLeftOutData(app);
 	await seedRecurringData(app);
 	await seedHomeData(app);
+	await seedMissingMonthData(app);
 
 	console.log('Seeding complete.');
 	await app.close();

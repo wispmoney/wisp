@@ -4,6 +4,7 @@ import {DataSource, EntityManager} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
+import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {addDays} from '../banking.utils';
 import {mergeRanges, withoutGaps} from '../summary/date-ranges';
 import {BANK_CONNECTION_PROVIDERS, UNFINISHED_AUTHORIZATION_STATUSES} from './banking-sync.constants';
@@ -85,7 +86,7 @@ export class DataCoverageService {
 				FROM "bank_accounts" bank_account
 				JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
 				WHERE connection."accountId" = $1 AND connection."status" <> ALL($2::varchar[])
-					AND NOT bank_account."isHidden"
+					AND NOT ${sqlHiddenAccount('bank_account')}
 				ORDER BY connection."createdAt" DESC, bank_account."createdAt" ASC`,
 				[owner.id, UNFINISHED_AUTHORIZATION_STATUSES],
 			),

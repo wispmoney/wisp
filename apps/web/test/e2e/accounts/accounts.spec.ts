@@ -149,6 +149,7 @@ test.describe('accounts', () => {
       await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
     }
 
+    await page.getByRole('radio', {name: '3 months'}).click();
     await page.setViewportSize({width: 1100, height: 400});
     await expect(row).not.toBeInViewport();
     await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));

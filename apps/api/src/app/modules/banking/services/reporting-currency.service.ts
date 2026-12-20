@@ -6,6 +6,7 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account, BaseCurrencyState} from '@modules/account/account.entity';
 
 import {REPORTING_CURRENCY_UNSUPPORTED} from '../api/constants/banking-messages.constants';
+import {sqlHiddenAccount, sqlPending} from '../bank-transaction-row-rules';
 import {addDays, safeErrorName} from '../banking.utils';
 import {convertAgainForChange} from '../converted-amounts';
 import {lockReportingCurrencyForChange} from '../reporting-currency';
@@ -22,7 +23,8 @@ const SUGGESTION_SQL = `
 	INNER JOIN "bank_accounts" bank_account ON bank_account."id" = "transaction"."bankAccountId"
 	INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
 	WHERE connection."accountId" = $1
-		AND UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) <> 'PDNG'
+		AND NOT ${sqlHiddenAccount('bank_account')}
+		AND NOT ${sqlPending('"transaction"')}
 		AND COALESCE("transaction"."bookingDate", "transaction"."transactionDate") BETWEEN $2::date AND $3::date
 		AND NOT ${SQL_INTERNAL}
 		AND "transaction"."currency" = ANY($4::text[])

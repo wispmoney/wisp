@@ -1,4 +1,4 @@
-import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
+import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
 import {PageSection} from '@/components/shared/page-section';
@@ -24,7 +24,7 @@ export function GroupedSpending({
   search,
   onChange,
 }: {
-  spending: PeriodSpending | undefined;
+  spending: ScopedPeriodSpending | undefined;
   failed: boolean;
   period: SpendingPeriod;
   comparison: SpendingComparison;

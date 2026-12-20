@@ -1,5 +1,5 @@
 import {queryOptions, useQuery} from '@tanstack/react-query';
-import type {BreakdownInterval, PeriodSpendingQuery, TagSpending} from '@wisp/contracts';
+import type {BreakdownInterval, PeriodSpendingQuery, ScopedTagSpending} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
@@ -11,7 +11,7 @@ export const tagSpendingQuery = (interval: BreakdownInterval, period: string, as
     queryKey: dashboardQueryKeys.tagSpending(interval, period, asOf),
     queryFn: () => {
       const params = new URLSearchParams({interval, period, asOf} satisfies PeriodSpendingQuery);
-      return api.get<TagSpending>(`/tags/spending?${params.toString()}`);
+      return api.get<ScopedTagSpending>(`/tags/spending?${params.toString()}`);
     },
     staleTime: HOME_REFRESH_INTERVAL_MS,
   });
