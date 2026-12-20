@@ -67,7 +67,7 @@ const PAGES: PageScan[] = [
     visitor: 'seeded owner',
     open: firstAccountPage,
     ready: (page) =>
-      page.getByTestId('account-panel').getByRole('table', {name: /^Balance at each month end/}),
+      page.getByTestId('account-panel').getByRole('radiogroup', {name: 'Balance range'}),
   },
   {route: '/help', visitor: 'seeded owner'},
   {
