@@ -175,63 +175,30 @@ export class RecurringSeriesService {
 	// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": overlapping reads share one detection per history version.
 	private readonly detecting = new Map<string, {readers: number; versions: Map<string, Promise<Detection>>}>();
 
-	async list(owner: ReportingOwner, asOf: string, scope?: undefined): Promise<RecurringSeriesLists>;
 	async list(
 		owner: ReportingOwner & ReportOwner,
 		asOf: string,
 		scope?: ReportScopeQuery,
-	): Promise<RecurringSeriesLists | ScopedRecurringSeriesLists>;
-	async list(
-		owner: ReportingOwner & ReportOwner,
-		asOf: string,
-		scope?: ReportScopeQuery,
-	): Promise<RecurringSeriesLists | ScopedRecurringSeriesLists> {
-		if (!scope) return this.readLists(owner, asOf, await this.countAllShown(owner, asOf));
+	): Promise<ScopedRecurringSeriesLists> {
 		const {counted, described} = await this.countMonth(owner, asOf, scope);
 		return {...(await this.readLists(owner, asOf, counted)), scope: described};
 	}
 
-	private async countMonth(owner: ReportOwner, asOf: string, scope: ReportScopeQuery) {
+	private async countMonth(owner: ReportOwner, asOf: string, scope: ReportScopeQuery | undefined) {
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const month = monthPeriod(asOf.slice(0, 7));
-		const lastMonthEnd = addDays(month.start, -1);
-		return {
-			counted: {
-				bankAccountIds: report.bankAccountIds,
-				through:
-					report.count(month).through ??
-					report.count({start: null, end: lastMonthEnd}).through ??
-					lastMonthEnd,
-			},
-			described: report.describe(month),
-		};
+		return {counted: countedBy(report, asOf), described: report.describe(monthPeriod(asOf.slice(0, 7)))};
 	}
 
 	async expected(
-		owner: ReportingOwner,
-		query: RecurringExpectedQuery,
-		scope?: undefined,
-	): Promise<RecurringExpectedPayments>;
-	async expected(
 		owner: ReportingOwner & ReportOwner,
 		query: RecurringExpectedQuery,
 		scope?: ReportScopeQuery,
-	): Promise<RecurringExpectedPayments | ScopedRecurringExpectedPayments>;
-	async expected(
-		owner: ReportingOwner & ReportOwner,
-		query: RecurringExpectedQuery,
-		scope?: ReportScopeQuery,
-	): Promise<RecurringExpectedPayments | ScopedRecurringExpectedPayments> {
+	): Promise<ScopedRecurringExpectedPayments> {
 		const days = toDayNumber(query.to) - toDayNumber(query.from) + 1;
 		if (days < 1 || days > RECURRING_EXPECTED_MAX_DAYS) throw new BadRequestException(RECURRING_EXPECTED_RANGE);
-		if (!scope) return this.readExpected(owner, query, await this.countAllShown(owner, query.asOf));
 		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
-		const period = {start: null, end: query.asOf};
-		const {through} = report.count(period);
-		const counted = through
-			? {bankAccountIds: report.bankAccountIds, through}
-			: {bankAccountIds: [], through: query.asOf};
-		return {...(await this.readExpected(owner, query, counted)), scope: report.describe(period)};
+		const scopeOf = report.describe({start: null, end: query.asOf});
+		return {...(await this.readExpected(owner, query, countedBy(report, query.asOf))), scope: scopeOf};
 	}
 
 	private async readExpected(
@@ -283,12 +250,7 @@ export class RecurringSeriesService {
 	}
 
 	async countedDay(owner: CoverageOwner, asOf: string): Promise<string> {
-		const report = await this.reportScopeService.allShown(owner, asOf);
-		return report.count({start: null, end: asOf}).through ?? asOf;
-	}
-
-	private async countAllShown(owner: CoverageOwner, asOf: string): Promise<CountedThrough> {
-		return {bankAccountIds: undefined, through: await this.countedDay(owner, asOf)};
+		return countedBy(await this.reportScopeService.allShown(owner, asOf), asOf).through;
 	}
 
 	private async readLists(
@@ -419,18 +381,11 @@ export class RecurringSeriesService {
 		return byKey;
 	}
 
-	async summary(owner: ReportingOwner, asOf: string, scope?: undefined): Promise<RecurringSummary>;
 	async summary(
 		owner: ReportingOwner & ReportOwner,
 		asOf: string,
 		scope?: ReportScopeQuery,
-	): Promise<RecurringSummary | ScopedRecurringSummary>;
-	async summary(
-		owner: ReportingOwner & ReportOwner,
-		asOf: string,
-		scope?: ReportScopeQuery,
-	): Promise<RecurringSummary | ScopedRecurringSummary> {
-		if (!scope) return this.summarize(owner, asOf, await this.countAllShown(owner, asOf));
+	): Promise<ScopedRecurringSummary> {
 		const {counted, described} = await this.countMonth(owner, asOf, scope);
 		return {...(await this.summarize(owner, asOf, counted)), scope: described};
 	}
@@ -533,7 +488,7 @@ export class RecurringSeriesService {
 				'transaction.amount',
 				'transaction.currency',
 			])
-			.andWhere('transaction.id = ANY(:ids)', {ids: series.transactionIds})
+			.andWhere('transaction.id = ANY(:ids)', {ids: counted.transactionIds})
 			.orderBy('transaction.bookingDate', 'DESC', 'NULLS LAST')
 			.addOrderBy('transaction.valueDate', 'DESC', 'NULLS LAST')
 			.addOrderBy('transaction.id', 'DESC')
@@ -781,6 +736,10 @@ type MonthPayment = {date: string; cents: bigint | null};
 type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[]};
 type PaidByMonth = {thisMonth: Map<string, MonthPayment[]>; nextMonth: Map<string, MonthPayment[]>};
 type CountedThrough = {bankAccountIds: Report['bankAccountIds']; through: string};
+
+function countedBy(report: Report, asOf: string): CountedThrough {
+	return {bankAccountIds: report.bankAccountIds, through: report.count({start: null, end: asOf}).through ?? asOf};
+}
 
 function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string, through: string): SeriesMonth {
 	return {

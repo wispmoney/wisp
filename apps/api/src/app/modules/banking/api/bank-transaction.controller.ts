@@ -25,7 +25,6 @@ import type {
 	ScopedPeriodSpending,
 	ScopedSpendingPace,
 	ScopedStandsOut,
-	StandsOut,
 } from '@wisp/contracts';
 import {Response} from 'express';
 
@@ -170,7 +169,7 @@ export class BankTransactionController {
 	getStandsOut(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopableStandsOutQueryDto,
-	): Promise<StandsOut | ScopedStandsOut> {
+	): Promise<ScopedStandsOut> {
 		return this.standsOutService.getStandsOut(account, query);
 	}
 

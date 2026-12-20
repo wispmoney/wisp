@@ -79,12 +79,12 @@ export class ReportScopeService {
 		private readonly dataCoverageService: DataCoverageService,
 	) {}
 
-	async allShown(owner: CoverageOwner, asOf: string): Promise<ScopedReport> {
-		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf);
-		return commonDayReport(
-			[...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges})),
-			asOf,
-		);
+	async allShown(
+		owner: CoverageOwner,
+		asOf: string,
+		manager: EntityManager = this.dataSource.manager,
+	): Promise<ScopedReport> {
+		return commonDayReport(await this.shownAccounts(owner, asOf, manager), asOf, CALENDAR_MONTHS);
 	}
 
 	async scoped(
@@ -93,14 +93,14 @@ export class ReportScopeService {
 		asOf: string,
 		manager: EntityManager = this.dataSource.manager,
 	): Promise<ScopedReport> {
-		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
-		const shown = [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
+		if (!scope) return this.allShown(owner, asOf, manager);
+		const shown = await this.shownAccounts(owner, asOf, manager);
 		const calendar = reportCalendar(owner, scope);
-		if (!scope?.bankAccountIds) return commonDayReport(shown, asOf, calendar);
+		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
 
 		// PostgreSQL: writes a UUID in lower case.
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
-		const unknown = [...chosen].filter((id) => !accounts.has(id));
+		const unknown = [...chosen].filter((id) => !shown.some(({bankAccountId}) => bankAccountId === id));
 		if (unknown.length > 0) {
 			const hidden = await this.countHidden(owner, unknown, manager);
 			if (hidden < unknown.length) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
@@ -111,6 +111,11 @@ export class ReportScopeService {
 			asOf,
 			calendar,
 		);
+	}
+
+	private async shownAccounts(owner: CoverageOwner, asOf: string, manager: EntityManager) {
+		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
+		return [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
 	}
 
 	findUsualPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string): Promise<string[]> {

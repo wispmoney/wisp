@@ -1,12 +1,8 @@
+import {USUAL_PACE_MONTHS} from '@wisp/contracts';
+
 import {calendarGrid} from './calendar';
-import {
-	type DailyCents,
-	type HomePaceInput,
-	buildHomePace,
-	buildSpendingPace,
-	comparedPaces,
-	usualPaceMonths,
-} from './spending-pace';
+import {completePeriodsBefore} from './spending-comparison';
+import {type DailyCents, type HomePaceInput, buildHomePace, buildSpendingPace, comparedPaces} from './spending-pace';
 
 const cents = (entries: Record<number, number>) =>
 	new Map(Object.entries(entries).map(([day, value]) => [Number(day), BigInt(value)]));
@@ -113,7 +109,8 @@ describe('usual pace', () => {
 		],
 		['no data', [], []],
 	])('averages the months before this one that the data covers whole, six at most: %s', (_, days, expected) => {
-		expect(usualPaceMonths('2026-10', days)).toEqual(expected);
+		const months = completePeriodsBefore('2026-10-01', calendarGrid('month'), days, USUAL_PACE_MONTHS);
+		expect(months.map((start) => start.slice(0, 7))).toEqual(expected);
 	});
 
 	it('averages the newest six complete months, each through the same day of the month', () => {

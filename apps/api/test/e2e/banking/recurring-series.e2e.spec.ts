@@ -1,6 +1,11 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankTransactionRecurring, RecurringExpectedPayments} from '@wisp/contracts';
+import type {
+	BankTransactionRecurring,
+	RecurringExpectedPayments,
+	ScopedRecurringExpectedPayments,
+	ScopedRecurringSeriesLists,
+} from '@wisp/contracts';
 import {Job} from 'bullmq';
 import {randomUUID} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
@@ -96,7 +101,10 @@ describe('RecurringSeries', () => {
 		baseCurrency: string | null;
 	};
 	const lists = async (agent: TestAgent, asOf: string = AS_OF) =>
-		(await agent.get('/recurring-series').query({asOf}).expect(200)).body as {expenses: ListBody; income: ListBody};
+		(await agent.get('/recurring-series').query({asOf}).expect(200)).body as Omit<
+			ScopedRecurringSeriesLists,
+			'expenses' | 'income'
+		> & {expenses: ListBody; income: ListBody};
 	const list = async (agent: TestAgent, direction: 'EXPENSE' | 'INCOME' = 'EXPENSE') => {
 		const {expenses, income} = await lists(agent);
 		return direction === 'EXPENSE' ? expenses : income;
@@ -1373,7 +1381,7 @@ describe('RecurringSeries', () => {
 			const upToDate = await fixtures.createBankAccount(fresh.connection, {
 				transactionsFetchedThrough: asOf,
 			});
-			await fixtures.createTransactions(upToDate, [
+			const streamingRows = await fixtures.createTransactions(upToDate, [
 				...MONTHS.map((month) =>
 					bookedRow(`${month}-05`, '-50.00', {
 						counterpartyName: 'Example Streaming',
@@ -1400,16 +1408,18 @@ describe('RecurringSeries', () => {
 					{id: fresh.bankAccount.id},
 					{transactionsFetchedThrough: fetchedThrough},
 				);
-				const {expenses} = (await fresh.agent.get('/recurring-series').query({asOf}).expect(200)).body as {
+				const {expenses, scope} = (await fresh.agent.get('/recurring-series').query({asOf}).expect(200))
+					.body as ScopedRecurringSeriesLists & {
 					expenses: ListBody & {series: (SeriesBody & {thisMonth: unknown})[]};
 				};
-				const {payments} = (
+				const expectedPayments = (
 					await fresh.agent
 						.get('/recurring-series/expected')
 						.query({asOf, from: '2026-11-01', to: '2026-11-30'})
 						.expect(200)
-				).body as RecurringExpectedPayments;
+				).body as ScopedRecurringExpectedPayments;
 				const detail = await recurring(fresh.agent, housingRows.at(-1)!.id, asOf);
+				const streamingDetail = await recurring(fresh.agent, streamingRows.at(-1)!.id, asOf);
 				const housing = byName(expenses.series, 'Example Housing');
 				expect(detail && {status: detail.status, nextExpectedDate: detail.nextExpectedDate}).toEqual({
 					status: housing[0].status,
@@ -1419,7 +1429,12 @@ describe('RecurringSeries', () => {
 					housing,
 					streaming: byName(expenses.series, 'Example Streaming').map(({thisMonth}) => thisMonth),
 					thisMonth: expenses.thisMonth,
-					expected: payments.map(({date, series}) => `${date} ${series.name}`),
+					expected: expectedPayments.payments.map(({date, series}) => `${date} ${series.name}`),
+					streamingDetail: streamingDetail?.payments.map(({bookingDate}) => bookingDate),
+					scope: {
+						list: {from: scope.from, through: scope.through, bankAccountIds: scope.bankAccountIds.length},
+						expected: {through: expectedPayments.scope.through},
+					},
 				};
 			};
 			const streamingPaid = [{paid: [{date: '2026-11-06', amount: '50.00'}], due: []}];
@@ -1436,6 +1451,11 @@ describe('RecurringSeries', () => {
 				streaming: [{paid: [], due: [{date: '2026-11-05', amount: '50.00', late: false}]}],
 				thisMonth: {month: '2026-11', paid: '0.00', remaining: '1250.00'},
 				expected: ['2026-11-01 Example Housing', '2026-11-05 Example Streaming'],
+				streamingDetail: ['2026-10-05', '2026-09-05', '2026-08-05'],
+				scope: {
+					list: {from: '2026-11-01', through: null, bankAccountIds: 2},
+					expected: {through: '2026-10-28'},
+				},
 			});
 			expect(await readWithDataThrough('2026-11-05')).toEqual({
 				housing: [
@@ -1448,12 +1468,22 @@ describe('RecurringSeries', () => {
 				streaming: streamingPaid,
 				thisMonth: {month: '2026-11', paid: '50.00', remaining: '1200.00'},
 				expected: ['2026-11-01 Example Housing'],
+				streamingDetail: ['2026-11-06', '2026-10-05', '2026-09-05'],
+				scope: {
+					list: {from: '2026-11-01', through: '2026-11-05', bankAccountIds: 2},
+					expected: {through: '2026-11-05'},
+				},
 			});
 			expect(await readWithDataThrough('2026-10-01')).toEqual({
 				housing: [expect.objectContaining({status: 'ENDED', flags: [], thisMonth: null})],
 				streaming: streamingPaid,
 				thisMonth: {month: '2026-11', paid: '50.00', remaining: '0.00'},
 				expected: [],
+				streamingDetail: ['2026-11-06', '2026-10-05', '2026-09-05'],
+				scope: {
+					list: {from: '2026-11-01', through: asOf, bankAccountIds: 2},
+					expected: {through: asOf},
+				},
 			});
 		} finally {
 			await fixtures.connections.delete(fresh.connection.id);
@@ -1664,7 +1694,7 @@ describe('RecurringSeries', () => {
 		await ownerAgent.get(`/bank-transactions/${randomUUID()}/recurring`).query({asOf}).expect(400);
 	});
 
-	it('lists recurring income apart from bills in the same read', async () => {
+	it('lists recurring income apart from bills in the same read, and each payment’s detail lists the series’ newest payments through the given day', async () => {
 		const {expenses, income} = await lists(ownerAgent);
 		expect(income.series).toEqual([
 			expect.objectContaining({name: 'Example Employer', cadence: 'MONTHLY', typicalAmount: '2500.00'}),
@@ -1674,8 +1704,10 @@ describe('RecurringSeries', () => {
 			where: {bankAccountId: ownerBankAccount.id, counterpartyName: 'Example Employer'},
 			order: {bookingDate: 'DESC'},
 		});
-		expect((await recurring(ownerAgent, rows.at(-1)!.id))?.payments).toEqual(await payments(rows.slice(0, 3)));
-		expect((await recurring(ownerAgent, rows[0].id))?.payments).toEqual(await payments(rows.slice(0, 3)));
+		const counted = rows.filter(({bookingDate}) => bookingDate! <= AS_OF);
+		expect(counted.length).toBeLessThan(rows.length);
+		expect((await recurring(ownerAgent, rows.at(-1)!.id))?.payments).toEqual(await payments(counted.slice(0, 3)));
+		expect((await recurring(ownerAgent, rows[0].id))?.payments).toEqual(await payments(counted.slice(0, 3)));
 	});
 
 	it('counts every series by default and hides one without touching its transactions', async () => {
@@ -2651,7 +2683,13 @@ describe('RecurringSeries', () => {
 			JSON.parse(
 				JSON.stringify(
 					await restarted.list(
-						{id: owner.id, baseCurrency: 'EUR', baseCurrencyRevision: 0, baseAmountsRevision: 0},
+						{
+							id: owner.id,
+							baseCurrency: 'EUR',
+							baseCurrencyRevision: 0,
+							baseAmountsRevision: 0,
+							monthStartDay: 1,
+						},
 						AS_OF,
 					),
 				),
@@ -2979,8 +3017,11 @@ describe('RecurringSeries', () => {
 				incomeUnconvertedCount: number;
 				baseCurrency: string | null;
 			};
-		const [{expenses, income}, result] = [await lists(ownerAgent), await summary()];
+		const [{expenses, income, scope}, result] = [await lists(ownerAgent), await summary()];
+		expect(scope).toMatchObject({from: `${AS_OF.slice(0, 7)}-01`, through: null});
+		expect(scope.bankAccountIds).toContain(ownerBankAccount.id);
 		expect(result).toMatchObject({
+			scope,
 			expenseMonthlyTotal: expenses.monthlyTotal,
 			incomeMonthlyTotal: income.monthlyTotal,
 			expenseThisMonth: expenses.thisMonth,

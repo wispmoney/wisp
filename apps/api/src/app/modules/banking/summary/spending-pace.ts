@@ -5,21 +5,12 @@ import {
 	type DateRange,
 	type PeriodComparisons,
 	type SpendingPaceDay,
-	USUAL_PACE_MONTHS,
 	type UsualPace,
 } from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
 import {averageCents, formatCents, sumCents} from './bank-transaction-summary';
-import {
-	type PeriodGrid,
-	type PeriodStart,
-	calendarGrid,
-	comparedLength,
-	dayOfPeriod,
-	periodEndIn,
-	periodLength,
-} from './calendar';
+import {type PeriodGrid, type PeriodStart, comparedLength, dayOfPeriod, periodEndIn, periodLength} from './calendar';
 import type {ComparedStarts} from './report-scope';
 import {baselineCounts, completePeriodsBefore, usualPeriods} from './spending-comparison';
 
@@ -56,12 +47,6 @@ export function summarizeBaseline(totals: readonly bigint[]): BaselineTotal {
 		low: hasBand ? formatCents(totals.reduce((min, value) => (value < min ? value : min))) : null,
 		high: hasBand ? formatCents(totals.reduce((max, value) => (value > max ? value : max))) : null,
 	};
-}
-
-export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]): string[] {
-	return completePeriodsBefore(`${month}-01`, calendarGrid('month'), coveredDays, USUAL_PACE_MONTHS).map((start) =>
-		start.slice(0, 7),
-	);
 }
 
 export type HomePaceInput = {

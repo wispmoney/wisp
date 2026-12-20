@@ -57,7 +57,7 @@ export type StandsOutItem =
 /** The most lines `GET /bank-transactions/stands-out` returns. */
 export const STANDS_OUT_LIMIT = 4;
 
-/** `GET /bank-transactions/stands-out` (query: `HomeReadQuery`): what is unusual for the owner this month, in the order to show it. */
+/** The part of `ScopedStandsOut` without its scope: what is unusual for the owner this month, in the order to show it. */
 export type StandsOut = {
 	/** The reporting currency; null while there is none or its amounts are being converted, and `items` is empty. */
 	baseCurrency: string | null;
@@ -77,7 +77,9 @@ export type ScopedOneOffPurchases = Omit<OneOffPurchases, 'through'> & {
 };
 
 /**
- * `GET /bank-transactions/stands-out` with a scope, for the owner's month `asOf` is in or the scope's period: its
- * accounts' spending through its last counted day, against the spending pace's usual periods, and the recurring payments whose latest payment came from one of them.
+ * `GET /bank-transactions/stands-out` (query: `HomeReadQuery`), for the month `asOf` is in (with a scope, the owner's
+ * month) or the scope's period: the spending of the scope's accounts (without a scope, every shown account) through the
+ * last counted day, against the spending pace's usual periods, and the recurring payments whose latest payment came
+ * from one of them.
  */
 export type ScopedStandsOut = StandsOut & ScopedPeriod & {scope: ReportScope};

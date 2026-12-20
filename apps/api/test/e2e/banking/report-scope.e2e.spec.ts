@@ -588,7 +588,7 @@ describe('Report scope', () => {
 		});
 	});
 
-	it('expects no payments for chosen accounts without a covered day', async () => {
+	it('expects the payments of chosen accounts without a covered day through the given day', async () => {
 		const {person, connection, paid, scoped} = await recurringOwner();
 		const unsynced = await fixtures.createBankAccount(connection);
 		await fixtures.createTransactions(unsynced, paid('Example Lessons', '20', Array<string>(6).fill('-25.00')));
@@ -599,8 +599,11 @@ describe('Report scope', () => {
 			person,
 		);
 		expect(answer).toMatchObject({
-			payments: [],
-			expenseTotal: '0.00',
+			payments: [
+				{date: '2026-10-20', series: {name: 'Example Lessons'}},
+				{date: '2026-11-20', series: {name: 'Example Lessons'}},
+			],
+			expenseTotal: '50.00',
 			scope: {bankAccountIds: [unsynced.id], through: null},
 		});
 	});
@@ -1242,6 +1245,10 @@ describe('Report scope', () => {
 			[TAG_SPENDING, period],
 			[ONE_OFFS, period],
 			[`/merchants/${ranking.merchants[0].id}/periods`, chart],
+			[STANDS_OUT, {asOf: AS_OF}],
+			[RECURRING, {asOf: AS_OF}],
+			[`${RECURRING}/summary`, {asOf: AS_OF}],
+			[`${RECURRING}/expected`, {asOf: AS_OF, from: AS_OF, to: '2026-11-30'}],
 		];
 		for (const [path, query] of reads) {
 			expect([path, await get<object>(path, query)]).toEqual([
