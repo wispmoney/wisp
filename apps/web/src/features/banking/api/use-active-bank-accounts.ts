@@ -1,5 +1,6 @@
 import {useMemo} from 'react';
 
+import {UNKNOWN_BANK, accountBankName} from '@/features/accounts/utils/account-labels';
 import {savedDataStatus} from '@/utils/query-status';
 
 import {bankAccountLabelKey, findAmbiguousBankAccountKeys} from '../utils/bank-account-label';
@@ -29,7 +30,7 @@ export const useActiveBankAccounts = () => {
               id: account.id,
               label: resolveBankAccountLabel(account),
               name: accountName(account),
-              bankName: connection.aspspName,
+              bankName: accountBankName(account, connection) ?? UNKNOWN_BANK,
               currency: account.currency,
               isActive: account.isActive,
             },

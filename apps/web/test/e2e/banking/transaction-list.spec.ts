@@ -28,6 +28,7 @@ import {
   mockBankRefresh,
   mockJson,
 } from '../../utils/api-mocks';
+import {IMPORTED_FILES} from '../../utils/file-import';
 import {
   animationsSettled,
   atLargeText,
@@ -1437,7 +1438,7 @@ test('the menu’s layout holds as its panels open: one search line, title inset
   await expect(pane.getByRole('columnheader').first()).toHaveText('Mo');
 });
 
-test('with more than eight bank accounts, their panel narrows them from a search box', async ({
+test('with more than eight bank accounts, their panel narrows them from a search box, by name or bank', async ({
   page,
 }) => {
   await mockLedger(page, history());
@@ -1451,13 +1452,20 @@ test('with more than eight bank accounts, their panel narrows them from a search
         details: `Example account ${index + 1}`,
       })),
     },
+    {
+      ...IMPORTED_FILES,
+      bankAccounts: [{...IMPORTED_FILES.bankAccounts[0], bankName: 'Example Bank'}],
+    },
   ]);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   const panel = await openTransactionFilter(page, 'Bank accounts');
-  await expect(panel.getByRole('option')).toHaveCount(9);
-  await panel.getByPlaceholder('Search bank accounts…').fill('account 7');
+  await expect(panel.getByRole('option')).toHaveCount(10);
+  const search = panel.getByPlaceholder('Search bank accounts…');
+  await search.fill('account 7');
   await expect(panel.getByRole('option')).toHaveText(['Example account 7Mock ASPSP·EUR']);
+  await search.fill('Example Bank');
+  await expect(panel.getByRole('option')).toHaveText(['Example Card · EURExample Bank·EUR']);
 });
 
 const merchantGroup = (letter: string, name: string): MerchantGroup => ({
