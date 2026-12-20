@@ -1,6 +1,7 @@
 import {INestApplication} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import type {
+	BankAccount,
 	BankConnection,
 	BankTransactionCategoryImpact,
 	BankTransactionsResponse,
@@ -11,13 +12,34 @@ import type {
 } from '@wisp/contracts';
 import sharp from 'sharp';
 
+import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
+import {BankSyncCapabilityService} from '@modules/banking/services/bank-sync-capability.service';
+import {BankTransactionAmountConversionService} from '@modules/banking/services/bank-transaction-amount-conversion.service';
+import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
+import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
+import {EnableBankingClient} from '@modules/banking/services/enable-banking.client';
+
+import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
+import {fetchedTransactions} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
 const HOLDER = 'Jane Example';
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+
+function withoutIdsAndTimes(value: unknown): unknown {
+	const ids = new Map<string, string>();
+	const json = JSON.stringify(value, (key, field: unknown) =>
+		/At$/.test(key) || key === 'balanceSourceDate' ? undefined : field,
+	).replace(UUID, (id) => {
+		if (!ids.has(id)) ids.set(id, `id-${ids.size}`);
+		return ids.get(id)!;
+	});
+	return JSON.parse(json);
+}
 
 enableFileImportE2e();
 enableMerchantLogosE2e();
@@ -91,6 +113,167 @@ describe('Test-mode bank data', () => {
 		expect((await bystander.agent.get('/bank-transactions').expect(200)).body).toMatchObject({
 			transactions: [],
 			total: 0,
+		});
+	});
+
+	it('stores the same accounts, balances, rows, own transfers and coverage as a bank sync of the same fetch', async () => {
+		const today = new Date().toISOString().slice(0, 10);
+		const current = '2026-08-24';
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		await caller.agent
+			.post('/test-data/bank-connections')
+			.send({
+				accounts: [
+					{
+						name: HOLDER,
+						balance: '250.00',
+						transactionsFetchedThrough: today,
+						transactions: [
+							{
+								amount: '-200.00',
+								bookingDate: current,
+								counterpartyIban: SAVINGS_IBAN,
+								description: 'Example savings',
+							},
+							{
+								amount: '-12.50',
+								bookingDate: null,
+								transactionDate: '2026-08-25',
+								pending: true,
+								counterpartyName: 'Example Shop',
+							},
+							{
+								amount: '-10.00',
+								bookingDate: '2026-08-20',
+								transactionDate: '2026-08-19',
+								currency: 'USD',
+								instructedAmount: '9.00',
+								instructedCurrency: 'EUR',
+								transactionType: 'CARD_PAYMENT',
+								merchantCategoryCode: '5814',
+								counterpartyName: 'Example Cafe',
+							},
+						],
+					},
+					{
+						name: HOLDER,
+						iban: SAVINGS_IBAN,
+						transactionsFetchedThrough: today,
+						transactions: [{amount: '200.00', bookingDate: current, counterpartyName: HOLDER}],
+					},
+				],
+			} satisfies TestBankDataRequest)
+			.expect(201);
+
+		const synced = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		await app.get(BankSyncCapabilityService).setBankSync(synced.id, true);
+		const fixtures = new BankingFixtures(app);
+		const connection = await fixtures.createConnection(
+			{id: synced.id},
+			{
+				providerSessionId: app.get(BankingEncryptionService).encrypt(`session-${synced.id}`),
+				nextSyncAt: new Date(Date.now() - 60_000),
+			},
+		);
+		const checking = await fixtures.createBankAccount(connection, {
+			name: HOLDER,
+			providerAccountId: `checking-${synced.id}`,
+		});
+		const savings = await fixtures.createBankAccount(connection, {
+			name: HOLDER,
+			iban: SAVINGS_IBAN,
+			providerAccountId: `savings-${synced.id}`,
+		});
+		const fetched: Record<string, EnableBankingTransaction[]> = {
+			[checking.providerAccountId]: [
+				{
+					amount: '200.00',
+					currency: 'EUR',
+					creditDebitIndicator: 'DBIT',
+					status: 'BOOK',
+					bookingDate: current,
+					valueDate: current,
+					description: 'Example savings',
+					counterpartyIban: SAVINGS_IBAN,
+				},
+				{
+					amount: '12.50',
+					currency: 'EUR',
+					creditDebitIndicator: 'DBIT',
+					status: 'PDNG',
+					transactionDate: '2026-08-25',
+					bookingDate: '2026-08-25',
+					valueDate: '2026-08-25',
+					bookingDateFilled: true,
+					valueDateFilled: true,
+					counterpartyName: 'Example Shop',
+				},
+				{
+					amount: '10.00',
+					currency: 'USD',
+					creditDebitIndicator: 'DBIT',
+					status: 'BOOK',
+					transactionDate: '2026-08-19',
+					bookingDate: '2026-08-20',
+					valueDate: '2026-08-20',
+					instructedAmount: '9.00',
+					instructedCurrency: 'EUR',
+					bankTransactionCode: 'CARD_PAYMENT',
+					merchantCategoryCode: '5814',
+					counterpartyName: 'Example Cafe',
+				},
+			],
+			[savings.providerAccountId]: [
+				{
+					amount: '200.00',
+					currency: 'EUR',
+					creditDebitIndicator: 'CRDT',
+					status: 'BOOK',
+					bookingDate: current,
+					valueDate: current,
+					counterpartyName: HOLDER,
+				},
+			],
+		};
+		const client = app.get(EnableBankingClient);
+		const bank = [
+			jest.spyOn(client, 'getSessionAccounts').mockResolvedValue({
+				status: 'AUTHORIZED',
+				accountIds: [checking.providerAccountId, savings.providerAccountId],
+			}),
+			jest
+				.spyOn(client, 'getAccountBalances')
+				.mockImplementation(async (accountId) =>
+					accountId === checking.providerAccountId
+						? [{balanceType: 'ITAV', amount: '250.00', currency: 'EUR'}]
+						: [],
+				),
+			jest
+				.spyOn(client, 'getAccountTransactions')
+				.mockImplementation(async (accountId) => fetchedTransactions(fetched[accountId])),
+		];
+		try {
+			await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
+		} finally {
+			bank.forEach((spy) => spy.mockRestore());
+		}
+		await app.get(BankTransactionAmountConversionService).convertOwner(synced.id);
+
+		const stored = async ({agent}: typeof caller) => {
+			const [{bankAccounts}] = (await agent.get('/bank-connections').expect(200)).body as BankConnection[];
+			const {transactions} = (await agent.get('/bank-transactions').expect(200)).body as BankTransactionsResponse;
+			const coverage = (await agent.get(`/bank-connections/coverage?asOf=${today}`).expect(200))
+				.body as DataCoverage;
+			return withoutIdsAndTimes({bankAccounts: bankAccounts as BankAccount[], transactions, coverage});
+		};
+		const fromRoute = await stored(caller);
+		expect(fromRoute).toEqual(await stored(synced));
+		expect(fromRoute).toMatchObject({
+			bankAccounts: [expect.objectContaining({currentBalanceAmount: '250.00000000'}), expect.anything()],
+			transactions: expect.arrayContaining([
+				expect.objectContaining({ownTransfer: expect.objectContaining({evidence: 'IBAN'})}),
+				expect.objectContaining({currency: 'USD', amountInBaseCurrency: '-9.00'}),
+			]),
 		});
 	});
 
@@ -201,7 +384,7 @@ describe('Test-mode bank data', () => {
 		expect(byId.get(unconverted)).toMatchObject({currency: 'CHF', amountInBaseCurrency: null});
 		expect(byId.get(unbooked)).toMatchObject({
 			date: '2026-11-10',
-			bookingDate: null,
+			bookingDate: '2026-11-10',
 			transactionStatus: 'PDNG',
 		});
 	});
@@ -367,7 +550,7 @@ describe('Test-mode bank data', () => {
 		});
 	});
 
-	it('holds accounts from statement files, each last imported when the test says', async () => {
+	it('holds accounts from statement files, each imported with its rows, closing balance and last day when the test says', async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const lastImported = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
 		const data = (
@@ -375,10 +558,24 @@ describe('Test-mode bank data', () => {
 				.post('/test-data/bank-connections')
 				.send({
 					statementFiles: true,
-					accounts: [{name: 'Example Card', importedAt: lastImported}, {name: 'Example Savings'}],
+					accounts: [
+						{name: 'Example Card', importedAt: lastImported},
+						{name: 'Example Savings'},
+						{
+							name: 'Example Pocket',
+							balance: '40.00',
+							transactionsFetchedThrough: '2026-11-30',
+							importedAt: '2026-12-01T09:00:00.000Z',
+							transactions: [
+								{amount: '-5.00', bookingDate: '2026-11-20'},
+								{amount: '-7.00', bookingDate: '2026-11-25'},
+							],
+						},
+					],
 				} satisfies TestBankDataRequest)
 				.expect(201)
 		).body as TestBankDataResponse;
+		expect(data.bankAccounts[2].transactionIds).toHaveLength(2);
 
 		const [connection] = (await caller.agent.get('/bank-connections').expect(200)).body as BankConnection[];
 		expect(connection).toMatchObject({
@@ -396,7 +593,24 @@ describe('Test-mode bank data', () => {
 				outOfDate: true,
 			}),
 			expect.objectContaining({bankAccountId: data.bankAccounts[1].id, lastImportedAt: null, outOfDate: false}),
+			expect.objectContaining({
+				bankAccountId: data.bankAccounts[2].id,
+				lastImportedAt: '2026-12-01T09:00:00.000Z',
+			}),
 		]);
+		expect(connection.bankAccounts[2]).toMatchObject({
+			currentBalanceAmount: '40.00000000',
+			balanceSource: 'file',
+			balanceSourceDate: '2026-11-30',
+		});
+		const coverage = (await caller.agent.get('/bank-connections/coverage?asOf=2026-12-10').expect(200))
+			.body as DataCoverage;
+		expect(coverage.accounts).toContainEqual(
+			expect.objectContaining({
+				bankAccountId: data.bankAccounts[2].id,
+				ranges: [{from: '2026-11-20', to: '2026-11-30'}],
+			}),
+		);
 	});
 
 	it("names a row's merchant and stores its brand's logo, which the caller's rows of that brand show until a later image replaces it", async () => {

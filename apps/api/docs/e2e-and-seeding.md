@@ -49,7 +49,7 @@
 
 Web E2E (`apps/web`) runs an API image and seeds it inside the container. In CI that image is built from the same commit whenever the change touches `apps/api`, so a seed or route change here reaches web E2E in the same PR.
 
-- Web tests get bank data from `POST /test-data/bank-connections` (`src/app/modules/test-data/`) through the `bankData` fixture (`apps/web/test/fixtures.ts`). Registered only under `NODE_ENV=test` (`registersTestData`), it writes rows through `BankingFixtures`, processed like a sync.
+- Web tests get bank data from `POST /test-data/bank-connections` (`src/app/modules/test-data/`, `bankData` in `apps/web/test/fixtures.ts`), registered only under `NODE_ENV=test` (`registersTestData`). It writes via the account-history writer; its contract lists the rest.
 - If only the changed feature fails in web E2E while auth and unrelated pages pass, check the image first: inspect `dist` in the pulled image for the route, field or seed marker. A missing route is version skew; never weaken web assertions to match an older API.
 - The runtime image ships no env files (`scripts/runtime-image-smoke.js`). Consumers that run it with `NODE_ENV=test` pass their own synthetic config; before dropping a file or default from the image, grep `apps/web/docker-compose.e2e.yml` and `.github/workflows/ci.yml` for what they rely on.
 

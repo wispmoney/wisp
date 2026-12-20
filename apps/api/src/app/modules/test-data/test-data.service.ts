@@ -1,4 +1,4 @@
-import {Injectable} from '@nestjs/common';
+import {BadRequestException, Injectable} from '@nestjs/common';
 import {ModuleRef} from '@nestjs/core';
 import type {
 	TestBankAccountInput,
@@ -15,226 +15,439 @@ import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {createBankTransactionCategorizationInputHash} from '@modules/banking/categorization/bank-transaction-categorization-input';
 import {getMerchantKeyName} from '@modules/banking/categorization/bank-transaction-merchant-key';
-import {convertOwnerAmounts} from '@modules/banking/converted-amounts';
+import {CategoryFieldsUpdate} from '@modules/banking/categorization/category-fields';
+import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
-import {lockReportingCurrencyForAmountWrites} from '@modules/banking/reporting-currency';
 import {
-	BANK_CONNECTION_PROVIDERS,
-	BANK_SYNC_STATUSES,
-	FILE_CONNECTION_ASPSP,
-} from '@modules/banking/services/banking-sync.constants';
-import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
-import {BankTransactionTag} from '@modules/banking/tags/bank-transaction-tag.entity';
-import {Tag} from '@modules/banking/tags/tag.entity';
+	AccountHistoryWrite,
+	AccountHistoryWriterService,
+} from '@modules/banking/services/account-history-writer.service';
+import {BankAccountSettingsService} from '@modules/banking/services/bank-account-settings.service';
+import {BankTransactionAmountConversionService} from '@modules/banking/services/bank-transaction-amount-conversion.service';
+import {BankTransactionService} from '@modules/banking/services/bank-transaction.service';
+import {BANK_SYNC_STATUSES} from '@modules/banking/services/banking-sync.constants';
+import {DerivedDataChange, DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
+import {fillMissingDates} from '@modules/banking/services/enable-banking.client';
+import {TagService} from '@modules/banking/tags/tag.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures} from '../../../../scripts/seed-data/banking-fixtures';
+
+type CreatedAccount = {bankAccount: BankAccount; input: TestBankAccountInput; transactionIds: string[]};
 
 @Injectable()
 export class TestDataService {
 	constructor(
 		private readonly moduleRef: ModuleRef,
 		private readonly dataSource: DataSource,
+		private readonly historyWriter: AccountHistoryWriterService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
+		private readonly bankTransactions: BankTransactionService,
+		private readonly tags: TagService,
+		private readonly accountSettings: BankAccountSettingsService,
+		private readonly amountConversion: BankTransactionAmountConversionService,
 	) {}
 
 	async createBankData(ownerId: Account['id'], request: TestBankDataRequest): Promise<TestBankDataResponse> {
+		refuseStatesNoFetchProduces(request);
 		const fixtures = new BankingFixtures({get: (token) => this.moduleRef.get(token, {strict: false})});
+		const {connection, accounts, change} = request.statementFiles
+			? await this.importStatementFiles(ownerId, fixtures, request)
+			: await this.syncBank(ownerId, fixtures, request);
+
+		for (const {input, transactionIds} of accounts) {
+			const rows = input.transactions ?? [];
+			await this.storeCategorizationResults(rows.map((row, index) => ({id: transactionIds[index], row})));
+			await this.storeMerchantIdentification(ownerId, transactionIds, rows);
+		}
+		await this.derivedDataRefresh.refresh(ownerId, change);
+		for (const created of accounts) await this.applyOwnerActions(ownerId, connection, created);
+		await this.amountConversion.convertOwner(ownerId);
+
+		return {
+			connectionId: connection.id,
+			bankAccounts: accounts.map(({bankAccount, transactionIds}) => ({id: bankAccount.id, transactionIds})),
+		};
+	}
+
+	private async syncBank(ownerId: Account['id'], fixtures: BankingFixtures, request: TestBankDataRequest) {
 		const syncedAt = request.syncedAt === null ? null : new Date(request.syncedAt ?? Date.now());
 		const connection = await fixtures.createConnection(
 			{id: ownerId},
-			request.statementFiles
-				? {
-						provider: BANK_CONNECTION_PROVIDERS.FILE,
-						aspspName: FILE_CONNECTION_ASPSP.name,
-						aspspCountry: FILE_CONNECTION_ASPSP.country,
-						syncStatus: BANK_SYNC_STATUSES.IDLE,
-						consentValidUntil: null,
-					}
-				: {
-						lastSyncedAt: syncedAt,
-						...(request.bankName === undefined ? {} : {aspspName: request.bankName}),
-						...(request.bankCountry === undefined ? {} : {aspspCountry: request.bankCountry}),
-						...(request.status === undefined ? {} : {status: request.status}),
-						...(request.syncStatus === undefined ? {} : {syncStatus: request.syncStatus}),
-						...(request.consentValidUntil === undefined
-							? {}
-							: {consentValidUntil: new Date(request.consentValidUntil)}),
-					},
+			{
+				lastSyncedAt: syncedAt,
+				...definedValues({
+					aspspName: request.bankName,
+					aspspCountry: request.bankCountry,
+					status: request.status,
+					syncStatus: request.syncStatus,
+					consentValidUntil: request.consentValidUntil && new Date(request.consentValidUntil),
+				}),
+			},
 		);
-		if (!request.statementFiles && syncedAt)
-			await fixtures.createSyncRun(connection, {startedAt: syncedAt, finishedAt: syncedAt});
-		const bankAccounts = [];
-		for (const input of request.accounts) {
-			const bankAccount = await fixtures.createBankAccount(connection, accountValues(input, syncedAt));
-			const transactions = await fixtures.createTransactions(
-				bankAccount,
-				(input.transactions ?? []).map(
-					({amount, bookingDate, pending, tags: _tags, merchant: _merchant, ...stored}) => ({
-						amount,
-						bookingDate,
-						valueDate: bookingDate,
-						creditDebitIndicator: amount.startsWith('-') ? ('DBIT' as const) : ('CRDT' as const),
-						transactionStatus: pending ? 'PDNG' : 'BOOK',
-						transactionType: BANK_TRANSACTION_TYPES.OTHER,
-						currency: bankAccount.currency,
-						...stored,
-					}),
-				),
-			);
+		const run = await createSyncRun(fixtures, connection, syncedAt, request.accounts);
+		const bankAccounts = await createProviderAccounts(fixtures, connection, request.accounts);
+
+		const writtenIds: string[] = [];
+		const formerCounterpartIds: string[] = [];
+		const accounts = await this.historyWriter.write(
+			ownerId,
+			{syncedConnectionIds: [connection.id]},
+			async (write) => {
+				const created: CreatedAccount[] = [];
+				for (const [index, input] of request.accounts.entries()) {
+					const bankAccount = bankAccounts[index];
+					const rows = input.transactions ?? [];
+					const recorded = await this.historyWriter.recordBankFetch(write, {
+						bankAccount,
+						connection,
+						transactions: rows.map((row) => fetchedTransaction(row, bankAccount.currency)),
+						...fetchOf(input),
+					});
+					writtenIds.push(...recorded.change.writtenIds);
+					formerCounterpartIds.push(...recorded.change.formerCounterpartIds);
+					if (input.balance !== undefined)
+						await this.historyWriter.recordBalances(write, {
+							bankAccount,
+							runId: run!.id,
+							balances: [{balanceType: 'ITAV', amount: input.balance, currency: bankAccount.currency}],
+							observedAt: syncedAt ?? new Date(),
+						});
+					created.push({
+						bankAccount,
+						input,
+						transactionIds: await listedOrder(write, recorded.change.writtenIds, rows.length),
+					});
+				}
+				return created;
+			},
+		);
+		const change: DerivedDataChange = {kind: 'sync-write', writtenIds, formerCounterpartIds};
+		return {connection, accounts, change};
+	}
+
+	private async importStatementFiles(
+		ownerId: Account['id'],
+		fixtures: BankingFixtures,
+		request: TestBankDataRequest,
+	) {
+		const connection = await this.historyWriter.write(ownerId, {fileConnection: 'create'}, ({fileConnection}) =>
+			Promise.resolve(fileConnection),
+		);
+		if (!connection) throw new BadRequestException('The caller cannot import statement files.');
+		const bankAccounts = await createProviderAccounts(fixtures, connection, request.accounts);
+
+		const writtenIds: string[] = [];
+		const accounts = await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async (write) => {
+			const created: CreatedAccount[] = [];
+			for (const [index, input] of request.accounts.entries()) {
+				const bankAccount = bankAccounts[index];
+				const rows = input.transactions ?? [];
+				const statement = statementOf(input, request.syncedAt);
+				if (!statement) {
+					created.push({bankAccount, input, transactionIds: []});
+					continue;
+				}
+				const importId = await recordStatementImport(write, connection, bankAccount, input, statement);
+				const added = await this.historyWriter.addFileRows(
+					write,
+					{account: bankAccount, connection, importId},
+					({insert}) =>
+						insert(
+							rows.map((row) => fetchedTransaction(row, bankAccount.currency)),
+							{statementNumbering: null},
+						),
+				);
+				if (added.result.length !== rows.length)
+					throw new BadRequestException('Statement file import left out rows on days bank sync covers.');
+				writtenIds.push(...added.result);
+				created.push({bankAccount, input, transactionIds: added.result});
+			}
+			return created;
+		});
+		const change: DerivedDataChange = {kind: 'file-write', writtenIds};
+		return {connection, accounts, change};
+	}
+
+	private async storeCategorizationResults(rows: Array<{id: string; row: TestBankTransactionInput}>): Promise<void> {
+		const groups = new Map<string, {values: CategoryFieldsUpdate; ids: string[]}>();
+		for (const {id, row} of rows) {
+			if (row.categorySource === 'MANUAL') continue;
+			const values: CategoryFieldsUpdate = definedValues({
+				category: row.category,
+				categoryStatus: row.categoryStatus,
+				categorySource: row.categorySource,
+				categorySuggestions: row.categorySuggestions,
+				categoryWaitingUntil: row.categoryWaitingUntil,
+			});
+			if (Object.keys(values).length === 0) continue;
+			const key = JSON.stringify(values);
+			const group = groups.get(key) ?? {values, ids: []};
+			group.ids.push(id);
+			groups.set(key, group);
+		}
+		for (const {values, ids} of groups.values()) {
 			await this.dataSource
 				.createQueryBuilder()
 				.update(BankTransaction)
-				.set({categoryInputHash: () => 'CAST(:hashes AS jsonb) ->> CAST("id" AS text)'})
-				.whereInIds(transactions.map(({id}) => id))
-				.setParameter(
-					'hashes',
-					JSON.stringify(
-						Object.fromEntries(
-							transactions.map((transaction) => [
-								transaction.id,
-								createBankTransactionCategorizationInputHash({
-									...transaction,
-									bankAccount: {...bankAccount, bankConnection: connection},
-								}),
-							]),
-						),
-					),
-				)
+				.set({
+					...values,
+					...(values.categoryStatus === 'COMPLETED'
+						? {categoryAppliedInputHash: () => '"categoryInputHash"'}
+						: {}),
+				})
+				.whereInIds(ids)
 				.execute();
-			await this.tagTransactions(
-				ownerId,
-				transactions.map(({id}, index) => ({id, tags: input.transactions![index].tags ?? []})),
-			);
-			await this.identifyMerchants(
-				ownerId,
-				transactions.map(({merchantKey}, index) => ({
-					merchantKey,
-					merchant: input.transactions![index].merchant,
-				})),
-			);
-			if (input.importedAt !== undefined)
-				await this.recordImport(
-					ownerId,
-					connection,
-					bankAccount,
-					transactions.length,
-					new Date(input.importedAt),
-				);
-			bankAccounts.push({id: bankAccount.id, transactionIds: transactions.map(({id}) => id)});
 		}
-
-		const writtenIds = bankAccounts.flatMap(({transactionIds}) => transactionIds);
-		await this.derivedDataRefresh.refresh(ownerId, {kind: 'sync-write', writtenIds, formerCounterpartIds: []});
-		await this.convertAmounts(ownerId);
-		return {connectionId: connection.id, bankAccounts};
 	}
 
-	private async recordImport(
+	private async storeMerchantIdentification(
+		ownerId: Account['id'],
+		transactionIds: readonly string[],
+		rows: readonly TestBankTransactionInput[],
+	): Promise<void> {
+		const named = rows.flatMap(({merchant}, index) => (merchant ? [{merchant, id: transactionIds[index]}] : []));
+		if (named.length === 0) return;
+		const keys = new Map(
+			(
+				await this.dataSource.getRepository(BankTransaction).find({
+					select: {id: true, merchantKey: true},
+					where: named.map(({id}) => ({id})),
+				})
+			).map(({id, merchantKey}) => [id, getMerchantKeyName(merchantKey)]),
+		);
+		for (const {merchant, id} of named) {
+			const key = keys.get(id);
+			if (key) await this.identifyMerchant(ownerId, key, merchant);
+		}
+	}
+
+	private async identifyMerchant(ownerId: Account['id'], key: string, merchant: TestMerchantInput): Promise<void> {
+		const logos = this.dataSource.getRepository(MerchantLogo);
+		const domain = `${merchant.brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.example.test`;
+		if (merchant.logo) {
+			const image = Buffer.from(merchant.logo, 'base64');
+			await logos.upsert(
+				{
+					domain,
+					status: 'READY',
+					image,
+					version: createHash('sha256').update(image).digest('hex'),
+					siteNames: [merchant.brand],
+					homepageLoaded: true,
+					sourceSize: 128,
+					retryAfter: new Date(0),
+				},
+				['domain'],
+			);
+		}
+		const logo = await logos.findOneBy({domain});
+		await this.dataSource.getRepository(Merchant).upsert(
+			{
+				accountId: ownerId,
+				key,
+				status: 'IDENTIFIED',
+				kind: 'BUSINESS',
+				brand: merchant.brand,
+				domain,
+				domainConfident: true,
+				logoId: logo?.id ?? null,
+			},
+			['accountId', 'key'],
+		);
+	}
+
+	private async applyOwnerActions(
 		ownerId: Account['id'],
 		connection: BankConnection,
-		bankAccount: BankAccount,
-		rows: number,
-		createdAt: Date,
+		{bankAccount, input, transactionIds}: CreatedAccount,
 	): Promise<void> {
-		await this.dataSource.getRepository(BankImport).insert({
-			accountId: ownerId,
-			bankConnectionId: connection.id,
-			fileHash: createHash('sha256').update(bankAccount.id).digest('hex'),
-			format: 'csv',
-			filesCount: 1,
-			rowsParsed: rows,
-			rowsAdded: rows,
-			rowsAlreadyPresent: 0,
-			bankAccountIds: [bankAccount.id],
-			createdBankAccountIds: [bankAccount.id],
-			createdAt,
-		});
-	}
-
-	private async tagTransactions(
-		ownerId: Account['id'],
-		rows: Array<{id: string; tags: NonNullable<TestBankTransactionInput['tags']>}>,
-	): Promise<void> {
-		const tags = this.dataSource.getRepository(Tag);
-		for (const {id, tags: wanted} of rows) {
-			for (const {name, color} of wanted) {
-				const tag =
-					(await tags.findOneBy({accountId: ownerId, name})) ??
-					(await tags.save({accountId: ownerId, name, color}));
-				await this.dataSource.getRepository(BankTransactionTag).insert({transactionId: id, tagId: tag.id});
+		if (input.alias !== undefined || input.hidden !== undefined)
+			await this.accountSettings.update(ownerId, connection.id, bankAccount.id, {
+				...definedValues({alias: input.alias, isHidden: input.hidden}),
+			});
+		const tagIds = new Map((await this.tags.findAll(ownerId)).map(({id, name}) => [name, id]));
+		for (const [index, row] of (input.transactions ?? []).entries()) {
+			const id = transactionIds[index];
+			if (row.categorySource === 'MANUAL') {
+				if (!row.category) throw new BadRequestException('A category the owner chose names the category.');
+				await this.bankTransactions.updateCategory(ownerId, id, row.category);
 			}
-		}
-	}
-
-	private async identifyMerchants(
-		ownerId: Account['id'],
-		rows: Array<{merchantKey: string | null; merchant?: TestMerchantInput}>,
-	): Promise<void> {
-		const logos = this.dataSource.getRepository(MerchantLogo);
-		const merchants = this.dataSource.getRepository(Merchant);
-		for (const {merchantKey, merchant} of rows) {
-			const key = getMerchantKeyName(merchantKey);
-			if (!merchant || !key) continue;
-			const domain = `${merchant.brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.example.test`;
-			if (merchant.logo) {
-				const image = Buffer.from(merchant.logo, 'base64');
-				await logos.upsert(
-					{
-						domain,
-						status: 'READY',
-						image,
-						version: createHash('sha256').update(image).digest('hex'),
-						siteNames: [merchant.brand],
-						homepageLoaded: true,
-						sourceSize: 128,
-						retryAfter: new Date(0),
-					},
-					['domain'],
+			if (row.note !== undefined) await this.bankTransactions.updateNote(ownerId, id, row.note);
+			if (row.leftOutOfTotals !== undefined)
+				await this.bankTransactions.updateLeftOutOfTotals(ownerId, id, row.leftOutOfTotals);
+			if (row.tags?.length) {
+				for (const {name, color} of row.tags)
+					if (!tagIds.has(name)) tagIds.set(name, (await this.tags.create(ownerId, {name, color})).id);
+				await this.bankTransactions.updateTags(
+					ownerId,
+					id,
+					row.tags.map(({name}) => tagIds.get(name)!),
 				);
 			}
-			const logo = await logos.findOneBy({domain});
-			await merchants.upsert(
-				{
-					accountId: ownerId,
-					key,
-					status: 'IDENTIFIED',
-					kind: 'BUSINESS',
-					brand: merchant.brand,
-					domain,
-					domainConfident: true,
-					logoId: logo?.id ?? null,
-				},
-				['accountId', 'key'],
-			);
 		}
-	}
-
-	private async convertAmounts(ownerId: Account['id']): Promise<void> {
-		await this.dataSource.transaction(async (manager) => {
-			await lockReportingCurrencyForAmountWrites(manager, ownerId);
-			const owner = await manager.getRepository(Account).findOneByOrFail({id: ownerId});
-			if (!owner.baseCurrency) return;
-			await convertOwnerAmounts(manager, ownerId, owner.baseCurrency);
-			await manager
-				.getRepository(Account)
-				.update({id: ownerId}, {baseAmountsRevision: owner.baseCurrencyRevision});
-		});
 	}
 }
 
-function accountValues(
-	{transactions: _transactions, balance, hidden, ...values}: TestBankAccountInput,
+function createSyncRun(
+	fixtures: BankingFixtures,
+	connection: BankConnection,
 	syncedAt: Date | null,
+	accounts: readonly TestBankAccountInput[],
 ) {
+	if (syncedAt) return fixtures.createSyncRun(connection, {startedAt: syncedAt, finishedAt: syncedAt});
+	if (accounts.every(({balance}) => balance === undefined)) return null;
+	return fixtures.createSyncRun(connection, {status: BANK_SYNC_STATUSES.FAILED, finishedAt: new Date()});
+}
+
+async function createProviderAccounts(
+	fixtures: BankingFixtures,
+	connection: BankConnection,
+	accounts: readonly TestBankAccountInput[],
+): Promise<BankAccount[]> {
+	const created: BankAccount[] = [];
+	for (const {name, currency, cashAccountType, iban, maskedIdentifier, isActive} of accounts)
+		created.push(
+			await fixtures.createBankAccount(
+				connection,
+				definedValues({name, currency, cashAccountType, iban, maskedIdentifier, isActive}),
+			),
+		);
+	return created;
+}
+
+type Statement = {createdAt: Date; closingDay: string};
+
+function refuseStatesNoFetchProduces({statementFiles, accounts}: TestBankDataRequest): void {
+	for (const account of accounts) {
+		if ((account.syncCoveredFrom === undefined) !== (account.syncCoveredThrough === undefined))
+			throw new BadRequestException('Bank sync covers days from one day through another.');
+		if (
+			account.syncCoveredThrough !== undefined &&
+			account.transactionsFetchedThrough !== undefined &&
+			account.syncCoveredThrough !== account.transactionsFetchedThrough
+		)
+			throw new BadRequestException('A complete bank fetch covers days through the last day it fetched.');
+		if (statementFiles && account.syncCoveredFrom !== undefined)
+			throw new BadRequestException('Bank sync covers no days of statement-file accounts.');
+		if (statementFiles && account.transactions?.some(({pending}) => pending))
+			throw new BadRequestException('Statement files hold booked rows only.');
+		if (!statementFiles && account.importedAt !== undefined)
+			throw new BadRequestException('Only statement-file accounts are imported.');
+	}
+}
+
+function fetchOf({syncCoveredFrom, syncCoveredThrough, transactionsFetchedThrough}: TestBankAccountInput) {
+	const fetchedThrough = syncCoveredThrough ?? transactionsFetchedThrough;
 	return {
-		...Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)),
-		...(balance === undefined
+		fetchOptions: {strategy: 'default' as const, ...definedValues({dateFrom: syncCoveredFrom})},
+		succeeded: fetchedThrough !== undefined,
+		complete: syncCoveredThrough !== undefined,
+		fetchedThrough: fetchedThrough ?? new Date().toISOString().slice(0, 10),
+	};
+}
+
+function fetchedTransaction(row: TestBankTransactionInput, accountCurrency: string): EnableBankingTransaction {
+	const {amount, bookingDate, transactionDate, pending, transactionType, currency} = row;
+	return {
+		amount: amount.replace(/^-/, ''),
+		currency: currency ?? accountCurrency,
+		creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
+		status: pending ? 'PDNG' : 'BOOK',
+		...fillMissingDates({
+			transactionDate,
+			bookingDate: bookingDate ?? undefined,
+			valueDate: bookingDate ?? undefined,
+		}),
+		...(transactionType === undefined || transactionType === BANK_TRANSACTION_TYPES.OTHER
 			? {}
-			: {currentBalanceAmount: balance, currentBalanceType: 'AVAILABLE', balanceUpdatedAt: syncedAt}),
-		...(hidden === undefined ? {} : {isHidden: hidden}),
+			: {bankTransactionCode: transactionType}),
+		...definedValues({
+			entryReference: row.entryReference,
+			merchantCategoryCode: row.merchantCategoryCode,
+			description: row.description,
+			counterpartyName: row.counterpartyName,
+			counterpartyIban: row.counterpartyIban,
+			bankTransactionDescription: row.bankTransactionDescription,
+			balanceAfterAmount: row.balanceAfterAmount,
+			balanceAfterCurrency: row.balanceAfterCurrency,
+			instructedAmount: row.instructedAmount,
+			instructedCurrency: row.instructedCurrency,
+			exchangeRate: row.exchangeRate,
+			exchangeRateUnitCurrency: row.exchangeRateUnitCurrency,
+			exchangeRateType: row.exchangeRateType,
+			referenceNumber: row.referenceNumber,
+			referenceNumberScheme: row.referenceNumberScheme,
+		}),
+	};
+}
+
+function statementOf(
+	{transactions = [], balance, transactionsFetchedThrough, importedAt}: TestBankAccountInput,
+	syncedAt: TestBankDataRequest['syncedAt'],
+): Statement | null {
+	if (!transactions.length && balance === undefined && !transactionsFetchedThrough && !importedAt) return null;
+	const createdAt = new Date(importedAt ?? Date.now());
+	const newestRow = transactions
+		.flatMap(({bookingDate}) => (bookingDate ? [bookingDate] : []))
+		.sort()
+		.at(-1);
+	return {
+		createdAt,
+		closingDay:
+			transactionsFetchedThrough ?? newestRow ?? (importedAt ?? syncedAt ?? createdAt.toISOString()).slice(0, 10),
+	};
+}
+
+async function recordStatementImport(
+	{ownerId, manager}: AccountHistoryWrite,
+	connection: BankConnection,
+	bankAccount: BankAccount,
+	{transactions = [], balance, transactionsFetchedThrough}: TestBankAccountInput,
+	{createdAt, closingDay}: Statement,
+): Promise<string> {
+	const days = transactions.flatMap(({bookingDate}) => (bookingDate ? [bookingDate] : [])).sort();
+	const {identifiers} = await manager.getRepository(BankImport).insert({
+		accountId: ownerId,
+		bankConnectionId: connection.id,
+		fileHash: createHash('sha256').update(bankAccount.id).digest('hex'),
+		format: 'csv',
+		filesCount: 1,
+		rowsParsed: transactions.length,
+		rowsAdded: transactions.length,
+		rowsAlreadyPresent: 0,
+		dateFrom: days[0] ?? null,
+		dateTo: days.at(-1) ?? null,
+		bankAccountIds: [bankAccount.id],
+		createdBankAccountIds: [bankAccount.id],
+		closingBalances:
+			balance === undefined ? [] : [{bankAccountId: bankAccount.id, date: closingDay, amount: balance}],
+		accountLastDays: transactionsFetchedThrough
+			? [{bankAccountId: bankAccount.id, date: transactionsFetchedThrough}]
+			: [],
+		createdAt,
+	});
+	return identifiers[0].id as string;
+}
+
+async function listedOrder(
+	{manager}: AccountHistoryWrite,
+	writtenIds: readonly string[],
+	expected: number,
+): Promise<string[]> {
+	if (writtenIds.length !== expected)
+		throw new BadRequestException('Bank sync stored a different number of rows than the bank sent.');
+	const rows: Array<{id: string}> = await manager.query(
+		`SELECT "id" FROM "bank_transactions" WHERE "id" = ANY($1::uuid[]) ORDER BY "createdAt" DESC`,
+		[writtenIds],
+	);
+	return rows.map(({id}) => id);
+}
+
+function definedValues<T extends Record<string, unknown>>(values: T): {[K in keyof T]?: Exclude<T[K], undefined>} {
+	return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as {
+		[K in keyof T]?: Exclude<T[K], undefined>;
 	};
 }
