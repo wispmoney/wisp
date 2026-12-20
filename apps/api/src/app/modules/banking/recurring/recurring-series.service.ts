@@ -24,6 +24,7 @@ import {
 } from '@wisp/contracts';
 import {type EntityManager, Repository, type SelectQueryBuilder} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 
 import {
@@ -597,16 +598,21 @@ export class RecurringSeriesService {
 	}
 
 	async foldAllChangeNotes(): Promise<void> {
-		const owners: Array<{accountId: string}> = await this.bankTransactionRepository.manager.query(
-			'SELECT "accountId" FROM "bank_history_changes" GROUP BY "accountId" HAVING COUNT(*) > 1',
-		);
+		const owners = await this.bankTransactionRepository.manager
+			.createQueryBuilder()
+			.select('change."accountId"', 'accountId')
+			.from('bank_history_changes', 'change')
+			.groupBy('change."accountId"')
+			.having('COUNT(*) > 1')
+			.getRawMany<{accountId: string}>();
 		for (const {accountId} of owners) await this.foldChangeNotes(accountId);
 	}
 
 	// PostgreSQL: rows written by transactions still running are invisible to this one.
 	private async foldChangeNotes(accountId: Account['id']): Promise<void> {
 		try {
-			await this.bankTransactionRepository.manager.query(
+			await rawQuery(
+				this.bankTransactionRepository.manager,
 				`WITH folded AS (DELETE FROM "bank_history_changes" WHERE "accountId" = $1 RETURNING "weight")
 				INSERT INTO "bank_history_changes" ("accountId", "transactionId", "weight")
 				SELECT $1, txid_current(), SUM("weight") FROM folded HAVING COUNT(*) > 0`,
@@ -803,7 +809,7 @@ function isHiddenSeries(
 
 // apps/api/docs/banking-invariants.md, "Concurrency patterns used here": a recurring decision locks the owner's account row, re-reads its state and answers 409 when it changed.
 async function lockOwner(manager: EntityManager, accountId: Account['id']): Promise<void> {
-	await manager.query('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
+	await rawQuery(manager, 'SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
 }
 
 function linkContinuations(
