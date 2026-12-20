@@ -299,9 +299,12 @@ test.describe('the date range filter', () => {
     await expect(filterChip(page, `10 Mar ${targetYear} – 20 Mar ${targetYear}`)).toBeVisible();
 
     await page.keyboard.press('Escape');
+    await expect(filterPanel(page).root).toHaveCount(0);
     const reopened = await dateRanges(page);
     await expect(reopened.checked).toHaveText(['Custom']);
     await expect(reopened.calendar).toBeVisible();
+    await expect.poll(() => rowTint(dayCell('15'))).toBe('selection');
+    expect(await rowTint(dayCell('25'))).toBe('none');
   });
 
   test('opens a custom range under Custom, clears it from the calendar, and leaves Custom for a ready-made range', async ({
