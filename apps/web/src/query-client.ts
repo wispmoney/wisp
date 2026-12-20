@@ -19,6 +19,7 @@ import {
   HttpError,
   SessionChangedError,
   SessionExpiredError,
+  announceSignOut,
   changeSession,
   isAuthError,
   isSignedOut,
@@ -42,9 +43,14 @@ export function signIn(account: Account) {
   changeAccount(account);
 }
 
-export function signOut() {
+export function signOutHere() {
   changeAccount(null);
   void router.navigate({to: '/login'});
+}
+
+export function signOut() {
+  signOutHere();
+  announceSignOut();
 }
 
 // TanStack Router: a thrown redirect takes effect only from a route's beforeLoad or loader.

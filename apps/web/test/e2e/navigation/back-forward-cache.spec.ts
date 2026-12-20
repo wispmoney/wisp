@@ -189,7 +189,9 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
   // Browsers: a page frozen in the back-forward cache can be handed storage events it missed when restored.
   await page.evaluate(() => {
     window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
-    window.dispatchEvent(new StorageEvent('storage', {key: 'wisp-offline-cache', newValue: null}));
+    window.dispatchEvent(
+      new StorageEvent('storage', {key: 'wisp-signed-out', newValue: 'elsewhere'}),
+    );
     window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
   });
 

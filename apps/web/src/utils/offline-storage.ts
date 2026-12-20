@@ -11,7 +11,7 @@ import {toast} from 'sonner';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {hasLeftPage} from '@/utils/api';
+import {hasLeftPage, onSignOutElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {writeStorage} from '@/utils/storage';
 
@@ -124,8 +124,7 @@ export function createOfflinePersistence(
     };
   };
 
-  window.addEventListener('storage', (event) => {
-    if (event.key !== CACHE_KEY || event.newValue !== null) return;
+  onSignOutElsewhere(() => {
     if (queryClient.getQueryData(CURRENT_ACCOUNT_KEY)) signOut();
     else if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
