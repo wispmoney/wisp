@@ -1,4 +1,4 @@
-import {Locator, Page, Route, expect} from '@playwright/test';
+import {type BrowserContext, Locator, Page, type Request, Route, expect} from '@playwright/test';
 import {
   type BankBalanceTrend,
   type BankConnection,
@@ -22,7 +22,130 @@ import {
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
-import {countAfterToasts} from './toasts';
+import {countAfterToasts, toasts} from './toasts';
+
+export type MockScope = Page | BrowserContext;
+export type MockUrl = Parameters<Page['route']>[0];
+/** Which requests a mock answers: one method, those `when` accepts, and only the first `times`. The rest reach the API. */
+export type MockMatch = {method?: string; when?: (request: Request) => boolean; times?: number};
+
+function routeMatching(
+  scope: MockScope,
+  url: MockUrl,
+  {method, when, times = Infinity}: MockMatch,
+  handler: (route: Route) => unknown,
+) {
+  let left = times;
+  return scope.route(url, async (route) => {
+    const request = route.request();
+    if ((method && request.method() !== method) || (when && !when(request)) || left <= 0)
+      return route.fallback();
+    left--;
+    await handler(route);
+  });
+}
+
+/** An error reply, 5xx unless a status says otherwise, that the API gives only under conditions a test can't set up. */
+export function errorReply(
+  scope: MockScope,
+  url: MockUrl,
+  {status = 500, body, ...match}: MockMatch & {status?: number; body?: unknown} = {},
+) {
+  return routeMatching(scope, url, match, (route) =>
+    body === undefined ? route.fulfill({status}) : fulfillJson(route, body, status),
+  );
+}
+
+/** A 429 the API's rate limits give only after more requests than a test makes. */
+export function rateLimited(
+  scope: MockScope,
+  url: MockUrl,
+  {
+    body = {retryAfterSeconds: 30},
+    headers,
+    ...match
+  }: MockMatch & {body?: unknown; headers?: Record<string, string>} = {},
+) {
+  return routeMatching(scope, url, match, (route) =>
+    route.fulfill({status: 429, headers, contentType: 'application/json', body: JSON.stringify(body)}),
+  );
+}
+
+/** Requests that never reach Wisp, as when the connection drops. */
+export function loseConnection(
+  scope: MockScope,
+  url: MockUrl,
+  {error = 'failed', ...match}: MockMatch & {error?: 'failed' | 'internetdisconnected'} = {},
+) {
+  return routeMatching(scope, url, match, (route) => route.abort(error));
+}
+
+/** A script or style file of the app that fails to load, as after a deploy replaced it. */
+export function failChunkLoad(
+  scope: MockScope,
+  url: MockUrl,
+  {status = 404, ...match}: MockMatch & {status?: number} = {},
+) {
+  return routeMatching(scope, url, match, (route) => route.fulfill({status, body: ''}));
+}
+
+/** Replies that take `ms` longer than the API needs. */
+export function slowReplies(scope: MockScope, url: MockUrl, ms: number, match: MockMatch = {}) {
+  return routeMatching(scope, url, match, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    await route.fallback();
+  });
+}
+
+/**
+ * Holds each matching request until the returned release is called, then lets the API answer, or answers it with `then`.
+ * With `serverFirst` the API handles the request at once and only its reply is held.
+ */
+export async function holdRequests(
+  scope: MockScope,
+  url: MockUrl,
+  {
+    serverFirst = false,
+    then,
+    ...match
+  }: MockMatch & {serverFirst?: boolean; then?: (route: Route) => unknown} = {},
+) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await routeMatching(scope, url, match, async (route) => {
+    const response = serverFirst ? await route.fetch() : null;
+    await held;
+    if (then) await then(route);
+    else if (response) await route.fulfill({response});
+    else await route.fallback();
+  });
+  return release;
+}
+
+type StateRoute = (
+  scope: MockScope,
+  url: MockUrl,
+  handler: (route: Route) => unknown,
+  match?: MockMatch,
+) => ReturnType<Page['route']>;
+
+const stateRoute: StateRoute = (scope, url, handler, match = {}) =>
+  routeMatching(scope, url, match, handler);
+
+/** The bank provider's screens, logos and replies, which E2E never reaches. */
+export const bankProvider: StateRoute = stateRoute;
+/** A bank sync in progress or its outcome, which needs the bank provider. */
+export const bankSync: StateRoute = stateRoute;
+/** Rows a later bank sync removed while the page still shows them. */
+export const removedByLaterSync: StateRoute = stateRoute;
+/** A reply from an AI model, which is off in E2E. */
+export const aiReply: StateRoute = stateRoute;
+/** Counts, lengths or sizes too large to create through the API. */
+export const worstCase: StateRoute = stateRoute;
+/** A stack-wide setting or a flag only the database sets, such as the operator flag or bank sync being off. */
+export const stackSetting: StateRoute = stateRoute;
+/** An outside service the app reports to or reads from, such as the error tracker or a push service. */
+export const outsideService: StateRoute = stateRoute;
 
 export function fulfillJson(route: Route, body: unknown, status = 200) {
   return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
@@ -71,10 +194,7 @@ export async function expectFailedPageRetried(
 ) {
   await expect(rows).toHaveCount(loaded);
   await scope.getByRole('button', {name: 'Load more'}).click();
-  const toast = scope
-    .page()
-    .locator('[data-sonner-toast]')
-    .filter({hasText: "Couldn't load more."});
+  const toast = toasts(scope.page()).filter({hasText: "Couldn't load more."});
   await expect(toast).toContainText('Too many requests for now. Try again in about 30 seconds.');
   expect(await countAfterToasts(scope.page(), scope.page().getByText(/Too many requests/))).toBe(1);
   await expect(rows).toHaveCount(loaded);

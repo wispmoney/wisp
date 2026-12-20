@@ -16,9 +16,9 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {expectFailedPageRetried, failLaterPages} from '../../utils/api-mocks';
+import {expectFailedPageRetried, failLaterPages, holdRequests} from '../../utils/api-mocks';
 import {boxOf, visibleText} from '../../utils/layout';
-import {holdRequests, recordQueries} from '../../utils/requests';
+import {recordQueries} from '../../utils/requests';
 
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 const TOTALS = /\/bank-transactions\/totals(\?|$)/;

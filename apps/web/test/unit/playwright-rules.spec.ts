@@ -1,9 +1,10 @@
 import tsParser from '@typescript-eslint/parser';
+import tsPlugin from '@typescript-eslint/eslint-plugin';
 import {RuleTester} from 'eslint';
 import {builtinRules} from 'eslint/use-at-your-own-risk';
 import {describe, test} from 'vitest';
 
-import playwright, {SPEC_LINES} from '../../eslint-rules/playwright.js';
+import playwright, {SEED_IMPORTS, SPEC_LINES} from '../../eslint-rules/playwright.js';
 
 RuleTester.describe = (name: string, body: () => void) => describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
@@ -329,6 +330,113 @@ ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
       name: 'a mock without a response type',
       code: inTest(`await mockApi(page, '**/accounts/me', account);`),
       errors: typedErrors,
+    },
+  ],
+});
+
+const SPEC = 'test/e2e/banking/example.spec.ts';
+const HELPER = 'test/utils/api-mocks.ts';
+const helperErrors = [{messageId: 'helper'}];
+
+ruleTester.run('mock-helper', playwright.rules['mock-helper'], {
+  valid: [
+    {
+      name: 'a spec that mocks through a named helper',
+      filename: SPEC,
+      code: inTest(`await errorReply(page, '**/tags', {status: 500});`),
+    },
+    {
+      name: 'a helper that routes requests',
+      filename: HELPER,
+      code: `export const errorReply = (page, url) => page.route(url, (route) => route.fulfill({status: 500}));`,
+    },
+    {
+      name: 'a spec that removes a route',
+      filename: SPEC,
+      code: inTest(`await page.unroute('**/tags');`),
+    },
+  ],
+  invalid: [
+    {
+      name: 'a page route in a spec',
+      filename: SPEC,
+      code: inTest(`await page.route('**/tags', (route) => route.fulfill({status: 500}));`),
+      errors: helperErrors,
+    },
+    {
+      name: 'a browser context route in a spec',
+      filename: SPEC,
+      code: inTest(`await context.route('**/auth/logout', (route) => route.abort());`),
+      errors: helperErrors,
+    },
+    {
+      name: 'a web socket or recorded route in a spec',
+      filename: SPEC,
+      code: inTest(
+        `await page.routeWebSocket('wss://example.com', () => {}); await page.routeFromHAR('example.har');`,
+      ),
+      errors: [...helperErrors, ...helperErrors],
+    },
+  ],
+});
+
+const seeded = [{emails: ['verified@test.com']}];
+const seededErrors = [{messageId: 'seeded'}];
+
+ruleTester.run('seeded-account', playwright.rules['seeded-account'], {
+  valid: [
+    {
+      name: 'a made-up address',
+      code: inTest(`await loginForm(page).logIn('nobody@test.com', 'example');`),
+      options: seeded,
+    },
+  ],
+  invalid: [
+    {
+      name: 'signing in as a seeded account',
+      code: inTest(`await loginForm(page).logIn('verified@test.com', 'verified');`),
+      options: seeded,
+      errors: seededErrors,
+    },
+    {
+      name: "a seeded account's address in any case or a template",
+      code: inTest('const email = `Verified@Test.com`;'),
+      options: seeded,
+      errors: seededErrors,
+    },
+  ],
+});
+
+const restrictedImport = tsPlugin.rules['no-restricted-imports'] as unknown as Parameters<
+  typeof ruleTester.run
+>[1];
+
+ruleTester.run('seed imports', restrictedImport, {
+  valid: [
+    {
+      name: 'the fixtures',
+      code: `import {test} from '../../fixtures';`,
+      options: [SEED_IMPORTS],
+    },
+  ],
+  invalid: [
+    {
+      name: "the web's copy of the seed constants",
+      code: `import {VERIFIED_ACCOUNT_EMAIL} from '../../constants/seed.constants';`,
+      options: [SEED_IMPORTS],
+      errors: [{messageId: 'patternWithCustomMessage'}],
+    },
+    {
+      name: "the API's seed constants",
+      code: `import {HOME_ACCOUNT_EMAIL} from '../../../../api/scripts/seed-data/seed.constants';`,
+      options: [SEED_IMPORTS],
+      errors: [{messageId: 'patternWithCustomMessage'}],
+    },
+    {
+      name: "the API's seed data",
+      code: `import {seedHomeData} from '../../../../api/scripts/seed-data/seed-home-data';`,
+      options: [SEED_IMPORTS],
+      errors: [{messageId: 'patternWithCustomMessage'}],
     },
   ],
 });

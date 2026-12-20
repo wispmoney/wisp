@@ -38,7 +38,7 @@ import {
   storeTheme,
   visibleText,
 } from '../../utils/layout';
-import {holdRequests} from '../../utils/requests';
+import {holdRequests} from '../../utils/api-mocks';
 import {overWaitingLimit, seedWorstCase} from '../../utils/worst-case';
 
 test.use({timezoneId: 'Europe/Amsterdam'});

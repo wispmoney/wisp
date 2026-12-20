@@ -22,31 +22,10 @@ export async function expectBankConnectionLine(scope: Locator) {
   );
 }
 
-export const accountRow = (page: Page, accountId: string) =>
-  page.getByTestId(`account-row-${accountId}`);
-
-export const attentionLines = (scope: Page | Locator) => scope.getByTestId('bank-problem');
-
-export async function openAccount(page: Page, accountId: string) {
-  await accountRow(page, accountId).click();
-  await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${accountId}$`));
-  const panel = page.getByTestId('account-panel');
-  await expect(panel).toBeVisible();
-  return panel;
-}
-
 export const panelRow = (panel: Locator, label: string) =>
   panel
     .locator('dl > div')
     .filter({has: panel.page().locator('dt', {hasText: new RegExp(`^${label}`)})});
-
-export async function openRemoval(page: Page, accountId: string) {
-  const panel = await openAccount(page, accountId);
-  await panel.getByRole('button', {name: /^Remove /}).click();
-  const dialog = page.getByRole('dialog').filter({has: page.getByTestId(/^remove-bank-confirm-/)});
-  await expect(dialog.getByTestId(/^remove-bank-confirm-/)).toBeVisible();
-  return dialog;
-}
 
 export async function chooseDeleteEverything(dialog: Locator) {
   await dialog.getByText('Delete everything', {exact: true}).click();

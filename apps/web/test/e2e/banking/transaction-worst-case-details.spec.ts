@@ -30,7 +30,7 @@ import {
   panelChart,
   themeColour,
 } from '../../utils/panel-chart';
-import {holdRequests} from '../../utils/requests';
+import {holdRequests} from '../../utils/api-mocks';
 import {seedWorstCase} from '../../utils/worst-case';
 
 test.use({timezoneId: 'Europe/Amsterdam'});

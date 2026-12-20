@@ -209,6 +209,62 @@ const typedMock = {
   },
 };
 
+const ROUTES = new Set(['route', 'routeFromHAR', 'routeWebSocket']);
+
+const mockHelper = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: {
+      helper:
+        'Mock through the helper named for the state it stands for (test/utils/api-mocks.ts, docs/e2e-helpers.md), such as errorReply, rateLimited, holdRequests or loseConnection: a spec never routes requests itself.',
+    },
+  },
+  create(context) {
+    if (!context.filename.endsWith('.spec.ts')) return {};
+    return {
+      'CallExpression > MemberExpression.callee'(node) {
+        if (ROUTES.has(node.property.name)) context.report({node, messageId: 'helper'});
+      },
+    };
+  },
+};
+
+const seededAccount = {
+  meta: {
+    type: 'suggestion',
+    schema: [
+      {
+        type: 'object',
+        properties: {emails: {type: 'array', items: {type: 'string'}}},
+        required: ['emails'],
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      seeded:
+        'Sign in as a fresh account (freshAccount, unverifiedAccount, createVerifiedAccount in test/fixtures.ts): accounts the API seeds belong to the API tests and Lighthouse.',
+    },
+  },
+  create(context) {
+    const emails = new Set(context.options[0].emails.map((email) => email.toLowerCase()));
+    const check = (node) => {
+      if (emails.has(textOf(node)?.toLowerCase())) context.report({node, messageId: 'seeded'});
+    };
+    return {Literal: check, TemplateLiteral: check};
+  },
+};
+
+export const SEED_IMPORTS = {
+  patterns: [
+    {
+      group: ['**/seed.constants', '**/seed-data/*'],
+      message:
+        'Sign in as a fresh account (freshAccount in test/fixtures.ts) and create its data with bankData: accounts the API seeds belong to the API tests and Lighthouse.',
+    },
+  ],
+};
+
 export const SPEC_LINES = {max: 800, skipBlankLines: false, skipComments: false};
 
 export default {
@@ -218,5 +274,7 @@ export default {
     'test-id': testId,
     'toast-helper': toastHelper,
     'typed-mock': typedMock,
+    'mock-helper': mockHelper,
+    'seeded-account': seededAccount,
   },
 };
