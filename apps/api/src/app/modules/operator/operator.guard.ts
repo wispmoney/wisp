@@ -7,7 +7,8 @@ import {AuthenticatedSession} from '@core/session/authenticated-session.interfac
 import {Account} from '@modules/account/account.entity';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
-const refuse = (code: OperatorErrorCode) => new WispError(403, code, OPERATOR_ERROR_MESSAGES[code]);
+const operatorError = WispError.family(OPERATOR_ERROR_MESSAGES);
+const refuse = (code: OperatorErrorCode) => operatorError(403, code);
 
 @Injectable()
 export class OperatorGuard implements CanActivate {

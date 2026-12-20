@@ -7,11 +7,11 @@ import {
 	UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import {Reflector} from '@nestjs/core';
-import {AUTH_ERROR_MESSAGES, EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
+import {EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {WispError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp-error';
 import {isMcpOriginAllowed} from '@core/personal-access-token/mcp-origin.middleware';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {isTokenRequest} from '@core/personal-access-token/token-request';
@@ -25,7 +25,7 @@ import {isWebOriginRequest} from './web-origin';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-const emailNotVerified = () => new WispError(403, EMAIL_NOT_VERIFIED_CODE, AUTH_ERROR_MESSAGES.email_not_verified);
+const emailNotVerified = () => authError(403, EMAIL_NOT_VERIFIED_CODE);
 
 @Injectable()
 export class AuthGuard implements CanActivate {

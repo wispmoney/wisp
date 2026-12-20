@@ -1,5 +1,5 @@
 import {Inject, Injectable} from '@nestjs/common';
-import {AUTH_ERROR_MESSAGES, type PasswordResetErrorCode} from '@wisp/contracts';
+import type {PasswordResetErrorCode} from '@wisp/contracts';
 import Redis from 'ioredis';
 import ms from 'ms';
 import crypto from 'node:crypto';
@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EmailService} from '@core/email/email.service';
-import {WispError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp-error';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
@@ -22,7 +22,7 @@ import {SecurityEmailService} from '@modules/account/security-email.service';
 
 import {PASSWORD_RESET_CONFIRMATION, PASSWORD_RESET_SUCCESS} from '../api/constants/api-messages.constants';
 
-const resetError = (code: PasswordResetErrorCode) => new WispError(400, code, AUTH_ERROR_MESSAGES[code]);
+const resetError = (code: PasswordResetErrorCode) => authError(400, code);
 
 @Injectable()
 export class PasswordResetService {

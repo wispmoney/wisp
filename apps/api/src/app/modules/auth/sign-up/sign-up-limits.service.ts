@@ -1,11 +1,10 @@
 import {Injectable} from '@nestjs/common';
 import {InjectDataSource} from '@nestjs/typeorm';
-import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import crypto from 'node:crypto';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {WispError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp-error';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
@@ -19,7 +18,7 @@ export const SIGN_UP_IP_KEY_PREFIX = 'sign-up:ip:';
 
 const HOUR_MS = 60 * 60 * 1000;
 
-const signUpPaused = () => new WispError(503, 'sign_up_paused', AUTH_ERROR_MESSAGES.sign_up_paused);
+const signUpPaused = () => authError(503, 'sign_up_paused');
 
 @Injectable()
 export class SignUpLimitsService {
@@ -45,8 +44,7 @@ export class SignUpLimitsService {
 	}
 
 	ensureNotDisposable(email: Account['email']): void {
-		if (isDisposableEmail(email))
-			throw new WispError(400, 'disposable_email', AUTH_ERROR_MESSAGES.disposable_email);
+		if (isDisposableEmail(email)) throw authError(400, 'disposable_email');
 	}
 
 	async ensureNotPaused(): Promise<void> {

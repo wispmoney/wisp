@@ -1,5 +1,4 @@
 import {
-	BadRequestException,
 	Body,
 	Controller,
 	Delete,
@@ -27,6 +26,7 @@ import type {
 import {isPickableBankId} from '@wisp/contracts';
 import {isUUID} from 'class-validator';
 
+import {invalidRequest} from '@core/errors/wisp-error';
 import {UuidPipe} from '@core/validation/uuid.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
@@ -51,6 +51,7 @@ import {FileImportEnabledGuard} from './file-import-enabled.guard';
 import {ResolveBankImportDoubtfulRowDto} from './resolve-bank-import-doubtful-row.dto';
 
 const NO_FILES = 'Choose at least one file to import.';
+const UNEXPECTED_FIELD = 'Unexpected field.';
 const INVALID_ACCOUNT_ID = 'bankAccountId must be a UUID.';
 const ACCOUNT_FIELDS_COMBINED = 'Send bankAccountId or accountChoices, not both.';
 const ONE_FILE = 'Send exactly one file.';
@@ -111,9 +112,9 @@ export class BankImportController {
 		@CurrentAccount() account: Account,
 	): Promise<BankImportLayoutProposal> {
 		const {[BANK_IMPORT_BANK_FIELD]: bankField, ...rest} = fields ?? {};
-		if (!Array.isArray(files) || files.length !== 1 || Object.keys(rest).length > 0) {
-			throw new BadRequestException(ONE_FILE);
-		}
+		const [extraField] = Object.keys(rest);
+		if (extraField !== undefined) throw invalidRequest([{field: extraField, rule: UNEXPECTED_FIELD}]);
+		if (!Array.isArray(files) || files.length !== 1) throw invalidRequest([{field: 'files', rule: ONE_FILE}]);
 		return this.layoutService.propose(account.id, files[0].buffer, parseBankId(bankField));
 	}
 
@@ -144,7 +145,7 @@ export class BankImportController {
 		@Body() fields: Record<string, unknown> | undefined,
 		@CurrentAccount() account: Account,
 	): Promise<BankImportCorrectedLayoutProposal> {
-		if (!Array.isArray(files) || files.length !== 1) throw new BadRequestException(ONE_FILE);
+		if (!Array.isArray(files) || files.length !== 1) throw invalidRequest([{field: 'files', rule: ONE_FILE}]);
 		return this.layoutService.correct(
 			account.id,
 			proposalId,
@@ -242,13 +243,13 @@ function parseDrop(
 	accountChoices: unknown,
 	bankField: unknown,
 ): {files: Buffer[]; request: BankImportRequest} {
-	if (!Array.isArray(files) || files.length === 0) throw new BadRequestException(NO_FILES);
+	if (!Array.isArray(files) || files.length === 0) throw invalidRequest([{field: 'files', rule: NO_FILES}]);
 	const bankId = parseBankId(bankField);
 	if (bankAccountId !== undefined && !(typeof bankAccountId === 'string' && isUUID(bankAccountId))) {
-		throw new BadRequestException(INVALID_ACCOUNT_ID);
+		throw invalidRequest([{field: BANK_IMPORT_ACCOUNT_FIELD, rule: INVALID_ACCOUNT_ID}]);
 	}
 	if (bankAccountId !== undefined && accountChoices !== undefined) {
-		throw new BadRequestException(ACCOUNT_FIELDS_COMBINED);
+		throw invalidRequest([{field: BANK_IMPORT_ACCOUNT_CHOICES_FIELD, rule: ACCOUNT_FIELDS_COMBINED}]);
 	}
 	const buffers = files.map(({buffer}) => buffer);
 	if (accountChoices !== undefined) {
@@ -259,7 +260,9 @@ function parseDrop(
 
 function parseBankId(value: unknown): string | null {
 	if (value === undefined) return null;
-	if (typeof value !== 'string' || !isPickableBankId(value)) throw new BadRequestException(INVALID_BANK_ID);
+	if (typeof value !== 'string' || !isPickableBankId(value)) {
+		throw invalidRequest([{field: BANK_IMPORT_BANK_FIELD, rule: INVALID_BANK_ID}]);
+	}
 	return value;
 }
 
