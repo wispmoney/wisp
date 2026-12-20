@@ -19,6 +19,7 @@ import {
 	periodGrid,
 } from '../summary/calendar';
 import {
+	type AccountCoverage,
 	type ComparedStarts,
 	type Report,
 	type ScopedReport,
@@ -26,7 +27,7 @@ import {
 	comparedPeriodStarts,
 	usualPeriodStarts,
 } from '../summary/report-scope';
-import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
+import {type CoverageOwner, type CoveredDays, DataCoverageService} from './data-coverage.service';
 
 export type ReportOwner = CoverageOwner & Pick<Account, 'monthStartDay'>;
 
@@ -115,7 +116,7 @@ export class ReportScopeService {
 
 	private async shownAccounts(owner: CoverageOwner, asOf: string, manager: EntityManager) {
 		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
-		return [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
+		return coverageList(accounts);
 	}
 
 	findUsualPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string): Promise<string[]> {
@@ -157,4 +158,8 @@ export class ReportScopeService {
 		);
 		return count;
 	}
+}
+
+function coverageList(accounts: CoveredDays['accounts']): AccountCoverage[] {
+	return [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
 }

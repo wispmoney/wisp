@@ -55,12 +55,12 @@ export class BankAccountJoinService {
 			);
 		const byAccount = new Map(rows.map((row) => [row.bankAccountId, row]));
 		return pairs.map((pair) => {
-			const rowsOf = byAccount.get(pair.importedAccountId);
+			const stats = byAccount.get(pair.importedAccountId);
 			return {
 				...pair,
-				importedTransactionCount: rowsOf?.count ?? 0,
-				importedFrom: rowsOf?.from ?? null,
-				importedThrough: rowsOf?.through ?? null,
+				importedTransactionCount: stats?.count ?? 0,
+				importedFrom: stats?.from ?? null,
+				importedThrough: stats?.through ?? null,
 			};
 		});
 	}
@@ -161,13 +161,13 @@ async function findJoinablePairs(manager: EntityManager, ownerId: Account['id'])
 		order: {createdAt: 'ASC', id: 'ASC'},
 	});
 	const keptApart = await manager.getRepository(BankAccountKeptApart).find({where: {accountId: ownerId}});
-	const apart = new Set(keptApart.map((pair) => `${pair.importedBankAccountId}:${pair.syncedBankAccountId}`));
+	const apart = new Set(keptApart.map((pair) => pairKey(pair.importedBankAccountId, pair.syncedBankAccountId)));
 	const imported = accounts.filter(({bankConnection}) => bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE);
 	const synced = accounts.filter(({bankConnection}) => isSyncedBank(bankConnection));
 	const pairs = imported.flatMap((fileAccount) =>
 		synced.flatMap((syncedAccount): JoinablePair[] => {
 			if (fileAccount.currency !== syncedAccount.currency) return [];
-			if (apart.has(`${fileAccount.id}:${syncedAccount.id}`)) return [];
+			if (apart.has(pairKey(fileAccount.id, syncedAccount.id))) return [];
 			const match = matchOf(fileAccount, syncedAccount);
 			return match
 				? [
@@ -183,6 +183,10 @@ async function findJoinablePairs(manager: EntityManager, ownerId: Account['id'])
 	);
 	const byIban = new Set(pairs.filter(({match}) => match === 'iban').map(({syncedAccountId}) => syncedAccountId));
 	return pairs.filter(({match, syncedAccountId}) => match === 'iban' || !byIban.has(syncedAccountId));
+}
+
+function pairKey(importedAccountId: string, syncedAccountId: string): string {
+	return `${importedAccountId}:${syncedAccountId}`;
 }
 
 function matchOf(fileAccount: BankAccount, syncedAccount: BankAccount): BankAccountJoinMatch | null {
