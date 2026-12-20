@@ -1,6 +1,7 @@
 import {ReactNode, useEffect, useState} from 'react';
 
 import {Theme, ThemeContext} from '@/providers/theme-context';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 type ThemeProviderProps = {
   children: ReactNode;
@@ -14,7 +15,7 @@ export function ThemeProvider({
   storageKey = 'vite-ui-theme',
 }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(
-    () => (window.localStorage.getItem(storageKey) as Theme) || defaultTheme,
+    () => (readStorage('local', storageKey) as Theme) || defaultTheme,
   );
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export function ThemeProvider({
   const value = {
     theme,
     setTheme: (theme: Theme) => {
-      window.localStorage.setItem(storageKey, theme);
+      writeStorage('local', storageKey, theme);
       setTheme(theme);
     },
   };

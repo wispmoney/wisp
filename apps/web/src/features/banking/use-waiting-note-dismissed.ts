@@ -2,7 +2,7 @@ import type {BankTransactionReviewCounts} from '@wisp/contracts';
 import {useEffect, useSyncExternalStore} from 'react';
 
 import {useCurrentAccountId} from '@/hooks/use-current-account';
-import {writeStorage} from '@/utils/storage';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 const DISMISSED_KEY_PREFIX = 'wisp-waiting-note-dismissed:';
 const dismissedKey = (accountId: string) => DISMISSED_KEY_PREFIX + accountId;
@@ -28,12 +28,7 @@ function subscribe(listener: () => void) {
 
 function readClosedThrough(accountId: string | undefined): string | null {
   if (!accountId) return null;
-  const closed = closedThisPageLoad.get(accountId) ?? null;
-  try {
-    return localStorage.getItem(dismissedKey(accountId)) ?? closed;
-  } catch {
-    return closed;
-  }
+  return readStorage('local', dismissedKey(accountId)) ?? closedThisPageLoad.get(accountId) ?? null;
 }
 
 function writeClosedThrough(accountId: string, value: string | null) {
