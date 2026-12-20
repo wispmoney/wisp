@@ -3,8 +3,8 @@ import js from '@eslint/js';
 import playwrightRecommended from 'eslint-plugin-playwright';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import * as espree from 'espree';
-import path from 'node:path';
 import {readFileSync} from 'node:fs';
+import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import copy from './eslint-rules/copy.js';
@@ -78,9 +78,10 @@ const TEST_ID_REASONS = {
   ],
 };
 const SEEDED_EMAILS = [
-  ...readFileSync(path.join(__dirname, '../api/scripts/seed-data/seed.constants.ts'), 'utf8').matchAll(
-    /_EMAIL = '([^']+)'/g,
-  ),
+  ...readFileSync(
+    path.join(__dirname, '../api/scripts/seed-data/seed.constants.ts'),
+    'utf8',
+  ).matchAll(/_EMAIL = '([^']+)'/g),
 ].map(([, email]) => email);
 
 export default [

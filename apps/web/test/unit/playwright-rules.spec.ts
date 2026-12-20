@@ -1,5 +1,5 @@
-import tsParser from '@typescript-eslint/parser';
 import tsPlugin from '@typescript-eslint/eslint-plugin';
+import tsParser from '@typescript-eslint/parser';
 import {RuleTester} from 'eslint';
 import {builtinRules} from 'eslint/use-at-your-own-risk';
 import {describe, test} from 'vitest';

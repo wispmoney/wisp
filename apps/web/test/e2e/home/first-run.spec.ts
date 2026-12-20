@@ -60,7 +60,6 @@ async function dropOn(page: Page, area: Locator) {
 
 const IMPORTS = `${API_URL}/bank-imports`;
 
-
 const dropHint = 'Already have the file? Drop it anywhere on this page.';
 const dropArea = (sheet: Locator) => sheet.getByRole('group', {name: 'Drop statement files here'});
 
