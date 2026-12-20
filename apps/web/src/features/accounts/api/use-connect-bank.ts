@@ -10,7 +10,7 @@ const CONNECTING_KEY = 'wisp-connecting-bank';
 
 export function takeConnectingBank(): Bank | null {
   const saved = readStorage('session', CONNECTING_KEY);
-  writeStorage('session', CONNECTING_KEY, null);
+  if (!writeStorage('session', CONNECTING_KEY, null)) return null;
   try {
     const bank: unknown = saved && JSON.parse(saved);
     return bank &&

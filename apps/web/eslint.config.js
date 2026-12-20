@@ -42,7 +42,7 @@ const NO_PAGE_LOAD_SYNTAX = [
   },
   {
     selector:
-      ":matches(Program > VariableDeclaration, Program > ExportNamedDeclaration > VariableDeclaration) > VariableDeclarator[init.callee.object.name='Date'][init.callee.property.name='now']",
+      ":matches(Program > VariableDeclaration, Program > ExportNamedDeclaration > VariableDeclaration) CallExpression[callee.object.name='Date'][callee.property.name='now']:not(:function CallExpression)",
     message: PAGE_LOAD_CLOCK,
   },
 ];
@@ -50,11 +50,9 @@ const BROWSER_STORAGE =
   'Use readStorage and writeStorage (src/utils/storage.ts; apps/web/docs/frontend-conventions.md, "Query caches"): reading or writing browser storage may throw.';
 const STORAGE_AREAS = ['localStorage', 'sessionStorage'];
 const NO_STORAGE_GLOBALS = STORAGE_AREAS.map((name) => ({name, message: BROWSER_STORAGE}));
-const NO_STORAGE_PROPERTIES = STORAGE_AREAS.map((property) => ({
-  object: 'window',
-  property,
-  message: BROWSER_STORAGE,
-}));
+const NO_STORAGE_PROPERTIES = ['window', 'globalThis', 'self'].flatMap((object) =>
+  STORAGE_AREAS.map((property) => ({object, property, message: BROWSER_STORAGE})),
+);
 const SOURCE_SYNTAX = [
   {
     selector: "JSXAttribute[name.name='shouldScaleBackground']",

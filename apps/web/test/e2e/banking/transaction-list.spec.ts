@@ -4115,11 +4115,18 @@ test('keeps the header to one line, pinned beside the sidebar, and the totals pi
   }
 });
 
-test('with every filter in force, the filter menu fits each filter on its row at 1440, 1024, 390 and 320px', async ({
+test('with every filter in force, the filter menu fits each filter on its row at 1440, 1024, 390 and 320px, and a long bank name in the bank accounts at 150% text', async ({
   page,
 }) => {
   test.slow();
   const {search, chips} = await everyFilterInForce(page);
+  const longBank = 'Raiffeisenlandesbankgenossenschaftsverbandexample';
+  await mockBankConnections(page, [
+    {
+      ...connection('several'),
+      bankAccounts: [CURRENT_ACCOUNT, {...SAVINGS_ACCOUNT, bankName: longBank}, CLOSED_ACCOUNT],
+    },
+  ]);
   await storeTheme(page, 'light');
   for (const width of [1440, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 900});
@@ -4162,6 +4169,26 @@ test('with every filter in force, the filter menu fits each filter on its row at
       await expect(
         panel.locator('[data-radix-scroll-area-viewport]').getByPlaceholder('Search categories…'),
       ).toHaveCount(0);
+    }
+    if (width === 1440 || width === 320) {
+      await openTransactionFilter(page, 'Bank accounts');
+      await atLargeText(page, async () => {
+        const options = panel.getByRole('option');
+        await expect(options.filter({hasText: longBank})).toHaveCount(1);
+        const paneBox = await boxOf(panel);
+        for (const option of await options.all()) {
+          const box = await boxOf(option);
+          expect(box.x + box.width, `${width}px bank account option`).toBeLessThanOrEqual(
+            paneBox.x + paneBox.width,
+          );
+          expect(
+            await option.evaluate((element) => element.scrollWidth <= element.clientWidth),
+          ).toBe(true);
+        }
+        expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+          true,
+        );
+      });
     }
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();

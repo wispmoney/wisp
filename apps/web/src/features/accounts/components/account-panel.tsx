@@ -43,7 +43,7 @@ import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {useConnectBank} from '../api/use-connect-bank';
 import {type AccountFreshness, accountFreshness, shortDate} from '../utils/account-freshness';
 import {type AccountEntry, accountBalance} from '../utils/account-groups';
-import {UNKNOWN_BANK, accountBankName, accountDetail} from '../utils/account-labels';
+import {UNKNOWN_BANK, accountDetail} from '../utils/account-labels';
 import {AccountBankPicker} from './account-bank-picker';
 import {RemoveAccountDialog} from './remove-account-dialog';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
@@ -135,7 +135,7 @@ function AccountProperties({
   const {reconnect, isStarting} = useConnectBank();
   const balance = accountBalance(account);
   const figure = balance && formatCurrency(balance.amount, balance.currency);
-  const bank = accountBankName(account, connection) ?? UNKNOWN_BANK;
+  const bank = account.bankName ?? UNKNOWN_BANK;
   const transactions = useAccountTransactions(account.id);
   const own = (imports ?? []).filter((summary) =>
     summary.accounts.some(({id}) => id === account.id),
