@@ -14,7 +14,7 @@ import {
   signupForm,
   test,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, loseConnection} from '../../utils/api-mocks';
 import {
   SAVED_DATA_KEY,
   flushPersistence,
@@ -43,16 +43,8 @@ async function expectSignedInAs(page: Page, account: {name: string}) {
 }
 
 async function holdNameSaves(page: Page, answer: (route: Route) => Promise<void>) {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let held = false;
-  await page.route('**/accounts/me', async (route) => {
-    if (route.request().method() !== 'PATCH') return route.fallback();
-    held = true;
-    await released;
-    await answer(route);
-  });
-  return {release, held: () => held};
+  const release = await holdRequests(page, '**/accounts/me', {method: 'PATCH', then: answer});
+  return {release, held: () => release.held.length > 0};
 }
 
 test('logging out while Wisp is unreachable clears saved data', async ({
@@ -208,24 +200,16 @@ test('two reconnecting tabs finish a pending logout only once', async ({
   await expect(offlineStatus(page)).toBeVisible();
   await settingsDialog(page).logOut();
   await expect.poll(() => readSavedData(page)).toBe(null);
-  let requests = 0;
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await context.route('**/auth/logout', async (route) => {
-    requests++;
-    const response = await route.fetch();
-    await held;
-    await route.fulfill({response});
-  });
+  const release = await holdRequests(context, '**/auth/logout', {serverFirst: true});
   try {
     await context.setOffline(false);
     await expect.poll(() => logoutLocks(page)).toEqual({held: 1, pending: 1});
-    await expect.poll(() => requests).toBe(1);
+    await expect.poll(() => release.held).toHaveLength(1);
   } finally {
     release();
   }
   await expect.poll(() => logoutLocks(page)).toEqual({held: 0, pending: 0});
-  expect(requests).toBe(1);
+  expect(release.held).toHaveLength(1);
   for (const tab of [page, other])
     expect(await tab.evaluate(() => localStorage.getItem('wisp-pending-logout'))).toBe(null);
   expect(await serverSessionStatus(page)).toBe(401);
@@ -466,10 +450,10 @@ test('a session check started before a real 401 cannot restore saved data', asyn
     await route.fulfill({response});
   });
   try {
-    await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
-      await accountHeld;
-      await fulfillJson(route, {message: 'Unauthorized'}, 401);
+    const releaseRefusals = await holdRequests(page, `${API_URL}/bank-transactions?**`, {
+      then: (route) => fulfillJson(route, {message: 'Unauthorized'}, 401),
     });
+    void accountHeld.then(releaseRefusals);
     await context.setOffline(false);
     await expect(page).toHaveURL(/\/login$/);
     await expect.poll(() => readSavedData(page)).toBe(null);
@@ -504,18 +488,11 @@ test('confirms a saved session before routing on an online reload', async ({page
       {transactions: [paid('2026-11-02', '-100.00', 'Example Energy', 'HOUSING_AND_UTILITIES')]},
     ],
   });
-  let releasePace!: () => void;
-  const paceReleased = new Promise<void>((resolve) => (releasePace = resolve));
-  let paceHeld = false;
-  await page.route('**/bank-transactions/spending-pace?**', async (route) => {
-    paceHeld = true;
-    await paceReleased;
-    await route.fallback();
-  });
+  const releasePace = await holdRequests(page, '**/bank-transactions/spending-pace?**');
   try {
     await page.reload();
     await expect(pace).toContainText('€1,200');
-    await expect.poll(() => paceHeld).toBe(true);
+    await expect.poll(() => releasePace.held.length > 0).toBe(true);
   } finally {
     releasePace();
   }
@@ -526,18 +503,10 @@ test('confirms a saved session before routing on an online reload', async ({page
   await expect.poll(() => readSavedData(page)).not.toBe(null);
   expect((await logOutOnServer(page)).status()).toBe(200);
 
-  let releaseCheck!: () => void;
-  const checkReleased = new Promise<void>((resolve) => (releaseCheck = resolve));
-  let checkHeld = false;
-  await page.route(`${API_URL}/accounts/me`, async (route) => {
-    const response = await route.fetch();
-    checkHeld = true;
-    await checkReleased;
-    await route.fulfill({response});
-  });
+  const releaseCheck = await holdRequests(page, `${API_URL}/accounts/me`, {serverFirst: true});
   try {
     await page.reload();
-    await expect.poll(() => checkHeld).toBe(true);
+    await expect.poll(() => releaseCheck.held.length > 0).toBe(true);
     await expect(
       settingsDialog(page).root.getByRole('radiogroup', {name: 'Theme', exact: true}),
     ).toHaveCount(0);
@@ -560,7 +529,7 @@ const OUTAGES = [
   {
     name: 'Wisp unreachable',
     online: true,
-    lose: (page: Page) => page.route(`${API_URL}/**`, (route) => route.abort('failed')),
+    lose: (page: Page) => loseConnection(page, `${API_URL}/**`),
     restore: async (page: Page) => {
       await page.unroute(`${API_URL}/**`);
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));

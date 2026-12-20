@@ -20,6 +20,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -150,11 +151,8 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   const step = rail.getByRole('region', {
     name: 'Move the other Example Shop 2 payment to Groceries too?',
   });
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(/\/bank-transactions\?/, async (route) => {
-    if (writes.length > 0) await held;
-    await route.fallback();
+  const release = await holdRequests(page, /\/bank-transactions\?/, {
+    when: () => writes.length > 0,
   });
   await step.getByRole('button', {name: 'Move both to Groceries', exact: true}).click();
   try {

@@ -26,7 +26,7 @@ import {
   worstTags,
 } from '../../data/home-worst-case.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -75,7 +75,7 @@ for (const {width, theme} of [
     await storeTheme(page, theme);
     await mockSyntheticHome(page, {history: worstInsights()});
     await mockApi<TagWithCount[]>(page, '**/tags', worstTags);
-    await page.route('**/merchants/ranking?**', (route) =>
+    await worstCaseReply(page, '**/merchants/ranking?**', (route) =>
       fulfillJson(route, rankingPage(worstRanking, new URL(route.request().url()).searchParams)),
     );
     await mockApi<TagSpending>(page, '**/tags/spending?**', {
@@ -270,7 +270,7 @@ async function mockInsightsData(
     total: data.merchants.length,
   });
   const market = data.merchants[0];
-  await page.route(`**/merchants/${MARKET_ID}`, (route) =>
+  await worstCaseReply(page, `**/merchants/${MARKET_ID}`, (route) =>
     fulfillJson(route, {
       ...market,
       lastDate: '2026-10-28',
@@ -286,7 +286,7 @@ async function mockInsightsData(
       variants: [],
     }),
   );
-  await page.route(`**/merchants/${MARKET_ID}/periods?**`, (route) =>
+  await worstCaseReply(page, `**/merchants/${MARKET_ID}/periods?**`, (route) =>
     fulfillJson(route, {baseCurrency: 'EUR', interval: 'month', periods: []}),
   );
   await mockApi<BankTransactionsResponse>(page, '**/bank-transactions?**', {

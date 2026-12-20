@@ -3,6 +3,7 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {cashFlowBankData} from '../../data/home-bank-data.data';
 import {expect, filterPanel, settingsDialog, test, verifyEmailForm} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {openInsights, shownPeriod} from '../../utils/insights';
 import {
   animationsSettled,
@@ -439,14 +440,9 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   page,
   freshAccount: _account,
 }) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route('**/personal-access-tokens', async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback();
-    await held;
-    return route.fulfill({status: 500, json: {message: 'Example creation failure'}});
+  const release = await holdRequests(page, '**/personal-access-tokens', {
+    method: 'POST',
+    then: (route) => route.fulfill({status: 500, json: {message: 'Example creation failure'}}),
   });
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).tap();

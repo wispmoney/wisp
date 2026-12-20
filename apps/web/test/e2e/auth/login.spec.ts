@@ -15,6 +15,7 @@ import {
   transactionList,
   verifyEmailForm,
 } from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {CORRECTED, OTHERS, SHOP, impactStep} from '../../utils/category-correction';
 import {recordAuthPageEntrances} from '../../utils/layout';
 import {pickTransactionCategory} from '../../utils/transaction-category';
@@ -94,9 +95,7 @@ test.describe('Login', () => {
       await loginTab.goto('/login');
       await expect(loginForm(loginTab).email).toBeVisible();
       await loginTab.close();
-      await page.route('**/*.js', async (route) => {
-        if (loginScripts.has(route.request().url())) await route.continue();
-      });
+      await holdRequests(page, '**/*.js', {when: (request) => !loginScripts.has(request.url())});
 
       await page.goto('/');
 

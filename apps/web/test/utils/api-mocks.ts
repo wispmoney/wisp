@@ -67,7 +67,12 @@ export function rateLimited(
   }: MockMatch & {body?: unknown; headers?: Record<string, string>} = {},
 ) {
   return routeMatching(scope, url, match, (route) =>
-    route.fulfill({status: 429, headers, contentType: 'application/json', body: JSON.stringify(body)}),
+    route.fulfill({
+      status: 429,
+      headers,
+      contentType: 'application/json',
+      body: JSON.stringify(body),
+    }),
   );
 }
 
@@ -99,7 +104,8 @@ export function slowReplies(scope: MockScope, url: MockUrl, ms: number, match: M
 
 /**
  * Holds each matching request until the returned release is called, then lets the API answer, or answers it with `then`.
- * With `serverFirst` the API handles the request at once and only its reply is held.
+ * With `serverFirst` the API handles the request at once and only its reply is held. `release.held` lists the requests
+ * held so far.
  */
 export async function holdRequests(
   scope: MockScope,
@@ -111,15 +117,17 @@ export async function holdRequests(
   }: MockMatch & {serverFirst?: boolean; then?: (route: Route) => unknown} = {},
 ) {
   let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const held: Request[] = [];
   await routeMatching(scope, url, match, async (route) => {
+    held.push(route.request());
     const response = serverFirst ? await route.fetch() : null;
-    await held;
+    await released;
     if (then) await then(route);
     else if (response) await route.fulfill({response});
     else await route.fallback();
   });
-  return release;
+  return Object.assign(() => release(), {held});
 }
 
 type StateRoute = (
@@ -141,7 +149,7 @@ export const removedByLaterSync: StateRoute = stateRoute;
 /** A reply from an AI model, which is off in E2E. */
 export const aiReply: StateRoute = stateRoute;
 /** Counts, lengths or sizes too large to create through the API. */
-export const worstCase: StateRoute = stateRoute;
+export const worstCaseReply: StateRoute = stateRoute;
 /** A stack-wide setting or a flag only the database sets, such as the operator flag or bank sync being off. */
 export const stackSetting: StateRoute = stateRoute;
 /** An outside service the app reports to or reads from, such as the error tracker or a push service. */

@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {expect, profileSettings, test} from '../../fixtures';
+import {rateLimited} from '../../utils/api-mocks';
 
 const themeOption = (page: Page, name: string) => page.getByRole('radio', {name, exact: true});
 const storedTheme = (page: Page) => page.evaluate(() => localStorage.getItem('vite-ui-theme'));
@@ -61,11 +62,7 @@ test.describe('Theme Switcher', () => {
     await expect(page.locator('html')).toHaveClass(/dark/);
     await expectSelected(page, 'Dark');
 
-    await page.route('**/accounts/me', (route) =>
-      route.request().method() === 'PATCH'
-        ? route.fulfill({status: 429, json: {retryAfterSeconds: 30}})
-        : route.fallback(),
-    );
+    await rateLimited(page, '**/accounts/me', {method: 'PATCH'});
     await page.goto('/settings/profile');
     await profileSettings(page).rename('Example Name');
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();

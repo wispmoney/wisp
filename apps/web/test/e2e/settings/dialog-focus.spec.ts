@@ -16,7 +16,7 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -359,11 +359,8 @@ test('an export that fails to start after Back closed Settings says so in a toas
   page,
   freshAccount,
 }) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(`${API_URL}/data-exports`, async (route) => {
-    await held;
-    return fulfillJson(route, {message: 'Internal server error'}, 500);
+  const release = await holdRequests(page, `${API_URL}/data-exports`, {
+    then: (route) => fulfillJson(route, {message: 'Internal server error'}, 500),
   });
   const dialog = page.getByRole('dialog', {name: 'Export all data'});
   try {

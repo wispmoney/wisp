@@ -3,7 +3,14 @@ import {type BankImportDoubtfulRow, type BankImportNeverSentRow} from '@wisp/con
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, accountsPage, expect, sidebar, statementImport, test} from '../../fixtures';
-import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  loseConnection,
+  mockBankConnections,
+  outsideService,
+} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   CHECKING,
@@ -36,19 +43,16 @@ const THREE = ['a', 'b', 'c'].map((name, index) =>
   statementFile(`${name}.xml`, statementOf(`2026-0${index + 3}-02`)),
 );
 
-async function holdUploads(
-  page: Page,
-  answer: (route: Route) => Promise<void> = (route) => route.fallback(),
-) {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
+async function holdUploads(page: Page, then?: (route: Route) => Promise<void>) {
   const uploads: Request[] = [];
-  await page.route(`${API_URL}/bank-imports`, async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback();
-    uploads.push(route.request());
-    if (uploads.length > 1) return route.fallback();
-    await held;
-    await answer(route);
+  page.on('request', (request) => {
+    if (request.url() === `${API_URL}/bank-imports` && request.method() === 'POST')
+      uploads.push(request);
+  });
+  const release = await holdRequests(page, `${API_URL}/bank-imports`, {
+    method: 'POST',
+    times: 1,
+    then,
   });
   return {release, uploads};
 }
@@ -188,18 +192,21 @@ test.describe('statement file uploads on Accounts', () => {
     page,
     freshAccount: _account,
   }) => {
-    const answers = [
-      (route: Route) =>
-        fulfillJson(
-          route,
-          {statusCode: 503, message: 'Busy.', code: 'import_busy', file: null},
-          503,
-        ),
-      (route: Route) =>
-        route.fulfill({status: 413, contentType: 'text/html', body: '<html>413</html>'}),
-    ];
     let previews = 0;
-    await page.route(`${API_URL}/bank-imports/preview`, (route) => answers[previews++](route));
+    page.on('request', (request) => {
+      if (request.url() === `${API_URL}/bank-imports/preview`) previews++;
+    });
+    await outsideService(
+      page,
+      `${API_URL}/bank-imports/preview`,
+      (route) => route.fulfill({status: 413, contentType: 'text/html', body: '<html>413</html>'}),
+      {times: 1},
+    );
+    await errorReply(page, `${API_URL}/bank-imports/preview`, {
+      status: 503,
+      times: 1,
+      body: {statusCode: 503, message: 'Busy.', code: 'import_busy', file: null},
+    });
     const sent = await watchImportPosts(page);
     await page.goto('/accounts');
     const files = statementImport(page);
@@ -226,9 +233,14 @@ test.describe('statement file uploads on Accounts', () => {
   }) => {
     await bankData(holder);
     const renames: unknown[] = [];
-    await page.route(`${API_URL}/bank-connections/*/accounts/*`, async (route) => {
-      if (route.request().method() === 'PATCH') renames.push(route.request().postDataJSON());
-      await route.fallback();
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (
+        request.method() === 'PATCH' &&
+        url.origin === API_URL &&
+        /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/.test(url.pathname)
+      )
+        renames.push(request.postDataJSON());
     });
     const sent = await watchImportPosts(page);
     const {release, uploads} = await holdUploads(page, (route) =>
@@ -284,11 +296,10 @@ test.describe('statement file uploads on Accounts', () => {
     bankData,
   }) => {
     await bankData(holder);
-    await page.route(`${API_URL}/bank-connections/*/accounts/*`, (route) =>
-      route.request().method() === 'PATCH'
-        ? fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500)
-        : route.fallback(),
-    );
+    await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {
+      method: 'PATCH',
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
     await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();
@@ -309,9 +320,7 @@ test.describe('statement file uploads on Accounts', () => {
     page,
     freshAccount: _account,
   }) => {
-    await page.route(`${API_URL}/bank-imports`, (route) =>
-      route.request().method() === 'POST' ? route.abort('failed') : route.fallback(),
-    );
+    await loseConnection(page, `${API_URL}/bank-imports`, {method: 'POST'});
     await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();

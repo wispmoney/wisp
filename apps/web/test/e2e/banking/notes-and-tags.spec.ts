@@ -18,6 +18,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {errorReply, holdRequests, slowReplies} from '../../utils/api-mocks';
 import {
   animationsSettled,
   expectNoHorizontalOverflow,
@@ -156,9 +157,7 @@ test.describe('notes and tags', () => {
     const name = edit.getByRole('textbox', {name: 'Name'});
     await name.fill('Rome 2026');
     await colour('Teal').click();
-    await page.route('**/tags/*', (route) =>
-      route.request().method() === 'PATCH' ? route.fulfill({status: 500}) : route.fallback(),
-    );
+    await errorReply(page, '**/tags/*', {method: 'PATCH'});
     await edit.getByRole('button', {name: 'Save'}).click();
     await expect(edit.getByRole('alert')).toHaveText("Couldn't save the tag. Try again.");
     expect(await countAfterToasts(page, page.getByText("Couldn't save the tag. Try again."))).toBe(
@@ -166,13 +165,7 @@ test.describe('notes and tags', () => {
     );
     await expect(name).toHaveValue('Rome 2026');
     await page.unroute('**/tags/*');
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/tags/*', async (route) => {
-      if (route.request().method() !== 'PATCH') return route.fallback();
-      await held;
-      return route.fallback();
-    });
+    const release = await holdRequests(page, '**/tags/*', {method: 'PATCH'});
     await edit.getByRole('button', {name: 'Save'}).click();
     try {
       await edit.getByRole('button', {name: 'Close'}).click();
@@ -231,7 +224,7 @@ test.describe('notes and tags', () => {
     await dialog.getByRole('combobox', {name: 'Merge into'}).click();
     await expect(page.getByRole('option', {name: 'Italy'})).toBeVisible();
     await expect(page.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
-    await page.route('**/bank-transactions/totals*', (route) => route.fulfill({status: 500}));
+    await errorReply(page, '**/bank-transactions/totals*');
     await page.getByRole('option', {name: 'Italy'}).click();
     const countFailure = dialog.getByRole('alert').filter({hasText: "Couldn't count"});
     await expect(countFailure).toBeVisible({timeout: 15_000});
@@ -245,19 +238,14 @@ test.describe('notes and tags', () => {
     await expect(result).toContainText('4 transactions');
     await expect(dialog.getByText('Rome 2026 will be deleted.')).toBeVisible();
     await expectAccessible(page);
-    await page.route('**/tags/*/merge', (route) => route.fulfill({status: 500}));
+    await errorReply(page, '**/tags/*/merge');
     await confirm.click();
     await expect(dialog.getByRole('alert')).toHaveText("Couldn't merge the tags. Try again.");
     expect(
       await countAfterToasts(page, page.getByText("Couldn't merge the tags. Try again.")),
     ).toBe(1);
     await page.unroute('**/tags/*/merge');
-    let finishMerge!: () => void;
-    const mergeHeld = new Promise<void>((resolve) => (finishMerge = resolve));
-    await page.route('**/tags/*/merge', async (route) => {
-      await mergeHeld;
-      return route.fallback();
-    });
+    const releaseMerge = await holdRequests(page, '**/tags/*/merge');
     await confirm.click();
     try {
       await settings.getByRole('button', {name: 'Back to Tags'}).click();
@@ -267,7 +255,7 @@ test.describe('notes and tags', () => {
       await expect(edit.getByRole('button', {name: 'Delete tag'})).toBeDisabled();
       await expect(edit.getByRole('button', {name: 'Save', exact: true})).toBeDisabled();
     } finally {
-      finishMerge();
+      releaseMerge();
     }
     await expect(page.getByText('Merged Rome 2026 into Italy')).toBeVisible();
     await page.unroute('**/tags/*/merge');
@@ -282,9 +270,7 @@ test.describe('notes and tags', () => {
     await expect(confirmation).toContainText(
       'Delete Italy? It will be removed from 4 transactions.',
     );
-    await page.route(`${API_URL}/tags/*`, (route) =>
-      route.request().method() === 'DELETE' ? route.fulfill({status: 500}) : route.fallback(),
-    );
+    await errorReply(page, `${API_URL}/tags/*`, {method: 'DELETE'});
     await confirmation.getByRole('button', {name: 'Delete tag'}).click();
     await expect(confirmation.getByRole('alert')).toHaveText("Couldn't delete the tag. Try again.");
     expect(
@@ -348,12 +334,9 @@ test.describe('notes and tags', () => {
 
     await name.fill('Example trip');
     await form.getByRole('radio', {name: 'Teal'}).click();
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`${API_URL}/tags`, async (route) => {
-      if (route.request().method() !== 'POST') return route.fallback();
-      await held;
-      return route.fulfill({status: 500, json: {message: 'Example failure'}});
+    const release = await holdRequests(page, `${API_URL}/tags`, {
+      method: 'POST',
+      then: (route) => route.fulfill({status: 500, json: {message: 'Example failure'}}),
     });
     await create.click();
     try {
@@ -446,14 +429,7 @@ test.describe('notes and tags', () => {
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
-      let firstSave = true;
-      await page.route('**/bank-transactions/*/tags', async (route) => {
-        if (firstSave) {
-          firstSave = false;
-          await new Promise((resolve) => setTimeout(resolve, 800));
-        }
-        await route.continue();
-      });
+      await slowReplies(page, '**/bank-transactions/*/tags', 800, {times: 1});
       await longestOption.click();
       await picker.getByRole('option', {name: 'Example trip', exact: true}).click();
       await picker.getByRole('button', {name: 'Done'}).click();

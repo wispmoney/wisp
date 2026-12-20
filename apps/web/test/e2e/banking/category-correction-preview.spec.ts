@@ -3,7 +3,7 @@ import type {BankTransaction, BankTransactionCategoryImpact} from '@wisp/contrac
 import {randomUUID} from 'node:crypto';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test, transactionDetails} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {aiReply, errorReply, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   OTHERS,
   SHOP,
@@ -59,7 +59,7 @@ async function impactRow(page: Page, id: string): Promise<ImpactRow> {
 
 // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off, so the API never offers an AI re-check.
 async function offerRecheck(page: Page, id: string, rows: ImpactRow[], total = rows.length) {
-  await page.route(`**/bank-transactions/${id}/category-impact?**`, (route) =>
+  await aiReply(page, `**/bank-transactions/${id}/category-impact?**`, (route) =>
     fulfillJson(route, {
       action: 'RECHECK',
       category: null,
@@ -76,16 +76,6 @@ const outside = (scope: Locator) =>
       .filter((node) => node.getBoundingClientRect().right > root.getBoundingClientRect().right + 1)
       .map((node) => node.textContent),
   );
-
-async function hold(page: Page, url: string) {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(url, async (route) => {
-    await held;
-    await route.fallback();
-  });
-  return release;
-}
 
 test.describe('on a touch phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
@@ -228,7 +218,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       await expect(shopping).toHaveAttribute('aria-checked', 'mixed');
       await expect(shoppingRows).toHaveText('1 of 2 payments');
       await food.uncheck();
-      const releaseRefresh = await hold(page, '**/bank-transactions?**');
+      const releaseRefresh = await holdRequests(page, '**/bank-transactions?**');
       await step.getByRole('button', {name: 'Move 1 to Travel', exact: true}).click();
       try {
         await expect(step.getByRole('button', {name: 'Saving…'})).toBeVisible();
@@ -387,7 +377,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
     }) => {
       const {id, writes} = await openCorrection(page, bankData, []);
       const details = transactionDetails(page);
-      const releaseSave = await hold(page, `**/bank-transactions/${id}/category`);
+      const releaseSave = await holdRequests(page, `**/bank-transactions/${id}/category`);
       const hint = details.category.locator('[data-text]').first();
       try {
         await pickTransactionCategory(page, 'Travel');
@@ -457,9 +447,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       bankData,
     }) => {
       const {id, writes} = await openCorrection(page, bankData);
-      await page.route(`**/bank-transactions/${id}/category-impact?**`, (route) =>
-        fulfillJson(route, {}, 429),
-      );
+      await rateLimited(page, `**/bank-transactions/${id}/category-impact?**`, {body: {}});
       await pickTransactionCategory(page, 'Travel');
       await expect(toasts(page)).toContainText(
         `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
@@ -496,7 +484,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         if (new URL(request.url()).pathname.endsWith('/health')) healthReads++;
       });
       const preview = `**/bank-transactions/${id}/category-impact?**`;
-      const releasePreview = await hold(page, preview);
+      const releasePreview = await holdRequests(page, preview);
       try {
         const requested = page.waitForRequest(preview);
         await pickTransactionCategory(page, 'Travel');
@@ -528,7 +516,10 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       test.setTimeout(30_000);
       const {id, writes} = await openCorrection(page, bankData);
       const details = transactionDetails(page);
-      const releasePreview = await hold(page, `**/bank-transactions/${id}/category-impact?**`);
+      const releasePreview = await holdRequests(
+        page,
+        `**/bank-transactions/${id}/category-impact?**`,
+      );
       try {
         await pickTransactionCategory(page, 'Travel');
         await expect(details.categoryStatus).toContainText('Checking other transactions');
@@ -540,25 +531,20 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       }
     });
 
-    for (const {failure, status, message} of [
+    for (const {failure, failSave, message} of [
       {
         failure: 'failed',
-        status: 500,
+        failSave: errorReply,
         message: "Couldn't save the transaction category. Try again.",
       },
-      {failure: 'rate-limited', status: 429, message: 'Too many requests'},
+      {failure: 'rate-limited', failSave: rateLimited, message: 'Too many requests'},
     ]) {
       test(`reports a ${failure} save once and keeps the selection so it can be retried`, async ({
         page,
         bankData,
       }) => {
         const {id, others, writes} = await openCorrection(page, bankData);
-        let failNext = true;
-        await page.route(`**/bank-transactions/${id}/category`, async (route) => {
-          if (!failNext) return route.fallback();
-          failNext = false;
-          await fulfillJson(route, {}, status);
-        });
+        await failSave(page, `**/bank-transactions/${id}/category`, {body: {}, times: 1});
         await pickTransactionCategory(page, 'Travel');
         const step = impactStep(page);
         const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});

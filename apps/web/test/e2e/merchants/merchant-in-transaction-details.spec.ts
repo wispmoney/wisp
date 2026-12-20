@@ -7,6 +7,7 @@ import {
   unbrokenYear,
 } from '../../data/merchant-bank-data.data';
 import {expect, merchantDetails, test, transactionDetails, transactionList} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -171,13 +172,11 @@ for (const scenario of scenarios) {
     test.slow();
     const {bankAccounts} = await bankData(fetchedToday(unbrokenYear(scenario.opened.francs)));
     const ids = bankAccounts[0].transactionIds;
-    let answerSecond = () => {};
-    const secondAnswered = new Promise<void>((resolve) => (answerSecond = resolve));
-    await page.route('**/bank-transactions?**', async (route) => {
-      const params = new URL(route.request().url()).searchParams;
-      if (params.has('filter[merchantGroup]') && params.get('pagination[pageIndex]') === '1')
-        await secondAnswered;
-      return route.fallback();
+    const releaseSecond = await holdRequests(page, '**/bank-transactions?**', {
+      when: (request) => {
+        const params = new URL(request.url()).searchParams;
+        return params.has('filter[merchantGroup]') && params.get('pagination[pageIndex]') === '1';
+      },
     });
     await page.clock.setFixedTime(MERCHANTS_NOW);
     await page.setViewportSize({width: scenario.width, height: 844});
@@ -299,7 +298,7 @@ for (const scenario of scenarios) {
       await expect(merchant.loadMore).toHaveAttribute('aria-busy', 'true');
       await expect(merchant.items).toHaveCount(10);
     } finally {
-      answerSecond();
+      releaseSecond();
     }
     await expect(merchant.items).toHaveCount(20);
     expect(await merchant.rows.evaluateAll(transactionIdsOf)).toEqual(ids.slice(0, 20));

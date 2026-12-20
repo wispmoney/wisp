@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 
 import {expect, home, loginForm, settingsDialog, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -82,18 +83,13 @@ test.describe('Settings: two-factor authentication', () => {
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     await expectWrongPasswordOnce(setup);
     await password.fill(freshAccount.password);
-    await page.route('**/auth/two-factor/setup', (route) => route.fulfill({status: 500}));
+    await errorReply(page, '**/auth/two-factor/setup');
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     const setupFailure = "Couldn't start setting up two-factor authentication. Try again.";
     await expect(setup.getByRole('alert')).toHaveText(setupFailure);
     expect(await countAfterToasts(page, page.getByText(setupFailure))).toBe(1);
     await page.unroute('**/auth/two-factor/setup');
-    let releaseSetup!: () => void;
-    const setupHeld = new Promise<void>((resolve) => (releaseSetup = resolve));
-    await page.route('**/auth/two-factor/setup', async (route) => {
-      await setupHeld;
-      await route.fallback();
-    });
+    const releaseSetup = await holdRequests(page, '**/auth/two-factor/setup');
     await setup.getByRole('button', {name: 'Continue', exact: true}).click();
     try {
       await expect(settings.getByRole('button', {name: 'Back to Security'})).toBeDisabled();
@@ -138,18 +134,13 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(setup.getByText("That code didn't work. Enter a new one.")).toBeVisible();
     await code.clear();
     await code.fill(authenticatorCode(secret));
-    await page.route('**/auth/two-factor/enable', (route) => route.fulfill({status: 500}));
+    await errorReply(page, '**/auth/two-factor/enable');
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     const failure = "Couldn't turn on two-factor authentication. Try again.";
     await expect(setup.getByRole('alert')).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
     await page.unroute('**/auth/two-factor/enable');
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/auth/two-factor/enable', async (route) => {
-      await held;
-      await route.fallback();
-    });
+    const release = await holdRequests(page, '**/auth/two-factor/enable');
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     try {
       await expect(setup.getByRole('button', {name: 'Turning on…'})).toBeDisabled();

@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   barFills,
@@ -430,11 +430,9 @@ test('shows a series hidden at once, then shown again when hiding could not be s
 }) => {
   await bankData(gym());
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  let answer!: () => void;
-  const held = new Promise<void>((resolve) => (answer = resolve));
-  await page.route('**/recurring-series/*/hidden', async (route) => {
-    await held;
-    return fulfillJson(route, {statusCode: 404, message: 'Recurring payment not found.'}, 404);
+  const release = await holdRequests(page, '**/recurring-series/*/hidden', {
+    then: (route) =>
+      fulfillJson(route, {statusCode: 404, message: 'Recurring payment not found.'}, 404),
   });
   await page.goto('/recurring');
   await openSeries(page, 'Example Gym');
@@ -444,7 +442,7 @@ test('shows a series hidden at once, then shown again when hiding could not be s
     await expect(hide).toBeChecked();
     await expect(detail(page)).toHaveAttribute('aria-busy', 'true');
   } finally {
-    answer();
+    release();
   }
   const failed = page.getByText("Couldn't hide this recurring payment. Try again.");
   await expect(failed).toBeVisible();

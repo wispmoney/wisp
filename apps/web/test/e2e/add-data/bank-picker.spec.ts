@@ -1,4 +1,4 @@
-import type {Page, Route} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import {
   BANK_LIST,
   type BankConnectionAspsp,
@@ -15,7 +15,7 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
@@ -136,26 +136,26 @@ test.describe('the bank picker in Add data', () => {
     await page.setViewportSize({width: 390, height: 844});
     await reportMapperOn(page);
     const proposals: string[] = [];
-    await page.route(`${API_URL}/bank-imports/layout-proposals`, (route) => {
-      proposals.push(sentForm(route.request()).fields.bankId);
-      return fulfillJson(
-        route,
-        {statusCode: 422, message: 'Refused.', code: 'layout_not_mappable', file: 1},
-        422,
-      );
+    page.on('request', (request) => {
+      if (request.url() === `${API_URL}/bank-imports/layout-proposals`)
+        proposals.push(sentForm(request).fields.bankId);
+    });
+    await errorReply(page, `${API_URL}/bank-imports/layout-proposals`, {
+      status: 422,
+      body: {statusCode: 422, message: 'Refused.', code: 'layout_not_mappable', file: 1},
     });
     const requests: {contentType: string | null; body: unknown}[] = [];
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`${API_URL}/bank-imports/bank-requests`, async (route: Route) => {
+    page.on('request', async (request) => {
+      if (request.url() !== `${API_URL}/bank-imports/bank-requests`) return;
       requests.push({
-        contentType: await route.request().headerValue('content-type'),
-        body: route.request().postDataJSON(),
+        contentType: await request.headerValue('content-type'),
+        body: request.postDataJSON(),
       });
-      if (requests.length === 1)
-        return fulfillJson(route, {statusCode: 500, message: 'Server error'}, 500);
-      await held;
-      await route.fallback();
+    });
+    const release = await holdRequests(page, `${API_URL}/bank-imports/bank-requests`);
+    await errorReply(page, `${API_URL}/bank-imports/bank-requests`, {
+      times: 1,
+      body: {statusCode: 500, message: 'Server error'},
     });
     const sheet = await openPicker(page);
 

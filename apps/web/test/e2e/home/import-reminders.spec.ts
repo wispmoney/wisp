@@ -12,7 +12,7 @@ import type {
 import {toCategorize} from '../../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, addDataSheet, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {errorReply, holdRequests, mockApi, rateLimited, stackSetting} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -29,17 +29,17 @@ const statementFiles = (bankData: (data: TestBankDataRequest) => Promise<TestBan
     ],
   }).then(({bankAccounts}) => bankAccounts.map(({id}) => id));
 
+const REMINDER = `${API_URL}/import-reminders/*`;
+
 function recordSaves(page: Page) {
-  const state = {saves: [] as (ImportReminderUpdate & {id: string})[], held: Promise.resolve()};
-  return page
-    .route(`${API_URL}/import-reminders/*`, async (route) => {
-      const id = new URL(route.request().url()).pathname.split('/').pop()!;
-      const {day} = route.request().postDataJSON() as ImportReminderUpdate;
-      state.saves.push({id, day});
-      await state.held;
-      await route.fallback();
-    })
-    .then(() => state);
+  const saves: (ImportReminderUpdate & {id: string})[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.method() !== 'PUT' || !/^\/import-reminders\/[^/]+$/.test(url.pathname)) return;
+    const {day} = request.postDataJSON() as ImportReminderUpdate;
+    saves.push({id: url.pathname.split('/').pop()!, day});
+  });
+  return saves;
 }
 
 const storedDays = async (page: Page) =>
@@ -68,9 +68,10 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   });
   await statementFiles(bankData);
   let failing = true;
-  await page.route(`${API_URL}/import-reminders`, (route) =>
-    failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
-  );
+  await rateLimited(page, `${API_URL}/import-reminders`, {
+    body: {message: 'Too Many Requests'},
+    when: () => failing,
+  });
   await page.goto('/');
 
   const section = page.getByRole('main').getByRole('region', {name: 'Needs you', exact: true});
@@ -108,7 +109,7 @@ for (const {name, viewport, pickTwelfth} of [
     await page.setViewportSize(viewport);
     const ids = await statementFiles(bankData);
     await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, []);
-    const api = await recordSaves(page);
+    const saves = recordSaves(page);
     await page.goto('/');
 
     await expect(needs(page)).toHaveText([
@@ -137,8 +138,7 @@ for (const {name, viewport, pickTwelfth} of [
 
     await reminderSwitch(page, 'Example Savings').click();
     await expect(day).toBeEnabled();
-    let release!: () => void;
-    api.held = new Promise((resolve) => (release = resolve));
+    const release = await holdRequests(page, REMINDER, {method: 'PUT'});
     try {
       await day.click();
       await pickTwelfth(page);
@@ -149,7 +149,7 @@ for (const {name, viewport, pickTwelfth} of [
     await expect(day).toHaveText('Send on the 12th');
     await reminderSwitch(page, 'Example Card').click();
     await expect(reminderSwitch(page, 'Example Card')).toBeEnabled();
-    expect(api.saves).toEqual([
+    expect(saves).toEqual([
       {id: ids[1], day: 1},
       {id: ids[1], day: 12},
       {id: ids[0], day: 12},
@@ -178,16 +178,14 @@ test('a new day that saves for only some accounts is reported once, and the day 
     });
     expect(saved.status()).toBe(200);
   }
-  const api = await recordSaves(page);
   await page.goto('/settings/notifications');
   const day = page.getByRole('combobox', {name: 'Send on'});
   await expect(day).toHaveText('Send on the 5th');
 
-  await page.route(`${API_URL}/import-reminders/${ids[0]}`, (route) =>
-    route.fulfill({status: 500, json: {message: 'Example failure'}}),
-  );
-  let release!: () => void;
-  api.held = new Promise((resolve) => (release = resolve));
+  const release = await holdRequests(page, REMINDER, {method: 'PUT'});
+  await errorReply(page, `${API_URL}/import-reminders/${ids[0]}`, {
+    body: {message: 'Example failure'},
+  });
   const failed = page.waitForResponse(`${API_URL}/import-reminders/${ids[0]}`);
   try {
     await day.click();
@@ -209,7 +207,7 @@ test('an account made before the reminder step lists out-of-date accounts but is
   bankData,
 }) => {
   await statementFiles(bankData);
-  await page.route(`${API_URL}/accounts/me`, async (route) => {
+  await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
     const response = await route.fetch();
     const account = (await response.json()) as Account;
     await route.fulfill({response, json: {...account, importReminderStep: false}});

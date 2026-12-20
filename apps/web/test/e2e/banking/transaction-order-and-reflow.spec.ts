@@ -20,7 +20,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 
@@ -380,12 +380,7 @@ test('an account without transactions says none are here yet once the list has l
   page,
   freshAccount: _account,
 }) => {
-  let releaseList!: () => void;
-  const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
-  await page.route('**/bank-transactions?**', async (route) => {
-    await listHeld;
-    await route.fallback();
-  });
+  const releaseList = await holdRequests(page, '**/bank-transactions?**');
   const empty = page.getByRole('heading', {name: 'No transactions yet'});
   try {
     await page.goto('/transactions');

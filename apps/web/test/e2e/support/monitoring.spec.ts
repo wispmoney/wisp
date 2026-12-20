@@ -8,7 +8,7 @@ import type {
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {mockApi, outsideService} from '../../utils/api-mocks';
 
 test.use({viewport: {width: 1280, height: 900}});
 
@@ -60,7 +60,7 @@ test('an error goes to the tracker named by the server, with route templates and
     dsn: `https://e2e0web0key@errors.example.test/2`,
   });
   const sent: Request[] = [];
-  await page.route(`${TRACKER}/**`, async (route) => {
+  await outsideService(page, `${TRACKER}/**`, async (route) => {
     sent.push(route.request());
     await route.fulfill({status: 200, contentType: 'application/json', body: '{}'});
   });

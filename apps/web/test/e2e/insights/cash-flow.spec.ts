@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Page, Request} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {
@@ -11,7 +11,7 @@ import {
   startingOn,
 } from '../../data/home-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {choosePeriod, pickComparison, shownPeriod} from '../../utils/insights';
 import {boxOf} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -302,11 +302,10 @@ test('when the banks can’t be read, Cash flow and Spending still show', async 
 }) => {
   await bankData(cashFlowBankData());
   await page.clock.setFixedTime(HOME_NOW);
-  await page.route('**/bank-connections', (route) =>
-    route.request().resourceType() === 'document'
-      ? route.fallback()
-      : fulfillJson(route, {message: 'Too Many Requests'}, 429),
-  );
+  await rateLimited(page, '**/bank-connections', {
+    body: {message: 'Too Many Requests'},
+    when: (request) => request.resourceType() !== 'document',
+  });
   await page.goto('/insights?tab=cash&period=2026-03');
   await expect(leftOver(page)).toContainText('−€500');
   await page.getByRole('radio', {name: 'Spending'}).click();
@@ -520,14 +519,9 @@ for (const width of [1440, 390])
     const loaded = await places();
     expect(loaded.headings).toHaveLength(3);
 
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(
+    const release = await holdRequests(
+      page,
       /\/bank-transactions\/(period-spending|cash-flow|balance-trend|breakdown)\?/,
-      async (route) => {
-        await held;
-        await route.fallback();
-      },
     );
     try {
       await page.reload();
@@ -563,9 +557,10 @@ for (const {part, path, says, other} of [
     await bankData(cashFlowBankData());
     await page.clock.setFixedTime(HOME_NOW);
     let failing = true;
-    await page.route(`**/bank-transactions/${path}?**`, (route) =>
-      failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
-    );
+    await rateLimited(page, `**/bank-transactions/${path}?**`, {
+      body: {message: 'Too Many Requests'},
+      when: () => failing,
+    });
     await page.goto('/insights?tab=cash&period=2026-03');
     const alerts = page.getByRole('alert');
     await expect(alerts).toHaveText(says.map((text) => new RegExp(`^${text}`)));
@@ -579,6 +574,10 @@ for (const {part, path, says, other} of [
     await expect(wentOut(page)).toHaveCount(6);
   });
 
+const readsDecemberBalance = (request: Request) =>
+  request.url().includes('/bank-transactions/balance-trend?') &&
+  new URL(request.url()).searchParams.get('asOf') === '2026-12-01';
+
 test('past midnight into a new month, no figure of the month before stands under the new one', async ({
   page,
   bankData,
@@ -591,21 +590,17 @@ test('past midnight into a new month, no figure of the month before stands under
   await expect(balance(page).nth(1)).toHaveText('€24,300');
   const balanceSection = balanceRegion(page);
 
-  const held: (() => void)[] = [];
-  await page.route('**/bank-transactions/balance-trend?**', async (route) => {
-    if (new URL(route.request().url()).searchParams.get('asOf') !== '2026-12-01')
-      return route.fallback();
-    await new Promise<void>((resolve) => held.push(resolve));
-    await route.fallback();
+  const release = await holdRequests(page, '**/bank-transactions/balance-trend?**', {
+    when: readsDecemberBalance,
   });
   try {
     await page.clock.fastForward(60_000);
-    await expect.poll(() => held.length).toBe(1);
+    await expect.poll(() => release.held.length).toBe(1);
     await expect(shownPeriod(page, 'December 2026')).toBeVisible();
     await expect(balanceSection).toHaveAttribute('aria-busy', 'true');
     await expect(balance(page).nth(1)).not.toContainText('€');
   } finally {
-    held.forEach((release) => release());
+    release();
   }
   await expect(balanceSection).not.toHaveAttribute('aria-busy');
 });

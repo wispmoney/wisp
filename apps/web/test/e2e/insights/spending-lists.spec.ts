@@ -3,7 +3,7 @@ import type {Page} from '@playwright/test';
 import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {GYM, periodListsBankData} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   byCategory,
   choosePeriod,
@@ -113,9 +113,7 @@ for (const {name, read} of [
     await bankData(periodListsBankData());
     await page.clock.setFixedTime(HOME_NOW);
     let failing = true;
-    await page.route(read, (route) =>
-      failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
-    );
+    await rateLimited(page, read, {body: {message: 'Too Many Requests'}, when: () => failing});
     await page.goto('/insights?period=2026-03');
     const alert = page.getByRole('alert');
     await expect(alert).toContainText(`Couldn't load ${name}`);
@@ -158,8 +156,7 @@ for (const {width, by, count} of [
     };
     const loaded = await places();
 
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
+    const releases: (() => void)[] = [];
     for (const read of [
       '**/bank-transactions/period-spending?**',
       '**/merchants/ranking?**',
@@ -167,17 +164,14 @@ for (const {width, by, count} of [
       '**/bank-transactions/one-off-purchases?**',
       '**/recurring-series/changes?**',
     ])
-      await page.route(read, async (route) => {
-        await held;
-        await route.fallback();
-      });
+      releases.push(await holdRequests(page, read));
     try {
       await page.reload();
       await expect(figure(page)).toHaveAttribute('aria-busy', 'true');
       await expect(figure(page)).toHaveText('Spent');
       expect(await places()).toEqual(loaded);
     } finally {
-      release();
+      for (const release of releases) release();
     }
     await expect(list).toHaveCount(count);
     expect(await places()).toEqual(loaded);

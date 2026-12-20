@@ -12,7 +12,12 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
+import {
+  errorReply,
+  loseConnection,
+  outsideService,
+  routeBankConnectionsApi,
+} from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
 
 const profilePath = '/settings/profile';
@@ -70,7 +75,7 @@ async function openProfile(page: Page, account: TestAccount) {
 }
 
 async function leaveWisp(page: Page) {
-  await page.route(elsewhere, (route) =>
+  await outsideService(page, elsewhere, (route) =>
     route.fulfill({contentType: 'text/html', body: '<h1>Another site</h1>'}),
   );
   await page.goto(elsewhere);
@@ -203,9 +208,21 @@ test('a page kept for Back leaves the saved data other tabs use alone', async ({
   expect(await otherTab.evaluate(() => localStorage.getItem('wisp-offline-cache'))).not.toBeNull();
 });
 
-for (const {failure, retryWithin} of [
-  {failure: 'unreachable', retryWithin: 15_000},
-  {failure: 'answering with an error', retryWithin: 5_000},
+const isLogout = isApi('/auth/logout');
+
+for (const {failure, retryWithin, failLogouts} of [
+  {
+    failure: 'unreachable',
+    retryWithin: 15_000,
+    failLogouts: (context: BrowserContext, when: () => boolean) =>
+      loseConnection(context, isLogout, {when}),
+  },
+  {
+    failure: 'answering with an error',
+    retryWithin: 5_000,
+    failLogouts: (context: BrowserContext, when: () => boolean) =>
+      errorReply(context, isLogout, {status: 503, body: {message: 'Unavailable'}, when}),
+  },
 ] as const) {
   test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}`, async ({
     context,
@@ -220,16 +237,10 @@ for (const {failure, retryWithin} of [
     await recordRestores(context);
     let reachable = false;
     let logouts = 0;
-    await context.route(isApi('/health'), (route) =>
-      reachable ? route.fallback() : route.abort('failed'),
-    );
-    await context.route(isApi('/auth/logout'), (route) => {
-      if (!reachable)
-        return failure === 'unreachable'
-          ? route.abort('failed')
-          : fulfillJson(route, {message: 'Unavailable'}, 503);
-      logouts++;
-      return route.fallback();
+    await loseConnection(context, isApi('/health'), {when: () => !reachable});
+    await failLogouts(context, () => !reachable);
+    context.on('request', (request) => {
+      if (reachable && request.method() === 'POST' && isLogout(new URL(request.url()))) logouts++;
     });
     await openProfile(page, firstAccount);
     await page.evaluate(() => {

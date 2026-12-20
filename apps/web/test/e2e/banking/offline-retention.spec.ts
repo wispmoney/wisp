@@ -10,6 +10,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {worstCaseReply} from '../../utils/api-mocks';
 
 const CACHE_KEY = 'wisp-offline-cache';
 const PAGE_PADDING = 700_000;
@@ -40,7 +41,7 @@ const isTransactionsRequest = (url: URL) => url.href.startsWith(`${API_URL}/bank
 const saveFailedToast = (page: Page) => page.getByText("Wisp can't save data for offline use");
 
 async function padTransactionPages(page: Page) {
-  await page.route(isTransactionsRequest, async (route) => {
+  await worstCaseReply(page, isTransactionsRequest, async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as object;
     await route.fulfill({response, json: {...body, padding: 'x'.repeat(PAGE_PADDING)}});

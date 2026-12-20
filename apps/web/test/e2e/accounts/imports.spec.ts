@@ -13,7 +13,7 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {errorReply} from '../../utils/api-mocks';
 import {panelRow} from '../../utils/bank-connections';
 import {expectCurrencyInside, expectInsideViewport} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -79,11 +79,10 @@ test.describe('imports in Settings and on Accounts', () => {
         entries: [shopping('2026-10-03'), shopping('2026-10-04'), shopping('2026-10-05')],
       }),
     ]);
-    let removeFails = true;
-    await page.route(`**/bank-imports/${newest.id}`, (route) => {
-      if (route.request().method() !== 'DELETE' || !removeFails) return route.fallback();
-      removeFails = false;
-      return fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500);
+    await errorReply(page, `**/bank-imports/${newest.id}`, {
+      method: 'DELETE',
+      times: 1,
+      body: {statusCode: 500, message: 'Internal server error'},
     });
     await page.goto('/settings/data');
 

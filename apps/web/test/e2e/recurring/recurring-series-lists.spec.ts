@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {rateLimited} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {barChart, detail, figureOf, row, section, showView} from '../../utils/recurring';
 
@@ -225,9 +225,9 @@ test('says so when nothing recurring is found and when loading fails', async ({p
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
-  await page.route('**/recurring-series?**', (route) =>
-    fulfillJson(route, {statusCode: 429, message: 'ThrottlerException: Too Many Requests'}, 429),
-  );
+  await rateLimited(page, '**/recurring-series?**', {
+    body: {statusCode: 429, message: 'ThrottlerException: Too Many Requests'},
+  });
   await page.reload();
   await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
   await page.unroute('**/recurring-series?**');

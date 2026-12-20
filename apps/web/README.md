@@ -58,4 +58,4 @@ This uses `ghcr.io/wispmoney/api:main`. To test against an unmerged API change, 
 
 CI runs the same suite on every pull request that changes either app and on `main`, against fresh services and the API image built from the same commit ([CI and images](../../docs/ci-and-images.md)).
 
-`docker:test:down` deletes the database; `test:e2e:local` recreates and seeds it; `test/auth.setup.ts` logs the seeded users in.
+`docker:test:down` deletes the database; `test:e2e:local` recreates and seeds it.

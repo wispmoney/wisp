@@ -10,7 +10,7 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 
@@ -20,16 +20,7 @@ test.use({
   isMobile: true,
 });
 
-const holdNameSave = async (page: Page) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/accounts/me', async (route) => {
-    if (route.request().method() !== 'PATCH') return route.fallback();
-    await held;
-    await route.fallback();
-  });
-  return release;
-};
+const holdNameSave = (page: Page) => holdRequests(page, '**/accounts/me', {method: 'PATCH'});
 
 test('a logged-in device and its log-out confirmation wrap long IPv6 and location values on a phone', async ({
   page,

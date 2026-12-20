@@ -9,7 +9,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {withRows, withTripInMarch} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {errorReply, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   byCategory,
   byMerchant,
@@ -198,9 +198,10 @@ test('a category’s page shows no total while the days its period counts are un
   await bankData(cashFlowBankData({through: '2026-09-20'}));
   await page.clock.setFixedTime(HOME_NOW);
   let failing = true;
-  await page.route('**/bank-transactions/period-spending?**', (route) =>
-    failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
-  );
+  await rateLimited(page, '**/bank-transactions/period-spending?**', {
+    body: {message: 'Too Many Requests'},
+    when: () => failing,
+  });
   await page.goto('/insights/categories/GROCERIES?period=2026-10');
   const main = page.getByRole('main');
   await expect(main.getByRole('alert')).toContainText("Couldn't load this category");
@@ -415,14 +416,9 @@ for (const {width, period} of [
       ]);
       return boxes.map(({y}) => Math.round(y));
     };
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(
+    const release = await holdRequests(
+      page,
       /\/bank-transactions(\/(period-spending|cash-flow|balance-trend|breakdown))?\?/,
-      async (route) => {
-        await held;
-        await route.fallback();
-      },
     );
     try {
       await page.goto(`/insights/categories/GROCERIES?period=${period}`);
@@ -447,9 +443,10 @@ test('spending that fails to load leaves the controls, merchants and tags, and T
   await bankData(withTripInMarch());
   await page.clock.setFixedTime(HOME_NOW);
   let failing = true;
-  await page.route('**/bank-transactions/period-spending?**', (route) =>
-    failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
-  );
+  await rateLimited(page, '**/bank-transactions/period-spending?**', {
+    body: {message: 'Too Many Requests'},
+    when: () => failing,
+  });
   await page.goto('/insights?period=2026-10');
   await expect(page.getByRole('alert')).toContainText("Couldn't load your spending");
   expect(await countAfterToasts(page, page.getByText("Couldn't load your spending"))).toBe(1);
@@ -472,16 +469,16 @@ test('a category whose spending is rate-limited while its history fails says how
   test.slow();
   await bankData(cashFlowBankData());
   await page.clock.setFixedTime(HOME_NOW);
-  let serverErrorFinal!: () => void;
-  const serverErrorDone = new Promise<void>((resolve) => (serverErrorFinal = resolve));
   let serverErrors = 0;
-  await page.route('**/bank-transactions/cash-flow?**', (route) => {
-    if (++serverErrors === 4) serverErrorFinal();
-    return fulfillJson(route, {message: 'Synthetic server error'}, 500);
+  const releaseBreakdown = await holdRequests(page, '**/bank-transactions/breakdown?**', {
+    then: (route) => fulfillJson(route, {retryAfterSeconds: 30}, 429),
   });
-  await page.route('**/bank-transactions/breakdown?**', async (route) => {
-    await serverErrorDone;
-    return fulfillJson(route, {retryAfterSeconds: 30}, 429);
+  page.on('request', (request) => {
+    if (request.url().includes('/bank-transactions/cash-flow?') && ++serverErrors === 4)
+      releaseBreakdown();
+  });
+  await errorReply(page, '**/bank-transactions/cash-flow?**', {
+    body: {message: 'Synthetic server error'},
   });
   await page.goto('/insights/categories/GROCERIES');
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
@@ -504,7 +501,7 @@ test('an address that groups by tag opens categories for an owner without tags',
 test('Tag is offered while the tags can’t be read', async ({page, bankData}) => {
   await bankData(cashFlowBankData());
   await page.clock.setFixedTime(HOME_NOW);
-  await page.route('**/tags', (route) => fulfillJson(route, {message: 'Too Many Requests'}, 429));
+  await rateLimited(page, '**/tags', {body: {message: 'Too Many Requests'}});
   await page.goto('/insights');
   await expect(groupBy(page, 'Tag')).toBeVisible();
 });

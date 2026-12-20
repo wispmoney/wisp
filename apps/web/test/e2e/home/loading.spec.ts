@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {HOME_NOW, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {expectLoaded} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -76,17 +76,21 @@ const STAGGER: [string, number][] = [
   ['**/merchant-logos/**', 1700],
 ];
 
-async function staggerHome(page: Page, held: Promise<void>) {
+async function staggerHome(page: Page) {
   const state = {pending: 0};
+  const releases: (() => void)[] = [];
   for (const [url, delay] of STAGGER)
-    await page.route(url, async (route) => {
-      state.pending++;
-      await held;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      await route.fallback();
-      state.pending--;
-    });
-  return state;
+    releases.push(
+      await holdRequests(page, url, {
+        then: async (route) => {
+          state.pending++;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          await route.fallback();
+          state.pending--;
+        },
+      }),
+    );
+  return {state, release: () => releases.forEach((release) => release())};
 }
 
 async function settledShifts(page: Page, staggered: {pending: number}) {
@@ -118,9 +122,7 @@ for (const width of [1440, 390]) {
     await expect(home(page).section('Needs you')).toContainText('1,240 transactions');
     await expectLoaded(page.getByRole('main'));
 
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const staggered = await staggerHome(page, held);
+    const staggered = await staggerHome(page);
     await page.reload();
     const headings = () =>
       page
@@ -134,7 +136,7 @@ for (const width of [1440, 390]) {
       await expect(home(page).monthBand).toContainText('Spent in November');
       await expect(home(page).monthBand).not.toContainText('€');
     } finally {
-      release();
+      staggered.release();
     }
     const loading = await headings();
     expect(loading.map(([name]) => name)).toEqual([
@@ -148,22 +150,19 @@ for (const width of [1440, 390]) {
     await expectLoaded(page.getByRole('main'));
     expect(await headings()).toEqual(loading);
 
-    const {shifts, total} = await settledShifts(page, staggered);
+    const {shifts, total} = await settledShifts(page, staggered.state);
     expect(total, JSON.stringify(shifts)).toBeLessThanOrEqual(0.005);
   });
 }
 
 test('Home shows each section as soon as its own data arrives', async ({page}) => {
-  const held: (() => void)[] = [];
+  const held: Awaited<ReturnType<typeof holdRequests>>[] = [];
   for (const url of [
     '**/bank-transactions?**',
     '**/recurring-series?**',
     '**/bank-transactions/stands-out?**',
   ])
-    await page.route(url, async (route) => {
-      await new Promise<void>((resolve) => held.push(resolve));
-      await route.fallback();
-    });
+    held.push(await holdRequests(page, url));
 
   try {
     await page.goto('/');
@@ -176,7 +175,7 @@ test('Home shows each section as soon as its own data arrives', async ({page}) =
       ['Latest transactions', 'Loading latest transactions'],
     ])
       await expect(home(page).section(name).locator('[aria-busy="true"]')).toContainText(loading);
-    await expect.poll(() => held.length).toBe(3);
+    await expect.poll(() => held.flatMap((release) => release.held).length).toBe(3);
   } finally {
     held.forEach((release) => release());
   }
@@ -249,9 +248,7 @@ for (const {read, url, section, failed, stays, loaded} of [
 
   test(`when ${read} fails, the rest of Home stays and Try again fills it in`, async ({page}) => {
     let failing = true;
-    await page.route(url, (route) =>
-      failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
-    );
+    await rateLimited(page, url, {body: {message: 'Too Many Requests'}, when: () => failing});
     await page.goto('/');
 
     const failedSection = home(page).section(section);

@@ -10,7 +10,7 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -98,26 +98,14 @@ test.describe('Account Settings: Email change', () => {
     page,
     freshAccount,
   }) => {
-    let finish!: () => void;
-    let intercepted!: () => void;
-    const sending = new Promise<void>((resolve) => {
-      intercepted = resolve;
-    });
-    const release = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    await page.route('**/auth/change-email/request', async (route) => {
-      intercepted();
-      await release;
-      await route.continue();
-    });
+    const release = await holdRequests(page, '**/auth/change-email/request');
 
     await page.goto('/settings/profile');
     await profileSettings(page).changeEmail.click();
     await profileSettings(page).newEmail.fill(`pending-${freshAccount.email}`);
     await profileSettings(page).currentPassword.fill(freshAccount.password);
     await profileSettings(page).sendLink.click();
-    await sending;
+    await expect.poll(() => release.held.length).toBe(1);
     try {
       await expect(emailForm(page).getByRole('button', {name: 'Sending…'})).toBeDisabled();
       await expect(
@@ -129,7 +117,7 @@ test.describe('Account Settings: Email change', () => {
       await page.keyboard.press('Escape');
       await expect(emailForm(page)).toBeVisible();
     } finally {
-      finish();
+      release();
     }
     await expect(profileSettings(page).emailSent).toBeVisible();
     await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
@@ -236,9 +224,9 @@ test.describe('Account Settings: Email change', () => {
       page,
       freshAccount,
     }) => {
-      await page.route('**/auth/change-email/request', (route) =>
-        fulfillJson(route, {message: 'Internal server error'}, 500),
-      );
+      await errorReply(page, '**/auth/change-email/request', {
+        body: {message: 'Internal server error'},
+      });
       const email = 'server-error@example.com';
 
       await profileSettings(page).requestEmailChange(email, freshAccount.password);

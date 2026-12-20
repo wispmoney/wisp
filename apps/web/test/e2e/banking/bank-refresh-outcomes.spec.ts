@@ -3,7 +3,13 @@ import type {BankSyncRun, TestBankDataResponse} from '@wisp/contracts';
 
 import {REFRESH_RESULT} from '../../data/bank-connection.data';
 import {API_URL, accountsPage, expect, test} from '../../fixtures';
-import {fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
+import {
+  bankSync,
+  fulfillJson,
+  loseConnection,
+  rateLimited,
+  routeBankConnectionsApi,
+} from '../../utils/api-mocks';
 import {watchConnections} from '../../utils/bank-refresh';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -48,7 +54,7 @@ test.describe('refreshing a bank on opening', () => {
       let readsAtRefresh = Number.POSITIVE_INFINITY;
       await page.clock.install();
       const connections = await watchConnections(page);
-      await page.route(refreshOf(connection), (route) => {
+      await bankSync(page, refreshOf(connection), (route) => {
         requests++;
         readsAtRefresh = connections.reads;
         return fulfillJson(route, {message}, status);
@@ -68,14 +74,13 @@ test.describe('refreshing a bank on opening', () => {
     await routeBankConnectionsApi(page, (route) =>
       unreachable ? route.abort('failed') : route.fallback(),
     );
-    await page.route(`${API_URL}/health`, (route) =>
-      unreachable ? route.abort('failed') : route.fallback(),
-    );
-    await page.route(refreshOf(connection), (route) => {
+    await loseConnection(page, `${API_URL}/health`, {when: () => unreachable});
+    page.on('request', (request) => {
+      if (request.url() !== refreshOf(connection)) return;
       requests++;
       unreachable = true;
-      return route.abort('failed');
     });
+    await loseConnection(page, refreshOf(connection));
     await page.goto('/accounts');
     await expect.poll(() => requests).toBe(1);
     await expect(page.getByText("Can't reach Wisp")).toBeVisible();
@@ -92,21 +97,17 @@ test.describe('refreshing a bank on opening', () => {
   test('shows an API request limit as one shared error toast with retry guidance', async ({
     page,
   }) => {
-    await page.route(refreshOf(connection), (route) =>
-      route.fulfill({
-        status: 429,
-        headers: {'Retry-After': '90'},
-        contentType: 'application/json',
-        body: JSON.stringify({
-          statusCode: 429,
-          message:
-            'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.',
-          error: 'Too Many Requests',
-          rateLimitSource: 'enable-banking',
-          retryAfterSeconds: 90,
-        }),
-      }),
-    );
+    await rateLimited(page, refreshOf(connection), {
+      headers: {'Retry-After': '90'},
+      body: {
+        statusCode: 429,
+        message:
+          'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.',
+        error: 'Too Many Requests',
+        rateLimitSource: 'enable-banking',
+        retryAfterSeconds: 90,
+      },
+    });
     await page.goto('/accounts');
     await expectOneToast(page, 'Try again in about 2 minutes.');
   });
@@ -143,7 +144,7 @@ test.describe('refreshing a bank on opening', () => {
     })),
   ]) {
     test(`${name} for a rate-limited refresh`, async ({page}) => {
-      await page.route(refreshOf(connection), (route) =>
+      await bankSync(page, refreshOf(connection), (route) =>
         route.fulfill({status: 429, headers, contentType: 'application/json', body}),
       );
       await page.goto('/accounts');
@@ -156,7 +157,7 @@ test.describe('refreshing a bank on opening', () => {
       page,
     }) => {
       const connections = await watchConnections(page);
-      await page.route(refreshOf(connection), (route) => {
+      await bankSync(page, refreshOf(connection), (route) => {
         connections.change = () => ({status: 'EXPIRED', syncStatus: 'EXPIRED'});
         const errorMessage = "Wisp's access to this bank has ended. Reconnect the bank.";
         return outcome === 'conflict'
@@ -185,7 +186,7 @@ test.describe('refreshing a bank on opening', () => {
       let readsAtRefresh = Number.POSITIVE_INFINITY;
       await page.clock.install();
       const connections = await watchConnections(page);
-      await page.route(refreshOf(connection), (route) => {
+      await bankSync(page, refreshOf(connection), (route) => {
         requests++;
         readsAtRefresh = connections.reads;
         return fulfillJson(route, {
@@ -209,7 +210,7 @@ test.describe('refreshing a bank on opening', () => {
     let requests = 0;
     let readsAtSkip = Number.POSITIVE_INFINITY;
     const connections = await watchConnections(page);
-    await page.route(refreshOf(connection), (route) => {
+    await bankSync(page, refreshOf(connection), (route) => {
       requests++;
       readsAtSkip = connections.reads;
       return route.fulfill({status: 204, body: ''});
@@ -223,7 +224,7 @@ test.describe('refreshing a bank on opening', () => {
 
   test('shows the balances a partial refresh saved without a toast', async ({page}) => {
     const connections = await watchConnections(page);
-    await page.route(refreshOf(connection), async (route) => {
+    await bankSync(page, refreshOf(connection), async (route) => {
       connections.change = (saved) => ({
         bankAccounts: saved.bankAccounts.map((account) => ({
           ...account,

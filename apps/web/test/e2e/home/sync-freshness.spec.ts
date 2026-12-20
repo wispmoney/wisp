@@ -16,13 +16,9 @@ test('Home refreshes its figures and the review badge when a polled sync complet
     return connections.map((connection) => ({...connection, ...sync}));
   });
   const reads = {pace: 0, review: 0};
-  await page.route('**/bank-transactions/spending-pace?**', (route) => {
-    reads.pace++;
-    return route.fallback();
-  });
-  await page.route('**/bank-transactions/review-counts', (route) => {
-    reads.review++;
-    return route.fallback();
+  page.on('request', (request) => {
+    if (request.url().includes('/bank-transactions/spending-pace?')) reads.pace++;
+    else if (request.url().endsWith('/bank-transactions/review-counts')) reads.review++;
   });
   await page.clock.install({time: HOME_NOW});
   await page.goto('/');

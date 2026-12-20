@@ -1,8 +1,14 @@
-import type {Page, Request} from '@playwright/test';
+import type {Page, Request, Route} from '@playwright/test';
 import type {BankConnection, TestBankAccountInput, UpdateBankAccountRequest} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
-import {fulfillJson, mockBankRefresh} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  mockBankRefresh,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {reopenTab, watchConnections} from '../../utils/bank-refresh';
 import {
   animationsSettled,
@@ -146,18 +152,19 @@ test.describe('removing a bank connection', () => {
     bankData,
   }) => {
     const {connectionId} = await bankData({bankName: BANK, accounts: [checking, savings]});
-    const failures = [500, 429, 'held', 'held'];
-    const releases: Array<() => void> = [];
-    await page.route(`${API_URL}/bank-connections/${connectionId}`, async (route) => {
-      if (route.request().method() !== 'DELETE') return route.fallback();
-      const failure = failures.shift();
-      if (failure === 500) return fulfillJson(route, {message: 'Internal server error'}, 500);
-      if (failure === 429) return fulfillJson(route, {retryAfterSeconds: 30}, 429);
-      if (failure === 'held') {
-        await new Promise<void>((resolve) => releases.push(resolve));
-        return fulfillJson(route, {message: 'Internal server error'}, 500);
-      }
-      return route.fallback();
+    const connectionUrl = `${API_URL}/bank-connections/${connectionId}`;
+    const heldThenFailed = {
+      method: 'DELETE',
+      times: 1,
+      then: (route: Route) => fulfillJson(route, {message: 'Internal server error'}, 500),
+    };
+    const releaseFourth = await holdRequests(page, connectionUrl, heldThenFailed);
+    const releaseThird = await holdRequests(page, connectionUrl, heldThenFailed);
+    await rateLimited(page, connectionUrl, {method: 'DELETE', times: 1});
+    await errorReply(page, connectionUrl, {
+      method: 'DELETE',
+      times: 1,
+      body: {message: 'Internal server error'},
     });
 
     await page.goto('/accounts');
@@ -175,19 +182,19 @@ test.describe('removing a bank connection', () => {
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
     await confirm.click();
-    const rateLimited = page.getByText('Too many requests', {exact: true});
-    await expect(rateLimited).toBeVisible();
-    expect(await countAfterToasts(page, rateLimited)).toBe(1);
+    const tooManyRequests = page.getByText('Too many requests', {exact: true});
+    await expect(tooManyRequests).toBeVisible();
+    expect(await countAfterToasts(page, tooManyRequests)).toBe(1);
     await expect(failed).toHaveCount(0);
     await expect(accounts.removal).toBeVisible();
 
     try {
       await confirm.click();
-      await expect.poll(() => releases.length).toBe(1);
+      await expect.poll(() => releaseThird.held.length).toBe(1);
       await page.keyboard.press('Escape');
       await expect(accounts.removal).toBeHidden();
     } finally {
-      releases.shift()?.();
+      releaseThird();
     }
     const failedToast = toasts(page).filter({hasText: "Couldn't remove the bank connection"});
     await expect(failedToast).toHaveText(
@@ -203,11 +210,11 @@ test.describe('removing a bank connection', () => {
     try {
       await reopen();
       await confirm.click();
-      await expect.poll(() => releases.length).toBe(1);
+      await expect.poll(() => releaseFourth.held.length).toBe(1);
       await page.keyboard.press('Escape');
       await expect(accounts.removal).toBeHidden();
     } finally {
-      releases.shift()?.();
+      releaseFourth();
     }
     await secondFailure;
     expect(await countAfterToasts(page, failedToast)).toBe(1);
@@ -296,16 +303,10 @@ test('renames an account in its panel, hides it with the total dropping, and sho
 }) => {
   await bankData({bankName: BANK, accounts: [checking, savings]});
   const updates = sent(page, 'PATCH', /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/);
-  let failNext = true;
-  let holdNext: Promise<void> | null = null;
-  await page.route(`${API_URL}/bank-connections/*/accounts/*`, async (route) => {
-    if (route.request().method() !== 'PATCH') return route.fallback();
-    if (failNext) {
-      failNext = false;
-      return fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500);
-    }
-    await holdNext;
-    return route.fallback();
+  await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {
+    method: 'PATCH',
+    times: 1,
+    body: {statusCode: 500, message: 'Internal server error'},
   });
   await page.goto('/accounts');
   const accounts = accountsPage(page);
@@ -331,14 +332,15 @@ test('renames an account in its panel, hides it with the total dropping, and sho
   await animationsSettled(panel);
   const before = await nameRow.boundingBox();
   await field.focus();
-  let release!: () => void;
-  holdNext = new Promise<void>((resolve) => (release = resolve));
+  const releaseSave = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
+    method: 'PATCH',
+  });
   try {
     await field.press('Enter');
     await expect(nameRow.getByRole('status')).toHaveText('Saving…');
     await expect(pencil).toHaveCount(0);
   } finally {
-    release();
+    releaseSave();
   }
   await expect(nameRow.getByRole('status')).toHaveText('Saved');
   await expect(pencil).toHaveCount(0);
@@ -406,11 +408,10 @@ test('removes an imported-files account after a plain confirmation of what goes,
   expect(named.ok()).toBe(true);
   const removals = sent(page, 'DELETE', /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/);
   const updates = sent(page, 'PATCH', /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/);
-  let failRemoval = true;
-  await page.route(`${API_URL}/bank-connections/*/accounts/*`, (route) => {
-    if (route.request().method() !== 'DELETE' || !failRemoval) return route.fallback();
-    failRemoval = false;
-    return fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500);
+  await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {
+    method: 'DELETE',
+    times: 1,
+    body: {statusCode: 500, message: 'Internal server error'},
   });
   await page.goto('/accounts');
   const accounts = accountsPage(page);

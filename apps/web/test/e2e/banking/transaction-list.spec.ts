@@ -16,7 +16,12 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {expectFailedPageRetried, failLaterPages, holdRequests} from '../../utils/api-mocks';
+import {
+  errorReply,
+  expectFailedPageRetried,
+  failLaterPages,
+  holdRequests,
+} from '../../utils/api-mocks';
 import {boxOf, visibleText} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 
@@ -432,10 +437,10 @@ test('when the totals fail to load, the list shows without its totals footer', a
   test.slow();
   await bankData({accounts: [{transactions: history()}]});
   let failed = 0;
-  await page.route(TOTALS, (route) => {
-    failed += 1;
-    return route.fulfill({status: 500});
+  page.on('request', (request) => {
+    if (TOTALS.test(request.url())) failed += 1;
   });
+  await errorReply(page, TOTALS);
   const list = transactionList(page);
   await page.goto('/transactions');
   await expect(list.rows.first()).toBeVisible();

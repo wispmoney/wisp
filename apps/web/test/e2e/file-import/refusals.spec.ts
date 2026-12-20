@@ -22,13 +22,9 @@ test.describe('files an import refuses', () => {
   }) => {
     let previews = 0;
     let uploads = 0;
-    await page.route(`${API_URL}/bank-imports/preview`, (route) => {
-      previews++;
-      return route.fallback();
-    });
-    await page.route(`${API_URL}/bank-imports`, (route) => {
-      if (route.request().method() === 'POST') uploads++;
-      return route.fallback();
+    page.on('request', (request) => {
+      if (request.url() === `${API_URL}/bank-imports/preview`) previews++;
+      if (request.url() === `${API_URL}/bank-imports` && request.method() === 'POST') uploads++;
     });
     await page.goto('/accounts');
     const files = statementImport(page);

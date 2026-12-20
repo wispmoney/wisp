@@ -8,7 +8,12 @@ import {
   fetchedToday,
 } from '../../data/merchant-bank-data.data';
 import {expect, merchantDetails, merchantPanel, test, transactionDetails} from '../../fixtures';
-import {expectFailedPageRetried, failLaterPages, fulfillJson} from '../../utils/api-mocks';
+import {
+  expectFailedPageRetried,
+  failLaterPages,
+  fulfillJson,
+  holdRequests,
+} from '../../utils/api-mocks';
 import {byMerchant} from '../../utils/insights';
 import {
   animationsSettled,
@@ -201,11 +206,8 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
   freshAccount: _account,
 }) => {
   await page.setViewportSize({width: 900, height: 768});
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(MERCHANT, async (route) => {
-    await held;
-    await fulfillJson(route, {message: 'Internal server error'}, 500);
+  const release = await holdRequests(page, MERCHANT, {
+    then: (route) => fulfillJson(route, {message: 'Internal server error'}, 500),
   });
   await page.goto(`/insights?merchant=${UNKNOWN_MERCHANT}`);
   const panel = merchantPanel(page).root;

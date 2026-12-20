@@ -1,7 +1,8 @@
-import type {Page} from '@playwright/test';
+import type {Page, Request} from '@playwright/test';
 
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
+import {rateLimited} from '../../utils/api-mocks';
 import {shownPeriod} from '../../utils/insights';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -11,20 +12,23 @@ test.beforeEach(async ({bankData}) => {
   await bankData(homeBankData());
 });
 
+const PACE = '**/bank-transactions/spending-pace?**';
+
 async function countReads(page: Page) {
   const reads = {pace: 0, recurring: 0, review: 0};
-  for (const [read, url] of [
-    ['pace', '**/bank-transactions/spending-pace?**'],
-    ['recurring', '**/recurring-series?**'],
-    ['review', '**/bank-transactions/review-counts'],
-  ] as const)
-    await page.route(url, (route) => {
-      reads[read]++;
-      return route.fallback();
-    });
+  page.on('request', (request) => {
+    const url = request.url();
+    if (url.includes('/bank-transactions/spending-pace?')) reads.pace++;
+    else if (url.includes('/recurring-series?')) reads.recurring++;
+    else if (url.endsWith('/bank-transactions/review-counts')) reads.review++;
+  });
   await page.clock.install({time: HOME_NOW});
   return reads;
 }
+
+const readsAugust = (request: Request) =>
+  request.url().includes('/bank-transactions/period-spending?') &&
+  new URL(request.url()).searchParams.get('period')!.startsWith('2026-08');
 
 const spent = (page: Page, period: string) =>
   page.getByRole('region', {name: `Spent in ${period}`});
@@ -97,11 +101,12 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
   await page.clock.setFixedTime(HOME_NOW);
   let refused = 0;
   let limited = true;
-  await page.route('**/bank-transactions/period-spending?**', (route) => {
-    const month = new URL(route.request().url()).searchParams.get('period')!;
-    if (!limited || !month.startsWith('2026-08')) return route.fallback();
-    refused++;
-    return route.fulfill({status: 429, json: {retryAfterSeconds: 60}});
+  page.on('request', (request) => {
+    if (limited && readsAugust(request)) refused++;
+  });
+  await rateLimited(page, '**/bank-transactions/period-spending?**', {
+    body: {retryAfterSeconds: 60},
+    when: (request) => limited && readsAugust(request),
   });
   await page.goto('/insights?period=2026-09');
   await expect(spent(page, 'September 2026')).toContainText('€2,005');
@@ -121,10 +126,10 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
 }) => {
   await page.clock.install({time: HOME_NOW});
   let reads = 0;
-  await page.route('**/bank-transactions/spending-pace?**', (route) => {
-    reads++;
-    return route.fulfill({status: 429, json: {retryAfterSeconds: 60}});
+  page.on('request', (request) => {
+    if (request.url().includes('/bank-transactions/spending-pace?')) reads++;
   });
+  await rateLimited(page, PACE, {body: {retryAfterSeconds: 60}});
   await page.goto('/');
   await expect(home(page).monthBand.getByRole('alert')).toContainText(
     "Couldn't load this month's spendingToo many requests for now. Try again in about 1 minute.",

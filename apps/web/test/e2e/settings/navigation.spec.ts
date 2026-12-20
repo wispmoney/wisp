@@ -10,6 +10,7 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
+import {slowReplies} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block'});
@@ -56,10 +57,7 @@ const SECTIONS = [
 ] as const;
 
 async function delayRouteCode(page: Page) {
-  await page.route(/\/assets\/.+\.js$/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 750));
-    await route.continue();
-  });
+  await slowReplies(page, /\/assets\/.+\.js$/, 750);
 }
 
 function currentLabels(nav: Locator) {

@@ -14,7 +14,7 @@ import {
 } from '../../data/home-history.data';
 import {mockWorstHome, worstCase, worstConnections} from '../../data/home-worst-case.data';
 import {expect, home, test} from '../../fixtures';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {
   atLargeText,
   boxOf,
@@ -242,7 +242,7 @@ test('text actions and Load more buttons share one style on a category, a mercha
   const headings = [await heading(transactions.getByRole('heading', {name: 'Transactions'}))];
   const loadMores = [await style(transactions.getByRole('button', {name: 'Load more'}))];
 
-  await page.route(`**/merchants/${MARKET_ID}`, (route) =>
+  await worstCaseReply(page, `**/merchants/${MARKET_ID}`, (route) =>
     fulfillJson(route, {
       id: MARKET_ID,
       name: 'Example Market',
@@ -264,10 +264,10 @@ test('text actions and Load more buttons share one style on a category, a mercha
       variants: [],
     }),
   );
-  await page.route(`**/merchants/${MARKET_ID}/periods?**`, (route) =>
+  await worstCaseReply(page, `**/merchants/${MARKET_ID}/periods?**`, (route) =>
     fulfillJson(route, {baseCurrency: 'EUR', interval: 'month', periods: []}),
   );
-  await page.route('**/bank-transactions?**', (route) =>
+  await worstCaseReply(page, '**/bank-transactions?**', (route) =>
     fulfillJson(route, {...monthTransactions('2026-10', 20), total: 45}),
   );
   await page.goto(`/insights?merchant=${MARKET_ID}`);
@@ -399,7 +399,7 @@ const FIRST_TRANSACTION = monthTransactions('2026-10', 1).transactions[0];
 async function openPanels(page: Page, width: number) {
   await page.setViewportSize({width, height: 900});
   await mockSyntheticHome(page, {transactionsPerMonth: 45});
-  await page.route(`**/bank-transactions/${FIRST_TRANSACTION.id}`, (route) =>
+  await worstCaseReply(page, `**/bank-transactions/${FIRST_TRANSACTION.id}`, (route) =>
     fulfillJson(route, FIRST_TRANSACTION satisfies BankTransaction),
   );
 }

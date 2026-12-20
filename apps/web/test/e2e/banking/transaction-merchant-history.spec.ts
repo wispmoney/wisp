@@ -1,10 +1,10 @@
-import type {Page, Route} from '@playwright/test';
+import type {Page, Request} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {TODAY} from '../../data/test-bank-data.data';
 import {STUDIO} from '../../data/transaction-worst-case.data';
 import {expect, test, transactionDetails, transactionList} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 
@@ -12,6 +12,8 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 
 const MERCHANT = /\/merchants\/(?!ranking$)[^/?]+$/;
 const MONTHS = /\/merchants\/[^/?]+\/periods\?/;
+const inNewMonth = (request: Request) =>
+  MONTHS.test(request.url()) && new URL(request.url()).searchParams.get('asOf') === '2026-12-01';
 
 const studioPayment = (
   bookingDate: string,
@@ -34,8 +36,7 @@ const studioPayments = (): TestBankTransactionInput[] => [
   studioPayment('2025-12-01', '-20.00'),
 ];
 
-const tooManyRequests = (route: Route) =>
-  fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429);
+const TOO_MANY_REQUESTS = {statusCode: 429, message: 'Too Many Requests'};
 
 async function openStudioPayment(page: Page, at: Date = TODAY) {
   await page.clock.setFixedTime(at);
@@ -52,12 +53,11 @@ test('a merchant’s history that fails to load says so once in History, keeps t
   await bankData({accounts: [{transactions: studioPayments()}]});
   let failing = true;
   let monthsFailed = 0;
-  await page.route(MERCHANT, (route) => (failing ? tooManyRequests(route) : route.fallback()));
-  await page.route(MONTHS, (route) => {
-    if (!failing) return route.fallback();
-    monthsFailed++;
-    return tooManyRequests(route);
+  page.on('request', (request) => {
+    if (failing && MONTHS.test(request.url())) monthsFailed++;
   });
+  await rateLimited(page, MERCHANT, {body: TOO_MANY_REQUESTS, when: () => failing});
+  await rateLimited(page, MONTHS, {body: TOO_MANY_REQUESTS, when: () => failing});
   const {history, months, merchant, paymentsAround} = await openStudioPayment(page);
   await expect(history.getByRole('alert')).toHaveCount(1);
   expect(monthsFailed).toBeGreaterThan(0);
@@ -77,7 +77,7 @@ test('a merchant’s months that fail to load say so once under its totals, and 
 }) => {
   await bankData({accounts: [{transactions: studioPayments()}]});
   let failing = true;
-  await page.route(MONTHS, (route) => (failing ? tooManyRequests(route) : route.fallback()));
+  await rateLimited(page, MONTHS, {body: TOO_MANY_REQUESTS, when: () => failing});
   const {history, months, merchant, paymentsAround} = await openStudioPayment(page);
   const alert = history.getByRole('alert');
   await expect(alert).toHaveCount(1);
@@ -109,13 +109,10 @@ test('while a merchant’s totals fail to load, its months wait under the one al
   bankData,
 }) => {
   await bankData({accounts: [{transactions: studioPayments()}]});
-  await page.route(MERCHANT, (route) =>
-    fulfillJson(route, {statusCode: 500, message: 'Internal Server Error'}, 500),
-  );
+  await errorReply(page, MERCHANT, {body: {statusCode: 500, message: 'Internal Server Error'}});
   let monthsRead = 0;
-  await page.route(MONTHS, (route) => {
-    monthsRead++;
-    return route.fallback();
+  page.on('request', (request) => {
+    if (MONTHS.test(request.url())) monthsRead++;
   });
   const {history, months, paymentsAround} = await openStudioPayment(page);
   await expect(history.getByRole('alert')).toHaveCount(1);
@@ -134,15 +131,7 @@ test('past midnight into a new month, a merchant’s months in History wait for 
   });
   await page.clock.install({time: new Date('2026-11-30T23:59:30+01:00')});
   await page.setViewportSize({width: 1440, height: 900});
-  const held: (() => void)[] = [];
-  const newMonth: URLSearchParams[] = [];
-  await page.route(MONTHS, async (route) => {
-    const query = new URL(route.request().url()).searchParams;
-    if (query.get('asOf') !== '2026-12-01') return route.fallback();
-    newMonth.push(query);
-    await new Promise<void>((resolve) => held.push(resolve));
-    return route.fallback();
-  });
+  const release = await holdRequests(page, MONTHS, {when: inNewMonth});
   await page.goto('/transactions');
   const list = transactionList(page);
   await list.rows.filter({hasText: '-€12,345,678.90'}).getByRole('button').first().click();
@@ -150,12 +139,12 @@ test('past midnight into a new month, a merchant’s months in History wait for 
   await expect(months.getByRole('row')).toHaveCount(13);
   try {
     await page.clock.fastForward(60_000);
-    await expect.poll(() => held.length).toBe(1);
-    expect(newMonth[0].get('from')).toBe('2026-01-01');
+    await expect.poll(() => release.held.length).toBe(1);
+    expect(new URL(release.held[0].url()).searchParams.get('from')).toBe('2026-01-01');
     await expect(history.getByRole('status', {name: 'Loading months'})).toBeVisible();
     await expect(months).toHaveCount(0);
   } finally {
-    held.forEach((release) => release());
+    release();
   }
   await expect(months.getByRole('row').last().locator('th, td')).toHaveText([
     'December 2026 so far',

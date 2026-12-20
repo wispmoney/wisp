@@ -18,6 +18,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -362,12 +363,7 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
   await expect(page).toHaveURL(/[?&]date=/);
   await expect(found).toHaveAttribute('aria-pressed', 'true');
 
-  let releaseMerchants!: () => void;
-  const merchantsHeld = new Promise<void>((resolve) => (releaseMerchants = resolve));
-  await page.route(/\/merchants\?search=/, async (route) => {
-    await merchantsHeld;
-    await route.continue();
-  });
+  const releaseMerchants = await holdRequests(page, /\/merchants\?search=/);
   const searchStatus = menu.getByRole('status');
   try {
     const asked = page.waitForRequest(/\/merchants\?search=zzqx/);

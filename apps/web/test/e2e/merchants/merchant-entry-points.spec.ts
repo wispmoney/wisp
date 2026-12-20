@@ -7,7 +7,7 @@ import {
   fetchedToday,
 } from '../../data/merchant-bank-data.data';
 import {expect, merchantDetails, test, transactionDetails} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {errorReply} from '../../utils/api-mocks';
 import {openSeries} from '../../utils/recurring';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -24,9 +24,7 @@ test('a merchant that fails to load says so once and goes back to the transactio
   bankData,
 }) => {
   const {bankAccounts} = await bankData(fetchedToday(burgerYear()));
-  await page.route(MERCHANT, (route) =>
-    fulfillJson(route, {message: 'Internal server error'}, 500),
-  );
+  await errorReply(page, MERCHANT, {body: {message: 'Internal server error'}});
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
   const details = transactionDetails(page);

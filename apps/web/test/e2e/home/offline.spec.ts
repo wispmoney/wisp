@@ -12,7 +12,7 @@ import {
   test,
   transactionList,
 } from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
 const CACHE_KEY = 'wisp-offline-cache';
@@ -200,7 +200,7 @@ test.describe('saved Home', () => {
       `${API_URL}/bank-transactions?**`,
       '**/bank-transactions/one-off-purchases?**',
     ])
-      await page.route(url, async (route) => {
+      await worstCaseReply(page, url, async (route) => {
         const response = await route.fetch();
         await route.fulfill({
           response,

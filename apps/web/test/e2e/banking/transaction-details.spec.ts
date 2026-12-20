@@ -19,7 +19,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -395,12 +395,7 @@ for (const viewport of [
   }) => {
     const coffeeId = await createDailySpending(bankData);
     await page.setViewportSize(viewport);
-    let answer = () => {};
-    const answered = new Promise<void>((resolve) => (answer = resolve));
-    await page.route(`**/bank-transactions/${coffeeId}`, async (route) => {
-      await answered;
-      await route.fallback();
-    });
+    const release = await holdRequests(page, `**/bank-transactions/${coffeeId}`);
     const details = transactionDetails(page);
     const loading = details.root.getByRole('status', {name: 'Loading bank transaction'});
     const parts = () =>
@@ -424,7 +419,7 @@ for (const viewport of [
       await page.evaluate(() => document.fonts.ready);
       before = await parts();
     } finally {
-      answer();
+      release();
     }
     await expect(details.amount).not.toBeEmpty();
     await expect(loading).toHaveCount(0);
