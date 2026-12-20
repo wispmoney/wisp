@@ -19,6 +19,7 @@ import type {
 	ReportScopeQuery,
 	ScopedBankTransactionsResponse,
 } from '@wisp/contracts';
+import {UNKNOWN_BANK} from '@wisp/contracts';
 import {EntityManager, Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
@@ -31,6 +32,7 @@ import {
 	DEFAULT_BANK_TRANSACTION_PAGE_SIZE,
 } from '../api/dtos/bank-transaction-query.dto';
 import {BankConnection} from '../bank-connection.entity';
+import {accountBank} from '../bank-identity';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
 import {getBankTransactionCashFlowTreatment} from '../bank-transaction-financial-event';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
@@ -441,7 +443,7 @@ export class BankTransactionService {
 			referenceNumber: transaction.referenceNumber,
 			referenceNumberScheme: transaction.referenceNumberScheme,
 			bankAccountId: transaction.bankAccount.id,
-			bankName: transaction.bankAccount.bankConnection.aspspName,
+			bankName: transactionBank(transaction),
 			bankCountry: transaction.bankAccount.bankConnection.aspspCountry,
 			bankAccountName: transaction.bankAccount.name,
 			bankAccountAlias: transaction.bankAccount.alias,
@@ -466,7 +468,7 @@ export class BankTransactionService {
 		if (!counterpart) return null;
 		return {
 			id: counterpart.id,
-			bankName: counterpart.bankAccount.bankConnection.aspspName,
+			bankName: transactionBank(counterpart),
 			bankAccountName: counterpart.bankAccount.name,
 			bankAccountAlias: counterpart.bankAccount.alias,
 			amount: counterpart.amount,
@@ -552,4 +554,8 @@ function later(day: string | undefined, other: string | null): string | null {
 
 function earlier(day: string | undefined, other: string): string {
 	return day !== undefined && day < other ? day : other;
+}
+
+function transactionBank({bankAccount}: BankTransaction): string {
+	return accountBank(bankAccount, bankAccount.bankConnection) ?? UNKNOWN_BANK;
 }

@@ -87,7 +87,7 @@ export type BankImportAccountCandidate = {
 	cashAccountType: string | null;
 	maskedIdentifier: string | null;
 	currency: string;
-	/** The bank of the account's connection; `Imported files` for an imported-files account. */
+	/** The account's bank: its connection's for a synced account, the recorded one for an imported account, else `UNKNOWN_BANK`. */
 	bankName: string;
 	/** Whether this is an imported-files account rather than one bank sync holds. */
 	imported: boolean;
@@ -552,6 +552,9 @@ export type BankImportLayout = {
  * accepts. Each bank once, ignoring case and spacing, sorted.
  */
 export type BankImportBanks = {banks: string[]};
+
+/** How Wisp names the bank of an account whose bank it doesn't know. */
+export const UNKNOWN_BANK = 'Unknown bank';
 
 /** A bank name as Wisp shows and keeps it: trimmed, with single spaces. */
 export function bankNameSpelling(name: string): string {

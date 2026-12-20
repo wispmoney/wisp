@@ -5,7 +5,6 @@ import {
 	type BankAccountJoinUndo,
 	type BankAccount as BankAccountResponse,
 	type BankConnection as BankConnectionResponse,
-	bankNameSpelling,
 } from '@wisp/contracts';
 import {DataSource, Repository} from 'typeorm';
 
@@ -14,7 +13,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
-import {identityBankName} from '../bank-identity';
+import {accountBank} from '../bank-identity';
 import {bankLogoReference} from '../bank-logos/bank-logo-reference';
 import {BankSyncRun} from '../bank-sync-run.entity';
 import {selectPreferredBalance} from '../banking.utils';
@@ -248,7 +247,7 @@ export class BankConnectionQueryService {
 			balanceSourceDate: balanceSource?.date ?? null,
 			isActive: account.isActive,
 			isHidden: account.isHidden,
-			bankName: bankNameOf(account, connection),
+			bankName: accountBank(account, connection),
 			latestBalances: latestBalances.map((balance) => ({
 				name: balance.name,
 				balanceType: balance.balanceType,
@@ -262,12 +261,4 @@ export class BankConnectionQueryService {
 			joinUndo,
 		};
 	}
-}
-
-function bankNameOf(
-	account: Pick<BankAccount, 'bankIdentity' | 'bankName'>,
-	connection: Pick<BankConnection, 'provider' | 'aspspName'>,
-): string | null {
-	if (connection.provider !== BANK_CONNECTION_PROVIDERS.FILE) return bankNameSpelling(connection.aspspName);
-	return identityBankName(account.bankIdentity) === null ? null : account.bankName;
 }
