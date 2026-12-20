@@ -16,6 +16,7 @@ import {
 import {useUpdateBankTransactionOwnTransfer} from '@/features/banking/api/use-update-bank-transaction-own-transfer';
 import {TagDot} from '@/features/banking/components/tag-pill';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
+import {useIsOnline} from '@/hooks/use-connection';
 import {wasToasted} from '@/utils/api';
 
 import type {Draft, DraftChange} from './transaction-details';
@@ -55,35 +56,36 @@ export function SaveNote({
 }: {
   transaction: BankTransaction;
   draft: Draft;
-  onSaved: () => void;
+  onSaved: (saved: Draft) => void;
 }) {
   const {updateNote, isPending} = useUpdateNote();
+  const online = useIsOnline();
   const [failed, setFailed] = useState(false);
   const save = async () => {
     setFailed(false);
     try {
       await updateNote({id: transaction.id, note: (draft.note ?? '').trim() || null});
-      onSaved();
+      onSaved(draft);
     } catch (error) {
       setFailed(!wasToasted(error));
     }
   };
   return (
     <div className='flex w-full flex-col gap-2'>
-      {failed && (
-        <p role='alert' className={FAILURE}>
-          {"Couldn't save the note. Try again."}
-        </p>
-      )}
       <Button
         className='w-full'
         busy={isPending}
         busyLabel='Saving…'
-        disabled={draft.note === null}
+        disabled={draft.note === null || !online}
         onClick={() => void save()}
       >
-        Save note
+        {failed ? 'Try again' : 'Save note'}
       </Button>
+      {failed && (
+        <p role='alert' className={FAILURE}>
+          {"Couldn't save the note."}
+        </p>
+      )}
     </div>
   );
 }
@@ -91,6 +93,7 @@ export function SaveNote({
 export function TagsStep({transaction, draft, onChange}: StepProps) {
   const {tags, isError, error, refetch} = useGetTags();
   const {createTag, isPending} = useCreateTag();
+  const online = useIsOnline();
   const [query, setQuery] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
   const chosen = draft.tags ?? transaction.tags.map(({id}) => id);
@@ -136,6 +139,7 @@ export function TagsStep({transaction, draft, onChange}: StepProps) {
           className='mx-0 self-start'
           icon={<Plus />}
           busy={isPending}
+          disabled={!online}
           onClick={() => void create()}
         >
           {`Add "${name}"`}
@@ -157,35 +161,36 @@ export function SaveTags({
 }: {
   transaction: BankTransaction;
   draft: Draft;
-  onSaved: () => void;
+  onSaved: (saved: Draft) => void;
 }) {
   const {updateTransactionTags, isPending} = useUpdateTransactionTags();
+  const online = useIsOnline();
   const [failed, setFailed] = useState(false);
   const save = async () => {
     setFailed(false);
     try {
       await updateTransactionTags({id: transaction.id, tagIds: draft.tags ?? []});
-      onSaved();
+      onSaved(draft);
     } catch (error) {
       setFailed(!wasToasted(error));
     }
   };
   return (
     <div className='flex w-full flex-col gap-2'>
-      {failed && (
-        <p role='alert' className={FAILURE}>
-          {"Couldn't save the tags. Try again."}
-        </p>
-      )}
       <Button
         className='w-full'
         busy={isPending}
         busyLabel='Saving…'
-        disabled={draft.tags === null}
+        disabled={draft.tags === null || !online}
         onClick={() => void save()}
       >
-        Save tags
+        {failed ? 'Try again' : 'Save tags'}
       </Button>
+      {failed && (
+        <p role='alert' className={FAILURE}>
+          {"Couldn't save the tags."}
+        </p>
+      )}
     </div>
   );
 }
@@ -198,6 +203,7 @@ export function TotalsStep({
   onDone: () => void;
 }) {
   const {updateLeftOutOfTotals, isPending} = useUpdateLeftOutOfTotals();
+  const online = useIsOnline();
   const leaveOut = !transaction.leftOutOfTotals;
   return (
     <div className='flex flex-col gap-3'>
@@ -206,13 +212,14 @@ export function TotalsStep({
       </h3>
       <p className={HINT}>
         {leaveOut
-          ? 'It stays in your transactions, but no total counts it.'
+          ? "It stays in your transactions, but income and spending don't count it."
           : 'It counts toward income or spending again.'}
       </p>
       <Button
         className='mt-2 w-full'
         busy={isPending}
         busyLabel='Saving…'
+        disabled={!online}
         onClick={() =>
           updateLeftOutOfTotals(
             {id: transaction.id, leftOutOfTotals: leaveOut},
@@ -234,6 +241,7 @@ export function TransferStep({
   onDone: () => void;
 }) {
   const {updateBankTransactionOwnTransfer, isPending} = useUpdateBankTransactionOwnTransfer();
+  const online = useIsOnline();
   const marked = Boolean(transaction.ownTransfer);
   const save = async () => {
     try {
@@ -261,6 +269,7 @@ export function TransferStep({
         className='mt-2 w-full'
         busy={isPending}
         busyLabel='Saving…'
+        disabled={!online}
         onClick={() => void save()}
       >
         {marked ? 'Unmark own transfer' : 'Mark as own transfer'}

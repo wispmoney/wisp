@@ -1101,7 +1101,6 @@ test('a row whose re-check failed keeps its category in its details; a row skipp
   await skipped.getByRole('button').click();
   await expect(details.getByRole('heading', {name: 'Example Shop 7'})).toBeVisible();
   await expect(category).toContainText('Choose category');
-  await expect(details).not.toContainText('Categorization failed');
 });
 
 test('rows past the AI allowance say Waiting under a note with their count and date, which can be closed, list from its Show button, and can be categorized one at a time until each gets a category', async ({

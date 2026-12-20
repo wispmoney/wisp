@@ -102,12 +102,12 @@ function DetailsSession({
     setVisit((current) => current + 1);
     setStep(next);
   };
-  const visitRef = useRef(visit);
+  const latest = useRef({visit, draft});
   useEffect(() => {
-    visitRef.current = visit;
-  }, [visit]);
-  const finish = (from: number) => {
-    if (visitRef.current === from) goTo('details');
+    latest.current = {visit, draft};
+  }, [visit, draft]);
+  const finish = (from: number, saved: Draft) => {
+    if (latest.current.visit === from && latest.current.draft === saved) goTo('details');
   };
 
   const update = async (current: BankTransaction) => {
@@ -148,9 +148,21 @@ function DetailsSession({
         />
       );
     if (step === 'note')
-      return <SaveNote transaction={transaction} draft={draft} onSaved={() => finish(visit)} />;
+      return (
+        <SaveNote
+          transaction={transaction}
+          draft={draft}
+          onSaved={(saved) => finish(visit, saved)}
+        />
+      );
     if (step === 'tags')
-      return <SaveTags transaction={transaction} draft={draft} onSaved={() => finish(visit)} />;
+      return (
+        <SaveTags
+          transaction={transaction}
+          draft={draft}
+          onSaved={(saved) => finish(visit, saved)}
+        />
+      );
     return undefined;
   })();
 

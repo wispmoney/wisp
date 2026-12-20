@@ -1,4 +1,4 @@
-import {useQuery, useQueryClient} from '@tanstack/react-query';
+import {useIsMutating, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   BANK_TRANSACTION_UNDO_ERROR_CODES,
   type BankTransaction,
@@ -11,7 +11,7 @@ import {
 } from '@wisp/contracts';
 import {useState} from 'react';
 
-import {HttpError, NetworkError, api, errorCode, wasToasted} from '@/utils/api';
+import {HttpError, NetworkError, api, errorCode, isAuthError, wasToasted} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {replaceListedTransaction} from './listed-transactions';
@@ -60,6 +60,24 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   const [phase, setPhase] = useState<CorrectionPhase>('idle');
   const [refresh, setRefresh] = useState<RefreshState>('idle');
   const [undo, setUndo] = useState<UndoState>({kind: 'none'});
+  const mutationKey = [...bankQueryKeys.transaction(transactionId), 'correction'];
+  const writing = useIsMutating({mutationKey}) > 0;
+  const patch = useMutation({
+    mutationKey,
+    mutationFn: (body: BankTransactionCategoryUpdate) =>
+      api.patch<BankTransactionCategoryUpdateResult>(
+        `/bank-transactions/${transactionId}/category`,
+        body,
+        {quiet: true},
+      ),
+  });
+  const restore = useMutation({
+    mutationKey,
+    mutationFn: (undoId: string) =>
+      api.post<BankTransactionUndoResult>(`/bank-transactions/undo/${undoId}`, undefined, {
+        quiet: true,
+      }),
+  });
 
   const show = async (updated: BankTransaction) => {
     await queryClient.cancelQueries({queryKey: bankQueryKeys.transaction(updated.id), exact: true});
@@ -108,15 +126,12 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     setRefresh('idle');
     try {
       const body = {category, applyToTransactionIds} satisfies BankTransactionCategoryUpdate;
-      return accept(
-        await api.patch<BankTransactionCategoryUpdateResult>(
-          `/bank-transactions/${transactionId}/category`,
-          body,
-          {quiet: true},
-        ),
-        1 + applyToTransactionIds.length,
-      );
+      return accept(await patch.mutateAsync(body), 1 + applyToTransactionIds.length);
     } catch (error) {
+      if (isAuthError(error)) {
+        setPhase('idle');
+        return false;
+      }
       if (error instanceof NetworkError || !(error instanceof HttpError) || error.status >= 500)
         return check({category, applyToTransactionIds});
       setPhase(wasToasted(error) ? 'idle' : 'failed');
@@ -129,11 +144,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     const {undoId} = undo;
     setUndo({kind: 'undoing', undoId});
     try {
-      const result = await api.post<BankTransactionUndoResult>(
-        `/bank-transactions/undo/${undoId}`,
-        undefined,
-        {quiet: true},
-      );
+      const result = await restore.mutateAsync(undoId);
       setUndo({kind: 'done', skipped: result.skipped});
     } catch (error) {
       const gone =
@@ -160,7 +171,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   };
 
   return {
-    phase,
+    phase: phase === 'idle' && writing ? 'saving' : phase,
     refresh,
     undo,
     save,

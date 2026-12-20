@@ -133,7 +133,7 @@ test('an unfinished correction survives crossing 1000 px both ways and turning t
   expect((await categories(page, second))[0].category).not.toBe('GROCERIES');
 });
 
-test('a correction works by keyboard alone, and a transaction corrected out of the filtered list hands focus to the next one', async ({
+test('a correction works by keyboard alone, and a transaction opened by link and corrected out of the filtered list hands focus to the next one', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -168,10 +168,11 @@ test('a correction works by keyboard alone, and a transaction corrected out of t
   await expect(details).toBeHidden();
   await expect(row).toBeFocused();
 
-  await page.goto(`/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES']))}`);
+  await page.goto(
+    `/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES']))}&transactionId=${third.id}`,
+  );
   await expect(page.getByTestId('bank-transaction-ledger').getByRole('listitem')).toHaveCount(2);
-  await transactionRow(page, third.id).focus();
-  await page.keyboard.press('Enter');
+  await expect(details.getByRole('heading', {name: 'Example Bakery'})).toBeVisible();
   await correct('eating', 1);
   await expect(page.getByTestId(`bank-transaction-row-${third.id}`)).toBeHidden();
   await page.keyboard.press('Escape');
@@ -191,6 +192,34 @@ async function reviewWithSecondTicked(page: Page) {
 }
 
 const correctionUrl = (id: string) => `**/bank-transactions/${id}/category`;
+
+test('while a correction is saving, reopening its transaction from another one shows it saving until it lands', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const {details, first, second} = await reviewWithSecondTicked(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(correctionUrl(first.id), async (route) => {
+    await held;
+    await route.fallback();
+  });
+
+  const update = details.getByRole('button', {name: /Saving…|Update 1 transaction/});
+  try {
+    await details.getByRole('button', {name: 'Update 2 transactions'}).click();
+    await transactionRow(page, second.id).click();
+    await expect(details.getByTestId('transaction-amount')).toHaveText('-€8.10');
+    await transactionRow(page, first.id).click();
+    await expect(details.getByTestId('transaction-amount')).toHaveText('-€12.40');
+    await chooseCategory(details, 'Eating out');
+    await expect(update).toHaveAttribute('aria-busy', 'true');
+  } finally {
+    release();
+  }
+  await expect(update).not.toHaveAttribute('aria-busy');
+  expect((await categories(page, first))[0]).toEqual(MANUAL_GROCERIES);
+});
 
 test('a correction the server refuses keeps the draft, says nothing changed, and saves on Try again', async ({
   page,

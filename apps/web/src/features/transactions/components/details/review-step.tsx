@@ -5,6 +5,7 @@ import type {
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
 import {format} from 'date-fns';
+import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
@@ -118,21 +119,29 @@ export function ReviewStep({
   );
 }
 
+const PHASE_NOTES: Record<CorrectionPhase, string | null> = {
+  idle: null,
+  saving: null,
+  checking: null,
+  failed: "Couldn't save the change. Nothing was changed.",
+  unreachable: "Can't reach Wisp to check whether the change was saved.",
+};
+
 function PhaseNote({phase}: {phase: CorrectionPhase}) {
-  const text = {
-    idle: null,
-    saving: null,
-    checking: 'Lost the connection. Checking whether the change was saved…',
-    failed: "Couldn't save the change. Nothing was changed.",
-    unreachable: "Can't reach Wisp to check whether the change was saved.",
-  }[phase];
+  const busy = phase === 'saving' || phase === 'checking';
+  const [settled, setSettled] = useState(phase);
+  if (!busy && settled !== phase) setSettled(phase);
   return (
-    <p
-      role={phase === 'checking' ? 'status' : 'alert'}
-      className='text-detail text-negative empty:hidden'
-    >
-      {text}
-    </p>
+    <>
+      <p role='status' className='sr-only'>
+        {phase === 'checking'
+          ? 'Lost the connection. Checking whether the change was saved…'
+          : null}
+      </p>
+      <p role='alert' className='text-detail text-negative empty:hidden'>
+        {PHASE_NOTES[busy ? settled : phase]}
+      </p>
+    </>
   );
 }
 
@@ -166,7 +175,7 @@ export function UpdateButton({
       ) : (
         <Button
           className='w-full'
-          disabled={!online && phase === 'idle'}
+          disabled={!online && phase !== 'saving' && phase !== 'checking'}
           busy={phase === 'saving' || phase === 'checking'}
           busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
           onClick={onUpdate}
@@ -174,7 +183,11 @@ export function UpdateButton({
           {phase === 'failed' ? 'Try again' : label}
         </Button>
       )}
-      {!online && phase === 'idle' ? <Offline /> : <PhaseNote phase={phase} />}
+      {!online && phase !== 'saving' && phase !== 'checking' ? (
+        <Offline />
+      ) : (
+        <PhaseNote phase={phase} />
+      )}
     </div>
   );
 }

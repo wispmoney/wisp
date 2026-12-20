@@ -56,11 +56,27 @@ export function useBankTransactionInspector() {
 
   useEffect(() => () => pendingCloseRef.current?.(), []);
 
+  const shownId = (location.search as {transactionId?: string}).transactionId;
+  useEffect(() => {
+    const main = document.querySelector('main');
+    if (!shownId || !main) return;
+    const opened = `bank-transaction-row-${shownId}`;
+    const remember = () => {
+      const listed = listedRef.current;
+      if (listed.opened === opened && listed.order.includes(opened)) return;
+      const order = listedIds();
+      if (order.includes(opened)) listedRef.current = {opened, order};
+    };
+    remember();
+    const observer = new MutationObserver(remember);
+    observer.observe(main, {childList: true, subtree: true});
+    return () => observer.disconnect();
+  }, [shownId]);
+
   const detailsOpener = () => {
     const trigger = transactionTriggerRef.current;
     if (trigger?.isConnected) return trigger;
-    const shown = (location.search as {transactionId?: string}).transactionId;
-    const row = shown ? rowButton(`bank-transaction-row-${shown}`) : null;
+    const row = shownId ? rowButton(`bank-transaction-row-${shownId}`) : null;
     if (row) return row;
     const {opened, order} = listedRef.current;
     const at = order.indexOf(opened);

@@ -95,6 +95,7 @@ export class ManualCategoryService {
 				'transaction.category',
 				'transaction.categoryStatus',
 				'transaction.categorySource',
+				'transaction.leftOutOfTotals',
 			])
 			.andWhere('transaction.id <> :correctedTransactionId', {correctedTransactionId: transaction.id})
 			.orderBy(transactionDateSql(), 'DESC', 'NULLS FIRST')
@@ -146,6 +147,7 @@ export class ManualCategoryService {
 				'transaction.category',
 				'transaction.categoryStatus',
 				'transaction.categorySource',
+				'transaction.leftOutOfTotals',
 			])
 			.orderBy(transactionDateSql(), 'DESC', 'NULLS FIRST')
 			.addOrderBy('transaction.id', 'DESC')
